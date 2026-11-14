@@ -4,7 +4,7 @@
 //! `optoe` file `/sys/bus/i2c/devices/<bus>-0050/eeprom` expose the module
 //! EEPROM as one flat binary map of bank 0 only.
 //!
-//! the OpenXCVR kernel module `Documentation/ABI/testing/sysfs-driver-xcvr` (the
+//! The kernel module's sysfs ABI, `Documentation/ABI/testing/sysfs-driver-xcvr` (the
 //! `/sys/class/xcvr/xcvr<N>/eeprom` entry) says that file is byte- and
 //! size-identical to the optoe `eeprom` — 32896 bytes for paged QSFP/CMIS,
 //! 512 bytes for SFP — and that both are served by the same read/write core.
