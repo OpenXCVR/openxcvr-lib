@@ -169,6 +169,8 @@ pub(crate) mod test_support {
             renamed_from: None,
             aliased_to: None,
             provenance: None,
+            unified: None,
+            factor: None,
         }
     }
 
@@ -189,6 +191,8 @@ pub(crate) mod test_support {
             renamed_from: None,
             aliased_to: None,
             provenance: None,
+            unified: None,
+            factor: None,
         }
     }
 

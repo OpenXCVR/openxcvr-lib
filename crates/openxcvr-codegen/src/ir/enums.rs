@@ -96,6 +96,19 @@ impl<'de> Deserialize<'de> for EntryValue {
     }
 }
 
+/// What an enumeration entry's `unified:` key says.
+///
+/// The [`Option`] around [`EnumEntry::unified`] is the key's presence:
+/// `None` means `unified` was omitted. [`UnifiedCounterpart::None`] means
+/// the entry wrote the literal `unified: none`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum UnifiedCounterpart {
+    /// `unified: <value>` — a unified enumeration value name.
+    Value(String),
+    /// `unified: none` — the entry has no unified counterpart.
+    None,
+}
+
 /// Unknown keys are rejected: a typo here would silently drop an entry
 /// annotation (the version windows especially) and change the decoded
 /// surface without any error.
@@ -144,6 +157,15 @@ pub struct EnumEntry {
     /// declared so the key is vocabulary, not a silent drop.
     #[serde(default)]
     pub provenance: Option<serde_norway::Value>,
+    /// `unified: <value>` or the literal `unified: none`.
+    ///
+    /// `None` means the key is absent. `Some(UnifiedCounterpart::None)` means
+    /// the entry wrote `unified: none`.
+    #[serde(default, deserialize_with = "deserialize_unified")]
+    pub unified: Option<UnifiedCounterpart>,
+    /// `factor:` on a scale operand's enumeration entry. Absent stays `None`.
+    #[serde(default, deserialize_with = "deserialize_factor")]
+    pub factor: Option<f64>,
 }
 
 /// Presence-strict deserialization for `since`/`until`: an omitted key is
@@ -173,6 +195,35 @@ where
     D: serde::Deserializer<'de>,
 {
     Ok(Some(serde_norway::Value::deserialize(deserializer)?))
+}
+
+fn deserialize_unified<'de, D>(deserializer: D) -> Result<Option<UnifiedCounterpart>, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    let value = serde_norway::Value::deserialize(deserializer)?;
+    match value {
+        serde_norway::Value::String(name) if name == "none" => Ok(Some(UnifiedCounterpart::None)),
+        serde_norway::Value::String(name) => Ok(Some(UnifiedCounterpart::Value(name))),
+        other => Err(serde::de::Error::custom(format!(
+            "unified must be a value name or none, got {other:?}"
+        ))),
+    }
+}
+
+fn deserialize_factor<'de, D>(deserializer: D) -> Result<Option<f64>, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    let value = serde_norway::Value::deserialize(deserializer)?;
+    match value {
+        serde_norway::Value::Number(number) => number.as_f64().map(Some).ok_or_else(|| {
+            serde::de::Error::custom(format!("factor must be a number, got {number}"))
+        }),
+        other => Err(serde::de::Error::custom(format!(
+            "factor must be a number, got {other:?}"
+        ))),
+    }
 }
 
 #[derive(Debug, Clone, Deserialize)]

@@ -41,6 +41,7 @@ fn u8_field(name: &str, offset: u32) -> PageField {
         changed_in: None,
         renamed_from: None,
         aliased_to: None,
+        provides: None,
     }
 }
 
@@ -84,6 +85,7 @@ fn i16be_field(name: &str, offset: u32) -> PageField {
         changed_in: None,
         renamed_from: None,
         aliased_to: None,
+        provides: None,
     }
 }
 

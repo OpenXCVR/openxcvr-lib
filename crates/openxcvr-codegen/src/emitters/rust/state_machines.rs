@@ -844,6 +844,8 @@ mod tests {
             renamed_from: None,
             aliased_to: None,
             provenance: None,
+            unified: None,
+            factor: None,
         };
         EnumSchema {
             schema: "openxcvr.enum.v2".into(),

@@ -6,4 +6,5 @@ pub mod naming;
 pub mod pages;
 pub mod state_machines;
 pub mod tom_messages;
+pub mod unified;
 pub mod version;

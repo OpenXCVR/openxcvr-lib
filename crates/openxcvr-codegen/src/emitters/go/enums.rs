@@ -143,6 +143,8 @@ mod tests {
                     renamed_from: None,
                     aliased_to: None,
                     provenance: None,
+                    unified: None,
+                    factor: None,
                 },
                 EnumEntry {
                     name: "reserved_6_7".to_string(),
@@ -160,6 +162,8 @@ mod tests {
                     renamed_from: None,
                     aliased_to: None,
                     provenance: None,
+                    unified: None,
+                    factor: None,
                 },
             ],
         }
@@ -212,6 +216,8 @@ mod tests {
                 renamed_from: None,
                 aliased_to: None,
                 provenance: None,
+                unified: None,
+                factor: None,
             },
             EnumEntry {
                 name: "base_25g_t".to_string(),
@@ -229,6 +235,8 @@ mod tests {
                 renamed_from: None,
                 aliased_to: None,
                 provenance: None,
+                unified: None,
+                factor: None,
             },
         ];
         let out = emit_enum(&schema);

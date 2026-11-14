@@ -124,6 +124,8 @@ mod tests {
                     renamed_from: None,
                     aliased_to: None,
                     provenance: None,
+                    unified: None,
+                    factor: None,
                 },
                 EnumEntry {
                     name: "reserved_6_7".to_string(),
@@ -141,6 +143,8 @@ mod tests {
                     renamed_from: None,
                     aliased_to: None,
                     provenance: None,
+                    unified: None,
+                    factor: None,
                 },
             ],
         }

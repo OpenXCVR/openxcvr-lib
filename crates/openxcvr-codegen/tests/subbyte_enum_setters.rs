@@ -54,6 +54,8 @@ fn full_enum(id: &str, max: u64) -> EnumSchema {
             renamed_from: None,
             aliased_to: None,
             provenance: None,
+            unified: None,
+            factor: None,
         })
         .collect();
     EnumSchema {
@@ -86,6 +88,8 @@ fn extra_entry(name: &str, value: u64) -> EnumEntry {
         renamed_from: None,
         aliased_to: None,
         provenance: None,
+        unified: None,
+        factor: None,
     }
 }
 

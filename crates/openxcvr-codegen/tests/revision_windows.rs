@@ -613,6 +613,8 @@ fn enum_entry_resolution_uses_only_supplied_known_revisions() {
             renamed_from: None,
             aliased_to: None,
             provenance: None,
+            unified: None,
+            factor: None,
         }
     }
 

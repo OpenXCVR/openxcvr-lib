@@ -7,20 +7,21 @@
 //! loader and template assertions are floors and path pins, while bucket
 //! totality is an exact census):
 //!
-//! * the **289 strict-namespace documents** — 156 `openxcvr.page.v1` +
+//! * the **291 strict-namespace documents** — 156 `openxcvr.page.v1` +
 //!   6 `openxcvr.page.v2` + 86 `openxcvr.enum.v2` +
 //!   2 `openxcvr.state_machine.v1` + 1 `openxcvr.state_machine.v2` +
 //!   33 `openxcvr.cdb_command.v1` +
-//!   4 `openxcvr.tom_message.v1` + 1 `openxcvr.calibration.v1` — each loaded
-//!   by its production loader;
+//!   4 `openxcvr.tom_message.v1` + 1 `openxcvr.calibration.v1` +
+//!   1 `openxcvr.unified_vocabulary.v1` + 1 `openxcvr.unified_area.v1` — each
+//!   loaded by its production loader;
 //! * the **16 strict index documents** — 15 `openxcvr.schema_index.v1` +
 //!   1 `openxcvr.cdb_command_index.v1` — each loaded strictly through
 //!   `IndexFile` (and their 36 templates validated);
 //! * the **118 field/entry fragments**, deserialized transitively by the
 //!   strict documents that include them.
 //!
-//! All 423 schema files under `schemas/` are covered across these buckets:
-//! 289 strict documents + 16 strict index documents + 118 fragments = 423 schema
+//! All 425 schema files under `schemas/` are covered across these buckets:
+//! 291 strict documents + 16 strict index documents + 118 fragments = 425 schema
 //! files total.
 //!
 //! The vocabulary declaration made every key the tree already
@@ -48,6 +49,7 @@ use openxcvr_codegen::parser::index::{load_index_file, probe_schema_kind, IndexF
 use openxcvr_codegen::parser::pages::{load_page_schema, validate_index_templates};
 use openxcvr_codegen::parser::state_machines::load_state_machine_schema;
 use openxcvr_codegen::parser::tom_messages::load_tom_message_schema;
+use openxcvr_codegen::parser::unified::{load_unified_area, load_unified_vocabulary};
 
 const PAGE_HEADER: &str =
     "schema: openxcvr.page.v1\nkind: page\nid: P\ntitle: P\npage_address: 00h\n";
@@ -94,7 +96,7 @@ fn every_schema_document_loads_through_the_production_loaders() {
         // pages that begin with a `---` document marker (review B1).
         let kind = probe_schema_kind(path);
         // The strict namespaces are the ones a production loader exists
-        // for. All 289 schema documents in the tree are covered here.
+        // for. All 291 schema documents in the tree are covered here.
         // The rest of the tree is covered by the other guards in this file:
         // fragments are deserialized transitively by the strict documents
         // that include them, and `_index.yaml` templates by the
@@ -109,6 +111,8 @@ fn every_schema_document_loads_through_the_production_loaders() {
                 | Some("openxcvr.cdb_command.v1")
                 | Some("openxcvr.tom_message.v1")
                 | Some("openxcvr.calibration.v1")
+                | Some("openxcvr.unified_vocabulary.v1")
+                | Some("openxcvr.unified_area.v1")
         );
         if !strict {
             continue;
@@ -125,6 +129,8 @@ fn every_schema_document_loads_through_the_production_loaders() {
             Some("openxcvr.cdb_command.v1") => load_cdb_command_schema(path).map(|_| ()),
             Some("openxcvr.tom_message.v1") => load_tom_message_schema(path).map(|_| ()),
             Some("openxcvr.calibration.v1") => load_calibration_schema(path).map(|_| ()),
+            Some("openxcvr.unified_vocabulary.v1") => load_unified_vocabulary(path).map(|_| ()),
+            Some("openxcvr.unified_area.v1") => load_unified_area(path).map(|_| ()),
             // Unreachable while the strict set above and this dispatch stay
             // in sync: a namespace counted strict but not dispatched falls
             // through here and trips the loaded == strict_found assertion.
@@ -202,6 +208,8 @@ fn every_schema_yaml_file_is_in_a_covered_bucket() {
         "openxcvr.cdb_command.v1",
         "openxcvr.tom_message.v1",
         "openxcvr.calibration.v1",
+        "openxcvr.unified_vocabulary.v1",
+        "openxcvr.unified_area.v1",
     ];
 
     let mut docs = Vec::new();
@@ -247,11 +255,11 @@ fn every_schema_yaml_file_is_in_a_covered_bucket() {
     );
     assert_eq!(
         files.len(),
-        423,
-        "census mismatch: expected 423 schema YAML files under {}",
+        425,
+        "census mismatch: expected 425 schema YAML files under {}",
         root.display()
     );
-    assert_eq!(docs.len(), 289, "expected 289 covered schema documents");
+    assert_eq!(docs.len(), 291, "expected 291 covered schema documents");
     assert_eq!(indexes.len(), 16, "expected 16 index files");
     assert_eq!(fragments.len(), 118, "expected 118 fragments");
     assert_eq!(
@@ -1207,5 +1215,90 @@ fn real_index_schema_pin_catches_missing_schema() {
     assert!(
         msg.contains("schema"),
         "error must name missing schema: {msg}"
+    );
+}
+
+// ── unified vocabulary: new strict namespaces reject misspelled keys ─
+
+const AREA_DOC: &str = "schema: openxcvr.unified_area.v1\nkind: unified_area\narea: identity\nconcepts:\n  - name: vendor_name\n    cardinality: module\n    kind: text\n    description: The vendor name.\n";
+
+/// A concept-level `descripton:` for `description:` inside an area document.
+#[test]
+fn rejects_misspelled_concept_key() {
+    let bad = AREA_DOC.replace("    description:", "    descripton:");
+    let dir = tempfile::tempdir().expect("tempdir");
+    let area = dir.path().join("area.yaml");
+    std::fs::write(&area, AREA_DOC).expect("write control area");
+    load_unified_area(&area).unwrap_or_else(|e| {
+        panic!("control must load: the document is valid apart from the typo under test: {e:#}")
+    });
+    std::fs::write(&area, &bad).expect("write area");
+
+    let err =
+        load_unified_area(&area).expect_err("`descripton:` must be rejected, not silently dropped");
+    let msg = format!("{err:#}");
+    assert!(
+        msg.contains("descripton"),
+        "error must name the misspelled key: {msg}"
+    );
+    assert!(
+        msg.contains("area.yaml"),
+        "error must name the document: {msg}"
+    );
+}
+
+/// A `rol:` for `role:` inside the composite `provides` mapping.
+#[test]
+fn rejects_misspelled_key_in_composite_provides() {
+    let good = format!(
+        "{PAGE_HEADER}fields:\n  - name: f\n    offset: 0\n    size_bytes: 1\n    type: u8\n    provides:\n      concept: reach.om3\n      role: value\n"
+    );
+    let bad = good.replace("role:", "rol:");
+    let dir = tempfile::tempdir().expect("tempdir");
+    let page = dir.path().join("page.yaml");
+    std::fs::write(&page, &good).expect("write control page");
+    load_page_schema(&page).unwrap_or_else(|e| {
+        panic!("control must load: the document is valid apart from the typo under test: {e:#}")
+    });
+    std::fs::write(&page, &bad).expect("write page");
+
+    let err = load_page_schema(&page).expect_err("`rol:` must be rejected, not silently dropped");
+    let msg = format!("{err:#}");
+    // `rol` is a prefix of `role`, so match serde's unknown-key wording: without
+    // the guard the same document fails only with "missing field `role`".
+    assert!(
+        msg.contains("unknown field `rol`"),
+        "error must name the misspelled key: {msg}"
+    );
+    assert!(
+        msg.contains("page.yaml"),
+        "error must name the document: {msg}"
+    );
+}
+
+/// An entry-level `unifed:` for `unified:` inside an enumeration document.
+#[test]
+fn rejects_misspelled_unified_entry_key() {
+    let good =
+        format!("{ENUM_HEADER}entries:\n  - value: 1\n    name: a\n    unified: sfp_sff8472\n");
+    let bad = good.replace("unified:", "unifed:");
+    let dir = tempfile::tempdir().expect("tempdir");
+    let enum_path = dir.path().join("enum.yaml");
+    std::fs::write(&enum_path, &good).expect("write control enum");
+    load_enum_schema(&enum_path).unwrap_or_else(|e| {
+        panic!("control must load: the document is valid apart from the typo under test: {e:#}")
+    });
+    std::fs::write(&enum_path, &bad).expect("write enum");
+
+    let err =
+        load_enum_schema(&enum_path).expect_err("`unifed:` must be rejected, not silently dropped");
+    let msg = format!("{err:#}");
+    assert!(
+        msg.contains("unifed"),
+        "error must name the misspelled key: {msg}"
+    );
+    assert!(
+        msg.contains("enum.yaml"),
+        "error must name the document: {msg}"
     );
 }

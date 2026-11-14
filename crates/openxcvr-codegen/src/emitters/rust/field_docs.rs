@@ -481,6 +481,7 @@ mod tests {
             changed_in: None,
             renamed_from: None,
             aliased_to: None,
+            provides: None,
         }
     }
 
@@ -1068,6 +1069,8 @@ mod tests {
             renamed_from: None,
             aliased_to: None,
             provenance: None,
+            unified: None,
+            factor: None,
         }
     }
 

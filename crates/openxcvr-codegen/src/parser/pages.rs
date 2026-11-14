@@ -322,6 +322,10 @@ struct MetadataTemplate {
     until: Option<String>,
     #[serde(default)]
     changed_in: Option<Vec<crate::ir::pages::ChangedInEntry>>,
+    // `provides` is deliberately not template vocabulary. The binding belongs
+    // on the field row, not on a template every inheriting row would share,
+    // so a template that writes it is an unknown key and is rejected.
+    //
     // Declared template vocabulary the `_index.yaml` template sets use but
     // template inheritance does not apply: `field_type`, `tags` and `scope`
     // mirror the `PageField` keys of the same names, and applying them to

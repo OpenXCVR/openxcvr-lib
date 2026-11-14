@@ -331,6 +331,41 @@ pub struct FieldFlags {
     pub is_dynamic: Option<bool>,
 }
 
+/// `provides:` on a family field row: one concept, or one operand of a
+/// composite concept. The mapping form rejects unknown keys.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Provides {
+    Concept(String),
+    Operand { concept: String, role: String },
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ProvidesOperand {
+    concept: String,
+    role: String,
+}
+
+impl<'de> Deserialize<'de> for Provides {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let value = serde_norway::Value::deserialize(deserializer)?;
+        match value {
+            serde_norway::Value::String(concept) => Ok(Provides::Concept(concept)),
+            other @ serde_norway::Value::Mapping(_) => {
+                let operand: ProvidesOperand =
+                    serde_norway::from_value(other).map_err(serde::de::Error::custom)?;
+                Ok(Provides::Operand {
+                    concept: operand.concept,
+                    role: operand.role,
+                })
+            }
+            other => Err(serde::de::Error::custom(format!(
+                "provides must be a concept name or {{concept, role}}, got {other:?}"
+            ))),
+        }
+    }
+}
+
 /// A single field in a page schema. Unknown keys are rejected — including
 /// typos of the flattened `FieldMetadata` keys: `deny_unknown_fields` and
 /// `#[serde(flatten)]` coexist in this serde version (proven by the
@@ -458,6 +493,11 @@ pub struct PageField {
     /// `diagnostics_selector`).
     #[serde(default)]
     pub content_switch: Option<ContentSwitchDesc>,
+    /// Concept binding on this field row (`provides:`). Not template metadata
+    /// and not a `changed_in` key: those records reject the key. Absent stays
+    /// `None`, and revision resolution keeps the row's own binding.
+    #[serde(default)]
+    pub provides: Option<Provides>,
 }
 
 /// One revision-qualified settling bound of a content switch.
@@ -494,7 +534,8 @@ pub struct ContentSwitchDesc {
 /// keys declared here, so accepting anything else would silently drop a
 /// schema author's override. The flattened `FieldMetadata` keys (value-surface
 /// policy and read-effect authority) and the `note` annotation remain
-/// accepted.
+/// accepted. `provides` is a field-row key, not a revision key, so it is
+/// rejected here.
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ChangedInEntry {

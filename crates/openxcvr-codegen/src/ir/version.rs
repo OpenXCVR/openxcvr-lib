@@ -326,6 +326,8 @@ impl FromStr for Rev {
 ///   rev` (if any — takes precedence over renamed_from).
 /// - Partial `changed_in` overrides accumulate in revision order. Omitted keys
 ///   inherit the last applicable value, including permission/effect authority.
+/// - `provides` stays the field row's own binding. A revision entry cannot
+///   carry `provides`, so resolution never replaces it.
 ///
 /// Caller must have already filtered the field through `applicable_revs`
 /// (i.e. the field is present in `rev`).
@@ -589,6 +591,7 @@ mod tests {
             changed_in: None,
             renamed_from: None,
             aliased_to: None,
+            provides: None,
         }
     }
 
