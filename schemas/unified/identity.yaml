@@ -1,0 +1,50 @@
+schema: openxcvr.unified_area.v1
+kind: unified_area
+area: identity
+concepts:
+  - name: form_factor
+    cardinality: module
+    kind: enumeration
+    enumeration: form_factor
+    description: The SFF-8024 identifier, as a value of the form_factor enumeration.
+  - name: vendor_name
+    cardinality: module
+    kind: text
+    description: The vendor name as the field's characters with trailing pad spaces removed.
+  - name: vendor_oui
+    cardinality: module
+    kind: text
+    description: The vendor OUI as the three bytes in uppercase hex separated by colons, for example 00:90:65.
+  - name: part_number
+    cardinality: module
+    kind: text
+    description: The part number as the field's characters with trailing pad spaces removed.
+  - name: hardware_revision
+    cardinality: module
+    kind: text
+    description: The hardware revision as the field's characters with trailing pad spaces removed.
+  - name: serial_number
+    cardinality: module
+    kind: text
+    description: The serial number as the field's characters with trailing pad spaces removed.
+  - name: date_code
+    cardinality: module
+    kind: record
+    description: The module date code as year, month, day and lot.
+    members:
+      - name: year
+        kind: count
+        description: The full year, 2000 plus the module's two-digit year.
+      - name: month
+        kind: count
+        description: The month of the date code.
+      - name: day
+        kind: count
+        description: The day of the date code.
+      - name: lot
+        kind: text
+        description: The vendor's lot code with pad spaces removed.
+  - name: clei
+    cardinality: module
+    kind: text
+    description: The CLEI code as the field's characters with trailing pad spaces removed.

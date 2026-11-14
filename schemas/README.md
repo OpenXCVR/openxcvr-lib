@@ -19,6 +19,7 @@ Authoritative YAML source for transceiver memory maps and shared registries.
 - `cmis-vcs-1.1/` — OIF-CMIS-VCS-01.1 (CMIS Versatile Control Set) VCS spaces, parameter registry and code tables, one directory for that revision. Its reference is CMIS Rev 5.3; the document also says backwards compatibility is within CMIS 5.x and copies some controls from CMIS 5.2. It imports the windowed `cmis/` schemas.
 - `sff-8636/` — SFF-8636 QSFP+/QSFP28 memory pages. Revisions 1.3, 1.4, 1.5, 2.0, 2.5, 2.8, 2.11, and 2.12 are revision windows in this one directory (`Rev::known_for` in `crates/openxcvr-core/src/rev.rs`; 2.5 is the baseline of 2.5–2.7 and 2.8 of 2.8–2.10). Cached documents are `docs/stds/sff-8636/SFF-8636-Rev2.11.pdf` and `SFF-8636-Rev2.12.pdf`. The index document revision is 2.12. Revisions 1.3, 1.4, 1.5, 2.0, 2.5, and 2.8 have no cached document; their windows are derived from the Rev 2.12 change history.
 - `sff-8472/` — SFF-8472 SFP/SFP+ memory pages and TOM messages. Runtime revisions 9.3, 9.5, 10.2, 10.4, 11.0, 11.3, 11.4, 12.3, 12.4, and 12.5 are revision windows in this one directory. There is no 12.0 compliance code. The index document revision is 12.5a (`docs/stds/sff-8472/SFF-8472-Rev12.5a.pdf`). The runtime revision is 12.5; `12.5a` is the cited document's label and is not a runtime revision. Cached documents are `SFF-8472-Rev12.3.pdf`, `SFF-8472-Rev12.4.pdf`, and `SFF-8472-Rev12.5a.pdf`. Revisions 9.3, 9.5, 10.2, 10.4, 11.0, 11.3, and 11.4 have no cached document; their windows are derived from the later documents' change history.
+- `unified/` — cross-family concepts. `vocabulary.yaml` declares areas, units, unified enumerations and the closed set of combining operations. One file per area declares that area's concepts. A family field binds to a concept with `provides`; the concept names no page or byte.
 
 ## Coverage
 
@@ -74,9 +75,9 @@ Generated snippets are drafts only. A completed schema has no `REVIEW`, `TODO`,
 or `TBD` markers and passes both `tools/validate-schemas.py` and the Rust vocabulary
 guard. `tools/validate-schemas.py` checks structure and repository hygiene (draft
 markers `REVIEW`/`TODO`/`TBD`, `cdb_commands`/`state_machines`/`tom_messages` index target
-paths, checksum self-exclusion, import cycle diagnosis) and does not check key
-vocabulary; key vocabulary of every schema document, fragment, index and
-template is enforced by the Rust guard, run with
+paths, checksum self-exclusion, import cycle diagnosis, unified concept structure)
+and does not check key vocabulary; key vocabulary of every schema document, fragment,
+index and template is enforced by the Rust guard, run with
 `cargo test -p openxcvr-codegen --test strict_schema_vocabulary` (CI runs it via
 `cargo test --workspace`). A schema edit is complete only when both pass.
 
@@ -93,3 +94,51 @@ in the public catalog, documentation, and complete bit-classification inputs;
 its type, category, tags, revision window and read-effect authority are unchanged.
 Use it for explicitly metadata-only rows, not to infer safety from `access: ro`
 or to suppress historical APIs by category.
+
+## Unified concepts
+
+`schemas/unified/vocabulary.yaml` (`schema: openxcvr.unified_vocabulary.v1`,
+`kind: unified_vocabulary`, `id: unified`, plus `title`) declares the vocabulary.
+An area with no concept file declares no concepts yet. Each area has at most one file.
+
+- `units` — `{name, dimension, description}`. `name` is the unit symbol (`C`, `V`,
+  `mA`, `dBm`, `mW`, `W`, `nm`, `m`). `dimension` is snake_case (`temperature`,
+  `voltage`, `current`, `optical_power`, `electrical_power`, `length`).
+- `operations` — `{name, roles, description}`. `roles` is the closed operand list for
+  that operation, in order. The first operation is `scale`, roles `value` then `scale`:
+  the value operand times the factor that the scale operand's enumeration entry declares.
+- `enumerations` — `{name, description, values}`. Each value is `{name, description}`.
+  Names are snake_case. `none` is reserved and is not a value name.
+- `areas` — `{name, call, description}`. `call` is the handle method. `monitoring`
+  calls `vdm`.
+
+An area file (`schema: openxcvr.unified_area.v1`, `kind: unified_area`, `area`)
+lists `concepts`. `area` names a declared area. Each concept has:
+
+- `name` — snake_case, unique across every concept file. A record member's full name
+  is `<record>.<member>` (`date_code.year`, `reach.om3`). A binding uses that full name.
+- `cardinality` — `module` or `lane`. A record member does not repeat it; it inherits
+  the record's cardinality.
+- `kind` — `text`, `quantity`, `flag`, `enumeration`, `count` or `record`.
+- `unit` — required on `quantity` and only on `quantity`. A declared unit.
+- `enumeration` — required on kind `enumeration` and only on it. A declared unified
+  enumeration.
+- `members` — required on `record` and only on `record`. Members use the same keys
+  except `cardinality`, and a member is never itself a record.
+- `list` — optional boolean. `true` when the value is a list of the kind.
+- `composite` — optional, and only on `quantity` or `count`: `{operation, roles}`.
+  `operation` is a declared operation. `roles` equals that operation's roles, in the
+  same order.
+- `description` — one sentence. For `text` it states the format.
+
+A family field row will carry the binding. The row's own type, scaling, instances
+and revision window apply to it. No family schema writes these keys yet:
+
+- one concept: `provides: <concept full name>`
+- one composite operand: `provides: { concept: <name>, role: <role> }`
+- a family enumeration entry that provides a unified value: `unified: <value>`,
+  or `unified: none` when the entry has no unified counterpart
+- an enumeration entry of a scale operand: `factor: <number>`
+
+`tools/validate-schemas.py` checks this structure. It does not check key vocabulary;
+that stays the Rust guard.

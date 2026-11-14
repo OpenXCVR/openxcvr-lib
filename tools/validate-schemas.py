@@ -4,8 +4,9 @@
 Checks structure and repository hygiene without requiring a Rust toolchain: its
 unique checks reject draft markers (REVIEW, TODO, TBD), verify index target
 paths (cdb_commands, state_machines, tom_messages), verify checksum
-self-exclusion, diagnose import cycle chains, and report optional --gaps and
---units advisories. It does not check key vocabulary.
+self-exclusion, diagnose import cycle chains, check unified concept structure
+under schemas/unified/, and report optional --gaps and --units advisories. It
+does not check key vocabulary.
 
 Key vocabulary of every schema document, fragment, index and template is
 enforced by the Rust guard, run with `cargo test -p openxcvr-codegen --test
@@ -1201,6 +1202,439 @@ def run_volatility_pass(schemas_root: Path, families: list[str], failures: list[
             )
 
 
+# Unified concept vocabulary (schemas/unified/). Structure only: unknown keys
+# stay the Rust vocabulary guard's job.
+UNIFIED_VOCAB_SCHEMA = "openxcvr.unified_vocabulary.v1"
+UNIFIED_AREA_SCHEMA = "openxcvr.unified_area.v1"
+UNIFIED_CONCEPT_KINDS = frozenset(
+    {"text", "quantity", "flag", "enumeration", "count", "record"}
+)
+UNIFIED_CARDINALITIES = frozenset({"module", "lane"})
+UNIFIED_SNAKE_RE = re.compile(r"^[a-z][a-z0-9]*(_[a-z0-9]+)*$")
+UNIFIED_UNIT_RE = re.compile(r"^[A-Za-z][A-Za-z0-9]*$")
+
+
+def _unified_snake(value: object) -> bool:
+    return isinstance(value, str) and UNIFIED_SNAKE_RE.fullmatch(value) is not None
+
+
+def _unified_text(value: object) -> bool:
+    return isinstance(value, str) and bool(value.strip())
+
+
+def _unified_list(path: Path, doc: dict, key: str, failures: list[str]) -> list:
+    value = doc.get(key, None)
+    if not isinstance(value, list):
+        failures.append(f"{path}: {key} must be a list")
+        return []
+    return value
+
+
+def _unified_take(
+    path: Path,
+    raw: object,
+    *,
+    label: str,
+    seen: dict,
+    failures: list[str],
+    snake: bool,
+) -> str | None:
+    """Record one name. Returns it when it is new and well formed."""
+    if snake:
+        if not _unified_snake(raw):
+            failures.append(f"{path}: {label} {raw!r} is not snake_case")
+            return None
+    elif not (isinstance(raw, str) and UNIFIED_UNIT_RE.fullmatch(raw)):
+        failures.append(f"{path}: {label} {raw!r} is not a unit name")
+        return None
+    if raw in seen:
+        failures.append(
+            f"{path}: duplicate {label} {raw!r} (also in {seen[raw]})"
+        )
+        return None
+    seen[raw] = path
+    return raw
+
+
+def _require_description(path: Path, owner: object, label: str, failures: list[str]) -> None:
+    description = owner.get("description") if isinstance(owner, dict) else None
+    if not _unified_text(description):
+        failures.append(f"{path}: {label}: description is required")
+
+
+def _check_composite(
+    path: Path,
+    full: str,
+    composite: object,
+    operations: dict[str, list[str]],
+    failures: list[str],
+) -> None:
+    if not isinstance(composite, dict):
+        failures.append(f"{path}: concept {full!r}: composite must be a mapping")
+        return
+    operation = composite.get("operation")
+    if not isinstance(operation, str) or operation not in operations:
+        failures.append(f"{path}: concept {full!r}: undeclared operation {operation!r}")
+        return
+    expected = operations[operation]
+    roles = composite.get("roles")
+    if roles != expected:
+        failures.append(
+            f"{path}: concept {full!r}: composite roles {roles!r} "
+            f"do not equal operation {operation} roles {expected!r}"
+        )
+
+
+def _check_concept(
+    path: Path,
+    concept: object,
+    *,
+    prefix: str,
+    in_member: bool,
+    units: dict[str, Path],
+    operations: dict[str, list[str]],
+    enumerations: dict[str, Path],
+    concepts: dict[str, Path],
+    failures: list[str],
+) -> None:
+    if not isinstance(concept, dict):
+        failures.append(f"{path}: concept must be a mapping")
+        return
+    raw_name = concept.get("name")
+    name_ok = _unified_snake(raw_name)
+    if not name_ok:
+        failures.append(f"{path}: concept name {raw_name!r} is not snake_case")
+        full = "<invalid>"
+    else:
+        full = f"{prefix}.{raw_name}" if prefix else str(raw_name)
+        if full in concepts:
+            failures.append(
+                f"{path}: duplicate concept name {full!r} (also in {concepts[full]})"
+            )
+        else:
+            concepts[full] = path
+
+    if in_member:
+        if "cardinality" in concept:
+            failures.append(
+                f"{path}: concept {full!r}: cardinality is inherited from the record"
+            )
+    elif (
+        not isinstance(concept.get("cardinality"), str)
+        or concept.get("cardinality") not in UNIFIED_CARDINALITIES
+    ):
+        failures.append(
+            f"{path}: concept {full!r}: cardinality must be 'module' or 'lane'"
+        )
+
+    _require_description(path, concept, f"concept {full!r}", failures)
+
+    if "list" in concept and not isinstance(concept.get("list"), bool):
+        failures.append(f"{path}: concept {full!r}: list must be a boolean")
+
+    kind = concept.get("kind")
+    if not isinstance(kind, str) or kind not in UNIFIED_CONCEPT_KINDS:
+        failures.append(
+            f"{path}: concept {full!r}: kind {kind!r} is not a unified value kind"
+        )
+        return
+
+    if kind == "quantity":
+        if "unit" not in concept:
+            failures.append(f"{path}: concept {full!r}: kind quantity requires unit")
+        elif not isinstance(concept.get("unit"), str) or concept.get("unit") not in units:
+            failures.append(
+                f"{path}: concept {full!r}: undeclared unit {concept.get('unit')!r}"
+            )
+    elif "unit" in concept:
+        failures.append(f"{path}: concept {full!r}: unit is only valid on kind quantity")
+
+    if kind == "enumeration":
+        if "enumeration" not in concept:
+            failures.append(
+                f"{path}: concept {full!r}: kind enumeration requires enumeration"
+            )
+        elif (
+            not isinstance(concept.get("enumeration"), str)
+            or concept.get("enumeration") not in enumerations
+        ):
+            failures.append(
+                f"{path}: concept {full!r}: undeclared enumeration "
+                f"{concept.get('enumeration')!r}"
+            )
+    elif "enumeration" in concept:
+        failures.append(
+            f"{path}: concept {full!r}: enumeration is only valid on kind enumeration"
+        )
+
+    if kind == "record":
+        if in_member:
+            failures.append(f"{path}: concept {full!r}: nested record")
+        else:
+            members = concept.get("members")
+            if not isinstance(members, list) or not members:
+                failures.append(f"{path}: concept {full!r}: kind record requires members")
+            else:
+                for member in members:
+                    _check_concept(
+                        path,
+                        member,
+                        prefix=full,
+                        in_member=True,
+                        units=units,
+                        operations=operations,
+                        enumerations=enumerations,
+                        concepts=concepts,
+                        failures=failures,
+                    )
+    elif "members" in concept:
+        failures.append(
+            f"{path}: concept {full!r}: members are only valid on kind record"
+        )
+
+    if "composite" in concept:
+        if kind not in ("quantity", "count"):
+            failures.append(
+                f"{path}: concept {full!r}: composite is only valid on "
+                "kind quantity or count"
+            )
+        else:
+            _check_composite(path, full, concept.get("composite"), operations, failures)
+
+
+def _check_vocabulary(
+    path: Path,
+    doc: dict,
+    units: dict[str, Path],
+    operations: dict[str, list[str]],
+    enumerations: dict[str, Path],
+    areas: dict[str, Path],
+    failures: list[str],
+) -> None:
+    if doc.get("schema") != UNIFIED_VOCAB_SCHEMA or doc.get("kind") != "unified_vocabulary":
+        failures.append(
+            f"{path}: header schema/kind mismatch for a unified vocabulary "
+            f"(schema {doc.get('schema')!r}, kind {doc.get('kind')!r})"
+        )
+    if doc.get("id") != "unified":
+        failures.append(f"{path}: id must be 'unified'")
+    if not _unified_text(doc.get("title")) or "\n" in str(doc.get("title")):
+        failures.append(f"{path}: title is required")
+
+    for entry in _unified_list(path, doc, "units", failures):
+        if not isinstance(entry, dict):
+            failures.append(f"{path}: unit must be a mapping")
+            continue
+        _unified_take(
+            path, entry.get("name"), label="unit name", seen=units,
+            failures=failures, snake=False,
+        )
+        label = f"unit {entry.get('name')!r}"
+        if not _unified_snake(entry.get("dimension")):
+            failures.append(
+                f"{path}: {label}: dimension {entry.get('dimension')!r} is not snake_case"
+            )
+        _require_description(path, entry, label, failures)
+
+    # Names and role lists stay apart: a duplicate must not erase the first
+    # operation's roles, and a broken role list is not a contract a composite
+    # can match.
+    operation_names: dict[str, Path] = {}
+    for entry in _unified_list(path, doc, "operations", failures):
+        if not isinstance(entry, dict):
+            failures.append(f"{path}: operation must be a mapping")
+            continue
+        name = _unified_take(
+            path, entry.get("name"), label="operation name", seen=operation_names,
+            failures=failures, snake=True,
+        )
+        label = f"operation {entry.get('name')!r}"
+        _require_description(path, entry, label, failures)
+        roles = entry.get("roles")
+        role_names: list[str] = []
+        roles_ok = isinstance(roles, list) and bool(roles)
+        if not roles_ok:
+            failures.append(f"{path}: {label}: roles must be a non-empty list")
+        else:
+            seen_roles: set[str] = set()
+            for role in roles:
+                if not _unified_snake(role):
+                    failures.append(f"{path}: {label}: role {role!r} is not snake_case")
+                    roles_ok = False
+                    continue
+                if role in seen_roles:
+                    failures.append(f"{path}: {label}: duplicate role {role!r}")
+                    roles_ok = False
+                    continue
+                seen_roles.add(role)
+                role_names.append(role)
+        if name is not None and roles_ok:
+            operations[name] = role_names
+
+    calls: dict[str, Path] = {}
+    for entry in _unified_list(path, doc, "enumerations", failures):
+        if not isinstance(entry, dict):
+            failures.append(f"{path}: enumeration must be a mapping")
+            continue
+        _unified_take(
+            path, entry.get("name"), label="enumeration name", seen=enumerations,
+            failures=failures, snake=True,
+        )
+        label = f"enumeration {entry.get('name')!r}"
+        _require_description(path, entry, label, failures)
+        values = entry.get("values")
+        if not isinstance(values, list) or not values:
+            failures.append(f"{path}: {label}: values must be a non-empty list")
+            continue
+        seen_values: set[str] = set()
+        for value in values:
+            if not isinstance(value, dict):
+                failures.append(f"{path}: {label}: value must be a mapping")
+                continue
+            value_name = value.get("name")
+            if value_name == "none":
+                failures.append(f"{path}: {label}: value 'none' is reserved")
+            elif not _unified_snake(value_name):
+                failures.append(
+                    f"{path}: {label}: value {value_name!r} is not snake_case"
+                )
+            elif value_name in seen_values:
+                failures.append(f"{path}: {label}: duplicate value {value_name!r}")
+            else:
+                seen_values.add(str(value_name))
+            _require_description(path, value, f"{label} value {value_name!r}", failures)
+
+    for entry in _unified_list(path, doc, "areas", failures):
+        if not isinstance(entry, dict):
+            failures.append(f"{path}: area must be a mapping")
+            continue
+        _unified_take(
+            path, entry.get("name"), label="area name", seen=areas,
+            failures=failures, snake=True,
+        )
+        label = f"area {entry.get('name')!r}"
+        _require_description(path, entry, label, failures)
+        call = entry.get("call")
+        if not _unified_snake(call):
+            failures.append(f"{path}: {label}: call {call!r} is not snake_case")
+        elif call in calls:
+            failures.append(
+                f"{path}: duplicate area call {call!r} (also in {calls[call]})"
+            )
+        else:
+            calls[str(call)] = path
+
+
+def _check_area_file(
+    path: Path,
+    doc: dict,
+    units: dict[str, Path],
+    operations: dict[str, list[str]],
+    enumerations: dict[str, Path],
+    areas: dict[str, Path],
+    seen_areas: dict[str, Path],
+    concepts: dict[str, Path],
+    failures: list[str],
+) -> None:
+    if doc.get("schema") != UNIFIED_AREA_SCHEMA or doc.get("kind") != "unified_area":
+        failures.append(
+            f"{path}: header schema/kind mismatch for a unified area "
+            f"(schema {doc.get('schema')!r}, kind {doc.get('kind')!r})"
+        )
+    area_name = doc.get("area")
+    if not _unified_snake(area_name):
+        failures.append(f"{path}: area {area_name!r} is not snake_case")
+    elif area_name not in areas:
+        failures.append(f"{path}: area {area_name!r} is not a declared area")
+    elif area_name in seen_areas:
+        failures.append(
+            f"{path}: area {area_name!r} is already declared in {seen_areas[area_name]}"
+        )
+    else:
+        seen_areas[str(area_name)] = path
+
+    for concept in _unified_list(path, doc, "concepts", failures):
+        _check_concept(
+            path,
+            concept,
+            prefix="",
+            in_member=False,
+            units=units,
+            operations=operations,
+            enumerations=enumerations,
+            concepts=concepts,
+            failures=failures,
+        )
+
+
+def validate_unified(docs: list[tuple[Path, object]], failures: list[str]) -> None:
+    """Structure-check unified vocabulary and area documents.
+
+    `docs` is every unified YAML file, already parsed. Unknown keys are not
+    rejected here. An area with no file declares no concepts; a file's `area`
+    must name a declared area, and each area has at most one file.
+    """
+    vocabs: list[tuple[Path, dict]] = []
+    area_docs: list[tuple[Path, dict]] = []
+    for path, doc in docs:
+        if not isinstance(doc, dict):
+            failures.append(f"{path}: unified document must be a mapping")
+            continue
+        schema = doc.get("schema")
+        kind = doc.get("kind")
+        if schema == UNIFIED_VOCAB_SCHEMA or kind == "unified_vocabulary":
+            vocabs.append((path, doc))
+        elif schema == UNIFIED_AREA_SCHEMA or kind == "unified_area":
+            area_docs.append((path, doc))
+        else:
+            failures.append(
+                f"{path}: no unified header (schema {schema!r}, kind {kind!r})"
+            )
+
+    units: dict[str, Path] = {}
+    operations: dict[str, list[str]] = {}
+    enumerations: dict[str, Path] = {}
+    areas: dict[str, Path] = {}
+    if len(vocabs) == 1:
+        _check_vocabulary(
+            vocabs[0][0], vocabs[0][1], units, operations, enumerations, areas, failures
+        )
+    elif len(vocabs) == 0:
+        failures.append("unified: missing vocabulary document")
+    else:
+        names = ", ".join(str(path) for path, _doc in vocabs)
+        failures.append(f"unified: more than one vocabulary document: {names}")
+        for path, doc in vocabs:
+            _check_vocabulary(path, doc, {}, {}, {}, {}, failures)
+
+    seen_areas: dict[str, Path] = {}
+    concepts: dict[str, Path] = {}
+    for path, doc in area_docs:
+        _check_area_file(
+            path, doc, units, operations, enumerations, areas,
+            seen_areas, concepts, failures,
+        )
+
+
+def validate_unified_files(root: Path, files: list[Path], failures: list[str]) -> None:
+    """Parse `schemas/unified/` and run `validate_unified` (fail closed)."""
+    del root  # the file list is already rooted; retained for call-site clarity
+    unified = [path for path in files if "unified" in path.parts]
+    if not unified:
+        return
+    if _yaml is None:
+        failures.append("unified: PyYAML required to validate unified concepts")
+        return
+    loaded: list[tuple[Path, object]] = []
+    for path in unified:
+        try:
+            loaded.append((path, _yaml.safe_load(path.read_text(encoding="utf-8"))))
+        except Exception as error:
+            failures.append(f"{path}: cannot parse unified schema: {error}")
+    if loaded:
+        validate_unified(loaded, failures)
+
+
 def usage() -> str:
     """Operator contract for every flag (printed by --help)."""
     return (
@@ -1271,6 +1705,8 @@ def main() -> int:
         validate_enum(path, lines, file_lines, enum_ids, failures)
         validate_page_v2(path, lines, failures)
         validate_read_effect_text(path, "\n".join(lines), failures)
+
+    validate_unified_files(root, files, failures)
 
     # Wave 2a structural checks (PyYAML-backed; skipped if PyYAML is absent).
     if _yaml is not None:

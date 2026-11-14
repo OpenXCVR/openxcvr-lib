@@ -11,6 +11,7 @@ containment-aware overlap detector, the conditional/computed skip rules, and the
 from __future__ import annotations
 
 import contextlib
+import copy
 import importlib.util
 import io
 import json
@@ -1319,6 +1320,629 @@ def check_gaps_reports_intrabyte_hole():
     assert any(
         "intra-byte hole" in w and "byte 5" in w and "4, 5, 6, 7" in w for w in warns
     ), warns
+
+
+# ---------------------------------------------------------------------------
+# Unified concept vocabulary (schemas/unified/). Each rule has a failing case
+# and a passing control. Unknown keys are not structure failures.
+# ---------------------------------------------------------------------------
+
+_UV_ROOT = Path(__file__).resolve().parents[1]
+
+# Identifier codes dispatch_identifier (crates/openxcvr/src/unified.rs) maps to
+# a family. 0x18 and 0x19 map to CMIS or SFF-8636 depending on the revision
+# byte; both arms still return a family.
+_DISPATCH_IDENTIFIER_CODES = {
+    "0x02", "0x03", "0x0c", "0x0d", "0x11", "0x17", "0x18", "0x19",
+    "0x1b", "0x1e", "0x1f", "0x20", "0x21", "0x22", "0x23", "0x24", "0x25",
+}
+
+_UV_CLI_VOCAB = """\
+schema: openxcvr.unified_vocabulary.v1
+kind: unified_vocabulary
+id: unified
+title: Unified transceiver concepts
+units:
+  - name: C
+    dimension: temperature
+    description: Degrees Celsius.
+operations:
+  - name: scale
+    roles: [value, scale]
+    description: The value operand times the factor.
+enumerations:
+  - name: form_factor
+    description: Module form factor.
+    values:
+      - name: sfp_sff8472
+        description: SFF-8024 identifier 0x03.
+areas:
+  - name: identity
+    call: identity
+    description: Module identity.
+"""
+
+_UV_CLI_AREA = """\
+schema: openxcvr.unified_area.v1
+kind: unified_area
+area: identity
+concepts:
+  - name: vendor_name
+    cardinality: module
+    kind: text
+    description: The vendor name as the field's characters with trailing pad spaces removed.
+"""
+
+
+def _uv_vocab():
+    return {
+        "schema": "openxcvr.unified_vocabulary.v1",
+        "kind": "unified_vocabulary",
+        "id": "unified",
+        "title": "Unified transceiver concepts",
+        "units": [
+            {"name": "C", "dimension": "temperature", "description": "Degrees Celsius."},
+            {"name": "m", "dimension": "length", "description": "Metres."},
+        ],
+        "operations": [
+            {"name": "scale", "roles": ["value", "scale"],
+             "description": "The value operand times the factor."},
+        ],
+        "enumerations": [{
+            "name": "form_factor",
+            "description": "Module form factor.",
+            "values": [{"name": "sfp_sff8472", "description": "SFF-8024 identifier 0x03."}],
+        }],
+        "areas": [
+            {"name": "identity", "call": "identity", "description": "Module identity."},
+            {"name": "media", "call": "media", "description": "Media description."},
+        ],
+    }
+
+
+def _uv_text(name="vendor_name"):
+    return {
+        "name": name,
+        "cardinality": "module",
+        "kind": "text",
+        "description": "The field's characters with trailing pad spaces removed.",
+    }
+
+
+def _uv_area(concepts, area="identity"):
+    return {
+        "schema": "openxcvr.unified_area.v1",
+        "kind": "unified_area",
+        "area": area,
+        "concepts": concepts,
+    }
+
+
+def _uv_docs(vocab=None, areas=None):
+    if areas is None:
+        areas = [("identity", [_uv_text()])]
+    docs = [(Path("schemas/unified/vocabulary.yaml"), _uv_vocab() if vocab is None else vocab)]
+    for index, (area, concepts) in enumerate(areas):
+        docs.append((Path(f"schemas/unified/{area}-{index}.yaml"), _uv_area(concepts, area)))
+    return docs
+
+
+def _uv_fail(vocab=None, areas=None, extra=None):
+    docs = _uv_docs(vocab, areas)
+    if extra:
+        docs.extend(extra)
+    failures: list[str] = []
+    vs.validate_unified(docs, failures)
+    return failures
+
+
+def _uv_kinds():
+    """One concept of each kind, including a composite and a list."""
+    return [
+        _uv_text("vendor_name"),
+        {"name": "temperature_c", "cardinality": "module", "kind": "quantity",
+         "unit": "C", "description": "Module temperature."},
+        {"name": "low_power", "cardinality": "module", "kind": "flag",
+         "description": "The module is in low power."},
+        {"name": "form_factor", "cardinality": "module", "kind": "enumeration",
+         "enumeration": "form_factor", "description": "The form factor."},
+        {"name": "host_lane_count", "cardinality": "module", "kind": "count",
+         "description": "How many host lanes the module uses."},
+        {"name": "date_code", "cardinality": "module", "kind": "record",
+         "description": "The module date code.",
+         "members": [
+             {"name": "year", "kind": "count",
+              "description": "The full year, 2000 plus the two-digit year."},
+             {"name": "lot", "kind": "text",
+              "description": "The lot code with pad spaces removed."},
+         ]},
+        {"name": "reach_om3", "cardinality": "lane", "kind": "count",
+         "description": "OM3 reach in metres.",
+         "composite": {"operation": "scale", "roles": ["value", "scale"]}},
+        {"name": "wavelength_nm", "cardinality": "module", "kind": "quantity",
+         "unit": "m", "list": True, "description": "Wavelength."},
+    ]
+
+
+def _uv_only_area():
+    failures: list[str] = []
+    vs.validate_unified(
+        [(Path("schemas/unified/identity.yaml"), _uv_area([_uv_text()]))], failures
+    )
+    return failures
+
+
+def _uv_two_vocabs():
+    failures: list[str] = []
+    vs.validate_unified([
+        (Path("schemas/unified/vocabulary.yaml"), _uv_vocab()),
+        (Path("schemas/unified/also.yaml"), _uv_vocab()),
+    ], failures)
+    return failures
+
+
+def _uv_composite(roles):
+    return {
+        "name": "reach_om3", "cardinality": "module", "kind": "count",
+        "description": "OM3 reach in metres.",
+        "composite": {"operation": "scale", "roles": roles},
+    }
+
+
+def check_unified_header_rejected():
+    bad_schema = _uv_vocab()
+    bad_schema["schema"] = "openxcvr.unified_vocabulary.v2"
+    bad_kind = _uv_vocab()
+    bad_kind["kind"] = "vocabulary"
+    bad_id = _uv_vocab()
+    bad_id["id"] = "other"
+    bad_title = _uv_vocab()
+    bad_title["title"] = ""
+    missing_units = _uv_vocab()
+    del missing_units["units"]
+    bad_area = _uv_area([_uv_text()])
+    bad_area["schema"] = "openxcvr.unified_area.v2"
+    cases = [
+        (_uv_fail(bad_schema), "header schema/kind mismatch"),
+        (_uv_fail(bad_kind), "header schema/kind mismatch"),
+        (_uv_fail(bad_id), "id must be 'unified'"),
+        (_uv_fail(bad_title), "title is required"),
+        (_uv_fail(missing_units), "units must be a list"),
+        (_uv_fail(extra=[
+            (Path("schemas/unified/stray.yaml"), {"schema": "openxcvr.page.v1", "kind": "page"}),
+        ]), "no unified header"),
+        (_uv_fail(extra=[(Path("schemas/unified/broken.yaml"), ["nope"])]),
+         "must be a mapping"),
+        (_uv_fail(areas=[], extra=[(Path("schemas/unified/identity.yaml"), bad_area)]),
+         "header schema/kind mismatch"),
+        (_uv_only_area(), "missing vocabulary"),
+        (_uv_two_vocabs(), "more than one vocabulary"),
+    ]
+    for failures, needle in cases:
+        assert any(needle in f for f in failures), (needle, failures)
+
+
+def check_unified_header_passes():
+    failures = _uv_fail()
+    assert not failures, failures
+    # media is declared and has no file: that area declares no concepts yet.
+    failures = _uv_fail(areas=[("identity", _uv_kinds())])
+    assert not failures, failures
+
+
+def check_unified_duplicate_names_rejected():
+    unit = copy.deepcopy(_uv_vocab())
+    unit["units"].append(dict(unit["units"][0]))
+    operation = copy.deepcopy(_uv_vocab())
+    operation["operations"].append(dict(operation["operations"][0]))
+    enumeration = copy.deepcopy(_uv_vocab())
+    enumeration["enumerations"].append(copy.deepcopy(enumeration["enumerations"][0]))
+    area = copy.deepcopy(_uv_vocab())
+    area["areas"].append(dict(area["areas"][0]))
+    call = copy.deepcopy(_uv_vocab())
+    call["areas"][1]["call"] = "identity"
+    value = copy.deepcopy(_uv_vocab())
+    value["enumerations"][0]["values"].append(dict(value["enumerations"][0]["values"][0]))
+    role = copy.deepcopy(_uv_vocab())
+    role["operations"][0]["roles"] = ["value", "value"]
+    operation_failures = _uv_fail(operation, [("identity", [_uv_composite(["value", "scale"])])])
+    cases = [
+        (_uv_fail(unit), "duplicate unit name"),
+        (operation_failures, "duplicate operation name"),
+        (_uv_fail(enumeration), "duplicate enumeration name"),
+        (_uv_fail(area), "duplicate area name"),
+        (_uv_fail(call), "duplicate area call"),
+        (_uv_fail(value), "duplicate value"),
+        (_uv_fail(role), "duplicate role"),
+        (_uv_fail(areas=[("identity", [_uv_text(), _uv_text()])]), "duplicate concept name"),
+        (_uv_fail(areas=[
+            ("identity", [_uv_text("vendor_name")]),
+            ("media", [_uv_text("vendor_name")]),
+        ]), "duplicate concept name"),
+        (_uv_fail(areas=[("identity", [{
+            "name": "date_code", "cardinality": "module", "kind": "record",
+            "description": "The module date code.",
+            "members": [
+                {"name": "year", "kind": "count", "description": "The year."},
+                {"name": "year", "kind": "count", "description": "The year again."},
+            ],
+        }])]), "duplicate concept name 'date_code.year'"),
+    ]
+    for failures, needle in cases:
+        assert any(needle in f for f in failures), (needle, failures)
+    assert not any("undeclared operation" in f for f in operation_failures), operation_failures
+
+
+def check_unified_distinct_names_pass():
+    concepts = [
+        {"name": "date_code", "cardinality": "module", "kind": "record",
+         "description": "The module date code.",
+         "members": [{"name": "lot", "kind": "text", "description": "The lot code."}]},
+        {"name": "other_code", "cardinality": "module", "kind": "record",
+         "description": "Another code.",
+         "members": [{"name": "lot", "kind": "text", "description": "The other lot code."}]},
+    ]
+    failures = _uv_fail(areas=[("identity", concepts)])
+    assert not failures, failures
+
+
+def check_unified_kind_keys_rejected():
+    cases = [
+        ({**_uv_text(), "unit": "C"}, "unit is only valid"),
+        ({"name": "temperature_c", "cardinality": "module", "kind": "quantity",
+          "description": "Module temperature."}, "requires unit"),
+        ({**_uv_text(), "enumeration": "form_factor"}, "enumeration is only valid"),
+        ({"name": "form_factor", "cardinality": "module", "kind": "enumeration",
+          "description": "The form factor."}, "requires enumeration"),
+        ({**_uv_text(), "members": [
+            {"name": "year", "kind": "count", "description": "The year."},
+        ]}, "members are only valid"),
+        ({"name": "date_code", "cardinality": "module", "kind": "record",
+          "description": "The date code."}, "requires members"),
+        ({**_uv_text(), "composite": {"operation": "scale", "roles": ["value", "scale"]}},
+         "composite is only valid"),
+        ({"name": "low_power", "cardinality": "module", "kind": "flag",
+          "description": "Low power.",
+          "composite": {"operation": "scale", "roles": ["value", "scale"]}},
+         "composite is only valid"),
+        ({"name": "weird", "cardinality": "module", "kind": "nope",
+          "description": "Not a kind."}, "not a unified value kind"),
+        ({"name": "listed", "cardinality": "module", "kind": "text", "list": "yes",
+          "description": "Not a boolean."}, "list must be a boolean"),
+    ]
+    for concept, needle in cases:
+        failures = _uv_fail(areas=[("identity", [concept])])
+        assert any(needle in f for f in failures), (needle, failures)
+
+
+def check_unified_kind_keys_pass():
+    failures = _uv_fail(areas=[("identity", _uv_kinds())])
+    assert not failures, failures
+
+
+def check_unified_undeclared_reference_rejected():
+    cases = [
+        ({"name": "temperature_c", "cardinality": "module", "kind": "quantity",
+          "unit": "furlong", "description": "Module temperature."}, "undeclared unit"),
+        ({"name": "form_factor", "cardinality": "module", "kind": "enumeration",
+          "enumeration": "nope", "description": "The form factor."}, "undeclared enumeration"),
+        ({"name": "reach_om3", "cardinality": "module", "kind": "count",
+          "description": "OM3 reach.",
+          "composite": {"operation": "multiply", "roles": ["value", "scale"]}},
+         "undeclared operation"),
+    ]
+    for concept, needle in cases:
+        failures = _uv_fail(areas=[("identity", [concept])])
+        assert any(needle in f for f in failures), (needle, failures)
+
+
+def check_unified_declared_reference_passes():
+    failures = _uv_fail(areas=[("identity", [
+        {"name": "temperature_c", "cardinality": "module", "kind": "quantity",
+         "unit": "C", "description": "Module temperature."},
+        {"name": "form_factor", "cardinality": "module", "kind": "enumeration",
+         "enumeration": "form_factor", "description": "The form factor."},
+        {"name": "reach_om3", "cardinality": "module", "kind": "quantity",
+         "unit": "m", "description": "OM3 reach in metres.",
+         "composite": {"operation": "scale", "roles": ["value", "scale"]}},
+    ])])
+    assert not failures, failures
+
+
+def check_unified_composite_roles_rejected():
+    for roles in (["scale", "value"], ["value"], ["value", "scale", "bias"], "value"):
+        failures = _uv_fail(areas=[("identity", [_uv_composite(roles)])])
+        assert any("composite roles" in f for f in failures), (roles, failures)
+    not_a_mapping = {
+        "name": "reach_om3", "cardinality": "module", "kind": "count",
+        "description": "OM3 reach.", "composite": "scale",
+    }
+    failures = _uv_fail(areas=[("identity", [not_a_mapping])])
+    assert any("composite must be a mapping" in f for f in failures), failures
+
+
+def check_unified_composite_roles_pass():
+    failures = _uv_fail(areas=[("identity", [_uv_composite(["value", "scale"])])])
+    assert not failures, failures
+
+
+def check_unified_reserved_none_rejected():
+    vocab = copy.deepcopy(_uv_vocab())
+    vocab["enumerations"][0]["values"][0]["name"] = "none"
+    failures = _uv_fail(vocab)
+    assert any("value 'none' is reserved" in f for f in failures), failures
+
+
+def check_unified_other_value_name_passes():
+    vocab = copy.deepcopy(_uv_vocab())
+    vocab["enumerations"][0]["values"][0]["name"] = "unknown_or_unspecified"
+    vocab["enumerations"][0]["values"][0]["description"] = "SFF-8024 identifier 0x00."
+    failures = _uv_fail(vocab)
+    assert not failures, failures
+
+
+def check_unified_unknown_area_rejected():
+    failures = _uv_fail(areas=[("readings", [_uv_text("temperature_c")])])
+    assert any("is not a declared area" in f for f in failures), failures
+
+
+def check_unified_declared_area_passes():
+    failures = _uv_fail(areas=[
+        ("identity", [_uv_text("vendor_name")]),
+        ("media", [_uv_text("connector")]),
+    ])
+    assert not failures, failures
+
+
+def check_unified_duplicate_area_file_rejected():
+    failures = _uv_fail(areas=[
+        ("identity", [_uv_text("vendor_name")]),
+        ("identity", [_uv_text("part_number")]),
+    ])
+    assert any("already declared" in f for f in failures), failures
+
+
+def check_unified_one_file_per_area_passes():
+    failures = _uv_fail(areas=[
+        ("identity", [_uv_text("vendor_name")]),
+        ("media", [_uv_text("connector")]),
+    ])
+    assert not failures, failures
+
+
+def check_unified_nested_record_rejected():
+    failures = _uv_fail(areas=[("identity", [{
+        "name": "date_code", "cardinality": "module", "kind": "record",
+        "description": "The date code.",
+        "members": [{
+            "name": "inner", "kind": "record", "description": "Nested.",
+            "members": [{"name": "year", "kind": "count", "description": "The year."}],
+        }],
+    }])])
+    assert any("nested record" in f for f in failures), failures
+
+
+def check_unified_flat_record_passes():
+    failures = _uv_fail(areas=[("identity", [{
+        "name": "date_code", "cardinality": "module", "kind": "record",
+        "description": "The module date code.",
+        "members": [
+            {"name": "year", "kind": "count", "description": "The year."},
+            {"name": "lot", "kind": "text", "description": "The lot."},
+        ],
+    }])])
+    assert not failures, failures
+
+
+def check_unified_cardinality_rejected():
+    missing = _uv_text()
+    del missing["cardinality"]
+    wrong = _uv_text()
+    wrong["cardinality"] = "port"
+    inherited = {
+        "name": "date_code", "cardinality": "module", "kind": "record",
+        "description": "The date code.",
+        "members": [{
+            "name": "year", "kind": "count", "cardinality": "module",
+            "description": "The year.",
+        }],
+    }
+    cases = [
+        (_uv_fail(areas=[("identity", [missing])]), "cardinality must be"),
+        (_uv_fail(areas=[("identity", [wrong])]), "cardinality must be"),
+        (_uv_fail(areas=[("identity", [inherited])]), "cardinality is inherited"),
+    ]
+    for failures, needle in cases:
+        assert any(needle in f for f in failures), (needle, failures)
+
+
+def check_unified_collection_kind_and_cardinality_rejected():
+    # Valid YAML can give either key a list or a mapping; each is a reported
+    # structural failure, never an unhashable-value crash.
+    cases = []
+    for value in ("lane", "module"), ["module"], {"name": "module"}:
+        concept = _uv_text()
+        concept["cardinality"] = list(value) if isinstance(value, tuple) else value
+        cases.append((concept, "cardinality must be"))
+    for value in ["text"], {"name": "text"}:
+        concept = _uv_text()
+        concept["kind"] = value
+        cases.append((concept, "is not a unified value kind"))
+    for concept, needle in cases:
+        failures = _uv_fail(areas=[("identity", [concept])])
+        assert any(needle in f for f in failures), (needle, failures)
+
+
+def check_unified_cardinality_passes():
+    failures = _uv_fail(areas=[("identity", [
+        {"name": "tx_power_dbm", "cardinality": "lane", "kind": "quantity",
+         "unit": "C", "description": "Transmit power."},
+        {"name": "date_code", "cardinality": "module", "kind": "record",
+         "description": "The date code.",
+         "members": [{"name": "year", "kind": "count", "description": "The year."}]},
+    ])])
+    assert not failures, failures
+
+
+def check_unified_description_rejected():
+    concept = _uv_text()
+    del concept["description"]
+    vocab = copy.deepcopy(_uv_vocab())
+    del vocab["units"][0]["description"]
+    assert any("description is required" in f for f in _uv_fail(areas=[("identity", [concept])]))
+    assert any("description is required" in f for f in _uv_fail(vocab))
+
+
+def check_unified_description_passes():
+    failures = _uv_fail()
+    assert not failures, failures
+
+
+def check_unified_snake_case_rejected():
+    dimension = copy.deepcopy(_uv_vocab())
+    dimension["units"][0]["dimension"] = "Temperature"
+    value = copy.deepcopy(_uv_vocab())
+    value["enumerations"][0]["values"][0]["name"] = "SFP"
+    call = copy.deepcopy(_uv_vocab())
+    call["areas"][1]["call"] = "VDM"
+    cases = [
+        (_uv_fail(areas=[("identity", [_uv_text("VendorName")])]), "is not snake_case"),
+        (_uv_fail(areas=[("Identity", [_uv_text()])]), "is not snake_case"),
+        (_uv_fail(dimension), "is not snake_case"),
+        (_uv_fail(value), "is not snake_case"),
+        (_uv_fail(call), "is not snake_case"),
+    ]
+    for failures, needle in cases:
+        assert any(needle in f for f in failures), (needle, failures)
+
+
+def check_unified_snake_case_passes():
+    failures = _uv_fail(areas=[("identity", _uv_kinds())])
+    assert not failures, failures
+
+
+def check_unified_unknown_key_is_not_a_structure_failure():
+    vocab = _uv_vocab()
+    vocab["note"] = "not a structure key"
+    concept = _uv_text()
+    concept["extra"] = 1
+    failures = _uv_fail(vocab, [("identity", [concept])])
+    assert not failures, failures
+
+
+def check_unified_requires_pyyaml():
+    original = vs._yaml
+    vs._yaml = None
+    try:
+        failures: list[str] = []
+        vs.validate_unified_files(
+            Path("schemas"), [Path("schemas/unified/vocabulary.yaml")], failures
+        )
+        assert any("PyYAML required" in f for f in failures), failures
+    finally:
+        vs._yaml = original
+
+
+def check_unified_cli_rejects_unit_on_text():
+    with tempfile.TemporaryDirectory() as temp:
+        uni = Path(temp) / "unified"
+        uni.mkdir()
+        (uni / "vocabulary.yaml").write_text(_UV_CLI_VOCAB, encoding="utf-8")
+        (uni / "identity.yaml").write_text(_UV_CLI_AREA + "    unit: C\n", encoding="utf-8")
+        rc, out, err = _run_main(temp)
+        assert rc == 1, (rc, out, err)
+        assert "unit is only valid" in out, out
+
+
+def check_unified_cli_accepts_minimal_tree():
+    with tempfile.TemporaryDirectory() as temp:
+        uni = Path(temp) / "unified"
+        uni.mkdir()
+        (uni / "vocabulary.yaml").write_text(_UV_CLI_VOCAB, encoding="utf-8")
+        (uni / "identity.yaml").write_text(_UV_CLI_AREA, encoding="utf-8")
+        rc, out, err = _run_main(temp)
+        assert rc == 0, (rc, out, err)
+
+
+def check_unified_real_tree_passes():
+    root = _UV_ROOT / "schemas"
+    failures: list[str] = []
+    vs.validate_unified_files(root, vs.iter_yaml_files(root), failures)
+    assert not failures, failures
+
+
+def _uv_identifier_code(value):
+    if isinstance(value, int):
+        return f"0x{value:02x}"
+    return str(value).strip().lower()
+
+
+def check_unified_form_factor_names_follow_dispatch_identifiers():
+    ident = vs._load_yaml(_UV_ROOT / "schemas/sff-8024/identifier-values.yaml")
+    vocab = vs._load_yaml(_UV_ROOT / "schemas/unified/vocabulary.yaml")
+    assert isinstance(ident, dict) and isinstance(vocab, dict)
+    by_code = {}
+    for entry in ident["entries"]:
+        code = _uv_identifier_code(entry["value"])
+        if code in _DISPATCH_IDENTIFIER_CODES:
+            by_code[code] = entry["name"]
+    assert set(by_code) == _DISPATCH_IDENTIFIER_CODES, sorted(
+        _DISPATCH_IDENTIFIER_CODES - set(by_code)
+    )
+    form = next(item for item in vocab["enumerations"] if item["name"] == "form_factor")
+    codes = sorted(_DISPATCH_IDENTIFIER_CODES, key=lambda item: int(item, 16))
+    names = [item["name"] for item in form["values"]]
+    assert names == [by_code[code] for code in codes], names
+    for item, code in zip(form["values"], codes):
+        assert code in item["description"], item
+        assert item["name"] != "none"
+
+
+def check_unified_real_vocabulary_declares_settled_entries():
+    vocab = vs._load_yaml(_UV_ROOT / "schemas/unified/vocabulary.yaml")
+    assert vocab["schema"] == "openxcvr.unified_vocabulary.v1"
+    assert vocab["kind"] == "unified_vocabulary"
+    assert vocab["id"] == "unified"
+    assert [(unit["name"], unit["dimension"]) for unit in vocab["units"]] == [
+        ("C", "temperature"), ("V", "voltage"), ("mA", "current"),
+        ("dBm", "optical_power"), ("mW", "optical_power"),
+        ("W", "electrical_power"), ("nm", "length"), ("m", "length"),
+    ]
+    assert [(op["name"], op["roles"]) for op in vocab["operations"]] == [
+        ("scale", ["value", "scale"]),
+    ]
+    assert [(area["name"], area["call"]) for area in vocab["areas"]] == [
+        ("identity", "identity"), ("media", "media"), ("readings", "readings"),
+        ("health", "health"), ("status", "status"), ("monitoring", "vdm"),
+        ("firmware", "firmware"),
+    ]
+
+
+def check_unified_real_identity_concepts():
+    doc = vs._load_yaml(_UV_ROOT / "schemas/unified/identity.yaml")
+    got = [(concept["name"], concept["cardinality"], concept["kind"]) for concept in doc["concepts"]]
+    assert got == [
+        ("form_factor", "module", "enumeration"),
+        ("vendor_name", "module", "text"),
+        ("vendor_oui", "module", "text"),
+        ("part_number", "module", "text"),
+        ("hardware_revision", "module", "text"),
+        ("serial_number", "module", "text"),
+        ("date_code", "module", "record"),
+        ("clei", "module", "text"),
+    ], got
+    assert doc["concepts"][0]["enumeration"] == "form_factor"
+    for concept in doc["concepts"]:
+        if concept["kind"] == "text" and concept["name"] != "vendor_oui":
+            assert "trailing pad spaces removed" in concept["description"], concept["name"]
+    assert "00:90:65" in doc["concepts"][2]["description"]
+    members = doc["concepts"][6]["members"]
+    assert [(member["name"], member["kind"]) for member in members] == [
+        ("year", "count"), ("month", "count"), ("day", "count"), ("lot", "text"),
+    ]
+    assert all("cardinality" not in member for member in members)
+    assert "2000" in members[0]["description"]
+    assert "pad spaces removed" in members[3]["description"]
 
 
 def main() -> int:

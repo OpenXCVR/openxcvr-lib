@@ -26,6 +26,8 @@
 #![warn(missing_docs)]
 pub mod bus;
 pub mod classify;
+#[cfg(target_os = "linux")]
+pub mod eeprom_file;
 pub mod exclusive;
 pub mod hid;
 #[cfg(any(feature = "hid", feature = "linux-i2c"))]
