@@ -3846,4 +3846,50 @@ impl Identity {
         }
         Ok(result)
     }
+    /// Present leaf values in vocabulary order, the inverse of `from_values`.
+    pub fn values(&self) -> Vec<(Concept, Value)> {
+        let mut values = Vec::new();
+        if let Some(value) = &self.form_factor {
+            values.push((
+                Concept::FormFactor,
+                Value::Enumeration {
+                    name: value.name.clone(),
+                    unified: value.value.as_ref().map(|value| value.name()),
+                },
+            ));
+        }
+        if let Some(value) = &self.vendor_name {
+            values.push((Concept::VendorName, Value::Text(value.clone())));
+        }
+        if let Some(value) = &self.vendor_oui {
+            values.push((Concept::VendorOui, Value::Text(value.clone())));
+        }
+        if let Some(value) = &self.part_number {
+            values.push((Concept::PartNumber, Value::Text(value.clone())));
+        }
+        if let Some(value) = &self.hardware_revision {
+            values.push((Concept::HardwareRevision, Value::Text(value.clone())));
+        }
+        if let Some(value) = &self.serial_number {
+            values.push((Concept::SerialNumber, Value::Text(value.clone())));
+        }
+        if let Some(record) = &self.date_code {
+            if let Some(value) = &record.year {
+                values.push((Concept::DateCodeYear, Value::Count(*value)));
+            }
+            if let Some(value) = &record.month {
+                values.push((Concept::DateCodeMonth, Value::Count(*value)));
+            }
+            if let Some(value) = &record.day {
+                values.push((Concept::DateCodeDay, Value::Count(*value)));
+            }
+            if let Some(value) = &record.lot {
+                values.push((Concept::DateCodeLot, Value::Text(value.clone())));
+            }
+        }
+        if let Some(value) = &self.clei {
+            values.push((Concept::Clei, Value::Text(value.clone())));
+        }
+        values
+    }
 }

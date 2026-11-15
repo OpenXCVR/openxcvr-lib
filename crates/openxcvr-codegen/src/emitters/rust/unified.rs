@@ -1256,6 +1256,7 @@ fn render_area_structs(
             area.call
         ));
         render_from_values(out, &document.concepts, names)?;
+        render_values(out, &document.concepts, names)?;
         out.push_str("}\n\n");
     }
     Ok(())
@@ -1341,6 +1342,63 @@ fn render_from_values(
         }
     }
     out.push_str("                _ => return Err(mismatch(\"expected a leaf concept of this area\")),\n            }\n        }\n        Ok(result)\n    }\n");
+    Ok(())
+}
+
+/// The reverse walk uses the same vocabulary shapes as `from_values`.
+fn leaf_value(concept: &UnifiedConcept, lane: bool, list: bool) -> anyhow::Result<String> {
+    if lane {
+        let inner = leaf_value(concept, false, list)?;
+        return Ok(format!("Value::Lanes(value.iter().map(|lane| {{ let value = &lane.value; Lane {{ lane: lane.lane, value: {inner} }} }}).collect())"));
+    }
+    if list {
+        let inner = leaf_value(concept, false, false)?;
+        return Ok(format!(
+            "Value::List(value.iter().map(|value| {inner}).collect())"
+        ));
+    }
+    Ok(match concept.kind.as_str() {
+        "text" => "Value::Text(value.clone())".into(),
+        "count" => "Value::Count(*value)".into(),
+        "flag" => "Value::Flag(*value)".into(),
+        "quantity" if concept.unit.as_deref() == Some("dBm") => "Value::Dbm(*value)".into(),
+        "quantity" => "Value::Quantity(*value)".into(),
+        "enumeration" => "Value::Enumeration { name: value.name.clone(), unified: value.value.as_ref().map(|value| value.name()) }".into(),
+        other => bail!("cannot walk non-leaf kind {other}"),
+    })
+}
+
+fn render_values(
+    out: &mut String,
+    concepts: &[UnifiedConcept],
+    names: &Names,
+) -> anyhow::Result<()> {
+    out.push_str(
+        "    /// Present leaf values in vocabulary order, the inverse of `from_values`.\n",
+    );
+    out.push_str("    pub fn values(&self) -> Vec<(Concept, Value)> {\n        let mut values = Vec::new();\n");
+    for concept in concepts {
+        let field = field_ident(&concept.name)?;
+        if concept.kind == "record" {
+            out.push_str(&format!("        if let Some(record) = &self.{field} {{\n"));
+            for member in concept.members.as_deref().unwrap_or(&[]) {
+                let variant = &names.concept[&format!("{}.{}", concept.name, member.name)];
+                let member_field = field_ident(&member.name)?;
+                let conversion = leaf_value(member, false, member.list.unwrap_or(false))?;
+                out.push_str(&format!("            if let Some(value) = &record.{member_field} {{ values.push((Concept::{variant}, {conversion})); }}\n"));
+            }
+            out.push_str("        }\n");
+        } else {
+            let variant = &names.concept[&concept.name];
+            let conversion = leaf_value(
+                concept,
+                concept.cardinality.as_deref() == Some("lane"),
+                concept.list.unwrap_or(false),
+            )?;
+            out.push_str(&format!("        if let Some(value) = &self.{field} {{ values.push((Concept::{variant}, {conversion})); }}\n"));
+        }
+    }
+    out.push_str("        values\n    }\n");
     Ok(())
 }
 
