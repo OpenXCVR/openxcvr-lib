@@ -35,6 +35,10 @@ type page_a0h_base_memory struct {
 	SignalingRateMin                     int
 	VendorSn                             string
 	DateCode                             string
+	DateCodeYear                         string
+	DateCodeMonth                        string
+	DateCodeDay                          string
+	DateCodeLotCode                      string
 	DiagnosticMonitoringType             int
 	DigitalDiagnosticsImplemented        bool
 	InternallyCalibrated                 bool
@@ -81,6 +85,10 @@ func Decodepage_a0h_base_memory(buf []byte) (*page_a0h_base_memory, error) {
 		SignalingRateMin:                     int(buf[67]),
 		VendorSn:                             strings.TrimRight(string(buf[68:84]), " "),
 		DateCode:                             strings.TrimRight(string(buf[84:92]), " "),
+		DateCodeYear:                         strings.TrimRight(string(buf[84:86]), " "),
+		DateCodeMonth:                        strings.TrimRight(string(buf[86:88]), " "),
+		DateCodeDay:                          strings.TrimRight(string(buf[88:90]), " "),
+		DateCodeLotCode:                      strings.TrimRight(string(buf[90:92]), " "),
 		DiagnosticMonitoringType:             int(buf[92]),
 		DigitalDiagnosticsImplemented:        (buf[92]>>6)&0x1 != 0,
 		InternallyCalibrated:                 (buf[92]>>5)&0x1 != 0,

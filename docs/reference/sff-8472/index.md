@@ -11,7 +11,7 @@
 
 | Page | Title | Address | Size | Fields |
 |---|---|---|---|---|
-| [`page_a0h_base_memory`](pages/page_a0h_base_memory.md) | SFF-8472 A0h Base Memory | `A0h` | 256 | 39 |
+| [`page_a0h_base_memory`](pages/page_a0h_base_memory.md) | SFF-8472 A0h Base Memory | `A0h` | 256 | 43 |
 | [`page_a2h_00h_user_eeprom`](pages/page_a2h_00h_user_eeprom.md) | SFF-8472 A2h Page 00h User EEPROM | `A2h` | 256 | 2 |
 | [`page_a2h_01h_user_eeprom`](pages/page_a2h_01h_user_eeprom.md) | SFF-8472 A2h Page 01h User EEPROM | `A2h` | 256 | 2 |
 | [`page_a2h_02h_tunability_rdt_rpm`](pages/page_a2h_02h_tunability_rdt_rpm.md) | SFF-8472 A2h Page 02h Tunability, RDT, and RPM | `A2h` | 256 | 31 |

@@ -18,6 +18,7 @@ fields:
     offset: 128
     size_bytes: 10
     type: ascii
+    provides: clei
     access: rw
     field_type: Informational
     tags: ["Information::Vendor"]

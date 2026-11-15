@@ -5,6 +5,7 @@ fields:
     size_bytes: 1
     type: enum_ref
     enum_ref: Sff8024Identifier
+    provides: form_factor
     template: informational
     scope: { module: true }
     flags: { is_required: true, is_readable: true, is_writable: false, is_ever_writable: true, is_dynamic: false }
@@ -157,6 +158,7 @@ fields:
     offset: 20
     size_bytes: 16
     type: ascii
+    provides: vendor_name
     template: vendor_info
     provenance: { section: "SFF-8472 v12.5a § 7.1", pdf_page: 30, quote: "Vendor name" }
 
@@ -175,6 +177,7 @@ fields:
     offset: 37
     size_bytes: 3
     type: bytes
+    provides: vendor_oui
     template: vendor_info
     provenance: { section: "SFF-8472 v12.5a § 7.2", pdf_page: 30, quote: "Vendor IEEE OUI" }
 
@@ -183,6 +186,7 @@ fields:
     offset: 40
     size_bytes: 16
     type: ascii
+    provides: part_number
     template: vendor_info
     provenance: { section: "SFF-8472 v12.5a § 7.3", pdf_page: 30, quote: "Vendor part number" }
 
@@ -191,6 +195,7 @@ fields:
     offset: 56
     size_bytes: 4
     type: ascii
+    provides: hardware_revision
     template: vendor_info
     provenance: { section: "SFF-8472 v12.5a § 7.4", pdf_page: 30, quote: "Vendor revision number" }
 

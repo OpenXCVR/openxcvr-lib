@@ -43,8 +43,44 @@
     "date_code": {
       "type": "string",
       "x-openxcvr-provenance": {
-        "pdf_page": 33,
+        "pdf_page": 32,
         "quote": "Date Code",
+        "section": "SFF-8472 v12.5a § 8.7",
+        "table": "Table 8-4"
+      }
+    },
+    "date_code_day": {
+      "type": "string",
+      "x-openxcvr-provenance": {
+        "pdf_page": 32,
+        "quote": "ASCII code, day of month (01-31)",
+        "section": "SFF-8472 v12.5a § 8.7",
+        "table": "Table 8-4"
+      }
+    },
+    "date_code_lot_code": {
+      "type": "string",
+      "x-openxcvr-provenance": {
+        "pdf_page": 32,
+        "quote": "ASCII code, vendor specific lot code, may be blank",
+        "section": "SFF-8472 v12.5a § 8.7",
+        "table": "Table 8-4"
+      }
+    },
+    "date_code_month": {
+      "type": "string",
+      "x-openxcvr-provenance": {
+        "pdf_page": 32,
+        "quote": "ASCII code, digits of month (01 = Jan through 12 = Dec)",
+        "section": "SFF-8472 v12.5a § 8.7",
+        "table": "Table 8-4"
+      }
+    },
+    "date_code_year": {
+      "type": "string",
+      "x-openxcvr-provenance": {
+        "pdf_page": 32,
+        "quote": "ASCII code, two low order digits of year (00 = 2000)",
         "section": "SFF-8472 v12.5a § 8.7",
         "table": "Table 8-4"
       }
@@ -421,6 +457,10 @@
     "signaling_rate_min",
     "vendor_sn",
     "date_code",
+    "date_code_year",
+    "date_code_month",
+    "date_code_day",
+    "date_code_lot_code",
     "diagnostic_monitoring_type",
     "digital_diagnostics_implemented",
     "internally_calibrated",

@@ -4,6 +4,7 @@ fields:
     offset: 218
     size_bytes: 2
     type: ascii
+    provides: date_code.lot
     template: vendor_info
     provenance: { section: "SFF-8636 v2.11 § 6.3.26", pdf_page: 55, table: "Table 6-23", quote: "Vendor Specific lot code" }
 

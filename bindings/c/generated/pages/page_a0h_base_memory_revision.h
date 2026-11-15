@@ -32,6 +32,10 @@ typedef struct openxcvr_page_a0h_base_memory_presence {
     bool signaling_rate_min;
     bool vendor_sn;
     bool date_code;
+    bool date_code_year;
+    bool date_code_month;
+    bool date_code_day;
+    bool date_code_lot_code;
     bool digital_diagnostics_implemented;
     bool internally_calibrated;
     bool externally_calibrated;

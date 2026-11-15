@@ -556,6 +556,7 @@ fn emit_page_inner(
                     | "date_code_year"
                     | "date_code_month"
                     | "date_code_day_of_month"
+                    | "date_code_day"
                     | "date_code_lot_code"
                     | "sff8024_identifier_copy"
                     | "options"

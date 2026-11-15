@@ -48,6 +48,7 @@ fields:
     offset: 129
     size_bytes: 16
     type: ascii
+    provides: vendor_name
     access: ro
     read_effect: none
     read_effect_provenance:
@@ -97,6 +98,7 @@ fields:
     offset: 145
     size_bytes: 3
     type: bytes
+    provides: vendor_oui
     access: ro
     read_effect: none
     read_effect_provenance:
@@ -146,6 +148,7 @@ fields:
     offset: 148
     size_bytes: 16
     type: ascii
+    provides: part_number
     access: ro
     read_effect: none
     read_effect_provenance:
@@ -195,6 +198,7 @@ fields:
     offset: 164
     size_bytes: 2
     type: ascii
+    provides: hardware_revision
     access: ro
     read_effect: none
     read_effect_provenance:
@@ -244,6 +248,7 @@ fields:
     offset: 166
     size_bytes: 16
     type: ascii
+    provides: serial_number
     access: ro
     read_effect: none
     read_effect_provenance:
@@ -344,6 +349,7 @@ fields:
     offset: 182
     size_bytes: 2
     type: ascii
+    provides: date_code.year
     access: ro
     read_effect: none
     read_effect_provenance:
@@ -394,6 +400,7 @@ fields:
     offset: 184
     size_bytes: 2
     type: ascii
+    provides: date_code.month
     access: ro
     read_effect: none
     read_effect_provenance:
@@ -444,6 +451,7 @@ fields:
     offset: 186
     size_bytes: 2
     type: ascii
+    provides: date_code.day
     access: ro
     read_effect: none
     read_effect_provenance:
@@ -494,6 +502,7 @@ fields:
     offset: 188
     size_bytes: 2
     type: ascii
+    provides: date_code.lot
     access: ro
     read_effect: none
     read_effect_provenance:

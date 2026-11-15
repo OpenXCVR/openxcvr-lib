@@ -29,6 +29,10 @@ public final class PageA0hBaseMemory {
     public final int signalingRateMin;
     public final String vendorSn;
     public final String dateCode;
+    public final String dateCodeYear;
+    public final String dateCodeMonth;
+    public final String dateCodeDay;
+    public final String dateCodeLotCode;
     public final int diagnosticMonitoringType;
     public final boolean digitalDiagnosticsImplemented;
     public final boolean internallyCalibrated;
@@ -42,7 +46,7 @@ public final class PageA0hBaseMemory {
     public final byte[] vendorSpecificA0h96127;
     public final byte[] vendorSpecificA0h128255;
 
-    public PageA0hBaseMemory(int sff8024Identifier, int extendedIdentifier, int connectorType, boolean[] transceiverCompliance, int encoding, int signalingRateNominal, int rateIdentifier, int lengthSmfKm, int lengthSmf100m, int lengthOm210m, int lengthOm110m, int lengthOm4OrCopper1m, int lengthOm3Multiplier, int lengthOm3Base, String vendorName, int extendedSpecificationCompliance, byte[] vendorOui, String vendorPn, String vendorRev, int wavelengthOrCableCompliance, boolean fcSpeed264gfc, int ccBase, boolean[] options, int signalingRateMax, int signalingRateMin, String vendorSn, String dateCode, int diagnosticMonitoringType, boolean digitalDiagnosticsImplemented, boolean internallyCalibrated, boolean externallyCalibrated, boolean rxPowerAverage, boolean addressChangeRequired, boolean remotePerformanceMonitoringSupported, boolean[] enhancedOptions, int sff8472Compliance, int ccExt, byte[] vendorSpecificA0h96127, byte[] vendorSpecificA0h128255) {
+    public PageA0hBaseMemory(int sff8024Identifier, int extendedIdentifier, int connectorType, boolean[] transceiverCompliance, int encoding, int signalingRateNominal, int rateIdentifier, int lengthSmfKm, int lengthSmf100m, int lengthOm210m, int lengthOm110m, int lengthOm4OrCopper1m, int lengthOm3Multiplier, int lengthOm3Base, String vendorName, int extendedSpecificationCompliance, byte[] vendorOui, String vendorPn, String vendorRev, int wavelengthOrCableCompliance, boolean fcSpeed264gfc, int ccBase, boolean[] options, int signalingRateMax, int signalingRateMin, String vendorSn, String dateCode, String dateCodeYear, String dateCodeMonth, String dateCodeDay, String dateCodeLotCode, int diagnosticMonitoringType, boolean digitalDiagnosticsImplemented, boolean internallyCalibrated, boolean externallyCalibrated, boolean rxPowerAverage, boolean addressChangeRequired, boolean remotePerformanceMonitoringSupported, boolean[] enhancedOptions, int sff8472Compliance, int ccExt, byte[] vendorSpecificA0h96127, byte[] vendorSpecificA0h128255) {
         this.sff8024Identifier = sff8024Identifier;
         this.extendedIdentifier = extendedIdentifier;
         this.connectorType = connectorType;
@@ -70,6 +74,10 @@ public final class PageA0hBaseMemory {
         this.signalingRateMin = signalingRateMin;
         this.vendorSn = vendorSn;
         this.dateCode = dateCode;
+        this.dateCodeYear = dateCodeYear;
+        this.dateCodeMonth = dateCodeMonth;
+        this.dateCodeDay = dateCodeDay;
+        this.dateCodeLotCode = dateCodeLotCode;
         this.diagnosticMonitoringType = diagnosticMonitoringType;
         this.digitalDiagnosticsImplemented = digitalDiagnosticsImplemented;
         this.internallyCalibrated = internallyCalibrated;
@@ -116,6 +124,10 @@ public final class PageA0hBaseMemory {
             (buf[67] & 0xFF),
             new String(buf, 68, 16, java.nio.charset.StandardCharsets.US_ASCII).replaceAll("[ ]+$", ""),
             new String(buf, 84, 8, java.nio.charset.StandardCharsets.US_ASCII).replaceAll("[ ]+$", ""),
+            new String(buf, 84, 2, java.nio.charset.StandardCharsets.US_ASCII).replaceAll("[ ]+$", ""),
+            new String(buf, 86, 2, java.nio.charset.StandardCharsets.US_ASCII).replaceAll("[ ]+$", ""),
+            new String(buf, 88, 2, java.nio.charset.StandardCharsets.US_ASCII).replaceAll("[ ]+$", ""),
+            new String(buf, 90, 2, java.nio.charset.StandardCharsets.US_ASCII).replaceAll("[ ]+$", ""),
             ((buf[92] & 0xFF)),
             (((buf[92] & 0xFF) >> 6) & 0x1) != 0,
             (((buf[92] & 0xFF) >> 5) & 0x1) != 0,

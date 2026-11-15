@@ -33,6 +33,10 @@ typedef struct openxcvr_page_a0h_base_memory {
     uint8_t signaling_rate_min;
     char vendor_sn[17];
     char date_code[9];
+    char date_code_year[3];
+    char date_code_month[3];
+    char date_code_day[3];
+    char date_code_lot_code[3];
     bool digital_diagnostics_implemented;
     bool internally_calibrated;
     bool externally_calibrated;
@@ -68,6 +72,18 @@ openxcvr_status openxcvr_decode_page_a0h_base_memory_vendor_sn_supplied(const ui
 #define OPENXCVR_PAGE_A0H_BASE_MEMORY_DATE_CODE_OFFSET 84
 #define OPENXCVR_PAGE_A0H_BASE_MEMORY_DATE_CODE_LEN 8
 openxcvr_status openxcvr_decode_page_a0h_base_memory_date_code_supplied(const uint8_t *buf, size_t offset, size_t len, char *out);
+#define OPENXCVR_PAGE_A0H_BASE_MEMORY_DATE_CODE_YEAR_OFFSET 84
+#define OPENXCVR_PAGE_A0H_BASE_MEMORY_DATE_CODE_YEAR_LEN 2
+openxcvr_status openxcvr_decode_page_a0h_base_memory_date_code_year_supplied(const uint8_t *buf, size_t offset, size_t len, char *out);
+#define OPENXCVR_PAGE_A0H_BASE_MEMORY_DATE_CODE_MONTH_OFFSET 86
+#define OPENXCVR_PAGE_A0H_BASE_MEMORY_DATE_CODE_MONTH_LEN 2
+openxcvr_status openxcvr_decode_page_a0h_base_memory_date_code_month_supplied(const uint8_t *buf, size_t offset, size_t len, char *out);
+#define OPENXCVR_PAGE_A0H_BASE_MEMORY_DATE_CODE_DAY_OFFSET 88
+#define OPENXCVR_PAGE_A0H_BASE_MEMORY_DATE_CODE_DAY_LEN 2
+openxcvr_status openxcvr_decode_page_a0h_base_memory_date_code_day_supplied(const uint8_t *buf, size_t offset, size_t len, char *out);
+#define OPENXCVR_PAGE_A0H_BASE_MEMORY_DATE_CODE_LOT_CODE_OFFSET 90
+#define OPENXCVR_PAGE_A0H_BASE_MEMORY_DATE_CODE_LOT_CODE_LEN 2
+openxcvr_status openxcvr_decode_page_a0h_base_memory_date_code_lot_code_supplied(const uint8_t *buf, size_t offset, size_t len, char *out);
 #define OPENXCVR_PAGE_A0H_BASE_MEMORY_DIAGNOSTIC_MONITORING_TYPE_OFFSET 92
 #define OPENXCVR_PAGE_A0H_BASE_MEMORY_DIAGNOSTIC_MONITORING_TYPE_LEN 1
 /* wire-value reader: no variant interpretation, no calibration */

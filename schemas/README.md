@@ -95,6 +95,12 @@ its type, category, tags, revision window and read-effect authority are unchange
 Use it for explicitly metadata-only rows, not to infer safety from `access: ro`
 or to suppress historical APIs by category.
 
+`behavior.part_of` names another field of the same page whose stored bits this
+row subdivides. At every revision where the child applies, the parent must
+apply, must not itself carry `part_of`, and the child's bits must lie inside the
+parent's; children of one parent must not overlap, and no row other than the
+parent may overlap a child. Any other overlap stays an error.
+
 ## Unified concepts
 
 `schemas/unified/vocabulary.yaml` (`schema: openxcvr.unified_vocabulary.v1`,

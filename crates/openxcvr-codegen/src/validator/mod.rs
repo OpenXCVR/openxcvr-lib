@@ -232,10 +232,7 @@ pub fn validate_pages(schemas: &[PageSchema]) -> anyhow::Result<()> {
         );
 
         let mut field_names = HashSet::new();
-        // The union view can contain mutually exclusive revision fields.
-        // Reject collisions at each applicable revision, never across revisions.
-        use crate::ir::version::{applicable_revs, resolve_field_for_rev, Rev};
-        let mut occupied: HashMap<(Rev, i64, u32), &str> = HashMap::new();
+        use crate::ir::version::{applicable_revs, resolve_field_for_rev};
         for field in &schema.fields {
             ensure!(
                 field_names.insert(field.name.as_str()),
@@ -256,37 +253,163 @@ pub fn validate_pages(schemas: &[PageSchema]) -> anyhow::Result<()> {
             for &rev in &revisions {
                 validate_field_addressing(schema, &resolve_field_for_rev(field, rev))?;
             }
-
-            if field.present_when.is_none()
-                && field.variants.is_none()
-                && !matches!(field.ty, FieldType::Bitmap | FieldType::Composite)
-            {
-                for &rev in &revisions {
-                    let resolved = resolve_field_for_rev(field, rev);
-                    for span in field_spans(schema, &resolved)? {
-                        for (byte, bit) in span.bits() {
-                            if let Some(prev) =
-                                occupied.insert((rev, byte, bit), field.name.as_str())
-                            {
-                                bail!(
-                                    "{}: fields {} and {} overlap at byte {} bit {} in revision {}",
-                                    schema.id,
-                                    prev,
-                                    field.name,
-                                    byte,
-                                    bit,
-                                    rev.as_str()
-                                );
-                            }
-                        }
-                    }
-                }
-            }
         }
+        check_occupancy(schema, family_revs)?;
     }
 
     validate_inline_enums(schemas)?;
 
+    Ok(())
+}
+
+/// `behavior.part_of`, when present, is the raw value of that key.
+fn behavior_part_of(field: &PageField) -> Option<&serde_norway::Value> {
+    field.behavior.as_ref()?.get("part_of")
+}
+
+/// The direct `behavior.part_of` parent of every child row, as schema field
+/// indices, at each revision where the child applies.
+///
+/// A child names another field of the same page. At every revision where the
+/// child applies, the parent applies, does not itself carry `part_of` (so the
+/// relation cannot nest or cycle), and holds every bit of the child.
+fn part_of_parents(
+    schema: &PageSchema,
+    family_revs: &[Rev],
+) -> anyhow::Result<HashMap<(usize, Rev), usize>> {
+    let mut parents = HashMap::new();
+    for (index, field) in schema.fields.iter().enumerate() {
+        for &rev in &applicable_revs(field, family_revs) {
+            let resolved = resolve_field_for_rev(field, rev);
+            let Some(part_of) = behavior_part_of(&resolved) else {
+                continue;
+            };
+            let Some(parent_name) = part_of.as_str() else {
+                bail!(
+                    "{}: field {}: behavior.part_of must be a string",
+                    schema.id,
+                    field.name
+                );
+            };
+            ensure!(
+                parent_name != field.name,
+                "{}: field {}: behavior.part_of names itself",
+                schema.id,
+                field.name
+            );
+            let Some(parent_index) = schema
+                .fields
+                .iter()
+                .position(|candidate| candidate.name == parent_name)
+            else {
+                bail!(
+                    "{}: field {}: behavior.part_of names unknown field {}",
+                    schema.id,
+                    field.name,
+                    parent_name
+                );
+            };
+            let parent = &schema.fields[parent_index];
+            ensure!(
+                applicable_revs(parent, family_revs).contains(&rev),
+                "{}: field {}: behavior.part_of parent {} is absent in revision {}",
+                schema.id,
+                field.name,
+                parent_name,
+                rev.as_str()
+            );
+            let parent_resolved = resolve_field_for_rev(parent, rev);
+            if let Some(grandparent) = behavior_part_of(&parent_resolved) {
+                bail!(
+                    "{}: field {}: behavior.part_of parent {} is itself part of {} in revision {}",
+                    schema.id,
+                    field.name,
+                    parent_name,
+                    grandparent.as_str().unwrap_or("another row"),
+                    rev.as_str()
+                );
+            }
+            let mut parent_bits = HashSet::new();
+            for span in field_spans(schema, &parent_resolved)? {
+                parent_bits.extend(span.bits());
+            }
+            for span in field_spans(schema, &resolved)? {
+                for (byte, bit) in span.bits() {
+                    ensure!(
+                        parent_bits.contains(&(byte, bit)),
+                        "{}: field {} is outside parent {} at byte {} bit {} in revision {}",
+                        schema.id,
+                        field.name,
+                        parent_name,
+                        byte,
+                        bit,
+                        rev.as_str()
+                    );
+                }
+            }
+            parents.insert((index, rev), parent_index);
+        }
+    }
+    Ok(parents)
+}
+
+/// Reject rows that overlap at a revision where both apply.
+///
+/// The union view can contain mutually exclusive revision fields, so rows
+/// collide only at a shared revision. Every row occupies its bits, and two
+/// occupants collide unless they are a child and its own `part_of` parent.
+/// Any other pair that includes a child collides. A pair without a child keeps
+/// the long-standing rule: a row that is conditional (`present_when`), has
+/// variants, or is a bitmap or composite may overlap anything. Such rows are
+/// entered only on pages with a child, the only place they can collide.
+fn check_occupancy(schema: &PageSchema, family_revs: &[Rev]) -> anyhow::Result<()> {
+    let parents = part_of_parents(schema, family_revs)?;
+    let exempt: Vec<bool> = schema
+        .fields
+        .iter()
+        .map(|field| {
+            field.present_when.is_some()
+                || field.variants.is_some()
+                || matches!(field.ty, FieldType::Bitmap | FieldType::Composite)
+        })
+        .collect();
+    let collides = |a: usize, b: usize, rev: Rev| {
+        if parents.get(&(a, rev)) == Some(&b) || parents.get(&(b, rev)) == Some(&a) {
+            false
+        } else if parents.contains_key(&(a, rev)) || parents.contains_key(&(b, rev)) {
+            true
+        } else {
+            !exempt[a] && !exempt[b]
+        }
+    };
+    let mut occupied: HashMap<(Rev, i64, u32), Vec<usize>> = HashMap::new();
+    for (index, field) in schema.fields.iter().enumerate() {
+        if exempt[index] && parents.is_empty() {
+            continue;
+        }
+        for &rev in &applicable_revs(field, family_revs) {
+            let resolved = resolve_field_for_rev(field, rev);
+            for span in field_spans(schema, &resolved)? {
+                for (byte, bit) in span.bits() {
+                    let occupants = occupied.entry((rev, byte, bit)).or_default();
+                    if let Some(&other) =
+                        occupants.iter().find(|&&other| collides(index, other, rev))
+                    {
+                        bail!(
+                            "{}: fields {} and {} overlap at byte {} bit {} in revision {}",
+                            schema.id,
+                            schema.fields[other].name,
+                            field.name,
+                            byte,
+                            bit,
+                            rev.as_str()
+                        );
+                    }
+                    occupants.push(index);
+                }
+            }
+        }
+    }
     Ok(())
 }
 

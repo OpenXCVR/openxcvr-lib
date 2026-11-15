@@ -10,6 +10,7 @@ fields:
     size_bytes: 1
     type: enum_ref
     enum_ref: Sff8024Identifier
+    provides: form_factor
     access: ro
     read_effect: none
     read_effect_provenance:

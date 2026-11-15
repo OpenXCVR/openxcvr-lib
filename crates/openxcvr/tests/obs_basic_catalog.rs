@@ -239,7 +239,8 @@ fn family_catalog_table_lookup() {
     // crates/openxcvr-sff8636/src/generated/catalog.rs: one row per field
     // revision span, including the tier-2 legacy SFF-8079 rows).
     assert_eq!(family_catalog(Family::Sff8636).unwrap().rows.len(), 252);
-    assert_eq!(family_catalog(Family::Sff8472).unwrap().rows.len(), 155);
+    // SFF-8472 includes the four date-code sub-rows (A0h 84-91, YYMMDDLL).
+    assert_eq!(family_catalog(Family::Sff8472).unwrap().rows.len(), 159);
     assert!(family_catalog(Family::Elsfp).is_none());
 }
 

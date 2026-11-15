@@ -24,6 +24,7 @@ fields:
     offset: 68
     size_bytes: 16
     type: ascii
+    provides: serial_number
     template: vendor_info
     provenance: { section: "SFF-8472 v12.5a § 8.6", pdf_page: 33, quote: "Vendor serial number" }
 
@@ -34,7 +35,47 @@ fields:
     type: ascii
     template: vendor_info
     behavior: { layout: "YYMMDDLL, where LL is vendor lot code" }
-    provenance: { section: "SFF-8472 v12.5a § 8.7", pdf_page: 33, table: "Table 8-4", quote: "Date Code" }
+    provenance: { section: "SFF-8472 v12.5a § 8.7", pdf_page: 32, table: "Table 8-4", quote: "Date Code" }
+
+  - name: date_code_year
+    display_name: DateCode.Year
+    offset: 84
+    size_bytes: 2
+    type: ascii
+    provides: date_code.year
+    template: vendor_info
+    behavior: { part_of: date_code }
+    provenance: { section: "SFF-8472 v12.5a § 8.7", pdf_page: 32, table: "Table 8-4", quote: "ASCII code, two low order digits of year (00 = 2000)" }
+
+  - name: date_code_month
+    display_name: DateCode.Month
+    offset: 86
+    size_bytes: 2
+    type: ascii
+    provides: date_code.month
+    template: vendor_info
+    behavior: { part_of: date_code }
+    provenance: { section: "SFF-8472 v12.5a § 8.7", pdf_page: 32, table: "Table 8-4", quote: "ASCII code, digits of month (01 = Jan through 12 = Dec)" }
+
+  - name: date_code_day
+    display_name: DateCode.Day
+    offset: 88
+    size_bytes: 2
+    type: ascii
+    provides: date_code.day
+    template: vendor_info
+    behavior: { part_of: date_code }
+    provenance: { section: "SFF-8472 v12.5a § 8.7", pdf_page: 32, table: "Table 8-4", quote: "ASCII code, day of month (01-31)" }
+
+  - name: date_code_lot_code
+    display_name: DateCode.LotCode
+    offset: 90
+    size_bytes: 2
+    type: ascii
+    provides: date_code.lot
+    template: vendor_info
+    behavior: { part_of: date_code }
+    provenance: { section: "SFF-8472 v12.5a § 8.7", pdf_page: 32, table: "Table 8-4", quote: "ASCII code, vendor specific lot code, may be blank" }
 
   - name: diagnostic_monitoring_type
     display_name: DiagnosticMonitoringType

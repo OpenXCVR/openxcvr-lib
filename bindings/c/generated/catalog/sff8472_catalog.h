@@ -241,5 +241,5 @@ typedef struct openxcvr_family_catalog {
 #endif /* OPENXCVR_CATALOG_TYPES */
 
 extern const openxcvr_family_catalog_t openxcvr_sff8472_catalog;
-/* 155 field revision span row(s) for sff-8472. */
+/* 159 field revision span row(s) for sff-8472. */
 #endif /* OPENXCVR_GENERATED_CATALOG_SFF8472_H */

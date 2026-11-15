@@ -629,6 +629,15 @@ impl Sff8636Page00hUpperAdministrative {
         Ok(<[u8; 2]>::try_from(&buf[0..2]).unwrap())
     }
 
+    pub const DATE_CODE_DAY_RANGE: (usize, usize) = (216, 2);
+    pub fn decode_date_code_day_supplied(
+        bytes: &[u8],
+        offset: usize,
+    ) -> Result<[u8; 2], openxcvr_core::supplied::SpanError> {
+        let buf = openxcvr_core::supplied::field_bytes(bytes, offset, 216, 2)?;
+        Ok(<[u8; 2]>::try_from(&buf[0..2]).unwrap())
+    }
+
     pub const DATE_CODE_LOT_CODE_RANGE: (usize, usize) = (218, 2);
     pub fn decode_date_code_lot_code_supplied(
         bytes: &[u8],

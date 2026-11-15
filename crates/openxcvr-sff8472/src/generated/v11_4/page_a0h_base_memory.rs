@@ -172,8 +172,32 @@ pub struct PageA0hBaseMemory {
     ///
     /// Recorded specification quotation: Date Code
     ///
-    /// Schema provenance (as recorded): section: SFF-8472 v12.5a § 8.7 · pdf_page: 33 · table: Table 8-4
+    /// Schema provenance (as recorded): section: SFF-8472 v12.5a § 8.7 · pdf_page: 32 · table: Table 8-4
     pub date_code: [u8; 8],
+    /// Description: not recorded.
+    ///
+    /// Recorded specification quotation: ASCII code, two low order digits of year (00 = 2000)
+    ///
+    /// Schema provenance (as recorded): section: SFF-8472 v12.5a § 8.7 · pdf_page: 32 · table: Table 8-4
+    pub date_code_year: [u8; 2],
+    /// Description: not recorded.
+    ///
+    /// Recorded specification quotation: ASCII code, digits of month (01 = Jan through 12 = Dec)
+    ///
+    /// Schema provenance (as recorded): section: SFF-8472 v12.5a § 8.7 · pdf_page: 32 · table: Table 8-4
+    pub date_code_month: [u8; 2],
+    /// Description: not recorded.
+    ///
+    /// Recorded specification quotation: ASCII code, day of month (01-31)
+    ///
+    /// Schema provenance (as recorded): section: SFF-8472 v12.5a § 8.7 · pdf_page: 32 · table: Table 8-4
+    pub date_code_day: [u8; 2],
+    /// Description: not recorded.
+    ///
+    /// Recorded specification quotation: ASCII code, vendor specific lot code, may be blank
+    ///
+    /// Schema provenance (as recorded): section: SFF-8472 v12.5a § 8.7 · pdf_page: 32 · table: Table 8-4
+    pub date_code_lot_code: [u8; 2],
     /// Description: not recorded.
     ///
     /// Recorded specification quotation: Digital diagnostic monitoring implemented
@@ -349,6 +373,10 @@ impl PageA0hBaseMemory {
             signaling_rate_min: buf[67],
             vendor_sn: <[u8; 16]>::try_from(&buf[68..84]).unwrap(),
             date_code: <[u8; 8]>::try_from(&buf[84..92]).unwrap(),
+            date_code_year: <[u8; 2]>::try_from(&buf[84..86]).unwrap(),
+            date_code_month: <[u8; 2]>::try_from(&buf[86..88]).unwrap(),
+            date_code_day: <[u8; 2]>::try_from(&buf[88..90]).unwrap(),
+            date_code_lot_code: <[u8; 2]>::try_from(&buf[90..92]).unwrap(),
             digital_diagnostics_implemented: (buf[92] >> 6) & 1 != 0,
             internally_calibrated: (buf[92] >> 5) & 1 != 0,
             externally_calibrated: (buf[92] >> 4) & 1 != 0,
@@ -437,6 +465,42 @@ impl PageA0hBaseMemory {
     ) -> Result<[u8; 8], openxcvr_core::supplied::SpanError> {
         let buf = openxcvr_core::supplied::field_bytes(bytes, offset, 84, 8)?;
         Ok(<[u8; 8]>::try_from(&buf[0..8]).unwrap())
+    }
+
+    pub const DATE_CODE_YEAR_RANGE: (usize, usize) = (84, 2);
+    pub fn decode_date_code_year_supplied(
+        bytes: &[u8],
+        offset: usize,
+    ) -> Result<[u8; 2], openxcvr_core::supplied::SpanError> {
+        let buf = openxcvr_core::supplied::field_bytes(bytes, offset, 84, 2)?;
+        Ok(<[u8; 2]>::try_from(&buf[0..2]).unwrap())
+    }
+
+    pub const DATE_CODE_MONTH_RANGE: (usize, usize) = (86, 2);
+    pub fn decode_date_code_month_supplied(
+        bytes: &[u8],
+        offset: usize,
+    ) -> Result<[u8; 2], openxcvr_core::supplied::SpanError> {
+        let buf = openxcvr_core::supplied::field_bytes(bytes, offset, 86, 2)?;
+        Ok(<[u8; 2]>::try_from(&buf[0..2]).unwrap())
+    }
+
+    pub const DATE_CODE_DAY_RANGE: (usize, usize) = (88, 2);
+    pub fn decode_date_code_day_supplied(
+        bytes: &[u8],
+        offset: usize,
+    ) -> Result<[u8; 2], openxcvr_core::supplied::SpanError> {
+        let buf = openxcvr_core::supplied::field_bytes(bytes, offset, 88, 2)?;
+        Ok(<[u8; 2]>::try_from(&buf[0..2]).unwrap())
+    }
+
+    pub const DATE_CODE_LOT_CODE_RANGE: (usize, usize) = (90, 2);
+    pub fn decode_date_code_lot_code_supplied(
+        bytes: &[u8],
+        offset: usize,
+    ) -> Result<[u8; 2], openxcvr_core::supplied::SpanError> {
+        let buf = openxcvr_core::supplied::field_bytes(bytes, offset, 90, 2)?;
+        Ok(<[u8; 2]>::try_from(&buf[0..2]).unwrap())
     }
 
     pub fn set_sff8024_identifier(buf: &mut [u8; 256], value: Sff8024Identifier) {

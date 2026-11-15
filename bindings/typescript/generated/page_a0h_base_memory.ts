@@ -34,6 +34,10 @@ export interface PageA0hBaseMemory {
   signalingRateMin: number;
   vendorSn: string;
   dateCode: string;
+  dateCodeYear: string;
+  dateCodeMonth: string;
+  dateCodeDay: string;
+  dateCodeLotCode: string;
   diagnosticMonitoringType: number;
   digitalDiagnosticsImplemented: boolean;
   internallyCalibrated: boolean;
@@ -81,6 +85,10 @@ export function decodePageA0hBaseMemory(buf: Uint8Array): PageA0hBaseMemory {
     signalingRateMin: buf[67],
     vendorSn: trimTrailingSpaces(new TextDecoder().decode(buf.subarray(68, 84))),
     dateCode: trimTrailingSpaces(new TextDecoder().decode(buf.subarray(84, 92))),
+    dateCodeYear: trimTrailingSpaces(new TextDecoder().decode(buf.subarray(84, 86))),
+    dateCodeMonth: trimTrailingSpaces(new TextDecoder().decode(buf.subarray(86, 88))),
+    dateCodeDay: trimTrailingSpaces(new TextDecoder().decode(buf.subarray(88, 90))),
+    dateCodeLotCode: trimTrailingSpaces(new TextDecoder().decode(buf.subarray(90, 92))),
     diagnosticMonitoringType: buf[92],
     digitalDiagnosticsImplemented: ((buf[92] >> 6) & 0x1) !== 0,
     internallyCalibrated: ((buf[92] >> 5) & 0x1) !== 0,

@@ -4,6 +4,7 @@ fields:
     offset: 148
     size_bytes: 16
     type: ascii
+    provides: vendor_name
     template: vendor_info
     flags: { is_required: true, is_readable: true, is_writable: false, is_ever_writable: true, is_dynamic: false }
     provenance: { section: "SFF-8636 v2.11 § 6.3.14", pdf_page: 51, table: "Table 6-15", quote: "Free side device vendor name" }
@@ -31,6 +32,7 @@ fields:
     offset: 165
     size_bytes: 3
     type: bytes
+    provides: vendor_oui
     template: vendor_info
     flags: { is_required: true, is_readable: true, is_writable: false, is_ever_writable: true, is_dynamic: false }
     provenance: { section: "SFF-8636 v2.11 § 6.3.16", pdf_page: 52, table: "Table 6-15", quote: "Vendor OUI" }
@@ -40,6 +42,7 @@ fields:
     offset: 168
     size_bytes: 16
     type: ascii
+    provides: part_number
     template: vendor_info
     flags: { is_required: true, is_readable: true, is_writable: false, is_ever_writable: true, is_dynamic: false }
     provenance: { section: "SFF-8636 v2.11 § 6.3.17", pdf_page: 52, table: "Table 6-15", quote: "Vendor PN" }
@@ -49,6 +52,7 @@ fields:
     offset: 184
     size_bytes: 2
     type: ascii
+    provides: hardware_revision
     template: vendor_info
     flags: { is_required: true, is_readable: true, is_writable: false, is_ever_writable: true, is_dynamic: false }
     provenance: { section: "SFF-8636 v2.11 § 6.3.18", pdf_page: 52, table: "Table 6-15", quote: "Vendor rev" }
@@ -212,6 +216,7 @@ fields:
     offset: 196
     size_bytes: 16
     type: ascii
+    provides: serial_number
     template: vendor_info
     flags: { is_required: true, is_readable: true, is_writable: false, is_ever_writable: true, is_dynamic: false }
     provenance: { section: "SFF-8636 v2.11 § 6.3.25", pdf_page: 55, table: "Table 6-15", quote: "Vendor SN" }
@@ -231,6 +236,7 @@ fields:
     offset: 212
     size_bytes: 2
     type: ascii
+    provides: date_code.year
     template: vendor_info
     flags: { is_required: true, is_readable: true, is_writable: false, is_ever_writable: true, is_dynamic: false }
     provenance: { section: "SFF-8636 v2.11 § 6.3.26", pdf_page: 55, table: "Table 6-23", quote: "ASCII code, two low order digits of year" }
@@ -240,6 +246,7 @@ fields:
     offset: 214
     size_bytes: 2
     type: ascii
+    provides: date_code.month
     template: vendor_info
     flags: { is_required: true, is_readable: true, is_writable: false, is_ever_writable: true, is_dynamic: false }
     provenance: { section: "SFF-8636 v2.11 § 6.3.26", pdf_page: 55, table: "Table 6-23", quote: "ASCII code, digits of month" }
@@ -249,6 +256,7 @@ fields:
     offset: 216
     size_bytes: 2
     type: ascii
+    provides: date_code.day
     template: vendor_info
     flags: { is_required: true, is_readable: true, is_writable: false, is_ever_writable: true, is_dynamic: false }
     provenance: { section: "SFF-8636 v2.11 § 6.3.26", pdf_page: 55, table: "Table 6-23", quote: "ASCII code, day of month" }

@@ -33,6 +33,10 @@ class page_a0h_base_memory:
     signaling_rate_min: int
     vendor_sn: str
     date_code: str
+    date_code_year: str
+    date_code_month: str
+    date_code_day: str
+    date_code_lot_code: str
     diagnostic_monitoring_type: int
     digital_diagnostics_implemented: bool
     internally_calibrated: bool
@@ -81,6 +85,10 @@ class page_a0h_base_memory:
             signaling_rate_min = buf[67],
             vendor_sn = buf[68:84].decode('ascii', errors='replace').rstrip(),
             date_code = buf[84:92].decode('ascii', errors='replace').rstrip(),
+            date_code_year = buf[84:86].decode('ascii', errors='replace').rstrip(),
+            date_code_month = buf[86:88].decode('ascii', errors='replace').rstrip(),
+            date_code_day = buf[88:90].decode('ascii', errors='replace').rstrip(),
+            date_code_lot_code = buf[90:92].decode('ascii', errors='replace').rstrip(),
             diagnostic_monitoring_type = buf[92],
             digital_diagnostics_implemented = bool((buf[92] >> 6) & 0x1),
             internally_calibrated = bool((buf[92] >> 5) & 0x1),

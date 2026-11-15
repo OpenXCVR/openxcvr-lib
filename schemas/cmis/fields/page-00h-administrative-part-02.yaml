@@ -4,6 +4,7 @@ fields:
     offset: 190
     size_bytes: 10
     type: ascii
+    provides: clei
     access: ro
     changed_in:
       - rev: "4.0"

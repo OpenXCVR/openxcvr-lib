@@ -125,6 +125,10 @@ openxcvr_status openxcvr_decode_page_a0h_base_memory(const uint8_t *buf, size_t 
     out->signaling_rate_min = buf[67];
     openxcvr_copy_ascii(out->vendor_sn, sizeof(out->vendor_sn), &buf[68], 16);
     openxcvr_copy_ascii(out->date_code, sizeof(out->date_code), &buf[84], 8);
+    openxcvr_copy_ascii(out->date_code_year, sizeof(out->date_code_year), &buf[84], 2);
+    openxcvr_copy_ascii(out->date_code_month, sizeof(out->date_code_month), &buf[86], 2);
+    openxcvr_copy_ascii(out->date_code_day, sizeof(out->date_code_day), &buf[88], 2);
+    openxcvr_copy_ascii(out->date_code_lot_code, sizeof(out->date_code_lot_code), &buf[90], 2);
     out->digital_diagnostics_implemented = (((buf[92] >> 6) & 0x1u) != 0);
     out->internally_calibrated = (((buf[92] >> 5) & 0x1u) != 0);
     out->externally_calibrated = (((buf[92] >> 4) & 0x1u) != 0);
@@ -210,6 +214,42 @@ openxcvr_status openxcvr_decode_page_a0h_base_memory_date_code_supplied(const ui
     size_t start = 84 - offset;
     if (start > len || 8 > len - start) return OPENXCVR_ERR_INSUFFICIENT_INPUT;
     openxcvr_copy_ascii(out, 9, buf + start, 8);
+    return OPENXCVR_OK;
+}
+
+openxcvr_status openxcvr_decode_page_a0h_base_memory_date_code_year_supplied(const uint8_t *buf, size_t offset, size_t len, char *out) {
+    if (buf == NULL || out == NULL || offset > 256 || len > 256 - offset) return OPENXCVR_ERR_INVALID_ARGUMENT;
+    if (offset > 84) return OPENXCVR_ERR_INSUFFICIENT_INPUT;
+    size_t start = 84 - offset;
+    if (start > len || 2 > len - start) return OPENXCVR_ERR_INSUFFICIENT_INPUT;
+    openxcvr_copy_ascii(out, 3, buf + start, 2);
+    return OPENXCVR_OK;
+}
+
+openxcvr_status openxcvr_decode_page_a0h_base_memory_date_code_month_supplied(const uint8_t *buf, size_t offset, size_t len, char *out) {
+    if (buf == NULL || out == NULL || offset > 256 || len > 256 - offset) return OPENXCVR_ERR_INVALID_ARGUMENT;
+    if (offset > 86) return OPENXCVR_ERR_INSUFFICIENT_INPUT;
+    size_t start = 86 - offset;
+    if (start > len || 2 > len - start) return OPENXCVR_ERR_INSUFFICIENT_INPUT;
+    openxcvr_copy_ascii(out, 3, buf + start, 2);
+    return OPENXCVR_OK;
+}
+
+openxcvr_status openxcvr_decode_page_a0h_base_memory_date_code_day_supplied(const uint8_t *buf, size_t offset, size_t len, char *out) {
+    if (buf == NULL || out == NULL || offset > 256 || len > 256 - offset) return OPENXCVR_ERR_INVALID_ARGUMENT;
+    if (offset > 88) return OPENXCVR_ERR_INSUFFICIENT_INPUT;
+    size_t start = 88 - offset;
+    if (start > len || 2 > len - start) return OPENXCVR_ERR_INSUFFICIENT_INPUT;
+    openxcvr_copy_ascii(out, 3, buf + start, 2);
+    return OPENXCVR_OK;
+}
+
+openxcvr_status openxcvr_decode_page_a0h_base_memory_date_code_lot_code_supplied(const uint8_t *buf, size_t offset, size_t len, char *out) {
+    if (buf == NULL || out == NULL || offset > 256 || len > 256 - offset) return OPENXCVR_ERR_INVALID_ARGUMENT;
+    if (offset > 90) return OPENXCVR_ERR_INSUFFICIENT_INPUT;
+    size_t start = 90 - offset;
+    if (start > len || 2 > len - start) return OPENXCVR_ERR_INSUFFICIENT_INPUT;
+    openxcvr_copy_ascii(out, 3, buf + start, 2);
     return OPENXCVR_OK;
 }
 
