@@ -77,7 +77,9 @@ and more classes of drift.
 
 Generated over hand-written: if a generator can emit it, nobody types it. Evidence over assertion:
 fixtures and goldens decide, not a reading of the code. Fail closed: an unreadable input is reported
-as inconclusive, never as clean. The schema is the argument of record — a disagreement about a field
+as inconclusive, never as clean. A revision the library does not know is refused unless the caller
+opts in, per open, to decoding it as the nearest known revision, and every result decoded that way
+says so. The schema is the argument of record — a disagreement about a field
 is settled by changing the schema, not by patching around it.
 
 ## Parent intent

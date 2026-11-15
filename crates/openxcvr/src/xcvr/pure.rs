@@ -309,6 +309,56 @@ pub fn read_plan(
     plan_bindings(standard, &requested, view)
 }
 
+/// Plan only unanswered advertisement prerequisites (and the shared family
+/// gate), never discriminators or data rows. `None` requests all capabilities;
+/// `Some` limits the plan to one concept or area. Unbound requests need no reads.
+pub fn capability_plan(
+    standard: Standard,
+    request: Option<Request>,
+    view: &Snapshot,
+) -> Result<ReadPlan, XcvrError> {
+    view.validate().map_err(input)?;
+    let requested = bound(standard)?
+        .iter()
+        .filter(|b| request.is_none_or(|r| matches(r, b.concept)))
+        .collect::<Vec<_>>();
+    let resolved = resolve_bindings(standard, &requested)?;
+    let reads = if resolved.is_empty() {
+        Vec::new()
+    } else {
+        advertisement_reads(standard, &resolved, view)?
+    };
+    check_passive(standard, &reads.iter().map(|r| r.range).collect::<Vec<_>>())?;
+    Ok(ReadPlan {
+        standard: Some(standard),
+        reads,
+    })
+}
+
+fn resolve_bindings(
+    standard: Standard,
+    requested: &[&Binding],
+) -> Result<Vec<FieldEntry<'static>>, XcvrError> {
+    let mut resolved = Vec::new();
+    for binding in requested {
+        resolved.extend(entries(standard, binding)?);
+    }
+    Ok(resolved)
+}
+
+fn advertisement_reads(
+    standard: Standard,
+    resolved: &[FieldEntry<'_>],
+    view: &Snapshot,
+) -> Result<Vec<PlannedRead>, XcvrError> {
+    let prelude =
+        field_read_prelude(standard.family, standard.decoded_revision, resolved).map_err(input)?;
+    if let Some(refusal) = prelude.refusals.into_iter().next() {
+        return Err(effect_error(refusal.reason, "Use latched_flags() instead."));
+    }
+    Ok(unanswered(prelude.reads, view))
+}
+
 /// The staged plan for the given bindings: advertisement bytes, then the
 /// discriminator of every admitted variants binding, then data.
 fn plan_bindings(
@@ -316,10 +366,7 @@ fn plan_bindings(
     requested: &[&Binding],
     view: &Snapshot,
 ) -> Result<ReadPlan, XcvrError> {
-    let mut resolved = Vec::new();
-    for binding in requested {
-        resolved.extend(entries(standard, binding)?);
-    }
+    let resolved = resolve_bindings(standard, requested)?;
     if resolved.is_empty() {
         return Err(XcvrError::new(
             ErrorKind::Unsupported,
@@ -327,12 +374,7 @@ fn plan_bindings(
             "The requested concept or area has no binding at this revision.",
         ));
     }
-    let prelude =
-        field_read_prelude(standard.family, standard.decoded_revision, &resolved).map_err(input)?;
-    if let Some(refusal) = prelude.refusals.into_iter().next() {
-        return Err(effect_error(refusal.reason, "Use latched_flags() instead."));
-    }
-    let mut reads = unanswered(prelude.reads, view);
+    let mut reads = advertisement_reads(standard, &resolved, view)?;
     if reads.is_empty() {
         let remaining = field_read_remaining_decoded(
             standard.family,
@@ -834,5 +876,72 @@ mod tests {
         assert_eq!(rows.len(), 1);
         assert_eq!(rows[0].name(), "externally_calibrated");
         assert_eq!(rows[0].range().offset, 92);
+    }
+
+    #[test]
+    fn capability_plan_stops_after_advertisements_even_when_advertised() {
+        let qsfp = Standard {
+            family: Family::Sff8636,
+            reported_revision: 0x0a,
+            decoded_revision: Rev::SFF8636_2_12,
+            assumed: false,
+        };
+        let request = Some(Request::Concept(Concept::Clei));
+        let mut snapshot = view(&[(1, &[0x0a])]);
+        let plan = capability_plan(qsfp, request, &snapshot).unwrap();
+        assert_eq!(
+            plan.reads.iter().map(|r| r.range).collect::<Vec<_>>(),
+            [range(129, 1)]
+        );
+        for outcome in [
+            RangeOutcome::Bytes(vec![0]),
+            RangeOutcome::Bytes(vec![0x10]),
+            RangeOutcome::Absent,
+        ] {
+            let mut ad = view(&[(129, &[0])]).ranges.remove(0);
+            ad.outcome = outcome;
+            snapshot.ranges.push(ad);
+            assert!(capability_plan(qsfp, request, &snapshot)
+                .unwrap()
+                .reads
+                .is_empty());
+            assert!(capability_plan(qsfp, None, &snapshot)
+                .unwrap()
+                .reads
+                .is_empty());
+            snapshot.ranges.pop();
+        }
+    }
+
+    #[test]
+    fn capability_plan_unconditional_and_unbound_requests_never_read_data() {
+        let snapshot = view(&[(1, &[0x53])]);
+        for request in [
+            None,
+            Some(Request::Area(Area::Identity)),
+            Some(Request::Concept(Concept::VendorName)),
+        ] {
+            assert!(capability_plan(standard(), request, &snapshot)
+                .unwrap()
+                .reads
+                .is_empty());
+        }
+        let sfp = Standard {
+            family: Family::Sff8472,
+            reported_revision: 0x09,
+            decoded_revision: Rev::SFF8472_12_4,
+            assumed: false,
+        };
+        assert!(
+            capability_plan(sfp, Some(Request::Concept(Concept::Clei)), &view(&[]))
+                .unwrap()
+                .reads
+                .is_empty()
+        );
+        let plan = capability_plan(standard(), None, &view(&[])).unwrap();
+        assert_eq!(
+            plan.reads.iter().map(|r| r.range).collect::<Vec<_>>(),
+            [range(1, 1)]
+        );
     }
 }
