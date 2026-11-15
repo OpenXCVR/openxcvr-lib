@@ -23,6 +23,18 @@ pub enum ErrorKind {
     InvalidRequest,
 }
 impl ErrorKind {
+    /// Complete list of error kinds, in stable interface code order.
+    pub const ALL: [ErrorKind; 8] = [
+        Self::Unsupported,
+        Self::UnknownRevision,
+        Self::UnknownIdentifier,
+        Self::NotSupplied,
+        Self::InvalidData,
+        Self::Transport,
+        Self::StateChangingRead,
+        Self::InvalidRequest,
+    ];
+
     /// Stable spelling shared by the language surfaces.
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -46,11 +58,8 @@ pub struct XcvrError {
     message: String,
 }
 impl XcvrError {
-    pub(crate) fn new(
-        kind: ErrorKind,
-        subject: Option<String>,
-        message: impl Into<String>,
-    ) -> Self {
+    /// Construct the unified error shape for language interfaces and transports.
+    pub fn new(kind: ErrorKind, subject: Option<String>, message: impl Into<String>) -> Self {
         Self {
             kind,
             subject,
@@ -76,3 +85,25 @@ impl fmt::Display for XcvrError {
     }
 }
 impl std::error::Error for XcvrError {}
+
+#[cfg(test)]
+mod tests {
+    use super::ErrorKind;
+    #[test]
+    fn complete_kind_list() {
+        for kind in ErrorKind::ALL {
+            // A new kind must be added to ALL; this match is intentionally exhaustive.
+            let index = match kind {
+                ErrorKind::Unsupported => 0,
+                ErrorKind::UnknownRevision => 1,
+                ErrorKind::UnknownIdentifier => 2,
+                ErrorKind::NotSupplied => 3,
+                ErrorKind::InvalidData => 4,
+                ErrorKind::Transport => 5,
+                ErrorKind::StateChangingRead => 6,
+                ErrorKind::InvalidRequest => 7,
+            };
+            assert_eq!(ErrorKind::ALL[index], kind);
+        }
+    }
+}

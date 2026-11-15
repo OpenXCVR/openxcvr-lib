@@ -7,7 +7,7 @@ members = [
     "crates/openxcvr-sff8472",
     "crates/openxcvr-cmis",
     "crates/openxcvr",
-    "bindings/c/rich-ffi",
+    "bindings/c/unified-ffi",
 ]
 resolver = "2"
 

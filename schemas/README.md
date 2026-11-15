@@ -2,6 +2,8 @@
 
 Authoritative YAML source for transceiver memory maps and shared registries.
 
+Once an area's unified functions are published they remain part of the interface; that area must never return to having no concepts.
+
 ## Layout
 
 - `sff-8024/` — shared enum registries imported by the memory-map specs. One directory for SFF-8024 revision 4.14.

@@ -18,6 +18,27 @@ pub const OPENXCVR_UNIFIED_REASON_NOT_ADVERTISED: i32 = 3;
 pub const OPENXCVR_UNIFIED_REASON_NOT_SUPPLIED: i32 = 4;
 
 #[allow(non_camel_case_types)]
+pub type openxcvr_unified_error_kind = i32;
+pub const OPENXCVR_UNIFIED_ERROR_KIND_UNSUPPORTED: i32 = 1;
+pub const OPENXCVR_UNIFIED_ERROR_KIND_UNKNOWN_REVISION: i32 = 2;
+pub const OPENXCVR_UNIFIED_ERROR_KIND_UNKNOWN_IDENTIFIER: i32 = 3;
+pub const OPENXCVR_UNIFIED_ERROR_KIND_NOT_SUPPLIED: i32 = 4;
+pub const OPENXCVR_UNIFIED_ERROR_KIND_INVALID_DATA: i32 = 5;
+pub const OPENXCVR_UNIFIED_ERROR_KIND_TRANSPORT: i32 = 6;
+pub const OPENXCVR_UNIFIED_ERROR_KIND_STATE_CHANGING_READ: i32 = 7;
+pub const OPENXCVR_UNIFIED_ERROR_KIND_INVALID_REQUEST: i32 = 8;
+
+pub const ERROR_KINDS: &[&str] = &[
+    "unsupported",
+    "unknown_revision",
+    "unknown_identifier",
+    "not_supplied",
+    "invalid_data",
+    "transport",
+    "state_changing_read",
+    "invalid_request",
+];
+#[allow(non_camel_case_types)]
 pub type openxcvr_unified_concept = i32;
 pub const OPENXCVR_UNIFIED_CONCEPT_FORM_FACTOR: i32 = 1;
 pub const OPENXCVR_UNIFIED_CONCEPT_VENDOR_NAME: i32 = 2;
@@ -76,6 +97,50 @@ pub struct openxcvr_unified_capability {
     pub r#concept: openxcvr_unified_concept,
     pub r#supported: bool,
     pub r#reason: openxcvr_unified_reason,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_options {
+    pub r#size: usize,
+    pub r#assume_nearest_revision: bool,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_error {
+    pub r#size: usize,
+    pub r#version: u32,
+    pub r#kind: openxcvr_unified_error_kind,
+    pub r#subject: openxcvr_unified_text,
+    pub r#message: openxcvr_unified_text,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_capability_list {
+    pub r#size: usize,
+    pub r#version: u32,
+    pub r#standard: openxcvr_unified_standard,
+    pub r#items: *const openxcvr_unified_capability,
+    pub r#count: usize,
+}
+
+#[allow(non_camel_case_types)]
+pub type ReadCallback =
+    unsafe extern "C" fn(*mut core::ffi::c_void, u8, u8, u8, u8, *mut u8, usize) -> i32;
+pub type WriteCallback =
+    unsafe extern "C" fn(*mut core::ffi::c_void, u8, u8, u8, u8, *const u8, usize) -> i32;
+#[allow(non_camel_case_types)]
+#[repr(C)]
+pub struct openxcvr_unified_transport {
+    pub size: usize,
+    pub ctx: *mut core::ffi::c_void,
+    pub read: Option<ReadCallback>,
+    pub write: Option<WriteCallback>,
 }
 
 #[allow(non_camel_case_types)]
@@ -203,12 +268,22 @@ pub const OPENXCVR_UNIFIED_FIRMWARE_VERSION: u32 = 1;
 /// Typed values backed by caller-owned storage; no allocation or dereference.
 #[derive(Clone, Copy, Debug)]
 pub enum Leaf {
-    Text { data: *const c_char, len: usize },
+    Text {
+        data: *const c_char,
+        len: usize,
+    },
     Count(u64),
     Flag(bool),
     Quantity(f64),
-    Dbm { no_power: bool, dbm: f64 },
-    Enumeration { name_data: *const c_char, name_len: usize, code: i32 },
+    Dbm {
+        no_power: bool,
+        dbm: f64,
+    },
+    Enumeration {
+        name_data: *const c_char,
+        name_len: usize,
+        code: i32,
+    },
     DateCodeRecord(openxcvr_unified_date_code_record),
 }
 
@@ -228,69 +303,86 @@ impl openxcvr_unified_identity {
     /// Store a caller-owned value. An error leaves every field unchanged.
     pub fn set(&mut self, concept: i32, leaf: Leaf) -> Result<(), SetError> {
         match (concept, leaf) {
-            (1, Leaf::Enumeration { name_data, name_len, code }) => {
-                self.form_factor = openxcvr_unified_form_factor_value { name: openxcvr_unified_text { data: name_data, len: name_len }, value: code };
+            (
+                1,
+                Leaf::Enumeration {
+                    name_data,
+                    name_len,
+                    code,
+                },
+            ) => {
+                self.form_factor = openxcvr_unified_form_factor_value {
+                    name: openxcvr_unified_text {
+                        data: name_data,
+                        len: name_len,
+                    },
+                    value: code,
+                };
                 self.has_form_factor = true;
                 Ok(())
-            },
+            }
             (2, Leaf::Text { data, len }) => {
                 self.vendor_name = openxcvr_unified_text { data, len };
                 Ok(())
-            },
+            }
             (3, Leaf::Text { data, len }) => {
                 self.vendor_oui = openxcvr_unified_text { data, len };
                 Ok(())
-            },
+            }
             (4, Leaf::Text { data, len }) => {
                 self.part_number = openxcvr_unified_text { data, len };
                 Ok(())
-            },
+            }
             (5, Leaf::Text { data, len }) => {
                 self.hardware_revision = openxcvr_unified_text { data, len };
                 Ok(())
-            },
+            }
             (6, Leaf::Text { data, len }) => {
                 self.serial_number = openxcvr_unified_text { data, len };
                 Ok(())
-            },
+            }
             (7, Leaf::DateCodeRecord(value)) => {
                 self.date_code = value;
                 self.has_date_code = true;
                 Ok(())
-            },
+            }
             (8, Leaf::Count(value)) => {
                 self.date_code.r#year = value;
                 self.date_code.has_year = true;
                 self.has_date_code = true;
                 Ok(())
-            },
+            }
             (9, Leaf::Count(value)) => {
                 self.date_code.r#month = value;
                 self.date_code.has_month = true;
                 self.has_date_code = true;
                 Ok(())
-            },
+            }
             (10, Leaf::Count(value)) => {
                 self.date_code.r#day = value;
                 self.date_code.has_day = true;
                 self.has_date_code = true;
                 Ok(())
-            },
+            }
             (11, Leaf::Text { data, len }) => {
                 self.date_code.r#lot = openxcvr_unified_text { data, len };
                 self.has_date_code = true;
                 Ok(())
-            },
+            }
             (12, Leaf::Text { data, len }) => {
                 self.clei = openxcvr_unified_text { data, len };
                 Ok(())
-            },
+            }
             _ => Err(SetError),
         }
     }
 }
 
-impl Default for openxcvr_unified_identity { fn default() -> Self { Self::new() } }
+impl Default for openxcvr_unified_identity {
+    fn default() -> Self {
+        Self::new()
+    }
+}
 
 impl openxcvr_unified_media {
     /// Zero-initialized, absent members; pointers are never dereferenced.
@@ -309,7 +401,11 @@ impl openxcvr_unified_media {
     }
 }
 
-impl Default for openxcvr_unified_media { fn default() -> Self { Self::new() } }
+impl Default for openxcvr_unified_media {
+    fn default() -> Self {
+        Self::new()
+    }
+}
 
 impl openxcvr_unified_readings {
     /// Zero-initialized, absent members; pointers are never dereferenced.
@@ -328,7 +424,11 @@ impl openxcvr_unified_readings {
     }
 }
 
-impl Default for openxcvr_unified_readings { fn default() -> Self { Self::new() } }
+impl Default for openxcvr_unified_readings {
+    fn default() -> Self {
+        Self::new()
+    }
+}
 
 impl openxcvr_unified_health {
     /// Zero-initialized, absent members; pointers are never dereferenced.
@@ -347,7 +447,11 @@ impl openxcvr_unified_health {
     }
 }
 
-impl Default for openxcvr_unified_health { fn default() -> Self { Self::new() } }
+impl Default for openxcvr_unified_health {
+    fn default() -> Self {
+        Self::new()
+    }
+}
 
 impl openxcvr_unified_status {
     /// Zero-initialized, absent members; pointers are never dereferenced.
@@ -366,7 +470,11 @@ impl openxcvr_unified_status {
     }
 }
 
-impl Default for openxcvr_unified_status { fn default() -> Self { Self::new() } }
+impl Default for openxcvr_unified_status {
+    fn default() -> Self {
+        Self::new()
+    }
+}
 
 impl openxcvr_unified_monitoring {
     /// Zero-initialized, absent members; pointers are never dereferenced.
@@ -385,7 +493,11 @@ impl openxcvr_unified_monitoring {
     }
 }
 
-impl Default for openxcvr_unified_monitoring { fn default() -> Self { Self::new() } }
+impl Default for openxcvr_unified_monitoring {
+    fn default() -> Self {
+        Self::new()
+    }
+}
 
 impl openxcvr_unified_firmware {
     /// Zero-initialized, absent members; pointers are never dereferenced.
@@ -404,7 +516,25 @@ impl openxcvr_unified_firmware {
     }
 }
 
-impl Default for openxcvr_unified_firmware { fn default() -> Self { Self::new() } }
+impl Default for openxcvr_unified_firmware {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+pub fn error_kind_code(name: &str) -> Option<i32> {
+    match name {
+        "unsupported" => Some(1),
+        "unknown_revision" => Some(2),
+        "unknown_identifier" => Some(3),
+        "not_supplied" => Some(4),
+        "invalid_data" => Some(5),
+        "transport" => Some(6),
+        "state_changing_read" => Some(7),
+        "invalid_request" => Some(8),
+        _ => None,
+    }
+}
 
 pub fn concept_code(name: &str) -> Option<i32> {
     match name {
@@ -467,6 +597,14 @@ pub fn form_factor_code(name: &str) -> Option<i32> {
         "cdfp_x4_pcie_cmis" => Some(15),
         "cdfp_x8_pcie_cmis" => Some(16),
         "cdfp_x16_pcie_cmis" => Some(17),
+        _ => None,
+    }
+}
+
+/// Code of `value` in the named vocabulary enumeration.
+pub fn enumeration_code(enumeration: &str, value: &str) -> Option<i32> {
+    match enumeration {
+        "form_factor" => form_factor_code(value),
         _ => None,
     }
 }

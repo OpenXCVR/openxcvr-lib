@@ -30,6 +30,16 @@ typedef int32_t openxcvr_unified_reason;
 #define OPENXCVR_UNIFIED_REASON_NOT_ADVERTISED 3
 #define OPENXCVR_UNIFIED_REASON_NOT_SUPPLIED 4
 
+typedef int32_t openxcvr_unified_error_kind;
+#define OPENXCVR_UNIFIED_ERROR_KIND_UNSUPPORTED 1
+#define OPENXCVR_UNIFIED_ERROR_KIND_UNKNOWN_REVISION 2
+#define OPENXCVR_UNIFIED_ERROR_KIND_UNKNOWN_IDENTIFIER 3
+#define OPENXCVR_UNIFIED_ERROR_KIND_NOT_SUPPLIED 4
+#define OPENXCVR_UNIFIED_ERROR_KIND_INVALID_DATA 5
+#define OPENXCVR_UNIFIED_ERROR_KIND_TRANSPORT 6
+#define OPENXCVR_UNIFIED_ERROR_KIND_STATE_CHANGING_READ 7
+#define OPENXCVR_UNIFIED_ERROR_KIND_INVALID_REQUEST 8
+
 typedef int32_t openxcvr_unified_concept;
 #define OPENXCVR_UNIFIED_CONCEPT_FORM_FACTOR 1
 #define OPENXCVR_UNIFIED_CONCEPT_VENDOR_NAME 2
@@ -76,6 +86,35 @@ typedef struct openxcvr_unified_capability {
     bool supported;
     openxcvr_unified_reason reason;
 } openxcvr_unified_capability;
+
+typedef struct openxcvr_unified_options {
+    size_t size;
+    bool assume_nearest_revision;
+} openxcvr_unified_options;
+
+typedef struct openxcvr_unified_error {
+    size_t size;
+    uint32_t version;
+    openxcvr_unified_error_kind kind;
+    openxcvr_unified_text subject;
+    openxcvr_unified_text message;
+} openxcvr_unified_error;
+
+typedef struct openxcvr_unified_capability_list {
+    size_t size;
+    uint32_t version;
+    openxcvr_unified_standard standard;
+    const openxcvr_unified_capability * items;
+    size_t count;
+} openxcvr_unified_capability_list;
+
+typedef struct openxcvr_unified_xcvr openxcvr_unified_xcvr;
+typedef struct openxcvr_unified_transport {
+    size_t size;
+    void * ctx;
+    int32_t (*read)(void *ctx, uint8_t slave_addr, uint8_t page, uint8_t bank, uint8_t offset, uint8_t *buf, size_t len);
+    int32_t (*write)(void *ctx, uint8_t slave_addr, uint8_t page, uint8_t bank, uint8_t offset, const uint8_t *data, size_t len);
+} openxcvr_unified_transport;
 
 typedef int32_t openxcvr_unified_form_factor;
 #define OPENXCVR_UNIFIED_FORM_FACTOR_NONE 0
@@ -171,6 +210,45 @@ typedef struct openxcvr_unified_firmware {
 } openxcvr_unified_firmware;
 
 #define OPENXCVR_UNIFIED_FIRMWARE_VERSION 1
+/* All fallible calls return 0 or a fixed error-kind code. Optional err is set
+ * to NULL on success, otherwise to an owned error. Every non-NULL output slot
+ * is initialized before work; typed result pointers are NULL on failure.
+ * JSON calls with valid json AND len return one owned result/error string;
+ * len excludes its trailing NUL. Invalid output slots return invalid_request
+ * without promising an error allocation. error_to_json returns 0 on success,
+ * regardless of the serialized error's kind. All frees and close are NULL-safe.
+ * Free exactly the returned pointer, once, with its matching function.
+ * Options and transport require a readable size_t header. Only complete fields
+ * within size are read; missing option fields default to false. A NULL options
+ * pointer means defaults. Transport must cover read, which must not be NULL;
+ * write is optional. A successful callback must fill exactly len bytes.
+ * Callbacks mirror Transport (SFF-8472 uses 0xA0/0xA2 after the 0x50 probe).
+ * ctx and callbacks must remain valid until close. Callbacks run synchronously
+ * on the calling thread; buffers are borrowed only for the callback's duration.
+ * A callback must not call into the library with the same handle or close it:
+ * busy calls return invalid_request; busy close is ignored. Adapters must contain
+ * foreign exceptions and return nonzero status. Handles are not thread-safe.
+ * Panics become invalid_data (internal error); void calls swallow panics.
+ * Invalid caller pointers, foreign exceptions and aborts cannot be caught.
+ * Once published, an area's functions remain: it may never become concept-empty.
+ */
+int32_t openxcvr_unified_open_path(const char *path, const openxcvr_unified_options *options, openxcvr_unified_xcvr **out, openxcvr_unified_error **err);
+int32_t openxcvr_unified_open_bytes(const uint8_t *data, size_t len, const openxcvr_unified_options *options, openxcvr_unified_xcvr **out, openxcvr_unified_error **err);
+int32_t openxcvr_unified_open_transport(const openxcvr_unified_transport *transport, const openxcvr_unified_options *options, openxcvr_unified_xcvr **out, openxcvr_unified_error **err);
+void openxcvr_unified_close(openxcvr_unified_xcvr *xcvr);
+int32_t openxcvr_unified_get_standard(const openxcvr_unified_xcvr *xcvr, openxcvr_unified_standard *out);
+int32_t openxcvr_unified_list_capabilities(openxcvr_unified_xcvr *xcvr, openxcvr_unified_capability_list **out, openxcvr_unified_error **err);
+int32_t openxcvr_unified_list_capabilities_json(openxcvr_unified_xcvr *xcvr, char **json, size_t *len);
+void openxcvr_unified_capability_list_free(openxcvr_unified_capability_list *value);
+int32_t openxcvr_unified_check_support(openxcvr_unified_xcvr *xcvr, openxcvr_unified_concept concept, openxcvr_unified_capability *out, openxcvr_unified_error **err);
+int32_t openxcvr_unified_check_support_json(openxcvr_unified_xcvr *xcvr, openxcvr_unified_concept concept, char **json, size_t *len);
+int32_t openxcvr_unified_get_value_json(openxcvr_unified_xcvr *xcvr, openxcvr_unified_concept concept, char **json, size_t *len);
+int32_t openxcvr_unified_error_to_json(const openxcvr_unified_error *error, char **json, size_t *len);
+void openxcvr_unified_error_free(openxcvr_unified_error *error);
+void openxcvr_unified_string_free(char *string);
+int32_t openxcvr_unified_read_identity(openxcvr_unified_xcvr *xcvr, openxcvr_unified_identity **out, openxcvr_unified_error **err);
+int32_t openxcvr_unified_read_identity_json(openxcvr_unified_xcvr *xcvr, char **json, size_t *len);
+void openxcvr_unified_identity_free(openxcvr_unified_identity *value);
 #ifdef __cplusplus
 }
 #endif

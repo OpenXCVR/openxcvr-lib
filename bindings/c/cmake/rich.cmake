@@ -76,7 +76,11 @@ if(NOT OPENXCVR_RICH_ABI_OK)
     message(FATAL_ERROR "OPENXCVR_C_RICH C/Rust ABI mismatch: requires the native 64-bit little-endian GNU ABI and default C struct/enum layout")
 endif()
 
-set(OPENXCVR_RICH_CARGO_TARGET_DIR "${CMAKE_CURRENT_BINARY_DIR}/rust-target"
+set(rich_default_target_dir "${CMAKE_CURRENT_BINARY_DIR}/rust-target")
+if(DEFINED ENV{CARGO_TARGET_DIR} AND NOT "$ENV{CARGO_TARGET_DIR}" STREQUAL "")
+    set(rich_default_target_dir "$ENV{CARGO_TARGET_DIR}")
+endif()
+set(OPENXCVR_RICH_CARGO_TARGET_DIR "${rich_default_target_dir}"
     CACHE PATH "Cargo target directory for the rich-record bridge")
 get_filename_component(OPENXCVR_RICH_CARGO_TARGET_DIR "${OPENXCVR_RICH_CARGO_TARGET_DIR}" ABSOLUTE)
 set(rich_profile dev)
@@ -98,9 +102,9 @@ string(TOUPPER "${rich_profile}" rich_profile_env)
 string(TOUPPER "${OPENXCVR_RICH_RUST_TARGET}" rich_target_env)
 string(REPLACE "-" "_" rich_target_env "${rich_target_env}")
 set(rich_output "${OPENXCVR_RICH_CARGO_TARGET_DIR}/${OPENXCVR_RICH_RUST_TARGET}/${rich_profile_dir}")
-set(OPENXCVR_RICH_ARCHIVE "${rich_output}/libopenxcvr_rich_ffi.a")
+set(OPENXCVR_RICH_ARCHIVE "${rich_output}/libopenxcvr_unified.a")
 set(rich_build_args --lib)
-set(rich_byproducts "${OPENXCVR_RICH_ARCHIVE}")
+set(rich_byproducts "${OPENXCVR_RICH_ARCHIVE}" "${rich_output}/libopenxcvr_unified.so")
 if(BUILD_TESTING)
     list(APPEND rich_build_args --bin application-records-reference)
     list(APPEND rich_byproducts "${rich_output}/application-records-reference")
@@ -115,13 +119,16 @@ add_custom_target(openxcvr_rich_build
         "CARGO_TARGET_${rich_target_env}_LINKER=${CMAKE_C_COMPILER}"
         "${OPENXCVR_CARGO}" build --target "${OPENXCVR_RICH_RUST_TARGET}"
         --profile "${rich_profile}" --manifest-path "${CMAKE_CURRENT_SOURCE_DIR}/../../Cargo.toml"
-        -p openxcvr-rich-ffi ${rich_build_args}
+        -p openxcvr-unified ${rich_build_args}
     BYPRODUCTS ${rich_byproducts}
     VERBATIM
 )
-add_library(openxcvr_rich_ffi STATIC IMPORTED)
-set_target_properties(openxcvr_rich_ffi PROPERTIES IMPORTED_LOCATION "${OPENXCVR_RICH_ARCHIVE}")
-add_dependencies(openxcvr_rich_ffi openxcvr_rich_build)
+add_library(openxcvr_unified STATIC IMPORTED)
+set_target_properties(openxcvr_unified PROPERTIES IMPORTED_LOCATION "${OPENXCVR_RICH_ARCHIVE}")
+add_dependencies(openxcvr_unified openxcvr_rich_build)
+
+set_target_properties(openxcvr_unified PROPERTIES
+    INTERFACE_INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/include")
 
 # Ask this Rust toolchain for std's native static-link dependencies, rather
 # than baking one host's list into pkg-config. The bridge has only Rust deps.
@@ -143,6 +150,7 @@ if(NOT rich_native_rc EQUAL 0 OR NOT OPENXCVR_RICH_NATIVE_LIBS)
     message(FATAL_ERROR "OPENXCVR_C_RICH cannot determine Rust native static-link dependencies: ${rich_native_stderr}")
 endif()
 separate_arguments(rich_native_libs UNIX_COMMAND "${OPENXCVR_RICH_NATIVE_LIBS}")
+set_property(TARGET openxcvr_unified PROPERTY INTERFACE_LINK_LIBRARIES "${rich_native_libs}")
 # Layout does not detect every calling-convention flag (e.g. -mabi=ms).
 # Native-only qualification must also link and execute across the C/Rust ABI.
 include(CheckCSourceRuns)
@@ -172,8 +180,57 @@ foreach(target openxcvr_c_rich openxcvr_c_rich_shared)
     target_include_directories(${target} PUBLIC
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include> $<INSTALL_INTERFACE:include>)
 endforeach()
-target_link_libraries(openxcvr_c_rich PUBLIC openxcvr_rich_ffi ${rich_native_libs})
-target_link_libraries(openxcvr_c_rich_shared PRIVATE openxcvr_rich_ffi ${rich_native_libs})
+target_link_libraries(openxcvr_c_rich PUBLIC openxcvr_unified ${rich_native_libs})
+target_link_libraries(openxcvr_c_rich_shared PRIVATE openxcvr_unified ${rich_native_libs})
+# Strict anonymous export allowlists: no build-hashed Rust or runtime ABI leaks.
+set(rich_exports
+    openxcvr_application_records openxcvr_application_records_free
+    openxcvr_application_records_footprint openxcvr_application_records_footprint_free
+    openxcvr_application_records_from_ranges
+    openxcvr_rich_application_records_impl openxcvr_rich_application_records_free_impl
+    openxcvr_rich_application_records_footprint_impl openxcvr_rich_application_records_footprint_free_impl
+    openxcvr_rich_application_records_from_ranges_impl)
+file(READ "${CMAKE_CURRENT_SOURCE_DIR}/include/openxcvr/unified.h" unified_header)
+string(REGEX MATCHALL "(int32_t|void) openxcvr_unified_[a-z_]+\\(" unified_declarations "${unified_header}")
+set(unified_exports "")
+set(unified_link_source "#include <openxcvr/unified.h>\nint main(void) {\n")
+foreach(declaration IN LISTS unified_declarations)
+    string(REGEX REPLACE "^(int32_t|void) ([a-z_]+)\\(" "\\2" symbol "${declaration}")
+    list(APPEND unified_exports "${symbol}")
+    string(APPEND unified_link_source "{ void (*volatile ref)(void) = (void (*)(void))${symbol}; (void)ref; }\n")
+endforeach()
+if(NOT unified_exports)
+    message(FATAL_ERROR "No unified header declarations found")
+endif()
+string(APPEND unified_link_source "return 0; }\n")
+file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/unified-link.c" "${unified_link_source}")
+foreach(surface rich unified)
+    set(script "{ global:\n")
+    foreach(symbol IN LISTS ${surface}_exports)
+        string(APPEND script "  ${symbol};\n")
+    endforeach()
+    string(APPEND script "local: *; };\n")
+    file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/${surface}-exports.map" "${script}")
+endforeach()
+# The reference TU extracts every declared symbol from the archive. Its main is
+# hidden by the version script; the same source also supplies the link test.
+add_library(openxcvr_unified_shared SHARED "${CMAKE_CURRENT_BINARY_DIR}/unified-link.c")
+set_target_properties(openxcvr_unified_shared PROPERTIES OUTPUT_NAME openxcvr_unified SOVERSION 0)
+target_include_directories(openxcvr_unified_shared PUBLIC
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include> $<INSTALL_INTERFACE:include>)
+target_link_libraries(openxcvr_unified_shared PRIVATE openxcvr_unified ${rich_native_libs})
+target_link_options(openxcvr_unified_shared PRIVATE
+    "-Wl,--version-script=${CMAKE_CURRENT_BINARY_DIR}/unified-exports.map" "-Wl,--no-undefined")
+target_link_options(openxcvr_c_rich_shared PRIVATE
+    "-Wl,--version-script=${CMAKE_CURRENT_BINARY_DIR}/rich-exports.map")
+set_property(TARGET openxcvr_unified_shared APPEND PROPERTY LINK_DEPENDS "${CMAKE_CURRENT_BINARY_DIR}/unified-exports.map")
+set_property(TARGET openxcvr_c_rich_shared APPEND PROPERTY LINK_DEPENDS "${CMAKE_CURRENT_BINARY_DIR}/rich-exports.map")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/include/openxcvr/unified.h")
+configure_file("${CMAKE_CURRENT_SOURCE_DIR}/openxcvr-unified.pc.in"
+    "${CMAKE_CURRENT_BINARY_DIR}/openxcvr-unified.pc" @ONLY)
+install(TARGETS openxcvr_unified_shared LIBRARY DESTINATION lib)
+install(FILES include/openxcvr/unified.h DESTINATION include/openxcvr)
+install(FILES "${CMAKE_CURRENT_BINARY_DIR}/openxcvr-unified.pc" DESTINATION lib/pkgconfig)
 configure_file("${CMAKE_CURRENT_SOURCE_DIR}/openxcvr-rich.pc.in"
     "${CMAKE_CURRENT_BINARY_DIR}/openxcvr-c-rich.pc" @ONLY)
 install(TARGETS openxcvr_c_rich openxcvr_c_rich_shared ARCHIVE DESTINATION lib LIBRARY DESTINATION lib)
@@ -182,6 +239,22 @@ install(FILES include/openxcvr/application_records.h DESTINATION include/openxcv
 install(FILES "${CMAKE_CURRENT_BINARY_DIR}/openxcvr-c-rich.pc" DESTINATION lib/pkgconfig)
 
 if(BUILD_TESTING)
+    add_executable(openxcvr_unified_link "${CMAKE_CURRENT_BINARY_DIR}/unified-link.c")
+    target_link_libraries(openxcvr_unified_link PRIVATE openxcvr_unified_shared)
+    target_compile_options(openxcvr_unified_link PRIVATE -Wall -Wextra -Werror -pedantic)
+    add_test(NAME openxcvr_unified_link COMMAND openxcvr_unified_link)
+    add_executable(openxcvr_unified_identity tests/unified_identity.c)
+    target_link_libraries(openxcvr_unified_identity PRIVATE openxcvr_unified_shared)
+    target_compile_options(openxcvr_unified_identity PRIVATE -Wall -Wextra -Werror -pedantic -UNDEBUG)
+    add_test(NAME openxcvr_unified_identity COMMAND openxcvr_unified_identity "${CMAKE_CURRENT_SOURCE_DIR}/../..")
+    add_test(NAME openxcvr_unified_exports
+        COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/unified_exports.py
+            "${CMAKE_CURRENT_SOURCE_DIR}/include/openxcvr/unified.h"
+            $<TARGET_FILE:openxcvr_unified_shared> $<TARGET_FILE:openxcvr_c_rich_shared>
+            "${rich_output}/libopenxcvr_unified.so")
+    add_test(NAME openxcvr_unified_installed
+        COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/installed_unified.py
+            "${CMAKE_CURRENT_BINARY_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}" "${CMAKE_C_COMPILER}")
     add_executable(openxcvr_c_application_records tests/application_records.c)
     target_link_libraries(openxcvr_c_application_records PRIVATE openxcvr_c_rich)
     target_compile_options(openxcvr_c_application_records PRIVATE -Wall -Wextra -Werror -UNDEBUG)

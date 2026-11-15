@@ -451,6 +451,7 @@ install(TARGETS openxcvr_c openxcvr_c_shared
 )
 install(DIRECTORY include/ DESTINATION include
     PATTERN "application_records.h" EXCLUDE
+    PATTERN "unified.h" EXCLUDE
 )
 # openxcvr.h includes openxcvr_generated.h from this tree. Without it the
 # installed prefix does not compile against the .pc Cflags.

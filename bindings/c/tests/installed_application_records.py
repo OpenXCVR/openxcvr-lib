@@ -29,10 +29,10 @@ for shared in (False, True):
     if shared:
         # The installed shared component must be self-contained: neither static
         # archive may be consulted by its consumer's linker or loader.
-        (prefix / "lib/libopenxcvr_rich_ffi.a").unlink()
+        (prefix / "lib/libopenxcvr_unified.a").unlink()
         (prefix / "lib/libopenxcvr_c_rich.a").unlink()
         assert "-lm" not in flags
-        assert not any("rich_ffi" in flag for flag in flags)
+        assert not any("libopenxcvr_unified.a" in flag for flag in flags)
         flags.append(f"-Wl,-rpath,{prefix / 'lib'}")
     else:
         flags.remove("-lopenxcvr_c_rich")

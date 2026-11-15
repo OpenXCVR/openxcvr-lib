@@ -163,7 +163,7 @@ jobs:
               "rich_component": True,
               "rust_rlibs_included": False,
               "notes": "Rich component built per bindings/c/cmake/rich.cmake "
-                       "and installed by its install rules; libopenxcvr_rich_ffi.a "
+                       "and installed by its install rules; libopenxcvr_unified.a "
                        "is the Rust FFI bridge compiled as a static library, not a "
                        "raw rlib. Core Rust crates are source-consumed per "
                        "docs/versioning.md and are not packaged.",

@@ -39,7 +39,7 @@ openxcvr                 front door: unified handle, prelude, catalogs, planning
 └── openxcvr-core        traits, revisions, errors, catalogs, FSM runtime, test kit
 
 openxcvr-codegen         build-time generator; depends on openxcvr-core only
-bindings/c/rich-ffi      Rust FFI crate behind the C binding's rich variant
+bindings/c/unified-ffi   openxcvr_unified static/shared interface; also backs C rich records
 ```
 
 Dependencies point downward only. Each family adapter depends on

@@ -103,6 +103,14 @@ fn codes_are_vocabulary_identities_not_positions() {
     // Literal ABI identities from the synthetic YAML above and c12.md B.
     // Do not derive this oracle from the model, emitter, or emitted header.
     let expected = BTreeMap::from([
+        ("ERROR_KIND_UNSUPPORTED", 1),
+        ("ERROR_KIND_UNKNOWN_REVISION", 2),
+        ("ERROR_KIND_UNKNOWN_IDENTIFIER", 3),
+        ("ERROR_KIND_NOT_SUPPLIED", 4),
+        ("ERROR_KIND_INVALID_DATA", 5),
+        ("ERROR_KIND_TRANSPORT", 6),
+        ("ERROR_KIND_STATE_CHANGING_READ", 7),
+        ("ERROR_KIND_INVALID_REQUEST", 8),
         ("FAMILY_CMIS", 1),
         ("FAMILY_SFF_8636", 2),
         ("FAMILY_SFF_8472", 3),
@@ -217,6 +225,9 @@ fn c_and_rust_layouts_and_typed_setters_agree() {
     let mut fields = BTreeMap::<&str, Vec<(&str, &str)>>::new();
     for line in header.lines() {
         if let Some(rest) = line.strip_prefix("typedef struct ") {
+            if rest.ends_with(';') {
+                continue;
+            } // Opaque handle declaration.
             current = rest.strip_suffix(" {").unwrap();
             assert!(
                 fields.insert(current, vec![]).is_none(),
@@ -228,12 +239,16 @@ fn c_and_rust_layouts_and_typed_setters_agree() {
             assert_eq!(line, format!("}} {current};"));
             current = "";
         } else if !current.is_empty() && line.starts_with("    ") {
-            let (ty, field) = line
-                .trim()
-                .strip_suffix(';')
-                .unwrap()
-                .rsplit_once(' ')
-                .unwrap();
+            let (ty, field) = if let Some((_, rest)) = line.split_once("(*") {
+                // Keep the literal callback signature in the inventory oracle.
+                (line.trim(), rest.split_once(')').unwrap().0)
+            } else {
+                line.trim()
+                    .strip_suffix(';')
+                    .unwrap()
+                    .rsplit_once(' ')
+                    .unwrap()
+            };
             fields.get_mut(current).unwrap().push((ty, field));
             c.push_str(&format!(
                 "printf(\"{current}.{field}=%zu\\n\", offsetof({current}, {field}));\n"
@@ -311,6 +326,14 @@ fn c_and_rust_layouts_and_typed_setters_agree() {
 // Each tuple is (C type, member name). List wraps the kind; lane wraps that
 // element (including its list, if any). Neither wrapper adds per-element has_.
 const EXPECTED_STRUCTS: &[(&str, &[(&str, &str)])] = &[
+    ("openxcvr_unified_options", &[("size_t", "size"), ("bool", "assume_nearest_revision")]),
+    ("openxcvr_unified_error", &[("size_t", "size"), ("uint32_t", "version"), ("openxcvr_unified_error_kind", "kind"), ("openxcvr_unified_text", "subject"), ("openxcvr_unified_text", "message")]),
+    ("openxcvr_unified_capability_list", &[("size_t", "size"), ("uint32_t", "version"), ("openxcvr_unified_standard", "standard"), ("const openxcvr_unified_capability *", "items"), ("size_t", "count")]),
+    ("openxcvr_unified_transport", &[
+        ("size_t", "size"), ("void *", "ctx"),
+        ("int32_t (*read)(void *ctx, uint8_t slave_addr, uint8_t page, uint8_t bank, uint8_t offset, uint8_t *buf, size_t len);", "read"),
+        ("int32_t (*write)(void *ctx, uint8_t slave_addr, uint8_t page, uint8_t bank, uint8_t offset, const uint8_t *data, size_t len);", "write"),
+    ]),
     (
         "openxcvr_unified_text",
         &[("const char *", "data"), ("size_t", "len")],
@@ -538,3 +561,26 @@ assert_eq!(state_code("fault"), Some(7));
 assert_eq!(state_code("none"), Some(0));
 assert_eq!(state_code("unknown"), None);
 "#;
+
+#[test]
+fn area_prototypes_follow_calls_and_omit_unpublished_empty_areas() {
+    let mut model = model();
+    model.vocabulary.areas[0].call = "scan".into();
+    model
+        .areas
+        .iter_mut()
+        .find(|a| a.area == "identity")
+        .unwrap()
+        .concepts
+        .clear();
+    let files = emit_unified(&model).unwrap();
+    let header = &files[0].contents;
+    assert!(header.contains("int32_t openxcvr_unified_read_scan(openxcvr_unified_xcvr *xcvr, openxcvr_unified_readings **out, openxcvr_unified_error **err);"));
+    assert!(header.contains("int32_t openxcvr_unified_read_scan_json(openxcvr_unified_xcvr *xcvr, char **json, size_t *len);"));
+    assert!(
+        header.contains("void openxcvr_unified_readings_free(openxcvr_unified_readings *value);")
+    );
+    assert!(!header.contains("openxcvr_unified_read_readings("));
+    assert!(!header.contains("openxcvr_unified_read_identity("));
+    assert!(!header.contains("openxcvr_unified_identity_free("));
+}

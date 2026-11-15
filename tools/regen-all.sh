@@ -76,6 +76,9 @@ if [[ $DO_UNIFIED -eq 1 ]]; then
             --spec unified \
             --lang "$lang" \
             --out "$OUT"
+        if [[ "$lang" == c ]]; then
+            rustfmt --edition 2021 "$OUT/unified-ffi/src/generated.rs"
+        fi
     done
 fi
 echo "Done."

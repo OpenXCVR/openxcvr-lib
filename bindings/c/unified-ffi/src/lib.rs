@@ -1,0 +1,612 @@
+//! Owned C interface to the unified core. See the generated unified.h contract.
+#![allow(non_camel_case_types, clippy::missing_safety_doc)]
+
+#[allow(dead_code, unused_variables, clippy::match_single_binding)]
+mod generated;
+mod rich;
+pub use generated::*;
+
+use openxcvr::{
+    core::{error::ModuleError, transport::Transport, Family},
+    xcvr::{
+        self, json, pure, Area, Concept, ErrorKind, OpenOptions, Standard, Value, Xcvr, XcvrError,
+    },
+};
+use std::{
+    cell::{Cell, UnsafeCell},
+    ffi::{c_char, c_void, CStr, CString, OsStr},
+    mem::{offset_of, size_of},
+    panic::{catch_unwind, AssertUnwindSafe},
+    ptr, slice,
+};
+
+#[cfg(unix)]
+use std::os::unix::ffi::OsStrExt;
+
+type Result<T> = std::result::Result<T, XcvrError>;
+fn invalid(message: &str) -> XcvrError {
+    XcvrError::new(ErrorKind::InvalidRequest, None, message)
+}
+fn internal() -> XcvrError {
+    XcvrError::new(ErrorKind::InvalidData, None, "internal error")
+}
+fn caught<T>(f: impl FnOnce() -> Result<T>) -> Result<T> {
+    catch_unwind(AssertUnwindSafe(f)).unwrap_or_else(|_| Err(internal()))
+}
+fn code(error: &XcvrError) -> i32 {
+    error_kind_code(error.kind().as_str()).expect("complete generated error kinds")
+}
+
+/// Private owner; no mutable Xcvr reference exists until busy is acquired.
+/// In particular, a callback can reject a recursive call without aliasing Xcvr.
+pub struct openxcvr_unified_xcvr {
+    busy: Cell<bool>,
+    value: UnsafeCell<Xcvr>,
+}
+struct Busy<'a>(&'a Cell<bool>);
+impl Drop for Busy<'_> {
+    fn drop(&mut self) {
+        self.0.set(false);
+    }
+}
+unsafe fn handle<T>(
+    p: *const openxcvr_unified_xcvr,
+    f: impl FnOnce(&mut Xcvr) -> Result<T>,
+) -> Result<T> {
+    let h = p.as_ref().ok_or_else(|| invalid("NULL handle"))?;
+    if h.busy.replace(true) {
+        return Err(invalid("handle is busy; callback re-entry is forbidden"));
+    }
+    let _busy = Busy(&h.busy);
+    f(&mut *h.value.get())
+}
+fn own_handle(value: Xcvr) -> *mut openxcvr_unified_xcvr {
+    Box::into_raw(Box::new(openxcvr_unified_xcvr {
+        busy: Cell::new(false),
+        value: UnsafeCell::new(value),
+    }))
+}
+
+// All public owned objects have their immutable C prefix first. No member pointer
+// is itself an allocation handle; freeing the enclosing owner releases everything.
+#[repr(C)]
+struct Owned<T> {
+    public: T,
+    strings: Vec<Box<[u8]>>,
+}
+impl<T> Owned<T> {
+    fn new(public: T) -> Self {
+        Self {
+            public,
+            strings: Vec::new(),
+        }
+    }
+    fn text(&mut self, text: &str) -> openxcvr_unified_text {
+        let mut bytes = text.as_bytes().to_vec();
+        bytes.push(0);
+        let bytes = bytes.into_boxed_slice();
+        let value = openxcvr_unified_text {
+            data: bytes.as_ptr().cast(),
+            len: text.len(),
+        };
+        self.strings.push(bytes);
+        value
+    }
+    fn into_raw(self) -> *mut T {
+        Box::into_raw(Box::new(self)).cast()
+    }
+}
+#[repr(C)]
+struct OwnedError {
+    owned: Owned<openxcvr_unified_error>,
+    source: XcvrError,
+}
+fn own_error(error: XcvrError) -> *mut openxcvr_unified_error {
+    let mut owned = Owned::new(openxcvr_unified_error {
+        size: size_of::<openxcvr_unified_error>(),
+        version: 1,
+        kind: code(&error),
+        subject: openxcvr_unified_text {
+            data: ptr::null(),
+            len: 0,
+        },
+        message: openxcvr_unified_text {
+            data: ptr::null(),
+            len: 0,
+        },
+    });
+    owned.public.message = owned.text(error.message());
+    if let Some(subject) = error.subject() {
+        owned.public.subject = owned.text(subject);
+    }
+    Box::into_raw(Box::new(OwnedError {
+        owned,
+        source: error,
+    }))
+    .cast()
+}
+#[repr(C)]
+struct OwnedCapabilities {
+    public: openxcvr_unified_capability_list,
+    items: Box<[openxcvr_unified_capability]>,
+}
+
+// T is only instantiated with all-zero-valid C structs and raw pointers. Initialize
+// all non-NULL slots, including err, before validation or any core/transport call.
+unsafe fn typed<T>(
+    out: *mut T,
+    err: *mut *mut openxcvr_unified_error,
+    f: impl FnOnce() -> Result<T>,
+) -> i32 {
+    catch_unwind(AssertUnwindSafe(|| {
+        if !out.is_null() {
+            ptr::write_bytes(out, 0, 1);
+        }
+        if !err.is_null() {
+            *err = ptr::null_mut();
+        }
+        let result = caught(|| {
+            if out.is_null() {
+                return Err(invalid("NULL result output"));
+            }
+            f()
+        });
+        match result {
+            Ok(value) => {
+                out.write(value);
+                0
+            }
+            Err(error) => {
+                let status = code(&error);
+                if !err.is_null() {
+                    *err = own_error(error);
+                }
+                status
+            }
+        }
+    }))
+    .unwrap_or(OPENXCVR_UNIFIED_ERROR_KIND_INVALID_DATA)
+}
+unsafe fn json_output(
+    out: *mut *mut c_char,
+    len: *mut usize,
+    f: impl FnOnce() -> Result<String>,
+) -> i32 {
+    catch_unwind(AssertUnwindSafe(|| {
+        if !out.is_null() {
+            *out = ptr::null_mut();
+        }
+        if !len.is_null() {
+            *len = 0;
+        }
+        if out.is_null() || len.is_null() {
+            return OPENXCVR_UNIFIED_ERROR_KIND_INVALID_REQUEST;
+        }
+        let (status, text) = match caught(f) {
+            Ok(text) => (0, text),
+            Err(error) => (code(&error), json::error(&error)),
+        };
+        let string = CString::new(text).expect("canonical JSON contains no raw NUL");
+        *len = string.as_bytes().len();
+        *out = string.into_raw();
+        status
+    }))
+    .unwrap_or(OPENXCVR_UNIFIED_ERROR_KIND_INVALID_DATA)
+}
+fn swallow(f: impl FnOnce()) {
+    let _ = catch_unwind(AssertUnwindSafe(f));
+}
+
+// Read only whole fields within the declared prefix, never &*caller_struct.
+unsafe fn field<T: Copy>(base: *const u8, size: usize, offset: usize) -> Option<T> {
+    (offset.checked_add(size_of::<T>())? <= size)
+        .then(|| base.add(offset).cast::<T>().read_unaligned())
+}
+unsafe fn options(p: *const openxcvr_unified_options) -> Result<OpenOptions> {
+    if p.is_null() {
+        return Ok(OpenOptions::default());
+    }
+    let size = p.cast::<usize>().read_unaligned();
+    if size < size_of::<usize>() {
+        return Err(invalid("options size does not cover header"));
+    }
+    // Read C bool as a byte: even an invalid bool representation is rejected,
+    // rather than creating an invalid Rust bool from caller-controlled storage.
+    let assume = field::<u8>(
+        p.cast(),
+        size,
+        offset_of!(openxcvr_unified_options, assume_nearest_revision),
+    )
+    .unwrap_or(0);
+    if assume > 1 {
+        return Err(invalid("invalid options boolean"));
+    }
+    Ok(OpenOptions::default().with_assume_nearest_revision(assume != 0))
+}
+struct CallbackTransport {
+    ctx: *mut c_void,
+    read: ReadCallback,
+    write: Option<WriteCallback>,
+}
+fn callback_status(status: i32) -> std::result::Result<(), ModuleError> {
+    if status == 0 {
+        Ok(())
+    } else {
+        Err(ModuleError::Io(
+            format!("transport callback returned status {status}").into(),
+        ))
+    }
+}
+impl Transport for CallbackTransport {
+    fn read(
+        &mut self,
+        slave: u8,
+        page: u8,
+        bank: u8,
+        offset: u8,
+        buf: &mut [u8],
+    ) -> std::result::Result<(), ModuleError> {
+        callback_status(unsafe {
+            (self.read)(
+                self.ctx,
+                slave,
+                page,
+                bank,
+                offset,
+                buf.as_mut_ptr(),
+                buf.len(),
+            )
+        })
+    }
+    fn write(
+        &mut self,
+        slave: u8,
+        page: u8,
+        bank: u8,
+        offset: u8,
+        data: &[u8],
+    ) -> std::result::Result<(), ModuleError> {
+        let write = self
+            .write
+            .ok_or_else(|| ModuleError::Io("write callback not supplied".into()))?;
+        callback_status(unsafe {
+            write(
+                self.ctx,
+                slave,
+                page,
+                bank,
+                offset,
+                data.as_ptr(),
+                data.len(),
+            )
+        })
+    }
+    fn probe(&mut self) -> std::result::Result<(), ModuleError> {
+        self.read(0x50, 0, 0, 0, &mut [0])
+    }
+}
+unsafe fn transport(p: *const openxcvr_unified_transport) -> Result<CallbackTransport> {
+    if p.is_null() {
+        return Err(invalid("NULL transport"));
+    }
+    let size = p.cast::<usize>().read_unaligned();
+    let base = p.cast();
+    let read =
+        field::<Option<ReadCallback>>(base, size, offset_of!(openxcvr_unified_transport, read))
+            .flatten()
+            .ok_or_else(|| invalid("transport size must cover a non-NULL read callback"))?;
+    Ok(CallbackTransport {
+        ctx: field(base, size, offset_of!(openxcvr_unified_transport, ctx))
+            .unwrap_or(ptr::null_mut()),
+        read,
+        write: field(base, size, offset_of!(openxcvr_unified_transport, write)).flatten(),
+    })
+}
+fn standard(s: Standard) -> Result<openxcvr_unified_standard> {
+    let family = match s.family {
+        Family::Cmis => OPENXCVR_UNIFIED_FAMILY_CMIS,
+        Family::Sff8636 => OPENXCVR_UNIFIED_FAMILY_SFF_8636,
+        Family::Sff8472 => OPENXCVR_UNIFIED_FAMILY_SFF_8472,
+        _ => return Err(internal()),
+    };
+    Ok(openxcvr_unified_standard {
+        family,
+        reported_revision: s.reported_revision,
+        decoded_major: s.decoded_revision.major,
+        decoded_minor: s.decoded_revision.minor,
+        assumed: s.assumed,
+    })
+}
+fn concept(code: i32) -> Result<Concept> {
+    Concept::ALL
+        .iter()
+        .copied()
+        .find(|c| concept_code(c.name()) == Some(code))
+        .ok_or_else(|| invalid("unknown concept code"))
+}
+fn capability(c: Concept, s: pure::Support) -> Result<openxcvr_unified_capability> {
+    Ok(openxcvr_unified_capability {
+        concept: concept_code(c.name()).ok_or_else(internal)?,
+        supported: matches!(s, pure::Support::Supported),
+        reason: match s {
+            pure::Support::Supported => 0,
+            pure::Support::Unsupported(reason) => {
+                reason_code(reason.as_str()).ok_or_else(internal)?
+            }
+        },
+    })
+}
+fn leaf<T>(owner: &mut Owned<T>, concept: Concept, value: Value) -> Result<Leaf> {
+    Ok(match value {
+        Value::Text(text) => {
+            let t = owner.text(&text);
+            Leaf::Text {
+                data: t.data,
+                len: t.len,
+            }
+        }
+        Value::Count(n) => Leaf::Count(n),
+        Value::Flag(b) => Leaf::Flag(b),
+        Value::Quantity(n) => Leaf::Quantity(n),
+        Value::Dbm(openxcvr::generated::unified::Dbm::NoPower) => Leaf::Dbm {
+            no_power: true,
+            dbm: 0.0,
+        },
+        Value::Dbm(openxcvr::generated::unified::Dbm::Value(dbm)) => Leaf::Dbm {
+            no_power: false,
+            dbm,
+        },
+        Value::Enumeration { name, unified } => {
+            // Enumeration lookup is generated. No concept field or enumeration
+            // names occur here.
+            let enumeration = concept.enumeration().ok_or_else(internal)?;
+            let code =
+                enumeration_code(enumeration, unified.unwrap_or("none")).ok_or_else(internal)?;
+            let name = owner.text(&name);
+            Leaf::Enumeration {
+                name_data: name.data,
+                name_len: name.len,
+                code,
+            }
+        }
+        _ => return Err(internal()),
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn openxcvr_unified_open_path(
+    path: *const c_char,
+    opts: *const openxcvr_unified_options,
+    out: *mut *mut openxcvr_unified_xcvr,
+    err: *mut *mut openxcvr_unified_error,
+) -> i32 {
+    typed(out, err, || {
+        if path.is_null() {
+            return Err(invalid("NULL path"));
+        }
+        let bytes = CStr::from_ptr(path).to_bytes();
+        #[cfg(unix)]
+        let path = OsStr::from_bytes(bytes);
+        #[cfg(not(unix))]
+        let path =
+            OsStr::new(std::str::from_utf8(bytes).map_err(|_| invalid("path is not UTF-8"))?);
+        xcvr::open_path(path, options(opts)?).map(own_handle)
+    })
+}
+#[no_mangle]
+pub unsafe extern "C" fn openxcvr_unified_open_bytes(
+    data: *const u8,
+    len: usize,
+    opts: *const openxcvr_unified_options,
+    out: *mut *mut openxcvr_unified_xcvr,
+    err: *mut *mut openxcvr_unified_error,
+) -> i32 {
+    typed(out, err, || {
+        if data.is_null() {
+            return Err(invalid("NULL bytes"));
+        }
+        if len > isize::MAX as usize {
+            return Err(invalid("bytes length exceeds pointer range"));
+        }
+        xcvr::open_bytes(
+            xcvr::Bytes::Flat(slice::from_raw_parts(data, len)),
+            options(opts)?,
+        )
+        .map(own_handle)
+    })
+}
+#[no_mangle]
+pub unsafe extern "C" fn openxcvr_unified_open_transport(
+    t: *const openxcvr_unified_transport,
+    opts: *const openxcvr_unified_options,
+    out: *mut *mut openxcvr_unified_xcvr,
+    err: *mut *mut openxcvr_unified_error,
+) -> i32 {
+    typed(out, err, || {
+        xcvr::open_transport(transport(t)?, options(opts)?).map(own_handle)
+    })
+}
+#[no_mangle]
+pub unsafe extern "C" fn openxcvr_unified_close(p: *mut openxcvr_unified_xcvr) {
+    swallow(|| {
+        if !p.is_null() && !(*p).busy.get() {
+            drop(Box::from_raw(p));
+        }
+    });
+}
+#[no_mangle]
+pub unsafe extern "C" fn openxcvr_unified_get_standard(
+    p: *const openxcvr_unified_xcvr,
+    out: *mut openxcvr_unified_standard,
+) -> i32 {
+    typed(out, ptr::null_mut(), || {
+        handle(p, |h| standard(h.standard()))
+    })
+}
+#[no_mangle]
+pub unsafe extern "C" fn openxcvr_unified_read_identity(
+    p: *mut openxcvr_unified_xcvr,
+    out: *mut *mut openxcvr_unified_identity,
+    err: *mut *mut openxcvr_unified_error,
+) -> i32 {
+    typed(out, err, || {
+        handle(p, |h| {
+            let identity = h.identity()?;
+            let mut owner = Owned::new(openxcvr_unified_identity::new());
+            owner.public.standard = standard(identity.standard)?;
+            for (concept, value) in identity.values() {
+                let value = leaf(&mut owner, concept, value)?;
+                owner
+                    .public
+                    .set(concept_code(concept.name()).ok_or_else(internal)?, value)
+                    .map_err(|_| internal())?;
+            }
+            Ok(owner.into_raw())
+        })
+    })
+}
+#[no_mangle]
+pub unsafe extern "C" fn openxcvr_unified_read_identity_json(
+    p: *mut openxcvr_unified_xcvr,
+    out: *mut *mut c_char,
+    len: *mut usize,
+) -> i32 {
+    json_output(out, len, || {
+        handle(p, |h| {
+            let identity = h.identity()?;
+            json::area(Area::Identity, identity.standard, &identity.values())
+        })
+    })
+}
+#[no_mangle]
+pub unsafe extern "C" fn openxcvr_unified_list_capabilities(
+    p: *mut openxcvr_unified_xcvr,
+    out: *mut *mut openxcvr_unified_capability_list,
+    err: *mut *mut openxcvr_unified_error,
+) -> i32 {
+    typed(out, err, || {
+        handle(p, |h| {
+            let items = h
+                .capabilities()?
+                .into_iter()
+                .map(|c| capability(c.concept, c.support))
+                .collect::<Result<Vec<_>>>()?
+                .into_boxed_slice();
+            let public = openxcvr_unified_capability_list {
+                size: size_of::<openxcvr_unified_capability_list>(),
+                version: 1,
+                standard: standard(h.standard())?,
+                items: items.as_ptr(),
+                count: items.len(),
+            };
+            Ok(Box::into_raw(Box::new(OwnedCapabilities { public, items })).cast())
+        })
+    })
+}
+#[no_mangle]
+pub unsafe extern "C" fn openxcvr_unified_check_support(
+    p: *mut openxcvr_unified_xcvr,
+    c: i32,
+    out: *mut openxcvr_unified_capability,
+    err: *mut *mut openxcvr_unified_error,
+) -> i32 {
+    typed(out, err, || {
+        handle(p, |h| {
+            let c = concept(c)?;
+            capability(c, h.supports(c)?)
+        })
+    })
+}
+#[no_mangle]
+pub unsafe extern "C" fn openxcvr_unified_list_capabilities_json(
+    p: *mut openxcvr_unified_xcvr,
+    out: *mut *mut c_char,
+    len: *mut usize,
+) -> i32 {
+    json_output(out, len, || {
+        handle(p, |h| json::capabilities(h.standard(), &h.capabilities()?))
+    })
+}
+#[no_mangle]
+pub unsafe extern "C" fn openxcvr_unified_check_support_json(
+    p: *mut openxcvr_unified_xcvr,
+    c: i32,
+    out: *mut *mut c_char,
+    len: *mut usize,
+) -> i32 {
+    json_output(out, len, || {
+        handle(p, |h| {
+            let c = concept(c)?;
+            let decision = pure::Capability {
+                standard: h.standard(),
+                concept: c,
+                support: h.supports(c)?,
+            };
+            json::capabilities(h.standard(), &[decision])
+        })
+    })
+}
+#[no_mangle]
+pub unsafe extern "C" fn openxcvr_unified_get_value_json(
+    p: *mut openxcvr_unified_xcvr,
+    c: i32,
+    out: *mut *mut c_char,
+    len: *mut usize,
+) -> i32 {
+    json_output(out, len, || {
+        handle(p, |h| {
+            let c = concept(c)?;
+            json::concept(c, h.standard(), &h.get(c)?)
+        })
+    })
+}
+#[no_mangle]
+pub unsafe extern "C" fn openxcvr_unified_error_to_json(
+    error: *const openxcvr_unified_error,
+    out: *mut *mut c_char,
+    len: *mut usize,
+) -> i32 {
+    json_output(out, len, || {
+        if error.is_null() {
+            return Err(invalid("NULL error"));
+        }
+        Ok(json::error(&(*error.cast::<OwnedError>()).source))
+    })
+}
+#[no_mangle]
+pub unsafe extern "C" fn openxcvr_unified_error_free(p: *mut openxcvr_unified_error) {
+    swallow(|| {
+        if !p.is_null() {
+            drop(Box::from_raw(p.cast::<OwnedError>()));
+        }
+    });
+}
+#[no_mangle]
+pub unsafe extern "C" fn openxcvr_unified_identity_free(p: *mut openxcvr_unified_identity) {
+    swallow(|| {
+        if !p.is_null() {
+            drop(Box::from_raw(p.cast::<Owned<openxcvr_unified_identity>>()));
+        }
+    });
+}
+#[no_mangle]
+pub unsafe extern "C" fn openxcvr_unified_capability_list_free(
+    p: *mut openxcvr_unified_capability_list,
+) {
+    swallow(|| {
+        if !p.is_null() {
+            drop(Box::from_raw(p.cast::<OwnedCapabilities>()));
+        }
+    });
+}
+#[no_mangle]
+pub unsafe extern "C" fn openxcvr_unified_string_free(p: *mut c_char) {
+    swallow(|| {
+        if !p.is_null() {
+            drop(CString::from_raw(p));
+        }
+    });
+}
+
+#[cfg(test)]
+mod tests;

@@ -1,0 +1,11 @@
+prefix=@CMAKE_INSTALL_PREFIX@
+exec_prefix=${prefix}
+libdir=${exec_prefix}/lib
+includedir=${prefix}/include
+
+Name: openxcvr-unified
+Description: Unified transceiver API backed by the OpenXCVR Rust core
+Version: @PROJECT_VERSION@
+Libs: -L${libdir} -lopenxcvr_unified
+Libs.private: @OPENXCVR_RICH_NATIVE_LIBS@
+Cflags: -I${includedir}
