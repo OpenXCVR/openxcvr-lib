@@ -374,8 +374,8 @@ operations:
     description: The value operand times the scale factor.
 enumerations: []
 areas:
-  - { name: empty_area, call: empty, description: Area with no file. }
-  - { name: media, call: media, description: Media area. }
+  - { name: empty_area, code: 1, call: empty, description: Area with no file. }
+  - { name: media, code: 2, call: media, description: Media area. }
 "#,
         )
         .unwrap();
@@ -386,15 +386,18 @@ kind: unified_area
 area: media
 concepts:
   - name: unbound_concept
+    code: 1
     cardinality: module
     kind: text
     description: Not bound by any family.
   - name: reach
+    code: 2
     cardinality: module
     kind: record
     description: Reach by medium.
     members:
       - name: om3
+        code: 3
         kind: quantity
         unit: m
         description: OM3 reach.
@@ -402,15 +405,18 @@ concepts:
           operation: scale
           roles: [value, scale]
       - name: om4
+        code: 4
         kind: quantity
         unit: m
         description: OM4 reach.
   - name: unbound_record
+    code: 5
     cardinality: module
     kind: record
     description: Record with no bound members.
     members:
       - name: inner
+        code: 6
         kind: count
         description: Unbound member.
 "#,

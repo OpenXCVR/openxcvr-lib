@@ -1,9 +1,428 @@
-//! The C unified surface; emits nothing yet.
+//! The C ABI and its dependency-free Rust mirror, from the validated model.
+use std::collections::BTreeSet;
 
-use crate::ir::unified::{UnifiedFile, UnifiedModel};
+use anyhow::{bail, Context};
+use heck::ToPascalCase;
 
-/// Emit the C unified surface.
+use crate::ir::unified::{UnifiedConcept, UnifiedFile, UnifiedModel};
+
+const PREFIX: &str = "openxcvr_unified_";
+
+/// Emit both encodings of the same result layout. No entry points or ownership.
 pub fn emit_unified(model: &UnifiedModel) -> anyhow::Result<Vec<UnifiedFile>> {
-    let _ = model;
-    Ok(Vec::new())
+    let mut abi = Abi::default();
+    abi.codes("family", &[("cmis", 1), ("sff_8636", 2), ("sff_8472", 3)]);
+    abi.codes(
+        "reason",
+        &[
+            ("family_has_none", 1),
+            ("revision_has_none", 2),
+            ("not_advertised", 3),
+            ("not_supplied", 4),
+        ],
+    );
+    let mut concepts = Vec::new();
+    for area in &model.areas {
+        for concept in &area.concepts {
+            flatten(concept, "", &mut concepts);
+        }
+    }
+    let concept_codes = concepts
+        .iter()
+        .map(|(name, c)| Ok((name.replace('.', "_"), code(c.code, name)?)))
+        .collect::<anyhow::Result<Vec<_>>>()?;
+    abi.codes_owned("concept", &concept_codes);
+    abi.lookup(
+        "concept_code",
+        concepts
+            .iter()
+            .map(|(name, c)| Ok((name.clone(), code(c.code, name)?)))
+            .collect::<anyhow::Result<Vec<_>>>()?,
+    );
+    let areas = model
+        .vocabulary
+        .areas
+        .iter()
+        .map(|a| Ok((a.name.clone(), code(a.code, &a.name)?)))
+        .collect::<anyhow::Result<Vec<_>>>()?;
+    abi.codes_owned("area", &areas);
+    abi.lookup("area_code", areas);
+    abi.lookup(
+        "reason_code",
+        vec![
+            ("family_has_none".into(), 1),
+            ("revision_has_none".into(), 2),
+            ("not_advertised".into(), 3),
+            ("not_supplied".into(), 4),
+        ],
+    );
+    abi.structure(
+        "text",
+        vec![
+            ("data".into(), Ty::Pointer(Box::new(Ty::Char))),
+            ("len".into(), Ty::Size),
+        ],
+    )?;
+    abi.structure(
+        "dbm",
+        vec![("no_power".into(), Ty::Bool), ("dbm".into(), Ty::Double)],
+    )?;
+    abi.structure(
+        "standard",
+        vec![
+            ("family".into(), Ty::named("family")),
+            ("reported_revision".into(), Ty::U8),
+            ("decoded_major".into(), Ty::U8),
+            ("decoded_minor".into(), Ty::U8),
+            ("assumed".into(), Ty::Bool),
+        ],
+    )?;
+    abi.structure(
+        "capability",
+        vec![
+            ("concept".into(), Ty::named("concept")),
+            ("supported".into(), Ty::Bool),
+            ("reason".into(), Ty::named("reason")),
+        ],
+    )?;
+    for enumeration in &model.vocabulary.enumerations {
+        let mut values = vec![("none".to_string(), 0)];
+        for value in &enumeration.values {
+            values.push((value.name.clone(), code(value.code, &value.name)?));
+        }
+        abi.codes_owned(&enumeration.name, &values);
+        abi.lookup(&format!("{}_code", enumeration.name), values);
+        abi.structure(
+            &format!("{}_value", enumeration.name),
+            vec![
+                ("name".into(), Ty::named("text")),
+                ("value".into(), Ty::named(&enumeration.name)),
+            ],
+        )?;
+    }
+    let mut setters = String::new();
+    let mut carriers = vec![
+        "Text { data: *const c_char, len: usize }".to_string(),
+        "Count(u64)".to_string(),
+        "Flag(bool)".to_string(),
+        "Quantity(f64)".to_string(),
+        "Dbm { no_power: bool, dbm: f64 }".to_string(),
+        "Enumeration { name_data: *const c_char, name_len: usize, code: i32 }".to_string(),
+    ];
+    for area in &model.vocabulary.areas {
+        let document = model.areas.iter().find(|doc| doc.area == area.name);
+        let items = document.map_or(&[][..], |doc| doc.concepts.as_slice());
+        let mut fields = vec![
+            ("size".into(), Ty::Size),
+            ("version".into(), Ty::U32),
+            ("standard".into(), Ty::named("standard")),
+        ];
+        for concept in items {
+            let ty = abi.concept_type(concept, &concept.name, &mut carriers)?;
+            member(&mut fields, concept, ty);
+        }
+        abi.structure(&area.name, fields)?;
+        abi.constant(&format!("{}_VERSION", area.name.to_uppercase()), 1, true);
+        setters.push_str(&format!("impl {PREFIX}{} {{\n    /// Zero-initialized, absent members; pointers are never dereferenced.\n    pub fn new() -> Self {{\n        // SAFETY: all fields are numbers, booleans, raw pointers or structs of them.\n        let mut value: Self = unsafe {{ core::mem::zeroed() }};\n        value.size = core::mem::size_of::<Self>();\n        value.version = OPENXCVR_UNIFIED_{}_VERSION;\n        value\n    }}\n    /// Store a caller-owned value. An error leaves every field unchanged.\n    pub fn set(&mut self, concept: i32, leaf: Leaf) -> Result<(), SetError> {{\n        match (concept, leaf) {{\n", area.name, area.name.to_uppercase()));
+        for concept in items {
+            setter(&mut setters, concept, &concept.name, &concept.name, &[])?;
+        }
+        setters.push_str("            _ => Err(SetError),\n        }\n    }\n}\n\n");
+        setters.push_str(&format!(
+            "impl Default for {PREFIX}{} {{ fn default() -> Self {{ Self::new() }} }}\n\n",
+            area.name
+        ));
+    }
+    let mut c = String::from("/* Generated by openxcvr-codegen from the unified vocabulary. DO NOT EDIT.\n * Regenerate: tools/regen-all.sh unified\n * Memory belongs to the library and is read-only to callers.\n * UTF-8 text is also NUL-terminated; len is authoritative (interior NUL is possible).\n * A NULL text data pointer means absent. Other members have an adjacent has_ flag.\n * For lists/lanes, has_ true with count 0 is present-empty; items may then be NULL.\n * Capability reason is 0 when supported. Enumeration NONE means unified: none.\n * Within an ABI version no published struct changes: no reorder, no resize;\n * record layouts are frozen. Only append members at the end of an area struct;\n * callers check size. Incompatible changes need a new type name and version,\n * never an edit in place.\n */\n#ifndef OPENXCVR_UNIFIED_H\n#define OPENXCVR_UNIFIED_H\n#include <stdbool.h>\n#include <stddef.h>\n#include <stdint.h>\n#ifdef __cplusplus\nextern \"C\" {\n#endif\n\n");
+    c.push_str(&abi.c);
+    c.push_str("#ifdef __cplusplus\n}\n#endif\n#endif /* OPENXCVR_UNIFIED_H */\n");
+    let mut rust = String::from("// Generated by openxcvr-codegen from the unified vocabulary. DO NOT EDIT.\n// Regenerate: tools/regen-all.sh unified\n// ABI mirror; caller owns storage. Setters only copy pointers, never dereference them.\n#[allow(unused_imports)]\nuse std::os::raw::c_char;\n\n");
+    rust.push_str(&abi.rust);
+    rust.push_str("/// Typed values backed by caller-owned storage; no allocation or dereference.\n#[derive(Clone, Copy, Debug)]\npub enum Leaf {\n");
+    for carrier in carriers {
+        rust.push_str(&format!("    {carrier},\n"));
+    }
+    rust.push_str("}\n\n/// Unknown concept, wrong area or wrong value kind; nothing was changed.\n#[derive(Debug, Clone, Copy, PartialEq, Eq)]\npub struct SetError;\n\n");
+    rust.push_str(&setters);
+    rust.push_str(abi.lookups.trim_end());
+    rust.push('\n');
+    Ok(vec![
+        UnifiedFile {
+            path: "include/openxcvr/unified.h".into(),
+            contents: c,
+        },
+        UnifiedFile {
+            path: "unified-ffi/src/generated.rs".into(),
+            contents: rust,
+        },
+    ])
+}
+
+fn code(code: Option<i32>, name: &str) -> anyhow::Result<i32> {
+    code.filter(|value| *value > 0).with_context(|| {
+        format!("{name}: missing or invalid stable code (validate the model first)")
+    })
+}
+
+fn flatten<'a>(
+    concept: &'a UnifiedConcept,
+    prefix: &str,
+    out: &mut Vec<(String, &'a UnifiedConcept)>,
+) {
+    let full = format!("{prefix}{}", concept.name);
+    out.push((full.clone(), concept));
+    for member in concept.members.as_deref().unwrap_or(&[]) {
+        flatten(member, &format!("{full}."), out);
+    }
+}
+
+#[derive(Clone)]
+enum Ty {
+    Char,
+    Bool,
+    U8,
+    U16,
+    U32,
+    U64,
+    Double,
+    Size,
+    Named(String),
+    Pointer(Box<Ty>),
+}
+impl Ty {
+    fn named(name: &str) -> Self {
+        Self::Named(format!("{PREFIX}{name}"))
+    }
+    fn c(&self) -> String {
+        match self {
+            Self::Char => "char".into(),
+            Self::Bool => "bool".into(),
+            Self::U8 => "uint8_t".into(),
+            Self::U16 => "uint16_t".into(),
+            Self::U32 => "uint32_t".into(),
+            Self::U64 => "uint64_t".into(),
+            Self::Double => "double".into(),
+            Self::Size => "size_t".into(),
+            Self::Named(name) => name.clone(),
+            Self::Pointer(inner) => format!("const {} *", inner.c()),
+        }
+    }
+    fn rust(&self) -> String {
+        match self {
+            Self::Char => "c_char".into(),
+            Self::Bool => "bool".into(),
+            Self::U8 => "u8".into(),
+            Self::U16 => "u16".into(),
+            Self::U32 => "u32".into(),
+            Self::U64 => "u64".into(),
+            Self::Double => "f64".into(),
+            Self::Size => "usize".into(),
+            Self::Named(name) => name.clone(),
+            Self::Pointer(inner) => format!("*const {}", inner.rust()),
+        }
+    }
+}
+
+#[derive(Default)]
+struct Abi {
+    c: String,
+    rust: String,
+    lookups: String,
+    names: BTreeSet<String>,
+}
+impl Abi {
+    fn reserve(&mut self, name: &str) -> anyhow::Result<()> {
+        if !self.names.insert(name.into()) {
+            bail!("unified C ABI name collision: {name}");
+        }
+        Ok(())
+    }
+    fn constant(&mut self, name: &str, value: i32, version: bool) {
+        let name = format!("OPENXCVR_UNIFIED_{name}");
+        self.c.push_str(&format!("#define {name} {value}\n"));
+        self.rust.push_str(&format!(
+            "pub const {name}: {} = {value};\n",
+            if version { "u32" } else { "i32" }
+        ));
+    }
+    fn codes(&mut self, name: &str, values: &[(&str, i32)]) {
+        self.codes_owned(
+            name,
+            &values
+                .iter()
+                .map(|(n, v)| (n.to_string(), *v))
+                .collect::<Vec<_>>(),
+        );
+    }
+    fn codes_owned(&mut self, name: &str, values: &[(String, i32)]) {
+        self.c
+            .push_str(&format!("typedef int32_t {PREFIX}{name};\n"));
+        self.rust.push_str(&format!(
+            "#[allow(non_camel_case_types)]\npub type {PREFIX}{name} = i32;\n"
+        ));
+        for (value, code) in values {
+            self.constant(
+                &format!("{}_{}", name.to_uppercase(), value.to_uppercase()),
+                *code,
+                false,
+            );
+        }
+        self.c.push('\n');
+        self.rust.push('\n');
+    }
+    fn lookup(&mut self, name: &str, values: Vec<(String, i32)>) {
+        self.lookups.push_str(&format!(
+            "pub fn {name}(name: &str) -> Option<i32> {{\n    match name {{\n"
+        ));
+        for (name, code) in values {
+            self.lookups
+                .push_str(&format!("        {name:?} => Some({code}),\n"));
+        }
+        self.lookups.push_str("        _ => None,\n    }\n}\n\n");
+    }
+    fn structure(&mut self, name: &str, fields: Vec<(String, Ty)>) -> anyhow::Result<Ty> {
+        self.reserve(name)?;
+        // Empty records still need a C99 representation (C has no empty structs).
+        let fields = if fields.is_empty() {
+            vec![("reserved".into(), Ty::U8)]
+        } else {
+            fields
+        };
+        self.c
+            .push_str(&format!("typedef struct {PREFIX}{name} {{\n"));
+        self.rust.push_str(&format!("#[allow(non_camel_case_types)]\n#[repr(C)]\n#[derive(Clone, Copy, Debug)]\npub struct {PREFIX}{name} {{\n"));
+        for (field, ty) in fields {
+            self.c.push_str(&format!("    {} {field};\n", ty.c()));
+            self.rust
+                .push_str(&format!("    pub r#{field}: {},\n", ty.rust()));
+        }
+        self.c.push_str(&format!("}} {PREFIX}{name};\n\n"));
+        self.rust.push_str("}\n\n");
+        Ok(Ty::named(name))
+    }
+    fn concept_type(
+        &mut self,
+        c: &UnifiedConcept,
+        full: &str,
+        carriers: &mut Vec<String>,
+    ) -> anyhow::Result<Ty> {
+        let name = full.replace('.', "_");
+        let mut ty = match c.kind.as_str() {
+            "text" => Ty::named("text"),
+            "count" => Ty::U64,
+            "flag" => Ty::Bool,
+            "quantity" if c.unit.as_deref() == Some("dBm") => Ty::named("dbm"),
+            "quantity" => Ty::Double,
+            "enumeration" => Ty::named(&format!(
+                "{}_value",
+                c.enumeration.as_deref().context("enumeration absent")?
+            )),
+            "record" => {
+                let mut fields = Vec::new();
+                for child in c.members.as_deref().unwrap_or(&[]) {
+                    let ty =
+                        self.concept_type(child, &format!("{full}.{}", child.name), carriers)?;
+                    member(&mut fields, child, ty);
+                }
+                let ty = self.structure(&format!("{name}_record"), fields)?;
+                carriers.push(format!("{}Record({})", name.to_pascal_case(), ty.rust()));
+                ty
+            }
+            other => bail!("{full}: unknown unified kind {other}"),
+        };
+        if c.list == Some(true) {
+            ty = self.structure(
+                &format!("{name}_list"),
+                vec![
+                    ("items".into(), Ty::Pointer(Box::new(ty))),
+                    ("count".into(), Ty::Size),
+                ],
+            )?;
+            carriers.push(format!("{}List({})", name.to_pascal_case(), ty.rust()));
+        }
+        if c.cardinality.as_deref() == Some("lane") {
+            let element = self.structure(
+                &format!("{name}_lane"),
+                vec![("lane".into(), Ty::U16), ("value".into(), ty)],
+            )?;
+            ty = self.structure(
+                &format!("{name}_lanes"),
+                vec![
+                    ("items".into(), Ty::Pointer(Box::new(element))),
+                    ("count".into(), Ty::Size),
+                ],
+            )?;
+            carriers.push(format!("{}Lanes({})", name.to_pascal_case(), ty.rust()));
+        }
+        Ok(ty)
+    }
+}
+
+fn is_text(c: &UnifiedConcept) -> bool {
+    c.kind == "text" && c.list != Some(true) && c.cardinality.as_deref() != Some("lane")
+}
+fn member(fields: &mut Vec<(String, Ty)>, c: &UnifiedConcept, ty: Ty) {
+    if !is_text(c) {
+        fields.push((format!("has_{}", c.name), Ty::Bool));
+    }
+    fields.push((c.name.clone(), ty));
+}
+
+fn setter(
+    out: &mut String,
+    c: &UnifiedConcept,
+    full: &str,
+    target: &str,
+    parents: &[String],
+) -> anyhow::Result<()> {
+    let ident = full.replace('.', "_").to_pascal_case();
+    let (pattern, value) = if c.cardinality.as_deref() == Some("lane") {
+        (format!("{ident}Lanes(value)"), "value".to_string())
+    } else if c.list == Some(true) {
+        (format!("{ident}List(value)"), "value".to_string())
+    } else {
+        match c.kind.as_str() {
+        "text" => ("Text { data, len }".into(), format!("{PREFIX}text {{ data, len }}")),
+        "count" => ("Count(value)".into(), "value".into()),
+        "flag" => ("Flag(value)".into(), "value".into()),
+        "quantity" if c.unit.as_deref() == Some("dBm") => ("Dbm { no_power, dbm }".into(), format!("{PREFIX}dbm {{ no_power, dbm }}")),
+        "quantity" => ("Quantity(value)".into(), "value".into()),
+        "enumeration" => ("Enumeration { name_data, name_len, code }".into(), format!("{PREFIX}{}_value {{ name: {PREFIX}text {{ data: name_data, len: name_len }}, value: code }}", c.enumeration.as_deref().context("enumeration absent")?)),
+        "record" => (format!("{ident}Record(value)"), "value".into()),
+        other => bail!("{full}: unknown unified kind {other}"),
+    }
+    };
+    out.push_str(&format!(
+        "            ({}, Leaf::{pattern}) => {{\n                self.{target} = {value};\n",
+        code(c.code, full)?
+    ));
+    if !is_text(c) {
+        let prefix = target
+            .rsplit_once('.')
+            .map_or(String::new(), |(prefix, _)| format!("{prefix}."));
+        out.push_str(&format!(
+            "                self.{prefix}has_{} = true;\n",
+            c.name
+        ));
+    }
+    for parent in parents {
+        out.push_str(&format!("                self.has_{parent} = true;\n"));
+    }
+    out.push_str("                Ok(())\n            },\n");
+    // Container storage is immutable and never dereferenced. Records inside a
+    // list/lane are filled in caller storage and passed as a typed whole carrier.
+    if c.kind == "record" && c.list != Some(true) && c.cardinality.as_deref() != Some("lane") {
+        let mut parents = parents.to_vec();
+        parents.push(target.into());
+        for child in c.members.as_deref().unwrap_or(&[]) {
+            setter(
+                out,
+                child,
+                &format!("{full}.{}", child.name),
+                &format!("{target}.r#{}", child.name),
+                &parents,
+            )?;
+        }
+    }
+    Ok(())
 }

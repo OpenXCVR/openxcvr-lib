@@ -61,6 +61,9 @@ pub struct UnifiedEnumeration {
 #[serde(deny_unknown_fields)]
 pub struct UnifiedEnumerationValue {
     pub name: String,
+    /// Stable positive ABI code. Invalid/missing inputs are diagnosed by the validator.
+    #[serde(default, deserialize_with = "deserialize_code")]
+    pub code: Option<i32>,
     pub description: String,
 }
 
@@ -69,6 +72,9 @@ pub struct UnifiedEnumerationValue {
 #[serde(deny_unknown_fields)]
 pub struct UnifiedArea {
     pub name: String,
+    /// Stable positive ABI code. Invalid/missing inputs are diagnosed by the validator.
+    #[serde(default, deserialize_with = "deserialize_code")]
+    pub code: Option<i32>,
     pub call: String,
     pub description: String,
 }
@@ -90,6 +96,9 @@ pub struct UnifiedAreaDocument {
 #[serde(deny_unknown_fields)]
 pub struct UnifiedConcept {
     pub name: String,
+    /// Stable positive ABI code. Invalid/missing inputs are diagnosed by the validator.
+    #[serde(default, deserialize_with = "deserialize_code")]
+    pub code: Option<i32>,
     #[serde(default)]
     pub cardinality: Option<String>,
     pub kind: String,
@@ -218,4 +227,13 @@ pub enum ResolvedFactor {
     Integer(i64),
     /// [`f64::to_bits`] of any other factor.
     Bits(u64),
+}
+
+// Keep malformed codes in the model as absent so validation can name the item,
+// rather than reporting only a YAML line or truncating an out-of-range integer.
+fn deserialize_code<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<i32>, D::Error> {
+    let value = serde_norway::Value::deserialize(deserializer)?;
+    Ok(value.as_i64().and_then(|code| i32::try_from(code).ok()))
 }

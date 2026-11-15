@@ -3,48 +3,60 @@ kind: unified_area
 area: identity
 concepts:
   - name: form_factor
+    code: 1
     cardinality: module
     kind: enumeration
     enumeration: form_factor
     description: The SFF-8024 identifier, as a value of the form_factor enumeration.
   - name: vendor_name
+    code: 2
     cardinality: module
     kind: text
     description: The vendor name as the field's characters with trailing pad spaces removed.
   - name: vendor_oui
+    code: 3
     cardinality: module
     kind: text
     description: The vendor OUI as the three bytes in uppercase hex separated by colons, for example 00:90:65.
   - name: part_number
+    code: 4
     cardinality: module
     kind: text
     description: The part number as the field's characters with trailing pad spaces removed.
   - name: hardware_revision
+    code: 5
     cardinality: module
     kind: text
     description: The hardware revision as the field's characters with trailing pad spaces removed.
   - name: serial_number
+    code: 6
     cardinality: module
     kind: text
     description: The serial number as the field's characters with trailing pad spaces removed.
   - name: date_code
+    code: 7
     cardinality: module
     kind: record
     description: The module date code as year, month, day and lot.
     members:
       - name: year
+        code: 8
         kind: count
         description: The full year, 2000 plus the module's two-digit year.
       - name: month
+        code: 9
         kind: count
         description: The month of the date code.
       - name: day
+        code: 10
         kind: count
         description: The day of the date code.
       - name: lot
+        code: 11
         kind: text
         description: The vendor's lot code with pad spaces removed.
   - name: clei
+    code: 12
     cardinality: module
     kind: text
     description: The CLEI code as the field's characters with trailing pad spaces removed.

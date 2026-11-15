@@ -1485,6 +1485,7 @@ pub fn validate_unified_bindings(
     families: &[UnifiedFamilyInput<'_>],
 ) -> anyhow::Result<UnifiedModel> {
     let mut failures = Vec::new();
+    validate_unified_codes(unified, &mut failures);
     let concepts = index_concepts(unified, &mut failures);
     let mut surfaces = Vec::new();
     for family in families {
@@ -1506,6 +1507,67 @@ pub fn validate_unified_bindings(
             failures.len(),
             failures.join("\n")
         );
+    }
+}
+
+/// Codes are ABI identities, not vocabulary positions. Validate each namespace
+/// independently; concept codes include record members across every area.
+fn validate_unified_codes(unified: &UnifiedSchemas, failures: &mut Vec<String>) {
+    fn check(
+        code: Option<i32>,
+        item: String,
+        seen: &mut BTreeMap<i32, String>,
+        failures: &mut Vec<String>,
+    ) {
+        let Some(code) = code.filter(|code| *code > 0) else {
+            failures.push(format!(
+                "unified: {item} code must be an explicit positive int32 integer"
+            ));
+            return;
+        };
+        if let Some(previous) = seen.insert(code, item.clone()) {
+            failures.push(format!(
+                "unified: {item} duplicate code {code} (already used by {previous})"
+            ));
+        }
+    }
+    let mut areas = BTreeMap::new();
+    for area in &unified.vocabulary.areas {
+        check(
+            area.code,
+            format!("area {}", area.name),
+            &mut areas,
+            failures,
+        );
+    }
+    for enumeration in &unified.vocabulary.enumerations {
+        let mut values = BTreeMap::new();
+        for value in &enumeration.values {
+            check(
+                value.code,
+                format!("enumeration {} value {}", enumeration.name, value.name),
+                &mut values,
+                failures,
+            );
+        }
+    }
+    fn concepts(
+        items: &[UnifiedConcept],
+        prefix: &str,
+        seen: &mut BTreeMap<i32, String>,
+        failures: &mut Vec<String>,
+    ) {
+        for concept in items {
+            let full = format!("{prefix}{}", concept.name);
+            check(concept.code, format!("concept {full}"), seen, failures);
+            if let Some(members) = &concept.members {
+                concepts(members, &format!("{full}."), seen, failures);
+            }
+        }
+    }
+    let mut seen = BTreeMap::new();
+    for area in &unified.areas {
+        concepts(&area.concepts, "", &mut seen, failures);
     }
 }
 
@@ -1560,6 +1622,17 @@ fn index_concepts<'a>(
                     );
                 }
             }
+        }
+    }
+    // C constants and Rust variants flatten the record/member separator.
+    // Check the entire concept namespace, not one area at a time.
+    let mut identifiers = BTreeMap::new();
+    for name in concepts.keys() {
+        let identifier = name.replace('.', "_");
+        if let Some(previous) = identifiers.insert(identifier.clone(), name) {
+            failures.push(format!(
+                "unified: concept {name} and concept {previous} identifier collision after replacing '.' with '_': {identifier}"
+            ));
         }
     }
     concepts

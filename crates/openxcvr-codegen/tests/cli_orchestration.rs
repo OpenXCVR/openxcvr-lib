@@ -335,7 +335,7 @@ fn write_unified_fixture(schemas: &Path, page: &str) {
     std::fs::create_dir_all(&spec).unwrap();
     std::fs::write(
         schemas.join("unified/vocabulary.yaml"),
-        "schema: openxcvr.unified_vocabulary.v1\nkind: unified_vocabulary\nid: unified\ntitle: Test\nunits: []\noperations: []\nenumerations: []\nareas:\n  - { name: identity, call: identity, description: Identity. }\n",
+        "schema: openxcvr.unified_vocabulary.v1\nkind: unified_vocabulary\nid: unified\ntitle: Test\nunits: []\noperations: []\nenumerations: []\nareas:\n  - { name: identity, code: 1, call: identity, description: Identity. }\n",
     )
     .unwrap();
     std::fs::write(spec.join("enum.yaml"), ENUM).unwrap();

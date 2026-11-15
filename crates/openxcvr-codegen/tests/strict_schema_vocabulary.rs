@@ -1220,7 +1220,7 @@ fn real_index_schema_pin_catches_missing_schema() {
 
 // ── unified vocabulary: new strict namespaces reject misspelled keys ─
 
-const AREA_DOC: &str = "schema: openxcvr.unified_area.v1\nkind: unified_area\narea: identity\nconcepts:\n  - name: vendor_name\n    cardinality: module\n    kind: text\n    description: The vendor name.\n";
+const AREA_DOC: &str = "schema: openxcvr.unified_area.v1\nkind: unified_area\narea: identity\nconcepts:\n  - name: vendor_name\n    code: 1\n    cardinality: module\n    kind: text\n    description: The vendor name.\n";
 
 /// A concept-level `descripton:` for `description:` inside an area document.
 #[test]
@@ -1301,4 +1301,15 @@ fn rejects_misspelled_unified_entry_key() {
         msg.contains("enum.yaml"),
         "error must name the document: {msg}"
     );
+}
+
+#[test]
+fn rejects_misspelled_stable_code_key() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("identity.yaml");
+    std::fs::write(&path, AREA_DOC).unwrap();
+    assert_eq!(load_unified_area(&path).unwrap().concepts[0].code, Some(1));
+    std::fs::write(&path, AREA_DOC.replace("code:", "cod:")).unwrap();
+    let err = format!("{:#}", load_unified_area(&path).unwrap_err());
+    assert!(err.contains("unknown field `cod`"), "{err}");
 }

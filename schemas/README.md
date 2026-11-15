@@ -113,16 +113,31 @@ An area with no concept file declares no concepts yet. Each area has at most one
 - `operations` — `{name, roles, description}`. `roles` is the closed operand list for
   that operation, in order. The first operation is `scale`, roles `value` then `scale`:
   the value operand times the factor that the scale operand's enumeration entry declares.
-- `enumerations` — `{name, description, values}`. Each value is `{name, description}`.
+- `enumerations` — `{name, description, values}`. Each value is `{name, code, description}`.
   Names are snake_case. `none` is reserved and is not a value name.
-- `areas` — `{name, call, description}`. `call` is the handle method. `monitoring`
+- `areas` — `{name, code, call, description}`. `call` is the handle method. `monitoring`
   calls `vdm`.
+
+Every area, concept (including record members), and enumeration value must carry
+an explicit `code`: a positive signed 32-bit integer, never a position. Area codes
+are unique among areas; concept codes are unique across all areas and members;
+value codes are unique within their enumeration. Codes are stable ABI identities:
+never renumber an existing item and never reuse a retired code; retire by leaving
+a gap. The Rust unified validator rejects missing, non-integer, non-positive,
+out-of-range and duplicate codes, naming the item. Enumeration code 0 is reserved
+for the family's explicit `unified: none`, not a declared vocabulary value.
+
+Full concept names, including record members, must also be unique across all
+areas after replacing `.` with `_`: record member `a.b` and top-level concept
+`a_b` cannot coexist. The Rust unified validator rejects these generated
+identifier collisions, naming both concepts.
 
 An area file (`schema: openxcvr.unified_area.v1`, `kind: unified_area`, `area`)
 lists `concepts`. `area` names a declared area. Each concept has:
 
 - `name` — snake_case, unique across every concept file. A record member's full name
   is `<record>.<member>` (`date_code.year`, `reach.om3`). A binding uses that full name.
+- `code` — the stable positive ABI identity described above.
 - `cardinality` — `module` or `lane`. A record member does not repeat it; it inherits
   the record's cardinality.
 - `kind` — `text`, `quantity`, `flag`, `enumeration`, `count` or `record`.

@@ -1,0 +1,540 @@
+//! Compile and execute both encodings, including every generated layout field.
+//! Synthetic codes deliberately have gaps and differ from vocabulary positions.
+use std::{collections::BTreeMap, fs, process::Command};
+
+use openxcvr_codegen::{
+    emitters::c::unified::emit_unified,
+    ir::unified::{UnifiedFile, UnifiedModel},
+    parser::unified::UnifiedSchemas,
+    validator::validate_unified_bindings,
+};
+
+fn model() -> UnifiedModel {
+    let vocabulary = serde_norway::from_str(
+        r#"
+schema: openxcvr.unified_vocabulary.v1
+kind: unified_vocabulary
+id: unified
+title: All kinds
+units:
+  - {name: C, dimension: temperature, description: Celsius.}
+  - {name: dBm, dimension: optical_power, description: Optical power.}
+operations: []
+enumerations:
+  - name: state
+    description: A state.
+    values:
+      - {name: ready, code: 19, description: Ready.}
+      - {name: fault, code: 7, description: Fault.}
+areas:
+  - {name: readings, code: 41, call: readings, description: Readings.}
+  - {name: identity, code: 2, call: identity, description: Identity.}
+"#,
+    )
+    .unwrap();
+    let area = serde_norway::from_str(r#"
+schema: openxcvr.unified_area.v1
+kind: unified_area
+area: readings
+concepts:
+  - {name: label, code: 11, cardinality: module, kind: text, description: Text.}
+  - {name: number, code: 29, cardinality: module, kind: count, description: Count.}
+  - {name: enabled, code: 5, cardinality: module, kind: flag, description: Flag.}
+  - {name: temperature, code: 37, cardinality: module, kind: quantity, unit: C, description: Celsius.}
+  - {name: power, code: 23, cardinality: module, kind: quantity, unit: dBm, description: dBm.}
+  - {name: state, code: 31, cardinality: module, kind: enumeration, enumeration: state, description: State.}
+  - name: date
+    code: 43
+    cardinality: module
+    kind: record
+    description: Record.
+    members:
+      - {name: year, code: 47, kind: count, description: Year.}
+      - {name: lot, code: 53, kind: text, description: Lot.}
+      - {name: flags, code: 59, kind: flag, list: true, description: Flags.}
+  - {name: names, code: 61, cardinality: module, kind: text, list: true, description: Names.}
+  - {name: powers, code: 67, cardinality: lane, kind: quantity, unit: dBm, description: Powers.}
+  - {name: counters, code: 71, cardinality: lane, kind: count, list: true, description: Lane lists.}
+  - name: history
+    code: 73
+    cardinality: module
+    kind: record
+    list: true
+    description: Record list.
+    members:
+      - {name: value, code: 79, kind: count, description: Value.}
+  - name: lanes
+    code: 83
+    cardinality: lane
+    kind: record
+    description: Lane records.
+    members:
+      - {name: state, code: 89, kind: enumeration, enumeration: state, description: State.}
+"#).unwrap();
+    let identity = serde_norway::from_str(
+        r#"
+schema: openxcvr.unified_area.v1
+kind: unified_area
+area: identity
+concepts:
+  - {name: vendor, code: 97, cardinality: module, kind: text, description: Vendor.}
+"#,
+    )
+    .unwrap();
+    validate_unified_bindings(
+        &UnifiedSchemas {
+            vocabulary,
+            areas: vec![area, identity],
+        },
+        &[],
+    )
+    .unwrap()
+}
+
+fn outputs() -> Vec<UnifiedFile> {
+    emit_unified(&model()).unwrap()
+}
+
+#[test]
+fn codes_are_vocabulary_identities_not_positions() {
+    let files = outputs();
+    let header = &files[0].contents;
+    let rust = &files[1].contents;
+    // Literal ABI identities from the synthetic YAML above and c12.md B.
+    // Do not derive this oracle from the model, emitter, or emitted header.
+    let expected = BTreeMap::from([
+        ("FAMILY_CMIS", 1),
+        ("FAMILY_SFF_8636", 2),
+        ("FAMILY_SFF_8472", 3),
+        ("REASON_FAMILY_HAS_NONE", 1),
+        ("REASON_REVISION_HAS_NONE", 2),
+        ("REASON_NOT_ADVERTISED", 3),
+        ("REASON_NOT_SUPPLIED", 4),
+        ("CONCEPT_LABEL", 11),
+        ("CONCEPT_NUMBER", 29),
+        ("CONCEPT_ENABLED", 5),
+        ("CONCEPT_TEMPERATURE", 37),
+        ("CONCEPT_POWER", 23),
+        ("CONCEPT_STATE", 31),
+        ("CONCEPT_DATE", 43),
+        ("CONCEPT_DATE_YEAR", 47),
+        ("CONCEPT_DATE_LOT", 53),
+        ("CONCEPT_DATE_FLAGS", 59),
+        ("CONCEPT_NAMES", 61),
+        ("CONCEPT_POWERS", 67),
+        ("CONCEPT_COUNTERS", 71),
+        ("CONCEPT_HISTORY", 73),
+        ("CONCEPT_HISTORY_VALUE", 79),
+        ("CONCEPT_LANES", 83),
+        ("CONCEPT_LANES_STATE", 89),
+        ("CONCEPT_VENDOR", 97),
+        ("AREA_READINGS", 41),
+        ("AREA_IDENTITY", 2),
+        ("STATE_NONE", 0),
+        ("STATE_READY", 19),
+        ("STATE_FAULT", 7),
+        ("READINGS_VERSION", 1),
+        ("IDENTITY_VERSION", 1),
+    ]);
+    let mut constants = BTreeMap::new();
+    for line in header.lines() {
+        if let Some(rest) = line.strip_prefix("#define OPENXCVR_UNIFIED_") {
+            if rest == "H" {
+                continue; // Include guard, not an ABI constant.
+            }
+            let (name, value) = rest.split_once(' ').unwrap();
+            assert!(
+                constants
+                    .insert(name, value.parse::<i32>().unwrap())
+                    .is_none(),
+                "duplicate C constant {name}"
+            );
+        }
+    }
+    assert_eq!(
+        constants, expected,
+        "C constant inventory differs from vocabulary"
+    );
+    for (name, value) in &expected {
+        let name = format!("OPENXCVR_UNIFIED_{name}");
+        assert!(
+            header
+                .lines()
+                .any(|line| line == format!("#define {name} {value}")),
+            "wrong C constant {name}: {value}"
+        );
+        let ty = if name.ends_with("_VERSION") {
+            "u32"
+        } else {
+            "i32"
+        };
+        assert!(
+            rust.lines()
+                .any(|line| line == format!("pub const {name}: {ty} = {value};")),
+            "wrong Rust constant {name}: {value}"
+        );
+    }
+}
+
+fn run(command: &mut Command) -> std::process::Output {
+    let output = command
+        .output()
+        .unwrap_or_else(|e| panic!("{command:?}: {e}"));
+    assert!(
+        output.status.success(),
+        "{command:?}\nstdout: {}\nstderr: {}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    output
+}
+
+#[test]
+fn c_and_rust_layouts_and_typed_setters_agree() {
+    match Command::new("cc").arg("--version").output() {
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
+            eprintln!("SKIP c_unified_abi: cc is absent (CI requires cc)");
+            return;
+        }
+        Err(err) => panic!("cannot run cc: {err}"),
+        Ok(output) => assert!(output.status.success(), "cc --version failed"),
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let files = outputs();
+    for file in &files {
+        let path = dir.path().join(&file.path);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, &file.contents).unwrap();
+    }
+    let header = &files[0].contents;
+    let mut c = String::from(
+        "#include <stdio.h>\n#include \"include/openxcvr/unified.h\"\nint main(void) {\n",
+    );
+    let mut rust = String::from("#[allow(dead_code)]\n#[path = \"unified-ffi/src/generated.rs\"] mod generated;\nuse generated::*;\nfn main() {\n");
+    // Walk the complete published inventory, not a hand-picked ABI subset.
+    // Offset-of-based alignment is C99, unlike C11 _Alignof.
+    let mut current = "";
+    let mut fields = BTreeMap::<&str, Vec<(&str, &str)>>::new();
+    for line in header.lines() {
+        if let Some(rest) = line.strip_prefix("typedef struct ") {
+            current = rest.strip_suffix(" {").unwrap();
+            assert!(
+                fields.insert(current, vec![]).is_none(),
+                "duplicate struct {current}"
+            );
+            c.push_str(&format!("printf(\"{current}.size=%zu\\n\", sizeof({current}));\nprintf(\"{current}.align=%zu\\n\", offsetof(struct {{ char pad; {current} value; }}, value));\n"));
+            rust.push_str(&format!("println!(\"{current}.size={{}}\", core::mem::size_of::<{current}>());\nprintln!(\"{current}.align={{}}\", core::mem::align_of::<{current}>());\n"));
+        } else if line.starts_with('}') && !current.is_empty() {
+            assert_eq!(line, format!("}} {current};"));
+            current = "";
+        } else if !current.is_empty() && line.starts_with("    ") {
+            let (ty, field) = line
+                .trim()
+                .strip_suffix(';')
+                .unwrap()
+                .rsplit_once(' ')
+                .unwrap();
+            fields.get_mut(current).unwrap().push((ty, field));
+            c.push_str(&format!(
+                "printf(\"{current}.{field}=%zu\\n\", offsetof({current}, {field}));\n"
+            ));
+            rust.push_str(&format!("println!(\"{current}.{field}={{}}\", core::mem::offset_of!({current}, r#{field}));\n"));
+        } else if let Some(rest) = line.strip_prefix("#define OPENXCVR_UNIFIED_") {
+            if let Some((name, _)) = rest.split_once(' ') {
+                let name = format!("OPENXCVR_UNIFIED_{name}");
+                c.push_str(&format!("printf(\"{name}=%ld\\n\", (long){name});\n"));
+                rust.push_str(&format!("println!(\"{name}={{}}\", {name});\n"));
+            }
+        } else if let Some(rest) = line.strip_prefix("typedef int32_t ") {
+            let name = rest.trim_end_matches(';');
+            c.push_str(&format!("printf(\"{name}.size=%zu\\n\", sizeof({name}));\nprintf(\"{name}.align=%zu\\n\", offsetof(struct {{ char pad; {name} value; }}, value));\n"));
+            rust.push_str(&format!("println!(\"{name}.size={{}}\", core::mem::size_of::<{name}>());\nprintln!(\"{name}.align={{}}\", core::mem::align_of::<{name}>());\n"));
+        }
+    }
+    // Complete literal oracle, hand-written from the synthetic vocabulary and
+    // c12.md B. Types and order are contract, not just C/Rust agreement.
+    let expected: BTreeMap<_, _> = EXPECTED_STRUCTS
+        .iter()
+        .map(|&(name, members)| (name, members.to_vec()))
+        .collect();
+    assert_eq!(
+        fields, expected,
+        "C struct inventory differs from vocabulary"
+    );
+    c.push_str("return 0;\n}\n");
+    rust.push_str(SETTER_TESTS);
+    // Compare every logical field after rejected operations; reading struct
+    // padding as bytes would be UB, even after starting from a zeroed value.
+    rust.push_str("let before = format!(\"{:?}\", result);\n");
+    for (concept, leaf) in [
+        (97, "Leaf::Text { data: text, len: 3 }"),
+        (11, "Leaf::Count(999)"),
+        (43, "Leaf::Count(2)"),
+        (47, "Leaf::Flag(false)"),
+        (59, "Leaf::Count(0)"),
+        (61, "Leaf::Text { data: text, len: 3 }"),
+        (67, "Leaf::Quantity(2.0)"),
+        (999, "Leaf::Flag(true)"),
+    ] {
+        rust.push_str(&format!("assert!(result.set({concept}, {leaf}).is_err());\nassert_eq!(format!(\"{{:?}}\", result), before);\n"));
+    }
+    rust.push_str("}\n");
+    fs::write(dir.path().join("c.c"), c).unwrap();
+    fs::write(dir.path().join("rust.rs"), rust).unwrap();
+    run(Command::new("cc").current_dir(dir.path()).args([
+        "-std=c99",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-pedantic",
+        "c.c",
+        "-o",
+        "c",
+    ]));
+    run(Command::new("rustc").current_dir(dir.path()).args([
+        "--edition",
+        "2021",
+        "-Dwarnings",
+        "rust.rs",
+        "-o",
+        "rust",
+    ]));
+    let c = run(&mut Command::new(dir.path().join("c")));
+    let rust = run(&mut Command::new(dir.path().join("rust")));
+    assert_eq!(
+        String::from_utf8(c.stdout).unwrap(),
+        String::from_utf8(rust.stdout).unwrap(),
+        "C/Rust ABI layout or constants diverged"
+    );
+}
+
+// Each tuple is (C type, member name). List wraps the kind; lane wraps that
+// element (including its list, if any). Neither wrapper adds per-element has_.
+const EXPECTED_STRUCTS: &[(&str, &[(&str, &str)])] = &[
+    (
+        "openxcvr_unified_text",
+        &[("const char *", "data"), ("size_t", "len")],
+    ),
+    (
+        "openxcvr_unified_dbm",
+        &[("bool", "no_power"), ("double", "dbm")],
+    ),
+    (
+        "openxcvr_unified_standard",
+        &[
+            ("openxcvr_unified_family", "family"),
+            ("uint8_t", "reported_revision"),
+            ("uint8_t", "decoded_major"),
+            ("uint8_t", "decoded_minor"),
+            ("bool", "assumed"),
+        ],
+    ),
+    (
+        "openxcvr_unified_capability",
+        &[
+            ("openxcvr_unified_concept", "concept"),
+            ("bool", "supported"),
+            ("openxcvr_unified_reason", "reason"),
+        ],
+    ),
+    (
+        "openxcvr_unified_state_value",
+        &[
+            ("openxcvr_unified_text", "name"),
+            ("openxcvr_unified_state", "value"),
+        ],
+    ),
+    (
+        "openxcvr_unified_date_record",
+        &[
+            ("bool", "has_year"),
+            ("uint64_t", "year"),
+            ("openxcvr_unified_text", "lot"),
+            ("bool", "has_flags"),
+            ("openxcvr_unified_date_flags_list", "flags"),
+        ],
+    ),
+    (
+        "openxcvr_unified_date_flags_list",
+        &[("const bool *", "items"), ("size_t", "count")],
+    ),
+    (
+        "openxcvr_unified_names_list",
+        &[
+            ("const openxcvr_unified_text *", "items"),
+            ("size_t", "count"),
+        ],
+    ),
+    (
+        "openxcvr_unified_powers_lane",
+        &[("uint16_t", "lane"), ("openxcvr_unified_dbm", "value")],
+    ),
+    (
+        "openxcvr_unified_powers_lanes",
+        &[
+            ("const openxcvr_unified_powers_lane *", "items"),
+            ("size_t", "count"),
+        ],
+    ),
+    (
+        "openxcvr_unified_counters_list",
+        &[("const uint64_t *", "items"), ("size_t", "count")],
+    ),
+    (
+        "openxcvr_unified_counters_lane",
+        &[
+            ("uint16_t", "lane"),
+            ("openxcvr_unified_counters_list", "value"),
+        ],
+    ),
+    (
+        "openxcvr_unified_counters_lanes",
+        &[
+            ("const openxcvr_unified_counters_lane *", "items"),
+            ("size_t", "count"),
+        ],
+    ),
+    (
+        "openxcvr_unified_history_record",
+        &[("bool", "has_value"), ("uint64_t", "value")],
+    ),
+    (
+        "openxcvr_unified_history_list",
+        &[
+            ("const openxcvr_unified_history_record *", "items"),
+            ("size_t", "count"),
+        ],
+    ),
+    (
+        "openxcvr_unified_lanes_record",
+        &[
+            ("bool", "has_state"),
+            ("openxcvr_unified_state_value", "state"),
+        ],
+    ),
+    (
+        "openxcvr_unified_lanes_lane",
+        &[
+            ("uint16_t", "lane"),
+            ("openxcvr_unified_lanes_record", "value"),
+        ],
+    ),
+    (
+        "openxcvr_unified_lanes_lanes",
+        &[
+            ("const openxcvr_unified_lanes_lane *", "items"),
+            ("size_t", "count"),
+        ],
+    ),
+    (
+        "openxcvr_unified_readings",
+        &[
+            ("size_t", "size"),
+            ("uint32_t", "version"),
+            ("openxcvr_unified_standard", "standard"),
+            ("openxcvr_unified_text", "label"),
+            ("bool", "has_number"),
+            ("uint64_t", "number"),
+            ("bool", "has_enabled"),
+            ("bool", "enabled"),
+            ("bool", "has_temperature"),
+            ("double", "temperature"),
+            ("bool", "has_power"),
+            ("openxcvr_unified_dbm", "power"),
+            ("bool", "has_state"),
+            ("openxcvr_unified_state_value", "state"),
+            ("bool", "has_date"),
+            ("openxcvr_unified_date_record", "date"),
+            ("bool", "has_names"),
+            ("openxcvr_unified_names_list", "names"),
+            ("bool", "has_powers"),
+            ("openxcvr_unified_powers_lanes", "powers"),
+            ("bool", "has_counters"),
+            ("openxcvr_unified_counters_lanes", "counters"),
+            ("bool", "has_history"),
+            ("openxcvr_unified_history_list", "history"),
+            ("bool", "has_lanes"),
+            ("openxcvr_unified_lanes_lanes", "lanes"),
+        ],
+    ),
+    (
+        "openxcvr_unified_identity",
+        &[
+            ("size_t", "size"),
+            ("uint32_t", "version"),
+            ("openxcvr_unified_standard", "standard"),
+            ("openxcvr_unified_text", "vendor"),
+        ],
+    ),
+];
+
+const SETTER_TESTS: &str = r#"
+let text = b"a\0b\0".as_ptr().cast();
+let mut result = openxcvr_unified_readings::new();
+assert_eq!(result.size, core::mem::size_of_val(&result));
+assert_eq!(result.version, OPENXCVR_UNIFIED_READINGS_VERSION);
+assert!(result.label.data.is_null());
+assert!(!result.has_number && !result.has_date && !result.has_names);
+result.set(11, Leaf::Text { data: text, len: 3 }).unwrap();
+assert_eq!((result.label.data, result.label.len), (text, 3));
+result.set(29, Leaf::Count(u64::MAX)).unwrap();
+assert!(result.has_number && result.number == u64::MAX);
+result.set(5, Leaf::Flag(true)).unwrap();
+assert!(result.has_enabled && result.enabled);
+result.set(37, Leaf::Quantity(1.25)).unwrap();
+assert!(result.has_temperature && result.temperature == 1.25);
+result.set(23, Leaf::Dbm { no_power: true, dbm: 0.0 }).unwrap();
+assert!(result.has_power && result.power.no_power && result.power.dbm == 0.0);
+result.set(31, Leaf::Enumeration { name_data: text, name_len: 3, code: 0 }).unwrap();
+assert!(result.has_state);
+assert_eq!(result.state.value, OPENXCVR_UNIFIED_STATE_NONE);
+assert_eq!((result.state.name.data, result.state.name.len), (text, 3));
+result.set(31, Leaf::Enumeration { name_data: text, name_len: 3, code: 19 }).unwrap();
+assert_eq!(result.state.value, OPENXCVR_UNIFIED_STATE_READY);
+result.set(47, Leaf::Count(2026)).unwrap();
+assert!(result.has_date && result.date.has_year && result.date.year == 2026);
+result.set(53, Leaf::Text { data: text, len: 3 }).unwrap();
+assert_eq!(result.date.lot.data, text);
+let flags = [true, false];
+result.set(59, Leaf::DateFlagsList(openxcvr_unified_date_flags_list { items: flags.as_ptr(), count: 2 })).unwrap();
+assert!(result.has_date && result.date.has_flags);
+assert_eq!((result.date.flags.items, result.date.flags.count), (flags.as_ptr(), 2));
+let record = result.date;
+result.set(43, Leaf::DateRecord(record)).unwrap();
+assert!(result.has_date && result.date.year == 2026);
+result.set(61, Leaf::NamesList(openxcvr_unified_names_list { items: core::ptr::null(), count: 0 })).unwrap();
+assert!(result.has_names && result.names.items.is_null() && result.names.count == 0);
+let powers = [openxcvr_unified_powers_lane { lane: 2, value: openxcvr_unified_dbm { no_power: false, dbm: -3.0 } }];
+result.set(67, Leaf::PowersLanes(openxcvr_unified_powers_lanes { items: powers.as_ptr(), count: 1 })).unwrap();
+assert!(result.has_powers);
+assert_eq!((result.powers.items, result.powers.count), (powers.as_ptr(), 1));
+let counts = [12, 34];
+let counters = [openxcvr_unified_counters_lane { lane: 8, value: openxcvr_unified_counters_list { items: counts.as_ptr(), count: 2 } }];
+result.set(71, Leaf::CountersLanes(openxcvr_unified_counters_lanes { items: counters.as_ptr(), count: 1 })).unwrap();
+assert!(result.has_counters && result.counters.items == counters.as_ptr() && result.counters.count == 1);
+let history = [openxcvr_unified_history_record { has_value: true, value: 5 }];
+result.set(73, Leaf::HistoryList(openxcvr_unified_history_list { items: history.as_ptr(), count: 1 })).unwrap();
+assert!(result.has_history && result.history.items == history.as_ptr());
+let lanes = [openxcvr_unified_lanes_lane { lane: 3, value: openxcvr_unified_lanes_record { has_state: true, state: result.state } }];
+result.set(83, Leaf::LanesLanes(openxcvr_unified_lanes_lanes { items: lanes.as_ptr(), count: 1 })).unwrap();
+assert!(result.has_lanes && result.lanes.items == lanes.as_ptr());
+let mut identity = openxcvr_unified_identity::default();
+identity.set(97, Leaf::Text { data: text, len: 3 }).unwrap();
+assert_eq!((identity.vendor.data, identity.vendor.len), (text, 3));
+let identity_before = format!("{:?}", identity);
+assert!(identity.set(11, Leaf::Text { data: text, len: 3 }).is_err());
+assert_eq!(format!("{:?}", identity), identity_before);
+assert_eq!(concept_code("date.year"), Some(47));
+assert_eq!(concept_code("not_a_concept"), None);
+assert_eq!(area_code("readings"), Some(41));
+assert_eq!(area_code("not_an_area"), None);
+assert_eq!(reason_code("family_has_none"), Some(1));
+assert_eq!(reason_code("revision_has_none"), Some(2));
+assert_eq!(reason_code("not_advertised"), Some(3));
+assert_eq!(reason_code("not_supplied"), Some(4));
+assert_eq!(reason_code("not_a_reason"), None);
+assert_eq!(state_code("ready"), Some(19));
+assert_eq!(state_code("fault"), Some(7));
+assert_eq!(state_code("none"), Some(0));
+assert_eq!(state_code("unknown"), None);
+"#;

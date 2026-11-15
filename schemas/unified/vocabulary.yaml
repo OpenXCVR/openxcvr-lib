@@ -36,58 +36,82 @@ enumerations:
     description: Module form factors for the SFF-8024 identifier codes that dispatch to a family.
     values:
       - name: soldered_module_sff8472
+        code: 1
         description: SFF-8024 identifier 0x02, module or connector soldered to motherboard using SFF-8472.
       - name: sfp_sff8472
+        code: 2
         description: SFF-8024 identifier 0x03, SFP, SFP+, SFP28, and later with SFF-8472 management interface.
       - name: qsfp_inf8438
+        code: 3
         description: SFF-8024 identifier 0x0c, QSFP with INF-8438 management.
       - name: qsfp_plus_sff8636
+        code: 4
         description: SFF-8024 identifier 0x0d, QSFP+ or later with SFF-8636 or SFF-8436 management interface.
       - name: qsfp28_sff8636
+        code: 5
         description: SFF-8024 identifier 0x11, QSFP28 or later with SFF-8636 management interface.
       - name: micro_qsfp
+        code: 6
         description: SFF-8024 identifier 0x17, microQSFP.
       - name: qsfp_dd
+        code: 7
         description: SFF-8024 identifier 0x18, QSFP-DD Double Density 8X pluggable transceiver.
       - name: osfp
+        code: 8
         description: SFF-8024 identifier 0x19, OSFP 8X pluggable transceiver.
       - name: dsfp
+        code: 9
         description: SFF-8024 identifier 0x1b, DSFP dual small form factor pluggable transceiver.
       - name: qsfp_plus_cmis
+        code: 10
         description: SFF-8024 identifier 0x1e, QSFP+ or later with CMIS.
       - name: sfp_dd_cmis
+        code: 11
         description: SFF-8024 identifier 0x1f, SFP-DD with CMIS.
       - name: sfp_plus_cmis
+        code: 12
         description: SFF-8024 identifier 0x20, SFP+ and later with CMIS.
       - name: osfp_xd_cmis
+        code: 13
         description: SFF-8024 identifier 0x21, OSFP-XD with CMIS.
       - name: oif_elsfp_cmis
+        code: 14
         description: SFF-8024 identifier 0x22, OIF-ELSFP with CMIS.
       - name: cdfp_x4_pcie_cmis
+        code: 15
         description: SFF-8024 identifier 0x23, CDFP x4 PCIe with CMIS.
       - name: cdfp_x8_pcie_cmis
+        code: 16
         description: SFF-8024 identifier 0x24, CDFP x8 PCIe with CMIS.
       - name: cdfp_x16_pcie_cmis
+        code: 17
         description: SFF-8024 identifier 0x25, CDFP x16 PCIe with CMIS.
 areas:
   - name: identity
+    code: 1
     call: identity
     description: Identity is who made the module and what form factor it is.
   - name: media
+    code: 2
     call: media
     description: Media is how the module connects, how far it reaches and which applications it advertises.
   - name: readings
+    code: 3
     call: readings
     description: Readings are the live measured values.
   - name: health
+    code: 4
     call: health
     description: Health is the verdict for each reading.
   - name: status
+    code: 5
     call: status
     description: Status is the module state and the per-lane flags.
   - name: monitoring
+    code: 6
     call: vdm
     description: Monitoring is the VDM observables and diagnostics.
   - name: firmware
+    code: 7
     call: firmware
     description: Firmware is the running and stored image versions and what firmware management the module supports.

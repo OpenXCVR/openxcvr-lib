@@ -36,15 +36,15 @@ enumerations:
   - name: module_state
     description: Module state.
     values:
-      - { name: ready, description: Ready. }
-      - { name: fault, description: Fault. }
+      - { name: ready, code: 1, description: Ready. }
+      - { name: fault, code: 2, description: Fault. }
   - name: link_state
     description: Link state.
     values:
-      - { name: down, description: Down. }
-      - { name: up, description: Up. }
+      - { name: down, code: 1, description: Down. }
+      - { name: up, code: 2, description: Up. }
 areas:
-  - { name: readings, call: readings, description: Readings. }
+  - { name: readings, code: 1, call: readings, description: Readings. }
 "#;
 
 fn area_document(extra: &str) -> String {
@@ -54,38 +54,46 @@ kind: unified_area
 area: readings
 concepts:
   - name: tx_power
+    code: 1
     cardinality: lane
     kind: quantity
     unit: mW
     description: Lane transmit optical power.
   - name: module_state
+    code: 2
     cardinality: module
     kind: enumeration
     enumeration: module_state
     description: The module state.
   - name: link_state
+    code: 3
     cardinality: module
     kind: enumeration
     enumeration: link_state
     description: The link state.
   - name: vendor_name
+    code: 4
     cardinality: module
     kind: text
     description: The vendor name.
   - name: date_code
+    code: 5
     cardinality: module
     kind: record
     description: The module date code.
     members:
       - name: year
+        code: 6
         kind: count
         description: The full year.
   - name: reach
+    code: 7
     cardinality: module
     kind: record
     description: Reach by medium.
     members:
       - name: om3
+        code: 8
         kind: quantity
         unit: m
         description: OM3 reach in metres.
@@ -900,4 +908,164 @@ fn real_families_have_no_bindings_yet() {
         .collect();
     validate_unified_bindings(&unified, &families)
         .unwrap_or_else(|err| panic!("real families must validate: {err:#}"));
+}
+
+#[test]
+fn stable_codes_reject_missing_non_integer_non_positive_and_out_of_range() {
+    // Each namespace, including record members, must diagnose the named item.
+    for (document, needle, item) in [
+        (VOCABULARY.to_string(), "code: 1, call:", "area readings"),
+        (
+            VOCABULARY.to_string(),
+            "code: 1, description: Ready.",
+            "enumeration module_state value ready",
+        ),
+        (area_document(""), "code: 1\n", "concept tx_power"),
+        (area_document(""), "code: 6\n", "concept date_code.year"),
+    ] {
+        for invalid in [
+            "",
+            "code: 0",
+            "code: -1",
+            "code: 1.5",
+            "code: 1.0",
+            "code: null",
+            "code: [1]",
+            "code: {x: 1}",
+            "code: '1'",
+            "code: true",
+            "code: 2147483648",
+        ] {
+            let replacement = if needle.contains(",") {
+                if invalid.is_empty() {
+                    needle.replacen("code: 1, ", "", 1)
+                } else {
+                    needle.replacen("code: 1", invalid, 1)
+                }
+            } else if invalid.is_empty() {
+                "# omitted code\n".into()
+            } else {
+                format!("{invalid}\n")
+            };
+            assert!(document.contains(needle));
+            let mutated = document.replacen(needle, &replacement, 1);
+            let (vocab, area) = if item.starts_with("concept") {
+                (VOCABULARY.to_string(), mutated)
+            } else {
+                (mutated, area_document(""))
+            };
+            let schemas = UnifiedSchemas {
+                vocabulary: serde_norway::from_str(&vocab).unwrap(),
+                areas: vec![serde_norway::from_str(&area).unwrap()],
+            };
+            let err = validate_unified_bindings(&schemas, &[])
+                .unwrap_err()
+                .to_string();
+            assert!(
+                err.contains(item) && err.contains("positive int32 integer"),
+                "{invalid:?}: {err}"
+            );
+        }
+    }
+}
+
+#[test]
+fn stable_codes_are_unique_within_their_namespace() {
+    let control = UnifiedSchemas {
+        vocabulary: serde_norway::from_str(VOCABULARY).unwrap(),
+        areas: vec![serde_norway::from_str(&area_document("")).unwrap()],
+    };
+    validate_unified_bindings(&control, &[]).unwrap(); // enum values may share codes across enums
+    let mut duplicate_area = control.clone();
+    let mut area = duplicate_area.vocabulary.areas[0].clone();
+    area.name = "other".into();
+    duplicate_area.vocabulary.areas.push(area);
+    let mut duplicate_value = control.clone();
+    duplicate_value.vocabulary.enumerations[0].values[1].code = Some(1);
+    let mut duplicate_member = control.clone();
+    duplicate_member.areas[0].concepts[4]
+        .members
+        .as_mut()
+        .unwrap()[0]
+        .code = Some(1);
+    let mut duplicate_across_areas = control.clone();
+    let mut area = duplicate_across_areas.areas[0].clone();
+    area.area = "other".into();
+    area.concepts.truncate(1);
+    area.concepts[0].name = "other_power".into();
+    duplicate_across_areas.areas.push(area);
+    for (schemas, item) in [
+        (duplicate_area, "area other"),
+        (duplicate_value, "enumeration module_state value fault"),
+        (duplicate_member, "concept date_code.year"),
+        (duplicate_across_areas, "concept other_power"),
+    ] {
+        let err = validate_unified_bindings(&schemas, &[])
+            .unwrap_err()
+            .to_string();
+        assert!(
+            err.contains(item) && err.contains("duplicate code 1"),
+            "{err}"
+        );
+    }
+}
+
+#[test]
+fn colliding_flattened_concept_names_are_rejected() {
+    let record = r#"
+  - name: a
+    code: 101
+    cardinality: module
+    kind: record
+    description: A record.
+    members:
+      - {name: b, code: 102, kind: count, description: A member.}
+"#;
+    let flat = r#"
+  - {name: a_b, code: 103, cardinality: module, kind: count, description: A concept.}
+"#;
+    let document = |area: &str, concepts: &str| {
+        format!("schema: openxcvr.unified_area.v1\nkind: unified_area\narea: {area}\nconcepts:\n{concepts}")
+    };
+    // The same counterexample must fail within one area and across areas.
+    for across_areas in [false, true] {
+        let mut vocabulary = VOCABULARY.to_string();
+        let areas = if across_areas {
+            vocabulary.push_str(
+                "  - {name: identity, code: 2, call: identity, description: Identity.}\n",
+            );
+            vec![document("readings", record), document("identity", flat)]
+        } else {
+            vec![document("readings", &format!("{record}{flat}"))]
+        };
+        let schemas = UnifiedSchemas {
+            vocabulary: serde_norway::from_str(&vocabulary).unwrap(),
+            areas: areas
+                .iter()
+                .map(|area| serde_norway::from_str(area).unwrap())
+                .collect(),
+        };
+        // A non-colliding name, with otherwise identical codes and shape, passes.
+        let control = UnifiedSchemas {
+            vocabulary: schemas.vocabulary.clone(),
+            areas: areas
+                .iter()
+                .map(|area| {
+                    serde_norway::from_str(&area.replace("name: a_b,", "name: a_c,")).unwrap()
+                })
+                .collect(),
+        };
+        validate_unified_bindings(&control, &[]).unwrap();
+        let err = validate_unified_bindings(&schemas, &[])
+            .unwrap_err()
+            .to_string();
+        assert!(
+            err.contains("concept a.b") && err.contains("concept a_b"),
+            "{err}"
+        );
+        assert!(
+            err.contains("identifier collision") && err.contains("a_b"),
+            "{err}"
+        );
+    }
 }
