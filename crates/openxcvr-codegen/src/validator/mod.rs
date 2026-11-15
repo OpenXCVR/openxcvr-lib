@@ -11,7 +11,10 @@ use crate::ir::pages::{
     page_base, Access, FieldType, InstancesDesc, PageField, PageSchema, Provides,
     ReadEffectMetadata, ReadEffectScope,
 };
-use crate::ir::unified::UnifiedConcept;
+use crate::ir::unified::{
+    FamilySurface, ResolvedBinding, ResolvedCounterpart, ResolvedEntryValue, ResolvedEnumEntry,
+    ResolvedFactor, ResolvedVariantCase, RevisionSurface, UnifiedConcept, UnifiedModel,
+};
 use crate::ir::version::{applicable_revs, applicable_revs_for_entry, resolve_field_for_rev, Rev};
 use crate::parser::pages::ALLOWED_PAGE_SCHEMAS;
 use crate::parser::unified::UnifiedSchemas;
@@ -1480,16 +1483,23 @@ pub struct UnifiedFamilyInput<'a> {
 pub fn validate_unified_bindings(
     unified: &UnifiedSchemas,
     families: &[UnifiedFamilyInput<'_>],
-) -> anyhow::Result<()> {
+) -> anyhow::Result<UnifiedModel> {
     let mut failures = Vec::new();
     let concepts = index_concepts(unified, &mut failures);
+    let mut surfaces = Vec::new();
     for family in families {
-        validate_family(unified, &concepts, family, &mut failures);
+        if let Some(surface) = validate_family(unified, &concepts, family, &mut failures) {
+            surfaces.push(surface);
+        }
     }
     failures.sort();
     failures.dedup();
     if failures.is_empty() {
-        Ok(())
+        Ok(UnifiedModel {
+            vocabulary: unified.vocabulary.clone(),
+            areas: unified.areas.clone(),
+            families: surfaces,
+        })
     } else {
         bail!(
             "unified binding validation failed with {} error(s):\n{}",
@@ -1515,6 +1525,10 @@ struct Accepted<'a> {
 
 struct BoundRow {
     page_id: String,
+    /// Schema field name (`PageField::name`), used to find the field again.
+    schema_name: String,
+    /// Catalog row name for this span: the field name at the revisions it covers.
+    row_name: String,
     field: String,
     concept: String,
     role: Option<String>,
@@ -1567,16 +1581,16 @@ fn validate_family(
     concepts: &BTreeMap<String, &UnifiedConcept>,
     family: &UnifiedFamilyInput<'_>,
     failures: &mut Vec<String>,
-) {
+) -> Option<FamilySurface> {
     let Some(spec_family) = spec_family(family.spec) else {
         failures.push(format!("{}: unknown spec family", family.spec));
-        return;
+        return None;
     };
     let rows = match derive_rows(family.pages, family.spec, family.catalog_info) {
         Ok(rows) => rows,
         Err(err) => {
             failures.push(format!("{}: catalog derivation failed: {err}", family.spec));
-            return;
+            return None;
         }
     };
     let revisions: Vec<((u8, u8), Rev)> = spec_family
@@ -1640,6 +1654,8 @@ fn validate_family(
         );
         bindings.push(BoundRow {
             page_id: row.page_id.clone(),
+            schema_name: field.name.clone(),
+            row_name: row.name.clone(),
             field: label,
             concept: accepted.full_name.to_string(),
             role: accepted.role.map(str::to_string),
@@ -1653,6 +1669,225 @@ fn validate_family(
     }
     check_duplicates(ctx.spec, &bindings, &revisions, failures);
     check_composites(&ctx, &bindings, failures);
+    Some(build_surface(family, &bindings, &revisions))
+}
+
+/// The bindings in force at each family revision, from the rows
+/// [`validate_family`] checked. Enumeration entries and variant cases are
+/// resolved with the same revision filter as the checks.
+fn build_surface(
+    family: &UnifiedFamilyInput<'_>,
+    bindings: &[BoundRow],
+    revisions: &[((u8, u8), Rev)],
+) -> FamilySurface {
+    let mut revision_surfaces = Vec::with_capacity(revisions.len());
+    for &((major, minor), rev) in revisions {
+        let mut at = Vec::new();
+        for binding in bindings {
+            if !span_covers(binding.since, binding.until, (major, minor)) {
+                continue;
+            }
+            let Some(field) = page_field(family.pages, &binding.page_id, &binding.schema_name)
+            else {
+                continue;
+            };
+            let resolved = resolve_field_for_rev(field, rev);
+            let (entries, discriminator, variants) = resolved_decode(&resolved, family.enums, rev);
+            at.push(ResolvedBinding {
+                concept: binding.concept.clone(),
+                role: binding.role.clone(),
+                page_id: binding.page_id.clone(),
+                field: binding.row_name.clone(),
+                entries,
+                discriminator,
+                variants,
+            });
+        }
+        at.sort_by(|left, right| {
+            (&left.concept, &left.role, &left.page_id, &left.field).cmp(&(
+                &right.concept,
+                &right.role,
+                &right.page_id,
+                &right.field,
+            ))
+        });
+        revision_surfaces.push(RevisionSurface {
+            major,
+            minor,
+            bindings: at,
+        });
+    }
+    FamilySurface {
+        spec: family.spec.to_string(),
+        revisions: revision_surfaces,
+    }
+}
+
+fn page_field<'a>(pages: &'a [PageSchema], page_id: &str, name: &str) -> Option<&'a PageField> {
+    pages
+        .iter()
+        .find(|page| page.id == page_id)?
+        .fields
+        .iter()
+        .find(|field| field.name == name)
+}
+
+fn resolved_decode(
+    field: &PageField,
+    enums: &[EnumSchema],
+    rev: Rev,
+) -> (
+    Vec<ResolvedEnumEntry>,
+    Option<String>,
+    Vec<ResolvedVariantCase>,
+) {
+    let mut entries = Vec::new();
+    if let Some(id) = &field.enum_ref {
+        entries.extend(enum_ref_entries(id, enums, rev));
+    }
+    if let Some(inline) = &field.enum_inline {
+        if let Ok(parsed) = decode_inline(inline) {
+            entries.extend(
+                parsed
+                    .iter()
+                    .filter(|entry| entry_applies(entry, Some(rev)))
+                    .map(resolved_entry),
+            );
+        }
+    }
+    let (discriminator, variants) = field
+        .variants
+        .as_ref()
+        .map(|variants| variant_surface(variants, enums, rev))
+        .unwrap_or_else(|| (None, Vec::new()));
+    (entries, discriminator, variants)
+}
+
+fn enum_ref_entries(id: &str, enums: &[EnumSchema], rev: Rev) -> Vec<ResolvedEnumEntry> {
+    enums
+        .iter()
+        .find(|schema| schema.id == id)
+        .map(|schema| {
+            schema
+                .entries
+                .iter()
+                .filter(|entry| entry_applies(entry, Some(rev)))
+                .map(resolved_entry)
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+fn variant_surface(
+    variants: &serde_norway::Value,
+    enums: &[EnumSchema],
+    rev: Rev,
+) -> (Option<String>, Vec<ResolvedVariantCase>) {
+    let discriminator = variants
+        .get("discriminator")
+        .and_then(|value| value.as_mapping())
+        .and_then(|map| map.get("field"))
+        .and_then(|value| value.as_str())
+        .map(str::to_string);
+    let Some(cases) = variants.get("cases").and_then(|value| value.as_sequence()) else {
+        return (discriminator, Vec::new());
+    };
+    let mut resolved = Vec::new();
+    for case in cases {
+        let Some(map) = case.as_mapping() else {
+            continue;
+        };
+        let when = case.get("when").map(when_token).unwrap_or_default();
+        let enum_ref = map
+            .get("enum_ref")
+            .and_then(|value| value.as_str())
+            .map(str::to_string);
+        let mut entries = Vec::new();
+        if let Some(id) = enum_ref.as_deref() {
+            entries.extend(enum_ref_entries(id, enums, rev));
+        }
+        if let Some(inline) = map.get("enum_inline") {
+            if let Ok(parsed) = decode_inline(inline) {
+                entries.extend(
+                    parsed
+                        .iter()
+                        .filter(|entry| entry_applies(entry, Some(rev)))
+                        .map(resolved_entry),
+                );
+            }
+        }
+        resolved.push(ResolvedVariantCase {
+            when,
+            enum_ref,
+            entries,
+        });
+    }
+    (discriminator, resolved)
+}
+
+fn when_token(value: &serde_norway::Value) -> String {
+    if let Some(map) = value.as_mapping() {
+        if let Some(inner) = map.get("value") {
+            return yaml_scalar(inner);
+        }
+    }
+    yaml_scalar(value)
+}
+
+fn yaml_scalar(value: &serde_norway::Value) -> String {
+    if let Some(text) = value.as_str() {
+        return text.to_string();
+    }
+    if let Some(flag) = value.as_bool() {
+        return flag.to_string();
+    }
+    if let Some(number) = value.as_i64() {
+        return number.to_string();
+    }
+    if let Some(number) = value.as_u64() {
+        return number.to_string();
+    }
+    if let Some(number) = value.as_f64() {
+        if number.is_finite() && number.fract() == 0.0 && number.abs() < 1e15 {
+            return format!("{}", number as i64);
+        }
+        return format!("{number}");
+    }
+    format!("{value:?}")
+}
+
+fn resolved_entry(entry: &EnumEntry) -> ResolvedEnumEntry {
+    ResolvedEnumEntry {
+        name: entry.name.clone(),
+        value: match &entry.value {
+            EntryValue::Single(value) => ResolvedEntryValue::Single(*value),
+            EntryValue::Range { start, end } => ResolvedEntryValue::Range {
+                start: *start,
+                end: *end,
+            },
+        },
+        unified: match &entry.unified {
+            None => None,
+            Some(UnifiedCounterpart::None) => Some(ResolvedCounterpart::None),
+            Some(UnifiedCounterpart::Value(value)) => {
+                Some(ResolvedCounterpart::Value(value.clone()))
+            }
+        },
+        factor: entry.factor.map(resolved_factor),
+    }
+}
+
+fn resolved_factor(value: f64) -> ResolvedFactor {
+    if value.is_finite() {
+        let rounded = value.round();
+        if (value - rounded).abs() <= f64::EPSILON * 8.0
+            && rounded >= i64::MIN as f64
+            && rounded <= i64::MAX as f64
+        {
+            return ResolvedFactor::Integer(rounded as i64);
+        }
+    }
+    ResolvedFactor::Bits(value.to_bits())
 }
 
 /// `(page_id, revision, name at that revision)` for every field, at the
@@ -1966,7 +2201,16 @@ fn check_resolved_enums(
     if let Some(inline) = &field.enum_inline {
         push_inline(at, inline, rev, &mut entries, &mut found, failures);
     }
-    push_variant_cases(at, field, enums, rev, &mut entries, &mut found, failures);
+    push_variant_cases(
+        at,
+        field,
+        enums,
+        rev,
+        &mut entries,
+        &mut found,
+        failures,
+        enumeration,
+    );
     if !found {
         failures.push(format!("{at} does not decode with an enumeration"));
         return;
@@ -2056,6 +2300,7 @@ fn push_inline(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn push_variant_cases(
     at: &str,
     field: &PageField,
@@ -2064,6 +2309,7 @@ fn push_variant_cases(
     entries: &mut Vec<EnumEntry>,
     found: &mut bool,
     failures: &mut Vec<String>,
+    enumeration: bool,
 ) {
     let Some(variants) = &field.variants else {
         return;
@@ -2071,6 +2317,30 @@ fn push_variant_cases(
     let Some(cases) = variants.get("cases").and_then(|value| value.as_sequence()) else {
         return;
     };
+    // An enumeration concept used to treat the whole variants block as decoded
+    // when any case carried an enumeration. A block that mixes those cases
+    // with a case that does not decode through an enumeration is rejected.
+    if enumeration {
+        let mut decoded = 0usize;
+        let mut plain = 0usize;
+        for case in cases {
+            let Some(map) = case.as_mapping() else {
+                continue;
+            };
+            if case_has_enumeration(map) {
+                decoded += 1;
+            } else {
+                plain += 1;
+            }
+        }
+        if decoded > 0 && plain > 0 {
+            failures.push(format!(
+                "{at} variants mix a case that decodes through an enumeration with a case that does not"
+            ));
+            *found = true;
+            return;
+        }
+    }
     for case in cases {
         let Some(map) = case.as_mapping() else {
             continue;
@@ -2082,6 +2352,13 @@ fn push_variant_cases(
             push_inline(at, inline, rev, entries, found, failures);
         }
     }
+}
+
+fn case_has_enumeration(map: &serde_norway::Mapping) -> bool {
+    map.get("enum_ref")
+        .and_then(|value| value.as_str())
+        .is_some()
+        || map.get("enum_inline").is_some()
 }
 
 /// `None` keeps every entry (a row whose span covers no family revision).

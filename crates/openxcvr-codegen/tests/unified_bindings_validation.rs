@@ -154,7 +154,7 @@ fn validate_as(case: &Case, spec: &'static str) -> Result<(), impl std::fmt::Dis
         enums: &case.enums,
         catalog_info: &case.info,
     };
-    validate_unified_bindings(&case.unified, &[family])
+    validate_unified_bindings(&case.unified, &[family]).map(|_| ())
 }
 
 fn rejection(case: &Case, field: &str, concept: &str) -> String {
@@ -295,6 +295,36 @@ fn allowed_bindings_pass() {
         "",
     );
     validate(&case).unwrap_or_else(|err| panic!("allowed bindings must pass: {err:#}"));
+}
+
+#[test]
+fn mixed_variant_enumeration_is_rejected() {
+    let fields = r#"
+  - name: link_state
+    offset: 0
+    size_bytes: 1
+    type: u8
+    provides: link_state
+    variants:
+      discriminator: { field: Mon.media_kind }
+      cases:
+        - when: { value: 0 }
+          enum_inline:
+            - value: 0
+              name: down
+              unified: down
+            - value: 1
+              name: up
+              unified: up
+        - when: { value: 1 }
+"#;
+    let case = load_case(&[("mon.yaml", &page(fields))], &[], "");
+    let msg = rejection(&case, "link_state", "link_state");
+    assert!(
+        msg.contains("mix a case that decodes through an enumeration"),
+        "{msg}"
+    );
+    assert!(msg.contains("a case that does not"), "{msg}");
 }
 
 #[test]

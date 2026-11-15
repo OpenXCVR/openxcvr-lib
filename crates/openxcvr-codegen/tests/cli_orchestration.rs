@@ -318,3 +318,101 @@ fn every_language_rejects_machine_enum_mismatch_before_writing_files() {
         );
     }
 }
+
+fn generate(schemas: &Path, out: &Path, spec: &str, lang: &str) -> std::process::Output {
+    std::process::Command::new(env!("CARGO_BIN_EXE_openxcvr-codegen"))
+        .args(["generate", "--spec", spec, "--lang", lang, "--schemas"])
+        .arg(schemas)
+        .arg("--out")
+        .arg(out)
+        .output()
+        .unwrap()
+}
+
+fn write_unified_fixture(schemas: &Path, page: &str) {
+    let spec = schemas.join("cmis");
+    std::fs::create_dir_all(schemas.join("unified")).unwrap();
+    std::fs::create_dir_all(&spec).unwrap();
+    std::fs::write(
+        schemas.join("unified/vocabulary.yaml"),
+        "schema: openxcvr.unified_vocabulary.v1\nkind: unified_vocabulary\nid: unified\ntitle: Test\nunits: []\noperations: []\nenumerations: []\nareas:\n  - { name: identity, call: identity, description: Identity. }\n",
+    )
+    .unwrap();
+    std::fs::write(spec.join("enum.yaml"), ENUM).unwrap();
+    std::fs::write(spec.join("page.yaml"), page).unwrap();
+    std::fs::write(
+        spec.join("_index.yaml"),
+        "schema: openxcvr.schema_index.v1\nkind: memory_map\nincludes: [enum.yaml, page.yaml]\n",
+    )
+    .unwrap();
+}
+
+#[test]
+fn invalid_unified_binding_fails_the_generator_and_names_it() {
+    let temp = tempfile::tempdir().unwrap();
+    let schemas = temp.path().join("schemas");
+    let bad = PAGE.replace(
+        "{ name: value, offset: 128, type: u8 }",
+        "{ name: value, offset: 128, type: u8, provides: not_a_concept }",
+    );
+    write_unified_fixture(&schemas, &bad);
+    for spec in ["cmis", "unified"] {
+        let out = temp.path().join(format!("out-{spec}"));
+        std::fs::create_dir_all(&out).unwrap();
+        std::fs::write(out.join("keep.txt"), "unrelated").unwrap();
+        let before = files(&out);
+        let result = generate(&schemas, &out, spec, "rust");
+        assert!(
+            !result.status.success(),
+            "--spec {spec} accepted an invalid unified binding"
+        );
+        let stderr = String::from_utf8_lossy(&result.stderr);
+        for expected in ["value", "not_a_concept"] {
+            assert!(
+                stderr.contains(expected),
+                "--spec {spec} failure should name {expected}: {stderr}"
+            );
+        }
+        assert_eq!(
+            files(&out),
+            before,
+            "--spec {spec} wrote output after a binding failure"
+        );
+    }
+
+    let unsupported = temp.path().join("out-typescript");
+    let result = generate(&schemas, &unsupported, "unified", "typescript");
+    assert!(
+        !result.status.success(),
+        "typescript was accepted for unified"
+    );
+    let stderr = String::from_utf8_lossy(&result.stderr);
+    assert!(
+        stderr.contains("typescript") && stderr.contains("supported languages"),
+        "typescript failure should name the supported languages: {stderr}"
+    );
+    assert!(
+        !unsupported.join("mod.rs").exists(),
+        "typescript wrote a unified module"
+    );
+}
+
+#[test]
+fn unified_rust_emits_only_the_module() {
+    let temp = tempfile::tempdir().unwrap();
+    let schemas = temp.path().join("schemas");
+    write_unified_fixture(&schemas, PAGE);
+    let out = temp.path().join("out");
+    let result = generate(&schemas, &out, "unified", "rust");
+    assert!(
+        result.status.success(),
+        "unmodified schemas failed: {}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let written: Vec<_> = files(&out).into_keys().collect();
+    assert_eq!(
+        written,
+        vec![PathBuf::from("mod.rs")],
+        "unified rust wrote more than mod.rs: {written:?}"
+    );
+}

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Regenerate Rust bindings for one or all specs.
 # Usage: tools/regen-rust.sh [spec...]
-#   spec: cmis | sff-8636 | sff-8472 | (omit for all three)
+#   spec: cmis | sff-8636 | sff-8472 | unified | (omit for all three plus unified)
 set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 
@@ -21,9 +21,21 @@ regen_spec() {
     cargo fmt -p "$crate"
 }
 
+regen_unified() {
+    local out="$REPO_ROOT/crates/openxcvr/src/generated/unified"
+    echo "→ unified → $out"
+    cargo run -q -p openxcvr-codegen -- generate \
+        --schemas "$REPO_ROOT/schemas" \
+        --spec unified \
+        --lang rust \
+        --out "$out"
+    echo "  fmt → openxcvr unified"
+    rustfmt --edition 2021 "$out/mod.rs"
+}
+
 SPECS=("${@}")
 if [[ ${#SPECS[@]} -eq 0 ]]; then
-    SPECS=(cmis sff-8636 sff-8472)
+    SPECS=(cmis sff-8636 sff-8472 unified)
 fi
 
 cd "$REPO_ROOT"
@@ -32,6 +44,7 @@ for spec in "${SPECS[@]}"; do
         cmis) regen_spec cmis openxcvr-cmis ;;
         sff-8636)  regen_spec sff-8636  openxcvr-sff8636 ;;
         sff-8472)  regen_spec sff-8472  openxcvr-sff8472 ;;
+        unified) regen_unified ;;
         # Companion namespaces ship no Rust crate (schema + non-Rust
         # surfaces only); accept them as an explicit no-op so
         # tools/regen-all.sh <companion> regenerates every other surface.

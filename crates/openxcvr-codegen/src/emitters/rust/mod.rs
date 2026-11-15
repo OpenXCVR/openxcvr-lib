@@ -5,5 +5,6 @@ pub mod module;
 pub mod pages;
 pub mod per_rev;
 pub mod state_machines;
+pub mod unified;
 
 pub use enums::RustEmitter;

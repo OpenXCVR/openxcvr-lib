@@ -1,3 +1,4 @@
+use anyhow::Context;
 use clap::{Parser, Subcommand};
 use std::path::PathBuf;
 
@@ -39,7 +40,7 @@ enum Commands {
 
 /// Write the C umbrella header by scanning the output `enums/` and `pages/`
 /// directories. Scanning the directory (rather than only the ids generated in
-/// this invocation) makes the umbrella complete when multiple specs are
+/// this invocation) makes the umbrella whole when multiple specs are
 /// generated into one directory via separate `--spec` runs — matching how every
 /// other binding accumulates per-spec files into one output tree.
 fn write_c_umbrella(out: &std::path::Path) -> anyhow::Result<()> {
@@ -107,6 +108,10 @@ fn main() -> anyhow::Result<()> {
             let csharp_mode = lang == "csharp";
             let openapi_mode = lang == "openapi";
             let markdown_mode = lang == "markdown";
+
+            if spec.as_deref() == Some("unified") {
+                return generate_unified_surface(&schemas, &out, &lang);
+            }
 
             std::fs::create_dir_all(&out)?;
             if python_mode || go_mode || ts_mode {
@@ -303,6 +308,25 @@ fn main() -> anyhow::Result<()> {
                             .map_err(anyhow::Error::msg)?;
                     let stem = format!("{}_revision", camel_to_snake(&schema.id));
                     checked_python_outputs.push((stem, code));
+                }
+            }
+
+            // Unified bindings are checked after page and enumeration
+            // validation, so every revision an entry names is already known.
+            // A binding failure fails the run before any output is written.
+            // A family run checks that family only and does not emit the
+            // unified surface.
+            if let Some(spec_name) = spec.as_deref() {
+                if openxcvr_codegen::emitters::rust::catalog::spec_family(spec_name).is_some()
+                    && schemas.join("unified").is_dir()
+                {
+                    validate_loaded_spec(
+                        &schemas,
+                        spec_name,
+                        &page_schemas,
+                        &enum_schemas,
+                        &page_paths,
+                    )?;
                 }
             }
 
@@ -611,4 +635,147 @@ fn main() -> anyhow::Result<()> {
             Ok(())
         }
     }
+}
+
+fn generate_unified_surface(
+    schemas: &std::path::Path,
+    out: &std::path::Path,
+    lang: &str,
+) -> anyhow::Result<()> {
+    if !matches!(lang, "rust" | "c" | "python" | "go" | "php" | "markdown") {
+        anyhow::bail!(
+            "unsupported --lang {lang} for --spec unified; supported languages: rust, c, python, go, php, markdown"
+        );
+    }
+    let model = cross_family_unified_model(schemas)?;
+    let files = match lang {
+        "rust" => openxcvr_codegen::emitters::rust::unified::emit_unified(&model)?,
+        "c" => openxcvr_codegen::emitters::c::unified::emit_unified(&model)?,
+        "python" => openxcvr_codegen::emitters::python::unified::emit_unified(&model)?,
+        "go" => openxcvr_codegen::emitters::go::unified::emit_unified(&model)?,
+        "php" => openxcvr_codegen::emitters::php::unified::emit_unified(&model)?,
+        "markdown" => openxcvr_codegen::emitters::markdown::unified::emit_unified(&model)?,
+        _ => unreachable!(),
+    };
+    write_unified_files(out, &files)?;
+    println!("Generated unified surface (lang={lang})");
+    Ok(())
+}
+
+fn write_unified_files(
+    out: &std::path::Path,
+    files: &[openxcvr_codegen::ir::unified::UnifiedFile],
+) -> anyhow::Result<()> {
+    use std::path::Component;
+    std::fs::create_dir_all(out).with_context(|| format!("failed to create {}", out.display()))?;
+    for file in files {
+        if file.path.is_absolute()
+            || file
+                .path
+                .components()
+                .any(|component| matches!(component, Component::ParentDir))
+        {
+            anyhow::bail!(
+                "unified emitter path {} is not relative to --out",
+                file.path.display()
+            );
+        }
+        let dest = out.join(&file.path);
+        if let Some(parent) = dest.parent() {
+            std::fs::create_dir_all(parent)
+                .with_context(|| format!("failed to create {}", parent.display()))?;
+        }
+        std::fs::write(&dest, &file.contents)
+            .with_context(|| format!("failed to write {}", dest.display()))?;
+    }
+    Ok(())
+}
+
+struct LoadedFamily {
+    spec: &'static str,
+    pages: Vec<openxcvr_codegen::ir::pages::PageSchema>,
+    enums: Vec<openxcvr_codegen::ir::enums::EnumSchema>,
+    info: std::collections::BTreeMap<
+        String,
+        openxcvr_codegen::emitters::rust::catalog::CatalogPageInfo,
+    >,
+}
+
+fn cross_family_unified_model(
+    schemas: &std::path::Path,
+) -> anyhow::Result<openxcvr_codegen::ir::unified::UnifiedModel> {
+    let unified =
+        openxcvr_codegen::parser::unified::load_unified_schemas(&schemas.join("unified"))?;
+    let mut loaded = Vec::new();
+    for family in openxcvr_codegen::emitters::rust::catalog::SPEC_FAMILIES {
+        if !schemas.join(family.spec).join("_index.yaml").is_file() {
+            continue;
+        }
+        loaded.push(load_family(schemas, family.spec)?);
+    }
+    let inputs: Vec<openxcvr_codegen::validator::UnifiedFamilyInput<'_>> = loaded
+        .iter()
+        .map(|family| openxcvr_codegen::validator::UnifiedFamilyInput {
+            spec: family.spec,
+            pages: &family.pages,
+            enums: &family.enums,
+            catalog_info: &family.info,
+        })
+        .collect();
+    openxcvr_codegen::validator::validate_unified_bindings(&unified, &inputs)
+}
+
+fn validate_loaded_spec(
+    schemas: &std::path::Path,
+    spec: &str,
+    pages: &[openxcvr_codegen::ir::pages::PageSchema],
+    enums: &[openxcvr_codegen::ir::enums::EnumSchema],
+    page_paths: &[std::path::PathBuf],
+) -> anyhow::Result<openxcvr_codegen::ir::unified::UnifiedModel> {
+    let unified =
+        openxcvr_codegen::parser::unified::load_unified_schemas(&schemas.join("unified"))?;
+    let info = openxcvr_codegen::emitters::rust::catalog::page_catalog_info(page_paths)
+        .map_err(anyhow::Error::msg)?;
+    let family = openxcvr_codegen::validator::UnifiedFamilyInput {
+        spec,
+        pages,
+        enums,
+        catalog_info: &info,
+    };
+    openxcvr_codegen::validator::validate_unified_bindings(&unified, &[family])
+}
+
+fn load_family(schemas: &std::path::Path, spec: &'static str) -> anyhow::Result<LoadedFamily> {
+    let enum_paths =
+        openxcvr_codegen::parser::index::IndexLoader::collect_enum_schemas(schemas, Some(spec))?;
+    let mut enums = Vec::new();
+    for path in &enum_paths {
+        enums.push(
+            openxcvr_codegen::parser::enums::load_enum_schema(path)
+                .with_context(|| format!("failed to load {}", path.display()))?,
+        );
+    }
+    openxcvr_codegen::validator::validate_enums(&enums)
+        .with_context(|| format!("{spec}: enumeration validation failed"))?;
+    let page_paths =
+        openxcvr_codegen::parser::index::IndexLoader::collect_page_schemas(schemas, Some(spec))?;
+    let mut pages = Vec::new();
+    for path in &page_paths {
+        pages.push(
+            openxcvr_codegen::parser::pages::load_page_schema(path)
+                .with_context(|| format!("failed to load {}", path.display()))?,
+        );
+    }
+    openxcvr_codegen::validator::validate_pages(&pages)
+        .with_context(|| format!("{spec}: page validation failed"))?;
+    openxcvr_codegen::validator::validate_page_enum_refs(&pages, &enums)
+        .with_context(|| format!("{spec}: page enumeration references failed"))?;
+    let info = openxcvr_codegen::emitters::rust::catalog::page_catalog_info(&page_paths)
+        .map_err(anyhow::Error::msg)?;
+    Ok(LoadedFamily {
+        spec,
+        pages,
+        enums,
+        info,
+    })
 }

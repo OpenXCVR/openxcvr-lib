@@ -23,6 +23,7 @@
 pub mod enums;
 pub mod index;
 pub mod pages;
+pub mod unified;
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};

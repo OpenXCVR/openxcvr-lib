@@ -4,6 +4,7 @@ pub mod media_interface;
 mod pages;
 pub mod revision;
 pub mod state_machines;
+pub mod unified;
 
 pub use media_interface::emit_media_interface;
 pub use state_machines::{

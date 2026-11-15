@@ -1,6 +1,7 @@
 mod enums;
 pub mod media_interface;
 mod pages;
+pub mod unified;
 
 pub use media_interface::emit_media_interface;
 

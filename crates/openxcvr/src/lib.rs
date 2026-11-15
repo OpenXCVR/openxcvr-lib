@@ -54,6 +54,13 @@
 //! revision tie-break for QSFP-DD/OSFP) and returns a [`SpecKind`] for callers who need
 //! to inspect the spec-family decision without opening a module.
 
+/// Generated from `schemas/unified`. The front door re-exports its intentional
+/// types later. Public only so the integration tests can reach it.
+#[doc(hidden)]
+pub mod generated {
+    /// Unified surface emitted from the vocabulary and the family bindings.
+    pub mod unified;
+}
 pub mod catalog;
 pub mod live;
 pub mod observation;
