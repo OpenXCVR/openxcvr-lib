@@ -2,14 +2,19 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use anyhow::{bail, ensure, Context};
 
-use crate::expr::compute;
-use crate::ir::enums::{EntryValue, EnumEntry, EnumSchema};
-use crate::ir::pages::{
-    page_base, Access, FieldType, InstancesDesc, PageField, PageSchema, ReadEffectMetadata,
-    ReadEffectScope,
+use crate::emitters::rust::catalog::{
+    derive_rows, spec_family, CatalogPageInfo, DerivedRow, EmittedScaling,
 };
-use crate::ir::version::{applicable_revs, resolve_field_for_rev};
+use crate::expr::compute;
+use crate::ir::enums::{EntryValue, EnumEntry, EnumSchema, UnifiedCounterpart};
+use crate::ir::pages::{
+    page_base, Access, FieldType, InstancesDesc, PageField, PageSchema, Provides,
+    ReadEffectMetadata, ReadEffectScope,
+};
+use crate::ir::unified::UnifiedConcept;
+use crate::ir::version::{applicable_revs, applicable_revs_for_entry, resolve_field_for_rev, Rev};
 use crate::parser::pages::ALLOWED_PAGE_SCHEMAS;
+use crate::parser::unified::UnifiedSchemas;
 
 pub fn validate_enums(schemas: &[EnumSchema]) -> anyhow::Result<()> {
     ensure!(!schemas.is_empty(), "no enum schemas loaded");
@@ -1307,6 +1312,823 @@ fn field_type_name(ty: &FieldType) -> &'static str {
         FieldType::Bytes => "bytes",
         FieldType::Composite => "composite",
         FieldType::EnumRef => "enum_ref",
+    }
+}
+
+/// Catalog unit names that convert to a vocabulary dimension. A row unit
+/// outside this table does not convert, whatever the schema string says.
+const CATALOG_UNIT_DIMENSIONS: &[(&str, &[&str])] = &[
+    ("Celsius", &["temperature"]),
+    ("Volt", &["voltage"]),
+    ("Ampere", &["current"]),
+    ("Watt", &["optical_power", "electrical_power"]),
+    ("DecibelMilliwatt", &["optical_power"]),
+    ("Meter", &["length"]),
+];
+
+/// One family's pages, enumerations and catalog facts for
+/// [`validate_unified_bindings`].
+pub struct UnifiedFamilyInput<'a> {
+    pub spec: &'a str,
+    pub pages: &'a [PageSchema],
+    pub enums: &'a [EnumSchema],
+    pub catalog_info: &'a BTreeMap<String, CatalogPageInfo>,
+}
+
+/// Reject unified bindings the generator cannot prove, as one build failure.
+///
+/// Every violation is collected and returned together, sorted. Each message
+/// names the family, the page id, the field and the concept. A failure about
+/// one revision or one lane names that revision or lane too.
+///
+/// Field facts come from [`derive_rows`]. `provides` is read from the page
+/// field whose name at the row's first covered family revision is the row
+/// name (`renamed_from` / `aliased_to` included).
+///
+/// # Scale entries
+///
+/// A row providing the `scale` role is read through its enumeration, one
+/// entry at a time. Inline entries are deserialized into [`EnumEntry`] the
+/// same way [`validate_inline_enums`] does, including entries carried on
+/// variant cases. An entry carries the scale when it has `factor`.
+/// `unified: none` is the explicit statement that the entry has no factor,
+/// and that entry is accepted without one. Any other entry — a unified
+/// value with no factor, or an entry that says nothing — is a build failure.
+pub fn validate_unified_bindings(
+    unified: &UnifiedSchemas,
+    families: &[UnifiedFamilyInput<'_>],
+) -> anyhow::Result<()> {
+    let mut failures = Vec::new();
+    let concepts = index_concepts(unified, &mut failures);
+    for family in families {
+        validate_family(unified, &concepts, family, &mut failures);
+    }
+    failures.sort();
+    failures.dedup();
+    if failures.is_empty() {
+        Ok(())
+    } else {
+        bail!(
+            "unified binding validation failed with {} error(s):\n{}",
+            failures.len(),
+            failures.join("\n")
+        );
+    }
+}
+
+struct FamilyCtx<'a> {
+    spec: &'a str,
+    unified: &'a UnifiedSchemas,
+    concepts: &'a BTreeMap<String, &'a UnifiedConcept>,
+    enums: &'a [EnumSchema],
+    revisions: &'a [((u8, u8), Rev)],
+}
+
+struct Accepted<'a> {
+    full_name: &'a str,
+    concept: &'a UnifiedConcept,
+    role: Option<&'a str>,
+}
+
+struct BoundRow {
+    page_id: String,
+    field: String,
+    concept: String,
+    role: Option<String>,
+    since: Option<(u8, u8)>,
+    until: Option<(u8, u8)>,
+    lanes: Option<(i64, i64)>,
+}
+
+enum Lane {
+    All,
+    Index(i64),
+}
+
+fn index_concepts<'a>(
+    unified: &'a UnifiedSchemas,
+    failures: &mut Vec<String>,
+) -> BTreeMap<String, &'a UnifiedConcept> {
+    let mut concepts = BTreeMap::new();
+    for area in &unified.areas {
+        for concept in &area.concepts {
+            insert_concept(&mut concepts, concept.name.clone(), concept, failures);
+            if let Some(members) = &concept.members {
+                for member in members {
+                    insert_concept(
+                        &mut concepts,
+                        format!("{}.{}", concept.name, member.name),
+                        member,
+                        failures,
+                    );
+                }
+            }
+        }
+    }
+    concepts
+}
+
+fn insert_concept<'a>(
+    concepts: &mut BTreeMap<String, &'a UnifiedConcept>,
+    name: String,
+    concept: &'a UnifiedConcept,
+    failures: &mut Vec<String>,
+) {
+    if concepts.insert(name.clone(), concept).is_some() {
+        failures.push(format!("unified: duplicate concept {name}"));
+    }
+}
+
+fn validate_family(
+    unified: &UnifiedSchemas,
+    concepts: &BTreeMap<String, &UnifiedConcept>,
+    family: &UnifiedFamilyInput<'_>,
+    failures: &mut Vec<String>,
+) {
+    let Some(spec_family) = spec_family(family.spec) else {
+        failures.push(format!("{}: unknown spec family", family.spec));
+        return;
+    };
+    let rows = match derive_rows(family.pages, family.spec, family.catalog_info) {
+        Ok(rows) => rows,
+        Err(err) => {
+            failures.push(format!("{}: catalog derivation failed: {err}", family.spec));
+            return;
+        }
+    };
+    let revisions: Vec<((u8, u8), Rev)> = spec_family
+        .revs
+        .iter()
+        .copied()
+        .zip(spec_family.rev_domain())
+        .collect();
+    let ctx = FamilyCtx {
+        spec: family.spec,
+        unified,
+        concepts,
+        enums: family.enums,
+        revisions: &revisions,
+    };
+    let domain: Vec<Rev> = revisions.iter().map(|(_, rev)| *rev).collect();
+    let claims = field_claims(family.pages, &domain, spec_family.single_rev());
+    let mut bindings = Vec::new();
+    for row in &rows {
+        let Some(rev) = first_span_rev(row.since, row.until, &revisions) else {
+            failures.push(unmatched_row(family.spec, &row.page_id, &row.name));
+            continue;
+        };
+        let key = (row.page_id.clone(), rev, row.name.clone());
+        let claimed = claims.get(&key).map(Vec::as_slice).unwrap_or(&[]);
+        let field = match claimed {
+            [field] => *field,
+            [] => {
+                failures.push(unmatched_row(family.spec, &row.page_id, &row.name));
+                continue;
+            }
+            many => {
+                failures.push(ambiguous_row(family.spec, &row.page_id, &row.name, many));
+                continue;
+            }
+        };
+        let Some(provides) = &field.provides else {
+            continue;
+        };
+        let label = field_mention(&field.name, &row.name, rev);
+        let Some(accepted) = accept_binding(&ctx, &row.page_id, &label, provides, failures) else {
+            continue;
+        };
+        let at = located(ctx.spec, &row.page_id, &label, accepted.full_name);
+        check_unit(
+            ctx.unified,
+            &at,
+            accepted.concept,
+            accepted.role,
+            row,
+            failures,
+        );
+        check_enums(
+            &ctx,
+            &at,
+            field,
+            row,
+            accepted.concept,
+            accepted.role,
+            failures,
+        );
+        bindings.push(BoundRow {
+            page_id: row.page_id.clone(),
+            field: label,
+            concept: accepted.full_name.to_string(),
+            role: accepted.role.map(str::to_string),
+            since: row.since,
+            until: row.until,
+            lanes: row
+                .instances
+                .as_ref()
+                .map(|instances| (instances.first, instances.last)),
+        });
+    }
+    check_duplicates(ctx.spec, &bindings, &revisions, failures);
+    check_composites(&ctx, &bindings, failures);
+}
+
+/// `(page_id, revision, name at that revision)` for every field, at the
+/// revisions where the field applies.
+///
+/// A single-revision family emits the unresolved field, so that revision is
+/// keyed by `field.name`. Every other revision uses
+/// [`resolve_field_for_rev`], and only inside the field's own window: outside
+/// it the field does not exist, even where its resolved name equals the name
+/// of a field that does.
+fn field_claims<'a>(
+    pages: &'a [PageSchema],
+    revisions: &[Rev],
+    single_rev: bool,
+) -> BTreeMap<(String, Rev, String), Vec<&'a PageField>> {
+    let mut claims: BTreeMap<(String, Rev, String), Vec<&PageField>> = BTreeMap::new();
+    for page in pages {
+        for field in &page.fields {
+            let applicable = applicable_revs(field, revisions);
+            for &rev in revisions {
+                if !single_rev && !applicable.contains(&rev) {
+                    continue;
+                }
+                let name = if single_rev {
+                    field.name.clone()
+                } else {
+                    resolve_field_for_rev(field, rev).name
+                };
+                claims
+                    .entry((page.id.clone(), rev, name))
+                    .or_default()
+                    .push(field);
+            }
+        }
+    }
+    claims
+}
+
+fn first_span_rev(
+    since: Option<(u8, u8)>,
+    until: Option<(u8, u8)>,
+    revisions: &[((u8, u8), Rev)],
+) -> Option<Rev> {
+    revisions.iter().find_map(|((major, minor), rev)| {
+        span_covers(since, until, (*major, *minor)).then_some(*rev)
+    })
+}
+
+fn field_mention(schema_name: &str, row_name: &str, rev: Rev) -> String {
+    if schema_name == row_name {
+        schema_name.to_string()
+    } else {
+        format!("{schema_name} (named {row_name} at {})", rev.as_str())
+    }
+}
+
+fn unmatched_row(spec: &str, page_id: &str, row_name: &str) -> String {
+    format!("{spec} {page_id}.{row_name}: catalog row matches no field")
+}
+
+fn ambiguous_row(spec: &str, page_id: &str, row_name: &str, fields: &[&PageField]) -> String {
+    let names = fields
+        .iter()
+        .map(|field| field.name.as_str())
+        .collect::<Vec<_>>()
+        .join(" and ");
+    format!("{spec} {page_id}.{row_name}: catalog row is claimed by {names}")
+}
+
+fn located(spec: &str, page_id: &str, field: &str, concept: &str) -> String {
+    format!("{spec} {page_id}.{field}: concept {concept}")
+}
+
+fn accept_binding<'a>(
+    ctx: &FamilyCtx<'a>,
+    page_id: &str,
+    field: &str,
+    provides: &'a Provides,
+    failures: &mut Vec<String>,
+) -> Option<Accepted<'a>> {
+    match provides {
+        Provides::Concept(name) => {
+            let Some(concept) = ctx.concepts.get(name.as_str()).copied() else {
+                failures.push(format!(
+                    "{} is not a declared concept",
+                    located(ctx.spec, page_id, field, name)
+                ));
+                return None;
+            };
+            if concept.kind == "record" {
+                failures.push(format!(
+                    "{} is a record and cannot be bound directly",
+                    located(ctx.spec, page_id, field, name)
+                ));
+                return None;
+            }
+            if concept.composite.is_some() {
+                failures.push(format!(
+                    "{} is composite and cannot be bound directly",
+                    located(ctx.spec, page_id, field, name)
+                ));
+                return None;
+            }
+            Some(Accepted {
+                full_name: name.as_str(),
+                concept,
+                role: None,
+            })
+        }
+        Provides::Operand {
+            concept: name,
+            role,
+        } => {
+            let Some(concept) = ctx.concepts.get(name.as_str()).copied() else {
+                failures.push(format!(
+                    "{} is not a declared concept",
+                    located(ctx.spec, page_id, field, name)
+                ));
+                return None;
+            };
+            let Some(composite) = &concept.composite else {
+                failures.push(format!(
+                    "{} is not a composite concept",
+                    located(ctx.spec, page_id, field, name)
+                ));
+                return None;
+            };
+            if !composite.roles.iter().any(|candidate| candidate == role) {
+                failures.push(format!(
+                    "{} has no role {role}",
+                    located(ctx.spec, page_id, field, name)
+                ));
+                return None;
+            }
+            Some(Accepted {
+                full_name: name.as_str(),
+                concept,
+                role: Some(role.as_str()),
+            })
+        }
+    }
+}
+
+fn needs_unit(kind: &str, role: Option<&str>) -> bool {
+    kind == "quantity" && role.is_none_or(|role| role == "value")
+}
+
+fn check_unit(
+    unified: &UnifiedSchemas,
+    at: &str,
+    concept: &UnifiedConcept,
+    role: Option<&str>,
+    row: &DerivedRow,
+    failures: &mut Vec<String>,
+) {
+    if !needs_unit(concept.kind.as_str(), role) {
+        return;
+    }
+    let Some(dimension) = concept_dimension(unified, concept) else {
+        failures.push(format!("{at} has no declared unit"));
+        return;
+    };
+    let Some(unit) = row_unit(row) else {
+        failures.push(format!("{at} requires a convertible unit"));
+        return;
+    };
+    if !unit_converts(unit, dimension) {
+        failures.push(format!(
+            "{at} unit {unit:?} cannot convert to dimension {dimension}"
+        ));
+    }
+}
+
+fn concept_dimension<'a>(unified: &'a UnifiedSchemas, concept: &UnifiedConcept) -> Option<&'a str> {
+    let unit = concept.unit.as_deref()?;
+    unified
+        .vocabulary
+        .units
+        .iter()
+        .find(|candidate| candidate.name == unit)
+        .map(|candidate| candidate.dimension.as_str())
+}
+
+fn row_unit(row: &DerivedRow) -> Option<&str> {
+    match &row.scaling {
+        EmittedScaling::Scaled(scaled) => Some(scaled.unit),
+        EmittedScaling::Linear { internal, .. } | EmittedScaling::Polynomial { internal, .. } => {
+            Some(internal.unit)
+        }
+        EmittedScaling::F16 { unit } => Some(*unit),
+        EmittedScaling::None | EmittedScaling::Other { .. } => row.unit.as_deref(),
+    }
+}
+
+fn unit_converts(unit: &str, dimension: &str) -> bool {
+    CATALOG_UNIT_DIMENSIONS
+        .iter()
+        .any(|(name, dimensions)| *name == unit && dimensions.contains(&dimension))
+}
+
+fn check_enums(
+    ctx: &FamilyCtx<'_>,
+    at: &str,
+    field: &PageField,
+    row: &DerivedRow,
+    concept: &UnifiedConcept,
+    role: Option<&str>,
+    failures: &mut Vec<String>,
+) {
+    let enumeration = role.is_none() && concept.kind == "enumeration";
+    let scale = role == Some("scale");
+    if !enumeration && !scale {
+        return;
+    }
+    let allowed = if enumeration {
+        match unified_value_names(ctx.unified, concept) {
+            Ok(names) => Some(names),
+            Err(err) => {
+                failures.push(format!("{at} {err}"));
+                None
+            }
+        }
+    } else {
+        None
+    };
+    // The entries are resolved per revision, so each failure names the
+    // revisions where it holds: one message per failure, not one per revision.
+    let mut revisions_of: BTreeMap<String, Vec<&str>> = BTreeMap::new();
+    let mut saw_revision = false;
+    for ((major, minor), rev) in ctx.revisions {
+        if !span_covers(row.since, row.until, (*major, *minor)) {
+            continue;
+        }
+        saw_revision = true;
+        let resolved = resolve_field_for_rev(field, *rev);
+        let mut at_rev = Vec::new();
+        check_resolved_enums(
+            at,
+            &resolved,
+            ctx.enums,
+            Some(*rev),
+            enumeration,
+            scale,
+            allowed.as_ref(),
+            &mut at_rev,
+        );
+        for message in at_rev {
+            revisions_of.entry(message).or_default().push(rev.as_str());
+        }
+    }
+    for (message, revs) in revisions_of {
+        failures.push(format!("{message} (at {})", revs.join(", ")));
+    }
+    if !saw_revision {
+        check_resolved_enums(
+            at,
+            field,
+            ctx.enums,
+            None,
+            enumeration,
+            scale,
+            allowed.as_ref(),
+            failures,
+        );
+    }
+}
+
+fn unified_value_names(
+    unified: &UnifiedSchemas,
+    concept: &UnifiedConcept,
+) -> Result<BTreeSet<String>, String> {
+    let Some(name) = concept.enumeration.as_deref() else {
+        return Err("has no unified enumeration".to_string());
+    };
+    let Some(enumeration) = unified
+        .vocabulary
+        .enumerations
+        .iter()
+        .find(|candidate| candidate.name == name)
+    else {
+        return Err(format!("enumeration {name} is not declared"));
+    };
+    Ok(enumeration
+        .values
+        .iter()
+        .map(|value| value.name.clone())
+        .collect())
+}
+
+/// Scale-operand entries, and enumeration-concept entries, of one resolved field.
+///
+/// A scale entry carries its factor, or it carries `unified: none` as the
+/// explicit statement that it has no factor. An enumeration-concept entry
+/// carries `unified` (a declared value, or `none`).
+#[allow(clippy::too_many_arguments)]
+fn check_resolved_enums(
+    at: &str,
+    field: &PageField,
+    enums: &[EnumSchema],
+    rev: Option<Rev>,
+    enumeration: bool,
+    scale: bool,
+    allowed: Option<&BTreeSet<String>>,
+    failures: &mut Vec<String>,
+) {
+    let mut found = false;
+    let mut entries = Vec::new();
+    if let Some(id) = &field.enum_ref {
+        push_enum_ref(at, id, enums, rev, &mut entries, &mut found, failures);
+    }
+    if let Some(inline) = &field.enum_inline {
+        push_inline(at, inline, rev, &mut entries, &mut found, failures);
+    }
+    push_variant_cases(at, field, enums, rev, &mut entries, &mut found, failures);
+    if !found {
+        failures.push(format!("{at} does not decode with an enumeration"));
+        return;
+    }
+    if enumeration {
+        for entry in &entries {
+            match &entry.unified {
+                None => failures.push(format!(
+                    "{at} enumeration entry {} has no unified value",
+                    entry.name
+                )),
+                Some(UnifiedCounterpart::None) => {}
+                Some(UnifiedCounterpart::Value(value)) => {
+                    if let Some(allowed) = allowed {
+                        if !allowed.contains(value) {
+                            failures.push(format!(
+                                "{at} enumeration entry {} unified value {value} is not declared",
+                                entry.name
+                            ));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if scale {
+        check_scale_entries(at, &entries, failures);
+    }
+}
+
+/// Read a scale operand's enumeration entries.
+///
+/// An entry carries the scale when `factor` is present. `unified: none` is
+/// the explicit statement that the entry has no factor; that entry is
+/// accepted without one. A unified value with no factor, or an entry that
+/// says nothing, is a build failure.
+fn check_scale_entries(at: &str, entries: &[EnumEntry], failures: &mut Vec<String>) {
+    for entry in entries {
+        let states_no_factor = matches!(entry.unified, Some(UnifiedCounterpart::None));
+        if entry.factor.is_none() && !states_no_factor {
+            failures.push(format!(
+                "{at} enumeration entry {} has no factor; unified: none states that it has none",
+                entry.name
+            ));
+        }
+    }
+}
+
+fn push_enum_ref(
+    at: &str,
+    id: &str,
+    enums: &[EnumSchema],
+    rev: Option<Rev>,
+    entries: &mut Vec<EnumEntry>,
+    found: &mut bool,
+    failures: &mut Vec<String>,
+) {
+    *found = true;
+    // Entries are judged at the row's own revision, range entries included,
+    // exactly as inline entries are. Not `resolve_enum_entries_for_rev`: it
+    // resolves over the enumeration's spec domain (CMIS for a shared SFF-8024
+    // enumeration, so nothing applies at an SFF revision) and drops ranges.
+    match enums.iter().find(|schema| schema.id == id) {
+        Some(schema) => entries.extend(
+            schema
+                .entries
+                .iter()
+                .filter(|entry| entry_applies(entry, rev))
+                .cloned(),
+        ),
+        None => failures.push(format!("{at} enum_ref {id} is not a family enumeration")),
+    }
+}
+
+fn push_inline(
+    at: &str,
+    value: &serde_norway::Value,
+    rev: Option<Rev>,
+    entries: &mut Vec<EnumEntry>,
+    found: &mut bool,
+    failures: &mut Vec<String>,
+) {
+    *found = true;
+    match decode_inline(value) {
+        Ok(parsed) => entries.extend(parsed.into_iter().filter(|entry| entry_applies(entry, rev))),
+        Err(err) => failures.push(format!("{at} {err}")),
+    }
+}
+
+fn push_variant_cases(
+    at: &str,
+    field: &PageField,
+    enums: &[EnumSchema],
+    rev: Option<Rev>,
+    entries: &mut Vec<EnumEntry>,
+    found: &mut bool,
+    failures: &mut Vec<String>,
+) {
+    let Some(variants) = &field.variants else {
+        return;
+    };
+    let Some(cases) = variants.get("cases").and_then(|value| value.as_sequence()) else {
+        return;
+    };
+    for case in cases {
+        let Some(map) = case.as_mapping() else {
+            continue;
+        };
+        if let Some(id) = map.get("enum_ref").and_then(|value| value.as_str()) {
+            push_enum_ref(at, id, enums, rev, entries, found, failures);
+        }
+        if let Some(inline) = map.get("enum_inline") {
+            push_inline(at, inline, rev, entries, found, failures);
+        }
+    }
+}
+
+/// `None` keeps every entry (a row whose span covers no family revision).
+/// A revision keeps the entry when [`applicable_revs_for_entry`] says so.
+fn entry_applies(entry: &EnumEntry, rev: Option<Rev>) -> bool {
+    match rev {
+        None => true,
+        Some(rev) => applicable_revs_for_entry(entry, &[rev]).contains(&rev),
+    }
+}
+
+/// Deserialize `enum_inline` entries the way [`validate_inline_enums`] does,
+/// including single-value and range entry variants.
+fn decode_inline(value: &serde_norway::Value) -> Result<Vec<EnumEntry>, String> {
+    let Some(entries) = value.as_sequence() else {
+        return Err("enum_inline must be a sequence".to_string());
+    };
+    if entries.is_empty() {
+        return Err("enum_inline sequence is empty".to_string());
+    }
+    let mut parsed = Vec::with_capacity(entries.len());
+    for entry in entries {
+        parsed.push(
+            serde_norway::from_value(entry.clone())
+                .map_err(|err| format!("failed to parse enum_inline entry: {err}"))?,
+        );
+    }
+    Ok(parsed)
+}
+
+fn span_covers(since: Option<(u8, u8)>, until: Option<(u8, u8)>, rev: (u8, u8)) -> bool {
+    since.is_none_or(|start| start <= rev) && until.is_none_or(|end| rev < end)
+}
+
+fn overlapping_lane(left: Option<(i64, i64)>, right: Option<(i64, i64)>) -> Option<Lane> {
+    match (left, right) {
+        (None, None) => Some(Lane::All),
+        (None, Some((first, _))) | (Some((first, _)), None) => Some(Lane::Index(first)),
+        (Some((left_first, left_last)), Some((right_first, right_last))) => {
+            let first = left_first.max(right_first);
+            let last = left_last.min(right_last);
+            (first <= last).then_some(Lane::Index(first))
+        }
+    }
+}
+
+fn lane_label(lane: &Lane) -> String {
+    match lane {
+        Lane::All => "all".to_string(),
+        Lane::Index(index) => index.to_string(),
+    }
+}
+
+fn check_duplicates(
+    spec: &str,
+    bindings: &[BoundRow],
+    revisions: &[((u8, u8), Rev)],
+    failures: &mut Vec<String>,
+) {
+    for (index, left) in bindings.iter().enumerate() {
+        for right in bindings.iter().skip(index + 1) {
+            if left.concept != right.concept || left.role != right.role {
+                continue;
+            }
+            let Some(lane) = overlapping_lane(left.lanes, right.lanes) else {
+                continue;
+            };
+            let role = match &left.role {
+                Some(role) => format!(" role {role}"),
+                None => String::new(),
+            };
+            for ((major, minor), _) in revisions {
+                if span_covers(left.since, left.until, (*major, *minor))
+                    && span_covers(right.since, right.until, (*major, *minor))
+                {
+                    failures.push(format!(
+                        "{spec} {}.{} and {}.{}: concept {}{role} for lane {} at revision {major}.{minor}",
+                        left.page_id,
+                        left.field,
+                        right.page_id,
+                        right.field,
+                        left.concept,
+                        lane_label(&lane),
+                    ));
+                }
+            }
+        }
+    }
+}
+
+fn check_composites(ctx: &FamilyCtx<'_>, bindings: &[BoundRow], failures: &mut Vec<String>) {
+    for (name, concept) in ctx.concepts {
+        let Some(composite) = &concept.composite else {
+            continue;
+        };
+        let labels = binding_labels(bindings, name);
+        match ctx
+            .unified
+            .vocabulary
+            .operations
+            .iter()
+            .find(|operation| operation.name == composite.operation)
+        {
+            None => failures.push(with_fields(
+                ctx.spec,
+                &labels,
+                &format!(
+                    "concept {name} operation {} is outside the closed set",
+                    composite.operation
+                ),
+            )),
+            Some(operation) if operation.roles != composite.roles => failures.push(with_fields(
+                ctx.spec,
+                &labels,
+                &format!(
+                    "concept {name} roles [{}] differ from operation {} roles [{}]",
+                    composite.roles.join(", "),
+                    operation.name,
+                    operation.roles.join(", ")
+                ),
+            )),
+            Some(_) => {}
+        }
+        for ((major, minor), _) in ctx.revisions {
+            let mut bound: BTreeMap<&str, Vec<&BoundRow>> = BTreeMap::new();
+            for binding in bindings.iter().filter(|binding| {
+                binding.concept == *name
+                    && span_covers(binding.since, binding.until, (*major, *minor))
+            }) {
+                if let Some(role) = binding.role.as_deref() {
+                    bound.entry(role).or_default().push(binding);
+                }
+            }
+            if bound.is_empty() {
+                continue;
+            }
+            for role in &composite.roles {
+                if bound.contains_key(role.as_str()) {
+                    continue;
+                }
+                let present = binding_labels_of(bound.values().flatten().copied());
+                failures.push(with_fields(
+                    ctx.spec,
+                    &present,
+                    &format!("concept {name} at revision {major}.{minor} is missing role {role}"),
+                ));
+            }
+        }
+    }
+}
+
+fn binding_labels(bindings: &[BoundRow], concept: &str) -> String {
+    binding_labels_of(bindings.iter().filter(|binding| binding.concept == concept))
+}
+
+fn binding_labels_of<'a>(bindings: impl IntoIterator<Item = &'a BoundRow>) -> String {
+    let mut labels: Vec<String> = bindings
+        .into_iter()
+        .map(|binding| format!("{}.{}", binding.page_id, binding.field))
+        .collect();
+    labels.sort();
+    labels.dedup();
+    labels.join(" and ")
+}
+
+fn with_fields(spec: &str, labels: &str, rest: &str) -> String {
+    if labels.is_empty() {
+        format!("{spec}: {rest}")
+    } else {
+        format!("{spec} {labels}: {rest}")
     }
 }
 
