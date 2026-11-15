@@ -3568,6 +3568,48 @@ impl FormFactor {
     }
 }
 
+/// Generic decoded leaf value, assembled into typed areas by `from_values`.
+#[non_exhaustive]
+#[derive(Debug, Clone, PartialEq)]
+pub enum Value {
+    /// Text with wire padding removed.
+    Text(String),
+    /// An integer count.
+    Count(u64),
+    /// A boolean flag.
+    Flag(bool),
+    /// A quantity in the concept's declared unit.
+    Quantity(f64),
+    /// Optical power, including the explicit no-power state.
+    Dbm(Dbm),
+    /// Family entry name and unified counterpart; `None` means `unified: none`.
+    Enumeration {
+        /// The family's entry name.
+        name: String,
+        /// The unified value name, or an explicit absence of a counterpart.
+        unified: Option<&'static str>,
+    },
+    /// An ordered list of values.
+    List(Vec<Value>),
+    /// Values indexed by one-based lane number.
+    Lanes(Vec<Lane<Value>>),
+}
+
+/// A value cannot be assembled into the requested typed area.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ValueMismatch {
+    /// Concept whose value was rejected.
+    pub concept: Concept,
+    /// The mismatching shape or enumeration name.
+    pub detail: String,
+}
+impl std::fmt::Display for ValueMismatch {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}: {}", self.concept.name(), self.detail)
+    }
+}
+impl std::error::Error for ValueMismatch {}
+
 /// Which standard a result was decoded under. Every independently returned result carries one: an area result as its first field.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Standard {
@@ -3651,4 +3693,157 @@ impl Identity {
     pub const AREA: &'static str = "identity";
     /// Handle method that returns this area.
     pub const CALL: &'static str = "identity";
+    /// Assemble leaf values; missing members remain absent.
+    pub fn from_values(
+        standard: Standard,
+        values: impl IntoIterator<Item = (Concept, Value)>,
+    ) -> Result<Self, ValueMismatch> {
+        let mut result = Self {
+            standard,
+            form_factor: None,
+            vendor_name: None,
+            vendor_oui: None,
+            part_number: None,
+            hardware_revision: None,
+            serial_number: None,
+            date_code: None,
+            clei: None,
+        };
+        for (concept, value) in values {
+            let mismatch = |detail: &str| ValueMismatch {
+                concept,
+                detail: detail.to_string(),
+            };
+            match concept {
+                Concept::FormFactor => {
+                    result.form_factor = Some(
+                        (match value {
+                            Value::Enumeration { name, unified } => Ok(Enumerated {
+                                name,
+                                value: match unified {
+                                    None => None,
+                                    Some(name) => {
+                                        Some(FormFactor::from_name(name).ok_or_else(|| {
+                                            mismatch("unknown unified enumeration name")
+                                        })?)
+                                    }
+                                },
+                            }),
+                            _ => Err(mismatch("expected enumeration")),
+                        })?,
+                    )
+                }
+                Concept::VendorName => {
+                    result.vendor_name = Some(
+                        (match value {
+                            Value::Text(value) => Ok(value),
+                            _ => Err(mismatch("expected Text")),
+                        })?,
+                    )
+                }
+                Concept::VendorOui => {
+                    result.vendor_oui = Some(
+                        (match value {
+                            Value::Text(value) => Ok(value),
+                            _ => Err(mismatch("expected Text")),
+                        })?,
+                    )
+                }
+                Concept::PartNumber => {
+                    result.part_number = Some(
+                        (match value {
+                            Value::Text(value) => Ok(value),
+                            _ => Err(mismatch("expected Text")),
+                        })?,
+                    )
+                }
+                Concept::HardwareRevision => {
+                    result.hardware_revision = Some(
+                        (match value {
+                            Value::Text(value) => Ok(value),
+                            _ => Err(mismatch("expected Text")),
+                        })?,
+                    )
+                }
+                Concept::SerialNumber => {
+                    result.serial_number = Some(
+                        (match value {
+                            Value::Text(value) => Ok(value),
+                            _ => Err(mismatch("expected Text")),
+                        })?,
+                    )
+                }
+                Concept::DateCodeYear => {
+                    let decoded = (match value {
+                        Value::Count(value) => Ok(value),
+                        _ => Err(mismatch("expected Count")),
+                    })?;
+                    result
+                        .date_code
+                        .get_or_insert(DateCode {
+                            year: None,
+                            month: None,
+                            day: None,
+                            lot: None,
+                        })
+                        .year = Some(decoded);
+                }
+                Concept::DateCodeMonth => {
+                    let decoded = (match value {
+                        Value::Count(value) => Ok(value),
+                        _ => Err(mismatch("expected Count")),
+                    })?;
+                    result
+                        .date_code
+                        .get_or_insert(DateCode {
+                            year: None,
+                            month: None,
+                            day: None,
+                            lot: None,
+                        })
+                        .month = Some(decoded);
+                }
+                Concept::DateCodeDay => {
+                    let decoded = (match value {
+                        Value::Count(value) => Ok(value),
+                        _ => Err(mismatch("expected Count")),
+                    })?;
+                    result
+                        .date_code
+                        .get_or_insert(DateCode {
+                            year: None,
+                            month: None,
+                            day: None,
+                            lot: None,
+                        })
+                        .day = Some(decoded);
+                }
+                Concept::DateCodeLot => {
+                    let decoded = (match value {
+                        Value::Text(value) => Ok(value),
+                        _ => Err(mismatch("expected Text")),
+                    })?;
+                    result
+                        .date_code
+                        .get_or_insert(DateCode {
+                            year: None,
+                            month: None,
+                            day: None,
+                            lot: None,
+                        })
+                        .lot = Some(decoded);
+                }
+                Concept::Clei => {
+                    result.clei = Some(
+                        (match value {
+                            Value::Text(value) => Ok(value),
+                            _ => Err(mismatch("expected Text")),
+                        })?,
+                    )
+                }
+                _ => return Err(mismatch("expected a leaf concept of this area")),
+            }
+        }
+        Ok(result)
+    }
 }

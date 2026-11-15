@@ -73,6 +73,7 @@ pub mod raw;
 pub mod raw_write;
 pub mod rich;
 pub mod unified;
+pub mod xcvr;
 
 #[cfg(doctest)]
 mod doc_snippets;

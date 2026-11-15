@@ -1102,7 +1102,49 @@ fn render_enumerations(
 
 fn render_fixed_types(out: &mut String) {
     out.push_str(
-        r#"/// Which standard a result was decoded under. Every independently returned result carries one: an area result as its first field.
+        r#"/// Generic decoded leaf value, assembled into typed areas by `from_values`.
+#[non_exhaustive]
+#[derive(Debug, Clone, PartialEq)]
+pub enum Value {
+    /// Text with wire padding removed.
+    Text(String),
+    /// An integer count.
+    Count(u64),
+    /// A boolean flag.
+    Flag(bool),
+    /// A quantity in the concept's declared unit.
+    Quantity(f64),
+    /// Optical power, including the explicit no-power state.
+    Dbm(Dbm),
+    /// Family entry name and unified counterpart; `None` means `unified: none`.
+    Enumeration {
+        /// The family's entry name.
+        name: String,
+        /// The unified value name, or an explicit absence of a counterpart.
+        unified: Option<&'static str>,
+    },
+    /// An ordered list of values.
+    List(Vec<Value>),
+    /// Values indexed by one-based lane number.
+    Lanes(Vec<Lane<Value>>),
+}
+
+/// A value cannot be assembled into the requested typed area.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ValueMismatch {
+    /// Concept whose value was rejected.
+    pub concept: Concept,
+    /// The mismatching shape or enumeration name.
+    pub detail: String,
+}
+impl std::fmt::Display for ValueMismatch {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}: {}", self.concept.name(), self.detail)
+    }
+}
+impl std::error::Error for ValueMismatch {}
+
+/// Which standard a result was decoded under. Every independently returned result carries one: an area result as its first field.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Standard {
     /// Family the result was decoded under.
@@ -1213,8 +1255,92 @@ fn render_area_structs(
             "    pub const CALL: &'static str = {:?};\n",
             area.call
         ));
+        render_from_values(out, &document.concepts, names)?;
         out.push_str("}\n\n");
     }
+    Ok(())
+}
+
+/// Conversion is emitted from vocabulary shapes, not a hand-maintained field map.
+fn value_conversion(
+    concept: &UnifiedConcept,
+    names: &Names,
+    lane: bool,
+    list: bool,
+) -> anyhow::Result<String> {
+    if lane {
+        let inner = value_conversion(concept, names, false, list)?;
+        return Ok(format!("match value {{ Value::Lanes(values) => values.into_iter().map(|lane| {{ let value = lane.value; Ok(Lane {{ lane: lane.lane, value: ({inner})? }}) }}).collect::<Result<Vec<_>, ValueMismatch>>(), _ => Err(mismatch(\"expected lanes\")) }}"));
+    }
+    if list {
+        let inner = value_conversion(concept, names, false, false)?;
+        return Ok(format!("match value {{ Value::List(values) => values.into_iter().map(|value| {{ {inner} }}).collect::<Result<Vec<_>, ValueMismatch>>(), _ => Err(mismatch(\"expected list\")) }}"));
+    }
+    if concept.kind == "enumeration" {
+        let ty = &names.enumeration[concept
+            .enumeration
+            .as_ref()
+            .context("enumeration type absent")?];
+        return Ok(format!("match value {{ Value::Enumeration {{ name, unified }} => Ok(Enumerated {{ name, value: match unified {{ None => None, Some(name) => Some({ty}::from_name(name).ok_or_else(|| mismatch(\"unknown unified enumeration name\"))?), }} }}), _ => Err(mismatch(\"expected enumeration\")) }}"));
+    }
+    let variant = match concept.kind.as_str() {
+        "text" => "Text",
+        "count" => "Count",
+        "flag" => "Flag",
+        "quantity" if concept.unit.as_deref() == Some("dBm") => "Dbm",
+        "quantity" => "Quantity",
+        _ => return Ok("Err(mismatch(\"expected leaf value\"))".into()),
+    };
+    Ok(format!("match value {{ Value::{variant}(value) => Ok(value), _ => Err(mismatch(\"expected {variant}\")) }}"))
+}
+
+fn render_from_values(
+    out: &mut String,
+    concepts: &[UnifiedConcept],
+    names: &Names,
+) -> anyhow::Result<()> {
+    out.push_str("    /// Assemble leaf values; missing members remain absent.\n");
+    out.push_str("    pub fn from_values(standard: Standard, values: impl IntoIterator<Item = (Concept, Value)>) -> Result<Self, ValueMismatch> {\n");
+    out.push_str("        let mut result = Self { standard,\n");
+    for concept in concepts {
+        out.push_str(&format!(
+            "            {}: None,\n",
+            field_ident(&concept.name)?
+        ));
+    }
+    out.push_str("        };\n        for (concept, value) in values {\n");
+    out.push_str("            let mismatch = |detail: &str| ValueMismatch { concept, detail: detail.to_string() };\n            match concept {\n");
+    for concept in concepts {
+        let field = field_ident(&concept.name)?;
+        if concept.kind == "record" {
+            let members = concept.members.as_deref().unwrap_or(&[]);
+            let record = &names.concept[&concept.name];
+            let init = members
+                .iter()
+                .map(|m| Ok(format!("{}: None", field_ident(&m.name)?)))
+                .collect::<anyhow::Result<Vec<_>>>()?
+                .join(", ");
+            for member in members {
+                let variant = &names.concept[&format!("{}.{}", concept.name, member.name)];
+                let member_field = field_ident(&member.name)?;
+                let conversion =
+                    value_conversion(member, names, false, member.list.unwrap_or(false))?;
+                out.push_str(&format!("                Concept::{variant} => {{ let decoded = ({conversion})?; result.{field}.get_or_insert({record} {{ {init} }}).{member_field} = Some(decoded); }},\n"));
+            }
+        } else {
+            let variant = &names.concept[&concept.name];
+            let conversion = value_conversion(
+                concept,
+                names,
+                concept.cardinality.as_deref() == Some("lane"),
+                concept.list.unwrap_or(false),
+            )?;
+            out.push_str(&format!(
+                "                Concept::{variant} => result.{field} = Some(({conversion})?),\n"
+            ));
+        }
+    }
+    out.push_str("                _ => return Err(mismatch(\"expected a leaf concept of this area\")),\n            }\n        }\n        Ok(result)\n    }\n");
     Ok(())
 }
 

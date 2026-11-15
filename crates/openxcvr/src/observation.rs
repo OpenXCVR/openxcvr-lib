@@ -1531,6 +1531,32 @@ pub fn field_read_remaining(
     generation: ModuleGeneration,
     epoch: CacheEpoch,
 ) -> Result<FieldRemainingPlan, FieldPlanError> {
+    field_read_remaining_impl(family, revision, entries, view, generation, epoch, true)
+}
+
+/// Unified callers already hold a decided revision, including explicit assumptions.
+/// Keep the legacy planner strict while sharing its dependency and effect logic.
+pub(crate) fn field_read_remaining_decoded(
+    family: Family,
+    revision: Rev,
+    entries: &[FieldEntry<'_>],
+    view: &impl ByteView,
+    generation: ModuleGeneration,
+    epoch: CacheEpoch,
+) -> Result<FieldRemainingPlan, FieldPlanError> {
+    field_read_remaining_impl(family, revision, entries, view, generation, epoch, false)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn field_read_remaining_impl(
+    family: Family,
+    revision: Rev,
+    entries: &[FieldEntry<'_>],
+    view: &impl ByteView,
+    generation: ModuleGeneration,
+    epoch: CacheEpoch,
+    prove_revision: bool,
+) -> Result<FieldRemainingPlan, FieldPlanError> {
     validate_field_entries(family, revision, entries, FIELD_PLAN_DEFAULT_LIMITS)?;
     let catalog = family_catalog(family).ok_or(FieldPlanError::UnsupportedFamily(family))?;
     // Structural validation before the gate and the admission walk
@@ -1564,7 +1590,7 @@ pub fn field_read_remaining(
     // any selector-dependent range is planned (R3-A2); a view that
     // cannot be read at the gate range at all is a plan-level input
     // error.
-    if !entries.is_empty() {
+    if prove_revision && !entries.is_empty() {
         let (gate_range, _) = family_gate(family, revision, entries)?;
         gate_range.validate().map_err(FieldPlanError::Input)?;
         if let Some(reason) = restrictive_effect(catalog, revision, gate_range) {
@@ -2082,7 +2108,7 @@ fn row_applies_at(row: &crate::catalog::CatalogRow, revision: Rev) -> bool {
 /// apply to the same offsets on every bank, so this check is
 /// conservative (it can refuse an entry whose other bank is clean,
 /// never the reverse).
-fn restrictive_effect(
+pub(crate) fn restrictive_effect(
     catalog: &crate::catalog::FamilyCatalog,
     revision: Rev,
     range: Range,
