@@ -355,3 +355,41 @@ fn truncated_prefixes_callback_failure_and_reentry() {
         error_status(status, err, 6);
     }
 }
+
+#[test]
+fn standard_json_owned_output_and_errors() {
+    unsafe {
+        let h = opened();
+        let mut text = ptr::null_mut();
+        let mut len = 0;
+        assert_eq!(
+            openxcvr_unified_get_standard_json(h, &mut text, &mut len),
+            0
+        );
+        let expected = "{\"assumed\":false,\"decoded_revision\":\"10.2\",\"family\":\"sff-8472\",\"reported_revision\":3}";
+        assert_eq!(CStr::from_ptr(text).to_str().unwrap(), expected);
+        assert_eq!(len, expected.len());
+        openxcvr_unified_string_free(text);
+        assert_eq!(
+            openxcvr_unified_get_standard_json(ptr::null(), &mut text, &mut len),
+            8
+        );
+        assert!(CStr::from_ptr(text)
+            .to_str()
+            .unwrap()
+            .contains("\"kind\":\"invalid_request\""));
+        openxcvr_unified_string_free(text);
+        assert_eq!(
+            openxcvr_unified_get_standard_json(h, ptr::null_mut(), &mut len),
+            8
+        );
+        assert_eq!(len, 0);
+        text = ptr::dangling_mut();
+        assert_eq!(
+            openxcvr_unified_get_standard_json(h, &mut text, ptr::null_mut()),
+            8
+        );
+        assert!(text.is_null());
+        openxcvr_unified_close(h);
+    }
+}

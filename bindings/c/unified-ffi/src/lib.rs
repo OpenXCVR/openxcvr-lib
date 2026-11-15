@@ -444,6 +444,14 @@ pub unsafe extern "C" fn openxcvr_unified_get_standard(
     })
 }
 #[no_mangle]
+pub unsafe extern "C" fn openxcvr_unified_get_standard_json(
+    p: *const openxcvr_unified_xcvr,
+    out: *mut *mut c_char,
+    len: *mut usize,
+) -> i32 {
+    json_output(out, len, || handle(p, |h| json::standard(h.standard())))
+}
+#[no_mangle]
 pub unsafe extern "C" fn openxcvr_unified_read_identity(
     p: *mut openxcvr_unified_xcvr,
     out: *mut *mut openxcvr_unified_identity,

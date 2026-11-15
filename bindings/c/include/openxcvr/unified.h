@@ -237,6 +237,7 @@ int32_t openxcvr_unified_open_bytes(const uint8_t *data, size_t len, const openx
 int32_t openxcvr_unified_open_transport(const openxcvr_unified_transport *transport, const openxcvr_unified_options *options, openxcvr_unified_xcvr **out, openxcvr_unified_error **err);
 void openxcvr_unified_close(openxcvr_unified_xcvr *xcvr);
 int32_t openxcvr_unified_get_standard(const openxcvr_unified_xcvr *xcvr, openxcvr_unified_standard *out);
+int32_t openxcvr_unified_get_standard_json(const openxcvr_unified_xcvr *xcvr, char **json, size_t *len);
 int32_t openxcvr_unified_list_capabilities(openxcvr_unified_xcvr *xcvr, openxcvr_unified_capability_list **out, openxcvr_unified_error **err);
 int32_t openxcvr_unified_list_capabilities_json(openxcvr_unified_xcvr *xcvr, char **json, size_t *len);
 void openxcvr_unified_capability_list_free(openxcvr_unified_capability_list *value);

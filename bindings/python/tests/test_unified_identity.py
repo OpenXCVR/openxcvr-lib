@@ -1,0 +1,384 @@
+"""Unified wrapper: independent family oracles and canonical byte parity.
+
+Reported revisions come from the capture, not the family golden's metadata:
+SFP A0h[94]=3 (10.2); QSFP lower[1]=7 (2.5); OSFP lower[1]=0x53 (5.3).
+See bindings/c/tests/unified_identity.c for the same independent oracle.
+"""
+from __future__ import annotations
+
+import copy
+import ctypes.util
+from dataclasses import FrozenInstanceError
+import gc
+import json
+import os
+from pathlib import Path
+import struct
+import subprocess
+import sys
+from concurrent.futures import ThreadPoolExecutor
+import weakref
+
+import pytest
+
+from openxcvr import unified as u
+from openxcvr._generated import unified_types as t
+
+ROOT = Path(__file__).resolve().parents[3]
+STEMS = (
+    "sff-8472/finisar-ftlx8571d3bcl-mup0wb0",
+    "sff-8636/finisar-ftlc9551repm-100g-sr4",
+    "cmis/fboss-cmis-5-3-osfp-800g-zr",
+)
+REVISIONS = ((3, "10.2"), (7, "2.5"), (0x53, "5.3"))
+
+
+@pytest.fixture(autouse=True)
+def library(monkeypatch):
+    path = Path(os.environ.get("OPENXCVR_UNIFIED_LIBRARY") or
+                Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target")) /
+                "release/libopenxcvr_unified.so")
+    assert path.is_file(), (
+        "Build the required library: cargo build -p openxcvr-unified --release; "
+        "set OPENXCVR_UNIFIED_LIBRARY to its path"
+    )
+    monkeypatch.setenv("OPENXCVR_UNIFIED_LIBRARY", str(path.resolve()))
+
+
+def fixture_path(stem):
+    return ROOT / "tests/fixtures" / stem
+
+
+def image(stem):
+    path = fixture_path(stem)
+    if stem.startswith("sff-8472/"):
+        return path.with_suffix(".a0h.bin").read_bytes()
+    return (path.with_suffix(".lower.bin").read_bytes() +
+            path.with_suffix(".page-00h.bin").read_bytes())
+
+
+class Transport:
+    def __init__(self, data):
+        self.data = data
+        self.action = None
+        self.writes = 0
+
+    def read(self, addr, page, bank, offset, length):
+        assert page == bank == 0
+        if self.action:
+            self.action()
+        return self.data[offset:offset + length]
+
+    def write(self, *args):
+        self.writes += 1
+        raise AssertionError("Read operations must never write")
+
+
+def test_import_and_old_decoder_without_native(tmp_path):
+    env = dict(os.environ, OPENXCVR_UNIFIED_LIBRARY=str(tmp_path / "missing.so"))
+    program = '''
+import ctypes
+import sys
+from pathlib import Path
+# Even a native load attempt during import or old decoding is a failure.
+original = ctypes.CDLL
+def forbidden(*args, **kwargs):
+    raise AssertionError("native code loaded before opening")
+ctypes.CDLL = forbidden
+import openxcvr
+import openxcvr.unified as unified
+path = Path(sys.argv[1])
+result = openxcvr.decode_sff8472({'a0h': path.with_suffix('.a0h.bin').read_bytes(),
+                                   'a2h': path.with_suffix('.a2h.bin').read_bytes()})
+assert result['identity']['vendor_name'] == 'FINISAR CORP.'
+ctypes.CDLL = original
+try:
+    unified.open_path(path)
+except unified.LibraryNotFoundError as error:
+    assert 'cargo build -p openxcvr-unified --release' in str(error)
+    assert 'OPENXCVR_UNIFIED_LIBRARY' in str(error)
+    assert 'missing.so' in str(error)
+    assert '-DOPENXCVR_C_RICH=ON' in str(error)
+else:
+    raise AssertionError('missing library did not fail')
+'''
+    result = subprocess.run([sys.executable, "-c", program, str(fixture_path(STEMS[0]))],
+                            env=env, capture_output=True, text=True)
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_find_library_fallback(monkeypatch):
+    path = os.environ["OPENXCVR_UNIFIED_LIBRARY"]
+    monkeypatch.delenv("OPENXCVR_UNIFIED_LIBRARY")
+    monkeypatch.setattr(ctypes.util, "find_library", lambda name: path)
+    with u.open_bytes(image(STEMS[0])) as handle:
+        assert handle.standard().family == "sff-8472"
+    monkeypatch.setattr(ctypes.util, "find_library", lambda name: None)
+    with pytest.raises(u.LibraryNotFoundError, match="cargo build"):
+        u.open_bytes(b"")
+
+
+@pytest.mark.parametrize("stem,revision", zip(STEMS, REVISIONS))
+@pytest.mark.parametrize("source", ("path", "bytes"))
+def test_family_goldens(stem, revision, source):
+    golden = json.loads((ROOT / "tests/golden" / (stem + ".json")).read_text())
+    independent = golden["identity"]
+    handle = u.open_path(fixture_path(stem)) if source == "path" else u.open_bytes(image(stem))
+    with handle:
+        standard, identity = handle.standard(), handle.identity()
+        assert standard == identity.standard
+        assert standard.family == stem.split("/")[0]
+        assert (standard.reported_revision, standard.decoded_revision) == revision
+        assert standard.assumed is False
+        for field, key in (("vendor_name", "vendor_name"), ("vendor_oui", "vendor_oui"),
+                           ("part_number", "vendor_pn"), ("serial_number", "vendor_sn")):
+            assert getattr(identity, field) == independent[key]
+        # The SFP family golden omits vendor_rev. Its bytes 56..59 independently
+        # contain 'A   ', as recorded in the C oracle.
+        assert identity.hardware_revision == independent.get("vendor_rev", "A")
+        assert identity.form_factor.name == golden["module"]["identifier"]["name"]
+        assert identity.form_factor.unified == golden["module"]["identifier"]["name"]
+        date = independent["date_code"]
+        assert identity.date_code == t.DateCode(2000 + int(date[:2]), int(date[2:4]), int(date[4:6]))
+        assert identity.date_code.lot is None and identity.clei is None
+        assert handle.get("vendor_name").value == independent["vendor_name"]
+        cap = handle.supports("vendor_name")
+        assert cap == t.Capability("vendor_name", True)
+        caps = handle.capabilities()
+        assert cap in caps.capabilities
+        assert len(caps.capabilities) == len(t.CONCEPT_CODES)
+        with pytest.raises(FrozenInstanceError):
+            identity.vendor_name = "mutated"
+        assert not hasattr(identity, "__dict__")
+
+
+@pytest.mark.parametrize("stem", STEMS)
+def test_round_trip(stem):
+    with u.open_path(fixture_path(stem)) as handle:
+        for result, entry in ((handle.identity(), "read_identity_json"),
+                              (handle.capabilities(), "list_capabilities_json"),
+                              (handle.standard(), "get_standard_json"),
+                              (handle.get("vendor_name"), "get_value_json")):
+            args = (t.CONCEPT_CODES["vendor_name"],) if entry == "get_value_json" else ()
+            raw = handle._raw(entry, *args)
+            assert u.canonical_json(result.to_json()) == raw
+            assert type(result).from_json(json.loads(raw)) == result
+
+
+def test_strict_decoding():
+    with u.open_bytes(image(STEMS[0])) as handle:
+        obj = handle.identity().to_json()
+        for mutate in (
+            lambda v: v.update(extra=1),
+            lambda v: v["values"].update(extra=1),
+            lambda v: v["values"].update(vendor_name=123),
+            lambda v: v["values"].update(vendor_name=None),
+            lambda v: v["values"]["date_code"].update(year=True),
+            lambda v: v["values"]["date_code"].update(extra="x"),
+            lambda v: v["standard"].update(assumed=1),
+            lambda v: v["values"]["form_factor"].update(unified="unknown"),
+        ):
+            bad = copy.deepcopy(obj)
+            mutate(bad)
+            with pytest.raises(ValueError):
+                t.Identity.from_json(bad)
+        for name in ("misspelled", None, []):
+            with pytest.raises(u.XcvrError) as error:
+                handle.get(name)
+            assert error.value.kind == "invalid_request"
+        with pytest.raises(u.XcvrError) as error:
+            handle.get("date_code")
+        assert error.value.kind == "invalid_request"
+        assert error.value.subject == "date_code"
+        assert error.value.message
+    with pytest.raises(u.XcvrError) as error:
+        u.open_path(fixture_path("missing-unified-python"))
+    assert error.value.kind == "invalid_request"
+
+
+def test_generic_kind_conversions():
+    # Exercise the generated runtime's future-area kinds without inventing
+    # concepts/codes outside the vocabulary.
+    assert t._decode(1, float) == 1.0
+    assert type(t._decode(1, float)) is float
+    assert t._decode([1, 2], ("list", float)) == (1.0, 2.0)
+    lanes = t._decode([{"lane": 2, "value": 1}], ("lanes", float))
+    assert lanes == (t.Lane(2, 1.0),)
+    assert t._encode(lanes) == [{"lane": 2, "value": 1.0}]
+    for obj in ({"no_power": True}, {"dbm": 0}, {"dbm": -2.5}):
+        assert t.Dbm.from_json(obj).to_json() == obj
+    for obj in ({"no_power": False}, {"dbm": None}, {"dbm": 0, "extra": 1}):
+        with pytest.raises(ValueError):
+            t.Dbm.from_json(obj)
+    for obj, spec in ((True, int), (False, float), ("1", float), (float("inf"), float),
+                      (-1, int), ({}, ("list", str))):
+        with pytest.raises(ValueError):
+            t._decode(obj, spec)
+
+
+@pytest.mark.parametrize("stem", STEMS)
+def test_transport_identity_and_lifetime(stem):
+    transport = Transport(image(stem))
+    ref = weakref.ref(transport)
+    handle = u.open_transport(transport)
+    with u.open_bytes(image(stem)) as expected:
+        assert handle.identity() == expected.identity()
+    assert transport.writes == 0
+    del transport
+    gc.collect()
+    assert ref() is not None
+    handle.close()
+    handle.close()
+    gc.collect()
+    assert ref() is None
+    with pytest.raises(u.XcvrError) as error:
+        handle.standard()
+    assert error.value.kind == "invalid_request"
+
+
+def test_finalizer_retains_callbacks_until_close():
+    transport = Transport(image(STEMS[0]))
+    handle = u.open_transport(transport)
+    finalizer = handle._finalizer
+    ref = weakref.ref(transport)
+    del transport, handle
+    gc.collect()
+    assert not finalizer.alive
+    assert ref() is None
+
+
+@pytest.mark.parametrize("error_type", (ValueError, KeyError))
+def test_transport_exception_adapter(error_type):
+    sentinel = error_type("python transport sentinel")
+    def fail():
+        raise sentinel
+    transport = Transport(image(STEMS[0]))
+    transport.action = fail
+    with pytest.raises(u.XcvrError) as error:
+        u.open_transport(transport)
+    assert error.value.kind == "transport"
+    assert error.value.__cause__ is sentinel
+    # Also exercise the same adapter during an operation after a healthy open.
+    transport.action = None
+    with u.open_transport(transport) as handle:
+        transport.action = fail
+        with pytest.raises(u.XcvrError) as error:
+            handle.identity()
+        assert error.value.kind == "transport"
+        assert error.value.__cause__ is sentinel
+        transport.action = None
+        assert handle.identity().vendor_name == "FINISAR CORP."
+
+
+@pytest.mark.parametrize("error_type", (KeyboardInterrupt, SystemExit))
+def test_transport_interrupts_propagate_unchanged(error_type):
+    # The adapter still catches them (nothing may escape into ctypes), but
+    # after the native call they are re-raised as themselves, never as a
+    # library error that `except XcvrError` would swallow.
+    sentinel = error_type("python transport interrupt")
+    def fail():
+        raise sentinel
+    transport = Transport(image(STEMS[0]))
+    transport.action = fail
+    with pytest.raises(error_type) as error:
+        u.open_transport(transport)
+    assert error.value is sentinel
+    transport.action = None
+    with u.open_transport(transport) as handle:
+        transport.action = fail
+        with pytest.raises(error_type) as error:
+            handle.identity()
+        assert error.value is sentinel
+        transport.action = None
+        assert handle.identity().vendor_name == "FINISAR CORP."
+
+
+def test_transport_short_read():
+    class Short:
+        def read(self, *args):
+            return b""
+    with pytest.raises(u.XcvrError) as error:
+        u.open_transport(Short())
+    assert error.value.kind == "transport"
+    assert isinstance(error.value.__cause__, ValueError)
+
+
+def test_reentry_rejected_without_deadlock():
+    # Use a bounded subprocess: a regression to Lock must fail, not hang pytest.
+    program = '''
+from openxcvr import unified as u
+from tests.test_unified_identity import Transport, image, STEMS
+transport = Transport(image(STEMS[0]))
+with u.open_transport(transport) as handle:
+    def reenter():
+        handle.standard()
+    transport.action = reenter
+    try:
+        handle.identity()
+    except u.XcvrError as error:
+        assert error.kind == 'transport'
+        assert isinstance(error.__cause__, u.XcvrError)
+        assert error.__cause__.kind == 'invalid_request'
+        assert 're-entry' in error.__cause__.message
+    else:
+        raise AssertionError('recursive native call succeeded')
+    transport.action = lambda: handle.close()
+    try:
+        handle.identity()
+    except u.XcvrError as error:
+        assert error.kind == 'transport'
+        assert error.__cause__.kind == 'invalid_request'
+    else:
+        raise AssertionError('callback closed its busy handle')
+    transport.action = None
+    assert handle.identity().vendor_name == 'FINISAR CORP.'
+'''
+    result = subprocess.run([sys.executable, "-c", program], timeout=10,
+                            capture_output=True, text=True)
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_calls_serialized():
+    with u.open_bytes(image(STEMS[0])) as handle:
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            values = list(pool.map(lambda _: handle.identity().vendor_name, range(32)))
+        assert values == ["FINISAR CORP."] * 32
+
+
+# RFC 8785 Appendix B / ECMAScript vectors, copied as literals, not derived
+# from the Rust encoder. Hex cases use the exact specified binary64 bits.
+NUMBER_VECTORS = [
+    (0.0, "0"), (-0.0, "0"), (1.0, "1"), (-1.0, "-1"), (0.1, "0.1"),
+    (1e21, "1e+21"), (1e20, "100000000000000000000"), (1e-6, "0.000001"),
+    (1e-7, "1e-7"), (123456789012345680000.0, "123456789012345680000"),
+    (5e-324, "5e-324"), (1.7976931348623157e308, "1.7976931348623157e+308"),
+    (0.000001234, "0.000001234"), (1.5e-10, "1.5e-10"),
+    (struct.unpack(">d", bytes.fromhex("41b3de4355555555"))[0], "333333333.3333333"),
+    (1e30, "1e+30"), (4.5, "4.5"), (2e-3, "0.002"), (1e-27, "1e-27"),
+    (9007199254740992.0, "9007199254740992"), (-9007199254740992.0, "-9007199254740992"),
+    (295147905179352830000.0, "295147905179352830000"),
+    (9.999999999999997e22, "9.999999999999997e+22"), (1e23, "1e+23"),
+    (1.0000000000000001e23, "1.0000000000000001e+23"),
+    (999999999999999700000.0, "999999999999999700000"),
+    (999999999999999900000.0, "999999999999999900000"),
+    (9.999999999999997e-7, "9.999999999999997e-7"), (0.000001, "0.000001"),
+    (333333333.3333332, "333333333.3333332"), (333333333.33333325, "333333333.33333325"),
+    (333333333.3333334, "333333333.3333334"), (333333333.33333343, "333333333.33333343"),
+    (-0.0000033333333333333333, "-0.0000033333333333333333"),
+    (struct.unpack(">d", bytes.fromhex("43143ff3c1cb0959"))[0], "1424953923781206.2"),
+]
+
+
+@pytest.mark.parametrize("number,expected", NUMBER_VECTORS)
+def test_canonical_numbers(number, expected):
+    assert u.canonical_json(number) == expected
+
+
+def test_canonical_strings_and_key_order():
+    text = '"\\\b\t\n\f\r\x00\x0f\x1f\x7f/€😀'
+    assert u.canonical_json(text) == '"\\"\\\\\\b\\t\\n\\f\\r\\u0000\\u000f\\u001f\x7f/€😀"'
+    assert u.canonical_json({"דּ": 1, "😀": 2, "a": 3}) == '{"a":3,"😀":2,"דּ":1}'
+    assert u.canonical_json([True, False, None, 12]) == '[true,false,null,12]'
+    for obj in (float("nan"), float("inf"), -float("inf"), "\ud800", {1: "not a string"}):
+        with pytest.raises(ValueError):
+            u.canonical_json(obj)

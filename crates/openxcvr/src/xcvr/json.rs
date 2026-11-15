@@ -53,7 +53,7 @@ fn invalid(message: &str) -> XcvrError {
     XcvrError::new(ErrorKind::InvalidData, None, message)
 }
 
-fn standard(value: Standard) -> Result<Node, XcvrError> {
+fn standard_node(value: Standard) -> Result<Node, XcvrError> {
     let family = match value.family {
         Family::Cmis => "cmis",
         Family::Sff8636 => "sff-8636",
@@ -69,6 +69,11 @@ fn standard(value: Standard) -> Result<Node, XcvrError> {
         ("decoded_revision", text(value.decoded_revision.as_str())),
         ("assumed", Node::Bool(value.assumed)),
     ]))
+}
+
+/// Encode the same canonical standard object used inside every result.
+pub fn standard(provenance: Standard) -> Result<String, XcvrError> {
+    encode(standard_node(provenance)?)
 }
 
 /// Encode an area result using its generated `values()` walk. Absent leaves are
@@ -88,7 +93,7 @@ pub fn area(
     }
     encode(object([
         ("area", text(area.name())),
-        ("standard", standard(provenance)?),
+        ("standard", standard_node(provenance)?),
         ("values", members),
     ]))
 }
@@ -118,7 +123,7 @@ fn insert(target: &mut Node, path: &str, value: Node) -> Result<(), XcvrError> {
 pub fn concept(concept: Concept, provenance: Standard, value: &Value) -> Result<String, XcvrError> {
     encode(object([
         ("concept", text(concept.name())),
-        ("standard", standard(provenance)?),
+        ("standard", standard_node(provenance)?),
         ("value", node(value)?),
     ]))
 }
@@ -155,7 +160,7 @@ pub fn capabilities(provenance: Standard, decisions: &[Capability]) -> Result<St
         .collect();
     encode(object([
         ("capabilities", Node::Array(values)),
-        ("standard", standard(provenance)?),
+        ("standard", standard_node(provenance)?),
     ]))
 }
 

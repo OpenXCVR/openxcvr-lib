@@ -745,3 +745,17 @@ fn dense_image(stem: &str, lower: Vec<u8>) -> Vec<u8> {
     }
     image
 }
+
+#[test]
+fn standard_object_matches_area_provenance() {
+    for stem in [CMIS, QSFP, SFP] {
+        let (text, parsed, standard) = identity_json(stem);
+        let encoded = json::standard(standard).unwrap();
+        canonical_shape(&encoded, stem);
+        assert_eq!(
+            serde_json::from_str::<Json>(&encoded).unwrap(),
+            parsed["standard"]
+        );
+        assert!(text.contains(&format!("\"standard\":{encoded}")));
+    }
+}
