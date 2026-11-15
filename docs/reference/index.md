@@ -24,6 +24,10 @@ Reference documentation for the OpenXCVR schemas, generated from the same codege
 | [`sff-8472`](sff-8472/index.md) | SFF-8472 | `9.3, 9.5, 10.2, 10.4, 11.0, 11.3, 11.4, 12.3, 12.4, 12.5` | rendered | 6 | 4 |
 | [`sff-8636`](sff-8636/index.md) | SFF-8636 | `1.3, 1.4, 1.5, 2.0, 2.5, 2.8, 2.11, 2.12` | rendered | 7 | 9 |
 
+## Unified concepts
+
+[Support matrix](unified/support-matrix.md): which unified concepts each family provides at each revision.
+
 ## All-schema kind inventory
 
 All namespace directories are inventoried, including those without generated output. Counts include index-unreachable files; output counts describe this documentation tree, not decoder qualification.

@@ -243,6 +243,17 @@ pub fn emit_top_index(schemas_root: &Path, out_root: &Path) -> anyhow::Result<St
         }
     }
 
+    if schemas_root
+        .join("unified")
+        .join("vocabulary.yaml")
+        .is_file()
+    {
+        out.push_str("\n## Unified concepts\n\n");
+        out.push_str(
+            "[Support matrix](unified/support-matrix.md): which unified concepts each family provides at each revision.\n",
+        );
+    }
+
     out.push_str("\n## All-schema kind inventory\n\n");
     out.push_str("All namespace directories are inventoried, including those without generated output. Counts include index-unreachable files; output counts describe this documentation tree, not decoder qualification.\n\n");
     out.push_str("| Spec | Kind | Files | Coverage |\n|---|---|---|---|\n");

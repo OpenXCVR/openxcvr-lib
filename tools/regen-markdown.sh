@@ -24,6 +24,8 @@ SCHEMAS="$REPO_ROOT/schemas"
 OUT="$REPO_ROOT/docs/reference"
 SPECS=()
 DISCOVERED=0
+DO_UNIFIED=0
+EXPLICIT_SPECS=0
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --schemas|--out)
@@ -34,14 +36,18 @@ while [[ $# -gt 0 ]]; do
             if [[ "$1" == --schemas ]]; then SCHEMAS="$2"; else OUT="$2"; fi
             shift 2
             ;;
-        *) SPECS+=("$1"); shift ;;
+        unified) DO_UNIFIED=1; EXPLICIT_SPECS=1; shift ;;
+        *) SPECS+=("$1"); EXPLICIT_SPECS=1; shift ;;
     esac
 done
 # Resolve caller-supplied relative paths before changing to the repository.
 SCHEMAS="$(realpath "$SCHEMAS")"
 OUT="$(realpath -m "$OUT")"
-if [[ ${#SPECS[@]} -eq 0 ]]; then
+if [[ "$EXPLICIT_SPECS" -eq 0 ]]; then
     DISCOVERED=1
+    if [[ -f "$SCHEMAS/unified/vocabulary.yaml" ]]; then
+        DO_UNIFIED=1
+    fi
     while IFS= read -r index; do
         [[ -n "$index" ]] || continue
         SPECS+=("$(basename "$(dirname "$index")")")
@@ -98,7 +104,13 @@ PY
     )
 fi
 cd "$REPO_ROOT"
-for spec in "${SPECS[@]}"; do
+if [[ ${#SPECS[@]} -gt 0 ]]; then
+    for spec in "${SPECS[@]}"; do
+        cargo run -q -p openxcvr-codegen -- generate \
+            --schemas "$SCHEMAS" --spec "$spec" --lang markdown --out "$OUT"
+    done
+fi
+if [[ "$DO_UNIFIED" -eq 1 ]]; then
     cargo run -q -p openxcvr-codegen -- generate \
-        --schemas "$SCHEMAS" --spec "$spec" --lang markdown --out "$OUT"
-done
+        --schemas "$SCHEMAS" --spec unified --lang markdown --out "$OUT"
+fi
