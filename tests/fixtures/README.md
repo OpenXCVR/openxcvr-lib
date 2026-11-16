@@ -19,12 +19,12 @@ tests/fixtures/
 │   ├── <fixture>.md              per-fixture provenance (synthetic + derived fixtures)
 │   ├── <fixture>.lower.bin       Lower memory (128 bytes)
 │   └── <fixture>.page-NNh.bin    Upper Page NNh (128 bytes each)
-├── sff-8472/                     openxcvr.page.v1 against SFF-8472 v12.5a schemas
+├── sff-8472/                     openxcvr.page.v1 against SFF-8472 revision windows
 │   ├── README.md
 │   ├── <fixture>.md              per-fixture provenance (one per module)
 │   ├── <fixture>.a0h.bin         A0h base ID memory (128 or 256 bytes)
 │   └── <fixture>.a2h.bin         A2h diagnostics (256 bytes)
-└── sff-8636/                     openxcvr.page.v1 against SFF-8636 v2.11 schemas
+└── sff-8636/                     openxcvr.page.v1 against SFF-8636 revision windows
     ├── README.md
     ├── <fixture>.md              per-fixture provenance
     ├── <fixture>.lower.bin       Lower memory (128 bytes, always present)
@@ -124,6 +124,58 @@ Edit the generated `.md` to fill in: capture date, switch model + SONiC version,
 2. Use explicit synthetic vendor identity strings (e.g. `OPENXCVR` / `SYN-*` / `SYNTH*` / `*_SYNTH`) so a hex-dump audit classifies the fixture as non-real.
 3. Emit the `<fixture>.md` provenance next to the `.bin`s, stating that the fixture is synthetic, the spec revision it targets, and the regeneration command.
 4. Add a row to the matching spec README's index table.
+
+## Revision coverage and reproducibility
+
+`tools/gen-synthetic-fixtures.py` owns six original SFF fixtures (33 files,
+including their family goldens) and fifteen revision identity witnesses (81 files,
+without family goldens). Its clock-independent construction values reproduce all
+114 owned files byte for byte. Existing passive-copper fixtures with no diagnostics
+are `sff-8472/synthetic-dac-sfp10g-passive-cu` and
+`sff-8636/synthetic-qsfp-dac-40g-passive-cu`; no duplicate is needed.
+
+| Family | Added synthetic revision witnesses | Reported codes |
+|--------|------------------------------------|----------------|
+| SFF-8636 | 1.3, 1.4, 1.5, 2.0, 2.8, 2.11, 2.12 | 03h, 04h, 05h, 06h, 08h, 09h, 0Ah |
+| SFF-8472 | 9.3, 9.5, 11.0, 11.3, 11.4, 12.3, 12.4, 12.5 | 01h, 02h, 05h, 06h, 07h, 08h, 09h, 0Ah |
+
+Stems are `synthetic-sff8636-rev<major>-<minor>` and
+`synthetic-sff8472-rev<major>-<minor>`. Each witness's `.construction.json`
+records family, reported code, decoded revision, every authored field's page,
+module offset, bytes and schema row citation, and `expected_identity` in the
+canonical unified JSON value kinds. Expectations come from construction values
+and the documented identity vocabulary, never from a decoder. Undefined concepts
+are explicitly null (SFF-8472 CLEI); defined text is non-blank and space-padded,
+OUI is uppercase colon-separated hex, and the year is 2000 plus YY. SFF-8636
+CLEI has both presence indications. Dates and authorship metadata are fixed.
+
+Every witness follows its own revision's schema rows, including checksums. The
+sole exception is SFF-8636 1.3's retrospective lower-byte-1 code 03h: revision
+1.4 introduced that byte and named 03h "1.3 or earlier". The construction record
+and provenance disclose this exception; all other 1.3 bytes use the 1.3 rows.
+These are identity witnesses, not full-module conformance or hardware oracles.
+
+From the repository root:
+
+```sh
+python3 tools/gen-synthetic-fixtures.py
+python3 tools/gen-synthetic-fixtures.py --list-owned
+# Optional isolated regeneration (DIR is an output repository root):
+python3 tools/gen-synthetic-fixtures.py --out-root DIR
+python3 -m unittest tools.test_gen_synthetic_fixtures -v
+cargo test -p openxcvr --test unified_revision_walk
+```
+
+The Python test regenerates into two temporary roots, compares every owned file
+byte for byte, checks exact output ownership and dry-run behavior, and checks
+that the source repository is untouched. It runs beside the CMIS builder tests
+in parity CI. The Rust walk opens one recognized `.bin` slice per stem through
+`open_path` and checks every `Rev::known_for` revision without assumptions, then
+compares construction identities through canonical unified JSON. Page-set opens
+ignore construction companions, which are not binary page labels. The malformed
+CMIS capture `fboss-cmis-anomalous-qsfpdd-400g-cr8` has a pinned routing/error
+outcome and counts toward no revision's coverage. New witnesses have no family
+goldens; unified parity owns their cross-language expected outputs.
 
 ## Provenance
 

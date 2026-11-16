@@ -7,19 +7,22 @@ designed to exercise code paths not covered by the OOM bootstrap fixtures:
   SFF-8472: external-cal SFP+, passive-copper DAC, 25G SFP28
   SFF-8636: QSFP+ passive-copper DAC, QSFP28 BiDi 100G, QSFP28 AOC 100G-SR4
 
-Usage: python3 tools/gen-synthetic-fixtures.py [--dry-run]
+Also emits fifteen revision-own identity fixtures and independent construction
+records (no family goldens for these).
+
+Usage: python3 tools/gen-synthetic-fixtures.py [--dry-run] [--out-root DIR]
 """
 
 import json
 import struct
 import pathlib
-import datetime
 import argparse
 
 ROOT = pathlib.Path(__file__).parent.parent
 FIXTURES = ROOT / "tests" / "fixtures"
 GOLDEN = ROOT / "tests" / "golden"
-TODAY = datetime.date.today().strftime("%y%m%d")
+DATE_CODE = "260526"  # Committed construction date, never the regeneration clock.
+AUTHORED_AT = "2026-05-26"
 AUTHORED_BY = "ras + claude-sonnet-4-6 (gen-synthetic-fixtures.py)"
 
 # ---------------------------------------------------------------------------
@@ -97,7 +100,7 @@ def build_sff8472_a0h(p: dict) -> bytearray:
     a[66] = p.get("signaling_rate_max", 0) # or bit-rate × 250 Mbps when [12]=0xFF
     a[67] = p.get("signaling_rate_min", 0)
     a[68:84] = ascii16(p["vendor_sn"])
-    a[84:92] = ascii8(p.get("date_code", TODAY + "  "))
+    a[84:92] = ascii8(p.get("date_code", DATE_CODE + "  "))
     a[92] = p["dmt"]                       # diagnostic monitoring type
     a[93] = p.get("enhanced_options", 0)
     a[94] = p.get("sff8472_compliance", 0)
@@ -221,7 +224,7 @@ def build_sff8636_page00h(p: dict) -> bytearray:
     # Bytes 58-62 cover optional wavelength tolerance, FC compliance, cable attenuation
     a[63] = csum(a, 0, 62)                   # CC_BASE (page-relative bytes 0-62)
     a[68:84] = ascii16(p["vendor_sn"])       # flat 196-211
-    a[84:92] = ascii8(p.get("date_code", TODAY + "  "))  # flat 212-219
+    a[84:92] = ascii8(p.get("date_code", DATE_CODE + "  "))  # flat 212-219
     a[95] = csum(a, 64, 94)                  # CC_EXT (page-relative bytes 64-94)
     return a
 
@@ -356,7 +359,7 @@ def make_sff8472_golden(stem: str, p: dict, a0h: bytearray, a2h: bytearray) -> d
 
     return {
         "_metadata": {
-            "authored_at": str(datetime.date.today()),
+            "authored_at": AUTHORED_AT,
             "authored_by": AUTHORED_BY,
             "cmis_version": None,
             "fixture": stem,
@@ -510,7 +513,7 @@ def make_sff8636_golden(stem: str, p: dict, lower: bytearray, page00h: bytearray
 
     return {
         "_metadata": {
-            "authored_at": str(datetime.date.today()),
+            "authored_at": AUTHORED_AT,
             "authored_by": AUTHORED_BY,
             "cmis_version": None,
             "fixture": stem,
@@ -672,12 +675,7 @@ FIXTURE_SFF8472_EXTCAL = {
     "module_type": "10GBASE-SR SFP+ (external calibration)",
     "monitoring": {"temperature_c": 25.0, "voltage_v": 3.3, "tx_bias_ma": 5.0,
                    "tx_power_mw": 0.5, "rx_power_mw": 0.3},
-    "md_notes": "Exercises the **external calibration** branch of calibration variants. "
-                "Identity calibration constants (slope=0x0100 in U8.8 format, offset=0x0000) yield "
-                "decoded values identical to internal calibration, confirming the formula path is "
-                "exercised even though the numerical result is the same. This is the only fixture "
-                "in the SFF-8472 corpus where A0h:92 bit 4 (externally_calibrated) is set and "
-                "A2h:56-91 carry non-zero calibration constant bytes.",
+    "md_notes": 'Exercises the **external calibration** branch of calibration variants. Linear channels (Tx bias, Tx power, temperature, Vcc) use identity constants (slope=0x0100 in U8.8 format, offset=0x0000), so calibrated and raw values coincide. The Rx power polynomial is the constant 1.0 (degree 0), so a calibrated decoder reports 0.0001 mW while the aggregate golden (raw × fixed scale; aggregate decoders do not apply external calibration) reports 0.3 mW. The fixture therefore does distinguish the two paths, for Rx power only. This is the only fixture in the SFF-8472 corpus where A0h:92 bit 4 (externally_calibrated) is set and A2h:56-91 carry non-zero calibration constant bytes.',
 }
 
 # SFF-8472 fixture 2: passive copper DAC, no DDM
@@ -834,6 +832,185 @@ FIXTURE_SFF8636_AOC = {
 }
 
 
+# Revision-own identity witnesses. The schema rows without since/until apply
+# throughout the family's domain (schemas/sff-*/README.md). Do not copy a latest
+# revision's non-identity features into an older fixture. Only the 1.3 revision
+# byte is retrospective, explicitly disclosed below; no other exception applies.
+REVISION_CASES = {
+    "sff-8636": (("1.3", 0x03), ("1.4", 0x04), ("1.5", 0x05),
+                 ("2.0", 0x06), ("2.8", 0x08), ("2.11", 0x09), ("2.12", 0x0A)),
+    "sff-8472": (("9.3", 0x01), ("9.5", 0x02), ("11.0", 0x05),
+                 ("11.3", 0x06), ("11.4", 0x07), ("12.3", 0x08),
+                 ("12.4", 0x09), ("12.5", 0x0A)),
+}
+RETROSPECTIVE_1_3 = (
+    "Revision-byte exception: lower byte 1 is 0x03, reporting a module designed "
+    "to SFF-8636 1.3. Revision Compliance was added in 1.4 and retrospectively "
+    "names 0x03 '1.3 or earlier' (schemas/sff-8636/fields/lower-memory-part-01.yaml "
+    "#revision_compliance and enums/revision-compliance.yaml, both since 1.4). "
+    "Every other byte follows the 1.3 rows."
+)
+
+
+def revision_stem(family: str, revision: str) -> str:
+    return f"synthetic-{family.replace('-', '')}-rev{revision.replace('.', '-')}"
+
+
+def revision_artifacts(family: str, revision: str, code: int) -> dict:
+    """Author bytes and expected canonical identity from construction values.
+
+    Citations are schema row identifiers, not decoder results. Offsets in the
+    record are module offsets (upper-page file offsets subtract 128). Reserved
+    and unauthored regions stay zero; this is an identity witness, not a claim
+    of full-module conformance or a hardware oracle.
+    """
+    qsfp = family == "sff-8636"
+    stem = revision_stem(family, revision)
+    pages = {tag: bytearray(128) for tag in
+             ("lower", "page-00h", "page-01h", "page-02h", "page-03h")} if qsfp else {
+                 "a0h": bytearray(128), "a2h": bytearray(256)}
+    prefix = f"schemas/{family}/"
+    part1 = prefix + ("fields/page-00h-upper-administrative-part-03.yaml" if qsfp
+                      else "fields/page-a0h-base-memory-part-01.yaml")
+    part2 = prefix + ("fields/page-00h-upper-administrative-part-03.yaml" if qsfp
+                      else "fields/page-a0h-base-memory-part-02.yaml")
+    authored = []
+
+    def put(page, offset, data, source):
+        start = offset - 128 if page.startswith("page-") else offset
+        pages[page][start:start + len(data)] = data
+        authored.append({"page": page, "offset": offset,
+                         "hex": data.hex(), "citation": source})
+
+    def row(path, name):
+        return f"{path}#{name} (revision {revision} window)"
+
+    identifier = 0x0D if qsfp else 0x03
+    name = "qsfp_plus_sff8636" if qsfp else "sfp_sff8472"
+    citations = {"form_factor": "schemas/sff-8024/identifier-values.yaml "
+                 f"#0x{identifier:02x} (name and unified); "
+                 "schemas/unified/vocabulary.yaml#form_factor"}
+    expected = {"form_factor": {"name": name, "unified": name}}
+    id_row = prefix + "fields/" + ("lower-memory-part-01.yaml" if qsfp
+                                   else "page-a0h-base-memory-part-01.yaml")
+    put("lower" if qsfp else "a0h", 0, bytes([identifier]), row(id_row, "sff8024_identifier"))
+    if qsfp:
+        put("page-00h", 128, bytes([identifier]),
+            row(prefix + "fields/page-00h-upper-administrative-part-01.yaml", "sff8024_identifier_copy"))
+    code_table = prefix + ("enums/revision-compliance.yaml" if qsfp
+                           else "enums/sff-compliance-codes.yaml")
+    put("lower" if qsfp else "a0h", 1 if qsfp else 94, bytes([code]),
+        f"{code_table}#0x{code:02x}" + ("; " + RETROSPECTIVE_1_3 if qsfp and revision == "1.3" else ""))
+
+    major, minor = map(int, revision.split('.'))
+    token = f"{major:02d}{minor:02d}"
+    label = "36" if qsfp else "72"
+    # Deliberately different, non-blank fields catch swapped offsets, trimming,
+    # OUI formatting, and date component/value-kind errors independently.
+    text_fields = [
+        ("vendor_name", "vendor_name", 148 if qsfp else 20, 16, f"SYN{label}-V-{token}", part1),
+        ("vendor_oui", "vendor_oui", 165 if qsfp else 37, 3,
+         bytes([0x02, major, minor]), part1),
+        ("part_number", "vendor_pn", 168 if qsfp else 40, 16, f"PN{label}-{token}-TEST", part1),
+        ("hardware_revision", "vendor_rev", 184 if qsfp else 56, 2 if qsfp else 4,
+         f"H{code:X}" if qsfp else f"HW{code:02X}", part1),
+        ("serial_number", "vendor_sn", 196 if qsfp else 68, 16, f"SN{label}-{token}-UNIT", part2),
+        ("date_code.year", "date_code_year", 212 if qsfp else 84, 2, "26", part2),
+        ("date_code.month", "date_code_month", 214 if qsfp else 86, 2, "05", part2),
+        ("date_code.day", "date_code_day", 216 if qsfp else 88, 2, "26", part2),
+        ("date_code.lot", "date_code_lot_code", 218 if qsfp else 90, 2, "Z9",
+         prefix + "fields/page-00h-upper-administrative-part-04.yaml" if qsfp else part2),
+    ]
+    for concept, field, offset, width, value, source in text_fields:
+        citation = row(source, field)
+        raw = value if isinstance(value, bytes) else value.encode("ascii").ljust(width)
+        assert len(raw) == width
+        put("page-00h" if qsfp else "a0h", offset, raw, citation)
+        expected[concept] = (2000 + int(value) if concept == "date_code.year" else
+                             int(value) if concept in ("date_code.month", "date_code.day") else
+                             ":".join(f"{b:02X}" for b in value) if isinstance(value, bytes) else value)
+        citations[concept] = citation + "; schemas/unified/identity.yaml#" + concept
+    if qsfp:
+        source = prefix + "fields/page-00h-upper-administrative-part-01.yaml"
+        put("page-00h", 129, b"\x10", row(source, "clei_present"))
+        # option index 8 -> byte 195 bit 7: Page 02h supplied, not flat.
+        put("page-00h", 195, b"\x80", row(part1, "option_control_or_flag_support[page_02h_present]"))
+        clei = f"C36{token}XYZ"
+        put("page-02h", 128, clei.encode("ascii"), row(prefix + "page-02h-user-eeprom.yaml", "clei_code"))
+        expected["clei"] = clei
+        citations["clei"] = row(prefix + "page-02h-user-eeprom.yaml", "clei_code")
+    else:
+        expected["clei"] = None  # No CLEI row anywhere in the SFF-8472 map.
+        citations["clei"] = prefix + "_index.yaml: SFF-8472 defines no CLEI field"
+
+    base = "page-00h" if qsfp else "a0h"
+    origin = 128 if qsfp else 0
+    for field, start, end, offset, source in [
+        ("cc_base", 0, 62, 63, part1),
+        ("cc_ext", 64, 94, 95, prefix + "fields/page-00h-upper-administrative-part-04.yaml" if qsfp else part2),
+    ]:
+        put(base, origin + offset, bytes([csum(pages[base], start, end)]), row(source, field))
+    if not qsfp:
+        put("a2h", 95, bytes([csum(pages["a2h"], 0, 94)]),
+            row(prefix + "fields/page-a2h-diagnostics-base-part-01.yaml", "cc_dmi"))
+
+    record = {"family": family, "reported_revision": code, "decoded_revision": revision,
+              "assumed": False, "revision_citation": code_table,
+              "authored_at": AUTHORED_AT, "authored_fields": authored,
+              "expected_identity": expected, "citations": citations}
+    exception = RETROSPECTIVE_1_3 if qsfp and revision == "1.3" else "No revision-byte exception."
+    record["revision_note"] = exception
+    artifacts = {f"{stem}.{tag}.bin": bytes(data) for tag, data in pages.items()}
+    artifacts[f"{stem}.construction.json"] = (json.dumps(record, indent=2, sort_keys=True) + "\n").encode()
+    md = f"""# Fixture: {stem}
+
+**Source:** Synthetic — original construction by `tools/gen-synthetic-fixtures.py`.
+**Spec:** {family.upper()} revision {revision}; its own schema revision windows.
+No external license attribution is required. This is an identity witness, not a
+hardware oracle or a claim of full-module conformance. Unauthored bytes are zero.
+
+{exception}
+
+## Construction
+
+`{stem}.construction.json` records every authored field's page, module offset,
+hex bytes and schema row, the family/code-table revision, and the independently
+authored canonical identity expectations. Trailing ASCII padding is removed;
+OUI text is uppercase colon-separated hex; the year is 2000 plus YY.
+CLEI is populated with both presence indications for SFF-8636 and absent for
+SFF-8472, which defines none. Checksums use each revision's sum8 rows.
+The fixed manufacturing date is 2026-05-26, lot Z9.
+
+Pages: {', '.join(pages)}. No family golden is generated; unified parity owns it.
+
+Regenerate: `python3 tools/gen-synthetic-fixtures.py` (or `--out-root DIR`).
+"""
+    artifacts[f"{stem}.md"] = md.encode()
+    return artifacts
+
+
+LEGACY_CASES = (
+    ("sff-8472", FIXTURE_SFF8472_EXTCAL), ("sff-8472", FIXTURE_SFF8472_DAC),
+    ("sff-8472", FIXTURE_SFF8472_SFP28), ("sff-8636", FIXTURE_SFF8636_DAC),
+    ("sff-8636", FIXTURE_SFF8636_BIDI), ("sff-8636", FIXTURE_SFF8636_AOC),
+)
+
+
+def owned_paths() -> list[str]:
+    """Exact relative-file ownership manifest, including the 33 legacy files."""
+    paths = []
+    for family, fix in LEGACY_CASES:
+        stem = fix["stem"]
+        tags = ("lower", "page-00h", "page-01h", "page-02h", "page-03h") if family == "sff-8636" else ("a0h", "a2h")
+        paths.extend(f"tests/fixtures/{family}/{stem}.{tag}.bin" for tag in tags)
+        paths.append(f"tests/fixtures/{family}/{stem}.md")
+        paths.append(f"tests/golden/{family}/{stem}.json")
+    for family, cases in REVISION_CASES.items():
+        for revision, code in cases:
+            paths.extend(f"tests/fixtures/{family}/{name}" for name in revision_artifacts(family, revision, code))
+    return sorted(paths)
+
+
 # ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
@@ -885,9 +1062,17 @@ def generate_sff8636(fix: dict, dry_run: bool) -> None:
 
 
 def main() -> None:
+    global FIXTURES, GOLDEN
     parser = argparse.ArgumentParser(description="Generate synthetic openxcvr test fixtures")
     parser.add_argument("--dry-run", action="store_true", help="Print what would be written without writing")
+    parser.add_argument("--out-root", type=pathlib.Path, default=ROOT, help="Output repository root")
+    parser.add_argument("--list-owned", action="store_true", help="Print exact relative output paths as JSON")
     args = parser.parse_args()
+    if args.list_owned:
+        print(json.dumps(owned_paths(), indent=2))
+        return
+    FIXTURES = args.out_root / "tests" / "fixtures"
+    GOLDEN = args.out_root / "tests" / "golden"
 
     generate_sff8472(FIXTURE_SFF8472_EXTCAL, args.dry_run)
     generate_sff8472(FIXTURE_SFF8472_DAC, args.dry_run)
@@ -895,6 +1080,11 @@ def main() -> None:
     generate_sff8636(FIXTURE_SFF8636_DAC, args.dry_run)
     generate_sff8636(FIXTURE_SFF8636_BIDI, args.dry_run)
     generate_sff8636(FIXTURE_SFF8636_AOC, args.dry_run)
+
+    for family, cases in REVISION_CASES.items():
+        for revision, code in cases:
+            for name, data in revision_artifacts(family, revision, code).items():
+                write_file(FIXTURES / family / name, data, args.dry_run)
 
     print("\nDone.")
 

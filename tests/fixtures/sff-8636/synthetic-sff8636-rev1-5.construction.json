@@ -1,0 +1,142 @@
+{
+  "assumed": false,
+  "authored_at": "2026-05-26",
+  "authored_fields": [
+    {
+      "citation": "schemas/sff-8636/fields/lower-memory-part-01.yaml#sff8024_identifier (revision 1.5 window)",
+      "hex": "0d",
+      "offset": 0,
+      "page": "lower"
+    },
+    {
+      "citation": "schemas/sff-8636/fields/page-00h-upper-administrative-part-01.yaml#sff8024_identifier_copy (revision 1.5 window)",
+      "hex": "0d",
+      "offset": 128,
+      "page": "page-00h"
+    },
+    {
+      "citation": "schemas/sff-8636/enums/revision-compliance.yaml#0x05",
+      "hex": "05",
+      "offset": 1,
+      "page": "lower"
+    },
+    {
+      "citation": "schemas/sff-8636/fields/page-00h-upper-administrative-part-03.yaml#vendor_name (revision 1.5 window)",
+      "hex": "53594e33362d562d3031303520202020",
+      "offset": 148,
+      "page": "page-00h"
+    },
+    {
+      "citation": "schemas/sff-8636/fields/page-00h-upper-administrative-part-03.yaml#vendor_oui (revision 1.5 window)",
+      "hex": "020105",
+      "offset": 165,
+      "page": "page-00h"
+    },
+    {
+      "citation": "schemas/sff-8636/fields/page-00h-upper-administrative-part-03.yaml#vendor_pn (revision 1.5 window)",
+      "hex": "504e33362d303130352d544553542020",
+      "offset": 168,
+      "page": "page-00h"
+    },
+    {
+      "citation": "schemas/sff-8636/fields/page-00h-upper-administrative-part-03.yaml#vendor_rev (revision 1.5 window)",
+      "hex": "4835",
+      "offset": 184,
+      "page": "page-00h"
+    },
+    {
+      "citation": "schemas/sff-8636/fields/page-00h-upper-administrative-part-03.yaml#vendor_sn (revision 1.5 window)",
+      "hex": "534e33362d303130352d554e49542020",
+      "offset": 196,
+      "page": "page-00h"
+    },
+    {
+      "citation": "schemas/sff-8636/fields/page-00h-upper-administrative-part-03.yaml#date_code_year (revision 1.5 window)",
+      "hex": "3236",
+      "offset": 212,
+      "page": "page-00h"
+    },
+    {
+      "citation": "schemas/sff-8636/fields/page-00h-upper-administrative-part-03.yaml#date_code_month (revision 1.5 window)",
+      "hex": "3035",
+      "offset": 214,
+      "page": "page-00h"
+    },
+    {
+      "citation": "schemas/sff-8636/fields/page-00h-upper-administrative-part-03.yaml#date_code_day (revision 1.5 window)",
+      "hex": "3236",
+      "offset": 216,
+      "page": "page-00h"
+    },
+    {
+      "citation": "schemas/sff-8636/fields/page-00h-upper-administrative-part-04.yaml#date_code_lot_code (revision 1.5 window)",
+      "hex": "5a39",
+      "offset": 218,
+      "page": "page-00h"
+    },
+    {
+      "citation": "schemas/sff-8636/fields/page-00h-upper-administrative-part-01.yaml#clei_present (revision 1.5 window)",
+      "hex": "10",
+      "offset": 129,
+      "page": "page-00h"
+    },
+    {
+      "citation": "schemas/sff-8636/fields/page-00h-upper-administrative-part-03.yaml#option_control_or_flag_support[page_02h_present] (revision 1.5 window)",
+      "hex": "80",
+      "offset": 195,
+      "page": "page-00h"
+    },
+    {
+      "citation": "schemas/sff-8636/page-02h-user-eeprom.yaml#clei_code (revision 1.5 window)",
+      "hex": "4333363031303558595a",
+      "offset": 128,
+      "page": "page-02h"
+    },
+    {
+      "citation": "schemas/sff-8636/fields/page-00h-upper-administrative-part-03.yaml#cc_base (revision 1.5 window)",
+      "hex": "a2",
+      "offset": 191,
+      "page": "page-00h"
+    },
+    {
+      "citation": "schemas/sff-8636/fields/page-00h-upper-administrative-part-04.yaml#cc_ext (revision 1.5 window)",
+      "hex": "f2",
+      "offset": 223,
+      "page": "page-00h"
+    }
+  ],
+  "citations": {
+    "clei": "schemas/sff-8636/page-02h-user-eeprom.yaml#clei_code (revision 1.5 window)",
+    "date_code.day": "schemas/sff-8636/fields/page-00h-upper-administrative-part-03.yaml#date_code_day (revision 1.5 window); schemas/unified/identity.yaml#date_code.day",
+    "date_code.lot": "schemas/sff-8636/fields/page-00h-upper-administrative-part-04.yaml#date_code_lot_code (revision 1.5 window); schemas/unified/identity.yaml#date_code.lot",
+    "date_code.month": "schemas/sff-8636/fields/page-00h-upper-administrative-part-03.yaml#date_code_month (revision 1.5 window); schemas/unified/identity.yaml#date_code.month",
+    "date_code.year": "schemas/sff-8636/fields/page-00h-upper-administrative-part-03.yaml#date_code_year (revision 1.5 window); schemas/unified/identity.yaml#date_code.year",
+    "form_factor": "schemas/sff-8024/identifier-values.yaml #0x0d (name and unified); schemas/unified/vocabulary.yaml#form_factor",
+    "hardware_revision": "schemas/sff-8636/fields/page-00h-upper-administrative-part-03.yaml#vendor_rev (revision 1.5 window); schemas/unified/identity.yaml#hardware_revision",
+    "part_number": "schemas/sff-8636/fields/page-00h-upper-administrative-part-03.yaml#vendor_pn (revision 1.5 window); schemas/unified/identity.yaml#part_number",
+    "serial_number": "schemas/sff-8636/fields/page-00h-upper-administrative-part-03.yaml#vendor_sn (revision 1.5 window); schemas/unified/identity.yaml#serial_number",
+    "vendor_name": "schemas/sff-8636/fields/page-00h-upper-administrative-part-03.yaml#vendor_name (revision 1.5 window); schemas/unified/identity.yaml#vendor_name",
+    "vendor_oui": "schemas/sff-8636/fields/page-00h-upper-administrative-part-03.yaml#vendor_oui (revision 1.5 window); schemas/unified/identity.yaml#vendor_oui"
+  },
+  "decoded_revision": "1.5",
+  "expected_identity": {
+    "clei": "C360105XYZ",
+    "date_code.day": 26,
+    "date_code.lot": "Z9",
+    "date_code.month": 5,
+    "date_code.year": 2026,
+    "form_factor": {
+      "name": "qsfp_plus_sff8636",
+      "unified": "qsfp_plus_sff8636"
+    },
+    "hardware_revision": "H5",
+    "part_number": "PN36-0105-TEST",
+    "serial_number": "SN36-0105-UNIT",
+    "vendor_name": "SYN36-V-0105",
+    "vendor_oui": "02:01:05"
+  },
+  "family": "sff-8636",
+  "reported_revision": 5,
+  "revision_citation": "schemas/sff-8636/enums/revision-compliance.yaml",
+  "revision_note": "No revision-byte exception."
+}

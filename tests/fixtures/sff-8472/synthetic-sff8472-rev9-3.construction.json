@@ -1,0 +1,124 @@
+{
+  "assumed": false,
+  "authored_at": "2026-05-26",
+  "authored_fields": [
+    {
+      "citation": "schemas/sff-8472/fields/page-a0h-base-memory-part-01.yaml#sff8024_identifier (revision 9.3 window)",
+      "hex": "03",
+      "offset": 0,
+      "page": "a0h"
+    },
+    {
+      "citation": "schemas/sff-8472/enums/sff-compliance-codes.yaml#0x01",
+      "hex": "01",
+      "offset": 94,
+      "page": "a0h"
+    },
+    {
+      "citation": "schemas/sff-8472/fields/page-a0h-base-memory-part-01.yaml#vendor_name (revision 9.3 window)",
+      "hex": "53594e37322d562d3039303320202020",
+      "offset": 20,
+      "page": "a0h"
+    },
+    {
+      "citation": "schemas/sff-8472/fields/page-a0h-base-memory-part-01.yaml#vendor_oui (revision 9.3 window)",
+      "hex": "020903",
+      "offset": 37,
+      "page": "a0h"
+    },
+    {
+      "citation": "schemas/sff-8472/fields/page-a0h-base-memory-part-01.yaml#vendor_pn (revision 9.3 window)",
+      "hex": "504e37322d303930332d544553542020",
+      "offset": 40,
+      "page": "a0h"
+    },
+    {
+      "citation": "schemas/sff-8472/fields/page-a0h-base-memory-part-01.yaml#vendor_rev (revision 9.3 window)",
+      "hex": "48573031",
+      "offset": 56,
+      "page": "a0h"
+    },
+    {
+      "citation": "schemas/sff-8472/fields/page-a0h-base-memory-part-02.yaml#vendor_sn (revision 9.3 window)",
+      "hex": "534e37322d303930332d554e49542020",
+      "offset": 68,
+      "page": "a0h"
+    },
+    {
+      "citation": "schemas/sff-8472/fields/page-a0h-base-memory-part-02.yaml#date_code_year (revision 9.3 window)",
+      "hex": "3236",
+      "offset": 84,
+      "page": "a0h"
+    },
+    {
+      "citation": "schemas/sff-8472/fields/page-a0h-base-memory-part-02.yaml#date_code_month (revision 9.3 window)",
+      "hex": "3035",
+      "offset": 86,
+      "page": "a0h"
+    },
+    {
+      "citation": "schemas/sff-8472/fields/page-a0h-base-memory-part-02.yaml#date_code_day (revision 9.3 window)",
+      "hex": "3236",
+      "offset": 88,
+      "page": "a0h"
+    },
+    {
+      "citation": "schemas/sff-8472/fields/page-a0h-base-memory-part-02.yaml#date_code_lot_code (revision 9.3 window)",
+      "hex": "5a39",
+      "offset": 90,
+      "page": "a0h"
+    },
+    {
+      "citation": "schemas/sff-8472/fields/page-a0h-base-memory-part-01.yaml#cc_base (revision 9.3 window)",
+      "hex": "1d",
+      "offset": 63,
+      "page": "a0h"
+    },
+    {
+      "citation": "schemas/sff-8472/fields/page-a0h-base-memory-part-02.yaml#cc_ext (revision 9.3 window)",
+      "hex": "79",
+      "offset": 95,
+      "page": "a0h"
+    },
+    {
+      "citation": "schemas/sff-8472/fields/page-a2h-diagnostics-base-part-01.yaml#cc_dmi (revision 9.3 window)",
+      "hex": "00",
+      "offset": 95,
+      "page": "a2h"
+    }
+  ],
+  "citations": {
+    "clei": "schemas/sff-8472/_index.yaml: SFF-8472 defines no CLEI field",
+    "date_code.day": "schemas/sff-8472/fields/page-a0h-base-memory-part-02.yaml#date_code_day (revision 9.3 window); schemas/unified/identity.yaml#date_code.day",
+    "date_code.lot": "schemas/sff-8472/fields/page-a0h-base-memory-part-02.yaml#date_code_lot_code (revision 9.3 window); schemas/unified/identity.yaml#date_code.lot",
+    "date_code.month": "schemas/sff-8472/fields/page-a0h-base-memory-part-02.yaml#date_code_month (revision 9.3 window); schemas/unified/identity.yaml#date_code.month",
+    "date_code.year": "schemas/sff-8472/fields/page-a0h-base-memory-part-02.yaml#date_code_year (revision 9.3 window); schemas/unified/identity.yaml#date_code.year",
+    "form_factor": "schemas/sff-8024/identifier-values.yaml #0x03 (name and unified); schemas/unified/vocabulary.yaml#form_factor",
+    "hardware_revision": "schemas/sff-8472/fields/page-a0h-base-memory-part-01.yaml#vendor_rev (revision 9.3 window); schemas/unified/identity.yaml#hardware_revision",
+    "part_number": "schemas/sff-8472/fields/page-a0h-base-memory-part-01.yaml#vendor_pn (revision 9.3 window); schemas/unified/identity.yaml#part_number",
+    "serial_number": "schemas/sff-8472/fields/page-a0h-base-memory-part-02.yaml#vendor_sn (revision 9.3 window); schemas/unified/identity.yaml#serial_number",
+    "vendor_name": "schemas/sff-8472/fields/page-a0h-base-memory-part-01.yaml#vendor_name (revision 9.3 window); schemas/unified/identity.yaml#vendor_name",
+    "vendor_oui": "schemas/sff-8472/fields/page-a0h-base-memory-part-01.yaml#vendor_oui (revision 9.3 window); schemas/unified/identity.yaml#vendor_oui"
+  },
+  "decoded_revision": "9.3",
+  "expected_identity": {
+    "clei": null,
+    "date_code.day": 26,
+    "date_code.lot": "Z9",
+    "date_code.month": 5,
+    "date_code.year": 2026,
+    "form_factor": {
+      "name": "sfp_sff8472",
+      "unified": "sfp_sff8472"
+    },
+    "hardware_revision": "HW01",
+    "part_number": "PN72-0903-TEST",
+    "serial_number": "SN72-0903-UNIT",
+    "vendor_name": "SYN72-V-0903",
+    "vendor_oui": "02:09:03"
+  },
+  "family": "sff-8472",
+  "reported_revision": 1,
+  "revision_citation": "schemas/sff-8472/enums/sff-compliance-codes.yaml",
+  "revision_note": "No revision-byte exception."
+}

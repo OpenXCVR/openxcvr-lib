@@ -430,6 +430,25 @@ fn compliance_field(family: Family) -> Option<(&'static str, &'static str)> {
     }
 }
 
+/// The catalog row of an SFF family's compliance byte, for a decode at
+/// `revision`: the row at that revision, else the row at the earliest known
+/// revision that defines it. The byte sits at the same location in every
+/// revision that defines it (tested below), and a revision that predates the
+/// byte reports it there too: SFF-8636 1.4 added Revision Compliance and
+/// named code 03h "1.3 or earlier", which is how the library recognizes 1.3.
+fn compliance_entry(
+    revision: Rev,
+    page: &'static str,
+    name: &'static str,
+) -> Result<openxcvr_core::field_catalog::FieldEntry<'static>, ObservationError> {
+    monitor_entry(revision, page, name).or_else(|absent| {
+        Rev::known_for(revision.family)
+            .iter()
+            .find_map(|defining| monitor_entry(*defining, page, name).ok())
+            .ok_or(absent)
+    })
+}
+
 const COMPLIANCE_BYTE_NOT_SUPPLIED: &str =
     "revision compliance byte not supplied; module revision undetermined";
 
@@ -444,7 +463,7 @@ fn read_reported_compliance(
     let Some((page, name)) = compliance_field(revision.family) else {
         return Ok(None);
     };
-    let entry = monitor_entry(revision, page, name)?;
+    let entry = compliance_entry(revision, page, name)?;
     match supplied_bytes(view, entry.range(), generation, epoch) {
         Ok(bytes) => Ok(Some(reported_compliance_for(revision.family, bytes[0]))),
         Err(InputError::InsufficientInput { .. }) => Ok(None),
@@ -1010,7 +1029,13 @@ pub fn basic_read_prelude(
         Family::Sff8636 | Family::Sff8472 => {
             let (page, name) =
                 compliance_field(family).expect("every SFF family has a compliance field");
-            let entry = plan_monitor_entry(revision, page, name)?;
+            let entry = compliance_entry(revision, page, name).map_err(|_| {
+                BasicPlanError::MonitorRowAbsent {
+                    page,
+                    name,
+                    rev: revision,
+                }
+            })?;
             reads.push(PlannedRead::new(entry.range(), entry.row.name));
         }
         _ => return Err(BasicPlanError::UnsupportedFamily(family)),
@@ -1111,7 +1136,13 @@ pub fn basic_read_remaining(
         Family::Sff8636 | Family::Sff8472 => {
             let (page, name) =
                 compliance_field(family).expect("every SFF family has a compliance field");
-            let entry = plan_monitor_entry(revision, page, name)?;
+            let entry = compliance_entry(revision, page, name).map_err(|_| {
+                BasicPlanError::MonitorRowAbsent {
+                    page,
+                    name,
+                    rev: revision,
+                }
+            })?;
             let code = prelude_byte(entry.range(), view, generation, epoch)?;
             if !compliance_admits(family, code, revision) {
                 return Err(BasicPlanError::ComplianceRefused {
@@ -1356,12 +1387,13 @@ fn family_gate(
         let Some((page, name)) = compliance_field(family) else {
             return Err(FieldPlanError::UnsupportedFamily(family));
         };
-        let entry =
-            monitor_entry(revision, page, name).map_err(|_| FieldPlanError::MonitorRowAbsent {
+        let entry = compliance_entry(revision, page, name).map_err(|_| {
+            FieldPlanError::MonitorRowAbsent {
                 page,
                 name,
                 rev: revision,
-            })?;
+            }
+        })?;
         Ok((entry.range(), entry.row.name))
     }
 }
@@ -2320,7 +2352,7 @@ pub fn field_read_plan_with_limits(
     // about acquisition ordering (Stage 1b owns pre-I/O admission).
     if refused.iter().any(|refused| !*refused) {
         if let Some((page, name)) = compliance_field(family) {
-            let gate_entry = monitor_entry(revision, page, name).map_err(|_| {
+            let gate_entry = compliance_entry(revision, page, name).map_err(|_| {
                 FieldPlanError::MonitorRowAbsent {
                     page,
                     name,
@@ -2511,4 +2543,43 @@ pub fn observe_fields(
         options,
         &AcquisitionContext::empty(),
     )
+}
+
+#[cfg(test)]
+mod compliance_location_tests {
+    use super::*;
+
+    #[test]
+    fn compliance_byte_sits_at_one_location_in_every_defining_revision() {
+        for family in [Family::Sff8636, Family::Sff8472] {
+            let (page, name) = compliance_field(family).unwrap();
+            let ranges: Vec<Range> = Rev::known_for(family)
+                .iter()
+                .filter_map(|rev| monitor_entry(*rev, page, name).ok())
+                .map(|entry| entry.range())
+                .collect();
+            assert!(!ranges.is_empty(), "{family:?}");
+            assert!(
+                ranges.windows(2).all(|pair| pair[0] == pair[1]),
+                "{family:?}"
+            );
+        }
+    }
+
+    // SFF-8636 1.3 predates the Revision Compliance byte, so its catalog has
+    // no row for it; a 1.3 decode still reads the byte where 1.4 defines it.
+    #[test]
+    fn sff8636_1_3_plans_the_compliance_byte_where_1_4_defines_it() {
+        let (page, name) = compliance_field(Family::Sff8636).unwrap();
+        assert!(monitor_entry(Rev::SFF8636_1_3, page, name).is_err());
+        let at_1_4 = monitor_entry(Rev::SFF8636_1_4, page, name).unwrap().range();
+        assert_eq!(
+            compliance_entry(Rev::SFF8636_1_3, page, name)
+                .unwrap()
+                .range(),
+            at_1_4
+        );
+        let prelude = basic_read_prelude(Family::Sff8636, Rev::SFF8636_1_3).unwrap();
+        assert!(prelude.iter().any(|read| read.range == at_1_4));
+    }
 }

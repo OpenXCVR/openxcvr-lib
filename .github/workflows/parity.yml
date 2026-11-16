@@ -62,7 +62,7 @@ jobs:
       - name: Python parity
         run: cd bindings/python && python3 -m pytest tests/ -q
       - name: Synthetic builder regression tests
-        run: python3 -m unittest tools.test_build_cmis_synthetics -v
+        run: python3 -m unittest tools.test_build_cmis_synthetics tools.test_gen_synthetic_fixtures -v
 
   openapi:
     runs-on: ubuntu-latest
