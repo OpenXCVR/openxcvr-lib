@@ -1,57 +1,251 @@
-//! Caller-directed acquisition: a source and its decided standard, no retained observations.
-use super::{pure, Area, Concept, ErrorKind, Identity, Standard, Value, XcvrError};
+//! Caller-directed acquisition, shared by transport handles and supplied-byte steps.
+use super::{
+    json, pure, Area, Concept, ErrorKind, Identity, OpenOptions, Standard, Value, XcvrError,
+};
 use openxcvr_core::{transport::Transport, types::management::*, Family};
+use std::collections::VecDeque;
 
-/// A module opened over an owned transport. Every query acquires a fresh snapshot.
-/// No query writes, probes, caches observations, or owns a clock or schedule.
+/// An opened module. Queries use fresh observations, never writes or a cache.
+/// A step-opened handle has no transport; use its `begin_*` operations instead.
 pub struct Xcvr {
-    pub(crate) source: Box<dyn Transport>,
+    pub(crate) source: Option<Box<dyn Transport>>,
     pub(crate) standard: Standard,
 }
 
 impl Xcvr {
-    /// Family and revision established at open, including any explicit assumption.
+    /// Family and revision established at open.
     pub fn standard(&self) -> Standard {
         self.standard
     }
-
-    /// Read and decode only identity and its prerequisites.
+    fn run(&mut self, operation: Operation) -> Result<Output, XcvrError> {
+        let source = self.source.as_mut().ok_or_else(|| invalid("No transport; use begin_read_area, begin_get, begin_supports or begin_capabilities and supply step reads."))?;
+        let view = acquire(source.as_mut(), operation.family(), |v| operation.plan(v))?;
+        operation.decode(&view)
+    }
+    /// Read identity and its prerequisites.
     pub fn identity(&mut self) -> Result<Identity, XcvrError> {
-        let standard = self.standard;
-        let view = acquire(self.source.as_mut(), Some(standard.family), |view| {
-            pure::read_plan(standard, pure::Request::Area(Area::Identity), view)
-        })?;
-        pure::identity(standard, &view)
+        match self.run(Operation::Area(self.standard, Area::Identity))? {
+            Output::Identity(v) => Ok(*v),
+            _ => unreachable!(),
+        }
     }
-
-    /// Read and decode one named concept.
+    /// Read one concept.
     pub fn get(&mut self, concept: Concept) -> Result<Value, XcvrError> {
-        let standard = self.standard;
-        let view = acquire(self.source.as_mut(), Some(standard.family), |view| {
-            pure::read_plan(standard, pure::Request::Concept(concept), view)
-        })?;
-        pure::get(standard, concept, &view)
+        match self.run(Operation::Get(self.standard, concept))? {
+            Output::Value(v) => Ok(v),
+            _ => unreachable!(),
+        }
     }
-
-    /// Answer from advertisements only, without acquiring data rows.
+    /// Answer from advertisements only.
     pub fn supports(&mut self, concept: Concept) -> Result<pure::Support, XcvrError> {
-        let standard = self.standard;
-        let view = acquire(self.source.as_mut(), Some(standard.family), |view| {
-            pure::capability_plan(standard, Some(pure::Request::Concept(concept)), view)
-        })?;
-        pure::supports(standard, concept, &view)
+        match self.run(Operation::Supports(self.standard, concept))? {
+            Output::Support(v) => Ok(v),
+            _ => unreachable!(),
+        }
     }
-
-    /// List all concepts using advertisements only, without acquiring data rows.
+    /// List capabilities, acquiring advertisements only.
     pub fn capabilities(&mut self) -> Result<Vec<pure::Capability>, XcvrError> {
-        let standard = self.standard;
-        let view = acquire(self.source.as_mut(), Some(standard.family), |view| {
-            pure::capability_plan(standard, None, view)
-        })?;
-        pure::capabilities(standard, &view)
+        match self.run(Operation::Capabilities(self.standard))? {
+            Output::Capabilities(v) => Ok(v),
+            _ => unreachable!(),
+        }
+    }
+    /// Begin an independent area operation; it never touches this handle's transport.
+    pub fn begin_read_area(&self, area: Area) -> Step {
+        Step::new(Operation::Area(self.standard, area))
+    }
+    /// Begin an independent concept operation.
+    pub fn begin_get(&self, concept: Concept) -> Step {
+        Step::new(Operation::Get(self.standard, concept))
+    }
+    /// Begin an independent support operation.
+    pub fn begin_supports(&self, concept: Concept) -> Step {
+        Step::new(Operation::Supports(self.standard, concept))
+    }
+    /// Begin an independent capabilities operation.
+    pub fn begin_capabilities(&self) -> Step {
+        Step::new(Operation::Capabilities(self.standard))
     }
 }
 
+#[derive(Clone, Copy)]
+enum Operation {
+    Open(OpenOptions),
+    Area(Standard, Area),
+    Get(Standard, Concept),
+    Supports(Standard, Concept),
+    Capabilities(Standard),
+}
+enum Output {
+    Standard(Standard),
+    Identity(Box<Identity>),
+    Value(Value),
+    Support(pure::Support),
+    Capabilities(Vec<pure::Capability>),
+}
+impl Operation {
+    fn family(self) -> Option<Family> {
+        match self {
+            Self::Open(_) => None,
+            Self::Area(s, _) | Self::Get(s, _) | Self::Supports(s, _) | Self::Capabilities(s) => {
+                Some(s.family)
+            }
+        }
+    }
+    fn plan(self, view: &Snapshot) -> Result<pure::ReadPlan, XcvrError> {
+        match self {
+            Self::Open(_) => Ok(pure::standard_plan(view)),
+            Self::Area(s, a) => pure::read_plan(s, pure::Request::Area(a), view),
+            Self::Get(s, c) => pure::read_plan(s, pure::Request::Concept(c), view),
+            Self::Supports(s, c) => pure::capability_plan(s, Some(pure::Request::Concept(c)), view),
+            Self::Capabilities(s) => pure::capability_plan(s, None, view),
+        }
+    }
+    fn decode(self, view: &Snapshot) -> Result<Output, XcvrError> {
+        match self {
+            Self::Open(o) => pure::standard(view, o).map(Output::Standard),
+            Self::Area(s, Area::Identity) => {
+                pure::identity(s, view).map(|v| Output::Identity(Box::new(v)))
+            }
+            Self::Area(_, a) => Err(XcvrError::new(
+                ErrorKind::Unsupported,
+                Some(a.name().into()),
+                "The module does not support this area.",
+            )),
+            Self::Get(s, c) => pure::get(s, c, view).map(Output::Value),
+            Self::Supports(s, c) => pure::supports(s, c, view).map(Output::Support),
+            Self::Capabilities(s) => pure::capabilities(s, view).map(Output::Capabilities),
+        }
+    }
+    fn encode(self, output: Output) -> Result<String, XcvrError> {
+        match (self, output) {
+            (Self::Area(_, a), Output::Identity(v)) => json::area(a, v.standard, &v.values()),
+            (Self::Get(s, c), Output::Value(v)) => json::concept(c, s, &v),
+            (Self::Supports(s, c), Output::Support(support)) => json::capabilities(
+                s,
+                &[pure::Capability {
+                    standard: s,
+                    concept: c,
+                    support,
+                }],
+            ),
+            (Self::Capabilities(s), Output::Capabilities(v)) => json::capabilities(s, &v),
+            _ => unreachable!(),
+        }
+    }
+}
+
+/// One planned read, in the exact argument order/conventions of `Transport::read`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ReadRequest {
+    /// Transport slave address (including SFF-8472's A0/A2 mapping).
+    pub slave_addr: u8,
+    /// Page selector.
+    pub page: u8,
+    /// Bank selector.
+    pub bank: u8,
+    /// Byte offset.
+    pub offset: u8,
+    /// Exact byte count required by `supply`.
+    pub len: usize,
+}
+
+/// An independent open or query in progress. Owns its plan and observations,
+/// never a transport or a borrowed handle. Errors of the operation are terminal
+/// outcomes: `next_read` returns None, and the matching finish returns the error.
+/// Misuse errors leave the operation unchanged. Finishing never frees the step.
+pub struct Step {
+    operation: Operation,
+    acquisition: Acquisition<Box<Planner>>,
+    result: Option<Result<Output, XcvrError>>,
+    finished: bool,
+}
+type Planner = dyn Fn(&Snapshot) -> Result<pure::ReadPlan, XcvrError>;
+impl Step {
+    /// Begin an open with caller-supplied reads.
+    pub fn open(options: OpenOptions) -> Self {
+        Self::new(Operation::Open(options))
+    }
+    fn new(operation: Operation) -> Self {
+        Self {
+            operation,
+            acquisition: Acquisition::new(operation.family(), Box::new(move |v| operation.plan(v))),
+            result: None,
+            finished: false,
+        }
+    }
+    /// Obtain the outstanding read, idempotently, or None when finishable.
+    pub fn next_read(&mut self) -> Result<Option<ReadRequest>, XcvrError> {
+        if self.finished {
+            return Err(invalid("Step already finished."));
+        }
+        if self.result.is_some() {
+            return Ok(None);
+        }
+        match self.acquisition.next() {
+            Ok(Some(read)) => Ok(Some(read)),
+            Ok(None) => {
+                self.result = Some(self.operation.decode(&self.acquisition.view));
+                Ok(None)
+            }
+            Err(error) => {
+                self.result = Some(Err(error));
+                Ok(None)
+            }
+        }
+    }
+    /// Answer the outstanding read exactly once; wrong lengths are retryable.
+    pub fn supply(&mut self, bytes: &[u8]) -> Result<(), XcvrError> {
+        if self.finished || self.result.is_some() {
+            return Err(invalid("No outstanding read."));
+        }
+        self.acquisition.supply(bytes)?;
+        self.next_read()?;
+        Ok(())
+    }
+    /// Terminate an outstanding read with the caller's transport error message.
+    pub fn supply_failure(&mut self, message: Option<&str>) -> Result<(), XcvrError> {
+        if self.finished || self.result.is_some() {
+            return Err(invalid("No outstanding read."));
+        }
+        let error = self.acquisition.failure(message)?;
+        self.result = Some(Err(error));
+        Ok(())
+    }
+    fn take(&mut self, open: bool) -> Result<Result<Output, XcvrError>, XcvrError> {
+        if self.finished
+            || open != matches!(self.operation, Operation::Open(_))
+            || self.result.is_none()
+        {
+            return Err(invalid(
+                "Wrong finish kind, unfinished or already finished step.",
+            ));
+        }
+        self.finished = true;
+        Ok(self.result.take().unwrap())
+    }
+    /// Finish an open. The outer Result diagnoses misuse without consuming it;
+    /// the inner Result is the terminal operation outcome.
+    pub fn finish_open(&mut self) -> Result<Result<Xcvr, XcvrError>, XcvrError> {
+        Ok(self.take(true)?.map(|v| match v {
+            Output::Standard(standard) => Xcvr {
+                source: None,
+                standard,
+            },
+            _ => unreachable!(),
+        }))
+    }
+    /// Finish a query using the direct calls' canonical encoder. Outer errors
+    /// diagnose misuse; inner errors are the operation's terminal outcome.
+    pub fn finish_json(&mut self) -> Result<Result<String, XcvrError>, XcvrError> {
+        let result = self.take(false)?;
+        Ok(result.and_then(|v| self.operation.encode(v)))
+    }
+}
+
+fn invalid(message: &str) -> XcvrError {
+    XcvrError::new(ErrorKind::InvalidRequest, None, message)
+}
 fn internal(message: &str) -> XcvrError {
     XcvrError::new(
         ErrorKind::InvalidData,
@@ -60,99 +254,172 @@ fn internal(message: &str) -> XcvrError {
     )
 }
 
-pub(crate) fn acquire(
-    source: &mut dyn Transport,
+struct Acquisition<P> {
+    view: Snapshot,
     family: Option<Family>,
-    plan: impl Fn(&Snapshot) -> Result<pure::ReadPlan, XcvrError>,
-) -> Result<Snapshot, XcvrError> {
-    let mut view = Snapshot {
-        validity_interval: (MonoTime(0), MonoTime(0)),
-        generation: ModuleGeneration(0),
-        epoch: CacheEpoch(0),
-        ranges: Vec::new(),
-    };
-    // Staging is bounded even if a future planner accidentally keeps expanding.
-    // Every planned byte must also be new, so a repeated plan fails immediately.
-    for _ in 0..256 {
-        let next = plan(&view)?;
-        if next.reads.is_empty() {
-            return Ok(view);
+    plan: P,
+    reads: VecDeque<Range>,
+    outstanding: Option<(Range, ReadRequest)>,
+    rounds: usize,
+}
+impl<P: Fn(&Snapshot) -> Result<pure::ReadPlan, XcvrError>> Acquisition<P> {
+    fn new(family: Option<Family>, plan: P) -> Self {
+        Self {
+            view: Snapshot {
+                validity_interval: (MonoTime(0), MonoTime(0)),
+                generation: ModuleGeneration(0),
+                epoch: CacheEpoch(0),
+                ranges: Vec::new(),
+            },
+            family,
+            plan,
+            reads: VecDeque::new(),
+            outstanding: None,
+            rounds: 0,
         }
-        for planned in next.reads {
-            let range = planned.range;
-            range
-                .validate()
-                .map_err(|_| internal("planner returned an invalid range"))?;
-            if (u32::from(range.offset)..range.end()).any(|offset| {
-                view.get(Range {
+    }
+    fn next(&mut self) -> Result<Option<ReadRequest>, XcvrError> {
+        if let Some((_, request)) = self.outstanding {
+            return Ok(Some(request));
+        }
+        if self.reads.is_empty() {
+            if self.rounds == 256 {
+                return Err(internal("planner exceeded the round limit"));
+            }
+            self.rounds += 1;
+            self.reads = (self.plan)(&self.view)?
+                .reads
+                .into_iter()
+                .map(|r| r.range)
+                .collect();
+            if self.reads.is_empty() {
+                return Ok(None);
+            }
+        }
+        let range = self.reads.pop_front().unwrap();
+        range
+            .validate()
+            .map_err(|_| internal("planner returned an invalid range"))?;
+        if (u32::from(range.offset)..range.end()).any(|offset| {
+            self.view
+                .get(Range {
                     offset: offset as u8,
                     len: 1,
                     ..range
                 })
                 .is_some()
-            }) {
-                return Err(internal("planner repeated answered bytes"));
-            }
-            // Range addresses are seven-bit. Existing SFF-8472 adapters use
-            // 0xA0 / 0xA2 (adapter/pages.rs, mmap.rs); unified::detect first
-            // reads the identifier at 0x50, then A0h byte 94. Match that order.
-            let detected = family.or_else(|| {
-                let head = supplied_bytes(
-                    &view,
-                    Range {
-                        address: 0x50,
-                        bank: 0,
-                        page: 0,
-                        offset: 0,
-                        len: 2,
-                    },
-                    view.generation,
-                    view.epoch,
-                )
-                .ok()?;
-                super::revision::family(head[0], head[1]).ok()
-            });
-            let slave = if detected == Some(Family::Sff8472) {
+        }) {
+            return Err(internal("planner repeated answered bytes"));
+        }
+        let detected = self.family.or_else(|| {
+            let head = supplied_bytes(
+                &self.view,
+                Range {
+                    address: 0x50,
+                    bank: 0,
+                    page: 0,
+                    offset: 0,
+                    len: 2,
+                },
+                self.view.generation,
+                self.view.epoch,
+            )
+            .ok()?;
+            super::revision::family(head[0], head[1]).ok()
+        });
+        let request = ReadRequest {
+            slave_addr: if detected == Some(Family::Sff8472) {
                 range.address << 1
             } else {
                 range.address
-            };
-            let mut bytes = vec![0; usize::from(range.len)];
-            let outcome = match source.read(slave, range.page, range.bank, range.offset, &mut bytes)
-            {
-                Ok(()) => RangeOutcome::Bytes(bytes),
-                Err(error) if super::open::is_capture_absent(&error) => RangeOutcome::Absent,
-                Err(error) => {
-                    let subject = format!(
-                        "address=0x{:02x} bank={} page=0x{:02x} offset={} length={}",
-                        range.address, range.bank, range.page, range.offset, range.len
-                    );
-                    return Err(XcvrError::new(
-                        ErrorKind::Transport,
-                        Some(subject.clone()),
-                        format!("Read {subject}: {error}"),
-                    ));
-                }
-            };
-            view.ranges.push(RangeObservation {
-                range,
-                outcome,
-                stamp: ObservationStamp {
-                    generation: view.generation,
-                    epoch: view.epoch,
-                    started_at: MonoTime(0),
-                    completed_at: MonoTime(0),
-                    // No Transport variant exists. Supplied is the non-daemon
-                    // provenance for caller-directed transports and captures.
-                    source: ObservationSource::Supplied,
-                    freshness: Freshness::Fresh,
-                    consumed_effects: Vec::new(),
-                },
-                requester: ReadRequester::PassiveInspection,
-            });
+            },
+            page: range.page,
+            bank: range.bank,
+            offset: range.offset,
+            len: usize::from(range.len),
+        };
+        self.outstanding = Some((range, request));
+        Ok(Some(request))
+    }
+    fn answer(&mut self, outcome: RangeOutcome) -> Result<(), XcvrError> {
+        let (range, _) = self
+            .outstanding
+            .take()
+            .ok_or_else(|| invalid("No outstanding read."))?;
+        self.view.ranges.push(RangeObservation {
+            range,
+            outcome,
+            stamp: ObservationStamp {
+                generation: self.view.generation,
+                epoch: self.view.epoch,
+                started_at: MonoTime(0),
+                completed_at: MonoTime(0),
+                source: ObservationSource::Supplied,
+                freshness: Freshness::Fresh,
+                consumed_effects: Vec::new(),
+            },
+            requester: ReadRequester::PassiveInspection,
+        });
+        Ok(())
+    }
+    fn supply(&mut self, bytes: &[u8]) -> Result<(), XcvrError> {
+        let (_, read) = self
+            .outstanding
+            .ok_or_else(|| invalid("No outstanding read."))?;
+        if bytes.len() != read.len {
+            return Err(invalid(
+                "Supplied bytes must exactly match the requested length.",
+            ));
+        }
+        self.answer(RangeOutcome::Bytes(bytes.to_vec()))
+    }
+    fn failure(&self, message: Option<&str>) -> Result<XcvrError, XcvrError> {
+        let (range, _) = self
+            .outstanding
+            .ok_or_else(|| invalid("No outstanding read."))?;
+        let subject = format!(
+            "address=0x{:02x} bank={} page=0x{:02x} offset={} length={}",
+            range.address, range.bank, range.page, range.offset, range.len
+        );
+        Ok(XcvrError::new(
+            ErrorKind::Transport,
+            Some(subject.clone()),
+            format!("Read {subject}: {}", message.unwrap_or("")),
+        ))
+    }
+}
+pub(crate) fn acquire(
+    source: &mut dyn Transport,
+    family: Option<Family>,
+    plan: impl Fn(&Snapshot) -> Result<pure::ReadPlan, XcvrError>,
+) -> Result<Snapshot, XcvrError> {
+    let mut acquisition = Acquisition::new(family, plan);
+    while let Some(r) = acquisition.next()? {
+        let mut bytes = vec![0; r.len];
+        match source.read(r.slave_addr, r.page, r.bank, r.offset, &mut bytes) {
+            Ok(()) => acquisition.supply(&bytes)?,
+            Err(e) if super::open::is_capture_absent(&e) => {
+                acquisition.answer(RangeOutcome::Absent)?
+            }
+            Err(e) => return Err(acquisition.failure(Some(&e.to_string()))?),
         }
     }
-    Err(internal("planner exceeded the round limit"))
+    Ok(acquisition.view)
+}
+
+pub(crate) fn open_owned(
+    mut source: Box<dyn Transport>,
+    options: OpenOptions,
+) -> Result<Xcvr, XcvrError> {
+    let operation = Operation::Open(options);
+    let view = acquire(source.as_mut(), None, |v| operation.plan(v))?;
+    match operation.decode(&view)? {
+        Output::Standard(standard) => Ok(Xcvr {
+            source: Some(source),
+            standard,
+        }),
+        _ => unreachable!(),
+    }
 }
 
 #[cfg(test)]
@@ -173,6 +440,89 @@ mod tests {
                 optional: false,
             }],
         }
+    }
+
+    #[test]
+    fn round_limit_counts_plans_not_reads() {
+        let range = Range {
+            address: 0x50,
+            page: 0,
+            bank: 0,
+            offset: 0,
+            len: 1,
+        };
+        let mut acquisition = Acquisition::new(None, |v: &Snapshot| {
+            let mut p = plan(Range {
+                page: v.ranges.len() as u8,
+                bank: (v.ranges.len() / 256) as u8,
+                ..range
+            });
+            if v.ranges.is_empty() {
+                p.reads
+                    .extend((1..300).map(|i| crate::observation::PlannedRead {
+                        range: Range {
+                            page: (i % 256) as u8,
+                            bank: (i / 256) as u8,
+                            ..range
+                        },
+                        purpose: "many reads",
+                        optional: false,
+                    }));
+            }
+            Ok(p)
+        });
+        for _ in 0..300 {
+            acquisition.next().unwrap().unwrap();
+            acquisition.supply(&[0]).unwrap();
+        }
+        assert_eq!(acquisition.rounds, 1);
+        for _ in 1..256 {
+            acquisition.next().unwrap().unwrap();
+            acquisition.supply(&[0]).unwrap();
+        }
+        assert!(acquisition
+            .next()
+            .unwrap_err()
+            .message()
+            .contains("round limit"));
+    }
+
+    #[test]
+    fn same_round_detection_and_range_guards() {
+        let range = Range {
+            address: 0x50,
+            bank: 0,
+            page: 0,
+            offset: 0,
+            len: 2,
+        };
+        let mut acquisition = Acquisition::new(None, |_: &Snapshot| {
+            let mut p = plan(range);
+            p.reads.extend(
+                plan(Range {
+                    offset: 94,
+                    len: 1,
+                    ..range
+                })
+                .reads,
+            );
+            Ok(p)
+        });
+        assert_eq!(acquisition.next().unwrap().unwrap().slave_addr, 0x50);
+        acquisition.supply(&[3, 0]).unwrap();
+        assert_eq!(acquisition.next().unwrap().unwrap().slave_addr, 0xa0);
+        let mut invalid = Acquisition::new(None, |_: &Snapshot| {
+            Ok(plan(Range {
+                offset: 255,
+                len: 2,
+                ..range
+            }))
+        });
+        assert!(invalid
+            .next()
+            .unwrap_err()
+            .message()
+            .contains("invalid range"));
     }
 
     #[test]
@@ -206,16 +556,20 @@ mod tests {
             offset: 96,
             len: 14,
         };
-        let view = acquire(h.source.as_mut(), Some(Family::Sff8472), |view| {
-            if view.ranges.is_empty() {
-                Ok(plan(range))
-            } else {
-                Ok(pure::ReadPlan {
-                    standard: None,
-                    reads: vec![],
-                })
-            }
-        })
+        let view = acquire(
+            h.source.as_mut().unwrap().as_mut(),
+            Some(Family::Sff8472),
+            |view| {
+                if view.ranges.is_empty() {
+                    Ok(plan(range))
+                } else {
+                    Ok(pure::ReadPlan {
+                        standard: None,
+                        reads: vec![],
+                    })
+                }
+            },
+        )
         .unwrap();
         let capture = std::fs::read(stem.with_extension("a2h.bin")).unwrap();
         assert_eq!(view.ranges[0].bytes().unwrap(), &capture[96..110]);

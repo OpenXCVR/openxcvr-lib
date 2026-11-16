@@ -1,5 +1,5 @@
 //! Detected capture layouts and caller-owned transports.
-use super::{handle::acquire, pure, ErrorKind, OpenOptions, Xcvr, XcvrError};
+use super::{ErrorKind, OpenOptions, Xcvr, XcvrError};
 use openxcvr_core::{
     error::{IoError, ModuleError},
     transport::Transport,
@@ -28,10 +28,7 @@ pub fn open_transport(
     transport: impl Transport + 'static,
     options: OpenOptions,
 ) -> Result<Xcvr, XcvrError> {
-    let mut source: Box<dyn Transport> = Box::new(transport);
-    let view = acquire(source.as_mut(), None, |view| Ok(pure::standard_plan(view)))?;
-    let standard = pure::standard(&view, options)?;
-    Ok(Xcvr { source, standard })
+    super::handle::open_owned(Box::new(transport), options)
 }
 
 /// Open a flat image or labelled page set, copied into one in-memory source.

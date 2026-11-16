@@ -334,6 +334,10 @@ const EXPECTED_STRUCTS: &[(&str, &[(&str, &str)])] = &[
         ("int32_t (*read)(void *ctx, uint8_t slave_addr, uint8_t page, uint8_t bank, uint8_t offset, uint8_t *buf, size_t len);", "read"),
         ("int32_t (*write)(void *ctx, uint8_t slave_addr, uint8_t page, uint8_t bank, uint8_t offset, const uint8_t *data, size_t len);", "write"),
     ]),
+    ("openxcvr_unified_read_request", &[
+        ("size_t", "size"), ("uint8_t", "slave_addr"), ("uint8_t", "page"),
+        ("uint8_t", "bank"), ("uint8_t", "offset"), ("size_t", "len"),
+    ]),
     (
         "openxcvr_unified_text",
         &[("const char *", "data"), ("size_t", "len")],

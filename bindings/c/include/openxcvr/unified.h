@@ -92,6 +92,15 @@ typedef struct openxcvr_unified_options {
     bool assume_nearest_revision;
 } openxcvr_unified_options;
 
+typedef struct openxcvr_unified_read_request {
+    size_t size;
+    uint8_t slave_addr;
+    uint8_t page;
+    uint8_t bank;
+    uint8_t offset;
+    size_t len;
+} openxcvr_unified_read_request;
+
 typedef struct openxcvr_unified_error {
     size_t size;
     uint32_t version;
@@ -247,6 +256,32 @@ int32_t openxcvr_unified_get_value_json(openxcvr_unified_xcvr *xcvr, openxcvr_un
 int32_t openxcvr_unified_error_to_json(const openxcvr_unified_error *error, char **json, size_t *len);
 void openxcvr_unified_error_free(openxcvr_unified_error *error);
 void openxcvr_unified_string_free(char *string);
+/* Steps never call transport callbacks and outlive their originating handle.
+ * All step misuse (NULL, size, state, wrong finish kind, bad supply) is reported
+ * through optional owned err, exactly like open_path. Output slots are reset
+ * on misuse; next leaves the request untouched when done. Request size must
+ * cover this version's complete prefix; trailing caller fields are untouched.
+ * next is idempotent until supply. Planner/decode/transport failures are NOT
+ * next/supply statuses: they make the step finishable, as does success.
+ * Only finish returns the operation status (and canonical error JSON on failure).
+ * finish_open success returns a transport-less handle; use begin_* on it.
+ * Direct handle query calls reject it with invalid_request. A failed or early
+ * finish of the wrong kind leaves the state unchanged. Finishing is once only;
+ * step_free is still required. Steps are not thread-safe. No write is planned.
+ */
+typedef struct openxcvr_unified_step openxcvr_unified_step;
+int32_t openxcvr_unified_begin_open(const openxcvr_unified_options *options, openxcvr_unified_step **out, openxcvr_unified_error **err);
+int32_t openxcvr_unified_begin_read_area(const openxcvr_unified_xcvr *xcvr, openxcvr_unified_area area, openxcvr_unified_step **out, openxcvr_unified_error **err);
+int32_t openxcvr_unified_begin_get_value(const openxcvr_unified_xcvr *xcvr, openxcvr_unified_concept concept, openxcvr_unified_step **out, openxcvr_unified_error **err);
+int32_t openxcvr_unified_begin_check_support(const openxcvr_unified_xcvr *xcvr, openxcvr_unified_concept concept, openxcvr_unified_step **out, openxcvr_unified_error **err);
+int32_t openxcvr_unified_begin_list_capabilities(const openxcvr_unified_xcvr *xcvr, openxcvr_unified_step **out, openxcvr_unified_error **err);
+int32_t openxcvr_unified_step_next(openxcvr_unified_step *step, openxcvr_unified_read_request *out, bool *done, openxcvr_unified_error **err);
+int32_t openxcvr_unified_step_supply(openxcvr_unified_step *step, const uint8_t *data, size_t len, openxcvr_unified_error **err);
+int32_t openxcvr_unified_step_supply_failure(openxcvr_unified_step *step, const char *message, openxcvr_unified_error **err);
+int32_t openxcvr_unified_finish_open(openxcvr_unified_step *step, openxcvr_unified_xcvr **out, char **json, size_t *len, openxcvr_unified_error **err);
+int32_t openxcvr_unified_finish_json(openxcvr_unified_step *step, char **json, size_t *len, openxcvr_unified_error **err);
+void openxcvr_unified_step_free(openxcvr_unified_step *step);
+
 int32_t openxcvr_unified_read_identity(openxcvr_unified_xcvr *xcvr, openxcvr_unified_identity **out, openxcvr_unified_error **err);
 int32_t openxcvr_unified_read_identity_json(openxcvr_unified_xcvr *xcvr, char **json, size_t *len);
 void openxcvr_unified_identity_free(openxcvr_unified_identity *value);

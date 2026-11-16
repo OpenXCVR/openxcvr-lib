@@ -8,6 +8,10 @@ from pathlib import Path
 header, unified, rich, *cargo_cdylibs = sys.argv[1:]
 expected = set(re.findall(r"^(?:int32_t|void) (openxcvr_unified_[a-z_]+)\(", Path(header).read_text(), re.M))
 assert expected
+step_exports = {"begin_open", "begin_read_area", "begin_get_value", "begin_check_support",
+                "begin_list_capabilities", "step_next", "step_supply", "step_supply_failure",
+                "finish_open", "finish_json", "step_free"}
+assert {"openxcvr_unified_" + name for name in step_exports} <= expected
 rich_expected = {
     "openxcvr_application_records", "openxcvr_application_records_free",
     "openxcvr_application_records_footprint", "openxcvr_application_records_footprint_free",

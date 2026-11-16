@@ -86,6 +86,74 @@ static int32_t read_bytes(void *ctx, uint8_t addr, uint8_t page, uint8_t bank, u
 static int32_t fail_read(void *ctx, uint8_t addr, uint8_t page, uint8_t bank, uint8_t offset, uint8_t *buf, size_t len) {
     (void)ctx; (void)addr; (void)page; (void)bank; (void)offset; (void)buf; (void)len; return -72;
 }
+/* Every begin/finish route, including installed static/shared consumers. */
+static void drive_step(openxcvr_unified_step *step, struct transport_ctx *ctx) {
+    openxcvr_unified_read_request r, again;
+    openxcvr_unified_error *error = NULL;
+    bool done = false;
+    uint8_t buf[256];
+    memset(&r, 0, sizeof(r)); r.size = sizeof(r);
+    for (;;) {
+        assert(openxcvr_unified_step_next(step, &r, &done, &error) == 0 && !error);
+        if (done) { break; }
+        again = r;
+        assert(openxcvr_unified_step_next(step, &again, &done, &error) == 0 && !done && !error);
+        assert(memcmp(&r, &again, sizeof(r)) == 0);
+        assert(r.len <= sizeof(buf));
+        assert(read_bytes(ctx, r.slave_addr, r.page, r.bank, r.offset, buf, r.len) == 0);
+        assert(openxcvr_unified_step_supply(step, buf, r.len, &error) == 0 && !error);
+    }
+}
+static void check_steps(struct transport_ctx *ctx, const struct fixture *f) {
+    openxcvr_unified_step *step = NULL;
+    openxcvr_unified_xcvr *h = NULL, *direct = NULL;
+    openxcvr_unified_error *error = NULL;
+    char *json = NULL, *expected = NULL;
+    size_t len = 0, expected_len = 0;
+    int operation;
+    assert(openxcvr_unified_begin_open(NULL, &step, &error) == 0 && !error);
+    drive_step(step, ctx);
+    assert(openxcvr_unified_finish_open(step, &h, &json, &len, &error) == 0 && h && !json && len == 0 && !error);
+    openxcvr_unified_step_free(step);
+    assert(openxcvr_unified_open_bytes(ctx->data, ctx->len, NULL, &direct, &error) == 0 && !error);
+    for (operation = 0; operation < 4; ++operation) {
+        switch (operation) {
+        case 0:
+            assert(openxcvr_unified_begin_read_area(h, OPENXCVR_UNIFIED_AREA_IDENTITY, &step, &error) == 0 && !error);
+            assert(openxcvr_unified_read_identity_json(direct, &expected, &expected_len) == 0); break;
+        case 1:
+            assert(openxcvr_unified_begin_get_value(h, OPENXCVR_UNIFIED_CONCEPT_VENDOR_NAME, &step, &error) == 0 && !error);
+            assert(openxcvr_unified_get_value_json(direct, OPENXCVR_UNIFIED_CONCEPT_VENDOR_NAME, &expected, &expected_len) == 0); break;
+        case 2:
+            assert(openxcvr_unified_begin_check_support(h, OPENXCVR_UNIFIED_CONCEPT_VENDOR_NAME, &step, &error) == 0 && !error);
+            assert(openxcvr_unified_check_support_json(direct, OPENXCVR_UNIFIED_CONCEPT_VENDOR_NAME, &expected, &expected_len) == 0); break;
+        default:
+            assert(openxcvr_unified_begin_list_capabilities(h, &step, &error) == 0 && !error);
+            assert(openxcvr_unified_list_capabilities_json(direct, &expected, &expected_len) == 0); break;
+        }
+        drive_step(step, ctx);
+        assert(openxcvr_unified_finish_json(step, &json, &len, &error) == 0 && !error);
+        assert(len == expected_len && memcmp(json, expected, len + 1) == 0);
+        if (operation == 0 && f->family == 3) { assert(strcmp(json, canonical_sfp) == 0); }
+        openxcvr_unified_string_free(json); openxcvr_unified_string_free(expected);
+        openxcvr_unified_step_free(step);
+    }
+    openxcvr_unified_close(h); openxcvr_unified_close(direct);
+    /* Supplied failures are terminal outcomes, never next/supply statuses. */
+    assert(openxcvr_unified_begin_open(NULL, &step, &error) == 0 && !error);
+    {
+        openxcvr_unified_read_request r; bool done = false;
+        r.size = sizeof(r);
+        assert(openxcvr_unified_step_next(step, &r, &done, &error) == 0 && !done);
+        assert(openxcvr_unified_step_supply_failure(step, "C sentinel", &error) == 0 && !error);
+        r.len = 12345;
+        assert(openxcvr_unified_step_next(step, &r, &done, &error) == 0 && done && r.len == 12345);
+        assert(openxcvr_unified_finish_open(step, &h, &json, &len, &error) == OPENXCVR_UNIFIED_ERROR_KIND_TRANSPORT);
+        assert(!h && !error && json && len == strlen(json) && strstr(json, "C sentinel"));
+        openxcvr_unified_string_free(json);
+    }
+    openxcvr_unified_step_free(step); openxcvr_unified_step_free(NULL);
+}
 int main(int argc, char **argv) {
     char path[4096]; uint8_t bytes[1024]; size_t i, len;
     openxcvr_unified_xcvr *h = NULL; openxcvr_unified_error *error = NULL;
@@ -110,6 +178,7 @@ int main(int argc, char **argv) {
         assert(openxcvr_unified_open_bytes(bytes, len, NULL, &h, &error) == 0 && !error);
         check(h, f); openxcvr_unified_close(h);
         ctx.data = bytes; ctx.len = len;
+        check_steps(&ctx, f);
         t.size = sizeof(t); t.ctx = &ctx; t.read = read_bytes; t.write = NULL;
         assert(openxcvr_unified_open_transport(&t, NULL, &h, &error) == 0 && !error);
         check(h, f); openxcvr_unified_close(h);

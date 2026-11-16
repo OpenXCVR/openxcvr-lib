@@ -616,5 +616,227 @@ pub unsafe extern "C" fn openxcvr_unified_string_free(p: *mut c_char) {
     });
 }
 
+/// Independent, caller-driven read operation; never retains a handle pointer.
+pub struct openxcvr_unified_step {
+    value: xcvr::Step,
+}
+fn own_step(value: xcvr::Step) -> *mut openxcvr_unified_step {
+    Box::into_raw(Box::new(openxcvr_unified_step { value }))
+}
+unsafe fn step<'a>(p: *mut openxcvr_unified_step) -> Result<&'a mut xcvr::Step> {
+    p.as_mut()
+        .map(|s| &mut s.value)
+        .ok_or_else(|| invalid("NULL step"))
+}
+unsafe fn step_call(err: *mut *mut openxcvr_unified_error, f: impl FnOnce() -> Result<()>) -> i32 {
+    typed(&mut (), err, f)
+}
+#[no_mangle]
+pub unsafe extern "C" fn openxcvr_unified_begin_open(
+    opts: *const openxcvr_unified_options,
+    out: *mut *mut openxcvr_unified_step,
+    err: *mut *mut openxcvr_unified_error,
+) -> i32 {
+    typed(out, err, || Ok(own_step(xcvr::Step::open(options(opts)?))))
+}
+#[no_mangle]
+pub unsafe extern "C" fn openxcvr_unified_begin_read_area(
+    p: *const openxcvr_unified_xcvr,
+    a: i32,
+    out: *mut *mut openxcvr_unified_step,
+    err: *mut *mut openxcvr_unified_error,
+) -> i32 {
+    typed(out, err, || {
+        handle(p, |h| {
+            let a = Area::ALL
+                .iter()
+                .copied()
+                .find(|v| area_code(v.name()) == Some(a))
+                .ok_or_else(|| invalid("unknown area code"))?;
+            Ok(own_step(h.begin_read_area(a)))
+        })
+    })
+}
+#[no_mangle]
+pub unsafe extern "C" fn openxcvr_unified_begin_get_value(
+    p: *const openxcvr_unified_xcvr,
+    c: i32,
+    out: *mut *mut openxcvr_unified_step,
+    err: *mut *mut openxcvr_unified_error,
+) -> i32 {
+    typed(out, err, || {
+        handle(p, |h| Ok(own_step(h.begin_get(concept(c)?))))
+    })
+}
+#[no_mangle]
+pub unsafe extern "C" fn openxcvr_unified_begin_check_support(
+    p: *const openxcvr_unified_xcvr,
+    c: i32,
+    out: *mut *mut openxcvr_unified_step,
+    err: *mut *mut openxcvr_unified_error,
+) -> i32 {
+    typed(out, err, || {
+        handle(p, |h| Ok(own_step(h.begin_supports(concept(c)?))))
+    })
+}
+#[no_mangle]
+pub unsafe extern "C" fn openxcvr_unified_begin_list_capabilities(
+    p: *const openxcvr_unified_xcvr,
+    out: *mut *mut openxcvr_unified_step,
+    err: *mut *mut openxcvr_unified_error,
+) -> i32 {
+    typed(out, err, || {
+        handle(p, |h| Ok(own_step(h.begin_capabilities())))
+    })
+}
+#[no_mangle]
+pub unsafe extern "C" fn openxcvr_unified_step_next(
+    p: *mut openxcvr_unified_step,
+    out: *mut openxcvr_unified_read_request,
+    done: *mut bool,
+    err: *mut *mut openxcvr_unified_error,
+) -> i32 {
+    // Capture size before resetting on failure. A finishable operation leaves
+    // the request untouched, including caller extension fields.
+    let status = step_call(err, || {
+        if !done.is_null() {
+            *done = false;
+        }
+        if out.is_null() || done.is_null() {
+            return Err(invalid("NULL next output"));
+        }
+        if out.cast::<usize>().read_unaligned() < size_of::<openxcvr_unified_read_request>() {
+            return Err(invalid("read request size is too small"));
+        }
+        match step(p)?.next_read()? {
+            Some(r) => {
+                (*out).slave_addr = r.slave_addr;
+                (*out).page = r.page;
+                (*out).bank = r.bank;
+                (*out).offset = r.offset;
+                (*out).len = r.len;
+            }
+            None => *done = true,
+        }
+        Ok(())
+    });
+    if status != 0 {
+        if !out.is_null() {
+            // Only the size header is promised readable on a bad size.
+            let size = out.cast::<usize>().read_unaligned();
+            if size >= size_of::<openxcvr_unified_read_request>() {
+                ptr::write_bytes(out, 0, 1);
+            }
+        }
+        if !done.is_null() {
+            *done = false;
+        }
+    }
+    status
+}
+#[no_mangle]
+pub unsafe extern "C" fn openxcvr_unified_step_supply(
+    p: *mut openxcvr_unified_step,
+    data: *const u8,
+    len: usize,
+    err: *mut *mut openxcvr_unified_error,
+) -> i32 {
+    step_call(err, || {
+        if data.is_null() || len > isize::MAX as usize {
+            return Err(invalid("NULL bytes or length exceeds pointer range"));
+        }
+        step(p)?.supply(slice::from_raw_parts(data, len))
+    })
+}
+#[no_mangle]
+pub unsafe extern "C" fn openxcvr_unified_step_supply_failure(
+    p: *mut openxcvr_unified_step,
+    message: *const c_char,
+    err: *mut *mut openxcvr_unified_error,
+) -> i32 {
+    step_call(err, || {
+        let message = if message.is_null() {
+            None
+        } else {
+            Some(
+                CStr::from_ptr(message)
+                    .to_str()
+                    .map_err(|_| invalid("failure message is not UTF-8"))?,
+            )
+        };
+        step(p)?.supply_failure(message)
+    })
+}
+#[no_mangle]
+pub unsafe extern "C" fn openxcvr_unified_finish_open(
+    p: *mut openxcvr_unified_step,
+    out: *mut *mut openxcvr_unified_xcvr,
+    json: *mut *mut c_char,
+    len: *mut usize,
+    err: *mut *mut openxcvr_unified_error,
+) -> i32 {
+    if !out.is_null() {
+        *out = ptr::null_mut();
+    }
+    if !json.is_null() {
+        *json = ptr::null_mut();
+    }
+    if !len.is_null() {
+        *len = 0;
+    }
+    let mut outcome = None;
+    let status = step_call(err, || {
+        if out.is_null() || json.is_null() || len.is_null() {
+            return Err(invalid("NULL finish output"));
+        }
+        outcome = Some(step(p)?.finish_open()?);
+        Ok(())
+    });
+    if status != 0 {
+        return status;
+    }
+    match outcome.unwrap() {
+        Ok(h) => {
+            *out = own_handle(h);
+            0
+        }
+        Err(e) => json_output(json, len, || Err(e)),
+    }
+}
+#[no_mangle]
+pub unsafe extern "C" fn openxcvr_unified_finish_json(
+    p: *mut openxcvr_unified_step,
+    json: *mut *mut c_char,
+    len: *mut usize,
+    err: *mut *mut openxcvr_unified_error,
+) -> i32 {
+    if !json.is_null() {
+        *json = ptr::null_mut();
+    }
+    if !len.is_null() {
+        *len = 0;
+    }
+    let mut outcome = None;
+    let status = step_call(err, || {
+        if json.is_null() || len.is_null() {
+            return Err(invalid("NULL finish output"));
+        }
+        outcome = Some(step(p)?.finish_json()?);
+        Ok(())
+    });
+    if status != 0 {
+        return status;
+    }
+    json_output(json, len, || outcome.unwrap())
+}
+#[no_mangle]
+pub unsafe extern "C" fn openxcvr_unified_step_free(p: *mut openxcvr_unified_step) {
+    swallow(|| {
+        if !p.is_null() {
+            drop(Box::from_raw(p));
+        }
+    });
+}
+
 #[cfg(test)]
 mod tests;

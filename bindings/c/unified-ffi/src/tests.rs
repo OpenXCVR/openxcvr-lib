@@ -393,3 +393,233 @@ fn standard_json_owned_output_and_errors() {
         openxcvr_unified_close(h);
     }
 }
+
+#[test]
+fn step_state_errors_are_diagnosable_and_do_not_consume() {
+    unsafe {
+        let mut s = ptr::null_mut();
+        let mut err = ptr::null_mut();
+        assert_eq!(
+            openxcvr_unified_begin_open(ptr::null(), &mut s, &mut err),
+            0
+        );
+        let mut h = ptr::dangling_mut();
+        let mut text = ptr::dangling_mut();
+        let mut len = usize::MAX;
+        let status = openxcvr_unified_finish_open(s, &mut h, &mut text, &mut len, &mut err);
+        assert!(h.is_null() && text.is_null());
+        assert_eq!(len, 0);
+        error_status(status, err, 8);
+        let mut r = openxcvr_unified_read_request {
+            size: size_of::<openxcvr_unified_read_request>(),
+            slave_addr: 0,
+            page: 0,
+            bank: 0,
+            offset: 0,
+            len: 0,
+        };
+        let mut done = true;
+        assert_eq!(
+            openxcvr_unified_step_next(s, &mut r, &mut done, &mut err),
+            0
+        );
+        assert!(!done);
+        assert_eq!(r.len, 2);
+        for n in [1, 3] {
+            error_status(
+                openxcvr_unified_step_supply(s, [3, 0, 0].as_ptr(), n, &mut err),
+                err,
+                8,
+            );
+            assert_eq!(
+                openxcvr_unified_step_next(s, &mut r, &mut done, &mut err),
+                0
+            );
+            assert_eq!(r.len, 2);
+        }
+        error_status(
+            openxcvr_unified_step_supply(s, ptr::null(), 2, &mut err),
+            err,
+            8,
+        );
+        error_status(
+            openxcvr_unified_step_supply_failure(s, c"bad\xff".as_ptr(), &mut err),
+            err,
+            8,
+        );
+        assert_eq!(
+            openxcvr_unified_step_next(s, &mut r, &mut done, &mut err),
+            0
+        );
+        assert!(!done);
+        assert_eq!(
+            openxcvr_unified_step_supply_failure(s, ptr::null(), &mut err),
+            0
+        );
+        let before = r;
+        assert_eq!(
+            openxcvr_unified_step_next(s, &mut r, &mut done, &mut err),
+            0
+        );
+        assert!(done);
+        assert_eq!(r.len, before.len);
+        assert_eq!(r.slave_addr, before.slave_addr);
+        error_status(
+            openxcvr_unified_finish_json(s, &mut text, &mut len, &mut err),
+            err,
+            8,
+        );
+        assert!(text.is_null());
+        assert_eq!(len, 0);
+        let status = openxcvr_unified_finish_open(s, &mut h, &mut text, &mut len, &mut err);
+        assert_eq!(status, 6);
+        assert!(err.is_null() && h.is_null());
+        assert!(CStr::from_ptr(text)
+            .to_str()
+            .unwrap()
+            .contains("\"kind\":\"transport\""));
+        openxcvr_unified_string_free(text);
+        error_status(
+            openxcvr_unified_finish_open(s, &mut h, &mut text, &mut len, &mut err),
+            err,
+            8,
+        );
+        assert!(h.is_null() && text.is_null());
+        assert_eq!(len, 0);
+        error_status(
+            openxcvr_unified_step_next(s, &mut r, &mut done, &mut err),
+            err,
+            8,
+        );
+        assert!(!done);
+        assert_eq!(r.len, 0);
+        openxcvr_unified_step_free(s);
+    }
+}
+
+#[test]
+fn step_nulls_sizes_and_independence() {
+    unsafe {
+        let mut s = ptr::dangling_mut();
+        let mut err = ptr::null_mut();
+        for begin in [
+            openxcvr_unified_begin_get_value,
+            openxcvr_unified_begin_check_support,
+            openxcvr_unified_begin_read_area,
+        ] {
+            error_status(begin(ptr::null(), 1, &mut s, &mut err), err, 8);
+            assert!(s.is_null());
+            let h = opened();
+            error_status(begin(h, -1, &mut s, &mut err), err, 8);
+            assert!(s.is_null());
+            openxcvr_unified_close(h);
+        }
+        error_status(
+            openxcvr_unified_begin_list_capabilities(ptr::null(), &mut s, &mut err),
+            err,
+            8,
+        );
+        assert!(s.is_null());
+        error_status(
+            openxcvr_unified_begin_open(ptr::null(), ptr::null_mut(), &mut err),
+            err,
+            8,
+        );
+        error_status(
+            openxcvr_unified_step_supply_failure(ptr::null_mut(), ptr::null(), &mut err),
+            err,
+            8,
+        );
+        error_status(
+            openxcvr_unified_step_supply(ptr::null_mut(), [0].as_ptr(), 1, &mut err),
+            err,
+            8,
+        );
+        let mut r = openxcvr_unified_read_request {
+            size: 0,
+            slave_addr: 0,
+            page: 0,
+            bank: 0,
+            offset: 0,
+            len: 0,
+        };
+        let mut done = true;
+        assert_eq!(
+            openxcvr_unified_begin_open(ptr::null(), &mut s, &mut err),
+            0
+        );
+        error_status(
+            openxcvr_unified_step_next(s, &mut r, &mut done, &mut err),
+            err,
+            8,
+        );
+        assert!(!done);
+        r.size = size_of::<openxcvr_unified_read_request>();
+        error_status(
+            openxcvr_unified_step_next(s, &mut r, ptr::null_mut(), &mut err),
+            err,
+            8,
+        );
+        r.size = size_of::<openxcvr_unified_read_request>();
+        error_status(
+            openxcvr_unified_step_next(s, ptr::null_mut(), &mut done, &mut err),
+            err,
+            8,
+        );
+        assert_eq!(
+            openxcvr_unified_step_next(s, &mut r, &mut done, &mut err),
+            0
+        );
+        assert!(!done);
+        openxcvr_unified_step_free(s);
+        // A query owns the standard, not a handle borrow/pointer.
+        let h = opened();
+        assert_eq!(
+            openxcvr_unified_begin_get_value(
+                h,
+                OPENXCVR_UNIFIED_CONCEPT_VENDOR_NAME,
+                &mut s,
+                &mut err
+            ),
+            0
+        );
+        openxcvr_unified_close(h);
+        let image = image();
+        loop {
+            assert_eq!(
+                openxcvr_unified_step_next(s, &mut r, &mut done, &mut err),
+                0
+            );
+            if done {
+                break;
+            }
+            assert_eq!(
+                openxcvr_unified_step_supply(
+                    s,
+                    image.as_ptr().add(r.offset as usize),
+                    r.len,
+                    &mut err
+                ),
+                0
+            );
+        }
+        let mut json = ptr::null_mut();
+        let mut len = 0;
+        error_status(
+            openxcvr_unified_finish_json(s, ptr::null_mut(), &mut len, &mut err),
+            err,
+            8,
+        );
+        assert_eq!(
+            openxcvr_unified_finish_json(s, &mut json, &mut len, &mut err),
+            0
+        );
+        assert!(CStr::from_ptr(json)
+            .to_str()
+            .unwrap()
+            .contains("FINISAR CORP."));
+        openxcvr_unified_string_free(json);
+        openxcvr_unified_step_free(s);
+        openxcvr_unified_step_free(ptr::null_mut());
+    }
+}

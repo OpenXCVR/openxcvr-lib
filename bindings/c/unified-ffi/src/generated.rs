@@ -110,6 +110,18 @@ pub struct openxcvr_unified_options {
 #[allow(non_camel_case_types)]
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_read_request {
+    pub r#size: usize,
+    pub r#slave_addr: u8,
+    pub r#page: u8,
+    pub r#bank: u8,
+    pub r#offset: u8,
+    pub r#len: usize,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
 pub struct openxcvr_unified_error {
     pub r#size: usize,
     pub r#version: u32,
