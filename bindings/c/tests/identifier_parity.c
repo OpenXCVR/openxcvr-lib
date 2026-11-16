@@ -118,11 +118,10 @@ static int check_null_out(void) {
     return 0;
 }
 
-/* Direct expected values for the CMIS 3.0 revision byte, independent of the
-   shared table. CMIS 3.0 reports its major revision as 0x30 (BCD-like nibble
-   layout; the Rust Rev::from_major_byte_cmis maps 0x30 to Rev::CMIS_3_0).
-   QSFP-DD (0x18) and OSFP (0x19) modules reporting 0x30 are CMIS family;
-   every other sub-0x40 byte stays on the legacy pre-CMIS SFF-8636 map. */
+/* Direct expected values, independent of the shared table. QSFP-DD (0x18)
+   and OSFP (0x19) are CMIS for every byte 1, including every sub-0x40 byte
+   (SFF-8024 Rev 4.14 Table 3-1 names CMIS as their only management
+   interface). CMIS 3.0 still reports its major revision as 0x30. */
 static int check_cmis_3_0_expected(void) {
     static const struct {
         uint8_t identifier;
@@ -132,12 +131,12 @@ static int check_cmis_3_0_expected(void) {
     } cases[] = {
         {0x18, 0x30, 0, OPENXCVR_SPEC_CMIS},
         {0x19, 0x30, 0, OPENXCVR_SPEC_CMIS},
-        {0x18, 0x31, 0, OPENXCVR_SPEC_SFF8636},
-        {0x19, 0x2F, 0, OPENXCVR_SPEC_SFF8636},
-        {0x18, 0x3F, 0, OPENXCVR_SPEC_SFF8636},
+        {0x18, 0x31, 0, OPENXCVR_SPEC_CMIS},
+        {0x19, 0x2F, 0, OPENXCVR_SPEC_CMIS},
+        {0x18, 0x3F, 0, OPENXCVR_SPEC_CMIS},
         {0x18, 0x40, 0, OPENXCVR_SPEC_CMIS},
-        {0x18, 0x00, 0, OPENXCVR_SPEC_SFF8636},
-        {0x19, 0x10, 0, OPENXCVR_SPEC_SFF8636},
+        {0x18, 0x00, 0, OPENXCVR_SPEC_CMIS},
+        {0x19, 0x10, 0, OPENXCVR_SPEC_CMIS},
         {0x1B, 0x30, 0, OPENXCVR_SPEC_CMIS},
         {0x1A, 0x30, 1, 0},
         {0xFF, 0x30, 1, 0},
@@ -215,9 +214,10 @@ static openxcvr_status trunk_classify(
 }
 
 /* Every one of the 65536 (identifier, revision) pairs must keep its trunk
-   outcome except exactly (0x18,0x30) and (0x19,0x30), which move
-   SFF-8636 -> CMIS. The expected families come from this embedded snapshot
-   and the CMIS 3.0 revision contract, never from the shared table. */
+   outcome except exactly the 128 pairs (0x18 or 0x19, byte 1 in
+   0x00..0x3F), which move SFF-8636 -> CMIS. The expected families come
+   from this embedded snapshot and the QSFP-DD/OSFP contract, never from
+   the shared table. */
 static int check_exhaustive_compat(void) {
     unsigned long deltas = 0;
     unsigned identifier;
@@ -235,7 +235,7 @@ static int check_exhaustive_compat(void) {
             }
             if (old_status != OPENXCVR_OK || new_status != OPENXCVR_OK ||
                 old_kind != OPENXCVR_SPEC_SFF8636 || new_kind != OPENXCVR_SPEC_CMIS ||
-                !((identifier == 0x18 || identifier == 0x19) && revision == 0x30)) {
+                !((identifier == 0x18 || identifier == 0x19) && revision <= 0x3F)) {
                 fprintf(
                     stderr,
                     "unexpected delta at (%02X,%02X)\n",
@@ -247,8 +247,8 @@ static int check_exhaustive_compat(void) {
             deltas++;
         }
     }
-    if (deltas != 2) {
-        fprintf(stderr, "expected exactly 2 deltas, saw %lu\n", deltas);
+    if (deltas != 128) {
+        fprintf(stderr, "expected exactly 128 deltas, saw %lu\n", deltas);
         return 1;
     }
     return 0;

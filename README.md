@@ -66,8 +66,8 @@ them by path ([installation](docs/guides/installation.md)). The
 
 | Family | Modules | Revision handling |
 | --- | --- | --- |
-| CMIS | QSFP-DD, OSFP, DSFP and the other CMIS form factors | Detects CMIS 3.0, 4.0 and 5.0–5.4 from lower-memory byte 1. |
-| SFF-8636 | QSFP+, QSFP28, and QSFP-DD/OSFP modules that carry the legacy map | Detects the compliance code in lower-memory byte 1. |
+| CMIS | QSFP-DD and OSFP (CMIS whatever lower byte 1 says), DSFP and the other CMIS form factors | Detects CMIS 3.0, 4.0 and 5.0–5.4 from lower-memory byte 1. |
+| SFF-8636 | QSFP+, QSFP28 | Detects the compliance code in lower-memory byte 1. |
 | SFF-8472 | SFP, SFP+, SFP28 (addresses A0h and A2h) | Detects the compliance code in A0h byte 94. |
 
 Detection fails closed. An unknown identifier, an unknown revision, or an

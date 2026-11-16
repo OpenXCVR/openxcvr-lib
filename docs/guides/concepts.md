@@ -32,14 +32,17 @@ itself a module variant.
 
 | Family | Modules the dispatcher routes here | Revision byte the library trusts |
 | --- | --- | --- |
-| CMIS | QSFP-DD / OSFP when byte 1 is 0x30 or ≥ 0x40, plus pure-CMIS identifiers (DSFP 0x1B and 0x1E–0x25) | Lower memory byte 1, packed BCD (`0x52` is 5.2). Known: `0x30`, `0x40`, `0x50`–`0x54`. |
-| SFF-8636 | QSFP+ / QSFP28 (0x0C, 0x0D, 0x11, 0x17) and legacy QSFP-DD/OSFP maps (byte 1 below 0x40, except 0x30) | Lower memory byte 1, SFF-8636 Table 6-4. `0x00` (unspecified) is refused. |
+| CMIS | QSFP-DD (0x18) and OSFP (0x19) for every byte 1, plus pure-CMIS identifiers (DSFP 0x1B and 0x1E–0x25) | Lower memory byte 1, packed BCD (`0x52` is 5.2). Known: `0x30`, `0x40`, `0x50`–`0x54`. |
+| SFF-8636 | QSFP+ / QSFP28 (0x0C, 0x0D, 0x11, 0x17) | Lower memory byte 1, SFF-8636 Table 6-4. `0x00` (unspecified) is refused. |
 | SFF-8472 | SFP / SFP+ / SFP28 (identifier 0x02 or 0x03), addresses A0h and A2h | A0h byte 94, Table 8-8. `0x00` (unspecified) is refused. |
 
 `dispatch_identifier` only chooses the family. It does not admit the
-revision. A QSFP-DD whose byte 1 is `0x00` is routed to SFF-8636, and
+revision, and byte 1 does not affect routing for any identifier.
+QSFP-DD (`0x18`) and OSFP (`0x19`) are CMIS whatever byte 1 says
+(SFF-8024 Rev 4.14 Table 3-1 names CMIS as their only management
+interface). A QSFP-DD whose byte 1 is `0x00` is routed to CMIS, and
 revision detection then still fails closed because `0x00` is not a known
-SFF-8636 compliance code.
+CMIS revision.
 
 The generated reference also renders namespaces the unified handle does
 not open as their own family: C-CMIS, ELSFP, CMIS-LT, CMIS-VCS.

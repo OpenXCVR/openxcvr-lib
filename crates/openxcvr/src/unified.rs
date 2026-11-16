@@ -365,11 +365,10 @@ impl Module for UnifiedModule {
 pub enum SpecKind {
     /// SFF-8472 management (SFP/SFP+/SFP28, soldered variants).
     Sff8472,
-    /// SFF-8636 management (QSFP/INF-8438, QSFP+, QSFP28, microQSFP, and
-    /// the legacy pre-CMIS QSFP-DD/OSFP register maps).
+    /// SFF-8636 management (QSFP/INF-8438, QSFP+, QSFP28, microQSFP).
     Sff8636,
-    /// QSFP-DD / OSFP with CMIS rev 0x30 (CMIS 3.0) or ≥ 0x40 (CMIS 4.0+),
-    /// plus pure-CMIS families (DSFP, ELSFP, CDFP, etc.).
+    /// CMIS management. QSFP-DD (0x18) and OSFP (0x19) are CMIS for every
+    /// byte 1, plus pure-CMIS families (DSFP, ELSFP, CDFP, etc.).
     /// v0.1 dispatcher routes these to [`UnifiedModule::Cmis`] backed by the [`CmisModule`]
     /// adapter (unbanked Pages 00h–05h supported, plus typed CDB commands for the
     /// qualified subset; banked pages deferred to v0.2+).
@@ -383,36 +382,37 @@ pub enum SpecKind {
 /// SFF-8636 identifiers: 0x0C (QSFP/INF-8438, backward-compat), 0x0D (QSFP+), 0x11 (QSFP28),
 /// 0x17 (microQSFP, uses SFF-8636 management per SFF-8024 §4.1).
 ///
-/// QSFP-DD (0x18) and OSFP (0x19) use byte-1 as a tie-break: CMIS 3.0 modules
-/// (byte1 = 0x30, the BCD-like major revision `Rev::from_major_byte_cmis` maps
-/// to `Rev::CMIS_3_0`) and CMIS 4.0+ modules (byte1 ≥ 0x40) use the CMIS
-/// adapter; every other byte-1 value (< 0x40 except 0x30, e.g. the legacy 0x00
-/// and 0x10 values) used an SFF-8636-compatible register map. Classification is
-/// family routing only — it is not supported-revision admission.
+/// QSFP-DD (0x18) and OSFP (0x19) are CMIS for every byte 1. SFF-8024
+/// Rev 4.14 Table 3-1 names CMIS as their only management interface
+/// (QSFP+/QSFP28 say "SFF-8636 or CMIS"). CMIS 3.0 section 1.1 says it is
+/// not backwards compatible with SFF-8636, and Table 18 defines byte 1 as
+/// the CMIS revision in two nibbles ("01h indicates version 0.1, 21h
+/// indicates version 2.1"). Linux ethtool (`netlink/module-eeprom.c`) and
+/// the OpenXCVR kernel module (`plugins/cmis/probe.c`) treat 0x18/0x19 as CMIS whatever
+/// byte 1 says. Byte 1 no longer affects routing for any identifier; the
+/// parameter stays because this signature is public. Classification is
+/// family routing only — it is not supported-revision admission. An unknown
+/// CMIS revision byte is refused later, not routed to SFF-8636.
 ///
-/// Pure-CMIS families never had a legacy SFF-8636 variant:
+/// Other CMIS families, also independent of byte 1:
 /// 0x1B (DSFP), 0x1E–0x25 (all `*_cmis` named per SFF-8024 Table 4-1).
 ///
 /// Everything else returns `Err(UnknownIdentifier)`.
 pub fn dispatch_identifier(byte0: u8, byte1: u8) -> Result<SpecKind, ModuleError> {
+    // Byte 1 is the CMIS revision once a CMIS identifier is chosen. It does
+    // not affect routing for any identifier.
+    let _ = byte1;
     match byte0 {
         // SFF-8472 management
         0x02 | 0x03 => Ok(SpecKind::Sff8472),
         // SFF-8636 management: 0x0C QSFP/INF-8438, 0x0D QSFP+, 0x11 QSFP28, 0x17 microQSFP
         0x0C | 0x0D | 0x11 | 0x17 => Ok(SpecKind::Sff8636),
-        // QSFP-DD / OSFP: CMIS 3.0 (byte1 = 0x30, Rev::CMIS_3_0) and CMIS 4.0+
-        // (byte1 >= 0x40) → CMIS; every other sub-0x40 byte is the legacy
-        // pre-CMIS SFF-8636-compatible map.
-        0x18 | 0x19 => {
-            if byte1 >= 0x40 || byte1 == 0x30 {
-                Ok(SpecKind::Cmis)
-            } else {
-                Ok(SpecKind::Sff8636)
-            }
+        // CMIS management. QSFP-DD (0x18) and OSFP (0x19) are CMIS for every
+        // byte 1 (SFF-8024 Rev 4.14 Table 3-1). DSFP (0x1B) and 0x1E–0x25 are
+        // the other CMIS families. Byte 1 is not consulted.
+        0x18 | 0x19 | 0x1B | 0x1E | 0x1F | 0x20 | 0x21 | 0x22 | 0x23 | 0x24 | 0x25 => {
+            Ok(SpecKind::Cmis)
         }
-        // DSFP (0x1B) uses CMIS management per SFF-8024
-        // Pure-CMIS families (no legacy SFF-8636 variant): 0x1E–0x25 (*_cmis per schema)
-        0x1B | 0x1E | 0x1F | 0x20 | 0x21 | 0x22 | 0x23 | 0x24 | 0x25 => Ok(SpecKind::Cmis),
         other => Err(ModuleError::UnknownIdentifier(other)),
     }
 }
@@ -581,12 +581,12 @@ mod tests {
         assert_eq!(dispatch_identifier(0x18, 0x50).unwrap(), SpecKind::Cmis);
     }
     #[test]
-    fn dispatch_qsfpdd_legacy_pre_cmis() {
-        assert_eq!(dispatch_identifier(0x18, 0x00).unwrap(), SpecKind::Sff8636);
+    fn dispatch_qsfpdd_is_cmis_whatever_byte1_says() {
+        assert_eq!(dispatch_identifier(0x18, 0x00).unwrap(), SpecKind::Cmis);
     }
     #[test]
-    fn dispatch_osfp_legacy() {
-        assert_eq!(dispatch_identifier(0x19, 0x10).unwrap(), SpecKind::Sff8636);
+    fn dispatch_osfp_is_cmis_whatever_byte1_says() {
+        assert_eq!(dispatch_identifier(0x19, 0x10).unwrap(), SpecKind::Cmis);
     }
     #[test]
     fn dispatch_qsfp_plus_cmis() {
@@ -595,7 +595,7 @@ mod tests {
     }
     #[test]
     fn dispatch_sfp_dd_cmis() {
-        // 0x1F = SFP-DD with CMIS (pure-CMIS, no byte1 tie-break)
+        // 0x1F = SFP-DD with CMIS (pure-CMIS; byte 1 does not affect routing)
         assert_eq!(dispatch_identifier(0x1F, 0x00).unwrap(), SpecKind::Cmis);
         assert_eq!(dispatch_identifier(0x1F, 0x50).unwrap(), SpecKind::Cmis);
     }
@@ -642,14 +642,88 @@ mod tests {
         );
         assert_eq!(dispatch_identifier(0x18, 0x30).unwrap(), SpecKind::Cmis);
         assert_eq!(dispatch_identifier(0x19, 0x30).unwrap(), SpecKind::Cmis);
-        // Sub-0x40 bytes other than 0x30 keep the legacy pre-CMIS map.
-        assert_eq!(dispatch_identifier(0x18, 0x31).unwrap(), SpecKind::Sff8636);
-        assert_eq!(dispatch_identifier(0x19, 0x2F).unwrap(), SpecKind::Sff8636);
-        assert_eq!(dispatch_identifier(0x19, 0x3F).unwrap(), SpecKind::Sff8636);
-        // The >= 0x40 boundary is not lowered.
+        // Sub-0x40 bytes are CMIS too: byte 1 does not affect routing.
+        assert_eq!(dispatch_identifier(0x18, 0x31).unwrap(), SpecKind::Cmis);
+        assert_eq!(dispatch_identifier(0x19, 0x2F).unwrap(), SpecKind::Cmis);
+        assert_eq!(dispatch_identifier(0x19, 0x3F).unwrap(), SpecKind::Cmis);
+        assert_eq!(dispatch_identifier(0x18, 0x00).unwrap(), SpecKind::Cmis);
         assert_eq!(dispatch_identifier(0x18, 0x40).unwrap(), SpecKind::Cmis);
-        // Pure-CMIS families ignore byte 1 entirely.
+        // Other CMIS families are CMIS for every byte 1 as well.
         assert_eq!(dispatch_identifier(0x1B, 0x30).unwrap(), SpecKind::Cmis);
+    }
+
+    /// QSFP-DD lower page: byte 0 is the identifier, byte 1 the CMIS revision.
+    fn qsfpdd_lower(byte1: u8) -> [u8; 128] {
+        let mut lower = [0u8; 128];
+        lower[0] = 0x18;
+        lower[1] = byte1;
+        lower
+    }
+
+    /// A QSFP-DD whose byte 1 is not a known CMIS revision is refused by
+    /// `open_bytes` as [`crate::xcvr::ErrorKind::UnknownRevision`]. With
+    /// `assume_nearest_revision`, the spec's table applies: an unknown major
+    /// (0x05) decodes as the newest known CMIS revision, and a newer minor of
+    /// a known major (0x31, major 3) decodes as that major's newest known
+    /// minor (3.0). Both are `assumed`.
+    #[test]
+    fn qsfpdd_unknown_cmis_revision_is_refused_unless_opted_in() {
+        let page = qsfpdd_lower(0x05);
+        let refused = match crate::xcvr::open_bytes(
+            crate::xcvr::Bytes::Flat(&page),
+            crate::xcvr::OpenOptions::default(),
+        ) {
+            Err(error) => error,
+            Ok(_) => panic!("0x05 is not a known CMIS revision"),
+        };
+        assert_eq!(refused.kind(), crate::xcvr::ErrorKind::UnknownRevision);
+
+        let opted = crate::xcvr::OpenOptions::default().with_assume_nearest_revision(true);
+        // 0x05: major 0 is not a known CMIS major → newest known CMIS revision.
+        // 0x31: newer minor of known major 3 → CMIS 3.0.
+        for (byte1, decoded) in [
+            (0x05u8, openxcvr_core::Rev::CMIS_5_4),
+            (0x31u8, openxcvr_core::Rev::CMIS_3_0),
+        ] {
+            let page = qsfpdd_lower(byte1);
+            let handle = crate::xcvr::open_bytes(crate::xcvr::Bytes::Flat(&page), opted)
+                .unwrap_or_else(|e| panic!("byte 1 {byte1:#04x} with opt-in: {e}"));
+            let standard = handle.standard();
+            assert_eq!(standard.family, openxcvr_core::Family::Cmis);
+            assert_eq!(standard.reported_revision, byte1);
+            assert_eq!(standard.decoded_revision, decoded);
+            assert!(standard.assumed);
+        }
+    }
+
+    /// The rich `detect` path over the same QSFP-DD bytes refuses rather than
+    /// decoding SFF-8636. The error is [`ModuleError::Detection`] carrying
+    /// [`openxcvr_core::DetectError::UnsupportedRev`] for the CMIS domain
+    /// (0x05 would be a successful SFF-8636 1.5 decode under the old route).
+    #[test]
+    fn detect_refuses_unadmitted_qsfpdd_revision_instead_of_sff8636() {
+        let mut t = DetectTransport {
+            lower: [0; 128],
+            a0: [0; 256],
+        };
+        t.lower[0] = 0x18;
+        t.lower[1] = 0x05;
+        match detect(&mut t) {
+            Err(ModuleError::Detection(e)) => match *e {
+                openxcvr_core::DetectError::UnsupportedRev {
+                    detected_byte,
+                    known_revs,
+                } => {
+                    assert_eq!(detected_byte, 0x05);
+                    assert_eq!(
+                        known_revs,
+                        openxcvr_core::Rev::known_for(openxcvr_core::Family::Cmis)
+                    );
+                }
+                other => panic!("unexpected detect error: {other:?}"),
+            },
+            other => panic!("rich detect must refuse, got {other:?}"),
+        }
     }
 
     /// Collapse a dispatch result to a comparable tag. `dispatch_identifier`
@@ -679,18 +753,17 @@ mod tests {
     }
 
     /// Expected behavior authored from the settled contract, independently of
-    /// the dispatcher under test and of the shared dispatch table: identifiers
-    /// 0x18/0x19 route to CMIS exactly at CMIS 3.0's revision byte 0x30 and at
-    /// every byte >= 0x40; every other outcome matches the trunk snapshot.
+    /// the dispatcher under test and of the shared dispatch table: QSFP-DD
+    /// (0x18) and OSFP (0x19) route to CMIS for every byte 1; every other
+    /// outcome matches the trunk snapshot.
     fn expected_new(byte0: u8, byte1: u8) -> Result<Option<SpecKind>, u8> {
+        // Byte 1 does not affect the contract. It is named so a future edit
+        // that consults it again cannot do so unnoticed.
+        let _ = byte1;
         match byte0 {
             0x02 | 0x03 => Ok(Some(SpecKind::Sff8472)),
             0x0C | 0x0D | 0x11 | 0x17 => Ok(Some(SpecKind::Sff8636)),
-            0x18 | 0x19 => Ok(Some(if byte1 >= 0x40 || byte1 == 0x30 {
-                SpecKind::Cmis
-            } else {
-                SpecKind::Sff8636
-            })),
+            0x18 | 0x19 => Ok(Some(SpecKind::Cmis)),
             0x1B | 0x1E..=0x25 => Ok(Some(SpecKind::Cmis)),
             other => Err(other),
         }
@@ -711,7 +784,7 @@ mod tests {
     }
 
     #[test]
-    fn dispatch_changes_exactly_two_pairs_against_trunk_snapshot() {
+    fn dispatch_changes_exactly_the_128_sub_0x40_qsfpdd_and_osfp_pairs_from_sff8636_to_cmis() {
         let mut deltas = Vec::new();
         for byte0 in 0u16..=255 {
             for byte1 in 0u16..=255 {
@@ -725,11 +798,14 @@ mod tests {
         }
         assert_eq!(
             deltas.len(),
-            2,
-            "exactly (0x18,0x30) and (0x19,0x30) may change"
+            128,
+            "exactly the 128 pairs (0x18 or 0x19, byte 1 in 0x00..=0x3F) may change"
         );
         for (byte0, byte1, old, new) in deltas {
-            assert!((byte0 == 0x18 || byte0 == 0x19) && byte1 == 0x30);
+            assert!(
+                (byte0 == 0x18 || byte0 == 0x19) && (0x00..=0x3F).contains(&byte1),
+                "unexpected pair ({byte0:#04x}, {byte1:#04x})"
+            );
             assert_eq!(old, Ok(Some(SpecKind::Sff8636)));
             assert_eq!(new, Ok(Some(SpecKind::Cmis)));
         }

@@ -51,57 +51,8 @@ fn opening_files(dir: &Path) -> BTreeMap<String, PathBuf> {
     stems
 }
 
-/// A fixture whose purpose is a malformed payload, pinned to its exact outcome.
-struct Pinned {
-    subject: &'static str,
-    /// The opened standard as canonical JSON members: family, reported, decoded.
-    standard: (&'static str, u8, &'static str),
-    /// The identity read's error kind and structured subject.
-    identity_error: (ErrorKind, &'static str),
-}
-
-/// `cmis/fboss-cmis-anomalous-qsfpdd-400g-cr8` starts `18 05 80`: a CMIS capture
-/// whose revision byte 0x05 is no CMIS revision (tests/fixtures/cmis/README.md;
-/// its golden is the CMIS decoders' rejection). The unified API chooses the family
-/// exactly as `dispatch_identifier` does: QSFP-DD with byte 1 below 0x40 and not
-/// 0x30 is the legacy SFF-8636 map, where 0x05 is SFF-8636 1.5. So the open
-/// succeeds and the identity read fails on the date code instead of returning
-/// values. This pins today's routing and that failure; it does not endorse the
-/// bytes as SFF-8636, and the fixture counts toward no revision's coverage.
-const PINNED: &[Pinned] = &[Pinned {
-    subject: "cmis/fboss-cmis-anomalous-qsfpdd-400g-cr8",
-    standard: ("sff-8636", 0x05, "1.5"),
-    identity_error: (ErrorKind::InvalidData, "date_code.year"),
-}];
-
-fn check_pinned(pin: &Pinned, path: &Path) -> Result<(), String> {
-    let subject = pin.subject;
-    let mut handle = open_path(path, OpenOptions::default())
-        .map_err(|e| format!("{subject}: pinned fixture: open: {e:?}"))?;
-    let standard = handle.standard();
-    let actual: Value = serde_json::from_str(&json::standard(standard).unwrap()).unwrap();
-    let (family, reported, decoded) = pin.standard;
-    if actual["family"] != family
-        || actual["reported_revision"] != reported
-        || actual["decoded_revision"] != decoded
-        || actual["assumed"] != false
-    {
-        return Err(format!("{subject}: pinned fixture: opened as {actual}"));
-    }
-    match handle.identity() {
-        Err(e) if (e.kind(), e.subject()) == (pin.identity_error.0, Some(pin.identity_error.1)) => {
-            Ok(())
-        }
-        Err(e) => Err(format!("{subject}: pinned fixture: identity error {e:?}")),
-        Ok(_) => Err(format!(
-            "{subject}: pinned fixture: identity read succeeded"
-        )),
-    }
-}
-
 fn walk(root: &Path) -> Result<(), String> {
     let mut covered = Vec::new();
-    let mut pinned_seen = Vec::new();
     for family in ["cmis", "sff-8636", "sff-8472"] {
         let dir = root.join(family);
         let files = opening_files(&dir);
@@ -125,18 +76,6 @@ fn walk(root: &Path) -> Result<(), String> {
         for (stem, path) in files {
             let subject = format!("{family}/{stem}");
             let record_path = dir.join(format!("{stem}.construction.json"));
-            // Before the UnknownRevision allowance, so a changed open outcome
-            // cannot slip past the pin.
-            if let Some(pin) = PINNED.iter().find(|pin| pin.subject == subject) {
-                if record_path.exists() {
-                    return Err(format!(
-                        "{subject}: a pinned fixture has a construction record"
-                    ));
-                }
-                check_pinned(pin, &path)?;
-                pinned_seen.push(pin.subject);
-                continue;
-            }
             let mut handle = match open_path(&path, OpenOptions::default()) {
                 Ok(handle) => handle,
                 Err(error)
@@ -181,12 +120,6 @@ fn walk(root: &Path) -> Result<(), String> {
                 }
             }
         }
-    }
-    if let Some(pin) = PINNED
-        .iter()
-        .find(|pin| !pinned_seen.contains(&pin.subject))
-    {
-        return Err(format!("{}: pinned fixture is missing", pin.subject));
     }
     let missing = [Family::Cmis, Family::Sff8636, Family::Sff8472]
         .into_iter()

@@ -18,6 +18,10 @@ openxcvr_status openxcvr_classify_identifier(
         return OPENXCVR_ERR_INVALID_ARGUMENT;
     }
 
+    /* Byte 1 does not affect routing for any identifier. The parameter
+     * stays because it mirrors dispatch_identifier. */
+    (void)revision;
+
     switch (identifier) {
     case 0x02:
     case 0x03:
@@ -31,13 +35,15 @@ openxcvr_status openxcvr_classify_identifier(
         break;
     case 0x18:
     case 0x19:
-        /* CMIS 3.0 reports its major revision as the packed byte 0x30
-         * (BCD-like nibble layout; the Rust Rev::from_major_byte_cmis maps
-         * 0x30 to Rev::CMIS_3_0) and CMIS 4.0+ as >= 0x40. Every other
-         * sub-0x40 byte is the legacy pre-CMIS SFF-8636-compatible map.
-         * Classification is family routing, not revision admission. */
-        kind = (revision == 0x30 || revision >= 0x40) ? OPENXCVR_SPEC_CMIS
-                                                      : OPENXCVR_SPEC_SFF8636;
+        /* QSFP-DD and OSFP are CMIS for every byte 1. SFF-8024 Rev 4.14
+         * Table 3-1 names CMIS as their only management interface; CMIS 3.0
+         * section 1.1 is not backwards compatible with SFF-8636, and Table 18
+         * defines byte 1 as the CMIS revision. Linux ethtool
+         * (netlink/module-eeprom.c) and the OpenXCVR kernel module (plugins/cmis/probe.c)
+         * treat 0x18/0x19 as CMIS whatever byte 1 says. Byte 1 does not
+         * affect routing. Classification is family routing, not revision
+         * admission. */
+        kind = OPENXCVR_SPEC_CMIS;
         break;
     case 0x1B:
     case 0x1E:

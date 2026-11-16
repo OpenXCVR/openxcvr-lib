@@ -1330,8 +1330,9 @@ def check_gaps_reports_intrabyte_hole():
 _UV_ROOT = Path(__file__).resolve().parents[1]
 
 # Identifier codes dispatch_identifier (crates/openxcvr/src/unified.rs) maps to
-# a family. 0x18 and 0x19 map to CMIS or SFF-8636 depending on the revision
-# byte; both arms still return a family.
+# a family. 0x18 (QSFP-DD) and 0x19 (OSFP) are CMIS whatever byte 1 says;
+# byte 1 is the CMIS revision and does not affect routing. Both still return
+# a family.
 _DISPATCH_IDENTIFIER_CODES = {
     "0x02", "0x03", "0x0c", "0x0d", "0x11", "0x17", "0x18", "0x19",
     "0x1b", "0x1e", "0x1f", "0x20", "0x21", "0x22", "0x23", "0x24", "0x25",

@@ -24,7 +24,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     assert_eq!(dispatch_identifier(0x03, 0x00)?, SpecKind::Sff8472);
     assert_eq!(dispatch_identifier(0x11, 0x00)?, SpecKind::Sff8636);
     assert_eq!(dispatch_identifier(0x18, 0x50)?, SpecKind::Cmis);
-    assert_eq!(dispatch_identifier(0x18, 0x00)?, SpecKind::Sff8636);
+    assert_eq!(dispatch_identifier(0x18, 0x00)?, SpecKind::Cmis);
     let decision = evaluate(
         25.0,
         &Thresholds {
@@ -48,10 +48,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 ```
 
 `dispatch_identifier(byte0, byte1)` routes the SFF-8024 identifier.
-Byte 1 matters only for QSFP-DD (`0x18`) and OSFP (`0x19`): `0x30` or
-`≥ 0x40` is CMIS, every other byte 1 is the legacy SFF-8636 map.
+Byte 1 does not affect routing for any identifier; the parameter stays
+because the signature is public. QSFP-DD (`0x18`) and OSFP (`0x19`) are
+CMIS whatever byte 1 says (SFF-8024 Rev 4.14 Table 3-1 names CMIS as
+their only management interface), and byte 1 is then the CMIS revision.
 `0x02`/`0x03` are SFF-8472. `0x0C`/`0x0D`/`0x11`/`0x17` are SFF-8636.
-`0x1B` and `0x1E`–`0x25` are CMIS regardless of byte 1. Anything else is
+`0x1B` and `0x1E`–`0x25` are CMIS. Anything else is
 `ModuleError::UnknownIdentifier`. Routing is not revision admission.
 
 ## Detect

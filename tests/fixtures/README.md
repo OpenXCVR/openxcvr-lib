@@ -173,8 +173,8 @@ in parity CI. The Rust walk opens one recognized `.bin` slice per stem through
 `open_path` and checks every `Rev::known_for` revision without assumptions, then
 compares construction identities through canonical unified JSON. Page-set opens
 ignore construction companions, which are not binary page labels. The malformed
-CMIS capture `fboss-cmis-anomalous-qsfpdd-400g-cr8` has a pinned routing/error
-outcome and counts toward no revision's coverage. New witnesses have no family
+CMIS capture `fboss-cmis-anomalous-qsfpdd-400g-cr8` falls under the generic
+unknown-revision rule and counts toward no revision's coverage. New witnesses have no family
 goldens; unified parity owns their cross-language expected outputs.
 
 ## Provenance

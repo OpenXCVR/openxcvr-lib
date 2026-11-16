@@ -50,9 +50,12 @@
 //! [`UnifiedModule::open_cmis_mmap`]. Power users can downcast to the spec-native
 //! module type via the [`UnifiedModule`] enum's variants.
 //!
-//! [`dispatch_identifier`] takes byte 0 (the SFF-8024 Identifier) plus byte 1 (CMIS
-//! revision tie-break for QSFP-DD/OSFP) and returns a [`SpecKind`] for callers who need
-//! to inspect the spec-family decision without opening a module.
+//! [`dispatch_identifier`] takes byte 0 (the SFF-8024 Identifier) plus byte 1 and
+//! returns a [`SpecKind`] for callers who need to inspect the spec-family decision
+//! without opening a module. QSFP-DD (`0x18`) and OSFP (`0x19`) are CMIS whatever
+//! byte 1 says, and byte 1 is then the CMIS revision (SFF-8024 Rev 4.14 Table 3-1
+//! names CMIS as their only management interface). Byte 1 does not affect routing
+//! for any identifier.
 
 /// Generated from `schemas/unified`. The front door re-exports its intentional
 /// types later. Public only so the integration tests can reach it.
