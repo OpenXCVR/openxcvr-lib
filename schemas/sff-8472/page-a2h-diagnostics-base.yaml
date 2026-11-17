@@ -10,6 +10,9 @@ provenance:
   pdf_pages: [35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51]
 page_address: A2h
 size_bytes: 256
+# Mandatory page: no present_when. SFF-8472 Rev 12.5a § 4.1 (line 591):
+# "The enhanced interface uses the 2-wire serial bus address 1010001X, commonly referred to as A2h, and where X can be 1 for a read operation or 0 for a write operation."
+# DDM (A0h:92.6) qualifies diagnostic fields, not the address or user EEPROM.
 
 field_includes:
   - fields/page-a2h-diagnostics-base-part-01.yaml

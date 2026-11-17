@@ -175,6 +175,7 @@ static ROWS: &[CatalogRow] = &[
 ];
 
 static CATALOG: FamilyCatalog = FamilyCatalog {
+    pages: &[],
     family: Family::Cmis,
     supported_revs: &[
         Rev::CMIS_3_0,

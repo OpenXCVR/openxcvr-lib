@@ -13,11 +13,15 @@ provenance:
   pdf_pages: [286]
 page_address: "A0h"
 size_bytes: 128
-present_when: "page_01h_advertising.cdb_instances_supported > 0"
+present_when: "page_01h_advertising.cdb_instances_supported >= 1 && page_01h_advertising.cdb_instances_supported <= 2 && page_01h_advertising.cdb_max_pages_epl >= 1 && page_01h_advertising.cdb_max_pages_epl <= 7"
 
 # EPL segment page for the CDB window. When CdbAutoPagingSupported is set
 # (01h:163.4), host READ/WRITE access past the end of an EPL page advances to
 # the next EPL page and wraps after the last supported segment.
+bank_limits:
+  field: page_01h_advertising.cdb_instances_supported
+  codes: {1: 0, 2: 1}
+
 banking:
   bank_count_field: page_01h_advertising.cdb_instances_supported
   bank_select_field: lower_memory.bank_select

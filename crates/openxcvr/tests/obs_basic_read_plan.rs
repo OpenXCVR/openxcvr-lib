@@ -248,6 +248,10 @@ fn prelude_shapes_are_catalog_derived() {
         minor: 5,
     };
     let prelude = basic_read_prelude(Family::Sff8472, rev).unwrap();
+    // The A0h byte-92 read is staged as the A2h page-advertisement
+    // prerequisite (DDM implemented, § 8.8 Table 8-5) under the first
+    // monitor entry's name; it is still the same byte the external
+    // calibration discriminator lives in.
     assert_eq!(
         shape(&prelude),
         vec![
@@ -270,7 +274,7 @@ fn prelude_shapes_are_catalog_derived() {
                     offset: 92,
                     len: 1
                 },
-                "page_a0h_base_memory.externally_calibrated",
+                "temperature",
                 false
             ),
         ]
@@ -557,7 +561,9 @@ fn sff8472_remaining_internal_and_external() {
     // external-calibration constant locations, per field, in declaration
     // order (slope/offset pairs; the polynomial's five coefficients). The
     // purpose names the field the constants serve (the catalog row's name).
-    let view = sff8472_full_snapshot(0x10, 0x0a, true);
+    // Byte 92 bits 6 (DDM implemented: the diagnostic-field advertisement) + 4
+    // (externally calibrated).
+    let view = sff8472_full_snapshot(0x50, 0x0a, true);
     let remaining = basic_read_remaining(Family::Sff8472, rev, &view, GENERATION, EPOCH).unwrap();
     // Each field is followed immediately by its own constants, in the
     // declaration order the schema gives (slope then offset; the
@@ -936,15 +942,24 @@ fn missing_prelude_refuses_with_the_missing_range() {
         basic_read_remaining(Family::Sff8472, rev, &view, GENERATION, EPOCH),
         Err(BasicPlanError::PreludeMissing { range }) if range.offset == 94
     ));
-    // Byte 94 present, byte 92 absent.
+    // Byte 94 present, byte 92 absent: the A2h page advertisement (A0h
+    // byte 92 bit 6, DDM implemented) cannot be resolved, so the
+    // remaining round stages that byte and plans no A2h monitor data —
+    // never a silent decode of A2h bytes whose page presence is unknown.
     let mut a0 = [0u8; 96];
     a0[92] = 0;
     a0[94] = 0x0a;
     let view = snapshot(&[(0x50, 0, 0, 93, a0[93..].to_vec())]);
-    assert!(matches!(
-        basic_read_remaining(Family::Sff8472, rev, &view, GENERATION, EPOCH),
-        Err(BasicPlanError::PreludeMissing { range }) if range.offset == 92
-    ));
+    let remaining = basic_read_remaining(Family::Sff8472, rev, &view, GENERATION, EPOCH).unwrap();
+    assert!(!remaining.is_empty(), "{:?}", remaining);
+    assert!(
+        remaining.iter().all(|read| read.range.address == 0x50
+            && read.range.page == 0
+            && read.range.offset <= 92
+            && read.range.end() >= 93),
+        "{:?}",
+        remaining
+    );
 }
 
 #[test]

@@ -326,6 +326,7 @@ mod tests {
     ];
 
     static CATALOG: FamilyCatalog = FamilyCatalog {
+        pages: &[],
         family: Family::Cmis,
         supported_revs: &[Rev::CMIS_3_0, Rev::CMIS_4_0, Rev::CMIS_5_0],
         revision_probe: None,

@@ -400,7 +400,7 @@ static void sff8472_observations(void) {
     CHECK(strcmp(observed.reported_compliance_meaning, "Complies with SFF-8472 Rev 12.5.") == 0);
 
     /* External calibration with constants. */
-    a0[92] = 0x10;
+    a0[92] = 0x50; /* DDM implemented AND externally calibrated. */
     parts.obs[1] = (openxcvr_range_observation){
         {0x51, 0, 0, 0, 120}, a2_full, 120, 1
     };
@@ -424,7 +424,7 @@ static void sff8472_observations(void) {
     CHECK(fabs(observed.lanes[0].rx_power.value.value - 3.0e-4) < 1e-9);
 
     /* External calibration with missing constants: uncalibrated, never raw. */
-    a0[92] = 0x10;
+    a0[92] = 0x50; /* DDM implemented AND externally calibrated. */
     parts.obs[1] = (openxcvr_range_observation){
         {0x51, 0, 0, 92, 28}, a2_tail, 28, 1
     };
@@ -865,7 +865,7 @@ static void basic_read_plan(void) {
     CHECK(reads[4].range.offset == 104 && strcmp(reads[4].purpose, "rx_power") == 0);
 
     /* External calibration: each field followed by its constants. */
-    a0[92] = 0x10;
+    a0[92] = 0x50; /* DDM implemented AND externally calibrated. */
     CHECK(openxcvr_basic_read_remaining(
         OPENXCVR_SPEC_SFF8472, 12, 5, sff8472_parts.obs, sff8472_parts.count, reads, 24, &count)
         == OPENXCVR_OK);

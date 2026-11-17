@@ -54,6 +54,8 @@ pub enum FieldValue {
 pub enum ObservationState {
     /// Decoded from the supplied bytes.
     Valid,
+    /// A page or passive field prerequisite explicitly advertises absence.
+    NotAdvertised,
     /// The field's bytes are absent from the snapshot (for example an
     /// optional page that was not supplied).
     NotSupplied,
@@ -94,6 +96,8 @@ pub struct FieldObservation {
     pub value: Option<FieldValue>,
     /// Static caveat qualifying the value, when one applies.
     pub note: Option<&'static str>,
+    /// Opaque passive-presence reasons, retained even when bytes are also missing.
+    pub presence_reasons: Vec<&'static str>,
 }
 
 impl FieldObservation {
@@ -104,6 +108,7 @@ impl FieldObservation {
             state,
             value: None,
             note: None,
+            presence_reasons: Vec::new(),
         }
     }
 }
@@ -381,6 +386,352 @@ pub fn prerequisite_raw_code(prereq: &PrerequisiteEquals, bytes: &[u8]) -> Optio
         prereq.loc.len,
         bytes,
     )
+}
+
+/// The next staged passive admission outcome. Missing bytes never imply false.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PresenceOutcome {
+    /// Page and field conditions hold.
+    Advertised,
+    /// A condition or bank limit explicitly excludes this selection.
+    NotAdvertised,
+    /// The next prerequisite range (never the dependent page).
+    Need(Range),
+    /// An expression or revision-specific reference cannot be evaluated.
+    Unsupported(&'static str),
+    /// Unknown due to missing passive evidence and/or multiple opaque reasons.
+    Unknown {
+        /// Next prerequisite capable of changing the result, if any.
+        missing: Option<Range>,
+        /// Evidence this passive mechanism cannot obtain.
+        reasons: Vec<&'static str>,
+    },
+    /// Malformed supplied data or catalog shape.
+    Invalid,
+    /// A prerequisite cannot be acquired passively.
+    Effect(ReadEffect),
+}
+/// Shared passive read-effect gate, including every instance footprint.
+pub fn presence_read_effect(
+    catalog: &crate::field_catalog::FamilyCatalog,
+    rev: Rev,
+    range: Range,
+) -> Option<ReadEffect> {
+    catalog
+        .rows
+        .iter()
+        .filter(|r| crate::field_catalog::row_in_window(r, rev))
+        .filter(|r| r.address == range.address && r.page == range.page)
+        .filter(|r| {
+            let overlaps = |offset: u16| {
+                u32::from(offset) < range.end()
+                    && u32::from(range.offset) < u32::from(offset) + u32::from(r.len)
+            };
+            overlaps(r.offset)
+                || r.instances
+                    .as_ref()
+                    .is_some_and(|d| d.offsets.iter().any(|&o| overlaps(o)))
+        })
+        .find_map(|r| {
+            [
+                ReadEffect::WriteOnly,
+                ReadEffect::ClearOnRead,
+                ReadEffect::AcknowledgeStartupInterrupt,
+            ]
+            .into_iter()
+            .find(|e| r.read_effects.contains(e))
+        })
+}
+/// Evaluate page and field presence recursively over supplied bytes only.
+/// Each Need is a passive prerequisite; the caller may acquire it and repeat.
+/// Depth is bounded even for corrupt programmatic catalogs; generation rejects cycles.
+pub fn evaluate_presence(
+    entry: &FieldEntry<'_>,
+    view: &impl ByteView,
+    generation: ModuleGeneration,
+    epoch: CacheEpoch,
+) -> PresenceOutcome {
+    if entry.row.banked && entry.catalog.is_none_or(|c| c.pages.is_empty()) {
+        return PresenceOutcome::Unsupported("banked page requires bank limits");
+    }
+    let evaluator = PresenceEvaluator {
+        catalog: entry.catalog,
+        rev: entry.rev,
+        view,
+        generation,
+        epoch,
+    };
+    if entry.flat_memory == Some(true) && entry.row.page != 0 {
+        PresenceOutcome::NotAdvertised
+    } else {
+        evaluator.entry(entry, 0)
+    }
+}
+/// Evaluate only the page/bank prerequisite; field presence remains composed
+/// by evaluate_presence and the legacy detailed selector/field admission.
+pub fn evaluate_page_presence(
+    entry: &FieldEntry<'_>,
+    view: &impl ByteView,
+    generation: ModuleGeneration,
+    epoch: CacheEpoch,
+) -> PresenceOutcome {
+    if entry.row.banked && entry.catalog.is_none_or(|c| c.pages.is_empty()) {
+        return PresenceOutcome::Unsupported("banked page requires bank limits");
+    }
+    if entry.flat_memory == Some(true) && entry.row.page != 0 {
+        return PresenceOutcome::NotAdvertised;
+    }
+    PresenceEvaluator {
+        catalog: entry.catalog,
+        rev: entry.rev,
+        view,
+        generation,
+        epoch,
+    }
+    .page(
+        entry.row.address,
+        entry.row.page,
+        Some(entry.row.page_id),
+        entry.bank,
+        0,
+    )
+}
+struct PresenceEvaluator<'a, V> {
+    catalog: Option<&'a crate::field_catalog::FamilyCatalog>,
+    rev: Rev,
+    view: &'a V,
+    generation: ModuleGeneration,
+    epoch: CacheEpoch,
+}
+impl<V: ByteView> PresenceEvaluator<'_, V> {
+    fn scalar(
+        &self,
+        p: &PrerequisiteEquals,
+        bank: u8,
+        depth: usize,
+    ) -> Result<u64, PresenceOutcome> {
+        use PresenceOutcome::*;
+        if depth > 32 {
+            return Err(Unsupported("presence prerequisite depth exceeded"));
+        }
+        let bank = if p.banked { bank } else { 0 };
+        if let Some(catalog) = self.catalog {
+            if let Some(row) = catalog.rows.iter().find(|r| {
+                crate::field_catalog::row_in_window(r, self.rev)
+                    && r.address == p.loc.address
+                    && r.page == p.loc.page
+                    && r.offset == p.loc.offset
+                    && r.bit_offset == p.bit_offset
+                    && r.bit_width == p.bit_width
+            }) {
+                let e = FieldEntry {
+                    row,
+                    rev: self.rev,
+                    lane: None,
+                    bank,
+                    offset: row.offset,
+                    bit_offset: row.bit_offset,
+                    revision_probe: None,
+                    catalog: Some(catalog),
+                    flat_memory: None,
+                };
+                match self.entry(&e, depth + 1) {
+                    Advertised => {}
+                    other => return Err(other),
+                }
+            } else {
+                // Instance-selected prerequisites need not equal the base row
+                // footprint, but their owning page must still be admitted.
+                match self.page(p.loc.address, p.loc.page, None, bank, depth + 1) {
+                    Advertised => {}
+                    other => return Err(other),
+                }
+            }
+            if let Some(effect) = presence_read_effect(catalog, self.rev, p.loc.range(bank)) {
+                return Err(Effect(effect));
+            }
+        }
+        let bytes = supplied_bytes(self.view, p.loc.range(bank), self.generation, self.epoch)
+            .map_err(|e| match e {
+                InputError::InsufficientInput { .. } => Need(p.loc.range(bank)),
+                _ => Invalid,
+            })?;
+        prerequisite_raw_code(p, &bytes).ok_or(Invalid)
+    }
+    fn condition(
+        &self,
+        p: &crate::field_catalog::FieldPresence,
+        bank: u8,
+        depth: usize,
+    ) -> PresenceOutcome {
+        use crate::field_catalog::{CompareOp, FieldPresence as P};
+        use PresenceOutcome::*;
+        if depth > 32 {
+            return Unsupported("presence prerequisite depth exceeded");
+        }
+        let (p, op) = match p {
+            P::Unconditional => return Advertised,
+            P::Unsupported { expr } => return Unsupported(expr),
+            P::PassiveUnknown { reason } => return Unsupported(reason),
+            P::All(parts) => return self.junction(parts, bank, depth, false),
+            P::Any(parts) => return self.junction(parts, bank, depth, true),
+            P::Equals(p) => (p, CompareOp::Eq),
+            P::Compare { prerequisite, op } => (prerequisite, *op),
+        };
+        // Selector-content evidence is a separate existing admission, not
+        // passive advertisement. Never turn missing evidence into support.
+        if p.content_switch.is_some() {
+            return Advertised;
+        }
+        match self.scalar(p, bank, depth + 1) {
+            Ok(raw) if op.evaluate(raw, p.expected) => Advertised,
+            Ok(_) => NotAdvertised,
+            Err(e) => e,
+        }
+    }
+    // Inspect held evidence for every operand before returning a prerequisite.
+    // A decisive operand wins regardless of order, including over unknown/effect
+    // siblings. Otherwise stage only a still-relevant passive prerequisite.
+    fn junction(
+        &self,
+        parts: &[crate::field_catalog::FieldPresence],
+        bank: u8,
+        depth: usize,
+        any: bool,
+    ) -> PresenceOutcome {
+        use PresenceOutcome::*;
+        let mut missing = None;
+        let mut reasons = Vec::new();
+        let mut failure = None;
+        for p in parts {
+            match self.condition(p, bank, depth + 1) {
+                Advertised if any => return Advertised,
+                NotAdvertised if !any => return NotAdvertised,
+                Advertised | NotAdvertised => {}
+                Need(range) => {
+                    missing.get_or_insert(range);
+                }
+                Unsupported(reason) => reasons.push(reason),
+                Unknown {
+                    missing: next,
+                    reasons: more,
+                } => {
+                    if missing.is_none() {
+                        missing = next;
+                    }
+                    reasons.extend(more);
+                }
+                other => {
+                    failure.get_or_insert(other);
+                }
+            }
+        }
+        if let Some(failure) = failure {
+            return failure;
+        }
+        reasons.sort_unstable();
+        reasons.dedup();
+        match (missing, reasons.as_slice()) {
+            (Some(range), []) => Need(range),
+            (None, [reason]) => Unsupported(reason),
+            (None, []) => {
+                if any {
+                    NotAdvertised
+                } else {
+                    Advertised
+                }
+            }
+            _ => Unknown { missing, reasons },
+        }
+    }
+    fn page(
+        &self,
+        address: u8,
+        page: u8,
+        id: Option<&str>,
+        bank: u8,
+        depth: usize,
+    ) -> PresenceOutcome {
+        use PresenceOutcome::*;
+        if depth > 32 {
+            return Unsupported("presence prerequisite depth exceeded");
+        }
+        let Some(catalog) = self.catalog else {
+            return Advertised;
+        };
+        // Never acquire byte 2 here. Unknown layout relies on schema conditions.
+        if page != 0 && self.view.flat_memory(self.rev.family) == Some(true) {
+            return NotAdvertised;
+        }
+        let selected = catalog.pages.iter().find(|p| {
+            p.address == address
+                && p.page == page
+                && id.is_none_or(|id| id == p.id)
+                && p.since.is_none_or(|r| self.rev >= r)
+                && p.until.is_none_or(|r| self.rev < r)
+        });
+        let Some(p) = selected else {
+            return if catalog.pages.is_empty() {
+                Advertised
+            } else {
+                Unsupported("page metadata unavailable at decoded revision")
+            };
+        };
+        let outcome = self.condition(&p.presence, bank, depth + 1);
+        if outcome != Advertised {
+            return outcome;
+        }
+        // Bank 0 exists whenever its page is present. Bank limits advertise
+        // only the additional banks (CMIS 4.0 § 8.1 / Table 8-28).
+        if p.banked && bank > 0 {
+            let Some(limits) = &p.bank_limits else {
+                return Unsupported("bank limit reference unavailable at decoded revision");
+            };
+            let code = match self.scalar(&limits.prerequisite, 0, depth + 1) {
+                Ok(code) => code,
+                Err(e) => return e,
+            };
+            let max = if let Some((escape, extra)) = &limits.extended {
+                if code == *escape {
+                    match self.scalar(extra, 0, depth + 1) {
+                        Ok(n) => Some(n),
+                        Err(e) => return e,
+                    }
+                } else {
+                    limits
+                        .codes
+                        .iter()
+                        .find(|(c, _)| *c == code)
+                        .map(|(_, n)| u64::from(*n))
+                }
+            } else if limits.count {
+                code.checked_sub(1)
+            } else {
+                limits
+                    .codes
+                    .iter()
+                    .find(|(c, _)| *c == code)
+                    .map(|(_, n)| u64::from(*n))
+            };
+            if max.is_none_or(|max| u64::from(bank) > max) {
+                return NotAdvertised;
+            }
+        }
+        Advertised
+    }
+    fn entry(&self, entry: &FieldEntry<'_>, depth: usize) -> PresenceOutcome {
+        let page = self.page(
+            entry.row.address,
+            entry.row.page,
+            Some(entry.row.page_id),
+            entry.bank,
+            depth + 1,
+        );
+        if page != PresenceOutcome::Advertised {
+            return page;
+        }
+        self.condition(&entry.row.presence, entry.bank, depth + 1)
+    }
 }
 
 fn sign_extend(raw: u64, bits: u16) -> i64 {
@@ -769,14 +1120,71 @@ fn presence_admission(
 ) -> Result<(), FieldObservation> {
     let mut refusal = FieldObservation::state(entry.row.name, ObservationState::Valid);
     refusal.lane = entry.lane;
+    match evaluate_presence(entry, view, generation, epoch) {
+        PresenceOutcome::Advertised => {}
+        PresenceOutcome::NotAdvertised => {
+            refusal.state = ObservationState::NotAdvertised;
+            return Err(refusal);
+        }
+        PresenceOutcome::Need(_) => {
+            refusal.state = ObservationState::NotSupplied;
+            return Err(refusal);
+        }
+        PresenceOutcome::Unsupported(expr) => {
+            refusal.state = ObservationState::UnsupportedField;
+            refusal.note = Some(expr);
+            refusal.presence_reasons.push(expr);
+            return Err(refusal);
+        }
+        PresenceOutcome::Unknown { missing, reasons } => {
+            refusal.state = if missing.is_some() {
+                ObservationState::NotSupplied
+            } else {
+                ObservationState::UnsupportedField
+            };
+            refusal.note = reasons.first().copied();
+            refusal.presence_reasons = reasons;
+            return Err(refusal);
+        }
+        PresenceOutcome::Effect(effect) => {
+            refusal.state = if effect == ReadEffect::WriteOnly {
+                ObservationState::WriteOnlyRefused
+            } else {
+                ObservationState::ClearOnReadRefused
+            };
+            return Err(refusal);
+        }
+        PresenceOutcome::Invalid => {
+            refusal.state = ObservationState::Invalid;
+            return Err(refusal);
+        }
+    }
+    if let crate::field_catalog::FieldPresence::All(parts) = &entry.row.presence {
+        for condition in *parts {
+            let row = crate::field_catalog::CatalogRow {
+                presence: condition.clone(),
+                ..entry.row.clone()
+            };
+            let nested = FieldEntry {
+                row: &row,
+                ..*entry
+            };
+            presence_admission(&nested, view, generation, epoch, context)?;
+        }
+        return Ok(());
+    }
     let prereq = match &entry.row.presence {
         crate::field_catalog::FieldPresence::Unconditional => return Ok(()),
         crate::field_catalog::FieldPresence::Unsupported { expr } => {
             refusal.state = ObservationState::UnsupportedField;
             refusal.note = Some(expr);
+            refusal.presence_reasons.push(expr);
             return Err(refusal);
         }
-        crate::field_catalog::FieldPresence::Equals(prereq) => prereq,
+        crate::field_catalog::FieldPresence::Equals(prereq) if prereq.content_switch.is_some() => {
+            prereq
+        }
+        _ => return Ok(()),
     };
     // Content-multiplexed rows: missing evidence comes first, before the
     // selector value is even compared (the all-rows-NotSupplied contract

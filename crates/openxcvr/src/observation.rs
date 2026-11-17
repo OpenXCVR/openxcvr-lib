@@ -30,7 +30,10 @@ pub use openxcvr_core::observation::{AcquisitionContext, SelectorAcquisition};
 
 use crate::catalog::{family_catalog, resolve, FieldEntry, FieldQuery, LaneSelection, Scaling};
 use openxcvr_core::field_catalog::FieldPresence;
-use openxcvr_core::observation::observe_field_with as observe_entry_with;
+use openxcvr_core::observation::{
+    evaluate_page_presence, evaluate_presence, observe_field_with as observe_entry_with,
+    PresenceOutcome,
+};
 use openxcvr_core::rev::{Family, Rev};
 use openxcvr_core::types::management::{
     supplied_bytes, ByteView, CacheEpoch, InputError, ModuleGeneration, Range, ReadEffect,
@@ -487,6 +490,7 @@ fn sff_compliance_refusal(
         state: ObservationState::UnsupportedRevision(entry.rev),
         value: None,
         note: None,
+        presence_reasons: Vec::new(),
     };
     match read_reported_compliance(entry.rev, view, generation, epoch) {
         Ok(Some(reported)) => {
@@ -655,6 +659,7 @@ fn write_only_refusal(entry: &FieldEntry<'_>) -> Option<FieldObservation> {
         state: ObservationState::WriteOnlyRefused,
         value: None,
         note: None,
+        presence_reasons: Vec::new(),
     })
 }
 
@@ -1040,6 +1045,14 @@ pub fn basic_read_prelude(
         }
         _ => return Err(BasicPlanError::UnsupportedFamily(family)),
     }
+    for (page, name) in names {
+        let entry = plan_monitor_entry(revision, page, name)?;
+        if let Some((range, purpose)) = entry_prerequisite(&entry) {
+            if !reads.iter().any(|r| r.range == range) {
+                reads.push(PlannedRead::new(range, purpose));
+            }
+        }
+    }
     // The monitor rows' external-calibration discriminators (unique, in
     // monitor order). SFF-8472's five rows share one location.
     for (page, name) in names {
@@ -1157,6 +1170,18 @@ pub fn basic_read_remaining(
     let mut reads = Vec::new();
     for (page, name) in names {
         let entry = plan_monitor_entry(revision, page, name)?;
+        match evaluate_presence(&entry, view, generation, epoch) {
+            PresenceOutcome::Advertised => {}
+            PresenceOutcome::Need(range)
+            | PresenceOutcome::Unknown {
+                missing: Some(range),
+                ..
+            } => {
+                reads.push(PlannedRead::new(range, entry.row.name));
+                continue;
+            }
+            _ => continue,
+        }
         reads.push(PlannedRead::new(entry_span(&entry), entry.row.name));
         // External-calibration constants: planned only when the row's own
         // discriminator byte says the external variant applies.
@@ -1207,8 +1232,8 @@ pub fn basic_read_remaining(
 
 // ─── Two-round field read planning (prelude, then remaining) ───────────
 //
-// `field_read_plan` plans every entry's bytes and every decode
-// dependency in one pure pass, because which bytes matter is decided by
+// Page advertisement is resolved before any dependent selection. The
+// staged APIs then decide field and decode dependencies from
 // bytes nobody has read yet: a selector-multiplexed row's data is
 // meaningless unless the selector names its view, and a gated row is
 // absent unless the gate byte says otherwise. Two rounds make that
@@ -1231,6 +1256,8 @@ pub fn basic_read_remaining(
 /// Why the remaining round admits no data bytes for one entry.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FieldAdmissionReason {
+    /// The page/bank advertisement explicitly excludes this field.
+    NotAdvertised,
     /// A prelude byte this entry's admission needs is absent from the
     /// view (the family gate byte, or this entry's own prerequisite).
     PreludeMissing {
@@ -1266,6 +1293,13 @@ pub enum FieldAdmissionReason {
         expected: u64,
         /// The code the selector carried.
         actual: u64,
+    },
+    /// Unknown presence with retained opaque reasons (missing takes status precedence).
+    UnknownPresence {
+        /// Next missing prerequisite, if one can still change the result.
+        missing: Option<Range>,
+        /// Evidence the passive mechanism cannot acquire.
+        reasons: Vec<&'static str>,
     },
     /// FieldPresence::Unsupported.
     UnsupportedPresence {
@@ -1455,6 +1489,16 @@ pub fn field_read_prelude(
     // refuses a tainted dependency; a clean one is planned. Unconditional
     // and Unsupported entries add nothing here.
     for (index, entry) in entries.iter().enumerate() {
+        if let FieldPresence::Equals(p) = &entry.row.presence {
+            if let Some(reason) = restrictive_effect(
+                catalog,
+                revision,
+                p.loc.range(if p.banked { entry.bank } else { 0 }),
+            ) {
+                refusal[index] = Some(reason);
+                continue;
+            }
+        }
         let Some((range, purpose)) = entry_prerequisite(entry) else {
             continue;
         };
@@ -1612,7 +1656,7 @@ fn field_read_remaining_impl(
     // dependencies; per entry in rule-3 order: the acquisition evidence
     // coordinates its decode requires.
     let mut per_entry: Vec<Vec<(Range, &'static str)>> = vec![Vec::new(); entries.len()];
-    let mut requirements: Vec<Option<AcquisitionRequirement>> = vec![None; entries.len()];
+    let mut requirements: Vec<Vec<AcquisitionRequirement>> = vec![Vec::new(); entries.len()];
     let mut admitted = vec![false; entries.len()];
 
     // Rule 1 — the family gate byte, read once for every entry. An
@@ -1690,7 +1734,88 @@ fn field_read_remaining_impl(
     }
 
     // Rules 2-4, per entry in order; the first matching rule wins.
-    for (index, entry) in entries.iter().enumerate() {
+    'entries: for (index, entry) in entries.iter().enumerate() {
+        if let Some(reason) = restrictive_effect(catalog, revision, entry.range()) {
+            refusal[index] = Some(FieldAdmissionReason::Effect(reason));
+            continue;
+        }
+        if let FieldPresence::Equals(p) = &entry.row.presence {
+            if let Some(reason) = restrictive_effect(
+                catalog,
+                revision,
+                p.loc.range(if p.banked { entry.bank } else { 0 }),
+            ) {
+                refusal[index] = Some(FieldAdmissionReason::Effect(reason));
+                continue;
+            }
+        }
+        match evaluate_page_presence(entry, view, generation, epoch) {
+            PresenceOutcome::Advertised => {}
+            PresenceOutcome::NotAdvertised => {
+                refusal[index] = Some(FieldAdmissionReason::NotAdvertised);
+                continue;
+            }
+            PresenceOutcome::Unknown { missing, reasons } => {
+                refusal[index] = Some(FieldAdmissionReason::UnknownPresence { missing, reasons });
+                continue;
+            }
+            PresenceOutcome::Need(range) => {
+                refusal[index] = Some(FieldAdmissionReason::PreludeMissing { range });
+                continue;
+            }
+            PresenceOutcome::Unsupported(expr) => {
+                refusal[index] = Some(FieldAdmissionReason::UnsupportedPresence { expr });
+                continue;
+            }
+            PresenceOutcome::Effect(effect) => {
+                refusal[index] = Some(FieldAdmissionReason::Effect(effect_reason(effect)));
+                continue;
+            }
+            PresenceOutcome::Invalid => {
+                refusal[index] = Some(FieldAdmissionReason::PrerequisiteUndecodable {
+                    prerequisite: entry.row.name,
+                });
+                continue;
+            }
+        }
+        if matches!(
+            entry.row.presence,
+            FieldPresence::Compare { .. }
+                | FieldPresence::All(_)
+                | FieldPresence::Any(_)
+                | FieldPresence::PassiveUnknown { .. }
+        ) {
+            match evaluate_presence(entry, view, generation, epoch) {
+                PresenceOutcome::Advertised => {}
+                PresenceOutcome::NotAdvertised => {
+                    refusal[index] = Some(FieldAdmissionReason::NotAdvertised);
+                    continue;
+                }
+                PresenceOutcome::Unknown { missing, reasons } => {
+                    refusal[index] =
+                        Some(FieldAdmissionReason::UnknownPresence { missing, reasons });
+                    continue;
+                }
+                PresenceOutcome::Need(range) => {
+                    refusal[index] = Some(FieldAdmissionReason::PreludeMissing { range });
+                    continue;
+                }
+                PresenceOutcome::Unsupported(expr) => {
+                    refusal[index] = Some(FieldAdmissionReason::UnsupportedPresence { expr });
+                    continue;
+                }
+                PresenceOutcome::Effect(e) => {
+                    refusal[index] = Some(FieldAdmissionReason::Effect(effect_reason(e)));
+                    continue;
+                }
+                _ => {
+                    refusal[index] = Some(FieldAdmissionReason::PrerequisiteUndecodable {
+                        prerequisite: entry.row.name,
+                    });
+                    continue;
+                }
+            }
+        }
         // Rule 2 — a presence condition this surface does not evaluate.
         if let FieldPresence::Unsupported { expr } = &entry.row.presence {
             refusal[index] = Some(FieldAdmissionReason::UnsupportedPresence { expr });
@@ -1701,13 +1826,13 @@ fn field_read_remaining_impl(
         // outranks a missing or mismatching prerequisite), and its raw
         // code is extracted exactly as the Stage 1 core decoder extracts
         // it (openxcvr-core's `prerequisite_raw_code`).
-        if let FieldPresence::Equals(prereq) = &entry.row.presence {
+        for prereq in equality_prerequisites(&entry.row.presence) {
             let bank = if prereq.banked { entry.bank } else { 0 };
             let range = prereq.loc.range(bank);
             range.validate().map_err(FieldPlanError::Input)?;
             if let Some(reason) = restrictive_effect(catalog, revision, range) {
                 refusal[index] = Some(FieldAdmissionReason::Effect(reason));
-                continue;
+                continue 'entries;
             }
             let raw = match admission_bytes(range, view, generation, epoch) {
                 Ok(Some(bytes)) => {
@@ -1715,7 +1840,7 @@ fn field_read_remaining_impl(
                 }
                 Ok(None) => {
                     refusal[index] = Some(FieldAdmissionReason::PreludeMissing { range });
-                    continue;
+                    continue 'entries;
                 }
                 Err(other) => return Err(FieldPlanError::Input(other)),
             };
@@ -1738,7 +1863,7 @@ fn field_read_remaining_impl(
                             actual: raw,
                         }
                     });
-                    continue;
+                    continue 'entries;
                 }
                 // No scalar code in the prerequisite's supplied bytes:
                 // unreachable for generated rows (prerequisite kinds are
@@ -1750,8 +1875,39 @@ fn field_read_remaining_impl(
                     refusal[index] = Some(FieldAdmissionReason::PrerequisiteUndecodable {
                         prerequisite: prereq.field,
                     });
-                    continue;
+                    continue 'entries;
                 }
+            }
+        }
+        // Also admit the referenced field's own recursive conditions. The
+        // detailed plain/selector mismatch above keeps its established reason.
+        match evaluate_presence(entry, view, generation, epoch) {
+            PresenceOutcome::Advertised => {}
+            PresenceOutcome::NotAdvertised => {
+                refusal[index] = Some(FieldAdmissionReason::NotAdvertised);
+                continue;
+            }
+            PresenceOutcome::Unknown { missing, reasons } => {
+                refusal[index] = Some(FieldAdmissionReason::UnknownPresence { missing, reasons });
+                continue;
+            }
+            PresenceOutcome::Need(range) => {
+                refusal[index] = Some(FieldAdmissionReason::PreludeMissing { range });
+                continue;
+            }
+            PresenceOutcome::Unsupported(expr) => {
+                refusal[index] = Some(FieldAdmissionReason::UnsupportedPresence { expr });
+                continue;
+            }
+            PresenceOutcome::Effect(e) => {
+                refusal[index] = Some(FieldAdmissionReason::Effect(effect_reason(e)));
+                continue;
+            }
+            PresenceOutcome::Invalid => {
+                refusal[index] = Some(FieldAdmissionReason::PrerequisiteUndecodable {
+                    prerequisite: entry.row.name,
+                });
+                continue;
             }
         }
         // Rule 4 — an admitted entry: its own range plus its remaining
@@ -1783,10 +1939,10 @@ fn field_read_remaining_impl(
         // selector-acquisition evidence with these coordinates: the
         // prerequisite byte and expected code, and the content-switch
         // data window that evidence must cover.
-        if let FieldPresence::Equals(prereq) = &entry.row.presence {
+        for prereq in equality_prerequisites(&entry.row.presence) {
             if let Some(switch) = &prereq.content_switch {
                 let bank = if prereq.banked { entry.bank } else { 0 };
-                requirements[index] = Some(AcquisitionRequirement {
+                requirements[index].push(AcquisitionRequirement {
                     field: entry.row.name,
                     lane: entry.lane,
                     selector_range: prereq.loc.range(bank),
@@ -1829,7 +1985,7 @@ fn field_read_remaining_impl(
                     refusal[index] = Some(FieldAdmissionReason::Effect(reason));
                     admitted[index] = false;
                     per_entry[index].clear();
-                    requirements[index] = None;
+                    requirements[index].clear();
                 }
             } else {
                 shared.push((advertisement_range, advertisement.row.name));
@@ -1871,10 +2027,12 @@ fn field_read_remaining_impl(
 // and decodes with [`observe_fields`] — no offset arithmetic ever lives in
 // the consumer. The plan is pure in the same sense: it needs no module
 // bytes beyond the family and revision the caller already established,
-// and a flat/paged fact is not needed at all — upper-page ranges are
-// marked optional unconditionally, exactly as `basic_read_remaining`
-// does, so a flat-memory module's absent page is an expected
-// `NotSupplied` decode outcome, not a failure.
+// Page/bank advertisement is a prerequisite, never inferred from supplied
+// data. Without prerequisite bytes, field_read_plan returns the earliest
+// safe advertisement round, not a speculative upper-page superset. Repeat
+// field_read_prerequisites with the acquired bytes, then use
+// field_read_remaining. Unknown layouts rely on present_when; a known flat
+// layout excludes every upper page except 00h without reading SFF byte 2.
 //
 // Alongside each entry's own bytes the plan carries the decode's
 // dependencies, derived from the same rows the decoders read: the SFF
@@ -1931,6 +2089,8 @@ pub enum FieldPlanRefusalReason {
     /// write-only location returns undefined or vendor-specific bytes,
     /// so no honest value exists and none is ever planned or decoded.
     WriteOnly,
+    /// Presence cannot be evaluated.
+    UnsupportedPresence,
 }
 
 impl FieldPlanRefusalReason {
@@ -1940,6 +2100,7 @@ impl FieldPlanRefusalReason {
             FieldPlanRefusalReason::ClearOnRead => "clear-on-read",
             FieldPlanRefusalReason::AcknowledgeOnRead => "acknowledge-on-read",
             FieldPlanRefusalReason::WriteOnly => "write-only",
+            FieldPlanRefusalReason::UnsupportedPresence => "unsupported-presence",
         }
     }
 }
@@ -2145,52 +2306,7 @@ pub(crate) fn restrictive_effect(
     revision: Rev,
     range: Range,
 ) -> Option<FieldPlanRefusalReason> {
-    catalog
-        .rows
-        .iter()
-        .filter(|row| row_applies_at(row, revision))
-        .filter(|row| {
-            row.address == range.address
-                && row.page == range.page
-                && effect_footprint_overlaps(row, range)
-        })
-        .find_map(|row| {
-            if row.read_effects.contains(&ReadEffect::WriteOnly) {
-                Some(FieldPlanRefusalReason::WriteOnly)
-            } else if row.read_effects.contains(&ReadEffect::ClearOnRead) {
-                Some(FieldPlanRefusalReason::ClearOnRead)
-            } else if row
-                .read_effects
-                .contains(&ReadEffect::AcknowledgeStartupInterrupt)
-            {
-                Some(FieldPlanRefusalReason::AcknowledgeOnRead)
-            } else {
-                None
-            }
-        })
-}
-
-/// Whether a row's effect footprint overlaps the range. The footprint
-/// is the union of the row's own span (`offset .. offset + len`) and,
-/// for an instanced row, every instance offset's span of the row's
-/// length: a per-lane latched flag whose `InstanceDimension` offsets
-/// run past the base instance (CMIS 5.1 Page 12h `tuning_complete_flag_tx`
-/// among them — lane byte offsets 231..238 against a one-byte row span)
-/// applies its read effect at every lane's byte, so a read of any
-/// lane's byte is classified against it. Bit-packed instances (every
-/// offset equal to the row's own) add nothing to the footprint.
-fn effect_footprint_overlaps(row: &crate::catalog::CatalogRow, range: Range) -> bool {
-    let span_overlaps = |offset: u16| {
-        u32::from(offset) < range.end()
-            && u32::from(range.offset) < u32::from(offset) + u32::from(row.len)
-    };
-    span_overlaps(row.offset)
-        || row.instances.as_ref().is_some_and(|dimension| {
-            dimension
-                .offsets
-                .iter()
-                .any(|&offset| span_overlaps(offset))
-        })
+    openxcvr_core::observation::presence_read_effect(catalog, revision, range).map(effect_reason)
 }
 
 /// The variant-discriminator range, when the row carries one.
@@ -2228,13 +2344,97 @@ fn entry_constants(entry: &FieldEntry<'_>) -> Vec<(Range, &'static str)> {
 /// The presence-prerequisite range, when the row carries an `Equals`
 /// condition (banked per the prerequisite's own bank policy — the
 /// prelude round's per-entry contribution).
-fn entry_prerequisite(entry: &FieldEntry<'_>) -> Option<(Range, &'static str)> {
-    match &entry.row.presence {
-        FieldPresence::Equals(prerequisite) => {
-            let bank = if prerequisite.banked { entry.bank } else { 0 };
-            Some((prerequisite.loc.range(bank), prerequisite.field))
+fn equality_prerequisites(
+    presence: &FieldPresence,
+) -> Vec<&openxcvr_core::field_catalog::PrerequisiteEquals> {
+    match presence {
+        FieldPresence::Equals(p) => vec![p],
+        FieldPresence::All(parts) => parts.iter().flat_map(equality_prerequisites).collect(),
+        _ => Vec::new(),
+    }
+}
+fn empty_presence(entry: &FieldEntry<'_>) -> PresenceOutcome {
+    empty_evaluate(entry, false)
+}
+fn empty_page_presence(entry: &FieldEntry<'_>) -> PresenceOutcome {
+    empty_evaluate(entry, true)
+}
+fn empty_evaluate(entry: &FieldEntry<'_>, page_only: bool) -> PresenceOutcome {
+    struct Empty;
+    impl ByteView for Empty {
+        fn get(&self, _: Range) -> Option<&openxcvr_core::types::management::RangeObservation> {
+            None
         }
-        FieldPresence::Unconditional | FieldPresence::Unsupported { .. } => None,
+    }
+    if page_only {
+        evaluate_page_presence(entry, &Empty, ModuleGeneration(0), CacheEpoch(0))
+    } else {
+        evaluate_presence(entry, &Empty, ModuleGeneration(0), CacheEpoch(0))
+    }
+}
+fn effect_reason(effect: ReadEffect) -> FieldPlanRefusalReason {
+    match effect {
+        ReadEffect::WriteOnly => FieldPlanRefusalReason::WriteOnly,
+        ReadEffect::ClearOnRead => FieldPlanRefusalReason::ClearOnRead,
+        _ => FieldPlanRefusalReason::AcknowledgeOnRead,
+    }
+}
+/// Next safe passive advertisement round for arbitrary fields. Repeated calls
+/// with the newly supplied bytes stage recursive prerequisites, never data.
+pub fn field_read_prerequisites(
+    entries: &[FieldEntry<'_>],
+    view: &impl ByteView,
+    generation: ModuleGeneration,
+    epoch: CacheEpoch,
+) -> Result<FieldReadPlan, FieldPlanError> {
+    let mut planned = Vec::new();
+    let mut refusals = Vec::new();
+    for entry in entries {
+        validate_entry_structure(entry)?;
+        match evaluate_presence(entry, view, generation, epoch) {
+            PresenceOutcome::Need(range)
+            | PresenceOutcome::Unknown {
+                missing: Some(range),
+                ..
+            } => planned.push((range, entry.row.name)),
+            PresenceOutcome::Effect(effect) => refusals.push(FieldPlanRefusal {
+                field: entry.row.name,
+                lane: entry.lane,
+                reason: effect_reason(effect),
+            }),
+            _ => {}
+        }
+        // Selector-content prerequisites remain staged after page admission.
+        if matches!(
+            evaluate_presence(entry, view, generation, epoch),
+            PresenceOutcome::Advertised
+        ) {
+            for p in equality_prerequisites(&entry.row.presence) {
+                if p.content_switch.is_some() {
+                    planned.push((p.loc.range(if p.banked { entry.bank } else { 0 }), p.field));
+                }
+            }
+        }
+    }
+    Ok(FieldReadPlan {
+        reads: coalesce_reads(planned, FIELD_PLAN_DEFAULT_LIMITS)?,
+        refusals,
+    })
+}
+fn entry_prerequisite(entry: &FieldEntry<'_>) -> Option<(Range, &'static str)> {
+    match empty_presence(entry) {
+        PresenceOutcome::Need(range)
+        | PresenceOutcome::Unknown {
+            missing: Some(range),
+            ..
+        } => Some((range, entry.row.name)),
+        PresenceOutcome::Advertised => match &entry.row.presence {
+            FieldPresence::Equals(p) if p.content_switch.is_some() => {
+                Some((p.loc.range(if p.banked { entry.bank } else { 0 }), p.field))
+            }
+            _ => None,
+        },
+        _ => None,
     }
 }
 
@@ -2303,9 +2503,47 @@ pub fn field_read_plan_with_limits(
     let mut per_entry: Vec<Vec<(Range, &'static str)>> = vec![Vec::new(); entries.len()];
     let mut shared: Vec<(Range, &'static str)> = Vec::new();
 
+    // Without supplied advertisement bytes this API can only plan the
+    // earliest safe prerequisite. Use the staged API to reach dependent data.
+    for (index, entry) in entries.iter().enumerate() {
+        if let Some(reason) = restrictive_effect(catalog, revision, entry.range()) {
+            refused[index] = true;
+            refusals.push(FieldPlanRefusal {
+                field: entry.row.name,
+                lane: entry.lane,
+                reason,
+            });
+            continue;
+        }
+        match empty_page_presence(entry) {
+            PresenceOutcome::Advertised => {}
+            PresenceOutcome::Need(range)
+            | PresenceOutcome::Unknown {
+                missing: Some(range),
+                ..
+            } => {
+                per_entry[index].push((range, entry.row.name));
+                refused[index] = true;
+            }
+            other => {
+                refused[index] = true;
+                refusals.push(FieldPlanRefusal {
+                    field: entry.row.name,
+                    lane: entry.lane,
+                    reason: match other {
+                        PresenceOutcome::Effect(e) => effect_reason(e),
+                        _ => FieldPlanRefusalReason::UnsupportedPresence,
+                    },
+                });
+            }
+        }
+    }
     // Pass 1 — each entry's own bytes, classified against every catalog
     // row overlapping them at the revision.
     for (index, entry) in entries.iter().enumerate() {
+        if refused[index] {
+            continue;
+        }
         let range = entry.range();
         range.validate().map_err(FieldPlanError::Input)?;
         if let Some(reason) = restrictive_effect(catalog, revision, range) {
@@ -2350,7 +2588,7 @@ pub fn field_read_plan_with_limits(
     // laser-bias-scaled entries (the same test apply_bias_advertisement
     // uses). Flat-superset planning only: these additions say nothing
     // about acquisition ordering (Stage 1b owns pre-I/O admission).
-    if refused.iter().any(|refused| !*refused) {
+    if !entries.is_empty() && per_entry.iter().any(|p| !p.is_empty()) {
         if let Some((page, name)) = compliance_field(family) {
             let gate_entry = compliance_entry(revision, page, name).map_err(|_| {
                 FieldPlanError::MonitorRowAbsent {

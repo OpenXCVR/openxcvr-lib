@@ -10,6 +10,7 @@ use std::collections::VecDeque;
 pub struct Xcvr {
     pub(crate) source: Option<Box<dyn Transport>>,
     pub(crate) standard: Standard,
+    pub(crate) flat_memory: Option<bool>,
 }
 
 impl Xcvr {
@@ -19,8 +20,10 @@ impl Xcvr {
     }
     fn run(&mut self, operation: Operation) -> Result<Output, XcvrError> {
         let source = self.source.as_mut().ok_or_else(|| invalid("No transport; use begin_read_area, begin_get, begin_supports or begin_capabilities and supply step reads."))?;
-        let view = acquire(source.as_mut(), operation.family(), |v| operation.plan(v))?;
-        operation.decode(&view)
+        let view = acquire(source.as_mut(), operation.family(), |v| {
+            operation.plan_with_layout(v, self.flat_memory)
+        })?;
+        operation.decode_with_layout(&view, self.flat_memory)
     }
     /// Read identity and its prerequisites.
     pub fn identity(&mut self) -> Result<Identity, XcvrError> {
@@ -52,19 +55,22 @@ impl Xcvr {
     }
     /// Begin an independent area operation; it never touches this handle's transport.
     pub fn begin_read_area(&self, area: Area) -> Step {
-        Step::new(Operation::Area(self.standard, area))
+        Step::with_layout(Operation::Area(self.standard, area), self.flat_memory)
     }
     /// Begin an independent concept operation.
     pub fn begin_get(&self, concept: Concept) -> Step {
-        Step::new(Operation::Get(self.standard, concept))
+        Step::with_layout(Operation::Get(self.standard, concept), self.flat_memory)
     }
     /// Begin an independent support operation.
     pub fn begin_supports(&self, concept: Concept) -> Step {
-        Step::new(Operation::Supports(self.standard, concept))
+        Step::with_layout(
+            Operation::Supports(self.standard, concept),
+            self.flat_memory,
+        )
     }
     /// Begin an independent capabilities operation.
     pub fn begin_capabilities(&self) -> Step {
-        Step::new(Operation::Capabilities(self.standard))
+        Step::with_layout(Operation::Capabilities(self.standard), self.flat_memory)
     }
 }
 
@@ -93,28 +99,46 @@ impl Operation {
         }
     }
     fn plan(self, view: &Snapshot) -> Result<pure::ReadPlan, XcvrError> {
+        self.plan_with_layout(view, None)
+    }
+    fn plan_with_layout(
+        self,
+        view: &Snapshot,
+        flat: Option<bool>,
+    ) -> Result<pure::ReadPlan, XcvrError> {
         match self {
             Self::Open(_) => Ok(pure::standard_plan(view)),
-            Self::Area(s, a) => pure::read_plan(s, pure::Request::Area(a), view),
-            Self::Get(s, c) => pure::read_plan(s, pure::Request::Concept(c), view),
-            Self::Supports(s, c) => pure::capability_plan(s, Some(pure::Request::Concept(c)), view),
-            Self::Capabilities(s) => pure::capability_plan(s, None, view),
+            Self::Area(s, a) => pure::read_plan_with_layout(s, pure::Request::Area(a), view, flat),
+            Self::Get(s, c) => {
+                pure::read_plan_with_layout(s, pure::Request::Concept(c), view, flat)
+            }
+            Self::Supports(s, c) => {
+                pure::capability_plan_with_layout(s, Some(pure::Request::Concept(c)), view, flat)
+            }
+            Self::Capabilities(s) => pure::capability_plan_with_layout(s, None, view, flat),
         }
     }
     fn decode(self, view: &Snapshot) -> Result<Output, XcvrError> {
+        self.decode_with_layout(view, None)
+    }
+    fn decode_with_layout(self, view: &Snapshot, flat: Option<bool>) -> Result<Output, XcvrError> {
         match self {
             Self::Open(o) => pure::standard(view, o).map(Output::Standard),
             Self::Area(s, Area::Identity) => {
-                pure::identity(s, view).map(|v| Output::Identity(Box::new(v)))
+                pure::identity_with_layout(s, view, flat).map(|v| Output::Identity(Box::new(v)))
             }
             Self::Area(_, a) => Err(XcvrError::new(
                 ErrorKind::Unsupported,
                 Some(a.name().into()),
                 "The module does not support this area.",
             )),
-            Self::Get(s, c) => pure::get(s, c, view).map(Output::Value),
-            Self::Supports(s, c) => pure::supports(s, c, view).map(Output::Support),
-            Self::Capabilities(s) => pure::capabilities(s, view).map(Output::Capabilities),
+            Self::Get(s, c) => pure::get_with_layout(s, c, view, flat).map(Output::Value),
+            Self::Supports(s, c) => {
+                pure::supports_with_layout(s, c, view, flat).map(Output::Support)
+            }
+            Self::Capabilities(s) => {
+                pure::capabilities_with_layout(s, view, flat).map(Output::Capabilities)
+            }
         }
     }
     fn encode(self, output: Output) -> Result<String, XcvrError> {
@@ -159,6 +183,7 @@ pub struct Step {
     acquisition: Acquisition<Box<Planner>>,
     result: Option<Result<Output, XcvrError>>,
     finished: bool,
+    flat_memory: Option<bool>,
 }
 type Planner = dyn Fn(&Snapshot) -> Result<pure::ReadPlan, XcvrError>;
 impl Step {
@@ -167,9 +192,16 @@ impl Step {
         Self::new(Operation::Open(options))
     }
     fn new(operation: Operation) -> Self {
+        Self::with_layout(operation, None)
+    }
+    fn with_layout(operation: Operation, flat_memory: Option<bool>) -> Self {
         Self {
+            flat_memory,
             operation,
-            acquisition: Acquisition::new(operation.family(), Box::new(move |v| operation.plan(v))),
+            acquisition: Acquisition::new(
+                operation.family(),
+                Box::new(move |v| operation.plan_with_layout(v, flat_memory)),
+            ),
             result: None,
             finished: false,
         }
@@ -185,7 +217,10 @@ impl Step {
         match self.acquisition.next() {
             Ok(Some(read)) => Ok(Some(read)),
             Ok(None) => {
-                self.result = Some(self.operation.decode(&self.acquisition.view));
+                self.result = Some(
+                    self.operation
+                        .decode_with_layout(&self.acquisition.view, self.flat_memory),
+                );
                 Ok(None)
             }
             Err(error) => {
@@ -230,6 +265,7 @@ impl Step {
         Ok(self.take(true)?.map(|v| match v {
             Output::Standard(standard) => Xcvr {
                 source: None,
+                flat_memory: None,
                 standard,
             },
             _ => unreachable!(),
@@ -416,6 +452,7 @@ pub(crate) fn open_owned(
     match operation.decode(&view)? {
         Output::Standard(standard) => Ok(Xcvr {
             source: Some(source),
+            flat_memory: None,
             standard,
         }),
         _ => unreachable!(),
@@ -573,5 +610,35 @@ mod tests {
         .unwrap();
         let capture = std::fs::read(stem.with_extension("a2h.bin")).unwrap();
         assert_eq!(view.ranges[0].bytes().unwrap(), &capture[96..110]);
+    }
+    #[test]
+    fn established_flat_layout_applies_to_direct_and_step_operations() {
+        let mut bytes = vec![0; 256];
+        bytes[0] = 0x11;
+        bytes[1] = 0x0a;
+        // Both advertisements true, but a flat layout still excludes page 02h.
+        bytes[129] = 0x10;
+        bytes[195] = 0x80;
+        let mut handle =
+            super::super::open_transport(BufTransport::from_slice(&bytes), OpenOptions::default())
+                .unwrap();
+        handle.flat_memory = Some(true); // the fact open_i2c retains from Layout
+        assert_eq!(
+            handle.supports(Concept::Clei).unwrap(),
+            pure::Support::Unsupported(pure::Reason::NotAdvertised)
+        );
+        assert_eq!(
+            handle.get(Concept::Clei).unwrap_err().kind(),
+            ErrorKind::Unsupported
+        );
+        let mut step = handle.begin_get(Concept::Clei);
+        while let Some(read) = step.next_read().unwrap() {
+            assert_eq!((read.page, read.offset, read.len), (0, 1, 1));
+            step.supply(&[0x0a]).unwrap();
+        }
+        assert_eq!(
+            step.finish_json().unwrap().unwrap_err().kind(),
+            ErrorKind::Unsupported
+        );
     }
 }

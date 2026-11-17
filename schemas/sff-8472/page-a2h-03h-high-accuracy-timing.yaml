@@ -12,7 +12,13 @@ page_address: A2h
 page_select: 03h
 page_select_field: page_a2h_diagnostics_base.page_select
 size_bytes: 256
-present_when: "page_a2h_diagnostics_base.page_select == 0x03"
+# Page presence: SFF-8472 Rev 12.5a § 8.3, Table 8-3 (line 1080),
+# A0h:64.4 = options[3]: "Paging implemented indicator. A value of 1 indicates that paging is implemented and byte 127 of address A2h is used for page selection."
+# Table 8-3 (line 1092), A0h:65.0 = options[15]: "1b. There are one or more additional pages that need further discovery of features of the module. The discovery procedure is described in section 4.3."
+# All Page 03h fields start at 12.5; 65.0 was reserved before 12.5 (§ 4.3,
+# line 615). There are no applicable Page 03h fields at those revisions.
+# § 4.3 (line 615): "To discover if a page is supported, the host writes A2h.Byte127 (Page Select) byte, wait momentarily until the page change is complete and then readback the page select byte."
+present_when: 'page_a0h_base_memory.options[3] == true && page_a0h_base_memory.options[15] == true && unresolved("SFF-8472 Rev 12.5a § 4.3: additional pages are discovered by writing Page Select and reading it back")'
 
 field_includes:
   - fields/page-a2h-03h-high-accuracy-timing-part-01.yaml

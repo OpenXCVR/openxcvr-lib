@@ -10,6 +10,10 @@ provenance:
   pdf_pages: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35]
 page_address: A0h
 size_bytes: 256
+# Mandatory page: no present_when. SFF-8472 Rev 12.5a § 1: "Both
+# specifications define a 256 byte memory map which is accessible over a
+# 2-wire serial interface at the 8 bit address 1010000x (A0h)" and "the
+# originally defined 2-wire interface ID memory map remains unchanged."
 
 field_includes:
   - fields/page-a0h-base-memory-part-01.yaml

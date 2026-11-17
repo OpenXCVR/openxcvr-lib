@@ -13,6 +13,8 @@ provenance:
   pdf_pages: [161, 162, 163, 164, 165, 166, 167]
 page_address: 00h
 size_bytes: 128
+# Mandatory page: no present_when. CMIS 5.3 § 8.1.2: "In particular, Lower
+# Memory and Page 00h in Upper Memory is supported by all modules."
 
 field_includes:
   - fields/page-00h-administrative-part-01.yaml

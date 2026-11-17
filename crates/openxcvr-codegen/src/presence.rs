@@ -1,28 +1,4 @@
-//! Field-level presence classification.
-//!
-//! Generation classifies every FIELD-level condition from the parsed
-//! schemas into exactly one of:
-//!
-//! - [`EmittedPresence::Unconditional`] — no condition declared;
-//! - [`EmittedPresence::Equals`] — the supported equality subset: a map
-//!   `{field, equals}` or a string `"<path> == <literal>"`, where the path
-//!   is a same-page field, a page-qualified `page_id.field`, or an
-//!   instance selected through the referenced field's own `enum_inline`
-//!   value (`field[<enum_inline name>]` — no guessed bit positions). The
-//!   referenced location, bank policy, scalar kind and bit footprint are
-//!   resolved during generation and travel with the condition;
-//! - [`EmittedPresence::Unsupported`] — well-formed syntax outside the
-//!   subset (other operators, compound expressions, numeric instance
-//!   indices). Emitted verbatim; observation yields `UnsupportedField`,
-//!   never a value, and never silently unconditional.
-//!
-//! Malformed inputs (explicit YAML null, neither-map-nor-string forms, bad
-//! literals) and unresolvable references (missing, ambiguous, cyclic, or
-//! not applicable at the dependent's revision) are GENERATION ERRORS
-//! naming the schema file, the field and the reference.
-//!
-//! Page-level `present_when` is not classified here: `PageSchema` retains
-//! it raw, and promoting page conditions is out of scope for this stage.
+//! Shared page and field presence classification and reference validation.
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
@@ -112,7 +88,18 @@ pub struct EmittedEquals {
 pub enum EmittedPresence {
     Unconditional,
     Equals(EmittedEquals),
-    Unsupported { expr: String },
+    Compare {
+        prerequisite: EmittedEquals,
+        op: String,
+    },
+    All(Vec<EmittedPresence>),
+    Any(Vec<EmittedPresence>),
+    PassiveUnknown {
+        reason: String,
+    },
+    Unsupported {
+        expr: String,
+    },
 }
 
 /// The error context every generation error carries: the schema (file path
@@ -236,24 +223,144 @@ fn parse_ref_path(text: &str) -> Result<RefPath, String> {
     })
 }
 
-/// Whether a reference path selects an instance by a bare numeric index
-/// (`field[3]`): well-formed reference syntax outside the supported
-/// resolution subset (enum_inline names only — no guessed bit positions).
-fn has_numeric_selector(path: &str) -> bool {
-    match parse_ref_path(path) {
-        Ok(RefPath {
-            selector: Some(selector),
-            ..
-        }) => !selector.is_empty() && selector.bytes().all(|b| b.is_ascii_digit()),
-        _ => false,
-    }
-}
-
 // ─── condition syntax classification ───────────────────────────────────────
 
-/// The well-formed operators this classifier recognizes; anything but `==`
-/// (with a clean path and literal) is Unsupported, never a decode.
-const OPERATORS: &[&str] = &["==", "!=", ">=", "<=", "&&", "||", ">", "<"];
+/// Recursive-descent syntax tree. OR is lower precedence than AND; grouping
+/// changes precedence. Leaves are classified/resolved by the shared classifier.
+enum ConditionExpr {
+    Compare {
+        path: String,
+        op: String,
+        literal: String,
+    },
+    All(Vec<ConditionExpr>),
+    Any(Vec<ConditionExpr>),
+    PassiveUnknown(String),
+    Unsupported,
+}
+struct ConditionParser<'a> {
+    text: &'a str,
+    pos: usize,
+}
+impl<'a> ConditionParser<'a> {
+    fn rest(&self) -> &'a str {
+        &self.text[self.pos..]
+    }
+    fn ws(&mut self) {
+        self.pos += self.rest().len() - self.rest().trim_start().len();
+    }
+    fn eat(&mut self, token: &str) -> bool {
+        self.ws();
+        if self.rest().starts_with(token) {
+            self.pos += token.len();
+            true
+        } else {
+            false
+        }
+    }
+    fn parse(text: &'a str) -> Result<ConditionExpr, String> {
+        let mut parser = Self { text, pos: 0 };
+        let tree = parser.or()?;
+        parser.ws();
+        if !parser.rest().is_empty() {
+            return Err(format!("unexpected condition text {:?}", parser.rest()));
+        }
+        Ok(tree)
+    }
+    fn or(&mut self) -> Result<ConditionExpr, String> {
+        let mut parts = vec![self.and()?];
+        while self.eat("||") {
+            parts.push(self.and()?);
+        }
+        Ok(if parts.len() == 1 {
+            parts.pop().unwrap()
+        } else {
+            ConditionExpr::Any(parts)
+        })
+    }
+    fn and(&mut self) -> Result<ConditionExpr, String> {
+        let mut parts = vec![self.atom()?];
+        while self.eat("&&") {
+            parts.push(self.atom()?);
+        }
+        Ok(if parts.len() == 1 {
+            parts.pop().unwrap()
+        } else {
+            ConditionExpr::All(parts)
+        })
+    }
+    fn atom(&mut self) -> Result<ConditionExpr, String> {
+        if self.eat("(") {
+            let tree = self.or()?;
+            if !self.eat(")") {
+                return Err("missing closing parenthesis".into());
+            }
+            return Ok(tree);
+        }
+        if self.rest().starts_with("unresolved(") || self.rest().starts_with("unresolved (") {
+            self.eat("unresolved");
+            if !self.eat("(") {
+                return Err("unresolved requires a reason".into());
+            }
+            self.ws();
+            let mut stream = serde_json::Deserializer::from_str(self.rest()).into_iter::<String>();
+            let reason = stream
+                .next()
+                .ok_or("unresolved requires a quoted reason")?
+                .map_err(|e| format!("invalid unresolved reason: {e}"))?;
+            self.pos += stream.byte_offset();
+            if reason.is_empty() || !self.eat(")") {
+                return Err(
+                    "unresolved requires a nonempty quoted reason and closing parenthesis".into(),
+                );
+            }
+            return Ok(ConditionExpr::PassiveUnknown(reason));
+        }
+        self.ws();
+        let start = self.pos;
+        while self
+            .rest()
+            .chars()
+            .next()
+            .is_some_and(|c| !c.is_whitespace() && !"=!<>&|()".contains(c))
+        {
+            self.pos += self.rest().chars().next().unwrap().len_utf8();
+        }
+        let path = self.text[start..self.pos].to_string();
+        if path.is_empty() {
+            return Err("expected condition operand".into());
+        }
+        let op = ["==", "!=", ">=", "<=", ">", "<"]
+            .into_iter()
+            .find(|op| self.eat(op));
+        let Some(op) = op else {
+            // Legacy well-formed expressions outside this grammar remain
+            // opaque: consume the rest of the whole expression so no
+            // structural text is left to parse and the classifier keeps
+            // returning Unsupported { expr } for the full condition.
+            self.pos = self.text.len();
+            return Ok(ConditionExpr::Unsupported);
+        };
+        self.ws();
+        let start = self.pos;
+        while self
+            .rest()
+            .chars()
+            .next()
+            .is_some_and(|c| !c.is_whitespace() && !"&|()".contains(c))
+        {
+            self.pos += self.rest().chars().next().unwrap().len_utf8();
+        }
+        let literal = self.text[start..self.pos].to_string();
+        parse_literal_str(&literal)
+            .map_err(|_| format!("literal {literal:?} is not true/false/decimal/0x-hex"))?;
+        Ok(ConditionExpr::Compare {
+            path,
+            op: op.into(),
+            literal,
+        })
+    }
+}
 
 /// The raw condition, split into its syntactic class.
 enum Syntax {
@@ -304,7 +411,7 @@ fn classify_syntax(value: &serde_norway::Value) -> Syntax {
         }
         serde_norway::Value::String(text) => Syntax::Expression(text.clone()),
         other => Syntax::Malformed(format!(
-            "present_when is neither a mapping nor a string: {other:?}"
+            "present_when is neither a mapping nor a string (including explicit null): {other:?}"
         )),
     }
 }
@@ -420,29 +527,25 @@ fn resolve_reference(
                     field.name
                 )
             })?;
-            // Resolve through the field's own enum_inline: name → value →
-            // instance, never a guessed bit position.
-            let entries = field
-                .enum_inline
-                .as_ref()
-                .and_then(|v| v.as_sequence())
-                .ok_or_else(|| {
-                    format!(
-                        "reference {reference:?} selects an instance, but field {:?} has no enum_inline",
-                        field.name
-                    )
-                })?;
-            let matching: Vec<i64> = entries
-                .iter()
-                .filter_map(|entry| {
-                    let map = entry.as_mapping()?;
-                    if map.get("name").and_then(|v| v.as_str()) == Some(selector.as_str()) {
-                        map.get("value").and_then(|v| v.as_i64())
-                    } else {
-                        None
-                    }
-                })
-                .collect();
+            // Numeric selectors use the declared instance index, not a bit
+            // position; named selectors still resolve through enum_inline.
+            let matching: Vec<i64> = if selector.bytes().all(|b| b.is_ascii_digit()) {
+                vec![selector
+                    .parse()
+                    .map_err(|_| format!("instance index {selector:?} overflows"))?]
+            } else {
+                let entries = field.enum_inline.as_ref().and_then(|v| v.as_sequence())
+                    .ok_or_else(|| format!("reference {reference:?} selects an instance, but field {:?} has no enum_inline", field.name))?;
+                entries
+                    .iter()
+                    .filter_map(|entry| {
+                        let map = entry.as_mapping()?;
+                        (map.get("name").and_then(|v| v.as_str()) == Some(selector.as_str()))
+                            .then(|| map.get("value").and_then(|v| v.as_i64()))
+                            .flatten()
+                    })
+                    .collect()
+            };
             match matching.as_slice() {
                 [] => {
                     return Err(format!(
@@ -454,7 +557,7 @@ fn resolve_reference(
                     let value = *value;
                     if value < instances.start || value > instances.end {
                         return Err(format!(
-                            "enum_inline name {selector:?} (value {value}) is outside the \
+                            "instance selector {selector:?} (value {value}) is outside the \
                              instances {}..={} of field {:?}",
                             instances.start, instances.end, field.name
                         ));
@@ -578,177 +681,242 @@ fn classify_presence_with_context(
     family: &SpecFamily,
     context: &PresenceContext<'_>,
 ) -> Result<BTreeMap<(String, String), EmittedPresence>, String> {
-    let info = context.info;
-    // Pass 1 — syntactic classification and reference resolution. Edges
-    // record the Equals reference graph for cycle detection.
-    let mut classified: BTreeMap<(String, String), EmittedPresence> = BTreeMap::new();
-    let mut edges: BTreeMap<(String, String), (String, String)> = BTreeMap::new();
-    for (page_index, page) in pages.iter().enumerate() {
-        for field in &page.schema.fields {
-            let Some(raw) = &field.present_when else {
-                continue;
-            };
-            if matches!(raw, serde_norway::Value::Null) {
-                return Err(err(
-                    context,
-                    page,
-                    &field.name,
-                    None,
-                    "present_when is explicitly null; declare a condition or omit the key",
-                ));
+    let mut owned = pages.to_vec();
+    for page in &mut owned {
+        let mut synthetic = |name: &str, raw: Option<serde_norway::Value>| {
+            let mut field = page.schema.fields.first().cloned().unwrap_or_else(|| {
+                serde_norway::from_str("name: placeholder\ntype: u8\noffset: 0").unwrap()
+            });
+            field.name = name.into();
+            field.present_when = raw;
+            page.schema.fields.push(field);
+        };
+        if page.schema.present_when.is_some() || page.banked {
+            synthetic("@page", page.schema.present_when.clone());
+        }
+        if page.banked {
+            let limits =
+                page.schema.bank_limits.clone().ok_or_else(|| {
+                    format!("{}: banked page without bank_limits", page.schema.id)
+                })?;
+            synthetic(
+                "@bank",
+                Some(serde_norway::Value::String(format!(
+                    "{} == 0",
+                    limits.field
+                ))),
+            );
+            if let Some(extra) = limits.extended {
+                synthetic(
+                    "@extra",
+                    Some(serde_norway::Value::String(format!("{} == 0", extra.field))),
+                );
             }
-            let syntax = classify_syntax(raw);
-            let presence = match syntax {
-                Syntax::Malformed(reason) => {
-                    return Err(err(context, page, &field.name, None, &reason));
-                }
-                Syntax::MapUnsupported => EmittedPresence::Unsupported {
-                    expr: render_condition(raw),
-                },
-                Syntax::Expression(text) => {
-                    let has_other_operator = OPERATORS
-                        .iter()
-                        .filter(|op| **op != "==")
-                        .any(|op| text.contains(op));
-                    if has_other_operator || !text.contains("==") {
-                        EmittedPresence::Unsupported { expr: text }
-                    } else {
-                        // Exactly one `==` (the first); a second one makes
-                        // the literal unparseable and fails below.
-                        let (path, literal) = text
-                            .split_once("==")
-                            .map(|(path, literal)| (path.trim(), literal.trim()))
-                            .unwrap_or((text.as_str(), ""));
-                        let expected =
-                            parse_literal(&serde_norway::Value::String(literal.to_string()))
-                                .map_err(|_| {
-                                    err(
-                                        context,
-                                        page,
-                                        &field.name,
-                                        Some(path),
-                                        &format!(
-                                            "literal {literal:?} is not true/false/decimal/0x-hex"
-                                        ),
-                                    )
-                                })?;
-                        if has_numeric_selector(path) {
-                            EmittedPresence::Unsupported { expr: text }
-                        } else {
-                            let resolved =
-                                resolve_reference(pages, page, info, path).map_err(|reason| {
-                                    err(context, page, &field.name, Some(path), &reason)
-                                })?;
-                            let target_page = resolved.page_index;
-                            let presence = finish_equals(
-                                pages, page_index, family, context, field, path, expected, resolved,
-                            )?;
-                            record_edge(&mut edges, page, field, pages, target_page, path);
-                            presence
-                        }
-                    }
-                }
-                Syntax::Map {
-                    field: path,
-                    equals,
-                } => {
-                    let expected = parse_literal(&equals).map_err(|_| {
-                        err(
-                            context,
-                            page,
-                            &field.name,
-                            Some(&path),
-                            &format!("literal {equals:?} is not true/false/decimal/0x-hex"),
-                        )
-                    })?;
-                    if has_numeric_selector(&path) {
-                        EmittedPresence::Unsupported {
-                            expr: render_condition(raw),
-                        }
-                    } else {
-                        let resolved =
-                            resolve_reference(pages, page, info, &path).map_err(|reason| {
-                                err(context, page, &field.name, Some(&path), &reason)
-                            })?;
-                        let target_page = resolved.page_index;
-                        let presence = finish_equals(
-                            pages, page_index, family, context, field, &path, expected, resolved,
-                        )?;
-                        record_edge(&mut edges, page, field, pages, target_page, &path);
-                        presence
-                    }
-                }
-            };
-            classified.insert((page.schema.id.clone(), field.name.clone()), presence);
         }
     }
-
-    // Pass 2 — cycle detection over the Equals reference graph. A cyclic
-    // condition graph is nonsense schema (A present iff B == x while B is
-    // present iff A == y); fail loud naming the cycle.
-    for start in edges.keys() {
-        let mut path = vec![start.clone()];
-        let mut on_stack = BTreeSet::from([start.clone()]);
-        if let Some(cycle) = walk_edges(&edges, start, &mut path, &mut on_stack) {
-            let rendered: Vec<String> = cycle
-                .iter()
-                .map(|(page, field)| format!("{page}::{field}"))
-                .collect();
+    let pages = &owned;
+    let mut classified = BTreeMap::new();
+    let mut edges: BTreeMap<(String, String), Vec<(String, String)>> = BTreeMap::new();
+    for (index, page) in pages.iter().enumerate() {
+        for field in &page.schema.fields {
+            if let Some(raw) = &field.present_when {
+                let presence = classify_condition(pages, index, family, context, field, raw)?;
+                classified.insert((page.schema.id.clone(), field.name.clone()), presence);
+            }
+        }
+    }
+    // Include implicit field -> owning page edges: an advertisement on a
+    // conditional page cannot be acquired before that page is admitted.
+    for page in pages {
+        for field in &page.schema.fields {
+            let key = (page.schema.id.clone(), field.name.clone());
+            let mut targets = Vec::new();
+            if !field.name.starts_with('@') && (page.schema.present_when.is_some() || page.banked) {
+                targets.push((page.schema.id.clone(), "@page".into()));
+            }
+            if field.name == "@page" && page.banked {
+                targets.push((page.schema.id.clone(), "@bank".into()));
+                if page
+                    .schema
+                    .bank_limits
+                    .as_ref()
+                    .is_some_and(|l| l.extended.is_some())
+                {
+                    targets.push((page.schema.id.clone(), "@extra".into()));
+                }
+            }
+            if let Some(presence) = classified.get(&key) {
+                collect_edges(presence, page, pages, context.info, &mut targets)?;
+            }
+            edges.insert(key, targets);
+        }
+    }
+    fn visit(
+        node: &(String, String),
+        edges: &BTreeMap<(String, String), Vec<(String, String)>>,
+        stack: &mut BTreeSet<(String, String)>,
+        done: &mut BTreeSet<(String, String)>,
+    ) -> Result<(), String> {
+        if done.contains(node) {
+            return Ok(());
+        }
+        if !stack.insert(node.clone()) {
             return Err(format!(
-                "present_when references form a cycle: {}",
-                rendered.join(" -> ")
+                "present_when references form a cycle at {}::{}",
+                node.0, node.1
             ));
         }
+        for target in edges.get(node).into_iter().flatten() {
+            visit(target, edges, stack, done)?;
+        }
+        stack.remove(node);
+        done.insert(node.clone());
+        Ok(())
     }
-
+    let mut done = BTreeSet::new();
+    for key in edges.keys() {
+        visit(key, &edges, &mut BTreeSet::new(), &mut done)?;
+    }
     Ok(classified)
 }
 
-/// Record one Equals reference edge: dependent (page, field) → referenced
-/// (page, bare field name).
-fn record_edge(
-    edges: &mut BTreeMap<(String, String), (String, String)>,
+fn collect_edges(
+    p: &EmittedPresence,
     page: &PageLocation,
-    field: &PageField,
     pages: &[PageLocation],
-    target_page: usize,
-    path: &str,
-) {
-    edges.insert(
-        (page.schema.id.clone(), field.name.clone()),
-        (
-            pages[target_page].schema.id.clone(),
-            referenced_field_name(path),
-        ),
-    );
+    info: &BTreeMap<String, CatalogPageInfo>,
+    out: &mut Vec<(String, String)>,
+) -> Result<(), String> {
+    match p {
+        EmittedPresence::Equals(e)
+        | EmittedPresence::Compare {
+            prerequisite: e, ..
+        } => {
+            let r = resolve_reference(pages, page, info, &e.field)?;
+            out.push((
+                pages[r.page_index].schema.id.clone(),
+                referenced_field_name(&e.field),
+            ));
+        }
+        EmittedPresence::All(parts) | EmittedPresence::Any(parts) => {
+            for p in parts {
+                collect_edges(p, page, pages, info, out)?;
+            }
+        }
+        _ => {}
+    }
+    Ok(())
 }
 
-/// DFS over the reference edges from `node`; `Some(cycle)` when a chain
-/// leads back to a node on the current stack.
-fn walk_edges(
-    edges: &BTreeMap<(String, String), (String, String)>,
-    node: &(String, String),
-    path: &mut Vec<(String, String)>,
-    on_stack: &mut BTreeSet<(String, String)>,
-) -> Option<Vec<(String, String)>> {
-    let target = edges.get(node)?;
-    if on_stack.contains(target) {
-        path.push(target.clone());
-        return Some(path.clone());
+fn classify_condition(
+    pages: &[PageLocation],
+    index: usize,
+    family: &SpecFamily,
+    context: &PresenceContext<'_>,
+    field: &PageField,
+    raw: &serde_norway::Value,
+) -> Result<EmittedPresence, String> {
+    let page = &pages[index];
+    let unsupported = || EmittedPresence::Unsupported {
+        expr: render_condition(raw),
+    };
+    let (path, expected, op) = match classify_syntax(raw) {
+        Syntax::Malformed(reason) => return Err(err(context, page, &field.name, None, &reason)),
+        Syntax::MapUnsupported => return Ok(unsupported()),
+        Syntax::Map {
+            field: path,
+            equals,
+        } => {
+            let expected = parse_literal(&equals).map_err(|_| {
+                err(
+                    context,
+                    page,
+                    &field.name,
+                    Some(&path),
+                    &format!("literal {equals:?} is not true/false/decimal/0x-hex"),
+                )
+            })?;
+            (path, expected, "==".to_string())
+        }
+        Syntax::Expression(text) => {
+            let tree = ConditionParser::parse(&text)
+                .map_err(|reason| err(context, page, &field.name, None, &reason))?;
+            return classify_tree(pages, index, family, context, field, tree, &text);
+        }
+    };
+    classify_comparison(pages, index, family, context, field, &path, expected, &op)
+}
+fn classify_tree(
+    pages: &[PageLocation],
+    index: usize,
+    family: &SpecFamily,
+    context: &PresenceContext<'_>,
+    field: &PageField,
+    tree: ConditionExpr,
+    text: &str,
+) -> Result<EmittedPresence, String> {
+    let tree_is_any = matches!(tree, ConditionExpr::Any(_));
+    match tree {
+        ConditionExpr::All(parts) | ConditionExpr::Any(parts) => {
+            let parts = parts
+                .into_iter()
+                .map(|p| classify_tree(pages, index, family, context, field, p, text))
+                .collect::<Result<Vec<_>, _>>()?;
+            if parts
+                .iter()
+                .any(|p| matches!(p, EmittedPresence::Unsupported { .. }))
+            {
+                return Ok(EmittedPresence::Unsupported { expr: text.into() });
+            }
+            Ok(if tree_is_any {
+                EmittedPresence::Any(parts)
+            } else {
+                EmittedPresence::All(parts)
+            })
+        }
+        ConditionExpr::PassiveUnknown(reason) => Ok(EmittedPresence::PassiveUnknown { reason }),
+        ConditionExpr::Unsupported => Ok(EmittedPresence::Unsupported { expr: text.into() }),
+        // A group with any opaque operand is itself opaque (c52-a5 § 2.2:
+        // anything else stays Unsupported).
+        ConditionExpr::Compare { path, op, literal } => classify_comparison(
+            pages,
+            index,
+            family,
+            context,
+            field,
+            &path,
+            parse_literal_str(&literal).unwrap(),
+            &op,
+        ),
     }
-    // Only Equals-classified fields continue the chain; a target that is
-    // terminal (unconditional or unsupported) cannot cycle.
-    if !edges.contains_key(target) {
-        return None;
+}
+#[allow(clippy::too_many_arguments)]
+fn classify_comparison(
+    pages: &[PageLocation],
+    index: usize,
+    family: &SpecFamily,
+    context: &PresenceContext<'_>,
+    field: &PageField,
+    path: &str,
+    expected: u64,
+    op: &str,
+) -> Result<EmittedPresence, String> {
+    let page = &pages[index];
+    let resolved = resolve_reference(pages, page, context.info, path)
+        .map_err(|reason| err(context, page, &field.name, Some(path), &reason))?;
+    let p = finish_equals(
+        pages, index, family, context, field, path, expected, resolved,
+    )?;
+    if op == "==" {
+        Ok(p)
+    } else if let EmittedPresence::Equals(prerequisite) = p {
+        Ok(EmittedPresence::Compare {
+            prerequisite,
+            op: op.into(),
+        })
+    } else {
+        unreachable!()
     }
-    path.push(target.clone());
-    on_stack.insert(target.clone());
-    let found = walk_edges(edges, target, path, on_stack);
-    on_stack.remove(target);
-    if found.is_none() {
-        path.pop();
-    }
-    found
 }
 
 /// The bare field name of a reference path (qualifier and selector stripped).

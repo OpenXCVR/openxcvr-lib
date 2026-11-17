@@ -165,3 +165,75 @@ and revision window apply to it. No family schema writes these keys yet:
 
 `tools/validate-schemas.py` checks this structure. It does not check key vocabulary;
 that stays the Rust guard.
+
+## Conditional presence and bank limits
+
+`present_when` on a page admits that page; `present_when` on a field admits
+that field **in addition to**, never instead of, its page condition. Both use
+the same classifier: `{field: <path>, equals: <raw code>}` or a string
+expression of `<path> <op> <literal>` comparisons joined with `&&` and `||`,
+with `( )` grouping (`&&` binds tighter than `||`), parsed into a tree, never
+split on strings. Operators are `==`, `!=`, `>`, `>=`, `<`, `<=`; literals
+are unsigned decimal/hex or true/false (1/0). Paths are same-page fields,
+page schema ids or normalized file labels qualified with a field, optionally
+selecting an enum-inline instance name or a numeric instance index. `unresolved("<reason>")` is a typed
+term for evidence a passive page-read mechanism cannot obtain: it is always
+unknown with that reason, never triggers CDB traffic, and captured
+target-page bytes are never evidence for it. Other expressions stay visibly
+unsupported. Malformed metadata (including unbalanced grouping), unresolvable
+references and cycles fail generation. References are resolved at the decoded
+revision; a reference absent there makes page admission unsupported, never
+silently false.
+
+Conjunction and disjunction evaluate in three-valued logic with reasons:
+`&&` is false if any operand is false, true if all are true, otherwise
+unknown; `||` is true if any operand is true, false if all are false,
+otherwise unknown. An unknown result reports not-supplied when any
+undetermined operand is missing and unsupported otherwise, and keeps the
+opaque reason in either case. Staged planning evaluates held evidence first:
+a decisive operand (true under `||`, false under `&&`) decides without
+waiting for its siblings, and only prerequisites that can still change the
+result are staged; a page or bank whose presence is unknown is never
+selected.
+
+Rust family catalogs carry one page authority, separate from field rows. Passive
+acquisition stages recursive advertisement prerequisites through the read-effect
+gate before selecting a dependent page. Missing bytes, unsupported expressions
+and false conditions remain distinct; possessing capture data is not evidence
+of advertisement. A known flat layout excludes every upper page except 00h.
+Unknown layouts rely on the declared conditions, without reading SFF byte 2.
+C catalogs and markdown do not gain a page-table feature.
+
+Every `banking` page requires `bank_limits`, with `field` naming the raw-code
+advertisement and either `codes: {<code>: <inclusive maximum bank>, ...}` or
+`count: true` (raw code n admits banks through n-1). Bank 0 exists whenever
+its page is present, without reading the bank-limit prerequisite; limits gate
+only banks above 0. Unlisted/reserved codes admit no additional banks.
+Optional `extended: {code, field, since}` declares an escape
+code whose revision-qualified field supplies the inclusive maximum bank.
+CMIS lane banks use BanksSupported codes 0/1 for maximum bank 0/1;
+code 2 adds maximum bank 3 only from CMIS 4.0 (reserved at 3.0);
+CMIS 5.4 code 3 uses ExtraLaneBanksSupported. CDB banks use codes 1/2 for
+maximum bank 0/1, excluding reserved 3. NAD banks use an advertised count.
+CDB EPL conditions compare the *encoded* CdbMaxPagesEPL value (codes 0..7
+mean 0,1,2,3,4,8,12,16 pages), not a linear page count; reserved 8..15 admit
+no EPL pages (CMIS 4.0 Table 8-35 and 5.3 Table 8-54).
+
+### Numeric instance prerequisites and bank-code revisions
+
+`present_when` accepts `field[<n>]` as well as an enum-inline name. The
+numeric selector is the declared instance index; generation checks the
+inclusive `instances.start..=end` range and evaluates `offset_expr` and
+`bit_offset_expr` at that index. A bare instanced field, malformed index,
+nonexistent name, or out-of-range index fails generation. Document the
+standard's byte/bit and row beside each numeric prerequisite.
+
+A `bank_limits.codes` value can be either an inclusive maximum bank integer
+or `{banks: <maximum>, since: "4.0", until: "5.4"}`. Both revision bounds
+are optional; `since` is inclusive and `until` exclusive. Unknown keys,
+invalid revisions and empty/reversed spans fail validation. The generator
+filters codes at each catalog revision and emits distinct page spans when
+mappings change; runtime uses only the mapping for the decoded revision.
+Outside its span a code is reserved (no banks above 0); bank 0 still needs
+neither bank-limit evidence nor a recognized bank code. Example:
+`codes: {0: 0, 1: 1, 2: {banks: 3, since: "4.0"}}`.

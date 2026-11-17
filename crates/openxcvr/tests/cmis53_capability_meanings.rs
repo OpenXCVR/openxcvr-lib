@@ -33,6 +33,7 @@ fn observation(field: &'static str, code: u64) -> FieldObservation {
         state: ObservationState::Valid,
         value: Some(FieldValue::Raw(code)),
         note: Some("source caveat retained"),
+        presence_reasons: Vec::new(),
     }
 }
 

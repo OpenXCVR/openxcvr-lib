@@ -106,6 +106,7 @@ fn lower_schema() -> PageSchema {
         ],
         present_when: None,
         banking: None,
+        bank_limits: None,
         page_select: None,
         page_select_field: None,
     }
@@ -127,6 +128,7 @@ fn upper_schema() -> PageSchema {
         ],
         present_when: None,
         banking: None,
+        bank_limits: None,
         page_select: None,
         page_select_field: None,
     }
@@ -158,6 +160,7 @@ fn instanced_expr_schema() -> PageSchema {
         fields: vec![field],
         present_when: None,
         banking: None,
+        bank_limits: None,
         page_select: None,
         page_select_field: None,
     }

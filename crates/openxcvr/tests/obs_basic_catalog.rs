@@ -893,7 +893,8 @@ fn sff8472_internal_calibration_single_lane() {
 
 #[test]
 fn sff8472_external_calibration_with_constants() {
-    let view = sff8472_snapshot(0x10, true); // bit 4 external
+    // Bits 6 (DDM implemented, the A2h page advertisement) + 4 external.
+    let view = sff8472_snapshot(0x50, true);
     let rev = Rev {
         family: Family::Sff8472,
         major: 12,
@@ -926,7 +927,8 @@ fn sff8472_external_calibration_with_constants() {
 
 #[test]
 fn sff8472_external_calibration_without_constants_is_uncalibrated() {
-    let view = sff8472_snapshot(0x10, false); // external bit set, no constants
+    // Bits 6 (DDM implemented, the A2h page advertisement) + 4 external.
+    let view = sff8472_snapshot(0x50, false);
     let rev = Rev {
         family: Family::Sff8472,
         major: 12,
@@ -1189,7 +1191,8 @@ fn snapshot_length_bounds_are_refused_not_wrapped() {
 fn optical_dbm_after_external_calibration() {
     use openxcvr::observation::{optical_power_dbm, OpticalDbmValue};
     for with_constants in [false, true] {
-        let view = sff8472_snapshot(0x10, with_constants);
+        // Bits 6 (DDM implemented, the A2h page advertisement) + 4 external.
+        let view = sff8472_snapshot(0x50, with_constants);
         let observed = observe_basic(
             Family::Sff8472,
             SFF8472_REV_12_5,

@@ -103,6 +103,7 @@ fn lower_schema() -> PageSchema {
         fields: vec![u8_field("identifier", 0), i16be_field("temp_mon_value", 14)],
         present_when: None,
         banking: None,
+        bank_limits: None,
         page_select: None,
         page_select_field: None,
     }
@@ -124,6 +125,7 @@ fn upper_schema() -> PageSchema {
         ],
         present_when: None,
         banking: None,
+        bank_limits: None,
         page_select: None,
         page_select_field: None,
     }
@@ -155,6 +157,7 @@ fn instanced_expr_schema() -> PageSchema {
         fields: vec![field],
         present_when: None,
         banking: None,
+        bank_limits: None,
         page_select: None,
         page_select_field: None,
     }

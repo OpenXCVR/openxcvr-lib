@@ -10,6 +10,12 @@ provenance:
   pdf_pages: [59, 60, 61, 62, 63, 64, 65, 66]
 page_address: 03h
 size_bytes: 128
+# Mandatory page: no present_when. Page 03h is implemented whenever upper
+# memory is paged, and the flat-memory rule refuses it on flat modules.
+# SFF-8636 Rev 2.12 § 6.1: "Implementation of Page 03h is advertised in
+# Page 00h, Byte 2, bit 2." Table 6-3, byte 2 bit 2 Flat_mem: "Bit 2 = 0b:
+# Paging (at least upper page 03h implemented)". Rev 2.11 § 6.1 and
+# Table 6-3 say the same.
 
 field_includes:
   - fields/page-03h-thresholds-and-controls-part-01.yaml

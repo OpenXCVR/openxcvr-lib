@@ -13,6 +13,10 @@ provenance:
   pdf_pages: [187]
 page_address: 03h
 size_bytes: 128
+# Page presence: CMIS 5.3 § 8.6: "Page 03h is an optional Page that allows
+# the module to provide access to a host writeable EEPROM." — "The module
+# advertises support of Page 03h in Bit 01h:142.2 (see Table 8-46)."
+present_when: "page_01h_advertising.page03h_supported == true"
 
 fields:
 

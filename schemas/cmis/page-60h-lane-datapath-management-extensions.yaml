@@ -20,6 +20,13 @@ present_when: "page_01h_advertising.page_60h_supported == true"
 # BanksSupported escape code 11b (01h:142.1-0, CmisBanksSupported5p4) plus
 # ExtraLaneBanksSupported (01h:174.4-0). Every field on this page is windowed
 # since 5.4.
+bank_limits:
+  field: page_01h_advertising.banks_supported
+  # CMIS 3.0 § 8.4, Table 40 (line 1706): "10b, 11b=reserved"
+  # CMIS 4.0 § 8.4, Table 8-28 (line 3015): "10b=banks 0. 1. 2, 3 implemented"
+  codes: {0: 0, 1: 1, 2: {banks: 3, since: "4.0"}}
+  extended: {code: 3, field: page_01h_advertising.extra_lane_banks_supported, since: "5.4"}
+
 banking:
   bank_count_field: page_01h_advertising.banks_supported
   bank_select_field: lower_memory.bank_select

@@ -564,6 +564,11 @@ pub enum InputError {
 
 /// An observation is borrowed, not manufactured from missing or failed input.
 pub trait ByteView {
+    /// An already-established layout fact; never acquire bytes to answer it.
+    fn flat_memory(&self, _family: crate::rev::Family) -> Option<bool> {
+        None
+    }
+
     /// The observation that covers `range`, when the view holds one.
     fn get(&self, range: Range) -> Option<&RangeObservation>;
 
@@ -575,6 +580,24 @@ pub trait ByteView {
 }
 
 impl ByteView for Snapshot {
+    fn flat_memory(&self, family: crate::rev::Family) -> Option<bool> {
+        let bit = match family {
+            crate::rev::Family::Cmis => 7,
+            crate::rev::Family::Sff8636 => 2,
+            _ => return None,
+        };
+        let r = Range {
+            address: 0x50,
+            bank: 0,
+            page: 0,
+            offset: 2,
+            len: 1,
+        };
+        supplied_bytes(self, r, self.generation, self.epoch)
+            .ok()
+            .map(|v| v[0] & (1 << bit) != 0)
+    }
+
     fn validate_view(&self) -> Result<(), InputError> {
         self.validate()
     }

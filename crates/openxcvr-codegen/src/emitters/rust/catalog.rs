@@ -374,6 +374,7 @@ pub(crate) fn field_offset(field: &PageField, instance: Option<i64>) -> Result<i
 }
 
 /// One page's resolved location facts.
+#[derive(Clone)]
 pub(crate) struct PageLocation {
     pub schema: PageSchema,
     pub address: u8,
@@ -410,7 +411,7 @@ fn page_location(
         schema: schema.clone(),
         address,
         page,
-        banked: page_info.banked,
+        banked: page_info.banked || schema.banking.is_some(),
     })
 }
 
@@ -932,8 +933,18 @@ fn check_span_prerequisite(
     presence: &EmittedPresence,
     rev: Rev,
 ) -> Result<(), String> {
-    let EmittedPresence::Equals(equals) = presence else {
-        return Ok(());
+    let equals = match presence {
+        EmittedPresence::All(parts) | EmittedPresence::Any(parts) => {
+            for p in parts {
+                check_span_prerequisite(page, field, p, rev)?;
+            }
+            return Ok(());
+        }
+        EmittedPresence::Equals(e)
+        | EmittedPresence::Compare {
+            prerequisite: e, ..
+        } => e,
+        _ => return Ok(()),
     };
     if !equals.applicable.is_empty() && !equals.applicable.contains(&rev) {
         return Err(format!(
@@ -1209,6 +1220,42 @@ fn rust_presence(presence: &EmittedPresence) -> String {
         EmittedPresence::Unsupported { expr } => {
             format!("FieldPresence::Unsupported {{ expr: {expr:?} }}")
         }
+        EmittedPresence::PassiveUnknown { reason } => {
+            format!("FieldPresence::PassiveUnknown {{ reason: {reason:?} }}")
+        }
+        EmittedPresence::Any(parts) => format!(
+            "FieldPresence::Any(&[{}])",
+            parts
+                .iter()
+                .map(rust_presence)
+                .collect::<Vec<_>>()
+                .join(",")
+        ),
+        EmittedPresence::All(parts) => format!(
+            "FieldPresence::All(&[{}])",
+            parts
+                .iter()
+                .map(rust_presence)
+                .collect::<Vec<_>>()
+                .join(",")
+        ),
+        EmittedPresence::Compare { prerequisite, op } => {
+            let eq = rust_presence(&EmittedPresence::Equals(prerequisite.clone()));
+            let inner = eq
+                .strip_prefix("FieldPresence::Equals(")
+                .unwrap()
+                .strip_suffix(')')
+                .unwrap();
+            let op = match op.as_str() {
+                "!=" => "Ne",
+                ">" => "Gt",
+                ">=" => "Ge",
+                "<" => "Lt",
+                "<=" => "Le",
+                _ => "Eq",
+            };
+            format!("FieldPresence::Compare {{ prerequisite: {inner}, op: openxcvr_core::field_catalog::CompareOp::{op} }}")
+        }
         EmittedPresence::Equals(equals) => {
             let content_switch = match &equals.content_switch {
                 None => "None".to_string(),
@@ -1327,6 +1374,7 @@ pub fn emit_catalog(
     out.push_str("    VariantDiscriminator,\n};\n");
     out.push_str("use openxcvr_core::rev::{Family, Rev};\n");
     out.push_str("use openxcvr_core::types::management::{ChangeSource, ReadEffect};\n\n");
+    out.push_str(&rust_pages(schemas, spec, info)?);
     out.push_str("pub static CATALOG: FamilyCatalog = FamilyCatalog {\n");
     out.push_str(&format!("family: {},\n", family.family_const));
     out.push_str(&format!(
@@ -1355,6 +1403,7 @@ pub fn emit_catalog(
             .join(", ");
         out.push_str(&format!("supported_revs: &[{revs}],\n"));
     }
+    out.push_str("pages: PAGES,\n");
     out.push_str("rows: &[\n");
     for row in &rows {
         let rendered = rust_row(row)
@@ -1429,4 +1478,215 @@ mod tests {
         assert_eq!(field_kind(&FieldType::U64Be), "U64Be");
         assert_eq!(field_kind(&FieldType::U64Le), "U64Le");
     }
+}
+
+/// Derive page metadata at every decoded revision. Reference widths and
+/// applicability are resolved here, never guessed by the runtime.
+pub fn derive_pages(
+    schemas: &[PageSchema],
+    spec: &str,
+    info: &BTreeMap<String, CatalogPageInfo>,
+) -> Result<Vec<DerivedPage>, String> {
+    let family = spec_family(spec).ok_or("unknown page family")?;
+    let locations = page_locations(schemas, spec, info)?;
+    // Validate cycles with the complete graph, including references absent at
+    // some revisions (those revisions are unsupported, not schema errors).
+    crate::presence::classify_presence(&locations, family, info)?;
+    let mut out: Vec<DerivedPage> = Vec::new();
+    for (index, rev) in family.rev_domain().iter().enumerate() {
+        let mut pages = locations.clone();
+        for p in &mut pages {
+            p.schema.fields = p
+                .schema
+                .fields
+                .iter()
+                .map(|f| {
+                    let mut r = resolve_field_for_rev(f, *rev);
+                    r.name = f.name.clone();
+                    r
+                })
+                .collect();
+        }
+        let conditions = crate::presence::classify_presence(&pages, family, info)?;
+        for p in &pages {
+            let presence = conditions
+                .get(&(p.schema.id.clone(), "@page".into()))
+                .cloned()
+                .unwrap_or(EmittedPresence::Unconditional);
+            let presence = applicable_presence(presence, *rev);
+            let limits = if p.banked {
+                let limits =
+                    p.schema.bank_limits.as_ref().ok_or_else(|| {
+                        format!("{}: banked page without bank_limits", p.schema.id)
+                    })?;
+                if limits.count != limits.codes.is_empty() {
+                    return Err(format!(
+                        "{}: bank_limits requires either count or codes",
+                        p.schema.id
+                    ));
+                }
+                if let Some(ext) = &limits.extended {
+                    Rev::parse(&ext.since).map_err(|_| {
+                        format!(
+                            "{}: invalid bank_limits.extended.since {:?}",
+                            p.schema.id, ext.since
+                        )
+                    })?;
+                    if limits.codes.contains_key(&ext.code) || limits.count {
+                        return Err(format!(
+                            "{}: ambiguous bank_limits escape code",
+                            p.schema.id
+                        ));
+                    }
+                }
+                let resolve = |path: &str| -> Result<EmittedPresence, String> {
+                    let mut copy = pages.clone();
+                    copy.iter_mut()
+                        .find(|x| x.schema.id == p.schema.id)
+                        .unwrap()
+                        .schema
+                        .present_when = Some(serde_norway::Value::String(format!("{path} == 0")));
+                    let c = crate::presence::classify_presence(&copy, family, info)?;
+                    Ok(applicable_presence(
+                        c[&(p.schema.id.clone(), "@page".into())].clone(),
+                        *rev,
+                    ))
+                };
+                let extended = limits
+                    .extended
+                    .as_ref()
+                    .filter(|e| Rev::parse(&e.since).is_ok_and(|since| *rev >= since))
+                    .map(|e| Ok::<_, String>((e.code, resolve(&e.field)?)))
+                    .transpose()?;
+                Some((
+                    resolve(&limits.field)?,
+                    limits
+                        .codes
+                        .iter()
+                        .map(|(code, banks)| {
+                            banks
+                                .at_revision(*rev)
+                                .map(|banks| banks.map(|banks| (*code, banks)))
+                                .map_err(|e| {
+                                    format!("{}: bank_limits.codes[{code}]: {e}", p.schema.id)
+                                })
+                        })
+                        .collect::<Result<Vec<_>, _>>()?
+                        .into_iter()
+                        .flatten()
+                        .collect(),
+                    limits.count,
+                    extended,
+                ))
+            } else {
+                if p.schema.bank_limits.is_some() {
+                    return Err(format!("{}: bank_limits on unbanked page", p.schema.id));
+                }
+                None
+            };
+            let next = DerivedPage {
+                id: p.schema.id.clone(),
+                label: p.schema.page_address.clone(),
+                address: p.address,
+                page: p.page,
+                banked: p.banked,
+                since: (index != 0).then_some(family.revs[index]),
+                until: family.revs.get(index + 1).copied(),
+                presence,
+                limits,
+            };
+            if let Some(last) = out.iter_mut().rev().find(|last| last.id == next.id) {
+                let mut previous = last.clone();
+                previous.since = next.since;
+                previous.until = next.until;
+                if last.until == next.since && previous == next {
+                    last.until = next.until;
+                    continue;
+                }
+            }
+            out.push(next);
+        }
+    }
+    Ok(out)
+}
+/// Emission-time page span.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DerivedPage {
+    pub id: String,
+    pub label: String,
+    pub address: u8,
+    pub page: u8,
+    pub banked: bool,
+    pub since: Option<(u8, u8)>,
+    pub until: Option<(u8, u8)>,
+    pub presence: EmittedPresence,
+    pub limits: Option<DerivedBankLimits>,
+}
+type DerivedBankLimits = (
+    EmittedPresence,
+    Vec<(u64, u8)>,
+    bool,
+    Option<(u64, EmittedPresence)>,
+);
+fn applicable_presence(p: EmittedPresence, rev: Rev) -> EmittedPresence {
+    match p {
+        EmittedPresence::Equals(ref e)
+        | EmittedPresence::Compare {
+            prerequisite: ref e,
+            ..
+        } if !e.applicable.is_empty() && !e.applicable.contains(&rev) => {
+            EmittedPresence::Unsupported {
+                expr: format!("{} (reference unavailable at {})", e.field, rev.as_str()),
+            }
+        }
+        EmittedPresence::Any(parts) => EmittedPresence::Any(
+            parts
+                .into_iter()
+                .map(|p| applicable_presence(p, rev))
+                .collect(),
+        ),
+        EmittedPresence::All(parts) => EmittedPresence::All(
+            parts
+                .into_iter()
+                .map(|p| applicable_presence(p, rev))
+                .collect(),
+        ),
+        p => p,
+    }
+}
+fn rust_pages(
+    schemas: &[PageSchema],
+    spec: &str,
+    info: &BTreeMap<String, CatalogPageInfo>,
+) -> Result<String, String> {
+    let family = spec_family(spec).unwrap();
+    let mut out =
+        String::from("pub static PAGES: &[openxcvr_core::field_catalog::CatalogPage] = &[\n");
+    for p in derive_pages(schemas, spec, info)? {
+        let prerequisite = |presence: &EmittedPresence| -> Result<String, String> {
+            let text = rust_presence(presence);
+            text.strip_prefix("FieldPresence::Equals(")
+                .and_then(|s| s.strip_suffix(')'))
+                .map(str::to_string)
+                .ok_or_else(|| format!("{}: unavailable bank-limit reference", p.id))
+        };
+        let limits = match p.limits {
+            None => "None".into(),
+            Some((ref e, ref codes, count, ref extended)) => {
+                let extension = match extended {
+                    None => "None".into(),
+                    Some((code, e)) => format!("Some(({code},{}))", prerequisite(e)?),
+                };
+                // Missing revision-specific bank metadata fails closed via
+                // page Unsupported, while retaining required structural limits.
+                match prerequisite(e) {
+                    Ok(e) => format!("Some(openxcvr_core::field_catalog::BankLimits {{ prerequisite:{e},codes:&{codes:?},count:{count},extended:{extension} }})"),
+                    Err(_) => {out.push_str(&format!("openxcvr_core::field_catalog::CatalogPage {{ id:{:?},label:{:?},address:{},page:{},banked:{},since:{},until:{},bank_limits:None,presence:FieldPresence::Unsupported {{expr:\"bank limit reference unavailable at decoded revision\"}} }},\n",p.id,p.label,p.address,p.page,p.banked,rust_rev(family,p.since),rust_rev(family,p.until)));continue;}
+                }
+            }
+        };
+        out.push_str(&format!("openxcvr_core::field_catalog::CatalogPage {{id:{:?},label:{:?},address:{},page:{},banked:{},since:{},until:{},bank_limits:{limits},presence:{} }},\n",p.id,p.label,p.address,p.page,p.banked,rust_rev(family,p.since),rust_rev(family,p.until),rust_presence(&p.presence)));
+    }
+    out.push_str("];\n");
+    Ok(out)
 }

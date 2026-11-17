@@ -583,6 +583,7 @@ mod tests {
             fields,
             present_when: None,
             banking: None,
+            bank_limits: None,
             page_select: None,
             page_select_field: None,
         }

@@ -156,6 +156,27 @@ fn emitted_presence_is_set_equal_to_the_schema_conditions() {
         // both classify as Equals with the written field path).
         for ((page, field), raw) in &conditions {
             let presence = emitted[&(page.clone(), field.clone())];
+            if let Some(parts) = raw.as_str().filter(|s| s.contains("&&")) {
+                let EmittedPresence::All(emitted) = presence else {
+                    panic!("expected conjunction: {presence:?}")
+                };
+                let written: Vec<_> = parts.split("&&").collect();
+                assert_eq!(written.len(), emitted.len());
+                for (text, part) in written.iter().zip(emitted) {
+                    let (path, literal) = text.split_once("==").unwrap();
+                    let equals = equals_of(part);
+                    assert_eq!(equals.field, path.trim());
+                    assert_eq!(
+                        equals.expected,
+                        match literal.trim() {
+                            "true" | "1" => 1,
+                            "false" | "0" => 0,
+                            other => panic!("{other}"),
+                        }
+                    );
+                }
+                continue;
+            }
             match (condition_form(raw), presence) {
                 (ConditionForm::Equals { field: path, .. }, EmittedPresence::Equals(equals)) => {
                     assert_eq!(
@@ -274,7 +295,13 @@ fn sff8472_qualified_capability_prerequisite_resolves() {
         .iter()
         .find(|r| r.name == "optional_laser_temperature")
         .expect("optional_laser_temperature row");
-    let equals = equals_of(&row.presence);
+    let EmittedPresence::All(parts) = &row.presence else {
+        panic!("DDM must compose with calibration")
+    };
+    assert_eq!(parts.len(), 2);
+    let ddm = equals_of(&parts[0]);
+    assert_eq!((ddm.loc.offset, ddm.bit_offset, ddm.expected), (92, 6, 1));
+    let equals = equals_of(&parts[1]);
     assert_eq!(equals.field, "page_a0h_base_memory.externally_calibrated");
     assert_eq!(
         equals.loc,
@@ -578,22 +605,139 @@ fields:
 
 #[test]
 fn other_operators_classify_as_unsupported() {
-    // Synthetic: `>=` is well-formed syntax outside the supported subset —
-    // emitted as Unsupported, never Unconditional, never a generation error.
+    for op in ["!=", ">", ">=", "<", "<="] {
+        let page = format!(
+            "{}{}{}",
+            SYNTH_PAGE_HEAD,
+            synth_selector_field(),
+            synth_field("gated", &format!("\"selector {op} 2\""))
+        );
+        let rows = synthetic_rows(&page).unwrap();
+        assert!(matches!(
+            rows.iter().find(|r| r.name == "gated").unwrap().presence,
+            EmittedPresence::Compare { .. }
+        ));
+    }
+    // Disjunction over one resolved prerequisite classifies as Any.
     let page = format!(
         "{}{}{}",
         SYNTH_PAGE_HEAD,
         synth_selector_field(),
-        synth_field("gated", "\"selector >= 2\"")
+        synth_field("gated", "\"selector == 1 || selector == 2\"")
     );
-    let rows = synthetic_rows(&page).expect("must derive");
+    let rows = synthetic_rows(&page).unwrap();
     let row = rows.iter().find(|r| r.name == "gated").unwrap();
-    assert_eq!(
-        row.presence,
-        EmittedPresence::Unsupported {
-            expr: "selector >= 2".to_string()
-        }
+    assert!(matches!(row.presence, EmittedPresence::Any(ref parts) if parts.len() == 2));
+    // An unlisted form stays visibly Unsupported, never silently evaluated.
+    let page = format!(
+        "{}{}{}",
+        SYNTH_PAGE_HEAD,
+        synth_selector_field(),
+        synth_field("gated", "\"selector & 1\"")
     );
+    assert!(matches!(
+        synthetic_rows(&page)
+            .unwrap()
+            .iter()
+            .find(|r| r.name == "gated")
+            .unwrap()
+            .presence,
+        EmittedPresence::Unsupported { .. }
+    ));
+}
+
+#[test]
+fn grouping_and_precedence_classify_as_a_tree() {
+    // && binds tighter than ||: a || b && c parses as a || (b && c).
+    let page = format!(
+        "{}{}{}",
+        SYNTH_PAGE_HEAD,
+        synth_selector_field(),
+        synth_field(
+            "gated",
+            "\"selector == 1 || selector == 2 && selector == 3\""
+        )
+    );
+    let rows = synthetic_rows(&page).unwrap();
+    let row = rows.iter().find(|r| r.name == "gated").unwrap();
+    match &row.presence {
+        EmittedPresence::Any(parts) => {
+            assert_eq!(parts.len(), 2);
+            assert!(matches!(parts[0], EmittedPresence::Equals(_)));
+            assert!(matches!(&parts[1], EmittedPresence::All(ref inner) if inner.len() == 2));
+        }
+        other => panic!("expected Any, got {other:?}"),
+    }
+    // Grouping changes precedence: (a || b) && c.
+    let page = format!(
+        "{}{}{}",
+        SYNTH_PAGE_HEAD,
+        synth_selector_field(),
+        synth_field(
+            "gated",
+            "\"(selector == 1 || selector == 2) && selector == 3\""
+        )
+    );
+    let rows = synthetic_rows(&page).unwrap();
+    let row = rows.iter().find(|r| r.name == "gated").unwrap();
+    match &row.presence {
+        EmittedPresence::All(parts) => {
+            assert_eq!(parts.len(), 2);
+            assert!(matches!(parts[1], EmittedPresence::Equals(_)));
+            assert!(matches!(&parts[0], EmittedPresence::Any(ref inner) if inner.len() == 2));
+        }
+        other => panic!("expected All, got {other:?}"),
+    }
+}
+
+#[test]
+fn unresolved_classifies_as_its_own_node() {
+    let page = format!(
+        "{}{}{}",
+        SYNTH_PAGE_HEAD,
+        synth_selector_field(),
+        synth_field(
+            "gated",
+            "'selector == 1 || unresolved(\"passive mechanism cannot obtain this\")'"
+        )
+    );
+    let rows = synthetic_rows(&page).unwrap();
+    let row = rows.iter().find(|r| r.name == "gated").unwrap();
+    match &row.presence {
+        EmittedPresence::Any(parts) => {
+            assert!(matches!(parts[0], EmittedPresence::Equals(_)));
+            match &parts[1] {
+                EmittedPresence::PassiveUnknown { reason } => {
+                    assert_eq!(reason, "passive mechanism cannot obtain this");
+                }
+                other => panic!("expected PassiveUnknown, got {other:?}"),
+            }
+        }
+        other => panic!("expected Any with PassiveUnknown, got {other:?}"),
+    }
+}
+
+#[test]
+fn malformed_grouping_fails_generation() {
+    // Unbalanced parenthesis and dangling operators are malformed, never
+    // silently classified.
+    for expr in [
+        "selector == 1 &&",
+        "(selector == 1",
+        "selector == 1)",
+        "&& selector == 1",
+        "unresolved(\"no closing paren\"",
+        "unresolved()",
+    ] {
+        let page = format!(
+            "{}{}{}",
+            SYNTH_PAGE_HEAD,
+            synth_selector_field(),
+            synth_field("gated", &format!("{expr:?}"))
+        );
+        let err = synthetic_rows(&page).unwrap_err().to_string();
+        assert!(!err.is_empty(), "{expr} must fail generation");
+    }
 }
 
 #[test]
@@ -611,9 +755,8 @@ fn map_with_operator_key_classifies_as_unsupported() {
 }
 
 #[test]
-fn numeric_instance_index_classifies_as_unsupported() {
-    // Synthetic: `field[3]` is a guessed position, outside the supported
-    // resolution subset (enum_inline names only).
+fn numeric_instance_index_resolves_and_is_range_checked() {
+    // Synthetic: the index resolves via the declared expressions, not a guessed bit.
     let page = format!(
         "{}  - name: options\n    offset: 130\n    instances: {{ index: option, start: 0, end: 3 }}\n    offset_expr: \"130 + option / 8\"\n    bit_offset_expr: \"7 - (option % 8)\"\n    bit_width: 1\n    type: bool\n{}",
         SYNTH_PAGE_HEAD,
@@ -621,7 +764,20 @@ fn numeric_instance_index_classifies_as_unsupported() {
     );
     let rows = synthetic_rows(&page).expect("must derive");
     let row = rows.iter().find(|r| r.name == "gated").unwrap();
-    assert!(matches!(row.presence, EmittedPresence::Unsupported { .. }));
+    let e = equals_of(&row.presence);
+    assert_eq!((e.loc.offset, e.bit_offset, e.bit_width), (130, 4, 1));
+    for bad in [
+        "options[4]",
+        "options[-1]",
+        "options[]",
+        "options[3",
+        "options[99999999999999999999999999999]",
+    ] {
+        assert!(
+            synthetic_rows(&page.replace("options[3]", bad)).is_err(),
+            "{bad}"
+        );
+    }
 }
 
 #[test]

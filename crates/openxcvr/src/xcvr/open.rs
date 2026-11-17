@@ -545,7 +545,13 @@ fn open_i2c_bus(
     )
     .map_err(|e| live_error("open_i2c layout", e))?;
     let memory = Memory::new(bus, layout, timing).map_err(|e| live_error("open_i2c", e))?;
-    open_transport(I2cMemory(memory), options)
+    let mut handle = open_transport(I2cMemory(memory), options)?;
+    handle.flat_memory = match layout {
+        openxcvr_transports::paged::Layout::Cmis { flat }
+        | openxcvr_transports::paged::Layout::Sff8636 { flat } => Some(flat),
+        _ => None,
+    };
+    Ok(handle)
 }
 
 #[cfg(target_os = "linux")]

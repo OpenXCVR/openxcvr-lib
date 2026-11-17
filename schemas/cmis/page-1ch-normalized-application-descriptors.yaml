@@ -18,6 +18,10 @@ present_when: "page_01h_advertising.nad_banks_supported > 0"
 # Banked by NAD block index, not by lane. Each Bank holds NADBlockIndex values
 # 1..15. Application Number AN = 15 * bank + nad_block_index; codegen and L2
 # adapters own that arithmetic, not individual field declarations.
+bank_limits:
+  field: page_01h_advertising.nad_banks_supported
+  count: true
+
 banking:
   bank_count_field: page_01h_advertising.nad_banks_supported
   bank_select_field: lower_memory.bank_select

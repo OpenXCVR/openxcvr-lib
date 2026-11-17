@@ -382,16 +382,96 @@ pub enum FieldPresence {
     Unconditional,
     /// Present only when the referenced field's raw code equals the
     /// expected value. Prerequisite bytes absent → `NotSupplied`;
-    /// mismatch → `Invalid` (no value either way).
+    /// mismatch → `NotAdvertised` (no value either way); content selectors
+    /// retain their separate acquisition-evidence admission.
     Equals(PrerequisiteEquals),
-    /// A well-formed condition this surface does not evaluate (other
-    /// operators, compound expressions). Observation yields
-    /// `UnsupportedField` with the expression as the note — visibly
-    /// unsupported, never silently unconditional.
+    /// A raw-code comparison against one resolved prerequisite.
+    Compare {
+        /// Resolved scalar prerequisite.
+        prerequisite: PrerequisiteEquals,
+        /// Raw-code comparison.
+        op: CompareOp,
+    },
+    /// Every condition must hold (three-valued conjunction).
+    All(&'static [FieldPresence]),
+    /// At least one condition must hold (three-valued disjunction).
+    Any(&'static [FieldPresence]),
+    /// Presence needs evidence unavailable to passive scalar acquisition.
+    PassiveUnknown {
+        /// Why this mechanism cannot decide presence.
+        reason: &'static str,
+    },
+    /// A well-formed but unevaluable condition.
     Unsupported {
         /// The presence expression this surface does not evaluate.
         expr: &'static str,
     },
+}
+
+/// Supported unsigned raw-code comparisons.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CompareOp {
+    /// Equal.
+    Eq,
+    /// Unequal.
+    Ne,
+    /// Greater than.
+    Gt,
+    /// Greater than or equal.
+    Ge,
+    /// Less than.
+    Lt,
+    /// Less than or equal.
+    Le,
+}
+impl CompareOp {
+    /// Evaluate without scaling or enum-name interpretation.
+    pub fn evaluate(self, raw: u64, expected: u64) -> bool {
+        match self {
+            Self::Eq => raw == expected,
+            Self::Ne => raw != expected,
+            Self::Gt => raw > expected,
+            Self::Ge => raw >= expected,
+            Self::Lt => raw < expected,
+            Self::Le => raw <= expected,
+        }
+    }
+}
+/// Page conditions use the shared field condition vocabulary.
+pub type PagePresence = FieldPresence;
+/// Declarative bank admission, resolved at this page's revision span.
+#[derive(Debug, Clone, PartialEq)]
+pub struct BankLimits {
+    /// Advertisement raw code.
+    pub prerequisite: PrerequisiteEquals,
+    /// Code to inclusive maximum bank. Unlisted codes are not advertised.
+    pub codes: &'static [(u64, u8)],
+    /// The raw code is a count (banks 0 through code minus one).
+    pub count: bool,
+    /// Escape code and additional inclusive maximum-bank advertisement.
+    pub extended: Option<(u64, PrerequisiteEquals)>,
+}
+/// One revision span of a schema page, not copied into each field row.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CatalogPage {
+    /// Schema identity.
+    pub id: &'static str,
+    /// Schema page address label.
+    pub label: &'static str,
+    /// I2C address.
+    pub address: u8,
+    /// Page selector.
+    pub page: u8,
+    /// Inclusive first revision.
+    pub since: Option<Rev>,
+    /// Exclusive final revision.
+    pub until: Option<Rev>,
+    /// Whether banks are selected.
+    pub banked: bool,
+    /// Required on banked pages; absent metadata fails closed.
+    pub bank_limits: Option<BankLimits>,
+    /// Page admission, composed with each field's own presence.
+    pub presence: PagePresence,
 }
 
 /// Where a family's devices report their own revision, schema-derived.
@@ -483,6 +563,8 @@ pub struct FamilyCatalog {
     pub revision_probe: Option<RevisionProbe>,
     /// All revision-span rows of the family.
     pub rows: &'static [CatalogRow],
+    /// Generated page admission authority.
+    pub pages: &'static [CatalogPage],
 }
 
 /// How a query selects instances of a lane (or other) dimension.
@@ -581,6 +663,10 @@ pub struct FieldEntry<'a> {
     /// when the family declares one. `None` for hand-built entries with
     /// no generated catalog behind them.
     pub revision_probe: Option<&'a RevisionProbe>,
+    /// Owning catalog for recursive page and field admission.
+    pub catalog: Option<&'a FamilyCatalog>,
+    /// Layout established by open; None means unknown, not paged.
+    pub flat_memory: Option<bool>,
 }
 
 impl<'a> FieldEntry<'a> {
@@ -653,6 +739,8 @@ fn expand<'a>(
                 offset: row.offset,
                 bit_offset: row.bit_offset,
                 revision_probe: catalog.revision_probe.as_ref(),
+                catalog: Some(catalog),
+                flat_memory: None,
             });
         }
         Some(dim) => {
@@ -688,6 +776,8 @@ fn expand<'a>(
                     offset: dim.offsets[slot],
                     bit_offset: dim.bit_offsets[slot],
                     revision_probe: catalog.revision_probe.as_ref(),
+                    catalog: Some(catalog),
+                    flat_memory: None,
                 });
             }
         }

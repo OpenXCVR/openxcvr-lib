@@ -1,5 +1,6 @@
 fields:
   - name: tx_bias
+    present_when: "page_a0h_base_memory.digital_diagnostics_implemented == true"
     display_name: TxBias
     offset: 100
     size_bytes: 2
@@ -16,6 +17,7 @@ fields:
     provenance: { section: "SFF-8472 v12.5a §§ 9.3, 9.8", pdf_page: 46, table: "Table 9-16", quote: "TX Bias MSB/LSB" }
 
   - name: tx_power
+    present_when: "page_a0h_base_memory.digital_diagnostics_implemented == true"
     display_name: TxPower
     offset: 102
     size_bytes: 2
@@ -32,6 +34,7 @@ fields:
     provenance: { section: "SFF-8472 v12.5a §§ 9.3, 9.8", pdf_page: 46, table: "Table 9-16", quote: "TX Power MSB/LSB" }
 
   - name: rx_power
+    present_when: "page_a0h_base_memory.digital_diagnostics_implemented == true"
     display_name: RxPower
     offset: 104
     size_bytes: 2
@@ -55,7 +58,7 @@ fields:
     encoding: { kind: scaled_signed, lsb_units: "1/256 deg C or vendor-defined wavelength units" }
     template: telemetry_module
     tags: [Monitor, "Monitor::Temperature", "Monitor::Frequency"]
-    present_when: "page_a0h_base_memory.externally_calibrated == 0"
+    present_when: "page_a0h_base_memory.digital_diagnostics_implemented == true && page_a0h_base_memory.externally_calibrated == 0"
     since: "11.4"
     provenance: { section: "SFF-8472 v12.5a § 9.8", pdf_page: 46, table: "Table 9-16", quote: "Optional Laser Temp/Wavelength MSB/LSB", lineage: "SFF-8472 Rev 12.5a change history, Rev 11.4: 'Laser temperature and TEC current alarms and warnings'" }
 
@@ -67,7 +70,7 @@ fields:
     encoding: { kind: scaled_signed, lsb_units: "0.1 mA" }
     template: telemetry_module
     tags: [Monitor, "Monitor::Current"]
-    present_when: "page_a0h_base_memory.externally_calibrated == 0"
+    present_when: "page_a0h_base_memory.digital_diagnostics_implemented == true && page_a0h_base_memory.externally_calibrated == 0"
     since: "11.4"
     provenance: { section: "SFF-8472 v12.5a § 9.8", pdf_page: 46, table: "Table 9-16", quote: "Optional TEC current MSB/LSB", lineage: "SFF-8472 Rev 12.5a change history, Rev 11.4: 'Laser temperature and TEC current alarms and warnings'" }
 
@@ -79,6 +82,8 @@ fields:
   # § 8.5: "Bits 3 and 6 of byte 110 ... allow the host to control the
   # Rate_Select and TX_Disable functions").
   - name: tx_disable_state
+    # SFF-8472 Rev 12.5a § 8.10, Table 8-6: A0h:93.6 advertises this optional function.
+    present_when: "page_a0h_base_memory.enhanced_options[1] == true"
     display_name: TxDisableState
     offset: 110
     bit_offset: 7
@@ -89,6 +94,8 @@ fields:
     provenance: { section: "SFF-8472 v12.5a § 9.8", pdf_page: 46, table: "Table 9-16", quote: "TX Disable State - Digital state of the TX Disable Input Pin. Updated within 100 ms of change on pin" }
 
   - name: soft_tx_disable_select
+    # SFF-8472 Rev 12.5a § 8.10, Table 8-6: A0h:93.6 advertises this optional function.
+    present_when: "page_a0h_base_memory.enhanced_options[1] == true"
     display_name: SoftTxDisableSelect
     offset: 110
     bit_offset: 6
@@ -119,6 +126,8 @@ fields:
     provenance: { section: "SFF-8472 v12.5a § 9.8", pdf_page: 46, table: "Table 9-16", quote: "Rate_Select State [aka. RS(0)] - Digital state of the module's Rate_Select Input Pin" }
 
   - name: soft_rate_select_rs0
+    # SFF-8472 Rev 12.5a § 8.10, Table 8-6: A0h:93.3 advertises this optional function.
+    present_when: "page_a0h_base_memory.enhanced_options[4] == true"
     display_name: SoftRateSelectRS0
     offset: 110
     bit_offset: 3
@@ -129,6 +138,8 @@ fields:
     provenance: { section: "SFF-8472 v12.5a § 9.8", pdf_page: 46, table: "Table 9-16", quote: "Soft Rate_Select Select [aka. RS(0)] - Read/write bit that allows software rate select control. Writing '1' selects full bandwidth operation" }
 
   - name: tx_fault_state
+    # SFF-8472 Rev 12.5a § 8.10, Table 8-6: A0h:93.5 advertises this optional function.
+    present_when: "page_a0h_base_memory.enhanced_options[2] == true"
     display_name: TxFaultState
     offset: 110
     bit_offset: 2
@@ -139,6 +150,8 @@ fields:
     provenance: { section: "SFF-8472 v12.5a § 9.8", pdf_page: 46, table: "Table 9-16", quote: "TX Fault State - Digital state of the TX Fault Output Pin" }
 
   - name: rx_los_state
+    # SFF-8472 Rev 12.5a § 8.10, Table 8-6: A0h:93.4 advertises this optional function.
+    present_when: "page_a0h_base_memory.enhanced_options[3] == true"
     display_name: RxLosState
     offset: 110
     bit_offset: 1
@@ -168,6 +181,7 @@ fields:
     provenance: { section: "SFF-8472 v12.5a § 9.8", pdf_page: 46, table: "Table 9-16", quote: "Reserved" }
 
   - name: alarm_warning_flag
+    present_when: "page_a0h_base_memory.digital_diagnostics_implemented == true"
     display_name: <kind><monitor><severity>Flag
     instances: { index: bit, start: 0, end: 31 }
     offset_expr: "112 + (bit / 8) + (2 * ((bit / 16) % 2))"

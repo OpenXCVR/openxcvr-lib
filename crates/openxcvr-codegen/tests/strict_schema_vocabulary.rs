@@ -1313,3 +1313,17 @@ fn rejects_misspelled_stable_code_key() {
     let err = format!("{:#}", load_unified_area(&path).unwrap_err());
     assert!(err.contains("unknown field `cod`"), "{err}");
 }
+
+#[test]
+fn bank_limits_nested_keys_are_strict() {
+    let valid = "schema: openxcvr.page.v1\nkind: page\nid: Test\ntitle: Test\npage_address: 10h\nbanking: {}\nbank_limits: {field: ad, codes: {0: 0, 2: {banks: 3, since: '4.0', until: '5.4'}}, extended: {code: 3, field: extra, since: '5.4'}}\nfields: []\n";
+    assert!(serde_norway::from_str::<openxcvr_codegen::ir::pages::PageSchema>(valid).is_ok());
+    for bad in [
+        valid.replace("codes:", "typo:"),
+        valid.replace("since:", "sinc:"),
+        valid.replace("banks:", "bankz:"),
+        valid.replace("until:", "untli:"),
+    ] {
+        assert!(serde_norway::from_str::<openxcvr_codegen::ir::pages::PageSchema>(&bad).is_err());
+    }
+}

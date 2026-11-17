@@ -32,6 +32,30 @@ def _page(fields):
     return {"kind": "page", "page_address": "lower", "size_bytes": 128, "fields": fields}
 
 
+def check_bank_limits():
+    doc = _page([])
+    doc["banking"] = {}
+    for limits in [{"field": "ad", "codes": {2: v}} for v in [
+                       {}, {"banks": -1}, {"banks": True}, {"banks": 3, "sinc": "4.0"},
+                       {"banks": 3, "since": "3.9"}, {"banks": 3, "since": "5.4", "until": "4.0"},
+                       {"banks": 3, "since": []}]] + [None, {}, {"field": "ad"}, {"field": "ad", "codes": {0: -1}},
+                   {"field": "ad", "count": True, "codes": {0: 0}},
+                   {"field": "ad", "count": True, "extended": {}}]:
+        doc["bank_limits"] = limits
+        errors = []
+        vs.validate_bank_limits(FAKE, doc, errors)
+        assert errors, limits
+    for limits in [{"field": "ad", "codes": {2: {"banks": 3, "since": "4.0", "until": "5.4"}}},
+                   {"field": "ad", "codes": {0: 0, 1: 1}},
+                   {"field": "ad", "count": True},
+                   {"field": "ad", "codes": {0: 0}, "extended":
+                    {"code": 3, "field": "extra", "since": "5.4"}}]:
+        doc["bank_limits"] = limits
+        errors = []
+        vs.validate_bank_limits(FAKE, doc, errors)
+        assert not errors, errors
+
+
 def check_partial_overlap_flagged():
     doc = _page([
         {"name": "a", "offset": 10, "size_bytes": 4, "type": "u32be"},

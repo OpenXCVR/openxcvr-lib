@@ -13,6 +13,9 @@ provenance:
   pdf_pages: [185, 186]
 page_address: 02h
 size_bytes: 128
+# Mandatory page: no present_when. CMIS 5.3 § 8.1.2: "Paged memory modules
+# must additionally support Pages 01h , 02h and Bank 0 of Pages 10h and
+# 11h ."
 
 fields:
 

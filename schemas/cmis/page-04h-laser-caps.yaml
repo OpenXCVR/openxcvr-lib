@@ -13,6 +13,10 @@ provenance:
   pdf_pages: [188, 189, 190]
 page_address: 04h
 size_bytes: 128
+# Page presence: CMIS 5.3 § 8.7: "Page 04h is an optional Page that allows
+# the module to advertise tunable laser capabilities." — "The module
+# advertises support of Page 04h in Bit 01h:155.6 (see Table 8-50)."
+present_when: "page_01h_advertising.transmitter_is_tunable == true"
 
 field_includes:
   - fields/page-04h-laser-caps-part-01.yaml

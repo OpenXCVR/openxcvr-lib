@@ -422,70 +422,39 @@ static void revision_refusals(void) {
     }
 }
 
-/* (f) SFF-8472 optional_laser_temperature at 12.5: with the external
- * calibration bit clear and the compliance byte 0x0a the entry is
- * admitted and its range is read; with the calibration bit set it is
- * refused PREREQUISITE_NOT_SATISFIED with actual 1 and no read touches
- * its range. */
+/* (f) DDM AND internal calibration now qualify this optional monitor.
+ * Compound predicates are explicitly unsupported by the retained C catalog
+ * surface, never silently reduced to either operand. No dependent read or
+ * selector evidence is planned under either calibration value. Equals
+ * extraction/mismatch remains covered by the scalar-prerequisite tests. */
 static void sff8472_conditional(void) {
     openxcvr_resolved_field_t entries[4];
     const size_t count = resolve_field(
         OPENXCVR_SPEC_SFF8472, 12, 5, "optional_laser_temperature",
         OPENXCVR_LANE_UNSPECIFIED, "page_a2h_diagnostics_base", entries, 4);
-    CHECK(count >= 1);
-    openxcvr_planned_read_t reads[64];
-    openxcvr_field_admission_refusal_t refusals[64];
-    openxcvr_acquisition_requirement_t requirements[64];
-    size_t read_count = 0;
-    size_t refusal_count = 0;
-    size_t acq_count = 0;
-
-    view_t view;
-    view.count = 0;
-    view_byte(&view, 0x50, 0, 92, 0x00);
-    view_byte(&view, 0x50, 0, 94, 0x0a);
-    openxcvr_status status = openxcvr_field_read_remaining(
-        OPENXCVR_SPEC_SFF8472, 12, 5, entries, 1,
-        view.obs, view.count,
-        reads, 64, &read_count, refusals, 64, &refusal_count,
-        requirements, 64, &acq_count);
-    CHECK(status == OPENXCVR_OK);
-    CHECK(refusal_count == 0);
-    int covered = 0;
-    for (size_t i = 0; i < read_count; i++) {
-        if (ranges_overlap(&reads[i].range, &entries[0].range)) {
-            covered = 1;
-        }
+    CHECK(count == 1);
+    CHECK(entries[0].row->presence_kind == OPENXCVR_PRESENCE_UNSUPPORTED);
+    CHECK(strstr(entries[0].row->presence_expr, "digital_diagnostics_implemented") != NULL);
+    CHECK(strstr(entries[0].row->presence_expr, "externally_calibrated") != NULL);
+    for (unsigned external = 0; external <= 1; external++) {
+        view_t view;
+        view.count = 0;
+        view_byte(&view, 0x50, 0, 92, (uint8_t)(0x40 | (external << 4)));
+        view_byte(&view, 0x50, 0, 94, 0x0a);
+        openxcvr_planned_read_t reads[64];
+        openxcvr_field_admission_refusal_t refusals[64];
+        openxcvr_acquisition_requirement_t requirements[64];
+        size_t read_count = 0, refusal_count = 0, acq_count = 0;
+        CHECK(openxcvr_field_read_remaining(
+            OPENXCVR_SPEC_SFF8472, 12, 5, entries, 1, view.obs, view.count,
+            reads, 64, &read_count, refusals, 64, &refusal_count,
+            requirements, 64, &acq_count) == OPENXCVR_OK);
+        CHECK(refusal_count == 1);
+        CHECK(refusals[0].reason == OPENXCVR_FIELD_ADMISSION_UNSUPPORTED_PRESENCE);
+        CHECK(refusals[0].detail.unsupported_presence_expr == entries[0].row->presence_expr);
+        CHECK(read_count == 0);
+        CHECK(acq_count == 0);
     }
-    CHECK(covered);
-
-    view.count = 0;
-    view_byte(&view, 0x50, 0, 92, 0x10);
-    view_byte(&view, 0x50, 0, 94, 0x0a);
-    read_count = 0;
-    refusal_count = 0;
-    acq_count = 0;
-    status = openxcvr_field_read_remaining(
-        OPENXCVR_SPEC_SFF8472, 12, 5, entries, 1,
-        view.obs, view.count,
-        reads, 64, &read_count, refusals, 64, &refusal_count,
-        requirements, 64, &acq_count);
-    CHECK(status == OPENXCVR_OK);
-    CHECK(refusal_count == 1);
-    CHECK(refusals[0].reason ==
-          OPENXCVR_FIELD_ADMISSION_PREREQUISITE_NOT_SATISFIED);
-    CHECK(strcmp(refusals[0].field, entries[0].row->name) == 0);
-    CHECK(refusals[0].has_lane == entries[0].has_lane);
-    CHECK(refusals[0].lane == entries[0].lane);
-    CHECK(strcmp(refusals[0].detail.prerequisite_not_satisfied.prerequisite,
-                 entries[0].row->presence_equals.field) == 0);
-    CHECK(refusals[0].detail.prerequisite_not_satisfied.expected ==
-          entries[0].row->presence_equals.expected);
-    CHECK(refusals[0].detail.prerequisite_not_satisfied.actual == 1);
-    for (size_t i = 0; i < read_count; i++) {
-        CHECK(!ranges_overlap(&reads[i].range, &entries[0].range));
-    }
-    CHECK(read_count == 0);
 }
 
 /* (g) An unconditional monitor (temp_mon_value) needs only the revision
@@ -1248,7 +1217,7 @@ static void malformed_views(void) {
 }
 
 /* (p) Ruling 2 / rule 15: an admitted SFF-8472 externally-calibrated
- * monitor (temperature at 12.5, unconditional presence) plans its own
+ * monitor (temperature at 12.5, DDM advertised) plans its own
  * range, its variant discriminator and its declared external linear
  * constants from metadata — never conditionally on the discriminator
  * byte (contrast basic_read_remaining's discriminator-driven selection,
@@ -1266,6 +1235,7 @@ static void linear_constants_from_metadata(void) {
     view_t view;
     view.count = 0;
     view_byte(&view, 0x50, 0, 94, 0x0a);
+    view_byte(&view, 0x50, 0, 92, 0x40); /* DDM admits the monitor. */
     openxcvr_planned_read_t reads[8];
     openxcvr_field_admission_refusal_t refusals[8];
     openxcvr_acquisition_requirement_t requirements[8];
@@ -1906,6 +1876,7 @@ static void polynomial_coefficients_planned(void) {
     view_t view;
     view.count = 0;
     view_byte(&view, 0x50, 0, 94, 0x0a);
+    view_byte(&view, 0x50, 0, 92, 0x40); /* DDM admits the monitor. */
     openxcvr_planned_read_t reads[8];
     openxcvr_field_admission_refusal_t refusals[8];
     openxcvr_acquisition_requirement_t requirements[8];

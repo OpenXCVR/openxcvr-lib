@@ -2668,6 +2668,7 @@ mod tests {
             fields: vec![field("lower_half", 0), field("upper_half", 200)],
             present_when: None,
             banking: None,
+            bank_limits: None,
             page_select: None,
             page_select_field: None,
         };

@@ -12,12 +12,11 @@ use super::{revision, ErrorKind, OpenOptions, XcvrError};
 use crate::catalog::{self, FieldEntry, FieldKind, FieldQuery, LaneSelection};
 use crate::generated::unified::{self as tables, *};
 use crate::observation::{
-    field_read_prelude, field_read_remaining_decoded, restrictive_effect, FieldAdmissionReason,
-    FieldPlanRefusalReason, PlannedRead,
+    field_read_prelude, field_read_prerequisites, field_read_remaining_decoded, restrictive_effect,
+    FieldAdmissionReason, FieldPlanRefusalReason, PlannedRead,
 };
-use openxcvr_core::field_catalog::FieldPresence;
 use openxcvr_core::observation::{
-    observe_field, prerequisite_raw_code, FieldValue, ObserveOptions,
+    evaluate_presence, observe_field, FieldValue, ObserveOptions, PresenceOutcome,
 };
 use openxcvr_core::types::management::{supplied_bytes, ByteView, InputError, Range, Snapshot};
 use openxcvr_core::Family;
@@ -301,12 +300,20 @@ pub fn read_plan(
     request: Request,
     view: &Snapshot,
 ) -> Result<ReadPlan, XcvrError> {
+    read_plan_with_layout(standard, request, view, None)
+}
+pub(crate) fn read_plan_with_layout(
+    standard: Standard,
+    request: Request,
+    view: &Snapshot,
+    flat_memory: Option<bool>,
+) -> Result<ReadPlan, XcvrError> {
     view.validate().map_err(input)?;
     let requested = bound(standard)?
         .iter()
         .filter(|b| matches(request, b.concept))
         .collect::<Vec<_>>();
-    plan_bindings(standard, &requested, view)
+    plan_bindings_with_layout(standard, &requested, view, flat_memory)
 }
 
 /// Plan only unanswered advertisement prerequisites (and the shared family
@@ -317,12 +324,20 @@ pub fn capability_plan(
     request: Option<Request>,
     view: &Snapshot,
 ) -> Result<ReadPlan, XcvrError> {
+    capability_plan_with_layout(standard, request, view, None)
+}
+pub(crate) fn capability_plan_with_layout(
+    standard: Standard,
+    request: Option<Request>,
+    view: &Snapshot,
+    flat_memory: Option<bool>,
+) -> Result<ReadPlan, XcvrError> {
     view.validate().map_err(input)?;
     let requested = bound(standard)?
         .iter()
         .filter(|b| request.is_none_or(|r| matches(r, b.concept)))
         .collect::<Vec<_>>();
-    let resolved = resolve_bindings(standard, &requested)?;
+    let resolved = resolve_bindings(standard, &requested, flat_memory)?;
     let reads = if resolved.is_empty() {
         Vec::new()
     } else {
@@ -338,10 +353,14 @@ pub fn capability_plan(
 fn resolve_bindings(
     standard: Standard,
     requested: &[&Binding],
+    flat_memory: Option<bool>,
 ) -> Result<Vec<FieldEntry<'static>>, XcvrError> {
     let mut resolved = Vec::new();
     for binding in requested {
         resolved.extend(entries(standard, binding)?);
+    }
+    for entry in &mut resolved {
+        entry.flat_memory = flat_memory;
     }
     Ok(resolved)
 }
@@ -351,8 +370,13 @@ fn advertisement_reads(
     resolved: &[FieldEntry<'_>],
     view: &Snapshot,
 ) -> Result<Vec<PlannedRead>, XcvrError> {
-    let prelude =
-        field_read_prelude(standard.family, standard.decoded_revision, resolved).map_err(input)?;
+    let mut prelude =
+        field_read_prerequisites(resolved, view, view.generation, view.epoch).map_err(input)?;
+    // The decided standard still needs the shared family byte, but not
+    // any unproved page prerequisites from the legacy first round.
+    prelude
+        .reads
+        .push(read(revision_range(standard.family), "revision"));
     if let Some(refusal) = prelude.refusals.into_iter().next() {
         return Err(effect_error(refusal.reason, "Use latched_flags() instead."));
     }
@@ -361,12 +385,21 @@ fn advertisement_reads(
 
 /// The staged plan for the given bindings: advertisement bytes, then the
 /// discriminator of every admitted variants binding, then data.
+#[cfg(test)]
 fn plan_bindings(
     standard: Standard,
     requested: &[&Binding],
     view: &Snapshot,
 ) -> Result<ReadPlan, XcvrError> {
-    let resolved = resolve_bindings(standard, requested)?;
+    plan_bindings_with_layout(standard, requested, view, None)
+}
+fn plan_bindings_with_layout(
+    standard: Standard,
+    requested: &[&Binding],
+    view: &Snapshot,
+    flat_memory: Option<bool>,
+) -> Result<ReadPlan, XcvrError> {
+    let resolved = resolve_bindings(standard, requested, flat_memory)?;
     if resolved.is_empty() {
         return Err(XcvrError::new(
             ErrorKind::Unsupported,
@@ -466,6 +499,14 @@ pub fn supports(
     concept: Concept,
     view: &Snapshot,
 ) -> Result<Support, XcvrError> {
+    supports_with_layout(standard, concept, view, None)
+}
+pub(crate) fn supports_with_layout(
+    standard: Standard,
+    concept: Concept,
+    view: &Snapshot,
+    flat_memory: Option<bool>,
+) -> Result<Support, XcvrError> {
     view.validate().map_err(input)?;
     let bindings = bound(standard)?;
     let relevant: Vec<_> = bindings
@@ -494,7 +535,8 @@ pub fn supports(
             reason = Some(Reason::NotSupplied);
             continue;
         }
-        for entry in entries(standard, binding)? {
+        for mut entry in entries(standard, binding)? {
+            entry.flat_memory = flat_memory;
             let support = entry_support(&entry, view)?;
             if support == Support::Supported && concept.kind() == ConceptKind::Record {
                 return Ok(support);
@@ -507,27 +549,43 @@ pub fn supports(
     Ok(reason.map_or(Support::Supported, Support::Unsupported))
 }
 fn entry_support(entry: &FieldEntry<'_>, view: &Snapshot) -> Result<Support, XcvrError> {
-    match &entry.row.presence {
-        FieldPresence::Unconditional => {}
-        FieldPresence::Equals(prereq) => {
-            let range = prereq.loc.range(if prereq.banked { entry.bank } else { 0 });
-            if unavailable(view, range) {
-                return Ok(Support::Unsupported(Reason::NotSupplied));
-            }
-            let supplied = bytes(view, range)?;
-            let raw = prerequisite_raw_code(prereq, &supplied)
-                .ok_or_else(|| input("undecodable prerequisite"))?;
-            if raw != prereq.expected {
-                return Ok(Support::Unsupported(Reason::NotAdvertised));
-            }
-        }
-        FieldPresence::Unsupported { expr } => {
+    match evaluate_presence(entry, view, view.generation, view.epoch) {
+        PresenceOutcome::Advertised => {}
+        PresenceOutcome::NotAdvertised => return Ok(Support::Unsupported(Reason::NotAdvertised)),
+        PresenceOutcome::Need(_) => return Ok(Support::Unsupported(Reason::NotSupplied)),
+        PresenceOutcome::Unknown { missing, reasons } => {
             return Err(XcvrError::new(
-                ErrorKind::InvalidRequest,
+                if missing.is_some() {
+                    ErrorKind::NotSupplied
+                } else {
+                    ErrorKind::Unsupported
+                },
                 None,
-                format!("Presence expression is not decoded yet: {expr}."),
+                format!("Presence is unknown: {}.", reasons.join("; ")),
+            ));
+        }
+        PresenceOutcome::Unsupported(expr) => {
+            return Err(XcvrError::new(
+                ErrorKind::Unsupported,
+                None,
+                format!("Presence expression is not evaluable: {expr}."),
             ))
         }
+        PresenceOutcome::Effect(effect) => {
+            return Err(effect_error(
+                match effect {
+                    openxcvr_core::types::management::ReadEffect::WriteOnly => {
+                        FieldPlanRefusalReason::WriteOnly
+                    }
+                    openxcvr_core::types::management::ReadEffect::ClearOnRead => {
+                        FieldPlanRefusalReason::ClearOnRead
+                    }
+                    _ => FieldPlanRefusalReason::AcknowledgeOnRead,
+                },
+                "Use an explicitly authorized read instead.",
+            ))
+        }
+        PresenceOutcome::Invalid => return Err(input("invalid presence prerequisite")),
     }
     if unavailable(view, entry.range())
         || entry
@@ -542,20 +600,37 @@ fn entry_support(entry: &FieldEntry<'_>, view: &Snapshot) -> Result<Support, Xcv
 }
 /// List all vocabulary concepts and explicit support reasons.
 pub fn capabilities(standard: Standard, view: &Snapshot) -> Result<Vec<Capability>, XcvrError> {
+    capabilities_with_layout(standard, view, None)
+}
+pub(crate) fn capabilities_with_layout(
+    standard: Standard,
+    view: &Snapshot,
+    flat_memory: Option<bool>,
+) -> Result<Vec<Capability>, XcvrError> {
     Concept::ALL
         .iter()
         .map(|&concept| {
             Ok(Capability {
                 standard,
                 concept,
-                support: supports(standard, concept, view)?,
+                support: supports_with_layout(standard, concept, view, flat_memory)?,
             })
         })
         .collect()
 }
 /// Decode a named leaf through the same generic engine for every family.
 pub fn get(standard: Standard, concept: Concept, view: &Snapshot) -> Result<Value, XcvrError> {
-    if let Support::Unsupported(reason) = supports(standard, concept, view)? {
+    get_with_layout(standard, concept, view, None)
+}
+pub(crate) fn get_with_layout(
+    standard: Standard,
+    concept: Concept,
+    view: &Snapshot,
+    flat_memory: Option<bool>,
+) -> Result<Value, XcvrError> {
+    if let Support::Unsupported(reason) =
+        supports_with_layout(standard, concept, view, flat_memory)?
+    {
         if reason == Reason::NotSupplied {
             return Err(missing(concept.name()));
         }
@@ -723,6 +798,13 @@ fn decode(
 }
 /// Decode supported identity members; missing members remain `None`.
 pub fn identity(standard: Standard, view: &Snapshot) -> Result<Identity, XcvrError> {
+    identity_with_layout(standard, view, None)
+}
+pub(crate) fn identity_with_layout(
+    standard: Standard,
+    view: &Snapshot,
+    flat_memory: Option<bool>,
+) -> Result<Identity, XcvrError> {
     let mut values = Vec::new();
     let mut supported = false;
     for &concept in Area::Identity
@@ -730,7 +812,7 @@ pub fn identity(standard: Standard, view: &Snapshot) -> Result<Identity, XcvrErr
         .iter()
         .filter(|c| c.kind() != ConceptKind::Record)
     {
-        match supports(standard, concept, view) {
+        match supports_with_layout(standard, concept, view, flat_memory) {
             Ok(Support::Unsupported(
                 Reason::FamilyHasNone | Reason::RevisionHasNone | Reason::NotAdvertised,
             )) => continue,
@@ -741,7 +823,7 @@ pub fn identity(standard: Standard, view: &Snapshot) -> Result<Identity, XcvrErr
             Err(e) => return Err(e),
             _ => supported = true,
         }
-        match get(standard, concept, view) {
+        match get_with_layout(standard, concept, view, flat_memory) {
             Ok(value) => values.push((concept, value)),
             Err(e) if e.kind() == ErrorKind::NotSupplied => {}
             Err(e) => return Err(e),
@@ -887,7 +969,7 @@ mod tests {
             assumed: false,
         };
         let request = Some(Request::Concept(Concept::Clei));
-        let mut snapshot = view(&[(1, &[0x0a])]);
+        let mut snapshot = view(&[(1, &[0x0a]), (195, &[0x80])]);
         let plan = capability_plan(qsfp, request, &snapshot).unwrap();
         assert_eq!(
             plan.reads.iter().map(|r| r.range).collect::<Vec<_>>(),
@@ -943,5 +1025,45 @@ mod tests {
             plan.reads.iter().map(|r| r.range).collect::<Vec<_>>(),
             [range(1, 1)]
         );
+    }
+    #[test]
+    fn synthetic_cmis_concept_binding_uses_the_shared_page_gate() {
+        // No current CMIS identity concept occupies a conditional page.
+        // Exercise the generic binding engine with an explicit synthetic
+        // binding, without adding an invented production concept mapping.
+        static BINDING: Binding = Binding {
+            concept: Concept::Clei,
+            role: None,
+            page_id: "CmisPage2FhVdmAdvertisement",
+            field: "power_saving_support",
+            entries: &[],
+            discriminator: None,
+            variants: &[],
+        };
+        let resolved = entries(standard(), &BINDING).unwrap();
+        let mut snapshot = view(&[(1, &[0x53])]);
+        let first = plan_bindings(standard(), &[&BINDING], &snapshot).unwrap();
+        assert_eq!(first.reads.len(), 1);
+        assert_eq!(first.reads[0].range.page, 1);
+        let ad = first.reads[0].range;
+        for advertised in [false, true] {
+            let mut advertisement = view(&[(ad.offset, &[if advertised { 0xff } else { 0 }])])
+                .ranges
+                .remove(0);
+            advertisement.range = ad;
+            snapshot.ranges.push(advertisement);
+            let support = entry_support(&resolved[0], &snapshot).unwrap();
+            assert_eq!(
+                support,
+                if advertised {
+                    Support::Supported
+                } else {
+                    Support::Unsupported(Reason::NotAdvertised)
+                }
+            );
+            let plan = plan_bindings(standard(), &[&BINDING], &snapshot).unwrap();
+            assert_eq!(plan.reads.iter().any(|r| r.range.page == 0x2f), advertised);
+            snapshot.ranges.pop();
+        }
     }
 }

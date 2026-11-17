@@ -38,6 +38,30 @@ fn stamp() -> ObservationStamp {
 
 /// `parts` are (address, bank, page, offset, bytes) — page-window offsets.
 fn snapshot(parts: &[(u8, u8, u8, u8, Vec<u8>)]) -> Snapshot {
+    // Synthetic bank contract: allow additional banks for selector tests.
+    let mut parts = parts.to_vec();
+    // Synthetic page-14h contract: DiagnosticPagesSupported (01h:142.5,
+    // CMIS 5.3 § 8.13) advertises the page; bank evidence rides the same
+    // byte (BanksSupported 01b for bank-1 fixtures).
+    let supplies_142 = parts.iter().any(|p| p.0 == 0x50 && p.2 == 1 && p.3 == 142);
+    let has_14h = parts.iter().any(|p| p.0 == 0x50 && p.2 == 0x14);
+    let banked_cmis = parts
+        .iter()
+        .any(|p| p.0 == 0x50 && p.1 > 0 && matches!(p.2, 0x12 | 0x14));
+    if !supplies_142 && (has_14h || banked_cmis) {
+        let mut byte142 = 0u8;
+        if has_14h {
+            byte142 |= 0x20;
+        }
+        if banked_cmis {
+            byte142 |= 2;
+        }
+        parts.push((0x50, 0, 1, 142, vec![byte142]));
+    }
+    // Synthetic SFF page-03h selector evidence, independent of format_id.
+    if parts.iter().any(|p| p.0 == 0x51 && p.2 == 3) {
+        parts.push((0x51, 0, 0, 127, vec![3]));
+    }
     Snapshot {
         validity_interval: (MonoTime(3), MonoTime(4)),
         generation: GENERATION,
@@ -84,10 +108,18 @@ fn credo_page14h_snapshot() -> (Vec<u8>, Vec<u8>, Snapshot) {
     .expect("credo page-14h fixture");
     assert_eq!(lower[1], 0x51, "capture reports CMIS 5.1");
     assert_eq!(page14[0], 0x06, "capture selector is 06h (SNR view)");
-    let snap = snapshot(&[
+    let mut snap = snapshot(&[
         (0x50, 0, 0x00, 0, lower.clone()),
         (0x50, 0, 0x14, 128, page14.clone()),
     ]);
+    // Capture evidence is read from the capture, never synthesized.
+    snap.ranges.retain(|r| r.range.page != 1);
+    let page01 = std::fs::read(
+        root.join("tests/fixtures/cmis/fboss-cmis-5-1-osfp-credo-800g-aec.page-01h.bin"),
+    )
+    .unwrap();
+    let evidence = snapshot(&[(0x50, 0, 1, 128, page01)]);
+    snap.ranges.extend(evidence.ranges);
     (lower, page14, snap)
 }
 
@@ -140,7 +172,7 @@ fn sole_requirement(plan: &FieldRemainingPlan) -> &AcquisitionRequirement {
 /// prerequisite (Page 14h byte 128) — once each, no entry data bytes, and
 /// nothing on Page 14h past the selector byte.
 #[test]
-fn prelude_lists_revision_and_selector_bytes_only() {
+fn prelude_lists_revision_and_advertisement_bytes_only() {
     let mut entries = resolve_page14h("media_side_snr", Rev::CMIS_5_1);
     entries.extend(resolve_page14h("media_side_ber", Rev::CMIS_5_1));
     assert_eq!(entries.len(), 16, "8 lanes of each field");
@@ -153,31 +185,36 @@ fn prelude_lists_revision_and_selector_bytes_only() {
         offset: 1,
         len: 1,
     };
-    let selector = Range {
+    // With Page 14h now carrying its normative presence condition
+    // (DiagnosticPagesSupported, 01h:142.5, CMIS 5.3 § 8.13), the prelude
+    // lists the page-advertisement byte as the earliest safe prerequisite;
+    // the page-14h selector byte is reached by the staged round after the
+    // advertisement is supplied, never planned blind.
+    let advertisement = Range {
         address: 0x50,
         bank: 0,
-        page: 0x14,
-        offset: 128,
+        page: 0x01,
+        offset: 142,
         len: 1,
     };
     let ranges: Vec<Range> = plan.reads.iter().map(|read| read.range).collect();
     assert_eq!(ranges.len(), 2, "prelude reads: {ranges:?}");
     assert!(ranges.contains(&gate), "gate byte missing: {ranges:?}");
     assert!(
-        ranges.contains(&selector),
-        "selector prerequisite missing: {ranges:?}"
+        ranges.contains(&advertisement),
+        "page advertisement prerequisite missing: {ranges:?}"
     );
     let page14h_data = Range {
         address: 0x50,
         bank: 0,
         page: 0x14,
-        offset: 129,
-        len: 127,
+        offset: 128,
+        len: 128,
     };
     for range in &ranges {
         assert!(
             !ranges_intersect(*range, page14h_data),
-            "prelude overlaps Page 14h bytes 129..=255: {range:?}"
+            "prelude overlaps Page 14h bytes 128..=255: {range:?}"
         );
     }
     assert!(plan.refusals.is_empty(), "refusals: {:?}", plan.refusals);
@@ -641,7 +678,9 @@ fn remaining_refuses_both_fields_under_non_selecting_selectors() {
 /// 0x0a is the code that admits the 12.5 schema revision).
 fn sff8472_a0h(externally_calibrated: u8, compliance: u8) -> (u8, u8, u8, u8, Vec<u8>) {
     let mut a0 = vec![0u8; 96];
-    a0[92] = externally_calibrated;
+    // Bit 6 (DDM implemented, § 8.8 Table 8-5) advertises the diagnostic
+    // monitoring fields; bit 4 carries externally_calibrated.
+    a0[92] = 0x40 | externally_calibrated;
     a0[94] = compliance;
     (0x50, 0, 0x00, 0, a0)
 }
@@ -671,10 +710,17 @@ fn sff8472_optional_laser_temperature_prelude_and_remaining() {
     // The prerequisite's own coordinates, read from the row (not
     // hard-coded): the schema field path and the expected raw code.
     let (prereq_field, expected) = match &entry.row.presence {
-        FieldPresence::Equals(pre) => (pre.field, pre.expected),
+        FieldPresence::All(parts) => {
+            assert_eq!(parts.len(), 2);
+            let FieldPresence::Equals(pre) = &parts[1] else {
+                panic!("calibration prerequisite")
+            };
+            (pre.field, pre.expected)
+        }
         other => panic!("optional_laser_temperature presence: {other:?}"),
     };
     assert_eq!(expected, 0, "present while externally_calibrated reads 0");
+    assert_eq!(prereq_field, "page_a0h_base_memory.externally_calibrated");
 
     // Prelude: the compliance gate byte (A0h byte 94) and the
     // externally_calibrated prerequisite byte (A0h byte 92) — the
@@ -729,14 +775,7 @@ fn sff8472_optional_laser_temperature_prelude_and_remaining() {
     assert_eq!(plan.refusals.len(), 1, "{:?}", plan.refusals);
     let refusal = &plan.refusals[0];
     assert_eq!((refusal.field, refusal.lane), (entry.row.name, entry.lane));
-    assert_eq!(
-        refusal.reason,
-        FieldAdmissionReason::PrerequisiteNotSatisfied {
-            prerequisite: prereq_field,
-            expected,
-            actual: 1,
-        }
-    );
+    assert_eq!(refusal.reason, FieldAdmissionReason::NotAdvertised);
     assert!(plan.reads.is_empty(), "reads: {:?}", plan.reads);
     assert!(
         plan.acquisition_required.is_empty(),
@@ -769,6 +808,12 @@ fn unsupported_presence_entry_refused_in_remaining_only() {
         offset: row.offset,
         bit_offset: row.bit_offset,
         revision_probe: None,
+        catalog: if row.banked {
+            openxcvr::catalog::family_catalog(Family::Cmis)
+        } else {
+            None
+        },
+        flat_memory: None,
     };
     let entries = [entry];
 
@@ -938,6 +983,12 @@ fn effectful_prerequisite_refused_in_remaining_without_prelude_filtering() {
         offset: snr.offset,
         bit_offset: snr.bit_offset,
         revision_probe: snr.revision_probe,
+        catalog: if row.banked {
+            openxcvr::catalog::family_catalog(Family::Cmis)
+        } else {
+            None
+        },
+        flat_memory: None,
     };
     let entries = [entry];
 
@@ -1060,6 +1111,12 @@ fn effectful_gate_refuses_every_entry() {
         offset: base[0].offset,
         bit_offset: base[0].bit_offset,
         revision_probe: Some(&probe),
+        catalog: if row.banked {
+            openxcvr::catalog::family_catalog(Family::Cmis)
+        } else {
+            None
+        },
+        flat_memory: None,
     };
     let mut snr = resolve_page14h("media_side_snr", Rev::CMIS_5_1)
         .into_iter()
@@ -1193,6 +1250,12 @@ fn one_refusal_per_entry_in_input_order() {
         offset: temp.offset,
         bit_offset: temp.bit_offset,
         revision_probe: None,
+        catalog: if constants_row.banked {
+            openxcvr::catalog::family_catalog(Family::Cmis)
+        } else {
+            None
+        },
+        flat_memory: None,
     };
 
     // Entry 3 — synthetic (labelled): a real row cloned with an
@@ -1210,6 +1273,12 @@ fn one_refusal_per_entry_in_input_order() {
         offset: ber.offset,
         bit_offset: ber.bit_offset,
         revision_probe: None,
+        catalog: if unsupported_row.banked {
+            openxcvr::catalog::family_catalog(Family::Cmis)
+        } else {
+            None
+        },
+        flat_memory: None,
     };
 
     // Entry 4 — admitted: SNR lane 1 under the 06h view.
@@ -1373,7 +1442,12 @@ fn undecodable_prerequisite_is_typed_for_plain_and_content_switch() {
     );
     assert_eq!(base.len(), 1);
     let mut prereq = match base[0].row.presence.clone() {
-        FieldPresence::Equals(prereq) => prereq,
+        FieldPresence::All(parts) => {
+            let FieldPresence::Equals(prereq) = &parts[1] else {
+                panic!("calibration prerequisite")
+            };
+            prereq.clone()
+        }
         other => panic!("optional_laser_temperature presence: {other:?}"),
     };
     prereq.kind = FieldKind::Bytes;
@@ -1388,6 +1462,12 @@ fn undecodable_prerequisite_is_typed_for_plain_and_content_switch() {
         offset: base[0].offset,
         bit_offset: base[0].bit_offset,
         revision_probe: base[0].revision_probe,
+        catalog: if row.banked {
+            openxcvr::catalog::family_catalog(Family::Cmis)
+        } else {
+            None
+        },
+        flat_memory: None,
     };
 
     let snap = snapshot(&[sff8472_a0h(0x00, 0x0a)]);
@@ -1436,6 +1516,12 @@ fn undecodable_prerequisite_is_typed_for_plain_and_content_switch() {
         offset: snr.offset,
         bit_offset: snr.bit_offset,
         revision_probe: snr.revision_probe,
+        catalog: if row.banked {
+            openxcvr::catalog::family_catalog(Family::Cmis)
+        } else {
+            None
+        },
+        flat_memory: None,
     };
 
     let snap = snapshot(&[
@@ -1573,6 +1659,8 @@ fn malformed_entries_are_plan_level_input_errors_before_gate_or_admission() {
             offset: row.offset,
             bit_offset: row.bit_offset,
             revision_probe: None,
+            catalog: None,
+            flat_memory: None,
         }
     }
     let equals_entries: Vec<FieldEntry<'_>> =
@@ -1692,6 +1780,12 @@ fn content_switch_data_window_is_structurally_validated() {
         offset: row.offset,
         bit_offset: row.bit_offset,
         revision_probe: None,
+        catalog: if row.banked {
+            openxcvr::catalog::family_catalog(Family::Cmis)
+        } else {
+            None
+        },
+        flat_memory: None,
     };
 
     // A gate-supplying, selector-satisfying view: without the
@@ -1755,6 +1849,12 @@ fn rows_inapplicable_at_the_entry_revision_are_plan_level_errors() {
         offset: row.offset,
         bit_offset: row.bit_offset,
         revision_probe: None,
+        catalog: if row.banked {
+            openxcvr::catalog::family_catalog(Family::Cmis)
+        } else {
+            None
+        },
+        flat_memory: None,
     };
 
     // A gate-supplying view: the applicability check must fire before
@@ -1912,6 +2012,12 @@ fn compliance_refusal_outranks_the_prerequisite_for_every_entry() {
             offset: template.offset,
             bit_offset: template.bit_offset,
             revision_probe: None,
+            catalog: if (template.row).banked {
+                openxcvr::catalog::family_catalog(Family::Cmis)
+            } else {
+                None
+            },
+            flat_memory: None,
         },
         FieldEntry {
             row: &row_b,
@@ -1921,6 +2027,12 @@ fn compliance_refusal_outranks_the_prerequisite_for_every_entry() {
             offset: row_b.offset,
             bit_offset: row_b.bit_offset,
             revision_probe: None,
+            catalog: if row_b.banked {
+                openxcvr::catalog::family_catalog(Family::Cmis)
+            } else {
+                None
+            },
+            flat_memory: None,
         },
     ];
     let code = 0x08u8;
@@ -1988,6 +2100,12 @@ fn prelude_refusals_are_published_in_input_entry_order() {
         offset: snr.offset,
         bit_offset: snr.bit_offset,
         revision_probe: Some(&probe),
+        catalog: if (snr.row).banked {
+            openxcvr::catalog::family_catalog(Family::Cmis)
+        } else {
+            None
+        },
+        flat_memory: None,
     };
 
     // Entry B — input 1: a renamed clone whose `Equals` prerequisite is
@@ -2014,6 +2132,12 @@ fn prelude_refusals_are_published_in_input_entry_order() {
         offset: row_b.offset,
         bit_offset: row_b.bit_offset,
         revision_probe: None,
+        catalog: if row_b.banked {
+            openxcvr::catalog::family_catalog(Family::Cmis)
+        } else {
+            None
+        },
+        flat_memory: None,
     };
 
     let entries = [a, b];

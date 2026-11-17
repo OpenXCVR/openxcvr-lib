@@ -419,7 +419,7 @@ fn capabilities_and_supports_read_advertisements_never_data() {
             (read.slave, read.page, read.bank, read.len),
             (0x50, 0, 0, 1)
         );
-        assert!([1, 129].contains(&read.offset));
+        assert!([1, 129, 195].contains(&read.offset));
     }
     calls.borrow_mut().reads.clear();
     h.supports(Concept::Clei).unwrap();
@@ -427,7 +427,7 @@ fn capabilities_and_supports_read_advertisements_never_data() {
         .borrow()
         .reads
         .iter()
-        .all(|r| r.page == 0 && [1, 129].contains(&r.offset) && r.len == 1));
+        .all(|r| r.page == 0 && [1, 129, 195].contains(&r.offset) && r.len == 1));
     calls.borrow_mut().reads.clear();
     assert_eq!(h.supports(Concept::VendorName).unwrap(), Support::Supported);
     assert!(calls

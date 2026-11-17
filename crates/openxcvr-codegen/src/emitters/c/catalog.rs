@@ -420,6 +420,7 @@ fn c_presence_initializer(
     match presence {
         EmittedPresence::Unconditional => "        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,\n"
             .to_string(),
+        EmittedPresence::Compare { .. } | EmittedPresence::All(_) | EmittedPresence::Any(_) | EmittedPresence::PassiveUnknown { .. } => format!("        .presence_kind = OPENXCVR_PRESENCE_UNSUPPORTED,\n        .presence_expr = {:?},\n",format!("{presence:?}")),
         EmittedPresence::Unsupported { expr } => format!(
             "        .presence_kind = OPENXCVR_PRESENCE_UNSUPPORTED,\n        .presence_expr = {expr:?},\n"
         ),

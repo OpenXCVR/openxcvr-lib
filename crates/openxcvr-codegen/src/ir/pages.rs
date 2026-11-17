@@ -925,6 +925,70 @@ pub struct SpecRef {
     pub parity_deferred: Option<bool>,
 }
 
+/// Raw-code to maximum-bank mapping, or an advertised count of banks.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BankLimits {
+    pub field: String,
+    #[serde(default)]
+    pub codes: std::collections::BTreeMap<u64, BankCode>,
+    #[serde(default)]
+    pub count: bool,
+    #[serde(default)]
+    pub extended: Option<ExtendedBanks>,
+}
+/// A raw code's maximum bank, optionally qualified by a revision span.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(untagged)]
+pub enum BankCode {
+    Banks(u8),
+    Revision(BankCodeSpan),
+}
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BankCodeSpan {
+    pub banks: u8,
+    #[serde(default)]
+    pub since: Option<String>,
+    #[serde(default)]
+    pub until: Option<String>,
+}
+impl BankCode {
+    pub fn at_revision(&self, rev: crate::ir::version::Rev) -> Result<Option<u8>, String> {
+        use crate::ir::version::Rev;
+        let Self::Revision(span) = self else {
+            let Self::Banks(banks) = self else {
+                unreachable!()
+            };
+            return Ok(Some(*banks));
+        };
+        let parse = |text: &Option<String>| {
+            text.as_deref()
+                .map(Rev::parse)
+                .transpose()
+                .map_err(|e| e.to_string())
+        };
+        let since = parse(&span.since)?;
+        let until = parse(&span.until)?;
+        if since
+            .into_iter()
+            .chain(until)
+            .any(|r| r.family() != rev.family())
+            || since.zip(until).is_some_and(|(s, u)| s >= u)
+        {
+            return Err("invalid bank code revision span".into());
+        }
+        Ok((since.is_none_or(|s| rev >= s) && until.is_none_or(|u| rev < u)).then_some(span.banks))
+    }
+}
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ExtendedBanks {
+    pub code: u64,
+    pub field: String,
+    pub since: String,
+}
+
 /// A parsed openxcvr.page.v1 schema. Unknown keys are rejected: every key
 /// the tree uses is declared, so a new or misspelled page-level key fails
 /// loud instead of being silently dropped.
@@ -948,17 +1012,17 @@ pub struct PageSchema {
     /// Page-level provenance (`provenance:` block) recorded by the schema.
     #[serde(default)]
     pub provenance: Option<serde_norway::Value>,
-    /// Page-level conditional presence. Not modelled — the
-    /// presence classifier documents page-level conditions as out of scope —
-    /// but retained raw so the key is declared vocabulary instead of a
-    /// silently dropped one.
-    #[serde(default)]
+    /// Page-level presence, classified by the shared presence classifier.
+    #[serde(default, deserialize_with = "present_value")]
     pub present_when: Option<serde_norway::Value>,
     /// Banked-page declaration. Consumed from
     /// the raw document by `emitters::rust::catalog::page_catalog_info`;
     /// declared here so the IR does not silently drop it.
     #[serde(default)]
     pub banking: Option<serde_norway::Value>,
+    /// Declarative bank admission; required when banking is declared.
+    #[serde(default)]
+    pub bank_limits: Option<BankLimits>,
     /// SFF-8472 A2h upper-page selector value (`00h`…`03h`). Consumed from
     /// the raw document by `emitters::rust::catalog::page_catalog_info`;
     /// declared here so the IR does not silently drop it.

@@ -2834,7 +2834,9 @@ const openxcvr_catalog_row_t openxcvr_sff8472_rows[159] = {
         .tags = openxcvr_sff8472_tags_29, .tags_len = 3,
         .category = NULL,
         .unit = NULL,
-        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
+        .presence_kind = OPENXCVR_PRESENCE_EQUALS,
+        .presence_equals = { .field = "page_a0h_base_memory.digital_diagnostics_implemented", .loc = { 80, 0, 92, 1 }, .banked = 0, .kind = OPENXCVR_FIELD_BOOL, .bit_offset = 6, .bit_width = 1, .expected = 1, .has_content_switch = 0 },
+
     },
     {
         .name = "supply_voltage_threshold",
@@ -2859,7 +2861,9 @@ const openxcvr_catalog_row_t openxcvr_sff8472_rows[159] = {
         .tags = openxcvr_sff8472_tags_31, .tags_len = 3,
         .category = NULL,
         .unit = NULL,
-        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
+        .presence_kind = OPENXCVR_PRESENCE_EQUALS,
+        .presence_equals = { .field = "page_a0h_base_memory.digital_diagnostics_implemented", .loc = { 80, 0, 92, 1 }, .banked = 0, .kind = OPENXCVR_FIELD_BOOL, .bit_offset = 6, .bit_width = 1, .expected = 1, .has_content_switch = 0 },
+
     },
     {
         .name = "tx_bias_threshold",
@@ -2884,7 +2888,9 @@ const openxcvr_catalog_row_t openxcvr_sff8472_rows[159] = {
         .tags = openxcvr_sff8472_tags_33, .tags_len = 3,
         .category = NULL,
         .unit = NULL,
-        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
+        .presence_kind = OPENXCVR_PRESENCE_EQUALS,
+        .presence_equals = { .field = "page_a0h_base_memory.digital_diagnostics_implemented", .loc = { 80, 0, 92, 1 }, .banked = 0, .kind = OPENXCVR_FIELD_BOOL, .bit_offset = 6, .bit_width = 1, .expected = 1, .has_content_switch = 0 },
+
     },
     {
         .name = "tx_power_threshold",
@@ -2909,7 +2915,9 @@ const openxcvr_catalog_row_t openxcvr_sff8472_rows[159] = {
         .tags = openxcvr_sff8472_tags_35, .tags_len = 3,
         .category = NULL,
         .unit = NULL,
-        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
+        .presence_kind = OPENXCVR_PRESENCE_EQUALS,
+        .presence_equals = { .field = "page_a0h_base_memory.digital_diagnostics_implemented", .loc = { 80, 0, 92, 1 }, .banked = 0, .kind = OPENXCVR_FIELD_BOOL, .bit_offset = 6, .bit_width = 1, .expected = 1, .has_content_switch = 0 },
+
     },
     {
         .name = "rx_power_threshold",
@@ -2934,7 +2942,9 @@ const openxcvr_catalog_row_t openxcvr_sff8472_rows[159] = {
         .tags = openxcvr_sff8472_tags_37, .tags_len = 3,
         .category = NULL,
         .unit = NULL,
-        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
+        .presence_kind = OPENXCVR_PRESENCE_EQUALS,
+        .presence_equals = { .field = "page_a0h_base_memory.digital_diagnostics_implemented", .loc = { 80, 0, 92, 1 }, .banked = 0, .kind = OPENXCVR_FIELD_BOOL, .bit_offset = 6, .bit_width = 1, .expected = 1, .has_content_switch = 0 },
+
     },
     {
         .name = "optional_laser_temperature_threshold",
@@ -2959,9 +2969,8 @@ const openxcvr_catalog_row_t openxcvr_sff8472_rows[159] = {
         .tags = openxcvr_sff8472_tags_39, .tags_len = 4,
         .category = NULL,
         .unit = NULL,
-        .presence_kind = OPENXCVR_PRESENCE_EQUALS,
-        .presence_equals = { .field = "page_a0h_base_memory.externally_calibrated", .loc = { 80, 0, 92, 1 }, .banked = 0, .kind = OPENXCVR_FIELD_BOOL, .bit_offset = 4, .bit_width = 1, .expected = 0, .has_content_switch = 0 },
-
+        .presence_kind = OPENXCVR_PRESENCE_UNSUPPORTED,
+        .presence_expr = "All([Equals(EmittedEquals { field: \"page_a0h_base_memory.digital_diagnostics_implemented\", loc: EmittedLoc { address: 80, page: 0, offset: 92, len: 1 }, banked: false, kind: \"Bool\", bit_offset: 6, bit_width: 1, expected: 1, content_switch: None, applicable: {Sff8472_9_3, Sff8472_9_5, Sff8472_10_2, Sff8472_10_4, Sff8472_11_0, Sff8472_11_3, Sff8472_11_4, Sff8472_12_3, Sff8472_12_4, Sff8472_12_5} }), Equals(EmittedEquals { field: \"page_a0h_base_memory.externally_calibrated\", loc: EmittedLoc { address: 80, page: 0, offset: 92, len: 1 }, banked: false, kind: \"Bool\", bit_offset: 4, bit_width: 1, expected: 0, content_switch: None, applicable: {Sff8472_9_3, Sff8472_9_5, Sff8472_10_2, Sff8472_10_4, Sff8472_11_0, Sff8472_11_3, Sff8472_11_4, Sff8472_12_3, Sff8472_12_4, Sff8472_12_5} })])",
     },
     {
         .name = "optional_tec_current_threshold",
@@ -2986,9 +2995,8 @@ const openxcvr_catalog_row_t openxcvr_sff8472_rows[159] = {
         .tags = openxcvr_sff8472_tags_41, .tags_len = 3,
         .category = NULL,
         .unit = NULL,
-        .presence_kind = OPENXCVR_PRESENCE_EQUALS,
-        .presence_equals = { .field = "page_a0h_base_memory.externally_calibrated", .loc = { 80, 0, 92, 1 }, .banked = 0, .kind = OPENXCVR_FIELD_BOOL, .bit_offset = 4, .bit_width = 1, .expected = 0, .has_content_switch = 0 },
-
+        .presence_kind = OPENXCVR_PRESENCE_UNSUPPORTED,
+        .presence_expr = "All([Equals(EmittedEquals { field: \"page_a0h_base_memory.digital_diagnostics_implemented\", loc: EmittedLoc { address: 80, page: 0, offset: 92, len: 1 }, banked: false, kind: \"Bool\", bit_offset: 6, bit_width: 1, expected: 1, content_switch: None, applicable: {Sff8472_9_3, Sff8472_9_5, Sff8472_10_2, Sff8472_10_4, Sff8472_11_0, Sff8472_11_3, Sff8472_11_4, Sff8472_12_3, Sff8472_12_4, Sff8472_12_5} }), Equals(EmittedEquals { field: \"page_a0h_base_memory.externally_calibrated\", loc: EmittedLoc { address: 80, page: 0, offset: 92, len: 1 }, banked: false, kind: \"Bool\", bit_offset: 4, bit_width: 1, expected: 0, content_switch: None, applicable: {Sff8472_9_3, Sff8472_9_5, Sff8472_10_2, Sff8472_10_4, Sff8472_11_0, Sff8472_11_3, Sff8472_11_4, Sff8472_12_3, Sff8472_12_4, Sff8472_12_5} })])",
     },
     {
         .name = "external_calibration_constants",
@@ -3013,9 +3021,8 @@ const openxcvr_catalog_row_t openxcvr_sff8472_rows[159] = {
         .tags = NULL, .tags_len = 0,
         .category = NULL,
         .unit = NULL,
-        .presence_kind = OPENXCVR_PRESENCE_EQUALS,
-        .presence_equals = { .field = "page_a0h_base_memory.externally_calibrated", .loc = { 80, 0, 92, 1 }, .banked = 0, .kind = OPENXCVR_FIELD_BOOL, .bit_offset = 4, .bit_width = 1, .expected = 1, .has_content_switch = 0 },
-
+        .presence_kind = OPENXCVR_PRESENCE_UNSUPPORTED,
+        .presence_expr = "All([Equals(EmittedEquals { field: \"page_a0h_base_memory.digital_diagnostics_implemented\", loc: EmittedLoc { address: 80, page: 0, offset: 92, len: 1 }, banked: false, kind: \"Bool\", bit_offset: 6, bit_width: 1, expected: 1, content_switch: None, applicable: {Sff8472_9_3, Sff8472_9_5, Sff8472_10_2, Sff8472_10_4, Sff8472_11_0, Sff8472_11_3, Sff8472_11_4, Sff8472_12_3, Sff8472_12_4, Sff8472_12_5} }), Equals(EmittedEquals { field: \"page_a0h_base_memory.externally_calibrated\", loc: EmittedLoc { address: 80, page: 0, offset: 92, len: 1 }, banked: false, kind: \"Bool\", bit_offset: 4, bit_width: 1, expected: 1, content_switch: None, applicable: {Sff8472_9_3, Sff8472_9_5, Sff8472_10_2, Sff8472_10_4, Sff8472_11_0, Sff8472_11_3, Sff8472_11_4, Sff8472_12_3, Sff8472_12_4, Sff8472_12_5} })])",
     },
     {
         .name = "rx_power_coefficient",
@@ -3040,9 +3047,8 @@ const openxcvr_catalog_row_t openxcvr_sff8472_rows[159] = {
         .tags = openxcvr_sff8472_tags_43, .tags_len = 2,
         .category = NULL,
         .unit = NULL,
-        .presence_kind = OPENXCVR_PRESENCE_EQUALS,
-        .presence_equals = { .field = "page_a0h_base_memory.externally_calibrated", .loc = { 80, 0, 92, 1 }, .banked = 0, .kind = OPENXCVR_FIELD_BOOL, .bit_offset = 4, .bit_width = 1, .expected = 1, .has_content_switch = 0 },
-
+        .presence_kind = OPENXCVR_PRESENCE_UNSUPPORTED,
+        .presence_expr = "All([Equals(EmittedEquals { field: \"page_a0h_base_memory.digital_diagnostics_implemented\", loc: EmittedLoc { address: 80, page: 0, offset: 92, len: 1 }, banked: false, kind: \"Bool\", bit_offset: 6, bit_width: 1, expected: 1, content_switch: None, applicable: {Sff8472_9_3, Sff8472_9_5, Sff8472_10_2, Sff8472_10_4, Sff8472_11_0, Sff8472_11_3, Sff8472_11_4, Sff8472_12_3, Sff8472_12_4, Sff8472_12_5} }), Equals(EmittedEquals { field: \"page_a0h_base_memory.externally_calibrated\", loc: EmittedLoc { address: 80, page: 0, offset: 92, len: 1 }, banked: false, kind: \"Bool\", bit_offset: 4, bit_width: 1, expected: 1, content_switch: None, applicable: {Sff8472_9_3, Sff8472_9_5, Sff8472_10_2, Sff8472_10_4, Sff8472_11_0, Sff8472_11_3, Sff8472_11_4, Sff8472_12_3, Sff8472_12_4, Sff8472_12_5} })])",
     },
     {
         .name = "external_calibration_linear_term",
@@ -3067,9 +3073,8 @@ const openxcvr_catalog_row_t openxcvr_sff8472_rows[159] = {
         .tags = openxcvr_sff8472_tags_45, .tags_len = 2,
         .category = NULL,
         .unit = NULL,
-        .presence_kind = OPENXCVR_PRESENCE_EQUALS,
-        .presence_equals = { .field = "page_a0h_base_memory.externally_calibrated", .loc = { 80, 0, 92, 1 }, .banked = 0, .kind = OPENXCVR_FIELD_BOOL, .bit_offset = 4, .bit_width = 1, .expected = 1, .has_content_switch = 0 },
-
+        .presence_kind = OPENXCVR_PRESENCE_UNSUPPORTED,
+        .presence_expr = "All([Equals(EmittedEquals { field: \"page_a0h_base_memory.digital_diagnostics_implemented\", loc: EmittedLoc { address: 80, page: 0, offset: 92, len: 1 }, banked: false, kind: \"Bool\", bit_offset: 6, bit_width: 1, expected: 1, content_switch: None, applicable: {Sff8472_9_3, Sff8472_9_5, Sff8472_10_2, Sff8472_10_4, Sff8472_11_0, Sff8472_11_3, Sff8472_11_4, Sff8472_12_3, Sff8472_12_4, Sff8472_12_5} }), Equals(EmittedEquals { field: \"page_a0h_base_memory.externally_calibrated\", loc: EmittedLoc { address: 80, page: 0, offset: 92, len: 1 }, banked: false, kind: \"Bool\", bit_offset: 4, bit_width: 1, expected: 1, content_switch: None, applicable: {Sff8472_9_3, Sff8472_9_5, Sff8472_10_2, Sff8472_10_4, Sff8472_11_0, Sff8472_11_3, Sff8472_11_4, Sff8472_12_3, Sff8472_12_4, Sff8472_12_5} })])",
     },
     {
         .name = "enhanced_controls_advertisement",
@@ -3306,7 +3311,9 @@ const openxcvr_catalog_row_t openxcvr_sff8472_rows[159] = {
         .tags = openxcvr_sff8472_tags_46, .tags_len = 2,
         .category = NULL,
         .unit = NULL,
-        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
+        .presence_kind = OPENXCVR_PRESENCE_EQUALS,
+        .presence_equals = { .field = "page_a0h_base_memory.digital_diagnostics_implemented", .loc = { 80, 0, 92, 1 }, .banked = 0, .kind = OPENXCVR_FIELD_BOOL, .bit_offset = 6, .bit_width = 1, .expected = 1, .has_content_switch = 0 },
+
     },
     {
         .name = "supply_voltage",
@@ -3331,7 +3338,9 @@ const openxcvr_catalog_row_t openxcvr_sff8472_rows[159] = {
         .tags = openxcvr_sff8472_tags_47, .tags_len = 2,
         .category = NULL,
         .unit = NULL,
-        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
+        .presence_kind = OPENXCVR_PRESENCE_EQUALS,
+        .presence_equals = { .field = "page_a0h_base_memory.digital_diagnostics_implemented", .loc = { 80, 0, 92, 1 }, .banked = 0, .kind = OPENXCVR_FIELD_BOOL, .bit_offset = 6, .bit_width = 1, .expected = 1, .has_content_switch = 0 },
+
     },
     {
         .name = "tx_bias",
@@ -3356,7 +3365,9 @@ const openxcvr_catalog_row_t openxcvr_sff8472_rows[159] = {
         .tags = openxcvr_sff8472_tags_48, .tags_len = 2,
         .category = NULL,
         .unit = NULL,
-        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
+        .presence_kind = OPENXCVR_PRESENCE_EQUALS,
+        .presence_equals = { .field = "page_a0h_base_memory.digital_diagnostics_implemented", .loc = { 80, 0, 92, 1 }, .banked = 0, .kind = OPENXCVR_FIELD_BOOL, .bit_offset = 6, .bit_width = 1, .expected = 1, .has_content_switch = 0 },
+
     },
     {
         .name = "tx_power",
@@ -3381,7 +3392,9 @@ const openxcvr_catalog_row_t openxcvr_sff8472_rows[159] = {
         .tags = openxcvr_sff8472_tags_49, .tags_len = 2,
         .category = NULL,
         .unit = NULL,
-        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
+        .presence_kind = OPENXCVR_PRESENCE_EQUALS,
+        .presence_equals = { .field = "page_a0h_base_memory.digital_diagnostics_implemented", .loc = { 80, 0, 92, 1 }, .banked = 0, .kind = OPENXCVR_FIELD_BOOL, .bit_offset = 6, .bit_width = 1, .expected = 1, .has_content_switch = 0 },
+
     },
     {
         .name = "rx_power",
@@ -3406,7 +3419,9 @@ const openxcvr_catalog_row_t openxcvr_sff8472_rows[159] = {
         .tags = openxcvr_sff8472_tags_50, .tags_len = 2,
         .category = NULL,
         .unit = NULL,
-        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
+        .presence_kind = OPENXCVR_PRESENCE_EQUALS,
+        .presence_equals = { .field = "page_a0h_base_memory.digital_diagnostics_implemented", .loc = { 80, 0, 92, 1 }, .banked = 0, .kind = OPENXCVR_FIELD_BOOL, .bit_offset = 6, .bit_width = 1, .expected = 1, .has_content_switch = 0 },
+
     },
     {
         .name = "optional_laser_temperature",
@@ -3431,9 +3446,8 @@ const openxcvr_catalog_row_t openxcvr_sff8472_rows[159] = {
         .tags = openxcvr_sff8472_tags_51, .tags_len = 3,
         .category = NULL,
         .unit = NULL,
-        .presence_kind = OPENXCVR_PRESENCE_EQUALS,
-        .presence_equals = { .field = "page_a0h_base_memory.externally_calibrated", .loc = { 80, 0, 92, 1 }, .banked = 0, .kind = OPENXCVR_FIELD_BOOL, .bit_offset = 4, .bit_width = 1, .expected = 0, .has_content_switch = 0 },
-
+        .presence_kind = OPENXCVR_PRESENCE_UNSUPPORTED,
+        .presence_expr = "All([Equals(EmittedEquals { field: \"page_a0h_base_memory.digital_diagnostics_implemented\", loc: EmittedLoc { address: 80, page: 0, offset: 92, len: 1 }, banked: false, kind: \"Bool\", bit_offset: 6, bit_width: 1, expected: 1, content_switch: None, applicable: {Sff8472_9_3, Sff8472_9_5, Sff8472_10_2, Sff8472_10_4, Sff8472_11_0, Sff8472_11_3, Sff8472_11_4, Sff8472_12_3, Sff8472_12_4, Sff8472_12_5} }), Equals(EmittedEquals { field: \"page_a0h_base_memory.externally_calibrated\", loc: EmittedLoc { address: 80, page: 0, offset: 92, len: 1 }, banked: false, kind: \"Bool\", bit_offset: 4, bit_width: 1, expected: 0, content_switch: None, applicable: {Sff8472_9_3, Sff8472_9_5, Sff8472_10_2, Sff8472_10_4, Sff8472_11_0, Sff8472_11_3, Sff8472_11_4, Sff8472_12_3, Sff8472_12_4, Sff8472_12_5} })])",
     },
     {
         .name = "optional_tec_current",
@@ -3458,9 +3472,8 @@ const openxcvr_catalog_row_t openxcvr_sff8472_rows[159] = {
         .tags = openxcvr_sff8472_tags_52, .tags_len = 2,
         .category = NULL,
         .unit = NULL,
-        .presence_kind = OPENXCVR_PRESENCE_EQUALS,
-        .presence_equals = { .field = "page_a0h_base_memory.externally_calibrated", .loc = { 80, 0, 92, 1 }, .banked = 0, .kind = OPENXCVR_FIELD_BOOL, .bit_offset = 4, .bit_width = 1, .expected = 0, .has_content_switch = 0 },
-
+        .presence_kind = OPENXCVR_PRESENCE_UNSUPPORTED,
+        .presence_expr = "All([Equals(EmittedEquals { field: \"page_a0h_base_memory.digital_diagnostics_implemented\", loc: EmittedLoc { address: 80, page: 0, offset: 92, len: 1 }, banked: false, kind: \"Bool\", bit_offset: 6, bit_width: 1, expected: 1, content_switch: None, applicable: {Sff8472_9_3, Sff8472_9_5, Sff8472_10_2, Sff8472_10_4, Sff8472_11_0, Sff8472_11_3, Sff8472_11_4, Sff8472_12_3, Sff8472_12_4, Sff8472_12_5} }), Equals(EmittedEquals { field: \"page_a0h_base_memory.externally_calibrated\", loc: EmittedLoc { address: 80, page: 0, offset: 92, len: 1 }, banked: false, kind: \"Bool\", bit_offset: 4, bit_width: 1, expected: 0, content_switch: None, applicable: {Sff8472_9_3, Sff8472_9_5, Sff8472_10_2, Sff8472_10_4, Sff8472_11_0, Sff8472_11_3, Sff8472_11_4, Sff8472_12_3, Sff8472_12_4, Sff8472_12_5} })])",
     },
     {
         .name = "tx_disable_state",
@@ -3485,7 +3498,9 @@ const openxcvr_catalog_row_t openxcvr_sff8472_rows[159] = {
         .tags = NULL, .tags_len = 0,
         .category = NULL,
         .unit = NULL,
-        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
+        .presence_kind = OPENXCVR_PRESENCE_EQUALS,
+        .presence_equals = { .field = "page_a0h_base_memory.enhanced_options[1]", .loc = { 80, 0, 93, 1 }, .banked = 0, .kind = OPENXCVR_FIELD_BOOL, .bit_offset = 6, .bit_width = 1, .expected = 1, .has_content_switch = 0 },
+
     },
     {
         .name = "soft_tx_disable_select",
@@ -3510,7 +3525,9 @@ const openxcvr_catalog_row_t openxcvr_sff8472_rows[159] = {
         .tags = NULL, .tags_len = 0,
         .category = NULL,
         .unit = NULL,
-        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
+        .presence_kind = OPENXCVR_PRESENCE_EQUALS,
+        .presence_equals = { .field = "page_a0h_base_memory.enhanced_options[1]", .loc = { 80, 0, 93, 1 }, .banked = 0, .kind = OPENXCVR_FIELD_BOOL, .bit_offset = 6, .bit_width = 1, .expected = 1, .has_content_switch = 0 },
+
     },
     {
         .name = "rs1_state",
@@ -3585,7 +3602,9 @@ const openxcvr_catalog_row_t openxcvr_sff8472_rows[159] = {
         .tags = NULL, .tags_len = 0,
         .category = NULL,
         .unit = NULL,
-        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
+        .presence_kind = OPENXCVR_PRESENCE_EQUALS,
+        .presence_equals = { .field = "page_a0h_base_memory.enhanced_options[4]", .loc = { 80, 0, 93, 1 }, .banked = 0, .kind = OPENXCVR_FIELD_BOOL, .bit_offset = 3, .bit_width = 1, .expected = 1, .has_content_switch = 0 },
+
     },
     {
         .name = "tx_fault_state",
@@ -3610,7 +3629,9 @@ const openxcvr_catalog_row_t openxcvr_sff8472_rows[159] = {
         .tags = NULL, .tags_len = 0,
         .category = NULL,
         .unit = NULL,
-        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
+        .presence_kind = OPENXCVR_PRESENCE_EQUALS,
+        .presence_equals = { .field = "page_a0h_base_memory.enhanced_options[2]", .loc = { 80, 0, 93, 1 }, .banked = 0, .kind = OPENXCVR_FIELD_BOOL, .bit_offset = 5, .bit_width = 1, .expected = 1, .has_content_switch = 0 },
+
     },
     {
         .name = "rx_los_state",
@@ -3635,7 +3656,9 @@ const openxcvr_catalog_row_t openxcvr_sff8472_rows[159] = {
         .tags = NULL, .tags_len = 0,
         .category = NULL,
         .unit = NULL,
-        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
+        .presence_kind = OPENXCVR_PRESENCE_EQUALS,
+        .presence_equals = { .field = "page_a0h_base_memory.enhanced_options[3]", .loc = { 80, 0, 93, 1 }, .banked = 0, .kind = OPENXCVR_FIELD_BOOL, .bit_offset = 4, .bit_width = 1, .expected = 1, .has_content_switch = 0 },
+
     },
     {
         .name = "data_not_ready",
@@ -3710,7 +3733,9 @@ const openxcvr_catalog_row_t openxcvr_sff8472_rows[159] = {
         .tags = openxcvr_sff8472_tags_54, .tags_len = 2,
         .category = NULL,
         .unit = NULL,
-        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
+        .presence_kind = OPENXCVR_PRESENCE_EQUALS,
+        .presence_equals = { .field = "page_a0h_base_memory.digital_diagnostics_implemented", .loc = { 80, 0, 92, 1 }, .banked = 0, .kind = OPENXCVR_FIELD_BOOL, .bit_offset = 6, .bit_width = 1, .expected = 1, .has_content_switch = 0 },
+
     },
     {
         .name = "tx_input_equalization_control",

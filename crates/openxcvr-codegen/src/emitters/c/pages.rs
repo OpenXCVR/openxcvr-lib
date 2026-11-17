@@ -661,6 +661,7 @@ mod tests {
             fields: vec![field("identifier", 0, FieldType::U8), flag, temp, ascii],
             present_when: None,
             banking: None,
+            bank_limits: None,
             page_select: None,
             page_select_field: None,
         };
@@ -701,6 +702,7 @@ mod tests {
             ],
             present_when: None,
             banking: None,
+            bank_limits: None,
             page_select: None,
             page_select_field: None,
         };
@@ -738,6 +740,7 @@ mod tests {
             fields: vec![lane],
             present_when: None,
             banking: None,
+            bank_limits: None,
             page_select: None,
             page_select_field: None,
         };
@@ -793,6 +796,7 @@ mod tests {
             fields: vec![nibble, flag],
             present_when: None,
             banking: None,
+            bank_limits: None,
             page_select: None,
             page_select_field: None,
         };
@@ -878,6 +882,7 @@ mod tests {
             fields: vec![u2, u3, u4, u5, u6, u7, explicit, instanced],
             present_when: None,
             banking: None,
+            bank_limits: None,
             page_select: None,
             page_select_field: None,
         };
@@ -970,6 +975,7 @@ mod tests {
             fields: vec![temperature, supply_voltage, status_control],
             present_when: None,
             banking: None,
+            bank_limits: None,
             page_select: None,
             page_select_field: None,
         };
@@ -1048,6 +1054,7 @@ mod tests {
             fields: vec![nibble],
             present_when: None,
             banking: None,
+            bank_limits: None,
             page_select: None,
             page_select_field: None,
         };
@@ -1098,6 +1105,7 @@ mod tests {
             fields: vec![rate, name],
             present_when: None,
             banking: None,
+            bank_limits: None,
             page_select: None,
             page_select_field: None,
         };
@@ -1135,6 +1143,7 @@ mod tests {
             fields: vec![field("identifier", 128, FieldType::U8), chk],
             present_when: None,
             banking: None,
+            bank_limits: None,
             page_select: None,
             page_select_field: None,
         };
@@ -1184,6 +1193,7 @@ mod tests {
             fields: vec![f],
             present_when: None,
             banking: None,
+            bank_limits: None,
             page_select: None,
             page_select_field: None,
         };
@@ -1220,6 +1230,7 @@ mod tests {
             fields: vec![le, be],
             present_when: None,
             banking: None,
+            bank_limits: None,
             page_select: None,
             page_select_field: None,
         };

@@ -46,6 +46,7 @@ fn shared_rust_c_vectors() {
             state: state(row[1].parse().unwrap()),
             value,
             note: Some("retained"),
+            presence_reasons: Vec::new(),
         };
         let before = format!("{source:?}");
         let result = optical_power_dbm(&source);
@@ -101,6 +102,7 @@ fn all_other_units_are_not_convertible() {
             state: ObservationState::Valid,
             value: Some(FieldValue::Scaled { value: 0.001, unit }),
             note: None,
+            presence_reasons: Vec::new(),
         };
         let result = optical_power_dbm(&source);
         assert_eq!(result.state, ObservationState::Valid);
@@ -125,6 +127,7 @@ fn non_valid_state_takes_precedence_over_value_shape() {
                 state: state(code),
                 value,
                 note: None,
+                presence_reasons: Vec::new(),
             };
             let result = optical_power_dbm(&source);
             assert_eq!(result.state, state(code));

@@ -12,6 +12,9 @@ provenance:
   spec: CMIS 5.3 § 8.2
   pdf_pages: [141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159]
 page_address: lower
+# Mandatory page: no present_when. CMIS 5.3 § 8.1.2: "A basic 256-byte
+# subset of the Management Memory Map is mandatory for all CMIS compliant
+# devices, flat memory modules and paged memory modules."
 size_bytes: 128
 
 field_includes:

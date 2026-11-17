@@ -12,7 +12,16 @@ page_address: A2h
 page_select: 02h
 page_select_field: page_a2h_diagnostics_base.page_select
 size_bytes: 256
-present_when: "page_a2h_diagnostics_base.page_select == 0x02"
+# Page presence: SFF-8472 Rev 12.5a § 8.3, Table 8-3 (line 1080),
+# A0h:64.4 = options[3]: "Paging implemented indicator. A value of 1 indicates that paging is implemented and byte 127 of address A2h is used for page selection."
+# Table 8-3 (line 1085), A0h:65.7 = options[8]: "Receiver decision threshold implemented. A value of 1 indicates that RDT is implemented."
+# Table 8-3 (line 1086), A0h:65.6 = options[9]: "Tunable transmitter technology. A value of 1 indicates that the transmitter wavelength/frequency is tunable in accordance with SFF-8690."
+# § 4.3, Table 4-1 (line 623): "Page used to implement Tunability as per SFF-8690. Page used for RDT control and Remote Performance Monitoring."
+# § 12.2 (line 1826): "The availability of this function is indicated in address A0h, byte 65, bit 7."
+# § 8.9, Table 8-5 (line 1152), A0h:92.1: "Remote Performance Monitoring Registers in Section 12"
+# RPM has its own passive advertisement since 12.5. At earlier revisions
+# its absent reference is unknown, not false; tunable/RDT still suffice.
+present_when: "page_a0h_base_memory.options[3] == true && (page_a0h_base_memory.options[9] == true || page_a0h_base_memory.options[8] == true || page_a0h_base_memory.remote_performance_monitoring_supported == true)"
 
 field_includes:
   - fields/page-a2h-02h-tunability-rdt-rpm-part-01.yaml

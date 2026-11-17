@@ -237,7 +237,15 @@ fn exercise_capture(image: &[u8], module: UnifiedModule, form: &str) {
     let allowed = match standard.family {
         // Independent memory-map witnesses for just the bound identity bytes.
         Family::Cmis => vec![(0, 2), (129, 71)],
-        Family::Sff8636 => vec![(0, 2), (129, 1), (148, 16), (165, 3), (168, 18), (196, 24)],
+        Family::Sff8636 => vec![
+            (0, 2),
+            (129, 1),
+            (195, 1),
+            (148, 16),
+            (165, 3),
+            (168, 18),
+            (196, 24),
+        ],
         Family::Sff8472 => vec![(0, 2), (20, 16), (37, 23), (68, 24), (94, 1)],
         _ => unreachable!(),
     };
@@ -343,7 +351,7 @@ fn capability_reasons_and_real_binding_coverage_gap() {
     // Real gated binding: SFF-8636 CLEI on page 02h is advertised by page
     // 00h byte 129 bit 4. Capabilities need only this advertisement, not page 02h.
     let qsfp = decided(0x11, 0x0a);
-    let mut ad = supplied(&[(129, &[0])]);
+    let mut ad = supplied(&[(129, &[0]), (195, &[0x80])]);
     assert_eq!(
         supports(qsfp, Concept::Clei, &ad).unwrap(),
         Support::Unsupported(Reason::NotAdvertised)
@@ -353,6 +361,7 @@ fn capability_reasons_and_real_binding_coverage_gap() {
         ErrorKind::Unsupported
     );
     ad.ranges.clear();
+    add(&mut ad, range(195, 1), RangeOutcome::Bytes(vec![0x80]));
     add(&mut ad, range(129, 1), RangeOutcome::Bytes(vec![0x10]));
     assert_eq!(
         supports(qsfp, Concept::Clei, &ad).unwrap(),
@@ -521,6 +530,7 @@ fn assumed_revision_decodes_without_loosening_legacy_gates() {
 fn advertisement_is_staged_before_optional_clei_data() {
     let standard = decided(0x11, 0x0a);
     let mut view = revision_view(0x11, 0x0a);
+    add(&mut view, range(195, 1), RangeOutcome::Bytes(vec![0x80]));
     let prelude = read_plan(standard, Request::Concept(Concept::Clei), &view).unwrap();
     assert_eq!(
         prelude.reads.iter().map(|r| r.range).collect::<Vec<_>>(),

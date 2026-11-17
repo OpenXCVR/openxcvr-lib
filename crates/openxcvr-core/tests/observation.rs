@@ -29,6 +29,11 @@ fn stamp() -> ObservationStamp {
 }
 
 fn snapshot(parts: &[(u8, u8, u8, u8, Vec<u8>)]) -> Snapshot {
+    let mut parts = parts.to_vec();
+    if parts.iter().any(|p| p.1 > 0 && p.2 == 0x14) {
+        parts.push((0x50, 0, 0, 200, vec![1]));
+    }
+
     Snapshot {
         validity_interval: (MonoTime(3), MonoTime(4)),
         generation: GENERATION,
@@ -67,6 +72,12 @@ fn entry(
         offset,
         bit_offset,
         revision_probe: None,
+        catalog: if row.banked {
+            Some(&SYNTH_BANK_CATALOG)
+        } else {
+            None
+        },
+        flat_memory: None,
     }
 }
 
@@ -603,6 +614,57 @@ static SWITCH_BOUNDS: &[SwitchBound] = &[
     },
 ];
 
+static SYNTH_BANK_CATALOG: openxcvr_core::field_catalog::FamilyCatalog =
+    openxcvr_core::field_catalog::FamilyCatalog {
+        family: openxcvr_core::Family::Cmis,
+        supported_revs: &[Rev::CMIS_5_1, Rev::CMIS_5_3],
+        revision_probe: None,
+        rows: &[],
+        pages: &[
+            openxcvr_core::field_catalog::CatalogPage {
+                id: "ad",
+                label: "lower",
+                address: 0x50,
+                page: 0,
+                since: None,
+                until: None,
+                banked: false,
+                bank_limits: None,
+                presence: FieldPresence::Unconditional,
+            },
+            openxcvr_core::field_catalog::CatalogPage {
+                id: "SyntheticLower",
+                label: "14h",
+                address: 0x50,
+                page: 0x14,
+                since: None,
+                until: None,
+                banked: true,
+                presence: FieldPresence::Unconditional,
+                bank_limits: Some(openxcvr_core::field_catalog::BankLimits {
+                    prerequisite: PrerequisiteEquals {
+                        field: "synthetic_banks",
+                        loc: FieldLoc {
+                            address: 0x50,
+                            page: 0,
+                            offset: 200,
+                            len: 1,
+                        },
+                        banked: false,
+                        kind: FieldKind::U8,
+                        bit_offset: 0,
+                        bit_width: 8,
+                        expected: 0,
+                        content_switch: None,
+                    },
+                    codes: &[(1, 3)],
+                    count: false,
+                    extended: None,
+                }),
+            },
+        ],
+    };
+
 static MULTIPLEXED_ROW: CatalogRow = CatalogRow {
     page: 0x14,
     banked: true,
@@ -650,6 +712,12 @@ fn probe_entry(
         offset,
         bit_offset,
         revision_probe: Some(&SYNTH_PROBE),
+        catalog: if row.banked {
+            Some(&SYNTH_BANK_CATALOG)
+        } else {
+            None
+        },
+        flat_memory: None,
     }
 }
 
@@ -709,7 +777,7 @@ fn plain_equals_prerequisite_mismatch_is_invalid() {
         &view,
         &ObserveOptions::default(),
     );
-    assert_eq!(observation.state, ObservationState::Invalid);
+    assert_eq!(observation.state, ObservationState::NotAdvertised);
     assert!(observation.value.is_none());
 }
 

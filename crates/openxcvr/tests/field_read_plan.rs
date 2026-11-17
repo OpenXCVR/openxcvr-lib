@@ -7,9 +7,9 @@ use std::collections::BTreeSet;
 
 use openxcvr::catalog::{resolve, CatalogError, FieldEntry, FieldQuery, LaneSelection};
 use openxcvr::observation::{
-    field_read_plan, field_read_plan_with_limits, observe_fields, FieldPlanError, FieldPlanLimits,
-    FieldPlanRefusalReason, FieldReadPlan, ObservationState, ObserveOptions,
-    FIELD_PLAN_DEFAULT_LIMITS,
+    field_read_plan, field_read_plan_with_limits, field_read_prelude, field_read_prerequisites,
+    field_read_remaining, observe_fields, FieldPlanError, FieldPlanLimits, FieldPlanRefusalReason,
+    FieldReadPlan, ObservationState, ObserveOptions, FIELD_PLAN_DEFAULT_LIMITS,
 };
 use openxcvr_core::rev::{Family, Rev};
 use openxcvr_core::types::management::{
@@ -1319,7 +1319,60 @@ fn assert_plan_covers(
     byte_exact: bool,
 ) -> Vec<openxcvr_core::observation::FieldObservation> {
     let entries = monitor_entries(family, revision);
-    let plan = field_read_plan(family, revision, &entries).unwrap();
+    // The staged acquisition flow a caller really runs: prelude (family
+    // gate and earliest prerequisites), passive presence rounds (page
+    // advertisements are resolved before dependent data), then the
+    // remaining round. Every planned byte of the whole flow is collected.
+    let mut acquired: Vec<(u8, u8, u8, u8, Vec<u8>)> = Vec::new();
+    let mut all_reads: Vec<openxcvr::observation::PlannedRead> = Vec::new();
+    let acquire = |ranges: &[openxcvr::observation::PlannedRead],
+                   acquired: &mut Vec<(u8, u8, u8, u8, Vec<u8>)>| {
+        for read in ranges {
+            if let Ok(bytes) = supplied_bytes(full, read.range, GENERATION, EPOCH) {
+                acquired.push((
+                    read.range.address,
+                    read.range.bank,
+                    read.range.page,
+                    read.range.offset,
+                    bytes,
+                ));
+            }
+        }
+    };
+    let prelude = field_read_prelude(family, revision, &entries).unwrap();
+    acquire(&prelude.reads, &mut acquired);
+    all_reads.extend(prelude.reads.iter().cloned());
+    for _ in 0..8 {
+        let view = snapshot(&acquired);
+        let staged = field_read_prerequisites(&entries, &view, GENERATION, EPOCH).unwrap();
+        if staged.reads.is_empty() {
+            break;
+        }
+        acquire(&staged.reads, &mut acquired);
+        all_reads.extend(staged.reads.iter().cloned());
+    }
+    let view = snapshot(&acquired);
+    let remaining =
+        field_read_remaining(family, revision, &entries, &view, GENERATION, EPOCH).unwrap();
+    acquire(&remaining.reads, &mut acquired);
+    all_reads.extend(remaining.reads.iter().cloned());
+    // One planned range may be listed by more than one round (a presence
+    // prerequisite that is also a decode dependency); a view with duplicate
+    // observations is not a valid view, so the union is de-duplicated.
+    let mut seen = BTreeSet::new();
+    all_reads.retain(|read| {
+        seen.insert((
+            read.range.address,
+            read.range.bank,
+            read.range.page,
+            read.range.offset,
+            read.range.len,
+        ))
+    });
+    let plan = FieldReadPlan {
+        reads: all_reads,
+        refusals: Vec::new(),
+    };
     let plan_bytes = planned_bytes(&plan);
 
     let recording = RecordingView::new(full);
@@ -1435,6 +1488,8 @@ fn planned_bytes_suffice_and_cover_every_supported_family() {
     );
 
     // SFF-8472 external calibration: byte-exact (constants are read).
+    // Byte 92 carries DDM implemented (bit 6, the A2h page
+    // advertisement) plus externally calibrated (bit 4).
     let rev = Rev {
         family: Family::Sff8472,
         major: 12,
@@ -1443,13 +1498,13 @@ fn planned_bytes_suffice_and_cover_every_supported_family() {
     assert_plan_covers(
         Family::Sff8472,
         rev,
-        &sff8472_full_snapshot(0x03, 0x10, 0x0a, true),
+        &sff8472_full_snapshot(0x03, 0x50, 0x0a, true),
         true,
     );
     // SFF-8472 internal calibration: sufficient and covering, but not
-    // byte-exact by design — the pure plan cannot know the discriminator
-    // byte's value, so it always acquires the external-calibration
-    // constants (passive static bytes the internal decode never reads).
+    // byte-exact by design — the remaining round still plans the declared
+    // external-calibration constants (passive static bytes the internal
+    // decode never reads).
     assert_plan_covers(
         Family::Sff8472,
         rev,

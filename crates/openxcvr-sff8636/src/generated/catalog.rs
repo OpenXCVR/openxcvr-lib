@@ -9,10 +9,20 @@ use openxcvr_core::field_catalog::{
 use openxcvr_core::rev::{Family, Rev};
 use openxcvr_core::types::management::{ChangeSource, ReadEffect};
 
+pub static PAGES: &[openxcvr_core::field_catalog::CatalogPage] = &[
+openxcvr_core::field_catalog::CatalogPage {id:"Sff8636LowerMemory",label:"lower",address:80,page:0,banked:false,since:None,until:None,bank_limits:None,presence:FieldPresence::Unconditional },
+openxcvr_core::field_catalog::CatalogPage {id:"Sff8636Page00hUpperAdministrative",label:"00h",address:80,page:0,banked:false,since:None,until:None,bank_limits:None,presence:FieldPresence::Unconditional },
+openxcvr_core::field_catalog::CatalogPage {id:"Sff8636Page02hUserEeprom",label:"02h",address:80,page:2,banked:false,since:None,until:None,bank_limits:None,presence:FieldPresence::Equals(PrerequisiteEquals { field: "page_00h_upper_administrative.option_control_or_flag_support[page_02h_present]", loc: FieldLoc { address: 80, page: 0, offset: 195, len: 1 }, banked: false, kind: FieldKind::Bool, bit_offset: 7, bit_width: 1, expected: 1, content_switch: None }) },
+openxcvr_core::field_catalog::CatalogPage {id:"Sff8636Page03hThresholdsAndControls",label:"03h",address:80,page:3,banked:false,since:None,until:None,bank_limits:None,presence:FieldPresence::Unconditional },
+openxcvr_core::field_catalog::CatalogPage {id:"Sff8636Page20hPam4Monitoring1",label:"20h",address:80,page:32,banked:false,since:None,until:None,bank_limits:None,presence:FieldPresence::Equals(PrerequisiteEquals { field: "page_00h_upper_administrative.option_control_or_flag_support[pages_20h_21h_implemented]", loc: FieldLoc { address: 80, page: 0, offset: 195, len: 1 }, banked: false, kind: FieldKind::Bool, bit_offset: 0, bit_width: 1, expected: 1, content_switch: None }) },
+openxcvr_core::field_catalog::CatalogPage {id:"Sff8636Page21hPam4Monitoring2",label:"21h",address:80,page:33,banked:false,since:None,until:None,bank_limits:None,presence:FieldPresence::Equals(PrerequisiteEquals { field: "page_00h_upper_administrative.option_control_or_flag_support[pages_20h_21h_implemented]", loc: FieldLoc { address: 80, page: 0, offset: 195, len: 1 }, banked: false, kind: FieldKind::Bool, bit_offset: 0, bit_width: 1, expected: 1, content_switch: None }) },
+openxcvr_core::field_catalog::CatalogPage {id:"Sff8636Page22hHighAccuracyTiming",label:"22h",address:80,page:34,banked:false,since:None,until:None,bank_limits:None,presence:FieldPresence::PassiveUnknown { reason: "SFF-8636 Rev 2.12 provides no advertisement for optional Page 22h; presence is validated only by the Format ID bytes and CC_CALIB of the page itself" } },
+];
 pub static CATALOG: FamilyCatalog = FamilyCatalog {
 family: Family::Sff8636,
 revision_probe: None,
 supported_revs: &[Rev { family: Family::Sff8636, major: 1, minor: 3 }, Rev { family: Family::Sff8636, major: 1, minor: 4 }, Rev { family: Family::Sff8636, major: 1, minor: 5 }, Rev { family: Family::Sff8636, major: 2, minor: 0 }, Rev { family: Family::Sff8636, major: 2, minor: 5 }, Rev { family: Family::Sff8636, major: 2, minor: 8 }, Rev { family: Family::Sff8636, major: 2, minor: 11 }, Rev { family: Family::Sff8636, major: 2, minor: 12 }],
+pages: PAGES,
 rows: &[
 CatalogRow {
 name: "sff8024_identifier",

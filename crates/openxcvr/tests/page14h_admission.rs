@@ -10,9 +10,9 @@
 //! - `synthetic`: bytes built in this test, never claimed to be a capture.
 use openxcvr::catalog::{resolve, FieldQuery, LaneSelection};
 use openxcvr::observation::{
-    field_read_plan, field_read_prelude, field_read_remaining, observe_field, observe_field_with,
-    observe_fields, observe_fields_with, AcquisitionContext, FieldObservation, ObservationState,
-    ObserveOptions, PlannedRead, SelectorAcquisition,
+    field_read_plan, field_read_prelude, field_read_prerequisites, field_read_remaining,
+    observe_field, observe_field_with, observe_fields, observe_fields_with, AcquisitionContext,
+    FieldObservation, ObservationState, ObserveOptions, PlannedRead, SelectorAcquisition,
 };
 use openxcvr_core::cmis_f16::CmisF16;
 use openxcvr_core::field_catalog::{FieldKind, FieldPresence, Scaling, Unit};
@@ -41,6 +41,30 @@ fn stamp() -> ObservationStamp {
 
 /// `parts` are (address, bank, page, offset, bytes) — page-window offsets.
 fn snapshot(parts: &[(u8, u8, u8, u8, Vec<u8>)]) -> Snapshot {
+    // Synthetic bank contract: allow additional banks for selector tests.
+    let mut parts = parts.to_vec();
+    // Synthetic page-14h contract: DiagnosticPagesSupported (01h:142.5,
+    // CMIS 5.3 § 8.13) advertises the page; bank evidence rides the same
+    // byte (BanksSupported 01b for bank-1 fixtures).
+    let supplies_142 = parts.iter().any(|p| p.0 == 0x50 && p.2 == 1 && p.3 == 142);
+    let has_14h = parts.iter().any(|p| p.0 == 0x50 && p.2 == 0x14);
+    let banked_cmis = parts
+        .iter()
+        .any(|p| p.0 == 0x50 && p.1 > 0 && matches!(p.2, 0x12 | 0x14));
+    if !supplies_142 && (has_14h || banked_cmis) {
+        let mut byte142 = 0u8;
+        if has_14h {
+            byte142 |= 0x20;
+        }
+        if banked_cmis {
+            byte142 |= 2;
+        }
+        parts.push((0x50, 0, 1, 142, vec![byte142]));
+    }
+    // Synthetic SFF page-03h selector evidence, independent of format_id.
+    if parts.iter().any(|p| p.0 == 0x51 && p.2 == 3) {
+        parts.push((0x51, 0, 0, 127, vec![3]));
+    }
     Snapshot {
         validity_interval: (MonoTime(3), MonoTime(4)),
         generation: GENERATION,
@@ -87,10 +111,18 @@ fn credo_page14h_snapshot() -> (Vec<u8>, Vec<u8>, Snapshot) {
     .expect("credo page-14h fixture");
     assert_eq!(lower[1], 0x51, "capture reports CMIS 5.1");
     assert_eq!(page14[0], 0x06, "capture selector is 06h (SNR view)");
-    let snap = snapshot(&[
+    let mut snap = snapshot(&[
         (0x50, 0, 0x00, 0, lower.clone()),
         (0x50, 0, 0x14, 128, page14.clone()),
     ]);
+    // Capture evidence is read from the capture, never synthesized.
+    snap.ranges.retain(|r| r.range.page != 1);
+    let page01 = std::fs::read(
+        root.join("tests/fixtures/cmis/fboss-cmis-5-1-osfp-credo-800g-aec.page-01h.bin"),
+    )
+    .unwrap();
+    let evidence = snapshot(&[(0x50, 0, 1, 128, page01)]);
+    snap.ranges.extend(evidence.ranges);
     (lower, page14, snap)
 }
 
@@ -347,14 +379,27 @@ fn field_read_plan_names_revision_and_prerequisite_bytes() {
         plan.reads
     );
     assert!(
-        covers(0x50, 0x14, 128, 1),
-        "plan must include the selector prerequisite byte (page 14h byte 128): {:?}",
+        covers(0x50, 0x01, 142, 1),
+        "plan must stage the page-14h advertisement byte (01h:142, DiagnosticPagesSupported): {:?}",
+        plan.reads
+    );
+    // Page presence is resolved before dependent selection: with no supplied
+    // bytes the plan stages the advertisement, never the selector or data
+    // bytes of the (conditionally present) page.
+    assert!(
+        !covers(0x50, 0x14, 128, 1),
+        "plan must not plan the selector byte before the page advertisement: {:?}",
         plan.reads
     );
     assert!(
-        covers(0x50, 0x14, 208, 16),
-        "plan must include the row's own data bytes: {:?}",
+        !covers(0x50, 0x14, 208, 16),
+        "plan must not plan the data bytes before the page advertisement: {:?}",
         plan.reads
+    );
+    assert!(
+        plan.refusals.is_empty(),
+        "staging is not a refusal: {:?}",
+        plan.refusals
     );
 }
 
@@ -415,8 +460,10 @@ fn sff8472_optional_laser_temperature_gated_by_externally_calibrated() {
     let mut compliance = sff8472_compliance_range();
     let entries = resolve_sff8472("optional_laser_temperature", "page_a2h_diagnostics_base");
 
-    // externally_calibrated == 0 → Valid (matches the SFF-8472 case in R3 §5).
-    compliance.4[92] = 0x00;
+    // DDM implemented (92.6), externally_calibrated == 0 → Valid (matches
+    // the SFF-8472 case in R3 §5). Bit 6 is required: the diagnostic
+    // monitoring fields require DDM (§ 8.9, Table 8-5).
+    compliance.4[92] = 0x40;
     let snap = snapshot(&[compliance.clone(), (0x51, 0, 0x00, 106, a2_bytes.clone())]);
     for observation in observe_sff8472(&snap, &entries) {
         assert_eq!(
@@ -426,13 +473,13 @@ fn sff8472_optional_laser_temperature_gated_by_externally_calibrated() {
         );
     }
 
-    // externally_calibrated == 1 → Invalid, no value.
-    compliance.4[92] = 0x10;
+    // DDM implemented, externally_calibrated == 1 → Invalid, no value.
+    compliance.4[92] = 0x50;
     let snap = snapshot(&[compliance.clone(), (0x51, 0, 0x00, 106, a2_bytes.clone())]);
     for observation in observe_sff8472(&snap, &entries) {
         assert_eq!(
             observation.state,
-            ObservationState::Invalid,
+            ObservationState::NotAdvertised,
             "{observation:?}"
         );
         assert!(observation.value.is_none(), "{observation:?}");
@@ -460,11 +507,17 @@ fn sff8472_optional_laser_temperature_gated_by_externally_calibrated() {
 #[test]
 fn sff8472_format_id_gated_field_follows_two_byte_enum_prerequisite() {
     let mut compliance = sff8472_compliance_range();
-    compliance.4[92] = 0x00;
-    let entries = resolve_sff8472(
+    // DDM is not an upper-page prerequisite.
+    compliance.4[92] = 0;
+    let mut entries = resolve_sff8472(
         "optical_number_of_lanes",
         "page_a2h_03h_high_accuracy_timing",
     );
+    // Isolate the field's 16-bit enum rule; actual Page 03h is unresolved
+    // under passive discovery and tested through its real catalog separately.
+    for e in &mut entries {
+        e.catalog = None;
+    }
     let lane_byte: Vec<u8> = vec![0x01]; // A2h page 03h offset 150
 
     // format_id == 0xca1b → Valid.
@@ -492,7 +545,7 @@ fn sff8472_format_id_gated_field_follows_two_byte_enum_prerequisite() {
     for observation in observe_sff8472(&snap, &entries) {
         assert_eq!(
             observation.state,
-            ObservationState::Invalid,
+            ObservationState::NotAdvertised,
             "{observation:?}"
         );
         assert!(observation.value.is_none(), "{observation:?}");
@@ -509,7 +562,7 @@ fn sff8472_format_id_gated_field_follows_two_byte_enum_prerequisite() {
     for observation in observe_sff8472(&snap, &entries) {
         assert_eq!(
             observation.state,
-            ObservationState::Invalid,
+            ObservationState::NotAdvertised,
             "{observation:?}"
         );
     }
@@ -599,7 +652,7 @@ fn sff8636_enum_inline_prerequisite_gates_rx_squelch_disable() {
     for observation in observe_sff8636(&snap, &entries) {
         assert_eq!(
             observation.state,
-            ObservationState::Invalid,
+            ObservationState::NotAdvertised,
             "{observation:?}"
         );
         assert!(observation.value.is_none(), "{observation:?}");
@@ -1157,7 +1210,9 @@ fn core_observe_field_with_honours_evidence() {
 fn acquisition_evidence_does_not_gate_plain_prerequisite_rows() {
     let a2_bytes: Vec<u8> = vec![0x12, 0x34];
     let mut compliance = sff8472_compliance_range();
-    compliance.4[92] = 0x00; // externally_calibrated == 0
+    // DDM implemented (92.6), externally_calibrated == 0: the diagnostic fields
+    // is advertised (§ 8.8, Table 8-5).
+    compliance.4[92] = 0x40; // externally_calibrated == 0
     let entries = resolve_sff8472("optional_laser_temperature", "page_a2h_diagnostics_base");
     let unrelated = [SelectorAcquisition {
         generation: GENERATION,
@@ -1409,6 +1464,12 @@ fn f16_scaling_on_mismatched_hand_built_rows_is_unsupported() {
         offset: base.offset,
         bit_offset: base.bit_offset,
         revision_probe: None,
+        catalog: if kind_row.banked {
+            openxcvr::catalog::family_catalog(Family::Cmis)
+        } else {
+            None
+        },
+        flat_memory: None,
     };
     let snap = snapshot(&[(0x50, 0, 0x14, 208, vec![0xC0, 0x01])]);
     let observation = core_observation::observe_field(
@@ -1443,6 +1504,12 @@ fn f16_scaling_on_mismatched_hand_built_rows_is_unsupported() {
         offset: base.offset,
         bit_offset: base.bit_offset,
         revision_probe: None,
+        catalog: if short_row.banked {
+            openxcvr::catalog::family_catalog(Family::Cmis)
+        } else {
+            None
+        },
+        flat_memory: None,
     };
     let snap = snapshot(&[(0x50, 0, 0x14, 208, vec![0xC0])]);
     let observation = core_observation::observe_field(
@@ -1491,6 +1558,12 @@ fn f16_scaling_on_a_three_byte_f16be_row_is_unsupported() {
         offset: base.offset,
         bit_offset: base.bit_offset,
         revision_probe: None,
+        catalog: if long_row.banked {
+            openxcvr::catalog::family_catalog(Family::Cmis)
+        } else {
+            None
+        },
+        flat_memory: None,
     };
     let snap = snapshot(&[(0x50, 0, 0x14, 208, vec![0xC0, 0x01, 0x00])]);
     let observation = core_observation::observe_field(
@@ -1530,17 +1603,34 @@ fn media_side_ber_is_planned_by_all_three_planners() {
         })
     };
 
-    // The full plan: the row's own bytes, no refusals.
+    // The full plan, with no supplied advertisement bytes: the page-14h
+    // advertisement byte (01h:142.5 DiagnosticPagesSupported) is staged,
+    // never the data bytes of the conditionally present page, and staging is
+    // not a refusal.
     let plan = field_read_plan(Family::Cmis, rev, &entries).expect("field_read_plan");
     assert!(
         plan.refusals.is_empty(),
         "plan refusals: {:?}",
         plan.refusals
     );
-    assert!(covers_media(&plan.reads), "plan reads: {:?}", plan.reads);
+    assert!(
+        plan.reads.iter().any(|read| {
+            read.range.address == 0x50
+                && read.range.page == 0x01
+                && read.range.offset <= 142
+                && read.range.end() >= 143
+        }),
+        "plan must stage the page-14h advertisement byte: {:?}",
+        plan.reads
+    );
+    assert!(
+        !covers_media(&plan.reads),
+        "plan must not plan data before the page advertisement: {:?}",
+        plan.reads
+    );
 
-    // Round 1 (prelude): no refusals; the selector prerequisite byte is
-    // planned.
+    // Round 1 (prelude): no refusals; the earliest safe prerequisite (the
+    // page advertisement byte) is planned.
     let prelude = field_read_prelude(Family::Cmis, rev, &entries).expect("field_read_prelude");
     assert!(
         prelude.refusals.is_empty(),
@@ -1550,12 +1640,36 @@ fn media_side_ber_is_planned_by_all_three_planners() {
     assert!(
         prelude.reads.iter().any(|read| {
             read.range.address == 0x50
+                && read.range.page == 0x01
+                && read.range.offset <= 142
+                && read.range.end() >= 143
+        }),
+        "prelude must plan the page advertisement byte: {:?}",
+        prelude.reads
+    );
+
+    // Staged round, with the advertisement bytes supplied: the selector
+    // prerequisite byte (page 14h byte 128) is planned next.
+    let snap = snapshot(&[
+        (0x50, 0, 0x00, 0, synthetic_lower(rev)),
+        (0x50, 0, 0x14, 128, synthetic_page14h(0x01)),
+    ]);
+    let staged = field_read_prerequisites(&[entries[0]], &snap, GENERATION, EPOCH)
+        .expect("field_read_prerequisites");
+    assert!(
+        staged.refusals.is_empty(),
+        "staged refusals: {:?}",
+        staged.refusals
+    );
+    assert!(
+        staged.reads.iter().any(|read| {
+            read.range.address == 0x50
                 && read.range.page == 0x14
                 && read.range.offset <= 128
                 && read.range.end() >= 129
         }),
-        "prelude must plan the selector byte: {:?}",
-        prelude.reads
+        "staged round must plan the selector byte: {:?}",
+        staged.reads
     );
 
     // Round 2 (remaining), with the prelude bytes supplied: the row's own

@@ -1,5 +1,6 @@
 fields:
   - name: temperature_threshold
+    present_when: "page_a0h_base_memory.digital_diagnostics_implemented == true"
     display_name: Temperature<severity>Threshold
     instances: { index: severity, start: 0, end: 3 }
     offset_expr: "2 * severity"
@@ -11,6 +12,7 @@ fields:
     provenance: { section: "SFF-8472 v12.5a § 9.4", pdf_page: 39, table: "Table 9-5", quote: "Temp High/Low Alarm and Warning" }
 
   - name: supply_voltage_threshold
+    present_when: "page_a0h_base_memory.digital_diagnostics_implemented == true"
     display_name: Vcc<severity>Threshold
     instances: { index: severity, start: 0, end: 3 }
     offset_expr: "8 + 2 * severity"
@@ -22,6 +24,7 @@ fields:
     provenance: { section: "SFF-8472 v12.5a § 9.4", pdf_page: 39, table: "Table 9-5", quote: "Voltage High/Low Alarm and Warning" }
 
   - name: tx_bias_threshold
+    present_when: "page_a0h_base_memory.digital_diagnostics_implemented == true"
     display_name: TxBias<severity>Threshold
     instances: { index: severity, start: 0, end: 3 }
     offset_expr: "16 + 2 * severity"
@@ -33,6 +36,7 @@ fields:
     provenance: { section: "SFF-8472 v12.5a § 9.4", pdf_page: 39, table: "Table 9-5", quote: "Bias High/Low Alarm and Warning" }
 
   - name: tx_power_threshold
+    present_when: "page_a0h_base_memory.digital_diagnostics_implemented == true"
     display_name: TxPower<severity>Threshold
     instances: { index: severity, start: 0, end: 3 }
     offset_expr: "24 + 2 * severity"
@@ -44,6 +48,7 @@ fields:
     provenance: { section: "SFF-8472 v12.5a § 9.4", pdf_page: 39, table: "Table 9-5", quote: "TX Power High/Low Alarm and Warning" }
 
   - name: rx_power_threshold
+    present_when: "page_a0h_base_memory.digital_diagnostics_implemented == true"
     display_name: RxPower<severity>Threshold
     instances: { index: severity, start: 0, end: 3 }
     offset_expr: "32 + 2 * severity"
@@ -63,7 +68,7 @@ fields:
     encoding: { kind: scaled_signed, lsb_units: "1/256 deg C", severity_order: "high_alarm, low_alarm, high_warning, low_warning" }
     template: threshold
     tags: [AlarmThreshold, AlarmThresholdValue, "Monitor::Temperature", "Monitor::Frequency"]
-    present_when: "page_a0h_base_memory.externally_calibrated == 0"
+    present_when: "page_a0h_base_memory.digital_diagnostics_implemented == true && page_a0h_base_memory.externally_calibrated == 0"
     since: "11.4"
     provenance: { section: "SFF-8472 v12.5a § 9.4", pdf_page: 39, table: "Table 9-5", quote: "Optional Laser Temp High/Low Alarm and Warning", lineage: "SFF-8472 Rev 12.5a change history, Rev 11.4: 'Laser temperature and TEC current alarms and warnings'" }
 
@@ -76,7 +81,7 @@ fields:
     encoding: { kind: scaled_signed, lsb_units: "0.1 mA", severity_order: "high_alarm, low_alarm, high_warning, low_warning" }
     template: threshold
     tags: [AlarmThreshold, AlarmThresholdValue, "Monitor::Current"]
-    present_when: "page_a0h_base_memory.externally_calibrated == 0"
+    present_when: "page_a0h_base_memory.digital_diagnostics_implemented == true && page_a0h_base_memory.externally_calibrated == 0"
     since: "11.4"
     provenance: { section: "SFF-8472 v12.5a § 9.4", pdf_page: 39, table: "Table 9-5", quote: "Optional TEC Current High/Low Alarm and Warning", lineage: "SFF-8472 Rev 12.5a change history, Rev 11.4: 'Laser temperature and TEC current alarms and warnings'" }
 
@@ -87,7 +92,7 @@ fields:
     type: composite
     template: informational
     scope: { module: true }
-    present_when: "page_a0h_base_memory.externally_calibrated == 1"
+    present_when: "page_a0h_base_memory.digital_diagnostics_implemented == true && page_a0h_base_memory.externally_calibrated == 1"
     behavior: { conversion_source: "Used by telemetry variants for A2h bytes 96-105 when externally calibrated" }
     provenance: { section: "SFF-8472 v12.5a § 9.5", pdf_page: 40, table: "Table 9-6", quote: "Calibration Constants for External Calibration Option" }
 
@@ -101,7 +106,7 @@ fields:
     template: informational
     tags: [Information, "Monitor::OpticalPower"]
     scope: { module: true }
-    present_when: "page_a0h_base_memory.externally_calibrated == 1"
+    present_when: "page_a0h_base_memory.digital_diagnostics_implemented == true && page_a0h_base_memory.externally_calibrated == 1"
     provenance: { section: "SFF-8472 v12.5a § 9.5", pdf_page: 40, table: "Table 9-6", quote: "Rx_PWR(4) through Rx_PWR(0)" }
 
   - name: external_calibration_linear_term
@@ -118,7 +123,7 @@ fields:
     template: informational
     tags: [Information, "Monitor::Calibration"]
     scope: { module: true }
-    present_when: "page_a0h_base_memory.externally_calibrated == 1"
+    present_when: "page_a0h_base_memory.digital_diagnostics_implemented == true && page_a0h_base_memory.externally_calibrated == 1"
     provenance: { section: "SFF-8472 v12.5a § 9.5", pdf_page: 40, table: "Table 9-6", quote: "Slopes and offsets for Tx bias, Tx power, temperature, and voltage" }
 
   - name: enhanced_controls_advertisement
@@ -211,6 +216,7 @@ fields:
     provenance: { section: "SFF-8472 v12.5a § 9.7", pdf_page: 45, quote: "CC_DMI" }
 
   - name: temperature
+    present_when: "page_a0h_base_memory.digital_diagnostics_implemented == true"
     display_name: Temperature
     offset: 96
     size_bytes: 2
@@ -227,6 +233,7 @@ fields:
     provenance: { section: "SFF-8472 v12.5a §§ 9.3, 9.8", pdf_page: 46, table: "Table 9-16", quote: "Temperature MSB/LSB" }
 
   - name: supply_voltage
+    present_when: "page_a0h_base_memory.digital_diagnostics_implemented == true"
     display_name: Vcc
     offset: 98
     size_bytes: 2

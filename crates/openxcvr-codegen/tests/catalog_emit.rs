@@ -71,6 +71,7 @@ kind: page
 id: SyntheticPage11h
 title: T
 page_address: "11h"
+bank_limits: {field: SyntheticLower.mci_max_speed, codes: {0: 0, 1: 1, 2: 3}}
 fields:
   - name: optical_power_tx
     offset_expr: "154 + 2 * (lane - 1)"
@@ -414,7 +415,7 @@ fn real_catalog_has_exactly_one_identity_per_applicable_schema_field_and_revisio
     use openxcvr_codegen::ir::version::{applicable_revs, resolve_field_for_rev, Rev};
     use std::collections::BTreeSet;
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../schemas/cmis");
-    let schemas: Vec<_> = std::fs::read_dir(dir)
+    let schemas: Vec<_> = std::fs::read_dir(&dir)
         .unwrap()
         .map(|e| e.unwrap().path())
         .filter(|p| p.extension().is_some_and(|e| e == "yaml"))
@@ -426,7 +427,22 @@ fn real_catalog_has_exactly_one_identity_per_applicable_schema_field_and_revisio
         .map(|p| load_page_schema(&p).expect("real page schema must parse"))
         .collect();
     assert!(!schemas.is_empty());
-    let rows = derive_rows(&schemas, "cmis", &info(&[])).unwrap();
+    let paths = std::fs::read_dir(&dir)
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .filter(|p| {
+            p.file_name()
+                .unwrap()
+                .to_string_lossy()
+                .starts_with("page-")
+        })
+        .collect::<Vec<_>>();
+    let rows = derive_rows(
+        &schemas,
+        "cmis",
+        &openxcvr_codegen::emitters::rust::catalog::page_catalog_info(&paths).unwrap(),
+    )
+    .unwrap();
     for rev in Rev::CMIS_ALL {
         let pair = {
             let (a, b) = rev.as_str().split_once('.').unwrap();

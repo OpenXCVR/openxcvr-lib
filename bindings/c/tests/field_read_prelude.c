@@ -98,10 +98,10 @@ static void cmis_page14h_prelude(void) {
            read_is(&reads[1], 0x50, 0, 0, 1, 1)));
 }
 
-/* (b) SFF-8472 optional_laser_temperature at 12.5: the prelude plans the
- * external-calibration byte (offset 92) and the revision-compliance byte
- * (offset 94), both 0x50 page 0 len 1, in either order, and no read
- * overlaps the field's own entry range. */
+/* (b) The corrected SFF-8472 optional monitor requires DDM AND internal
+ * calibration. C catalogs deliberately retain field-only Equals support,
+ * so a compound predicate is opaque: prelude reads compliance only, and
+ * remaining refuses it (field_read_remaining.c). */
 static void sff8472_prelude(void) {
     openxcvr_resolved_field_t entries[4];
     const size_t count = resolve_field(
@@ -116,11 +116,12 @@ static void sff8472_prelude(void) {
         OPENXCVR_SPEC_SFF8472, 12, 5, entries, count,
         reads, 8, &read_count, refusals, 8, &refusal_count);
     CHECK(status == OPENXCVR_OK);
-    CHECK(read_count == 2);
-    CHECK((read_is(&reads[0], 0x50, 0, 0, 92, 1) &&
-           read_is(&reads[1], 0x50, 0, 0, 94, 1)) ||
-          (read_is(&reads[0], 0x50, 0, 0, 94, 1) &&
-           read_is(&reads[1], 0x50, 0, 0, 92, 1)));
+    CHECK(entries[0].row->presence_kind == OPENXCVR_PRESENCE_UNSUPPORTED);
+    CHECK(strstr(entries[0].row->presence_expr, "digital_diagnostics_implemented") != NULL);
+    CHECK(strstr(entries[0].row->presence_expr, "externally_calibrated") != NULL);
+    CHECK(read_count == 1);
+    CHECK(refusal_count == 0);
+    CHECK(read_is(&reads[0], 0x50, 0, 0, 94, 1));
     for (size_t i = 0; i < read_count; i++) {
         CHECK(!ranges_overlap(&reads[i].range, &entries[0].range));
     }

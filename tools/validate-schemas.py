@@ -547,6 +547,47 @@ def validate_page_offsets(
                     )
 
 
+def validate_bank_limits(path: Path, doc, failures: list[str]) -> None:
+    """Bank admission is mandatory, declarative, and has no fallback."""
+    if not isinstance(doc, dict) or doc.get("kind") != "page":
+        return
+    limits = doc.get("bank_limits")
+    if "banking" not in doc:
+        if limits is not None:
+            failures.append(f"{path}: bank_limits on unbanked page")
+        return
+    if not isinstance(limits, dict) or not isinstance(limits.get("field"), str):
+        failures.append(f"{path}: banked page requires bank_limits.field")
+        return
+    codes = limits.get("codes")
+    count = limits.get("count", False)
+    if not isinstance(count, bool) or bool(codes) == count:
+        failures.append(f"{path}: bank_limits requires either codes or count: true")
+    def valid_code(value):
+        if type(value) is int:
+            return 0 <= value <= 255
+        if not isinstance(value, dict) or set(value) - {"banks", "since", "until"}:
+            return False
+        if type(value.get("banks")) is not int or not 0 <= value["banks"] <= 255:
+            return False
+        for key in ("since", "until"):
+            if key in value and (not isinstance(value[key], str) or value[key] not in VALID_CMIS_REVS):
+                return False
+        return not ("since" in value and "until" in value and
+                    tuple(map(int, value["since"].split("."))) >=
+                    tuple(map(int, value["until"].split("."))))
+    if codes is not None and (not isinstance(codes, dict) or not all(
+        type(k) is int and k >= 0 and valid_code(v) for k, v in codes.items()
+    )):
+        failures.append(f"{path}: bank_limits.codes must map raw codes to maximum banks or revision spans")
+    ext = limits.get("extended")
+    if ext is not None and (not isinstance(ext, dict) or
+            type(ext.get("code")) is not int or ext["code"] < 0 or
+            not isinstance(ext.get("field"), str) or
+            not isinstance(ext.get("since"), str)):
+        failures.append(f"{path}: malformed bank_limits.extended")
+
+
 def validate_page_checksums(path: Path, doc, failures: list[str]) -> None:
     """Validate `encoding.kind == checksum` fields: a well-formed
     `covers_range` [start,end] within the page, excluding the checksum's own
@@ -1716,6 +1757,9 @@ def main() -> int:
                 path, doc, warnings, advisories, report_gaps=report_gaps
             )
             validate_page_checksums(path, doc, failures)
+            # Only the Rust catalog families own page admission in this stage.
+            if path.parent.name in ("cmis", "sff-8636", "sff-8472"):
+                validate_bank_limits(path, doc, failures)
         validate_import_cycles(files, failures)
 
     # Opt-in D1 volatility gate (task 12); the default run is unchanged.

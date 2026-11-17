@@ -10,6 +10,10 @@ provenance:
   pdf_pages: [46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57]
 page_address: 00h
 size_bytes: 128
+# Mandatory page: no present_when. SFF-8636 Rev 2.12 § 6.1: "Upper Page 00h
+# is required and provides static module identity and capabilities
+# information." (§ 6.2.11: an unsupported page select reverts to Upper
+# Page 00h.)
 
 field_includes:
   - fields/page-00h-upper-administrative-part-01.yaml

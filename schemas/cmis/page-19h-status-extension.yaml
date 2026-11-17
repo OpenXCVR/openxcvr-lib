@@ -13,6 +13,14 @@ provenance:
   pdf_pages: [264, 265, 266]
 page_address: "19h"
 size_bytes: 128
+# Page presence: CMIS 5.3 § 8.18: "Page 19h is supported when unidirectional
+# reconfiguration is supported or when usage of the ACS parameter space as
+# per specifications in [6]." Unidirectional reconfiguration is advertised
+# at 01h:162.6 (Table 8-53); ACS (Active Control Set) space use requires
+# CMIS-VCS functionality (01h:162.7) but is reported only in the VCS
+# Descriptor, queried through CDB messages 4000h-40FFh (CMIS-VCS 1.0
+# § 4.4; § 6.3) — evidence passive page reads cannot obtain.
+present_when: 'page_01h_advertising.unidir_reconfig_supported == true || (page_01h_advertising.versatile_control_set_supported == true && unresolved("VCS overflow use is reported by CDB 4000h-40FFh VCS definitions"))'
 
 # Banked across lanes per 's bank-relative scope convention. Each
 # bank carries a group of 8 lanes selected through the lower-memory bank select.
@@ -21,6 +29,13 @@ size_bytes: 128
 # (256 lanes): BanksSupported = 11b (01h:142.1-0, CmisBanksSupported5p4)
 # is the escape code and 01h:174.4-0 ExtraLaneBanksSupported carries the
 # extra bank count. Through CMIS 5.3 the maximum is 4 banks (32 lanes).
+bank_limits:
+  field: page_01h_advertising.banks_supported
+  # CMIS 3.0 § 8.4, Table 40 (line 1706): "10b, 11b=reserved"
+  # CMIS 4.0 § 8.4, Table 8-28 (line 3015): "10b=banks 0. 1. 2, 3 implemented"
+  codes: {0: 0, 1: 1, 2: {banks: 3, since: "4.0"}}
+  extended: {code: 3, field: page_01h_advertising.extra_lane_banks_supported, since: "5.4"}
+
 banking:
   bank_count_field: page_01h_advertising.banks_supported
   bank_select_field: lower_memory.bank_select

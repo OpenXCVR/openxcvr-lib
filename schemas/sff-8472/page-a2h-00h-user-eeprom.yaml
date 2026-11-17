@@ -12,7 +12,9 @@ page_address: A2h
 page_select: 00h
 page_select_field: page_a2h_diagnostics_base.page_select
 size_bytes: 256
-present_when: "page_a2h_diagnostics_base.page_select == 0x00"
+# Mandatory page: no present_when. SFF-8472 Rev 12.5a § 11 (line 1756):
+# "To maintain backward compatibility with existing modules both pages 00h and 01h or a module that does not support paging shall implement the following features described in this section below"
+# "120 bytes of User EEPROM" (line 1758).
 
 fields:
   - name: user_eeprom
