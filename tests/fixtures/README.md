@@ -7,6 +7,8 @@ Real EEPROM dumps, synthetic fixtures, and provenance docs for end-to-end decode
 ```
 tests/fixtures/
 ├── README.md                     (this file)
+├── captures/                     open_path layouts (documentation only; tests build them at runtime)
+│   └── README.md                 one section per detected layout; see [captures/README.md](captures/README.md)
 ├── parity/                        kernel/userland parity fixture cases (synthetic, standard-cited)
 │   ├── README.md                 parity format README + shape/adapter/donor contract
 │   ├── _shape.yaml                machine-readable closed-world contract (metadata, never a case file)

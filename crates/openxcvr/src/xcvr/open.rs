@@ -240,8 +240,29 @@ fn open_set(
     open_bytes(Bytes::Pages(&pages), options)
 }
 
-/// Detect a fixture page set, A0h/A2h pair, dense file, capture stem, or a
-/// directory containing exactly one capture. Markdown companions are ignored.
+fn open_unlabelled(path: &Path, options: OpenOptions) -> Result<Xcvr, XcvrError> {
+    let bytes = read_file(path)?;
+    if super::captures::is_ethtool_text(&bytes) {
+        super::captures::open_saved_ethtool(path, &bytes, options)
+    } else {
+        open_bytes(Bytes::Flat(&bytes), options)
+    }
+}
+
+/// Open one capture. The layout is detected, never passed:
+///
+/// - `<stem>.lower.bin` with its `page-NNh.bin` siblings, or the bare stem
+/// - an `a0h` / `a2h` pair
+/// - a directory holding exactly one capture (Markdown companions are ignored)
+/// - a dense image: lower memory plus 128-byte upper pages, or, when bytes 0-1
+///   are SFF-8472, A0h (`0..256`) followed by A2h (`256..512`)
+/// - a dump of a kernel `eeprom` file, which is that same dense image
+///   (`optoe_translate_offset`; a short `read` may stop on a 128-byte boundary)
+/// - saved `ethtool -m` hex, when the first non-blank line is `Offset` /
+///   `Values`, `I2C Address:`, `Bank:`, or `Page:`
+///
+/// A labelled file selects its whole sibling set. Any other existing file is
+/// a dense image or ethtool text. A missing path can still name a stem.
 /// Files are loaded once; queries thereafter read the in-memory transport.
 pub fn open_path(path: impl AsRef<Path>, options: OpenOptions) -> Result<Xcvr, XcvrError> {
     let supplied_path = path.as_ref();
@@ -286,7 +307,7 @@ pub fn open_path(path: impl AsRef<Path>, options: OpenOptions) -> Result<Xcvr, X
         let ((capture, layout), _) = captures.first_key_value().expect("one capture");
         return match layout {
             Some(pair) => open_set(capture, *pair, &siblings, options),
-            None => open_bytes(Bytes::Flat(&read_file(capture)?), options),
+            None => open_unlabelled(capture, options),
         };
     }
     if metadata.is_some() {
@@ -297,7 +318,7 @@ pub fn open_path(path: impl AsRef<Path>, options: OpenOptions) -> Result<Xcvr, X
                 .unwrap_or(Path::new("."));
             return open_set(&stem, pair, &files(dir)?, options);
         }
-        return open_bytes(Bytes::Flat(&read_file(path)?), options);
+        return open_unlabelled(path, options);
     }
     // A missing filename can name the stem of any recognised sibling.
     let dir = path
@@ -758,5 +779,58 @@ mod live_tests {
                 .display()
                 .to_string()
         ));
+    }
+}
+
+#[cfg(test)]
+mod dense_sfp_tests {
+    use super::OpenOptions;
+    use std::{
+        fs,
+        path::{Path, PathBuf},
+        sync::atomic::{AtomicUsize, Ordering},
+    };
+
+    struct Temp(PathBuf);
+    impl Temp {
+        fn new() -> Self {
+            static NEXT: AtomicUsize = AtomicUsize::new(0);
+            let dir = std::env::temp_dir().join(format!(
+                "openxcvr-dense-sfp-{}-{}",
+                std::process::id(),
+                NEXT.fetch_add(1, Ordering::Relaxed)
+            ));
+            fs::create_dir(&dir).unwrap();
+            Self(dir)
+        }
+    }
+    impl Drop for Temp {
+        fn drop(&mut self) {
+            fs::remove_dir_all(&self.0).unwrap();
+        }
+    }
+
+    /// Unified concepts never read A2h. This witnesses the dense SFF-8472
+    /// split directly: dropping the second 256-byte chunk must fail here.
+    #[test]
+    fn dense_sff8472_split_keeps_a2h_chunk() {
+        let stem = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../tests/fixtures/sff-8472/finisar-ftlx8571d3bcl-mup0wb0");
+        let a0 = fs::read(stem.with_extension("a0h.bin")).unwrap();
+        let a2 = fs::read(stem.with_extension("a2h.bin")).unwrap();
+        let mut image = vec![0u8; 512];
+        image[..a0.len()].copy_from_slice(&a0);
+        image[256..256 + a2.len()].copy_from_slice(&a2);
+        let temp = Temp::new();
+        let path = temp.0.join("eeprom");
+        fs::write(&path, &image).unwrap();
+        let mut opened = super::open_path(&path, OpenOptions::default()).unwrap();
+        let source = opened.source.as_mut().expect("capture transport");
+        let mut head = [0u8; 16];
+        source.read(0xa2, 0, 0, 0, &mut head).unwrap();
+        assert_eq!(head, image[256..272]);
+        let mut tail = [0u8; 1];
+        source.read(0xa2, 0, 0, 255, &mut tail).unwrap();
+        assert_eq!(tail[0], image[511]);
     }
 }

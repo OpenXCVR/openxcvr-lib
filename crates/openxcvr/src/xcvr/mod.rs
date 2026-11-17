@@ -1,4 +1,5 @@
 //! Unified, schema-driven transceiver API. The pure layer performs no I/O.
+mod captures;
 pub mod compose;
 pub mod error;
 mod handle;
