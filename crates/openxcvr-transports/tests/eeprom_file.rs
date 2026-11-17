@@ -286,8 +286,8 @@ fn rejects_nonzero_bank_bad_page_bad_slave_and_view_overflows() {
         .unwrap_err();
     assert!(matches!(err, ModuleError::Io(_)), "got {err:?}");
 
-    // Unknown slave address for SFP layout.
-    let err = sfp.read(I2C_ADDR_MODULE, 0, 0, 0, &mut buf).unwrap_err();
+    // Unknown slave address for SFP layout (0x50 is now an A0h alias).
+    let err = sfp.read(0x52, 0, 0, 0, &mut buf).unwrap_err();
     assert!(matches!(err, ModuleError::Io(_)), "got {err:?}");
 
     // Crossing end of 256-byte view on A0h and A2h.
@@ -370,4 +370,25 @@ fn read_only_file_allows_probe_and_read_but_fails_write_with_os_error() {
         inner.detail.contains("os error"),
         "expected the OS errno, got {inner:?}"
     );
+}
+
+#[test]
+fn sfp_seven_bit_aliases_match_both_legacy_addresses() {
+    let data = sfp_fixture();
+    let temp = TempFile::create("sfp-aliases", &data);
+    let mut source = EepromFile::open(temp.path()).unwrap();
+    for (legacy, seven) in [(0xa0, 0x50), (0xa2, 0x51)] {
+        let mut a = [0; 256];
+        let mut b = [0; 256];
+        source.read(legacy, 0, 0, 0, &mut a).unwrap();
+        source.read(seven, 0, 0, 0, &mut b).unwrap();
+        assert_eq!(a, b);
+    }
+    for address in 0..=255 {
+        if [0xa0, 0xa2, 0x50, 0x51].contains(&address) {
+            continue;
+        }
+        let e = source.read(address, 0, 0, 0, &mut [0]).unwrap_err();
+        assert!(e.to_string().contains("unknown slave address"), "{e}");
+    }
 }

@@ -26,17 +26,18 @@ use std::io;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-/// Hold time after writing a page-select byte before subsequent reads
-/// can be issued (CMIS 5.3 § 8.2.2). The transport is page-blind by
-/// design — adapters that switch pages MUST call [`page_select_hold`]
-/// after writing byte 127 of the lower memory.
-pub const PAGE_SELECT_HOLD: Duration = Duration::from_millis(1);
+/// Maximum bank/page-change hold-off tBPC (CMIS 5.3 § 10.2.2,
+/// Table 10-4). The transport is page-blind: adapters switching bank/page
+/// MUST call [`page_select_hold`] after writing the selectors.
+pub const PAGE_SELECT_HOLD: Duration = Duration::from_millis(10);
 
-/// i2c-spec Standard-mode minimum bus-free time between transactions
-/// (CMIS 5.3 Appendix B / SFF-8472 § 5). Used as a safety margin on
-/// addr switches and between SMBus block chunks. 5 µs ≥ the spec
-/// minimum 4.7 µs.
-pub const TBUF_STANDARD: Duration = Duration::from_micros(5);
+/// Conservative minimum bus-free time: CMIS 5.3 § B.2.7.3 Table B-4
+/// tBUF and SFF-8636 Rev 2.12 § 5.4.2 Table 5-1 tBUF both specify 20 µs.
+/// SFF-8472 Rev 12.5a § 4.1 delegates electrical/management timing to
+/// SFF-8419 (formerly SFF-8431); its Table 8-7 states no tBUF value.
+/// Use the largest stated minimum here, not generic I2C's 4.7 µs.
+/// Used on address switches and between SMBus block chunks.
+pub const TBUF_STANDARD: Duration = Duration::from_micros(20);
 
 /// Upper bound on the EEPROM internal write cycle (t_wr). After a write
 /// to an NVR-backed byte the module NACKs new transactions until the
@@ -245,6 +246,8 @@ fn complete(done: u32, expected: u32) -> io::Result<()> {
     }
 }
 
+/// Page-blind Linux i2c-dev transport. Callers select pages and observe
+/// [`PAGE_SELECT_HOLD`] themselves; this mechanism only addresses bytes.
 pub struct LinuxI2cTransport {
     dev: I2cDev,
 }
@@ -277,8 +280,8 @@ impl LinuxI2cTransport {
             ))
         })?;
         if changed {
-            // tBuf delay before the next transaction (CMIS 5.3 Appendix
-            // B / SFF-8472 § 5). 2 × TBUF_STANDARD gives extra margin
+            // Bus-free delay (CMIS 5.3 Table B-4; SFF-8636 Rev 2.12
+            // Table 5-1). 2 × TBUF_STANDARD (40 µs) gives extra margin
             // on addr switches because some transceivers need more
             // recovery time between A0h ↔ A2h re-aims than between
             // back-to-back same-addr reads.

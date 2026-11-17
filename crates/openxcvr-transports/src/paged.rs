@@ -92,7 +92,12 @@ impl<B: I2cBus> Memory<B> {
             || timing.write_block > 128
             || timing.timeout.is_zero()
             || Instant::now().checked_add(timing.timeout).is_none()
-            || limits.write < 2
+            || limits.write
+                < if matches!(layout, Layout::Cmis { flat: false }) {
+                    3
+                } else {
+                    2
+                }
             || limits.read == 0
             || limits.prefix < 1
         {
@@ -231,10 +236,15 @@ impl<B: I2cBus> Memory<B> {
                 }
             ) && address.get() == 0x51);
         if banked {
-            self.bus.write(address, &[126, bank], deadline)?;
+            // CMIS 5.3 § 8.2.15 requires one WRITE for BankSelect and
+            // PageSelect. CMIS 4.0 §§ 8.2.11–12 require the same TWI
+            // transaction; CMIS 5.0, 5.1 and 5.2 § 8.2.13 require one WRITE.
+            // Rewriting the bank for a page-only change is permitted too.
+            self.bus.write(address, &[126, bank, page], deadline)?;
+        } else if paged {
+            self.bus.write(address, &[127, page], deadline)?;
         }
         if paged {
-            self.bus.write(address, &[127, page], deadline)?;
             Self::settle(self.timing.select_settle, deadline)?;
         }
         Ok(())

@@ -161,6 +161,19 @@ impl std::error::Error for LayoutDiscoveryError {
 /// is available. SFF-8472 reads only the first options byte (64), not reserved
 /// portions of byte 65. Supplied decoding remains available without I/O.
 pub fn discover_layout(bus: &mut impl I2cBus, deadline: Instant) -> Result<Layout> {
+    discover_layout_with_options(bus, deadline, crate::xcvr::OpenOptions::default())
+}
+
+/// Passive layout discovery with the unified API's per-open revision policy.
+/// Unknown CMIS revisions use the same nearest-known rule as `open_bytes`
+/// only when `assume_nearest_revision` is enabled. SFF-8636 and CMIS 3.0
+/// (including an assumed 3.0) retain the refusals of [`discover_layout`].
+/// The supplied-input companion and legacy detection remain strict.
+pub fn discover_layout_with_options(
+    bus: &mut impl I2cBus,
+    deadline: Instant,
+    options: crate::xcvr::OpenOptions,
+) -> Result<Layout> {
     let address = Address7::new(0x50)?;
     let mut prefix = [0; 2];
     bus.write_read(address, &[0], &mut prefix, deadline)?;
@@ -184,8 +197,9 @@ pub fn discover_layout(bus: &mut impl I2cBus, deadline: Instant) -> Result<Layou
             "passive layout footprint is not fully qualified",
         ));
     }
-    let rev = Rev::from_major_byte_cmis(prefix[1])
-        .ok_or_else(|| Error::new(ErrorKind::Unsupported, "unsupported CMIS revision"))?;
+    let rev = crate::xcvr::revision::decide(openxcvr_core::Family::Cmis, prefix[1], options)
+        .map_err(|e| Error::new(ErrorKind::Unsupported, e.to_string()))?
+        .decoded_revision;
     if rev == Rev::CMIS_3_0 {
         return Err(Error::new(
             ErrorKind::Unsupported,

@@ -82,7 +82,8 @@ pub enum EepromLayout {
     /// 32,896-byte paged QSFP/CMIS map (`I2C_ADDR_MODULE` / `0x50`, bank 0).
     Paged,
     /// 512-byte SFP map (`I2C_ADDR_SFF8472_BASE` / `0xA0` and
-    /// `I2C_ADDR_SFF8472_DIAG` / `0xA2`, page 0, bank 0).
+    /// `I2C_ADDR_SFF8472_DIAG` / `0xA2`, also accepting 7-bit aliases
+    /// `0x50` / `0x51`, page 0, bank 0).
     Sfp,
 }
 
@@ -224,8 +225,8 @@ impl EepromFile {
                     ));
                 }
                 let base = match slave_addr {
-                    I2C_ADDR_SFF8472_BASE => 0u64,
-                    I2C_ADDR_SFF8472_DIAG => 256u64,
+                    I2C_ADDR_SFF8472_BASE | 0x50 => 0u64,
+                    I2C_ADDR_SFF8472_DIAG | 0x51 => 256u64,
                     _ => {
                         return Err(transport_error(
                             crate::ErrorKind::Unsupported,

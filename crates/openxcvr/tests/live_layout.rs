@@ -486,3 +486,45 @@ fn generated_cmis_fields_decode_only_the_supplied_span() {
         Err(SpanError::InvalidSpan { .. })
     ));
 }
+
+#[test]
+fn layout_opt_in_reuses_nearest_revision_without_relaxing_refusals() {
+    use openxcvr::{live::discover_layout_with_options, xcvr::OpenOptions};
+    for opted in [false, true] {
+        for (id, revision) in [
+            (0x19, 0x55),
+            (0x19, 0x60),
+            (0x19, 0),
+            (0x19, 0x30),
+            (0x19, 0x31),
+            (0x11, 8),
+        ] {
+            let mut bus = Identity {
+                prefix: [id, revision, 0x80],
+                options: 0,
+                reads: vec![],
+            };
+            let result = discover_layout_with_options(
+                &mut bus,
+                Instant::now() + Duration::from_secs(1),
+                OpenOptions::default().with_assume_nearest_revision(opted),
+            );
+            if opted && id == 0x19 && [0x55, 0x60, 0].contains(&revision) {
+                assert!(matches!(result, Ok(Layout::Cmis { flat: true })));
+                assert_eq!(bus.reads, vec![(0x50, 0, 2), (0x50, 2, 1)]);
+            } else {
+                let e = result.unwrap_err();
+                if id == 0x11 {
+                    assert!(e
+                        .detail
+                        .contains("passive layout footprint is not fully qualified"));
+                } else if revision == 0x30 || (opted && revision == 0x31) {
+                    assert!(e
+                        .detail
+                        .contains("CMIS 3.0 reserved-bit authority is unresolved"));
+                }
+                assert_eq!(bus.reads, vec![(0x50, 0, 2)]);
+            }
+        }
+    }
+}

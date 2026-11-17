@@ -44,6 +44,9 @@ impl I2cBus for Bus {
         }
         if bytes[0] == 126 {
             self.bank = bytes[1];
+            if bytes.len() == 3 {
+                self.page = bytes[2];
+            }
         }
         if bytes[0] == 127 {
             self.page = bytes[1];
@@ -122,10 +125,7 @@ fn wide_bus_still_splits_at_the_module_window_without_reselecting() {
     assert_eq!(&out[8..], &[0x81; 8]);
     let bus = memory.into_inner();
     assert_eq!(bus.read_ranges, vec![(120, 8), (128, 8)]);
-    assert_eq!(
-        bus.writes,
-        vec![(0x50, vec![126, 1]), (0x50, vec![127, 0x11])]
-    );
+    assert_eq!(bus.writes, vec![(0x50, vec![126, 1, 0x11])]);
 }
 
 #[test]
@@ -303,11 +303,11 @@ fn optional_sff8472_pages_have_their_own_selector() {
 
 #[test]
 fn failed_bank_select_is_uncertain_and_the_next_access_reselects() {
-    // Write 3 is the bank-select write for bank 2; writes 1 and 2 selected
-    // page 0x10 in bank 1 successfully first.
+    // Write 2 is the combined bank/page selection for bank 2; write 1
+    // selected page 0x10 in bank 1 successfully first.
     let mut m = Memory::new(
         Bus {
-            fail_write: Some(3),
+            fail_write: Some(2),
             ..Bus::default()
         },
         Layout::Cmis { flat: false },
@@ -327,11 +327,9 @@ fn failed_bank_select_is_uncertain_and_the_next_access_reselects() {
     assert_eq!(
         bus.writes,
         vec![
-            (0x50, vec![126, 1]),
-            (0x50, vec![127, 0x10]),
-            (0x50, vec![126, 2]),
-            (0x50, vec![126, 1]),
-            (0x50, vec![127, 0x10]),
+            (0x50, vec![126, 1, 0x10]),
+            (0x50, vec![126, 2, 0x10]),
+            (0x50, vec![126, 1, 0x10]),
         ]
     );
     assert_eq!(bus.reads, 2);
@@ -391,7 +389,7 @@ fn failed_select_settle_is_uncertain_after_the_selector_was_written() {
 fn failed_select_on_the_write_path_is_uncertain_and_the_next_write_reselects() {
     let mut m = Memory::new(
         Bus {
-            fail_write: Some(3),
+            fail_write: Some(2),
             ..Bus::default()
         },
         Layout::Cmis { flat: false },
@@ -405,11 +403,9 @@ fn failed_select_on_the_write_path_is_uncertain_and_the_next_write_reselects() {
     assert_eq!(
         m.into_inner().writes,
         vec![
-            (0x50, vec![126, 1]),
-            (0x50, vec![127, 0x10]),
-            (0x50, vec![126, 2]),
-            (0x50, vec![126, 1]),
-            (0x50, vec![127, 0x10]),
+            (0x50, vec![126, 1, 0x10]),
+            (0x50, vec![126, 2, 0x10]),
+            (0x50, vec![126, 1, 0x10]),
             (0x50, vec![128, 7]),
         ]
     );
@@ -426,12 +422,10 @@ fn window_write_over_selector_bytes_invalidates_the_selection() {
     assert_eq!(
         m.into_inner().writes,
         vec![
-            (0x50, vec![126, 1]),
-            (0x50, vec![127, 0x10]),
+            (0x50, vec![126, 1, 0x10]),
             (0x50, vec![120, 0, 0, 0, 0, 0, 0, 0, 0]),
             (0x50, vec![128, 0, 0, 0, 0, 0, 0, 0, 0]),
-            (0x50, vec![126, 1]),
-            (0x50, vec![127, 0x10]),
+            (0x50, vec![126, 1, 0x10]),
         ]
     );
 }
@@ -442,10 +436,7 @@ fn confirmed_selection_is_not_rewritten_for_the_same_page_and_bank() {
     read_ok(&mut m, 0x10, 1);
     read_ok(&mut m, 0x10, 1);
     let bus = m.into_inner();
-    assert_eq!(
-        bus.writes,
-        vec![(0x50, vec![126, 1]), (0x50, vec![127, 0x10])]
-    );
+    assert_eq!(bus.writes, vec![(0x50, vec![126, 1, 0x10])]);
     assert_eq!(bus.reads, 2);
 }
 
@@ -482,4 +473,44 @@ fn a_failed_select_is_forgotten_so_retrying_the_same_page_reselects() {
             (0x50, vec![127, 4]),
         ]
     );
+}
+
+#[test]
+fn cmis_bank_and_page_only_changes_are_each_one_write() {
+    let mut m = Memory::new(Bus::default(), Layout::Cmis { flat: false }, timing()).unwrap();
+    for (page, bank) in [(0x10, 1), (0x10, 2), (0x11, 2)] {
+        let mut out = [0];
+        m.read_memory(0x50, page, bank, 128, &mut out).unwrap();
+        assert_eq!(out, [bank * 32 + page + 0x50]);
+    }
+    assert_eq!(
+        m.into_inner().writes,
+        vec![
+            (0x50, vec![126, 1, 0x10]),
+            (0x50, vec![126, 2, 0x10]),
+            (0x50, vec![126, 2, 0x11]),
+        ]
+    );
+}
+
+#[test]
+fn banked_cmis_requires_room_for_both_selectors() {
+    struct Tiny;
+    impl I2cBus for Tiny {
+        fn limits(&self) -> Limits {
+            Limits {
+                write: 2,
+                read: 1,
+                prefix: 1,
+            }
+        }
+        fn write(&mut self, _: Address7, _: &[u8], _: Instant) -> Result<()> {
+            panic!("invalid bus")
+        }
+        fn write_read(&mut self, _: Address7, _: &[u8], _: &mut [u8], _: Instant) -> Result<()> {
+            panic!("invalid bus")
+        }
+    }
+    assert!(Memory::new(Tiny, Layout::Cmis { flat: false }, timing()).is_err());
+    assert!(Memory::new(Tiny, Layout::Sff8636 { flat: false }, timing()).is_ok());
 }

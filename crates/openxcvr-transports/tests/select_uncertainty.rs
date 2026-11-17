@@ -4,9 +4,10 @@
 //! has been submitted, a failure may have left the device on a different
 //! selection, so the error it returns carries `write_may_have_applied` and the
 //! next access re-selects instead of trusting the cached selection. A failure
-//! the bus reports as *not sent* was never submitted, so its flag must stay
-//! false. Both runs use [`Layout::Cmis{flat:false}`], whose selector writes are
-//! byte 126 (bank) and byte 127 (page).
+//! the bus reports as *not sent* is still uncertain for selectors, but stays
+//! false for the first data write. Banked CMIS selects with one
+//! `[126, bank, page]` WRITE (CMIS 5.3 § 8.2.15); the page-only
+//! `[127, page]` path is shown on SFF-8636.
 //!
 //! The fake bus is copied from `tests/memory.rs` and scripts one failing write,
 //! flagged submitted or not sent. Every scenario runs once per adapter profile
@@ -50,6 +51,9 @@ impl I2cBus for Bus {
         }
         if bytes[0] == 126 {
             self.bank = bytes[1];
+            if bytes.len() == 3 {
+                self.page = bytes[2];
+            }
         }
         if bytes[0] == 127 {
             self.page = bytes[1];
@@ -88,10 +92,10 @@ fn timing() -> Timing {
     }
 }
 
-/// The bank-select write (byte 126) fails after submission: the error is
+/// The combined selector write (bytes 126–127) fails after submission: the error is
 /// uncertain and the next access re-selects bank and page.
 #[test]
-fn bank_select_failure_after_submission_is_uncertain_and_the_next_access_reselects() {
+fn selector_write_failure_after_submission_is_uncertain_and_the_next_access_reselects() {
     for profile in support::PROFILES {
         let mut m = Memory::new(
             Bus {
@@ -106,23 +110,19 @@ fn bank_select_failure_after_submission_is_uncertain_and_the_next_access_reselec
         let err = m.read_window(0x50, 0x10, 1, 0, &mut out).unwrap_err();
         assert!(
             err.write_may_have_applied,
-            "{}: a bank select submitted before failing is uncertain",
+            "{}: a combined selector write submitted before failing is uncertain",
             profile.kernel_driver
         );
         // A failed select publishes no partial output.
         assert_eq!(out, [0xcc; 2]);
-        // The device may already be on bank 2, so the cached selection is gone
+        // The device may already be on bank 1 / page 0x10, so the cached selection is gone
         // and this access re-selects bank and page.
         m.read_window(0x50, 0x10, 1, 0, &mut out).unwrap();
         let bus = m.into_inner();
         assert_eq!(
             bus.writes,
-            vec![
-                (0x50, vec![126, 1]),
-                (0x50, vec![126, 1]),
-                (0x50, vec![127, 0x10]),
-            ],
-            "{}: the select write is issued again after a failed bank select",
+            vec![(0x50, vec![126, 1, 0x10]), (0x50, vec![126, 1, 0x10])],
+            "{}: the combined write is issued again after a failed selector write",
             profile.kernel_driver
         );
     }
@@ -135,30 +135,26 @@ fn page_select_failure_after_submission_is_uncertain_and_the_next_access_reselec
     for profile in support::PROFILES {
         let mut m = Memory::new(
             Bus {
-                fail_write: Some((2, true)),
+                fail_write: Some((1, true)),
                 ..Bus::default()
             },
-            Layout::Cmis { flat: false },
+            Layout::Sff8636 { flat: false },
             timing(),
         )
         .unwrap();
         let mut out = [0xcc; 2];
-        let err = m.read_window(0x50, 0x10, 1, 0, &mut out).unwrap_err();
+        let err = m.read_window(0x50, 3, 0, 0, &mut out).unwrap_err();
         assert!(
             err.write_may_have_applied,
             "{}: a page select submitted before failing is uncertain",
             profile.kernel_driver
         );
-        m.read_window(0x50, 0x10, 1, 0, &mut out).unwrap();
+        assert_eq!(out, [0xcc; 2]);
+        m.read_window(0x50, 3, 0, 0, &mut out).unwrap();
         let bus = m.into_inner();
         assert_eq!(
             bus.writes,
-            vec![
-                (0x50, vec![126, 1]),
-                (0x50, vec![127, 0x10]),
-                (0x50, vec![126, 1]),
-                (0x50, vec![127, 0x10]),
-            ],
+            vec![(0x50, vec![127, 3]), (0x50, vec![127, 3])],
             "{}: the select write is issued again after a failed page select",
             profile.kernel_driver
         );
@@ -196,35 +192,46 @@ fn not_sent_failure_on_the_first_data_write_stays_false() {
 /// is also dropped, so the next access re-selects.
 #[test]
 fn failed_select_write_is_uncertain_even_when_reported_not_sent() {
-    // Write 1 is the bank select (126), write 2 the page select (127).
-    for (nth, which) in [(1, "bank"), (2, "page")] {
+    for (layout, page, bank, selector, which) in [
+        (
+            Layout::Cmis { flat: false },
+            0x10,
+            1,
+            vec![126, 1, 0x10],
+            "combined",
+        ),
+        (
+            Layout::Sff8636 { flat: false },
+            3,
+            0,
+            vec![127, 3],
+            "page-only",
+        ),
+    ] {
         for profile in support::PROFILES {
             let mut m = Memory::new(
                 Bus {
-                    fail_write: Some((nth, false)),
+                    fail_write: Some((1, false)),
                     ..Bus::default()
                 },
-                Layout::Cmis { flat: false },
+                layout,
                 timing(),
             )
             .unwrap();
             let mut out = [0xcc; 2];
-            let err = m.read_window(0x50, 0x10, 1, 0, &mut out).unwrap_err();
+            let err = m.read_window(0x50, page, bank, 0, &mut out).unwrap_err();
             assert!(
                 err.write_may_have_applied,
                 "{}: a failed {which} select write is always marked",
                 profile.kernel_driver
             );
-            m.read_window(0x50, 0x10, 1, 0, &mut out).unwrap();
-            let mut expected = vec![(0x50, vec![126, 1])];
-            if nth == 2 {
-                expected.push((0x50, vec![127, 0x10]));
-            }
-            expected.extend([(0x50, vec![126, 1]), (0x50, vec![127, 0x10])]);
+            assert_eq!(out, [0xcc; 2]);
+            m.read_window(0x50, page, bank, 0, &mut out).unwrap();
+            let expected = vec![(0x50, selector.clone()), (0x50, selector.clone())];
             assert_eq!(
                 m.into_inner().writes,
                 expected,
-                "{}: after a failed {which} select the next access re-selects bank and page",
+                "{}: after a failed {which} select the next access re-sends the selector write",
                 profile.kernel_driver
             );
         }

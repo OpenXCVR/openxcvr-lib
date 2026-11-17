@@ -152,3 +152,12 @@ fn probe_succeeds_at_module_addr() {
     t.probe()
         .expect("probe should succeed against i2c-stub at 0x50");
 }
+
+#[test]
+fn selector_hold_and_bus_free_match_cmis_5_3() {
+    use openxcvr_core::transports::linux_i2c::{PAGE_SELECT_HOLD, TBUF_STANDARD};
+    use std::time::Duration;
+    // CMIS 5.3 § 10.2.2 Table 10-4 tBPC; § B.2.7.3 Table B-4 tBUF.
+    assert_eq!(PAGE_SELECT_HOLD, Duration::from_millis(10));
+    assert_eq!(TBUF_STANDARD, Duration::from_micros(20));
+}

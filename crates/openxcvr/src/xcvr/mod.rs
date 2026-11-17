@@ -9,5 +9,7 @@ pub mod revision;
 pub use crate::generated::unified::{Area, Concept, Identity, Standard, Value};
 pub use error::{ErrorKind, XcvrError};
 pub use handle::{ReadRequest, Step, Xcvr};
-pub use open::{open_bytes, open_path, open_transport, Bytes};
+pub use open::{
+    open_bytes, open_eeprom, open_i2c, open_kmod, open_path, open_transport, Bytes, I2cSource,
+};
 pub use revision::OpenOptions;

@@ -19,7 +19,7 @@ serde_json = "1"
 [features]
 # Forward the openxcvr-core `linux-i2c` feature so consumers can opt into
 # the Linux /dev/i2c-N transport via `--features linux-i2c` on this crate.
-linux-i2c = ["openxcvr-core/linux-i2c"]
+linux-i2c = ["openxcvr-core/linux-i2c", "openxcvr-transports/linux-i2c"]
 
 [dependencies]
 openxcvr-transports = { path = "../openxcvr-transports", version = "0.2.0" }
@@ -28,3 +28,7 @@ thiserror = "2"
 openxcvr-cmis = { path = "../openxcvr-cmis", version = "0.2.0" }
 openxcvr-sff8636 = { path = "../openxcvr-sff8636", version = "0.2.0" }
 openxcvr-sff8472 = { path = "../openxcvr-sff8472", version = "0.2.0" }
+
+# Live Linux opens work in the default build; other targets need no i2c-dev.
+[target.'cfg(target_os = "linux")'.dependencies]
+openxcvr-transports = { path = "../openxcvr-transports", version = "0.2.0", features = ["linux-i2c"] }

@@ -44,7 +44,9 @@ pub enum Transport {
 /// What the caller says the adapter is. Nothing in this module assumes a value.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Identity {
+    /// HID vendor ID matched against the sysfs device name.
     pub vendor_id: u16,
+    /// HID product ID matched against the sysfs device name.
     pub product_id: u16,
     /// Kernel driver or module that may claim the HID interface, matched
     /// against both the sysfs driver name and its module name (the MCP2221A's
@@ -77,7 +79,10 @@ pub enum BusyReason {
     AdvisoryLock,
     /// A kernel client driver is bound at the module address, so `I2C_SLAVE`
     /// would be refused with `EBUSY`.
-    KernelClient { driver: String },
+    KernelClient {
+        /// Name of the kernel client driver bound at the module address.
+        driver: String,
+    },
 }
 
 /// One answer for one requested transport.
@@ -88,33 +93,60 @@ pub enum HostState {
     /// No HID device with the caller's vendor and product ID enumerates.
     Absent,
     /// More than one device matches the identity; nothing is picked silently.
-    Ambiguous { devices: Vec<String> },
+    Ambiguous {
+        /// Matching sysfs device, adapter, or class-node names; none was selected.
+        devices: Vec<String>,
+    },
     /// HID requested, but the device has no hidraw node. With `driver` set this
     /// is the driver-bound-without-node case (the keep-bound configuration),
     /// never `Busy`. Not reported for [`Transport::I2cDev`].
     NoHidrawNode {
+        /// HID device directory name under `bus/hid/devices`.
         device: String,
+        /// Driver bound to that HID interface, if any.
         driver: Option<BoundDriver>,
     },
     /// i2c-dev requested, but no i2c adapter is registered under the device
     /// (`adapter: None`: no driver bound, or the driver registered none), or it
     /// has no i2c-dev node (`adapter: Some`: the i2c-dev module is not loaded).
     NoI2cAdapter {
+        /// HID device directory name under `bus/hid/devices`.
         device: String,
+        /// Driver bound to that HID interface, if any.
         driver: Option<BoundDriver>,
+        /// Registered `i2c-N` adapter name, if one exists without an i2c-dev node.
         adapter: Option<String>,
     },
     /// The node exists but is owned by someone else.
-    Busy { node: PathBuf, reason: BusyReason },
+    Busy {
+        /// Device node under [`Diagnosis::dev_root`].
+        node: PathBuf,
+        /// Ownership preventing this transport from opening the node.
+        reason: BusyReason,
+    },
     /// The node exists but this user may not open it for reading and writing.
-    NotPermitted { node: PathBuf },
+    NotPermitted {
+        /// Device node lacking read-write permission for the effective user IDs.
+        node: PathBuf,
+    },
     /// The requested transport can be opened through `node`.
-    Usable { transport: Transport, node: PathBuf },
+    Usable {
+        /// Requested transport whose checks succeeded.
+        transport: Transport,
+        /// Device node that passed the lock and read-write permission checks.
+        node: PathBuf,
+    },
     /// Host state could not be read; never treated as usable.
-    Inconclusive { path: PathBuf, detail: String },
+    Inconclusive {
+        /// Path at which host-state inspection failed.
+        path: PathBuf,
+        /// Description of the read, validation, or lock-probe failure.
+        detail: String,
+    },
 }
 
 impl HostState {
+    /// Whether the diagnosis is [`HostState::Usable`] for the requested transport.
     pub fn is_usable(&self) -> bool {
         matches!(self, HostState::Usable { .. })
     }
@@ -203,7 +235,9 @@ impl HostState {
 /// Where the diagnosis reads host state. Tests point both roots at a fake tree.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Diagnosis {
+    /// Root of the sysfs tree to inspect; defaults to `/sys`.
     pub sys_root: PathBuf,
+    /// Root in which sysfs-listed device nodes are checked; defaults to `/dev`.
     pub dev_root: PathBuf,
 }
 
@@ -217,6 +251,7 @@ impl Default for Diagnosis {
 }
 
 impl Diagnosis {
+    /// Use the supplied sysfs and device-node roots without inspecting them yet.
     pub fn new(sys_root: impl Into<PathBuf>, dev_root: impl Into<PathBuf>) -> Self {
         Self {
             sys_root: sys_root.into(),
