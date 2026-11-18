@@ -512,7 +512,7 @@ pub struct CmisPage13hDiagnosticsControl {
     ///
     /// Recorded specification quotation: Bytes 196-205: Custom\[10\].
     ///
-    /// Schema provenance (as recorded): section: CMIS 5.3 § 8.12 · pdf_page: 223 · table: Table 8-100
+    /// Schema provenance (as recorded): section: CMIS 5.4 §§ 8.1.3.2, 8.16 · pdf_page: 253 · table: Table 8-110
     pub custom_diagnostics_control: [u8; 10],
     /// Description: not recorded.
     ///
@@ -2191,10 +2191,6 @@ impl CmisPage13hDiagnosticsControl {
                 index as i64,
             )),
         }
-    }
-
-    pub fn set_custom_diagnostics_control(buf: &mut [u8; 128], value: [u8; 10]) {
-        buf[68..78].copy_from_slice(&value);
     }
 
     pub fn set_loss_of_reference_clock_mask(buf: &mut [u8; 128], value: bool) {

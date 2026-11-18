@@ -260,9 +260,7 @@ pub struct PageA0hBaseMemory {
     pub vendor_specific_a0h_96_127: [u8; 32],
     /// Description: not recorded.
     ///
-    /// Recorded specification quotation: A0h upper memory is vendor or legacy-defined outside the SFF-8472 base fields
-    ///
-    /// Schema provenance (as recorded): section: SFF-8472 v12.5a §§ 5-8 · pdf_page: 35
+    /// Schema provenance (as recorded): section: SFF-8472 v12.5a § 4.4 · pdf_page: 18 · table: Table 4-2 · lineage: SFF-8472 Rev 12.3 and 12.4 Table 4-1 independently designate the same A0h range reserved.
     pub vendor_specific_a0h_128_255: [u8; 128],
 }
 

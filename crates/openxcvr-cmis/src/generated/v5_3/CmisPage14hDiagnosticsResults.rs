@@ -22,7 +22,7 @@ pub struct CmisPage14hDiagnosticsResults {
     ///
     /// Recorded specification quotation: Bytes 130-131 are Custom\[2\].
     ///
-    /// Schema provenance (as recorded): section: CMIS 5.3 § 8.13.1 · pdf_page: 244 · table: Table 8-126
+    /// Schema provenance (as recorded): section: CMIS 5.4 §§ 8.1.3.2, 8.17.1 · pdf_page: 274 · table: Table 8-136
     ///
     /// Recorded schema bounds: since 4.0.
     pub custom_diagnostics_selection: [u8; 2],
@@ -664,9 +664,5 @@ impl CmisPage14hDiagnosticsResults {
 
     pub fn set_diagnostics_selector(buf: &mut [u8; 128], value: CmisDiagnosticsSelector) {
         buf[0] = value.repr() as u8;
-    }
-
-    pub fn set_custom_diagnostics_selection(buf: &mut [u8; 128], value: [u8; 2]) {
-        buf[2..4].copy_from_slice(&value);
     }
 }

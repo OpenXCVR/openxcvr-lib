@@ -1577,7 +1577,6 @@ mod p_CmisPage13hDiagnosticsControl {
             Page::set_update_period_select(&mut buf, s[6 % s.len()] & 1 == 1);
             Page::set_host_prbs_checker_clock_source(&mut buf, s[7 % s.len()]);
             Page::set_media_prbs_checker_clock_source(&mut buf, s[8 % s.len()]);
-            Page::set_custom_diagnostics_control(&mut buf, arr::<10>(&s, 9));
             Page::set_loss_of_reference_clock_mask(&mut buf, s[10 % s.len()] & 1 == 1);
             Page::set_user_pattern(&mut buf, arr::<32>(&s, 11));
             let _ = Page::decode(&buf);
@@ -1932,7 +1931,6 @@ mod p_CmisPage14hDiagnosticsResults {
         ) {
             let mut buf: [u8; SIZE] = v.try_into().unwrap();
             Page::set_diagnostics_selector(&mut buf, openxcvr_cmis::generated::CmisDiagnosticsSelector::from(s[0 % s.len()]));
-            Page::set_custom_diagnostics_selection(&mut buf, arr::<2>(&s, 1));
             let _ = Page::decode(&buf);
         }
     }
@@ -4839,7 +4837,6 @@ mod p_v4_0_CmisPage14hDiagnosticsResults {
         ) {
             let mut buf: [u8; SIZE] = v.try_into().unwrap();
             Page::set_diagnostics_selector(&mut buf, openxcvr_cmis::generated::CmisDiagnosticsSelector::from(s[0 % s.len()]));
-            Page::set_custom_diagnostics_selection(&mut buf, arr::<2>(&s, 1));
             let _ = Page::decode(&buf);
         }
     }
@@ -6126,7 +6123,6 @@ mod p_v5_0_CmisPage14hDiagnosticsResults {
         ) {
             let mut buf: [u8; SIZE] = v.try_into().unwrap();
             Page::set_diagnostics_selector(&mut buf, openxcvr_cmis::generated::CmisDiagnosticsSelector::from(s[0 % s.len()]));
-            Page::set_custom_diagnostics_selection(&mut buf, arr::<2>(&s, 1));
             let _ = Page::decode(&buf);
         }
     }
@@ -7414,7 +7410,6 @@ mod p_v5_1_CmisPage14hDiagnosticsResults {
         ) {
             let mut buf: [u8; SIZE] = v.try_into().unwrap();
             Page::set_diagnostics_selector(&mut buf, openxcvr_cmis::generated::CmisDiagnosticsSelector::from(s[0 % s.len()]));
-            Page::set_custom_diagnostics_selection(&mut buf, arr::<2>(&s, 1));
             let _ = Page::decode(&buf);
         }
     }
@@ -8705,7 +8700,6 @@ mod p_v5_2_CmisPage14hDiagnosticsResults {
         ) {
             let mut buf: [u8; SIZE] = v.try_into().unwrap();
             Page::set_diagnostics_selector(&mut buf, openxcvr_cmis::generated::CmisDiagnosticsSelector::from(s[0 % s.len()]));
-            Page::set_custom_diagnostics_selection(&mut buf, arr::<2>(&s, 1));
             let _ = Page::decode(&buf);
         }
     }
@@ -10010,7 +10004,6 @@ mod p_v5_3_CmisPage14hDiagnosticsResults {
         ) {
             let mut buf: [u8; SIZE] = v.try_into().unwrap();
             Page::set_diagnostics_selector(&mut buf, openxcvr_cmis::generated::CmisDiagnosticsSelector::from(s[0 % s.len()]));
-            Page::set_custom_diagnostics_selection(&mut buf, arr::<2>(&s, 1));
             let _ = Page::decode(&buf);
         }
     }
@@ -11397,7 +11390,6 @@ mod p_v5_4_CmisPage14hDiagnosticsResults {
         ) {
             let mut buf: [u8; SIZE] = v.try_into().unwrap();
             Page::set_diagnostics_selector(&mut buf, openxcvr_cmis::generated::CmisDiagnosticsSelector::from(s[0 % s.len()]));
-            Page::set_custom_diagnostics_selection(&mut buf, arr::<2>(&s, 1));
             let _ = Page::decode(&buf);
         }
     }

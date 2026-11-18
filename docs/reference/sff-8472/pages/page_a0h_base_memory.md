@@ -61,7 +61,7 @@ Widths are in bits (effective IR footprint); addressing expressions and instance
 | `sff8472_compliance` | 94 | — | 8 | `enum_ref` → `Sff8472ComplianceCode` | not recorded | `ro` | not recorded · tags: Information | `static` (implied by `is_dynamic: false`) | not recorded | all revisions; changed in 12.3 | section: SFF-8472 v12.5a § 8.11 · pdf_page: 34 · table: Table 8-8 · quote: SFF-8472 Compliance | not recorded |
 | `cc_ext` | 95 | — | 8 | `u8` · sum8 checksum over bytes 64–94 · `checksum` | not recorded | `ro` | not recorded | `static` (implied by `is_dynamic: false`) | not recorded | all revisions | section: SFF-8472 v12.5a § 8.12 · pdf_page: 35 · quote: CC_EXT | not recorded |
 | `vendor_specific_a0h_96_127` | 96 | — | 256 | `bytes[32]` | not recorded | `rw` | not recorded | `static` (implied by `is_dynamic: false`) | not recorded | all revisions | section: SFF-8472 v12.5a §§ 5-8 · pdf_page: 35 · quote: A0h bytes 96-127 are outside the base identification/checksum region | not recorded |
-| `vendor_specific_a0h_128_255` | 128 | — | 1024 | `bytes[128]` | not recorded | `rw` | not recorded | `static` (implied by `is_dynamic: false`) | not recorded | all revisions | section: SFF-8472 v12.5a §§ 5-8 · pdf_page: 35 · quote: A0h upper memory is vendor or legacy-defined outside the SFF-8472 base fields | not recorded |
+| `vendor_specific_a0h_128_255` | 128 | — | 1024 | `bytes[128]` | not recorded | `unknown` | not recorded | `static` (implied by `is_dynamic: false`) | `unknown` (implied by `unknown` access) | all revisions | section: SFF-8472 v12.5a § 4.4 · pdf_page: 18 · table: Table 4-2 · lineage: SFF-8472 Rev 12.3 and 12.4 Table 4-1 independently designate the same A0h range reserved. | not recorded |
 
 Inline enum values:
 
@@ -141,7 +141,7 @@ Each table below is the field set resolved for that revision by the same resolve
 | `sff8472_compliance` | 94 | — | 8 | `enum_ref` → `Sff8472ComplianceCode` | not recorded | `ro` | not recorded · tags: Information | `static` (implied by `is_dynamic: false`) | not recorded | section: SFF-8472 v12.5a § 8.11 · pdf_page: 34 · table: Table 8-8 · quote: SFF-8472 Compliance | not recorded |
 | `cc_ext` | 95 | — | 8 | `u8` · sum8 checksum over bytes 64–94 · `checksum` | not recorded | `ro` | not recorded | `static` (implied by `is_dynamic: false`) | not recorded | section: SFF-8472 v12.5a § 8.12 · pdf_page: 35 · quote: CC_EXT | not recorded |
 | `vendor_specific_a0h_96_127` | 96 | — | 256 | `bytes[32]` | not recorded | `rw` | not recorded | `static` (implied by `is_dynamic: false`) | not recorded | section: SFF-8472 v12.5a §§ 5-8 · pdf_page: 35 · quote: A0h bytes 96-127 are outside the base identification/checksum region | not recorded |
-| `vendor_specific_a0h_128_255` | 128 | — | 1024 | `bytes[128]` | not recorded | `rw` | not recorded | `static` (implied by `is_dynamic: false`) | not recorded | section: SFF-8472 v12.5a §§ 5-8 · pdf_page: 35 · quote: A0h upper memory is vendor or legacy-defined outside the SFF-8472 base fields | not recorded |
+| `vendor_specific_a0h_128_255` | 128 | — | 1024 | `bytes[128]` | not recorded | `unknown` | not recorded | `static` (implied by `is_dynamic: false`) | `unknown` (implied by `unknown` access) | section: SFF-8472 v12.5a § 4.4 · pdf_page: 18 · table: Table 4-2 · lineage: SFF-8472 Rev 12.3 and 12.4 Table 4-1 independently designate the same A0h range reserved. | not recorded |
 
 Inline enum values:
 
@@ -216,7 +216,7 @@ Discriminated by `transceiver_compliance[37]`:
 | `sff8472_compliance` | 94 | — | 8 | `enum_ref` → `Sff8472ComplianceCode` | not recorded | `ro` | not recorded · tags: Information | `static` (implied by `is_dynamic: false`) | not recorded | section: SFF-8472 v12.5a § 8.11 · pdf_page: 34 · table: Table 8-8 · quote: SFF-8472 Compliance | not recorded |
 | `cc_ext` | 95 | — | 8 | `u8` · sum8 checksum over bytes 64–94 · `checksum` | not recorded | `ro` | not recorded | `static` (implied by `is_dynamic: false`) | not recorded | section: SFF-8472 v12.5a § 8.12 · pdf_page: 35 · quote: CC_EXT | not recorded |
 | `vendor_specific_a0h_96_127` | 96 | — | 256 | `bytes[32]` | not recorded | `rw` | not recorded | `static` (implied by `is_dynamic: false`) | not recorded | section: SFF-8472 v12.5a §§ 5-8 · pdf_page: 35 · quote: A0h bytes 96-127 are outside the base identification/checksum region | not recorded |
-| `vendor_specific_a0h_128_255` | 128 | — | 1024 | `bytes[128]` | not recorded | `rw` | not recorded | `static` (implied by `is_dynamic: false`) | not recorded | section: SFF-8472 v12.5a §§ 5-8 · pdf_page: 35 · quote: A0h upper memory is vendor or legacy-defined outside the SFF-8472 base fields | not recorded |
+| `vendor_specific_a0h_128_255` | 128 | — | 1024 | `bytes[128]` | not recorded | `unknown` | not recorded | `static` (implied by `is_dynamic: false`) | `unknown` (implied by `unknown` access) | section: SFF-8472 v12.5a § 4.4 · pdf_page: 18 · table: Table 4-2 · lineage: SFF-8472 Rev 12.3 and 12.4 Table 4-1 independently designate the same A0h range reserved. | not recorded |
 
 Inline enum values:
 
@@ -291,7 +291,7 @@ Discriminated by `transceiver_compliance[37]`:
 | `sff8472_compliance` | 94 | — | 8 | `enum_ref` → `Sff8472ComplianceCode` | not recorded | `ro` | not recorded · tags: Information | `static` (implied by `is_dynamic: false`) | not recorded | section: SFF-8472 v12.5a § 8.11 · pdf_page: 34 · table: Table 8-8 · quote: SFF-8472 Compliance | not recorded |
 | `cc_ext` | 95 | — | 8 | `u8` · sum8 checksum over bytes 64–94 · `checksum` | not recorded | `ro` | not recorded | `static` (implied by `is_dynamic: false`) | not recorded | section: SFF-8472 v12.5a § 8.12 · pdf_page: 35 · quote: CC_EXT | not recorded |
 | `vendor_specific_a0h_96_127` | 96 | — | 256 | `bytes[32]` | not recorded | `rw` | not recorded | `static` (implied by `is_dynamic: false`) | not recorded | section: SFF-8472 v12.5a §§ 5-8 · pdf_page: 35 · quote: A0h bytes 96-127 are outside the base identification/checksum region | not recorded |
-| `vendor_specific_a0h_128_255` | 128 | — | 1024 | `bytes[128]` | not recorded | `rw` | not recorded | `static` (implied by `is_dynamic: false`) | not recorded | section: SFF-8472 v12.5a §§ 5-8 · pdf_page: 35 · quote: A0h upper memory is vendor or legacy-defined outside the SFF-8472 base fields | not recorded |
+| `vendor_specific_a0h_128_255` | 128 | — | 1024 | `bytes[128]` | not recorded | `unknown` | not recorded | `static` (implied by `is_dynamic: false`) | `unknown` (implied by `unknown` access) | section: SFF-8472 v12.5a § 4.4 · pdf_page: 18 · table: Table 4-2 · lineage: SFF-8472 Rev 12.3 and 12.4 Table 4-1 independently designate the same A0h range reserved. | not recorded |
 
 Inline enum values:
 
@@ -366,7 +366,7 @@ Discriminated by `transceiver_compliance[37]`:
 | `sff8472_compliance` | 94 | — | 8 | `enum_ref` → `Sff8472ComplianceCode` | not recorded | `ro` | not recorded · tags: Information | `static` (implied by `is_dynamic: false`) | not recorded | section: SFF-8472 v12.5a § 8.11 · pdf_page: 34 · table: Table 8-8 · quote: SFF-8472 Compliance | not recorded |
 | `cc_ext` | 95 | — | 8 | `u8` · sum8 checksum over bytes 64–94 · `checksum` | not recorded | `ro` | not recorded | `static` (implied by `is_dynamic: false`) | not recorded | section: SFF-8472 v12.5a § 8.12 · pdf_page: 35 · quote: CC_EXT | not recorded |
 | `vendor_specific_a0h_96_127` | 96 | — | 256 | `bytes[32]` | not recorded | `rw` | not recorded | `static` (implied by `is_dynamic: false`) | not recorded | section: SFF-8472 v12.5a §§ 5-8 · pdf_page: 35 · quote: A0h bytes 96-127 are outside the base identification/checksum region | not recorded |
-| `vendor_specific_a0h_128_255` | 128 | — | 1024 | `bytes[128]` | not recorded | `rw` | not recorded | `static` (implied by `is_dynamic: false`) | not recorded | section: SFF-8472 v12.5a §§ 5-8 · pdf_page: 35 · quote: A0h upper memory is vendor or legacy-defined outside the SFF-8472 base fields | not recorded |
+| `vendor_specific_a0h_128_255` | 128 | — | 1024 | `bytes[128]` | not recorded | `unknown` | not recorded | `static` (implied by `is_dynamic: false`) | `unknown` (implied by `unknown` access) | section: SFF-8472 v12.5a § 4.4 · pdf_page: 18 · table: Table 4-2 · lineage: SFF-8472 Rev 12.3 and 12.4 Table 4-1 independently designate the same A0h range reserved. | not recorded |
 
 Inline enum values:
 
@@ -441,7 +441,7 @@ Discriminated by `transceiver_compliance[37]`:
 | `sff8472_compliance` | 94 | — | 8 | `enum_ref` → `Sff8472ComplianceCode` | not recorded | `ro` | not recorded · tags: Information | `static` (implied by `is_dynamic: false`) | not recorded | section: SFF-8472 v12.5a § 8.11 · pdf_page: 34 · table: Table 8-8 · quote: SFF-8472 Compliance | not recorded |
 | `cc_ext` | 95 | — | 8 | `u8` · sum8 checksum over bytes 64–94 · `checksum` | not recorded | `ro` | not recorded | `static` (implied by `is_dynamic: false`) | not recorded | section: SFF-8472 v12.5a § 8.12 · pdf_page: 35 · quote: CC_EXT | not recorded |
 | `vendor_specific_a0h_96_127` | 96 | — | 256 | `bytes[32]` | not recorded | `rw` | not recorded | `static` (implied by `is_dynamic: false`) | not recorded | section: SFF-8472 v12.5a §§ 5-8 · pdf_page: 35 · quote: A0h bytes 96-127 are outside the base identification/checksum region | not recorded |
-| `vendor_specific_a0h_128_255` | 128 | — | 1024 | `bytes[128]` | not recorded | `rw` | not recorded | `static` (implied by `is_dynamic: false`) | not recorded | section: SFF-8472 v12.5a §§ 5-8 · pdf_page: 35 · quote: A0h upper memory is vendor or legacy-defined outside the SFF-8472 base fields | not recorded |
+| `vendor_specific_a0h_128_255` | 128 | — | 1024 | `bytes[128]` | not recorded | `unknown` | not recorded | `static` (implied by `is_dynamic: false`) | `unknown` (implied by `unknown` access) | section: SFF-8472 v12.5a § 4.4 · pdf_page: 18 · table: Table 4-2 · lineage: SFF-8472 Rev 12.3 and 12.4 Table 4-1 independently designate the same A0h range reserved. | not recorded |
 
 Inline enum values:
 
@@ -517,7 +517,7 @@ Discriminated by `transceiver_compliance[37]`:
 | `sff8472_compliance` | 94 | — | 8 | `enum_ref` → `Sff8472ComplianceCode` | not recorded | `ro` | not recorded · tags: Information | `static` (implied by `is_dynamic: false`) | not recorded | section: SFF-8472 v12.5a § 8.11 · pdf_page: 34 · table: Table 8-8 · quote: SFF-8472 Compliance | not recorded |
 | `cc_ext` | 95 | — | 8 | `u8` · sum8 checksum over bytes 64–94 · `checksum` | not recorded | `ro` | not recorded | `static` (implied by `is_dynamic: false`) | not recorded | section: SFF-8472 v12.5a § 8.12 · pdf_page: 35 · quote: CC_EXT | not recorded |
 | `vendor_specific_a0h_96_127` | 96 | — | 256 | `bytes[32]` | not recorded | `rw` | not recorded | `static` (implied by `is_dynamic: false`) | not recorded | section: SFF-8472 v12.5a §§ 5-8 · pdf_page: 35 · quote: A0h bytes 96-127 are outside the base identification/checksum region | not recorded |
-| `vendor_specific_a0h_128_255` | 128 | — | 1024 | `bytes[128]` | not recorded | `rw` | not recorded | `static` (implied by `is_dynamic: false`) | not recorded | section: SFF-8472 v12.5a §§ 5-8 · pdf_page: 35 · quote: A0h upper memory is vendor or legacy-defined outside the SFF-8472 base fields | not recorded |
+| `vendor_specific_a0h_128_255` | 128 | — | 1024 | `bytes[128]` | not recorded | `unknown` | not recorded | `static` (implied by `is_dynamic: false`) | `unknown` (implied by `unknown` access) | section: SFF-8472 v12.5a § 4.4 · pdf_page: 18 · table: Table 4-2 · lineage: SFF-8472 Rev 12.3 and 12.4 Table 4-1 independently designate the same A0h range reserved. | not recorded |
 
 Inline enum values:
 
@@ -593,7 +593,7 @@ Discriminated by `transceiver_compliance[37]`:
 | `sff8472_compliance` | 94 | — | 8 | `enum_ref` → `Sff8472ComplianceCode` | not recorded | `ro` | not recorded · tags: Information | `static` (implied by `is_dynamic: false`) | not recorded | section: SFF-8472 v12.5a § 8.11 · pdf_page: 34 · table: Table 8-8 · quote: SFF-8472 Compliance | not recorded |
 | `cc_ext` | 95 | — | 8 | `u8` · sum8 checksum over bytes 64–94 · `checksum` | not recorded | `ro` | not recorded | `static` (implied by `is_dynamic: false`) | not recorded | section: SFF-8472 v12.5a § 8.12 · pdf_page: 35 · quote: CC_EXT | not recorded |
 | `vendor_specific_a0h_96_127` | 96 | — | 256 | `bytes[32]` | not recorded | `rw` | not recorded | `static` (implied by `is_dynamic: false`) | not recorded | section: SFF-8472 v12.5a §§ 5-8 · pdf_page: 35 · quote: A0h bytes 96-127 are outside the base identification/checksum region | not recorded |
-| `vendor_specific_a0h_128_255` | 128 | — | 1024 | `bytes[128]` | not recorded | `rw` | not recorded | `static` (implied by `is_dynamic: false`) | not recorded | section: SFF-8472 v12.5a §§ 5-8 · pdf_page: 35 · quote: A0h upper memory is vendor or legacy-defined outside the SFF-8472 base fields | not recorded |
+| `vendor_specific_a0h_128_255` | 128 | — | 1024 | `bytes[128]` | not recorded | `unknown` | not recorded | `static` (implied by `is_dynamic: false`) | `unknown` (implied by `unknown` access) | section: SFF-8472 v12.5a § 4.4 · pdf_page: 18 · table: Table 4-2 · lineage: SFF-8472 Rev 12.3 and 12.4 Table 4-1 independently designate the same A0h range reserved. | not recorded |
 
 Inline enum values:
 
@@ -670,7 +670,7 @@ Discriminated by `transceiver_compliance[37]`:
 | `sff8472_compliance` | 94 | — | 8 | `enum_ref` → `Sff8472ComplianceCode` | not recorded | `ro` | not recorded · tags: Information | `static` (implied by `is_dynamic: false`) | `none` — source: SFF-8472 Rev 12.3, Rev 12.4 and Rev 12.5a · table: Table 8-8 · basis: Static A0h revision declaration, not a status or control register. | section: SFF-8472 v12.5a § 8.11 · pdf_page: 34 · table: Table 8-8 · quote: SFF-8472 Compliance | not recorded |
 | `cc_ext` | 95 | — | 8 | `u8` · sum8 checksum over bytes 64–94 · `checksum` | not recorded | `ro` | not recorded | `static` (implied by `is_dynamic: false`) | not recorded | section: SFF-8472 v12.5a § 8.12 · pdf_page: 35 · quote: CC_EXT | not recorded |
 | `vendor_specific_a0h_96_127` | 96 | — | 256 | `bytes[32]` | not recorded | `rw` | not recorded | `static` (implied by `is_dynamic: false`) | not recorded | section: SFF-8472 v12.5a §§ 5-8 · pdf_page: 35 · quote: A0h bytes 96-127 are outside the base identification/checksum region | not recorded |
-| `vendor_specific_a0h_128_255` | 128 | — | 1024 | `bytes[128]` | not recorded | `rw` | not recorded | `static` (implied by `is_dynamic: false`) | not recorded | section: SFF-8472 v12.5a §§ 5-8 · pdf_page: 35 · quote: A0h upper memory is vendor or legacy-defined outside the SFF-8472 base fields | not recorded |
+| `vendor_specific_a0h_128_255` | 128 | — | 1024 | `bytes[128]` | not recorded | `unknown` | not recorded | `static` (implied by `is_dynamic: false`) | `unknown` (implied by `unknown` access) | section: SFF-8472 v12.5a § 4.4 · pdf_page: 18 · table: Table 4-2 · lineage: SFF-8472 Rev 12.3 and 12.4 Table 4-1 independently designate the same A0h range reserved. | not recorded |
 
 Inline enum values:
 
@@ -748,7 +748,7 @@ Discriminated by `transceiver_compliance[37]`:
 | `sff8472_compliance` | 94 | — | 8 | `enum_ref` → `Sff8472ComplianceCode` | not recorded | `ro` | not recorded · tags: Information | `static` (implied by `is_dynamic: false`) | `none` — source: SFF-8472 Rev 12.3, Rev 12.4 and Rev 12.5a · table: Table 8-8 · basis: Static A0h revision declaration, not a status or control register. | section: SFF-8472 v12.5a § 8.11 · pdf_page: 34 · table: Table 8-8 · quote: SFF-8472 Compliance | not recorded |
 | `cc_ext` | 95 | — | 8 | `u8` · sum8 checksum over bytes 64–94 · `checksum` | not recorded | `ro` | not recorded | `static` (implied by `is_dynamic: false`) | not recorded | section: SFF-8472 v12.5a § 8.12 · pdf_page: 35 · quote: CC_EXT | not recorded |
 | `vendor_specific_a0h_96_127` | 96 | — | 256 | `bytes[32]` | not recorded | `rw` | not recorded | `static` (implied by `is_dynamic: false`) | not recorded | section: SFF-8472 v12.5a §§ 5-8 · pdf_page: 35 · quote: A0h bytes 96-127 are outside the base identification/checksum region | not recorded |
-| `vendor_specific_a0h_128_255` | 128 | — | 1024 | `bytes[128]` | not recorded | `rw` | not recorded | `static` (implied by `is_dynamic: false`) | not recorded | section: SFF-8472 v12.5a §§ 5-8 · pdf_page: 35 · quote: A0h upper memory is vendor or legacy-defined outside the SFF-8472 base fields | not recorded |
+| `vendor_specific_a0h_128_255` | 128 | — | 1024 | `bytes[128]` | not recorded | `unknown` | not recorded | `static` (implied by `is_dynamic: false`) | `unknown` (implied by `unknown` access) | section: SFF-8472 v12.5a § 4.4 · pdf_page: 18 · table: Table 4-2 · lineage: SFF-8472 Rev 12.3 and 12.4 Table 4-1 independently designate the same A0h range reserved. | not recorded |
 
 Inline enum values:
 
@@ -827,7 +827,7 @@ Discriminated by `transceiver_compliance[37]`:
 | `sff8472_compliance` | 94 | — | 8 | `enum_ref` → `Sff8472ComplianceCode` | not recorded | `ro` | not recorded · tags: Information | `static` (implied by `is_dynamic: false`) | `none` — source: SFF-8472 Rev 12.3, Rev 12.4 and Rev 12.5a · table: Table 8-8 · basis: Static A0h revision declaration, not a status or control register. | section: SFF-8472 v12.5a § 8.11 · pdf_page: 34 · table: Table 8-8 · quote: SFF-8472 Compliance | not recorded |
 | `cc_ext` | 95 | — | 8 | `u8` · sum8 checksum over bytes 64–94 · `checksum` | not recorded | `ro` | not recorded | `static` (implied by `is_dynamic: false`) | not recorded | section: SFF-8472 v12.5a § 8.12 · pdf_page: 35 · quote: CC_EXT | not recorded |
 | `vendor_specific_a0h_96_127` | 96 | — | 256 | `bytes[32]` | not recorded | `rw` | not recorded | `static` (implied by `is_dynamic: false`) | not recorded | section: SFF-8472 v12.5a §§ 5-8 · pdf_page: 35 · quote: A0h bytes 96-127 are outside the base identification/checksum region | not recorded |
-| `vendor_specific_a0h_128_255` | 128 | — | 1024 | `bytes[128]` | not recorded | `rw` | not recorded | `static` (implied by `is_dynamic: false`) | not recorded | section: SFF-8472 v12.5a §§ 5-8 · pdf_page: 35 · quote: A0h upper memory is vendor or legacy-defined outside the SFF-8472 base fields | not recorded |
+| `vendor_specific_a0h_128_255` | 128 | — | 1024 | `bytes[128]` | not recorded | `unknown` | not recorded | `static` (implied by `is_dynamic: false`) | `unknown` (implied by `unknown` access) | section: SFF-8472 v12.5a § 4.4 · pdf_page: 18 · table: Table 4-2 · lineage: SFF-8472 Rev 12.3 and 12.4 Table 4-1 independently designate the same A0h range reserved. | not recorded |
 
 Inline enum values:
 

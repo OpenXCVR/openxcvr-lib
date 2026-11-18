@@ -82,7 +82,3 @@ func DecodeCmisPage14hDiagnosticsResults(buf []byte) (*CmisPage14hDiagnosticsRes
 func SetCmisPage14hDiagnosticsResultsDiagnosticsSelector(buf []byte, value int) {
 	buf[0] = byte(value)
 }
-
-func SetCmisPage14hDiagnosticsResultsCustomDiagnosticsSelection(buf []byte, value []byte) {
-	copy(buf[2:4], value)
-}

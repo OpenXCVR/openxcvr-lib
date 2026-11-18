@@ -52,11 +52,6 @@ readonly class CmisPage14hDiagnosticsResults
         $buf[0] = chr($value & 0xFF);
     }
 
-    public static function setCustomDiagnosticsSelection(string &$buf, string $value): void
-    {
-        $buf = substr_replace($buf, str_pad(substr($value, 0, 2), 2, "\0"), 2, 2);
-    }
-
     public function __construct(
         public readonly int $diagnosticsSelector,
         public readonly string $customDiagnosticsSelection,

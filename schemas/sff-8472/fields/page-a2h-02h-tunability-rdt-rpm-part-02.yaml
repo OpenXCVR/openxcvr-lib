@@ -39,6 +39,7 @@ fields:
     size_bytes: 1
     type: bytes
     template: reserved
+    access: unknown
     scope: { module: true }
     provenance: { section: "SFF-8472 v12.5a § 12.3.8", pdf_page: 64, table: "Table 12-14", quote: "Reserved for vendor pages to be sent in RPM", lineage: "SFF-8472 Rev 12.5a change history, Rev 12.5: Sections 12.1-12.3 define the A2h Page 02h feature advertisement, RDT and the new Remote Performance Monitoring memory map (RDT content previously Section 10.6 of Rev 12.4)" }
 
@@ -71,6 +72,7 @@ fields:
     size_bytes: 20
     type: bytes
     template: reserved
+    access: unknown
     scope: { module: true }
     provenance: { section: "SFF-8472 v12.5a § 12.3", pdf_page: 57, table: "Table 12-5", quote: "Reserved", lineage: "SFF-8472 Rev 12.5a change history, Rev 12.5: Sections 12.1-12.3 define the A2h Page 02h feature advertisement, RDT and the new Remote Performance Monitoring memory map (RDT content previously Section 10.6 of Rev 12.4)" }
 

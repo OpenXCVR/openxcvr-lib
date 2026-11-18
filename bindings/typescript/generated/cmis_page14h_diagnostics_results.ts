@@ -77,7 +77,3 @@ export function decodeCmisPage14hDiagnosticsResults(buf: Uint8Array): CmisPage14
 export function setCmisPage14hDiagnosticsResultsDiagnosticsSelector(buf: Uint8Array, value: number): void {
   buf[0] = value & 0xFF;
 }
-
-export function setCmisPage14hDiagnosticsResultsCustomDiagnosticsSelection(buf: Uint8Array, value: Uint8Array): void {
-  buf.set(value.subarray(0, 2), 2);
-}

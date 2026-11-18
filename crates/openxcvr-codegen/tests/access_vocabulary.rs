@@ -3,6 +3,59 @@ use openxcvr_codegen::ir::pages::FieldType;
 use openxcvr_codegen::ir::version::{resolve_field_for_rev, Rev};
 use openxcvr_codegen::parser::pages::parse_page_schema;
 
+#[test]
+fn untyped_reserved_and_custom_slots_do_not_grant_access() {
+    use openxcvr_codegen::ir::pages::Access;
+    use openxcvr_codegen::parser::pages::load_page_schema;
+    use std::path::Path;
+
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../schemas");
+    for (path, names) in [
+        (
+            "sff-8472/page-a0h-base-memory.yaml",
+            &["vendor_specific_a0h_128_255"][..],
+        ),
+        (
+            "sff-8472/page-a2h-diagnostics-base.yaml",
+            &["reserved_a2h_111"],
+        ),
+        (
+            "sff-8472/page-a2h-02h-tunability-rdt-rpm.yaml",
+            &[
+                "reserved_page_02h_129_bits_7_3",
+                "reserved_page_02h_130_bits_7_1",
+                "reserved_page_02h_176_191",
+                "rpm_vendor_page_transmission_enable",
+                "reserved_page_02h_220_239",
+            ],
+        ),
+        (
+            "cmis/page-13h-diag-control.yaml",
+            &["custom_diagnostics_control"],
+        ),
+        (
+            "cmis/page-14h-diag-results.yaml",
+            &["custom_diagnostics_selection"],
+        ),
+    ] {
+        let page = load_page_schema(&root.join(path)).unwrap();
+        for name in names {
+            let field = page
+                .fields
+                .iter()
+                .find(|field| &field.name == name)
+                .unwrap();
+            assert_eq!(field.access, Some(Access::Unknown), "{name}");
+            assert_eq!(field.readable(), None, "{name}");
+            assert_eq!(field.writable(), None, "{name}");
+            assert!(!field.emits_setter(), "{name}");
+            for mask in field.read_effect_masks().unwrap() {
+                assert_eq!(mask.unknown, mask.covered, "{name}");
+            }
+        }
+    }
+}
+
 fn page(fields: &str) -> String {
     format!("schema: openxcvr.page.v2\nkind: page\nid: Synthetic\ntitle: Synthetic\npage_address: lower\nsize_bytes: 128\nfields:\n{fields}")
 }

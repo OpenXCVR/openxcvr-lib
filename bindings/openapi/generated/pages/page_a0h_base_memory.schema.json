@@ -424,9 +424,10 @@
       "contentEncoding": "base64",
       "type": "string",
       "x-openxcvr-provenance": {
-        "pdf_page": 35,
-        "quote": "A0h upper memory is vendor or legacy-defined outside the SFF-8472 base fields",
-        "section": "SFF-8472 v12.5a §§ 5-8"
+        "lineage": "SFF-8472 Rev 12.3 and 12.4 Table 4-1 independently designate the same A0h range reserved.",
+        "pdf_page": 18,
+        "section": "SFF-8472 v12.5a § 4.4",
+        "table": "Table 4-2"
       }
     },
     "vendor_specific_a0h_96_127": {

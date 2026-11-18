@@ -1417,10 +1417,6 @@ func SetCmisPage13hDiagnosticsControlHostScratchpad(buf []byte, index int, value
 	}
 }
 
-func SetCmisPage13hDiagnosticsControlCustomDiagnosticsControl(buf []byte, value []byte) {
-	copy(buf[68:78], value)
-}
-
 func SetCmisPage13hDiagnosticsControlLossOfReferenceClockMask(buf []byte, value bool) {
 	if value {
 		buf[78] |= 1 << 7

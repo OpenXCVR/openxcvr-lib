@@ -213,6 +213,8 @@ fields:
     size_bytes: 1
     type: bytes
     template: reserved
+    # Rev 12.3, 12.4 and 12.5a designate this byte reserved; none grants read access.
+    access: unknown
     scope: { module: true }
     provenance: { section: "SFF-8472 v12.5a § 9.8", pdf_page: 46, table: "Table 9-16", quote: "Reserved" }
 
