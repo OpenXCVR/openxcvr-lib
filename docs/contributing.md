@@ -5,9 +5,11 @@ schema edits, regeneration, and the rules a documentation page must meet. The
 design these checks protect is in [architecture](architecture.md); focused
 test loops are in [testing](testing.md).
 
-Open a pull request against `main` in this repository. Describe what changes
-for callers, include a regression test for a bug fix, and list the checks
-you ran. For generated changes, include the command that produced them.
+Open a pull request against `main` in `OpenXCVR/openxcvr-lib`. This is the
+development repository: pull requests are reviewed and merged here. Describe
+what changes for callers, include a regression test for a bug fix, and list
+the checks you ran. For generated changes, include the command that produced
+them.
 
 ## Toolchain
 
