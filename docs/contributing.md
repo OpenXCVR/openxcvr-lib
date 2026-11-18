@@ -54,6 +54,38 @@ ctest --test-dir build/openxcvr-c --output-on-failure
 Never edit a generated file to change behaviour; the next regeneration
 discards the edit and the equality check fails in the meantime.
 
+### Volatility conformance against standards
+
+From the library checkout, set `OPENXCVR_ROOT` to the coordinator checkout
+and `authority_dir` to the maintainer's completed authority-report directory.
+Write the receipts outside the repository:
+
+```sh
+receipts=$(mktemp -d)
+python3 tools/check-volatility-conformance.py --write \
+  --standards-dir "$OPENXCVR_ROOT/docs/stds/.parsed/markdown" \
+  --authority-dir "$authority_dir" \
+  --receipts-dir "$receipts"
+```
+
+With no `--family` filter, the receipts attempt CMIS 3.0, 4.0 and 5.0–5.4;
+SFF-8472 document editions 12.3, 12.4 and 12.5a; and the SFF-8636 revision
+named by its schema index (currently 2.12). SFF-8472's `12.5` is the runtime
+compliance revision used for schema `since`/`until` windows, not the document
+edition or receipt label. SFF-8636 2.11 has its own primary file and is not
+checked by the current default. The older modeled SFF-8472 revisions (9.3,
+9.5, 10.2, 10.4, 11.0, 11.3 and 11.4) and SFF-8636 revisions (1.3, 1.4, 1.5,
+2.0, 2.5 and 2.8) have no primary inputs in this workflow and are not checked.
+
+Read `standard_files` and `compared_inventory` alongside `revisions_checked`:
+a listed revision is in scope, not necessarily compared or conformant. A
+missing or wrong-edition input, an unresolved comparison, or a mismatch exits
+nonzero. Fix confirmed schema discrepancies in the schema, not by relabeling
+sources or editing the receipt. `--check --receipts-dir "$receipts"` rechecks
+freshness and recorded results without the private inputs. Keep diagnostic
+receipts local and remove the scratch directory after inspection. Run
+`python3 -m unittest tools.test_check_volatility_conformance` for synthetic tests.
+
 ## Regeneration
 
 ```sh
