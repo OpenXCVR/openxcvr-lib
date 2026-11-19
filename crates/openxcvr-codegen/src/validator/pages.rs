@@ -577,6 +577,23 @@ fn validate_field_addressing(schema: &PageSchema, field: &PageField) -> anyhow::
         );
     }
 
+    field
+        .reserved_instance_range()
+        .map_err(|err| anyhow::anyhow!("{}.{}: {err}", schema.id, field.name))?;
+    if field.changed_in.iter().flatten().any(|entry| {
+        entry
+            .behavior
+            .as_ref()
+            .and_then(|b| b.get("reserved_instances"))
+            .is_some()
+    }) {
+        bail!(
+            "{}.{}: behavior.reserved_instances cannot be overridden in changed_in",
+            schema.id,
+            field.name
+        );
+    }
+
     for span in field_spans(schema, field)? {
         ensure!(
             span.byte >= 0,

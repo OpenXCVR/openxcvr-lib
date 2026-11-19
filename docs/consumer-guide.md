@@ -43,5 +43,22 @@ particular field or memory layout.
 - Optional values can be absent. Check capabilities and treat an absent
   reading differently from a measured zero.
 
+## Visiting catalog instances
+
+`LaneSelection::All` and `OPENXCVR_LANE_ALL` enumerate standardized instances
+in original index order. For a direct catalog scan (for example, by tag),
+first check the row's revision window. Then use `CatalogRow::instance_indices`
+in Rust, or test each index from `instances.first` through `instances.last`
+with `openxcvr_catalog_has_instance` in C. Handle scalar rows separately.
+
+The raw arrays and instance dimensions describe **physical coordinates**.
+Their count includes reserved positions, and a selected index maps to array
+slot `index - first`. SFF-8472 Rev 12.5a Table 12-6 is one
+`rpm_latched_alarm` row and 16 raw decoded slots. Only `0..=7` and `12..=15`
+are alarms; `8..=11` are reserved and `One` refuses them. `UpTo` limits the
+original index (zero selects nothing), not the number of results. Reading
+byte 175 still has a clear-on-read effect because its low four bits are
+latched alarms. Rev 12.4 has no `rpm_latched_alarm` row in its revision window.
+
 See also the [crate overview](../crates/openxcvr/README.md),
 [fixture corpus](../tests/fixtures/README.md), and [versioning](versioning.md).

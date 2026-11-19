@@ -617,7 +617,7 @@ pub fn classify_target(
                     && !row.banked
                     && row_at(row, revision)
             });
-        classify_window(range, rows, None)
+        classify_window(revision.family, range, rows, None)
     } else {
         vec![unknown(); usize::from(target.range.len)]
     };
@@ -654,10 +654,11 @@ fn classify_cmis_target(revision: Rev, range: Range) -> Vec<RawByte> {
         .rows
         .iter()
         .filter(|r| r.page_id == page_id && row_at(r, revision));
-    classify_window(range, rows, Some(&table))
+    classify_window(revision.family, range, rows, Some(&table))
 }
 
 fn classify_window<'a>(
+    family: Family,
     range: Range,
     rows: impl Iterator<Item = &'a CatalogRow> + Clone,
     cmis_reads: Option<&[ByteClassification; 128]>,
@@ -681,6 +682,11 @@ fn classify_window<'a>(
                     .as_ref()
                     .map_or(base.as_slice(), |i| i.offsets);
                 for (instance, &start) in offsets.iter().enumerate() {
+                    if row.instances.as_ref().is_some_and(|dim| {
+                        !row.has_instance(family, dim.first + instance as u16)
+                    }) {
+                        continue;
+                    }
                     if offset < u32::from(start) || offset >= u32::from(start) + u32::from(row.len)
                     {
                         continue;

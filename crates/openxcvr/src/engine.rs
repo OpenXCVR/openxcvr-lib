@@ -274,7 +274,7 @@ fn effects_in_rows_matching(
             .read_effects
             .iter()
             .any(|effect| effects.contains(effect))
-            && footprints(row).any(|(offset, _)| {
+            && footprints(row, revision.family).any(|(offset, _)| {
                 u32::from(offset) < range.end()
                     && u32::from(range.offset) < u32::from(offset) + u32::from(row.len)
             })
@@ -361,12 +361,15 @@ pub(crate) fn underneath_effects(
     )
 }
 
-fn footprints(row: &crate::catalog::CatalogRow) -> impl Iterator<Item = (u16, u8)> + '_ {
-    std::iter::once((row.offset, row.bit_offset)).chain(row.instances.iter().flat_map(|dim| {
-        dim.offsets
-            .iter()
-            .copied()
-            .zip(dim.bit_offsets.iter().copied())
+fn footprints(
+    row: &crate::catalog::CatalogRow,
+    family: Family,
+) -> impl Iterator<Item = (u16, u8)> + '_ {
+    std::iter::once((row.offset, row.bit_offset)).chain(row.instances.iter().flat_map(move |dim| {
+        row.instance_indices(family).map(move |index| {
+            let slot = usize::from(index - dim.first);
+            (dim.offsets[slot], dim.bit_offsets[slot])
+        })
     }))
 }
 
@@ -422,7 +425,7 @@ fn effect_windows(catalog: &crate::catalog::FamilyCatalog) -> EffectWindows {
                     ReadEffect::None | ReadEffect::Uncovered => {}
                 }
             }
-            for (offset, bit) in footprints(row) {
+            for (offset, bit) in footprints(row, revision.family) {
                 let end = (u32::from(offset) + u32::from(row.len)).min(256);
                 for byte in u32::from(offset)..end {
                     let b = byte as usize;
@@ -525,7 +528,7 @@ fn scan_passive_range(
         for row in catalog.rows.iter().filter(|row| {
             row.address == range.address && row.page == range.page && row_in_window(row, revision)
         }) {
-            for (offset, bit) in footprints(row) {
+            for (offset, bit) in footprints(row, revision.family) {
                 if byte < u32::from(offset) || byte >= u32::from(offset) + u32::from(row.len) {
                     continue;
                 }
@@ -560,7 +563,7 @@ pub(crate) fn write_only_mask(
                 && row.read_effects.contains(&ReadEffect::WriteOnly)
         })
         .flat_map(|row| {
-            footprints(row)
+            footprints(row, revision.family)
                 .map(move |(offset, bit)| bit_mask(offset, bit, row.bit_width, at.offset))
         })
         .fold(0, |mask, bits| mask | bits)
@@ -960,7 +963,7 @@ mod unified_effect_tests {
                                     && row.read_effects.contains(&ReadEffect::WriteOnly)
                             })
                             .flat_map(|row| {
-                                footprints(row).map(move |(offset, bit)| {
+                                footprints(row, revision.family).map(move |(offset, bit)| {
                                     bit_mask(offset, bit, row.bit_width, range.offset)
                                 })
                             })

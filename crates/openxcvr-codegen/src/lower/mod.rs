@@ -10,6 +10,7 @@ use std::collections::BTreeMap;
 use crate::expr::compute;
 use crate::ir::pages::{
     Access, ChangeSourceMetadata, FieldType, PageField, PageSchema, ReadEffectMetadata,
+    ReservedInstanceRange,
 };
 use crate::ir::version::{applicable_revs, resolve_field_for_rev, Rev};
 use crate::presence::EmittedPresence;
@@ -511,6 +512,7 @@ pub struct DerivedRow {
     pub read_effects: Vec<&'static str>,
     pub change_source: Option<&'static str>,
     pub instances: Option<EmittedInstances>,
+    pub reserved_instances: Option<ReservedInstanceRange>,
     pub since: Option<(u8, u8)>,
     pub until: Option<(u8, u8)>,
     pub renamed_from: Option<(String, String)>,
@@ -934,6 +936,7 @@ fn derive_row(
         read_effects,
         change_source,
         instances,
+        reserved_instances: field.reserved_instance_range()?,
         since: None,
         until: None,
         renamed_from,

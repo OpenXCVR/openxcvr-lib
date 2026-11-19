@@ -267,18 +267,18 @@ pub struct VariantDiscriminator {
 pub struct InstanceDimension {
     /// Name of the dimension (`lane`, `app`, `severity`, ...).
     pub index: &'static str,
-    /// First instance number (1-based, like schema lane numbering).
+    /// First physical index (schema numbering; can be zero-based).
     pub first: u16,
-    /// Last instance number.
+    /// Last physical index.
     pub last: u16,
-    /// Flat byte offset of each instance (`last - first + 1` entries).
+    /// Flat byte offsets of all physical slots (`last - first + 1` entries).
     pub offsets: &'static [u16],
-    /// Bit offset of each instance within its byte.
+    /// Bit offset of each physical slot within its byte.
     pub bit_offsets: &'static [u8],
 }
 
 impl InstanceDimension {
-    /// Number of instances (`last - first + 1`).
+    /// Number of physical slots (`last - first + 1`), including reserved slots.
     pub fn count(&self) -> u16 {
         self.last - self.first + 1
     }
@@ -579,6 +579,58 @@ pub struct CatalogRow {
     pub presence: FieldPresence,
 }
 
+// Private, schema-generated companion to the public physical rows. Match
+// by revision-span identity so copying a row does not lose its projection.
+struct ReservedInstances {
+    page_id: &'static str,
+    name: &'static str,
+    since: Option<Rev>,
+    until: Option<Rev>,
+    start: u16,
+    end: u16,
+}
+
+fn reserved_instances(family: Family) -> &'static [ReservedInstances] {
+    match family {
+        Family::Cmis => include!("generated/cmis_instances.rs"),
+        Family::Sff8636 => include!("generated/sff_8636_instances.rs"),
+        Family::Sff8472 => include!("generated/sff_8472_instances.rs"),
+        _ => &[],
+    }
+}
+
+impl CatalogRow {
+    fn excludes_instance(&self, family: Family, index: u16) -> bool {
+        reserved_instances(family).iter().any(|r| {
+            (r.start..=r.end).contains(&index)
+                && self.name == r.name
+                && self.page_id == r.page_id
+                && self.since == r.since
+                && self.until == r.until
+        })
+    }
+
+    /// Whether `index` identifies a standardized instance, not a reserved
+    /// physical slot. Pass the catalog's family; check the row's revision
+    /// window separately when scanning a table.
+    pub fn has_instance(&self, family: Family, index: u16) -> bool {
+        self.instances
+            .as_ref()
+            .is_some_and(|dim| (dim.first..=dim.last).contains(&index))
+            && !self.excludes_instance(family, index)
+    }
+
+    /// Iterate standardized indices of an instanced row, without renumbering
+    /// holes. Scalars yield no indices. Use `index - first` to address the
+    /// physical coordinate arrays; never infer semantic instances from their length.
+    pub fn instance_indices(&self, family: Family) -> impl Iterator<Item = u16> + '_ {
+        self.instances
+            .iter()
+            .flat_map(|dim| dim.first..=dim.last)
+            .filter(move |&index| !self.excludes_instance(family, index))
+    }
+}
+
 /// A generated per-family table.
 #[derive(Debug, Clone, PartialEq)]
 pub struct FamilyCatalog {
@@ -601,11 +653,11 @@ pub struct FamilyCatalog {
 pub enum LaneSelection {
     /// The field as a whole: one entry at the base instance, no lane.
     Unspecified,
-    /// Every instance.
+    /// Every standardized instance, in index order.
     All,
-    /// One instance index (1-based, like the schema's lane numbering).
+    /// One standardized instance index (using the schema's numbering).
     One(u16),
-    /// At most the first `n` instances; `0` yields no entries.
+    /// Standardized instances with index <= the limit; `0` yields no entries.
     UpTo(u16),
 }
 
@@ -652,8 +704,8 @@ pub enum CatalogError {
         /// `page_id::name` of every matching row.
         candidates: Vec<String>,
     },
-    /// The requested lane index is outside the field's instance range.
-    #[error("lane {lane} out of range {first}..={last} for field {field}")]
+    /// The requested index is outside the field's range or a reserved slot.
+    #[error("lane {lane} is not a standardized index in {first}..={last} for field {field}")]
     LaneOutOfRange {
         /// The requested lane index.
         lane: u16,
@@ -789,9 +841,9 @@ fn expand<'a>(
         Some(dim) => {
             let indices: Vec<Option<u16>> = match lane {
                 LaneSelection::Unspecified => vec![None],
-                LaneSelection::All => (dim.first..=dim.last).map(Some).collect(),
+                LaneSelection::All => row.instance_indices(catalog.family).map(Some).collect(),
                 LaneSelection::One(index) => {
-                    if index < dim.first || index > dim.last {
+                    if !row.has_instance(catalog.family, index) {
                         return Err(CatalogError::LaneOutOfRange {
                             lane: index,
                             first: dim.first,
@@ -801,7 +853,12 @@ fn expand<'a>(
                     }
                     vec![Some(index)]
                 }
-                LaneSelection::UpTo(limit) => (dim.first..=dim.last.min(limit)).map(Some).collect(),
+                LaneSelection::UpTo(0) => Vec::new(),
+                LaneSelection::UpTo(limit) => row
+                    .instance_indices(catalog.family)
+                    .take_while(|&index| index <= limit)
+                    .map(Some)
+                    .collect(),
             };
             for index in indices {
                 let instance = index.unwrap_or(dim.first);

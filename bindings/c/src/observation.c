@@ -1316,10 +1316,13 @@ openxcvr_status openxcvr_observe_basic(
         lane_first = bias_row->instances.first;
         lane_last = bias_row->instances.last;
     }
-    if ((size_t)(lane_last - lane_first + 1) > OPENXCVR_OBSERVATION_MAX_LANES) {
-        return OPENXCVR_ERR_INVALID_ARGUMENT;
-    }
     for (uint32_t lane = lane_first; lane <= lane_last; ++lane) {
+        if (per_lane && !openxcvr_catalog_has_instance(family, bias_row, (uint16_t)lane)) {
+            continue;
+        }
+        if (out->lane_count >= OPENXCVR_OBSERVATION_MAX_LANES) {
+            return OPENXCVR_ERR_INVALID_ARGUMENT;
+        }
         openxcvr_resolved_field_t lane_bias, lane_tx, lane_rx;
         const openxcvr_lane_selection_t selection =
             per_lane ? OPENXCVR_LANE_ONE : OPENXCVR_LANE_UNSPECIFIED;
@@ -1792,7 +1795,7 @@ static int plan_row_valid(const openxcvr_resolved_field_t *entry) {
             return 0;
         }
         if (entry->has_lane) {
-            if (entry->lane < dim->first || entry->lane > dim->last) {
+            if (!openxcvr_catalog_has_instance(entry->family, row, entry->lane)) {
                 return 0;
             }
             const size_t slot = (size_t)(entry->lane - dim->first);
@@ -1890,18 +1893,22 @@ static openxcvr_status validate_field_entries(
 }
 
 /* P-B3: an applicable row's effect footprint is the union of its own
- * span and every instance offset span (each instance occupies
+ * span and every standardized instance offset span (each instance occupies
  * row-len bytes at its own offset) — per-lane flags carry their read
  * effect at every lane's byte, not only at the row's declared offset,
  * so a range outside the row span but inside an instance span is
  * still effect-checked. */
-static int row_effect_overlaps(const openxcvr_catalog_row_t *row, openxcvr_range range) {
+static int row_effect_overlaps(openxcvr_spec_kind_t family,
+    const openxcvr_catalog_row_t *row, openxcvr_range range) {
     if ((uint32_t)row->offset < (uint32_t)range.offset + range.len
         && (uint32_t)range.offset < (uint32_t)row->offset + row->len) {
         return 1;
     }
     if (row->has_instances && row->instances.offsets != NULL) {
         for (size_t i = 0; i < row->instances.count; ++i) {
+            if (!openxcvr_catalog_has_instance(family, row, (uint16_t)(row->instances.first + i))) {
+                continue;
+            }
             const uint16_t off = row->instances.offsets[i];
             if ((uint32_t)off < (uint32_t)range.offset + range.len
                 && (uint32_t)range.offset < (uint32_t)off + row->len) {
@@ -1932,7 +1939,7 @@ static int field_restrictive_effect(
         if (row->address != range.address || row->page != range.page) {
             continue;
         }
-        if (!row_effect_overlaps(row, range)) {
+        if (!row_effect_overlaps((openxcvr_spec_kind_t)table->family, row, range)) {
             continue;
         }
         if ((row->read_effect_mask & OPENXCVR_READ_EFFECT_WRITE_ONLY) != 0) {

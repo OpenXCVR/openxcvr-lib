@@ -325,10 +325,20 @@ fn units_cell(field: &PageField) -> String {
 }
 
 fn access_cell(field: &PageField) -> String {
-    match field.access {
+    let mut access = match field.access {
         Some(access) => format!("`{}`", access.canonical_name()),
         None => NOT_RECORDED.to_string(),
+    };
+    if let Some(range) = field
+        .reserved_instance_range()
+        .expect("validated field addressing")
+    {
+        access.push_str(&format!(
+            "; physical slots {}–{} are Reserved (no access, effect or tags established)",
+            range.start, range.end
+        ));
     }
+    access
 }
 
 fn category_cell(field: &PageField) -> String {

@@ -466,3 +466,58 @@ fn real_catalog_has_exactly_one_identity_per_applicable_schema_field_and_revisio
         assert_eq!(actual, expected, "catalog identities at {rev:?}");
     }
 }
+
+#[test]
+fn reserved_instance_range_is_interior_single_bit_and_read_only() {
+    const YAML: &str = r#"
+schema: openxcvr.page.v1
+kind: page
+id: SyntheticSlots
+title: T
+page_address: lower
+fields:
+  - name: slots
+    instances: { index: b, start: 0, end: 5 }
+    offset: 17
+    bit_offset_expr: '7 - b'
+    bit_width: 1
+    type: bool
+    access: ro_cor
+    behavior: { reserved_instances: { start: 2, end: 3 } }
+"#;
+    let parse = openxcvr_codegen::parser::pages::parse_page_schema;
+    let validate = openxcvr_codegen::validator::validate_pages;
+    let page = parse(YAML).unwrap();
+    validate(std::slice::from_ref(&page)).unwrap();
+    let masks = page.fields[0].read_effect_masks().unwrap();
+    assert_eq!(masks[0].covered, 0xfc);
+    assert_eq!(masks[0].unknown, 0x30);
+    assert_eq!(
+        masks[0].known,
+        [(
+            openxcvr_codegen::ir::pages::ReadEffectMetadata::ClearOnRead,
+            0xcc
+        )]
+    );
+    for invalid in [
+        YAML.replace("start: 2, end: 3", "start: 3, end: 2"),
+        YAML.replace("start: 2, end: 3", "start: 0, end: 2"),
+        YAML.replace("start: 2, end: 3", "start: 2, end: 5"),
+        YAML.replace("start: 2, end: 3", "start: 2, ennd: 3"),
+        YAML.replace("{ start: 2, end: 3 }", "[{ start: 2, end: 3 }]"),
+        YAML.replace("{ start: 2, end: 3 }", "null"),
+        YAML.replace("type: bool", "type: u2"),
+        YAML.replace("access: ro_cor", "access: rw"),
+        YAML.replace(
+            "access: ro_cor",
+            "access: ro_cor\n    flags: { is_ever_writable: true }",
+        ),
+        YAML.replace("    instances: { index: b, start: 0, end: 5 }\n", "")
+            .replace("bit_offset_expr: '7 - b'", "bit_offset: 7"),
+    ] {
+        let error = validate(&[parse(&invalid).unwrap()])
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("behavior.reserved_instances"), "{error}");
+    }
+}

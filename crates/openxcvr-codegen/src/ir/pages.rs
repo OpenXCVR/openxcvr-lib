@@ -157,6 +157,14 @@ pub struct InstancesDesc {
     pub end: i64,
 }
 
+/// One inclusive interior range of raw slots excluded from the field catalog.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ReservedInstanceRange {
+    pub start: u16,
+    pub end: u16,
+}
+
 /// Canonical permission vocabulary; legacy spellings are transitional aliases.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -841,6 +849,43 @@ impl FieldFlags {
 }
 
 impl PageField {
+    pub fn reserved_instance_range(&self) -> Result<Option<ReservedInstanceRange>, String> {
+        let Some(raw) = self
+            .behavior
+            .as_ref()
+            .and_then(|b| b.get("reserved_instances"))
+        else {
+            return Ok(None);
+        };
+        let range: ReservedInstanceRange = serde_norway::from_value(raw.clone())
+            .map_err(|e| format!("invalid behavior.reserved_instances: {e}"))?;
+        let interior = self.instances.as_ref().is_some_and(|dim| {
+            0 <= dim.start
+                && dim.start < i64::from(range.start)
+                && range.start <= range.end
+                && i64::from(range.end) < dim.end
+                && dim.end <= i64::from(u16::MAX)
+        });
+        if !interior
+            || self.ty != FieldType::Bool
+            || self.bit_width != Some(1)
+            || self.size_bytes.unwrap_or(1) != 1
+            || self.access != Some(Access::RoCor)
+            || self.emits_setter()
+            || self
+                .flags
+                .as_ref()
+                .is_some_and(|f| f.is_writable == Some(true))
+        {
+            return Err(
+                "behavior.reserved_instances requires one interior range of an instanced, \
+                        one-bit boolean field with ro_cor access and no setter"
+                    .into(),
+            );
+        }
+        Ok(Some(range))
+    }
+
     pub fn emits_value(&self) -> bool {
         self.metadata.emit_value.unwrap_or(true)
     }
@@ -952,13 +997,20 @@ impl PageField {
 
     /// Expand addressing using the same expression evaluator as page emitters.
     pub fn bit_coverage(&self) -> Result<std::collections::BTreeMap<u32, u8>, String> {
+        self.bit_coverage_where(|_| true)
+    }
+
+    fn bit_coverage_where(
+        &self,
+        include: impl Fn(i64) -> bool,
+    ) -> Result<std::collections::BTreeMap<u32, u8>, String> {
         let mut coverage = std::collections::BTreeMap::new();
         let (var, start, end) = self
             .instances
             .as_ref()
             .map(|i| (i.index.as_str(), i.start, i.end))
             .unwrap_or(("", 0, 0));
-        for index in start..=end {
+        for index in (start..=end).filter(|&index| include(index)) {
             let offset = match (&self.offset_expr, self.offset) {
                 (Some(expr), _) => crate::expr::compute(expr, var, index)?,
                 (_, Some(offset)) => i64::from(offset),
@@ -983,14 +1035,25 @@ impl PageField {
 
     pub fn read_effect_masks(&self) -> Result<Vec<ReadEffectMasks>, String> {
         let effects = self.read_effects();
+        let reserved = if let Some(hole) = self.reserved_instance_range()? {
+            self.bit_coverage_where(|index| {
+                (i64::from(hole.start)..=i64::from(hole.end)).contains(&index)
+            })?
+        } else {
+            Default::default()
+        };
         Ok(self
             .bit_coverage()?
             .into_iter()
             .map(|(offset, covered)| {
-                let physical = if self.metadata.read_effect_scope == Some(ReadEffectScope::Byte) {
+                let reserved = reserved.get(&offset).copied().unwrap_or_default();
+                let standardized = covered & !reserved;
+                let physical = if standardized != 0
+                    && self.metadata.read_effect_scope == Some(ReadEffectScope::Byte)
+                {
                     u8::MAX
                 } else {
-                    covered
+                    standardized
                 };
                 ReadEffectMasks {
                     offset,
@@ -1006,7 +1069,7 @@ impl PageField {
                         // None qualifies only explicitly covered constituents.
                         .map(|e| {
                             let mask = if *e == ReadEffectMetadata::None {
-                                covered
+                                standardized
                             } else {
                                 physical
                             };
@@ -1019,11 +1082,11 @@ impl PageField {
                     {
                         covered
                     } else {
-                        0
+                        reserved
                     },
                     uncovered: !covered,
                     write_only: if effects.contains(&ReadEffectMetadata::WriteOnly) {
-                        covered
+                        standardized
                     } else {
                         0
                     },

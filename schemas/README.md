@@ -110,6 +110,16 @@ qualifies the recorded startup acknowledgment, not a side-effect-free read or an
 other interrupt clear. Lineage comparisons cover only lower byte 2, not the rest
 of a revision without primary text.
 
+## Reserved slots in a physical array
+
+`behavior.reserved_instances: { start: 8, end: 11 }` excludes one inclusive,
+strictly interior index range from semantic catalog resolution. It is valid
+only for an instanced single-bit `bool` with `ro_cor` access and no setter,
+and must be declared on the field, not in a template or `changed_in`. The field and revision
+window, raw array shape and bit coordinates stay intact. No row-level alarm
+tag, access or field-level read effect applies to an excluded slot. See
+[visiting catalog instances](../docs/consumer-guide.md#visiting-catalog-instances).
+
 ## Metadata-only fields
 
 `emit_value: false` is an optional field-level generation control. It omits a

@@ -9,11 +9,14 @@ regen_spec() {
     local spec="$1" crate="$2"
     local out="$REPO_ROOT/crates/$crate/src/generated"
     echo "→ $spec → $out"
+    local core_out="$REPO_ROOT/crates/openxcvr-core/src/generated"
+    mkdir -p "$core_out"
     "${CODEGEN[@]}" generate \
         --schemas "$REPO_ROOT/schemas" \
         --spec "$spec" \
         --out "$out" \
-        --lang rust
+        --lang rust \
+        --catalog-instances-out "$core_out/${spec//-/_}_instances.rs"
     # The Rust emitter writes unformatted code; format the regenerated crate so
     # the tracked generated/ files stay rustfmt-clean and the publish-check
     # `fmt` job (cargo fmt --all -- --check) stays green after every regen.

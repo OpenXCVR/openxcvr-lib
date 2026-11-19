@@ -364,8 +364,16 @@ fn deserialize_templates(
         let name = name
             .as_str()
             .with_context(|| format!("template names in {} must be strings", label(index)))?;
-        serde_norway::from_value::<MetadataTemplate>(template.clone())
+        let parsed = serde_norway::from_value::<MetadataTemplate>(template.clone())
             .with_context(|| format!("invalid template {name:?} in {}", label(index)))?;
+        if parsed
+            .behavior
+            .as_ref()
+            .and_then(|b| b.get("reserved_instances"))
+            .is_some()
+        {
+            anyhow::bail!("template {name:?} in {}: behavior.reserved_instances belongs on an instanced field", label(index));
+        }
     }
     Ok(templates.len())
 }

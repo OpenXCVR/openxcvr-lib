@@ -146,11 +146,12 @@ fields:
     bit_offset_expr: "7 - (bit % 8)"
     bit_width: 1
     type: bool
-    template: flag
+    access: ro_cor
+    flags: { is_required: false, is_readable: true, is_writable: false, is_ever_writable: false, is_dynamic: true }
     tags: [Flag, AlarmFlag, "Monitor::RPM"]
     scope: { module: true }
     behavior:
-      latching: clear_on_read_when_condition_clears
+      reserved_instances: { start: 8, end: 11 }
       bit_order: "RxUserData, RxUserChanged, TxUserSending, TxUserDataOverrun, GlobalRxError, MsgError, TomError, FrameUnlock, reserved[4], 2ABTx, 2ABRx, 2A0NACK, 2A0ACK"
     provenance: { section: "SFF-8472 v12.5a § 12.3.2", pdf_page: 58, table: "Table 12-6", quote: "Remote Performance COR Latched Alarms", lineage: "SFF-8472 Rev 12.5a change history, Rev 12.5: Sections 12.1-12.3 define the A2h Page 02h feature advertisement, RDT and the new Remote Performance Monitoring memory map (RDT content previously Section 10.6 of Rev 12.4)" }
 

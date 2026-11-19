@@ -1979,6 +1979,74 @@ class TestSff8472Conformance(ConformanceTestBase):
         self.assertEqual(receipt["mismatches"], [])
         self.assertEqual(self._cli_check("sff-8472"), 0)
 
+    def test_table_12_6_compares_reserved_slots_and_requires_primary_prose(self) -> None:
+        # Independent, synthetic 12.5a-only Table 12-6. Neither name nor
+        # coordinates on the schema side are used to establish the expectation.
+        names = {
+            174: ("RxUserData", "RxUserChanged", "TxUserSending", "TxUserDataOvrrun",
+                  "GlobalRxError", "MsgError", "TomError", "FrameUnlock"),
+            175: ("Reserved", "Reserved", "Reserved", "Reserved",
+                  "2ABMsg TX", "2ABMsg RX", "CtrlMsg2A0_NACK", "CtrlMsg2A0_ACK"),
+        }
+        passage = ("Cleared On Read (COR) only if the alarm condition no longer prevails "
+                   "after the read operation")
+        standard = self.standards_dir / cvc.STANDARD_FILENAMES[("sff-8472", "12.5a")]
+        with standard.open("a", encoding="utf-8") as f:
+            f.write(f"\n## 12.3.2 Remote Performance Latched Alarms\n\nThese alarms are {passage}.\n\n"
+                    "Table 12-6  Page 02h Remote Performance COR Latched Alarms\n\n"
+                    "| A2h | Bit | Name | Description |\n|---|---|---|---|\n")
+            for byte, labels in names.items():
+                for bit, label in zip(range(7, -1, -1), labels):
+                    f.write(f"| {byte} | {bit} | {label} | |\n")
+        family = self.schemas_dir / "sff-8472"
+        index = family / "_index.yaml"
+        index.write_text(index.read_text().replace("templates:", "  - rpm.yaml\ntemplates:"))
+        schema = family / "rpm.yaml"
+        declaration = """schema: openxcvr.page.v1
+kind: page
+id: rpm_page
+page_address: A2h
+page_select: 02h
+fields:
+  - name: synthetic_latched_flags
+    since: '12.5'
+    instances: { index: bit, start: 0, end: 15 }
+    offset_expr: '174 + (bit / 8)'
+    bit_offset_expr: '7 - (bit % 8)'
+    bit_width: 1
+    type: bool
+    access: ro_cor
+    flags: { is_dynamic: true }
+    behavior: { reserved_instances: { start: 8, end: 11 } }
+"""
+        _write(schema, declaration)
+        receipt = self._build("sff-8472")
+        self.assertEqual(receipt["mismatches"], [])
+        rpm = [e for e in receipt["compared_inventory"] if e.get("page") == "rpm_page"]
+        self.assertEqual(len(rpm), 16)
+        for entry in rpm:
+            byte = entry["byte_span"][0]
+            bit = entry["bits"][0]
+            expected = entry["expected"]["12.5a"]
+            self.assertEqual(entry["expected"]["12.4"]["status"], "not_applicable_at_revision")
+            self.assertEqual(expected["status"], "conformant")
+            reserved = names[byte][7 - bit] == "Reserved"
+            self.assertEqual(entry["access"], "unknown" if reserved else "ro_cor")
+            self.assertEqual(expected["read_effect"], "unknown" if reserved else "clear_on_read")
+        _write(schema, declaration.replace("end: 11", "end: 10"))
+        mismatches = self._build("sff-8472")["mismatches"]
+        self.assertTrue(any(m["kind"] == "access_mismatch" and m.get("bits") == [4, 4]
+                            and m.get("expected") == "unknown" for m in mismatches), mismatches)
+        _write(schema, declaration.replace("start: 8", "start: 7"))
+        mismatches = self._build("sff-8472")["mismatches"]
+        self.assertTrue(any(m["kind"] == "access_mismatch" and m.get("bits") == [0, 0]
+                            and m.get("expected") == "ro_cor" for m in mismatches), mismatches)
+        _write(schema, declaration)
+        self._rewrite_standard("sff-8472", "12.5a", passage, "listed in Table 12-6")
+        mismatches = self._build("sff-8472")["mismatches"]
+        self.assertTrue(any(m["kind"] == "authority_passage_not_found_in_standard"
+                            for m in mismatches), mismatches)
+
     def test_byte110_mixed_access_per_bit(self) -> None:
         """Byte 110 is compared per bit: RW bits 3 and 6, RO state bits,
         read effect recorded as an inference from S:8.10."""

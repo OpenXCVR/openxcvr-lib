@@ -1132,10 +1132,133 @@ static void address_bound_regression(void) {
     CHECK(observation.has_value == 0);
 }
 
+/* Independently transcribed from SFF-8472 Rev 12.5a Table 12-6.
+ * The four reserved physical coordinates are intentionally absent here. */
+static void rpm_table_12_6(void) {
+    const struct { uint16_t index; uint8_t byte, bit; } alarms[] = {
+        {0, 174, 7}, {1, 174, 6}, {2, 174, 5}, {3, 174, 4},
+        {4, 174, 3}, {5, 174, 2}, {6, 174, 1}, {7, 174, 0},
+        {12, 175, 3}, {13, 175, 2}, {14, 175, 1}, {15, 175, 0},
+    };
+    const uint8_t bytes[] = {174,174,174,174,174,174,174,174,175,175,175,175,175,175,175,175};
+    const uint8_t bits[] = {7,6,5,4,3,2,1,0,7,6,5,4,3,2,1,0};
+    const openxcvr_spec_kind_t family = OPENXCVR_SPEC_SFF8472;
+    const openxcvr_family_catalog_t *table = openxcvr_catalog_table(family);
+    const char *patterns[] = {"rpm_latched_alarm", "rpm_latched_alar?"};
+    const openxcvr_catalog_row_t *row = NULL;
+    CHECK(table->row_count == 155);
+    for (size_t i = 0; i < table->row_count; ++i) {
+        if (strcmp(table->rows[i].name, patterns[0]) == 0) {
+            CHECK(row == NULL);
+            row = &table->rows[i];
+        }
+    }
+    /* Tag-driven visitors use the revision window, then the projection. */
+    size_t tagged = 0;
+    for (size_t i = 0; i < table->row_count; ++i) {
+        const openxcvr_catalog_row_t *candidate = &table->rows[i];
+        int alarm = 0, rpm = 0;
+        for (size_t tag = 0; tag < candidate->tags_len; ++tag) {
+            alarm |= strcmp(candidate->tags[tag], "AlarmFlag") == 0;
+            rpm |= strcmp(candidate->tags[tag], "Monitor::RPM") == 0;
+        }
+        if (alarm && rpm) {
+            CHECK(candidate == row);
+            CHECK(candidate->has_since && candidate->since_major == 12 && candidate->since_minor == 5);
+            for (uint32_t index = candidate->instances.first; index <= candidate->instances.last; ++index) {
+                if (openxcvr_catalog_has_instance(family, candidate, (uint16_t)index)) {
+                    CHECK(tagged < 12 && index == alarms[tagged].index);
+                    ++tagged;
+                }
+            }
+        }
+    }
+    CHECK(tagged == 12);
+    CHECK(row && row->has_instances && row->instances.first == 0
+        && row->instances.last == 15 && row->instances.count == 16);
+    CHECK(strcmp(row->display_name, "RPMLatchedAlarm<bit>") == 0);
+    CHECK(row->access == OPENXCVR_ACCESS_RO_COR);
+    for (size_t i = 0; i < 16; ++i) {
+        uint8_t raw[256] = {0};
+        openxcvr_page_a2h_02h_tunability_rdt_rpm decoded;
+        CHECK(row->instances.offsets[i] == bytes[i] && row->instances.bit_offsets[i] == bits[i]);
+        raw[bytes[i]] = (uint8_t)(1u << bits[i]);
+        CHECK(openxcvr_decode_page_a2h_02h_tunability_rdt_rpm(raw, sizeof(raw), &decoded)
+            == OPENXCVR_OK);
+        for (size_t j = 0; j < 16; ++j) {
+            CHECK(decoded.rpm_latched_alarm[j] == (i == j));
+        }
+    }
+    for (size_t p = 0; p < 2; ++p) {
+        openxcvr_field_query_t query = {patterns[p], OPENXCVR_LANE_UNSPECIFIED, 0, NULL, 0};
+        openxcvr_resolved_field_t out[16];
+        size_t count;
+        CHECK(openxcvr_catalog_resolve(family, 12, 4, &query, NULL, 0, &count)
+            == OPENXCVR_ERR_NO_MATCH);
+        CHECK(openxcvr_catalog_resolve(family, 12, 5, &query, out, 16, &count) == OPENXCVR_OK);
+        CHECK(count == 1 && !out[0].has_lane && out[0].row == row);
+        CHECK(out[0].range.offset == 174 && out[0].bit_offset == 7);
+        query.lane = OPENXCVR_LANE_ONE;
+        for (uint16_t index = 8; index <= 11; ++index) {
+            query.lane_arg = index;
+            CHECK(openxcvr_catalog_resolve(family, 12, 5, &query, NULL, 0, &count)
+                == OPENXCVR_ERR_OUT_OF_RANGE);
+        }
+        query.lane_arg = 12;
+        CHECK(openxcvr_catalog_resolve(family, 12, 5, &query, out, 16, &count) == OPENXCVR_OK);
+        CHECK(count == 1 && out[0].has_lane && out[0].lane == 12 && out[0].row == row);
+        CHECK(out[0].range.offset == 175 && out[0].bit_offset == 3);
+        parts_t view = {0};
+        const uint8_t compliance = 0x0a;
+        add_part(&view, 0x50, 0, 0, 94, &compliance, 1);
+        openxcvr_field_admission_refusal_t refusal;
+        size_t read_count, refused, acquisitions;
+        CHECK(openxcvr_field_read_remaining(family, 12, 5, out, 1, view.obs, view.count,
+            NULL, 0, &read_count, &refusal, 1, &refused, NULL, 0, &acquisitions) == OPENXCVR_OK);
+        CHECK(read_count == 0 && acquisitions == 0 && refused == 1 && refusal.lane == 12);
+        CHECK(refusal.reason == OPENXCVR_FIELD_ADMISSION_EFFECT
+            && refusal.detail.effect == OPENXCVR_FIELD_PLAN_CLEAR_ON_READ);
+        query.lane = OPENXCVR_LANE_ALL;
+        CHECK(openxcvr_catalog_resolve(family, 12, 5, &query, NULL, 0, &count) == OPENXCVR_OK);
+        CHECK(count == 12);
+        memset(out, 0xa5, sizeof(out));
+        unsigned char before[sizeof(out)];
+        memcpy(before, out, sizeof(out));
+        CHECK(openxcvr_catalog_resolve(family, 12, 5, &query, out, 11, &count)
+            == OPENXCVR_ERR_SHORT_BUFFER);
+        CHECK(count == 12 && memcmp(before, out, sizeof(out)) == 0);
+        CHECK(openxcvr_catalog_resolve(family, 12, 5, &query, out, 12, &count) == OPENXCVR_OK);
+        CHECK(count == 12);
+        for (size_t i = 0; i < count; ++i) {
+            CHECK(out[i].row == row && out[i].has_lane && out[i].lane == alarms[i].index);
+            CHECK(out[i].range.address == 0x51 && out[i].range.page == 2);
+            CHECK(out[i].range.offset == alarms[i].byte && out[i].bit_offset == alarms[i].bit);
+        }
+        query.lane = OPENXCVR_LANE_UP_TO;
+        for (uint16_t limit = 0; limit <= 16; ++limit) {
+            size_t expected = 0;
+            while (limit && expected < 12 && alarms[expected].index <= limit) {
+                ++expected;
+            }
+            query.lane_arg = limit;
+            CHECK(openxcvr_catalog_resolve(family, 12, 5, &query, NULL, 0, &count) == OPENXCVR_OK);
+            CHECK(count == expected);
+            CHECK(openxcvr_catalog_resolve(family, 12, 5, &query, out, expected, &count)
+                == OPENXCVR_OK);
+            CHECK(count == expected);
+            for (size_t i = 0; i < count; ++i) {
+                CHECK(out[i].has_lane && out[i].lane == alarms[i].index);
+                CHECK(out[i].range.offset == alarms[i].byte && out[i].bit_offset == alarms[i].bit);
+            }
+        }
+    }
+}
+
 int main(void) {
     catalog_resolution();
     catalog_glob_regression();
     catalog_invalid_lane_regression();
+    rpm_table_12_6();
     cmis_observations();
     sff8636_observations();
     sff8472_observations();

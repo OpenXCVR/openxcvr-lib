@@ -830,7 +830,11 @@ pub fn observe_basic(
     // the row's own lane dimension (SFF-8472 has a single module-scope
     // monitor serving its one lane).
     let lane_numbers: Vec<Option<u16>> = match &tx_bias_entry.row.instances {
-        Some(dimension) => (dimension.first..=dimension.last).map(Some).collect(),
+        Some(_) => tx_bias_entry
+            .row
+            .instance_indices(revision.family)
+            .map(Some)
+            .collect(),
         None => vec![None],
     };
     let mut lanes = Vec::with_capacity(lane_numbers.len());

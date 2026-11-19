@@ -22,6 +22,51 @@ const openxcvr_family_catalog_t *openxcvr_catalog_table(openxcvr_spec_kind_t fam
     }
 }
 
+/* Schema-generated exceptions to the dense physical dimensions. Use row
+ * identity rather than pointer identity so a copied row projects identically. */
+struct revision_bound { int present; uint8_t major, minor; };
+static const struct {
+    openxcvr_spec_kind_t family;
+    const char *page_id, *name;
+    struct revision_bound since, until;
+    uint16_t first, last;
+} reserved_instances[] = {
+#include "catalog/cmis_instances.inc"
+#include "catalog/sff8636_instances.inc"
+#include "catalog/sff8472_instances.inc"
+};
+
+static int same_bound(struct revision_bound bound, int present, uint8_t major, uint8_t minor) {
+    return bound.present == present && (!present || (bound.major == major && bound.minor == minor));
+}
+
+int openxcvr_catalog_has_instance(openxcvr_spec_kind_t family,
+    const openxcvr_catalog_row_t *row, uint16_t index) {
+    if (row == NULL || !row->has_instances || index < row->instances.first
+        || index > row->instances.last) {
+        return 0;
+    }
+    for (size_t i = 0; i < sizeof(reserved_instances) / sizeof(reserved_instances[0]); ++i) {
+        if (family == reserved_instances[i].family
+            && index >= reserved_instances[i].first && index <= reserved_instances[i].last
+            && row->name != NULL && row->page_id != NULL
+            && strcmp(row->name, reserved_instances[i].name) == 0
+            && strcmp(row->page_id, reserved_instances[i].page_id) == 0
+            && same_bound(reserved_instances[i].since, row->has_since, row->since_major, row->since_minor)
+            && same_bound(reserved_instances[i].until, row->has_until, row->until_major, row->until_minor)) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+/* Shared by size query and fill, so short buffers never get partial writes. */
+static uint16_t selection_last(const openxcvr_catalog_row_t *row,
+    const openxcvr_field_query_t *query) {
+    return query->lane == OPENXCVR_LANE_UP_TO && query->lane_arg < row->instances.last
+        ? query->lane_arg : row->instances.last;
+}
+
 /* Same glob dialect as the Rust surface: '*' and '?' only. */
 static int glob_match(const char *pattern, const char *name) {
     const char *star_tail = NULL;
@@ -167,24 +212,19 @@ openxcvr_status openxcvr_catalog_resolve(
                 return OPENXCVR_ERR_OUT_OF_RANGE;
             }
             total += 1;
-        } else if (query->lane == OPENXCVR_LANE_UP_TO) {
-            const uint16_t last = row->instances.last < query->lane_arg
-                ? row->instances.last
-                : query->lane_arg;
-            if (row->instances.first <= last) {
-                total += (size_t)(last - row->instances.first + 1);
-            }
         } else if (query->lane == OPENXCVR_LANE_UNSPECIFIED) {
             total += 1;
-        } else if (query->lane == OPENXCVR_LANE_ALL) {
-            total += (size_t)(row->instances.last - row->instances.first + 1);
-        } else {
-            /* OPENXCVR_LANE_ONE: bounds-checked, exactly one entry. */
-            if (query->lane_arg < row->instances.first || query->lane_arg > row->instances.last) {
+        } else if (query->lane == OPENXCVR_LANE_ONE) {
+            if (!openxcvr_catalog_has_instance(family, row, query->lane_arg)) {
                 free(matched);
                 return OPENXCVR_ERR_OUT_OF_RANGE;
             }
             total += 1;
+        } else if (query->lane != OPENXCVR_LANE_UP_TO || query->lane_arg != 0) {
+            const uint16_t last = selection_last(row, query);
+            for (uint32_t lane = row->instances.first; lane <= last; ++lane) {
+                total += openxcvr_catalog_has_instance(family, row, (uint16_t)lane);
+            }
         }
     }
     *count = total;
@@ -201,7 +241,7 @@ openxcvr_status openxcvr_catalog_resolve(
     for (size_t i = 0; i < matched_count; ++i) {
         const openxcvr_catalog_row_t *row = matched[i];
         uint16_t first = row->has_instances ? row->instances.first : 0;
-        uint16_t last = row->has_instances ? row->instances.last : 0;
+        uint16_t last = selection_last(row, query);
         if (!row->has_instances) {
             out[written++] = (openxcvr_resolved_field_t){
                 row,
@@ -215,12 +255,10 @@ openxcvr_status openxcvr_catalog_resolve(
             };
             continue;
         }
-        if (query->lane == OPENXCVR_LANE_UP_TO) {
-            last = row->instances.last < query->lane_arg ? row->instances.last : query->lane_arg;
-            if (row->instances.first > last) {
-                continue;
-            }
-        } else if (query->lane == OPENXCVR_LANE_ONE) {
+        if (query->lane == OPENXCVR_LANE_UP_TO && query->lane_arg == 0) {
+            continue;
+        }
+        if (query->lane == OPENXCVR_LANE_ONE) {
             first = query->lane_arg;
             last = query->lane_arg;
         }
@@ -239,6 +277,9 @@ openxcvr_status openxcvr_catalog_resolve(
             continue;
         }
         for (uint32_t lane = first; lane <= last; ++lane) {
+            if (!openxcvr_catalog_has_instance(family, row, (uint16_t)lane)) {
+                continue;
+            }
             size_t slot = lane - row->instances.first;
             if (slot >= row->instances.count) {
                 free(matched);

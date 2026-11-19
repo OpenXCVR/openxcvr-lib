@@ -28,7 +28,7 @@ typedef struct openxcvr_field_query {
     /* Exact name, schema alias, or glob with '*' and '?'. */
     const char *pattern;
     openxcvr_lane_selection_t lane;
-    /* Instance index for ONE; instance limit for UP_TO. */
+    /* Index for ONE; inclusive index limit for UP_TO (zero selects none). */
     uint16_t lane_arg;
     /* Optional page filter: page schema id or page label; may be NULL. */
     const char *page;
@@ -56,8 +56,8 @@ typedef struct openxcvr_resolved_field {
  * (major.minor; the family selects the table). Exact names matching several
  * rows return OPENXCVR_ERR_AMBIGUOUS (qualify with the query's page
  * filter); zero matches return OPENXCVR_ERR_NO_MATCH; a lane index outside
- * the field's dimension returns OPENXCVR_ERR_OUT_OF_RANGE; an unsupported
- * family/revision returns OPENXCVR_ERR_UNSUPPORTED_REVISION. NULL query or
+ * the field's dimension or in a reserved slot returns OPENXCVR_ERR_OUT_OF_RANGE.
+ * An unsupported family/revision returns OPENXCVR_ERR_UNSUPPORTED_REVISION. NULL query or
  * count is INVALID_ARGUMENT. NULL out with capacity zero is a size query;
  * on insufficient capacity *count is set but out is unchanged.
  */
@@ -70,6 +70,15 @@ openxcvr_status openxcvr_catalog_resolve(
 
 /* The generated catalog table for a family, or NULL for unknown families. */
 const openxcvr_family_catalog_t *openxcvr_catalog_table(openxcvr_spec_kind_t family);
+
+/* Whether an instanced row has a standardized instance at index. Direct
+ * catalog visitors should first apply the row's revision window, then scan
+ * first..last inclusively using this predicate. The instance dimension's
+ * count and coordinate arrays describe physical slots, including reserved
+ * slots. A selected index still maps to array slot index - first. Scalars
+ * return false; process them separately. Pass the row's catalog family. */
+int openxcvr_catalog_has_instance(openxcvr_spec_kind_t family,
+    const openxcvr_catalog_row_t *row, uint16_t index);
 
 #ifdef __cplusplus
 }

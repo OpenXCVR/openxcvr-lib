@@ -653,6 +653,8 @@ def _resolve_field_marking(
             raise InputError(
                 f"Template {template_name!r} (or its flags/behavior) is not a mapping ({origin})"
             )
+        if "reserved_instances" in (tmpl.get("behavior") or {}):
+            raise InputError("behavior.reserved_instances belongs on an instanced field, not a template")
         if access is None and "access" in tmpl:
             access = tmpl.get("access")
         if is_dynamic is None:
@@ -715,6 +717,28 @@ def _field_extent(
             f"byte field carries no positive size_bytes ({size!r}); its extent would default to one byte"
         )
     return off + int(size) - 1, None, None
+
+
+def _reserved_instance_range(raw: dict[str, Any], access: str | None) -> tuple[int, int] | None:
+    """Read the schema-side projection, not the standard's expected marking."""
+    behavior = raw.get("behavior") or {}
+    if "reserved_instances" not in behavior:
+        return None
+    hole = behavior["reserved_instances"]
+    dim = raw.get("instances")
+    if not (
+        isinstance(hole, dict) and hole.keys() == {"start", "end"}
+        and all(type(n) is int for n in hole.values())
+        and isinstance(dim, dict)
+        and type(dim.get("start")) is int and type(dim.get("end")) is int
+        and 0 <= dim["start"] < hole["start"] <= hole["end"] < dim["end"] <= 65535
+        and raw.get("type") == "bool" and type(raw.get("bit_width")) is int and raw["bit_width"] == 1
+        and raw.get("size_bytes", 1) == 1 and access == "ro_cor"
+        and not any((raw.get("flags") or {}).get(k) for k in ("is_writable", "is_ever_writable"))
+    ):
+        raise InputError("behavior.reserved_instances requires one interior range of an "
+                         "instanced, one-bit boolean field with ro_cor access and no setter")
+    return hole["start"], hole["end"]
 
 
 def load_family_fields(
@@ -839,6 +863,7 @@ def load_family_fields(
                 access, is_dynamic, write_trigger, marking_source, template_name, retired = (
                     _resolve_field_marking(raw, templates, origin)
                 )
+                reserved = _reserved_instance_range(raw, access)
             except InputError as e:
                 errors.append({
                     "kind": KIND_UNRESOLVED_INPUT,
@@ -979,9 +1004,15 @@ def load_family_fields(
                             "message": f"Field {name!r} instance {i} could not be located: {e}",
                         })
                         continue
+                    marking = base
+                    if reserved is not None and reserved[0] <= i <= reserved[1]:
+                        # Preserve the physical location for comparison but
+                        # do not propagate the row's alarm marking into it.
+                        marking = {**base, "access": "unknown", "is_dynamic": None,
+                                   "write_trigger": None, "marking_source": "reserved_instance"}
                     fields.append(SchemaField(
                         byte_lo=off, byte_hi=byte_hi, bit_lo=bit_lo, bit_hi=bit_hi,
-                        uid=f"{occ}@{i}", **base
+                        uid=f"{occ}@{i}", **marking
                     ))
             else:
                 off = raw.get("offset")
@@ -1976,6 +2007,11 @@ CONVENTION_PASSAGES: dict[tuple[str, str], dict[str, Any]] = {
         "applies": SFF8472_REVISIONS,
         "meaning": "byte 110 bits 3 and 6 are host controls (RW); all bits readable",
     },
+    ("sff-8472", "rpm_latched_alarms"): {
+        "fragment": "Cleared On Read (COR) only if the alarm condition no longer prevails after the read operation",
+        "applies": ("12.5a",),
+        "meaning": "§12.3.2 restricts real Table 12-6 alarms to conditional clear-on-read",
+    },
     ("sff-8472", "latched_flags"): {
         "fragment": "may be latched or nonlatched",
         "edition_fragments": dict.fromkeys(("12.3", "12.4"), "may be latched or non-latched"),
@@ -2522,7 +2558,7 @@ def _record_marking_errors(field: SchemaField, mismatches: list[dict[str, Any]])
             "message": f"Field {field.name!r} access {field.access!r} is not in the D1 vocabulary",
         })
         unusable = True
-    if field.is_dynamic is None:
+    if field.is_dynamic is None and field.marking_source != "reserved_instance":
         mismatches.append({
             **where, "kind": KIND_MISSING_MARKING, "axis": "is_dynamic",
             "message": f"Field {field.name!r} carries no flags.is_dynamic marking",
@@ -3857,6 +3893,23 @@ def _sff8472_row_expectation(
         return {
             "access": access, "read_effect": "unknown", "inference": None,
             "authority": authority, "standard_type": row.type_text or None,
+        }
+    if (rev == "12.5a" and row.page_ctx == "02h"
+            and row.byte_lo == row.byte_hi in (174, 175)
+            and row.bit_lo is not None and row.bit_lo == row.bit_hi
+            and re.match(r"Table 12-6\b", row.table_title or "")):
+        # The table identifies the actual bits; the §12.3.2 passage, not
+        # the spelling of the schema field or its access, gives them CoR.
+        cit, err = _convention_citation("sff-8472", "rpm_latched_alarms", std, report, mismatches, rev)
+        if err is None and cit is not None:
+            return {
+                "access": "ro_cor", "read_effect": EFFECT_CLEAR_ON_READ, "inference": None,
+                "authority": cit, "standard_type": row.type_text or None,
+            }
+        return {
+            "access": None, "read_effect": None, "inference": None,
+            "authority": authority, "standard_type": row.type_text or None,
+            "reason": "§12.3.2 RPM alarm passage not found",
         }
     if "read/write bit" in desc:
         # Per-bit RW controls (e.g. Soft TX Disable Select, Soft Rate_Select).

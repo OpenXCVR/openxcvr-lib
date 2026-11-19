@@ -35,6 +35,9 @@ enum Commands {
         /// Output language: rust (default), python, go, php, c, typescript, java, csharp, openapi, or markdown
         #[arg(long, default_value = "rust")]
         lang: String,
+        /// Optional output path for the Rust core catalog instance projection.
+        #[arg(long)]
+        catalog_instances_out: Option<PathBuf>,
     },
     /// Generate the internal C volatility tables for all three families.
     GenerateVolatility {
@@ -88,6 +91,7 @@ fn main() -> anyhow::Result<()> {
             spec,
             out,
             lang,
+            catalog_instances_out,
         } => {
             if !matches!(
                 lang.as_str(),
@@ -510,6 +514,13 @@ fn main() -> anyhow::Result<()> {
                         &info,
                     )
                     .map_err(|e| anyhow::anyhow!("catalog emission: {e}"))?;
+                    let instances =
+                        openxcvr_codegen::emitters::c::catalog::emit_reserved_instances(
+                            spec.as_deref().unwrap_or(""),
+                            &page_schemas,
+                            &info,
+                        )
+                        .map_err(|e| anyhow::anyhow!("catalog instance projection: {e}"))?;
                     std::fs::create_dir_all(out.join("catalog"))?;
                     std::fs::write(
                         out.join("catalog").join(format!("{stem}_catalog.h")),
@@ -518,6 +529,10 @@ fn main() -> anyhow::Result<()> {
                     std::fs::write(
                         out.join("catalog").join(format!("{stem}_catalog.c")),
                         source,
+                    )?;
+                    std::fs::write(
+                        out.join("catalog").join(format!("{stem}_instances.inc")),
+                        instances,
                     )?;
                 }
                 for (stem, planned) in checked_pages {
@@ -630,6 +645,16 @@ fn main() -> anyhow::Result<()> {
                     )
                     .map_err(|e| anyhow::anyhow!("catalog emission: {e}"))?;
                     std::fs::write(out.join("catalog.rs"), catalog)?;
+                    if let Some(path) = catalog_instances_out {
+                        let instances =
+                            openxcvr_codegen::emitters::rust::catalog::emit_reserved_instances(
+                                spec_name,
+                                &page_schemas,
+                                &info,
+                            )
+                            .map_err(|e| anyhow::anyhow!("catalog instance projection: {e}"))?;
+                        std::fs::write(path, instances)?;
+                    }
                 }
             }
 

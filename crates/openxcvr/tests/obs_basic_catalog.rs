@@ -1355,3 +1355,151 @@ fn optical_dbm_after_external_calibration() {
         }
     }
 }
+
+#[test]
+fn rpm_table_12_6_reserved_index_is_not_an_alarm() {
+    let request = FieldQuery {
+        lane: LaneSelection::One(8),
+        ..query("rpm_latched_alarm")
+    };
+    // Rev 12.5a Table 12-6: A2h page 02h byte 175 bit 7 is Reserved.
+    let result = resolve(SFF8472_REV_12_5, &request);
+    assert!(
+        matches!(result, Err(CatalogError::LaneOutOfRange { lane: 8, .. })),
+        "reserved 175.7 was not refused: {result:?}"
+    );
+}
+
+#[test]
+fn rpm_table_12_6_sparse_catalog_and_physical_codec() {
+    use openxcvr::observation::{field_read_plan, FieldPlanRefusalReason};
+    use openxcvr_core::field_catalog::{row_in_window, AccessKind};
+    use openxcvr_sff8472::generated::v12_5::page_a2h_02h_tunability_rdt_rpm::PageA2h02hTunabilityRdtRpm;
+
+    // Independent oracle: SFF-8472 Rev 12.5a Table 12-6, real alarms only.
+    let real = [
+        (0, 174, 7),
+        (1, 174, 6),
+        (2, 174, 5),
+        (3, 174, 4),
+        (4, 174, 3),
+        (5, 174, 2),
+        (6, 174, 1),
+        (7, 174, 0),
+        (12, 175, 3),
+        (13, 175, 2),
+        (14, 175, 1),
+        (15, 175, 0),
+    ];
+    let physical = [
+        (174, 7),
+        (174, 6),
+        (174, 5),
+        (174, 4),
+        (174, 3),
+        (174, 2),
+        (174, 1),
+        (174, 0),
+        (175, 7),
+        (175, 6),
+        (175, 5),
+        (175, 4),
+        (175, 3),
+        (175, 2),
+        (175, 1),
+        (175, 0),
+    ];
+    let rev = SFF8472_REV_12_5;
+    let rev_12_4 = Rev { minor: 4, ..rev };
+    let rows = family_catalog(rev.family).unwrap().rows;
+    assert_eq!(rows.len(), 155);
+    let rpm_flags = |revision| {
+        rows.iter().filter(move |row| {
+            row_in_window(row, revision)
+                && row.tags.contains(&"AlarmFlag")
+                && row.tags.contains(&"Monitor::RPM")
+        })
+    };
+    assert_eq!(rpm_flags(rev_12_4).count(), 0);
+    let tagged: Vec<_> = rpm_flags(rev).collect();
+    let [row] = tagged.as_slice() else {
+        panic!("expected one RPM alarm field row");
+    };
+    let row = *row;
+    assert_eq!(row.name, "rpm_latched_alarm");
+    assert_eq!(row.display_name, "RPMLatchedAlarm<bit>");
+    assert_eq!(row.access, AccessKind::RoCor);
+    assert_eq!(row.read_effects, [ReadEffect::ClearOnRead]);
+    let dim = row.instances.as_ref().unwrap();
+    assert_eq!((dim.first, dim.last, dim.count()), (0, 15, 16));
+    assert_eq!(
+        row.instance_indices(rev.family).collect::<Vec<_>>(),
+        real.map(|r| r.0)
+    );
+    for (i, &(byte, bit)) in physical.iter().enumerate() {
+        assert_eq!((dim.offsets[i], dim.bit_offsets[i]), (byte, bit));
+        let mut buf = [0; 256];
+        buf[usize::from(byte)] = 1 << bit;
+        let raw: [bool; 16] = PageA2h02hTunabilityRdtRpm::decode(&buf).rpm_latched_alarm;
+        assert_eq!(raw, std::array::from_fn(|j| i == j));
+    }
+
+    for pattern in ["rpm_latched_alarm", "rpm_latched_alar?"] {
+        let select = |lane| {
+            resolve(
+                rev,
+                &FieldQuery {
+                    lane,
+                    ..query(pattern)
+                },
+            )
+        };
+        assert!(matches!(
+            resolve(rev_12_4, &query(pattern)),
+            Err(CatalogError::NoMatch { .. })
+        ));
+        let base = select(LaneSelection::Unspecified).unwrap();
+        assert_eq!(base.len(), 1);
+        assert!(std::ptr::eq(base[0].row, row));
+        assert_eq!(
+            (base[0].lane, base[0].offset, base[0].bit_offset),
+            (None, 174, 7)
+        );
+        for index in 8..=11 {
+            assert!(matches!(select(LaneSelection::One(index)),
+                Err(CatalogError::LaneOutOfRange { lane, .. }) if lane == index));
+        }
+        let high = select(LaneSelection::One(12)).unwrap();
+        assert_eq!(high.len(), 1);
+        assert_eq!(
+            (high[0].lane, high[0].offset, high[0].bit_offset),
+            (Some(12), 175, 3)
+        );
+        let plan = field_read_plan(rev.family, rev, &high).unwrap();
+        assert!(plan
+            .refusals
+            .iter()
+            .any(|r| r.lane == Some(12) && r.reason == FieldPlanRefusalReason::ClearOnRead));
+        assert!(!plan
+            .reads
+            .iter()
+            .any(|r| r.range.page == 2 && r.range.offset == 175));
+        let assert_coordinates = |entries: &[openxcvr::catalog::FieldEntry<'_>],
+                                  expected: &[(u16, u16, u8)]| {
+            assert_eq!(entries.len(), expected.len());
+            for (e, &(index, byte, bit)) in entries.iter().zip(expected) {
+                assert!(std::ptr::eq(e.row, row));
+                assert_eq!((e.range().address, e.range().page), (0x51, 2));
+                assert_eq!((e.lane, e.offset, e.bit_offset), (Some(index), byte, bit));
+            }
+        };
+        assert_coordinates(&select(LaneSelection::All).unwrap(), &real);
+        for limit in 0..=16 {
+            let count = real
+                .iter()
+                .take_while(|r| limit != 0 && r.0 <= limit)
+                .count();
+            assert_coordinates(&select(LaneSelection::UpTo(limit)).unwrap(), &real[..count]);
+        }
+    }
+}
