@@ -744,6 +744,10 @@ class CmisPage13hDiagnosticsControl:
             buf[63] = value & 0xFF
 
     @staticmethod
+    def set_custom_diagnostics_control(buf: bytearray, value: bytes) -> None:
+        buf[68:78] = bytes(value)[:10].ljust(10, b'\x00')
+
+    @staticmethod
     def set_loss_of_reference_clock_mask(buf: bytearray, value: bool) -> None:
         buf[78] = (buf[78] & ~(1 << 7)) | ((int(value) & 1) << 7)
 

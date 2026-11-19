@@ -42,10 +42,9 @@
       "contentEncoding": "base64",
       "type": "string",
       "x-openxcvr-provenance": {
-        "pdf_page": 253,
-        "quote": "Bytes 196-205: Custom[10].",
-        "section": "CMIS 5.4 §§ 8.1.3.2, 8.16",
-        "table": "Table 8-110"
+        "pdf_page": 223,
+        "section": "CMIS 5.3 § 8.12",
+        "table": "Table 8-100"
       }
     },
     "gating_results_supported": {

@@ -1020,6 +1020,11 @@ namespace OpenXcvr.Generated
             }
         }
 
+        public static void SetCustomDiagnosticsControl(byte[] buf, byte[] value)
+        {
+            for (int i = 0; i < 10; i++) buf[68 + i] = i < value.Length ? value[i] : (byte)0;
+        }
+
         public static void SetLossOfReferenceClockMask(byte[] buf, bool value)
         {
             buf[78] = (byte)((buf[78] & ~(1 << 7)) | ((value ? 1 : 0) << 7));

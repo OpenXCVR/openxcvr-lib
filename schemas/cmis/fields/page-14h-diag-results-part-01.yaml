@@ -53,19 +53,21 @@ fields:
     offset: 130
     size_bytes: 2
     type: bytes
-    since: "4.0"  # exists from CMIS 4.0 § 8.11 (Tables 8-92/8-94, printed pp. 179-184)
-    access: unknown  # Custom has no standardized host permissions.
+    # Custom: CMIS 4.0 Table 8-91; 5.0 Table 8-112; 5.1 Table 8-114;
+    # 5.2 Table 8-117; 5.3 Tables 8-125/8-126; 5.4 Tables 8-135/8-136.
+    since: "4.0"
+    access: unknown
     field_type: VendorSpecific
     tags: [VendorSpecific]
     scope: { module: true }
     flags:
       is_required: false
+      is_ever_writable: true  # Raw-buffer setter only.
       is_dynamic: true
     provenance:
-      section: "CMIS 5.4 §§ 8.1.3.2, 8.17.1"
-      pdf_page: 274
-      table: "Table 8-136"
-      quote: "Bytes 130-131 are Custom[2]."
+      section: "CMIS 5.3 § 8.13.1"
+      pdf_page: 244
+      table: "Table 8-126"
 
   # ===========================================================================
   # § 8.13.2 Diagnostics Flags (bytes 132-139) — Table 8-128

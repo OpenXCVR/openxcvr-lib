@@ -4,7 +4,7 @@ use openxcvr_codegen::ir::version::{resolve_field_for_rev, Rev};
 use openxcvr_codegen::parser::pages::parse_page_schema;
 
 #[test]
-fn untyped_reserved_and_custom_slots_do_not_grant_access() {
+fn untyped_sff8472_slots_do_not_grant_access_or_emit_setters() {
     use openxcvr_codegen::ir::pages::Access;
     use openxcvr_codegen::parser::pages::load_page_schema;
     use std::path::Path;
@@ -29,14 +29,6 @@ fn untyped_reserved_and_custom_slots_do_not_grant_access() {
                 "reserved_page_02h_220_239",
             ],
         ),
-        (
-            "cmis/page-13h-diag-control.yaml",
-            &["custom_diagnostics_control"],
-        ),
-        (
-            "cmis/page-14h-diag-results.yaml",
-            &["custom_diagnostics_selection"],
-        ),
     ] {
         let page = load_page_schema(&root.join(path)).unwrap();
         for name in names {
@@ -53,6 +45,32 @@ fn untyped_reserved_and_custom_slots_do_not_grant_access() {
                 assert_eq!(mask.unknown, mask.covered, "{name}");
             }
         }
+    }
+}
+
+#[test]
+fn cmis_custom_slots_emit_legacy_setters_without_access_grants() {
+    use openxcvr_codegen::ir::pages::Access;
+    use openxcvr_codegen::parser::pages::load_page_schema;
+    use std::path::Path;
+
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../schemas/cmis");
+    for (path, name) in [
+        ("page-13h-diag-control.yaml", "custom_diagnostics_control"),
+        ("page-14h-diag-results.yaml", "custom_diagnostics_selection"),
+    ] {
+        let page = load_page_schema(&root.join(path)).unwrap();
+        let field = page.fields.iter().find(|field| field.name == name).unwrap();
+        assert_eq!(field.access, Some(Access::Unknown), "{name}");
+        assert_eq!(field.readable(), None, "{name}");
+        assert_eq!(field.writable(), None, "{name}");
+        let flags = field.flags.as_ref().unwrap();
+        assert_eq!(flags.is_readable, None, "{name}");
+        assert_eq!(flags.is_writable, None, "{name}");
+        for mask in field.read_effect_masks().unwrap() {
+            assert_eq!(mask.unknown, mask.covered, "{name}");
+        }
+        assert!(field.emits_setter(), "missing legacy buffer setter: {name}");
     }
 }
 

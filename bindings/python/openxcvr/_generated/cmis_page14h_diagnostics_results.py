@@ -107,3 +107,7 @@ class CmisPage14hDiagnosticsResults:
     @staticmethod
     def set_diagnostics_selector(buf: bytearray, value: int) -> None:
         buf[0] = value & 0xFF
+
+    @staticmethod
+    def set_custom_diagnostics_selection(buf: bytearray, value: bytes) -> None:
+        buf[2:4] = bytes(value)[:2].ljust(2, b'\x00')

@@ -82,5 +82,10 @@ namespace OpenXcvr.Generated
         {
             buf[0] = (byte)value;
         }
+
+        public static void SetCustomDiagnosticsSelection(byte[] buf, byte[] value)
+        {
+            for (int i = 0; i < 2; i++) buf[2 + i] = i < value.Length ? value[i] : (byte)0;
+        }
     }
 }

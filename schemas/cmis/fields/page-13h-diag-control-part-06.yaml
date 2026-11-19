@@ -49,12 +49,17 @@ fields:
     offset: 196
     size_bytes: 10
     type: bytes
-    access: unknown  # Custom has no standardized host permissions.
+    # Custom: CMIS 4.0 Table 8-66; 5.0 Table 8-66; 5.1 Table 8-90;
+    # 5.2 Table 8-93; 5.3 Table 8-100; 5.4 Table 8-110 (Page 13h overviews).
+    # Keep the legacy unversioned codec and catalog span; CMIS 3.0 Table 40
+    # refers to 1Ch/1Dh diagnostics and is not authority for this row.
+    access: unknown
     field_type: VendorSpecific
     tags: [VendorSpecific]
     scope: { module: true }
-    flags: { is_required: false, is_dynamic: true }
-    provenance: { section: "CMIS 5.4 §§ 8.1.3.2, 8.16", pdf_page: 253, table: "Table 8-110", quote: "Bytes 196-205: Custom[10]." }
+    # Emit the legacy raw-buffer setter, not a hardware write grant.
+    flags: { is_required: false, is_ever_writable: true, is_dynamic: true }
+    provenance: { section: "CMIS 5.3 § 8.12", pdf_page: 223, table: "Table 8-100" }
 
   - name: loss_of_reference_clock_mask
     display_name: LossOfReferenceClockMask

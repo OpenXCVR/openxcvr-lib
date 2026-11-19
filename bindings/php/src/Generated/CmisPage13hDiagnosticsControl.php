@@ -903,6 +903,11 @@ readonly class CmisPage13hDiagnosticsControl
         }
     }
 
+    public static function setCustomDiagnosticsControl(string &$buf, string $value): void
+    {
+        $buf = substr_replace($buf, str_pad(substr($value, 0, 10), 10, "\0"), 68, 10);
+    }
+
     public static function setLossOfReferenceClockMask(string &$buf, bool $value): void
     {
         $buf[78] = chr(((ord($buf[78]) & ~(1 << 7)) | (((int) $value) << 7)) & 0xFF);

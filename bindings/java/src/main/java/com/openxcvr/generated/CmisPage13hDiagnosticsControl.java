@@ -1051,6 +1051,10 @@ public final class CmisPage13hDiagnosticsControl {
         }
     }
 
+    public static void setCustomDiagnosticsControl(byte[] buf, byte[] value) {
+        for (int i = 0; i < 10; i++) buf[68 + i] = i < value.length ? value[i] : 0;
+    }
+
     public static void setLossOfReferenceClockMask(byte[] buf, boolean value) {
         buf[78] = (byte) ((buf[78] & ~(1 << 7)) | ((value ? 1 : 0) << 7));
     }

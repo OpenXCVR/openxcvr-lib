@@ -556,6 +556,10 @@ export function setCmisPage13hDiagnosticsControlHostScratchpad(buf: Uint8Array, 
   }
 }
 
+export function setCmisPage13hDiagnosticsControlCustomDiagnosticsControl(buf: Uint8Array, value: Uint8Array): void {
+  buf.set(value.subarray(0, 10), 68);
+}
+
 export function setCmisPage13hDiagnosticsControlLossOfReferenceClockMask(buf: Uint8Array, value: boolean): void {
   buf[78] = (buf[78] & ~(1 << 7)) | ((value ? 1 : 0) << 7);
 }

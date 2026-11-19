@@ -110,4 +110,8 @@ public final class CmisPage14hDiagnosticsResults {
     public static void setDiagnosticsSelector(byte[] buf, int value) {
         buf[0] = (byte) value;
     }
+
+    public static void setCustomDiagnosticsSelection(byte[] buf, byte[] value) {
+        for (int i = 0; i < 2; i++) buf[2 + i] = i < value.length ? value[i] : 0;
+    }
 }
