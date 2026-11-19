@@ -266,7 +266,7 @@ fn assert_clei_on_page_02h(stem: &Path, layout: &Path) {
         .get(Concept::Clei)
         .expect("SFF-8636 CLEI is page 02h");
     assert!(
-        matches!(value, Value::Text(ref text) if !text.is_empty()),
+        matches!(value.value, Value::Text(ref text) if !text.is_empty()),
         "{value:?}"
     );
     assert_eq!(opened.get(Concept::Clei).unwrap(), value);

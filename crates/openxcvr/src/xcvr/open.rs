@@ -1,14 +1,11 @@
 //! Detected capture layouts and caller-owned transports.
-use super::{ErrorKind, OpenOptions, Xcvr, XcvrError};
-use openxcvr_core::{
-    error::{IoError, ModuleError},
-    transport::Transport,
-    Family,
-};
+use super::{handle::Source, ErrorKind, OpenOptions, ReadRequest, Xcvr, XcvrError};
+#[cfg(target_os = "linux")]
+use openxcvr_core::error::{IoError, ModuleError};
+use openxcvr_core::{transport::Transport, Family};
 use std::{
     collections::{BTreeMap, BTreeSet},
-    error::Error,
-    fmt,
+    ops::Range,
     path::{Path, PathBuf},
 };
 
@@ -28,7 +25,7 @@ pub fn open_transport(
     transport: impl Transport + 'static,
     options: OpenOptions,
 ) -> Result<Xcvr, XcvrError> {
-    super::handle::open_owned(Box::new(transport), options)
+    super::handle::open_owned(Source::Transport(Box::new(transport)), options)
 }
 
 /// Open a flat image or labelled page set, copied into one in-memory source.
@@ -79,7 +76,7 @@ pub fn open_bytes(bytes: Bytes<'_>, options: OpenOptions) -> Result<Xcvr, XcvrEr
             }
         }
     }
-    open_transport(Capture { pages }, options)
+    super::handle::open_owned(Source::Capture(Capture { pages }), options)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -107,69 +104,44 @@ fn page_key(label: &str) -> Option<Page> {
     }
 }
 
-struct Capture {
+pub(crate) struct Capture {
     pages: BTreeMap<Page, Vec<u8>>,
 }
 
-// A private typed cause distinguishes missing capture bytes from *every* real
-// transport failure. Never infer absence by parsing a transport error message.
-#[derive(Debug)]
-struct CaptureAbsent;
-impl fmt::Display for CaptureAbsent {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("capture bytes not supplied")
-    }
-}
-impl Error for CaptureAbsent {}
-fn absent() -> ModuleError {
-    ModuleError::Io(IoError::with_source(
-        "capture bytes not supplied",
-        CaptureAbsent,
-    ))
-}
-pub(crate) fn is_capture_absent(error: &ModuleError) -> bool {
-    error
-        .source()
-        .and_then(Error::source)
-        .is_some_and(|e| e.is::<CaptureAbsent>())
-}
-impl Transport for Capture {
-    fn read(
-        &mut self,
-        slave: u8,
-        page: u8,
-        bank: u8,
-        offset: u8,
-        buf: &mut [u8],
-    ) -> Result<(), ModuleError> {
-        if bank != 0 {
-            return Err(absent());
+impl Capture {
+    // Locate the captured prefix of a request using only page keys and lengths.
+    fn window(&self, read: ReadRequest) -> Option<(&[u8], Range<usize>)> {
+        if read.bank != 0 {
+            return None;
         }
-        let (key, start, limit) = match slave {
+        let offset = usize::from(read.offset);
+        let (key, start, limit) = match read.slave_addr {
             // The identifier probe uses 0x50 even for SFF-8472, matching
             // unified::detect. Subsequent SFP reads use the adapter's A0/A2.
-            0x50 if self.pages.contains_key(&Page::A0) => (Page::A0, usize::from(offset), 256),
-            0xa0 if page == 0 => (Page::A0, usize::from(offset), 256),
-            0xa2 if page == 0 => (Page::A2, usize::from(offset), 256),
-            0x50 if page == 0 && offset < 128 => (Page::Lower, usize::from(offset), 128),
-            0x50 if offset >= 128 => (Page::Upper(page), usize::from(offset - 128), 128),
-            _ => return Err(absent()),
+            0x50 if self.pages.contains_key(&Page::A0) => (Page::A0, offset, 256),
+            0xa0 if read.page == 0 => (Page::A0, offset, 256),
+            0xa2 if read.page == 0 => (Page::A2, offset, 256),
+            0x50 if read.page == 0 && offset < 128 => (Page::Lower, offset, 128),
+            0x50 if offset >= 128 => (Page::Upper(read.page), offset - 128, 128),
+            _ => return None,
         };
-        let end = start + buf.len();
-        let data = self
-            .pages
-            .get(&key)
-            .and_then(|p| p.get(start..end))
-            .filter(|_| end <= limit)
-            .ok_or_else(absent)?;
-        buf.copy_from_slice(data);
-        Ok(())
+        let end = start + read.len;
+        if end > limit {
+            return None;
+        }
+        let page = self.pages.get(&key)?;
+        let end = end.min(page.len());
+        (start <= end).then_some((page.as_slice(), start..end))
     }
-    fn write(&mut self, _: u8, _: u8, _: u8, _: u8, _: &[u8]) -> Result<(), ModuleError> {
-        Err(ModuleError::Io("capture is read-only".into()))
+
+    pub(crate) fn supplies(&self, read: ReadRequest) -> bool {
+        self.window(read)
+            .is_some_and(|(_, prefix)| prefix.len() == read.len)
     }
-    fn probe(&mut self) -> Result<(), ModuleError> {
-        Err(ModuleError::Io("capture cannot probe".into()))
+
+    pub(crate) fn prefix(&self, read: ReadRequest) -> &[u8] {
+        self.window(read)
+            .map_or(&[], |(page, prefix)| &page[prefix])
     }
 }
 
@@ -263,7 +235,7 @@ fn open_unlabelled(path: &Path, options: OpenOptions) -> Result<Xcvr, XcvrError>
 ///
 /// A labelled file selects its whole sibling set. Any other existing file is
 /// a dense image or ethtool text. A missing path can still name a stem.
-/// Files are loaded once; queries thereafter read the in-memory transport.
+/// Files are loaded once; queries thereafter read the in-memory capture.
 pub fn open_path(path: impl AsRef<Path>, options: OpenOptions) -> Result<Xcvr, XcvrError> {
     let supplied_path = path.as_ref();
     let absolute = if supplied_path.is_absolute() {
@@ -790,7 +762,7 @@ mod live_tests {
 
 #[cfg(test)]
 mod dense_sfp_tests {
-    use super::OpenOptions;
+    use super::{OpenOptions, ReadRequest, Source};
     use std::{
         fs,
         path::{Path, PathBuf},
@@ -830,13 +802,23 @@ mod dense_sfp_tests {
         let temp = Temp::new();
         let path = temp.0.join("eeprom");
         fs::write(&path, &image).unwrap();
-        let mut opened = super::open_path(&path, OpenOptions::default()).unwrap();
-        let source = opened.source.as_mut().expect("capture transport");
-        let mut head = [0u8; 16];
-        source.read(0xa2, 0, 0, 0, &mut head).unwrap();
-        assert_eq!(head, image[256..272]);
-        let mut tail = [0u8; 1];
-        source.read(0xa2, 0, 0, 255, &mut tail).unwrap();
-        assert_eq!(tail[0], image[511]);
+        let opened = super::open_path(&path, OpenOptions::default()).unwrap();
+        let Some(Source::Capture(capture)) = opened.source else {
+            panic!("expected a capture source");
+        };
+        let head = ReadRequest {
+            slave_addr: 0xa2,
+            page: 0,
+            bank: 0,
+            offset: 0,
+            len: 16,
+        };
+        assert_eq!(capture.prefix(head), &image[256..272]);
+        let tail = ReadRequest {
+            offset: 255,
+            len: 1,
+            ..head
+        };
+        assert_eq!(capture.prefix(tail), &image[511..]);
     }
 }

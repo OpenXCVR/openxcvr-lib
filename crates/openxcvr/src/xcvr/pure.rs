@@ -46,7 +46,7 @@ pub enum Reason {
     RevisionHasNone,
     /// The supplied advertisement says the concept is absent.
     NotAdvertised,
-    /// The source observed required bytes as unavailable.
+    /// Required bytes were unavailable in the observations or known capture extent.
     NotSupplied,
 }
 impl Reason {
@@ -499,13 +499,14 @@ pub fn supports(
     concept: Concept,
     view: &Snapshot,
 ) -> Result<Support, XcvrError> {
-    supports_with_layout(standard, concept, view, None)
+    supports_with_layout(standard, concept, view, None, |_| false)
 }
 pub(crate) fn supports_with_layout(
     standard: Standard,
     concept: Concept,
     view: &Snapshot,
     flat_memory: Option<bool>,
+    known_absent: impl Fn(Range) -> bool,
 ) -> Result<Support, XcvrError> {
     view.validate().map_err(input)?;
     let bindings = bound(standard)?;
@@ -528,16 +529,10 @@ pub(crate) fn supports_with_layout(
     }
     let mut reason = None;
     for binding in relevant {
-        if discriminator_entries(standard, binding)?
-            .iter()
-            .any(|e| unavailable(view, e.range()))
-        {
-            reason = Some(Reason::NotSupplied);
-            continue;
-        }
+        let discriminators = discriminator_entries(standard, binding)?;
         for mut entry in entries(standard, binding)? {
             entry.flat_memory = flat_memory;
-            let support = entry_support(&entry, view)?;
+            let support = entry_support(&entry, view, &discriminators, &known_absent)?;
             if support == Support::Supported && concept.kind() == ConceptKind::Record {
                 return Ok(support);
             }
@@ -548,7 +543,12 @@ pub(crate) fn supports_with_layout(
     }
     Ok(reason.map_or(Support::Supported, Support::Unsupported))
 }
-fn entry_support(entry: &FieldEntry<'_>, view: &Snapshot) -> Result<Support, XcvrError> {
+fn entry_support(
+    entry: &FieldEntry<'_>,
+    view: &Snapshot,
+    discriminators: &[FieldEntry<'_>],
+    known_absent: &impl Fn(Range) -> bool,
+) -> Result<Support, XcvrError> {
     match evaluate_presence(entry, view, view.generation, view.epoch) {
         PresenceOutcome::Advertised => {}
         PresenceOutcome::NotAdvertised => return Ok(Support::Unsupported(Reason::NotAdvertised)),
@@ -587,12 +587,16 @@ fn entry_support(entry: &FieldEntry<'_>, view: &Snapshot) -> Result<Support, Xcv
         }
         PresenceOutcome::Invalid => return Err(input("invalid presence prerequisite")),
     }
-    if unavailable(view, entry.range())
+    // Check payload extent only after admission, so missing data cannot
+    // mask a negative or missing advertisement.
+    let unavailable = |range| known_absent(range) || unavailable(view, range);
+    if unavailable(entry.range())
+        || discriminators.iter().any(|d| unavailable(d.range()))
         || entry
             .row
             .discriminator
             .as_ref()
-            .is_some_and(|d| unavailable(view, d.loc.range(entry.bank)))
+            .is_some_and(|d| unavailable(d.loc.range(entry.bank)))
     {
         return Ok(Support::Unsupported(Reason::NotSupplied));
     }
@@ -600,12 +604,13 @@ fn entry_support(entry: &FieldEntry<'_>, view: &Snapshot) -> Result<Support, Xcv
 }
 /// List all vocabulary concepts and explicit support reasons.
 pub fn capabilities(standard: Standard, view: &Snapshot) -> Result<Vec<Capability>, XcvrError> {
-    capabilities_with_layout(standard, view, None)
+    capabilities_with_layout(standard, view, None, |_| false)
 }
 pub(crate) fn capabilities_with_layout(
     standard: Standard,
     view: &Snapshot,
     flat_memory: Option<bool>,
+    known_absent: impl Fn(Range) -> bool,
 ) -> Result<Vec<Capability>, XcvrError> {
     Concept::ALL
         .iter()
@@ -613,12 +618,12 @@ pub(crate) fn capabilities_with_layout(
             Ok(Capability {
                 standard,
                 concept,
-                support: supports_with_layout(standard, concept, view, flat_memory)?,
+                support: supports_with_layout(standard, concept, view, flat_memory, &known_absent)?,
             })
         })
         .collect()
 }
-/// Decode a named leaf through the same generic engine for every family.
+/// Decode one named concept. Records contain only members available in the view.
 pub fn get(standard: Standard, concept: Concept, view: &Snapshot) -> Result<Value, XcvrError> {
     get_with_layout(standard, concept, view, None)
 }
@@ -628,20 +633,62 @@ pub(crate) fn get_with_layout(
     view: &Snapshot,
     flat_memory: Option<bool>,
 ) -> Result<Value, XcvrError> {
-    if let Support::Unsupported(reason) =
-        supports_with_layout(standard, concept, view, flat_memory)?
-    {
-        if reason == Reason::NotSupplied {
-            return Err(missing(concept.name()));
+    if concept.kind() == ConceptKind::Record {
+        return get_record(standard, concept, view, flat_memory);
+    }
+    match supports_with_layout(standard, concept, view, flat_memory, |_| false)? {
+        Support::Supported => get_leaf(standard, concept, view),
+        Support::Unsupported(reason) => Err(unavailable_value(concept, reason)),
+    }
+}
+
+fn get_record(
+    standard: Standard,
+    concept: Concept,
+    view: &Snapshot,
+    flat_memory: Option<bool>,
+) -> Result<Value, XcvrError> {
+    let mut members = Vec::new();
+    let mut absent = Reason::FamilyHasNone;
+    // Use the same generated relation as the planner; do not decode the area.
+    for &member in concept.members() {
+        let value = match supports_with_layout(standard, member, view, flat_memory, |_| false) {
+            Ok(Support::Supported) => get_leaf(standard, member, view),
+            Ok(Support::Unsupported(reason)) => {
+                if absent != Reason::NotSupplied {
+                    absent = reason;
+                }
+                continue;
+            }
+            Err(error) => Err(error),
+        };
+        match value {
+            Ok(value) => members.push((member, value)),
+            Err(error) if error.kind() == ErrorKind::NotSupplied => absent = Reason::NotSupplied,
+            Err(error) => return Err(error),
         }
-        return Err(XcvrError::new(
+    }
+    if members.is_empty() {
+        Err(unavailable_value(concept, absent))
+    } else {
+        Ok(Value::Record(members))
+    }
+}
+
+fn unavailable_value(concept: Concept, reason: Reason) -> XcvrError {
+    if reason == Reason::NotSupplied {
+        missing(concept.name())
+    } else {
+        XcvrError::new(
             ErrorKind::Unsupported,
             Some(concept.name().into()),
             format!("{} is unsupported: {}.", concept.name(), reason.as_str()),
-        ));
+        )
     }
-    if concept.kind() == ConceptKind::Record
-        || concept.cardinality() == Cardinality::Lane
+}
+
+fn get_leaf(standard: Standard, concept: Concept, view: &Snapshot) -> Result<Value, XcvrError> {
+    if concept.cardinality() == Cardinality::Lane
         || concept.is_list()
         || concept.composite().is_some()
     {
@@ -812,7 +859,7 @@ pub(crate) fn identity_with_layout(
         .iter()
         .filter(|c| c.kind() != ConceptKind::Record)
     {
-        match supports_with_layout(standard, concept, view, flat_memory) {
+        match supports_with_layout(standard, concept, view, flat_memory, |_| false) {
             Ok(Support::Unsupported(
                 Reason::FamilyHasNone | Reason::RevisionHasNone | Reason::NotAdvertised,
             )) => continue,
@@ -1052,7 +1099,7 @@ mod tests {
                 .remove(0);
             advertisement.range = ad;
             snapshot.ranges.push(advertisement);
-            let support = entry_support(&resolved[0], &snapshot).unwrap();
+            let support = entry_support(&resolved[0], &snapshot, &[], &|_| false).unwrap();
             assert_eq!(
                 support,
                 if advertised {

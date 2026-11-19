@@ -26,6 +26,14 @@ static const char canonical_sfp[] =
     "{\"area\":\"identity\",\"standard\":{\"assumed\":false,\"decoded_revision\":\"10.2\",\"family\":\"sff-8472\",\"reported_revision\":3},"
     "\"values\":{\"date_code\":{\"day\":7,\"month\":1,\"year\":2016},\"form_factor\":{\"name\":\"sfp_sff8472\",\"unified\":\"sfp_sff8472\"},"
     "\"hardware_revision\":\"A\",\"part_number\":\"FTLX8571D3BCL\",\"serial_number\":\"MUP0WB0\",\"vendor_name\":\"FINISAR CORP.\",\"vendor_oui\":\"00:90:65\"}}";
+#define CMIS_DATE_CODE_PREFIX "{\"concept\":\"date_code\",\"standard\":{\"assumed\":false,\"decoded_revision\":\"5.3\",\"family\":\"cmis\",\"reported_revision\":83},\"value\":"
+static void check_date_code(openxcvr_unified_xcvr *h, const char *expected) {
+    char *json = NULL;
+    size_t len = 0;
+    assert(openxcvr_unified_get_value_json(h, OPENXCVR_UNIFIED_CONCEPT_DATE_CODE, &json, &len) == 0);
+    assert(len == strlen(expected) && strcmp(json, expected) == 0);
+    openxcvr_unified_string_free(json);
+}
 static void text_is(openxcvr_unified_text value, const char *expected) {
     assert(value.data != NULL);
     assert(value.len == strlen(expected));
@@ -68,6 +76,9 @@ static void check(openxcvr_unified_xcvr *h, const struct fixture *f) {
     openxcvr_unified_string_free(json);
     assert(openxcvr_unified_get_value_json(h, OPENXCVR_UNIFIED_CONCEPT_VENDOR_NAME, &json, &len) == 0 && len == strlen(json));
     openxcvr_unified_string_free(json);
+    if (f->family == 1) {
+        check_date_code(h, CMIS_DATE_CODE_PREFIX "{\"day\":31,\"month\":3,\"year\":2025}}");
+    }
     openxcvr_unified_capability_list_free(caps);
     openxcvr_unified_identity_free(id);
 }
@@ -121,9 +132,11 @@ static void check_steps(struct transport_ctx *ctx, const struct fixture *f) {
         case 0:
             assert(openxcvr_unified_begin_read_area(h, OPENXCVR_UNIFIED_AREA_IDENTITY, &step, &error) == 0 && !error);
             assert(openxcvr_unified_read_identity_json(direct, &expected, &expected_len) == 0); break;
-        case 1:
-            assert(openxcvr_unified_begin_get_value(h, OPENXCVR_UNIFIED_CONCEPT_VENDOR_NAME, &step, &error) == 0 && !error);
-            assert(openxcvr_unified_get_value_json(direct, OPENXCVR_UNIFIED_CONCEPT_VENDOR_NAME, &expected, &expected_len) == 0); break;
+        case 1: {
+            int32_t concept = f->family == 1 ? OPENXCVR_UNIFIED_CONCEPT_DATE_CODE : OPENXCVR_UNIFIED_CONCEPT_VENDOR_NAME;
+            assert(openxcvr_unified_begin_get_value(h, concept, &step, &error) == 0 && !error);
+            assert(openxcvr_unified_get_value_json(direct, concept, &expected, &expected_len) == 0); break;
+        }
         case 2:
             assert(openxcvr_unified_begin_check_support(h, OPENXCVR_UNIFIED_CONCEPT_VENDOR_NAME, &step, &error) == 0 && !error);
             assert(openxcvr_unified_check_support_json(direct, OPENXCVR_UNIFIED_CONCEPT_VENDOR_NAME, &expected, &expected_len) == 0); break;
@@ -182,6 +195,12 @@ int main(int argc, char **argv) {
         t.size = sizeof(t); t.ctx = &ctx; t.read = read_bytes; t.write = NULL;
         assert(openxcvr_unified_open_transport(&t, NULL, &h, &error) == 0 && !error);
         check(h, f); openxcvr_unified_close(h);
+        if (f->family == 1) {
+            /* End the CMIS 5.3 capture halfway through the two-byte day. */
+            assert(openxcvr_unified_open_bytes(bytes, 187, NULL, &h, &error) == 0 && !error);
+            check_date_code(h, CMIS_DATE_CODE_PREFIX "{\"month\":3,\"year\":2025}}");
+            openxcvr_unified_close(h);
+        }
     }
     t.read = fail_read;
     assert(openxcvr_unified_open_transport(&t, NULL, &h, &error) == OPENXCVR_UNIFIED_ERROR_KIND_TRANSPORT);

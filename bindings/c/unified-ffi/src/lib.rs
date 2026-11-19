@@ -563,8 +563,8 @@ pub unsafe extern "C" fn openxcvr_unified_get_value_json(
 ) -> i32 {
     json_output(out, len, || {
         handle(p, |h| {
-            let c = concept(c)?;
-            json::concept(c, h.standard(), &h.get(c)?)
+            let result = h.get(concept(c)?)?;
+            json::concept(result.concept, result.standard, &result.value)
         })
     })
 }

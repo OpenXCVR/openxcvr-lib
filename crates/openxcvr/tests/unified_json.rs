@@ -596,14 +596,15 @@ fn check_member_whitespace(value: &Json, path: &str) {
 #[test]
 fn concept_get_json() {
     let mut handle = handle(CMIS);
-    let standard = handle.standard();
-    let value = handle.get(Concept::VendorName).unwrap();
-    let encoded = json::concept(Concept::VendorName, standard, &value).unwrap();
+    let result = handle.get(Concept::VendorName).unwrap();
+    assert_eq!(result.concept, Concept::VendorName);
+    assert_eq!(result.standard, handle.standard());
+    let encoded = json::concept(result.concept, result.standard, &result.value).unwrap();
     canonical_shape(&encoded, "concept");
     let parsed: Json = serde_json::from_str(&encoded).unwrap();
     assert_eq!(parsed["concept"].as_str(), Some("vendor_name"));
     assert_eq!(parsed["standard"]["family"].as_str(), Some("cmis"));
-    match value {
+    match result.value {
         Value::Text(text) => assert_eq!(parsed["value"].as_str(), Some(text.as_str())),
         other => panic!("expected a text value, got {other:?}"),
     }
@@ -678,13 +679,19 @@ fn capabilities_json() {
 
 #[test]
 fn error_json() {
-    // A real subject-bearing error: the date_code record is named in the error.
-    let mut handle = handle(SFP);
+    // A malformed member must surface as invalid data, not be omitted.
+    let stem = fixture(CMIS);
+    let lower = std::fs::read(stem.with_extension("lower.bin")).unwrap();
+    let mut upper = std::fs::read(stem.with_extension("page-00h.bin")).unwrap();
+    upper[182 - 128] = b'X';
+    let mut handle = open_bytes(
+        openxcvr::xcvr::Bytes::Pages(&[("lower", &lower), ("page-00h", &upper)]),
+        OpenOptions::default(),
+    )
+    .unwrap();
     let error = handle.get(Concept::DateCode).unwrap_err();
-    assert!(
-        error.subject().is_some(),
-        "date_code error carries a subject"
-    );
+    assert_eq!(error.kind().as_str(), "invalid_data");
+    assert_eq!(error.subject(), Some("date_code.year"));
     assert_error_shape(&error);
     // A real subject-free error: an open refused for an unknown revision.
     let error = unknown_revision_open();

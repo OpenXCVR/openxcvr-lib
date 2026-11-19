@@ -158,6 +158,11 @@ gofmt -w bindings/go/generated
 go test ./bindings/go/...
 ```
 
+`bindings/go/unified` loads the Rust cdylib (cgo) and needs it built first, with
+`OPENXCVR_UNIFIED_LIBRARY` naming it (see
+[testing](../../docs/testing.md#unified-native-backend)). `CGO_ENABLED=0` runs
+the stub backend instead and needs no build.
+
 ## See also
 
 - [Bindings overview](../README.md): the contract every binding follows

@@ -146,6 +146,11 @@ The handwritten facade (`openxcvr/__init__.py`, `_cmis.py`, `_sff8636.py`,
 pytest bindings/python/tests
 ```
 
+`tests/test_unified_identity.py` opens native handles and needs the Rust cdylib:
+build `openxcvr-unified` and set `OPENXCVR_UNIFIED_LIBRARY` first (see
+[testing](../../docs/testing.md#unified-native-backend)). Import, the old
+decoders, and the canonical-JSON oracles pass without it.
+
 ## See also
 
 - [Bindings overview](../README.md): the contract every binding follows

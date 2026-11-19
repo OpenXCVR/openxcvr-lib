@@ -7,7 +7,7 @@ pub mod json;
 mod open;
 pub mod pure;
 pub mod revision;
-pub use crate::generated::unified::{Area, Concept, Identity, Standard, Value};
+pub use crate::generated::unified::{Area, Concept, Identity, NamedValue, Standard, Value};
 pub use error::{ErrorKind, XcvrError};
 pub use handle::{ReadRequest, Step, Xcvr};
 pub use open::{

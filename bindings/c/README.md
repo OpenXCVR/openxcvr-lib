@@ -286,6 +286,13 @@ the result or error. Fallible calls return 0 or the fixed error-kind code;
 optional owned error details are separate from the status. These status codes
 are **not** the legacy `openxcvr_status` table above.
 
+Capability queries use advertisements and, for captures opened by path or
+bytes, the capture's known extent. An advertised concept whose data is missing
+from a capture is `not_supplied`; a negative advertisement is `not_advertised`.
+Neither a callback transport nor the independent step API supplies a byte
+extent, so an advertised concept on those sources is not a guarantee that a
+later data read will succeed. Capability queries do not probe concept data.
+
 Callbacks are synchronous on the calling thread. Retain callbacks and context
 until close, contain foreign exceptions, and do not re-enter or close the same
 handle from a callback. Handles are not thread-safe. See `unified.h` for prefix

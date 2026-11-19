@@ -221,11 +221,6 @@ func TestFamilyGoldensAndRoundTrip(t *testing.T) {
 				requireKind(t, err, "invalid_request")
 				_, err = x.Supports("unknown")
 				requireKind(t, err, "invalid_request")
-				_, err = x.Get("date_code")
-				e := requireKind(t, err, "invalid_request")
-				if e.Subject == nil || *e.Subject != "date_code" {
-					t.Fatal("error subject missing")
-				}
 				requireNoError(t, x.Close())
 				requireNoError(t, x.Close())
 				_, err = x.Standard()
@@ -234,6 +229,58 @@ func TestFamilyGoldensAndRoundTrip(t *testing.T) {
 		}
 	}
 }
+func TestNamedDateCode(t *testing.T) {
+	for _, tc := range []struct {
+		name             string
+		partial, assumed bool
+	}{{"full", false, false}, {"partial", true, false}, {"assumed", false, true}} {
+		t.Run(tc.name, func(t *testing.T) {
+			data := image(t, stems[2])
+			year, month, day := uint64(2025), uint64(3), uint64(31)
+			want := Value{
+				Concept:  "date_code",
+				Standard: Standard{Family: "cmis", ReportedRevision: 0x53, DecodedRevision: "5.3"},
+				Value:    DateCode{Year: &year, Month: &month, Day: &day},
+			}
+			var options []Option
+			if tc.partial {
+				data = data[:187] // halfway through day; lot is not supplied
+				want.Value = DateCode{Year: &year, Month: &month}
+			}
+			if tc.assumed {
+				data[1] = 0x5f
+				options = append(options, AssumeNearestRevision())
+				want.Standard = Standard{Family: "cmis", ReportedRevision: 0x5f, DecodedRevision: "5.4", Assumed: true}
+			}
+			x, err := OpenBytes(data, options...)
+			requireNoError(t, err)
+			defer x.Close()
+			got, err := x.Get("date_code")
+			requireNoError(t, err)
+			if !reflect.DeepEqual(*got, want) {
+				t.Fatalf("Get: %#v != %#v", *got, want)
+			}
+			raw, err := x.raw("get_value", ConceptCodes["date_code"])
+			requireNoError(t, err)
+			encoded, err := CanonicalJSON(got)
+			requireNoError(t, err)
+			if !bytes.Equal(raw, encoded) {
+				t.Fatalf("record round trip:\n%s\n%s", raw, encoded)
+			}
+		})
+	}
+	data := image(t, stems[2])
+	data[182] = 'X'
+	x, err := OpenBytes(data)
+	requireNoError(t, err)
+	defer x.Close()
+	_, err = x.Get("date_code")
+	e := requireKind(t, err, "invalid_data")
+	if e.Subject == nil || *e.Subject != "date_code.year" {
+		t.Fatalf("wrong error subject: %v", e)
+	}
+}
+
 func TestStrictDecoding(t *testing.T) {
 	x, err := OpenBytes(image(t, stems[0]))
 	requireNoError(t, err)

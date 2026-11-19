@@ -77,13 +77,35 @@ schema constraints and the recorded CMIS historical verdicts. Adding a golden
 requires evaluating its historical verdict independently, not copying the new
 validator's result into the expected table.
 
+## Unified native backend
+
+`bindings/go/unified` and `openxcvr.unified` load the Rust cdylib when a handle
+is opened; the page decoders and canonical JSON never do. Build it once from the
+repository root and name the artifact explicitly, so no test depends on a
+fallback path:
+
+```sh
+cargo generate-lockfile   # this repository commits no Cargo.lock
+cargo build --locked -p openxcvr-unified --release
+export OPENXCVR_UNIFIED_LIBRARY="$PWD/target/release/libopenxcvr_unified.so"
+(cd bindings/go && go test ./...)
+(cd bindings/python && python3 -m pytest tests -q)
+```
+
+With no build present, every test that opens a handle fails closed with the
+build instruction; `openxcvr.unified` import, the old decoders, and the
+canonical-JSON oracles still pass, and `CGO_ENABLED=0 go test ./...` exercises
+the no-cgo stub backend. Building elsewhere with `CARGO_TARGET_DIR` means
+pointing `OPENXCVR_UNIFIED_LIBRARY` at that directory's `release/` artifact.
+
 ## CI and defect sensitivity
 
 [parity.yml](../.github/workflows/parity.yml) runs Rust, Go, Python, and OpenAPI in
-independent jobs, alongside the other language jobs. A failed or slow Rust build
-cannot skip their results. The Rust job runs the focused CLI contracts before
-building and testing the full workspace. Existing schema, Go vet, Python
-synthetic-builder, and full binding checks remain enabled.
+independent jobs, alongside the other language jobs. The Go and Python jobs
+each build the unified cdylib on their own runner before the tests that load it.
+A failed or slow Rust build cannot skip their results. The Rust job runs the
+focused CLI contracts before building and testing the full workspace. Existing
+schema, Go vet, Python synthetic-builder, and full binding checks remain enabled.
 
 When adding a regression test, demonstrate a specific failure in an isolated
 worktree, restore the correct code, and rerun the focused and full affected

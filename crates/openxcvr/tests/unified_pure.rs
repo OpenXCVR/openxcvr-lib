@@ -465,6 +465,24 @@ fn trimming_decimal_year_hex_and_absence_are_not_defaults() {
     );
 }
 #[test]
+fn named_record_omits_blank_or_unsupplied_members() {
+    let standard = decided(0x1e, 0x53);
+    let view = supplied(&[(182, b"    "), (188, b"B ")]);
+    assert_eq!(
+        get(standard, Concept::DateCode, &view).unwrap(),
+        Value::Record(vec![(Concept::DateCodeLot, Value::Text("B".into()))])
+    );
+    let blanks = supplied(&[(182, b"        ")]);
+    assert_eq!(
+        supports(standard, Concept::DateCode, &blanks).unwrap(),
+        Support::Supported
+    );
+    let error = get(standard, Concept::DateCode, &blanks).unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::NotSupplied);
+    assert_eq!(error.subject(), Some("date_code"));
+}
+
+#[test]
 fn generated_assembly_checks_shapes_records_and_names() {
     let standard = decided(0x1e, 0x53);
     let result =

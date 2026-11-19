@@ -3568,7 +3568,7 @@ impl FormFactor {
     }
 }
 
-/// Generic decoded leaf value, assembled into typed areas by `from_values`.
+/// Generic decoded concept value. Leaf values can be assembled into typed areas by `from_values`.
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq)]
 pub enum Value {
@@ -3589,10 +3589,23 @@ pub enum Value {
         /// The unified value name, or an explicit absence of a counterpart.
         unified: Option<&'static str>,
     },
+    /// A record containing only its available members, keyed by their concepts.
+    Record(Vec<(Concept, Value)>),
     /// An ordered list of values.
     List(Vec<Value>),
     /// Values indexed by one-based lane number.
     Lanes(Vec<Lane<Value>>),
+}
+
+/// The decoded value of a named concept, with its standard of interpretation.
+#[derive(Debug, Clone, PartialEq)]
+pub struct NamedValue {
+    /// Concept requested by name.
+    pub concept: Concept,
+    /// Standard used to interpret the bytes.
+    pub standard: Standard,
+    /// Decoded value, including any supplied members of a record.
+    pub value: Value,
 }
 
 /// A value cannot be assembled into the requested typed area.

@@ -4,7 +4,7 @@ namespace Openxcvr\Tests;
 
 use PHPUnit\Framework\TestCase;
 use Openxcvr\Unified\{Xcvr, XcvrError, Transport, CanonicalJson, Decode};
-use Openxcvr\Unified\Generated\{Types, Identity, Standard, Capabilities, Value, Dbm, Lane};
+use Openxcvr\Unified\Generated\{Types, Identity, Standard, Capabilities, Value, DateCode, Dbm, Lane};
 
 final class UnifiedIdentityTest extends TestCase
 {
@@ -68,6 +68,28 @@ final class UnifiedIdentityTest extends TestCase
                     self::assertTrue((new \ReflectionClass($id))->isReadOnly());
                 } finally { $h->close(); $h->close(); }
             }
+        }
+    }
+    public function testNamedDateCode(): void
+    {
+        $data = self::image(self::STEMS[2]);
+        $assumed = substr_replace($data, "\x5f", 1, 1);
+        foreach ([
+            [Xcvr::openTransport(new UnifiedFixtureTransport($assumed), true), new Standard('cmis', 0x5f, '5.4', true), 31],
+            [Xcvr::openBytes($data), new Standard('cmis', 0x53, '5.3', false), 31],
+            [Xcvr::openBytes(substr($data, 0, 187)), new Standard('cmis', 0x53, '5.3', false), null],
+        ] as [$handle, $standard, $day]) {
+            try {
+                $result = $handle->get('date_code');
+                self::assertSame('date_code', $result->concept);
+                self::assertEquals($standard, $result->standard);
+                self::assertInstanceOf(DateCode::class, $result->value);
+                self::assertSame(2025, $result->value->year);
+                self::assertSame(3, $result->value->month);
+                self::assertSame($day, $result->value->day);
+                self::assertNull($result->value->lot);
+                self::assertSame($this->raw($handle, 'get_value', 'date_code'), CanonicalJson::encode($result->toJson()));
+            } finally { $handle->close(); }
         }
     }
     public function testStrictDecoding(): void

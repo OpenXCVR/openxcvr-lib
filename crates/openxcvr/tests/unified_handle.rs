@@ -413,7 +413,8 @@ fn capabilities_and_supports_read_advertisements_never_data() {
     h.capabilities().unwrap();
     let reads = calls.borrow().reads.clone();
     assert!(!reads.is_empty());
-    // SFF-8636 revision byte plus page-02h advertisement (page 00h byte 129).
+    // SFF-8636 revision byte plus CLEI and page-02h advertisement bytes.
+    assert!(reads.iter().any(|r| r.offset == 195));
     for read in reads {
         assert_eq!(
             (read.slave, read.page, read.bank, read.len),
@@ -438,6 +439,16 @@ fn capabilities_and_supports_read_advertisements_never_data() {
     assert_eq!((calls.borrow().writes, calls.borrow().probes), (0, 0));
 }
 
+fn assert_support(h: &mut Xcvr, concept: Concept, expected: Support) {
+    assert_eq!(h.supports(concept).unwrap(), expected, "{concept:?}");
+    let bulk = h.capabilities().unwrap();
+    assert_eq!(
+        bulk.iter().find(|c| c.concept == concept).unwrap().support,
+        expected,
+        "{concept:?} in capabilities()"
+    );
+}
+
 #[test]
 fn missing_pages_and_short_images_are_absent_not_transport_failures() {
     let lower = load(CMIS, "lower");
@@ -452,18 +463,110 @@ fn missing_pages_and_short_images_are_absent_not_transport_failures() {
             h.get(Concept::VendorName).unwrap_err().kind(),
             ErrorKind::NotSupplied
         );
-        // Fresh capability snapshots do not claim unavailable data that was
-        // not read in this call; the pure capability contract is ad-only.
-        assert_eq!(h.supports(Concept::VendorName).unwrap(), Support::Supported);
+        assert_support(
+            &mut h,
+            Concept::VendorName,
+            Support::Unsupported(Reason::NotSupplied),
+        );
     }
     let temp = Temp::new();
+    std::fs::write(temp.0.join("cmis.lower.bin"), &lower).unwrap();
+    let mut h = open_path(temp.0.join("cmis.lower.bin"), OpenOptions::default()).unwrap();
+    assert_support(
+        &mut h,
+        Concept::VendorName,
+        Support::Unsupported(Reason::NotSupplied),
+    );
+
     std::fs::write(temp.0.join("sfp.a0h.bin"), load(SFP, "a0h")).unwrap();
     let mut h = open_path(temp.0.join("sfp"), OpenOptions::default()).unwrap();
     assert!(h.identity().unwrap().vendor_name.is_some());
+    assert_support(&mut h, Concept::VendorName, Support::Supported);
     assert_eq!(
         h.supports(Concept::Clei).unwrap(),
         Support::Unsupported(Reason::FamilyHasNone)
     );
+}
+
+#[test]
+fn partial_upper_slice_only_supports_fields_whose_bytes_fit() {
+    // The CMIS 5.3 VendorName field uses upper-page-00h indices 1..17.
+    let options = OpenOptions::default();
+    let lower = load(CMIS, "lower");
+    let upper = load(CMIS, "page-00h");
+    let mut complete = open_pages(&pages(CMIS));
+    let expected_name = complete.get(Concept::VendorName).unwrap();
+    let expected_identity = complete.identity().unwrap();
+    assert!(expected_identity.vendor_name.is_some());
+    assert!(expected_identity.part_number.is_some());
+    assert_support(&mut complete, Concept::VendorName, Support::Supported);
+    assert_support(&mut complete, Concept::PartNumber, Support::Supported);
+
+    let short = &upper[..16];
+    let mut h = open_bytes(Bytes::Flat(&[&lower, short].concat()), options).unwrap();
+    assert_support(
+        &mut h,
+        Concept::VendorName,
+        Support::Unsupported(Reason::NotSupplied),
+    );
+    assert_eq!(
+        h.get(Concept::VendorName).unwrap_err().kind(),
+        ErrorKind::NotSupplied
+    );
+    assert!(h.identity().unwrap().vendor_name.is_none());
+
+    let mut h = open_bytes(
+        Bytes::Pages(&[("lower", &lower), ("page-00h", &upper[..17])]),
+        options,
+    )
+    .unwrap();
+    assert_support(&mut h, Concept::VendorName, Support::Supported);
+    assert_support(
+        &mut h,
+        Concept::PartNumber,
+        Support::Unsupported(Reason::NotSupplied),
+    );
+    assert_eq!(h.get(Concept::VendorName).unwrap(), expected_name);
+    let identity = h.identity().unwrap();
+    assert_eq!(identity.vendor_name, expected_identity.vendor_name);
+    assert!(identity.part_number.is_none());
+}
+
+#[test]
+fn missing_advertisement_is_not_a_negative_advertisement() {
+    let lower = [0x11, 0x0a]; // SFF-8636 2.12
+    let mut upper = [0; 68];
+    upper[1] = 0x10; // CLEI present (byte 129)
+    let hidden = upper;
+    upper[67] = 0x80; // Page 02h present (byte 195)
+    for (upper, supplied_data, expected, kind) in [
+        (
+            &hidden[..],
+            false,
+            Reason::NotAdvertised,
+            ErrorKind::Unsupported,
+        ),
+        (
+            &upper[..],
+            false,
+            Reason::NotSupplied,
+            ErrorKind::NotSupplied,
+        ),
+        (
+            &upper[..67],
+            true,
+            Reason::NotSupplied,
+            ErrorKind::NotSupplied,
+        ),
+    ] {
+        let mut pages = vec![("lower", &lower[..]), ("page-00h", upper)];
+        if supplied_data {
+            pages.push(("page-02h", b"ABCDEFGHIJ"));
+        }
+        let mut h = open_bytes(Bytes::Pages(&pages), OpenOptions::default()).unwrap();
+        assert_support(&mut h, Concept::Clei, Support::Unsupported(expected));
+        assert_eq!(h.get(Concept::Clei).unwrap_err().kind(), kind);
+    }
 }
 
 #[test]
@@ -578,7 +681,9 @@ fn get_vendor_name_reads_only_the_named_value_and_revision_gate() {
     let (mut h, calls) = counting(CMIS);
     calls.borrow_mut().reads.clear();
     let vendor = h.get(Concept::VendorName).unwrap();
-    assert_eq!(vendor, openxcvr::xcvr::Value::Text("METAZR".into()));
+    assert_eq!(vendor.concept, Concept::VendorName);
+    assert_eq!(vendor.standard, h.standard());
+    assert_eq!(vendor.value, openxcvr::xcvr::Value::Text("METAZR".into()));
     let calls = calls.borrow();
     assert_eq!(
         calls.reads,
@@ -598,6 +703,25 @@ fn get_vendor_name_reads_only_the_named_value_and_revision_gate() {
                 len: 16
             },
         ]
+    );
+    assert_eq!((calls.writes, calls.probes), (0, 0));
+}
+
+#[test]
+fn get_date_code_reads_only_the_named_record_and_revision_gate() {
+    let (mut h, calls) = counting(CMIS);
+    calls.borrow_mut().reads.clear();
+    h.get(Concept::DateCode).unwrap();
+    let calls = calls.borrow();
+    assert_eq!(
+        calls.reads,
+        [(1, 1), (182, 8)].map(|(offset, len)| Read {
+            slave: 0x50,
+            page: 0,
+            bank: 0,
+            offset,
+            len,
+        })
     );
     assert_eq!((calls.writes, calls.probes), (0, 0));
 }

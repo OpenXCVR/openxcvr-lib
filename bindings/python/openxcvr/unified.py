@@ -174,7 +174,7 @@ class Xcvr:
                 self._active -= 1
 
     def _call(self, name, result, *args):
-        return result.from_json(json.loads(self._raw(name, *args)))
+        return result.from_json(_load_native_json(self._raw(name, *args)))
 
     def standard(self):
         return self._call("get_standard_json", Standard)
@@ -296,14 +296,32 @@ def _number(value):
     return negative + result
 
 
+def _load_native_json(data):
+    # JCS numbers are binary64. A wire integer such as 1152921504606847000
+    # denotes 2**60, not the Python integer obtained by parsing its digits.
+    def integer(token):
+        number = float(token)
+        if _number(number) != token:
+            raise ValueError("Non-canonical integer in unified JSON")
+        return int(number)
+
+    return json.loads(data, parse_int=integer)
+
+
 def canonical_json(obj) -> str:
-    """RFC 8785 encoding of the plain JSON objects returned by to_json()."""
+    """RFC 8785 encoding. Integers must be exactly representable as binary64."""
     if obj is None:
         return "null"
     if type(obj) is bool:
         return "true" if obj else "false"
     if type(obj) is int:
-        return str(obj)
+        try:
+            number = float(obj)
+        except OverflowError as error:
+            raise ValueError("Integer is outside the binary64 range") from error
+        if number != obj:
+            raise ValueError("Integer is not exactly representable as binary64")
+        return _number(number)
     if type(obj) is float:
         return _number(obj)
     if type(obj) is str:

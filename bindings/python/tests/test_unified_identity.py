@@ -3,6 +3,11 @@
 Reported revisions come from the capture, not the family golden's metadata:
 SFP A0h[94]=3 (10.2); QSFP lower[1]=7 (2.5); OSFP lower[1]=0x53 (5.3).
 See bindings/c/tests/unified_identity.c for the same independent oracle.
+
+The `library` fixture is not autouse: the pure-Python oracles (canonical JSON,
+kind conversions) and `test_import_and_old_decoder_without_native` must run on a
+machine with no native build at all. Every test that opens a handle requests the
+fixture, so a missing cdylib still fails closed with the build instruction.
 """
 from __future__ import annotations
 
@@ -33,7 +38,7 @@ STEMS = (
 REVISIONS = ((3, "10.2"), (7, "2.5"), (0x53, "5.3"))
 
 
-@pytest.fixture(autouse=True)
+@pytest.fixture
 def library(monkeypatch):
     path = Path(os.environ.get("OPENXCVR_UNIFIED_LIBRARY") or
                 Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target")) /
@@ -107,7 +112,7 @@ else:
     assert result.returncode == 0, result.stdout + result.stderr
 
 
-def test_find_library_fallback(monkeypatch):
+def test_find_library_fallback(monkeypatch, library):
     path = os.environ["OPENXCVR_UNIFIED_LIBRARY"]
     monkeypatch.delenv("OPENXCVR_UNIFIED_LIBRARY")
     monkeypatch.setattr(ctypes.util, "find_library", lambda name: path)
@@ -120,7 +125,7 @@ def test_find_library_fallback(monkeypatch):
 
 @pytest.mark.parametrize("stem,revision", zip(STEMS, REVISIONS))
 @pytest.mark.parametrize("source", ("path", "bytes"))
-def test_family_goldens(stem, revision, source):
+def test_family_goldens(stem, revision, source, library):
     golden = json.loads((ROOT / "tests/golden" / (stem + ".json")).read_text())
     independent = golden["identity"]
     handle = u.open_path(fixture_path(stem)) if source == "path" else u.open_bytes(image(stem))
@@ -153,7 +158,7 @@ def test_family_goldens(stem, revision, source):
 
 
 @pytest.mark.parametrize("stem", STEMS)
-def test_round_trip(stem):
+def test_round_trip(stem, library):
     with u.open_path(fixture_path(stem)) as handle:
         for result, entry in ((handle.identity(), "read_identity_json"),
                               (handle.capabilities(), "list_capabilities_json"),
@@ -165,7 +170,26 @@ def test_round_trip(stem):
             assert type(result).from_json(json.loads(raw)) == result
 
 
-def test_strict_decoding():
+@pytest.mark.parametrize("partial, assumed", [(False, False), (True, False), (False, True)])
+def test_named_date_code(partial, assumed, library):
+    data = image(STEMS[2])
+    if partial:
+        data = data[:187]  # halfway through day; lot is not supplied
+    if assumed:
+        data = data[:1] + b"\x5f" + data[2:]
+    with u.open_bytes(data, assume_nearest_revision=assumed) as handle:
+        expected = t.Value(
+            "date_code", t.Standard("cmis", 0x5F if assumed else 0x53,
+                                    "5.4" if assumed else "5.3", assumed),
+            t.DateCode(2025, 3, None if partial else 31),
+        )
+        result = handle.get("date_code")
+        assert result == expected
+        raw = handle._raw("get_value_json", t.CONCEPT_CODES["date_code"])
+        assert u.canonical_json(result.to_json()) == raw
+
+
+def test_strict_decoding(library):
     with u.open_bytes(image(STEMS[0])) as handle:
         obj = handle.identity().to_json()
         for mutate in (
@@ -186,11 +210,13 @@ def test_strict_decoding():
             with pytest.raises(u.XcvrError) as error:
                 handle.get(name)
             assert error.value.kind == "invalid_request"
-        with pytest.raises(u.XcvrError) as error:
-            handle.get("date_code")
-        assert error.value.kind == "invalid_request"
-        assert error.value.subject == "date_code"
-        assert error.value.message
+    data = bytearray(image(STEMS[2]))
+    data[182] = ord("X")  # malformed date_code.year in CMIS 5.3
+    with u.open_bytes(bytes(data)) as handle, pytest.raises(u.XcvrError) as error:
+        handle.get("date_code")
+    assert error.value.kind == "invalid_data"
+    assert error.value.subject == "date_code.year"
+    assert error.value.message
     with pytest.raises(u.XcvrError) as error:
         u.open_path(fixture_path("missing-unified-python"))
     assert error.value.kind == "invalid_request"
@@ -217,7 +243,7 @@ def test_generic_kind_conversions():
 
 
 @pytest.mark.parametrize("stem", STEMS)
-def test_transport_identity_and_lifetime(stem):
+def test_transport_identity_and_lifetime(stem, library):
     transport = Transport(image(stem))
     ref = weakref.ref(transport)
     handle = u.open_transport(transport)
@@ -236,7 +262,7 @@ def test_transport_identity_and_lifetime(stem):
     assert error.value.kind == "invalid_request"
 
 
-def test_finalizer_retains_callbacks_until_close():
+def test_finalizer_retains_callbacks_until_close(library):
     transport = Transport(image(STEMS[0]))
     handle = u.open_transport(transport)
     finalizer = handle._finalizer
@@ -248,7 +274,7 @@ def test_finalizer_retains_callbacks_until_close():
 
 
 @pytest.mark.parametrize("error_type", (ValueError, KeyError))
-def test_transport_exception_adapter(error_type):
+def test_transport_exception_adapter(error_type, library):
     sentinel = error_type("python transport sentinel")
     def fail():
         raise sentinel
@@ -271,7 +297,7 @@ def test_transport_exception_adapter(error_type):
 
 
 @pytest.mark.parametrize("error_type", (KeyboardInterrupt, SystemExit))
-def test_transport_interrupts_propagate_unchanged(error_type):
+def test_transport_interrupts_propagate_unchanged(error_type, library):
     # The adapter still catches them (nothing may escape into ctypes), but
     # after the native call they are re-raised as themselves, never as a
     # library error that `except XcvrError` would swallow.
@@ -293,7 +319,7 @@ def test_transport_interrupts_propagate_unchanged(error_type):
         assert handle.identity().vendor_name == "FINISAR CORP."
 
 
-def test_transport_short_read():
+def test_transport_short_read(library):
     class Short:
         def read(self, *args):
             return b""
@@ -303,7 +329,7 @@ def test_transport_short_read():
     assert isinstance(error.value.__cause__, ValueError)
 
 
-def test_reentry_rejected_without_deadlock():
+def test_reentry_rejected_without_deadlock(library):
     # Use a bounded subprocess: a regression to Lock must fail, not hang pytest.
     program = '''
 from openxcvr import unified as u
@@ -338,7 +364,7 @@ with u.open_transport(transport) as handle:
     assert result.returncode == 0, result.stdout + result.stderr
 
 
-def test_calls_serialized():
+def test_calls_serialized(library):
     with u.open_bytes(image(STEMS[0])) as handle:
         with ThreadPoolExecutor(max_workers=4) as pool:
             values = list(pool.map(lambda _: handle.identity().vendor_name, range(32)))

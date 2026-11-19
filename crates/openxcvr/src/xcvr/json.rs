@@ -89,7 +89,7 @@ pub fn area(
         if concept.area() != area {
             return Err(invalid("Concept does not belong to the result area."));
         }
-        insert(&mut members, concept.name(), node(value)?)?;
+        insert(&mut members, concept.name(), node(*concept, value)?)?;
     }
     encode(object([
         ("area", text(area.name())),
@@ -112,7 +112,7 @@ fn insert(target: &mut Node, path: &str, value: Node) -> Result<(), XcvrError> {
         };
         insert(&mut members[index].1, tail, value)
     } else if members.iter().any(|(key, _)| key == path) {
-        Err(invalid("Duplicate concept in area result."))
+        Err(invalid("Duplicate concept in result object."))
     } else {
         members.push((path.into(), value));
         Ok(())
@@ -124,7 +124,7 @@ pub fn concept(concept: Concept, provenance: Standard, value: &Value) -> Result<
     encode(object([
         ("concept", text(concept.name())),
         ("standard", standard_node(provenance)?),
-        ("value", node(value)?),
+        ("value", node(concept, value)?),
     ]))
 }
 
@@ -176,7 +176,7 @@ pub fn error(error: &XcvrError) -> String {
     encode(Node::Object(members)).expect("error objects contain only valid UTF-8 strings")
 }
 
-fn node(value: &Value) -> Result<Node, XcvrError> {
+fn node(concept: Concept, value: &Value) -> Result<Node, XcvrError> {
     Ok(match value {
         Value::Text(value) => text(value.clone()),
         Value::Count(value) => {
@@ -196,7 +196,23 @@ fn node(value: &Value) -> Result<Node, XcvrError> {
             ("name", text(name.clone())),
             ("unified", unified.map(text).unwrap_or(Node::Null)),
         ]),
-        Value::List(values) => Node::Array(values.iter().map(node).collect::<Result<_, _>>()?),
+        Value::Record(values) => {
+            let mut members = Node::Object(Vec::new());
+            for (member, value) in values {
+                let name = member.name().split_once('.').map(|(_, name)| name);
+                let name = name
+                    .filter(|_| member.record() == Some(concept))
+                    .ok_or_else(|| invalid("Concept does not belong to the result record."))?;
+                insert(&mut members, name, node(*member, value)?)?;
+            }
+            members
+        }
+        Value::List(values) => Node::Array(
+            values
+                .iter()
+                .map(|value| node(concept, value))
+                .collect::<Result<_, _>>()?,
+        ),
         Value::Lanes(lanes) => {
             let mut lanes = lanes.iter().collect::<Vec<_>>();
             lanes.sort_by_key(|lane| lane.lane);
@@ -206,7 +222,7 @@ fn node(value: &Value) -> Result<Node, XcvrError> {
                     .map(|lane| {
                         Ok(object([
                             ("lane", Node::Number(lane.lane.into())),
-                            ("value", node(&lane.value)?),
+                            ("value", node(concept, &lane.value)?),
                         ]))
                     })
                     .collect::<Result<_, XcvrError>>()?,
