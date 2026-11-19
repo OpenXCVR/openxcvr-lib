@@ -4,13 +4,20 @@ pub mod compose;
 pub mod error;
 mod handle;
 pub mod json;
+#[cfg(target_os = "linux")]
+mod kmod;
 mod open;
 pub mod pure;
 pub mod revision;
+pub mod underneath;
 pub use crate::generated::unified::{Area, Concept, Identity, NamedValue, Standard, Value};
 pub use error::{ErrorKind, XcvrError};
 pub use handle::{ReadRequest, Step, Xcvr};
 pub use open::{
-    open_bytes, open_eeprom, open_i2c, open_kmod, open_path, open_transport, Bytes, I2cSource,
+    open_bytes, open_eeprom, open_i2c, open_kmod, open_path, open_transport, Bytes, I2cSource, Page,
 };
 pub use revision::OpenOptions;
+pub use underneath::{
+    FamilyAccess, FamilyModule, FieldData, FieldLocation, FieldReading, LeftOut, PageSet, RawPage,
+    UnresolvedPage, UnresolvedReason, WriteOnlyBits,
+};

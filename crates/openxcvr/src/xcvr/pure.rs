@@ -12,8 +12,9 @@ use super::{revision, ErrorKind, OpenOptions, XcvrError};
 use crate::catalog::{self, FieldEntry, FieldKind, FieldQuery, LaneSelection};
 use crate::generated::unified::{self as tables, *};
 use crate::observation::{
-    field_read_prelude, field_read_prerequisites, field_read_remaining_decoded, restrictive_effect,
-    FieldAdmissionReason, FieldPlanRefusalReason, PlannedRead,
+    field_effect_refusal, field_read_prelude, field_read_prerequisites,
+    field_read_remaining_decoded, restrictive_effect, FieldAdmissionReason, FieldPlanRefusalReason,
+    PlannedRead,
 };
 use openxcvr_core::observation::{
     evaluate_presence, observe_field, FieldValue, ObserveOptions, PresenceOutcome,
@@ -79,7 +80,7 @@ pub struct Capability {
     pub support: Support,
 }
 
-fn input(error: impl std::fmt::Display) -> XcvrError {
+pub(super) fn input(error: impl std::fmt::Display) -> XcvrError {
     XcvrError::new(
         ErrorKind::InvalidData,
         None,
@@ -115,7 +116,7 @@ fn range(offset: u8, len: u16) -> Range {
         len,
     }
 }
-fn revision_range(family: Family) -> Range {
+pub(super) fn revision_range(family: Family) -> Range {
     range(if family == Family::Sff8472 { 94 } else { 1 }, 1)
 }
 fn read(range: Range, purpose: &'static str) -> PlannedRead {
@@ -126,7 +127,10 @@ fn read(range: Range, purpose: &'static str) -> PlannedRead {
     }
 }
 /// Split a catalog-planned range only at answered bytes, preserving its provenance.
-fn unanswered(reads: impl IntoIterator<Item = PlannedRead>, view: &Snapshot) -> Vec<PlannedRead> {
+pub(super) fn unanswered(
+    reads: impl IntoIterator<Item = PlannedRead>,
+    view: &Snapshot,
+) -> Vec<PlannedRead> {
     let mut result = Vec::new();
     for planned in reads {
         let mut start = None;
@@ -254,7 +258,7 @@ fn discriminator_entries(
     )
     .map_err(input)
 }
-fn unavailable(view: &Snapshot, range: Range) -> bool {
+pub(super) fn unavailable(view: &Snapshot, range: Range) -> bool {
     (u32::from(range.offset)..range.end()).any(|offset| {
         view.get(Range {
             offset: offset as u8,
@@ -266,6 +270,18 @@ fn unavailable(view: &Snapshot, range: Range) -> bool {
 }
 /// Refuse passive raw reads that overlap a restrictive schema read effect.
 pub fn check_passive(standard: Standard, ranges: &[Range]) -> Result<(), XcvrError> {
+    check_passive_with_hint(
+        standard,
+        ranges,
+        "Use raw_page_clearing(bank, page) instead; use latched_flags() for latched flags.",
+    )
+}
+
+pub(super) fn check_passive_with_hint(
+    standard: Standard,
+    ranges: &[Range],
+    hint: &str,
+) -> Result<(), XcvrError> {
     bound(standard)?;
     let catalog = catalog::family_catalog(standard.family).ok_or_else(|| {
         XcvrError::new(ErrorKind::Unsupported, None, "The family has no catalog.")
@@ -273,15 +289,12 @@ pub fn check_passive(standard: Standard, ranges: &[Range]) -> Result<(), XcvrErr
     for &range in ranges {
         range.validate().map_err(input)?;
         if let Some(reason) = restrictive_effect(catalog, standard.decoded_revision, range) {
-            return Err(effect_error(
-                reason,
-                "Use raw_page_clearing(bank, page) instead; use latched_flags() for latched flags.",
-            ));
+            return Err(effect_error(reason, hint));
         }
     }
     Ok(())
 }
-fn effect_error(reason: FieldPlanRefusalReason, call: &str) -> XcvrError {
+pub(super) fn effect_error(reason: FieldPlanRefusalReason, call: &str) -> XcvrError {
     let kind = if reason == FieldPlanRefusalReason::WriteOnly {
         ErrorKind::InvalidRequest
     } else {
@@ -365,7 +378,7 @@ fn resolve_bindings(
     Ok(resolved)
 }
 
-fn advertisement_reads(
+pub(super) fn advertisement_reads(
     standard: Standard,
     resolved: &[FieldEntry<'_>],
     view: &Snapshot,
@@ -406,6 +419,15 @@ fn plan_bindings_with_layout(
             None,
             "The requested concept or area has no binding at this revision.",
         ));
+    }
+    let catalog = catalog::family_catalog(standard.family).expect("bound standard has a catalog");
+    for entry in &resolved {
+        if let Some(reason) = field_effect_refusal(catalog, entry, false) {
+            return Err(effect_error(
+                reason,
+                "Use field_clearing(name, lane) or latched_flags() for state-changing reads.",
+            ));
+        }
     }
     let mut reads = advertisement_reads(standard, &resolved, view)?;
     if reads.is_empty() {
@@ -675,7 +697,7 @@ fn get_record(
     }
 }
 
-fn unavailable_value(concept: Concept, reason: Reason) -> XcvrError {
+pub(super) fn unavailable_value(concept: Concept, reason: Reason) -> XcvrError {
     if reason == Reason::NotSupplied {
         missing(concept.name())
     } else {
@@ -732,7 +754,7 @@ fn raw(entry: &FieldEntry<'_>, view: &Snapshot, concept: Concept) -> Result<u64,
         _ => Err(invalid(concept, "catalog row did not decode a raw code")),
     }
 }
-fn trim(bytes: &[u8]) -> &[u8] {
+pub(super) fn trim(bytes: &[u8]) -> &[u8] {
     let len = bytes
         .iter()
         .rposition(|&b| b != b' ' && b != 0)

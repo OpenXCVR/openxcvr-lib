@@ -955,6 +955,22 @@ fn decode_scaling(
             }
         }
         Scaling::Other { kind } => {
+            // Packed-nibble `bcd` on a scalar 1-byte full-8-bit `U8` row
+            // starting at bit 0 (LSB-to-MSB byte layout) carries an unscaled
+            // wire code (for example CMIS `cmis_revision` 0x40 -> 64, never
+            // decimalized or turned into a float). Any other encoding or row
+            // geometry remains unsupported.
+            if *kind == "bcd"
+                && entry.row.kind == FieldKind::U8
+                && entry.row.len == 1
+                && entry.row.bit_width == 8
+                && entry.bit_offset == 0
+                && entry.row.bit_offset == 0
+                && u8::try_from(raw).is_ok()
+            {
+                observation.value = Some(FieldValue::Raw(raw));
+                return observation;
+            }
             observation.state = ObservationState::UnsupportedField;
             observation.note = Some(kind);
             observation

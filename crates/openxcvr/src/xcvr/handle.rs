@@ -1,14 +1,18 @@
 //! Caller-directed acquisition, shared by transport handles and supplied-byte steps.
 use super::{
-    json, open::Capture, pure, Area, Concept, ErrorKind, Identity, NamedValue, OpenOptions,
-    Standard, XcvrError,
+    json, open::Capture, pure, underneath, Area, Concept, ErrorKind, FieldReading, Identity,
+    NamedValue, OpenOptions, Page, PageSet, RawPage, Standard, XcvrError,
 };
-use openxcvr_core::{transport::Transport, types::management::*, Family};
+use openxcvr_core::{
+    field_catalog::FieldEntry, transport::Transport, types::management::*, Family,
+};
 use std::collections::VecDeque;
 
 pub(crate) enum Source {
     Capture(Capture),
     Transport(Box<dyn Transport>),
+    #[cfg(target_os = "linux")]
+    Device(Box<dyn Transport>),
 }
 
 /// An opened module. Queries use fresh observations, never writes or a cache.
@@ -17,6 +21,8 @@ pub struct Xcvr {
     pub(crate) source: Option<Source>,
     pub(crate) standard: Standard,
     pub(crate) flat_memory: Option<bool>,
+    #[cfg(target_os = "linux")]
+    pub(super) kmod_revision: Option<super::kmod::RevisionCompanion>,
 }
 
 impl Xcvr {
@@ -25,14 +31,144 @@ impl Xcvr {
         self.standard
     }
     fn run(&mut self, operation: Operation) -> Result<Output, XcvrError> {
-        let source = self.source.as_mut().ok_or_else(|| invalid("No transport; use begin_read_area, begin_get, begin_supports or begin_capabilities and supply step reads."))?;
-        let view = acquire(source, operation.family(), |v| {
-            operation.plan_with_layout(v, self.flat_memory)
+        let extent = operation
+            .underneath()
+            .then(|| self.capture_pages())
+            .flatten();
+        let source = self.source.as_mut().ok_or_else(|| {
+            invalid("No transport; use a begin_* operation and supply its reads.")
         })?;
-        operation.decode_with_layout(&view, self.flat_memory, |range| {
-            matches!(&*source, Source::Capture(capture)
+        let flat = self.flat_memory;
+        let extent = extent.as_deref();
+        let mut acquisition = Acquisition::new(operation.family(), |v| {
+            operation.plan_with_layout(v, flat, extent)
+        });
+        #[cfg(target_os = "linux")]
+        let attempt = if operation.underneath() && matches!(source, Source::Device(_)) {
+            qualified_kmod_field(operation, &mut self.kmod_revision, &mut acquisition)
+        } else {
+            drive(source, &mut acquisition, operation.underneath())
+        };
+        #[cfg(not(target_os = "linux"))]
+        let attempt = drive(source, &mut acquisition, operation.underneath());
+        attempt
+            .and_then(|()| {
+                operation.decode_with_layout(&acquisition.view, flat, extent, |range| {
+                    matches!(&*source, Source::Capture(capture)
                 if !capture.supplies(ReadRequest::for_range(range, operation.family())))
-        })
+                })
+            })
+            .map_err(|e| operation.annotate(e, &acquisition))
+    }
+    fn capture_pages(&self) -> Option<Vec<Page>> {
+        match &self.source {
+            Some(Source::Capture(capture)) => Some(capture.pages().collect()),
+            _ => None,
+        }
+    }
+    /// Read one exact schema field or alias without consuming latched state.
+    /// Use `page.field` to disambiguate, and a one-based lane for instanced fields.
+    /// Library-opened devices refuse this except for the qualified CMIS revision
+    /// read on a supporting [`super::open_kmod`] handle.
+    pub fn field(&mut self, name: &str, lane: Option<u16>) -> Result<FieldReading, XcvrError> {
+        self.read_field(name, lane, false)
+    }
+    /// Read one field, explicitly consenting to clear- and acknowledge-on-read.
+    pub fn field_clearing(
+        &mut self,
+        name: &str,
+        lane: Option<u16>,
+    ) -> Result<FieldReading, XcvrError> {
+        self.read_field(name, lane, true)
+    }
+    fn read_field(
+        &mut self,
+        name: &str,
+        lane: Option<u16>,
+        clearing: bool,
+    ) -> Result<FieldReading, XcvrError> {
+        let entry = underneath::resolve_field(self.standard, name, lane)?;
+        match self
+            .run(Operation::Field(self.standard, entry, clearing))
+            .map_err(|e| field_subject(e, name))?
+        {
+            Output::Field(v) => Ok(v),
+            _ => unreachable!(),
+        }
+    }
+    /// Read a full caller-owned window without consuming latched state.
+    pub fn raw_page(&mut self, bank: u8, page: Page) -> Result<RawPage, XcvrError> {
+        self.read_page(bank, page, false)
+    }
+    /// Read a full window, explicitly consenting to clear- and acknowledge-on-read.
+    pub fn raw_page_clearing(&mut self, bank: u8, page: Page) -> Result<RawPage, XcvrError> {
+        self.read_page(bank, page, true)
+    }
+    fn read_page(&mut self, bank: u8, page: Page, clearing: bool) -> Result<RawPage, XcvrError> {
+        match self.run(Operation::RawPage(self.standard, bank, page, clearing))? {
+            Output::RawPage(v) => Ok(v),
+            _ => unreachable!(),
+        }
+    }
+    /// Read proven family windows. Report effect-withheld and unresolved
+    /// candidates separately from absent windows.
+    pub fn family_pages(&mut self) -> Result<PageSet, XcvrError> {
+        self.read_family_pages(false)
+    }
+    /// Read proven family windows, consenting to clear- and acknowledge-on-read.
+    /// Unknown effects are still withheld; unresolved windows are not probed.
+    pub fn family_pages_clearing(&mut self) -> Result<PageSet, XcvrError> {
+        self.read_family_pages(true)
+    }
+    fn read_family_pages(&mut self, clearing: bool) -> Result<PageSet, XcvrError> {
+        match self.run(Operation::PageSet(self.standard, clearing))? {
+            Output::PageSet(v) => Ok(v),
+            _ => unreachable!(),
+        }
+    }
+    /// Begin a passive named-field read; never touches the handle's source.
+    pub fn begin_field(&self, name: &str, lane: Option<u16>) -> Result<Step, XcvrError> {
+        self.begin_field_mode(name, lane, false)
+    }
+    /// Begin an explicitly clearing named-field read with supplied bytes.
+    pub fn begin_field_clearing(&self, name: &str, lane: Option<u16>) -> Result<Step, XcvrError> {
+        self.begin_field_mode(name, lane, true)
+    }
+    fn begin_field_mode(
+        &self,
+        name: &str,
+        lane: Option<u16>,
+        clearing: bool,
+    ) -> Result<Step, XcvrError> {
+        let entry = underneath::resolve_field(self.standard, name, lane)?;
+        let mut step = self.begin_underneath(Operation::Field(self.standard, entry, clearing));
+        step.field_subject = Some(name.into());
+        Ok(step)
+    }
+    /// Begin a passive window read with supplied bytes. For a capture-opened
+    /// handle, the step is scoped to that capture's page keys (not its bytes).
+    pub fn begin_raw_page(&self, bank: u8, page: Page) -> Result<Step, XcvrError> {
+        self.begin_raw_page_mode(bank, page, false)
+    }
+    /// Begin an explicitly clearing window read with supplied bytes.
+    pub fn begin_raw_page_clearing(&self, bank: u8, page: Page) -> Result<Step, XcvrError> {
+        self.begin_raw_page_mode(bank, page, true)
+    }
+    fn begin_raw_page_mode(&self, bank: u8, page: Page, clearing: bool) -> Result<Step, XcvrError> {
+        underneath::validate_window(self.standard, bank, page)?;
+        Ok(self.begin_underneath(Operation::RawPage(self.standard, bank, page, clearing)))
+    }
+    /// Begin a passive family-page read with supplied bytes. A capture-opened
+    /// handle scopes the request to that capture's page keys, without reading it.
+    pub fn begin_family_pages(&self) -> Step {
+        self.begin_underneath(Operation::PageSet(self.standard, false))
+    }
+    /// Begin an explicitly clearing family-page read with supplied bytes.
+    pub fn begin_family_pages_clearing(&self) -> Step {
+        self.begin_underneath(Operation::PageSet(self.standard, true))
+    }
+    fn begin_underneath(&self, op: Operation) -> Step {
+        Step::with_scope(op, self.flat_memory, self.capture_pages())
     }
     /// Read identity and its prerequisites.
     pub fn identity(&mut self) -> Result<Identity, XcvrError> {
@@ -93,6 +229,9 @@ enum Operation {
     Get(Standard, Concept),
     Supports(Standard, Concept),
     Capabilities(Standard),
+    Field(Standard, FieldEntry<'static>, bool),
+    RawPage(Standard, u8, Page, bool),
+    PageSet(Standard, bool),
 }
 enum Output {
     Standard(Standard),
@@ -100,23 +239,55 @@ enum Output {
     Value(NamedValue),
     Support(pure::Support),
     Capabilities(Vec<pure::Capability>),
+    Field(FieldReading),
+    RawPage(RawPage),
+    PageSet(PageSet),
 }
 impl Operation {
+    fn underneath(self) -> bool {
+        matches!(
+            self,
+            Self::Field(..) | Self::RawPage(..) | Self::PageSet(..)
+        )
+    }
+    fn annotate<P>(self, error: XcvrError, acquisition: &Acquisition<P>) -> XcvrError {
+        match self {
+            Self::Field(s, _, true) | Self::RawPage(s, _, _, true) | Self::PageSet(s, true) => {
+                underneath::with_effect_uncertainty(
+                    s,
+                    error,
+                    acquisition
+                        .view
+                        .ranges
+                        .iter()
+                        .filter(|obs| obs.bytes().is_some())
+                        .map(|obs| obs.range)
+                        .chain(acquisition.outstanding.map(|(range, _)| range)),
+                )
+            }
+            _ => error,
+        }
+    }
     fn family(self) -> Option<Family> {
         match self {
             Self::Open(_) => None,
-            Self::Area(s, _) | Self::Get(s, _) | Self::Supports(s, _) | Self::Capabilities(s) => {
-                Some(s.family)
-            }
+            Self::Area(s, _)
+            | Self::Get(s, _)
+            | Self::Supports(s, _)
+            | Self::Capabilities(s)
+            | Self::Field(s, ..)
+            | Self::RawPage(s, ..)
+            | Self::PageSet(s, ..) => Some(s.family),
         }
     }
     fn plan(self, view: &Snapshot) -> Result<pure::ReadPlan, XcvrError> {
-        self.plan_with_layout(view, None)
+        self.plan_with_layout(view, None, None)
     }
     fn plan_with_layout(
         self,
         view: &Snapshot,
         flat: Option<bool>,
+        capture: Option<&[Page]>,
     ) -> Result<pure::ReadPlan, XcvrError> {
         match self {
             Self::Open(_) => Ok(pure::standard_plan(view)),
@@ -128,15 +299,25 @@ impl Operation {
                 pure::capability_plan_with_layout(s, Some(pure::Request::Concept(c)), view, flat)
             }
             Self::Capabilities(s) => pure::capability_plan_with_layout(s, None, view, flat),
+            Self::Field(s, e, clearing) => {
+                underneath::field_plan(s, e, e.name(), clearing, view, flat, capture)
+            }
+            Self::RawPage(s, bank, p, clearing) => {
+                underneath::raw_page_plan(s, bank, p, clearing, view, flat, capture)
+            }
+            Self::PageSet(s, clearing) => {
+                underneath::family_pages_plan(s, clearing, view, flat, capture)
+            }
         }
     }
     fn decode(self, view: &Snapshot) -> Result<Output, XcvrError> {
-        self.decode_with_layout(view, None, |_| false)
+        self.decode_with_layout(view, None, None, |_| false)
     }
     fn decode_with_layout(
         self,
         view: &Snapshot,
         flat: Option<bool>,
+        capture: Option<&[Page]>,
         known_absent: impl Fn(Range) -> bool,
     ) -> Result<Output, XcvrError> {
         match self {
@@ -162,6 +343,16 @@ impl Operation {
             }
             Self::Capabilities(s) => pure::capabilities_with_layout(s, view, flat, known_absent)
                 .map(Output::Capabilities),
+            Self::Field(s, e, clearing) => {
+                underneath::decode_field(s, e, e.name(), clearing, view).map(Output::Field)
+            }
+            Self::RawPage(s, bank, p, _) => {
+                underneath::decode_raw_page(s, bank, p, view).map(Output::RawPage)
+            }
+            Self::PageSet(s, clearing) => {
+                underneath::decode_family_pages(s, clearing, view, flat, capture)
+                    .map(Output::PageSet)
+            }
         }
     }
     fn encode(self, output: Output) -> Result<String, XcvrError> {
@@ -177,6 +368,9 @@ impl Operation {
                 }],
             ),
             (Self::Capabilities(s), Output::Capabilities(v)) => json::capabilities(s, &v),
+            (Self::Field(..), Output::Field(v)) => json::field(&v),
+            (Self::RawPage(..), Output::RawPage(v)) => json::raw_page(&v),
+            (Self::PageSet(..), Output::PageSet(v)) => json::page_set(&v),
             _ => unreachable!(),
         }
     }
@@ -223,6 +417,8 @@ pub struct Step {
     result: Option<Result<Output, XcvrError>>,
     finished: bool,
     flat_memory: Option<bool>,
+    capture: Option<std::rc::Rc<[Page]>>,
+    field_subject: Option<String>,
 }
 type Planner = dyn Fn(&Snapshot) -> Result<pure::ReadPlan, XcvrError>;
 impl Step {
@@ -234,13 +430,24 @@ impl Step {
         Self::with_layout(operation, None)
     }
     fn with_layout(operation: Operation, flat_memory: Option<bool>) -> Self {
+        Self::with_scope(operation, flat_memory, None)
+    }
+    fn with_scope(
+        operation: Operation,
+        flat_memory: Option<bool>,
+        capture: Option<Vec<Page>>,
+    ) -> Self {
+        let capture = capture.map(std::rc::Rc::<[Page]>::from);
+        let extent = capture.clone();
         Self {
             flat_memory,
             operation,
             acquisition: Acquisition::new(
                 operation.family(),
-                Box::new(move |v| operation.plan_with_layout(v, flat_memory)),
+                Box::new(move |v| operation.plan_with_layout(v, flat_memory, extent.as_deref())),
             ),
+            capture,
+            field_subject: None,
             result: None,
             finished: false,
         }
@@ -259,6 +466,7 @@ impl Step {
                 self.result = Some(self.operation.decode_with_layout(
                     &self.acquisition.view,
                     self.flat_memory,
+                    self.capture.as_deref(),
                     |_| false,
                 ));
                 Ok(None)
@@ -283,7 +491,11 @@ impl Step {
         if self.finished || self.result.is_some() {
             return Err(invalid("No outstanding read."));
         }
-        let error = self.acquisition.failure(message)?;
+        let error = self.acquisition.failure(if self.operation.underneath() {
+            Some("caller transport did not supply the requested read")
+        } else {
+            message
+        })?;
         self.result = Some(Err(error));
         Ok(())
     }
@@ -307,6 +519,8 @@ impl Step {
                 source: None,
                 flat_memory: None,
                 standard,
+                #[cfg(target_os = "linux")]
+                kmod_revision: None,
             },
             _ => unreachable!(),
         }))
@@ -315,10 +529,20 @@ impl Step {
     /// diagnose misuse; inner errors are the operation's terminal outcome.
     pub fn finish_json(&mut self) -> Result<Result<String, XcvrError>, XcvrError> {
         let result = self.take(false)?;
-        Ok(result.and_then(|v| self.operation.encode(v)))
+        Ok(result.and_then(|v| self.operation.encode(v)).map_err(|e| {
+            let e = self.operation.annotate(e, &self.acquisition);
+            if let Some(name) = self.field_subject.as_deref() {
+                field_subject(e, name)
+            } else {
+                e
+            }
+        }))
     }
 }
 
+fn field_subject(error: XcvrError, name: &str) -> XcvrError {
+    XcvrError::new(error.kind(), Some(name.into()), error.message())
+}
 fn invalid(message: &str) -> XcvrError {
     XcvrError::new(ErrorKind::InvalidRequest, None, message)
 }
@@ -479,19 +703,86 @@ fn acquire(
     plan: impl Fn(&Snapshot) -> Result<pure::ReadPlan, XcvrError>,
 ) -> Result<Snapshot, XcvrError> {
     let mut acquisition = Acquisition::new(family, plan);
-    while let Some(r) = acquisition.next()? {
-        match source {
-            Source::Capture(capture) => acquisition.answer_prefix(capture.prefix(r))?,
-            Source::Transport(transport) => {
-                let mut bytes = vec![0; r.len];
-                if let Err(e) = transport.read(r.slave_addr, r.page, r.bank, r.offset, &mut bytes) {
-                    return Err(acquisition.failure(Some(&e.to_string()))?);
-                }
-                acquisition.supply(&bytes)?;
-            }
-        }
-    }
+    drive(source, &mut acquisition, false)?;
     Ok(acquisition.view)
+}
+
+#[cfg(target_os = "linux")]
+fn qualified_kmod_field<P: Fn(&Snapshot) -> Result<pure::ReadPlan, XcvrError>>(
+    operation: Operation,
+    bound: &mut Option<super::kmod::RevisionCompanion>,
+    acquisition: &mut Acquisition<P>,
+) -> Result<(), XcvrError> {
+    use crate::catalog::FieldKind;
+    // Fixed footprint of XCVR_IOC_CMIS_REVISION, not a range transport.
+    const FOOTPRINT: Range = Range {
+        address: 0x50,
+        bank: 0,
+        page: 0,
+        offset: 1,
+        len: 1,
+    };
+    let refuse = || {
+        invalid("Underneath access requires caller-supplied bytes or transport, not a library-opened device.")
+    };
+    let Operation::Field(standard, entry, false) = operation else {
+        return Err(refuse());
+    };
+    if bound.is_none()
+        || standard.family != Family::Cmis
+        || standard.assumed
+        || entry.name() != "cmis_revision"
+        || entry.lane.is_some()
+        || entry.row.page_label != "lower"
+        || entry.range() != FOOTPRINT
+        || entry.bit_offset != 0
+        || entry.width_bits() != 8
+        || entry.row.kind != FieldKind::U8
+        || entry.row.read_effects != [ReadEffect::None]
+    {
+        return Err(refuse());
+    }
+    // The shared planner checks the complete byte for read effects and must
+    // request only this byte. It serves as both revision evidence and payload.
+    acquisition.next()?;
+    if !matches!(acquisition.outstanding, Some((FOOTPRINT, _))) || !acquisition.reads.is_empty() {
+        return Err(refuse());
+    }
+    let byte = super::kmod::RevisionCompanion::read(bound, standard.reported_revision)?;
+    acquisition.supply(&[byte])?;
+    if acquisition.next()?.is_some() {
+        return Err(refuse());
+    }
+    Ok(())
+}
+
+fn drive<P: Fn(&Snapshot) -> Result<pure::ReadPlan, XcvrError>>(
+    source: &mut Source,
+    acquisition: &mut Acquisition<P>,
+    redact: bool,
+) -> Result<(), XcvrError> {
+    while let Some(r) = acquisition.next()? {
+        let transport = match source {
+            Source::Capture(capture) => {
+                acquisition.answer_prefix(capture.prefix(r))?;
+                continue;
+            }
+            Source::Transport(transport) => transport,
+            #[cfg(target_os = "linux")]
+            Source::Device(transport) => transport,
+        };
+        let mut bytes = vec![0; r.len];
+        if let Err(e) = transport.read(r.slave_addr, r.page, r.bank, r.offset, &mut bytes) {
+            let message = if redact {
+                "caller transport did not supply the requested read".into()
+            } else {
+                e.to_string()
+            };
+            return Err(acquisition.failure(Some(&message))?);
+        }
+        acquisition.supply(&bytes)?;
+    }
+    Ok(())
 }
 
 pub(crate) fn open_owned(mut source: Source, options: OpenOptions) -> Result<Xcvr, XcvrError> {
@@ -502,6 +793,8 @@ pub(crate) fn open_owned(mut source: Source, options: OpenOptions) -> Result<Xcv
             source: Some(source),
             flat_memory: None,
             standard,
+            #[cfg(target_os = "linux")]
+            kmod_revision: None,
         }),
         _ => unreachable!(),
     }
@@ -525,6 +818,31 @@ mod tests {
                 optional: false,
             }],
         }
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn underneath_does_not_reopen_or_lend_a_library_owned_device() {
+        let mut h = open_owned(
+            Source::Device(Box::new(BufTransport::from_slice(&[0x18, 0x53]))),
+            OpenOptions::default(),
+        )
+        .unwrap();
+        // The transport has no bytes beyond the open probe. None of these
+        // paths may reach it, regardless of explicit consent to read effects.
+        assert_eq!(
+            h.field("low_pwr_request_sw", None).unwrap_err().kind(),
+            ErrorKind::InvalidRequest
+        );
+        assert_eq!(
+            h.raw_page_clearing(0, Page::Lower).unwrap_err().kind(),
+            ErrorKind::InvalidRequest
+        );
+        assert_eq!(
+            h.family_pages_clearing().unwrap_err().kind(),
+            ErrorKind::InvalidRequest
+        );
+        assert_eq!(h.family().err().unwrap().kind(), ErrorKind::InvalidRequest);
     }
 
     #[test]

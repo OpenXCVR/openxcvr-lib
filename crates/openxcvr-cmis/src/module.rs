@@ -329,10 +329,17 @@ impl<T: CmisTransport> CmisModule<T> {
         let mut buf = [0u8; 128];
         transport.read(I2C_ADDR_MODULE, 0x00, 0, 0, &mut buf)?;
         let ctx = Ctx::from_lower_memory(&buf)?;
-        Ok(Self {
+        Ok(Self::with_ctx(transport, ctx))
+    }
+
+    /// Borrow or own a transport with a caller-established CMIS revision.
+    /// This constructor performs no I/O; callers must establish the context
+    /// against the same module and must not substitute an assumed revision.
+    pub fn with_ctx(transport: T, ctx: Ctx) -> Self {
+        Self {
             transport: RefCell::new(transport),
             ctx,
-        })
+        }
     }
 
     /// The CMIS revision detected once at construction (Lower:1).
@@ -770,6 +777,40 @@ mod tests {
     use crate::ctx::Ctx;
     use openxcvr_core::{DetectError, Rev};
     use std::rc::Rc;
+
+    #[test]
+    fn with_ctx_performs_no_transport_calls() {
+        struct NoIo;
+        impl Transport for NoIo {
+            fn read(
+                &mut self,
+                _: u8,
+                _: u8,
+                _: u8,
+                _: u8,
+                _: &mut [u8],
+            ) -> Result<(), ModuleError> {
+                panic!("unexpected read")
+            }
+            fn write(&mut self, _: u8, _: u8, _: u8, _: u8, _: &[u8]) -> Result<(), ModuleError> {
+                panic!("unexpected write")
+            }
+            fn probe(&mut self) -> Result<(), ModuleError> {
+                panic!("unexpected probe")
+            }
+        }
+        impl CmisTransport for NoIo {}
+        assert_eq!(
+            CmisModule::with_ctx(
+                NoIo,
+                Ctx {
+                    detected_rev: Rev::CMIS_5_3
+                }
+            )
+            .detected_rev(),
+            Rev::CMIS_5_3
+        );
+    }
 
     /// One representative named Lower-memory fixture per admitted CMIS
     /// revision — the same corpus tests/dispatch_by_rev.rs pins the

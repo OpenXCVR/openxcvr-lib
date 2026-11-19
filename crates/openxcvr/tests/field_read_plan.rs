@@ -1018,12 +1018,9 @@ fn write_only_bytes_never_coalesce_into_neighbouring_ranges() {
 }
 
 #[test]
-fn a_field_sharing_a_byte_with_a_write_only_row_is_refused() {
+fn a_readable_field_sharing_a_byte_with_a_write_only_bit_is_planned() {
     let rev = Rev::CMIS_5_3;
-    // low_pwr_request_sw is a readable row on its own bits but shares
-    // lower byte 26 with software_reset: the byte its decode would read
-    // is a write-only byte. The classification is by byte overlap,
-    // exactly as the clear-on-read classification matches rows.
+    // CMIS 5.3 byte 26 bit 3 is WO/SC; bit 4 is separately readable.
     let mut entries = resolve_entries(
         rev,
         "software_reset",
@@ -1037,24 +1034,16 @@ fn a_field_sharing_a_byte_with_a_write_only_row_is_refused() {
         LaneSelection::Unspecified,
     ));
     let plan = field_read_plan(Family::Cmis, rev, &entries).unwrap();
-    assert!(plan.reads.is_empty(), "byte 26 is write-only; plan nothing");
     assert_eq!(
         plan.refusals,
-        vec![
-            openxcvr::observation::FieldPlanRefusal {
-                field: "software_reset",
-                lane: None,
-                reason: FieldPlanRefusalReason::WriteOnly,
-            },
-            openxcvr::observation::FieldPlanRefusal {
-                field: "low_pwr_request_sw",
-                lane: None,
-                reason: FieldPlanRefusalReason::WriteOnly,
-            },
-        ]
+        vec![openxcvr::observation::FieldPlanRefusal {
+            field: "software_reset",
+            lane: None,
+            reason: FieldPlanRefusalReason::WriteOnly,
+        },]
     );
     let bytes = planned_bytes(&plan);
-    assert!(!bytes.contains(&(0x50, 0, 0, 26)));
+    assert!(bytes.contains(&(0x50, 0, 0, 26)));
 }
 
 #[test]
@@ -1144,17 +1133,14 @@ fn observe_fields_reports_write_only_entries_without_a_value() {
         Some("CmisLowerMemory"),
         LaneSelection::Unspecified,
     ));
-    // Undefined write-only readback bytes are present (byte 26 = 0x08:
-    // software_reset bit set, low_pwr_request_sw bit clear) alongside a
-    // readable neighbour (byte 126 = 0x03): a decode that ignored
-    // write-only-ness would report the garbage as facts. The refused
-    // entries must surface as refused with no value, exactly as
-    // clear-on-read refusals surface; the readable neighbour decodes.
-    // Byte 1 supplies the snapshot's reported revision (0x53 = 5.3) —
-    // the decode's Stage 1 admission prerequisite.
+    // The CMIS 5.3 fixture supplies byte 26; bit 4 is readable even
+    // though the neighboring software reset bit has no readable value.
+    let lower = include_bytes!(
+        "../../../tests/fixtures/cmis/fboss-cmis-5-3-osfp-800g-zr-bias-reserved.lower.bin"
+    );
     let view = snapshot(&[
-        (0x50, 0, 0, 1, vec![0x53]),
-        (0x50, 0, 0, 26, vec![0x08]),
+        (0x50, 0, 0, 1, vec![lower[1]]),
+        (0x50, 0, 0, 26, vec![lower[26]]),
         (0x50, 0, 0, 126, vec![0x03]),
     ]);
     let observed = observe_fields(
@@ -1173,10 +1159,10 @@ fn observe_fields_reports_write_only_entries_without_a_value() {
     assert_eq!(observed[2].field, "bank_select");
     assert_eq!(observed[0].state, ObservationState::WriteOnlyRefused);
     assert!(observed[0].value.is_none(), "no value for software_reset");
-    assert_eq!(observed[1].state, ObservationState::WriteOnlyRefused);
+    assert_eq!(observed[1].state, ObservationState::Valid);
     assert!(
-        observed[1].value.is_none(),
-        "no value for the byte-26 neighbour"
+        matches!(observed[1].value, Some(openxcvr_core::observation::FieldValue::Raw(v))
+        if v == u64::from((lower[26] >> 4) & 1))
     );
     assert_eq!(observed[2].state, ObservationState::Valid);
     assert_eq!(

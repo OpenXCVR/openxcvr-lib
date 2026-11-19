@@ -38,6 +38,7 @@ enum Node {
     Null,
     Bool(bool),
     Number(f64),
+
     Text(String),
     Array(Vec<Node>),
     Object(Vec<(String, Node)>),
@@ -68,6 +69,163 @@ fn standard_node(value: Standard) -> Result<Node, XcvrError> {
         ),
         ("decoded_revision", text(value.decoded_revision.as_str())),
         ("assumed", Node::Bool(value.assumed)),
+    ]))
+}
+
+fn exact_u64(value: u64, label: &str) -> Result<Node, XcvrError> {
+    let number = value as f64;
+    if number as u128 != u128::from(value) {
+        return Err(invalid(&format!(
+            "{label} is not exactly representable as an IEEE-754 Number."
+        )));
+    }
+    Ok(Node::Number(number))
+}
+
+fn hex(bytes: &[u8]) -> Node {
+    const DIGITS: &[u8] = b"0123456789abcdef";
+    let mut value = String::with_capacity(bytes.len() * 2);
+    for &b in bytes {
+        value.push(DIGITS[usize::from(b >> 4)] as char);
+        value.push(DIGITS[usize::from(b & 15)] as char);
+    }
+    text(value)
+}
+
+fn effects(effects: &[openxcvr_core::types::management::ReadEffect]) -> Node {
+    Node::Array(
+        effects
+            .iter()
+            .map(|&effect| text(super::underneath::effect_name(effect)))
+            .collect(),
+    )
+}
+
+/// Encode one named field; its wire bytes use lowercase hexadecimal.
+pub fn field(field: &super::FieldReading) -> Result<String, XcvrError> {
+    use super::FieldData;
+    let location = &field.location;
+    let (kind, value) = match &field.value {
+        FieldData::Scaled(v) => ("scaled", Node::Number(*v)),
+        FieldData::Raw(v) => ("raw", exact_u64(*v, "Raw field code")?),
+        FieldData::Text(v) => ("text", text(v)),
+        FieldData::Bytes(v) => ("bytes", hex(v)),
+    };
+    encode(object([
+        ("standard", standard_node(field.standard)?),
+        ("name", text(field.name)),
+        (
+            "lane",
+            field
+                .lane
+                .map_or(Node::Null, |lane| Node::Number(lane.into())),
+        ),
+        ("value", object([("kind", text(kind)), ("value", value)])),
+        ("unit", field.unit.map_or(Node::Null, text)),
+        (
+            "location",
+            object([
+                ("page_id", text(location.page_id)),
+                ("page", text(location.page.label())),
+                ("bank", Node::Number(location.bank.into())),
+                ("offset", Node::Number(location.offset.into())),
+                ("len", Node::Number(location.len.into())),
+                ("bit_offset", Node::Number(location.bit_offset.into())),
+                ("bit_width", Node::Number(location.bit_width.into())),
+            ]),
+        ),
+        ("raw", hex(&field.raw)),
+    ]))
+}
+
+fn raw_page_node(page: &super::RawPage) -> Result<Node, XcvrError> {
+    Ok(object([
+        ("standard", standard_node(page.standard)?),
+        ("bank", Node::Number(page.bank.into())),
+        ("page", text(page.page.label())),
+        ("offset", Node::Number(page.offset.into())),
+        ("bytes", hex(&page.bytes)),
+        (
+            "write_only",
+            Node::Array(
+                page.write_only
+                    .iter()
+                    .map(|bits| {
+                        object([
+                            ("offset", Node::Number(bits.offset.into())),
+                            ("mask", Node::Number(bits.mask.into())),
+                        ])
+                    })
+                    .collect(),
+            ),
+        ),
+        ("effects", effects(&page.effects)),
+    ]))
+}
+
+/// Encode one complete window as canonical JSON; bytes are lowercase hex.
+pub fn raw_page(page: &super::RawPage) -> Result<String, XcvrError> {
+    encode(raw_page_node(page)?)
+}
+
+/// Encode complete and deliberately omitted windows as canonical JSON.
+pub fn page_set(set: &super::PageSet) -> Result<String, XcvrError> {
+    encode(object([
+        ("standard", standard_node(set.standard)?),
+        (
+            "pages",
+            Node::Array(
+                set.pages
+                    .iter()
+                    .map(raw_page_node)
+                    .collect::<Result<_, _>>()?,
+            ),
+        ),
+        (
+            "left_out",
+            Node::Array(
+                set.left_out
+                    .iter()
+                    .map(|window| {
+                        object([
+                            ("bank", Node::Number(window.bank.into())),
+                            ("page", text(window.page.label())),
+                            ("effects", effects(&window.effects)),
+                            ("use_instead", window.use_instead.map_or(Node::Null, text)),
+                        ])
+                    })
+                    .collect(),
+            ),
+        ),
+        (
+            "absent",
+            Node::Array(
+                set.absent
+                    .iter()
+                    .map(|(bank, page)| {
+                        object([
+                            ("bank", Node::Number((*bank).into())),
+                            ("page", text(page.label())),
+                        ])
+                    })
+                    .collect(),
+            ),
+        ),
+        (
+            "unresolved",
+            Node::Array(
+                set.unresolved
+                    .iter()
+                    .map(|window| {
+                        object([
+                            ("bank", Node::Number(window.bank.into())),
+                            ("page", text(window.page.label())),
+                            ("reason", text(window.reason.as_str())),
+                        ])
+                    })
+                    .collect(),
+            ),
+        ),
     ]))
 }
 
@@ -179,15 +337,7 @@ pub fn error(error: &XcvrError) -> String {
 fn node(concept: Concept, value: &Value) -> Result<Node, XcvrError> {
     Ok(match value {
         Value::Text(value) => text(value.clone()),
-        Value::Count(value) => {
-            let number = *value as f64;
-            if number as u128 != u128::from(*value) {
-                return Err(invalid(
-                    "Count is not exactly representable as an IEEE-754 Number.",
-                ));
-            }
-            Node::Number(number)
-        }
+        Value::Count(value) => exact_u64(*value, "Count")?,
         Value::Flag(value) => Node::Bool(*value),
         Value::Quantity(value) => Node::Number(*value),
         Value::Dbm(Dbm::Value(value)) => object([("dbm", Node::Number(*value))]),
@@ -241,6 +391,7 @@ fn write_node(value: Node, output: &mut String) -> Result<(), XcvrError> {
         Node::Null => output.push_str("null"),
         Node::Bool(value) => output.push_str(if value { "true" } else { "false" }),
         Node::Number(value) => output.push_str(&number(value)?),
+
         Node::Text(value) => string(&value, output),
         Node::Array(values) => {
             output.push('[');

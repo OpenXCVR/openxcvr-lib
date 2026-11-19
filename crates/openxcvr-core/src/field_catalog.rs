@@ -226,11 +226,14 @@ pub enum Scaling {
         /// them.
         external: Option<ExternalPoly>,
     },
-    /// A declared encoding this surface does not decode (checksum, ieee754,
-    /// q16_16, bcd, the calibration constants themselves, ...). The kind
-    /// string is the schema's `encoding.kind`.
+    /// A declared encoding that is either a packed-nibble `bcd` scalar
+    /// (`FieldKind::U8`, 1 byte, full 8 bits at bit offset 0 — decoded as an
+    /// unscaled [`crate::observation::FieldValue::Raw`] wire code) or an
+    /// encoding this surface does not decode (checksum, ieee754, q16_16, the
+    /// calibration constants themselves, ...). The kind string is the schema's
+    /// `encoding.kind`.
     Other {
-        /// The schema's `encoding.kind` string for the undecoded encoding.
+        /// The schema's `encoding.kind` string.
         kind: &'static str,
     },
     /// A CMIS F16 value in `unit`; only on F16Be rows. The value is the

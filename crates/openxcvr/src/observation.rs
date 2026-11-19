@@ -29,7 +29,7 @@ pub use openxcvr_core::observation::{
 pub use openxcvr_core::observation::{AcquisitionContext, SelectorAcquisition};
 
 use crate::catalog::{family_catalog, resolve, FieldEntry, FieldQuery, LaneSelection, Scaling};
-use openxcvr_core::field_catalog::FieldPresence;
+use openxcvr_core::field_catalog::{row_in_window, FieldPresence};
 use openxcvr_core::observation::{
     evaluate_page_presence, evaluate_presence, observe_field_with as observe_entry_with,
     PresenceOutcome,
@@ -647,13 +647,11 @@ fn verify_cmis_revision(
 /// and a write-only byte (the entry's own row or a byte-sharing
 /// neighbour's) refuses the decode: a read of a write-only location
 /// returns undefined or vendor-specific bytes, so a decoded value would
-/// report a guess as a fact. `None` when no write-only byte is involved
+/// report a guess as a fact. `None` when no write-only bit intersects the field
 /// or the family has no catalog.
 fn write_only_refusal(entry: &FieldEntry<'_>) -> Option<FieldObservation> {
     let catalog = family_catalog(entry.rev.family)?;
-    (restrictive_effect(catalog, entry.rev, entry.range())
-        == Some(FieldPlanRefusalReason::WriteOnly))
-    .then_some(FieldObservation {
+    field_has_write_only_bits(catalog, entry).then_some(FieldObservation {
         field: entry.row.name,
         lane: entry.lane,
         state: ObservationState::WriteOnlyRefused,
@@ -681,8 +679,60 @@ pub fn observe_field_with(
     if let Some(refused) = sff_compliance_refusal(entry, view, generation, epoch) {
         return refused;
     }
+    observe_field_admitted(entry, view, generation, epoch, options, context, false)
+}
+
+pub(crate) fn observe_field_decoded(
+    entry: &FieldEntry<'_>,
+    view: &impl ByteView,
+    generation: ModuleGeneration,
+    epoch: CacheEpoch,
+    clearing: bool,
+) -> FieldObservation {
+    observe_field_admitted(
+        &FieldEntry {
+            revision_probe: None,
+            ..*entry
+        },
+        view,
+        generation,
+        epoch,
+        &ObserveOptions {
+            authorize_clear_on_read: clearing,
+        },
+        &AcquisitionContext::empty(),
+        clearing,
+    )
+}
+
+fn observe_field_admitted(
+    entry: &FieldEntry<'_>,
+    view: &impl ByteView,
+    generation: ModuleGeneration,
+    epoch: CacheEpoch,
+    options: &ObserveOptions,
+    context: &AcquisitionContext<'_>,
+    acknowledge: bool,
+) -> FieldObservation {
     if let Some(refused) = write_only_refusal(entry) {
         return refused;
+    }
+    if family_catalog(entry.rev.family).is_some_and(|c| {
+        state_changing_effects(c, entry.rev, entry.range())
+            .into_iter()
+            .any(|effect| {
+                !(clearing_consents(options.authorize_clear_on_read, effect)
+                    && (effect != ReadEffect::AcknowledgeStartupInterrupt || acknowledge))
+            })
+    }) {
+        return FieldObservation {
+            field: entry.row.name,
+            lane: entry.lane,
+            state: ObservationState::ClearOnReadRefused,
+            value: None,
+            note: Some("byte has a state-changing read effect"),
+            presence_reasons: Vec::new(),
+        };
     }
     let mut observation = observe_entry_with(entry, view, generation, epoch, options, context);
     apply_bias_advertisement(entry, &mut observation, view, generation, epoch);
@@ -706,10 +756,9 @@ pub fn observe_field_with(
 /// [`observe_field_with`] with an empty context: content-multiplexed rows
 /// decode only through the context-taking variants.
 ///
-/// Write-only fields — and fields sharing a byte with a write-only row —
-/// are [`ObservationState::WriteOnlyRefused`] with no value: a write-only
-/// read returns undefined bytes, never a fact. Clear-on-read fields are
-/// refused unless `options` authorizes them.
+/// Fields intersecting write-only bits are [`ObservationState::WriteOnlyRefused`]
+/// with no value. Readable bits in the same byte remain decodable. State-changing
+/// bytes are refused unless `options` authorizes their observation.
 /// Missing bytes are [`ObservationState::NotSupplied`]; view-level problems
 /// (overlapping observations, stale stamps) are
 /// [`ObservationState::Invalid`]; nothing is ever zero-filled.
@@ -1607,7 +1656,9 @@ pub fn field_read_remaining(
     generation: ModuleGeneration,
     epoch: CacheEpoch,
 ) -> Result<FieldRemainingPlan, FieldPlanError> {
-    field_read_remaining_impl(family, revision, entries, view, generation, epoch, true)
+    field_read_remaining_impl(
+        family, revision, entries, view, generation, epoch, true, false,
+    )
 }
 
 /// Unified callers already hold a decided revision, including explicit assumptions.
@@ -1620,7 +1671,29 @@ pub(crate) fn field_read_remaining_decoded(
     generation: ModuleGeneration,
     epoch: CacheEpoch,
 ) -> Result<FieldRemainingPlan, FieldPlanError> {
-    field_read_remaining_impl(family, revision, entries, view, generation, epoch, false)
+    field_read_remaining_impl(
+        family, revision, entries, view, generation, epoch, false, false,
+    )
+}
+
+/// The clearing target is admitted but omitted from the passive dependencies;
+/// the caller schedules it alone, after those dependencies.
+pub(crate) fn field_read_remaining_clearing(
+    entry: &FieldEntry<'_>,
+    view: &impl ByteView,
+    generation: ModuleGeneration,
+    epoch: CacheEpoch,
+) -> Result<FieldRemainingPlan, FieldPlanError> {
+    field_read_remaining_impl(
+        entry.rev.family,
+        entry.rev,
+        &[*entry],
+        view,
+        generation,
+        epoch,
+        false,
+        true,
+    )
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1632,6 +1705,7 @@ fn field_read_remaining_impl(
     generation: ModuleGeneration,
     epoch: CacheEpoch,
     prove_revision: bool,
+    clearing: bool,
 ) -> Result<FieldRemainingPlan, FieldPlanError> {
     validate_field_entries(family, revision, entries, FIELD_PLAN_DEFAULT_LIMITS)?;
     let catalog = family_catalog(family).ok_or(FieldPlanError::UnsupportedFamily(family))?;
@@ -1735,7 +1809,7 @@ fn field_read_remaining_impl(
 
     // Rules 2-4, per entry in order; the first matching rule wins.
     'entries: for (index, entry) in entries.iter().enumerate() {
-        if let Some(reason) = restrictive_effect(catalog, revision, entry.range()) {
+        if let Some(reason) = field_effect_refusal(catalog, entry, clearing) {
             refusal[index] = Some(FieldAdmissionReason::Effect(reason));
             continue;
         }
@@ -1915,11 +1989,9 @@ fn field_read_remaining_impl(
         // checks them. The gate and prerequisite bytes are not re-listed.
         let range = entry.range();
         range.validate().map_err(FieldPlanError::Input)?;
-        if let Some(reason) = restrictive_effect(catalog, revision, range) {
-            refusal[index] = Some(FieldAdmissionReason::Effect(reason));
-            continue;
+        if !clearing || state_changing_effects(catalog, revision, range).is_empty() {
+            per_entry[index].push((range, entry.row.name));
         }
-        per_entry[index].push((range, entry.row.name));
         let mut effect_refused = false;
         for (need, purpose) in entry_remaining_dependencies(entry) {
             need.validate().map_err(FieldPlanError::Input)?;
@@ -2248,7 +2320,7 @@ fn validate_field_entries(
 /// content-switch location alongside every other prerequisite
 /// location.
 fn validate_entry_structure(entry: &FieldEntry<'_>) -> Result<(), FieldPlanError> {
-    if !row_applies_at(entry.row, entry.rev) {
+    if !row_in_window(entry.row, entry.rev) {
         return Err(FieldPlanError::MonitorRowAbsent {
             page: entry.row.page_id,
             name: entry.row.name,
@@ -2277,36 +2349,186 @@ fn validate_entry_structure(entry: &FieldEntry<'_>) -> Result<(), FieldPlanError
     Ok(())
 }
 
-/// Whether a catalog row applies at a revision (`since` inclusive,
-/// `until` exclusive; `None` is unbounded) — the same test
-/// `field_catalog::resolve` applies.
-fn row_applies_at(row: &crate::catalog::CatalogRow, revision: Rev) -> bool {
-    row.since.is_none_or(|since| revision >= since)
-        && row.until.is_none_or(|until| revision < until)
+/// All restrictive effects, in stable precedence order, over every applicable
+/// overlapping row and instance. A banked row applies to every bank.
+pub(crate) fn restrictive_effects(
+    catalog: &crate::catalog::FamilyCatalog,
+    revision: Rev,
+    range: Range,
+) -> Vec<ReadEffect> {
+    effects_in_rows(catalog.rows, revision, range)
 }
 
-/// The restrictive read effect any catalog row whose effect footprint
-/// overlaps the range carries at the revision, if one does. Write-only
-/// takes precedence over clear-on-read, which takes precedence over
-/// acknowledge-on-read — no generated row carries more than one effect,
-/// and a write-only byte is not readable at all (not even under a
-/// clear-on-read authorization), so it is the reason worth naming;
-/// core's own `NonPassiveReason` ordering reports write-only ahead of
-/// the named effects too. Rows are matched by (address, page) and byte
-/// overlap with their effect footprint — the union of the row's own
-/// span and every instance offset span, see [`effect_footprint_overlaps`]
-/// — so an instanced row's per-lane effects apply at every lane's byte,
-/// not only at the base offset the row's own span names. The bank
-/// dimension is deliberately not matched — a banked page's effect rows
-/// apply to the same offsets on every bank, so this check is
-/// conservative (it can refuse an entry whose other bank is clean,
-/// never the reverse).
+fn effects_in_rows(
+    rows: &[crate::catalog::CatalogRow],
+    revision: Rev,
+    range: Range,
+) -> Vec<ReadEffect> {
+    effects_in_rows_matching(rows, revision, range, &RESTRICTIVE)
+}
+
+fn effects_in_rows_matching(
+    rows: &[crate::catalog::CatalogRow],
+    revision: Rev,
+    range: Range,
+    effects: &[ReadEffect],
+) -> Vec<ReadEffect> {
+    let mut found = Vec::new();
+    for row in rows.iter().filter(|row| {
+        row.address == range.address && row.page == range.page && row_in_window(row, revision)
+    }) {
+        if row
+            .read_effects
+            .iter()
+            .any(|effect| effects.contains(effect))
+            && footprints(row).any(|(offset, _)| {
+                u32::from(offset) < range.end()
+                    && u32::from(range.offset) < u32::from(offset) + u32::from(row.len)
+            })
+        {
+            for &effect in row.read_effects {
+                if effects.contains(&effect) && !found.contains(&effect) {
+                    found.push(effect);
+                }
+            }
+        }
+    }
+    found.sort_by_key(|effect| effects.iter().position(|e| e == effect));
+    found
+}
+
+const RESTRICTIVE: [ReadEffect; 3] = [
+    ReadEffect::WriteOnly,
+    ReadEffect::ClearOnRead,
+    ReadEffect::AcknowledgeStartupInterrupt,
+];
+
 pub(crate) fn restrictive_effect(
     catalog: &crate::catalog::FamilyCatalog,
     revision: Rev,
     range: Range,
 ) -> Option<FieldPlanRefusalReason> {
-    openxcvr_core::observation::presence_read_effect(catalog, revision, range).map(effect_reason)
+    restrictive_effects(catalog, revision, range)
+        .first()
+        .copied()
+        .map(effect_reason)
+}
+
+pub(crate) fn state_changing_effects(
+    catalog: &crate::catalog::FamilyCatalog,
+    revision: Rev,
+    range: Range,
+) -> Vec<ReadEffect> {
+    restrictive_effects(catalog, revision, range)
+        .into_iter()
+        .filter(|e| *e != ReadEffect::WriteOnly)
+        .collect()
+}
+
+/// Declared effects for caller-owned underneath transfers. Explicit Unknown
+/// is not consentable; an undeclared bit in a raw page is not an Unknown row.
+pub(crate) fn underneath_effects(
+    catalog: &crate::catalog::FamilyCatalog,
+    revision: Rev,
+    range: Range,
+) -> Vec<ReadEffect> {
+    effects_in_rows_matching(
+        catalog.rows,
+        revision,
+        range,
+        &[
+            ReadEffect::ClearOnRead,
+            ReadEffect::AcknowledgeStartupInterrupt,
+            ReadEffect::Unknown,
+        ],
+    )
+}
+
+fn footprints(row: &crate::catalog::CatalogRow) -> impl Iterator<Item = (u16, u8)> + '_ {
+    std::iter::once((row.offset, row.bit_offset)).chain(row.instances.iter().flat_map(|dim| {
+        dim.offsets
+            .iter()
+            .copied()
+            .zip(dim.bit_offsets.iter().copied())
+    }))
+}
+
+// Sub-byte schema rows use LSB numbering. Multi-byte fields occupy their
+// declared span (whole bytes); a read's bank does not change the bit layout.
+fn bit_mask(offset: u16, bit: u8, width: u16, byte: u8) -> u8 {
+    let first = u32::from(offset) * 8 + u32::from(bit);
+    let base = u32::from(byte) * 8;
+    let start = first.max(base);
+    let end = (first + u32::from(width)).min(base + 8);
+    if start >= end {
+        0
+    } else {
+        (((1u16 << (end - start)) - 1) << (start - base)) as u8
+    }
+}
+
+pub(crate) fn write_only_mask(
+    catalog: &crate::catalog::FamilyCatalog,
+    revision: Rev,
+    at: Range,
+) -> u8 {
+    catalog
+        .rows
+        .iter()
+        .filter(|row| {
+            row.address == at.address
+                && row.page == at.page
+                && row_in_window(row, revision)
+                && row.read_effects.contains(&ReadEffect::WriteOnly)
+        })
+        .flat_map(|row| {
+            footprints(row)
+                .map(move |(offset, bit)| bit_mask(offset, bit, row.bit_width, at.offset))
+        })
+        .fold(0, |mask, bits| mask | bits)
+}
+
+fn field_has_write_only_bits(
+    catalog: &crate::catalog::FamilyCatalog,
+    entry: &FieldEntry<'_>,
+) -> bool {
+    let range = entry.range();
+    entry.row.read_effects.contains(&ReadEffect::WriteOnly)
+        || (u32::from(range.offset)..range.end()).any(|offset| {
+            let offset = offset as u8;
+            let bits = bit_mask(entry.offset, entry.bit_offset, entry.width_bits(), offset);
+            bits & write_only_mask(
+                catalog,
+                entry.rev,
+                Range {
+                    offset,
+                    len: 1,
+                    ..range
+                },
+            ) != 0
+        })
+}
+
+pub(crate) fn clearing_consents(clearing: bool, effect: ReadEffect) -> bool {
+    clearing
+        && matches!(
+            effect,
+            ReadEffect::ClearOnRead | ReadEffect::AcknowledgeStartupInterrupt
+        )
+}
+
+pub(crate) fn field_effect_refusal(
+    catalog: &crate::catalog::FamilyCatalog,
+    entry: &FieldEntry<'_>,
+    clearing: bool,
+) -> Option<FieldPlanRefusalReason> {
+    if field_has_write_only_bits(catalog, entry) {
+        return Some(FieldPlanRefusalReason::WriteOnly);
+    }
+    state_changing_effects(catalog, entry.rev, entry.range())
+        .into_iter()
+        .find(|&effect| !clearing_consents(clearing, effect))
+        .map(effect_reason)
 }
 
 /// The variant-discriminator range, when the row carries one.
@@ -2372,7 +2594,7 @@ fn empty_evaluate(entry: &FieldEntry<'_>, page_only: bool) -> PresenceOutcome {
         evaluate_presence(entry, &Empty, ModuleGeneration(0), CacheEpoch(0))
     }
 }
-fn effect_reason(effect: ReadEffect) -> FieldPlanRefusalReason {
+pub(crate) fn effect_reason(effect: ReadEffect) -> FieldPlanRefusalReason {
     match effect {
         ReadEffect::WriteOnly => FieldPlanRefusalReason::WriteOnly,
         ReadEffect::ClearOnRead => FieldPlanRefusalReason::ClearOnRead,
@@ -2506,7 +2728,7 @@ pub fn field_read_plan_with_limits(
     // Without supplied advertisement bytes this API can only plan the
     // earliest safe prerequisite. Use the staged API to reach dependent data.
     for (index, entry) in entries.iter().enumerate() {
-        if let Some(reason) = restrictive_effect(catalog, revision, entry.range()) {
+        if let Some(reason) = field_effect_refusal(catalog, entry, false) {
             refused[index] = true;
             refusals.push(FieldPlanRefusal {
                 field: entry.row.name,
@@ -2546,15 +2768,6 @@ pub fn field_read_plan_with_limits(
         }
         let range = entry.range();
         range.validate().map_err(FieldPlanError::Input)?;
-        if let Some(reason) = restrictive_effect(catalog, revision, range) {
-            refusals.push(FieldPlanRefusal {
-                field: entry.row.name,
-                lane: entry.lane,
-                reason,
-            });
-            refused[index] = true;
-            continue;
-        }
         per_entry[index].push((range, entry.row.name));
     }
 
@@ -2819,5 +3032,68 @@ mod compliance_location_tests {
         );
         let prelude = basic_read_prelude(Family::Sff8636, Rev::SFF8636_1_3).unwrap();
         assert!(prelude.iter().any(|read| read.range == at_1_4));
+    }
+}
+
+#[cfg(test)]
+mod unified_effect_tests {
+    use super::*;
+
+    #[test]
+    fn overlapping_effects_are_order_independent_and_revision_bounded() {
+        let catalog = family_catalog(Family::Cmis).unwrap();
+        let base = catalog
+            .rows
+            .iter()
+            .find(|r| r.name == "module_state_changed_flag")
+            .unwrap();
+        let mut rows = [
+            crate::catalog::CatalogRow {
+                read_effects: &[ReadEffect::AcknowledgeStartupInterrupt],
+                ..base.clone()
+            },
+            crate::catalog::CatalogRow {
+                read_effects: &[ReadEffect::Unknown, ReadEffect::ClearOnRead],
+                since: Some(Rev::CMIS_5_3),
+                until: Some(Rev::CMIS_5_4),
+                ..base.clone()
+            },
+            crate::catalog::CatalogRow {
+                read_effects: &[ReadEffect::WriteOnly],
+                ..base.clone()
+            },
+        ];
+        let range = Range {
+            address: base.address,
+            page: base.page,
+            bank: 0,
+            offset: base.offset as u8,
+            len: 1,
+        };
+        assert_eq!(
+            effects_in_rows(&rows, Rev::CMIS_5_2, range),
+            [
+                ReadEffect::WriteOnly,
+                ReadEffect::AcknowledgeStartupInterrupt
+            ]
+        );
+        let forward = effects_in_rows(&rows, Rev::CMIS_5_3, range);
+        rows.reverse();
+        assert_eq!(forward, effects_in_rows(&rows, Rev::CMIS_5_3, range));
+        assert_eq!(
+            forward,
+            [
+                ReadEffect::WriteOnly,
+                ReadEffect::ClearOnRead,
+                ReadEffect::AcknowledgeStartupInterrupt
+            ]
+        );
+        assert_eq!(
+            effects_in_rows(&rows, Rev::CMIS_5_4, range),
+            [
+                ReadEffect::WriteOnly,
+                ReadEffect::AcknowledgeStartupInterrupt
+            ]
+        );
     }
 }

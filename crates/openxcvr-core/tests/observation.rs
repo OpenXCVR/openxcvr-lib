@@ -146,6 +146,18 @@ static CHECKSUM_ROW: CatalogRow = CatalogRow {
     scaling: Scaling::Other { kind: "checksum" },
     ..base_row("cc_base")
 };
+const fn bcd_u8_row(name: &'static str) -> CatalogRow {
+    CatalogRow {
+        offset: 1,
+        len: 1,
+        bit_offset: 0,
+        bit_width: 8,
+        kind: FieldKind::U8,
+        scaling: Scaling::Other { kind: "bcd" },
+        ..base_row(name)
+    }
+}
+static BCD_U8_ROW: CatalogRow = bcd_u8_row("bcd_u8_field");
 static ASCII_ROW: CatalogRow = CatalogRow {
     kind: FieldKind::Ascii,
     len: 16,
@@ -369,6 +381,98 @@ fn non_numeric_encoding_is_an_unsupported_field() {
     assert_eq!(observation.state, ObservationState::UnsupportedField);
     assert!(observation.value.is_none());
     assert_eq!(observation.note, Some("checksum"));
+}
+
+#[test]
+fn plain_scalar_u8_bcd_decodes_as_raw_packed_nibble_code() {
+    for (byte, expected) in [(0x40u8, 64u64), (0x53u8, 83u64), (0x00u8, 0u64)] {
+        let view = snapshot(&[(0x50, 0, 0, 1, vec![byte])]);
+        let observation = observe(
+            &entry(&BCD_U8_ROW, 1, 0, None),
+            &view,
+            &ObserveOptions::default(),
+        );
+        assert_eq!(
+            observation.state,
+            ObservationState::Valid,
+            "byte 0x{byte:02X}"
+        );
+        assert_eq!(observation.field, "bcd_u8_field");
+        assert_eq!(observation.lane, None);
+        assert_eq!(observation.value, Some(FieldValue::Raw(expected)));
+        assert_eq!(observation.note, None);
+    }
+}
+
+#[test]
+fn bcd_wrong_shape_or_unknown_other_encoding_remains_unsupported() {
+    static BCD_I8_ROW: CatalogRow = CatalogRow {
+        kind: FieldKind::I8,
+        ..bcd_u8_row("bcd_i8")
+    };
+    static BCD_U4_ROW: CatalogRow = CatalogRow {
+        kind: FieldKind::U4,
+        bit_width: 4,
+        ..bcd_u8_row("bcd_u4")
+    };
+    static BCD_U16_ROW: CatalogRow = CatalogRow {
+        kind: FieldKind::U16Be,
+        len: 2,
+        bit_width: 16,
+        ..bcd_u8_row("bcd_u16")
+    };
+    static BCD_TWO_BYTE_U8_ROW: CatalogRow = CatalogRow {
+        len: 2,
+        ..bcd_u8_row("bcd_two_byte_u8")
+    };
+    static BCD_NARROW_U8_ROW: CatalogRow = CatalogRow {
+        bit_width: 4,
+        ..bcd_u8_row("bcd_narrow_u8")
+    };
+    static BCD_SHIFTED_ROW: CatalogRow = CatalogRow {
+        bit_offset: 4,
+        ..bcd_u8_row("bcd_shifted")
+    };
+    static UNKNOWN_OTHER_U8_ROW: CatalogRow = CatalogRow {
+        scaling: Scaling::Other {
+            kind: "unknown_encoding",
+        },
+        ..bcd_u8_row("unknown_other_u8")
+    };
+
+    let two_bytes = snapshot(&[(0x50, 0, 0, 1, vec![0x40, 0x53])]);
+    for (label, row, bit_offset, expected_note) in [
+        ("signed i8", &BCD_I8_ROW, 0, "bcd"),
+        ("nibble u4", &BCD_U4_ROW, 0, "bcd"),
+        ("u16be", &BCD_U16_ROW, 0, "bcd"),
+        ("two-byte u8", &BCD_TWO_BYTE_U8_ROW, 0, "bcd"),
+        ("partial-width u8", &BCD_NARROW_U8_ROW, 0, "bcd"),
+        ("row bit_offset != 0", &BCD_SHIFTED_ROW, 0, "bcd"),
+        ("entry bit_offset != 0", &BCD_U8_ROW, 4, "bcd"),
+        (
+            "unknown encoding on u8",
+            &UNKNOWN_OTHER_U8_ROW,
+            0,
+            "unknown_encoding",
+        ),
+    ] {
+        let observation = observe(
+            &entry(row, 1, bit_offset, None),
+            &two_bytes,
+            &ObserveOptions::default(),
+        );
+        assert_eq!(
+            observation.state,
+            ObservationState::UnsupportedField,
+            "{label}: {observation:?}"
+        );
+        assert!(observation.value.is_none(), "{label}: {observation:?}");
+        assert_eq!(
+            observation.note,
+            Some(expected_note),
+            "{label}: {observation:?}"
+        );
+    }
 }
 
 #[test]

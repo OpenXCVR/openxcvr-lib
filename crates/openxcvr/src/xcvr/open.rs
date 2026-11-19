@@ -80,11 +80,28 @@ pub fn open_bytes(bytes: Bytes<'_>, options: OpenOptions) -> Result<Xcvr, XcvrEr
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-enum Page {
+/// A logical memory window, distinct from a bus address or selector byte.
+pub enum Page {
+    /// CMIS or SFF-8636 lower memory (offsets 0–127).
     Lower,
+    /// CMIS or SFF-8636 upper window (offsets 128–255).
     Upper(u8),
+    /// SFF-8472 base address (A0h).
     A0,
+    /// SFF-8472 diagnostic address (A2h), selector zero only.
     A2,
+}
+
+impl Page {
+    /// Canonical capture label (for example `page-11h`).
+    pub fn label(self) -> String {
+        match self {
+            Self::Lower => "lower".into(),
+            Self::Upper(p) => format!("page-{p:02x}h"),
+            Self::A0 => "a0h".into(),
+            Self::A2 => "a2h".into(),
+        }
+    }
 }
 
 fn page_key(label: &str) -> Option<Page> {
@@ -109,6 +126,13 @@ pub(crate) struct Capture {
 }
 
 impl Capture {
+    pub(crate) fn pages(&self) -> impl Iterator<Item = Page> + '_ {
+        self.pages
+            .iter()
+            .filter(|(_, bytes)| !bytes.is_empty())
+            .map(|(&p, _)| p)
+    }
+
     // Locate the captured prefix of a request using only page keys and lengths.
     fn window(&self, read: ReadRequest) -> Option<(&[u8], Range<usize>)> {
         if read.bank != 0 {
@@ -152,7 +176,7 @@ fn invalid(subject: impl AsRef<str>, detail: &str) -> XcvrError {
         format!("{detail}: {}.", subject.as_ref()),
     )
 }
-fn os_error(path: &Path, error: std::io::Error) -> XcvrError {
+pub(super) fn os_error(path: &Path, error: impl std::fmt::Display) -> XcvrError {
     XcvrError::new(
         ErrorKind::Transport,
         Some(path.display().to_string()),
@@ -398,14 +422,11 @@ pub fn open_eeprom(path: impl AsRef<Path>, options: OpenOptions) -> Result<Xcvr,
     #[cfg(target_os = "linux")]
     {
         let path = path.as_ref();
-        let source = openxcvr_transports::eeprom_file::EepromFile::open(path).map_err(|e| {
-            XcvrError::new(
-                ErrorKind::Transport,
-                Some(path.display().to_string()),
-                format!("{}: {e}", path.display()),
-            )
-        })?;
-        open_transport(source, options)
+        open_eeprom_source(
+            path,
+            openxcvr_transports::eeprom_file::EepromFile::open(path),
+            options,
+        )
     }
     #[cfg(not(target_os = "linux"))]
     {
@@ -414,14 +435,27 @@ pub fn open_eeprom(path: impl AsRef<Path>, options: OpenOptions) -> Result<Xcvr,
     }
 }
 
+#[cfg(target_os = "linux")]
+pub(super) fn open_eeprom_source(
+    path: &Path,
+    source: Result<openxcvr_transports::eeprom_file::EepromFile, ModuleError>,
+    options: OpenOptions,
+) -> Result<Xcvr, XcvrError> {
+    let source = source.map_err(|e| os_error(path, e))?;
+    super::handle::open_owned(Source::Device(Box::new(source)), options)
+}
+
 /// Open OpenXCVR kernel-module port N via `/sys/class/xcvr/xcvr<N>/eeprom`.
 /// Like [`open_eeprom`], the kernel's flat map reaches bank 0 only; no file
 /// writes occur. An absent port is a transport error naming port and path.
+/// On a supporting kernel, a validated read-only `/dev/xcvr<N>` companion
+/// permits only the passive `cmis_revision` field for an exact CMIS binding.
+/// Ordinary EEPROM queries do not require this companion.
 /// On non-Linux platforms this returns [`ErrorKind::Unsupported`].
 pub fn open_kmod(port: u32, options: OpenOptions) -> Result<Xcvr, XcvrError> {
     #[cfg(target_os = "linux")]
     {
-        open_kmod_at(Path::new("/sys"), port, options)
+        super::kmod::open(port, options)
     }
     #[cfg(not(target_os = "linux"))]
     {
@@ -437,18 +471,6 @@ fn linux_only(call: &str) -> XcvrError {
         Some(call.into()),
         format!("{call} is Linux-only."),
     )
-}
-
-#[cfg(target_os = "linux")]
-fn open_kmod_at(root: &Path, port: u32, options: OpenOptions) -> Result<Xcvr, XcvrError> {
-    let path = root.join(format!("class/xcvr/xcvr{port}/eeprom"));
-    open_eeprom(&path, options).map_err(|e| {
-        XcvrError::new(
-            e.kind(),
-            Some(path.display().to_string()),
-            format!("OpenXCVR port {port} ({}): {e}", path.display()),
-        )
-    })
 }
 
 #[cfg(target_os = "linux")]
@@ -517,7 +539,8 @@ fn open_i2c_bus(
     )
     .map_err(|e| live_error("open_i2c layout", e))?;
     let memory = Memory::new(bus, layout, timing).map_err(|e| live_error("open_i2c", e))?;
-    let mut handle = open_transport(I2cMemory(memory), options)?;
+    let mut handle =
+        super::handle::open_owned(Source::Device(Box::new(I2cMemory(memory))), options)?;
     handle.flat_memory = match layout {
         openxcvr_transports::paged::Layout::Cmis { flat }
         | openxcvr_transports::paged::Layout::Sff8636 { flat } => Some(flat),
@@ -575,12 +598,7 @@ mod live_tests {
         bus::{Address7, I2cBus, Limits},
         Result as BusResult,
     };
-    use std::{
-        cell::RefCell,
-        rc::Rc,
-        sync::atomic::{AtomicUsize, Ordering},
-        time::Instant,
-    };
+    use std::{cell::RefCell, rc::Rc, time::Instant};
 
     fn fixture(name: &str) -> PathBuf {
         Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -607,6 +625,7 @@ mod live_tests {
         image: Vec<u8>,
         page: u8,
         writes: Writes,
+        reads: Rc<RefCell<Vec<(u8, u8, usize)>>>, // (page, offset, length)
     }
     impl Script {
         fn new(image: Vec<u8>) -> (Self, Writes) {
@@ -616,6 +635,7 @@ mod live_tests {
                     image,
                     page: 0,
                     writes: writes.clone(),
+                    reads: Rc::default(),
                 },
                 writes,
             )
@@ -647,6 +667,9 @@ mod live_tests {
         ) -> BusResult<()> {
             assert_eq!(a.get(), 0x50);
             assert_eq!(prefix.len(), 1);
+            self.reads
+                .borrow_mut()
+                .push((self.page, prefix[0], out.len()));
             let at = usize::from(prefix[0]);
             let start = if at < 128 {
                 at
@@ -668,6 +691,57 @@ mod live_tests {
         assert_eq!(h.identity().unwrap(), saved.identity().unwrap());
         h.identity().unwrap();
         assert_eq!(*writes.borrow(), vec![vec![126, 0, 0]]);
+    }
+
+    #[test]
+    fn unbound_device_refuses_underneath_before_any_bus_transfer() {
+        use openxcvr_transports::paged::{Layout, Memory};
+        let image = paged(&cmis());
+        let (bus, writes) = Script::new(image.clone());
+        let reads = bus.reads.clone();
+        let mut dev = open_i2c_bus(bus, OpenOptions::default()).unwrap();
+        assert_eq!(dev.standard().reported_revision, 0x40);
+        reads.borrow_mut().clear();
+        assert!(writes.borrow().is_empty());
+        let denied = ErrorKind::InvalidRequest;
+        for name in ["cmis_revision", "temp_mon_value", "module_temp_max"] {
+            assert_eq!(dev.field(name, None).unwrap_err().kind(), denied);
+            assert_eq!(dev.field_clearing(name, None).unwrap_err().kind(), denied);
+        }
+        assert_eq!(
+            dev.field_clearing("module_state_changed_flag", None)
+                .unwrap_err()
+                .kind(),
+            denied
+        );
+        for page in [Page::Lower, Page::Upper(0)] {
+            assert_eq!(dev.raw_page(0, page).unwrap_err().kind(), denied);
+            assert_eq!(dev.raw_page_clearing(0, page).unwrap_err().kind(), denied);
+        }
+        assert_eq!(dev.family_pages().unwrap_err().kind(), denied);
+        assert_eq!(dev.family_pages_clearing().unwrap_err().kind(), denied);
+        assert_eq!(dev.family().err().unwrap().kind(), denied);
+        assert!(reads.borrow().is_empty(), "no reads or probes after open");
+        assert!(writes.borrow().is_empty(), "no selector or data writes");
+
+        // Same bytes and bus, but now the caller supplied the transport. This
+        // distinguishes the owner refusal from a nonexistent field or bad data.
+        let (bus, writes) = Script::new(image.clone());
+        let reads = bus.reads.clone();
+        let mem = Memory::new(bus, Layout::Cmis { flat: false }, i2c_timing()).unwrap();
+        let mut caller = open_transport(I2cMemory(mem), OpenOptions::default()).unwrap();
+        reads.borrow_mut().clear();
+        let temp = caller.field("temp_mon_value", None).unwrap();
+        assert_eq!(temp.raw, [0x31, 0x09]);
+        assert_eq!(
+            temp.value,
+            super::super::underneath::FieldData::Scaled(49.03515625)
+        );
+        assert_eq!(*reads.borrow(), [(0, 1, 1), (0, 14, 2)]);
+        assert!(writes.borrow().is_empty());
+        let limit = caller.field("module_temp_max", None).unwrap();
+        assert_eq!(limit.raw, [image[256 + 146 - 128]]);
+        assert!(writes.borrow().contains(&vec![126, 0, 1]));
     }
 
     #[test]
@@ -716,47 +790,6 @@ mod live_tests {
                 .contains("passive layout footprint is not fully qualified"));
             assert!(writes.borrow().is_empty());
         }
-    }
-
-    #[test]
-    fn kmod_uses_the_named_port_eeprom_and_reports_absent_path() {
-        static NEXT: AtomicUsize = AtomicUsize::new(0);
-        struct Dir(PathBuf);
-        impl Drop for Dir {
-            fn drop(&mut self) {
-                std::fs::remove_dir_all(&self.0).unwrap();
-            }
-        }
-        let root = Dir(std::env::temp_dir().join(format!(
-            "openxcvr-sysfs-{}-{}",
-            std::process::id(),
-            NEXT.fetch_add(1, Ordering::Relaxed)
-        )));
-        let port = root.0.join("class/xcvr/xcvr27");
-        std::fs::create_dir_all(&port).unwrap();
-        let path = port.join("eeprom");
-        let image = paged(&cmis());
-        std::fs::write(&path, &image).unwrap();
-        let mut kmod = open_kmod_at(&root.0, 27, OpenOptions::default()).unwrap();
-        let mut eeprom = open_eeprom(&path, OpenOptions::default()).unwrap();
-        let mut saved = open_path(cmis(), OpenOptions::default()).unwrap();
-        assert_eq!(kmod.standard(), eeprom.standard());
-        assert_eq!(kmod.standard(), saved.standard());
-        assert_eq!(kmod.identity().unwrap(), eeprom.identity().unwrap());
-        assert_eq!(kmod.identity().unwrap(), saved.identity().unwrap());
-        assert_eq!(std::fs::read(&path).unwrap(), image);
-        let e = open_kmod_at(&root.0, 28, OpenOptions::default())
-            .err()
-            .unwrap();
-        assert_eq!(e.kind(), ErrorKind::Transport);
-        assert!(e.message().contains("port 28"));
-        assert!(e.message().contains(
-            &root
-                .0
-                .join("class/xcvr/xcvr28/eeprom")
-                .display()
-                .to_string()
-        ));
     }
 }
 
