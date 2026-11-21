@@ -623,3 +623,32 @@ fn step_nulls_sizes_and_independence() {
         openxcvr_unified_step_free(ptr::null_mut());
     }
 }
+
+#[test]
+fn synthetic_count_projects_onto_date_code_year() {
+    // Not a date from a module and not an end-to-end read. This is the
+    // production projection inside openxcvr_unified_read_identity: leaf()
+    // then the generated identity.set. The C consumer test only checks the
+    // public member's width; it does not observe this value.
+    let count = 1u64 << 60;
+    let mut owner = Owned::new(openxcvr_unified_identity::new());
+    let concept = Concept::DateCodeYear;
+    let projected = leaf(&mut owner, concept, Value::Count(count))
+        .unwrap_or_else(|error| panic!("leaf(date_code.year, Count({count})): {error:?}"));
+    let code = concept_code(concept.name()).expect("date_code.year has a concept code");
+    owner
+        .public
+        .set(code, projected)
+        .unwrap_or_else(|error| panic!("identity.set(date_code.year, Count({count})): {error:?}"));
+    assert_eq!(
+        (
+            owner.public.has_date_code,
+            owner.public.date_code.has_year,
+            owner.public.date_code.has_month,
+            owner.public.date_code.has_day,
+            owner.public.date_code.year,
+        ),
+        (true, true, false, false, count),
+        "repr(C) date_code.year after projecting synthetic Value::Count(1<<60) = 1152921504606846976"
+    );
+}

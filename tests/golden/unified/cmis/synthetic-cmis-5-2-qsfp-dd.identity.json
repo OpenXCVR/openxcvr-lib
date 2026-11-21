@@ -1,0 +1,1 @@
+{"area":"identity","standard":{"assumed":false,"decoded_revision":"5.2","family":"cmis","reported_revision":82},"values":{"date_code":{"day":27,"lot":"00","month":4,"year":2022},"form_factor":{"name":"qsfp_dd","unified":"qsfp_dd"},"hardware_revision":"00","part_number":"FIXTURE-SYNTH-V1","serial_number":"SYNTHETIC0000001","vendor_name":"CMIS_5_2_SYNTH","vendor_oui":"00:00:00"}}

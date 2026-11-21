@@ -9,6 +9,7 @@ from __future__ import annotations
 import importlib.util
 import os
 from pathlib import Path
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -640,6 +641,217 @@ class TestOpenApiTypeScriptRegenGate(unittest.TestCase):
                         os.environ.pop(key, None)
                     else:
                         os.environ[key] = previous
+
+
+class TestRegenWrappers(unittest.TestCase):
+    """Behavioral checks for the equality wrapper and the golden --check mode.
+
+    The equality wrapper used to splice the checkout path into a shell
+    string, so an ordinary path containing a blank split the generator
+    command. --check on the golden regenerator used to inherit
+    OPENXCVR_UNIFIED_GOLDENS=write and could rewrite a stale corpus.
+    """
+
+    def _init_git(self, root: Path) -> None:
+        subprocess.run(
+            ["git", "init", "-b", "main"],
+            cwd=str(root),
+            check=True,
+            capture_output=True,
+        )
+        subprocess.run(
+            ["git", "config", "user.name", "Test User"],
+            cwd=str(root),
+            check=True,
+        )
+        subprocess.run(
+            ["git", "config", "user.email", "test@example.com"],
+            cwd=str(root),
+            check=True,
+        )
+
+    def _commit_all(self, root: Path, message: str) -> None:
+        subprocess.run(["git", "add", "-A"], cwd=str(root), check=True)
+        subprocess.run(
+            ["git", "commit", "-m", message],
+            cwd=str(root),
+            check=True,
+            capture_output=True,
+        )
+
+    def _run(self, args, cwd, env=None):
+        return subprocess.run(
+            args,
+            cwd=str(cwd),
+            env=env,
+            capture_output=True,
+            text=True,
+        )
+
+    def test_equality_wrapper_with_blank_in_checkout_path(self):
+        repo_src = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "repo with spaces"
+            tools = root / "tools"
+            generated = root / "generated"
+            tools.mkdir(parents=True)
+            generated.mkdir()
+            (root / "schemas").mkdir()
+            (root / "schemas" / "test.yaml").write_text("spec: test\n", encoding="utf-8")
+            (generated / "out.txt").write_text("initial\n", encoding="utf-8")
+            for name in ("check-regen-equality.sh", "check-regen-equality.py"):
+                (tools / name).write_bytes((repo_src / "tools" / name).read_bytes())
+            stub = "#!/bin/sh\nexit 0\n"
+            for name in ("regen-all.sh", "regen-unified-goldens.sh"):
+                script = tools / name
+                script.write_text(stub, encoding="utf-8")
+                script.chmod(0o755)
+            override = tools / "override.sh"
+            override.write_text(
+                "#!/bin/sh\nprintf 'override\\n' > generated/out.txt\n",
+                encoding="utf-8",
+            )
+            override.chmod(0o755)
+            self._init_git(root)
+            self._commit_all(root, "fixture")
+
+            clean = self._run(["bash", str(tools / "check-regen-equality.sh")], root)
+            self.assertEqual(
+                clean.returncode,
+                0,
+                f"clean equality failed\nstdout:{clean.stdout}\nstderr:{clean.stderr}",
+            )
+            self.assertEqual((generated / "out.txt").read_text(encoding="utf-8"), "initial\n")
+
+            (generated / "out.txt").write_text("dirty\n", encoding="utf-8")
+            refused = self._run(["bash", str(tools / "check-regen-equality.sh")], root)
+            self.assertEqual(
+                refused.returncode,
+                1,
+                f"dirty tree without --allow-dirty should fail closed\n{refused.stderr}",
+            )
+            self.assertEqual((generated / "out.txt").read_text(encoding="utf-8"), "dirty\n")
+
+            allowed = self._run(
+                ["bash", str(tools / "check-regen-equality.sh"), "--allow-dirty"],
+                root,
+            )
+            self.assertEqual(
+                allowed.returncode,
+                0,
+                f"inert generators should be idempotent on a dirty tree\n"
+                f"stdout:{allowed.stdout}\nstderr:{allowed.stderr}",
+            )
+            self.assertEqual((generated / "out.txt").read_text(encoding="utf-8"), "dirty\n")
+
+            custom = self._run(
+                [
+                    "bash",
+                    str(tools / "check-regen-equality.sh"),
+                    "--allow-dirty",
+                    "--regen-cmd",
+                    "bash tools/override.sh",
+                ],
+                root,
+            )
+            self.assertEqual(
+                custom.returncode,
+                1,
+                f"custom regen override should be the command that runs\n{custom.stderr}",
+            )
+            self.assertEqual(
+                (generated / "out.txt").read_text(encoding="utf-8"),
+                "override\n",
+                "CLI --regen-cmd must replace the wrapper default",
+            )
+
+    def _golden_env(self, bindir: Path) -> dict:
+        env = os.environ.copy()
+        env["PATH"] = str(bindir) + os.pathsep + env.get("PATH", "")
+        env["OPENXCVR_UNIFIED_GOLDENS"] = "write"
+        return env
+
+    def _install_fake_cargo(self, directory: Path, marker: Path, seen: Path) -> Path:
+        bindir = directory / "bin"
+        bindir.mkdir()
+        cargo = bindir / "cargo"
+        cargo.write_text(
+            "#!/bin/sh\n"
+            f"printf '%s' \"${{OPENXCVR_UNIFIED_GOLDENS-unset}}\" > {shlex.quote(str(seen))}\n"
+            "if [ \"${OPENXCVR_UNIFIED_GOLDENS-}\" = write ]; then\n"
+            f"    printf fresh > {shlex.quote(str(marker))}\n"
+            "    exit 0\n"
+            "fi\n"
+            f"contents=$(cat {shlex.quote(str(marker))})\n"
+            "if [ \"$contents\" != fresh ]; then\n"
+            "    exit 1\n"
+            "fi\n"
+            "exit 0\n",
+            encoding="utf-8",
+        )
+        cargo.chmod(0o755)
+        return bindir
+
+    def test_golden_check_leaves_stale_marker_when_write_mode_is_inherited(self):
+        repo = Path(__file__).resolve().parents[1]
+        script = repo / "tools" / "regen-unified-goldens.sh"
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            marker = tmp / "stale-marker"
+            seen = tmp / "cargo-env"
+            marker.write_text("stale", encoding="utf-8")
+            bindir = self._install_fake_cargo(tmp, marker, seen)
+            result = self._run(
+                ["bash", str(script), "--check"],
+                repo,
+                env=self._golden_env(bindir),
+            )
+            self.assertNotEqual(
+                result.returncode,
+                0,
+                f"--check must fail while the marker is stale\n{result.stdout}\n{result.stderr}",
+            )
+            self.assertEqual(marker.read_text(encoding="utf-8"), "stale")
+            self.assertNotEqual(seen.read_text(encoding="utf-8"), "write")
+
+    def test_golden_write_mode_still_updates_the_marker(self):
+        repo = Path(__file__).resolve().parents[1]
+        script = repo / "tools" / "regen-unified-goldens.sh"
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            marker = tmp / "stale-marker"
+            seen = tmp / "cargo-env"
+            marker.write_text("stale", encoding="utf-8")
+            bindir = self._install_fake_cargo(tmp, marker, seen)
+            result = self._run(
+                ["bash", str(script)],
+                repo,
+                env=self._golden_env(bindir),
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(marker.read_text(encoding="utf-8"), "fresh")
+            self.assertEqual(seen.read_text(encoding="utf-8"), "write")
+
+    def test_golden_script_rejects_ambiguous_arguments_without_running(self):
+        repo = Path(__file__).resolve().parents[1]
+        script = repo / "tools" / "regen-unified-goldens.sh"
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            marker = tmp / "stale-marker"
+            seen = tmp / "cargo-env"
+            marker.write_text("stale", encoding="utf-8")
+            bindir = self._install_fake_cargo(tmp, marker, seen)
+            env = self._golden_env(bindir)
+            for args in (["--check", "extra"], ["--check", "--check"], ["--write"], [""]):
+                seen.unlink(missing_ok=True)
+                result = self._run(["bash", str(script), *args], repo, env=env)
+                self.assertEqual(
+                    result.returncode,
+                    2,
+                    f"{args!r} exit {result.returncode}\n{result.stdout}\n{result.stderr}",
+                )
+                self.assertFalse(seen.exists(), f"cargo ran for {args!r}")
+                self.assertEqual(marker.read_text(encoding="utf-8"), "stale")
 
 
 if __name__ == "__main__":
