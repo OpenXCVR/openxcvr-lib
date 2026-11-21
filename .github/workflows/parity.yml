@@ -225,3 +225,37 @@ jobs:
         run: |
           cd bindings/php && composer install --no-interaction --no-progress
           php tests/unified_without_native.php missing
+
+  inspect-examples:
+    # Acceptance: one inspect program per language, one capture path, three
+    # fixtures. json-c is installed only here; it is not a C library dependency.
+    runs-on: ubuntu-latest
+    env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}/target
+      OPENXCVR_UNIFIED_LIBRARY: ${{ github.workspace }}/target/release/libopenxcvr_unified.so
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.2"
+          extensions: ffi
+          coverage: none
+      - name: Install the C example's json-c parser
+        run: sudo apt-get update && sudo apt-get install -y libjson-c-dev pkg-config
+      - name: Build the unified native library
+        run: |
+          # The repository commits no Cargo.lock (gitignored, library crates),
+          # so generate it before asserting --locked for the build itself.
+          cargo generate-lockfile
+          cargo build --locked -p openxcvr-unified --release
+      - name: Install PHP deps
+        run: cd bindings/php && composer install --no-interaction --no-progress
+      - name: Inspect examples
+        run: python3 tools/test_inspect_examples.py
