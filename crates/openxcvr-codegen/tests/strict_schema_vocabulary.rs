@@ -7,12 +7,12 @@
 //! loader and template assertions are floors and path pins, while bucket
 //! totality is an exact census):
 //!
-//! * the **291 strict-namespace documents** — 156 `openxcvr.page.v1` +
+//! * the **292 strict-namespace documents** — 156 `openxcvr.page.v1` +
 //!   6 `openxcvr.page.v2` + 86 `openxcvr.enum.v2` +
 //!   2 `openxcvr.state_machine.v1` + 1 `openxcvr.state_machine.v2` +
 //!   33 `openxcvr.cdb_command.v1` +
 //!   4 `openxcvr.tom_message.v1` + 1 `openxcvr.calibration.v1` +
-//!   1 `openxcvr.unified_vocabulary.v1` + 1 `openxcvr.unified_area.v1` — each
+//!   1 `openxcvr.unified_vocabulary.v1` + 2 `openxcvr.unified_area.v1` — each
 //!   loaded by its production loader;
 //! * the **16 strict index documents** — 15 `openxcvr.schema_index.v1` +
 //!   1 `openxcvr.cdb_command_index.v1` — each loaded strictly through
@@ -20,9 +20,9 @@
 //! * the **118 field/entry fragments**, deserialized transitively by the
 //!   strict documents that include them.
 //!
-//! All 425 schema files under `schemas/` are covered across these buckets:
-//! 291 strict documents + 16 strict index documents + 118 fragments = 425 schema
-//! files total.
+//! All 426 schema files under `schemas/` are covered across these buckets:
+//! 292 strict documents + 16 strict index documents + 118 fragments = 426 schema
+//! files total. `schemas/unified/media.yaml` is the second strict unified area.
 //!
 //! The vocabulary declaration made every key the tree already
 //! writes a declared field; these tests pin the second half of the change:
@@ -40,6 +40,7 @@
 //! correctly spelled key must load, so a rejection caused by a missing
 //! required field cannot masquerade as strictness.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use openxcvr_codegen::parser::calibration::load_calibration_schema;
@@ -96,7 +97,7 @@ fn every_schema_document_loads_through_the_production_loaders() {
         // pages that begin with a `---` document marker (review B1).
         let kind = probe_schema_kind(path);
         // The strict namespaces are the ones a production loader exists
-        // for. All 291 schema documents in the tree are covered here.
+        // for. All 292 schema documents in the tree are covered here.
         // The rest of the tree is covered by the other guards in this file:
         // fragments are deserialized transitively by the strict documents
         // that include them, and `_index.yaml` templates by the
@@ -189,6 +190,12 @@ fn every_schema_document_loads_through_the_production_loaders() {
             path.display()
         );
     }
+    let media = root.join("unified/media.yaml");
+    assert!(
+        loaded_paths.contains(&media),
+        "{} must be loaded by the guard: it is a strict unified_area document",
+        media.display()
+    );
 }
 
 // ── guard: every schema YAML file belongs to a covered bucket ──────────────
@@ -216,12 +223,14 @@ fn every_schema_yaml_file_is_in_a_covered_bucket() {
     let mut indexes = Vec::new();
     let mut fragments = Vec::new();
     let mut uncovered = Vec::new();
+    let mut kinds: BTreeMap<String, usize> = BTreeMap::new();
 
     for path in &files {
         if path.file_name().is_some_and(|n| n == "_index.yaml") {
             indexes.push(path.clone());
         } else if let Some(kind) = probe_schema_kind(path) {
             if covered_namespaces.contains(&kind.as_str()) {
+                *kinds.entry(kind).or_default() += 1;
                 docs.push(path.clone());
             } else {
                 uncovered.push((path.clone(), format!("uncovered namespace: {kind}")));
@@ -255,11 +264,27 @@ fn every_schema_yaml_file_is_in_a_covered_bucket() {
     );
     assert_eq!(
         files.len(),
-        425,
-        "census mismatch: expected 425 schema YAML files under {}",
+        426,
+        "census mismatch: expected 426 schema YAML files under {}",
         root.display()
     );
-    assert_eq!(docs.len(), 291, "expected 291 covered schema documents");
+    assert_eq!(docs.len(), 292, "expected 292 covered schema documents");
+    assert_eq!(
+        kinds,
+        BTreeMap::from([
+            ("openxcvr.calibration.v1".to_string(), 1),
+            ("openxcvr.cdb_command.v1".to_string(), 33),
+            ("openxcvr.enum.v2".to_string(), 86),
+            ("openxcvr.page.v1".to_string(), 156),
+            ("openxcvr.page.v2".to_string(), 6),
+            ("openxcvr.state_machine.v1".to_string(), 2),
+            ("openxcvr.state_machine.v2".to_string(), 1),
+            ("openxcvr.tom_message.v1".to_string(), 4),
+            ("openxcvr.unified_area.v1".to_string(), 2),
+            ("openxcvr.unified_vocabulary.v1".to_string(), 1),
+        ]),
+        "strict-namespace category counts drifted"
+    );
     assert_eq!(indexes.len(), 16, "expected 16 index files");
     assert_eq!(fragments.len(), 118, "expected 118 fragments");
     assert_eq!(
@@ -1274,6 +1299,62 @@ fn rejects_misspelled_key_in_composite_provides() {
         msg.contains("page.yaml"),
         "error must name the document: {msg}"
     );
+}
+
+/// `form: direct` is a provides key. A misspelling is an unknown field.
+#[test]
+fn accepts_provides_form_and_rejects_a_misspelling() {
+    let good = format!(
+        "{PAGE_HEADER}fields:\n  - name: f\n    offset: 0\n    size_bytes: 1\n    type: u8\n    provides:\n      concept: reach.om3\n      form: direct\n"
+    );
+    let bad = good.replace("form:", "frm:");
+    let dir = tempfile::tempdir().expect("tempdir");
+    let page = dir.path().join("page.yaml");
+    std::fs::write(&page, &good).expect("write control page");
+    let schema = load_page_schema(&page)
+        .unwrap_or_else(|e| panic!("control must load: form is a provides key: {e:#}"));
+    match schema.fields[0].provides.as_ref() {
+        Some(openxcvr_codegen::ir::pages::Provides::Mapping(mapping)) => {
+            assert_eq!(mapping.form.as_deref(), Some("direct"));
+        }
+        other => panic!("expected a provides mapping, got {other:?}"),
+    }
+    std::fs::write(&page, &bad).expect("write page");
+    let err = load_page_schema(&page).expect_err("`frm:` must be rejected, not silently dropped");
+    let msg = format!("{err:#}");
+    assert!(
+        msg.contains("unknown field `frm`"),
+        "error must name the misspelled key: {msg}"
+    );
+    assert!(
+        msg.contains("page.yaml"),
+        "error must name the document: {msg}"
+    );
+}
+
+/// `omit_if_storage_byte` is one provides key. A misspelling is an unknown field.
+#[test]
+fn accepts_omit_if_storage_byte_and_rejects_a_misspelling() {
+    let good = format!(
+        "{PAGE_HEADER}fields:\n  - name: f\n    offset: 0\n    size_bytes: 1\n    type: u8\n    provides:\n      concept: reach.om3\n      omit_if_storage_byte: 255\n"
+    );
+    let bad = good.replace("omit_if_storage_byte:", "omit_if_storage_byt:");
+    let dir = tempfile::tempdir().expect("tempdir");
+    let page = dir.path().join("page.yaml");
+    std::fs::write(&page, &good).expect("write control page");
+    let schema = load_page_schema(&page).unwrap_or_else(|e| {
+        panic!("control must load: omit_if_storage_byte is a provides key: {e:#}")
+    });
+    match schema.fields[0].provides.as_ref() {
+        Some(openxcvr_codegen::ir::pages::Provides::Mapping(mapping)) => {
+            assert_eq!(mapping.omit_if_storage_byte, Some(255));
+        }
+        other => panic!("expected a provides mapping, got {other:?}"),
+    }
+    std::fs::write(&page, &bad).expect("write page");
+    let err = load_page_schema(&page).expect_err("misspelled key must be rejected");
+    let msg = format!("{err:#}");
+    assert!(msg.contains("unknown field `omit_if_storage_byt`"), "{msg}");
 }
 
 /// An entry-level `unifed:` for `unified:` inside an enumeration document.

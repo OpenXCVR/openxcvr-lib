@@ -121,6 +121,8 @@ openxcvr_status openxcvr_decode_page_a0h_base_memory_for_revision(uint8_t rev_co
     decoded.present.length_om2_10m = true;
     decoded.values.length_om1_10m = buf[17];
     decoded.present.length_om1_10m = true;
+    decoded.values.length_byte_19 = buf[19];
+    decoded.present.length_byte_19 = true;
     decoded.values.length_om3_multiplier = (uint8_t)((buf[19] >> 6) & 0x3u);
     decoded.present.length_om3_multiplier = true;
     decoded.values.length_om3_base = (uint8_t)((buf[19] >> 0) & 0x3Fu);
@@ -279,6 +281,8 @@ openxcvr_status openxcvr_decode_page_a0h_base_memory_for_revision(uint8_t rev_co
     decoded.present.length_om2_10m = true;
     decoded.values.length_om1_10m = buf[17];
     decoded.present.length_om1_10m = true;
+    decoded.values.length_byte_19 = buf[19];
+    decoded.present.length_byte_19 = true;
     decoded.values.length_om3_multiplier = (uint8_t)((buf[19] >> 6) & 0x3u);
     decoded.present.length_om3_multiplier = true;
     decoded.values.length_om3_base = (uint8_t)((buf[19] >> 0) & 0x3Fu);
@@ -437,6 +441,8 @@ openxcvr_status openxcvr_decode_page_a0h_base_memory_for_revision(uint8_t rev_co
     decoded.present.length_om2_10m = true;
     decoded.values.length_om1_10m = buf[17];
     decoded.present.length_om1_10m = true;
+    decoded.values.length_byte_19 = buf[19];
+    decoded.present.length_byte_19 = true;
     decoded.values.length_om3_multiplier = (uint8_t)((buf[19] >> 6) & 0x3u);
     decoded.present.length_om3_multiplier = true;
     decoded.values.length_om3_base = (uint8_t)((buf[19] >> 0) & 0x3Fu);
@@ -595,6 +601,8 @@ openxcvr_status openxcvr_decode_page_a0h_base_memory_for_revision(uint8_t rev_co
     decoded.present.length_om2_10m = true;
     decoded.values.length_om1_10m = buf[17];
     decoded.present.length_om1_10m = true;
+    decoded.values.length_byte_19 = buf[19];
+    decoded.present.length_byte_19 = true;
     decoded.values.length_om3_multiplier = (uint8_t)((buf[19] >> 6) & 0x3u);
     decoded.present.length_om3_multiplier = true;
     decoded.values.length_om3_base = (uint8_t)((buf[19] >> 0) & 0x3Fu);
@@ -753,6 +761,8 @@ openxcvr_status openxcvr_decode_page_a0h_base_memory_for_revision(uint8_t rev_co
     decoded.present.length_om2_10m = true;
     decoded.values.length_om1_10m = buf[17];
     decoded.present.length_om1_10m = true;
+    decoded.values.length_byte_19 = buf[19];
+    decoded.present.length_byte_19 = true;
     decoded.values.length_om3_multiplier = (uint8_t)((buf[19] >> 6) & 0x3u);
     decoded.present.length_om3_multiplier = true;
     decoded.values.length_om3_base = (uint8_t)((buf[19] >> 0) & 0x3Fu);
@@ -913,6 +923,8 @@ openxcvr_status openxcvr_decode_page_a0h_base_memory_for_revision(uint8_t rev_co
     decoded.present.length_om1_10m = true;
     decoded.values.length_om4_or_copper_1m = buf[18];
     decoded.present.length_om4_or_copper_1m = true;
+    decoded.values.length_byte_19 = buf[19];
+    decoded.present.length_byte_19 = true;
     decoded.values.length_om3_multiplier = (uint8_t)((buf[19] >> 6) & 0x3u);
     decoded.present.length_om3_multiplier = true;
     decoded.values.length_om3_base = (uint8_t)((buf[19] >> 0) & 0x3Fu);
@@ -1073,6 +1085,8 @@ openxcvr_status openxcvr_decode_page_a0h_base_memory_for_revision(uint8_t rev_co
     decoded.present.length_om1_10m = true;
     decoded.values.length_om4_or_copper_1m = buf[18];
     decoded.present.length_om4_or_copper_1m = true;
+    decoded.values.length_byte_19 = buf[19];
+    decoded.present.length_byte_19 = true;
     decoded.values.length_om3_multiplier = (uint8_t)((buf[19] >> 6) & 0x3u);
     decoded.present.length_om3_multiplier = true;
     decoded.values.length_om3_base = (uint8_t)((buf[19] >> 0) & 0x3Fu);
@@ -1233,6 +1247,8 @@ openxcvr_status openxcvr_decode_page_a0h_base_memory_for_revision(uint8_t rev_co
     decoded.present.length_om1_10m = true;
     decoded.values.length_om4_or_copper_1m = buf[18];
     decoded.present.length_om4_or_copper_1m = true;
+    decoded.values.length_byte_19 = buf[19];
+    decoded.present.length_byte_19 = true;
     decoded.values.length_om3_multiplier = (uint8_t)((buf[19] >> 6) & 0x3u);
     decoded.present.length_om3_multiplier = true;
     decoded.values.length_om3_base = (uint8_t)((buf[19] >> 0) & 0x3Fu);
@@ -1245,6 +1261,8 @@ openxcvr_status openxcvr_decode_page_a0h_base_memory_for_revision(uint8_t rev_co
     decoded.present.vendor_pn = true;
     openxcvr_copy_ascii(decoded.values.vendor_rev, sizeof(decoded.values.vendor_rev), &buf[56], 4);
     decoded.present.vendor_rev = true;
+    decoded.values.nominal_optical_wavelength = (uint16_t)(((uint16_t)buf[60] << 8) | (uint16_t)buf[61]);
+    decoded.present.nominal_optical_wavelength = true;
     decoded.values.cc_base = buf[63];
     decoded.present.cc_base = true;
     decoded.values.options[0] = (((buf[64] >> 7) & 0x1u) != 0);
@@ -1393,6 +1411,8 @@ openxcvr_status openxcvr_decode_page_a0h_base_memory_for_revision(uint8_t rev_co
     decoded.present.length_om1_10m = true;
     decoded.values.length_om4_or_copper_1m = buf[18];
     decoded.present.length_om4_or_copper_1m = true;
+    decoded.values.length_byte_19 = buf[19];
+    decoded.present.length_byte_19 = true;
     decoded.values.length_om3_multiplier = (uint8_t)((buf[19] >> 6) & 0x3u);
     decoded.present.length_om3_multiplier = true;
     decoded.values.length_om3_base = (uint8_t)((buf[19] >> 0) & 0x3Fu);
@@ -1405,6 +1425,8 @@ openxcvr_status openxcvr_decode_page_a0h_base_memory_for_revision(uint8_t rev_co
     decoded.present.vendor_pn = true;
     openxcvr_copy_ascii(decoded.values.vendor_rev, sizeof(decoded.values.vendor_rev), &buf[56], 4);
     decoded.present.vendor_rev = true;
+    decoded.values.nominal_optical_wavelength = (uint16_t)(((uint16_t)buf[60] << 8) | (uint16_t)buf[61]);
+    decoded.present.nominal_optical_wavelength = true;
     decoded.values.fc_speed2_64gfc = (((buf[62] >> 0) & 0x1u) != 0);
     decoded.present.fc_speed2_64gfc = true;
     decoded.values.cc_base = buf[63];
@@ -1555,6 +1577,8 @@ openxcvr_status openxcvr_decode_page_a0h_base_memory_for_revision(uint8_t rev_co
     decoded.present.length_om1_10m = true;
     decoded.values.length_om4_or_copper_1m = buf[18];
     decoded.present.length_om4_or_copper_1m = true;
+    decoded.values.length_byte_19 = buf[19];
+    decoded.present.length_byte_19 = true;
     decoded.values.length_om3_multiplier = (uint8_t)((buf[19] >> 6) & 0x3u);
     decoded.present.length_om3_multiplier = true;
     decoded.values.length_om3_base = (uint8_t)((buf[19] >> 0) & 0x3Fu);
@@ -1567,6 +1591,8 @@ openxcvr_status openxcvr_decode_page_a0h_base_memory_for_revision(uint8_t rev_co
     decoded.present.vendor_pn = true;
     openxcvr_copy_ascii(decoded.values.vendor_rev, sizeof(decoded.values.vendor_rev), &buf[56], 4);
     decoded.present.vendor_rev = true;
+    decoded.values.nominal_optical_wavelength = (uint16_t)(((uint16_t)buf[60] << 8) | (uint16_t)buf[61]);
+    decoded.present.nominal_optical_wavelength = true;
     decoded.values.fc_speed2_64gfc = (((buf[62] >> 0) & 0x1u) != 0);
     decoded.present.fc_speed2_64gfc = true;
     decoded.values.cc_base = buf[63];

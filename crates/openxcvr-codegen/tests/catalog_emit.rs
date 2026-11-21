@@ -415,7 +415,7 @@ fn real_catalog_has_exactly_one_identity_per_applicable_schema_field_and_revisio
     use openxcvr_codegen::ir::version::{applicable_revs, resolve_field_for_rev, Rev};
     use std::collections::BTreeSet;
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../schemas/cmis");
-    let schemas: Vec<_> = std::fs::read_dir(&dir)
+    let paths: Vec<_> = std::fs::read_dir(&dir)
         .unwrap()
         .map(|e| e.unwrap().path())
         .filter(|p| p.extension().is_some_and(|e| e == "yaml"))
@@ -424,19 +424,12 @@ fn real_catalog_has_exactly_one_identity_per_applicable_schema_field_and_revisio
                 serde_norway::from_str(&std::fs::read_to_string(p).unwrap()).unwrap();
             doc.get("kind").and_then(|k| k.as_str()) == Some("page")
         })
-        .map(|p| load_page_schema(&p).expect("real page schema must parse"))
         .collect();
-    assert!(!schemas.is_empty());
-    let paths = std::fs::read_dir(&dir)
-        .unwrap()
-        .map(|e| e.unwrap().path())
-        .filter(|p| {
-            p.file_name()
-                .unwrap()
-                .to_string_lossy()
-                .starts_with("page-")
-        })
-        .collect::<Vec<_>>();
+    assert!(!paths.is_empty());
+    let schemas: Vec<_> = paths
+        .iter()
+        .map(|p| load_page_schema(p).expect("real page schema must parse"))
+        .collect();
     let rows = derive_rows(
         &schemas,
         "cmis",

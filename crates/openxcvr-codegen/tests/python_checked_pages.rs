@@ -2,7 +2,7 @@
 //! (python-checked-pages plan, Task 2).
 //!
 //! Real IR: the seven target CMIS pages plan to the settled member counts
-//! (111/45/126/43/31/3/7 = 366), six reuse their raw values type and only
+//! listed in `TARGETS`. Six reuse their raw values type and only
 //! Page 00h needs a stable CheckedValues union, Page00h's three CMIS4-only
 //! members decode by direct per-revision reads in the 0x40 branch only, and
 //! Lower memory's aliased/width-shifted `mci_max_speed` reads a per-revision
@@ -32,7 +32,7 @@ const TARGETS: &[(&str, &str, usize, bool)] = &[
     (
         "CmisPage01hAdvertising",
         "cmis/page-01h-advertising.yaml",
-        135,
+        136,
         false,
     ),
     (
@@ -131,7 +131,27 @@ fn seven_targets_counts_and_values_type_identities() {
             assert!(code.contains(&format!("values: {id}")));
         }
     }
-    assert_eq!(total, 378, "total stable members across the seven pages");
+    assert_eq!(total, 379, "total stable members across the seven pages");
+}
+
+/// Page 01h:142 bit 7 is reserved only in CMIS 5.0 and is an advertisement
+/// in 5.1 onward. Don't confuse a default zero with presence.
+#[test]
+fn page01_bank_byte_bit7_presence_tracks_its_reported_edition() {
+    let (code, _) = emit_real("cmis/page-01h-advertising.yaml");
+    for rev in [0x30, 0x40, 0x50, 0x51, 0x52, 0x53, 0x54] {
+        let body = branch(&code, rev);
+        for (member, present) in [
+            ("reserved_pages_supported_bit7_cmis50", rev == 0x50),
+            ("network_path_pages_supported", rev >= 0x51),
+        ] {
+            let flag = if present { "True" } else { "False" };
+            assert!(
+                body.contains(&format!("{member}={flag},")),
+                "{rev:02x}: {member}"
+            );
+        }
+    }
 }
 
 /// Page00h's three CMIS4-only reserved members decode by direct reads only in

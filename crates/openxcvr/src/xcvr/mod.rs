@@ -6,11 +6,14 @@ mod handle;
 pub mod json;
 #[cfg(target_os = "linux")]
 mod kmod;
+mod media;
 mod open;
 pub mod pure;
 pub mod revision;
 pub mod underneath;
-pub use crate::generated::unified::{Area, Concept, Identity, NamedValue, Standard, Value};
+pub use crate::generated::unified::{
+    Applications, Area, Concept, Connector, Identity, Media, MediaType, NamedValue, Standard, Value,
+};
 pub use error::{ErrorKind, XcvrError};
 pub use handle::{ReadRequest, Step, Xcvr};
 pub use open::{

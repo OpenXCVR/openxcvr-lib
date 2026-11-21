@@ -780,13 +780,36 @@ impl CmisPage01hAdvertising {
     pub fn read_classifications() -> [openxcvr_core::types::management::ByteClassification; 128] {
         use openxcvr_core::types::management::{ByteClassification, ChangeSource, ReadEffect};
         std::array::from_fn(|index| match index {
-            0..=8 => {
+            0..=3 => {
                 ByteClassification::from_masks(0x00, 0xff, 0x00, 0x00, &[], ChangeSource::Static)
             }
+            4..=8 => ByteClassification::from_masks(
+                0xff,
+                0x00,
+                0x00,
+                0x00,
+                &[ReadEffect::None],
+                ChangeSource::Static,
+            ),
             9 => ByteClassification::from_masks(0x00, 0x00, 0xff, 0x00, &[], ChangeSource::Static),
-            10..=13 => {
-                ByteClassification::from_masks(0x00, 0xff, 0x00, 0x00, &[], ChangeSource::Static)
-            }
+            10 => ByteClassification::from_masks(
+                0xff,
+                0x00,
+                0x00,
+                0x00,
+                &[ReadEffect::None],
+                ChangeSource::Static,
+            ),
+            11 => ByteClassification::from_masks(
+                0xff,
+                0x00,
+                0x00,
+                0x00,
+                &[ReadEffect::None],
+                ChangeSource::Static,
+            ),
+            12 => ByteClassification::from_masks(0x00, 0xff, 0x00, 0x00, &[], ChangeSource::Static),
+            13 => ByteClassification::from_masks(0x00, 0xff, 0x00, 0x00, &[], ChangeSource::Static),
             14 => ByteClassification::from_masks(0x00, 0x7f, 0x80, 0x00, &[], ChangeSource::Static),
             15 => ByteClassification::from_masks(0x00, 0xff, 0x00, 0x00, &[], ChangeSource::Static),
             16 => ByteClassification::from_masks(0x00, 0xff, 0x00, 0x00, &[], ChangeSource::Static),

@@ -20,6 +20,7 @@ type CmisPage01hAdvertising struct {
 	LengthMultiplierSmf2                int
 	NominalWavelength                   int
 	WavelengthTolerance                 int
+	ReservedPagesSupportedBit7Cmis50    int
 	NetworkPathPagesSupported           bool
 	VdmPagesSupported                   bool
 	DiagnosticPagesSupported            bool
@@ -162,6 +163,7 @@ func DecodeCmisPage01hAdvertising(buf []byte) (*CmisPage01hAdvertising, error) {
 		LengthMultiplierSmf2:                int((buf[9] >> 6) & 0x3),
 		NominalWavelength:                   int(binary.BigEndian.Uint16(buf[10:12])),
 		WavelengthTolerance:                 int(binary.BigEndian.Uint16(buf[12:14])),
+		ReservedPagesSupportedBit7Cmis50:    int((buf[14] >> 7) & 0x1),
 		NetworkPathPagesSupported:           (buf[14]>>7)&0x1 != 0,
 		VdmPagesSupported:                   (buf[14]>>6)&0x1 != 0,
 		DiagnosticPagesSupported:            (buf[14]>>5)&0x1 != 0,

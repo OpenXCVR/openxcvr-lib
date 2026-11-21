@@ -7,6 +7,15 @@ fields:
     type: bitmap
     access: ro
     changed_in:
+      - rev: "3.0"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS 3.0 (CMIS3p0_Third_Party_Spec)"
+          section: "§1.7.3; §1.7.3.13"
+          table: "Table 27; Table 34"
+          row: "211 bits 7:5"
+          pdf_page: [58, 62]
+          basis: "The edition's page 00h overview describes the page as static read-only, and the cited row is plain RO, not RO/COR. No read-triggered action is assigned."
       - rev: "4.0"
         read_effect: none
         read_effect_provenance:
@@ -17,8 +26,50 @@ fields:
           pdf_page: [94, 97]
           basis: "§8.3 specifies static read-only page-00h information; §8.3.15 describes the read-only static checksum data through byte 221. No read-triggered action is assigned."
       - rev: "5.0"
-        read_effect: unknown
-        read_effect_provenance: null
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS 5.0 (CMIS5p0_Third_Party_Spec)"
+          section: "§8.3; §8.3.8"
+          table: "Table 8-22; Table 8-32"
+          row: "211 bits 7:5"
+          pdf_page: [122, 125]
+          basis: "The edition's page 00h overview describes the page as static read-only, and the cited row is plain RO, not RO/COR. No read-triggered action is assigned."
+      - rev: "5.1"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS 5.1 (CMIS5p1_Third_Party_Spec)"
+          section: "§8.3; §8.3.8"
+          table: "Table 8-22; Table 8-32"
+          row: "211 bits 7:5"
+          pdf_page: [138, 141]
+          basis: "The edition's page 00h overview describes the page as static read-only, and the cited row is plain RO, not RO/COR. No read-triggered action is assigned."
+      - rev: "5.2"
+        read_effect: none
+        read_effect_provenance:
+          source: "OIF-CMIS-05.2"
+          section: "§8.3; §8.3.8"
+          table: "Table 8-23; Table 8-33"
+          row: "211 bits 7:5"
+          pdf_page: [141, 144]
+          basis: "The edition's page 00h overview describes the page as static read-only, and the cited row is plain RO, not RO/COR. No read-triggered action is assigned."
+      - rev: "5.3"
+        read_effect: none
+        read_effect_provenance:
+          source: "OIF-CMIS-05.3"
+          section: "§8.3; §8.3.8"
+          table: "Table 8-26; Table 8-36"
+          row: "211 bits 7:5"
+          pdf_page: [161, 165]
+          basis: "The edition's page 00h overview describes the page as static read-only, and the cited row is plain RO, not RO/COR. No read-triggered action is assigned."
+      - rev: "5.4"
+        read_effect: none
+        read_effect_provenance:
+          source: "OIF-CMIS-05.4"
+          section: "§8.3; §8.3.8"
+          table: "Table 8-27; Table 8-37"
+          row: "211 bits 7:5"
+          pdf_page: [188, 192]
+          basis: "The edition's page 00h overview describes the page as static read-only, and the cited row is plain RO, not RO/COR. No read-triggered action is assigned."
     field_type: Reserved
     tags: [Reserved]
     scope: { module: true }
@@ -43,6 +94,14 @@ fields:
     access: ro
     changed_in:
       - rev: "3.0"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS 3.0 (CMIS3p0_Third_Party_Spec)"
+          section: "§1.7.3; §1.7.3.13"
+          table: "Table 27; Table 34"
+          row: "211 bits 4:0"
+          pdf_page: [58, 62]
+          basis: "The edition's page 00h overview describes the page as static read-only, and the cited row is plain RO, not RO/COR. No read-triggered action is assigned."
         enum_inline:
           - { value: 0, name: undefined_detachable_media, description: "Undefined; module with detachable media" }
           - { value: 1, name: one_lane_modules, description: "Homogeneous breakout into 1-lane modules/connectors" }
@@ -77,8 +136,14 @@ fields:
           pdf_page: 98
           quote: "Table 8-23 Far end cable lane groups advertising codes (Page 00h). 27-31 11011b-11111b reserved."
       - rev: "5.0"
-        read_effect: unknown
-        read_effect_provenance: null
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS 5.0 (CMIS5p0_Third_Party_Spec)"
+          section: "§8.3; §8.3.8"
+          table: "Table 8-22; Table 8-32"
+          row: "211 bits 4:0"
+          pdf_page: [122, 125]
+          basis: "The edition's page 00h overview describes the page as static read-only, and the cited row is plain RO, not RO/COR. No read-triggered action is assigned."
         enum_inline:
           - { value: 0, name: undefined_detachable_media, description: "Undefined; module with detachable media" }
           - { value: 1, name: one_lane_modules, description: "Homogeneous breakout into 1-lane modules/connectors" }
@@ -91,7 +156,24 @@ fields:
           table: "Table 8-33"
           pdf_page: 125
           quote: "Table 8-33 Far end cable lane groups advertising codes (Page 00h). 27-31 11011b-11111b reserved."
+      - rev: "5.1"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS 5.1 (CMIS5p1_Third_Party_Spec)"
+          section: "§8.3; §8.3.8"
+          table: "Table 8-22; Table 8-32"
+          row: "211 bits 4:0"
+          pdf_page: [138, 141]
+          basis: "The edition's page 00h overview describes the page as static read-only, and the cited row is plain RO, not RO/COR. No read-triggered action is assigned."
       - rev: "5.2"
+        read_effect: none
+        read_effect_provenance:
+          source: "OIF-CMIS-05.2"
+          section: "§8.3; §8.3.8"
+          table: "Table 8-23; Table 8-33"
+          row: "211 bits 4:0"
+          pdf_page: [141, 144]
+          basis: "The edition's page 00h overview describes the page as static read-only, and the cited row is plain RO, not RO/COR. No read-triggered action is assigned."
         enum_inline:
           - { value: 0, name: undefined_detachable_media, description: "Undefined; module with detachable media" }
           - { value: 1, name: one_lane_modules, description: "Homogeneous breakout into 1-lane modules/connectors" }
@@ -105,6 +187,14 @@ fields:
           pdf_page: 145
           quote: "Table 8-34 Far end cable lane groups advertising codes (Page 00h). 27-31 11011b-11111b reserved."
       - rev: "5.3"
+        read_effect: none
+        read_effect_provenance:
+          source: "OIF-CMIS-05.3"
+          section: "§8.3; §8.3.8"
+          table: "Table 8-26; Table 8-36"
+          row: "211 bits 4:0"
+          pdf_page: [161, 165]
+          basis: "The edition's page 00h overview describes the page as static read-only, and the cited row is plain RO, not RO/COR. No read-triggered action is assigned."
         enum_inline:
           - { value: 0, name: undefined_detachable_media, description: "Undefined; module with detachable media" }
           - { value: 1, name: one_lane_modules, description: "Homogeneous breakout into 1-lane modules/connectors" }
@@ -119,6 +209,15 @@ fields:
           table: "Table 8-37 / Table 8-38"
           pdf_page: 165
           quote: "27 11011b Far End break out with 16-lane connector(s); 28-30 Reserved; 31 11111b Custom"
+      - rev: "5.4"
+        read_effect: none
+        read_effect_provenance:
+          source: "OIF-CMIS-05.4"
+          section: "§8.3; §8.3.8"
+          table: "Table 8-27; Table 8-37"
+          row: "211 bits 4:0"
+          pdf_page: [188, 192]
+          basis: "The edition's page 00h overview describes the page as static read-only, and the cited row is plain RO, not RO/COR. No read-triggered action is assigned."
     field_type: CapabilityAdvertisement
     tags: [CapabilityAdvertisement]
     scope: { module: true }

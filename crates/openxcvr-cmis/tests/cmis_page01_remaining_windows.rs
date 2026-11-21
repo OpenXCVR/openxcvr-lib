@@ -708,6 +708,36 @@ fn decode_at_first_defined_revision() {
 }
 
 #[test]
+fn nad_banks_supported_edition_width_v53_vs_v54() {
+    use openxcvr_cmis::generated::{v5_3, v5_4};
+
+    // Byte 175 (buf index 47):
+    // - CMIS 5.3 Table 8-57: bits 3-0 (low nibble), bits 7-4 reserved
+    // - CMIS 5.4 Table 8-59: bits 7-0 (full byte U8)
+    let mut buf = [0u8; 128];
+
+    buf[47] = 0x10;
+    assert_eq!(
+        v5_3::CmisPage01hAdvertising::decode(&buf).nad_banks_supported,
+        0
+    );
+    assert_eq!(
+        v5_4::CmisPage01hAdvertising::decode(&buf).nad_banks_supported,
+        16
+    );
+
+    buf[47] = 0xff;
+    assert_eq!(
+        v5_3::CmisPage01hAdvertising::decode(&buf).nad_banks_supported,
+        15
+    );
+    assert_eq!(
+        v5_4::CmisPage01hAdvertising::decode(&buf).nad_banks_supported,
+        255
+    );
+}
+
+#[test]
 fn byte251_neighbour_false_assertions() {
     use openxcvr_cmis::generated::v5_3::CmisPage01hAdvertising;
 

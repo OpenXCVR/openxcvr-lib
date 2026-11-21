@@ -32,6 +32,9 @@ operations:
   - name: scale
     roles: [value, scale]
     description: The value operand times the scale factor.
+  - name: agree_bounded
+    roles: [coarse, fine]
+    description: An exact distance consistent with both metre declarations.
 enumerations:
   - name: module_state
     description: Module state.
@@ -1068,4 +1071,816 @@ fn colliding_flattened_concept_names_are_rejected() {
             "{err}"
         );
     }
+}
+
+#[test]
+fn binding_floor_precedes_overlap_and_prerequisite_checks() {
+    let fields = r#"
+  - name: early
+    offset: 0
+    type: ascii
+    until: '5.0'
+    provides: vendor_name
+  - name: late
+    offset: 1
+    type: ascii
+    provides: { concept: vendor_name, since: '5.0', present_when: 'advertised == true' }
+  - name: advertised
+    offset: 2
+    type: bool
+    since: '5.0'
+"#;
+    let case = load_case(&[("mon.yaml", &page(fields))], &[], "");
+    validate(&case).unwrap_or_else(|err| panic!("{err}"));
+    let early = fields.replace(
+        "concept: vendor_name, since: '5.0'",
+        "concept: vendor_name, since: '4.0'",
+    );
+    let case = load_case(&[("mon.yaml", &page(&early))], &[], "");
+    let msg = rejection(&case, "late", "vendor_name");
+    assert!(msg.contains("does not apply at revision 4.0"), "{msg}");
+    assert!(
+        msg.contains("Mon.early and Mon.late: concept vendor_name for lane all at revision 4.0"),
+        "{msg}"
+    );
+}
+
+#[test]
+fn composite_role_floors_cannot_leave_partial_interpretations() {
+    let fields = r#"
+  - name: base
+    offset: 0
+    type: u8
+    provides: { concept: reach.om3, role: value, since: '5.0', lsb_units: '1 m' }
+  - name: scale
+    offset: 1
+    type: u8
+    enum_inline: [{ value: 0, name: one, factor: 1 }]
+    provides: { concept: reach.om3, role: scale, since: '5.0' }
+"#;
+    let case = load_case(&[("mon.yaml", &page(fields))], &[], "");
+    validate(&case).unwrap_or_else(|err| panic!("{err}"));
+    let mismatched = fields.replace("role: value, since: '5.0'", "role: value, since: '4.0'");
+    let case = load_case(&[("mon.yaml", &page(&mismatched))], &[], "");
+    let msg = rejection(&case, "base", "reach.om3");
+    assert!(
+        msg.contains("missing role scale") && msg.contains("revision 4.0"),
+        "{msg}"
+    );
+}
+
+#[test]
+fn scaled_quantity_sentinels_are_checked_in_the_wire_domain() {
+    let extra = "  - { name: test_length, code: 9, cardinality: module, kind: quantity, unit: m, description: A length. }\n";
+    let fields = r#"
+  - name: length
+    offset: 0
+    type: u8
+    encoding: { kind: scaled_unsigned, lsb_units: "0.1 m" }
+    provides: { concept: test_length, omit_raw: [0, 255] }
+"#;
+    let case = load_case(&[("mon.yaml", &page(fields))], &[], extra);
+    validate(&case).unwrap_or_else(|err| panic!("{err}"));
+    for codes in ["0, 0", "0, 256"] {
+        let invalid = fields.replace("0, 255", codes);
+        let case = load_case(&[("mon.yaml", &page(&invalid))], &[], extra);
+        let msg = rejection(&case, "length", "test_length");
+        assert!(
+            msg.contains("unique in-range scalar quantity codes"),
+            "{msg}"
+        );
+    }
+}
+
+#[test]
+fn invalid_binding_metadata_fails_closed() {
+    for (binding, expected) in [
+        ("since: '12.4'", "invalid provides.since"),
+        ("until: '12.4'", "invalid provides.until"),
+        ("since: '5.0', until: '5.0'", "must be later"),
+        ("present_when: []", "empty binding condition"),
+        ("present_when: null", "neither a mapping nor a string"),
+        ("present_when: 'length == 0'", "own payload"),
+        ("present_when: 'missing == 1'", "unknown field reference"),
+        ("omit_raw: [256]", "in-range"),
+        ("lsb_units: '10 V'", "cannot convert"),
+    ] {
+        let extra = "  - { name: test_length, code: 9, cardinality: module, kind: quantity, unit: m, description: A length. }\n";
+        let lsb = if binding.starts_with("lsb_units") {
+            ""
+        } else {
+            "lsb_units: '10 m', "
+        };
+        let fields = format!("  - name: length\n    offset: 0\n    type: u8\n    provides: {{ concept: test_length, {lsb}{binding} }}\n");
+        let case = load_case(&[("mon.yaml", &page(&fields))], &[], extra);
+        let msg = format!("{:#}", validate(&case).unwrap_err());
+        assert!(msg.contains(expected), "{binding}: {msg}");
+    }
+}
+
+#[test]
+fn interpretations_keep_their_independent_windows_and_prerequisites() {
+    let fields = r#"
+  - name: length
+    offset: 0
+    type: u8
+    encoding: { kind: scaled_unsigned, lsb_units: "10 m" }
+    provides:
+      - { concept: test_length, until: '5.0', present_when: ['early == true'] }
+      - { concept: test_length, since: '5.0', lsb_units: '1 m', present_when: ['late == true'] }
+  - name: early
+    offset: 1
+    type: bool
+    until: '5.0'
+  - name: late
+    offset: 2
+    type: bool
+    since: '5.0'
+"#;
+    let extra = "  - { name: test_length, code: 9, cardinality: module, kind: quantity, unit: m, description: A length. }\n";
+    let case = load_case(&[("mon.yaml", &page(fields))], &[], extra);
+    validate(&case).unwrap_or_else(|err| panic!("{err}"));
+    let overlap = fields.replace(
+        "concept: test_length, until: '5.0'",
+        "concept: test_length, until: '5.1'",
+    );
+    let case = load_case(&[("mon.yaml", &page(&overlap))], &[], extra);
+    let error = rejection(&case, "length", "test_length");
+    assert!(error.contains("does not apply at revision 5.0"), "{error}");
+    assert!(error.contains("for lane all at revision 5.0"), "{error}");
+}
+
+#[test]
+fn bounded_agreement_needs_both_integral_metre_octets() {
+    let fields = r#"
+  - name: km
+    offset: 0
+    type: u8
+    encoding: { kind: scaled_unsigned, lsb_units: "1 km" }
+    provides: { concept: test_length, role: coarse }
+  - name: hm
+    offset: 1
+    type: u8
+    encoding: { kind: scaled_unsigned, lsb_units: "100 m" }
+    provides: { concept: test_length, role: fine }
+"#;
+    let extra = r#"  - name: test_length
+    code: 9
+    cardinality: module
+    kind: quantity
+    unit: m
+    description: A length.
+    composite: { operation: agree_bounded, roles: [coarse, fine] }
+"#;
+    let case = load_case(&[("mon.yaml", &page(fields))], &[], extra);
+    validate(&case).unwrap_or_else(|err| panic!("{err}"));
+    for (bad, detail) in [
+        (fields.replace("100 m", "0.1 m"), "integral metre LSBs"),
+        (
+            fields.replace("role: fine", "role: fine, omit_raw: [0]"),
+            "no binding-level scaling or omission",
+        ),
+        (
+            fields.replace("role: fine", "role: fine, since: '5.0'"),
+            "missing role fine",
+        ),
+    ] {
+        let case = load_case(&[("mon.yaml", &page(&bad))], &[], extra);
+        let error = rejection(
+            &case,
+            if detail == "missing role fine" {
+                "km"
+            } else {
+                "hm"
+            },
+            "test_length",
+        );
+        assert!(error.contains(detail), "{error}");
+    }
+}
+
+const LENGTH_COMPOSITE: &str = r#"  - name: test_length
+    code: 9
+    cardinality: module
+    kind: quantity
+    unit: m
+    description: A length.
+    composite: { operation: agree_bounded, roles: [coarse, fine] }
+"#;
+
+fn kilometres(binding: &str) -> String {
+    let body = if binding.is_empty() {
+        "concept: test_length".to_string()
+    } else {
+        format!("concept: test_length, {binding}")
+    };
+    format!(
+        r#"
+  - name: km
+    offset: 0
+    type: u8
+    encoding: {{ kind: scaled_unsigned, lsb_units: "1 km" }}
+    provides: {{ {body} }}
+"#
+    )
+}
+
+#[test]
+fn direct_form_of_a_quantity_composite_is_one_binding() {
+    let fields = kilometres("form: direct, omit_raw: [0, 1, 255]");
+    let case = load_case(&[("mon.yaml", &page(&fields))], &[], LENGTH_COMPOSITE);
+    validate(&case).unwrap_or_else(|err| panic!("{err}"));
+    // A mapping with neither form nor role is still a direct bind, and fails.
+    let untagged = kilometres("");
+    let case = load_case(&[("mon.yaml", &page(&untagged))], &[], LENGTH_COMPOSITE);
+    let msg = rejection(&case, "km", "test_length");
+    assert!(msg.contains("cannot be bound directly"), "{msg}");
+}
+
+#[test]
+fn direct_form_rejects_the_wrong_shape() {
+    for (extra, fields, detail) in [
+        (
+            LENGTH_COMPOSITE,
+            kilometres("form: sideways"),
+            "unknown provides.form",
+        ),
+        (
+            LENGTH_COMPOSITE,
+            kilometres("form: direct, role: coarse"),
+            "cannot carry a role",
+        ),
+        (
+            "",
+            "\n  - name: power\n    offset: 0\n    type: u8\n    encoding: { kind: scaled_unsigned, lsb_units: \"1 mW\" }\n    provides: { concept: tx_power, form: direct }\n".to_string(),
+            "requires a composite quantity",
+        ),
+        (
+            "",
+            "\n  - name: state\n    offset: 0\n    type: u8\n    provides: { concept: module_state, form: direct }\n".to_string(),
+            "requires a quantity",
+        ),
+        (
+            "",
+            "\n  - name: when\n    offset: 0\n    type: u8\n    provides: { concept: date_code, form: direct }\n".to_string(),
+            "cannot bind a record",
+        ),
+        (
+            "  - name: test_length\n    code: 9\n    cardinality: module\n    kind: quantity\n    unit: m\n    list: true\n    description: Length notes.\n    composite: { operation: agree_bounded, roles: [coarse, fine] }\n",
+            kilometres("form: direct"),
+            "cannot bind a list",
+        ),
+        (
+            LENGTH_COMPOSITE,
+            kilometres("form: direct, lsb_units: '10 V'"),
+            "cannot convert",
+        ),
+    ] {
+        let case = load_case(&[("mon.yaml", &page(&fields))], &[], extra);
+        let msg = format!("{:#}", validate(&case).unwrap_err());
+        assert!(msg.contains(detail), "{detail}: {msg}");
+    }
+}
+
+#[test]
+fn direct_form_excludes_roles_and_other_directs_on_the_same_lane() {
+    let flags = r#"
+  - name: early
+    offset: 2
+    type: bool
+  - name: late
+    offset: 3
+    type: bool
+"#;
+    let both = format!(
+        r#"
+{flags}
+  - name: km
+    offset: 0
+    type: u8
+    encoding: {{ kind: scaled_unsigned, lsb_units: "1 km" }}
+    provides: {{ concept: test_length, role: coarse, present_when: 'early == true' }}
+  - name: hm
+    offset: 1
+    type: u8
+    encoding: {{ kind: scaled_unsigned, lsb_units: "100 m" }}
+    provides: {{ concept: test_length, role: fine, present_when: 'early == true' }}
+  - name: whole
+    offset: 4
+    type: u8
+    encoding: {{ kind: scaled_unsigned, lsb_units: "1 km" }}
+    provides: {{ concept: test_length, form: direct, omit_raw: [0, 1, 255], present_when: 'late == true' }}
+"#
+    );
+    let case = load_case(&[("mon.yaml", &page(&both))], &[], LENGTH_COMPOSITE);
+    let msg = rejection(&case, "whole", "test_length");
+    assert!(msg.contains("direct form and a composed role"), "{msg}");
+    let pair = format!(
+        r#"
+{flags}
+  - name: first
+    offset: 0
+    type: u8
+    encoding: {{ kind: scaled_unsigned, lsb_units: "1 km" }}
+    provides: {{ concept: test_length, form: direct, present_when: 'early == true' }}
+  - name: second
+    offset: 1
+    type: u8
+    encoding: {{ kind: scaled_unsigned, lsb_units: "1 km" }}
+    provides: {{ concept: test_length, form: direct, omit_raw: [255], present_when: 'late == true' }}
+"#
+    );
+    let case = load_case(&[("mon.yaml", &page(&pair))], &[], LENGTH_COMPOSITE);
+    let msg = rejection(&case, "second", "test_length");
+    assert!(msg.contains("multiple direct bindings"), "{msg}");
+}
+
+#[test]
+fn direct_form_may_occupy_a_disjoint_revision_or_lane() {
+    let split = r#"
+  - name: early
+    offset: 0
+    type: u8
+    encoding: { kind: scaled_unsigned, lsb_units: "1 km" }
+    provides: { concept: test_length, form: direct, until: '5.0', omit_raw: [0, 1, 255] }
+  - name: km
+    offset: 1
+    type: u8
+    encoding: { kind: scaled_unsigned, lsb_units: "1 km" }
+    provides: { concept: test_length, role: coarse, since: '5.0' }
+  - name: hm
+    offset: 2
+    type: u8
+    encoding: { kind: scaled_unsigned, lsb_units: "100 m" }
+    provides: { concept: test_length, role: fine, since: '5.0' }
+"#;
+    let case = load_case(&[("mon.yaml", &page(split))], &[], LENGTH_COMPOSITE);
+    validate(&case).unwrap_or_else(|err| panic!("disjoint revisions must pass: {err:#}"));
+
+    let overlap = r#"
+  - name: low_value
+    offset: 0
+    type: u8
+    encoding: { kind: scaled_unsigned, lsb_units: "1 m" }
+    instances: { index: lane, start: 1, end: 4 }
+    provides: { concept: reach.om3, role: value }
+  - name: low_scale
+    offset: 8
+    type: u8
+    instances: { index: lane, start: 1, end: 4 }
+    enum_inline: [{ value: 0, name: one, factor: 1 }]
+    provides: { concept: reach.om3, role: scale }
+  - name: high_direct
+    offset: 16
+    type: u8
+    encoding: { kind: scaled_unsigned, lsb_units: "2 m" }
+    instances: { index: lane, start: 5, end: 8 }
+    provides: { concept: reach.om3, form: direct, omit_raw: [0] }
+  - name: other_direct
+    offset: 24
+    type: u8
+    encoding: { kind: scaled_unsigned, lsb_units: "2 m" }
+    instances: { index: lane, start: 5, end: 8 }
+    provides: { concept: reach.om3, form: direct }
+"#;
+    let case = load_case(&[("mon.yaml", &page(overlap))], &[], "");
+    let msg = format!("{:#}", validate(&case).unwrap_err());
+    assert!(msg.contains("multiple direct bindings"), "{msg}");
+
+    let legal = r#"
+  - name: low_value
+    offset: 0
+    type: u8
+    encoding: { kind: scaled_unsigned, lsb_units: "1 m" }
+    instances: { index: lane, start: 1, end: 4 }
+    provides: { concept: reach.om3, role: value }
+  - name: low_scale
+    offset: 8
+    type: u8
+    instances: { index: lane, start: 1, end: 4 }
+    enum_inline: [{ value: 0, name: one, factor: 1 }]
+    provides: { concept: reach.om3, role: scale }
+  - name: high_direct
+    offset: 16
+    type: u8
+    encoding: { kind: scaled_unsigned, lsb_units: "2 m" }
+    instances: { index: lane, start: 5, end: 8 }
+    provides: { concept: reach.om3, form: direct, omit_raw: [0] }
+"#;
+    let case = load_case(&[("mon.yaml", &page(legal))], &[], "");
+    validate(&case).unwrap_or_else(|err| panic!("disjoint lanes must pass: {err:#}"));
+}
+
+#[test]
+fn storage_octet_exclusion_is_a_one_byte_quantity_value_or_direct_binding() {
+    let paired = r#"
+  - name: base
+    offset: 0
+    bit_offset: 0
+    bit_width: 6
+    type: u6
+    encoding: { kind: scaled_unsigned, lsb_units: "1 m" }
+    provides: { concept: reach.om3, role: value, omit_if_storage_byte: 255, omit_raw: [0] }
+  - name: mult
+    offset: 0
+    bit_offset: 6
+    bit_width: 2
+    type: u2
+    enum_inline:
+      - { value: 0, name: tenth, factor: 0.1 }
+      - { value: 1, name: one, factor: 1 }
+      - { value: 2, name: ten, factor: 10 }
+      - { value: 3, name: hundred, factor: 100 }
+    provides: { concept: reach.om3, role: scale }
+"#;
+    let case = load_case(&[("mon.yaml", &page(paired))], &[], "");
+    validate(&case).unwrap_or_else(|err| {
+        panic!("masked omission and whole-byte exclusion must both be legal: {err:#}")
+    });
+
+    let direct = r#"
+  - name: whole
+    offset: 0
+    type: u8
+    encoding: { kind: scaled_unsigned, lsb_units: "1 m" }
+    provides: { concept: reach.om3, form: direct, omit_if_storage_byte: 255, omit_raw: [0, 1] }
+"#;
+    let case = load_case(&[("mon.yaml", &page(direct))], &[], "");
+    validate(&case)
+        .unwrap_or_else(|err| panic!("direct form may exclude its storage octet: {err:#}"));
+
+    let plain = r#"
+  - name: power
+    offset: 0
+    type: u8
+    encoding: { kind: scaled_unsigned, lsb_units: "1 mW" }
+    provides: { concept: tx_power, omit_if_storage_byte: 0 }
+"#;
+    let case = load_case(&[("mon.yaml", &page(plain))], &[], "");
+    validate(&case).unwrap_or_else(|err| {
+        panic!("an ordinary quantity may exclude its storage octet: {err:#}")
+    });
+
+    let on_scale = paired.replace("role: scale", "role: scale, omit_if_storage_byte: 255");
+    let case = load_case(&[("mon.yaml", &page(&on_scale))], &[], "");
+    let msg = rejection(&case, "mult", "reach.om3");
+    assert!(msg.contains("omit_if_storage_byte"), "{msg}");
+
+    let wide = r#"
+  - name: base
+    offset: 0
+    size_bytes: 2
+    type: u16be
+    encoding: { kind: scaled_unsigned, lsb_units: "1 m" }
+    provides: { concept: reach.om3, role: value, omit_if_storage_byte: 255 }
+  - name: mult
+    offset: 2
+    type: u8
+    enum_inline: [{ value: 0, name: one, factor: 1 }]
+    provides: { concept: reach.om3, role: scale }
+"#;
+    let case = load_case(&[("mon.yaml", &page(wide))], &[], "");
+    let msg = rejection(&case, "base", "reach.om3");
+    assert!(msg.contains("one-byte"), "{msg}");
+
+    let out_of_range = paired.replace("omit_if_storage_byte: 255", "omit_if_storage_byte: 256");
+    let case = load_case(&[("mon.yaml", &page(&out_of_range))], &[], "");
+    let msg = rejection(&case, "base", "reach.om3");
+    assert!(msg.contains("in-range"), "{msg}");
+}
+
+#[test]
+fn cmis_cable_length_census_is_scale_or_the_existing_direct_form() {
+    use openxcvr_codegen::ir::unified::ResolvedFactor;
+    use openxcvr_codegen::presence::EmittedPresence;
+
+    fn comparisons(presence: &EmittedPresence, out: &mut Vec<(String, String, u64)>) {
+        match presence {
+            EmittedPresence::All(parts) | EmittedPresence::Any(parts) => {
+                for part in parts {
+                    comparisons(part, out);
+                }
+            }
+            EmittedPresence::Compare { prerequisite, op } => {
+                out.push((
+                    prerequisite.field.clone(),
+                    op.clone(),
+                    prerequisite.expected,
+                ));
+            }
+            EmittedPresence::Equals(equals) => {
+                out.push((equals.field.clone(), "==".into(), equals.expected));
+            }
+            _ => {}
+        }
+    }
+
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../schemas");
+    let unified = load_unified_schemas(&root.join("unified")).expect("schemas/unified");
+    let specs = ["cmis", "sff-8636", "sff-8472"];
+    let mut pages = Vec::new();
+    let mut enums = Vec::new();
+    let mut infos = Vec::new();
+    for spec in specs {
+        let page_paths = IndexLoader::collect_page_schemas(&root, Some(spec)).unwrap();
+        let enum_paths = IndexLoader::collect_enum_schemas(&root, Some(spec)).unwrap();
+        let info = page_catalog_info(&page_paths).unwrap();
+        pages.push(
+            page_paths
+                .iter()
+                .map(|path| load_page_schema(path).unwrap())
+                .collect::<Vec<_>>(),
+        );
+        enums.push(
+            enum_paths
+                .iter()
+                .map(|path| load_enum_schema(path).unwrap())
+                .collect::<Vec<_>>(),
+        );
+        infos.push(info);
+    }
+    let families: Vec<UnifiedFamilyInput<'_>> = specs
+        .into_iter()
+        .enumerate()
+        .map(|(index, spec)| UnifiedFamilyInput {
+            spec,
+            pages: &pages[index],
+            enums: &enums[index],
+            catalog_info: &infos[index],
+        })
+        .collect();
+    let model = validate_unified_bindings(&unified, &families).expect("real families");
+    let tenth = ResolvedFactor::Bits(0.1_f64.to_bits());
+    let mut seen = 0u32;
+    for family in &model.families {
+        for revision in &family.revisions {
+            let rows: Vec<_> = revision
+                .bindings
+                .iter()
+                .filter(|binding| binding.concept == "reach.cable_actual")
+                .collect();
+            let rev = (revision.major, revision.minor);
+            match family.spec.as_str() {
+                "cmis" => {
+                    assert_eq!(rows.len(), 2, "CMIS {rev:?}");
+                    let value = rows
+                        .iter()
+                        .find(|b| b.role.as_deref() == Some("value"))
+                        .unwrap();
+                    let scale = rows
+                        .iter()
+                        .find(|b| b.role.as_deref() == Some("scale"))
+                        .unwrap();
+                    assert_eq!(value.field, "base_length");
+                    assert_eq!(scale.field, "length_multiplier");
+                    assert_eq!(value.omit_storage_byte, Some(255));
+                    assert_eq!(scale.omit_storage_byte, None);
+                    assert!(scale.omit_raw.is_empty());
+                    if rev >= (5, 0) {
+                        assert_eq!(value.omit_raw, &[0], "CMIS {rev:?}");
+                    } else {
+                        assert!(value.omit_raw.is_empty(), "CMIS {rev:?}");
+                    }
+                    let factors: Vec<_> = scale
+                        .entries
+                        .iter()
+                        .map(|entry| entry.factor.clone())
+                        .collect();
+                    assert_eq!(
+                        factors,
+                        vec![
+                            Some(tenth.clone()),
+                            Some(ResolvedFactor::Integer(1)),
+                            Some(ResolvedFactor::Integer(10)),
+                            Some(ResolvedFactor::Integer(100)),
+                        ]
+                    );
+                    let lane_max = if rev >= (5, 3) { 27 } else { 26 };
+                    for binding in [value, scale] {
+                        let mut found = Vec::new();
+                        comparisons(&binding.presence, &mut found);
+                        found.sort();
+                        assert_eq!(
+                            found,
+                            vec![
+                                ("far_end_configuration".into(), "<=".into(), lane_max),
+                                ("far_end_configuration".into(), ">=".into(), 1),
+                                ("lower_memory.media_type".into(), "==".into(), 3),
+                                ("lower_memory.media_type".into(), "==".into(), 4),
+                            ],
+                            "CMIS {rev:?} {}",
+                            binding.field
+                        );
+                    }
+                    seen += 2;
+                }
+                "sff-8636" => {
+                    if matches!(rev, (2, 11) | (2, 12)) {
+                        assert_eq!(rows.len(), 1, "QSFP {rev:?}");
+                        assert!(rows[0].role.is_none());
+                        assert_eq!(rows[0].field, "length_cable_or_om4");
+                        assert_eq!(rows[0].omit_storage_byte, None);
+                        assert_eq!(rows[0].omit_raw, &[0, 1, 255]);
+                        seen += 1;
+                    } else {
+                        assert!(rows.is_empty(), "QSFP {rev:?}");
+                    }
+                }
+                "sff-8472" => {
+                    if rev >= (12, 3) {
+                        assert_eq!(rows.len(), 1, "SFP {rev:?}");
+                        assert!(rows[0].role.is_none());
+                        assert_eq!(rows[0].omit_storage_byte, None);
+                        assert_eq!(rows[0].omit_raw, &[0, 255]);
+                        seen += 1;
+                    } else {
+                        assert!(rows.is_empty(), "SFP {rev:?}");
+                    }
+                }
+                other => panic!("unexpected family {other}"),
+            }
+        }
+    }
+    // Seven CMIS editions × two operands, two QSFP editions, and SFP 12.3–12.5.
+    assert_eq!(seen, 7 * 2 + 2 + 3);
+
+    for family in &model.families {
+        if family.spec != "cmis" {
+            let smf = family.revisions.iter().flat_map(|revision| {
+                revision
+                    .bindings
+                    .iter()
+                    .filter(|binding| binding.concept == "reach.smf" && binding.cmis_smf.is_some())
+            });
+            assert!(
+                smf.count() == 0,
+                "{} must not use the CMIS conversion",
+                family.spec
+            );
+            continue;
+        }
+        for revision in &family.revisions {
+            let rev = (revision.major, revision.minor);
+            let rows: Vec<_> = revision
+                .bindings
+                .iter()
+                .filter(|binding| binding.concept == "reach.smf")
+                .collect();
+            assert_eq!(rows.len(), 1, "CMIS {rev:?}");
+            assert!(rows[0].role.is_none());
+            assert_eq!(rows[0].field, "base_length_smf");
+            assert!(rows[0].omit_raw.is_empty());
+            assert!(rows[0].omit_storage_byte.is_none());
+            let spec = rows[0].cmis_smf.as_ref().expect("conversion");
+            let factors: Vec<_> = match rev {
+                (3, 0) | (4, 0) => vec![100, 1000],
+                _ => vec![100, 1000, 10000],
+            };
+            assert_eq!(spec.factors_m, factors, "CMIS {rev:?}");
+            if rev >= (5, 3) {
+                let extension = spec.extension.as_ref().expect("extension");
+                assert_eq!(extension.field, "length_multiplier_smf2");
+                assert_eq!(extension.factors_m, vec![50000, 100000, 200000, 500000]);
+            } else {
+                assert!(spec.extension.is_none(), "CMIS {rev:?}");
+            }
+            let mut found = Vec::new();
+            comparisons(&rows[0].presence, &mut found);
+            assert!(found
+                .iter()
+                .any(|item| item.0 == "lower_memory.memory_model" && item.2 == 0));
+            assert!(found
+                .iter()
+                .any(|item| item.0 == "lower_memory.media_type" && item.2 == 2));
+            let connectors: Vec<_> = found
+                .iter()
+                .filter(|item| item.0 == "page_00h_administrative.connector_type")
+                .map(|item| item.2)
+                .collect();
+            for excluded in [0x00, 0x0b, 0x23] {
+                assert!(
+                    !connectors.contains(&excluded),
+                    "CMIS {rev:?} {excluded:#x}"
+                );
+            }
+            assert!(connectors.contains(&0x07), "CMIS {rev:?}");
+            assert!(
+                revision
+                    .bindings
+                    .iter()
+                    .all(|binding| binding.field != "length_multiplier_smf2"),
+                "extension is not an operand"
+            );
+        }
+    }
+}
+
+#[test]
+fn record_list_member_instances_are_local_to_their_source_page() {
+    let area = r#"
+  - name: declarations
+    code: 9
+    cardinality: module
+    kind: record
+    list: true
+    description: Ordered declarations.
+    members:
+      - { name: code, code: 10, kind: count, description: Raw code. }
+"#;
+    let instanced = |field| {
+        format!(
+            r#"
+  - name: {field}
+    offset_expr: "4 * (slot - 1)"
+    type: u8
+    instances: {{ index: slot, start: 1, end: 2 }}
+    provides: {{ concept: declarations.code, since: "4.0", until: "5.3" }}
+"#
+        )
+    };
+    let first = instanced("first");
+    let second = instanced("second");
+    let lower = page(&first);
+    let upper = page(&second)
+        .replace("Mon", "Upper")
+        .replace("lower", "01h");
+    let case = load_case(&[("mon.yaml", &lower), ("upper.yaml", &upper)], &[], area);
+    validate(&case).unwrap_or_else(|err| panic!("local page instances must pass: {err:#}"));
+    let second = second.replace("4 * (slot - 1)", "16 + 4 * (slot - 1)");
+    let overlapping = page(&format!("{first}{second}"));
+    let case = load_case(&[("mon.yaml", &overlapping)], &[], area);
+    let msg = rejection(&case, "second", "declarations.code");
+    assert!(msg.contains("lane 1 at revision 4.0"), "{msg}");
+}
+
+#[test]
+fn compliance_tables_require_mask_footprints_and_nonconflicting_passive_evidence() {
+    let sources = r#"  - name: declaration
+    offset: 3
+    bit_offset: 4
+    bit_width: 1
+    type: bool
+    access: ro
+  - name: selector
+    offset: 4
+    type: u8
+    access: ro
+"#;
+    let extra = r#"  - { name: applications, code: 9, cardinality: module, kind: record, list: true, description: Application declarations. }
+compliance_tables:
+  - spec: sff-8472
+    revisions: ["12.4"]
+    page: Mon
+    namespace: example_table
+    passive: "test edition: static identification bytes"
+    sources:
+      - byte: 3
+        bits: {4: "Example interface"}
+        when: [{byte: 4, mask: 2, equals: 2}]
+"#;
+    let check = |fields: &str, extra: &str| {
+        let fixture = page(fields).replace("page_address: lower", "page_address: A0h");
+        validate_as(
+            &load_case(&[("mon.yaml", &fixture)], &[], extra),
+            "sff-8472",
+        )
+        .map_err(|e| format!("{e:#}"))
+    };
+    check(sources, extra).unwrap();
+    for (invalid, message) in [
+        (
+            extra.replace("bits: {4:", "bits: {3:"),
+            "outside the Mon:3 catalog footprint",
+        ),
+        (
+            extra.replace("equals: 2", "equals: 4"),
+            "selector value outside mask",
+        ),
+        (
+            extra
+                .replace("static identification bytes", "")
+                .replace("test edition: ", ""),
+            "missing passive-byte provenance",
+        ),
+        (extra.replace("12.4", "12.99"), "unknown compliance edition"),
+    ] {
+        let err = check(sources, &invalid).unwrap_err();
+        assert!(err.contains(message), "{err}");
+    }
+    // The planner reads a whole byte. A restrictive effect on another bit
+    // must veto the read, even when its field never supplies a list member.
+    let alias = format!(
+        "{sources}{}",
+        r#"  - name: restrictive_alias
+    offset: 3
+    bit_offset: 0
+    bit_width: 1
+    type: bool
+    access: ro
+    read_effect: clear_on_read
+"#
+    );
+    assert!(check(&alias, extra)
+        .unwrap_err()
+        .contains("passive compliance read conflicts with restrictive_alias"));
 }

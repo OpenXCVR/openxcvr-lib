@@ -10,7 +10,7 @@ use Openxcvr\Unified\Generated\Value;
  * Unified golden parity against the Rust core's canonical-JSON corpus under
  * tests/golden/unified (written by tools/regen-unified-goldens.sh, never
  * edited). Each case opens the same capture through this wrapper and compares
- * the canonical serialization of the typed identity - or of the typed open
+ * the canonical serialization of typed identity and media - or of the typed open
  * error - byte for byte. No core JSON is passed through: a wrapper that drops,
  * renames or reinterprets a member fails here.
  *
@@ -31,26 +31,17 @@ final class UnifiedParityTest extends TestCase
         putenv('OPENXCVR_UNIFIED_LIBRARY=' . $library);
     }
 
-    /** @return list<string> corpus-relative golden names, e.g. "cmis/<stem>.identity.json" */
-    private static function cases(): array
+    private static function captureSuffix(string $family): string
     {
-        $cases = [];
-        foreach (self::FAMILIES as $family) {
-            foreach (glob(self::root() . '/tests/golden/unified/' . $family . '/*.json') ?: [] as $path) {
-                $cases[] = $family . '/' . basename($path);
-            }
-        }
-        sort($cases);
-        self::assertNotEmpty($cases, 'No unified goldens; run tools/regen-unified-goldens.sh.');
-        return $cases;
+        return $family === 'sff-8472' ? '.a0h.bin' : '.lower.bin';
     }
 
     private static function revisionByte(string $family, string $stem): int
     {
-        $suffix = $family === 'sff-8472' ? '.a0h.bin' : '.lower.bin';
+        $suffix = self::captureSuffix($family);
         $offset = $family === 'sff-8472' ? 94 : 1;
         $data = file_get_contents(self::root() . '/tests/fixtures/' . $family . '/' . $stem . $suffix);
-        if ($data === false || strlen($data) <= $offset) { throw new RuntimeException('fixture too short'); }
+        if ($data === false || strlen($data) <= $offset) { throw new \RuntimeException('fixture too short'); }
         return ord($data[$offset]);
     }
 
@@ -62,48 +53,107 @@ final class UnifiedParityTest extends TestCase
         return Xcvr::openPath(self::root() . '/tests/fixtures/' . $family . '/' . $stem, $assume);
     }
 
-    /** @return iterable<string, array{string}> */
+    /** @return iterable<string, array{string, string}> */
     public static function corpus(): iterable
     {
-        foreach (self::cases() as $case) { yield $case => [$case]; }
+        foreach (self::FAMILIES as $family) {
+            $suffix = self::captureSuffix($family);
+            $files = glob(self::root() . '/tests/fixtures/' . $family . '/*' . $suffix);
+            self::assertNotEmpty($files, "$family: no parity fixtures");
+            foreach ($files as $path) {
+                $stem = basename($path, $suffix);
+                yield "$family/$stem" => [$family, $stem];
+            }
+        }
+    }
+
+    private static function assertGolden(string $path, mixed $typed): void
+    {
+        self::assertFileExists($path);
+        self::assertSame(file_get_contents($path), CanonicalJson::encode($typed), $path);
+    }
+
+    private static function assertNoGolden(string $path): void
+    {
+        self::assertFalse(file_exists($path) || is_link($path), "$path: unexpected golden");
     }
 
     /** @dataProvider corpus */
-    public function testGoldenParity(string $case): void
+    public function testGoldenParity(string $family, string $stem): void
     {
-        [$family, $file] = explode('/', $case, 2);
-        $golden = file_get_contents(self::root() . '/tests/golden/unified/' . $case);
-        if (str_ends_with($file, '.open-error.json')) {
-            $stem = substr($file, 0, -strlen('.open-error.json'));
-            try {
-                self::open($family, $stem);
-                self::fail('Expected a refused open.');
-            } catch (XcvrError $e) {
-                self::assertSame('unknown_revision', $e->kind);
-                $typed = ['kind' => $e->kind, 'message' => $e->getMessage()];
-                if ($e->subject !== null) { $typed['subject'] = $e->subject; }
-            }
-        } else {
-            $h = self::open($family, substr($file, 0, -strlen('.identity.json')));
-            try { $typed = $h->identity()->toJson(); } finally { $h->close(); }
+        $prefix = self::root() . "/tests/golden/unified/$family/$stem";
+        try {
+            $h = self::open($family, $stem);
+        } catch (XcvrError $e) {
+            self::assertSame('unknown_revision', $e->kind);
+            $typed = ['kind' => $e->kind, 'message' => $e->getMessage()];
+            if ($e->subject !== null) { $typed['subject'] = $e->subject; }
+            self::assertGolden($prefix . '.open-error.json', $typed);
+            self::assertNoGolden($prefix . '.identity.json');
+            self::assertNoGolden($prefix . '.media.json');
+            return;
         }
-        self::assertSame($golden, CanonicalJson::encode($typed));
+        try {
+            self::assertNoGolden($prefix . '.open-error.json');
+            self::assertGolden($prefix . '.identity.json', $h->identity()->toJson());
+            self::assertGolden($prefix . '.media.json', $h->media()->toJson());
+        } finally {
+            $h->close();
+        }
     }
 
-    public function testCorpusCoversEveryCapture(): void
+    public function testClassicApplicationListFromRealCmis4(): void
     {
-        $goldens = [];
-        foreach (self::cases() as $case) {
-            $stem = str_replace(['.identity.json', '.open-error.json'], '', $case);
-            $goldens[$stem] = true;
-        }
-        foreach (self::FAMILIES as $family) {
-            foreach (['*.lower.bin', '*.a0h.bin'] as $pattern) {
-                foreach (glob(self::root() . '/tests/fixtures/' . $family . '/' . $pattern) ?: [] as $path) {
-                    $stem = $family . '/' . preg_replace('/\.(lower|a0h)\.bin$/D', '', basename($path));
-                    self::assertArrayHasKey($stem, $goldens, $stem . ' has no unified golden');
-                }
+        $h = self::open('cmis', 'fboss-cmis-4-0-osfp-2x400g-dr4');
+        try {
+            $named = $h->get('applications');
+            $apps = $h->media()->applications;
+            self::assertSame(0x40, $named->standard->reported_revision);
+            self::assertEquals($apps, $named->value);
+            foreach ($apps as $app) {
+                self::assertInstanceOf(\Openxcvr\Unified\Generated\Applications::class, $app);
             }
+            self::assertSame([[0x50, 0x1c, 4, 4], [0x4c, 0x14, 1, 1], [0x52, 0x56, 8, 8]],
+                array_map(static fn($a) => [$a->host_interface_code, $a->media_interface_code,
+                    $a->host_lane_count, $a->media_lane_count], $apps));
+        } finally { $h->close(); }
+    }
+
+    public function testAdvertisedMaxPower(): void
+    {
+        $h = self::open('cmis', 'fboss-cmis-4-0-osfp-2x400g-dr4');
+        try {
+            self::assertSame(17.0, $h->get('max_power_w')->value);
+            self::assertSame(17.0, $h->media()->max_power_w);
+        } finally { $h->close(); }
+        $q = self::open('sff-8636', 'synthetic-sff8636-rev2-12');
+        try {
+            self::assertFalse(property_exists($q->media()->toJson()->values, 'max_power_w'));
+            try { $q->get('max_power_w'); self::fail('Unreported power accepted.'); }
+            catch (XcvrError $e) { self::assertSame('not_supplied', $e->kind); }
+        } finally { $q->close(); }
+    }
+
+    public function testSfpReachesInTypedMedia(): void
+    {
+        // Independent Rev 12.4 §§6.1–6.6 witnesses, not generated fixture goldens.
+        foreach ([
+            0 => '{"om1":90,"om2":130,"om3":1340,"om4":440,"smf":26000}',
+            4 => '{"cable_additional":60,"cable_supported":44,"om1":90,"om2":130}',
+            8 => '{"cable_actual":44,"cable_additional":60,"om1":90,"om2":130}',
+        ] as $cable => $expected) {
+            $a0 = array_fill(0, 128, 0);
+            [$a0[0], $a0[1], $a0[2], $a0[6], $a0[8]] = [3, 4, $cable ? 0x21 : 7, $cable ? 0 : 1, $cable];
+            array_splice($a0, 14, 6, [26, 255, 13, 9, 44, 0x86]);
+            $a0[63] = array_sum(array_slice($a0, 0, 63)) & 255;
+            $a0[94] = $a0[95] = 9;
+            $h = Xcvr::openBytes(pack('C*', ...$a0));
+            try {
+                $media = $h->media();
+                self::assertSame('12.4', $media->standard->decoded_revision);
+                self::assertNotNull($media->reach);
+                self::assertSame($expected, CanonicalJson::encode($media->reach->toJson()), "cable $cable");
+            } finally { $h->close(); }
         }
     }
 

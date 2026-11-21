@@ -31,6 +31,12 @@ operations:
   - name: scale
     roles: [value, scale]
     description: The value operand times the factor that the scale operand's enumeration entry declares.
+  - name: agree_bounded
+    roles: [coarse, fine]
+    description: Return an exact agreed distance from two integral metre declarations, each with zero unspecified and all ones strictly greater than the highest finite code.
+  - name: count_clear
+    roles: [flag_1, flag_2, flag_3, flag_4, flag_5, flag_6, flag_7, flag_8]
+    description: Count the clear bits in a complete set of eight Boolean operands.
 enumerations:
   - name: form_factor
     description: Module form factors for the SFF-8024 identifier codes that dispatch to a family.
@@ -86,6 +92,96 @@ enumerations:
       - name: cdfp_x16_pcie_cmis
         code: 17
         description: SFF-8024 identifier 0x25, CDFP x16 PCIe with CMIS.
+  - name: connector
+    description: Defined media connector kinds from SFF-8024 4.14 Table 4-3.
+    values:
+      - name: sc
+        code: 1
+        description: SC Subscriber Connector.
+      - name: fibre_channel_style_1_copper
+        code: 2
+        description: Fibre Channel Style 1 copper connector.
+      - name: fibre_channel_style_2_copper
+        code: 3
+        description: Fibre Channel Style 2 copper connector.
+      - name: bnc_tnc
+        code: 4
+        description: BNC/TNC connector.
+      - name: fibre_channel_coax_headers
+        code: 5
+        description: Fibre Channel coax headers.
+      - name: fiber_jack
+        code: 6
+        description: Fiber Jack.
+      - name: lc
+        code: 7
+        description: LC Lucent Connector.
+      - name: mt_rj
+        code: 8
+        description: MT-RJ Mechanical Transfer Registered Jack.
+      - name: mu
+        code: 9
+        description: MU Multiple Optical.
+      - name: sg
+        code: 10
+        description: SG.
+      - name: optical_pigtail
+        code: 11
+        description: Optical pigtail.
+      - name: mpo_1x12
+        code: 12
+        description: MPO 1x12.
+      - name: mpo_2x16
+        code: 13
+        description: MPO 2x16.
+      - name: hssdc_ii
+        code: 14
+        description: HSSDC II.
+      - name: copper_pigtail
+        code: 15
+        description: Copper pigtail.
+      - name: rj45
+        code: 16
+        description: RJ45.
+      - name: no_separable_connector
+        code: 17
+        description: No separable connector.
+      - name: mxc_2x16
+        code: 18
+        description: MXC 2x16.
+      - name: cs_optical
+        code: 19
+        description: CS optical connector.
+      - name: sn_optical
+        code: 20
+        description: SN optical connector.
+      - name: mpo_2x12
+        code: 21
+        description: MPO 2x12.
+      - name: mpo_1x16
+        code: 22
+        description: MPO 1x16.
+  - name: media_type
+    description: Advertised media classes, not independently detected physical media.
+    values:
+      - name: optical_mmf
+        code: 1
+        description: Multimode optical fibre.
+      - name: optical_smf
+        code: 2
+        description: Single-mode optical fibre.
+      - name: optical
+        code: 3
+        description: Optical, without one specific fibre mode.
+      - name: copper
+        code: 4
+        description: Copper cable, without specifying activity.
+      - name: active_cable
+        code: 5
+        description: Active cable, without specifying material.
+      - name: base_t
+        code: 6
+        description: BASE-T interface; not a synonym for twisted pair.
 areas:
   - name: identity
     code: 1

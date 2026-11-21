@@ -52,6 +52,41 @@ pub const OPENXCVR_UNIFIED_CONCEPT_DATE_CODE_MONTH: i32 = 9;
 pub const OPENXCVR_UNIFIED_CONCEPT_DATE_CODE_DAY: i32 = 10;
 pub const OPENXCVR_UNIFIED_CONCEPT_DATE_CODE_LOT: i32 = 11;
 pub const OPENXCVR_UNIFIED_CONCEPT_CLEI: i32 = 12;
+pub const OPENXCVR_UNIFIED_CONCEPT_CONNECTOR: i32 = 13;
+pub const OPENXCVR_UNIFIED_CONCEPT_REACH: i32 = 14;
+pub const OPENXCVR_UNIFIED_CONCEPT_REACH_OM3: i32 = 15;
+pub const OPENXCVR_UNIFIED_CONCEPT_REACH_CABLE_ADDITIONAL: i32 = 16;
+pub const OPENXCVR_UNIFIED_CONCEPT_REACH_OM1: i32 = 20;
+pub const OPENXCVR_UNIFIED_CONCEPT_REACH_OM2: i32 = 21;
+pub const OPENXCVR_UNIFIED_CONCEPT_REACH_SMF: i32 = 22;
+pub const OPENXCVR_UNIFIED_CONCEPT_REACH_OM4: i32 = 23;
+pub const OPENXCVR_UNIFIED_CONCEPT_REACH_CABLE_SUPPORTED: i32 = 24;
+pub const OPENXCVR_UNIFIED_CONCEPT_REACH_CABLE_ACTUAL: i32 = 25;
+pub const OPENXCVR_UNIFIED_CONCEPT_REACH_OM5: i32 = 26;
+pub const OPENXCVR_UNIFIED_CONCEPT_MAX_POWER_W: i32 = 17;
+pub const OPENXCVR_UNIFIED_CONCEPT_WAVELENGTH_NM: i32 = 18;
+pub const OPENXCVR_UNIFIED_CONCEPT_MEDIA_TYPE: i32 = 19;
+pub const OPENXCVR_UNIFIED_CONCEPT_HOST_LANE_COUNT: i32 = 27;
+pub const OPENXCVR_UNIFIED_CONCEPT_MEDIA_LANE_COUNT: i32 = 28;
+pub const OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS: i32 = 29;
+pub const OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_DECLARATION_KIND: i32 = 30;
+pub const OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_HOST_INTERFACE_NAMESPACE: i32 = 31;
+pub const OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_HOST_INTERFACE_CODE: i32 = 32;
+pub const OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_HOST_INTERFACE_NAME: i32 = 33;
+pub const OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_MEDIA_INTERFACE_NAMESPACE: i32 = 34;
+pub const OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_MEDIA_INTERFACE_CODE: i32 = 35;
+pub const OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_MEDIA_INTERFACE_NAME: i32 = 36;
+pub const OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_HOST_LANE_COUNT: i32 = 37;
+pub const OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_MEDIA_LANE_COUNT: i32 = 38;
+pub const OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_MEDIA_TYPE_CODE: i32 = 39;
+pub const OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_APPLICATION_NUMBER: i32 = 40;
+pub const OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_HOST_INTERFACE_GROUP: i32 = 41;
+pub const OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_MEDIA_INTERFACE_GROUP: i32 = 42;
+pub const OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_COMPLIANCE_NAMESPACE: i32 = 43;
+pub const OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_COMPLIANCE_BYTE: i32 = 44;
+pub const OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_COMPLIANCE_BIT: i32 = 45;
+pub const OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_COMPLIANCE_CODE: i32 = 46;
+pub const OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_COMPLIANCE_NAME: i32 = 47;
 
 #[allow(non_camel_case_types)]
 pub type openxcvr_unified_area = i32;
@@ -185,6 +220,58 @@ pub struct openxcvr_unified_form_factor_value {
 }
 
 #[allow(non_camel_case_types)]
+pub type openxcvr_unified_connector = i32;
+pub const OPENXCVR_UNIFIED_CONNECTOR_NONE: i32 = 0;
+pub const OPENXCVR_UNIFIED_CONNECTOR_SC: i32 = 1;
+pub const OPENXCVR_UNIFIED_CONNECTOR_FIBRE_CHANNEL_STYLE_1_COPPER: i32 = 2;
+pub const OPENXCVR_UNIFIED_CONNECTOR_FIBRE_CHANNEL_STYLE_2_COPPER: i32 = 3;
+pub const OPENXCVR_UNIFIED_CONNECTOR_BNC_TNC: i32 = 4;
+pub const OPENXCVR_UNIFIED_CONNECTOR_FIBRE_CHANNEL_COAX_HEADERS: i32 = 5;
+pub const OPENXCVR_UNIFIED_CONNECTOR_FIBER_JACK: i32 = 6;
+pub const OPENXCVR_UNIFIED_CONNECTOR_LC: i32 = 7;
+pub const OPENXCVR_UNIFIED_CONNECTOR_MT_RJ: i32 = 8;
+pub const OPENXCVR_UNIFIED_CONNECTOR_MU: i32 = 9;
+pub const OPENXCVR_UNIFIED_CONNECTOR_SG: i32 = 10;
+pub const OPENXCVR_UNIFIED_CONNECTOR_OPTICAL_PIGTAIL: i32 = 11;
+pub const OPENXCVR_UNIFIED_CONNECTOR_MPO_1X12: i32 = 12;
+pub const OPENXCVR_UNIFIED_CONNECTOR_MPO_2X16: i32 = 13;
+pub const OPENXCVR_UNIFIED_CONNECTOR_HSSDC_II: i32 = 14;
+pub const OPENXCVR_UNIFIED_CONNECTOR_COPPER_PIGTAIL: i32 = 15;
+pub const OPENXCVR_UNIFIED_CONNECTOR_RJ45: i32 = 16;
+pub const OPENXCVR_UNIFIED_CONNECTOR_NO_SEPARABLE_CONNECTOR: i32 = 17;
+pub const OPENXCVR_UNIFIED_CONNECTOR_MXC_2X16: i32 = 18;
+pub const OPENXCVR_UNIFIED_CONNECTOR_CS_OPTICAL: i32 = 19;
+pub const OPENXCVR_UNIFIED_CONNECTOR_SN_OPTICAL: i32 = 20;
+pub const OPENXCVR_UNIFIED_CONNECTOR_MPO_2X12: i32 = 21;
+pub const OPENXCVR_UNIFIED_CONNECTOR_MPO_1X16: i32 = 22;
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_connector_value {
+    pub r#name: openxcvr_unified_text,
+    pub r#value: openxcvr_unified_connector,
+}
+
+#[allow(non_camel_case_types)]
+pub type openxcvr_unified_media_type = i32;
+pub const OPENXCVR_UNIFIED_MEDIA_TYPE_NONE: i32 = 0;
+pub const OPENXCVR_UNIFIED_MEDIA_TYPE_OPTICAL_MMF: i32 = 1;
+pub const OPENXCVR_UNIFIED_MEDIA_TYPE_OPTICAL_SMF: i32 = 2;
+pub const OPENXCVR_UNIFIED_MEDIA_TYPE_OPTICAL: i32 = 3;
+pub const OPENXCVR_UNIFIED_MEDIA_TYPE_COPPER: i32 = 4;
+pub const OPENXCVR_UNIFIED_MEDIA_TYPE_ACTIVE_CABLE: i32 = 5;
+pub const OPENXCVR_UNIFIED_MEDIA_TYPE_BASE_T: i32 = 6;
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_media_type_value {
+    pub r#name: openxcvr_unified_text,
+    pub r#value: openxcvr_unified_media_type,
+}
+
+#[allow(non_camel_case_types)]
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct openxcvr_unified_date_code_record {
@@ -220,10 +307,93 @@ pub const OPENXCVR_UNIFIED_IDENTITY_VERSION: u32 = 1;
 #[allow(non_camel_case_types)]
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_reach_record {
+    pub r#has_om3: bool,
+    pub r#om3: f64,
+    pub r#has_cable_additional: bool,
+    pub r#cable_additional: f64,
+    pub r#has_om1: bool,
+    pub r#om1: f64,
+    pub r#has_om2: bool,
+    pub r#om2: f64,
+    pub r#has_smf: bool,
+    pub r#smf: f64,
+    pub r#has_om4: bool,
+    pub r#om4: f64,
+    pub r#has_cable_supported: bool,
+    pub r#cable_supported: f64,
+    pub r#has_cable_actual: bool,
+    pub r#cable_actual: f64,
+    pub r#has_om5: bool,
+    pub r#om5: f64,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_applications_record {
+    pub r#declaration_kind: openxcvr_unified_text,
+    pub r#host_interface_namespace: openxcvr_unified_text,
+    pub r#has_host_interface_code: bool,
+    pub r#host_interface_code: u64,
+    pub r#host_interface_name: openxcvr_unified_text,
+    pub r#media_interface_namespace: openxcvr_unified_text,
+    pub r#has_media_interface_code: bool,
+    pub r#media_interface_code: u64,
+    pub r#media_interface_name: openxcvr_unified_text,
+    pub r#has_host_lane_count: bool,
+    pub r#host_lane_count: u64,
+    pub r#has_media_lane_count: bool,
+    pub r#media_lane_count: u64,
+    pub r#has_media_type_code: bool,
+    pub r#media_type_code: u64,
+    pub r#has_application_number: bool,
+    pub r#application_number: u64,
+    pub r#has_host_interface_group: bool,
+    pub r#host_interface_group: u64,
+    pub r#has_media_interface_group: bool,
+    pub r#media_interface_group: u64,
+    pub r#compliance_namespace: openxcvr_unified_text,
+    pub r#has_compliance_byte: bool,
+    pub r#compliance_byte: u64,
+    pub r#has_compliance_bit: bool,
+    pub r#compliance_bit: u64,
+    pub r#has_compliance_code: bool,
+    pub r#compliance_code: u64,
+    pub r#compliance_name: openxcvr_unified_text,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_applications_list {
+    pub r#items: *const openxcvr_unified_applications_record,
+    pub r#count: usize,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
 pub struct openxcvr_unified_media {
     pub r#size: usize,
     pub r#version: u32,
     pub r#standard: openxcvr_unified_standard,
+    pub r#has_connector: bool,
+    pub r#connector: openxcvr_unified_connector_value,
+    pub r#has_reach: bool,
+    pub r#reach: openxcvr_unified_reach_record,
+    pub r#has_max_power_w: bool,
+    pub r#max_power_w: f64,
+    pub r#has_wavelength_nm: bool,
+    pub r#wavelength_nm: f64,
+    pub r#has_media_type: bool,
+    pub r#media_type: openxcvr_unified_media_type_value,
+    pub r#has_host_lane_count: bool,
+    pub r#host_lane_count: u64,
+    pub r#has_media_lane_count: bool,
+    pub r#media_lane_count: u64,
+    pub r#has_applications: bool,
+    pub r#applications: openxcvr_unified_applications_list,
 }
 
 pub const OPENXCVR_UNIFIED_MEDIA_VERSION: u32 = 1;
@@ -297,6 +467,9 @@ pub enum Leaf {
         code: i32,
     },
     DateCodeRecord(openxcvr_unified_date_code_record),
+    ReachRecord(openxcvr_unified_reach_record),
+    ApplicationsRecord(openxcvr_unified_applications_record),
+    ApplicationsList(openxcvr_unified_applications_list),
 }
 
 /// Unknown concept, wrong area or wrong value kind; nothing was changed.
@@ -408,6 +581,126 @@ impl openxcvr_unified_media {
     /// Store a caller-owned value. An error leaves every field unchanged.
     pub fn set(&mut self, concept: i32, leaf: Leaf) -> Result<(), SetError> {
         match (concept, leaf) {
+            (
+                13,
+                Leaf::Enumeration {
+                    name_data,
+                    name_len,
+                    code,
+                },
+            ) => {
+                self.connector = openxcvr_unified_connector_value {
+                    name: openxcvr_unified_text {
+                        data: name_data,
+                        len: name_len,
+                    },
+                    value: code,
+                };
+                self.has_connector = true;
+                Ok(())
+            }
+            (14, Leaf::ReachRecord(value)) => {
+                self.reach = value;
+                self.has_reach = true;
+                Ok(())
+            }
+            (15, Leaf::Quantity(value)) => {
+                self.reach.r#om3 = value;
+                self.reach.has_om3 = true;
+                self.has_reach = true;
+                Ok(())
+            }
+            (16, Leaf::Quantity(value)) => {
+                self.reach.r#cable_additional = value;
+                self.reach.has_cable_additional = true;
+                self.has_reach = true;
+                Ok(())
+            }
+            (20, Leaf::Quantity(value)) => {
+                self.reach.r#om1 = value;
+                self.reach.has_om1 = true;
+                self.has_reach = true;
+                Ok(())
+            }
+            (21, Leaf::Quantity(value)) => {
+                self.reach.r#om2 = value;
+                self.reach.has_om2 = true;
+                self.has_reach = true;
+                Ok(())
+            }
+            (22, Leaf::Quantity(value)) => {
+                self.reach.r#smf = value;
+                self.reach.has_smf = true;
+                self.has_reach = true;
+                Ok(())
+            }
+            (23, Leaf::Quantity(value)) => {
+                self.reach.r#om4 = value;
+                self.reach.has_om4 = true;
+                self.has_reach = true;
+                Ok(())
+            }
+            (24, Leaf::Quantity(value)) => {
+                self.reach.r#cable_supported = value;
+                self.reach.has_cable_supported = true;
+                self.has_reach = true;
+                Ok(())
+            }
+            (25, Leaf::Quantity(value)) => {
+                self.reach.r#cable_actual = value;
+                self.reach.has_cable_actual = true;
+                self.has_reach = true;
+                Ok(())
+            }
+            (26, Leaf::Quantity(value)) => {
+                self.reach.r#om5 = value;
+                self.reach.has_om5 = true;
+                self.has_reach = true;
+                Ok(())
+            }
+            (17, Leaf::Quantity(value)) => {
+                self.max_power_w = value;
+                self.has_max_power_w = true;
+                Ok(())
+            }
+            (18, Leaf::Quantity(value)) => {
+                self.wavelength_nm = value;
+                self.has_wavelength_nm = true;
+                Ok(())
+            }
+            (
+                19,
+                Leaf::Enumeration {
+                    name_data,
+                    name_len,
+                    code,
+                },
+            ) => {
+                self.media_type = openxcvr_unified_media_type_value {
+                    name: openxcvr_unified_text {
+                        data: name_data,
+                        len: name_len,
+                    },
+                    value: code,
+                };
+                self.has_media_type = true;
+                Ok(())
+            }
+            (27, Leaf::Count(value)) => {
+                self.host_lane_count = value;
+                self.has_host_lane_count = true;
+                Ok(())
+            }
+            (28, Leaf::Count(value)) => {
+                self.media_lane_count = value;
+                self.has_media_lane_count = true;
+                Ok(())
+            }
+            (29, Leaf::ApplicationsList(value)) => {
+                self.applications = value;
+                self.has_applications = true;
+                Ok(())
+            }
             _ => Err(SetError),
         }
     }
@@ -416,6 +709,104 @@ impl openxcvr_unified_media {
 impl Default for openxcvr_unified_media {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+impl openxcvr_unified_applications_record {
+    pub fn set(&mut self, concept: i32, leaf: Leaf) -> Result<(), SetError> {
+        match (concept, leaf) {
+            (30, Leaf::Text { data, len }) => {
+                self.declaration_kind = openxcvr_unified_text { data, len };
+                Ok(())
+            }
+            (31, Leaf::Text { data, len }) => {
+                self.host_interface_namespace = openxcvr_unified_text { data, len };
+                Ok(())
+            }
+            (32, Leaf::Count(value)) => {
+                self.host_interface_code = value;
+                self.has_host_interface_code = true;
+                Ok(())
+            }
+            (33, Leaf::Text { data, len }) => {
+                self.host_interface_name = openxcvr_unified_text { data, len };
+                Ok(())
+            }
+            (34, Leaf::Text { data, len }) => {
+                self.media_interface_namespace = openxcvr_unified_text { data, len };
+                Ok(())
+            }
+            (35, Leaf::Count(value)) => {
+                self.media_interface_code = value;
+                self.has_media_interface_code = true;
+                Ok(())
+            }
+            (36, Leaf::Text { data, len }) => {
+                self.media_interface_name = openxcvr_unified_text { data, len };
+                Ok(())
+            }
+            (37, Leaf::Count(value)) => {
+                self.host_lane_count = value;
+                self.has_host_lane_count = true;
+                Ok(())
+            }
+            (38, Leaf::Count(value)) => {
+                self.media_lane_count = value;
+                self.has_media_lane_count = true;
+                Ok(())
+            }
+            (39, Leaf::Count(value)) => {
+                self.media_type_code = value;
+                self.has_media_type_code = true;
+                Ok(())
+            }
+            (40, Leaf::Count(value)) => {
+                self.application_number = value;
+                self.has_application_number = true;
+                Ok(())
+            }
+            (41, Leaf::Count(value)) => {
+                self.host_interface_group = value;
+                self.has_host_interface_group = true;
+                Ok(())
+            }
+            (42, Leaf::Count(value)) => {
+                self.media_interface_group = value;
+                self.has_media_interface_group = true;
+                Ok(())
+            }
+            (43, Leaf::Text { data, len }) => {
+                self.compliance_namespace = openxcvr_unified_text { data, len };
+                Ok(())
+            }
+            (44, Leaf::Count(value)) => {
+                self.compliance_byte = value;
+                self.has_compliance_byte = true;
+                Ok(())
+            }
+            (45, Leaf::Count(value)) => {
+                self.compliance_bit = value;
+                self.has_compliance_bit = true;
+                Ok(())
+            }
+            (46, Leaf::Count(value)) => {
+                self.compliance_code = value;
+                self.has_compliance_code = true;
+                Ok(())
+            }
+            (47, Leaf::Text { data, len }) => {
+                self.compliance_name = openxcvr_unified_text { data, len };
+                Ok(())
+            }
+            _ => Err(SetError),
+        }
+    }
+}
+
+impl Default for openxcvr_unified_applications_record {
+    fn default() -> Self {
+        // SAFETY: all fields are numbers, booleans, raw pointers or structs of them.
+        unsafe { core::mem::zeroed() }
     }
 }
 
@@ -562,6 +953,41 @@ pub fn concept_code(name: &str) -> Option<i32> {
         "date_code.day" => Some(10),
         "date_code.lot" => Some(11),
         "clei" => Some(12),
+        "connector" => Some(13),
+        "reach" => Some(14),
+        "reach.om3" => Some(15),
+        "reach.cable_additional" => Some(16),
+        "reach.om1" => Some(20),
+        "reach.om2" => Some(21),
+        "reach.smf" => Some(22),
+        "reach.om4" => Some(23),
+        "reach.cable_supported" => Some(24),
+        "reach.cable_actual" => Some(25),
+        "reach.om5" => Some(26),
+        "max_power_w" => Some(17),
+        "wavelength_nm" => Some(18),
+        "media_type" => Some(19),
+        "host_lane_count" => Some(27),
+        "media_lane_count" => Some(28),
+        "applications" => Some(29),
+        "applications.declaration_kind" => Some(30),
+        "applications.host_interface_namespace" => Some(31),
+        "applications.host_interface_code" => Some(32),
+        "applications.host_interface_name" => Some(33),
+        "applications.media_interface_namespace" => Some(34),
+        "applications.media_interface_code" => Some(35),
+        "applications.media_interface_name" => Some(36),
+        "applications.host_lane_count" => Some(37),
+        "applications.media_lane_count" => Some(38),
+        "applications.media_type_code" => Some(39),
+        "applications.application_number" => Some(40),
+        "applications.host_interface_group" => Some(41),
+        "applications.media_interface_group" => Some(42),
+        "applications.compliance_namespace" => Some(43),
+        "applications.compliance_byte" => Some(44),
+        "applications.compliance_bit" => Some(45),
+        "applications.compliance_code" => Some(46),
+        "applications.compliance_name" => Some(47),
         _ => None,
     }
 }
@@ -613,10 +1039,76 @@ pub fn form_factor_code(name: &str) -> Option<i32> {
     }
 }
 
+pub fn connector_code(name: &str) -> Option<i32> {
+    match name {
+        "none" => Some(0),
+        "sc" => Some(1),
+        "fibre_channel_style_1_copper" => Some(2),
+        "fibre_channel_style_2_copper" => Some(3),
+        "bnc_tnc" => Some(4),
+        "fibre_channel_coax_headers" => Some(5),
+        "fiber_jack" => Some(6),
+        "lc" => Some(7),
+        "mt_rj" => Some(8),
+        "mu" => Some(9),
+        "sg" => Some(10),
+        "optical_pigtail" => Some(11),
+        "mpo_1x12" => Some(12),
+        "mpo_2x16" => Some(13),
+        "hssdc_ii" => Some(14),
+        "copper_pigtail" => Some(15),
+        "rj45" => Some(16),
+        "no_separable_connector" => Some(17),
+        "mxc_2x16" => Some(18),
+        "cs_optical" => Some(19),
+        "sn_optical" => Some(20),
+        "mpo_2x12" => Some(21),
+        "mpo_1x16" => Some(22),
+        _ => None,
+    }
+}
+
+pub fn media_type_code(name: &str) -> Option<i32> {
+    match name {
+        "none" => Some(0),
+        "optical_mmf" => Some(1),
+        "optical_smf" => Some(2),
+        "optical" => Some(3),
+        "copper" => Some(4),
+        "active_cable" => Some(5),
+        "base_t" => Some(6),
+        _ => None,
+    }
+}
+
 /// Code of `value` in the named vocabulary enumeration.
 pub fn enumeration_code(enumeration: &str, value: &str) -> Option<i32> {
     match enumeration {
         "form_factor" => form_factor_code(value),
+        "connector" => connector_code(value),
+        "media_type" => media_type_code(value),
         _ => None,
     }
+}
+
+#[allow(unused_macros)]
+macro_rules! bind_published_areas {
+    ($bind:ident) => {
+        $bind!(
+            openxcvr_unified_read_identity,
+            openxcvr_unified_read_identity_json,
+            openxcvr_unified_identity_free,
+            identity,
+            openxcvr_unified_identity,
+            openxcvr::xcvr::Area::Identity
+        );
+        $bind!(
+            openxcvr_unified_read_media,
+            openxcvr_unified_read_media_json,
+            openxcvr_unified_media_free,
+            media,
+            openxcvr_unified_media,
+            openxcvr::xcvr::Area::Media
+        );
+    };
 }

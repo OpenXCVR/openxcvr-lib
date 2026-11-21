@@ -31,8 +31,8 @@ pub use openxcvr_core::observation::{AcquisitionContext, SelectorAcquisition};
 use crate::catalog::{family_catalog, resolve, FieldEntry, FieldQuery, LaneSelection, Scaling};
 use openxcvr_core::field_catalog::{row_in_window, FieldPresence};
 use openxcvr_core::observation::{
-    evaluate_page_presence, evaluate_presence, observe_field_with as observe_entry_with,
-    PresenceOutcome,
+    evaluate_page_presence, evaluate_presence, evaluate_presence_with,
+    observe_field_with as observe_entry_with, PresenceOutcome,
 };
 use openxcvr_core::rev::{Family, Rev};
 use openxcvr_core::types::management::{
@@ -2467,6 +2467,37 @@ fn bit_mask(offset: u16, bit: u8, width: u16, byte: u8) -> u8 {
     }
 }
 
+/// True only if every bit of the physical read is classified passive and
+/// no applicable alias or instance carries incomplete or conflicting metadata.
+pub(crate) fn range_is_qualified_passive(
+    catalog: &crate::catalog::FamilyCatalog,
+    revision: Rev,
+    range: Range,
+) -> bool {
+    use openxcvr_core::field_catalog::AccessKind;
+    (u32::from(range.offset)..range.end()).all(|byte| {
+        let mut covered = 0;
+        for row in catalog.rows.iter().filter(|row| {
+            row.address == range.address && row.page == range.page && row_in_window(row, revision)
+        }) {
+            for (offset, bit) in footprints(row) {
+                if byte < u32::from(offset) || byte >= u32::from(offset) + u32::from(row.len) {
+                    continue;
+                }
+                if !matches!(
+                    row.access,
+                    AccessKind::Ro | AccessKind::Rw | AccessKind::Rww
+                ) || row.read_effects != [ReadEffect::None]
+                {
+                    return false;
+                }
+                covered |= bit_mask(offset, bit, row.bit_width, byte as u8);
+            }
+        }
+        covered == u8::MAX
+    })
+}
+
 pub(crate) fn write_only_mask(
     catalog: &crate::catalog::FamilyCatalog,
     revision: Rev,
@@ -2609,11 +2640,25 @@ pub fn field_read_prerequisites(
     generation: ModuleGeneration,
     epoch: CacheEpoch,
 ) -> Result<FieldReadPlan, FieldPlanError> {
+    field_read_prerequisites_with(
+        entries.iter().map(|entry| (entry, None)),
+        view,
+        generation,
+        epoch,
+    )
+}
+
+pub(crate) fn field_read_prerequisites_with<'a, 'row: 'a>(
+    entries: impl IntoIterator<Item = (&'a FieldEntry<'row>, Option<&'a FieldPresence>)>,
+    view: &impl ByteView,
+    generation: ModuleGeneration,
+    epoch: CacheEpoch,
+) -> Result<FieldReadPlan, FieldPlanError> {
     let mut planned = Vec::new();
     let mut refusals = Vec::new();
-    for entry in entries {
+    for (entry, binding) in entries {
         validate_entry_structure(entry)?;
-        match evaluate_presence(entry, view, generation, epoch) {
+        match evaluate_presence_with(entry, binding, view, generation, epoch) {
             PresenceOutcome::Need(range)
             | PresenceOutcome::Unknown {
                 missing: Some(range),
@@ -2624,18 +2669,16 @@ pub fn field_read_prerequisites(
                 lane: entry.lane,
                 reason: effect_reason(effect),
             }),
-            _ => {}
-        }
-        // Selector-content prerequisites remain staged after page admission.
-        if matches!(
-            evaluate_presence(entry, view, generation, epoch),
-            PresenceOutcome::Advertised
-        ) {
-            for p in equality_prerequisites(&entry.row.presence) {
-                if p.content_switch.is_some() {
-                    planned.push((p.loc.range(if p.banked { entry.bank } else { 0 }), p.field));
+            // Selector-content checks apply to raw rows only. The generator
+            // rejects selectors as additional passive binding conditions.
+            PresenceOutcome::Advertised => {
+                for p in equality_prerequisites(&entry.row.presence) {
+                    if p.content_switch.is_some() {
+                        planned.push((p.loc.range(if p.banked { entry.bank } else { 0 }), p.field));
+                    }
                 }
             }
+            _ => {}
         }
     }
     Ok(FieldReadPlan {
@@ -2643,6 +2686,16 @@ pub fn field_read_prerequisites(
         refusals,
     })
 }
+
+pub(crate) fn coalesce_field_reads(
+    reads: Vec<PlannedRead>,
+) -> Result<Vec<PlannedRead>, FieldPlanError> {
+    coalesce_reads(
+        reads.into_iter().map(|r| (r.range, r.purpose)).collect(),
+        FIELD_PLAN_DEFAULT_LIMITS,
+    )
+}
+
 fn entry_prerequisite(entry: &FieldEntry<'_>) -> Option<(Range, &'static str)> {
     match empty_presence(entry) {
         PresenceOutcome::Need(range)

@@ -1601,7 +1601,7 @@ openxcvr_status openxcvr_decode_cmis_page01h_advertising_for_revision(uint8_t cm
     decoded.present.page_62h_supported = true;
     decoded.values.extra_lane_banks_supported = (uint8_t)((buf[46] >> 0) & 0x1Fu);
     decoded.present.extra_lane_banks_supported = true;
-    decoded.values.nad_banks_supported = (uint8_t)((buf[47] >> 0) & 0xFFu);
+    decoded.values.nad_banks_supported = buf[47];
     decoded.present.nad_banks_supported = true;
     decoded.values.host_interface_id_app[0] = buf[95];
     decoded.values.host_interface_id_app[1] = buf[99];

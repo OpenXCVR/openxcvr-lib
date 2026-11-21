@@ -24,7 +24,7 @@ mod independent;
 use independent::{family_name, fixtures, Fixture};
 use openxcvr::{
     core::rev::{Family, Rev},
-    xcvr::{json, open_path, Area, Concept, ErrorKind, OpenOptions, Standard, Value},
+    xcvr::{json, open_path, Area, Concept, ErrorKind, OpenOptions, Standard, Value, Xcvr},
 };
 use std::{
     fs,
@@ -40,29 +40,40 @@ fn golden_root() -> PathBuf {
 
 /// The canonical bytes this fixture contributes to the corpus.
 enum Outcome {
-    /// One area result per implemented area.
-    Area(Area, String),
+    /// One result per implemented area, from the same open.
+    Opened([(Area, String); 2]),
     /// The typed error of the refused strict open.
     Rejected(String),
 }
 
-fn identity_bytes(fixture: &Fixture, options: OpenOptions) -> (openxcvr::xcvr::Standard, String) {
-    let mut handle = open_path(&fixture.stem, options)
-        .unwrap_or_else(|e| panic!("{}: expected open, actual {e:?}", fixture.stem.display()));
+fn opened(mut handle: Xcvr, context: &str) -> Outcome {
     let standard = handle.standard();
-    let identity = handle.identity().unwrap_or_else(|e| {
-        panic!(
-            "{}: expected identity, actual {e:?}",
-            fixture.stem.display()
-        )
-    });
-    let bytes = json::area(Area::Identity, standard, &identity.values()).unwrap_or_else(|e| {
-        panic!(
-            "{}: expected identity JSON, actual {e:?}",
-            fixture.stem.display()
-        )
-    });
-    (standard, bytes)
+    let identity = handle
+        .identity()
+        .unwrap_or_else(|e| panic!("{context}: expected identity, actual {e:?}"));
+    let media = handle
+        .media()
+        .unwrap_or_else(|e| panic!("{context}: expected media, actual {e:?}"));
+    let encode = |area: Area, provenance, values: &[(Concept, Value)]| {
+        assert_eq!(
+            provenance,
+            standard,
+            "{context}: {} must retain the open's provenance",
+            area.name()
+        );
+        json::area(area, provenance, values)
+            .unwrap_or_else(|e| panic!("{context}: expected {} JSON, actual {e:?}", area.name()))
+    };
+    Outcome::Opened([
+        (
+            Area::Identity,
+            encode(Area::Identity, identity.standard, &identity.values()),
+        ),
+        (
+            Area::Media,
+            encode(Area::Media, media.standard, &media.values()),
+        ),
+    ])
 }
 
 fn outcome(fixture: &Fixture) -> Outcome {
@@ -73,10 +84,12 @@ fn outcome(fixture: &Fixture) -> Outcome {
         fixture.revision_byte()
     );
     match open_path(&fixture.stem, OpenOptions::default()) {
-        Ok(_) => {
-            let (standard, bytes) = identity_bytes(fixture, OpenOptions::default());
-            assert!(!standard.assumed, "{context}: a strict open never assumes");
-            Outcome::Area(Area::Identity, bytes)
+        Ok(handle) => {
+            assert!(
+                !handle.standard().assumed,
+                "{context}: a strict open never assumes"
+            );
+            opened(handle, &context)
         }
         Err(error) => {
             assert_eq!(
@@ -89,26 +102,20 @@ fn outcome(fixture: &Fixture) -> Outcome {
             // spec §3. Every other unknown revision is refused outright.
             let unspecified = fixture.family != Family::Cmis && fixture.revision_byte() == 0;
             if unspecified {
-                let (standard, bytes) = identity_bytes(
-                    fixture,
+                let handle = open_path(
+                    &fixture.stem,
                     OpenOptions::default().with_assume_nearest_revision(true),
-                );
+                )
+                .unwrap_or_else(|e| panic!("{context}: expected opt-in open, actual {e:?}"));
                 assert!(
-                    standard.assumed,
+                    handle.standard().assumed,
                     "{context}: unspecified compliance must decode as assumed"
                 );
-                Outcome::Area(Area::Identity, bytes)
+                opened(handle, &context)
             } else {
                 Outcome::Rejected(json::error(&error))
             }
         }
-    }
-}
-
-fn expected_name(stem_file: &str, outcome: &Outcome) -> String {
-    match outcome {
-        Outcome::Area(area, _) => format!("{stem_file}.{}.json", area.name()),
-        Outcome::Rejected(_) => format!("{stem_file}.open-error.json"),
     }
 }
 
@@ -134,6 +141,18 @@ fn require_golden(result: Result<(), CorpusFault>) {
 }
 
 fn commit_golden(path: &Path, expected: &str, write: bool) -> Result<(), CorpusFault> {
+    match fs::symlink_metadata(path) {
+        Ok(metadata) if !metadata.is_file() => {
+            return Err(CorpusFault {
+                kind: "unrelated",
+                path: path.to_path_buf(),
+                detail: "expected a regular golden file; left in place".into(),
+            });
+        }
+        Ok(_) => {}
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(e) => panic!("{}: {e}", path.display()),
+    }
     if write {
         if let Some(parent) = path.parent() {
             fs::create_dir_all(parent).unwrap_or_else(|e| panic!("{}: {e}", parent.display()));
@@ -166,25 +185,10 @@ fn commit_golden(path: &Path, expected: &str, write: bool) -> Result<(), CorpusF
     Ok(())
 }
 
-fn check(fixture: &Fixture) -> Outcome {
-    let outcome = outcome(fixture);
-    let stem_file = fixture
-        .stem
-        .file_name()
-        .and_then(|n| n.to_str())
-        .expect("fixture stems are UTF-8");
-    let dir = golden_root().join(family_name(fixture.family));
-    let path = dir.join(expected_name(stem_file, &outcome));
-    let expected = match &outcome {
-        Outcome::Area(_, bytes) => bytes,
-        Outcome::Rejected(bytes) => bytes,
-    };
-    require_golden(commit_golden(&path, expected, writing_requested()));
-    outcome
-}
-
 fn corpus_owned(name: &str) -> bool {
-    name.ends_with(".identity.json") || name.ends_with(".open-error.json")
+    name.ends_with(".identity.json")
+        || name.ends_with(".media.json")
+        || name.ends_with(".open-error.json")
 }
 
 fn list_dir(dir: &Path) -> Vec<(String, fs::FileType)> {
@@ -211,8 +215,8 @@ fn list_dir(dir: &Path) -> Vec<(String, fs::FileType)> {
 }
 
 /// Read-only mode rejects every unexpected name and deletes nothing. Write
-/// mode prunes only regular `.identity.json` and `.open-error.json` files in
-/// this directory, then still refuses anything else without removing it.
+/// mode prunes only regular `.identity.json`, `.media.json` and `.open-error.json`
+/// files in this directory, then refuses anything else without removing it.
 fn reconcile_dir(dir: &Path, expected: &[String], write: bool) -> Result<(), CorpusFault> {
     if write {
         for (name, file_type) in list_dir(dir) {
@@ -243,7 +247,7 @@ fn reconcile_dir(dir: &Path, expected: &[String], write: bool) -> Result<(), Cor
             format!("{name} is not a regular file; left in place")
         } else {
             format!(
-                "{name} is not a corpus golden (.identity.json or .open-error.json); left in place"
+                "{name} is not a corpus golden (.identity.json, .media.json or .open-error.json); left in place"
             )
         };
         return Err(CorpusFault {
@@ -255,30 +259,53 @@ fn reconcile_dir(dir: &Path, expected: &[String], write: bool) -> Result<(), Cor
     Ok(())
 }
 
-fn reconcile_family_dir(family: Family, expected: &[String]) {
-    let dir = golden_root().join(family_name(family));
-    require_golden(reconcile_dir(&dir, expected, writing_requested()));
+fn require_real_dir_if_present(path: &Path) {
+    match fs::symlink_metadata(path) {
+        Ok(metadata) => assert!(
+            metadata.is_dir(),
+            "{}: not a real directory",
+            path.display()
+        ),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(e) => panic!("{}: {e}", path.display()),
+    }
 }
 
 fn check_family(family: Family) {
     let corpus = fixtures(family);
+    let root = golden_root();
+    let dir = root.join(family_name(family));
+    require_real_dir_if_present(&root);
+    require_real_dir_if_present(&dir);
+    let write = writing_requested();
     let mut expected = Vec::new();
     let mut areas = 0usize;
     let mut rejected = 0usize;
     for fixture in &corpus {
-        let outcome = check(fixture);
-        let stem_file = fixture
+        let stem = fixture
             .stem
             .file_name()
             .and_then(|n| n.to_str())
-            .expect("fixture stems are UTF-8");
-        expected.push(expected_name(stem_file, &outcome));
-        match outcome {
-            Outcome::Area(_, _) => areas += 1,
-            Outcome::Rejected(_) => rejected += 1,
+            .expect("UTF-8 fixture stem");
+        let mut check = |suffix, bytes: &str| {
+            let name = format!("{stem}.{suffix}.json");
+            require_golden(commit_golden(&dir.join(&name), bytes, write));
+            expected.push(name);
+        };
+        match outcome(fixture) {
+            Outcome::Opened(results) => {
+                for (area, bytes) in results {
+                    check(area.name(), &bytes);
+                    areas += 1;
+                }
+            }
+            Outcome::Rejected(bytes) => {
+                check("open-error", &bytes);
+                rejected += 1;
+            }
         }
     }
-    reconcile_family_dir(family, &expected);
+    require_golden(reconcile_dir(&dir, &expected, write));
     eprintln!(
         "unified goldens {}: {} fixtures, {} area results, {} refused opens",
         family_name(family),
@@ -320,7 +347,7 @@ fn corpus_root_holds_no_stray_files() {
         let name = name.to_str().expect("golden names are UTF-8");
         let known = name == "README.md"
             || (["cmis", "sff-8636", "sff-8472"].contains(&name)
-                && fs::metadata(root.join(name))
+                && fs::symlink_metadata(root.join(name))
                     .map(|m| m.is_dir())
                     .unwrap_or(false));
         assert!(known, "{}: unexpected corpus entry {name}", root.display());
@@ -355,7 +382,15 @@ fn scratch_root() -> PathBuf {
             .expect("clock")
             .as_nanos()
     ));
-    fs::create_dir_all(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    let mut dir = fs::DirBuilder::new();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::DirBuilderExt;
+        dir.mode(0o700);
+    }
+    dir.recursive(false)
+        .create(&path)
+        .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     path
 }
 
@@ -391,14 +426,14 @@ fn reconcile_scratch_reports_stale_missing_and_extra_without_touching_the_corpus
         "scratch reconciliation must not use the real corpus"
     );
 
-    let missing = case_dir(&scratch, "missing").join("absent.identity.json");
+    let missing = case_dir(&scratch, "missing").join("absent.media.json");
     let missing_fault = commit_golden(&missing, "wanted", false).expect_err("missing golden");
     assert_eq!(missing_fault.kind, "missing", "{}", missing_fault.detail);
     assert!(!missing.exists(), "read-only missing check created a file");
     require_golden(commit_golden(&missing, "wanted", true));
     assert_eq!(file_bytes(&missing), b"wanted");
 
-    let stale_path = case_dir(&scratch, "stale").join("one.identity.json");
+    let stale_path = case_dir(&scratch, "stale").join("one.media.json");
     fs::write(&stale_path, b"old").unwrap();
     let stale_fault = commit_golden(&stale_path, "new", false).expect_err("stale golden");
     assert_eq!(stale_fault.kind, "stale", "{}", stale_fault.detail);
@@ -414,22 +449,28 @@ fn reconcile_scratch_reports_stale_missing_and_extra_without_touching_the_corpus
     let kept = extra_dir.join("kept.identity.json");
     let retired = extra_dir.join("retired.identity.json");
     let retired_error = extra_dir.join("retired.open-error.json");
+    let retired_media = extra_dir.join("retired.media.json");
     fs::write(&kept, b"kept").unwrap();
-    fs::write(&retired, b"retired").unwrap();
+    fs::write(&retired_media, b"media").unwrap();
     fs::write(&retired_error, b"error").unwrap();
     let expected = vec!["kept.identity.json".to_owned()];
     let inherited_write = writing_requested();
     let extra_fault =
         reconcile_dir(&extra_dir, &expected, false).expect_err("read-only extra golden");
     assert_eq!(extra_fault.kind, "extra", "{}", extra_fault.detail);
-    assert_eq!(file_bytes(&retired), b"retired");
+    assert_eq!(file_bytes(&retired_media), b"media");
     assert_eq!(file_bytes(&retired_error), b"error");
     assert_eq!(
         file_bytes(&kept),
         b"kept",
         "forced read-only mutated the directory (inherited write mode: {inherited_write})"
     );
+    fs::write(&retired, b"retired").unwrap();
     require_golden(reconcile_dir(&extra_dir, &expected, true));
+    assert!(
+        !retired_media.exists(),
+        "writer left a retired media golden"
+    );
     assert!(!retired.exists(), "writer left a retired identity golden");
     assert!(
         !retired_error.exists(),
@@ -443,14 +484,21 @@ fn reconcile_scratch_reports_stale_missing_and_extra_without_touching_the_corpus
     fs::write(&notes, b"keep me").unwrap();
     fs::write(&also_retired, b"prune me").unwrap();
     #[cfg(unix)]
-    std::os::unix::fs::symlink("notes.txt", foreign_dir.join("link.identity.json"))
+    std::os::unix::fs::symlink("notes.txt", foreign_dir.join("link.media.json"))
         .unwrap_or_else(|e| panic!("symlink: {e}"));
-    fs::create_dir(foreign_dir.join("nested.identity.json")).unwrap();
+    fs::create_dir(foreign_dir.join("nested.media.json")).unwrap();
     fs::write(
-        foreign_dir.join("nested.identity.json").join("inside"),
+        foreign_dir.join("nested.media.json").join("inside"),
         b"stay",
     )
     .unwrap();
+    #[cfg(unix)]
+    assert_eq!(
+        commit_golden(&foreign_dir.join("link.media.json"), "do not follow", true)
+            .expect_err("expected golden cannot be a symlink")
+            .kind,
+        "unrelated"
+    );
     let foreign = reconcile_dir(&foreign_dir, &[], true).expect_err("unrelated entry");
     assert_eq!(foreign.kind, "unrelated", "{}", foreign.detail);
     assert_eq!(file_bytes(&notes), b"keep me");
@@ -461,7 +509,7 @@ fn reconcile_scratch_reports_stale_missing_and_extra_without_touching_the_corpus
     #[cfg(unix)]
     assert!(
         foreign_dir
-            .join("link.identity.json")
+            .join("link.media.json")
             .symlink_metadata()
             .unwrap()
             .file_type()
@@ -469,7 +517,7 @@ fn reconcile_scratch_reports_stale_missing_and_extra_without_touching_the_corpus
         "writer removed a non-regular corpus-named entry"
     );
     assert_eq!(
-        file_bytes(&foreign_dir.join("nested.identity.json").join("inside")),
+        file_bytes(&foreign_dir.join("nested.media.json").join("inside")),
         b"stay"
     );
 }

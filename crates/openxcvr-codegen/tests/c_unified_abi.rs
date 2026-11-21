@@ -568,6 +568,15 @@ assert_eq!(state_code("unknown"), None);
 
 #[test]
 fn area_prototypes_follow_calls_and_omit_unpublished_empty_areas() {
+    let published = outputs();
+    let rust = &published[1].contents;
+    assert!(rust.contains("macro_rules! bind_published_areas"));
+    assert!(rust.contains("openxcvr_unified_read_identity,"));
+    assert!(rust.contains("openxcvr_unified_read_identity_json,"));
+    assert!(rust.contains("openxcvr_unified_identity_free,"));
+    assert!(rust.contains("openxcvr_unified_read_readings,"));
+    assert!(rust.contains("openxcvr::xcvr::Area::Identity"));
+    assert!(rust.contains("openxcvr::xcvr::Area::Readings"));
     let mut model = model();
     model.vocabulary.areas[0].call = "scan".into();
     model
@@ -587,4 +596,12 @@ fn area_prototypes_follow_calls_and_omit_unpublished_empty_areas() {
     assert!(!header.contains("openxcvr_unified_read_readings("));
     assert!(!header.contains("openxcvr_unified_read_identity("));
     assert!(!header.contains("openxcvr_unified_identity_free("));
+    let rust = &files[1].contents;
+    assert!(rust.contains("openxcvr_unified_read_scan,"));
+    assert!(rust.contains("openxcvr_unified_read_scan_json,"));
+    assert!(rust.contains("openxcvr_unified_readings_free,"));
+    assert!(rust.contains("openxcvr::xcvr::Area::Readings"));
+    assert!(!rust.contains("openxcvr_unified_read_identity,"));
+    assert!(!rust.contains("openxcvr_unified_identity_free,"));
+    assert!(!rust.contains("openxcvr_unified_read_readings,"));
 }

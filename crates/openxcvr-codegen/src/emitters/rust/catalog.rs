@@ -200,9 +200,19 @@ fn unit_prefix(rest: &str) -> Option<(&'static str, u64, u64, usize)> {
         .map(|entry| (entry.1, entry.2, entry.3, entry.0.len()))
 }
 
-/// Parse an `lsb_units` declaration into an exact rational LSB plus unit.
+/// Parse an `lsb_units` declaration for the raw catalog's 32-bit representation.
+pub(crate) fn parse_lsb(text: &str) -> Result<(u32, u32, &'static str, Option<String>), String> {
+    let (num, den, unit, note) = parse_lsb_wide(text)?;
+    let num = u32::try_from(num).map_err(|_| format!("lsb numerator overflow in {text:?}"))?;
+    let den = u32::try_from(den).map_err(|_| format!("lsb denominator overflow in {text:?}"))?;
+    Ok((num, den, unit, note))
+}
+
+/// Parse an exact SI rational before narrowing to the receiving format.
 /// Everything after the unit token is retained as the caveat note.
-fn parse_lsb(text: &str) -> Result<(u32, u32, &'static str, Option<String>), String> {
+pub(crate) fn parse_lsb_wide(
+    text: &str,
+) -> Result<(u64, u64, &'static str, Option<String>), String> {
     let text = text.trim();
     let (number, rest) = match text.split_once(char::is_whitespace) {
         Some((head, tail)) => match parse_number(head) {
@@ -221,15 +231,21 @@ fn parse_lsb(text: &str) -> Result<(u32, u32, &'static str, Option<String>), Str
     };
     let trailing = rest[token_len..].trim();
     let note_len = (!trailing.is_empty()).then(|| trailing.to_string());
-    let (num, den) = reduce(number.0 * prefix_num, number.1 * prefix_den);
-    let num = u32::try_from(num).map_err(|_| format!("lsb numerator overflow in {text:?}"))?;
-    let den = u32::try_from(den).map_err(|_| format!("lsb denominator overflow in {text:?}"))?;
+    let num = number
+        .0
+        .checked_mul(prefix_num)
+        .ok_or_else(|| format!("lsb numerator overflow in {text:?}"))?;
+    let den = number
+        .1
+        .checked_mul(prefix_den)
+        .ok_or_else(|| format!("lsb denominator overflow in {text:?}"))?;
+    let (num, den) = reduce(num, den);
     Ok((num, den, unit, note_len))
 }
 
 // ─── scaling model shared by both emitters ──────────────────────────────────
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EmittedScaled {
     pub signed: bool,
     pub num: u32,
@@ -244,6 +260,17 @@ pub struct EmittedLoc {
     pub page: u8,
     pub offset: u16,
     pub len: u16,
+}
+
+/// An interpretation-specific LSB of a unified binding over a raw scalar,
+/// exact in the base unit after its SI prefix. The family catalog's 32-bit
+/// `ScaledLsb` cannot hold scales such as `0.05 nm` (1/20_000_000_000 m), so
+/// only the binding carries this 64-bit rational; no catalog row reads it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EmittedBindingLsb {
+    pub num: u64,
+    pub den: u64,
+    pub unit: &'static str,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -720,7 +747,7 @@ pub(crate) fn derive_field_rows(
         if !applicable.contains(&rev) {
             continue;
         }
-        check_span_prerequisite(page, field, &presence, rev)?;
+        check_span_prerequisite(&page.schema.id, field, &presence, rev)?;
         let resolved = resolve_field_for_rev(field, rev);
         let mut row = derive_row(page, &resolved, pages, &presence)?;
         // Compare all emitted metadata before adding span boundaries. Equal
@@ -927,8 +954,8 @@ fn derive_row(
 /// bound. Failing either is a generation error naming the field, reference
 /// and revision. Single-revision families never call this (their span model
 /// has one revision and classification already resolved the reference).
-fn check_span_prerequisite(
-    page: &PageLocation,
+pub(crate) fn check_span_prerequisite(
+    page_id: &str,
     field: &PageField,
     presence: &EmittedPresence,
     rev: Rev,
@@ -936,7 +963,7 @@ fn check_span_prerequisite(
     let equals = match presence {
         EmittedPresence::All(parts) | EmittedPresence::Any(parts) => {
             for p in parts {
-                check_span_prerequisite(page, field, p, rev)?;
+                check_span_prerequisite(page_id, field, p, rev)?;
             }
             return Ok(());
         }
@@ -950,7 +977,7 @@ fn check_span_prerequisite(
         return Err(format!(
             "{}: field {}: reference {:?} does not apply at revision {} \
              (prerequisite applies at {:?})",
-            page.schema.id,
+            page_id,
             field.name,
             equals.field,
             rev.as_str(),
@@ -966,7 +993,7 @@ fn check_span_prerequisite(
             return Err(format!(
                 "{}: field {}: reference {:?} carries a content_switch whose settling bound \
                  does not cover revision {}",
-                page.schema.id,
+                page_id,
                 field.name,
                 equals.field,
                 rev.as_str()
@@ -1068,7 +1095,7 @@ fn rust_rev(family: &SpecFamily, rev: Option<(u8, u8)>) -> String {
     }
 }
 
-fn rust_scaled(scaled: &EmittedScaled) -> String {
+pub(crate) fn rust_scaled(scaled: &EmittedScaled) -> String {
     let note = match &scaled.note {
         Some(note) => format!("Some({note:?})"),
         None => "None".to_string(),
@@ -1214,7 +1241,7 @@ fn rust_row(row: &DerivedRow) -> String {
 }
 
 /// Render one row's presence metadata as a core `FieldPresence` literal.
-fn rust_presence(presence: &EmittedPresence) -> String {
+pub(crate) fn rust_presence(presence: &EmittedPresence) -> String {
     match presence {
         EmittedPresence::Unconditional => "FieldPresence::Unconditional".to_string(),
         EmittedPresence::Unsupported { expr } => {

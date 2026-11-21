@@ -1,4 +1,4 @@
-//! Pure planning and identity decoding over caller-owned [`Snapshot`]s. A snapshot
+//! Pure planning and decoding over caller-owned [`Snapshot`]s. A snapshot
 //! carries the module generation and cache epoch used for every byte extraction;
 //! no second byte store, clock, transport or cache is owned here. An observed
 //! unavailable range is answered and is never scheduled again.
@@ -8,16 +8,20 @@
 //! intentionally refuses assumptions (and ambiguous SFF compliance codes). Numeric
 //! observation likewise receives an entry without a second CMIS revision probe.
 //! Legacy observation, detection, constructors and catalogs retain their gates.
-use super::{revision, ErrorKind, OpenOptions, XcvrError};
+use super::{
+    compose::{combine, Declaration, Operand},
+    media, revision, ErrorKind, OpenOptions, XcvrError,
+};
 use crate::catalog::{self, FieldEntry, FieldKind, FieldQuery, LaneSelection};
 use crate::generated::unified::{self as tables, *};
 use crate::observation::{
-    field_effect_refusal, field_read_prelude, field_read_prerequisites,
-    field_read_remaining_decoded, restrictive_effect, FieldAdmissionReason, FieldPlanRefusalReason,
-    PlannedRead,
+    coalesce_field_reads, field_effect_refusal, field_read_prerequisites_with,
+    field_read_remaining_decoded, range_is_qualified_passive, restrictive_effect,
+    FieldAdmissionReason, FieldPlanRefusalReason, PlannedRead,
 };
 use openxcvr_core::observation::{
-    evaluate_presence, observe_field, FieldValue, ObserveOptions, PresenceOutcome,
+    evaluate_presence_with, field_raw_code, observe_field, FieldValue, ObserveOptions,
+    PresenceOutcome,
 };
 use openxcvr_core::types::management::{supplied_bytes, ByteView, InputError, Range, Snapshot};
 use openxcvr_core::Family;
@@ -94,14 +98,14 @@ fn missing(subject: &str) -> XcvrError {
         format!("Bytes for {subject} were not supplied."),
     )
 }
-fn invalid(concept: Concept, detail: impl std::fmt::Display) -> XcvrError {
+pub(super) fn invalid(concept: Concept, detail: impl std::fmt::Display) -> XcvrError {
     XcvrError::new(
         ErrorKind::InvalidData,
         Some(concept.name().into()),
         format!("Invalid data for {}: {detail}.", concept.name()),
     )
 }
-fn bytes(view: &Snapshot, range: Range) -> Result<Vec<u8>, XcvrError> {
+pub(super) fn bytes(view: &Snapshot, range: Range) -> Result<Vec<u8>, XcvrError> {
     supplied_bytes(view, range, view.generation, view.epoch).map_err(|e| match e {
         InputError::InsufficientInput { .. } => missing("range"),
         _ => input(e),
@@ -119,7 +123,7 @@ fn range(offset: u8, len: u16) -> Range {
 pub(super) fn revision_range(family: Family) -> Range {
     range(if family == Family::Sff8472 { 94 } else { 1 }, 1)
 }
-fn read(range: Range, purpose: &'static str) -> PlannedRead {
+pub(super) fn read(range: Range, purpose: &'static str) -> PlannedRead {
     PlannedRead {
         range,
         purpose,
@@ -236,7 +240,7 @@ fn entries(standard: Standard, binding: &Binding) -> Result<Vec<FieldEntry<'stat
 // Binding discriminators may be multi-bit enumeration codes; the catalog's
 // `VariantDiscriminator` is narrower (a calibration selector bit), so resolve
 // the binding's own schema path and use the ordinary numeric observer.
-fn discriminator_entries(
+pub(super) fn discriminator_entries(
     standard: Standard,
     binding: &Binding,
 ) -> Result<Vec<FieldEntry<'static>>, XcvrError> {
@@ -247,6 +251,12 @@ fn discriminator_entries(
     // binding's own page; `<page schema id or label>.<row>` names a row of
     // another page.
     let (page, field) = path.split_once('.').unwrap_or((binding.page_id, path));
+    // CMIS schemas also use the normalized source filename for Lower Memory.
+    let page = if standard.family == Family::Cmis && page == "lower_memory" {
+        "lower"
+    } else {
+        page
+    };
     catalog::resolve(
         standard.decoded_revision,
         &FieldQuery {
@@ -313,20 +323,82 @@ pub fn read_plan(
     request: Request,
     view: &Snapshot,
 ) -> Result<ReadPlan, XcvrError> {
-    read_plan_with_layout(standard, request, view, None)
+    read_plan_with_layout(standard, request, view, None, false, None)
 }
-pub(crate) fn read_plan_with_layout(
+pub(super) fn read_plan_with_layout(
     standard: Standard,
     request: Request,
     view: &Snapshot,
     flat_memory: Option<bool>,
+    capture: bool,
+    mut progress: Option<&mut media::Progress>,
 ) -> Result<ReadPlan, XcvrError> {
+    let bindings = bound(standard)?;
+    // Only the internal acquisition driver has a cursor. Its snapshot is
+    // append-only and every added range has already been validated there.
+    if progress.as_ref().is_some_and(|p| p.started()) {
+        return Ok(ReadPlan {
+            standard: Some(standard),
+            reads: media::plan(
+                standard,
+                bindings,
+                view,
+                flat_memory,
+                capture,
+                request == Request::Concept(Concept::Applications),
+                progress,
+            )?,
+        });
+    }
     view.validate().map_err(input)?;
-    let requested = bound(standard)?
+    if let Request::Concept(concept) = request {
+        if concept == Concept::Applications {
+            let reads = if media::bound(standard, bindings) {
+                media::plan(
+                    standard,
+                    bindings,
+                    view,
+                    flat_memory,
+                    capture,
+                    true,
+                    progress.take(),
+                )?
+            } else {
+                return Err(unavailable_value(
+                    concept,
+                    unbound_reason(standard, concept),
+                ));
+            };
+            return Ok(ReadPlan {
+                standard: Some(standard),
+                reads,
+            });
+        }
+        if media::application_member(concept) {
+            return Err(not_decoded(concept));
+        }
+    }
+    let requested = bindings
         .iter()
-        .filter(|b| matches(request, b.concept))
+        .filter(|b| matches(request, b.concept) && !media::application_member(b.concept))
         .collect::<Vec<_>>();
-    plan_bindings_with_layout(standard, &requested, view, flat_memory)
+    let read_mode = ReadMode::new(capture, matches!(request, Request::Concept(_)));
+    let mut plan = plan_bindings_with_layout(standard, &requested, view, flat_memory, read_mode)?;
+    if plan.reads.is_empty()
+        && request == Request::Area(Area::Media)
+        && media::bound(standard, bindings)
+    {
+        plan.reads = media::plan(
+            standard,
+            bindings,
+            view,
+            flat_memory,
+            capture,
+            false,
+            progress,
+        )?;
+    }
+    Ok(plan)
 }
 
 /// Plan only unanswered advertisement prerequisites (and the shared family
@@ -337,24 +409,35 @@ pub fn capability_plan(
     request: Option<Request>,
     view: &Snapshot,
 ) -> Result<ReadPlan, XcvrError> {
-    capability_plan_with_layout(standard, request, view, None)
+    capability_plan_with_layout(standard, request, view, None, false)
 }
 pub(crate) fn capability_plan_with_layout(
     standard: Standard,
     request: Option<Request>,
     view: &Snapshot,
     flat_memory: Option<bool>,
+    capture: bool,
 ) -> Result<ReadPlan, XcvrError> {
     view.validate().map_err(input)?;
-    let requested = bound(standard)?
+    let bindings = bound(standard)?;
+    let requested = bindings
         .iter()
-        .filter(|b| request.is_none_or(|r| matches(r, b.concept)))
+        .filter(|b| {
+            request.is_none_or(|r| matches(r, b.concept)) && !media::application_member(b.concept)
+        })
         .collect::<Vec<_>>();
     let resolved = resolve_bindings(standard, &requested, flat_memory)?;
     let reads = if resolved.is_empty() {
-        Vec::new()
+        if request.is_none_or(|r| matches(r, Concept::Applications))
+            && media::bound(standard, bindings)
+        {
+            media::capability_reads(standard, view)
+        } else {
+            Vec::new()
+        }
     } else {
-        advertisement_reads(standard, &resolved, view)?
+        let read_mode = ReadMode::new(capture, matches!(request, Some(Request::Concept(_))));
+        binding_advertisement_reads(standard, &resolved, view, read_mode)?
     };
     check_passive(standard, &reads.iter().map(|r| r.range).collect::<Vec<_>>())?;
     Ok(ReadPlan {
@@ -363,30 +446,134 @@ pub(crate) fn capability_plan_with_layout(
     })
 }
 
-fn resolve_bindings(
+struct Resolved<'a> {
+    binding: &'a Binding,
+    entries: Vec<FieldEntry<'static>>,
+}
+
+fn resolve_bindings<'a>(
     standard: Standard,
-    requested: &[&Binding],
+    requested: &[&'a Binding],
     flat_memory: Option<bool>,
-) -> Result<Vec<FieldEntry<'static>>, XcvrError> {
-    let mut resolved = Vec::new();
-    for binding in requested {
-        resolved.extend(entries(standard, binding)?);
+) -> Result<Vec<Resolved<'a>>, XcvrError> {
+    requested
+        .iter()
+        .map(|&binding| {
+            let mut entries = entries(standard, binding)?;
+            if entries.is_empty() {
+                return Err(invalid(binding.concept, "binding resolved no row"));
+            }
+            for entry in &mut entries {
+                entry.flat_memory = flat_memory;
+            }
+            Ok(Resolved { binding, entries })
+        })
+        .collect()
+}
+
+// Captures copy already-acquired bytes and never transfer from a module.
+// Caller steps and live transports must qualify each physical transfer for
+// the new flag-count operation, without tightening legacy binding policies.
+#[derive(Clone, Copy)]
+enum ReadMode {
+    Capture,
+    Named,
+    Aggregate,
+}
+
+impl ReadMode {
+    fn new(capture: bool, named: bool) -> Self {
+        match (capture, named) {
+            (true, _) => Self::Capture,
+            (false, true) => Self::Named,
+            (false, false) => Self::Aggregate,
+        }
     }
-    for entry in &mut resolved {
-        entry.flat_memory = flat_memory;
+
+    fn requires_qualified(self, binding: &Binding) -> bool {
+        !matches!(self, Self::Capture) && binding.concept.composite() == Some(Operation::CountClear)
     }
-    Ok(resolved)
+
+    fn permits(
+        self,
+        entry: &FieldEntry<'_>,
+        binding: &Binding,
+        range: Range,
+    ) -> Result<bool, XcvrError> {
+        if entry
+            .catalog
+            .is_some_and(|catalog| range_is_qualified_passive(catalog, entry.rev, range))
+        {
+            return Ok(true);
+        }
+        match self {
+            Self::Named => Err(XcvrError::new(
+                ErrorKind::Unsupported,
+                Some(binding.concept.name().into()),
+                format!(
+                    "Passive read lacks complete read-effect qualification: page {:#04x}, byte {}.",
+                    range.page, range.offset
+                ),
+            )),
+            Self::Aggregate => Ok(false),
+            Self::Capture => unreachable!("capture does not require passive qualification"),
+        }
+    }
+}
+
+fn binding_advertisement_reads(
+    standard: Standard,
+    resolved: &[Resolved<'_>],
+    view: &Snapshot,
+    read_mode: ReadMode,
+) -> Result<Vec<PlannedRead>, XcvrError> {
+    let mut entries = Vec::new();
+    for r in resolved {
+        for e in &r.entries {
+            if read_mode.requires_qualified(r.binding) {
+                let needed = match advertised(e, r.binding, view) {
+                    PresenceOutcome::Need(range)
+                    | PresenceOutcome::Unknown {
+                        missing: Some(range),
+                        ..
+                    } => Some(range),
+                    _ => None,
+                };
+                if let Some(range) = needed {
+                    if !unanswered([read(range, e.row.name)], view).is_empty()
+                        && !read_mode.permits(e, r.binding, range)?
+                    {
+                        continue;
+                    }
+                }
+            }
+            entries.push((e, Some(r.binding.presence)));
+        }
+    }
+    advertisement_round(standard, entries, view)
 }
 
 pub(super) fn advertisement_reads(
     standard: Standard,
-    resolved: &[FieldEntry<'_>],
+    entries: &[FieldEntry<'_>],
+    view: &Snapshot,
+) -> Result<Vec<PlannedRead>, XcvrError> {
+    advertisement_round(standard, entries.iter().map(|e| (e, None)), view)
+}
+
+fn advertisement_round<'a, 'row: 'a>(
+    standard: Standard,
+    entries: impl IntoIterator<
+        Item = (
+            &'a FieldEntry<'row>,
+            Option<&'a openxcvr_core::field_catalog::FieldPresence>,
+        ),
+    >,
     view: &Snapshot,
 ) -> Result<Vec<PlannedRead>, XcvrError> {
     let mut prelude =
-        field_read_prerequisites(resolved, view, view.generation, view.epoch).map_err(input)?;
-    // The decided standard still needs the shared family byte, but not
-    // any unproved page prerequisites from the legacy first round.
+        field_read_prerequisites_with(entries, view, view.generation, view.epoch).map_err(input)?;
+    // Keep the decision's shared family byte, but not unrelated legacy prerequisites.
     prelude
         .reads
         .push(read(revision_range(standard.family), "revision"));
@@ -394,6 +581,38 @@ pub(super) fn advertisement_reads(
         return Err(effect_error(refusal.reason, "Use latched_flags() instead."));
     }
     Ok(unanswered(prelude.reads, view))
+}
+
+fn advertised(entry: &FieldEntry<'_>, binding: &Binding, view: &Snapshot) -> PresenceOutcome {
+    evaluate_presence_with(
+        entry,
+        Some(binding.presence),
+        view,
+        view.generation,
+        view.epoch,
+    )
+}
+
+fn remaining_reads(
+    standard: Standard,
+    admitted: &[FieldEntry<'_>],
+    view: &Snapshot,
+) -> Result<crate::observation::FieldRemainingPlan, XcvrError> {
+    let plan = field_read_remaining_decoded(
+        standard.family,
+        standard.decoded_revision,
+        admitted,
+        view,
+        view.generation,
+        view.epoch,
+    )
+    .map_err(input)?;
+    for refusal in &plan.refusals {
+        if let FieldAdmissionReason::Effect(reason) = refusal.reason {
+            return Err(effect_error(reason, "Use latched_flags() instead."));
+        }
+    }
+    Ok(plan)
 }
 
 /// The staged plan for the given bindings: advertisement bytes, then the
@@ -404,13 +623,14 @@ fn plan_bindings(
     requested: &[&Binding],
     view: &Snapshot,
 ) -> Result<ReadPlan, XcvrError> {
-    plan_bindings_with_layout(standard, requested, view, None)
+    plan_bindings_with_layout(standard, requested, view, None, ReadMode::Named)
 }
 fn plan_bindings_with_layout(
     standard: Standard,
     requested: &[&Binding],
     view: &Snapshot,
     flat_memory: Option<bool>,
+    read_mode: ReadMode,
 ) -> Result<ReadPlan, XcvrError> {
     let resolved = resolve_bindings(standard, requested, flat_memory)?;
     if resolved.is_empty() {
@@ -421,7 +641,11 @@ fn plan_bindings_with_layout(
         ));
     }
     let catalog = catalog::family_catalog(standard.family).expect("bound standard has a catalog");
-    for entry in &resolved {
+    for entry in resolved
+        .iter()
+        .filter(|r| !read_mode.requires_qualified(r.binding))
+        .flat_map(|r| &r.entries)
+    {
         if let Some(reason) = field_effect_refusal(catalog, entry, false) {
             return Err(effect_error(
                 reason,
@@ -429,83 +653,133 @@ fn plan_bindings_with_layout(
             ));
         }
     }
-    let mut reads = advertisement_reads(standard, &resolved, view)?;
+    let mut reads = binding_advertisement_reads(standard, &resolved, view, read_mode)?;
     if reads.is_empty() {
-        let remaining = field_read_remaining_decoded(
-            standard.family,
-            standard.decoded_revision,
-            &resolved,
-            view,
-            view.generation,
-            view.epoch,
-        )
-        .map_err(input)?;
-        for refusal in remaining.refusals {
-            if let FieldAdmissionReason::Effect(reason) = refusal.reason {
-                return Err(effect_error(reason, "Use latched_flags() instead."));
+        let mut planned = Vec::new();
+        let mut refused_composites = std::collections::HashSet::new();
+        for r in &resolved {
+            let mut admitted = Vec::new();
+            for entry in &r.entries {
+                if advertised(entry, r.binding, view) != PresenceOutcome::Advertised {
+                    continue;
+                }
+                let range = entry.range();
+                if read_mode.requires_qualified(r.binding)
+                    && !unanswered([read(range, entry.row.name)], view).is_empty()
+                    && !read_mode.permits(entry, r.binding, range)?
+                {
+                    continue;
+                }
+                admitted.push(*entry);
+            }
+            if !r.binding.evidence.is_empty() {
+                // These predicates are the payload, not capability preludes.
+                let plan = field_read_prerequisites_with(
+                    admitted.iter().flat_map(|entry| {
+                        r.binding
+                            .evidence
+                            .iter()
+                            .map(move |claim| (entry, Some(claim.when)))
+                    }),
+                    view,
+                    view.generation,
+                    view.epoch,
+                )
+                .map_err(input)?;
+                if let Some(refusal) = plan.refusals.first() {
+                    return Err(effect_error(
+                        refusal.reason,
+                        "Use an explicitly authorized read instead.",
+                    ));
+                }
+                planned.push((r.binding, Vec::new(), plan.reads));
+                continue;
+            }
+            let mut plan = remaining_reads(standard, &admitted, view)?;
+            // Admission is by binding and entry, never inferred from an
+            // overlapping byte range that another interpretation needs.
+            if r.binding.role.is_some()
+                && (admitted.len() != r.entries.len() || !plan.refusals.is_empty())
+            {
+                refused_composites.insert(r.binding.concept);
+            }
+            if !plan.reads.is_empty() {
+                // Keep calibration dependencies in their early round, selected
+                // from the admitted entries of this binding only.
+                let refused = |e: &FieldEntry<'_>| {
+                    plan.refusals
+                        .iter()
+                        .any(|f| f.field == e.row.name && f.lane == e.lane)
+                };
+                let calibration: Vec<_> = admitted
+                    .iter()
+                    .filter(|e| !refused(e))
+                    .filter_map(|e| {
+                        e.row
+                            .discriminator
+                            .as_ref()
+                            .map(|d| read(d.loc.range(e.bank), d.field))
+                    })
+                    .collect();
+                let data = std::mem::take(&mut plan.reads);
+                planned.push((r.binding, calibration, data));
             }
         }
-        let mut discriminator_reads = Vec::new();
-        for binding in requested {
-            // Only an admitted concept needs its binding discriminator. The
-            // planner lists every admitted entry's own range in
-            // `remaining.reads` whether or not the view already holds it, so
-            // supplied data still plans its discriminator. Reuse both catalog
-            // planning rounds for that row too, rather than guessing its
-            // offset, width, presence prerequisites or read effects.
-            if !entries(standard, binding)?
-                .iter()
-                .any(|e| remaining.reads.iter().any(|r| r.range.contains(e.range())))
-            {
+        let mut decoded = Vec::new();
+        for (binding, mut discriminator_reads, data) in planned {
+            if refused_composites.contains(&binding.concept) {
                 continue;
             }
-            let disc = discriminator_entries(standard, binding)?;
-            if disc.is_empty() {
-                continue;
+            let mut disc = discriminator_entries(standard, binding)?;
+            for entry in &mut disc {
+                entry.flat_memory = flat_memory;
             }
-            let prelude = field_read_prelude(standard.family, standard.decoded_revision, &disc)
+            if !disc.is_empty() {
+                let prelude = field_read_prerequisites_with(
+                    disc.iter().map(|e| (e, None)),
+                    view,
+                    view.generation,
+                    view.epoch,
+                )
                 .map_err(input)?;
-            if let Some(refusal) = prelude.refusals.first() {
-                return Err(effect_error(refusal.reason, "Use latched_flags() instead."));
-            }
-            let needed = unanswered(prelude.reads, view);
-            if !needed.is_empty() {
-                discriminator_reads.extend(needed);
-                continue;
-            }
-            let plan = field_read_remaining_decoded(
-                standard.family,
-                standard.decoded_revision,
-                &disc,
-                view,
-                view.generation,
-                view.epoch,
-            )
-            .map_err(input)?;
-            for refusal in plan.refusals {
-                if let FieldAdmissionReason::Effect(reason) = refusal.reason {
-                    return Err(effect_error(reason, "Use latched_flags() instead."));
+                if let Some(refusal) = prelude.refusals.first() {
+                    return Err(effect_error(refusal.reason, "Use latched_flags() instead."));
+                }
+                let needed = unanswered(prelude.reads, view);
+                if needed.is_empty() {
+                    let disc_plan = remaining_reads(standard, &disc, view)?;
+                    if !disc_plan.refusals.is_empty() {
+                        if binding.role.is_some() {
+                            refused_composites.insert(binding.concept);
+                        }
+                        continue;
+                    }
+                    discriminator_reads.extend(disc_plan.reads);
+                } else {
+                    discriminator_reads.extend(needed);
                 }
             }
-            discriminator_reads.extend(plan.reads);
+            decoded.push((binding, discriminator_reads, data));
         }
-        // Calibration discriminator dependencies are also furnished by the
-        // existing planner, independently of enumeration binding discriminators.
-        discriminator_reads.extend(
-            resolved
-                .iter()
-                .filter_map(|entry| {
-                    entry
-                        .row
-                        .discriminator
-                        .as_ref()
-                        .map(|d| read(d.loc.range(entry.bank), d.field))
-                })
-                .filter(|d| remaining.reads.iter().any(|r| r.range.contains(d.range))),
+        let mut discriminator_reads = Vec::new();
+        let mut data_reads = Vec::new();
+        for (binding, discriminators, data) in decoded {
+            if !refused_composites.contains(&binding.concept) {
+                discriminator_reads.extend(discriminators);
+                data_reads.extend(data);
+            }
+        }
+        reads = unanswered(
+            coalesce_field_reads(discriminator_reads).map_err(input)?,
+            view,
         );
-        reads = unanswered(discriminator_reads, view);
         if reads.is_empty() {
-            reads = unanswered(remaining.reads, view);
+            reads = unanswered(coalesce_field_reads(data_reads).map_err(input)?, view);
+        }
+        // The CMIS extension byte is a later round, never coalesced into the
+        // primary or neighbouring length bytes.
+        if reads.is_empty() {
+            reads = unanswered(cmis_smf_extension_reads(standard, &resolved, view)?, view);
         }
     }
     check_passive(standard, &reads.iter().map(|r| r.range).collect::<Vec<_>>())?;
@@ -532,46 +806,80 @@ pub(crate) fn supports_with_layout(
 ) -> Result<Support, XcvrError> {
     view.validate().map_err(input)?;
     let bindings = bound(standard)?;
+    if media::application_member(concept) {
+        // A member is meaningful only in its containing application slot.
+        return Ok(Support::Unsupported(Reason::FamilyHasNone));
+    }
+    if concept == Concept::Applications {
+        return if media::bound(standard, bindings) {
+            media::supports(standard, bindings, view, known_absent)
+        } else {
+            Ok(Support::Unsupported(unbound_reason(standard, concept)))
+        };
+    }
     let relevant: Vec<_> = bindings
         .iter()
         .filter(|b| matches(Request::Concept(concept), b.concept))
         .collect();
     if relevant.is_empty() {
-        let in_family = tables::FAMILIES
-            .iter()
-            .filter(|f| f.family == standard.family)
-            .flat_map(|f| f.revisions)
-            .flat_map(|r| r.bindings)
-            .any(|b| matches(Request::Concept(concept), b.concept));
-        return Ok(Support::Unsupported(if in_family {
-            Reason::RevisionHasNone
-        } else {
-            Reason::FamilyHasNone
-        }));
+        return Ok(Support::Unsupported(unbound_reason(standard, concept)));
     }
-    let mut reason = None;
-    for binding in relevant {
-        let discriminators = discriminator_entries(standard, binding)?;
-        for mut entry in entries(standard, binding)? {
-            entry.flat_memory = flat_memory;
-            let support = entry_support(&entry, view, &discriminators, &known_absent)?;
-            if support == Support::Supported && concept.kind() == ConceptKind::Record {
-                return Ok(support);
-            }
-            if let Support::Unsupported(r) = support {
-                reason = Some(r);
+    let resolved = resolve_bindings(standard, &relevant, flat_memory)?;
+    let mut leaves = Vec::new();
+    for r in &resolved {
+        let discriminators = discriminator_entries(standard, r.binding)?;
+        for entry in &r.entries {
+            let support = entry_support(entry, r.binding, view, &discriminators, &known_absent)?;
+            if let Some((_, prior)) = leaves.iter_mut().find(|(c, _)| *c == r.binding.concept) {
+                if matches!(support, Support::Unsupported(_))
+                    && *prior != Support::Unsupported(Reason::NotAdvertised)
+                {
+                    *prior = support;
+                }
+            } else {
+                leaves.push((r.binding.concept, support));
             }
         }
     }
-    Ok(reason.map_or(Support::Supported, Support::Unsupported))
+    // Each leaf (including a composite's entire operand set) is required
+    // together; a record needs any complete leaf, not a partial operand.
+    if leaves
+        .iter()
+        .any(|(_, support)| *support == Support::Supported)
+    {
+        Ok(Support::Supported)
+    } else {
+        Ok(leaves.last().map_or(
+            Support::Unsupported(Reason::NotAdvertised),
+            |(_, support)| *support,
+        ))
+    }
 }
+fn unbound_reason(standard: Standard, concept: Concept) -> Reason {
+    if concept == Concept::Applications && media::compliance_family(standard) {
+        return Reason::RevisionHasNone;
+    }
+    if tables::FAMILIES
+        .iter()
+        .filter(|f| f.family == standard.family)
+        .flat_map(|f| f.revisions)
+        .flat_map(|r| r.bindings)
+        .any(|b| matches(Request::Concept(concept), b.concept))
+    {
+        Reason::RevisionHasNone
+    } else {
+        Reason::FamilyHasNone
+    }
+}
+
 fn entry_support(
     entry: &FieldEntry<'_>,
+    binding: &Binding,
     view: &Snapshot,
     discriminators: &[FieldEntry<'_>],
     known_absent: &impl Fn(Range) -> bool,
 ) -> Result<Support, XcvrError> {
-    match evaluate_presence(entry, view, view.generation, view.epoch) {
+    match advertised(entry, binding, view) {
         PresenceOutcome::Advertised => {}
         PresenceOutcome::NotAdvertised => return Ok(Support::Unsupported(Reason::NotAdvertised)),
         PresenceOutcome::Need(_) => return Ok(Support::Unsupported(Reason::NotSupplied)),
@@ -591,19 +899,11 @@ fn entry_support(
                 ErrorKind::Unsupported,
                 None,
                 format!("Presence expression is not evaluable: {expr}."),
-            ))
+            ));
         }
         PresenceOutcome::Effect(effect) => {
             return Err(effect_error(
-                match effect {
-                    openxcvr_core::types::management::ReadEffect::WriteOnly => {
-                        FieldPlanRefusalReason::WriteOnly
-                    }
-                    openxcvr_core::types::management::ReadEffect::ClearOnRead => {
-                        FieldPlanRefusalReason::ClearOnRead
-                    }
-                    _ => FieldPlanRefusalReason::AcknowledgeOnRead,
-                },
+                crate::observation::effect_reason(effect),
                 "Use an explicitly authorized read instead.",
             ))
         }
@@ -612,7 +912,7 @@ fn entry_support(
     // Check payload extent only after admission, so missing data cannot
     // mask a negative or missing advertisement.
     let unavailable = |range| known_absent(range) || unavailable(view, range);
-    if unavailable(entry.range())
+    if (binding.evidence.is_empty() && unavailable(entry.range()))
         || discriminators.iter().any(|d| unavailable(d.range()))
         || entry
             .row
@@ -655,11 +955,23 @@ pub(crate) fn get_with_layout(
     view: &Snapshot,
     flat_memory: Option<bool>,
 ) -> Result<Value, XcvrError> {
-    if concept.kind() == ConceptKind::Record {
+    if concept == Concept::Applications {
+        view.validate().map_err(input)?;
+        let bindings = bound(standard)?;
+        if !media::bound(standard, bindings) {
+            return Err(unavailable_value(
+                concept,
+                unbound_reason(standard, concept),
+            ));
+        }
+        return media::value(standard, bindings, view, flat_memory, true)?
+            .ok_or_else(|| missing(concept.name()));
+    }
+    if concept.kind() == ConceptKind::Record && !concept.is_list() {
         return get_record(standard, concept, view, flat_memory);
     }
     match supports_with_layout(standard, concept, view, flat_memory, |_| false)? {
-        Support::Supported => get_leaf(standard, concept, view),
+        Support::Supported => get_leaf(standard, concept, view, flat_memory),
         Support::Unsupported(reason) => Err(unavailable_value(concept, reason)),
     }
 }
@@ -675,7 +987,7 @@ fn get_record(
     // Use the same generated relation as the planner; do not decode the area.
     for &member in concept.members() {
         let value = match supports_with_layout(standard, member, view, flat_memory, |_| false) {
-            Ok(Support::Supported) => get_leaf(standard, member, view),
+            Ok(Support::Supported) => get_leaf(standard, member, view, flat_memory),
             Ok(Support::Unsupported(reason)) => {
                 if absent != Reason::NotSupplied {
                     absent = reason;
@@ -709,24 +1021,147 @@ pub(super) fn unavailable_value(concept: Concept, reason: Reason) -> XcvrError {
     }
 }
 
-fn get_leaf(standard: Standard, concept: Concept, view: &Snapshot) -> Result<Value, XcvrError> {
-    if concept.cardinality() == Cardinality::Lane
-        || concept.is_list()
-        || concept.composite().is_some()
-    {
+fn get_leaf(
+    standard: Standard,
+    concept: Concept,
+    view: &Snapshot,
+    flat_memory: Option<bool>,
+) -> Result<Value, XcvrError> {
+    if concept.cardinality() == Cardinality::Lane || concept.is_list() {
         return Err(not_decoded(concept));
     }
-    let binding = bound(standard)?
+    let bindings: Vec<_> = bound(standard)?
         .iter()
-        .find(|b| b.concept == concept)
-        .ok_or_else(|| not_decoded(concept))?;
-    let resolved = entries(standard, binding)?;
-    let entry = resolved
-        .first()
-        .ok_or_else(|| invalid(concept, "binding resolved no row"))?;
+        .filter(|b| b.concept == concept)
+        .collect();
+    let resolved = resolve_bindings(standard, &bindings, flat_memory)?;
+    // A role-less binding is the direct form and uses the single-field
+    // decoder below. Operand roles take the composed path. A mixture is a
+    // binding-table defect, not a reason to fall back for one module.
+    let composed =
+        concept.composite().is_some() && resolved.iter().any(|r| r.binding.role.is_some());
+    if let Some(operation) = concept.composite().filter(|_| composed) {
+        let mut operands = Vec::new();
+        for r in &resolved {
+            let entry = &r.entries[0];
+            check_passive(standard, &[entry.range()])?;
+            let (role, operand) = match r.binding.role {
+                Some(Role::Value) => {
+                    let value = if concept.kind() == ConceptKind::Quantity {
+                        Operand::Quantity(
+                            quantity(r.binding, entry, view)?
+                                .ok_or_else(|| missing(concept.name()))?,
+                        )
+                    } else {
+                        Operand::Count(raw(entry, view, concept)?)
+                    };
+                    (Role::Value, value)
+                }
+                Some(Role::Scale) => (
+                    Role::Scale,
+                    Operand::Entry(enum_entry(standard, r.binding, entry, view)?),
+                ),
+                Some(role @ (Role::Coarse | Role::Fine)) => (
+                    role,
+                    Operand::Declaration(distance_declaration(concept, entry, view)?),
+                ),
+                Some(role) if operation == Operation::CountClear => {
+                    (role, Operand::Count(raw(entry, view, concept)?))
+                }
+                _ => return Err(not_decoded(concept)),
+            };
+            operands.push((role, operand));
+        }
+        return combine(concept, operation, &operands);
+    }
+    let r = resolved.first().ok_or_else(|| not_decoded(concept))?;
+    let entry = &r.entries[0];
     check_passive(standard, &[entry.range()])?;
-    decode(standard, binding, entry, view)?.ok_or_else(|| missing(concept.name()))
+    if !r.binding.evidence.is_empty() {
+        return evidence_value(r.binding, entry, view);
+    }
+    decode(standard, r.binding, entry, view)?.ok_or_else(|| missing(concept.name()))
 }
+
+fn evidence_value(
+    binding: &Binding,
+    entry: &FieldEntry<'_>,
+    view: &Snapshot,
+) -> Result<Value, XcvrError> {
+    let mut positive = Vec::new();
+    for claim in binding.evidence {
+        match evaluate_presence_with(entry, Some(claim.when), view, view.generation, view.epoch) {
+            PresenceOutcome::Advertised => positive.push(claim),
+            PresenceOutcome::NotAdvertised => {}
+            PresenceOutcome::Need(_)
+            | PresenceOutcome::Unknown {
+                missing: Some(_), ..
+            } => {
+                // Missing evidence can include a contradiction, not just another name.
+                return Err(missing(binding.concept.name()));
+            }
+            PresenceOutcome::Effect(effect) => {
+                return Err(effect_error(
+                    crate::observation::effect_reason(effect),
+                    "Use an explicitly authorized read instead.",
+                ))
+            }
+            other => {
+                return Err(invalid(
+                    binding.concept,
+                    format!("evidence {}: {other:?}", claim.name),
+                ))
+            }
+        }
+    }
+    let primary = positive.iter().any(|claim| claim.primary);
+    let name = positive
+        .iter()
+        .filter(|claim| !primary || claim.primary)
+        .map(|claim| claim.name)
+        .collect::<Vec<_>>()
+        .join("|");
+    if name.is_empty() {
+        return Err(missing(binding.concept.name()));
+    }
+
+    // A shared, less-specific class corroborates (rather than erases) a
+    // specific one. Different specific classes can join only in their
+    // declared common group. An activity-only fallback supplies no material.
+    let stronger = positive.iter().any(|claim| !claim.fallback_only);
+    let classes = positive
+        .iter()
+        .copied()
+        .filter(|claim| !stronger || !claim.fallback_only);
+    let group = classes
+        .clone()
+        .next()
+        .expect("at least one positive claim")
+        .group;
+    let mut specific = classes
+        .clone()
+        .map(|c| c.unified)
+        .filter(|&name| name != group);
+    let first = specific.next().unwrap_or(group);
+    let mut unified = if classes.clone().any(|claim| claim.group != group) {
+        None
+    } else if specific.any(|name| name != first) {
+        Some(group)
+    } else {
+        Some(first)
+    };
+    let active = positive
+        .iter()
+        .any(|claim| claim.activity == Some(CableActivity::Active));
+    let passive = positive
+        .iter()
+        .any(|claim| claim.activity == Some(CableActivity::Passive));
+    if active && passive {
+        unified = None;
+    }
+    Ok(Value::Enumeration { name, unified })
+}
+
 fn not_decoded(concept: Concept) -> XcvrError {
     XcvrError::new(
         ErrorKind::InvalidRequest,
@@ -734,25 +1169,322 @@ fn not_decoded(concept: Concept) -> XcvrError {
         format!("{} is not decoded yet.", concept.name()),
     )
 }
-fn raw(entry: &FieldEntry<'_>, view: &Snapshot, concept: Concept) -> Result<u64, XcvrError> {
+fn numeric(
+    entry: &FieldEntry<'_>,
+    view: &Snapshot,
+    concept: Concept,
+) -> Result<FieldValue, XcvrError> {
     // The caller's Standard has already decided the revision, including assumptions.
     let entry = FieldEntry {
         revision_probe: None,
         ..*entry
     };
     bytes(view, entry.range())?;
-    match observe_field(
+    let observed = observe_field(
         &entry,
         view,
         view.generation,
         view.epoch,
         &ObserveOptions::default(),
-    )
-    .value
-    {
-        Some(FieldValue::Raw(code)) => Ok(code),
+    );
+    observed.value.ok_or_else(|| match observed.state {
+        crate::observation::ObservationState::NotSupplied
+        | crate::observation::ObservationState::Uncalibrated => missing(concept.name()),
+        _ => invalid(
+            concept,
+            format!("catalog observation: {:?}", observed.state),
+        ),
+    })
+}
+fn raw(entry: &FieldEntry<'_>, view: &Snapshot, concept: Concept) -> Result<u64, XcvrError> {
+    match numeric(entry, view, concept)? {
+        FieldValue::Raw(code) => Ok(code),
         _ => Err(invalid(concept, "catalog row did not decode a raw code")),
     }
+}
+
+fn cmis_smf_extension_reads(
+    standard: Standard,
+    resolved: &[Resolved<'_>],
+    view: &Snapshot,
+) -> Result<Vec<PlannedRead>, XcvrError> {
+    let mut planned = Vec::new();
+    for resolved in resolved {
+        let Some(spec) = resolved.binding.cmis_smf else {
+            continue;
+        };
+        let Some(extension) = spec.extension else {
+            continue;
+        };
+        if advertised(&resolved.entries[0], resolved.binding, view) != PresenceOutcome::Advertised {
+            continue;
+        }
+        let primary = &resolved.entries[0];
+        let Ok(stored) = bytes(view, primary.range()) else {
+            continue;
+        };
+        if stored.len() != 1 {
+            return Err(invalid(
+                resolved.binding.concept,
+                "CMIS SMF length occupies one octet",
+            ));
+        }
+        let (base, selector) = cmis_smf_primary(resolved.binding.concept, primary, stored[0])?;
+        if base == 0 || selector != 3 {
+            continue;
+        }
+        let extension_entry = cmis_smf_extension_entry(standard, primary, extension)?;
+        let catalog = catalog::family_catalog(standard.family)
+            .ok_or_else(|| invalid(resolved.binding.concept, "CMIS has no catalog"))?;
+        if let Some(reason) = field_effect_refusal(catalog, &extension_entry, false) {
+            return Err(effect_error(
+                reason,
+                "Use an explicitly authorized read instead.",
+            ));
+        }
+        if unavailable(view, extension_entry.range()) {
+            continue;
+        }
+        planned.push(read(extension_entry.range(), extension_entry.row.name));
+    }
+    Ok(planned)
+}
+
+fn cmis_smf_metres(
+    standard: Standard,
+    binding: &Binding,
+    entry: &FieldEntry<'_>,
+    view: &Snapshot,
+) -> Result<Option<f64>, XcvrError> {
+    let spec = binding
+        .cmis_smf
+        .ok_or_else(|| invalid(binding.concept, "CMIS SMF conversion is missing"))?;
+    let stored = bytes(view, entry.range())?;
+    if stored.len() != 1 {
+        return Err(invalid(
+            binding.concept,
+            "CMIS SMF length occupies one octet",
+        ));
+    }
+    let (base, selector) = cmis_smf_primary(binding.concept, entry, stored[0])?;
+    if base == 0 {
+        return Ok(None);
+    }
+    if usize::from(selector) < spec.factors_m.len() {
+        return Ok(Some(cmis_smf_scale(
+            base,
+            spec.factors_m[usize::from(selector)],
+        )));
+    }
+    if selector == 3 {
+        if let Some(extension) = spec.extension {
+            let extension_entry = cmis_smf_extension_entry(standard, entry, extension)?;
+            if unavailable(view, extension_entry.range()) {
+                return Ok(None);
+            }
+            let stored = bytes(view, extension_entry.range())?;
+            if stored.len() != 1 {
+                return Err(invalid(
+                    binding.concept,
+                    "CMIS SMF extension occupies one octet",
+                ));
+            }
+            let code = cmis_smf_extension_code(binding.concept, &extension_entry, stored[0])?;
+            let factor = extension
+                .factors_m
+                .get(usize::from(code))
+                .copied()
+                .ok_or_else(|| invalid(binding.concept, "CMIS SMF extension code has no factor"))?;
+            return Ok(Some(cmis_smf_scale(base, factor)));
+        }
+    }
+    Ok(None)
+}
+
+fn cmis_smf_primary(
+    concept: Concept,
+    entry: &FieldEntry<'_>,
+    byte: u8,
+) -> Result<(u8, u8), XcvrError> {
+    if entry.bit_offset != 0 || entry.width_bits() != 6 || entry.range().len != 1 {
+        return Err(invalid(
+            concept,
+            "CMIS SMF length is a six-bit base at bit 0 of one octet",
+        ));
+    }
+    Ok((byte & 0x3f, byte >> 6))
+}
+
+fn cmis_smf_extension_code(
+    concept: Concept,
+    entry: &FieldEntry<'_>,
+    byte: u8,
+) -> Result<u8, XcvrError> {
+    if entry.bit_offset != 6 || entry.width_bits() != 2 || entry.range().len != 1 {
+        return Err(invalid(
+            concept,
+            "CMIS SMF extension is the high two bits of one octet",
+        ));
+    }
+    Ok(byte >> 6)
+}
+
+fn cmis_smf_scale(base: u8, factor: u32) -> f64 {
+    (u64::from(base) * u64::from(factor)) as f64
+}
+
+fn cmis_smf_extension_entry(
+    standard: Standard,
+    primary: &FieldEntry<'_>,
+    extension: CmisSmfExtension,
+) -> Result<FieldEntry<'static>, XcvrError> {
+    let mut found = catalog::resolve(
+        standard.decoded_revision,
+        &FieldQuery {
+            pattern: extension.field,
+            page: Some(extension.page_id),
+            lane: LaneSelection::Unspecified,
+            bank: 0,
+        },
+    )
+    .map_err(input)?;
+    if found.len() != 1 {
+        return Err(invalid(
+            Concept::ReachSmf,
+            "CMIS SMF extension did not resolve one row",
+        ));
+    }
+    let mut entry = found.remove(0);
+    entry.flat_memory = primary.flat_memory;
+    Ok(entry)
+}
+
+fn quantity(
+    binding: &Binding,
+    entry: &FieldEntry<'_>,
+    view: &Snapshot,
+) -> Result<Option<f64>, XcvrError> {
+    use openxcvr_core::field_catalog::Unit as CatalogUnit;
+    let concept = binding.concept;
+    // The exclusion is the storage octet already acquired for this field,
+    // before any subfield mask. It does not address another byte.
+    let stored = bytes(view, entry.range())?;
+    if let Some(excluded) = binding.omit_storage_byte {
+        if stored.len() != 1 {
+            return Err(invalid(
+                concept,
+                "storage-byte exclusion requires the field's one acquired octet",
+            ));
+        }
+        if stored[0] == excluded {
+            return Ok(None);
+        }
+    }
+    let observed = numeric(entry, view, concept)?;
+    let wire_code = || match observed {
+        FieldValue::Raw(code) => Ok(code),
+        FieldValue::Scaled { .. } => field_raw_code(&bytes(view, entry.range())?, entry)
+            .ok_or_else(|| invalid(concept, "quantity has no scalar wire code")),
+    };
+    // Compare in the source domain: scaling may lose information about the wire code.
+    if !binding.omit_raw.is_empty() && binding.omit_raw.contains(&wire_code()?) {
+        return Ok(None);
+    }
+    let (value, source) = match (binding.lsb, observed) {
+        (Some(lsb), _) => (wire_code()? as f64 * lsb.lsb(), lsb.unit),
+        (None, FieldValue::Scaled { value, unit }) => (value, unit),
+        (None, FieldValue::Raw(_)) => {
+            return Err(invalid(concept, "raw quantity has no binding LSB"))
+        }
+    };
+    let factor = match (source, concept.unit()) {
+        (CatalogUnit::Meter, Some(Unit::M))
+        | (CatalogUnit::Volt, Some(Unit::V))
+        | (CatalogUnit::Celsius, Some(Unit::C))
+        | (CatalogUnit::DecibelMilliwatt, Some(Unit::DBm))
+        | (CatalogUnit::Watt, Some(Unit::W)) => 1.0,
+        (CatalogUnit::Meter, Some(Unit::Nm)) => 1e9,
+        (CatalogUnit::Ampere, Some(Unit::MA)) | (CatalogUnit::Watt, Some(Unit::MW)) => 1e3,
+        _ => {
+            return Err(invalid(
+                concept,
+                format!("incompatible catalogue unit {source:?}"),
+            ))
+        }
+    };
+    Ok(Some(value * factor))
+}
+
+fn distance_declaration(
+    concept: Concept,
+    entry: &FieldEntry<'_>,
+    view: &Snapshot,
+) -> Result<Declaration, XcvrError> {
+    use openxcvr_core::field_catalog::{ScaledLsb, Scaling, Unit as CatalogUnit};
+    // Validated at generation: unsigned octet with an integral metre LSB.
+    let Scaling::Scaled(ScaledLsb {
+        signed: false,
+        num,
+        den: 1,
+        unit: CatalogUnit::Meter,
+        ..
+    }) = entry.row.scaling
+    else {
+        return Err(invalid(
+            concept,
+            "distance declaration has no integral metre LSB",
+        ));
+    };
+    // An unobserved or unavailable byte is not a zero declaration. The
+    // composer is called only after both operands were supplied.
+    let code = field_raw_code(&bytes(view, entry.range())?, entry)
+        .ok_or_else(|| invalid(concept, "distance declaration has no scalar wire code"))?;
+    let metres = |code| code * u64::from(num);
+    Ok(match code {
+        0 => Declaration::Unspecified,
+        255 => Declaration::Above(metres(254)),
+        _ => Declaration::Exact(metres(code)),
+    })
+}
+
+fn enum_entry(
+    standard: Standard,
+    binding: &Binding,
+    entry: &FieldEntry<'_>,
+    view: &Snapshot,
+) -> Result<EnumEntry, XcvrError> {
+    let concept = binding.concept;
+    let code = raw(entry, view, concept)?;
+    let entries = if binding.variants.is_empty() {
+        binding.entries
+    } else {
+        let discriminators = discriminator_entries(standard, binding)?;
+        let mut discriminator = *discriminators
+            .first()
+            .ok_or_else(|| invalid(concept, "variant has no discriminator"))?;
+        discriminator.flat_memory = entry.flat_memory;
+        check_passive(standard, &[discriminator.range()])?;
+        let discriminator_code = raw(&discriminator, view, concept)?;
+        binding
+            .variants
+            .iter()
+            .find(|case| case.when == discriminator_code)
+            .ok_or_else(|| {
+                invalid(
+                    concept,
+                    format!("unknown discriminator code {discriminator_code}"),
+                )
+            })?
+            .entries
+    };
+    entries
+        .iter()
+        .copied()
+        .find(|entry| match entry.code {
+            EntryCode::Single(value) => code == value,
+            EntryCode::Range { start, end } => (start..=end).contains(&code),
+        })
+        .ok_or_else(|| invalid(concept, format!("unknown enumeration code 0x{code:X}")))
 }
 pub(super) fn trim(bytes: &[u8]) -> &[u8] {
     let len = bytes
@@ -816,36 +1548,22 @@ fn decode(
             })
         }
         (ConceptKind::Count, _) => Value::Count(raw(entry, view, concept)?),
-        (ConceptKind::Enumeration, _) => {
-            let code = raw(entry, view, concept)?;
-            let entries = if binding.variants.is_empty() {
-                binding.entries
+        (ConceptKind::Quantity, _) => {
+            let decoded = if binding.cmis_smf.is_some() {
+                cmis_smf_metres(standard, binding, entry, view)?
             } else {
-                let discriminators = discriminator_entries(standard, binding)?;
-                let discriminator = discriminators
-                    .first()
-                    .ok_or_else(|| invalid(concept, "variant has no discriminator"))?;
-                check_passive(standard, &[discriminator.range()])?;
-                let discriminator_code = raw(discriminator, view, concept)?;
-                binding
-                    .variants
-                    .iter()
-                    .find(|case| case.when == discriminator_code)
-                    .ok_or_else(|| {
-                        invalid(
-                            concept,
-                            format!("unknown discriminator code {discriminator_code}"),
-                        )
-                    })?
-                    .entries
+                quantity(binding, entry, view)?
             };
-            let found = entries
-                .iter()
-                .find(|entry| match entry.code {
-                    EntryCode::Single(value) => code == value,
-                    EntryCode::Range { start, end } => (start..=end).contains(&code),
-                })
-                .ok_or_else(|| invalid(concept, format!("unknown enumeration code 0x{code:X}")))?;
+            return Ok(decoded.map(|value| {
+                if concept.unit() == Some(Unit::DBm) {
+                    Value::Dbm(Dbm::Value(value))
+                } else {
+                    Value::Quantity(value)
+                }
+            }));
+        }
+        (ConceptKind::Enumeration, _) => {
+            let found = enum_entry(standard, binding, entry, view)?;
             let unified = match found.unified {
                 Some(Counterpart::Value(name)) => Some(name),
                 Some(Counterpart::None) => None,
@@ -874,13 +1592,40 @@ pub(crate) fn identity_with_layout(
     view: &Snapshot,
     flat_memory: Option<bool>,
 ) -> Result<Identity, XcvrError> {
+    let values = area_values(Area::Identity, standard, view, flat_memory)?;
+    Identity::from_values(standard, values).map_err(|e| invalid(e.concept, e.detail))
+}
+pub(crate) fn media_with_layout(
+    standard: Standard,
+    view: &Snapshot,
+    flat_memory: Option<bool>,
+) -> Result<Media, XcvrError> {
+    let values = area_values(Area::Media, standard, view, flat_memory)?;
+    Media::from_values(standard, values).map_err(|e| invalid(e.concept, e.detail))
+}
+
+fn area_values(
+    area: Area,
+    standard: Standard,
+    view: &Snapshot,
+    flat_memory: Option<bool>,
+) -> Result<Vec<(Concept, Value)>, XcvrError> {
     let mut values = Vec::new();
     let mut supported = false;
-    for &concept in Area::Identity
-        .concepts()
-        .iter()
-        .filter(|c| c.kind() != ConceptKind::Record)
-    {
+    for &concept in area.concepts().iter().filter(|c| {
+        (c.kind() != ConceptKind::Record || c.is_list()) && !media::application_member(**c)
+    }) {
+        if concept == Concept::Applications {
+            view.validate().map_err(input)?;
+            let bindings = bound(standard)?;
+            if media::bound(standard, bindings) {
+                supported = true;
+                if let Some(value) = media::value(standard, bindings, view, flat_memory, false)? {
+                    values.push((concept, value));
+                }
+            }
+            continue;
+        }
         match supports_with_layout(standard, concept, view, flat_memory, |_| false) {
             Ok(Support::Unsupported(
                 Reason::FamilyHasNone | Reason::RevisionHasNone | Reason::NotAdvertised,
@@ -901,11 +1646,11 @@ pub(crate) fn identity_with_layout(
     if !supported {
         return Err(XcvrError::new(
             ErrorKind::Unsupported,
-            Some("identity".into()),
-            "The module does not support identity.",
+            Some(area.name().into()),
+            format!("The module does not support {}.", area.name()),
         ));
     }
-    Identity::from_values(standard, values).map_err(|e| invalid(e.concept, e.detail))
+    Ok(values)
 }
 
 #[cfg(test)]
@@ -918,6 +1663,9 @@ mod tests {
     use openxcvr_core::rev::Rev;
     use openxcvr_core::types::management::*;
 
+    static UNCONDITIONAL: openxcvr_core::field_catalog::FieldPresence =
+        openxcvr_core::field_catalog::FieldPresence::Unconditional;
+
     static CASES: &[VariantCase] = &[VariantCase {
         when: 1,
         enum_ref: Some("Sff8024MmfMediaInterface"),
@@ -928,6 +1676,12 @@ mod tests {
         role: None,
         page_id: "CmisLowerMemory",
         field: "media_interface_id_app",
+        presence: &UNCONDITIONAL,
+        lsb: None,
+        omit_raw: &[],
+        omit_storage_byte: None,
+        cmis_smf: None,
+        evidence: &[],
         entries: &[],
         discriminator: Some("media_type"),
         variants: CASES,
@@ -1037,13 +1791,29 @@ mod tests {
             decoded_revision: Rev::SFF8636_2_12,
             assumed: false,
         };
-        let request = Some(Request::Concept(Concept::Clei));
-        let mut snapshot = view(&[(1, &[0x0a]), (195, &[0x80])]);
-        let plan = capability_plan(qsfp, request, &snapshot).unwrap();
+        let clei = Some(Request::Concept(Concept::Clei));
+        let mut snapshot = view(&[(1, &[0x0a])]);
+        let planned = |request, snapshot: &Snapshot| {
+            capability_plan(qsfp, request, snapshot)
+                .unwrap()
+                .reads
+                .into_iter()
+                .map(|r| r.range)
+                .collect::<Vec<_>>()
+        };
+        // Rev 2.12: byte 195 advertises Page 02h, then byte 129 advertises CLEI.
+        // Byte 130 is the connector advertisement for OM reach; byte 147 is
+        // transmitter technology for wavelength and that reach. Neither plan
+        // reads an OM length or the wavelength word.
+        assert_eq!(planned(clei, &snapshot), [range(195, 1)]);
         assert_eq!(
-            plan.reads.iter().map(|r| r.range).collect::<Vec<_>>(),
-            [range(129, 1)]
+            planned(None, &snapshot),
+            [range(130, 1), range(147, 1), range(195, 1)]
         );
+        snapshot.ranges.extend(view(&[(195, &[0x80])]).ranges);
+        assert_eq!(planned(clei, &snapshot), [range(129, 1)]);
+        // Bytes 129 and 130 are adjacent advertisements, so the plan reads them together.
+        assert_eq!(planned(None, &snapshot), [range(129, 2), range(147, 1)]);
         for outcome in [
             RangeOutcome::Bytes(vec![0]),
             RangeOutcome::Bytes(vec![0x10]),
@@ -1052,15 +1822,15 @@ mod tests {
             let mut ad = view(&[(129, &[0])]).ranges.remove(0);
             ad.outcome = outcome;
             snapshot.ranges.push(ad);
-            assert!(capability_plan(qsfp, request, &snapshot)
-                .unwrap()
-                .reads
-                .is_empty());
-            assert!(capability_plan(qsfp, None, &snapshot)
-                .unwrap()
-                .reads
-                .is_empty());
-            snapshot.ranges.pop();
+            assert!(planned(clei, &snapshot).is_empty());
+            assert_eq!(planned(None, &snapshot), [range(130, 1), range(147, 1)]);
+            // LC plus 850 nm VCSEL advertises OM reach and wavelength. The
+            // capability plan still stops before bytes 143–146 and 186–187.
+            snapshot
+                .ranges
+                .extend(view(&[(130, &[0x07]), (147, &[0x00])]).ranges);
+            assert!(planned(None, &snapshot).is_empty());
+            snapshot.ranges.truncate(2);
         }
     }
 
@@ -1068,7 +1838,6 @@ mod tests {
     fn capability_plan_unconditional_and_unbound_requests_never_read_data() {
         let snapshot = view(&[(1, &[0x53])]);
         for request in [
-            None,
             Some(Request::Area(Area::Identity)),
             Some(Request::Concept(Concept::VendorName)),
         ] {
@@ -1089,12 +1858,74 @@ mod tests {
                 .reads
                 .is_empty()
         );
-        let plan = capability_plan(standard(), None, &view(&[])).unwrap();
+    }
+
+    #[test]
+    fn cmis_full_capabilities_need_only_applicable_advertisement_gates() {
+        let planned = |parts: &[(u8, &[u8])]| {
+            capability_plan(standard(), None, &view(parts))
+                .unwrap()
+                .reads
+                .into_iter()
+                .map(|r| r.range)
+                .collect::<Vec<_>>()
+        };
+        // Revision, memory model, and media type. Cable length needs media
+        // type even before the memory model is known. Connector 203 is staged
+        // only after an optical media code, and never widens onto byte 202
+        // or Page 01h lengths. Paged modules need the banks advertisement
+        // for media_lane_count. Capability must not acquire its payload.
+        let covered = |parts: &[(u8, &[u8])]| {
+            planned(parts)
+                .into_iter()
+                .flat_map(|range| {
+                    (u32::from(range.offset)..range.end())
+                        .map(move |offset| (range.page, offset as u8))
+                })
+                .collect::<Vec<_>>()
+        };
+        let forbid = |parts: &[(u8, &[u8])]| {
+            let bytes = covered(parts);
+            assert!(
+                bytes.iter().all(|&(page, offset)| {
+                    !((page == 0 && matches!(offset, 202 | 210))
+                        || (page == 1 && (132..=137).contains(&offset)))
+                }),
+                "{bytes:?}"
+            );
+        };
+        assert_eq!(planned(&[]), [range(2, 1), range(85, 1), range(1, 1)]);
+        forbid(&[]);
+        assert_eq!(planned(&[(1, &[0x53])]), [range(2, 1), range(85, 1)]);
+        forbid(&[(1, &[0x53])]);
+        // Flat memory excludes paged optical pages. Cable qualification still
+        // needs the media selector and does not read the length byte.
+        assert_eq!(planned(&[(1, &[0x53, 0x80])]), [range(85, 1)]);
+        forbid(&[(1, &[0x53, 0x80])]);
+        let banks = Range {
+            page: 1,
+            ..range(142, 1)
+        };
+        assert_eq!(planned(&[(1, &[0x53, 0x00])]), [range(85, 1), banks]);
+        forbid(&[(1, &[0x53, 0x00])]);
+        let connector = Range {
+            address: 0x50,
+            bank: 0,
+            page: 0,
+            offset: 203,
+            len: 1,
+        };
         assert_eq!(
-            plan.reads.iter().map(|r| r.range).collect::<Vec<_>>(),
-            [range(1, 1)]
+            planned(&[(1, &[0x53, 0x00]), (85, &[0x02])]),
+            [connector, banks]
+        );
+        forbid(&[(1, &[0x53, 0x00]), (85, &[0x02])]);
+        assert_eq!(
+            planned(&[(1, &[0x53, 0x00]), (85, &[0x01])]),
+            [connector, banks]
         );
     }
+
     #[test]
     fn synthetic_cmis_concept_binding_uses_the_shared_page_gate() {
         // No current CMIS identity concept occupies a conditional page.
@@ -1105,6 +1936,12 @@ mod tests {
             role: None,
             page_id: "CmisPage2FhVdmAdvertisement",
             field: "power_saving_support",
+            presence: &UNCONDITIONAL,
+            lsb: None,
+            omit_raw: &[],
+            omit_storage_byte: None,
+            cmis_smf: None,
+            evidence: &[],
             entries: &[],
             discriminator: None,
             variants: &[],
@@ -1121,7 +1958,8 @@ mod tests {
                 .remove(0);
             advertisement.range = ad;
             snapshot.ranges.push(advertisement);
-            let support = entry_support(&resolved[0], &snapshot, &[], &|_| false).unwrap();
+            let support =
+                entry_support(&resolved[0], &BINDING, &snapshot, &[], &|_| false).unwrap();
             assert_eq!(
                 support,
                 if advertised {
@@ -1134,5 +1972,50 @@ mod tests {
             assert_eq!(plan.reads.iter().any(|r| r.range.page == 0x2f), advertised);
             snapshot.ranges.pop();
         }
+    }
+
+    #[test]
+    fn a_declined_operand_cannot_plan_through_an_overlapping_binding() {
+        use openxcvr_core::field_catalog::{FieldLoc, FieldPresence, PrerequisiteEquals};
+        static DISAGREES: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
+            field: "revision",
+            loc: FieldLoc {
+                address: 0x50,
+                page: 0,
+                offset: 1,
+                len: 1,
+            },
+            banked: false,
+            kind: FieldKind::U8,
+            bit_offset: 0,
+            bit_width: 8,
+            expected: 0x52,
+            content_switch: None,
+        });
+        let value = Binding {
+            concept: Concept::ReachCableAdditional,
+            role: Some(Role::Value),
+            ..MEDIA_INTERFACE // would stage discriminator byte 85 before byte 87
+        };
+        let scale = Binding {
+            role: Some(Role::Scale),
+            presence: &DISAGREES,
+            ..value
+        };
+        let other = Binding {
+            discriminator: None,
+            variants: &[],
+            ..MEDIA_INTERFACE
+        };
+        let snapshot = view(&[(0, &[0x18, 0x53, 0x00])]);
+        assert!(plan_bindings(standard(), &[&value, &scale], &snapshot)
+            .unwrap()
+            .reads
+            .is_empty());
+        let plan = plan_bindings(standard(), &[&value, &scale, &other], &snapshot).unwrap();
+        assert_eq!(
+            plan.reads.iter().map(|p| p.range).collect::<Vec<_>>(),
+            [range(87, 1)]
+        );
     }
 }

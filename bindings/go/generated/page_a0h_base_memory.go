@@ -20,6 +20,7 @@ type page_a0h_base_memory struct {
 	LengthOm210m                         int
 	LengthOm110m                         int
 	LengthOm4OrCopper1m                  int
+	LengthByte19                         int
 	LengthOm3Multiplier                  int
 	LengthOm3Base                        int
 	VendorName                           string
@@ -28,6 +29,7 @@ type page_a0h_base_memory struct {
 	VendorPn                             string
 	VendorRev                            string
 	WavelengthOrCableCompliance          int
+	NominalOpticalWavelength             int
 	FcSpeed264gfc                        bool
 	CcBase                               int
 	Options                              []bool
@@ -70,6 +72,7 @@ func Decodepage_a0h_base_memory(buf []byte) (*page_a0h_base_memory, error) {
 		LengthOm210m:                         int(buf[16]),
 		LengthOm110m:                         int(buf[17]),
 		LengthOm4OrCopper1m:                  int(buf[18]),
+		LengthByte19:                         int(buf[19]),
 		LengthOm3Multiplier:                  int((buf[19] >> 6) & 0x3),
 		LengthOm3Base:                        int(buf[19] & 0x3F),
 		VendorName:                           strings.TrimRight(string(buf[20:36]), " "),
@@ -78,6 +81,7 @@ func Decodepage_a0h_base_memory(buf []byte) (*page_a0h_base_memory, error) {
 		VendorPn:                             strings.TrimRight(string(buf[40:56]), " "),
 		VendorRev:                            strings.TrimRight(string(buf[56:60]), " "),
 		WavelengthOrCableCompliance:          int(binary.BigEndian.Uint16(buf[60:62])),
+		NominalOpticalWavelength:             int(binary.BigEndian.Uint16(buf[60:62])),
 		FcSpeed264gfc:                        (buf[62]>>0)&0x1 != 0,
 		CcBase:                               int(buf[63]),
 		Options:                              []bool{(buf[64]>>7)&0x1 != 0, (buf[64]>>6)&0x1 != 0, (buf[64]>>5)&0x1 != 0, (buf[64]>>4)&0x1 != 0, (buf[64]>>3)&0x1 != 0, (buf[64]>>2)&0x1 != 0, (buf[64]>>1)&0x1 != 0, (buf[64]>>0)&0x1 != 0, (buf[65]>>7)&0x1 != 0, (buf[65]>>6)&0x1 != 0, (buf[65]>>5)&0x1 != 0, (buf[65]>>4)&0x1 != 0, (buf[65]>>3)&0x1 != 0, (buf[65]>>2)&0x1 != 0, (buf[65]>>1)&0x1 != 0, (buf[65]>>0)&0x1 != 0},

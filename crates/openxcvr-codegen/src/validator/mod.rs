@@ -3,21 +3,26 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use anyhow::{bail, ensure, Context};
 
 use crate::emitters::rust::catalog::{
-    derive_rows, spec_family, CatalogPageInfo, DerivedRow, EmittedScaling,
+    check_span_prerequisite, derive_rows, page_locations, parse_lsb_wide, spec_family,
+    CatalogPageInfo, DerivedRow, EmittedBindingLsb, EmittedScaled, EmittedScaling,
 };
 use crate::expr::compute;
 use crate::ir::enums::{EntryValue, EnumEntry, EnumSchema, UnifiedCounterpart};
 use crate::ir::pages::{
-    page_base, Access, FieldType, InstancesDesc, PageField, PageSchema, Provides,
-    ReadEffectMetadata, ReadEffectScope,
+    page_base, Access, CmisSmfLengthSpec, EnumNameBefore, FieldType, InstancesDesc, PageField,
+    PageSchema, ReadEffectMetadata, ReadEffectScope,
 };
 use crate::ir::unified::{
-    FamilySurface, ResolvedBinding, ResolvedCounterpart, ResolvedEntryValue, ResolvedEnumEntry,
-    ResolvedFactor, ResolvedVariantCase, RevisionSurface, UnifiedConcept, UnifiedModel,
+    ComplianceByte, ComplianceName, ComplianceSource, ComplianceTable, ComplianceTest,
+    FamilySurface, ResolvedBinding, ResolvedCmisSmf, ResolvedCmisSmfExtension,
+    ResolvedComplianceSource, ResolvedComplianceTest, ResolvedCounterpart, ResolvedEntryValue,
+    ResolvedEnumEntry, ResolvedEvidence, ResolvedFactor, ResolvedVariantCase, RevisionSurface,
+    UnifiedConcept, UnifiedModel,
 };
 use crate::ir::version::{applicable_revs, applicable_revs_for_entry, resolve_field_for_rev, Rev};
 use crate::parser::pages::ALLOWED_PAGE_SCHEMAS;
 use crate::parser::unified::UnifiedSchemas;
+use crate::presence::{classify_binding_presence, scalar_code_kind, EmittedPresence};
 
 pub fn validate_enums(schemas: &[EnumSchema]) -> anyhow::Result<()> {
     ensure!(!schemas.is_empty(), "no enum schemas loaded");
@@ -1487,6 +1492,36 @@ pub fn validate_unified_bindings(
     let mut failures = Vec::new();
     validate_unified_codes(unified, &mut failures);
     let concepts = index_concepts(unified, &mut failures);
+    for area in unified
+        .areas
+        .iter()
+        .filter(|a| !a.compliance_tables.is_empty())
+    {
+        if !area.concepts.iter().any(|c| {
+            c.name == "applications"
+                && c.kind == "record"
+                && c.cardinality.as_deref() == Some("module")
+                && c.list == Some(true)
+        }) {
+            failures.push(format!(
+                "{}: compliance_tables require an applications module record list",
+                area.area
+            ));
+        }
+        for table in &area.compliance_tables {
+            if !matches!(table.spec.as_str(), "sff-8472" | "sff-8636")
+                || !valid_name(&table.namespace)
+                || table.passive.trim().is_empty()
+                || table.revisions.is_empty()
+                || table.sources.is_empty()
+            {
+                failures.push(format!(
+                    "{}: invalid compliance table or missing passive-byte provenance",
+                    table.namespace
+                ));
+            }
+        }
+    }
     let mut surfaces = Vec::new();
     for family in families {
         if let Some(surface) = validate_family(unified, &concepts, family, &mut failures) {
@@ -1596,6 +1631,13 @@ struct BoundRow {
     role: Option<String>,
     since: Option<(u8, u8)>,
     until: Option<(u8, u8)>,
+    presence: EmittedPresence,
+    lsb: Option<EmittedBindingLsb>,
+    omit_raw: Vec<u64>,
+    omit_storage_byte: Option<u8>,
+    cmis_smf: Option<ResolvedCmisSmf>,
+    enum_name_before: Option<EnumNameBefore>,
+    evidence: Vec<(Rev, ResolvedEvidence)>,
     lanes: Option<(i64, i64)>,
 }
 
@@ -1666,6 +1708,15 @@ fn validate_family(
             return None;
         }
     };
+    let presence = match page_locations(family.pages, family.spec, family.catalog_info)
+        .and_then(|pages| classify_binding_presence(&pages, spec_family, family.catalog_info))
+    {
+        Ok(presence) => presence,
+        Err(error) => {
+            failures.push(format!("{}: {error}", family.spec));
+            return None;
+        }
+    };
     let revisions: Vec<((u8, u8), Rev)> = spec_family
         .revs
         .iter()
@@ -1681,7 +1732,7 @@ fn validate_family(
     };
     let domain: Vec<Rev> = revisions.iter().map(|(_, rev)| *rev).collect();
     let claims = field_claims(family.pages, &domain, spec_family.single_rev());
-    let mut bindings = Vec::new();
+    let mut interpretations = Vec::new();
     for row in &rows {
         let Some(rev) = first_span_rev(row.since, row.until, &revisions) else {
             failures.push(unmatched_row(family.spec, &row.page_id, &row.name));
@@ -1703,46 +1754,551 @@ fn validate_family(
         let Some(provides) = &field.provides else {
             continue;
         };
+        for (index, (name, mapping)) in provides.bindings().enumerate() {
+            interpretations.push((row, field, rev, index, name, mapping));
+        }
+    }
+    let mut bindings = Vec::new();
+    for (row, field, rev, index, name, mapping) in interpretations {
         let label = field_mention(&field.name, &row.name, rev);
-        let Some(accepted) = accept_binding(&ctx, &row.page_id, &label, provides, failures) else {
+        let role = mapping.and_then(|m| m.role.as_deref());
+        let form = mapping.and_then(|m| m.form.as_deref());
+        let Some(accepted) = accept_binding(&ctx, &row.page_id, &label, name, role, form, failures)
+        else {
             continue;
         };
         let at = located(ctx.spec, &row.page_id, &label, accepted.full_name);
+        let bound = |text: Option<&str>, key: &str| {
+            text.map(|text| {
+                revisions
+                    .iter()
+                    .find(|(_, rev)| rev.as_str() == text)
+                    .map(|(version, _)| *version)
+                    .ok_or_else(|| format!("{at}: invalid provides.{key} revision {text:?}"))
+            })
+            .transpose()
+        };
+        let (floor, ceiling) = match (
+            bound(mapping.and_then(|m| m.since.as_deref()), "since"),
+            bound(mapping.and_then(|m| m.until.as_deref()), "until"),
+        ) {
+            (Ok(floor), Ok(ceiling)) => (floor, ceiling),
+            (Err(error), _) | (_, Err(error)) => {
+                failures.push(error);
+                continue;
+            }
+        };
+        if floor.zip(ceiling).is_some_and(|(start, end)| start >= end) {
+            failures.push(format!(
+                "{at}: provides.until must be later than provides.since"
+            ));
+            continue;
+        }
+        let since = row.since.max(floor);
+        let until = match (row.until, ceiling) {
+            (Some(row), Some(binding)) => Some(row.min(binding)),
+            (row, binding) => row.or(binding),
+        };
+        if first_span_rev(since, until, &revisions).is_none() {
+            // A derived raw segment may end before the binding starts, e.g.
+            // the row was renamed at the first revision of the binding.
+            continue;
+        }
+        let condition = presence
+            .get(&(row.page_id.clone(), field.name.clone(), index, None))
+            .map(|classified| &classified.condition);
+        let evidence = mapping.map_or(&[][..], |m| m.evidence.as_slice());
+        let mut compiled = Vec::new();
+        if !evidence.is_empty() {
+            if accepted.concept.kind != "enumeration"
+                || accepted.role.is_some()
+                || row.instances.is_some()
+                || condition.is_some()
+                || mapping.is_some_and(|m| m.enum_name_before.is_some())
+            {
+                failures.push(format!("{at}: provides.evidence requires a direct, unconditional scalar enumeration binding"));
+            }
+            let allowed = unified_value_names(ctx.unified, accepted.concept).unwrap_or_default();
+            let mut names = BTreeSet::new();
+            for rule in evidence {
+                if !valid_name(&rule.name)
+                    || !names.insert(&rule.name)
+                    || !allowed.contains(&rule.unified)
+                    || rule.group.as_ref().is_some_and(|g| !allowed.contains(g))
+                {
+                    failures.push(format!(
+                        "{at}: invalid provides.evidence rule {}",
+                        rule.name
+                    ));
+                }
+                let Some(classified) = presence.get(&(
+                    row.page_id.clone(),
+                    field.name.clone(),
+                    index,
+                    Some(rule.name.clone()),
+                )) else {
+                    continue;
+                };
+                let guard_until = rule.guard_before.as_ref().and_then(|guard| {
+                    let guard_end = revisions
+                        .iter()
+                        .find(|(_, rev)| rev.as_str() == guard.until);
+                    if guard_end.is_none_or(|(end, _)| {
+                        !revisions.iter().any(|(version, _)| {
+                            version < end && span_covers(since, until, *version)
+                        })
+                    }) {
+                        failures.push(format!(
+                            "{at}: invalid provides.evidence.guard_before bound for {}",
+                            rule.name
+                        ));
+                    }
+                    guard_end.map(|(version, _)| *version)
+                });
+                for &(version, rev) in &revisions {
+                    if span_covers(since, until, version) {
+                        let condition = match &classified.guard {
+                            Some(guard) if guard_until.is_some_and(|end| version < end) => {
+                                EmittedPresence::All(vec![
+                                    guard.clone(),
+                                    classified.condition.clone(),
+                                ])
+                            }
+                            _ => classified.condition.clone(),
+                        };
+                        if let Err(error) =
+                            check_span_prerequisite(&row.page_id, field, &condition, rev)
+                        {
+                            failures.push(format!("{at}: provides.evidence: {error}"));
+                        }
+                        compiled.push((
+                            rev,
+                            ResolvedEvidence {
+                                rule: rule.clone(),
+                                condition,
+                            },
+                        ));
+                    }
+                }
+            }
+        }
+        if let Some(alias) = mapping.and_then(|m| m.enum_name_before.as_ref()) {
+            let alias_end = revisions
+                .iter()
+                .find(|(_, rev)| rev.as_str() == alias.until);
+            let enum_has_entry = field.enum_ref.as_ref().is_some_and(|id| {
+                ctx.enums.iter().any(|schema| {
+                    &schema.id == id && schema.entries.iter().any(|entry| entry.name == alias.entry)
+                })
+            });
+            if accepted.concept.kind != "enumeration"
+                || !valid_name(&alias.name)
+                || !enum_has_entry
+                || alias_end.is_none_or(|(end, _)| {
+                    !revisions
+                        .iter()
+                        .any(|(version, _)| *version < *end && span_covers(since, until, *version))
+                })
+            {
+                failures.push(format!(
+                    "{at}: invalid provides.enum_name_before for {}",
+                    alias.entry
+                ));
+            }
+        }
+        if let Some(condition) = condition {
+            for &(version, rev) in &revisions {
+                if span_covers(since, until, version) {
+                    if let Err(error) = check_span_prerequisite(&row.page_id, field, condition, rev)
+                    {
+                        failures.push(format!("{at}: provides.present_when: {error}"));
+                    }
+                }
+            }
+        }
+        let lsb = mapping.and_then(|m| m.lsb_units.as_deref()).and_then(|text| {
+            match parse_lsb_wide(text) {
+                Ok((num, den, unit, None)) if num != 0
+                    && needs_unit(&accepted.concept.kind, accepted.role)
+                    && matches!(row.scaling, EmittedScaling::None | EmittedScaling::Scaled(EmittedScaled { signed: false, .. }))
+                    && scalar_code_kind(row.kind, u32::from(row.bit_width))
+                    && !matches!(row.kind, "I8" | "I16Be" | "I32Be" | "F16Be") =>
+                    Some(EmittedBindingLsb { num, den, unit }),
+                _ => {
+                    failures.push(format!("{at}: invalid provides.lsb_units {text:?}; expected an unsigned raw quantity and a positive LSB with unit"));
+                    None
+                }
+            }
+        });
+        let omit_raw = mapping.map_or(&[][..], |m| m.omit_raw.as_slice());
+        if !omit_raw.is_empty()
+            && (!needs_unit(&accepted.concept.kind, accepted.role)
+                || !scalar_code_kind(row.kind, u32::from(row.bit_width))
+                || omit_raw
+                    .iter()
+                    .any(|&code| row.bit_width < 64 && code >> row.bit_width != 0)
+                || omit_raw.iter().collect::<BTreeSet<_>>().len() != omit_raw.len())
+        {
+            failures.push(format!(
+                "{at}: provides.omit_raw requires unique in-range scalar quantity codes"
+            ));
+        }
+        let omit_storage = mapping.and_then(|m| m.omit_if_storage_byte);
+        let omit_storage_byte = match omit_storage {
+            None => None,
+            Some(code) => {
+                let quantity_direct =
+                    accepted.role.is_none() && accepted.concept.kind == "quantity";
+                let quantity_value =
+                    accepted.role == Some("value") && accepted.concept.kind == "quantity";
+                let one_byte = row.len == 1 && row.instances.is_none();
+                if (quantity_direct || quantity_value) && one_byte && code <= u64::from(u8::MAX) {
+                    Some(code as u8)
+                } else {
+                    failures.push(format!(
+                        "{at}: provides.omit_if_storage_byte requires one in-range octet on a one-byte quantity value or direct binding"
+                    ));
+                    None
+                }
+            }
+        };
+        if accepted.role.is_some()
+            && accepted
+                .concept
+                .composite
+                .as_ref()
+                .is_some_and(|c| c.operation == "agree_bounded")
+        {
+            // The combining operation consumes integer metres. Use the raw
+            // row's validated rational, and restrict the extent to a domain
+            // whose exact result also fits the public binary64 quantity.
+            let integral_metres = matches!(row.scaling, EmittedScaling::Scaled(EmittedScaled {
+                signed: false, num, den: 1, unit: "Meter", ..
+            }) if num > 0);
+            if accepted.concept.unit.as_deref() != Some("m")
+                || row.kind != "U8"
+                || row.bit_width != 8
+                || row.instances.is_some()
+                || !integral_metres
+                || lsb.is_some()
+                || !omit_raw.is_empty()
+            {
+                failures.push(format!("{at}: agree_bounded requires unsigned octet quantity operands with integral metre LSBs and no binding-level scaling or omission"));
+            }
+        }
+        if accepted
+            .concept
+            .composite
+            .as_ref()
+            .is_some_and(|c| c.operation == "count_clear")
+            && (accepted.concept.kind != "count"
+                || accepted.role.is_none()
+                || row.kind != "Bool"
+                || row.bit_width != 1
+                || row.instances.is_some()
+                || !matches!(row.scaling, EmittedScaling::None))
+        {
+            failures.push(format!(
+                "{at}: count_clear requires a count concept bound to scalar Boolean operands"
+            ));
+        }
         check_unit(
             ctx.unified,
             &at,
             accepted.concept,
             accepted.role,
-            row,
+            lsb.as_ref()
+                .map(|lsb| lsb.unit)
+                .or_else(|| row_unit(row))
+                .or_else(|| {
+                    mapping
+                        .and_then(|item| item.cmis_smf_length.as_ref())
+                        .map(|_| "Meter")
+                }),
             failures,
         );
-        check_enums(
-            &ctx,
-            &at,
-            field,
-            row,
-            accepted.concept,
-            accepted.role,
-            failures,
-        );
-        bindings.push(BoundRow {
+        let cmis_smf = mapping
+            .and_then(|m| m.cmis_smf_length.as_ref())
+            .and_then(|spec| {
+                CmisSmfCheck {
+                    at: &at,
+                    concept: accepted.full_name,
+                    role: accepted.role,
+                    form,
+                    primary: row,
+                    plain: lsb.is_none()
+                        && omit_raw.is_empty()
+                        && omit_storage_byte.is_none()
+                        && evidence.is_empty(),
+                    rows: &rows,
+                    pages: family.pages,
+                    revisions: &revisions,
+                    since,
+                    until,
+                    failures,
+                }
+                .compile(spec)
+            });
+        let binding = BoundRow {
             page_id: row.page_id.clone(),
             schema_name: field.name.clone(),
             row_name: row.name.clone(),
             field: label,
             concept: accepted.full_name.to_string(),
             role: accepted.role.map(str::to_string),
-            since: row.since,
-            until: row.until,
+            since,
+            until,
+            presence: condition.cloned().unwrap_or(EmittedPresence::Unconditional),
+            lsb,
+            omit_raw: omit_raw.to_vec(),
+            omit_storage_byte,
+            cmis_smf,
+            enum_name_before: mapping.and_then(|m| m.enum_name_before.clone()),
+            evidence: compiled,
             lanes: row
                 .instances
                 .as_ref()
                 .map(|instances| (instances.first, instances.last)),
-        });
+        };
+        if evidence.is_empty() {
+            check_enums(
+                &ctx,
+                &at,
+                field,
+                &binding,
+                accepted.concept,
+                accepted.role,
+                failures,
+            );
+        }
+        bindings.push(binding);
     }
-    check_duplicates(ctx.spec, &bindings, &revisions, failures);
+    check_duplicates(&ctx, &bindings, &revisions, failures);
     check_composites(&ctx, &bindings, failures);
-    Some(build_surface(family, &bindings, &revisions))
+    let mut surface = build_surface(family, &bindings, &revisions);
+    for table in unified
+        .areas
+        .iter()
+        .flat_map(|area| &area.compliance_tables)
+    {
+        if table.spec != family.spec {
+            continue;
+        }
+        let mut editions = BTreeSet::new();
+        for edition in &table.revisions {
+            let Some((index, (_, rev))) = revisions
+                .iter()
+                .enumerate()
+                .find(|(_, (_, rev))| rev.as_str() == edition)
+            else {
+                failures.push(format!(
+                    "{}: unknown compliance edition {edition}",
+                    table.namespace
+                ));
+                continue;
+            };
+            if !editions.insert(index) {
+                failures.push(format!(
+                    "{}: duplicate compliance edition {edition}",
+                    table.namespace
+                ));
+                continue;
+            }
+            let compiled = &mut surface.revisions[index].compliance;
+            for source in &table.sources {
+                match compile_compliance(
+                    table,
+                    source,
+                    &rows,
+                    family.enums,
+                    *rev,
+                    revisions[index].0,
+                ) {
+                    Ok(row)
+                        if !compiled.iter().any(|prior| {
+                            prior.at == row.at && prior.namespace == row.namespace
+                        }) =>
+                    {
+                        compiled.push(row)
+                    }
+                    Ok(_) => failures.push(format!(
+                        "{} {edition}: duplicate compliance source at byte {}",
+                        table.namespace, source.byte
+                    )),
+                    Err(error) => failures.push(format!(
+                        "{} {edition} byte {}: {error}",
+                        table.namespace, source.byte
+                    )),
+                }
+            }
+        }
+    }
+    Some(surface)
+}
+
+/// The standard supplies positive byte-wide read-effect evidence. The catalog
+/// must describe the referenced bits and must not contradict that evidence,
+/// even through a different field name or an overlapping raw view.
+fn compliance_byte(
+    rows: &[DerivedRow],
+    page_id: &str,
+    byte: u8,
+    mask: u8,
+    edition: (u8, u8),
+) -> anyhow::Result<ComplianceByte> {
+    let footprints = |row: &DerivedRow| {
+        let mut bits = 0;
+        let mut cover = |offset: i64, bit: i64| {
+            let from = 8 * (offset - i64::from(byte)) + bit;
+            for wire_bit in 0..8 {
+                if (from..from + i64::from(row.bit_width)).contains(&wire_bit) {
+                    bits |= 1 << wire_bit;
+                }
+            }
+        };
+        if let Some(instances) = &row.instances {
+            for (&offset, &bit) in instances.offsets.iter().zip(&instances.bit_offsets) {
+                cover(offset, bit);
+            }
+        } else {
+            cover(i64::from(row.offset), i64::from(row.bit_offset));
+        }
+        bits
+    };
+    let mut occupied = 0;
+    let mut physical = None;
+    let active = || {
+        rows.iter()
+            .filter(|row| span_covers(row.since, row.until, edition))
+    };
+    for row in active().filter(|row| row.page_id == page_id) {
+        let bits = footprints(row);
+        if bits != 0 {
+            ensure!(!row.banked, "compliance read cannot select a bank");
+            occupied |= bits;
+            physical = Some((row.address, row.page));
+        }
+    }
+    ensure!(
+        mask != 0 && occupied & mask == mask,
+        "compliance bit outside the {page_id}:{byte} catalog footprint"
+    );
+    let (address, page) = physical.context("no physical compliance byte")?;
+    for row in active().filter(|row| row.address == address && row.page == page) {
+        if footprints(row) != 0 {
+            ensure!(
+                row.access != "Wo" && row.read_effects.iter().all(|effect| *effect == "None"),
+                "passive compliance read conflicts with {} at {page_id}:{byte}",
+                row.name
+            );
+        }
+    }
+    Ok(ComplianceByte {
+        address,
+        page,
+        byte,
+    })
+}
+
+fn compile_compliance(
+    table: &ComplianceTable,
+    source: &ComplianceSource,
+    rows: &[DerivedRow],
+    enums: &[EnumSchema],
+    rev: Rev,
+    edition: (u8, u8),
+) -> anyhow::Result<ResolvedComplianceSource> {
+    let encoded = source.enum_ref.is_some();
+    ensure!(
+        encoded == source.bits.is_empty(),
+        "expected exactly one of bits or enum_ref"
+    );
+    let test = |test: &ComplianceTest| -> anyhow::Result<ResolvedComplianceTest> {
+        ensure!(test.equals & !test.mask == 0, "selector value outside mask");
+        Ok(ResolvedComplianceTest {
+            at: compliance_byte(
+                rows,
+                test.page.as_deref().unwrap_or(&table.page),
+                test.byte,
+                test.mask,
+                edition,
+            )?,
+            mask: test.mask,
+            equals: test.equals,
+        })
+    };
+    let qualifier = source.qualifier.as_ref().map(test).transpose()?;
+    let mut mask = if encoded { u8::MAX } else { 0 };
+    for (&bit, name) in &source.bits {
+        ensure!(bit < 8, "invalid wire bit {bit}");
+        mask |= 1 << bit;
+        match name {
+            ComplianceName::Plain(name) => {
+                ensure!(!name.trim().is_empty(), "empty compliance name")
+            }
+            ComplianceName::Qualified(names) => {
+                let qualifier = qualifier
+                    .as_ref()
+                    .context("qualified compliance name needs a qualifier")?;
+                ensure!(
+                    qualifier.equals == 0
+                        && !names.is_empty()
+                        && names.iter().all(
+                            |(raw, name)| raw & !qualifier.mask == 0 && !name.trim().is_empty()
+                        ),
+                    "invalid qualifier name or code"
+                );
+            }
+        }
+    }
+    let names = if let Some(id) = &source.enum_ref {
+        ensure!(
+            rows.iter().any(|row| row.page_id == table.page
+                && row.offset == u16::from(source.byte)
+                && row.len == 1
+                && row.bit_width == 8
+                && row.instances.is_none()
+                && row.enum_ref.as_ref() == Some(id)
+                && span_covers(row.since, row.until, edition)),
+            "missing one-byte catalog enumeration {id}"
+        );
+        let schema = enums
+            .iter()
+            .find(|schema| &schema.id == id)
+            .with_context(|| format!("unknown compliance enumeration {id}"))?;
+        schema
+            .entries
+            .iter()
+            .filter_map(|entry| {
+                let code = u8::try_from(entry.value.as_single()?).ok()?;
+                if code == 0
+                    || !entry_applies(entry, Some(rev))
+                    || entry.name.starts_with("reserved")
+                {
+                    return None;
+                }
+                Some((code, entry.description.clone()?))
+            })
+            .collect()
+    } else {
+        Vec::new()
+    };
+    Ok(ResolvedComplianceSource {
+        at: compliance_byte(rows, &table.page, source.byte, mask, edition)?,
+        namespace: table.namespace.clone(),
+        bits: source.bits.clone(),
+        names,
+        when: source.when.iter().map(test).collect::<Result<_, _>>()?,
+        direct_when: source.direct_when.as_ref().map(test).transpose()?,
+        qualifier,
+    })
+}
+
+fn valid_name(name: &str) -> bool {
+    !name.is_empty()
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
 }
 
 /// The bindings in force at each family revision, from the rows
@@ -1765,12 +2321,37 @@ fn build_surface(
                 continue;
             };
             let resolved = resolve_field_for_rev(field, rev);
-            let (entries, discriminator, variants) = resolved_decode(&resolved, family.enums, rev);
+            let (mut entries, discriminator, variants) = if binding.evidence.is_empty() {
+                resolved_decode(&resolved, family.enums, rev)
+            } else {
+                (Vec::new(), None, Vec::new())
+            };
+            if let Some(alias) = &binding.enum_name_before {
+                if revisions
+                    .iter()
+                    .any(|(end, r)| r.as_str() == alias.until && (major, minor) < *end)
+                {
+                    for entry in entries.iter_mut().filter(|entry| entry.name == alias.entry) {
+                        entry.name.clone_from(&alias.name);
+                    }
+                }
+            }
             at.push(ResolvedBinding {
                 concept: binding.concept.clone(),
                 role: binding.role.clone(),
                 page_id: binding.page_id.clone(),
                 field: binding.row_name.clone(),
+                presence: binding.presence.clone(),
+                lsb: binding.lsb,
+                omit_raw: binding.omit_raw.clone(),
+                omit_storage_byte: binding.omit_storage_byte,
+                cmis_smf: binding.cmis_smf.clone(),
+                evidence: binding
+                    .evidence
+                    .iter()
+                    .filter_map(|(edition, rule)| (*edition == rev).then_some(rule))
+                    .cloned()
+                    .collect(),
                 entries,
                 discriminator,
                 variants,
@@ -1788,6 +2369,7 @@ fn build_surface(
             major,
             minor,
             bindings: at,
+            compliance: Vec::new(),
         });
     }
     FamilySurface {
@@ -2038,74 +2620,68 @@ fn accept_binding<'a>(
     ctx: &FamilyCtx<'a>,
     page_id: &str,
     field: &str,
-    provides: &'a Provides,
+    name: &'a str,
+    role: Option<&'a str>,
+    form: Option<&'a str>,
     failures: &mut Vec<String>,
 ) -> Option<Accepted<'a>> {
-    match provides {
-        Provides::Concept(name) => {
-            let Some(concept) = ctx.concepts.get(name.as_str()).copied() else {
-                failures.push(format!(
-                    "{} is not a declared concept",
-                    located(ctx.spec, page_id, field, name)
-                ));
-                return None;
-            };
-            if concept.kind == "record" {
-                failures.push(format!(
-                    "{} is a record and cannot be bound directly",
-                    located(ctx.spec, page_id, field, name)
-                ));
-                return None;
-            }
-            if concept.composite.is_some() {
-                failures.push(format!(
-                    "{} is composite and cannot be bound directly",
-                    located(ctx.spec, page_id, field, name)
-                ));
-                return None;
-            }
-            Some(Accepted {
-                full_name: name.as_str(),
-                concept,
-                role: None,
-            })
+    let at = located(ctx.spec, page_id, field, name);
+    let Some(concept) = ctx.concepts.get(name).copied() else {
+        failures.push(format!("{at} is not a declared concept"));
+        return None;
+    };
+    if let Some(form) = form {
+        if form != "direct" {
+            failures.push(format!("{at}: unknown provides.form {form:?}"));
+            return None;
         }
-        Provides::Operand {
-            concept: name,
-            role,
-        } => {
-            let Some(concept) = ctx.concepts.get(name.as_str()).copied() else {
-                failures.push(format!(
-                    "{} is not a declared concept",
-                    located(ctx.spec, page_id, field, name)
-                ));
-                return None;
-            };
-            let Some(composite) = &concept.composite else {
-                failures.push(format!(
-                    "{} is not a composite concept",
-                    located(ctx.spec, page_id, field, name)
-                ));
-                return None;
-            };
-            if !composite.roles.iter().any(|candidate| candidate == role) {
-                failures.push(format!(
-                    "{} has no role {role}",
-                    located(ctx.spec, page_id, field, name)
-                ));
-                return None;
-            }
-            Some(Accepted {
-                full_name: name.as_str(),
-                concept,
-                role: Some(role.as_str()),
-            })
+        let error = if role.is_some() {
+            Some("form direct cannot carry a role")
+        } else if concept.kind == "record" {
+            Some("form direct cannot bind a record")
+        } else if concept.list == Some(true) {
+            Some("form direct cannot bind a list")
+        } else if concept.kind != "quantity" {
+            Some("form direct requires a quantity")
+        } else if concept.composite.is_none() {
+            Some("form direct requires a composite quantity")
+        } else {
+            None
+        };
+        if let Some(error) = error {
+            failures.push(format!("{at}: {error}"));
+            return None;
         }
+        return Some(Accepted {
+            full_name: name,
+            concept,
+            role: None,
+        });
     }
+    let error = match (role, &concept.composite) {
+        (None, _) if concept.kind == "record" => {
+            Some("is a record and cannot be bound directly".to_string())
+        }
+        (None, Some(_)) => Some("is composite and cannot be bound directly".to_string()),
+        (Some(_), None) => Some("is not a composite concept".to_string()),
+        (Some(role), Some(composite)) if !composite.roles.iter().any(|r| r == role) => {
+            Some(format!("has no role {role}"))
+        }
+        _ => None,
+    };
+    if let Some(error) = error {
+        failures.push(format!("{at} {error}"));
+        return None;
+    }
+    Some(Accepted {
+        full_name: name,
+        concept,
+        role,
+    })
 }
 
 fn needs_unit(kind: &str, role: Option<&str>) -> bool {
-    kind == "quantity" && role.is_none_or(|role| role == "value")
+    kind == "quantity" && role != Some("scale")
 }
 
 fn check_unit(
@@ -2113,7 +2689,7 @@ fn check_unit(
     at: &str,
     concept: &UnifiedConcept,
     role: Option<&str>,
-    row: &DerivedRow,
+    unit: Option<&str>,
     failures: &mut Vec<String>,
 ) {
     if !needs_unit(concept.kind.as_str(), role) {
@@ -2123,7 +2699,7 @@ fn check_unit(
         failures.push(format!("{at} has no declared unit"));
         return;
     };
-    let Some(unit) = row_unit(row) else {
+    let Some(unit) = unit else {
         failures.push(format!("{at} requires a convertible unit"));
         return;
     };
@@ -2165,7 +2741,7 @@ fn check_enums(
     ctx: &FamilyCtx<'_>,
     at: &str,
     field: &PageField,
-    row: &DerivedRow,
+    binding: &BoundRow,
     concept: &UnifiedConcept,
     role: Option<&str>,
     failures: &mut Vec<String>,
@@ -2191,7 +2767,7 @@ fn check_enums(
     let mut revisions_of: BTreeMap<String, Vec<&str>> = BTreeMap::new();
     let mut saw_revision = false;
     for ((major, minor), rev) in ctx.revisions {
-        if !span_covers(row.since, row.until, (*major, *minor)) {
+        if !span_covers(binding.since, binding.until, (*major, *minor)) {
             continue;
         }
         saw_revision = true;
@@ -2462,6 +3038,150 @@ fn decode_inline(value: &serde_norway::Value) -> Result<Vec<EnumEntry>, String> 
     Ok(parsed)
 }
 
+struct CmisSmfCheck<'a> {
+    at: &'a str,
+    concept: &'a str,
+    role: Option<&'a str>,
+    form: Option<&'a str>,
+    primary: &'a DerivedRow,
+    plain: bool,
+    rows: &'a [DerivedRow],
+    pages: &'a [PageSchema],
+    revisions: &'a [((u8, u8), Rev)],
+    since: Option<(u8, u8)>,
+    until: Option<(u8, u8)>,
+    failures: &'a mut Vec<String>,
+}
+
+impl CmisSmfCheck<'_> {
+    fn fail(&mut self, detail: impl Into<String>) {
+        let detail = detail.into();
+        self.failures.push(format!("{}: {detail}", self.at));
+    }
+
+    fn compile(mut self, spec: &CmisSmfLengthSpec) -> Option<ResolvedCmisSmf> {
+        let mut ok = true;
+        if self.concept != "reach.smf" || self.role.is_some() || self.form != Some("direct") {
+            self.fail("cmis_smf_length is only the direct reach.smf conversion");
+            ok = false;
+        }
+        if !self.plain {
+            self.fail("cmis_smf_length cannot carry an LSB, omission, or evidence");
+            ok = false;
+        }
+        let primary = self.primary;
+        if primary.bit_offset != 0
+            || primary.bit_width != 6
+            || primary.kind != "U6"
+            || primary.len != 1
+            || primary.instances.is_some()
+        {
+            self.fail("cmis_smf_length requires the six-bit base at bit 0 of one octet");
+            ok = false;
+        }
+        let factors_m = match metre_factors(&spec.factors_m) {
+            Some(factors) if (2..=3).contains(&factors.len()) => factors,
+            Some(_) => {
+                self.fail("cmis_smf_length.factors_m lists selectors 0 and 1, and optionally 2");
+                ok = false;
+                Vec::new()
+            }
+            None => {
+                self.fail("cmis_smf_length.factors_m must be positive metre factors");
+                ok = false;
+                Vec::new()
+            }
+        };
+        let extension = spec
+            .extension
+            .as_ref()
+            .and_then(|extension| self.extension(extension, &mut ok));
+        ok.then_some(ResolvedCmisSmf {
+            factors_m,
+            extension,
+        })
+    }
+
+    fn extension(
+        &mut self,
+        extension: &crate::ir::pages::CmisSmfExtensionSpec,
+        ok: &mut bool,
+    ) -> Option<ResolvedCmisSmfExtension> {
+        let factors = match metre_factors(&extension.factors_m) {
+            Some(factors) if factors.len() == 4 => factors,
+            _ => {
+                self.fail(
+                    "cmis_smf_length.extension.factors_m requires four positive metre factors",
+                );
+                *ok = false;
+                Vec::new()
+            }
+        };
+        if extension.field == self.primary.name {
+            self.fail("cmis_smf_length.extension.field cannot be the primary row");
+            *ok = false;
+        }
+        if let Some(field) = page_field(self.pages, &self.primary.page_id, &extension.field) {
+            if field
+                .provides
+                .as_ref()
+                .is_some_and(|provides| provides.bindings().any(|(name, _)| name == "reach.smf"))
+            {
+                self.fail("cmis_smf_length.extension is not a reach.smf operand");
+                *ok = false;
+            }
+        } else {
+            self.fail(format!(
+                "cmis_smf_length.extension.field {:?} is not on {}",
+                extension.field, self.primary.page_id
+            ));
+            *ok = false;
+        }
+        for &(version, _) in self.revisions {
+            if !span_covers(self.since, self.until, version) {
+                continue;
+            }
+            let covering: Vec<_> = self
+                .rows
+                .iter()
+                .filter(|candidate| {
+                    candidate.page_id == self.primary.page_id
+                        && candidate.name == extension.field
+                        && span_covers(candidate.since, candidate.until, version)
+                })
+                .collect();
+            let shaped = matches!(
+                covering.as_slice(),
+                [candidate]
+                    if candidate.bit_offset == 6
+                        && candidate.bit_width == 2
+                        && candidate.kind == "U2"
+                        && candidate.len == 1
+                        && candidate.instances.is_none()
+            );
+            if !shaped {
+                self.fail(format!(
+                    "cmis_smf_length.extension {:?} at {}.{} must be bits 7:6 of one octet",
+                    extension.field, version.0, version.1
+                ));
+                *ok = false;
+            }
+        }
+        Some(ResolvedCmisSmfExtension {
+            page_id: self.primary.page_id.clone(),
+            field: extension.field.clone(),
+            factors_m: factors,
+        })
+    }
+}
+
+fn metre_factors(values: &[u64]) -> Option<Vec<u32>> {
+    values
+        .iter()
+        .map(|value| u32::try_from(*value).ok().filter(|factor| *factor > 0))
+        .collect()
+}
+
 fn span_covers(since: Option<(u8, u8)>, until: Option<(u8, u8)>, rev: (u8, u8)) -> bool {
     since.is_none_or(|start| start <= rev) && until.is_none_or(|end| rev < end)
 }
@@ -2486,7 +3206,7 @@ fn lane_label(lane: &Lane) -> String {
 }
 
 fn check_duplicates(
-    spec: &str,
+    ctx: &FamilyCtx<'_>,
     bindings: &[BoundRow],
     revisions: &[((u8, u8), Rev)],
     failures: &mut Vec<String>,
@@ -2494,6 +3214,19 @@ fn check_duplicates(
     for (index, left) in bindings.iter().enumerate() {
         for right in bindings.iter().skip(index + 1) {
             if left.concept != right.concept || left.role != right.role {
+                continue;
+            }
+            // Record-list instance indices are local to their schema page.
+            // This does not relax scalar or same-page duplicate detection.
+            if left.page_id != right.page_id
+                && left.lanes.is_some()
+                && right.lanes.is_some()
+                && left.concept.split_once('.').is_some_and(|(parent, _)| {
+                    ctx.concepts
+                        .get(parent)
+                        .is_some_and(|c| c.list == Some(true))
+                })
+            {
                 continue;
             }
             let Some(lane) = overlapping_lane(left.lanes, right.lanes) else {
@@ -2508,7 +3241,8 @@ fn check_duplicates(
                     && span_covers(right.since, right.until, (*major, *minor))
                 {
                     failures.push(format!(
-                        "{spec} {}.{} and {}.{}: concept {}{role} for lane {} at revision {major}.{minor}",
+                        "{} {}.{} and {}.{}: concept {}{role} for lane {} at revision {major}.{minor}",
+                        ctx.spec,
                         left.page_id,
                         left.field,
                         right.page_id,
@@ -2556,31 +3290,103 @@ fn check_composites(ctx: &FamilyCtx<'_>, bindings: &[BoundRow], failures: &mut V
             Some(_) => {}
         }
         for ((major, minor), _) in ctx.revisions {
-            let mut bound: BTreeMap<&str, Vec<&BoundRow>> = BTreeMap::new();
-            for binding in bindings.iter().filter(|binding| {
-                binding.concept == *name
-                    && span_covers(binding.since, binding.until, (*major, *minor))
-            }) {
-                if let Some(role) = binding.role.as_deref() {
-                    bound.entry(role).or_default().push(binding);
+            let rows: Vec<&BoundRow> = bindings
+                .iter()
+                .filter(|binding| {
+                    binding.concept == *name
+                        && span_covers(binding.since, binding.until, (*major, *minor))
+                })
+                .collect();
+            // No binding at this revision is allowed. Each overlapping-lane
+            // group is then either one direct form or the complete role set.
+            // Predicates do not split a group; disjoint lanes and revision
+            // spans are separate groups.
+            for group in lane_groups(&rows) {
+                let directs = group
+                    .iter()
+                    .filter(|binding| binding.role.is_none())
+                    .count();
+                let mut roles: BTreeMap<&str, Vec<&BoundRow>> = BTreeMap::new();
+                for binding in group.iter().filter(|binding| binding.role.is_some()) {
+                    if let Some(role) = binding.role.as_deref() {
+                        roles.entry(role).or_default().push(binding);
+                    }
                 }
-            }
-            if bound.is_empty() {
-                continue;
-            }
-            for role in &composite.roles {
-                if bound.contains_key(role.as_str()) {
+                let present = binding_labels_of(group.iter().copied());
+                let lane = lane_label(&representative_lane(&group));
+                if directs > 0 && !roles.is_empty() {
+                    failures.push(with_fields(
+                        ctx.spec,
+                        &present,
+                        &format!(
+                            "concept {name} at revision {major}.{minor} for lane {lane} binds a direct form and a composed role"
+                        ),
+                    ));
                     continue;
                 }
-                let present = binding_labels_of(bound.values().flatten().copied());
-                failures.push(with_fields(
-                    ctx.spec,
-                    &present,
-                    &format!("concept {name} at revision {major}.{minor} is missing role {role}"),
-                ));
+                if directs > 1 {
+                    failures.push(with_fields(
+                        ctx.spec,
+                        &present,
+                        &format!(
+                            "concept {name} at revision {major}.{minor} for lane {lane} has multiple direct bindings"
+                        ),
+                    ));
+                    continue;
+                }
+                if directs == 1 {
+                    continue;
+                }
+                for role in &composite.roles {
+                    if roles.contains_key(role.as_str()) {
+                        continue;
+                    }
+                    failures.push(with_fields(
+                        ctx.spec,
+                        &present,
+                        &format!(
+                            "concept {name} at revision {major}.{minor} is missing role {role}"
+                        ),
+                    ));
+                }
             }
         }
     }
+}
+
+fn lane_groups<'a>(rows: &[&'a BoundRow]) -> Vec<Vec<&'a BoundRow>> {
+    fn find(parent: &mut [usize], mut index: usize) -> usize {
+        while parent[index] != index {
+            parent[index] = parent[parent[index]];
+            index = parent[index];
+        }
+        index
+    }
+    let mut parent: Vec<usize> = (0..rows.len()).collect();
+    for left in 0..rows.len() {
+        for right in left + 1..rows.len() {
+            if overlapping_lane(rows[left].lanes, rows[right].lanes).is_some() {
+                let root = find(&mut parent, left);
+                let other = find(&mut parent, right);
+                parent[other] = root;
+            }
+        }
+    }
+    let mut groups: BTreeMap<usize, Vec<&BoundRow>> = BTreeMap::new();
+    for (index, row) in rows.iter().enumerate() {
+        groups
+            .entry(find(&mut parent, index))
+            .or_default()
+            .push(row);
+    }
+    groups.into_values().collect()
+}
+
+fn representative_lane(group: &[&BoundRow]) -> Lane {
+    if let Some(lane) = group.iter().find_map(|row| row.lanes) {
+        return overlapping_lane(Some(lane), Some(lane)).unwrap_or(Lane::All);
+    }
+    Lane::All
 }
 
 fn binding_labels(bindings: &[BoundRow], concept: &str) -> String {

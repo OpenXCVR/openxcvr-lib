@@ -676,6 +676,168 @@ pub(crate) fn classify_presence(
     )
 }
 
+type BindingConditions = BTreeMap<(String, String, usize, Option<String>), BindingCondition>;
+
+pub(crate) struct BindingCondition {
+    pub(crate) condition: EmittedPresence,
+    pub(crate) guard: Option<EmittedPresence>,
+}
+
+/// Classify binding advertisements once per interpretation. These use the raw
+/// catalog for prerequisites, not other unified bindings.
+pub(crate) fn classify_binding_presence(
+    pages: &[PageLocation],
+    family: &SpecFamily,
+    info: &BTreeMap<String, CatalogPageInfo>,
+) -> Result<BindingConditions, String> {
+    let context = PresenceContext {
+        info,
+        render_label: &schema_label,
+    };
+    let mut classified = BTreeMap::new();
+    for (index, page) in pages.iter().enumerate() {
+        for field in &page.schema.fields {
+            let Some(provides) = &field.provides else {
+                continue;
+            };
+            for (interpretation, (_, mapping)) in provides.bindings().enumerate() {
+                let Some(binding) = mapping else { continue };
+                for (name, raw, guard) in binding
+                    .present_when
+                    .iter()
+                    .map(|raw| (None, raw, None))
+                    .chain(binding.evidence.iter().map(|rule| {
+                        (
+                            Some(rule.name.clone()),
+                            &rule.when,
+                            rule.guard_before.as_ref().map(|g| &g.when),
+                        )
+                    }))
+                {
+                    let classify = |raw| {
+                        let condition =
+                            classify_binding_condition(pages, index, family, &context, field, raw)?;
+                        check_binding_condition(
+                            pages,
+                            page,
+                            &context,
+                            field,
+                            &condition,
+                            name.is_some(),
+                        )?;
+                        Ok::<_, String>(condition)
+                    };
+                    let condition = classify(raw)?;
+                    let guard = guard.map(classify).transpose()?;
+                    classified.insert(
+                        (
+                            page.schema.id.clone(),
+                            field.name.clone(),
+                            interpretation,
+                            name,
+                        ),
+                        BindingCondition { condition, guard },
+                    );
+                }
+            }
+        }
+    }
+    Ok(classified)
+}
+
+// A binding can conjunct passive expressions reused through YAML aliases.
+// The compiled condition is the same AND used by the scalar grammar.
+fn classify_binding_condition(
+    pages: &[PageLocation],
+    index: usize,
+    family: &SpecFamily,
+    context: &PresenceContext<'_>,
+    field: &PageField,
+    raw: &serde_norway::Value,
+) -> Result<EmittedPresence, String> {
+    if let serde_norway::Value::Sequence(parts) = raw {
+        if parts.is_empty() {
+            return Err(err(
+                context,
+                &pages[index],
+                &field.name,
+                None,
+                "empty binding condition",
+            ));
+        }
+        return parts
+            .iter()
+            .map(|part| classify_binding_condition(pages, index, family, context, field, part))
+            .collect::<Result<Vec<_>, _>>()
+            .map(EmittedPresence::All);
+    }
+    classify_condition(pages, index, family, context, field, raw)
+}
+
+fn check_binding_condition(
+    pages: &[PageLocation],
+    page: &PageLocation,
+    context: &PresenceContext<'_>,
+    field: &PageField,
+    condition: &EmittedPresence,
+    evidence: bool,
+) -> Result<(), String> {
+    let key = if evidence {
+        "provides.evidence"
+    } else {
+        "provides.present_when"
+    };
+    match condition {
+        EmittedPresence::All(parts) | EmittedPresence::Any(parts) => {
+            for part in parts {
+                check_binding_condition(pages, page, context, field, part, evidence)?;
+            }
+        }
+        EmittedPresence::Equals(p)
+        | EmittedPresence::Compare {
+            prerequisite: p, ..
+        } => {
+            let referenced = resolve_reference(pages, page, context.info, &p.field)
+                .map_err(|reason| err(context, page, &field.name, Some(&p.field), &reason))?;
+            if !evidence
+                && pages[referenced.page_index].schema.id == page.schema.id
+                && referenced.field.name == field.name
+            {
+                return Err(err(
+                    context,
+                    page,
+                    &field.name,
+                    Some(&p.field),
+                    "provides.present_when cannot depend on its own payload",
+                ));
+            }
+            if p.content_switch.is_some() || !scalar_code_kind(p.kind, p.bit_width) {
+                return Err(err(
+                    context,
+                    page,
+                    &field.name,
+                    Some(&p.field),
+                    &format!("{key} requires a passive scalar prerequisite"),
+                ));
+            }
+        }
+        _ => {
+            return Err(err(
+                context,
+                page,
+                &field.name,
+                None,
+                &format!("{key} must be a passive scalar condition"),
+            ))
+        }
+    }
+    Ok(())
+}
+
+pub(crate) fn scalar_code_kind(kind: &str, width: u32) -> bool {
+    width > 0 && width <= 64 && !matches!(kind, "Ascii" | "Bytes" | "Bitmap" | "Composite")
+}
+
 fn classify_presence_with_context(
     pages: &[PageLocation],
     family: &SpecFamily,

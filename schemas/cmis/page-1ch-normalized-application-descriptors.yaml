@@ -36,6 +36,7 @@ fields:
   # ===========================================================================
 
   - name: host_interface_id_nad
+    provides: { concept: applications.host_interface_code, since: "5.3" }
     display_name: HostInterfaceIDNAD<nad_block_index>
     instances: { index: nad_block_index, start: 1, end: 15 }
     offset_expr: "128 + 8 * (nad_block_index - 1)"
@@ -43,6 +44,25 @@ fields:
     type: u8
     enum_ref: Sff8024HostElectricalInterface
     access: ro
+    changed_in:
+      - rev: "5.3"
+        read_effect: none
+        read_effect_provenance:
+          source: "OIF-CMIS-05.3"
+          section: "§8.20.1"
+          table: "Table 8-163"
+          row: "Descriptor byte 0 bits 7:0 HostInterfaceID"
+          pdf_page: 268
+          basis: "Page 1Ch is read-only and static; the table specifies plain RO, not RO/COR."
+      - rev: "5.4"
+        read_effect: none
+        read_effect_provenance:
+          source: "OIF-CMIS-05.4"
+          section: "§8.24.1"
+          table: "Table 8-173"
+          row: "Descriptor byte 0 bits 7:0 HostInterfaceID"
+          pdf_page: 298
+          basis: "Page 1Ch is read-only and static; the table specifies plain RO, not RO/COR."
     field_type: Informational
     tags: [Information]
     scope: { nad_block_index: nad_block_index }
@@ -59,6 +79,7 @@ fields:
       quote: "HostInterfaceID"
 
   - name: media_interface_id_nad
+    provides: { concept: applications.media_interface_code, since: "5.3" }
     display_name: MediaInterfaceIDNAD<nad_block_index>
     instances: { index: nad_block_index, start: 1, end: 15 }
     offset_expr: "128 + 8 * (nad_block_index - 1) + 1"
@@ -78,6 +99,25 @@ fields:
         - when: { value: 0x05 }
           enum_ref: Sff8024BaseTCodes
     access: ro
+    changed_in:
+      - rev: "5.3"
+        read_effect: none
+        read_effect_provenance:
+          source: "OIF-CMIS-05.3"
+          section: "§8.20.1"
+          table: "Table 8-163"
+          row: "Descriptor byte 1 bits 7:0 MediaInterfaceID"
+          pdf_page: 268
+          basis: "Page 1Ch is read-only and static; the table specifies plain RO, not RO/COR."
+      - rev: "5.4"
+        read_effect: none
+        read_effect_provenance:
+          source: "OIF-CMIS-05.4"
+          section: "§8.24.1"
+          table: "Table 8-173"
+          row: "Descriptor byte 1 bits 7:0 MediaInterfaceID"
+          pdf_page: 298
+          basis: "Page 1Ch is read-only and static; the table specifies plain RO, not RO/COR."
     field_type: Informational
     tags: [Information]
     scope: { nad_block_index: nad_block_index }
@@ -94,6 +134,7 @@ fields:
       quote: "MediaInterfaceID"
 
   - name: host_lane_count_nad
+    provides: { concept: applications.host_lane_count, since: "5.3" }
     display_name: HostLaneCountNAD<nad_block_index>
     instances: { index: nad_block_index, start: 1, end: 15 }
     offset_expr: "128 + 8 * (nad_block_index - 1) + 2"
@@ -101,6 +142,25 @@ fields:
     bit_width: 4
     type: u4
     access: ro
+    changed_in:
+      - rev: "5.3"
+        read_effect: none
+        read_effect_provenance:
+          source: "OIF-CMIS-05.3"
+          section: "§8.20.1"
+          table: "Table 8-163"
+          row: "Descriptor byte 2 bits 7:4 HostLaneCount"
+          pdf_page: 268
+          basis: "Page 1Ch is read-only and static; the table specifies plain RO, not RO/COR."
+      - rev: "5.4"
+        read_effect: none
+        read_effect_provenance:
+          source: "OIF-CMIS-05.4"
+          section: "§8.24.1"
+          table: "Table 8-173"
+          row: "Descriptor byte 2 bits 7:4 HostLaneCount"
+          pdf_page: 298
+          basis: "Page 1Ch is read-only and static; the table specifies plain RO, not RO/COR."
     field_type: Informational
     tags: [Information]
     scope: { nad_block_index: nad_block_index }
@@ -117,6 +177,7 @@ fields:
       quote: "HostLaneCount"
 
   - name: media_lane_count_nad
+    provides: { concept: applications.media_lane_count, since: "5.3" }
     display_name: MediaLaneCountNAD<nad_block_index>
     instances: { index: nad_block_index, start: 1, end: 15 }
     offset_expr: "128 + 8 * (nad_block_index - 1) + 2"
@@ -124,6 +185,25 @@ fields:
     bit_width: 4
     type: u4
     access: ro
+    changed_in:
+      - rev: "5.3"
+        read_effect: none
+        read_effect_provenance:
+          source: "OIF-CMIS-05.3"
+          section: "§8.20.1"
+          table: "Table 8-163"
+          row: "Descriptor byte 2 bits 3:0 MediaLaneCount"
+          pdf_page: 268
+          basis: "Page 1Ch is read-only and static; the table specifies plain RO, not RO/COR."
+      - rev: "5.4"
+        read_effect: none
+        read_effect_provenance:
+          source: "OIF-CMIS-05.4"
+          section: "§8.24.1"
+          table: "Table 8-173"
+          row: "Descriptor byte 2 bits 3:0 MediaLaneCount"
+          pdf_page: 298
+          basis: "Page 1Ch is read-only and static; the table specifies plain RO, not RO/COR."
     field_type: Informational
     tags: [Information]
     scope: { nad_block_index: nad_block_index }
@@ -262,6 +342,7 @@ fields:
   # CMIS 5.4 § 8.24.1 Table 8-173: byte 6 carries the UID.GID nibbles of the
   # 12-bit interface UIDs, allocated from the 5.3 reserved bytes 6-7.
   - name: host_interface_gid_nad
+    provides: { concept: applications.host_interface_group, since: "5.4" }
     display_name: HostInterfaceGIDNAD<nad_block_index>
     instances: { index: nad_block_index, start: 1, end: 15 }
     offset_expr: "128 + 8 * (nad_block_index - 1) + 6"
@@ -270,6 +351,14 @@ fields:
     since: "5.4"
     type: u4
     access: ro
+    read_effect: none
+    read_effect_provenance:
+      source: "OIF-CMIS-05.4"
+      section: "§8.24.1"
+      table: "Table 8-173"
+      row: "Descriptor byte 6 bits 7:4 HostInterfaceGID"
+      pdf_page: 298
+      basis: "Page 1Ch is read-only and static; the table specifies plain RO, not RO/COR."
     field_type: Informational
     tags: [Information]
     scope: { nad_block_index: nad_block_index }
@@ -286,6 +375,7 @@ fields:
       quote: "HostInterfaceGID: UID.GID: GID of the Host Interface UID"
 
   - name: media_interface_gid_nad
+    provides: { concept: applications.media_interface_group, since: "5.4" }
     display_name: MediaInterfaceGIDNAD<nad_block_index>
     instances: { index: nad_block_index, start: 1, end: 15 }
     offset_expr: "128 + 8 * (nad_block_index - 1) + 6"
@@ -294,6 +384,14 @@ fields:
     since: "5.4"
     type: u4
     access: ro
+    read_effect: none
+    read_effect_provenance:
+      source: "OIF-CMIS-05.4"
+      section: "§8.24.1"
+      table: "Table 8-173"
+      row: "Descriptor byte 6 bits 3:0 MediaInterfaceGID"
+      pdf_page: 298
+      basis: "Page 1Ch is read-only and static; the table specifies plain RO, not RO/COR."
     field_type: Informational
     tags: [Information]
     scope: { nad_block_index: nad_block_index }

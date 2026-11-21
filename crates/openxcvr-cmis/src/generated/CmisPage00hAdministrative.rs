@@ -414,7 +414,45 @@ impl CmisPage00hAdministrative {
                 &[ReadEffect::None],
                 ChangeSource::Static,
             ),
-            62..=127 => {
+            62..=72 => {
+                ByteClassification::from_masks(0x00, 0xff, 0x00, 0x00, &[], ChangeSource::Static)
+            }
+            73 => ByteClassification::from_masks(
+                0xff,
+                0x00,
+                0x00,
+                0x00,
+                &[ReadEffect::None],
+                ChangeSource::Static,
+            ),
+            74 => ByteClassification::from_masks(
+                0xff,
+                0x00,
+                0x00,
+                0x00,
+                &[ReadEffect::None],
+                ChangeSource::Static,
+            ),
+            75..=81 => {
+                ByteClassification::from_masks(0x00, 0xff, 0x00, 0x00, &[], ChangeSource::Static)
+            }
+            82 => ByteClassification::from_masks(
+                0xff,
+                0x00,
+                0x00,
+                0x00,
+                &[ReadEffect::None],
+                ChangeSource::Static,
+            ),
+            83 => ByteClassification::from_masks(
+                0xff,
+                0x00,
+                0x00,
+                0x00,
+                &[ReadEffect::None],
+                ChangeSource::Static,
+            ),
+            84..=127 => {
                 ByteClassification::from_masks(0x00, 0xff, 0x00, 0x00, &[], ChangeSource::Static)
             }
             _ => unreachable!("array index"),

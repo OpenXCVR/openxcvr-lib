@@ -1,13 +1,19 @@
 //! One `open_path` test per capture layout in spec section 3.
 //!
 //! Every layout is built here from the corpus with explicit offsets. Nothing
-//! under `tests/fixtures/captures/` is a committed copy. CMIS unified concepts
-//! stop at page 00h, so a CMIS page above 00h is not observable through `get`.
-//! SFF-8636 CLEI is page 02h: layouts that drop or mis-file that page fail
-//! [`assert_same`]. Per-page ethtool text writes page 00h last, so ignoring
-//! `Page:` and appending upper blocks linearly fails vendor identity too.
+//! under `tests/fixtures/captures/` is a committed copy. CMIS nominal
+//! wavelength is on Page 01h; SFF-8636 CLEI is on Page 02h. Per-page ethtool
+//! text writes Page 00h last, so ignoring `Page:` and appending upper blocks
+//! linearly fails vendor identity too.
 
-use openxcvr::xcvr::{open_path, Concept, ErrorKind, OpenOptions, Value};
+use openxcvr::{
+    core::rev::Rev,
+    xcvr::{
+        open_path,
+        pure::{Reason, Support},
+        Concept, ErrorKind, OpenOptions, Value,
+    },
+};
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -352,7 +358,7 @@ fn dense_image_matches_fixture() {
 fn kernel_eeprom_dump_matches_dense_image() {
     let cmis = fixture(CMIS);
     let cmis_parts = slices(&cmis);
-    let full = kernel_paged(&cmis_parts);
+    let mut full = kernel_paged(&cmis_parts);
     assert_eq!(full.len(), 32_896);
     let mut truncated = full.clone();
     // Page 00h is `128..256`. The next absent upper page ends the file there.
@@ -369,8 +375,46 @@ fn kernel_eeprom_dump_matches_dense_image() {
     let sfp_path = temp.write("eeprom-sfp", &sfp_image);
     // Zero-filled absent pages may decode where the stem reports not-supplied.
     assert_same(&cmis, &full_path, false);
-    assert_same(&cmis, &short_path, false);
     assert_same(&sfp, &sfp_path, false);
+
+    // Match the short dump against a capture with precisely the same extent,
+    // not the full fixture whose real Page 01h supplies the wavelength.
+    temp.write("short-reference.lower.bin", part(&cmis_parts, "lower"));
+    temp.write(
+        "short-reference.page-00h.bin",
+        part(&cmis_parts, "page-00h"),
+    );
+    assert_same(&temp.0.join("short-reference"), &short_path, true);
+
+    let options = OpenOptions::default();
+    let concept = Concept::WavelengthNm;
+    let mut short = open_path(&short_path, options).unwrap();
+    assert_eq!(short.standard().decoded_revision, Rev::CMIS_4_0);
+    assert_eq!(
+        short.supports(concept).unwrap(),
+        Support::Unsupported(Reason::NotSupplied)
+    );
+    let missing = short.get(concept).unwrap_err();
+    assert_eq!(missing.kind(), ErrorKind::NotSupplied);
+    assert_eq!(missing.subject(), Some("wavelength_nm"));
+
+    let mut complete = open_path(&full_path, options).unwrap();
+    let Value::Quantity(nm) = complete.get(concept).unwrap().value else {
+        panic!("expected CMIS 4.0 nominal wavelength");
+    };
+    assert!((nm - 1311.0).abs() < 1e-8, "{nm} nm");
+
+    // A zero word still occupies Page 01h: the capture supports the concept,
+    // although the wire code denotes no wavelength value. It must not be
+    // mistaken for the short dump's missing page (or returned as 0 nm).
+    full[256 + 10..256 + 12].fill(0);
+    let zero_path = temp.write("eeprom-cmis-zero-wavelength", &full);
+    let mut zero = open_path(&zero_path, options).unwrap();
+    assert_eq!(zero.supports(concept).unwrap(), Support::Supported);
+    assert_eq!(
+        zero.get(concept).unwrap_err().kind(),
+        ErrorKind::NotSupplied
+    );
 }
 
 #[test]

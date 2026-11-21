@@ -8,8 +8,24 @@ final readonly class Media extends Record
 {
 public const AREA = 'media';
 public const FIELDS = [
+'connector' => ['kind' => 'enumeration', 'enum' => 'connector'],
+'reach' => ['kind' => 'record', 'class' => Reach::class],
+'max_power_w' => ['kind' => 'quantity'],
+'wavelength_nm' => ['kind' => 'quantity'],
+'media_type' => ['kind' => 'enumeration', 'enum' => 'media_type'],
+'host_lane_count' => ['kind' => 'count'],
+'media_lane_count' => ['kind' => 'count'],
+'applications' => ['kind' => 'record', 'class' => Applications::class, 'list' => true],
 ];
 public function __construct(
 public Standard $standard,
+public ?Enumerated $connector = null,
+public ?Reach $reach = null,
+public ?float $max_power_w = null,
+public ?float $wavelength_nm = null,
+public ?Enumerated $media_type = null,
+public ?int $host_lane_count = null,
+public ?int $media_lane_count = null,
+public ?array $applications = null,
 ) {}
 }

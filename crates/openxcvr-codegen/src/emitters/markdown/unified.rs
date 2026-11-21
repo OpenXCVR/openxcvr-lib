@@ -10,6 +10,7 @@ use super::{finish_doc, md_code, md_text, GENERATED_BY};
 struct MatrixRow {
     name: String,
     members: Vec<String>,
+    is_applications_list: bool,
 }
 
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
@@ -77,17 +78,21 @@ fn collect_matrix_rows(model: &UnifiedModel) -> Vec<MatrixRow> {
                     rows.push(MatrixRow {
                         name: concept.name.clone(),
                         members: member_names.clone(),
+                        is_applications_list: concept.name == "applications"
+                            && concept.list == Some(true),
                     });
                     for member_name in member_names {
                         rows.push(MatrixRow {
                             name: member_name,
                             members: Vec::new(),
+                            is_applications_list: false,
                         });
                     }
                 } else {
                     rows.push(MatrixRow {
                         name: concept.name.clone(),
                         members: Vec::new(),
+                        is_applications_list: false,
                     });
                 }
             }
@@ -103,10 +108,17 @@ fn render_support_matrix(model: &UnifiedModel) -> String {
     out.push_str("\n\n");
     out.push_str(
         "A unified concept is a family-independent transceiver property declared under \
-         `schemas/unified/` and mapped onto each family's memory-map fields. This page \
-         is generated from `schemas/unified/` and the family field bindings; `yes` means \
-         the family revision provides the concept (or at least one member of a record), \
-         and a blank cell (`—`) means the family revision does not provide the concept.\n",
+         `schemas/unified/` and mapped onto each family's memory-map fields or compliance \
+         tables. This page is generated from `schemas/unified/`, the family direct field \
+         bindings, and the compiled compliance tables; `yes` means modeled family-edition \
+         support (a direct field binding, at least one bound record member, or compiled \
+         compliance-table support for the `applications` record list), not guaranteed \
+         advertisement by every physical module, and `—` means no modeled direct binding \
+         (or compliance-table support) for that row at that edition. Nested \
+         `applications.*` rows reflect direct field bindings only: a `—` on a nested \
+         `applications.*` row is not proof that a derived member is absent at runtime, and \
+         nested `applications.*` rows are not separate runtime requests (`applications` is \
+         requested as the parent record list).\n",
     );
 
     let rows = collect_matrix_rows(model);
@@ -141,18 +153,22 @@ fn render_support_matrix(model: &UnifiedModel) -> String {
         for row in &rows {
             let mut cells = Vec::with_capacity(1 + family.revisions.len());
             cells.push(format!("`{}`", md_code(&row.name)));
-            for bound in &bound_per_rev {
+            for (rev, bound) in family.revisions.iter().zip(&bound_per_rev) {
                 let covered = if row.members.is_empty() {
                     bound.contains(row.name.as_str())
                 } else {
                     row.members.iter().any(|m| bound.contains(m.as_str()))
+                        || (row.is_applications_list && !rev.compliance.is_empty())
                 };
                 cells.push(if covered { "yes" } else { "—" }.to_string());
             }
             out.push_str(&format!("| {} |\n", cells.join(" | ")));
         }
 
-        out.push_str(&format!("\n### {} bindings\n\n", md_text(display)));
+        out.push_str(&format!(
+            "\n### {} direct field bindings\n\n",
+            md_text(display)
+        ));
         let mut binding_revs: BTreeMap<BindingKey, Vec<usize>> = BTreeMap::new();
         for (rev_idx, rev) in family.revisions.iter().enumerate() {
             for binding in &rev.bindings {
@@ -170,7 +186,7 @@ fn render_support_matrix(model: &UnifiedModel) -> String {
         }
 
         if binding_revs.is_empty() {
-            out.push_str("No unified bindings recorded for this family.\n");
+            out.push_str("No direct field bindings recorded for this family.\n");
         } else {
             out.push_str("| Concept | Role | Page | Field | Revisions |\n");
             out.push_str("|---|---|---|---|---|\n");
@@ -312,6 +328,12 @@ mod tests {
         let doc = &files1[0].contents;
         assert!(doc.starts_with("# Unified concept support matrix\n"));
         assert!(doc.contains(GENERATED_BY));
+        assert!(doc.contains("modeled family-edition support"));
+        assert!(doc.contains("not guaranteed advertisement"));
+        assert!(doc.contains("direct field bindings only"));
+        assert!(doc.contains("### CMIS direct field bindings"));
+        assert!(doc.contains("### SFF-8636 direct field bindings"));
+        assert!(doc.contains("### SFF-8472 direct field bindings"));
 
         // vendor_name is yes at every revision of all three families.
         for (heading, expected_revs) in [
@@ -352,6 +374,60 @@ mod tests {
         assert!(
             clei_8472[1..].iter().all(|&cell| cell == "—"),
             "SFF-8472 clei must be — at every revision: {clei_8472:?}"
+        );
+
+        // applications: CMIS has direct member bindings at every edition;
+        // SFF-8636 and SFF-8472 have modeled compliance-table support only at
+        // qualified editions (2.11–2.12 and 11.0, 12.3–12.5 respectively).
+        let cmis_rows = family_matrix_rows(doc, "CMIS");
+        assert_eq!(
+            cmis_rows[0],
+            ["Concept", "3.0", "4.0", "5.0", "5.1", "5.2", "5.3", "5.4"]
+        );
+        let cmis_apps = find_concept_row(&cmis_rows, "applications");
+        assert_eq!(
+            &cmis_apps[1..],
+            &["yes", "yes", "yes", "yes", "yes", "yes", "yes"],
+            "CMIS applications must be yes at every revision"
+        );
+
+        let sff8636_rows = family_matrix_rows(doc, "SFF-8636");
+        assert_eq!(
+            sff8636_rows[0],
+            ["Concept", "1.3", "1.4", "1.5", "2.0", "2.5", "2.8", "2.11", "2.12"]
+        );
+        let sff8636_apps = find_concept_row(&sff8636_rows, "applications");
+        assert_eq!(
+            &sff8636_apps[1..],
+            &["—", "—", "—", "—", "—", "—", "yes", "yes"],
+            "SFF-8636 applications must be yes only at qualified 2.11–2.12 (2.5 stays —)"
+        );
+
+        assert_eq!(
+            sff8472_rows[0],
+            [
+                "Concept", "9.3", "9.5", "10.2", "10.4", "11.0", "11.3", "11.4", "12.3", "12.4",
+                "12.5"
+            ]
+        );
+        let sff8472_apps = find_concept_row(&sff8472_rows, "applications");
+        assert_eq!(
+            &sff8472_apps[1..],
+            &["—", "—", "—", "—", "yes", "—", "—", "yes", "yes", "yes"],
+            "SFF-8472 applications must be yes only at qualified 11.0 and 12.3–12.5 (10.2 stays —)"
+        );
+
+        // Nested applications.* rows show direct field bindings only, so
+        // derived SFF compliance members stay — even at qualified SFF editions.
+        let sff8472_comp_name = find_concept_row(&sff8472_rows, "applications.compliance_name");
+        assert!(
+            sff8472_comp_name[1..].iter().all(|&cell| cell == "—"),
+            "SFF-8472 applications.compliance_name has no direct field binding: {sff8472_comp_name:?}"
+        );
+        let sff8636_comp_name = find_concept_row(&sff8636_rows, "applications.compliance_name");
+        assert!(
+            sff8636_comp_name[1..].iter().all(|&cell| cell == "—"),
+            "SFF-8636 applications.compliance_name has no direct field binding: {sff8636_comp_name:?}"
         );
     }
 

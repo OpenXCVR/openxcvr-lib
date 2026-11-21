@@ -4,7 +4,7 @@ namespace Openxcvr\Tests;
 
 use PHPUnit\Framework\TestCase;
 use Openxcvr\Unified\{Xcvr, XcvrError, Transport, CanonicalJson, Decode};
-use Openxcvr\Unified\Generated\{Types, Identity, Standard, Capabilities, Value, DateCode, Dbm, Lane};
+use Openxcvr\Unified\Generated\{Types, Identity, Media, Standard, Capabilities, Value, DateCode, Dbm, Lane};
 
 final class UnifiedIdentityTest extends TestCase
 {
@@ -21,9 +21,9 @@ final class UnifiedIdentityTest extends TestCase
         $path = self::root() . '/tests/fixtures/' . $stem;
         return str_starts_with($stem, 'sff-8472/') ? file_get_contents($path . '.a0h.bin') : file_get_contents($path . '.lower.bin') . file_get_contents($path . '.page-00h.bin');
     }
-    private function raw(Xcvr $h, string $operation, ?string $concept = null): string
+    private function raw(Xcvr $h, string $operation, ?string $concept = null, ?string $area = null): string
     {
-        return (new \ReflectionMethod(Xcvr::class, 'query'))->invoke($h, $operation, $concept, $operation === 'read_area' ? 'identity' : null);
+        return (new \ReflectionMethod(Xcvr::class, 'query'))->invoke($h, $operation, $concept, $area ?? ($operation === 'read_area' ? 'identity' : null));
     }
     private function invalid(callable $call): void
     {
@@ -34,7 +34,9 @@ final class UnifiedIdentityTest extends TestCase
     {
         foreach (self::STEMS as $i => $stem) {
             $golden = json_decode(file_get_contents(self::root() . '/tests/golden/' . $stem . '.json'), true, 512, JSON_THROW_ON_ERROR);
-            $t = new UnifiedFixtureTransport(self::image($stem));
+            $page01 = str_starts_with($stem, 'cmis/')
+                ? file_get_contents(self::root() . '/tests/fixtures/' . $stem . '.page-01h.bin') : null;
+            $t = new UnifiedFixtureTransport(self::image($stem), $page01);
             $handles = [Xcvr::openPath(self::root() . '/tests/fixtures/' . $stem), Xcvr::openBytes(self::image($stem)), Xcvr::openTransport($t)];
             $expected = null;
             foreach ($handles as $h) {
@@ -209,6 +211,52 @@ final class UnifiedIdentityTest extends TestCase
         $h->close(); $h->close(); $direct->close();
         try { $h->identity(); self::fail('Expected closed error.'); } catch (XcvrError $e) { self::assertSame('invalid_request', $e->kind); }
     }
+    public function testMediaReachIsARealNestedResult(): void
+    {
+        $image = self::image(self::STEMS[0]);
+        $image[2] = "\x21";
+        $image = substr_replace($image, "\0\0\0\0\0\x04\0\0", 3, 8);
+        $image[19] = "\x86";
+        $image[60] = "\x01";
+        $image[61] = "\0";
+        $image[94] = "\x09";
+        $image[63] = chr(array_sum(unpack('C*', substr($image, 0, 63))) & 0xff);
+        $image[95] = chr(array_sum(unpack('C*', substr($image, 64, 31))) & 0xff);
+        $h = Xcvr::openBytes($image);
+        try {
+            $media = $h->media();
+            self::assertSame(60.0, $media->reach->cable_additional);
+            self::assertNull($media->reach->om3);
+            self::assertSame($this->raw($h, 'read_area', null, 'media'), CanonicalJson::encode($media->toJson()));
+        } finally { $h->close(); }
+    }
+
+    public function testKnownFixtureConnectorAndIdentityStillOpens(): void
+    {
+        // A0h[2]=0x07 LC, QSFP flat[130]=0x0C MPO 1x12, OSFP flat[203]=0x07 LC.
+        $expected = [
+            self::STEMS[0] => ['lc', 'lc'],
+            self::STEMS[1] => ['mpo_1x12', 'mpo_1x12'],
+            self::STEMS[2] => ['lc', 'lc'],
+        ];
+        foreach ($expected as $stem => [$name, $unified]) {
+            foreach ([Xcvr::openPath(self::root() . '/tests/fixtures/' . $stem), Xcvr::openBytes(self::image($stem))] as $h) {
+                try {
+                    self::assertNotSame('', $h->identity()->vendor_name);
+                    $media = $h->media();
+                    self::assertSame($name, $media->connector->name);
+                    self::assertSame($unified, $media->connector->unified);
+                    $raw = $this->raw($h, 'read_area', null, 'media');
+                    self::assertSame($raw, CanonicalJson::encode($media->toJson()));
+                    self::assertEquals($media, Media::fromJson($raw));
+                } finally { $h->close(); }
+            }
+            $closed = Xcvr::openBytes(self::image($stem));
+            $closed->close();
+            try { $closed->media(); self::fail('Expected closed error.'); }
+            catch (XcvrError $e) { self::assertSame('invalid_request', $e->kind); }
+        }
+    }
     public function testWithoutLibraryAndWithoutFfi(): void
     {
         // The last case is a library that loads but lacks the entry points: the
@@ -229,10 +277,14 @@ final class UnifiedFixtureTransport implements Transport
 {
     public ?\Closure $action = null;
     public bool $short = false;
-    public function __construct(private string $data) {}
+    public function __construct(private string $data, private ?string $page01 = null) {}
     public function read(int $slaveAddr, int $page, int $bank, int $offset, int $length): string
     {
         if ($this->action !== null) { ($this->action)(); }
+        // A paged CMIS 5.3 module needs BanksSupported to qualify its media lane count.
+        if ($this->page01 !== null && [$slaveAddr, $bank, $page, $offset, $length] === [0x50, 0, 1, 142, 1]) {
+            return substr($this->page01, $offset - 128, $this->short ? 0 : 1);
+        }
         if ($page !== 0 || $bank !== 0 || !in_array($slaveAddr, [0x50, 0xa0], true)) { throw new \RuntimeException('Unexpected fixture read.'); }
         return substr($this->data, $offset, $this->short ? $length - 1 : $length);
     }

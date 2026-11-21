@@ -151,7 +151,30 @@ fields:
     encoding: { kind: scaled_unsigned, lsb_units: "1 km" }
     template: operational_parameter
     scope: { module: true }
-    provenance: { section: "SFF-8636 v2.11 § 6.3.8", pdf_page: 50, table: "Table 6-15", quote: "Length (Standard SM Fiber) -km" }
+    # Rev 2.11 and 2.12 §6.3.8, Table 6-15, citing INF-8074i Rev 1.0
+    # Length (9µm)-km: separable optical modules report whole kilometres.
+    # 0 is unspecified, 1 covers 0–1 km, and 255 is greater than 254 km.
+    # None of those is an exact length. Earlier editions are not inferred.
+    provides:
+      concept: reach.smf
+      form: direct
+      since: "2.11"
+      omit_raw: [0, 1, 255]
+      present_when:
+        - &qsfp_separable_optical_connector >-
+            connector_type == 0x01 || connector_type == 0x06 || connector_type == 0x07 ||
+            connector_type == 0x08 || connector_type == 0x09 || connector_type == 0x0a ||
+            connector_type == 0x0b || connector_type == 0x0c || connector_type == 0x0d ||
+            connector_type == 0x24 || connector_type == 0x25 || connector_type == 0x26 ||
+            connector_type == 0x27 || connector_type == 0x28
+        - &qsfp_named_optical_transmitter >-
+            device_technology <= 0x7 || device_technology == 0x9
+    provenance:
+      section: "SFF-8636 Rev 2.11 and 2.12 § 6.3.8"
+      pdf_page: [50, 52]
+      table: "Table 6-15"
+      quote: "Length (Standard SM Fiber)-km"
+      lineage: "INF-8074i Rev 1.0 Length (9µm)-km: a value of 255 means greater than 254 km. Bound at Rev 2.11 and 2.12 only."
 
   - name: length_om3_2m
     display_name: LengthOM3TwoMeters
@@ -161,7 +184,23 @@ fields:
     encoding: { kind: scaled_unsigned, lsb_units: "2 m" }
     template: operational_parameter
     scope: { module: true }
-    provenance: { section: "SFF-8636 v2.11 § 6.3.9", pdf_page: 50, table: "Table 6-15", quote: "Length (OM3)" }
+    # Rev 2.11 and 2.12 §6.3.9, Table 6-15: separable optical modules report
+    # OM3 in units of 2 m. Zero is not an exact length. 255 is 510 m, not a
+    # bound. Cable, unknown and contradictory selectors do not qualify.
+    # Older editions are not inferred from these two texts.
+    provides:
+      concept: reach.om3
+      since: "2.11"
+      omit_raw: [0]
+      present_when:
+        - *qsfp_separable_optical_connector
+        - *qsfp_named_optical_transmitter
+    provenance:
+      section: "SFF-8636 Rev 2.11 and 2.12 § 6.3.9"
+      pdf_page: [50, 52]
+      table: "Table 6-15"
+      quote: "Link length supported ... for EBW 50/125 um fiber (OM3), units of 2 m"
+      lineage: "Bound at Rev 2.11 and 2.12 only. Both cached editions use the same §6.3.9 text; earlier windows have no cached document."
 
   - name: length_om2_1m
     display_name: LengthOM2OneMeter
@@ -171,7 +210,20 @@ fields:
     encoding: { kind: scaled_unsigned, lsb_units: "1 m" }
     template: operational_parameter
     scope: { module: true }
-    provenance: { section: "SFF-8636 v2.11 § 6.3.10", pdf_page: 50, table: "Table 6-15", quote: "Length (OM2)" }
+    # §6.3.10: the same separable-optical admission as OM3, in units of 1 m.
+    provides:
+      concept: reach.om2
+      since: "2.11"
+      omit_raw: [0]
+      present_when:
+        - *qsfp_separable_optical_connector
+        - *qsfp_named_optical_transmitter
+    provenance:
+      section: "SFF-8636 Rev 2.11 and 2.12 § 6.3.10"
+      pdf_page: [50, 52]
+      table: "Table 6-15"
+      quote: "Link length supported ... for 50/125 um fiber (OM2), units of 1 m"
+      lineage: "Bound at Rev 2.11 and 2.12 only."
 
   - name: length_om1_or_copper_attenuation_25p78ghz
     display_name: LengthOM1OrCopperAttenuation25p78GHz
@@ -181,7 +233,23 @@ fields:
     template: operational_parameter
     scope: { module: true }
     behavior: { optical_units: "1 m OM1", copper_units: "1 dB at 25.78 GHz", interpretation_source: "device_technology" }
-    provenance: { section: "SFF-8636 v2.11 § 6.3.11", pdf_page: 50, table: "Table 6-15", quote: "Length (OM1) or Copper Cable Attenuation" }
+    # §6.3.11: OM1 is 1 m on a separable optical module. Copper technology,
+    # including the attenuation codes 1010b/1011b/1101b/1111b, is never OM1.
+    # The raw byte stays an unqualified u8.
+    provides:
+      concept: reach.om1
+      since: "2.11"
+      lsb_units: "1 m"
+      omit_raw: [0]
+      present_when:
+        - *qsfp_separable_optical_connector
+        - *qsfp_named_optical_transmitter
+    provenance:
+      section: "SFF-8636 Rev 2.11 and 2.12 § 6.3.11"
+      pdf_page: [50, 52]
+      table: "Tables 6-15 and 6-20"
+      quote: "Link length supported ... for 62.5/125 um fiber (OM1), units of 1 m"
+      lineage: "Bound at Rev 2.11 and 2.12 only. Attenuation is not a reach."
 
   - name: length_cable_or_om4
     display_name: LengthCableOrOM4
@@ -191,7 +259,34 @@ fields:
     template: operational_parameter
     scope: { module: true }
     behavior: { cable_units: "1 m", optical_units: "2 m OM4", interpretation_source: "device_technology" }
-    provenance: { section: "SFF-8636 v2.11 § 6.3.12", pdf_page: 50, table: "Table 6-15", quote: "Length: Cable Assembly or Optical Fiber" }
+    # §6.3.12: OM4 is 2 m only when the connector is a separable optical
+    # connector and byte 147 bits 7-4 are 850 nm VCSEL (0 unspecified,
+    # 255 > 508 m). Otherwise, positively identified cable assemblies (23h with
+    # known optical 0..7/9 or copper A..F technology, or 21h with copper A..F)
+    # report physical cable length in 1 m (0 unavailable, 1 <1m round-up,
+    # 255 > 254 m).
+    provides:
+      - concept: reach.om4
+        since: "2.11"
+        lsb_units: "2 m"
+        omit_raw: [0, 255]
+        present_when:
+          - *qsfp_separable_optical_connector
+          - device_technology == 0x0
+      - concept: reach.cable_actual
+        form: direct
+        since: "2.11"
+        lsb_units: "1 m"
+        omit_raw: [0, 1, 255]
+        present_when: >-
+          (connector_type == 0x23 && (device_technology <= 0x7 || device_technology == 0x9 ||
+          device_technology >= 0xa)) || (connector_type == 0x21 && device_technology >= 0xa)
+    provenance:
+      section: "SFF-8636 Rev 2.11 and 2.12 § 6.3.12"
+      pdf_page: [50, 52]
+      table: "Tables 6-15 and 6-20"
+      quote: "Length of passive or active cable assembly (units of 1 m) or link length supported ... for OM4 50/125 um fiber (units of 2 m)"
+      lineage: "Bound at Rev 2.11 and 2.12 only. OM4 omits 0 and 255 (>508 m); cable assembly omits 0, 1 (<1 m round-up), and 255 (>254 m)."
 
   - name: device_technology
     display_name: DeviceTechnology
@@ -200,6 +295,7 @@ fields:
     bit_width: 4
     type: u4
     enum_ref: Sff8636DeviceTechnology
+    provides: {concept: media_type, since: "2.11"}
     template: operational_parameter
     scope: { module: true }
     provenance: { section: "SFF-8636 v2.11 § 6.3.13", pdf_page: 51, table: "Table 6-20", quote: "Transmitter technology" }

@@ -1,7 +1,7 @@
 //! Caller-directed acquisition, shared by transport handles and supplied-byte steps.
 use super::{
-    json, open::Capture, pure, underneath, Area, Concept, ErrorKind, FieldReading, Identity,
-    NamedValue, OpenOptions, Page, PageSet, RawPage, Standard, XcvrError,
+    json, media, open::Capture, pure, underneath, Area, Concept, ErrorKind, FieldReading, Identity,
+    Media, NamedValue, OpenOptions, Page, PageSet, RawPage, Standard, XcvrError,
 };
 use openxcvr_core::{
     field_catalog::FieldEntry, transport::Transport, types::management::*, Family,
@@ -40,9 +40,13 @@ impl Xcvr {
         })?;
         let flat = self.flat_memory;
         let extent = extent.as_deref();
-        let mut acquisition = Acquisition::new(operation.family(), |v| {
-            operation.plan_with_layout(v, flat, extent)
-        });
+        let captured = matches!(source, Source::Capture(_));
+        let mut acquisition = Acquisition::new(
+            operation.family(),
+            |v: &Snapshot, progress: &mut media::Progress| {
+                operation.plan_with_layout(v, flat, extent, captured, progress)
+            },
+        );
         #[cfg(target_os = "linux")]
         let attempt = if operation.underneath() && matches!(source, Source::Device(_)) {
             qualified_kmod_field(operation, &mut self.kmod_revision, &mut acquisition)
@@ -177,6 +181,14 @@ impl Xcvr {
             _ => unreachable!(),
         }
     }
+    /// Read available media declarations with the standard used to decode them.
+    /// An incomplete application list is omitted rather than returned as a prefix.
+    pub fn media(&mut self) -> Result<Media, XcvrError> {
+        match self.run(Operation::Area(self.standard, Area::Media))? {
+            Output::Media(v) => Ok(*v),
+            _ => unreachable!(),
+        }
+    }
     /// Read one concept with the standard used to decode it.
     pub fn get(&mut self, concept: Concept) -> Result<NamedValue, XcvrError> {
         match self.run(Operation::Get(self.standard, concept))? {
@@ -236,6 +248,7 @@ enum Operation {
 enum Output {
     Standard(Standard),
     Identity(Box<Identity>),
+    Media(Box<Media>),
     Value(NamedValue),
     Support(pure::Support),
     Capabilities(Vec<pure::Capability>),
@@ -281,24 +294,44 @@ impl Operation {
         }
     }
     fn plan(self, view: &Snapshot) -> Result<pure::ReadPlan, XcvrError> {
-        self.plan_with_layout(view, None, None)
+        self.plan_with_layout(view, None, None, false, &mut media::Progress::default())
     }
     fn plan_with_layout(
         self,
         view: &Snapshot,
         flat: Option<bool>,
         capture: Option<&[Page]>,
+        captured: bool,
+        progress: &mut media::Progress,
     ) -> Result<pure::ReadPlan, XcvrError> {
         match self {
             Self::Open(_) => Ok(pure::standard_plan(view)),
-            Self::Area(s, a) => pure::read_plan_with_layout(s, pure::Request::Area(a), view, flat),
-            Self::Get(s, c) => {
-                pure::read_plan_with_layout(s, pure::Request::Concept(c), view, flat)
+            Self::Area(s, a) => pure::read_plan_with_layout(
+                s,
+                pure::Request::Area(a),
+                view,
+                flat,
+                captured,
+                (a == Area::Media && media::later(s)).then_some(progress),
+            ),
+            Self::Get(s, c) => pure::read_plan_with_layout(
+                s,
+                pure::Request::Concept(c),
+                view,
+                flat,
+                captured,
+                (c == Concept::Applications && media::later(s)).then_some(progress),
+            ),
+            Self::Supports(s, c) => pure::capability_plan_with_layout(
+                s,
+                Some(pure::Request::Concept(c)),
+                view,
+                flat,
+                captured,
+            ),
+            Self::Capabilities(s) => {
+                pure::capability_plan_with_layout(s, None, view, flat, captured)
             }
-            Self::Supports(s, c) => {
-                pure::capability_plan_with_layout(s, Some(pure::Request::Concept(c)), view, flat)
-            }
-            Self::Capabilities(s) => pure::capability_plan_with_layout(s, None, view, flat),
             Self::Field(s, e, clearing) => {
                 underneath::field_plan(s, e, e.name(), clearing, view, flat, capture)
             }
@@ -324,6 +357,9 @@ impl Operation {
             Self::Open(o) => pure::standard(view, o).map(Output::Standard),
             Self::Area(s, Area::Identity) => {
                 pure::identity_with_layout(s, view, flat).map(|v| Output::Identity(Box::new(v)))
+            }
+            Self::Area(s, Area::Media) => {
+                pure::media_with_layout(s, view, flat).map(|v| Output::Media(Box::new(v)))
             }
             Self::Area(_, a) => Err(XcvrError::new(
                 ErrorKind::Unsupported,
@@ -358,6 +394,7 @@ impl Operation {
     fn encode(self, output: Output) -> Result<String, XcvrError> {
         match (self, output) {
             (Self::Area(_, a), Output::Identity(v)) => json::area(a, v.standard, &v.values()),
+            (Self::Area(_, a), Output::Media(v)) => json::area(a, v.standard, &v.values()),
             (Self::Get(..), Output::Value(v)) => json::concept(v.concept, v.standard, &v.value),
             (Self::Supports(s, c), Output::Support(support)) => json::capabilities(
                 s,
@@ -420,7 +457,7 @@ pub struct Step {
     capture: Option<std::rc::Rc<[Page]>>,
     field_subject: Option<String>,
 }
-type Planner = dyn Fn(&Snapshot) -> Result<pure::ReadPlan, XcvrError>;
+type Planner = dyn Fn(&Snapshot, &mut media::Progress) -> Result<pure::ReadPlan, XcvrError>;
 impl Step {
     /// Begin an open with caller-supplied reads.
     pub fn open(options: OpenOptions) -> Self {
@@ -444,7 +481,9 @@ impl Step {
             operation,
             acquisition: Acquisition::new(
                 operation.family(),
-                Box::new(move |v| operation.plan_with_layout(v, flat_memory, extent.as_deref())),
+                Box::new(move |v, progress| {
+                    operation.plan_with_layout(v, flat_memory, extent.as_deref(), false, progress)
+                }),
             ),
             capture,
             field_subject: None,
@@ -561,8 +600,9 @@ struct Acquisition<P> {
     reads: VecDeque<Range>,
     outstanding: Option<(Range, ReadRequest)>,
     rounds: usize,
+    applications: media::Progress,
 }
-impl<P: Fn(&Snapshot) -> Result<pure::ReadPlan, XcvrError>> Acquisition<P> {
+impl<P: Fn(&Snapshot, &mut media::Progress) -> Result<pure::ReadPlan, XcvrError>> Acquisition<P> {
     fn new(family: Option<Family>, plan: P) -> Self {
         Self {
             view: Snapshot {
@@ -576,6 +616,7 @@ impl<P: Fn(&Snapshot) -> Result<pure::ReadPlan, XcvrError>> Acquisition<P> {
             reads: VecDeque::new(),
             outstanding: None,
             rounds: 0,
+            applications: media::Progress::default(),
         }
     }
     fn next(&mut self) -> Result<Option<ReadRequest>, XcvrError> {
@@ -587,11 +628,18 @@ impl<P: Fn(&Snapshot) -> Result<pure::ReadPlan, XcvrError>> Acquisition<P> {
                 return Err(internal("planner exceeded the round limit"));
             }
             self.rounds += 1;
-            self.reads = (self.plan)(&self.view)?
+            let before = self.applications.records;
+            self.reads = (self.plan)(&self.view, &mut self.applications)?
                 .reads
                 .into_iter()
                 .map(|r| r.range)
                 .collect();
+            // A committed application slot proves progress within the schema
+            // bound. Keep the original round guard for stalled plans and all
+            // other operations, not as an accidental limit on the NAD array.
+            if self.applications.records > before {
+                self.rounds = 0;
+            }
             if self.reads.is_empty() {
                 return Ok(None);
             }
@@ -600,14 +648,15 @@ impl<P: Fn(&Snapshot) -> Result<pure::ReadPlan, XcvrError>> Acquisition<P> {
         range
             .validate()
             .map_err(|_| internal("planner returned an invalid range"))?;
-        if (u32::from(range.offset)..range.end()).any(|offset| {
-            self.view
-                .get(Range {
-                    offset: offset as u8,
-                    len: 1,
-                    ..range
-                })
-                .is_some()
+        // Only this acquisition appends to its view. Check the new extent
+        // against existing ones without revalidating all prior range pairs.
+        if self.view.ranges.iter().any(|o| {
+            let prior = o.range;
+            prior.address == range.address
+                && prior.page == range.page
+                && prior.bank == range.bank
+                && u32::from(prior.offset) < range.end()
+                && u32::from(range.offset) < prior.end()
         }) {
             return Err(internal("planner repeated answered bytes"));
         }
@@ -702,13 +751,15 @@ fn acquire(
     family: Option<Family>,
     plan: impl Fn(&Snapshot) -> Result<pure::ReadPlan, XcvrError>,
 ) -> Result<Snapshot, XcvrError> {
-    let mut acquisition = Acquisition::new(family, plan);
+    let mut acquisition = Acquisition::new(family, |v: &Snapshot, _: &mut media::Progress| plan(v));
     drive(source, &mut acquisition, false)?;
     Ok(acquisition.view)
 }
 
 #[cfg(target_os = "linux")]
-fn qualified_kmod_field<P: Fn(&Snapshot) -> Result<pure::ReadPlan, XcvrError>>(
+fn qualified_kmod_field<
+    P: Fn(&Snapshot, &mut media::Progress) -> Result<pure::ReadPlan, XcvrError>,
+>(
     operation: Operation,
     bound: &mut Option<super::kmod::RevisionCompanion>,
     acquisition: &mut Acquisition<P>,
@@ -756,7 +807,7 @@ fn qualified_kmod_field<P: Fn(&Snapshot) -> Result<pure::ReadPlan, XcvrError>>(
     Ok(())
 }
 
-fn drive<P: Fn(&Snapshot) -> Result<pure::ReadPlan, XcvrError>>(
+fn drive<P: Fn(&Snapshot, &mut media::Progress) -> Result<pure::ReadPlan, XcvrError>>(
     source: &mut Source,
     acquisition: &mut Acquisition<P>,
     redact: bool,
@@ -854,7 +905,7 @@ mod tests {
             offset: 0,
             len: 1,
         };
-        let mut acquisition = Acquisition::new(None, |v: &Snapshot| {
+        let mut acquisition = Acquisition::new(None, |v: &Snapshot, _: &mut media::Progress| {
             let mut p = plan(Range {
                 page: v.ranges.len() as u8,
                 bank: (v.ranges.len() / 256) as u8,
@@ -899,7 +950,7 @@ mod tests {
             offset: 0,
             len: 2,
         };
-        let mut acquisition = Acquisition::new(None, |_: &Snapshot| {
+        let mut acquisition = Acquisition::new(None, |_: &Snapshot, _: &mut media::Progress| {
             let mut p = plan(range);
             p.reads.extend(
                 plan(Range {
@@ -914,7 +965,7 @@ mod tests {
         assert_eq!(acquisition.next().unwrap().unwrap().slave_addr, 0x50);
         acquisition.supply(&[3, 0]).unwrap();
         assert_eq!(acquisition.next().unwrap().unwrap().slave_addr, 0xa0);
-        let mut invalid = Acquisition::new(None, |_: &Snapshot| {
+        let mut invalid = Acquisition::new(None, |_: &Snapshot, _: &mut media::Progress| {
             Ok(plan(Range {
                 offset: 255,
                 len: 2,

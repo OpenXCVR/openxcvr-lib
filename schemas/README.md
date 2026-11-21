@@ -148,20 +148,93 @@ lists `concepts`. `area` names a declared area. Each concept has:
   enumeration.
 - `members` — required on `record` and only on `record`. Members use the same keys
   except `cardinality`, and a member is never itself a record.
-- `list` — optional boolean. `true` when the value is a list of the kind.
+- `list` — optional boolean. `true` when the value is a list of the kind. A
+  module record list carries its members inside each ordered record, not as
+  independent top-level values. An instanced source for a record-list member
+  may repeat local instance indices on different pages; duplicate bindings to
+  the same member and instance on a single page are still rejected.
 - `composite` — optional, and only on `quantity` or `count`: `{operation, roles}`.
   `operation` is a declared operation. `roles` equals that operation's roles, in the
   same order.
 - `description` — one sentence. For `text` it states the format.
 
-A family field row will carry the binding. The row's own type, scaling, instances
-and revision window apply to it. No family schema writes these keys yet:
+Most bindings are carried by a family field row. A field binding never widens the
+raw row’s revision window or bypasses its page or field admission:
 
 - one concept: `provides: <concept full name>`
-- one composite operand: `provides: { concept: <name>, role: <role> }`
+- mapping form: `provides: { concept: <name>, role: <role> }`, with `role`
+  required for composite operands and absent for direct bindings. Optional
+  `since` (inclusive) and `until` (exclusive) intersect the raw row's revision
+  window. A `provides` list of mappings can bind distinct interpretations of
+  one raw field, including disjoint revision windows of the same concept.
+  Optional `form: direct` is only for a roleless binding of a composite
+  quantity: that one field is the whole value, through the ordinary quantity
+  decoder. It cannot share a revision and an overlapping lane with a role or
+  another direct binding, even when the predicates differ. Omitting `form`
+  still cannot bind a composite directly. Unknown forms are rejected, as is
+  `direct` on a role, a record, a list, a non-quantity, or a concept that is
+  not composite.
+  Optional `present_when` adds to raw page/field admission. It accepts a passive
+  scalar condition below, or a nonempty list of conditions all required (for
+  example to reuse clauses via YAML aliases). Prerequisites must apply throughout
+  the effective window; the binding's own payload and selectors are not passive
+  advertisement prerequisites.
+- a quantity binding of an unsigned scalar may supply or override ordinary fixed
+  scaling with `lsb_units: "<number> <unit>"`, using the catalog LSB grammar.
+  Optional `omit_raw: [<code>, ...]` identifies raw codes that do not state an
+  exact quantity, even on already-scaled rows. These constraints apply only
+  during unified decode, not to raw access or capability planning.
+  Optional `omit_if_storage_byte: <code>` is one octet, allowed only on a
+  direct quantity or a quantity `value` operand whose field occupies one
+  storage byte. Decode compares it with that field's already acquired storage
+  octet, before the subfield mask. It is not a presence predicate, does not
+  schedule a read, and does not replace `omit_raw`.
+  Optional `cmis_smf_length` is the one binding-local direct conversion for
+  CMIS `reach.smf`. It belongs only on `form: direct`, with no role, LSB,
+  `omit_raw`, storage exclusion, or evidence. `factors_m` lists the metre
+  factor for selectors 0, 1, and optionally 2; a missing selector is reserved.
+  Optional `extension: { field, factors_m }` names another row on the same
+  page whose four factors apply only when the primary selector is 3. That
+  row is not an operand, an advertisement, or a capability extent. The
+  primary field must be the six-bit base at bit 0 of one octet, and the
+  extension field the two bits at bit 6 of one octet.
+- `agree_bounded` roles require two supplied unsigned octets with integral metre
+  LSBs and no binding-level scaling or omission. Zero makes no claim, `ff` is
+  strictly above `fe` in that operand's units, and all other codes are exact.
+  The result is only supplied if there is at least one exact claim and it
+  agrees with the other operand. A `form: direct` binding of the same quantity
+  is not an operand: it keeps the field's catalog scaling and may name raw
+  codes that are not exact.
 - a family enumeration entry that provides a unified value: `unified: <value>`,
-  or `unified: none` when the entry has no unified counterpart
+  or `unified: none` when the entry has no unified counterpart. A binding's
+  optional `enum_name_before: { entry, until, name }` changes only the unified
+  result's family name before an exclusive revision bound; the raw enum stays
+  unchanged.
+- a direct enumeration can use ordered `evidence` rules instead of a scalar
+  code table. Each rule names a positive claim (`name`, passive `when`, and
+  `unified`); optional `guard_before: { until, when }` adds another passive
+  prerequisite only before the named revision. Positive names are joined with
+  `|`, restricted to `primary` rules when any are positive. Specific values
+  within one `group` can resolve to their common group; incompatible groups or
+  conflicting `activity` (`active` or `passive`) leave the class unmapped. A
+  `fallback_only` class is used only in the absence of stronger claims.
 - an enumeration entry of a scale operand: `factor: <number>`
+
+For SFF `applications`, `unified/media.yaml` declares `compliance_tables` rather
+than turning individual flags into scalar concept bindings. Each table names
+its family, explicitly checked revisions, catalog page, public namespace, and
+standards evidence for passive reads of the whole source and selector bytes.
+A source names a wire `byte` and either `bits` (a map from wire bit to name) or
+an octet `enum_ref`. `when` admits a source if any listed masked equality
+matches; an omitted `when` is unconditional. A `direct_when` predicate gates
+acquisition, not interpretation of bytes already supplied by an offline
+capture. A bitmap name can depend on a masked `qualifier`; unassigned qualifier
+values preserve the asserted bit without a name. Codegen checks the matching
+catalog footprints at each edition and rejects conflicting read effects on any
+bit of a physical read. The list uses table/source order, then descending bit
+number within each source. Zero enumerated codes are unspecified and unknown
+nonzero codes retain their raw value. No list is emitted if required bytes are
+missing. See the schema's explicit edition list for the coverage boundary.
 
 `tools/validate-schemas.py` checks this structure. It does not check key vocabulary;
 that stays the Rust guard.

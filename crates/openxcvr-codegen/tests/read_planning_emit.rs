@@ -215,8 +215,11 @@ fn cmis4_status_requires_each_source_qualified_constituent_and_resets_at_50() {
 }
 
 #[test]
-fn page01_byte142_is_qualified_from_real_53_metadata_only() {
-    use openxcvr_codegen::ir::{pages::ReadEffectMetadata, version::resolve_field_for_rev};
+fn page01_byte142_requires_whole_byte_evidence_from_the_resolved_edition() {
+    use openxcvr_codegen::ir::{
+        pages::ReadEffectMetadata,
+        version::{applicable_revs, resolve_field_for_rev},
+    };
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../schemas");
     let schema = openxcvr_codegen::parser::pages::load_page_schema(
         &root.join("cmis/page-01h-advertising.yaml"),
@@ -227,30 +230,73 @@ fn page01_byte142_is_qualified_from_real_53_metadata_only() {
         .iter()
         .filter(|f| f.offset == Some(142))
         .collect();
-    assert_eq!(fields.len(), 7);
-    for field in fields {
-        for &revision in Rev::CMIS_ALL {
+    for (revision, evidence) in [
+        (Rev::V3_0, None),
+        (Rev::V4_0, None),
+        (
+            Rev::V5_0,
+            Some(("CMIS5p0_Third_Party_Spec", "Table 8-40", 130)),
+        ),
+        (
+            Rev::V5_1,
+            Some(("CMIS5p1_Third_Party_Spec", "Table 8-40", 146)),
+        ),
+        (Rev::V5_2, Some(("OIF-CMIS-05.2", "Table 8-41", 149))),
+        (Rev::V5_3, Some(("OIF-CMIS-05.3", "Table 8-46", 171))),
+        (Rev::V5_4, Some(("OIF-CMIS-05.4", "Table 8-47", 197))),
+    ] {
+        let mut qualified = 0u8;
+        for field in fields
+            .iter()
+            .filter(|f| applicable_revs(f, Rev::CMIS_ALL).contains(&revision))
+        {
             let resolved = resolve_field_for_rev(field, revision);
-            if revision >= Rev::V5_3 {
-                assert_eq!(
-                    resolved.metadata.read_effect,
-                    Some(ReadEffectMetadata::None),
-                    "{}",
-                    field.name
-                );
-                let provenance = format!("{:?}", resolved.metadata.read_effect_provenance);
-                for citation in ["OIF-CMIS-05.3", "8.4", "8-46", "168", "171"] {
-                    assert!(provenance.contains(citation), "{provenance}");
-                }
-            } else {
+            let Some((source, table, page)) = evidence else {
                 assert_ne!(
                     resolved.metadata.read_effect,
                     Some(ReadEffectMetadata::None),
-                    "{} at {revision:?}",
+                    "{} {revision:?}",
                     field.name
                 );
+                continue;
+            };
+            assert_eq!(
+                resolved.metadata.read_effect,
+                Some(ReadEffectMetadata::None),
+                "{} {revision:?}",
+                field.name
+            );
+            let cite = resolved
+                .metadata
+                .read_effect_provenance
+                .expect("field evidence");
+            assert_eq!(cite["source"].as_str(), Some(source));
+            assert_eq!(cite["table"].as_str(), Some(table));
+            assert!(cite["pdf_page"]
+                .as_sequence()
+                .unwrap()
+                .iter()
+                .any(|p| p.as_u64() == Some(page)));
+            let bit = field.bit_offset.unwrap();
+            if bit == 7 {
+                assert_eq!(
+                    field.name,
+                    if revision == Rev::V5_0 {
+                        "reserved_pages_supported_bit7_cmis50"
+                    } else {
+                        "network_path_pages_supported"
+                    }
+                );
             }
+            let mask = (((1u16 << field.bit_width.unwrap()) - 1) << bit) as u8;
+            assert_eq!(qualified & mask, 0, "overlap at {revision:?}");
+            qualified |= mask;
         }
+        assert_eq!(
+            qualified,
+            if evidence.is_some() { 0xff } else { 0 },
+            "{revision:?}"
+        );
     }
     for output in [emit_page(&schema), emit_page_per_rev(&schema, Rev::V5_3)] {
         assert!(output.contains("CMIS 5.3 per-byte classification"));
@@ -258,9 +304,16 @@ fn page01_byte142_is_qualified_from_real_53_metadata_only() {
     }
     let output = emit_page_per_rev(&schema, Rev::V4_0);
     assert!(output.contains("CMIS 4.0 per-byte classification"));
-    assert!(!output.contains("ReadEffect::None"));
+    // Page-relative index 14 is byte 142: bits 6:0 are unqualified and bit 7
+    // is uncovered in 4.0. That says nothing about wavelength at 138–139.
+    assert!(output.contains(
+        "14 => ByteClassification::from_masks(0x00, 0x7f, 0x80, 0x00, &[], ChangeSource::Static)"
+    ));
     for revision in [Rev::V3_0, Rev::V5_0, Rev::V5_1, Rev::V5_2] {
-        assert!(!emit_page_per_rev(&schema, revision).contains("pub fn read_classifications()"));
+        assert!(
+            !emit_page_per_rev(&schema, revision).contains("pub fn read_classifications()"),
+            "{revision:?}"
+        );
     }
 }
 

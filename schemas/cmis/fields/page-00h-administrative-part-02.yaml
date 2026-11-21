@@ -123,6 +123,8 @@ fields:
     size_bytes: 1
     type: u8
     encoding: { kind: scaled_unsigned, lsb_units: "0.25 W" }
+    provides: max_power_w
+    # CMIS 3.0: upper page 00h is static read-only; Table 30 lists byte 201 as RO.
     access: ro
     changed_in:
       - rev: "4.0"
@@ -135,8 +137,13 @@ fields:
           pdf_page: [94, 96]
           basis: "§8.3 specifies static read-only page-00h information; §8.3.15 describes the read-only static checksum data through byte 221. No read-triggered action is assigned."
       - rev: "5.0"
-        read_effect: unknown
-        read_effect_provenance: null
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS 5.0, 5.1, OIF-CMIS-05.2, OIF-CMIS-05.3, OIF-CMIS-05.4"
+          section: "§8.3; §8.3.3 (each edition)"
+          table: "5.0: Table 8-27; 5.1: Table 8-27; 5.2: Table 8-28; 5.3: Table 8-31; 5.4: Table 8-32"
+          row: "201"
+          basis: "Each edition describes page 00h as static read-only, and lists MaxPower as RO, not RO/COR."
     field_type: OperationalParameter
     tags: [OperationalParameter]
     scope: { module: true }
@@ -164,6 +171,15 @@ fields:
     type: u2
     access: ro
     changed_in:
+      - rev: "3.0"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS 3.0 (CMIS3p0_Third_Party_Spec)"
+          section: "§1.7.3; §1.7.3.10"
+          table: "Table 27; Table 31"
+          row: "202 bits 7:6"
+          pdf_page: [58, 61]
+          basis: "The edition's page 00h overview describes the page as static read-only, and the cited row is plain RO, not RO/COR. No read-triggered action is assigned."
       - rev: "4.0"
         read_effect: none
         read_effect_provenance:
@@ -174,8 +190,50 @@ fields:
           pdf_page: [94, 96]
           basis: "§8.3 specifies static read-only page-00h information; §8.3.15 describes the read-only static checksum data through byte 221. No read-triggered action is assigned."
       - rev: "5.0"
-        read_effect: unknown
-        read_effect_provenance: null
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS 5.0 (CMIS5p0_Third_Party_Spec)"
+          section: "§8.3; §8.3.4"
+          table: "Table 8-22; Table 8-28"
+          row: "202 bits 7:6"
+          pdf_page: [122, 124]
+          basis: "The edition's page 00h overview describes the page as static read-only, and the cited row is plain RO, not RO/COR. No read-triggered action is assigned."
+      - rev: "5.1"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS 5.1 (CMIS5p1_Third_Party_Spec)"
+          section: "§8.3; §8.3.4"
+          table: "Table 8-22; Table 8-28"
+          row: "202 bits 7:6"
+          pdf_page: [138, 140]
+          basis: "The edition's page 00h overview describes the page as static read-only, and the cited row is plain RO, not RO/COR. No read-triggered action is assigned."
+      - rev: "5.2"
+        read_effect: none
+        read_effect_provenance:
+          source: "OIF-CMIS-05.2"
+          section: "§8.3; §8.3.4"
+          table: "Table 8-23; Table 8-29"
+          row: "202 bits 7:6"
+          pdf_page: [141, 143]
+          basis: "The edition's page 00h overview describes the page as static read-only, and the cited row is plain RO, not RO/COR. No read-triggered action is assigned."
+      - rev: "5.3"
+        read_effect: none
+        read_effect_provenance:
+          source: "OIF-CMIS-05.3"
+          section: "§8.3; §8.3.4"
+          table: "Table 8-26; Table 8-32"
+          row: "202 bits 7:6"
+          pdf_page: [161, 163]
+          basis: "The edition's page 00h overview describes the page as static read-only, and the cited row is plain RO, not RO/COR. No read-triggered action is assigned."
+      - rev: "5.4"
+        read_effect: none
+        read_effect_provenance:
+          source: "OIF-CMIS-05.4"
+          section: "§8.3; §8.3.4"
+          table: "Table 8-27; Table 8-33"
+          row: "202 bits 7:6"
+          pdf_page: [188, 190]
+          basis: "The edition's page 00h overview describes the page as static read-only, and the cited row is plain RO, not RO/COR. No read-triggered action is assigned."
     field_type: OperationalParameter
     tags: [OperationalParameter]
     scope: { module: true }
@@ -186,10 +244,23 @@ fields:
       is_ever_writable: true
       is_dynamic: false
     enum_inline:
-      - { value: 0, name: multiplier_0p1, description: "Multiplier 0.1" }
-      - { value: 1, name: multiplier_1, description: "Multiplier 1" }
-      - { value: 2, name: multiplier_10, description: "Multiplier 10" }
-      - { value: 3, name: multiplier_100, description: "Multiplier 100" }
+      - { value: 0, name: multiplier_0p1, factor: 0.1, description: "Multiplier 0.1" }
+      - { value: 1, name: multiplier_1, factor: 1, description: "Multiplier 1" }
+      - { value: 2, name: multiplier_10, factor: 10, description: "Multiplier 10" }
+      - { value: 3, name: multiplier_100, factor: 100, description: "Multiplier 100" }
+    provides:
+      - concept: reach.cable_actual
+        role: scale
+        until: "5.3"
+        present_when:
+          - &cmis_cable_media_family "lower_memory.media_type == 0x03 || lower_memory.media_type == 0x04"
+          - &cmis_far_end_lane_through_5_2 "far_end_configuration >= 1 && far_end_configuration <= 26"
+      - concept: reach.cable_actual
+        role: scale
+        since: "5.3"
+        present_when:
+          - *cmis_cable_media_family
+          - &cmis_far_end_lane_from_5_3 "far_end_configuration >= 1 && far_end_configuration <= 27"
     provenance:
       section: "§ 8.3.4"
       pdf_page: 163
@@ -204,6 +275,15 @@ fields:
     type: u6
     access: ro
     changed_in:
+      - rev: "3.0"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS 3.0 (CMIS3p0_Third_Party_Spec)"
+          section: "§1.7.3; §1.7.3.10"
+          table: "Table 27; Table 31"
+          row: "202 bits 5:0"
+          pdf_page: [58, 61]
+          basis: "The edition's page 00h overview describes the page as static read-only, and the cited row is plain RO, not RO/COR. No read-triggered action is assigned."
       - rev: "4.0"
         read_effect: none
         read_effect_provenance:
@@ -214,8 +294,50 @@ fields:
           pdf_page: [94, 96]
           basis: "§8.3 specifies static read-only page-00h information; §8.3.15 describes the read-only static checksum data through byte 221. No read-triggered action is assigned."
       - rev: "5.0"
-        read_effect: unknown
-        read_effect_provenance: null
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS 5.0 (CMIS5p0_Third_Party_Spec)"
+          section: "§8.3; §8.3.4"
+          table: "Table 8-22; Table 8-28"
+          row: "202 bits 5:0"
+          pdf_page: [122, 124]
+          basis: "The edition's page 00h overview describes the page as static read-only, and the cited row is plain RO, not RO/COR. No read-triggered action is assigned."
+      - rev: "5.1"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS 5.1 (CMIS5p1_Third_Party_Spec)"
+          section: "§8.3; §8.3.4"
+          table: "Table 8-22; Table 8-28"
+          row: "202 bits 5:0"
+          pdf_page: [138, 140]
+          basis: "The edition's page 00h overview describes the page as static read-only, and the cited row is plain RO, not RO/COR. No read-triggered action is assigned."
+      - rev: "5.2"
+        read_effect: none
+        read_effect_provenance:
+          source: "OIF-CMIS-05.2"
+          section: "§8.3; §8.3.4"
+          table: "Table 8-23; Table 8-29"
+          row: "202 bits 5:0"
+          pdf_page: [141, 143]
+          basis: "The edition's page 00h overview describes the page as static read-only, and the cited row is plain RO, not RO/COR. No read-triggered action is assigned."
+      - rev: "5.3"
+        read_effect: none
+        read_effect_provenance:
+          source: "OIF-CMIS-05.3"
+          section: "§8.3; §8.3.4"
+          table: "Table 8-26; Table 8-32"
+          row: "202 bits 5:0"
+          pdf_page: [161, 163]
+          basis: "The edition's page 00h overview describes the page as static read-only, and the cited row is plain RO, not RO/COR. No read-triggered action is assigned."
+      - rev: "5.4"
+        read_effect: none
+        read_effect_provenance:
+          source: "OIF-CMIS-05.4"
+          section: "§8.3; §8.3.4"
+          table: "Table 8-27; Table 8-33"
+          row: "202 bits 5:0"
+          pdf_page: [188, 190]
+          basis: "The edition's page 00h overview describes the page as static read-only, and the cited row is plain RO, not RO/COR. No read-triggered action is assigned."
     field_type: OperationalParameter
     tags: [OperationalParameter]
     scope: { module: true }
@@ -225,6 +347,37 @@ fields:
       is_writable: false
       is_ever_writable: true
       is_dynamic: false
+    # Integer metres times the scale operand. Whole-byte FFh is a bound, compared
+    # before the six-bit mask. From 5.0 the masked base 0 is undefined; 3.0/4.0
+    # still report a qualified base of zero as 0 m.
+    provides:
+      - concept: reach.cable_actual
+        role: value
+        until: "5.0"
+        lsb_units: "1 m"
+        omit_if_storage_byte: 255
+        present_when:
+          - *cmis_cable_media_family
+          - *cmis_far_end_lane_through_5_2
+      - concept: reach.cable_actual
+        role: value
+        since: "5.0"
+        until: "5.3"
+        lsb_units: "1 m"
+        omit_raw: [0]
+        omit_if_storage_byte: 255
+        present_when:
+          - *cmis_cable_media_family
+          - *cmis_far_end_lane_through_5_2
+      - concept: reach.cable_actual
+        role: value
+        since: "5.3"
+        lsb_units: "1 m"
+        omit_raw: [0]
+        omit_if_storage_byte: 255
+        present_when:
+          - *cmis_cable_media_family
+          - *cmis_far_end_lane_from_5_3
     provenance:
       section: "§ 8.3.4"
       pdf_page: 163
@@ -241,6 +394,7 @@ fields:
     size_bytes: 1
     type: enum_ref
     enum_ref: Sff8024ConnectorType
+    provides: connector
     access: ro
     changed_in:
       - rev: "4.0"

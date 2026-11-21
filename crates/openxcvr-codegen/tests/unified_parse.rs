@@ -33,9 +33,152 @@ fn real_unified_documents_load() {
         .expect("form_factor enumeration");
     assert_eq!(form_factor.values.len(), 17, "form_factor value census");
 
-    assert_eq!(loaded.areas.len(), 1, "identity is the only area file");
-    let identity = &loaded.areas[0];
-    assert_eq!(identity.area, "identity");
+    let area = |name| {
+        loaded
+            .areas
+            .iter()
+            .find(|area| area.area == name)
+            .unwrap_or_else(|| panic!("missing {name} area"))
+    };
+    let identity = area("identity");
+    let media = area("media");
+    let media_concept = |name| {
+        media
+            .concepts
+            .iter()
+            .find(|concept| concept.name == name)
+            .unwrap_or_else(|| panic!("missing {name} concept"))
+    };
+    let connector = media_concept("connector");
+    assert_eq!(connector.name, "connector");
+    assert_eq!(connector.code, Some(13));
+    assert_eq!(connector.kind, "enumeration");
+    assert_eq!(connector.cardinality.as_deref(), Some("module"));
+    assert_eq!(connector.enumeration.as_deref(), Some("connector"));
+
+    let reach = media_concept("reach");
+    assert_eq!(
+        (reach.name.as_str(), reach.code, reach.kind.as_str()),
+        ("reach", Some(14), "record")
+    );
+    let reach_members = reach.members.as_deref().expect("reach members");
+    let reach_member = |name| {
+        reach_members
+            .iter()
+            .find(|member| member.name == name)
+            .unwrap_or_else(|| panic!("missing reach.{name}"))
+    };
+    let om3 = reach_member("om3");
+    let cable = reach_member("cable_additional");
+    assert_eq!(
+        (om3.name.as_str(), om3.code, om3.unit.as_deref()),
+        ("om3", Some(15), Some("m"))
+    );
+    assert!(om3.composite.is_none());
+    assert_eq!(
+        (cable.name.as_str(), cable.code, cable.unit.as_deref()),
+        ("cable_additional", Some(16), Some("m"))
+    );
+    let om5 = reach_member("om5");
+    assert_eq!(
+        (om5.name.as_str(), om5.code, om5.unit.as_deref()),
+        ("om5", Some(26), Some("m"))
+    );
+    assert!(om5.composite.is_none());
+    let composite = cable
+        .composite
+        .as_ref()
+        .expect("cable length combines the fields");
+    assert_eq!(composite.operation, "scale");
+    assert_eq!(composite.roles, ["value", "scale"]);
+
+    let power = media_concept("max_power_w");
+    assert_eq!(
+        (
+            power.name.as_str(),
+            power.code,
+            power.kind.as_str(),
+            power.unit.as_deref()
+        ),
+        ("max_power_w", Some(17), "quantity", Some("W"))
+    );
+    assert_eq!(power.cardinality.as_deref(), Some("module"));
+
+    let wavelength = media_concept("wavelength_nm");
+    assert_eq!(
+        (
+            wavelength.code,
+            wavelength.kind.as_str(),
+            wavelength.cardinality.as_deref(),
+            wavelength.unit.as_deref()
+        ),
+        (Some(18), "quantity", Some("module"), Some("nm"))
+    );
+    assert!(loaded
+        .vocabulary
+        .units
+        .iter()
+        .any(|unit| unit.name == "nm" && unit.dimension == "length"));
+
+    let media_type = media_concept("media_type");
+    assert_eq!(
+        (
+            media_type.code,
+            media_type.kind.as_str(),
+            media_type.cardinality.as_deref(),
+            media_type.enumeration.as_deref()
+        ),
+        (Some(19), "enumeration", Some("module"), Some("media_type"))
+    );
+    assert!(media_type.unit.is_none());
+    let media_values = &loaded
+        .vocabulary
+        .enumerations
+        .iter()
+        .find(|e| e.name == "media_type")
+        .expect("media_type enumeration")
+        .values;
+    for (name, code) in [
+        ("optical_mmf", 1),
+        ("optical_smf", 2),
+        ("optical", 3),
+        ("copper", 4),
+        ("active_cable", 5),
+        ("base_t", 6),
+    ] {
+        let value = media_values
+            .iter()
+            .find(|value| value.name == name)
+            .unwrap_or_else(|| panic!("missing media_type.{name}"));
+        assert_eq!(value.code, Some(code), "media_type.{name}");
+    }
+
+    let canonical = loaded
+        .vocabulary
+        .enumerations
+        .iter()
+        .find(|enumeration| enumeration.name == "connector")
+        .expect("connector enumeration");
+    let registry = load_enum_schema(&unified_dir().join("../sff-8024/connector-types.yaml"))
+        .expect("shared connector enumeration");
+    assert_eq!(registry.id, "Sff8024ConnectorType");
+    let mut defined = Vec::new();
+    for entry in registry.entries {
+        let expected = match entry.value.as_single() {
+            None | Some(0) => UnifiedCounterpart::None,
+            Some(_) => {
+                defined.push(entry.name.clone());
+                UnifiedCounterpart::Value(entry.name.clone())
+            }
+        };
+        assert_eq!(entry.unified, Some(expected), "{}", entry.name);
+    }
+    assert_eq!(defined.len(), 22, "SFF-8024 4.14 Table 4-3 defined kinds");
+    assert!(canonical
+        .values
+        .iter()
+        .map(|value| value.name.as_str())
+        .eq(defined.iter().map(String::as_str)));
     assert_eq!(identity.concepts.len(), 8, "eight identity concepts");
     let date_code = identity
         .concepts
@@ -87,10 +230,22 @@ fn provides_parses_both_forms_and_absent_stays_absent() {
     );
     assert_eq!(
         schema.fields[2].provides,
-        Some(Provides::Operand {
-            concept: "reach.om3".to_string(),
-            role: "value".to_string(),
-        })
+        Some(Provides::Mapping(Box::new(
+            openxcvr_codegen::ir::pages::ProvidesMapping {
+                concept: "reach.om3".to_string(),
+                form: None,
+                role: Some("value".to_string()),
+                since: None,
+                until: None,
+                present_when: None,
+                lsb_units: None,
+                omit_raw: vec![],
+                omit_if_storage_byte: None,
+                cmis_smf_length: None,
+                enum_name_before: None,
+                evidence: vec![],
+            }
+        )))
     );
 }
 
@@ -135,10 +290,22 @@ fn provides_survives_resolve_field_for_rev() {
     assert_eq!(earlier.ty, FieldType::U8);
     assert_eq!(
         earlier.provides,
-        Some(Provides::Operand {
-            concept: "reach.om3".to_string(),
-            role: "scale".to_string(),
-        })
+        Some(Provides::Mapping(Box::new(
+            openxcvr_codegen::ir::pages::ProvidesMapping {
+                concept: "reach.om3".to_string(),
+                form: None,
+                role: Some("scale".to_string()),
+                since: None,
+                until: None,
+                present_when: None,
+                lsb_units: None,
+                omit_raw: vec![],
+                omit_if_storage_byte: None,
+                cmis_smf_length: None,
+                enum_name_before: None,
+                evidence: vec![],
+            }
+        )))
     );
     let later = resolve_field_for_rev(&schema.fields[0], Rev::V5_0);
     assert_eq!(later.ty, FieldType::U16Be);

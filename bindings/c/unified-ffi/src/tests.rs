@@ -625,6 +625,61 @@ fn step_nulls_sizes_and_independence() {
 }
 
 #[test]
+fn media_reads_known_sfp_connector_and_frees() {
+    unsafe {
+        let h = opened();
+        let mut media = ptr::dangling_mut();
+        let mut err = ptr::dangling_mut();
+        let status = openxcvr_unified_read_media(ptr::null_mut(), &mut media, &mut err);
+        assert!(media.is_null());
+        error_status(status, err, OPENXCVR_UNIFIED_ERROR_KIND_INVALID_REQUEST);
+        err = ptr::dangling_mut();
+        error_status(
+            openxcvr_unified_read_media(h, ptr::null_mut(), &mut err),
+            err,
+            OPENXCVR_UNIFIED_ERROR_KIND_INVALID_REQUEST,
+        );
+        let mut len = usize::MAX;
+        assert_eq!(
+            openxcvr_unified_read_media_json(h, ptr::null_mut(), &mut len),
+            OPENXCVR_UNIFIED_ERROR_KIND_INVALID_REQUEST
+        );
+        assert_eq!(len, 0);
+        media = ptr::null_mut();
+        err = ptr::dangling_mut();
+        assert_eq!(openxcvr_unified_read_media(h, &mut media, &mut err), 0);
+        assert!(err.is_null());
+        let value = &*media;
+        assert_eq!(value.version, OPENXCVR_UNIFIED_MEDIA_VERSION);
+        assert_eq!(value.size, size_of::<openxcvr_unified_media>());
+        assert!(value.has_connector);
+        assert_eq!(value.connector.value, OPENXCVR_UNIFIED_CONNECTOR_LC);
+        let name = std::slice::from_raw_parts(
+            value.connector.name.data.cast::<u8>(),
+            value.connector.name.len,
+        );
+        assert_eq!(name, b"lc");
+        assert_eq!(
+            *value.connector.name.data.add(value.connector.name.len),
+            0i8
+        );
+        let mut json = ptr::null_mut();
+        len = 0;
+        assert_eq!(openxcvr_unified_read_media_json(h, &mut json, &mut len), 0);
+        let text = CStr::from_ptr(json).to_str().unwrap();
+        assert_eq!(len, text.len());
+        assert_eq!(
+            text,
+            "{\"area\":\"media\",\"standard\":{\"assumed\":false,\"decoded_revision\":\"10.2\",\"family\":\"sff-8472\",\"reported_revision\":3},\"values\":{\"connector\":{\"name\":\"lc\",\"unified\":\"lc\"}}}"
+        );
+        openxcvr_unified_string_free(json);
+        openxcvr_unified_media_free(media);
+        openxcvr_unified_media_free(ptr::null_mut());
+        openxcvr_unified_close(h);
+    }
+}
+
+#[test]
 fn synthetic_count_projects_onto_date_code_year() {
     // Not a date from a module and not an end-to-end read. This is the
     // production projection inside openxcvr_unified_read_identity: leaf()
@@ -651,4 +706,176 @@ fn synthetic_count_projects_onto_date_code_year() {
         (true, true, false, false, count),
         "repr(C) date_code.year after projecting synthetic Value::Count(1<<60) = 1152921504606846976"
     );
+}
+
+#[test]
+fn media_projects_distinct_supported_and_additional_cable_reaches() {
+    let mut input = image();
+    input[2] = 0x21;
+    input[3..=10].fill(0);
+    input[8] = 4;
+    input[14..19].copy_from_slice(&[0, 0, 0, 0, 17]);
+    input[19] = 0x86;
+    input[60..=61].copy_from_slice(&[1, 0]);
+    input[94] = 9;
+    input[63] = input[..63].iter().copied().fold(0, u8::wrapping_add);
+    input[95] = input[64..95].iter().copied().fold(0, u8::wrapping_add);
+    unsafe {
+        let mut handle = ptr::null_mut();
+        assert_eq!(
+            openxcvr_unified_open_bytes(
+                input.as_ptr(),
+                input.len(),
+                ptr::null(),
+                &mut handle,
+                ptr::null_mut()
+            ),
+            0
+        );
+        let mut media = ptr::null_mut();
+        assert_eq!(
+            openxcvr_unified_read_media(handle, &mut media, ptr::null_mut()),
+            0
+        );
+        assert!((*media).has_reach);
+        assert!(!(*media).reach.has_om3);
+        assert!((*media).reach.has_cable_additional);
+        assert_eq!((*media).reach.cable_additional, 60.0);
+        assert!((*media).reach.has_cable_supported);
+        assert_eq!((*media).reach.cable_supported, 17.0);
+        assert!(!(*media).reach.has_cable_actual);
+        openxcvr_unified_media_free(media);
+
+        let (mut text, mut len) = (ptr::null_mut(), 0);
+        assert_eq!(
+            openxcvr_unified_read_media_json(handle, &mut text, &mut len),
+            0
+        );
+        assert!(CStr::from_ptr(text)
+            .to_str()
+            .unwrap()
+            .contains("\"reach\":{\"cable_additional\":60,\"cable_supported\":17}"));
+        openxcvr_unified_string_free(text);
+        openxcvr_unified_close(handle);
+    }
+}
+
+#[test]
+fn normalized_media_projects_owned_grouped_records_and_canonical_json() {
+    // CMIS 5.4 paged; Page 01h advertises one bank. Each NAD ends with
+    // its two groups, and the next host byte alone terminates the list.
+    let nad = (1 + 0x1c) * 128;
+    let mut input = vec![0; nad + 9];
+    input[..3].copy_from_slice(&[0x19, 0x54, 0]);
+    input[85..91].copy_from_slice(&[2, 0xbe, 0xbe, 0x84, 1, 0xff]);
+    input[128 + 175] = 1;
+    input[nad..].copy_from_slice(&[0x11, 0x1c, 0x84, 0, 0, 0, 0x12, 0, 0xff]);
+    unsafe {
+        let mut handle = ptr::null_mut();
+        assert_eq!(
+            openxcvr_unified_open_bytes(
+                input.as_ptr(),
+                input.len(),
+                ptr::null(),
+                &mut handle,
+                ptr::null_mut()
+            ),
+            0
+        );
+        let mut media = ptr::null_mut();
+        assert_eq!(
+            openxcvr_unified_read_media(handle, &mut media, ptr::null_mut()),
+            0
+        );
+        assert!((*media).has_applications);
+        assert_eq!((*media).applications.count, 1);
+        let app = &*(*media).applications.items;
+        assert!(
+            app.has_application_number
+                && app.has_host_interface_group
+                && app.has_media_interface_group
+        );
+        assert_eq!(
+            (
+                app.application_number,
+                app.host_interface_group,
+                app.media_interface_group
+            ),
+            (1, 1, 2)
+        );
+        assert_eq!(
+            (app.host_interface_code, app.media_interface_code),
+            (0x11, 0x1c)
+        );
+        assert!(app.host_interface_name.data.is_null() && app.media_interface_name.data.is_null());
+        openxcvr_unified_media_free(media);
+
+        let (mut text, mut len) = (ptr::null_mut(), 0);
+        assert_eq!(
+            openxcvr_unified_get_value_json(
+                handle,
+                concept_code("applications").unwrap(),
+                &mut text,
+                &mut len
+            ),
+            0
+        );
+        let json = CStr::from_ptr(text).to_str().unwrap();
+        assert!(json.contains("\"application_number\":1,\"declaration_kind\":\"cmis_descriptor\""));
+        assert!(json.contains("\"host_interface_group\":1,\"host_interface_namespace\":\"cmis_5_4_host_interface_uid\""));
+        assert!(json.contains("\"media_interface_group\":2,\"media_interface_namespace\":\"cmis_5_4_media_interface_uid\""));
+        assert!(!json.contains("_interface_name\":"));
+        openxcvr_unified_string_free(text);
+        openxcvr_unified_close(handle);
+    }
+}
+
+#[test]
+fn sff_media_projects_bitmap_and_enum_records_without_cmis_members() {
+    let mut input = [0u8; 96];
+    input[0] = 3;
+    input[6] = 8; // Rev 12.4 Table 5-3: byte 6 bit 3 is 1000BASE-T.
+    input[36] = 2;
+    input[92] = 0x10; // External calibration excludes the A2h code.
+    input[94] = 9;
+    unsafe {
+        let mut handle = ptr::null_mut();
+        assert_eq!(
+            openxcvr_unified_open_bytes(
+                input.as_ptr(),
+                input.len(),
+                ptr::null(),
+                &mut handle,
+                ptr::null_mut()
+            ),
+            0
+        );
+        let mut media = ptr::null_mut();
+        assert_eq!(
+            openxcvr_unified_read_media(handle, &mut media, ptr::null_mut()),
+            0
+        );
+        assert!((*media).has_applications);
+        assert_eq!((*media).applications.count, 2);
+        let records = core::slice::from_raw_parts((*media).applications.items, 2);
+        assert!(records
+            .iter()
+            .all(|r| !r.has_host_interface_code && !r.has_media_lane_count));
+        let [bitmap, code] = records else {
+            unreachable!()
+        };
+        assert!(
+            bitmap.has_compliance_byte && bitmap.has_compliance_bit && !bitmap.has_compliance_code
+        );
+        assert_eq!((bitmap.compliance_byte, bitmap.compliance_bit), (6, 3));
+        assert!(code.has_compliance_code && !code.has_compliance_byte && !code.has_compliance_bit);
+        assert_eq!(code.compliance_code, 2);
+        let name = core::slice::from_raw_parts(
+            code.compliance_name.data.cast::<u8>(),
+            code.compliance_name.len,
+        );
+        assert_eq!(name, b"100GBASE-SR4 or 25GBASE-SR");
+        openxcvr_unified_media_free(media);
+        openxcvr_unified_close(handle);
+    }
 }

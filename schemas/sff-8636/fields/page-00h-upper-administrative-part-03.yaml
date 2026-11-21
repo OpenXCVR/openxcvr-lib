@@ -62,10 +62,22 @@ fields:
     offset: 186
     size_bytes: 2
     type: u16be
+    provides:
+      concept: wavelength_nm
+      since: "2.11"
+      # Transmitter Technology Table 6-20: 0..7 and 9 are optical; 8 is other/undefined.
+      present_when: "device_technology <= 0x7 || device_technology == 0x9"
+      lsb_units: "0.05 nm"
+      omit_raw: [0]
     template: operational_parameter
     scope: { module: true }
     behavior: { optical_units: "0.05 nm", copper_byte_186_units: "1 dB at 2.5 GHz", copper_byte_187_units: "1 dB at 5.0 GHz", interpretation_source: "device_technology" }
-    provenance: { section: "SFF-8636 v2.11 § 6.3.19", pdf_page: 52, table: "Table 6-15", quote: "Wavelength or Copper Cable Attenuation" }
+    provenance:
+      section: "SFF-8636 Rev 2.11 and 2.12 §6.3.19"
+      pdf_page: [53, 54]
+      table: "Tables 6-15 and 6-20"
+      quote: "Wavelength or Copper Cable Attenuation"
+      lineage: "Bound at Rev 2.11 and later only. Rev 1.7 §6.3.19/Table 27 and Rev 2.9 §6.3.19/Table 6-20 documents (not in the cached standards set) state the same locations, codes and scale; extending the binding to earlier editions needs them registered as evidence."
 
   - name: wavelength_tolerance_or_copper_attenuation_7_12p9ghz
     display_name: WavelengthToleranceOrCopperAttenuation7And12p9GHz

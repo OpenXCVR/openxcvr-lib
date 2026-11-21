@@ -178,13 +178,16 @@ fn actual_metadata_gaps_are_enumerated_from_generated_tables() {
             // 85-117 (application advertising, § 8.2.13),
             // and 126-127 (BankSelect/PageSelect, § 8.2.15
             // Table 8-25 RW/RWW: Table 8-3 gives a read of RW/RWW no effect), plus
-            // upper page-00h 129-189 (Table 8-28 vendor identity bytes).
+            // upper page-00h 129-189 (Table 8-28 vendor identity bytes) and
+            // 201–202 (Tables 8-31/32: power and cable length), 210 (Table 8-35:
+            // media support flags), and 211 (Table 8-36: cable configuration).
             let expected_passive = offset <= 3
                 || offset == 37
                 || (39..=40).contains(&offset)
                 || (85..=117).contains(&offset)
                 || (0x7e..=0x7f).contains(&offset)
-                || (0x81..=0xbd).contains(&offset);
+                || (0x81..=0xbd).contains(&offset)
+                || matches!(offset, 201..=202 | 210..=211);
             assert_eq!(
                 classification.is_qualified_none(),
                 expected_passive,

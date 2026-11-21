@@ -1,6 +1,7 @@
 //! Owned C interface to the unified core. See the generated unified.h contract.
 #![allow(non_camel_case_types, clippy::missing_safety_doc)]
 
+#[macro_use]
 #[allow(dead_code, unused_variables, clippy::match_single_binding)]
 mod generated;
 mod rich;
@@ -73,12 +74,14 @@ fn own_handle(value: Xcvr) -> *mut openxcvr_unified_xcvr {
 struct Owned<T> {
     public: T,
     strings: Vec<Box<[u8]>>,
+    application_records: Option<Box<[openxcvr_unified_applications_record]>>,
 }
 impl<T> Owned<T> {
     fn new(public: T) -> Self {
         Self {
             public,
             strings: Vec::new(),
+            application_records: None,
         }
     }
     fn text(&mut self, text: &str) -> openxcvr_unified_text {
@@ -369,6 +372,40 @@ fn leaf<T>(owner: &mut Owned<T>, concept: Concept, value: Value) -> Result<Leaf>
                 code,
             }
         }
+        Value::List(values) if concept == Concept::Applications => {
+            // Like the strings, boxed records stay at a stable address until
+            // the owning media result is freed. Only projection happens here.
+            if owner.application_records.is_some() {
+                return Err(internal());
+            }
+            let mut records = Vec::with_capacity(values.len());
+            for value in values {
+                let Value::Record(members) = value else {
+                    return Err(internal());
+                };
+                let mut record = openxcvr_unified_applications_record::default();
+                for (member, value) in members {
+                    record
+                        .set(
+                            concept_code(member.name()).ok_or_else(internal)?,
+                            leaf(owner, member, value)?,
+                        )
+                        .map_err(|_| internal())?;
+                }
+                records.push(record);
+            }
+            let records = records.into_boxed_slice();
+            let list = openxcvr_unified_applications_list {
+                count: records.len(),
+                items: if records.is_empty() {
+                    ptr::null()
+                } else {
+                    records.as_ptr()
+                },
+            };
+            owner.application_records = Some(records);
+            Leaf::ApplicationsList(list)
+        }
         _ => return Err(internal()),
     })
 }
@@ -451,41 +488,103 @@ pub unsafe extern "C" fn openxcvr_unified_get_standard_json(
 ) -> i32 {
     json_output(out, len, || handle(p, |h| json::standard(h.standard())))
 }
-#[no_mangle]
-pub unsafe extern "C" fn openxcvr_unified_read_identity(
+// One projection for every area the header publishes. Callers pass the
+// generated area's constructor, setter, and handle method; identity's bytes,
+// errors, and free pairing stay the behavior this used to spell out inline.
+unsafe fn read_published_area<T, R, S>(
     p: *mut openxcvr_unified_xcvr,
-    out: *mut *mut openxcvr_unified_identity,
+    out: *mut *mut T,
     err: *mut *mut openxcvr_unified_error,
-) -> i32 {
+    fresh: fn() -> T,
+    stamp: S,
+    apply: fn(&mut T, i32, Leaf) -> std::result::Result<(), SetError>,
+    read: R,
+) -> i32
+where
+    R: FnOnce(&mut Xcvr) -> Result<(Standard, Vec<(Concept, Value)>)>,
+    S: FnOnce(&mut T, openxcvr_unified_standard),
+{
     typed(out, err, || {
         handle(p, |h| {
-            let identity = h.identity()?;
-            let mut owner = Owned::new(openxcvr_unified_identity::new());
-            owner.public.standard = standard(identity.standard)?;
-            for (concept, value) in identity.values() {
+            let (provenance, values) = read(h)?;
+            let mut owner = Owned::new(fresh());
+            stamp(&mut owner.public, standard(provenance)?);
+            for (concept, value) in values {
                 let value = leaf(&mut owner, concept, value)?;
-                owner
-                    .public
-                    .set(concept_code(concept.name()).ok_or_else(internal)?, value)
-                    .map_err(|_| internal())?;
+                apply(
+                    &mut owner.public,
+                    concept_code(concept.name()).ok_or_else(internal)?,
+                    value,
+                )
+                .map_err(|_| internal())?;
             }
             Ok(owner.into_raw())
         })
     })
 }
-#[no_mangle]
-pub unsafe extern "C" fn openxcvr_unified_read_identity_json(
+unsafe fn read_published_area_json<R>(
     p: *mut openxcvr_unified_xcvr,
     out: *mut *mut c_char,
     len: *mut usize,
-) -> i32 {
+    area: Area,
+    read: R,
+) -> i32
+where
+    R: FnOnce(&mut Xcvr) -> Result<(Standard, Vec<(Concept, Value)>)>,
+{
     json_output(out, len, || {
         handle(p, |h| {
-            let identity = h.identity()?;
-            json::area(Area::Identity, identity.standard, &identity.values())
+            let (provenance, values) = read(h)?;
+            json::area(area, provenance, &values)
         })
     })
 }
+unsafe fn free_published_area<T>(p: *mut T) {
+    swallow(|| {
+        if !p.is_null() {
+            drop(Box::from_raw(p.cast::<Owned<T>>()));
+        }
+    });
+}
+macro_rules! export_published_area {
+    ($read:ident, $json:ident, $free:ident, $method:ident, $ty:ident, $area:path) => {
+        #[no_mangle]
+        pub unsafe extern "C" fn $read(
+            p: *mut openxcvr_unified_xcvr,
+            out: *mut *mut $ty,
+            err: *mut *mut openxcvr_unified_error,
+        ) -> i32 {
+            read_published_area(
+                p,
+                out,
+                err,
+                $ty::new,
+                |area, value| area.standard = value,
+                $ty::set,
+                |handle: &mut Xcvr| {
+                    let value = handle.$method()?;
+                    Ok((value.standard, value.values()))
+                },
+            )
+        }
+        #[no_mangle]
+        pub unsafe extern "C" fn $json(
+            p: *mut openxcvr_unified_xcvr,
+            out: *mut *mut c_char,
+            len: *mut usize,
+        ) -> i32 {
+            read_published_area_json(p, out, len, $area, |handle: &mut Xcvr| {
+                let value = handle.$method()?;
+                Ok((value.standard, value.values()))
+            })
+        }
+        #[no_mangle]
+        pub unsafe extern "C" fn $free(p: *mut $ty) {
+            free_published_area(p);
+        }
+    };
+}
+bind_published_areas!(export_published_area);
 #[no_mangle]
 pub unsafe extern "C" fn openxcvr_unified_list_capabilities(
     p: *mut openxcvr_unified_xcvr,
@@ -586,14 +685,6 @@ pub unsafe extern "C" fn openxcvr_unified_error_free(p: *mut openxcvr_unified_er
     swallow(|| {
         if !p.is_null() {
             drop(Box::from_raw(p.cast::<OwnedError>()));
-        }
-    });
-}
-#[no_mangle]
-pub unsafe extern "C" fn openxcvr_unified_identity_free(p: *mut openxcvr_unified_identity) {
-    swallow(|| {
-        if !p.is_null() {
-            drop(Box::from_raw(p.cast::<Owned<openxcvr_unified_identity>>()));
         }
     });
 }

@@ -18,6 +18,7 @@ class page_a0h_base_memory:
     length_om2_10m: int
     length_om1_10m: int
     length_om4_or_copper_1m: int
+    length_byte_19: int
     length_om3_multiplier: int
     length_om3_base: int
     vendor_name: str
@@ -26,6 +27,7 @@ class page_a0h_base_memory:
     vendor_pn: str
     vendor_rev: str
     wavelength_or_cable_compliance: int
+    nominal_optical_wavelength: int
     fc_speed2_64gfc: bool
     cc_base: int
     options: list[bool]
@@ -70,6 +72,7 @@ class page_a0h_base_memory:
             length_om2_10m = buf[16],
             length_om1_10m = buf[17],
             length_om4_or_copper_1m = buf[18],
+            length_byte_19 = buf[19],
             length_om3_multiplier = (buf[19] >> 6) & 0x3,
             length_om3_base = buf[19] & 0x3F,
             vendor_name = buf[20:36].decode('ascii', errors='replace').rstrip(),
@@ -78,6 +81,7 @@ class page_a0h_base_memory:
             vendor_pn = buf[40:56].decode('ascii', errors='replace').rstrip(),
             vendor_rev = buf[56:60].decode('ascii', errors='replace').rstrip(),
             wavelength_or_cable_compliance = struct.unpack_from('>H', buf, 60)[0],
+            nominal_optical_wavelength = struct.unpack_from('>H', buf, 60)[0],
             fc_speed2_64gfc = bool((buf[62] >> 0) & 0x1),
             cc_base = buf[63],
             options = options_vals,

@@ -87,6 +87,7 @@ fields:
     size_bytes: 1
     type: enum_ref
     enum_ref: Sff8024ConnectorType
+    provides: connector
     template: operational_parameter
     scope: { module: true }
     flags: { is_required: true, is_readable: true, is_writable: false, is_ever_writable: true, is_dynamic: false }

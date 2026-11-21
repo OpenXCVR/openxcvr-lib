@@ -11,13 +11,15 @@
 #include <string.h>
 
 struct fixture {
-    const char *stem, *vendor, *oui, *pn, *rev, *sn, *form;
-    int family, form_code, reported, major, minor, year, month, day;
+    const char *stem, *vendor, *oui, *pn, *rev, *sn, *form, *connector;
+    int family, form_code, reported, major, minor, year, month, day, connector_code;
 };
+/* Connector bytes, read from the captures and named by SFF-8024 4.14 Table 4-3:
+ * SFP A0h[2]=0x07 LC; QSFP flat[130]=0x0C MPO 1x12; OSFP flat[203]=0x07 LC. */
 static const struct fixture fixtures[] = {
-    {"sff-8472/finisar-ftlx8571d3bcl-mup0wb0", "FINISAR CORP.", "00:90:65", "FTLX8571D3BCL", "A", "MUP0WB0", "sfp_sff8472", 3, 2, 3, 10, 2, 2016, 1, 7},
-    {"sff-8636/finisar-ftlc9551repm-100g-sr4", "FINISAR CORP", "00:90:65", "FTLC9551REPM", "A0", "XUB0AAQ", "qsfp28_sff8636", 2, 5, 7, 2, 5, 2015, 9, 26},
-    {"cmis/fboss-cmis-5-3-osfp-800g-zr", "METAZR", "7C:B2:5C", "DP08SFP8-ZRB-29B", "01", "251356640", "osfp", 1, 8, 0x53, 5, 3, 2025, 3, 31}
+    {"sff-8472/finisar-ftlx8571d3bcl-mup0wb0", "FINISAR CORP.", "00:90:65", "FTLX8571D3BCL", "A", "MUP0WB0", "sfp_sff8472", "lc", 3, 2, 3, 10, 2, 2016, 1, 7, OPENXCVR_UNIFIED_CONNECTOR_LC},
+    {"sff-8636/finisar-ftlc9551repm-100g-sr4", "FINISAR CORP", "00:90:65", "FTLC9551REPM", "A0", "XUB0AAQ", "qsfp28_sff8636", "mpo_1x12", 2, 5, 7, 2, 5, 2015, 9, 26, OPENXCVR_UNIFIED_CONNECTOR_MPO_1X12},
+    {"cmis/fboss-cmis-5-3-osfp-800g-zr", "METAZR", "7C:B2:5C", "DP08SFP8-ZRB-29B", "01", "251356640", "osfp", "lc", 1, 8, 0x53, 5, 3, 2025, 3, 31, OPENXCVR_UNIFIED_CONNECTOR_LC}
 };
 /* Complete canonical shape, written from the SFP family golden and the JSON
  * contract. Hardware revision is independently supplied by the wire bytes above.
@@ -27,6 +29,9 @@ static const char canonical_sfp[] =
     "\"values\":{\"date_code\":{\"day\":7,\"month\":1,\"year\":2016},\"form_factor\":{\"name\":\"sfp_sff8472\",\"unified\":\"sfp_sff8472\"},"
     "\"hardware_revision\":\"A\",\"part_number\":\"FTLX8571D3BCL\",\"serial_number\":\"MUP0WB0\",\"vendor_name\":\"FINISAR CORP.\",\"vendor_oui\":\"00:90:65\"}}";
 #define CMIS_DATE_CODE_PREFIX "{\"concept\":\"date_code\",\"standard\":{\"assumed\":false,\"decoded_revision\":\"5.3\",\"family\":\"cmis\",\"reported_revision\":83},\"value\":"
+static const char canonical_sfp_media[] =
+    "{\"area\":\"media\",\"standard\":{\"assumed\":false,\"decoded_revision\":\"10.2\",\"family\":\"sff-8472\",\"reported_revision\":3},"
+    "\"values\":{\"connector\":{\"name\":\"lc\",\"unified\":\"lc\"}}}";
 static void check_date_code(openxcvr_unified_xcvr *h, const char *expected) {
     char *json = NULL;
     size_t len = 0;
@@ -39,7 +44,21 @@ static void text_is(openxcvr_unified_text value, const char *expected) {
     assert(value.len == strlen(expected));
     assert(memcmp(value.data, expected, value.len + 1) == 0);
 }
-static void check(openxcvr_unified_xcvr *h, const struct fixture *f) {
+/* Capability order follows the schema tree, not numeric code order. Check
+ * the stable code and status even when a record grows before another concept. */
+static void check_capability(const openxcvr_unified_capability_list *caps,
+                             openxcvr_unified_concept concept, bool supported, int32_t reason) {
+    const openxcvr_unified_capability *match = NULL;
+    for (size_t i = 0; i < caps->count; ++i) {
+        if (caps->items[i].concept == concept) {
+            assert(match == NULL);
+            match = &caps->items[i];
+        }
+    }
+    assert(match && match->supported == supported && match->reason == reason);
+}
+static void check(openxcvr_unified_xcvr *h, const struct fixture *f, bool supplies_wavelength, bool transport) {
+    const bool cmis = f->family == OPENXCVR_UNIFIED_FAMILY_CMIS;
     openxcvr_unified_standard s;
     openxcvr_unified_identity *id = NULL;
     openxcvr_unified_capability_list *caps = NULL;
@@ -64,8 +83,102 @@ static void check(openxcvr_unified_xcvr *h, const struct fixture *f) {
     assert(openxcvr_unified_check_support(h, OPENXCVR_UNIFIED_CONCEPT_VENDOR_NAME, &cap, &error) == 0 && !error);
     assert(cap.concept == OPENXCVR_UNIFIED_CONCEPT_VENDOR_NAME && cap.supported && cap.reason == 0);
     assert(openxcvr_unified_list_capabilities(h, &caps, &error) == 0 && !error);
-    assert(caps->size == sizeof(*caps) && caps->version == 1 && caps->count == 12);
-    assert(caps->items[1].concept == OPENXCVR_UNIFIED_CONCEPT_VENDOR_NAME && caps->items[1].supported);
+    const openxcvr_unified_concept new_reaches[] = {
+        OPENXCVR_UNIFIED_CONCEPT_REACH_OM1, OPENXCVR_UNIFIED_CONCEPT_REACH_OM2,
+        OPENXCVR_UNIFIED_CONCEPT_REACH_SMF, OPENXCVR_UNIFIED_CONCEPT_REACH_OM4,
+        OPENXCVR_UNIFIED_CONCEPT_REACH_CABLE_SUPPORTED, OPENXCVR_UNIFIED_CONCEPT_REACH_CABLE_ACTUAL,
+        OPENXCVR_UNIFIED_CONCEPT_REACH_OM5,
+    };
+    const openxcvr_unified_concept application_members[] = {
+        OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_DECLARATION_KIND,
+        OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_HOST_INTERFACE_NAMESPACE,
+        OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_HOST_INTERFACE_CODE,
+        OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_HOST_INTERFACE_NAME,
+        OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_MEDIA_INTERFACE_NAMESPACE,
+        OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_MEDIA_INTERFACE_CODE,
+        OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_MEDIA_INTERFACE_NAME,
+        OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_HOST_LANE_COUNT,
+        OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_MEDIA_LANE_COUNT,
+        OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_MEDIA_TYPE_CODE,
+        OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_APPLICATION_NUMBER,
+        OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_HOST_INTERFACE_GROUP,
+        OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_MEDIA_INTERFACE_GROUP,
+        OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_COMPLIANCE_NAMESPACE,
+        OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_COMPLIANCE_BYTE,
+        OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_COMPLIANCE_BIT,
+        OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_COMPLIANCE_CODE,
+        OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_COMPLIANCE_NAME,
+    };
+    const size_t previous_count = 19;
+    assert(caps && caps->size == sizeof(*caps) && caps->version == 1 && caps->count == previous_count + sizeof(new_reaches) / sizeof(*new_reaches) + 2 + 1 + sizeof(application_members) / sizeof(*application_members));
+    assert(OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS == 29);
+    /* Capabilities do not read a descriptor to decide completeness. The
+     * historical SFF editions in this test have no qualified list table. */
+    check_capability(caps, OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS, cmis,
+                     cmis ? 0 : OPENXCVR_UNIFIED_REASON_REVISION_HAS_NONE);
+    for (size_t i = 0; i < sizeof(application_members) / sizeof(*application_members); ++i) {
+        check_capability(caps, application_members[i], false, OPENXCVR_UNIFIED_REASON_FAMILY_HAS_NONE);
+    }
+    assert(OPENXCVR_UNIFIED_CONCEPT_HOST_LANE_COUNT == 27);
+    assert(OPENXCVR_UNIFIED_CONCEPT_MEDIA_LANE_COUNT == 28);
+    check_capability(caps, OPENXCVR_UNIFIED_CONCEPT_VENDOR_NAME, true, 0);
+    check_capability(caps, OPENXCVR_UNIFIED_CONCEPT_CONNECTOR, true, 0);
+    /* These captures report SFP 10.2 and the QSFP 2.5–2.7 group. Optical reaches in those
+     * families start later, so this revision has none. QSFP has no
+     * cable_additional or cable_supported binding, and neither SFP nor QSFP
+     * binds OM5. CMIS binds cable assembly length and the optical lengths;
+     * this 5.3 ZR advertises SMF, so cable length and the multimode lengths
+     * are not advertised and single-mode reach is. */
+    const bool reach_family = f->family == OPENXCVR_UNIFIED_FAMILY_SFF_8472
+        || f->family == OPENXCVR_UNIFIED_FAMILY_SFF_8636;
+    const bool cable_family = f->family == OPENXCVR_UNIFIED_FAMILY_SFF_8472;
+    const int32_t no_optical = reach_family
+        ? OPENXCVR_UNIFIED_REASON_REVISION_HAS_NONE : OPENXCVR_UNIFIED_REASON_FAMILY_HAS_NONE;
+    const int32_t no_cable = cable_family
+        ? OPENXCVR_UNIFIED_REASON_REVISION_HAS_NONE : OPENXCVR_UNIFIED_REASON_FAMILY_HAS_NONE;
+    /* The 5.3 ZR is paged SMF with an LC connector. Single-mode reach is
+     * supported when Page 01h can be read, and not supplied when that page
+     * is absent. Multimode lengths stay not advertised either way. */
+    const bool optical_page = cmis && supplies_wavelength;
+    /* On this CMIS 5.3 capture Page 01h also supplies the single-bank qualifier. */
+    const bool lane_count = cmis && supplies_wavelength;
+    check_capability(caps, OPENXCVR_UNIFIED_CONCEPT_HOST_LANE_COUNT, false,
+                     OPENXCVR_UNIFIED_REASON_FAMILY_HAS_NONE);
+    check_capability(caps, OPENXCVR_UNIFIED_CONCEPT_MEDIA_LANE_COUNT, lane_count,
+                     lane_count ? 0 : cmis ? OPENXCVR_UNIFIED_REASON_NOT_SUPPLIED : OPENXCVR_UNIFIED_REASON_FAMILY_HAS_NONE);
+    check_capability(caps, OPENXCVR_UNIFIED_CONCEPT_REACH, optical_page,
+                     optical_page ? 0 : cmis ? OPENXCVR_UNIFIED_REASON_NOT_SUPPLIED : no_optical);
+    check_capability(caps, OPENXCVR_UNIFIED_CONCEPT_REACH_OM3, false,
+                     cmis ? OPENXCVR_UNIFIED_REASON_NOT_ADVERTISED : no_optical);
+    check_capability(caps, OPENXCVR_UNIFIED_CONCEPT_REACH_CABLE_ADDITIONAL, false, no_cable);
+    check_capability(caps, OPENXCVR_UNIFIED_CONCEPT_MAX_POWER_W, cmis,
+                     cmis ? 0 : OPENXCVR_UNIFIED_REASON_REVISION_HAS_NONE);
+    check_capability(caps, OPENXCVR_UNIFIED_CONCEPT_WAVELENGTH_NM, supplies_wavelength,
+                     supplies_wavelength ? 0 : cmis ? OPENXCVR_UNIFIED_REASON_NOT_SUPPLIED : OPENXCVR_UNIFIED_REASON_REVISION_HAS_NONE);
+    check_capability(caps, OPENXCVR_UNIFIED_CONCEPT_MEDIA_TYPE, cmis,
+                     cmis ? 0 : OPENXCVR_UNIFIED_REASON_REVISION_HAS_NONE);
+    for (size_t i = 0; i < sizeof(new_reaches) / sizeof(*new_reaches); ++i) {
+        assert(new_reaches[i] == (openxcvr_unified_concept)(previous_count + 1 + i));
+        const bool qsfp_bound = new_reaches[i] == OPENXCVR_UNIFIED_CONCEPT_REACH_OM1
+            || new_reaches[i] == OPENXCVR_UNIFIED_CONCEPT_REACH_OM2
+            || new_reaches[i] == OPENXCVR_UNIFIED_CONCEPT_REACH_SMF
+            || new_reaches[i] == OPENXCVR_UNIFIED_CONCEPT_REACH_OM4
+            || new_reaches[i] == OPENXCVR_UNIFIED_CONCEPT_REACH_CABLE_ACTUAL;
+        bool supported = false;
+        int32_t reason = qsfp_bound ? no_optical : no_cable;
+        if (cmis && new_reaches[i] == OPENXCVR_UNIFIED_CONCEPT_REACH_SMF) {
+            supported = optical_page;
+            reason = optical_page ? 0 : OPENXCVR_UNIFIED_REASON_NOT_SUPPLIED;
+        } else if (cmis && (new_reaches[i] == OPENXCVR_UNIFIED_CONCEPT_REACH_OM2
+            || new_reaches[i] == OPENXCVR_UNIFIED_CONCEPT_REACH_OM4
+            || new_reaches[i] == OPENXCVR_UNIFIED_CONCEPT_REACH_OM5
+            || new_reaches[i] == OPENXCVR_UNIFIED_CONCEPT_REACH_CABLE_ACTUAL)) {
+            reason = OPENXCVR_UNIFIED_REASON_NOT_ADVERTISED;
+        } else if (new_reaches[i] == OPENXCVR_UNIFIED_CONCEPT_REACH_OM5) {
+            reason = OPENXCVR_UNIFIED_REASON_FAMILY_HAS_NONE;
+        }
+        check_capability(caps, new_reaches[i], supported, reason);
+    }
     assert(openxcvr_unified_read_identity_json(h, &json, &len) == 0);
     assert(len == strlen(json));
     if (f->family == 3) { assert(strcmp(json, canonical_sfp) == 0); }
@@ -81,17 +194,53 @@ static void check(openxcvr_unified_xcvr *h, const struct fixture *f) {
     }
     openxcvr_unified_capability_list_free(caps);
     openxcvr_unified_identity_free(id);
+    openxcvr_unified_media *media = NULL;
+    if (cmis && transport) {
+        /* The ZR advertises five NAD banks. This recording does not serve
+         * Page 1Ch, so its callback error is not success or known missing. */
+        assert(openxcvr_unified_read_media(h, &media, &error) == OPENXCVR_UNIFIED_ERROR_KIND_TRANSPORT);
+        assert(!media && error && error->kind == OPENXCVR_UNIFIED_ERROR_KIND_TRANSPORT);
+        assert(strstr(error->message.data, "page=0x1c offset=128"));
+        openxcvr_unified_error_free(error);
+        assert(openxcvr_unified_read_media_json(h, &json, &len) == OPENXCVR_UNIFIED_ERROR_KIND_TRANSPORT);
+        assert(len == strlen(json) && strstr(json, "\"kind\":\"transport\""));
+        openxcvr_unified_string_free(json);
+        return;
+    }
+    assert(openxcvr_unified_read_media(h, &media, &error) == 0 && !error);
+    assert(media && media->size == sizeof(*media) && media->version == OPENXCVR_UNIFIED_MEDIA_VERSION);
+    assert(media->standard.family == f->family && media->standard.reported_revision == f->reported);
+    assert(!media->has_applications);
+    assert(media->has_connector && media->connector.value == f->connector_code);
+    text_is(media->connector.name, f->connector);
+    assert(media->has_media_type == cmis && media->has_wavelength_nm == supplies_wavelength);
+    assert(!media->has_host_lane_count && media->has_media_lane_count == lane_count);
+    if (lane_count) { assert(media->media_lane_count == 1); } /* CMIS 5.3 00h:210 = FEh. */
+    if (cmis) { assert(media->media_type.value == OPENXCVR_UNIFIED_MEDIA_TYPE_OPTICAL_SMF); }
+    if (supplies_wavelength) {
+        /* CMIS 5.3 Page 01h bytes 138–139: 0x78ea in 0.05 nm units. */
+        assert(media->wavelength_nm > 1547.699999 && media->wavelength_nm < 1547.700001);
+    }
+    assert(openxcvr_unified_read_media_json(h, &json, &len) == 0);
+    assert(len == strlen(json));
+    if (f->family == 3) { assert(strcmp(json, canonical_sfp_media) == 0); }
+    openxcvr_unified_string_free(json);
+    openxcvr_unified_media_free(media);
 }
 static size_t load(const char *path, uint8_t *out, size_t limit) {
     FILE *file = fopen(path, "rb"); size_t len;
     assert(file); len = fread(out, 1, limit, file); assert(!ferror(file));
     assert(feof(file)); assert(fclose(file) == 0); return len;
 }
-struct transport_ctx { uint8_t *data; size_t len; };
+struct transport_ctx { uint8_t *data; size_t len; const uint8_t *page01; };
 static int32_t read_bytes(void *ctx, uint8_t addr, uint8_t page, uint8_t bank, uint8_t offset, uint8_t *buf, size_t len) {
     struct transport_ctx *t = (struct transport_ctx *)ctx;
-    (void)addr;
-    if (page || bank || (size_t)offset + len > t->len) { return -5; }
+    /* Identifier probes use 0x50; SFF-8472 A0h requests use 0xa0. */
+    if ((addr != 0x50 && !(addr == 0xa0 && page == 0)) || bank) { return -5; }
+    if (page == 1 && t->page01 && offset >= 128 && len <= 256u - offset) {
+        memcpy(buf, t->page01 + (offset - 128), len); return 0;
+    }
+    if (page || (size_t)offset > t->len || len > t->len - offset) { return -5; }
     memcpy(buf, t->data + offset, len); return 0;
 }
 static int32_t fail_read(void *ctx, uint8_t addr, uint8_t page, uint8_t bank, uint8_t offset, uint8_t *buf, size_t len) {
@@ -126,7 +275,9 @@ static void check_steps(struct transport_ctx *ctx, const struct fixture *f) {
     drive_step(step, ctx);
     assert(openxcvr_unified_finish_open(step, &h, &json, &len, &error) == 0 && h && !json && len == 0 && !error);
     openxcvr_unified_step_free(step);
-    assert(openxcvr_unified_open_bytes(ctx->data, ctx->len, NULL, &direct, &error) == 0 && !error);
+    /* Compare the two caller-supplied transports, not an incomplete flat capture. */
+    openxcvr_unified_transport transport = { .size = sizeof(transport), .ctx = ctx, .read = read_bytes };
+    assert(openxcvr_unified_open_transport(&transport, NULL, &direct, &error) == 0 && !error);
     for (operation = 0; operation < 4; ++operation) {
         switch (operation) {
         case 0:
@@ -168,7 +319,7 @@ static void check_steps(struct transport_ctx *ctx, const struct fixture *f) {
     openxcvr_unified_step_free(step); openxcvr_unified_step_free(NULL);
 }
 int main(int argc, char **argv) {
-    char path[4096]; uint8_t bytes[1024]; size_t i, len;
+    char path[4096]; uint8_t bytes[1024], page01[129]; size_t i, len;
     openxcvr_unified_xcvr *h = NULL; openxcvr_unified_error *error = NULL;
     char *json = NULL; size_t json_len = 0;
     openxcvr_unified_transport t;
@@ -178,7 +329,8 @@ int main(int argc, char **argv) {
         const struct fixture *f = &fixtures[i];
         assert(snprintf(path, sizeof(path), "%s/tests/fixtures/%s", argv[1], f->stem) > 0);
         assert(openxcvr_unified_open_path(path, NULL, &h, &error) == 0 && !error);
-        check(h, f); openxcvr_unified_close(h);
+        const bool cmis = f->family == OPENXCVR_UNIFIED_FAMILY_CMIS;
+        check(h, f, cmis, false); openxcvr_unified_close(h);
         if (f->family == 3) {
             snprintf(path, sizeof(path), "%s/tests/fixtures/%s.a0h.bin", argv[1], f->stem);
             len = load(path, bytes, sizeof(bytes));
@@ -189,12 +341,17 @@ int main(int argc, char **argv) {
             len += load(path, bytes + len, sizeof(bytes) - len);
         }
         assert(openxcvr_unified_open_bytes(bytes, len, NULL, &h, &error) == 0 && !error);
-        check(h, f); openxcvr_unified_close(h);
-        ctx.data = bytes; ctx.len = len;
+        check(h, f, false, false); openxcvr_unified_close(h);
+        ctx.data = bytes; ctx.len = len; ctx.page01 = NULL;
+        if (cmis) {
+            snprintf(path, sizeof(path), "%s/tests/fixtures/%s.page-01h.bin", argv[1], f->stem);
+            assert(load(path, page01, sizeof(page01)) == 128);
+            ctx.page01 = page01;
+        }
         check_steps(&ctx, f);
         t.size = sizeof(t); t.ctx = &ctx; t.read = read_bytes; t.write = NULL;
         assert(openxcvr_unified_open_transport(&t, NULL, &h, &error) == 0 && !error);
-        check(h, f); openxcvr_unified_close(h);
+        check(h, f, cmis, true); openxcvr_unified_close(h);
         if (f->family == 1) {
             /* End the CMIS 5.3 capture halfway through the two-byte day. */
             assert(openxcvr_unified_open_bytes(bytes, 187, NULL, &h, &error) == 0 && !error);
@@ -215,8 +372,22 @@ int main(int argc, char **argv) {
     /* Installed consumer parses this complete error with Python's JSON parser. */
     puts(json);
     openxcvr_unified_string_free(json); openxcvr_unified_error_free(error);
+    assert(openxcvr_unified_open_bytes(bytes, len, NULL, &h, &error) == 0 && !error);
+    {
+        openxcvr_unified_media *media = NULL;
+        assert(openxcvr_unified_read_media(h, NULL, &error) == OPENXCVR_UNIFIED_ERROR_KIND_INVALID_REQUEST);
+        assert(media == NULL && error && error->kind == OPENXCVR_UNIFIED_ERROR_KIND_INVALID_REQUEST);
+        assert(error->message.data && error->message.len > 0);
+        openxcvr_unified_error_free(error);
+        assert(openxcvr_unified_read_media(NULL, &media, &error) == OPENXCVR_UNIFIED_ERROR_KIND_INVALID_REQUEST);
+        assert(media == NULL && error && error->kind == OPENXCVR_UNIFIED_ERROR_KIND_INVALID_REQUEST);
+        openxcvr_unified_error_free(error);
+        assert(openxcvr_unified_read_media_json(h, NULL, &json_len) == OPENXCVR_UNIFIED_ERROR_KIND_INVALID_REQUEST);
+        openxcvr_unified_close(h);
+    }
     openxcvr_unified_close(NULL); openxcvr_unified_error_free(NULL);
-    openxcvr_unified_identity_free(NULL); openxcvr_unified_capability_list_free(NULL); openxcvr_unified_string_free(NULL);
-    puts("Unified identity: three family goldens, path/bytes/callback, canonical JSON and errors passed");
+    openxcvr_unified_identity_free(NULL); openxcvr_unified_media_free(NULL);
+    openxcvr_unified_capability_list_free(NULL); openxcvr_unified_string_free(NULL);
+    puts("Unified identity: three family goldens, path/bytes/callback, media connector, canonical JSON and errors passed");
     return 0;
 }

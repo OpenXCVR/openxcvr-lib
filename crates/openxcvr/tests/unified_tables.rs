@@ -123,22 +123,72 @@ fn every_binding_matches_the_family_catalog_at_its_revision() {
                     binding.field,
                     binding.concept.name(),
                 );
-                assert_eq!(
-                    binding.role.is_some(),
-                    binding.concept.composite().is_some(),
-                    "{} role does not follow composite",
+                assert!(
+                    binding.role.is_none() || binding.concept.composite().is_some(),
+                    "{} has a role but is not composite",
                     binding.concept.name()
                 );
                 let has_entries = !binding.entries.is_empty()
                     || binding.variants.iter().any(|case| !case.entries.is_empty());
-                let expects = binding.concept.kind() == ConceptKind::Enumeration
-                    || binding.role == Some(Role::Scale);
+                // SFF-8472 12.3–12.5a Table 5-3 advertises a set of media
+                // claims, not one scalar code. All other enumerations and
+                // scale operands still require enum entries.
+                let expects_evidence = family == Family::Sff8472
+                    && *rev >= Rev::SFF8472_12_3
+                    && binding.concept == Concept::MediaType;
+                // Application IDs stay raw counts, but their source tables
+                // provide a name when the code and edition allow one.
+                let application_id = matches!(
+                    binding.concept,
+                    Concept::ApplicationsHostInterfaceCode
+                        | Concept::ApplicationsMediaInterfaceCode
+                );
+                let expects_entries = (binding.concept.kind() == ConceptKind::Enumeration
+                    || binding.role == Some(Role::Scale)
+                    || application_id)
+                    && !expects_evidence;
+                let description = format!("{family:?} {} {}", rev.as_str(), binding.concept.name());
                 assert_eq!(
-                    has_entries,
-                    expects,
-                    "{family:?} {} {} entries",
+                    !binding.evidence.is_empty(),
+                    expects_evidence,
+                    "{description} evidence"
+                );
+                assert_eq!(has_entries, expects_entries, "{description} entries");
+                if expects_evidence {
+                    assert!(
+                        binding.variants.is_empty() && binding.discriminator.is_none(),
+                        "{description} must not choose a scalar variant"
+                    );
+                }
+            }
+            let mut concepts: Vec<Concept> = rows.iter().map(|binding| binding.concept).collect();
+            concepts.sort_by_key(|concept| concept.name());
+            concepts.dedup();
+            for concept in concepts {
+                let group: Vec<_> = rows
+                    .iter()
+                    .filter(|binding| binding.concept == concept)
+                    .collect();
+                let directs = group
+                    .iter()
+                    .filter(|binding| binding.role.is_none())
+                    .count();
+                if concept.composite().is_none() {
+                    assert_eq!(
+                        directs,
+                        group.len(),
+                        "{family:?} {} {} is not composite",
+                        rev.as_str(),
+                        concept.name()
+                    );
+                    continue;
+                }
+                // One direct form, or the composed roles, never both.
+                assert!(
+                    (directs == 1 && group.len() == 1) || directs == 0,
+                    "{family:?} {} {} mixes a direct form with composed roles",
                     rev.as_str(),
-                    binding.concept.name()
+                    concept.name()
                 );
             }
             assert!(
@@ -193,6 +243,66 @@ fn form_factor_codes_match_sff8024_and_date_code_is_bound() {
                 concept.name(),
                 rev.as_str()
             );
+        }
+    }
+}
+
+#[test]
+fn application_members_bind_revisioned_basic_and_normalized_slot_groups() {
+    use catalog::{FieldQuery, LaneSelection};
+    for family in [Family::Cmis, Family::Sff8472, Family::Sff8636] {
+        for &rev in catalog::family_catalog(family).unwrap().supported_revs {
+            let bound: Vec<_> = bindings(family, rev)
+                .unwrap()
+                .iter()
+                .filter(|b| b.concept.record() == Some(Concept::Applications))
+                .collect();
+            if family != Family::Cmis {
+                assert!(bound.is_empty(), "{rev:?}");
+                continue;
+            }
+            let normalized = rev >= Rev::CMIS_5_3;
+            let groups = rev == Rev::CMIS_5_4;
+            assert_eq!(
+                bound.len(),
+                8 + 4 * usize::from(normalized) + 3 * usize::from(groups),
+                "{rev:?}"
+            );
+            let mut pages = vec![("CmisLowerMemory", 8, 0), ("CmisPage01hAdvertising", 7, 1)];
+            if normalized {
+                pages.push(("CmisPage1ChNormalizedApplicationDescriptors", 15, 0x1c));
+            }
+            for member in [
+                Concept::ApplicationsHostInterfaceCode,
+                Concept::ApplicationsMediaInterfaceCode,
+                Concept::ApplicationsHostLaneCount,
+                Concept::ApplicationsMediaLaneCount,
+            ] {
+                for &(id, n, page) in &pages {
+                    let rows: Vec<_> = bound
+                        .iter()
+                        .filter(|b| b.concept == member && b.page_id == id)
+                        .collect();
+                    let [binding] = rows.as_slice() else {
+                        panic!("{rev:?} {id} must bind {member:?} once")
+                    };
+                    let entries = catalog::resolve(
+                        rev,
+                        &FieldQuery {
+                            pattern: binding.field,
+                            lane: LaneSelection::All,
+                            page: Some(id),
+                            bank: 0,
+                        },
+                    )
+                    .unwrap();
+                    assert_eq!(entries.len(), n);
+                    for (slot, entry) in entries.iter().enumerate() {
+                        assert_eq!(entry.lane, Some(slot as u16 + 1));
+                        assert_eq!(entry.range().page, page);
+                    }
+                }
+            }
         }
     }
 }

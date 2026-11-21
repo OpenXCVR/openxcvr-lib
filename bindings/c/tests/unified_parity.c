@@ -1,7 +1,7 @@
 /* Unified golden parity (spec §9): open every capture under tests/fixtures
  * through the C ABI and compare canonical JSON serialized from the returned
- * TYPED identity (or the typed open error) with the golden written by the Rust
- * core (tools/regen-unified-goldens.sh; see tests/golden/unified/README.md).
+ * TYPED identity and media (or the typed open error) with the goldens written
+ * by the Rust core (tools/regen-unified-goldens.sh; see tests/golden/unified/README.md).
  * The serializer below walks only the returned fields: no core JSON is passed
  * through, so a struct member dropped or renamed by the ABI fails here.
  *
@@ -21,12 +21,15 @@
  * is a physical end-to-end read. The fixture loop below still uses the
  * public ABI on the captured modules (see the README's count section).
  */
+#define _POSIX_C_SOURCE 200809L
 #include <openxcvr/unified.h>
 #include <assert.h>
 #include <dirent.h>
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 
 /* ── canonical JSON over the returned typed fields ───────────────────────── */
 
@@ -95,6 +98,31 @@ static void sbuf_uint(struct sbuf *b, uint64_t value) {
     sbuf_str(b, digits);
 }
 
+/* The fixture quantities use JCS's fixed-point range (or zero). Use the
+ * shortest decimal precision that recovers the actual binary64 value;
+ * fixed significant digits can append noise or lose e.g. 1301.0000000000002.
+ * This is not a general JCS number formatter: fail if the corpus needs
+ * exponent notation, rather than round values or echo golden tokens. */
+static void sbuf_quantity(struct sbuf *b, double value) {
+    char text[64];
+    int places;
+    double magnitude = value < 0 ? -value : value;
+    if (value == 0) { sbuf_str(b, "0"); return; }
+    assert(magnitude >= 1e-6 && magnitude < 1e21);
+    /* Binary64 needs at most 17 significant digits; this fixed-point
+     * range can put up to five leading zeros after the decimal point. */
+    for (places = 0; places <= 22; ++places) {
+        char *end;
+        int len = snprintf(text, sizeof(text), "%.*f", places, value);
+        assert(len > 0 && (size_t)len < sizeof(text));
+        if (strtod(text, &end) == value && *end == '\0') {
+            sbuf_add(b, text, (size_t)len);
+            return;
+        }
+    }
+    assert(!"no exact binary64 round trip for fixture quantity");
+}
+
 static const char *family_name(int32_t family) {
     switch (family) {
     case OPENXCVR_UNIFIED_FAMILY_CMIS: return "cmis";
@@ -138,6 +166,48 @@ static const char *form_factor_name(int32_t value) {
     case OPENXCVR_UNIFIED_FORM_FACTOR_CDFP_X8_PCIE_CMIS: return "cdfp_x8_pcie_cmis";
     case OPENXCVR_UNIFIED_FORM_FACTOR_CDFP_X16_PCIE_CMIS: return "cdfp_x16_pcie_cmis";
     default: assert(!"unknown form factor value"); return NULL;
+    }
+}
+
+static const char *connector_name(openxcvr_unified_connector value) {
+    switch (value) {
+    case OPENXCVR_UNIFIED_CONNECTOR_NONE: return NULL;
+    case OPENXCVR_UNIFIED_CONNECTOR_SC: return "sc";
+    case OPENXCVR_UNIFIED_CONNECTOR_FIBRE_CHANNEL_STYLE_1_COPPER: return "fibre_channel_style_1_copper";
+    case OPENXCVR_UNIFIED_CONNECTOR_FIBRE_CHANNEL_STYLE_2_COPPER: return "fibre_channel_style_2_copper";
+    case OPENXCVR_UNIFIED_CONNECTOR_BNC_TNC: return "bnc_tnc";
+    case OPENXCVR_UNIFIED_CONNECTOR_FIBRE_CHANNEL_COAX_HEADERS: return "fibre_channel_coax_headers";
+    case OPENXCVR_UNIFIED_CONNECTOR_FIBER_JACK: return "fiber_jack";
+    case OPENXCVR_UNIFIED_CONNECTOR_LC: return "lc";
+    case OPENXCVR_UNIFIED_CONNECTOR_MT_RJ: return "mt_rj";
+    case OPENXCVR_UNIFIED_CONNECTOR_MU: return "mu";
+    case OPENXCVR_UNIFIED_CONNECTOR_SG: return "sg";
+    case OPENXCVR_UNIFIED_CONNECTOR_OPTICAL_PIGTAIL: return "optical_pigtail";
+    case OPENXCVR_UNIFIED_CONNECTOR_MPO_1X12: return "mpo_1x12";
+    case OPENXCVR_UNIFIED_CONNECTOR_MPO_2X16: return "mpo_2x16";
+    case OPENXCVR_UNIFIED_CONNECTOR_HSSDC_II: return "hssdc_ii";
+    case OPENXCVR_UNIFIED_CONNECTOR_COPPER_PIGTAIL: return "copper_pigtail";
+    case OPENXCVR_UNIFIED_CONNECTOR_RJ45: return "rj45";
+    case OPENXCVR_UNIFIED_CONNECTOR_NO_SEPARABLE_CONNECTOR: return "no_separable_connector";
+    case OPENXCVR_UNIFIED_CONNECTOR_MXC_2X16: return "mxc_2x16";
+    case OPENXCVR_UNIFIED_CONNECTOR_CS_OPTICAL: return "cs_optical";
+    case OPENXCVR_UNIFIED_CONNECTOR_SN_OPTICAL: return "sn_optical";
+    case OPENXCVR_UNIFIED_CONNECTOR_MPO_2X12: return "mpo_2x12";
+    case OPENXCVR_UNIFIED_CONNECTOR_MPO_1X16: return "mpo_1x16";
+    default: assert(!"invalid connector value"); return NULL;
+    }
+}
+
+static const char *media_type_name(openxcvr_unified_media_type value) {
+    switch (value) {
+    case OPENXCVR_UNIFIED_MEDIA_TYPE_NONE: return NULL;
+    case OPENXCVR_UNIFIED_MEDIA_TYPE_OPTICAL_MMF: return "optical_mmf";
+    case OPENXCVR_UNIFIED_MEDIA_TYPE_OPTICAL_SMF: return "optical_smf";
+    case OPENXCVR_UNIFIED_MEDIA_TYPE_OPTICAL: return "optical";
+    case OPENXCVR_UNIFIED_MEDIA_TYPE_COPPER: return "copper";
+    case OPENXCVR_UNIFIED_MEDIA_TYPE_ACTIVE_CABLE: return "active_cable";
+    case OPENXCVR_UNIFIED_MEDIA_TYPE_BASE_T: return "base_t";
+    default: assert(!"invalid media_type value"); return NULL;
     }
 }
 
@@ -195,6 +265,125 @@ static void serialize_identity(struct sbuf *out, const openxcvr_unified_identity
     if (id->serial_number.data != NULL) { sbuf_member(out, &first, "serial_number"); sbuf_text(out, &id->serial_number); }
     if (id->vendor_name.data != NULL) { sbuf_member(out, &first, "vendor_name"); sbuf_text(out, &id->vendor_name); }
     if (id->vendor_oui.data != NULL) { sbuf_member(out, &first, "vendor_oui"); sbuf_text(out, &id->vendor_oui); }
+    sbuf_str(out, "}}");
+}
+
+/* A supplied enum always carries its source name. NONE means no unified
+ * classification (JSON null), not that the field or the source name is absent. */
+static void serialize_enum(struct sbuf *out, const openxcvr_unified_text *name, const char *unified) {
+    sbuf_str(out, "{\"name\":");
+    sbuf_text(out, name);
+    sbuf_str(out, ",\"unified\":");
+    if (unified) {
+        sbuf_str(out, "\"");
+        sbuf_str(out, unified);
+        sbuf_str(out, "\"");
+    } else {
+        sbuf_str(out, "null");
+    }
+    sbuf_str(out, "}");
+}
+
+static void serialize_reach(struct sbuf *out, const openxcvr_unified_reach_record *reach) {
+    int first = 1;
+    sbuf_str(out, "{");
+#define REACH_MEMBER(member) do { \
+    if (reach->has_##member) { \
+        sbuf_member(out, &first, #member); \
+        sbuf_quantity(out, reach->member); \
+    } \
+} while (0)
+    REACH_MEMBER(cable_actual);
+    REACH_MEMBER(cable_additional);
+    REACH_MEMBER(cable_supported);
+    REACH_MEMBER(om1);
+    REACH_MEMBER(om2);
+    REACH_MEMBER(om3);
+    REACH_MEMBER(om4);
+    REACH_MEMBER(om5);
+    REACH_MEMBER(smf);
+#undef REACH_MEMBER
+    sbuf_str(out, "}");
+}
+
+static void serialize_applications(struct sbuf *out, const openxcvr_unified_applications_list *list) {
+    size_t i;
+    assert(list->count == 0 || list->items);
+    sbuf_str(out, "[");
+    for (i = 0; i < list->count; ++i) {
+        const openxcvr_unified_applications_record *app = &list->items[i];
+        int first = 1;
+        if (i) { sbuf_str(out, ","); }
+        sbuf_str(out, "{");
+#define APP_TEXT(member) do { \
+    if (app->member.data) { sbuf_member(out, &first, #member); sbuf_text(out, &app->member); } \
+} while (0)
+#define APP_COUNT(member) do { \
+    if (app->has_##member) { sbuf_member(out, &first, #member); sbuf_uint(out, app->member); } \
+} while (0)
+        APP_COUNT(application_number);
+        APP_COUNT(compliance_bit);
+        APP_COUNT(compliance_byte);
+        APP_COUNT(compliance_code);
+        APP_TEXT(compliance_name);
+        APP_TEXT(compliance_namespace);
+        APP_TEXT(declaration_kind);
+        APP_COUNT(host_interface_code);
+        APP_COUNT(host_interface_group);
+        APP_TEXT(host_interface_name);
+        APP_TEXT(host_interface_namespace);
+        APP_COUNT(host_lane_count);
+        APP_COUNT(media_interface_code);
+        APP_COUNT(media_interface_group);
+        APP_TEXT(media_interface_name);
+        APP_TEXT(media_interface_namespace);
+        APP_COUNT(media_lane_count);
+        APP_COUNT(media_type_code);
+#undef APP_COUNT
+#undef APP_TEXT
+        sbuf_str(out, "}");
+    }
+    sbuf_str(out, "]");
+}
+
+static void serialize_media(struct sbuf *out, const openxcvr_unified_media *media) {
+    int first = 1;
+    assert(media->size == sizeof(*media) && media->version == OPENXCVR_UNIFIED_MEDIA_VERSION);
+    sbuf_str(out, "{\"area\":\"media\",\"standard\":");
+    serialize_standard(out, &media->standard);
+    sbuf_str(out, ",\"values\":{");
+    if (media->has_applications) {
+        sbuf_member(out, &first, "applications");
+        serialize_applications(out, &media->applications);
+    }
+    if (media->has_connector) {
+        sbuf_member(out, &first, "connector");
+        serialize_enum(out, &media->connector.name, connector_name(media->connector.value));
+    }
+    if (media->has_host_lane_count) {
+        sbuf_member(out, &first, "host_lane_count");
+        sbuf_uint(out, media->host_lane_count);
+    }
+    if (media->has_max_power_w) {
+        sbuf_member(out, &first, "max_power_w");
+        sbuf_quantity(out, media->max_power_w);
+    }
+    if (media->has_media_lane_count) {
+        sbuf_member(out, &first, "media_lane_count");
+        sbuf_uint(out, media->media_lane_count);
+    }
+    if (media->has_media_type) {
+        sbuf_member(out, &first, "media_type");
+        serialize_enum(out, &media->media_type.name, media_type_name(media->media_type.value));
+    }
+    if (media->has_reach) {
+        sbuf_member(out, &first, "reach");
+        serialize_reach(out, &media->reach);
+    }
+    if (media->has_wavelength_nm) {
+        sbuf_member(out, &first, "wavelength_nm");
+        sbuf_quantity(out, media->wavelength_nm);
+    }
     sbuf_str(out, "}}");
 }
 
@@ -274,7 +463,7 @@ static uint8_t *read_file(const char *path, size_t *len) {
     FILE *file = fopen(path, "rb");
     long size;
     uint8_t *data;
-    assert(file);
+    if (!file) { perror(path); abort(); }
     assert(fseek(file, 0, SEEK_END) == 0);
     size = ftell(file);
     assert(size >= 0);
@@ -285,6 +474,26 @@ static uint8_t *read_file(const char *path, size_t *len) {
     assert(fclose(file) == 0);
     *len = (size_t)size;
     return data;
+}
+
+static void compare_golden(struct sbuf *out, const char *path) {
+    size_t len = 0;
+    uint8_t *golden = read_file(path, &len);
+    if (out->len != len || memcmp(out->data, golden, len) != 0) {
+        fprintf(stderr, "%s:\nwant %.*s\n got %s\n", path, (int)len, (const char *)golden, out->data);
+        abort();
+    }
+    free(out->data);
+    *out = (struct sbuf){NULL, 0, 0};
+    free(golden);
+}
+
+static void require_no_golden(const char *path) {
+    struct stat info;
+    if (lstat(path, &info) == 0 || errno != ENOENT) {
+        fprintf(stderr, "%s: expected no golden\n", path);
+        abort();
+    }
 }
 
 /* The compliance/revision byte: A0h byte 94 for SFF-8472, lower byte 1 otherwise. */
@@ -301,69 +510,56 @@ static uint8_t revision_byte(const char *root, const struct family_spec *family,
 }
 
 static void check_fixture(const char *root, const struct family_spec *family, const char *stem,
-                          unsigned long *areas, unsigned long *rejected) {
-    char fixture[4096], identity_golden[4096], error_golden[4096];
-    FILE *probe;
+                          unsigned long *opened, unsigned long *rejected) {
+    char fixture[4096], identity_golden[4096], media_golden[4096], error_golden[4096];
+    struct sbuf out = {NULL, 0, 0};
     openxcvr_unified_options options;
     openxcvr_unified_xcvr *handle = NULL;
     openxcvr_unified_error *error = NULL;
-    int has_identity, has_error;
     uint8_t byte = revision_byte(root, family, stem);
     int32_t status;
     assert(snprintf(fixture, sizeof(fixture), "%s/tests/fixtures/%s/%s", root, family->name, stem) > 0);
     assert(snprintf(identity_golden, sizeof(identity_golden), "%s/tests/golden/unified/%s/%s.identity.json",
                     root, family->name, stem) > 0);
+    assert(snprintf(media_golden, sizeof(media_golden), "%s/tests/golden/unified/%s/%s.media.json",
+                    root, family->name, stem) > 0);
     assert(snprintf(error_golden, sizeof(error_golden), "%s/tests/golden/unified/%s/%s.open-error.json",
                     root, family->name, stem) > 0);
-    probe = fopen(identity_golden, "rb");
-    has_identity = probe != NULL;
-    if (probe) { assert(fclose(probe) == 0); }
-    probe = fopen(error_golden, "rb");
-    has_error = probe != NULL;
-    if (probe) { assert(fclose(probe) == 0); }
-    assert(has_identity != has_error);
 
     /* 0x00 is a defined "unspecified compliance" code in both SFF families:
      * decoding it needs the explicit opt-in, never a silent fallback. */
     memset(&options, 0, sizeof(options));
     options.size = sizeof(options);
-    options.assume_nearest_revision = (has_identity && family->is_sff && byte == 0) ? true : false;
+    options.assume_nearest_revision = family->is_sff && byte == 0;
     status = openxcvr_unified_open_path(fixture, &options, &handle, &error);
-    if (has_identity) {
-        struct sbuf out = {NULL, 0, 0};
-        size_t golden_len = 0, text_len = 0;
-        uint8_t *golden = read_file(identity_golden, &golden_len);
+    if (status == 0) {
         openxcvr_unified_identity *identity = NULL;
-        assert(status == 0);
+        openxcvr_unified_media *media = NULL;
         assert(handle != NULL && error == NULL);
+        require_no_golden(error_golden);
         assert(openxcvr_unified_read_identity(handle, &identity, &error) == 0 && error == NULL);
         serialize_identity(&out, identity);
-        text_len = out.len;
-        assert(text_len == golden_len);
-        assert(memcmp(out.data, golden, golden_len) == 0);
-        printf("parity ok: %s/%s%s\n", family->name, stem,
-               options.assume_nearest_revision ? " (assumed 0x00)" : "");
-        free(out.data);
-        free(golden);
+        compare_golden(&out, identity_golden);
         openxcvr_unified_identity_free(identity);
+
+        assert(openxcvr_unified_read_media(handle, &media, &error) == 0 && error == NULL);
+        serialize_media(&out, media);
+        compare_golden(&out, media_golden);
+        openxcvr_unified_media_free(media);
         openxcvr_unified_close(handle);
-        (*areas)++;
-        return;
-    }
-    {
-        struct sbuf out = {NULL, 0, 0};
-        size_t golden_len = 0;
-        uint8_t *golden = read_file(error_golden, &golden_len);
+        printf("parity ok: %s/%s identity and media%s\n", family->name, stem,
+               options.assume_nearest_revision ? " (assumed 0x00)" : "");
+        (*opened)++;
+    } else {
         assert(status == OPENXCVR_UNIFIED_ERROR_KIND_UNKNOWN_REVISION);
         assert(handle == NULL && error != NULL);
         assert(error->kind == OPENXCVR_UNIFIED_ERROR_KIND_UNKNOWN_REVISION);
+        require_no_golden(identity_golden);
+        require_no_golden(media_golden);
         serialize_error(&out, error);
-        assert(out.len == golden_len);
-        assert(memcmp(out.data, golden, golden_len) == 0);
-        printf("parity ok: %s/%s refused (unknown_revision)\n", family->name, stem);
-        free(out.data);
-        free(golden);
+        compare_golden(&out, error_golden);
         openxcvr_unified_error_free(error);
+        printf("parity ok: %s/%s refused (unknown_revision)\n", family->name, stem);
         (*rejected)++;
     }
 }
@@ -398,22 +594,112 @@ static void check_public_count_member_width(void) {
            sizeof identity.date_code.year, (unsigned long long)got);
 }
 
+/* Named getter cross-checks, separate from the typed area parity above. */
+static void check_advertised_max_power(const char *root) {
+    char path[4096], *json = NULL;
+    size_t len = 0;
+    openxcvr_unified_xcvr *handle = NULL;
+    openxcvr_unified_media *media = NULL;
+    openxcvr_unified_error *error = NULL;
+    const char named[] = "{\"concept\":\"max_power_w\",\"standard\":{\"assumed\":false,"
+        "\"decoded_revision\":\"4.0\",\"family\":\"cmis\",\"reported_revision\":64},\"value\":17}";
+    assert(snprintf(path, sizeof(path), "%s/tests/fixtures/cmis/fboss-cmis-4-0-osfp-2x400g-dr4", root) > 0);
+    assert(openxcvr_unified_open_path(path, NULL, &handle, &error) == 0 && error == NULL);
+    assert(openxcvr_unified_read_media(handle, &media, &error) == 0 && error == NULL);
+    assert(media->has_max_power_w && media->max_power_w == 17.0);
+    assert(openxcvr_unified_get_value_json(handle, OPENXCVR_UNIFIED_CONCEPT_MAX_POWER_W, &json, &len) == 0);
+    assert(len == sizeof(named) - 1 && memcmp(json, named, len) == 0);
+    openxcvr_unified_string_free(json);
+    openxcvr_unified_media_free(media);
+    openxcvr_unified_close(handle);
+
+    /* SFF-8636 2.12: the fixture's 00h at lower[107] means no report. */
+    assert(snprintf(path, sizeof(path), "%s/tests/fixtures/sff-8636/synthetic-sff8636-rev2-12", root) > 0);
+    assert(openxcvr_unified_open_path(path, NULL, &handle, &error) == 0 && error == NULL);
+    assert(openxcvr_unified_read_media(handle, &media, &error) == 0 && error == NULL);
+    assert(!media->has_max_power_w);
+    openxcvr_unified_media_free(media);
+    openxcvr_unified_close(handle);
+    puts("advertised max power parity: CMIS 4.0 17 W; SFF-8636 2.12 no report");
+}
+
+/* The checked-in captures don't supply all reach members. Exercise the same
+ * typed serializer against independent Rev 12.4 §§6.1–6.6 literals. */
+static void check_sfp_reaches(void) {
+    const struct { uint8_t cable; const char *reach; } cases[] = {
+        {0, "{\"om1\":90,\"om2\":130,\"om3\":1340,\"om4\":440,\"smf\":26000}"},
+        {4, "{\"cable_additional\":60,\"cable_supported\":44,\"om1\":90,\"om2\":130}"},
+        {8, "{\"cable_actual\":44,\"cable_additional\":60,\"om1\":90,\"om2\":130}"},
+    };
+    const uint8_t lengths[] = {26, 255, 13, 9, 44, 0x86};
+    for (size_t i = 0; i < sizeof(cases) / sizeof(*cases); ++i) {
+        uint8_t a0[128] = {3, 4};
+        openxcvr_unified_xcvr *handle = NULL;
+        openxcvr_unified_media *media = NULL;
+        struct sbuf out = {0};
+        a0[2] = cases[i].cable ? 0x21 : 7;
+        a0[6] = cases[i].cable ? 0 : 1;
+        a0[8] = cases[i].cable;
+        a0[94] = 9;
+        memcpy(a0 + 14, lengths, sizeof(lengths));
+        for (size_t j = 0; j < 63; ++j) { a0[63] += a0[j]; }
+        a0[95] = a0[94];
+        assert(openxcvr_unified_open_bytes(a0, sizeof(a0), NULL, &handle, NULL) == 0);
+        assert(openxcvr_unified_read_media(handle, &media, NULL) == 0);
+        assert(media->size == sizeof(*media) && media->version == OPENXCVR_UNIFIED_MEDIA_VERSION);
+        assert(media->standard.reported_revision == 9 && media->standard.decoded_major == 12 && media->standard.decoded_minor == 4);
+        assert(media->has_reach);
+        serialize_reach(&out, &media->reach);
+        assert(out.len == strlen(cases[i].reach) && memcmp(out.data, cases[i].reach, out.len) == 0);
+        free(out.data);
+        openxcvr_unified_media_free(media);
+        openxcvr_unified_close(handle);
+    }
+    puts("SFF-8472 12.4 synthetic typed reach parity: optical, supported copper, actual copper");
+}
+
+static void check_cmis_om5_reach(void) {
+    /* CMIS 5.3 Table 8-44: paged MMF, with distinct OM5 and OM4 values. */
+    const uint8_t image[384] = {
+        [0] = 0x18, [1] = 0x53, [85] = 1, /* Lower: paged QSFP-DD, MMF */
+        [203] = 7, [222] = 7, /* Page 00h: LC, checksum */
+        [256 + 5] = 13, [256 + 6] = 11, [383] = 24, /* Page 01h: bytes 133, 134, 255 */
+    };
+    const char expected[] = "{\"om4\":22,\"om5\":26}";
+    openxcvr_unified_xcvr *handle = NULL;
+    openxcvr_unified_media *media = NULL;
+    struct sbuf out = {0};
+    assert(openxcvr_unified_open_bytes(image, sizeof(image), NULL, &handle, NULL) == 0);
+    assert(openxcvr_unified_read_media(handle, &media, NULL) == 0);
+    assert(media->standard.reported_revision == 0x53);
+    assert(media->has_reach && media->reach.has_om5 && media->reach.om5 == 26.0);
+    serialize_reach(&out, &media->reach);
+    assert(out.len == sizeof(expected) - 1 && memcmp(out.data, expected, out.len) == 0);
+    free(out.data);
+    openxcvr_unified_media_free(media);
+    openxcvr_unified_close(handle);
+    puts("CMIS 5.3 synthetic typed reach parity: OM4 22 m, OM5 26 m");
+}
+
 int main(int argc, char **argv) {
-    unsigned long areas = 0, rejected = 0;
+    unsigned long opened = 0, rejected = 0;
     size_t f, i;
     assert(argc == 2);
     check_public_count_member_width();
+    check_sfp_reaches();
+    check_cmis_om5_reach();
+    check_advertised_max_power(argv[1]);
     for (f = 0; f < sizeof(families) / sizeof(families[0]); ++f) {
         const struct family_spec *family = &families[f];
         size_t count = 0;
         char **stems = fixture_stems(argv[1], family, &count);
         for (i = 0; i < count; ++i) {
-            check_fixture(argv[1], family, stems[i], &areas, &rejected);
+            check_fixture(argv[1], family, stems[i], &opened, &rejected);
             free(stems[i]);
         }
         free(stems);
         printf("unified parity %s: %zu fixtures\n", family->name, count);
     }
-    printf("unified parity: %lu area results, %lu refused opens\n", areas, rejected);
+    printf("unified parity: %lu identity results, %lu media results, %lu refused opens\n", opened, opened, rejected);
     return 0;
 }

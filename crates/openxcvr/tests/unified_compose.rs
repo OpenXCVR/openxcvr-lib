@@ -7,9 +7,8 @@ use openxcvr::generated::unified::{Concept, EntryCode, EnumEntry, Factor, Operat
 use openxcvr::xcvr::compose::{combine, Operand};
 use openxcvr::xcvr::{ErrorKind, XcvrError};
 
-/// Errors name the caller's concept. Compose does not read the concept's kind:
-/// the vocabulary has no composite concept until the media area lands.
-const SUBJECT: Concept = Concept::DateCodeYear;
+/// Errors name the caller's concept. Compose uses operand shapes, not the subject.
+const SUBJECT: Concept = Concept::ReachCableAdditional;
 
 fn entry(name: &'static str, factor: Option<Factor>) -> Operand {
     Operand::Entry(EnumEntry {
@@ -168,4 +167,26 @@ fn scale_non_finite_quantity_is_invalid_data() {
         (Role::Scale, entry("times_2", Some(Factor::Integer(2)))),
     ];
     assert_invalid_data(combine(SUBJECT, Operation::Scale, &operands));
+}
+
+#[test]
+fn agree_bounded_uses_a_strict_bound_and_two_declarations() {
+    use openxcvr::xcvr::compose::Declaration::{Above, Exact};
+    let compose = |coarse, fine| {
+        combine(
+            SUBJECT,
+            Operation::AgreeBounded,
+            &[(Role::Fine, fine), (Role::Coarse, coarse)],
+        )
+    };
+    let boundary = Operand::Declaration(Above(25400));
+    assert_eq!(
+        compose(Operand::Declaration(Exact(25401)), boundary).unwrap(),
+        Value::Quantity(25401.0)
+    );
+    assert_error(
+        compose(Operand::Declaration(Exact(25400)), boundary),
+        ErrorKind::NotSupplied,
+    );
+    assert_internal(compose(Operand::Count(25401), boundary));
 }

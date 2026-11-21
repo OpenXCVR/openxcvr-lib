@@ -3,7 +3,7 @@ use openxcvr::core::{
     rev::{Family, Rev},
     types::management::*,
 };
-use openxcvr::generated::unified::{self as tables, *};
+use openxcvr::generated::unified::*;
 use openxcvr::xcvr::{pure::*, ErrorKind, OpenOptions};
 use openxcvr::{Module, UnifiedModule};
 use std::path::{Path, PathBuf};
@@ -337,7 +337,7 @@ fn missing_upper_page_is_answered_and_members_stay_absent() {
     assert!(caps.iter().all(|cap| cap.standard == standard));
 }
 #[test]
-fn capability_reasons_and_real_binding_coverage_gap() {
+fn capability_reasons_include_revision_bound_reach() {
     // CLEI is absent in every SFP revision; it is not a missing capture byte.
     let sfp = decided(3, 10);
     assert_eq!(
@@ -379,33 +379,20 @@ fn capability_reasons_and_real_binding_coverage_gap() {
         supports(qsfp, Concept::Clei, &ad).unwrap(),
         Support::Unsupported(Reason::NotSupplied)
     );
-    // Each family's concept set is invariant across revisions: no real binding
-    // can witness RevisionHasNone yet. Prove the gap rather than invent a row.
-    for family in tables::FAMILIES {
-        let first = family.revisions[0].bindings;
-        for rev in family.revisions {
-            assert_eq!(
-                first.iter().map(|b| b.concept).collect::<Vec<_>>(),
-                rev.bindings.iter().map(|b| b.concept).collect::<Vec<_>>()
-            );
-            for binding in rev.bindings {
-                let entries = openxcvr::catalog::resolve(
-                    rev.rev,
-                    &openxcvr::catalog::FieldQuery {
-                        pattern: binding.field,
-                        page: Some(binding.page_id),
-                        bank: 0,
-                        lane: openxcvr::catalog::LaneSelection::Unspecified,
-                    },
-                )
-                .unwrap();
-                assert!(entries.iter().all(|e| matches!(
-                    e.row.presence,
-                    openxcvr::core::field_catalog::FieldPresence::Unconditional
-                ) || binding.concept == Concept::Clei));
-            }
-        }
-    }
+    let earlier = decided(3, 0x08);
+    assert_eq!(
+        supports(earlier, Concept::ReachCableAdditional, &empty()).unwrap(),
+        Support::Unsupported(Reason::RevisionHasNone)
+    );
+    let before = decided(3, 0x07);
+    assert_eq!(
+        supports(before, Concept::ReachOm3, &empty()).unwrap(),
+        Support::Unsupported(Reason::RevisionHasNone)
+    );
+    assert_eq!(
+        supports(sfp, Concept::ReachOm3, &empty()).unwrap(),
+        Support::Unsupported(Reason::NotSupplied)
+    );
     assert_eq!(Reason::RevisionHasNone.as_str(), "revision_has_none");
     assert_eq!(Reason::NotAdvertised.as_str(), "not_advertised");
 }
@@ -545,6 +532,197 @@ fn assumed_revision_decodes_without_loosening_legacy_gates() {
 }
 
 #[test]
+fn sfp_power_plans_advertisements_before_a2h_and_distinguishes_absence() {
+    let concept = Concept::MaxPowerW;
+    let request = Request::Concept(concept);
+    let payload = Range {
+        address: 0x51,
+        ..range(66, 1)
+    };
+    for compliance in [0x09, 0x0a] {
+        // SFF-8472 12.4 and 12.5 (12.5a source).
+        let standard = decided(3, compliance);
+        let ranges = |plan: openxcvr::xcvr::pure::ReadPlan| {
+            plan.reads.into_iter().map(|r| r.range).collect::<Vec<_>>()
+        };
+        let revision_only = revision_view(3, compliance);
+        for plan in [
+            capability_plan(standard, Some(request), &revision_only).unwrap(),
+            read_plan(standard, request, &revision_only).unwrap(),
+        ] {
+            assert_eq!(ranges(plan), [range(92, 1)]); // Raw admission first.
+        }
+        let internal = supplied(&[(94, &[compliance]), (92, &[0x60])]);
+        for plan in [
+            capability_plan(standard, Some(request), &internal).unwrap(),
+            read_plan(standard, request, &internal).unwrap(),
+        ] {
+            assert_eq!(ranges(plan), [range(64, 1)]); // Then the binding's PL4 gate.
+        }
+        assert_eq!(
+            get(standard, concept, &revision_only).unwrap_err().kind(),
+            ErrorKind::NotSupplied
+        );
+
+        for (options, diag) in [(0x22, 0x60), (0x62, 0x50)] {
+            let mut view = supplied(&[(94, &[compliance]), (64, &[options]), (92, &[diag])]);
+            // Even a cached nonzero byte cannot override negative admission.
+            add(&mut view, payload, RangeOutcome::Bytes(vec![35]));
+            assert!(read_plan(standard, request, &view)
+                .unwrap()
+                .reads
+                .is_empty());
+            assert_eq!(
+                supports(standard, concept, &view).unwrap(),
+                Support::Unsupported(Reason::NotAdvertised)
+            );
+            assert_eq!(
+                get(standard, concept, &view).unwrap_err().kind(),
+                ErrorKind::Unsupported
+            );
+        }
+
+        let mut view = supplied(&[(94, &[compliance]), (64, &[0x62]), (92, &[0x60])]);
+        assert!(capability_plan(standard, Some(request), &view)
+            .unwrap()
+            .reads
+            .is_empty());
+        assert_eq!(
+            supports(standard, concept, &view).unwrap(),
+            Support::Supported
+        );
+        assert_eq!(
+            ranges(read_plan(standard, request, &view).unwrap()),
+            [payload]
+        );
+        assert_eq!(
+            get(standard, concept, &view).unwrap_err().kind(),
+            ErrorKind::NotSupplied
+        );
+        let mut missing = view.clone();
+        add(&mut missing, payload, RangeOutcome::Absent);
+        assert!(read_plan(standard, request, &missing)
+            .unwrap()
+            .reads
+            .is_empty());
+        assert_eq!(
+            supports(standard, concept, &missing).unwrap(),
+            Support::Unsupported(Reason::NotSupplied)
+        );
+        assert_eq!(
+            get(standard, concept, &missing).unwrap_err().kind(),
+            ErrorKind::NotSupplied
+        );
+
+        add(&mut view, payload, RangeOutcome::Bytes(vec![35]));
+        assert!(read_plan(standard, request, &view)
+            .unwrap()
+            .reads
+            .is_empty());
+        assert_eq!(get(standard, concept, &view).unwrap(), Value::Quantity(3.5));
+    }
+}
+
+#[test]
+fn reach_requires_technology_evidence_before_data() {
+    // SFF-8472 Rev 12.4 §6.6: the same byte can describe OM3 or a cable.
+    let standard = decided(3, 0x09);
+    let revision_only = revision_view(3, 0x09);
+    for name in ["reach.om3", "reach.cable_additional"] {
+        let concept = Concept::from_name(name).unwrap_or_else(|| panic!("missing concept {name}"));
+        let request = Request::Concept(concept);
+        let payload = range(19, 1);
+        let contains_payload = |r: Range| {
+            (r.address, r.page, r.bank) == (payload.address, payload.page, payload.bank)
+                && r.offset <= payload.offset
+                && u16::from(payload.offset) < u16::from(r.offset) + r.len
+        };
+        for plan in [
+            capability_plan(standard, Some(request), &revision_only).unwrap(),
+            read_plan(standard, request, &revision_only).unwrap(),
+        ] {
+            assert!(
+                !plan.reads.is_empty(),
+                "{name}: missing technology evidence"
+            );
+            assert!(
+                plan.reads.iter().all(|r| !contains_payload(r.range)),
+                "{name}: payload requested before its interpretation was known"
+            );
+        }
+
+        // Hold every advertisement, but no payload. The capability plan is
+        // done for positive, absent and contradictory evidence. Only the
+        // positively selected interpretation plans the byte, exactly once.
+        // Rev 12.4 uses byte 36 independently even with byte 10 bit 1 clear.
+        for (sx, tech, ext, expected) in [
+            (1, 0, 0, "reach.om3"),
+            (0, 4, 0, "reach.cable_additional"),
+            (0, 0, 0, ""),
+            (1, 4, 0, ""),
+            (0, 12, 0, ""),
+            (1, 0, 0x1c, ""),
+            (0, 0, 0x0b, "reach.cable_additional"),
+        ] {
+            let technology = [0, 0, 0, sx, 0, tech, 0, 0];
+            let view = supplied(&[
+                (0, &[3, 4, if sx == 0 { 0x23 } else { 7 }]),
+                (3, &technology),
+                (36, &[ext]),
+                (94, &[0x09]),
+            ]);
+            let context = format!("{name}, {technology:?}, byte 36={ext:02x}");
+            assert!(
+                capability_plan(standard, Some(request), &view)
+                    .unwrap()
+                    .reads
+                    .is_empty(),
+                "{context}"
+            );
+            let reads = read_plan(standard, request, &view).unwrap().reads;
+            if name == expected {
+                assert_eq!(
+                    reads.iter().map(|r| r.range).collect::<Vec<_>>(),
+                    [payload],
+                    "{context}"
+                );
+                assert_eq!(
+                    supports(standard, concept, &view).unwrap(),
+                    Support::Supported
+                );
+            } else {
+                assert!(reads.is_empty(), "{context}: {reads:?}");
+                assert_eq!(
+                    supports(standard, concept, &view).unwrap(),
+                    Support::Unsupported(Reason::NotAdvertised)
+                );
+            }
+        }
+
+        // Byte 6 advertises 1000BASE-SX, byte 8 a passive cable. A payload
+        // already in the snapshot cannot resolve those contradictory claims.
+        let mut bytes = [0u8; 128];
+        bytes[..3].copy_from_slice(&[3, 4, 7]);
+        bytes[6] = 1;
+        bytes[8] = 4;
+        bytes[19] = 0x86;
+        bytes[94] = 0x09;
+        let cached = supplied(&[(0, &bytes)]);
+        assert!(
+            matches!(
+                supports(standard, concept, &cached).unwrap(),
+                Support::Unsupported(_)
+            ),
+            "{name}: contradictory module advertised support"
+        );
+        assert!(
+            get(standard, concept, &cached).is_err(),
+            "{name}: cached byte 19 was interpreted despite contradictory evidence"
+        );
+    }
+}
+
+#[test]
 fn advertisement_is_staged_before_optional_clei_data() {
     let standard = decided(0x11, 0x0a);
     let mut view = revision_view(0x11, 0x0a);
@@ -629,6 +807,476 @@ fn enum_codes_and_provenance_fail_closed_and_blanks_are_absent() {
     view.ranges[0].stamp.generation = ModuleGeneration(99);
     assert_eq!(
         get(standard, Concept::VendorName, &view)
+            .unwrap_err()
+            .kind(),
+        ErrorKind::InvalidData
+    );
+}
+
+#[test]
+fn wavelength_plays_out_layout_and_medium_qualifiers_before_its_payload() {
+    let concept = Concept::WavelengthNm;
+    let request = Request::Concept(concept);
+    let ranges = |plan: openxcvr::xcvr::pure::ReadPlan| {
+        plan.reads.into_iter().map(|r| r.range).collect::<Vec<_>>()
+    };
+    // `bound`: the revision has a binding whose advertisement is negative.
+    // Otherwise the revision has no binding at all and nothing can be planned.
+    let absent = |standard, view: &Snapshot, reason, bound: bool| {
+        if bound {
+            for plan in [
+                capability_plan(standard, Some(request), view).unwrap(),
+                read_plan(standard, request, view).unwrap(),
+            ] {
+                assert!(plan.reads.is_empty(), "{plan:?}");
+            }
+        } else {
+            assert_eq!(
+                read_plan(standard, request, view).unwrap_err().kind(),
+                ErrorKind::Unsupported
+            );
+        }
+        assert_eq!(
+            supports(standard, concept, view).unwrap(),
+            Support::Unsupported(reason)
+        );
+        assert_eq!(
+            get(standard, concept, view).unwrap_err().kind(),
+            ErrorKind::Unsupported
+        );
+    };
+    let nm = |standard, view: &Snapshot, expected: f64| {
+        assert_eq!(
+            supports(standard, concept, view).unwrap(),
+            Support::Supported
+        );
+        let Value::Quantity(nm) = get(standard, concept, view).unwrap() else {
+            panic!("expected a wavelength quantity")
+        };
+        assert!((nm - expected).abs() < 1e-9, "{expected} nm, got {nm}");
+    };
+
+    // CMIS 3.0–5.4 §8.4.3: Page 01h[138..139] exists only for paged memory and
+    // is an optical reading only for MMF (01h) or SMF (02h) media types.
+    let payload = Range {
+        page: 1,
+        ..range(138, 2)
+    };
+    for byte in [0x30, 0x40, 0x50, 0x51, 0x52, 0x53, 0x54] {
+        let standard = decided(0x1e, byte);
+        assert_eq!(standard.family, Family::Cmis);
+        let mut view = revision_view(0x1e, byte);
+        for expected in [range(2, 1), range(85, 1)] {
+            for plan in [
+                capability_plan(standard, Some(request), &view).unwrap(),
+                read_plan(standard, request, &view).unwrap(),
+            ] {
+                assert_eq!(ranges(plan), [expected]);
+            }
+            assert_eq!(
+                get(standard, concept, &view).unwrap_err().kind(),
+                ErrorKind::NotSupplied
+            );
+            add(&mut view, expected, RangeOutcome::Bytes(vec![0]));
+        }
+        // Every qualifier answered: MMF (01h) reads exactly the two payload bytes.
+        view.ranges.last_mut().unwrap().outcome = RangeOutcome::Bytes(vec![1]);
+        assert_eq!(
+            ranges(read_plan(standard, request, &view).unwrap()),
+            [payload]
+        );
+        view.ranges.last_mut().unwrap().outcome = RangeOutcome::Bytes(vec![0]);
+        absent(standard, &view, Reason::NotAdvertised, true);
+        // Flat memory: Page 01h is not implemented, so a cached page is never read.
+        for media_type in [1u8, 2, 4] {
+            let mut view = supplied(&[(0, &[0x1e, byte]), (2, &[0x80]), (85, &[media_type])]);
+            add(&mut view, payload, RangeOutcome::Bytes(vec![0x77, 0xdd]));
+            absent(standard, &view, Reason::NotAdvertised, true);
+        }
+        // Paged, but not an optical media type: undefined, copper, BASE-T or custom.
+        for media_type in [0u8, 3, 4, 5, 0x40, 0xff] {
+            let mut view = supplied(&[(0, &[0x1e, byte]), (2, &[0]), (85, &[media_type])]);
+            add(&mut view, payload, RangeOutcome::Bytes(vec![0x77, 0xdd]));
+            absent(standard, &view, Reason::NotAdvertised, true);
+        }
+        for media_type in [1u8, 2] {
+            let mut view = supplied(&[(0, &[0x1e, byte]), (2, &[0]), (85, &[media_type])]);
+            assert_eq!(
+                get(standard, concept, &view).unwrap_err().kind(),
+                ErrorKind::NotSupplied
+            );
+            // Exactly the two payload bytes: never byte 140 (tolerance) or a whole page.
+            assert_eq!(
+                ranges(read_plan(standard, request, &view).unwrap()),
+                [payload]
+            );
+            assert!(capability_plan(standard, Some(request), &view)
+                .unwrap()
+                .reads
+                .is_empty());
+            add(&mut view, payload, RangeOutcome::Bytes(vec![0x77, 0xdd]));
+            nm(standard, &view, 1534.25); // CMIS 5.x §8.4.3 Example 1: 30685 = 0x77DD.
+                                          // 00h is "not specified", not a 0 nm transmitter.
+            let mut zero = supplied(&[(0, &[0x1e, byte]), (2, &[0]), (85, &[media_type])]);
+            add(&mut zero, payload, RangeOutcome::Bytes(vec![0, 0]));
+            assert!(read_plan(standard, request, &zero)
+                .unwrap()
+                .reads
+                .is_empty());
+            assert_eq!(
+                get(standard, concept, &zero).unwrap_err().kind(),
+                ErrorKind::NotSupplied
+            );
+        }
+    }
+
+    // SFF-8472 12.3–12.5a §8.1: A0h byte 8 bits 2 (passive cable) and 3 (active
+    // cable) must both be clear before A0h[60..61] denotes integer nanometres.
+    let payload = range(60, 2);
+    for compliance in [0x08, 0x09, 0x0a] {
+        let standard = decided(3, compliance);
+        let revision_only = revision_view(3, compliance);
+        for plan in [
+            capability_plan(standard, Some(request), &revision_only).unwrap(),
+            read_plan(standard, request, &revision_only).unwrap(),
+        ] {
+            assert_eq!(ranges(plan), [range(8, 1)]);
+        }
+        for flags in [4u8, 8, 12] {
+            let mut view = supplied(&[(94, &[compliance]), (8, &[flags])]);
+            add(&mut view, payload, RangeOutcome::Bytes(vec![3, 82]));
+            absent(standard, &view, Reason::NotAdvertised, true);
+        }
+        for flags in [0u8, 1, 0xf3] {
+            let mut view = supplied(&[(94, &[compliance]), (8, &[flags])]);
+            assert_eq!(
+                ranges(read_plan(standard, request, &view).unwrap()),
+                [payload]
+            );
+            add(&mut view, payload, RangeOutcome::Bytes(vec![3, 82]));
+            nm(standard, &view, 850.0);
+            let mut zero = supplied(&[(94, &[compliance]), (8, &[flags])]);
+            add(&mut zero, payload, RangeOutcome::Bytes(vec![0, 0]));
+            assert_eq!(
+                get(standard, concept, &zero).unwrap_err().kind(),
+                ErrorKind::NotSupplied
+            );
+        }
+    }
+    // Editions before 12.3 have no registered evidence for the rule: no binding.
+    for compliance in [0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07] {
+        let standard = decided(3, compliance);
+        let view = supplied(&[(94, &[compliance]), (8, &[0]), (60, &[3, 82])]);
+        absent(standard, &view, Reason::RevisionHasNone, false);
+    }
+
+    // SFF-8636 2.11/2.12 §6.3.19 + Table 6-20: only transmitter technology codes
+    // 0–7 and 9 make 00h[186..187] a wavelength in 0.05 nm; 8 is undefined and
+    // A..F are copper attenuation.
+    let payload = range(186, 2);
+    for compliance in [0x09, 0x0a] {
+        let standard = decided(0x0c, compliance);
+        let revision_only = revision_view(0x0c, compliance);
+        for plan in [
+            capability_plan(standard, Some(request), &revision_only).unwrap(),
+            read_plan(standard, request, &revision_only).unwrap(),
+        ] {
+            assert_eq!(ranges(plan), [range(147, 1)]);
+        }
+        for technology in [8u8, 10, 11, 12, 13, 14, 15] {
+            let mut view = supplied(&[(0, &[0x0c, compliance]), (147, &[technology << 4])]);
+            add(&mut view, payload, RangeOutcome::Bytes(vec![0x42, 0x68]));
+            absent(standard, &view, Reason::NotAdvertised, true);
+        }
+        for technology in [0u8, 1, 7, 9] {
+            let mut view = supplied(&[(0, &[0x0c, compliance]), (147, &[technology << 4])]);
+            assert_eq!(
+                ranges(read_plan(standard, request, &view).unwrap()),
+                [payload]
+            );
+            add(&mut view, payload, RangeOutcome::Bytes(vec![0x42, 0x68]));
+            nm(standard, &view, 850.0); // 0x4268 = 17000 = 850 nm / 0.05 nm.
+        }
+        let zero = supplied(&[(0, &[0x0c, compliance]), (147, &[0]), (186, &[0, 0])]);
+        assert_eq!(
+            get(standard, concept, &zero).unwrap_err().kind(),
+            ErrorKind::NotSupplied
+        );
+    }
+    for compliance in [0x03, 0x04, 0x05, 0x06, 0x07, 0x08] {
+        let standard = decided(0x0c, compliance);
+        let view = supplied(&[(0, &[0x0c, compliance]), (147, &[0]), (186, &[0x42, 0x68])]);
+        absent(standard, &view, Reason::RevisionHasNone, false);
+    }
+}
+
+#[test]
+fn sfp_smf_requires_two_supplied_operands_but_no_payload_to_advertise() {
+    let request = Request::Concept(Concept::ReachSmf);
+    for revision in [8, 9, 10] {
+        let standard = decided(3, revision);
+        let revision_only = revision_view(3, revision);
+        let cap = capability_plan(standard, Some(request), &revision_only).unwrap();
+        assert!(cap.reads.iter().all(|r| !matches!(r.range.offset, 14..=18)));
+        let first = read_plan(standard, request, &revision_only).unwrap();
+        if revision == 8 {
+            assert_eq!(
+                first.reads.iter().map(|r| r.range).collect::<Vec<_>>(),
+                [range(14, 2)]
+            );
+        } else {
+            assert!(!first.reads.is_empty());
+            assert!(first
+                .reads
+                .iter()
+                .all(|r| !matches!(r.range.offset, 14..=18)));
+        }
+
+        let optic = [7, 0, 0, 0, 1, 0, 0, 0, 0]; // A0h 2..=10, LC and 1000BASE-SX.
+        let mut view = supplied(&[(0, &[3, 4]), (2, &optic), (36, &[0]), (94, &[revision])]);
+        assert!(capability_plan(standard, Some(request), &view)
+            .unwrap()
+            .reads
+            .is_empty());
+        assert_eq!(
+            supports(standard, Concept::ReachSmf, &view).unwrap(),
+            Support::Supported
+        );
+        assert_eq!(
+            read_plan(standard, request, &view)
+                .unwrap()
+                .reads
+                .iter()
+                .map(|r| r.range)
+                .collect::<Vec<_>>(),
+            [range(14, 2)]
+        );
+        add(&mut view, range(14, 1), RangeOutcome::Bytes(vec![1]));
+        assert_eq!(
+            get(standard, Concept::ReachSmf, &view).unwrap_err().kind(),
+            ErrorKind::NotSupplied
+        );
+        assert_eq!(
+            read_plan(standard, request, &view)
+                .unwrap()
+                .reads
+                .iter()
+                .map(|r| r.range)
+                .collect::<Vec<_>>(),
+            [range(15, 1)]
+        );
+        add(&mut view, range(15, 1), RangeOutcome::Bytes(vec![0]));
+        assert_eq!(
+            get(standard, Concept::ReachSmf, &view).unwrap(),
+            Value::Quantity(1000.0)
+        );
+        assert!(read_plan(standard, request, &view)
+            .unwrap()
+            .reads
+            .is_empty());
+    }
+    let older = decided(3, 7);
+    assert_eq!(
+        supports(older, Concept::ReachSmf, &revision_view(3, 7)).unwrap(),
+        Support::Unsupported(Reason::RevisionHasNone)
+    );
+    assert_eq!(
+        read_plan(older, request, &revision_view(3, 7))
+            .unwrap_err()
+            .kind(),
+        ErrorKind::Unsupported
+    );
+}
+
+#[test]
+fn qsfp_smf_direct_kilometres_do_not_fall_back_when_unadvertised_or_missing() {
+    let concept = Concept::ReachSmf;
+    let request = Request::Concept(concept);
+    let covers = |plan: &openxcvr::xcvr::pure::ReadPlan, byte: u8| {
+        plan.reads.iter().any(|read| {
+            let start = read.range.offset;
+            let end = start.saturating_add(u8::try_from(read.range.len).unwrap_or(u8::MAX));
+            (start..end).contains(&byte)
+        })
+    };
+    for compliance in [0x09, 0x0a] {
+        let standard = decided(0x11, compliance);
+        let revision_only = revision_view(0x11, compliance);
+        // The two optical clauses are staged. Neither round reads byte 142.
+        for plan in [
+            capability_plan(standard, Some(request), &revision_only).unwrap(),
+            read_plan(standard, request, &revision_only).unwrap(),
+        ] {
+            assert!(covers(&plan, 130), "{plan:?}");
+            assert!(!covers(&plan, 142), "{plan:?}");
+        }
+        let connector = supplied(&[(0, &[0x11, compliance]), (130, &[0x07])]);
+        for plan in [
+            capability_plan(standard, Some(request), &connector).unwrap(),
+            read_plan(standard, request, &connector).unwrap(),
+        ] {
+            assert!(covers(&plan, 147), "{plan:?}");
+            assert!(!covers(&plan, 142), "{plan:?}");
+        }
+        // Qualified, but byte 142 was not captured. Capability does not
+        // treat an unread byte as absence; get does not invent metres, and
+        // the value plan asks for 142 rather than another SMF form.
+        let mut missing = supplied(&[(0, &[0x11, compliance]), (130, &[0x07]), (147, &[0x40])]);
+        assert!(capability_plan(standard, Some(request), &missing)
+            .unwrap()
+            .reads
+            .is_empty());
+        let planned = read_plan(standard, request, &missing).unwrap();
+        assert!(covers(&planned, 142), "{planned:?}");
+        assert_eq!(
+            supports(standard, concept, &missing).unwrap(),
+            Support::Supported
+        );
+        assert_eq!(
+            get(standard, concept, &missing).unwrap_err().kind(),
+            ErrorKind::NotSupplied
+        );
+        add(&mut missing, range(142, 1), RangeOutcome::Absent);
+        assert_eq!(
+            supports(standard, concept, &missing).unwrap(),
+            Support::Unsupported(Reason::NotSupplied)
+        );
+        assert!(read_plan(standard, request, &missing)
+            .unwrap()
+            .reads
+            .is_empty());
+        // The same selectors with the byte present decode kilometres.
+        // 0, 1 and 255 are not exact; a present sentinel is NotSupplied,
+        // not an unsupported module and not a greater-than quantity.
+        for (wire, metres) in [
+            (2u8, Some(2_000.0)),
+            (73, Some(73_000.0)),
+            (254, Some(254_000.0)),
+            (0, None),
+            (1, None),
+            (255, None),
+        ] {
+            let view = supplied(&[
+                (0, &[0x11, compliance]),
+                (130, &[0x07]),
+                (142, &[wire]),
+                (147, &[0x40]),
+            ]);
+            assert_eq!(
+                supports(standard, concept, &view).unwrap(),
+                Support::Supported,
+                "byte {wire}"
+            );
+            assert!(capability_plan(standard, Some(request), &view)
+                .unwrap()
+                .reads
+                .is_empty());
+            assert!(read_plan(standard, request, &view)
+                .unwrap()
+                .reads
+                .is_empty());
+            match metres {
+                Some(metres) => assert_eq!(
+                    get(standard, concept, &view).unwrap(),
+                    Value::Quantity(metres)
+                ),
+                None => assert_eq!(
+                    get(standard, concept, &view).unwrap_err().kind(),
+                    ErrorKind::NotSupplied,
+                    "byte {wire}"
+                ),
+            }
+        }
+        // Unadvertised selectors ignore a populated byte 142.
+        for (connector, tech) in [(0x23, 0x40), (0x07, 0xa0), (0x21, 0x40)] {
+            let view = supplied(&[
+                (0, &[0x11, compliance]),
+                (130, &[connector]),
+                (142, &[73]),
+                (147, &[tech]),
+            ]);
+            for plan in [
+                capability_plan(standard, Some(request), &view).unwrap(),
+                read_plan(standard, request, &view).unwrap(),
+            ] {
+                assert!(
+                    plan.reads.is_empty(),
+                    "conn={connector:#x} tech={tech:#x} {plan:?}"
+                );
+            }
+            assert_eq!(
+                supports(standard, concept, &view).unwrap(),
+                Support::Unsupported(Reason::NotAdvertised)
+            );
+            assert_eq!(
+                get(standard, concept, &view).unwrap_err().kind(),
+                ErrorKind::Unsupported
+            );
+        }
+    }
+    let older = decided(0x11, 0x08);
+    let populated = supplied(&[
+        (0, &[0x11, 0x08]),
+        (130, &[0x07]),
+        (142, &[2]),
+        (147, &[0x40]),
+    ]);
+    assert_eq!(
+        supports(older, concept, &populated).unwrap(),
+        Support::Unsupported(Reason::RevisionHasNone)
+    );
+    assert!(capability_plan(older, Some(request), &populated)
+        .unwrap()
+        .reads
+        .is_empty());
+    assert_eq!(
+        read_plan(older, request, &populated).unwrap_err().kind(),
+        ErrorKind::Unsupported
+    );
+    assert_eq!(
+        get(older, concept, &populated).unwrap_err().kind(),
+        ErrorKind::Unsupported
+    );
+}
+
+#[test]
+fn classic_applications_refuse_missing_layout_and_inconsistent_supplied_input() {
+    let lower =
+        include_bytes!("../../../tests/fixtures/cmis/fboss-cmis-5-0-osfp-2x400g-fr4.lower.bin");
+    assert_eq!(lower[1], 0x50);
+    let standard = decided(lower[0], lower[1]);
+    let request = Request::Concept(Concept::Applications);
+    // All eight lower slots are occupied. Without offset 2 the supplied
+    // bytes do not establish whether 01h can extend the list.
+    let mut view = supplied(&[(1, &lower[1..2]), (85, &lower[85..117])]);
+    assert_eq!(
+        get(standard, Concept::Applications, &view)
+            .unwrap_err()
+            .kind(),
+        ErrorKind::NotSupplied
+    );
+    // The 5.0 layout byte as a whole is not qualified for acquisition.
+    let err = read_plan(standard, request, &view).unwrap_err();
+    assert_eq!(err.kind(), ErrorKind::Unsupported);
+    assert!(err.message().contains("byte 2"));
+
+    add(&mut view, range(2, 1), RangeOutcome::Bytes(vec![0x80]));
+    let Value::List(applications) = get(standard, Concept::Applications, &view).unwrap() else {
+        panic!("expected flat list")
+    };
+    assert_eq!(applications.len(), 8);
+    // A matching reported revision is evidence, not merely a decoded Standard.
+    view.ranges[0].outcome = RangeOutcome::Bytes(vec![0x51]);
+    assert_eq!(
+        get(standard, Concept::Applications, &view)
+            .unwrap_err()
+            .kind(),
+        ErrorKind::InvalidData
+    );
+    view.ranges[0].outcome = RangeOutcome::Bytes(vec![0x50]);
+    view.ranges[1].stamp.freshness = Freshness::Historical;
+    assert_eq!(
+        get(standard, Concept::Applications, &view)
             .unwrap_err()
             .kind(),
         ErrorKind::InvalidData

@@ -255,59 +255,65 @@ fn v4_and_v53_read_classification_masks() {
 }
 
 #[test]
-fn catalog_logical_windows_and_rowcount() {
+fn catalog_logical_windows_and_media_spans() {
     use openxcvr_cmis::generated::catalog::CATALOG;
-    use openxcvr_core::rev::Rev;
+    use openxcvr_core::{field_catalog::FieldKind, rev::Rev, types::management::ReadEffect};
 
-    // Row count increased from 901 to 902 with the CMIS revision-specific enum code
-    // sets repair (Option S): module_fault_cause splits into a CMIS 5.0-5.2 row
-    // (CmisModuleFaultCausePre5p3) and a CMIS 5.3 row (CmisModuleFaultCause).
-    // Row count increased from 902 to 915 with the CMIS 5.4 advertisement and
-    // lower-memory deltas: AbnormalFwIndicationFlag (00h:8.3),
-    // AbnormalFwIndicationMask (00h:31.3), SFF8024HeatsinkType (00h:61.7-4),
-    // DefaultInputPolarityTx<lane> (01h:171), DefaultOutputPolarityRx<lane>
-    // (01h:172), PageChSupported/PageDhSupported (01h:173),
-    // Page60h/61h/62hSupported (01h:174.7-5), ExtraLaneBanksSupported
-    // (01h:174.4-0) and MediaLaneSwitchingSupported (01h:252.5) — all
-    // since CMIS 5.4.
-    // Row count increased from 915 to 923 with the CMIS 5.4 NAD/control-set
-    // deltas: HostInterfaceGIDNAD/MediaInterfaceGIDNAD + ReservedNADByte7
-    // (1Ch:6-7), RedirectionCommitResultLane<lane> (1Dh:168-175) and
-    // ReservedPage1Dh176To183, plus the U4->U8 NADBlockIndex changed_in
-    // splits for SCS0/SCS1/ACS (18h/19h).
-    // Row count increased from 923 to 1019 with the six new CMIS 5.4 pages
-    // (all fields since 5.4, one row each): Page 0Ch Module Management
-    // (28 fields, Tables 8-69..73), Page 0Dh Firmware Management (29 fields,
-    // Tables 8-74..76), Page 60h Lane and Datapath Management Extensions
-    // (13 fields, Tables 8-187..189), Page 61h Lane and Datapath Monitoring
-    // (5 fields, Tables 8-190..191), Page 62h Lane Supervision Thresholds
-    // (5 fields, Tables 8-192..194) and Page 6Dh Media Lane Switching
-    // (16 fields, Tables 8-195..196).
-    // Row count increased from 1019 to 1036 with the stage-2 CMIS 5.4
-    // deltas (+17 net): nine new since-5.4 fields (LSR-01/02/04/05:
-    // GridSupported300GHz + the 300 GHz channel pair + the 04h:196.6
-    // advertisement + RelativeOutputPowerThresholdsEnableTx + the four
-    // 12h:216-217 relative threshold offsets), the VDM since-window repair
-    // (all 15 VDM pages' ungated fields gain since 4.0 - no row splits -
-    // while each of the four descriptor pages' observable_type splits into
-    // a through-5.3 row and a since-5.4 row carrying
-    // CmisVdmObservableType5p4, +4), and the 2Fh deltas (DutyCycleSupport +
-    // MonitoringDutyCycle new rows, +2; the byte-128 and byte-144 reserved
-    // spans each split into an until-5.3 row and a shrunken since-5.4 row,
-    // +2; PowerSavingSupport/PowerSavingMode gain since 5.3 without
-    // splitting). LSR-07 (FineTuning* Rqd.->Adv. flags) and BEH-01
-    // (NPInUseLane default behavior) change flags/behavior only and add no
-    // rows.
-    // Row count increased from 1036 to 1037 with the 5.4 qualification of
-    // the ConfigStatus code set (Table 8-101): config_status_lane (Page 11h)
-    // gains a changed_in 5.4 enum_ref to CmisConfigStatus5p4, splitting into
-    // a through-5.3 row and a since-5.4 row. The freeze-handshake (M7)
-    // changed_in behavior entries on 2Fh add no rows.
-    assert_eq!(
-        CATALOG.rows.len(),
-        1037,
-        "expected 1037 CMIS catalog rows after the 5.4 qualification deltas"
-    );
+    // HEAD split MediaType at 4.0 and MaxPower at both 4.0 and 5.0.
+    // Equal read effects merge the MediaType split and the MaxPower 5.0
+    // split; MaxPower's unqualified 3.0 span stays distinct. The 01h
+    // wavelength row became passive without changing its revision window.
+    let passive: &[ReadEffect] = &[ReadEffect::None];
+    let all_revisions = [(None, None, passive)];
+    let max_power = [
+        (None, Some(Rev::CMIS_4_0), &[][..]),
+        (Some(Rev::CMIS_4_0), None, passive),
+    ];
+    for (name, page_id, page, offset, len, kind, spans) in [
+        (
+            "media_type",
+            "CmisLowerMemory",
+            0,
+            85,
+            1,
+            FieldKind::U8,
+            all_revisions.as_slice(),
+        ),
+        (
+            "max_power",
+            "CmisPage00hAdministrative",
+            0,
+            201,
+            1,
+            FieldKind::U8,
+            max_power.as_slice(),
+        ),
+        (
+            "nominal_wavelength",
+            "CmisPage01hAdvertising",
+            1,
+            138,
+            2,
+            FieldKind::U16Be,
+            all_revisions.as_slice(),
+        ),
+    ] {
+        let mut actual = Vec::new();
+        for row in CATALOG
+            .rows
+            .iter()
+            .filter(|row| row.name == name && row.page_id == page_id)
+        {
+            assert_eq!(
+                (row.address, row.page, row.offset, row.len, row.kind),
+                (0x50, page, offset, len, kind),
+                "{page_id}.{name}"
+            );
+            actual.push((row.since, row.until, row.read_effects));
+        }
+        actual.sort_unstable_by_key(|&(since, until, _)| (since, until));
+        assert_eq!(actual, spans, "{page_id}.{name}");
+    }
 
     let revs = [
         (Rev::CMIS_3_0, 0),

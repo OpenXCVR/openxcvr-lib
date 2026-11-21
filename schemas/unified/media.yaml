@@ -1,0 +1,274 @@
+schema: openxcvr.unified_area.v1
+kind: unified_area
+area: media
+concepts:
+  - name: connector
+    code: 13
+    cardinality: module
+    kind: enumeration
+    enumeration: connector
+    description: The media connector from SFF-8024 4.14 Table 4-3; unknown, reserved and vendor-specific entries have no unified connector kind.
+  - name: reach
+    code: 14
+    cardinality: module
+    kind: record
+    description: Exact reported reaches in metres, kept separate by medium and meaning.
+    members:
+      - name: om3
+        code: 15
+        kind: quantity
+        unit: m
+        description: Exact link length on OM3 fibre; unknown and lower-bound codes are not exact values.
+      - name: cable_additional
+        code: 16
+        kind: quantity
+        unit: m
+        description: Additional cable length reported independently of the ordinary cable length field.
+        composite:
+          operation: scale
+          roles: [value, scale]
+      - name: om1
+        code: 20
+        kind: quantity
+        unit: m
+        description: Exact supported link length on OM1 fibre.
+      - name: om2
+        code: 21
+        kind: quantity
+        unit: m
+        description: Exact supported link length on OM2 fibre.
+      - name: smf
+        code: 22
+        kind: quantity
+        unit: m
+        description: Exact supported single-mode reach, from one qualified kilometre declaration, from consistent kilometre and 100 m declarations, or from one qualified CMIS length encoding.
+        composite:
+          operation: agree_bounded
+          roles: [coarse, fine]
+      - name: om4
+        code: 23
+        kind: quantity
+        unit: m
+        description: Exact supported link length on OM4 fibre.
+      - name: cable_supported
+        code: 24
+        kind: quantity
+        unit: m
+        description: Supported copper link length (the minimum supported length in SFF-8472 Rev 12.3 and 12.4).
+      - name: cable_actual
+        code: 25
+        kind: quantity
+        unit: m
+        description: Actual physical length of a positively identified cable assembly, distinct from supported and additional length.
+        composite:
+          operation: scale
+          roles: [value, scale]
+      - name: om5
+        code: 26
+        kind: quantity
+        unit: m
+        description: Exact supported link length on OM5 fibre; a zero code is not an exact value.
+  - name: max_power_w
+    code: 17
+    cardinality: module
+    kind: quantity
+    unit: W
+    description: The module's advertised maximum power consumption in watts, not measured electrical power.
+  - name: wavelength_nm
+    code: 18
+    cardinality: module
+    kind: quantity
+    unit: nm
+    description: Module-reported nominal optical transmitter wavelength in nanometres. A multi-wavelength module may report one wavelength or the centre of its range; this is not a lane measurement.
+  - name: media_type
+    code: 19
+    cardinality: module
+    kind: enumeration
+    enumeration: media_type
+    description: Advertised media class; a supplied family name can have no unified class.
+  - name: host_lane_count
+    code: 27
+    cardinality: module
+    kind: count
+    description: Advertised supported host lanes for the whole module, not a bank capacity or an application lane count.
+  - name: media_lane_count
+    code: 28
+    cardinality: module
+    kind: count
+    description: Advertised supported near-end media lanes for the whole module, not external lane numbering or an application lane count.
+    composite:
+      operation: count_clear
+      roles: [flag_1, flag_2, flag_3, flag_4, flag_5, flag_6, flag_7, flag_8]
+  - name: applications
+    code: 29
+    cardinality: module
+    kind: record
+    list: true
+    description: Complete ordered list of advertised CMIS application descriptors or SFF compliance declarations at a qualified edition. Never a prefix or the module-wide lane extent.
+    members:
+      - {name: declaration_kind, code: 30, kind: text, description: "CMIS paired descriptor (cmis_descriptor) or single SFF declaration (sff_compliance)."}
+      - {name: host_interface_namespace, code: 31, kind: text, description: Table that defines the advertised host interface code.}
+      - {name: host_interface_code, code: 32, kind: count, description: Advertised host interface code in its declared namespace.}
+      - {name: host_interface_name, code: 33, kind: text, description: Library name for a known host interface code.}
+      - {name: media_interface_namespace, code: 34, kind: text, description: Table selected by MediaType for the advertised media interface code when one is defined.}
+      - {name: media_interface_code, code: 35, kind: count, description: "Advertised media interface code, including unknown or custom codes."}
+      - {name: media_interface_name, code: 36, kind: text, description: Library name for a known media interface code.}
+      - {name: host_lane_count, code: 37, kind: count, description: Explicit host lanes in this application; an interface-defined value is not zero lanes.}
+      - {name: media_lane_count, code: 38, kind: count, description: Explicit media lanes in this application; an interface-defined value is not zero lanes.}
+      - {name: media_type_code, code: 39, kind: count, description: "Raw table selector, retained even when no standard media interface table applies."}
+      - {name: application_number, code: 40, kind: count, description: "One-based CMIS 5.3 or 5.4 application number in advertisement order, including across banks."}
+      - {name: host_interface_group, code: 41, kind: count, description: "CMIS 5.4 Host Interface Group ID (UID.GID), including zero where the edition defines it."}
+      - {name: media_interface_group, code: 42, kind: count, description: "CMIS 5.4 Media Interface Group ID (UID.GID) within the advertised media type, including zero where defined."}
+      - {name: compliance_namespace, code: 43, kind: text, description: Published SFF table that defines the wire flag or enumerated code.}
+      - {name: compliance_byte, code: 44, kind: count, description: Wire byte number as printed in the named SFF bitmap table.}
+      - {name: compliance_bit, code: 45, kind: count, description: LSB-numbered wire bit in that byte; bit 7 is the most significant.}
+      - {name: compliance_code, code: 46, kind: count, description: Nonzero raw value of an active enumerated SFF compliance source including unknown codes.}
+      - {name: compliance_name, code: 47, kind: text, description: Published compliance label when the table and any qualifiers assign one.}
+
+# Lists are ordered by source as declared below, then descending wire bit in a byte.
+# Enumerated codes use the undated external registry those editions reference.
+# FC medium, technology and distance flags are attributes, not interfaces.
+# Ethernet length/wavelength and other non-discriminating link attributes remain
+# independent concepts; they are not needed to identify the advertised wire flag.
+# Missing editions are not interpreted through later layouts. In particular 03h
+# (8472 10.2) and 07h (8636 2.5–2.7) currently have no qualified table here.
+compliance_tables:
+  - spec: sff-8472
+    revisions: ["11.0"]
+    page: page_a0h_base_memory
+    namespace: sff_8472_table_3_5
+    passive: "Rev 11.0 Table 3.1 serial ID read-only fields; Tables 3.5 and 3.5a (2010-09-14)."
+    sources:
+      - &sfp_3
+        byte: 3
+        bits: {7: "10GBASE-ER", 6: "10GBASE-LRM", 5: "10GBASE-LR", 4: "10GBASE-SR", 3: "1X SX", 2: "1X LX", 1: "1X Copper Active", 0: "1X Copper Passive"}
+      - &sfp_4
+        byte: 4
+        bits:
+          7: "ESCON MMF, 1310 nm LED"
+          6: "ESCON SMF, 1310 nm Laser"
+          5: {0: "SONET OC-192 SR", 16: "SONET OC-192 SR-1"}
+          2: {16: "SONET OC-48 LR-1", 8: "SONET OC-48 LR-2", 24: "SONET OC-48 LR-3"}
+          1: {16: "SONET OC-48 IR-1", 8: "SONET OC-48 IR-2"}
+          0: {0: "SONET OC-48 SR", 16: "SONET OC-48 SR-1"}
+        qualifier: {byte: 4, mask: 24}
+      - &sfp_5
+        byte: 5
+        bits:
+          6: {16: "SONET OC-12 LR-1", 8: "SONET OC-12 LR-2", 24: "SONET OC-12 LR-3"}
+          5: {16: "SONET OC-12 IR-1", 8: "SONET OC-12 IR-2"}
+          4: {0: "SONET OC-12 SR", 16: "SONET OC-12 SR-1"}
+          2: {16: "SONET OC-3 LR-1", 8: "SONET OC-3 LR-2", 24: "SONET OC-3 LR-3"}
+          1: {16: "SONET OC-3 IR-1", 8: "SONET OC-3 IR-2"}
+          0: {0: "SONET OC-3 SR", 16: "SONET OC-3 SR-1"}
+        qualifier: {byte: 4, mask: 24}
+      - &sfp_6
+        byte: 6
+        bits: {7: "BASE-PX", 6: "BASE-BX10", 5: "100BASE-FX", 4: "100BASE-LX/LX10", 3: "1000BASE-T", 2: "1000BASE-CX", 1: "1000BASE-LX", 0: "1000BASE-SX"}
+      - &sfp_10
+        byte: 10
+        bits: {7: "1200 MBytes/s", 6: "800 MBytes/s", 5: "1600 MBytes/s", 4: "400 MBytes/s", 2: "200 MBytes/s", 0: "100 MBytes/s"}
+  - spec: sff-8472
+    revisions: ["12.3", "12.4", "12.5"]
+    page: page_a0h_base_memory
+    namespace: sff_8472_table_5_3
+    passive: "Revs 12.3, 12.4 and 12.5a serial ID read-only fields; Tables 5-3 and 5-4."
+    sources:
+      - *sfp_3
+      - *sfp_4
+      - *sfp_5
+      - *sfp_6
+      - byte: 10
+        bits: {7: "1200 MBytes/s", 6: "800 MBytes/s", 5: "1600 MBytes/s", 4: "400 MBytes/s", 2: "200 MBytes/s", 0: "100 MBytes/s", 3: "3200 MBytes/s"}
+  - spec: sff-8472
+    revisions: ["12.4", "12.5"]
+    page: page_a0h_base_memory
+    namespace: sff_8472_table_5_3
+    passive: "Revs 12.4 and 12.5a Table 5-3, read-only Fibre Channel Speed 2 selected by A0h 10[1]."
+    sources:
+      - byte: 62
+        bits: {0: "64 GFC"}
+        when: [{byte: 10, mask: 2, equals: 2}]
+  - spec: sff-8472
+    revisions: ["11.0"]
+    page: page_a0h_base_memory
+    namespace: sff_8472_table_3_6b
+    passive: "Rev 11.0 Table 3.1 read-only serial ID and cable specification compliance table."
+    sources:
+      - &cable_1_60
+        byte: 60
+        bits: {1: "FC-PI-4 Appendix H", 0: "SFF-8431 Appendix E"}
+        when: [{byte: 8, mask: 4, equals: 4}]
+  - spec: sff-8472
+    revisions: ["12.3", "12.4", "12.5"]
+    page: page_a0h_base_memory
+    namespace: sff_8472_table_8_1
+    passive: "Revs 12.3, 12.4 and 12.5a §8.1 read-only serial ID and cable specification compliance table."
+    sources: [*cable_1_60]
+  - spec: sff-8472
+    revisions: ["11.0"]
+    page: page_a0h_base_memory
+    namespace: sff_8472_table_3_6c
+    passive: "Rev 11.0 Table 3.1 read-only serial ID and cable specification compliance table."
+    sources:
+      - &cable_2_60
+        byte: 60
+        bits: {3: "FC-PI-4 Limiting", 2: "SFF-8431 Limiting", 1: "FC-PI-4 Appendix H", 0: "SFF-8431 Appendix E"}
+        when: [{byte: 8, mask: 8, equals: 8}]
+  - spec: sff-8472
+    revisions: ["12.3", "12.4", "12.5"]
+    page: page_a0h_base_memory
+    namespace: sff_8472_table_8_2
+    passive: "Revs 12.3, 12.4 and 12.5a §8.1 read-only serial ID and cable specification compliance table."
+    sources: [*cable_2_60]
+  - spec: sff-8472
+    revisions: ["12.3", "12.4", "12.5"]
+    page: page_a0h_base_memory
+    namespace: sff_8024_table_4_4
+    passive: "Revs 12.3, 12.4 and 12.5a §5.4 and Table 5-3 define an independent read-only code at A0h byte 36."
+    sources:
+      - byte: 36
+        enum_ref: "Sff8024ExtendedSpecCompliance"
+  - spec: sff-8472
+    revisions: ["12.4", "12.5"]
+    page: page_a2h_diagnostics_base
+    namespace: sff_8024_table_4_4
+    passive: "Revs 12.4 and 12.5a §§8.8–8.9, 9.6 and Table 9-11: A0h diagnostic type and A2h secondary code are read-only; direct A2h access requires no address change."
+    sources:
+      - byte: 67
+        enum_ref: "Sff8024ExtendedSpecCompliance"
+        when: [{page: "page_a0h_base_memory", byte: 92, mask: 16}]
+        direct_when: {page: "page_a0h_base_memory", byte: 92, mask: 4}
+  - spec: sff-8636
+    revisions: ["2.11", "2.12"]
+    page: Sff8636Page00hUpperAdministrative
+    namespace: sff_8636_table_6_17
+    passive: "Revs 2.11 and 2.12 §6.3.4 and Table 6-15: read-only specification compliance fields."
+    sources:
+      - byte: 131
+        bits: {6: "10GBASE-LRM", 5: "10GBASE-LR", 4: "10GBASE-SR", 3: "40GBASE-CR4", 2: "40GBASE-SR4", 1: "40GBASE-LR4", 0: "40G Active Cable (XLPPI)"}
+      - byte: 132
+        bits: {2: "OC 48, long reach", 1: "OC 48, intermediate reach", 0: "OC 48 short reach"}
+      - byte: 133
+        bits: {7: "SAS 24.0 Gbps", 6: "SAS 12.0 Gbps", 5: "SAS 6.0 Gbps", 4: "SAS 3.0 Gbps"}
+      - byte: 134
+        bits: {3: "1000BASE-T", 2: "1000BASE-CX", 1: "1000BASE-LX", 0: "1000BASE-SX"}
+      - byte: 138
+        bits: {7: "1200 MBytes/s (per channel)", 6: "800 MBytes/s", 5: "1600 MBytes/s (per channel)", 4: "400 MBytes/s", 2: "200 MBytes/s", 0: "100 MBytes/s"}
+  - spec: sff-8636
+    revisions: ["2.11", "2.12"]
+    page: Sff8636Page00hUpperAdministrative
+    namespace: sff_8024_table_4_4
+    passive: "Revs 2.11 and 2.12 §§6.3.4 and 6.3.23, Tables 6-15 and 6-17 (either selector), read-only upper 00h."
+    sources:
+      - byte: 192
+        enum_ref: "Sff8024ExtendedSpecCompliance"
+        when: [{byte: 131, mask: 128, equals: 128}, {byte: 138, mask: 2, equals: 2}]
+  - spec: sff-8636
+    revisions: ["2.11", "2.12"]
+    page: Sff8636LowerMemory
+    namespace: sff_8024_table_4_4
+    passive: "Revs 2.11 and 2.12 §6.2.9 and Table 6-14: read-only additional interface, not gated by either upper selector."
+    sources:
+      - byte: 116
+        enum_ref: "Sff8024ExtendedSpecCompliance"

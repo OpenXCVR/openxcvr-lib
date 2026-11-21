@@ -427,10 +427,14 @@
       "minimum": 0,
       "type": "integer",
       "x-openxcvr-provenance": {
-        "pdf_page": 50,
-        "quote": "Length: Cable Assembly or Optical Fiber",
-        "section": "SFF-8636 v2.11 § 6.3.12",
-        "table": "Table 6-15"
+        "lineage": "Bound at Rev 2.11 and 2.12 only. OM4 omits 0 and 255 (>508 m); cable assembly omits 0, 1 (<1 m round-up), and 255 (>254 m).",
+        "pdf_page": [
+          50,
+          52
+        ],
+        "quote": "Length of passive or active cable assembly (units of 1 m) or link length supported ... for OM4 50/125 um fiber (units of 2 m)",
+        "section": "SFF-8636 Rev 2.11 and 2.12 § 6.3.12",
+        "table": "Tables 6-15 and 6-20"
       }
     },
     "length_om1_or_copper_attenuation_25p78ghz": {
@@ -438,10 +442,14 @@
       "minimum": 0,
       "type": "integer",
       "x-openxcvr-provenance": {
-        "pdf_page": 50,
-        "quote": "Length (OM1) or Copper Cable Attenuation",
-        "section": "SFF-8636 v2.11 § 6.3.11",
-        "table": "Table 6-15"
+        "lineage": "Bound at Rev 2.11 and 2.12 only. Attenuation is not a reach.",
+        "pdf_page": [
+          50,
+          52
+        ],
+        "quote": "Link length supported ... for 62.5/125 um fiber (OM1), units of 1 m",
+        "section": "SFF-8636 Rev 2.11 and 2.12 § 6.3.11",
+        "table": "Tables 6-15 and 6-20"
       }
     },
     "length_om2_1m": {
@@ -450,9 +458,13 @@
       "type": "integer",
       "x-openxcvr-lsb-units": "1 m",
       "x-openxcvr-provenance": {
-        "pdf_page": 50,
-        "quote": "Length (OM2)",
-        "section": "SFF-8636 v2.11 § 6.3.10",
+        "lineage": "Bound at Rev 2.11 and 2.12 only.",
+        "pdf_page": [
+          50,
+          52
+        ],
+        "quote": "Link length supported ... for 50/125 um fiber (OM2), units of 1 m",
+        "section": "SFF-8636 Rev 2.11 and 2.12 § 6.3.10",
         "table": "Table 6-15"
       }
     },
@@ -462,9 +474,13 @@
       "type": "integer",
       "x-openxcvr-lsb-units": "2 m",
       "x-openxcvr-provenance": {
-        "pdf_page": 50,
-        "quote": "Length (OM3)",
-        "section": "SFF-8636 v2.11 § 6.3.9",
+        "lineage": "Bound at Rev 2.11 and 2.12 only. Both cached editions use the same §6.3.9 text; earlier windows have no cached document.",
+        "pdf_page": [
+          50,
+          52
+        ],
+        "quote": "Link length supported ... for EBW 50/125 um fiber (OM3), units of 2 m",
+        "section": "SFF-8636 Rev 2.11 and 2.12 § 6.3.9",
         "table": "Table 6-15"
       }
     },
@@ -474,9 +490,13 @@
       "type": "integer",
       "x-openxcvr-lsb-units": "1 km",
       "x-openxcvr-provenance": {
-        "pdf_page": 50,
-        "quote": "Length (Standard SM Fiber) -km",
-        "section": "SFF-8636 v2.11 § 6.3.8",
+        "lineage": "INF-8074i Rev 1.0 Length (9µm)-km: a value of 255 means greater than 254 km. Bound at Rev 2.11 and 2.12 only.",
+        "pdf_page": [
+          50,
+          52
+        ],
+        "quote": "Length (Standard SM Fiber)-km",
+        "section": "SFF-8636 Rev 2.11 and 2.12 § 6.3.8",
         "table": "Table 6-15"
       }
     },
@@ -796,10 +816,14 @@
       "minimum": 0,
       "type": "integer",
       "x-openxcvr-provenance": {
-        "pdf_page": 52,
+        "lineage": "Bound at Rev 2.11 and later only. Rev 1.7 §6.3.19/Table 27 and Rev 2.9 §6.3.19/Table 6-20 documents (not in the cached standards set) state the same locations, codes and scale; extending the binding to earlier editions needs them registered as evidence.",
+        "pdf_page": [
+          53,
+          54
+        ],
         "quote": "Wavelength or Copper Cable Attenuation",
-        "section": "SFF-8636 v2.11 § 6.3.19",
-        "table": "Table 6-15"
+        "section": "SFF-8636 Rev 2.11 and 2.12 §6.3.19",
+        "table": "Tables 6-15 and 6-20"
       }
     },
     "wavelength_tolerance_or_copper_attenuation_7_12p9ghz": {

@@ -40,6 +40,9 @@ fields:
     size_bytes: 1
     type: u8
     encoding: { kind: scaled_unsigned, lsb_units: "0.1 W" }
+    # Both 2.11 and 2.12 list 107–110 as read-only properties, not flags.
+    # §6.2.9 permits reports outside class 8; 00h means not reported.
+    provides: { concept: max_power_w, omit_raw: [0] }
     template: operational_parameter
     scope: { module: true }
     since: "2.11"

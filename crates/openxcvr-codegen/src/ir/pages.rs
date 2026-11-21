@@ -331,39 +331,143 @@ pub struct FieldFlags {
     pub is_dynamic: Option<bool>,
 }
 
-/// `provides:` on a family field row: one concept, or one operand of a
-/// composite concept. The mapping form rejects unknown keys.
+/// `provides:` on a family field row. Each mapping is one interpretation of
+/// the same raw field (a direct concept or a composite operand).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Provides {
     Concept(String),
-    Operand { concept: String, role: String },
+    Mapping(Box<ProvidesMapping>),
+    Interpretations(Vec<ProvidesMapping>),
 }
 
-#[derive(Debug, Deserialize)]
+impl Provides {
+    pub(crate) fn bindings(&self) -> impl Iterator<Item = (&str, Option<&ProvidesMapping>)> {
+        let (plain, mappings) = match self {
+            Self::Concept(name) => (Some((name.as_str(), None)), &[][..]),
+            Self::Mapping(mapping) => (None, std::slice::from_ref(mapping.as_ref())),
+            Self::Interpretations(mappings) => (None, mappings.as_slice()),
+        };
+        plain
+            .into_iter()
+            .chain(mappings.iter().map(|m| (m.concept.as_str(), Some(m))))
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct ProvidesOperand {
-    concept: String,
-    role: String,
+pub struct ProvidesMapping {
+    pub concept: String,
+    /// `direct` when one field is the whole composite quantity. Absent for a
+    /// role operand and for an ordinary direct binding of a non-composite.
+    #[serde(default, deserialize_with = "present_string")]
+    pub form: Option<String>,
+    #[serde(default, deserialize_with = "present_string")]
+    pub role: Option<String>,
+    #[serde(default, deserialize_with = "present_string")]
+    pub since: Option<String>,
+    #[serde(default, deserialize_with = "present_string")]
+    pub until: Option<String>,
+    #[serde(default, deserialize_with = "present_value")]
+    pub present_when: Option<serde_norway::Value>,
+    #[serde(default, deserialize_with = "present_string")]
+    pub lsb_units: Option<String>,
+    #[serde(default)]
+    pub omit_raw: Vec<u64>,
+    /// One storage octet that is not an exact quantity, compared before the
+    /// subfield mask. Absent when the binding has no such exclusion.
+    #[serde(default)]
+    pub omit_if_storage_byte: Option<u64>,
+    /// CMIS single-mode length conversion. Absent on every other binding.
+    #[serde(default)]
+    pub cmis_smf_length: Option<CmisSmfLengthSpec>,
+    #[serde(default)]
+    pub enum_name_before: Option<EnumNameBefore>,
+    #[serde(default)]
+    pub evidence: Vec<EnumerationEvidence>,
+}
+
+/// Metre factors for the CMIS single-mode length byte. Selectors without a
+/// factor are reserved. `extension` applies only to selector 3.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CmisSmfLengthSpec {
+    pub factors_m: Vec<u64>,
+    #[serde(default)]
+    pub extension: Option<CmisSmfExtensionSpec>,
+}
+
+/// The optional later row selected by primary selector 3. Not an operand.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CmisSmfExtensionSpec {
+    pub field: String,
+    pub factors_m: Vec<u64>,
+}
+
+/// A binding's historical name for an entry; the raw enum is unchanged.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EnumNameBefore {
+    pub entry: String,
+    pub until: String,
+    pub name: String,
+}
+
+/// A positive declaration, evaluated using passive catalogue prerequisites.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EnumerationEvidence {
+    pub name: String,
+    pub when: serde_norway::Value,
+    pub guard_before: Option<EvidenceGuard>,
+    pub unified: String,
+    pub group: Option<String>,
+    #[serde(default)]
+    pub primary: bool,
+    #[serde(default)]
+    pub fallback_only: bool,
+    pub activity: Option<CableActivity>,
+}
+
+/// An extra prerequisite for editions before an exclusive revision bound.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EvidenceGuard {
+    pub until: String,
+    pub when: serde_norway::Value,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CableActivity {
+    Active,
+    Passive,
 }
 
 impl<'de> Deserialize<'de> for Provides {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let value = serde_norway::Value::deserialize(deserializer)?;
-        match value {
-            serde_norway::Value::String(concept) => Ok(Provides::Concept(concept)),
-            other @ serde_norway::Value::Mapping(_) => {
-                let operand: ProvidesOperand =
-                    serde_norway::from_value(other).map_err(serde::de::Error::custom)?;
-                Ok(Provides::Operand {
-                    concept: operand.concept,
-                    role: operand.role,
-                })
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        match serde_norway::Value::deserialize(d)? {
+            serde_norway::Value::String(concept) => Ok(Self::Concept(concept)),
+            mapping @ serde_norway::Value::Mapping(_) => serde_norway::from_value(mapping)
+                .map(Self::Mapping)
+                .map_err(serde::de::Error::custom),
+            list @ serde_norway::Value::Sequence(_) => {
+                let bindings: Vec<ProvidesMapping> = serde_norway::from_value(list)
+                    .map_err(serde::de::Error::custom)?;
+                if bindings.is_empty() {
+                    return Err(serde::de::Error::custom("provides interpretations must not be empty"));
+                }
+                Ok(Self::Interpretations(bindings))
             }
             other => Err(serde::de::Error::custom(format!(
-                "provides must be a concept name or {{concept, role}}, got {other:?}"
+                "provides must be a concept name, binding mapping or list of mappings, got {other:?}"
             ))),
         }
     }
+}
+
+fn present_string<'de, D: Deserializer<'de>>(d: D) -> Result<Option<String>, D::Error> {
+    String::deserialize(d).map(Some)
 }
 
 /// A single field in a page schema. Unknown keys are rejected — including

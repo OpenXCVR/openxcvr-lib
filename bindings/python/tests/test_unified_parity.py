@@ -1,11 +1,11 @@
-"""Unified golden parity: the typed identity equals the Rust core's bytes.
+"""Unified golden parity: typed identity and media equal the Rust core's bytes.
 
 The corpus under ``tests/golden/unified/`` is generated from the Rust core by
 ``tools/regen-unified-goldens.sh`` and never edited. Each case opens the same
-capture through this wrapper, serializes the typed result (identity, or the
-typed open error) back to canonical JSON and compares bytes — a wrapper that
-drops, renames or reinterprets a member fails. Opening needs the native
-library (the ``library`` fixture); the count vectors are pure Python.
+capture through this wrapper, serializes the typed results (identity and
+media, or the typed open error) back to canonical JSON and compares bytes —
+a wrapper that drops, renames or reinterprets a member fails. Opening needs
+the native library (the ``library`` fixture); the count vectors are pure Python.
 
 Corpus rule, shared with the Rust generator: every capture opens strictly,
 except an SFF capture whose compliance byte is 0x00 (unspecified), which opens
@@ -42,9 +42,12 @@ def library(monkeypatch):
 
 
 def cases():
-    return sorted(str(path.relative_to(GOLDEN))
-                  for family in FAMILIES
-                  for path in (GOLDEN / family).glob("*.json"))
+    for family in FAMILIES:
+        suffix = ".a0h.bin" if family == "sff-8472" else ".lower.bin"
+        stems = sorted(path.name.removesuffix(suffix)
+                       for path in (FIXTURES / family).iterdir() if path.name.endswith(suffix))
+        assert stems, f"{family}: no parity fixtures"
+        yield from (pytest.param(family, stem, id=f"{family}/{stem}") for stem in stems)
 
 
 def revision_byte(family: str, stem: str) -> int:
@@ -67,34 +70,48 @@ def error_json(error: u.XcvrError):
     return members
 
 
-@pytest.mark.parametrize("case", cases())
-def test_golden_parity(case, library):
-    family, _, name = case.partition("/")
-    golden = (GOLDEN / case).read_text()
-    if name.endswith(".open-error.json"):
-        with pytest.raises(u.XcvrError) as caught:
-            open_fixture(family, name[:-len(".open-error.json")])
-        error = caught.value
+def assert_golden(path: Path, typed):
+    assert u.canonical_json(typed).encode("utf-8") == path.read_bytes(), str(path)
+
+
+@pytest.mark.parametrize("family,stem", cases())
+def test_golden_parity(family, stem, library):
+    identity, media, refusal = (GOLDEN / family / f"{stem}.{suffix}.json"
+                                for suffix in ("identity", "media", "open-error"))
+    try:
+        handle = open_fixture(family, stem)
+    except u.XcvrError as error:
         assert error.kind == "unknown_revision"
-        typed = error_json(error)
-    else:
-        stem = name[:-len(".identity.json")]
-        with open_fixture(family, stem) as handle:
-            typed = handle.identity().to_json()
-    assert u.canonical_json(typed) == golden
+        assert_golden(refusal, error_json(error))
+        assert not os.path.lexists(identity) and not os.path.lexists(media)
+        return
+
+    with handle:
+        assert not os.path.lexists(refusal), str(refusal)
+        assert_golden(identity, handle.identity().to_json())
+        typed = handle.media()
+        assert isinstance(typed, t.Media)
+        assert typed.connector is None or isinstance(typed.connector, t.Enumerated)
+        assert typed.media_type is None or isinstance(typed.media_type, t.Enumerated)
+        quantities = [typed.wavelength_nm, typed.max_power_w]
+        if typed.reach is not None:
+            assert isinstance(typed.reach, t.Reach)
+            quantities.extend((typed.reach.om3, typed.reach.cable_additional))
+        assert all(value is None or type(value) is float for value in quantities)
+        assert_golden(media, typed.to_json())
 
 
-def test_corpus_covers_every_capture(library):
-    # The golden corpus follows the fixtures; a capture with no golden is a
-    # regeneration gap, not a silent skip.
-    goldens = {case.rsplit("/", 1)[1].removesuffix(".identity.json")
-               .removesuffix(".open-error.json") for case in cases()}
-    for family in FAMILIES:
-        for path in (FIXTURES / family).iterdir():
-            name = path.name
-            if name.endswith((".lower.bin", ".a0h.bin")):
-                assert name.removesuffix(".lower.bin").removesuffix(".a0h.bin") in goldens, \
-                    f"{family}/{name} has no unified golden"
+def test_advertised_max_power(library):
+    with open_fixture("cmis", "fboss-cmis-4-0-osfp-2x400g-dr4") as handle:
+        named = handle.get("max_power_w")
+        assert named.standard.decoded_revision == "4.0"
+        assert type(named.value) is float and named.value == 17.0
+        assert handle.media().max_power_w == 17.0
+    with open_fixture("sff-8636", "synthetic-sff8636-rev2-12") as handle:
+        assert "max_power_w" not in handle.media().to_json()["values"]
+        with pytest.raises(u.XcvrError) as caught:
+            handle.get("max_power_w")
+        assert caught.value.kind == "not_supplied"
 
 
 COUNT_WIRE = ('{"concept":"date_code.year","standard":{"assumed":false,'
@@ -168,3 +185,51 @@ def test_first_count_outside_u64_is_refused_for_wire_text_and_parsed_integer():
     parsed["value"] = FIRST_U64_OUT_OF_RANGE
     with pytest.raises(ValueError, match="unsigned 64-bit"):
         t.Value.from_json(parsed)
+
+
+@pytest.mark.parametrize("cable,expected", [
+    (0, '{"om1":90,"om2":130,"om3":1340,"om4":440,"smf":26000}'),
+    (4, '{"cable_additional":60,"cable_supported":44,"om1":90,"om2":130}'),
+    (8, '{"cable_actual":44,"cable_additional":60,"om1":90,"om2":130}'),
+])
+def test_sfp_reaches_are_present_in_typed_media(library, cable, expected):
+    # Independent Rev 12.4 §§6.1–6.6 witnesses, not generated fixture goldens.
+    a0 = bytearray(128)
+    a0[:3] = bytes([3, 4, 0x21 if cable else 7])
+    a0[6], a0[8] = (0 if cable else 1), cable
+    a0[14:20] = bytes([26, 255, 13, 9, 44, 0x86])
+    a0[63] = sum(a0[:63]) & 255
+    a0[94] = a0[95] = 9
+    with u.open_bytes(bytes(a0)) as handle:
+        media = handle.media()
+        assert media.standard.decoded_revision == "12.4"
+        assert isinstance(media.reach, t.Reach)
+        assert u.canonical_json(media.to_json()["values"]["reach"]) == expected
+
+
+def test_classic_application_list_from_real_cmis4(library):
+    with open_fixture("cmis", "fboss-cmis-4-0-osfp-2x400g-dr4") as handle:
+        named = handle.get("applications")
+        apps = handle.media().applications
+        assert named.standard.reported_revision == 0x40
+        assert named.value == apps
+        assert all(isinstance(app, t.Applications) for app in apps)
+        assert [(a.host_interface_code, a.media_interface_code,
+                 a.host_lane_count, a.media_lane_count) for a in apps] == [
+            (0x50, 0x1C, 4, 4), (0x4C, 0x14, 1, 1), (0x52, 0x56, 8, 8)]
+
+
+def test_sff_application_lists_keep_distinct_wire_identities(library):
+    a0 = bytearray(96)
+    a0[0], a0[6], a0[36], a0[92], a0[94] = 3, 8, 2, 0x10, 9
+    with u.open_bytes(bytes(a0)) as handle:
+        named = handle.get("applications")
+        apps = handle.media().applications
+        assert named.standard.decoded_revision == "12.4"
+        assert named.value == apps
+        assert [(a.compliance_namespace, a.compliance_byte, a.compliance_bit,
+                 a.compliance_code, a.compliance_name) for a in apps] == [
+            ("sff_8472_table_5_3", 6, 3, None, "1000BASE-T"),
+            ("sff_8024_table_4_4", None, None, 2, "100GBASE-SR4 or 25GBASE-SR"),
+        ]
+        assert all(a.host_interface_code is None and a.media_lane_count is None for a in apps)

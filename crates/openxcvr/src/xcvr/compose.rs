@@ -27,13 +27,27 @@ pub enum Operand {
     Quantity(f64),
     /// The resolved enumeration entry of a scale operand.
     Entry(EnumEntry),
+    /// An integer-metre declaration, already normalized from its own LSB.
+    Declaration(Declaration),
+}
+
+/// What a supplied distance code declares. An unread operand is not
+/// `Unspecified` and must not be passed to the composer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Declaration {
+    /// The supplied code did not specify a distance.
+    Unspecified,
+    /// Exact distance, in metres.
+    Exact(u64),
+    /// Strictly more than this many metres.
+    Above(u64),
 }
 
 /// Combine `operands` with `operation` for `subject`.
 ///
 /// `operands` must carry each of `operation.roles()` once, in any order.
-/// The result kind follows the value operand: a count stays a count and a
-/// quantity stays a quantity.
+/// Scaling preserves the value kind; agreeing declarations return a quantity;
+/// counting clear Boolean flags returns a count.
 ///
 /// # Errors
 ///
@@ -42,7 +56,8 @@ pub enum Operand {
 /// are binding-table defects, not module data. Returns [`ErrorKind::InvalidData`]
 /// when the module's scale entry has no usable factor, when a count would
 /// overflow or leave the exact integers, or when a quantity product is not
-/// finite. The subject is `subject`'s name.
+/// finite. Returns [`ErrorKind::NotSupplied`] when two declarations cannot
+/// establish one exact value. The subject is `subject`'s name.
 pub fn combine(
     subject: Concept,
     operation: Operation,
@@ -53,6 +68,17 @@ pub fn combine(
     // here before this crate compiles. No wildcard.
     match operation {
         Operation::Scale => scale(subject, operands),
+        Operation::AgreeBounded => agree_bounded(subject, operands),
+        Operation::CountClear => operands
+            .iter()
+            .try_fold(0, |count, (_, operand)| match operand {
+                Operand::Count(bit @ 0..=1) => Ok(count + (1 - bit)),
+                _ => Err(internal(
+                    subject,
+                    "count_clear requires Boolean flag operands",
+                )),
+            })
+            .map(Value::Count),
     }
 }
 
@@ -97,7 +123,7 @@ fn scale(subject: Concept, operands: &[(Role, Operand)]) -> Result<Value, XcvrEr
     let scale = required(subject, operands, Role::Scale)?;
     let entry = match scale {
         Operand::Entry(entry) => entry,
-        Operand::Count(_) | Operand::Quantity(_) => {
+        _ => {
             return Err(internal(
                 subject,
                 "scale operand is not an enumeration entry",
@@ -120,7 +146,46 @@ fn scale(subject: Concept, operands: &[(Role, Operand)]) -> Result<Value, XcvrEr
                 value_entry.name
             ),
         )),
+        Operand::Declaration(_) => Err(internal(
+            subject,
+            "value operand is a declaration, not a number",
+        )),
     }
+}
+
+fn agree_bounded(subject: Concept, operands: &[(Role, Operand)]) -> Result<Value, XcvrError> {
+    use Declaration::{Above, Exact, Unspecified};
+    let coarse = required(subject, operands, Role::Coarse)?;
+    let fine = required(subject, operands, Role::Fine)?;
+    let (Operand::Declaration(coarse), Operand::Declaration(fine)) = (*coarse, *fine) else {
+        return Err(internal(
+            subject,
+            "agreement requires two distance declarations",
+        ));
+    };
+    let exact = match (coarse, fine) {
+        (Exact(a), Exact(b)) if a == b => Some(a),
+        (Exact(value), Unspecified) | (Unspecified, Exact(value)) => Some(value),
+        (Exact(value), Above(bound)) | (Above(bound), Exact(value)) if value > bound => Some(value),
+        _ => None,
+    };
+    let Some(exact) = exact else {
+        return Err(XcvrError::new(
+            ErrorKind::NotSupplied,
+            Some(subject.name().into()),
+            format!(
+                "The declarations for {} do not establish an exact value.",
+                subject.name()
+            ),
+        ));
+    };
+    if exact > (1 << 53) {
+        return Err(invalid_data(
+            subject,
+            "exact distance exceeds the quantity's integer range",
+        ));
+    }
+    Ok(Value::Quantity(exact as f64))
 }
 
 fn scale_count(

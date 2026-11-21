@@ -212,37 +212,37 @@ pub struct Sff8636Page00hUpperAdministrative {
     ///
     /// Recorded encoding/scaling metadata: lsb_units: 1 km.
     ///
-    /// Recorded specification quotation: Length (Standard SM Fiber) -km
+    /// Recorded specification quotation: Length (Standard SM Fiber)-km
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.8 · pdf_page: 50 · table: Table 6-15
+    /// Schema provenance (as recorded): section: SFF-8636 Rev 2.11 and 2.12 § 6.3.8 · pdf_page: 50, 52 · table: Table 6-15 · lineage: INF-8074i Rev 1.0 Length (9µm)-km: a value of 255 means greater than 254 km. Bound at Rev 2.11 and 2.12 only.
     pub length_smf_km: u8,
     /// Description: not recorded.
     ///
     /// Recorded encoding/scaling metadata: lsb_units: 2 m.
     ///
-    /// Recorded specification quotation: Length (OM3)
+    /// Recorded specification quotation: Link length supported ... for EBW 50/125 um fiber (OM3), units of 2 m
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.9 · pdf_page: 50 · table: Table 6-15
+    /// Schema provenance (as recorded): section: SFF-8636 Rev 2.11 and 2.12 § 6.3.9 · pdf_page: 50, 52 · table: Table 6-15 · lineage: Bound at Rev 2.11 and 2.12 only. Both cached editions use the same §6.3.9 text; earlier windows have no cached document.
     pub length_om3_2m: u8,
     /// Description: not recorded.
     ///
     /// Recorded encoding/scaling metadata: lsb_units: 1 m.
     ///
-    /// Recorded specification quotation: Length (OM2)
+    /// Recorded specification quotation: Link length supported ... for 50/125 um fiber (OM2), units of 1 m
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.10 · pdf_page: 50 · table: Table 6-15
+    /// Schema provenance (as recorded): section: SFF-8636 Rev 2.11 and 2.12 § 6.3.10 · pdf_page: 50, 52 · table: Table 6-15 · lineage: Bound at Rev 2.11 and 2.12 only.
     pub length_om2_1m: u8,
     /// Description: not recorded.
     ///
-    /// Recorded specification quotation: Length (OM1) or Copper Cable Attenuation
+    /// Recorded specification quotation: Link length supported ... for 62.5/125 um fiber (OM1), units of 1 m
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.11 · pdf_page: 50 · table: Table 6-15
+    /// Schema provenance (as recorded): section: SFF-8636 Rev 2.11 and 2.12 § 6.3.11 · pdf_page: 50, 52 · table: Tables 6-15 and 6-20 · lineage: Bound at Rev 2.11 and 2.12 only. Attenuation is not a reach.
     pub length_om1_or_copper_attenuation_25p78ghz: u8,
     /// Description: not recorded.
     ///
-    /// Recorded specification quotation: Length: Cable Assembly or Optical Fiber
+    /// Recorded specification quotation: Length of passive or active cable assembly (units of 1 m) or link length supported ... for OM4 50/125 um fiber (units of 2 m)
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.12 · pdf_page: 50 · table: Table 6-15
+    /// Schema provenance (as recorded): section: SFF-8636 Rev 2.11 and 2.12 § 6.3.12 · pdf_page: 50, 52 · table: Tables 6-15 and 6-20 · lineage: Bound at Rev 2.11 and 2.12 only. OM4 omits 0 and 255 (\>508 m); cable assembly omits 0, 1 (\<1 m round-up), and 255 (\>254 m).
     pub length_cable_or_om4: u8,
     /// Description: not recorded.
     ///
@@ -308,7 +308,7 @@ pub struct Sff8636Page00hUpperAdministrative {
     ///
     /// Recorded specification quotation: Wavelength or Copper Cable Attenuation
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.19 · pdf_page: 52 · table: Table 6-15
+    /// Schema provenance (as recorded): section: SFF-8636 Rev 2.11 and 2.12 §6.3.19 · pdf_page: 53, 54 · table: Tables 6-15 and 6-20 · lineage: Bound at Rev 2.11 and later only. Rev 1.7 §6.3.19/Table 27 and Rev 2.9 §6.3.19/Table 6-20 documents (not in the cached standards set) state the same locations, codes and scale; extending the binding to earlier editions needs them registered as evidence.
     pub wavelength_or_copper_attenuation_2p5_5ghz: u16,
     /// Description: not recorded.
     ///

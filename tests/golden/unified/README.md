@@ -14,24 +14,45 @@ hand-listed. For each capture stem, the Rust core opens it through
 
 | Fixture condition | Golden | Name |
 |---|---|---|
-| Strict open succeeds | one canonical area JSON per implemented area | `<family>/<stem>.identity.json` |
-| SFF compliance byte `0x00` (unspecified) | identity JSON of the opt-in open (`assume_nearest_revision`, `assumed: true`) | `<family>/<stem>.identity.json` |
-| Refused strict open (e.g. the anomalous CMIS `0x05` byte) | canonical JSON of the typed error | `<family>/<stem>.open-error.json` |
+| Strict open succeeds | one canonical JSON result for each area | `<family>/<stem>.identity.json` and `<family>/<stem>.media.json` |
+| SFF compliance byte `0x00` (unspecified) | both area results from the opt-in open (`assume_nearest_revision`, `assumed: true`) | same two area files |
+| Refused strict open (e.g. the anomalous CMIS `0x05` byte) | canonical JSON of the typed error; no area result | `<family>/<stem>.open-error.json` |
 
-Today that is 43 identity results (five of them — four SFF-8636 captures and
-the SFF-8472 passive DAC — decoded only under the explicit opt-in) plus one
-refused open, `cmis/fboss-cmis-anomalous-qsfpdd-400g-cr8`, whose typed error is
-`unknown_revision` with the core's message. Re-derive the counts with
-`ls tests/golden/unified/*/*.identity.json | wc -l` rather than trusting this
-paragraph. SFF-8472 byte `5` is the defined 11.0 revision, not an anomaly; the
-open result, not the byte value, decides the row.
+Today 44 captures yield 43 identity and 43 media results, plus one refused
+open, `cmis/fboss-cmis-anomalous-qsfpdd-400g-cr8`, whose typed error is
+`unknown_revision` with the core's message. Five successful captures (four
+SFF-8636 captures and the SFF-8472 passive DAC) require explicit opt-in.
+SFF-8472 byte `5` is the defined 11.0 revision, not an anomaly; the open
+result, not the byte value, decides the row.
 
-Only `identity` exists today (the M1 slice); when an area gains concepts, its
-goldens appear as `<stem>.<area>.json` beside these, with no file moves.
+The media result covers `connector`, `wavelength_nm`, `max_power_w`, nested
+`reach` (`cable_additional`, `om3`) and `media_type`, with the result's revision
+provenance. Fixture parity checks what the captures report, including absent
+members; it does not imply that every member has a supplied example. For
+example, the passive DAC reports `reach.cable_additional: 0`, but no current
+capture reports `reach.om3`.
+
+For classic CMIS, `media.applications` is an ordered array of paired interface
+records. It is present only when the terminator or the established layout bound
+is supplied. For example, `fboss-cmis-4-0-osfp-2x400g-dr4` reports three records
+followed by `FFh` at lower byte 98; its list is complete without Page 01h.
+Undefined interface names and implicit lane counts are omitted, not given dummy
+values. CMIS 5.3/5.4 also publish complete normalized lists when the advertised
+mode calls for them and the required bytes are supplied.
+
+SFF entries are single compliance declarations, not CMIS host/media pairs.
+Each retains its table and either the wire byte and bit or the raw code, and a
+published name when assigned. A complete capture with no assigned flags or
+nonzero code has an empty list; missing required bytes and unqualified
+editions do not have a list. Qualified editions are SFF-8472 11.0, 12.3, 12.4,
+and 12.5a, and SFF-8636 2.11 and 2.12. The Finisar SFF-8472 10.2 captures and the
+SFF-8636 capture reporting the 2.5–2.7 group still lack matching historical
+application-table evidence; current tables are not substituted for theirs.
 
 The bytes are `openxcvr::xcvr::json::area` / `json::error` output: RFC 8785
-canonical JSON, keys sorted by UTF-16 code units, no whitespace, absent members
-omitted (never `null`).
+canonical JSON, keys sorted by UTF-16 code units, no whitespace. Absent fields
+are omitted. A supplied enum with a source name but no unified classification
+is present as `{"name":"…","unified":null}`.
 
 ## Regenerate and check
 
@@ -45,26 +66,33 @@ Both run `cargo test -p openxcvr --test unified_goldens`. The writer sets
 variable is already exported: it removes nothing. The check fails on a golden
 that matches no fixture (extra), a fixture with no golden (missing) and any
 byte difference (stale). The writer prunes only regular files whose names end
-in `.identity.json` or `.open-error.json` inside the per-family directory;
-any other entry is refused and left in place. The equality gate
+in `.identity.json`, `.media.json` or `.open-error.json` inside the per-family
+directory; any other entry is refused and left in place. The equality gate
 `tools/check-regen-equality.sh` regenerates this corpus too, so a committed
 golden cannot drift from the core.
 
 ## How each language compares
 
-A wrapper's parity test opens the same capture (strict, or with the explicit
-opt-in for the SFF unspecified `0x00` stems), takes the **typed** identity (or
-typed error), serializes that typed value back to canonical JSON with the
-language's own serializer, and compares bytes:
+Each wrapper discovers capture stems from `tests/fixtures`, not from the
+available goldens. It opens each capture (strict, or with the explicit opt-in
+for the SFF unspecified `0x00` stems), takes the **typed** identity and media
+(or the typed open error), and compares each independently serialized result
+byte for byte. A missing golden fails rather than skipping the fixture:
 
 - Python — `bindings/python/tests/test_unified_parity.py`
   (`canonical_json(result.to_json())`)
 - Go — `bindings/go/unified/parity_test.go` (`CanonicalJSON`)
 - PHP — `bindings/php/tests/UnifiedParityTest.php`
   (`CanonicalJson::encode($result->toJson())`)
-- C — `bindings/c/tests/unified_parity.c`: the C ABI returns typed structs, so
-  the test carries a serializer over the returned fields of
-  `openxcvr_unified_identity` / `openxcvr_unified_error`.
+- C — `bindings/c/tests/unified_parity.c` serializes the typed
+  `openxcvr_unified_identity`, `openxcvr_unified_media` and
+  `openxcvr_unified_error` structs. Media presence tags, enum discriminants
+  (including `NONE`), names, nested reach, ordered applications and revision provenance all affect
+  the compared bytes. The test formats media quantities from the returned
+  `double` at the first fixed-point precision that round-trips exactly, not
+  with a lossy fixed precision or with numeric text copied from the golden.
+  This covers the corpus, including `1301.0000000000002` nm; it is not a general
+  JCS number formatter and fails on values needing exponent notation.
 
 No wrapper compares a pass-through of the core's JSON: a wrapper that drops,
 renames or reinterprets a member fails here.

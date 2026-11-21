@@ -19,6 +19,7 @@ class CmisPage01hAdvertising:
     length_multiplier_smf2: int
     nominal_wavelength: int
     wavelength_tolerance: int
+    reserved_pages_supported_bit7_cmis50: int
     network_path_pages_supported: bool
     vdm_pages_supported: bool
     diagnostic_pages_supported: bool
@@ -168,6 +169,7 @@ class CmisPage01hAdvertising:
             length_multiplier_smf2 = (buf[9] >> 6) & 0x3,
             nominal_wavelength = struct.unpack_from('>H', buf, 10)[0],
             wavelength_tolerance = struct.unpack_from('>H', buf, 12)[0],
+            reserved_pages_supported_bit7_cmis50 = (buf[14] >> 7) & 0x1,
             network_path_pages_supported = bool((buf[14] >> 7) & 0x1),
             vdm_pages_supported = bool((buf[14] >> 6) & 0x1),
             diagnostic_pages_supported = bool((buf[14] >> 5) & 0x1),

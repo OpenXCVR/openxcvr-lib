@@ -14,6 +14,7 @@ export interface CmisPage01hAdvertising {
   lengthMultiplierSmf2: number;
   nominalWavelength: number;
   wavelengthTolerance: number;
+  reservedPagesSupportedBit7Cmis50: number;
   networkPathPagesSupported: boolean;
   vdmPagesSupported: boolean;
   diagnosticPagesSupported: boolean;
@@ -157,6 +158,7 @@ export function decodeCmisPage01hAdvertising(buf: Uint8Array): CmisPage01hAdvert
     lengthMultiplierSmf2: ((buf[9] >> 6) & 0x3),
     nominalWavelength: dv.getUint16(10, false),
     wavelengthTolerance: dv.getUint16(12, false),
+    reservedPagesSupportedBit7Cmis50: ((buf[14] >> 7) & 0x1),
     networkPathPagesSupported: ((buf[14] >> 7) & 0x1) !== 0,
     vdmPagesSupported: ((buf[14] >> 6) & 0x1) !== 0,
     diagnosticPagesSupported: ((buf[14] >> 5) & 0x1) !== 0,

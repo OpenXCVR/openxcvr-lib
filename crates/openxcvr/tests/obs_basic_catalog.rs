@@ -239,8 +239,65 @@ fn family_catalog_table_lookup() {
     // crates/openxcvr-sff8636/src/generated/catalog.rs: one row per field
     // revision span, including the tier-2 legacy SFF-8079 rows).
     assert_eq!(family_catalog(Family::Sff8636).unwrap().rows.len(), 252);
-    // SFF-8472 includes the four date-code sub-rows (A0h 84-91, YYMMDDLL).
-    assert_eq!(family_catalog(Family::Sff8472).unwrap().rows.len(), 159);
+    use openxcvr_core::field_catalog::FieldKind;
+
+    let sfp = family_catalog(Family::Sff8472).unwrap();
+    assert!(std::ptr::eq(
+        sfp,
+        &openxcvr_sff8472::generated::catalog::CATALOG
+    ));
+    // Task 21 adds two raw views to the HEAD catalog. Byte 19's raw row is
+    // unversioned; only its unified binding starts at 12.3. The scalar
+    // wavelength row itself starts at 12.3 and leaves the legacy row intact.
+    for (name, offset, len, kind, since) in [
+        ("length_byte_19", 19, 1, FieldKind::U8, None),
+        (
+            "nominal_optical_wavelength",
+            60,
+            2,
+            FieldKind::U16Be,
+            Some(Rev::SFF8472_12_3),
+        ),
+        (
+            "wavelength_or_cable_compliance",
+            60,
+            2,
+            FieldKind::U16Be,
+            None,
+        ),
+        // Date-code sub-rows (A0h 84–91, YYMMDDLL) are unchanged.
+        ("date_code_year", 84, 2, FieldKind::Ascii, None),
+        ("date_code_month", 86, 2, FieldKind::Ascii, None),
+        ("date_code_day", 88, 2, FieldKind::Ascii, None),
+        ("date_code_lot_code", 90, 2, FieldKind::Ascii, None),
+    ] {
+        let rows: Vec<_> = sfp.rows.iter().filter(|row| row.name == name).collect();
+        let [row] = rows.as_slice() else {
+            panic!("expected one span for {name}: {rows:?}")
+        };
+        assert_eq!(
+            (
+                row.page_label,
+                row.address,
+                row.page,
+                row.offset,
+                row.len,
+                row.kind,
+                row.since,
+                row.until
+            ),
+            ("A0h", 0x50, 0, offset, len, kind, since, None),
+            "{name}"
+        );
+    }
+    assert!(matches!(
+        resolve(Rev::SFF8472_11_4, &query("nominal_optical_wavelength")),
+        Err(CatalogError::NoMatch { .. })
+    ));
+    for rev in [Rev::SFF8472_12_3, Rev::SFF8472_12_4, Rev::SFF8472_12_5] {
+        let rows = resolve(rev, &query("nominal_optical_wavelength")).unwrap();
+        assert_eq!(rows.len(), 1, "{rev:?}");
+    }
     assert!(family_catalog(Family::Elsfp).is_none());
 }
 

@@ -14,6 +14,7 @@ public final class PageA0hBaseMemory {
     public final int lengthOm210m;
     public final int lengthOm110m;
     public final int lengthOm4OrCopper1m;
+    public final int lengthByte19;
     public final int lengthOm3Multiplier;
     public final int lengthOm3Base;
     public final String vendorName;
@@ -22,6 +23,7 @@ public final class PageA0hBaseMemory {
     public final String vendorPn;
     public final String vendorRev;
     public final int wavelengthOrCableCompliance;
+    public final int nominalOpticalWavelength;
     public final boolean fcSpeed264gfc;
     public final int ccBase;
     public final boolean[] options;
@@ -46,7 +48,7 @@ public final class PageA0hBaseMemory {
     public final byte[] vendorSpecificA0h96127;
     public final byte[] vendorSpecificA0h128255;
 
-    public PageA0hBaseMemory(int sff8024Identifier, int extendedIdentifier, int connectorType, boolean[] transceiverCompliance, int encoding, int signalingRateNominal, int rateIdentifier, int lengthSmfKm, int lengthSmf100m, int lengthOm210m, int lengthOm110m, int lengthOm4OrCopper1m, int lengthOm3Multiplier, int lengthOm3Base, String vendorName, int extendedSpecificationCompliance, byte[] vendorOui, String vendorPn, String vendorRev, int wavelengthOrCableCompliance, boolean fcSpeed264gfc, int ccBase, boolean[] options, int signalingRateMax, int signalingRateMin, String vendorSn, String dateCode, String dateCodeYear, String dateCodeMonth, String dateCodeDay, String dateCodeLotCode, int diagnosticMonitoringType, boolean digitalDiagnosticsImplemented, boolean internallyCalibrated, boolean externallyCalibrated, boolean rxPowerAverage, boolean addressChangeRequired, boolean remotePerformanceMonitoringSupported, boolean[] enhancedOptions, int sff8472Compliance, int ccExt, byte[] vendorSpecificA0h96127, byte[] vendorSpecificA0h128255) {
+    public PageA0hBaseMemory(int sff8024Identifier, int extendedIdentifier, int connectorType, boolean[] transceiverCompliance, int encoding, int signalingRateNominal, int rateIdentifier, int lengthSmfKm, int lengthSmf100m, int lengthOm210m, int lengthOm110m, int lengthOm4OrCopper1m, int lengthByte19, int lengthOm3Multiplier, int lengthOm3Base, String vendorName, int extendedSpecificationCompliance, byte[] vendorOui, String vendorPn, String vendorRev, int wavelengthOrCableCompliance, int nominalOpticalWavelength, boolean fcSpeed264gfc, int ccBase, boolean[] options, int signalingRateMax, int signalingRateMin, String vendorSn, String dateCode, String dateCodeYear, String dateCodeMonth, String dateCodeDay, String dateCodeLotCode, int diagnosticMonitoringType, boolean digitalDiagnosticsImplemented, boolean internallyCalibrated, boolean externallyCalibrated, boolean rxPowerAverage, boolean addressChangeRequired, boolean remotePerformanceMonitoringSupported, boolean[] enhancedOptions, int sff8472Compliance, int ccExt, byte[] vendorSpecificA0h96127, byte[] vendorSpecificA0h128255) {
         this.sff8024Identifier = sff8024Identifier;
         this.extendedIdentifier = extendedIdentifier;
         this.connectorType = connectorType;
@@ -59,6 +61,7 @@ public final class PageA0hBaseMemory {
         this.lengthOm210m = lengthOm210m;
         this.lengthOm110m = lengthOm110m;
         this.lengthOm4OrCopper1m = lengthOm4OrCopper1m;
+        this.lengthByte19 = lengthByte19;
         this.lengthOm3Multiplier = lengthOm3Multiplier;
         this.lengthOm3Base = lengthOm3Base;
         this.vendorName = vendorName;
@@ -67,6 +70,7 @@ public final class PageA0hBaseMemory {
         this.vendorPn = vendorPn;
         this.vendorRev = vendorRev;
         this.wavelengthOrCableCompliance = wavelengthOrCableCompliance;
+        this.nominalOpticalWavelength = nominalOpticalWavelength;
         this.fcSpeed264gfc = fcSpeed264gfc;
         this.ccBase = ccBase;
         this.options = options;
@@ -109,6 +113,7 @@ public final class PageA0hBaseMemory {
             (buf[16] & 0xFF),
             (buf[17] & 0xFF),
             (buf[18] & 0xFF),
+            (buf[19] & 0xFF),
             (((buf[19] & 0xFF) >> 6) & 0x3),
             ((buf[19] & 0xFF) & 0x3F),
             new String(buf, 20, 16, java.nio.charset.StandardCharsets.US_ASCII).replaceAll("[ ]+$", ""),
@@ -116,6 +121,7 @@ public final class PageA0hBaseMemory {
             java.util.Arrays.copyOfRange(buf, 37, 40),
             new String(buf, 40, 16, java.nio.charset.StandardCharsets.US_ASCII).replaceAll("[ ]+$", ""),
             new String(buf, 56, 4, java.nio.charset.StandardCharsets.US_ASCII).replaceAll("[ ]+$", ""),
+            (((buf[60] & 0xFF) << 8) | (buf[61] & 0xFF)),
             (((buf[60] & 0xFF) << 8) | (buf[61] & 0xFF)),
             (((buf[62] & 0xFF) >> 0) & 0x1) != 0,
             (buf[63] & 0xFF),

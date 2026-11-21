@@ -98,6 +98,12 @@ pub struct PageA0hBaseMemory {
     pub length_om4_or_copper_1m: u8,
     /// Description: not recorded.
     ///
+    /// Recorded specification quotation: The value is in units of 10 meters
+    ///
+    /// Schema provenance (as recorded): section: SFF-8472 Rev 12.3/12.4/12.5a § 6.6 · pdf_page: 29
+    pub length_byte_19: u8,
+    /// Description: not recorded.
+    ///
     /// Recorded specification quotation: Length multiplier for bits 5-0
     ///
     /// Schema provenance (as recorded): section: SFF-8472 v12.5a § 6.6 · pdf_page: 29
@@ -340,6 +346,7 @@ impl PageA0hBaseMemory {
             length_om2_10m: buf[16],
             length_om1_10m: buf[17],
             length_om4_or_copper_1m: buf[18],
+            length_byte_19: buf[19],
             length_om3_multiplier: (buf[19] >> 6) & 0x03,
             length_om3_base: buf[19] & 0x3f,
             vendor_name: <[u8; 16]>::try_from(&buf[20..36]).unwrap(),

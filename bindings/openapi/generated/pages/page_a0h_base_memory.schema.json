@@ -172,6 +172,16 @@
         "table": "Table 8-5"
       }
     },
+    "length_byte_19": {
+      "maximum": 255,
+      "minimum": 0,
+      "type": "integer",
+      "x-openxcvr-provenance": {
+        "pdf_page": 29,
+        "quote": "The value is in units of 10 meters",
+        "section": "SFF-8472 Rev 12.3/12.4/12.5a § 6.6"
+      }
+    },
     "length_om1_10m": {
       "maximum": 255,
       "minimum": 0,
@@ -248,6 +258,20 @@
         "quote": "SMF link length in km",
         "section": "SFF-8472 v12.5a § 6.1"
       }
+    },
+    "nominal_optical_wavelength": {
+      "maximum": 65535,
+      "minimum": 0,
+      "type": "integer",
+      "x-openxcvr-provenance": {
+        "lineage": "The two-bit qualifier is bound at Rev 12.3 and later only. A Rev 11.0 document (not in the cached standards set) states the same rule on p. 19 and dates the cable tables to Rev 10.4; extending the binding to earlier editions needs that document registered as evidence.",
+        "quote": "Nominal transmitter output wavelength with A0h byte 8 bits 2 and 3 clear.",
+        "section": "SFF-8472 Rev 12.3, 12.4 and 12.5a §8.1",
+        "tables": [
+          "Tables 8-1 and 8-2"
+        ]
+      },
+      "x-openxcvr-since": "12.3"
     },
     "options": {
       "items": {
@@ -442,6 +466,7 @@
     "length_om2_10m",
     "length_om1_10m",
     "length_om4_or_copper_1m",
+    "length_byte_19",
     "length_om3_multiplier",
     "length_om3_base",
     "vendor_name",
@@ -450,6 +475,7 @@
     "vendor_pn",
     "vendor_rev",
     "wavelength_or_cable_compliance",
+    "nominal_optical_wavelength",
     "fc_speed2_64gfc",
     "cc_base",
     "options",

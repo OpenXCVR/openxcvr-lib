@@ -22,11 +22,16 @@ fn byte142_is_completely_qualified_only_at_53() {
         metadata,
         openxcvr_cmis::generated::union::CmisPage01hAdvertising::read_classifications()
     );
-    assert!(
-        openxcvr_cmis::generated::v4_0::CmisPage01hAdvertising::read_classifications()
-            .iter()
-            .all(|byte| !byte.is_qualified_none())
-    );
+    let v40 = openxcvr_cmis::generated::v4_0::CmisPage01hAdvertising::read_classifications();
+    for (index, byte) in v40.iter().enumerate() {
+        let offset = 128 + index;
+        assert_eq!(
+            byte.is_qualified_none(),
+            // Table 8-27: fibre lengths 132–136; byte 137 is reserved in 4.0.
+            matches!(offset, 132..=136 | 138..=139),
+            "4.0 byte {offset}"
+        );
+    }
     let byte = &metadata[142 - 128];
     assert!(byte.is_qualified_none());
     assert_eq!(byte.readable_mask, 0xff);
@@ -63,10 +68,31 @@ fn byte142_is_completely_qualified_only_at_53() {
 }
 
 #[test]
-fn no_other_byte_or_addressing_becomes_passive() {
+fn only_source_qualified_bytes_and_addressing_become_passive() {
     let footprint = CmisPage01ReadFootprint::for_revision(Rev::CMIS_5_3).unwrap();
     for offset in 128..=255 {
-        if offset != 142 && !CAPABILITY_BYTES.contains(&offset) {
+        // Table 8-44: full fibre-length bytes 132–136. Byte 137's partial
+        // description still does not qualify a whole-byte read.
+        if matches!(offset, 132..=136) {
+            assert_eq!(
+                footprint.classify_range(range(offset, 1)),
+                Ok(RangeClassified::Passive {
+                    change_source: ChangeSource::Static
+                }),
+                "fibre-length byte {offset}"
+            );
+        } else if offset == 175 || ((223..=249).contains(&offset) && (offset - 223) % 4 < 3) {
+            // CMIS 5.3 Tables 8-57/59: bank count (including reserved bits)
+            // and the three used octets per additional descriptor, not the
+            // assignment bytes at 226, 230, ..., 250.
+            assert_eq!(
+                footprint.classify_range(range(offset, 1)),
+                Ok(RangeClassified::Passive {
+                    change_source: ChangeSource::Static
+                }),
+                "application advertisement byte {offset}"
+            );
+        } else if !matches!(offset, 138 | 139 | 142) && !CAPABILITY_BYTES.contains(&offset) {
             assert!(
                 matches!(
                     footprint.classify_range(range(offset, 1)),
@@ -77,6 +103,18 @@ fn no_other_byte_or_addressing_becomes_passive() {
             assert!(footprint.plan_range(range(offset, 1)).is_err());
         }
     }
+    assert_eq!(
+        footprint
+            .plan_range(range(138, 2))
+            .unwrap()
+            .read
+            .physical_range,
+        range(138, 2)
+    );
+    assert!(matches!(
+        footprint.plan_range(range(138, 3)),
+        Err(PlanRefusal::NonPassive { byte: 140, .. })
+    ));
     assert!(matches!(
         footprint.plan_range(range(142, 2)),
         Err(PlanRefusal::NonPassive { byte: 143, .. })

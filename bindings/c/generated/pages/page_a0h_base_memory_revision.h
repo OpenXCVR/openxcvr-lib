@@ -19,12 +19,14 @@ typedef struct openxcvr_page_a0h_base_memory_presence {
     bool length_om2_10m;
     bool length_om1_10m;
     bool length_om4_or_copper_1m;
+    bool length_byte_19;
     bool length_om3_multiplier;
     bool length_om3_base;
     bool vendor_name;
     bool extended_specification_compliance;
     bool vendor_pn;
     bool vendor_rev;
+    bool nominal_optical_wavelength;
     bool fc_speed2_64gfc;
     bool cc_base;
     bool options;

@@ -311,6 +311,41 @@ CONCEPT_CODES = {
     "date_code.day": 10,
     "date_code.lot": 11,
     "clei": 12,
+    "connector": 13,
+    "reach": 14,
+    "reach.om3": 15,
+    "reach.cable_additional": 16,
+    "reach.om1": 20,
+    "reach.om2": 21,
+    "reach.smf": 22,
+    "reach.om4": 23,
+    "reach.cable_supported": 24,
+    "reach.cable_actual": 25,
+    "reach.om5": 26,
+    "max_power_w": 17,
+    "wavelength_nm": 18,
+    "media_type": 19,
+    "host_lane_count": 27,
+    "media_lane_count": 28,
+    "applications": 29,
+    "applications.declaration_kind": 30,
+    "applications.host_interface_namespace": 31,
+    "applications.host_interface_code": 32,
+    "applications.host_interface_name": 33,
+    "applications.media_interface_namespace": 34,
+    "applications.media_interface_code": 35,
+    "applications.media_interface_name": 36,
+    "applications.host_lane_count": 37,
+    "applications.media_lane_count": 38,
+    "applications.media_type_code": 39,
+    "applications.application_number": 40,
+    "applications.host_interface_group": 41,
+    "applications.media_interface_group": 42,
+    "applications.compliance_namespace": 43,
+    "applications.compliance_byte": 44,
+    "applications.compliance_bit": 45,
+    "applications.compliance_code": 46,
+    "applications.compliance_name": 47,
 }
 AREA_CODES = {
     "identity": 1,
@@ -334,6 +369,72 @@ DateCode._fields = {
     "month": int,
     "day": int,
     "lot": str,
+}
+
+@dataclass(frozen=True, slots=True)
+class Reach(_Record):
+    om3: float | None = None
+    cable_additional: float | None = None
+    om1: float | None = None
+    om2: float | None = None
+    smf: float | None = None
+    om4: float | None = None
+    cable_supported: float | None = None
+    cable_actual: float | None = None
+    om5: float | None = None
+
+Reach._fields = {
+    "om3": float,
+    "cable_additional": float,
+    "om1": float,
+    "om2": float,
+    "smf": float,
+    "om4": float,
+    "cable_supported": float,
+    "cable_actual": float,
+    "om5": float,
+}
+
+@dataclass(frozen=True, slots=True)
+class Applications(_Record):
+    declaration_kind: str | None = None
+    host_interface_namespace: str | None = None
+    host_interface_code: int | None = None
+    host_interface_name: str | None = None
+    media_interface_namespace: str | None = None
+    media_interface_code: int | None = None
+    media_interface_name: str | None = None
+    host_lane_count: int | None = None
+    media_lane_count: int | None = None
+    media_type_code: int | None = None
+    application_number: int | None = None
+    host_interface_group: int | None = None
+    media_interface_group: int | None = None
+    compliance_namespace: str | None = None
+    compliance_byte: int | None = None
+    compliance_bit: int | None = None
+    compliance_code: int | None = None
+    compliance_name: str | None = None
+
+Applications._fields = {
+    "declaration_kind": str,
+    "host_interface_namespace": str,
+    "host_interface_code": int,
+    "host_interface_name": str,
+    "media_interface_namespace": str,
+    "media_interface_code": int,
+    "media_interface_name": str,
+    "host_lane_count": int,
+    "media_lane_count": int,
+    "media_type_code": int,
+    "application_number": int,
+    "host_interface_group": int,
+    "media_interface_group": int,
+    "compliance_namespace": str,
+    "compliance_byte": int,
+    "compliance_bit": int,
+    "compliance_code": int,
+    "compliance_name": str,
 }
 
 @dataclass(frozen=True, slots=True)
@@ -364,8 +465,24 @@ Identity._fields = {
 class Media(_Area):
     _area = "media"
     standard: Standard
+    connector: Enumerated | None = None
+    reach: Reach | None = None
+    max_power_w: float | None = None
+    wavelength_nm: float | None = None
+    media_type: Enumerated | None = None
+    host_lane_count: int | None = None
+    media_lane_count: int | None = None
+    applications: tuple[Applications, ...] | None = None
 
 Media._fields = {
+    "connector": ("enumeration", ("sc", "fibre_channel_style_1_copper", "fibre_channel_style_2_copper", "bnc_tnc", "fibre_channel_coax_headers", "fiber_jack", "lc", "mt_rj", "mu", "sg", "optical_pigtail", "mpo_1x12", "mpo_2x16", "hssdc_ii", "copper_pigtail", "rj45", "no_separable_connector", "mxc_2x16", "cs_optical", "sn_optical", "mpo_2x12", "mpo_1x16",)),
+    "reach": Reach,
+    "max_power_w": float,
+    "wavelength_nm": float,
+    "media_type": ("enumeration", ("optical_mmf", "optical_smf", "optical", "copper", "active_cable", "base_t",)),
+    "host_lane_count": int,
+    "media_lane_count": int,
+    "applications": ("list", Applications),
 }
 
 @dataclass(frozen=True, slots=True)
@@ -421,6 +538,41 @@ _CONCEPT_TYPES = {
     "date_code.day": int,
     "date_code.lot": str,
     "clei": str,
+    "connector": ("enumeration", ("sc", "fibre_channel_style_1_copper", "fibre_channel_style_2_copper", "bnc_tnc", "fibre_channel_coax_headers", "fiber_jack", "lc", "mt_rj", "mu", "sg", "optical_pigtail", "mpo_1x12", "mpo_2x16", "hssdc_ii", "copper_pigtail", "rj45", "no_separable_connector", "mxc_2x16", "cs_optical", "sn_optical", "mpo_2x12", "mpo_1x16",)),
+    "reach": Reach,
+    "reach.om3": float,
+    "reach.cable_additional": float,
+    "reach.om1": float,
+    "reach.om2": float,
+    "reach.smf": float,
+    "reach.om4": float,
+    "reach.cable_supported": float,
+    "reach.cable_actual": float,
+    "reach.om5": float,
+    "max_power_w": float,
+    "wavelength_nm": float,
+    "media_type": ("enumeration", ("optical_mmf", "optical_smf", "optical", "copper", "active_cable", "base_t",)),
+    "host_lane_count": int,
+    "media_lane_count": int,
+    "applications": ("list", Applications),
+    "applications.declaration_kind": str,
+    "applications.host_interface_namespace": str,
+    "applications.host_interface_code": int,
+    "applications.host_interface_name": str,
+    "applications.media_interface_namespace": str,
+    "applications.media_interface_code": int,
+    "applications.media_interface_name": str,
+    "applications.host_lane_count": int,
+    "applications.media_lane_count": int,
+    "applications.media_type_code": int,
+    "applications.application_number": int,
+    "applications.host_interface_group": int,
+    "applications.media_interface_group": int,
+    "applications.compliance_namespace": str,
+    "applications.compliance_byte": int,
+    "applications.compliance_bit": int,
+    "applications.compliance_code": int,
+    "applications.compliance_name": str,
 }
 AREA_TYPES = {
     "identity": Identity,

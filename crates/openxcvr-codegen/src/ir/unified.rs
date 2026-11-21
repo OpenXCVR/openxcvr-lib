@@ -6,7 +6,7 @@
 //! `tools/validate-schemas.py` and the binding checks; this module only
 //! carries the grammar.
 
-use std::path::PathBuf;
+use std::{collections::BTreeMap, path::PathBuf};
 
 use serde::Deserialize;
 
@@ -87,6 +87,79 @@ pub struct UnifiedAreaDocument {
     pub kind: String,
     pub area: String,
     pub concepts: Vec<UnifiedConcept>,
+    #[serde(default)]
+    pub compliance_tables: Vec<ComplianceTable>,
+}
+
+/// A published compliance table, bound only at the editions actually checked.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ComplianceTable {
+    pub spec: String,
+    pub revisions: Vec<String>,
+    pub page: String,
+    pub namespace: String,
+    /// Provenance for passive access to the complete source and selector bytes.
+    pub passive: String,
+    pub sources: Vec<ComplianceSource>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ComplianceSource {
+    pub byte: u8,
+    #[serde(default)]
+    pub bits: BTreeMap<u8, ComplianceName>,
+    pub enum_ref: Option<String>,
+    /// An empty list is unconditional; otherwise any matching selector admits the source.
+    #[serde(default)]
+    pub when: Vec<ComplianceTest>,
+    /// A supplied image can contain bytes not directly addressable on a transport.
+    pub direct_when: Option<ComplianceTest>,
+    pub qualifier: Option<ComplianceTest>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(untagged)]
+pub enum ComplianceName {
+    Plain(String),
+    /// Names keyed by the masked wire value; unassigned values get no name.
+    Qualified(BTreeMap<u8, String>),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ComplianceTest {
+    pub page: Option<String>,
+    pub byte: u8,
+    pub mask: u8,
+    #[serde(default)]
+    pub equals: u8,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ComplianceByte {
+    pub address: u8,
+    pub page: u8,
+    pub byte: u8,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ResolvedComplianceSource {
+    pub at: ComplianceByte,
+    pub namespace: String,
+    pub bits: BTreeMap<u8, ComplianceName>,
+    pub names: Vec<(u8, String)>,
+    pub when: Vec<ResolvedComplianceTest>,
+    pub direct_when: Option<ResolvedComplianceTest>,
+    pub qualifier: Option<ResolvedComplianceTest>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ResolvedComplianceTest {
+    pub at: ComplianceByte,
+    pub mask: u8,
+    pub equals: u8,
 }
 
 /// A concept, or a record member (members omit `cardinality` and are never
@@ -152,6 +225,8 @@ pub struct RevisionSurface {
     pub minor: u8,
     /// Bindings in force at this revision, ordered by concept, role, page, field.
     pub bindings: Vec<ResolvedBinding>,
+    /// Declaration sources in published table and byte order.
+    pub compliance: Vec<ResolvedComplianceSource>,
 }
 
 /// One concept binding at one revision, with the enumeration entries and
@@ -166,6 +241,20 @@ pub struct ResolvedBinding {
     pub page_id: String,
     /// Catalog row name of the field at this revision.
     pub field: String,
+    /// Binding-only advertisement, independent of the raw catalog row.
+    pub presence: crate::presence::EmittedPresence,
+    /// Optional LSB of an interpretation of a raw scalar, exact in its base
+    /// unit after the SI prefix (64-bit, unlike the catalog row's 32-bit one).
+    pub lsb: Option<crate::emitters::rust::catalog::EmittedBindingLsb>,
+    /// Scalar codes that do not denote an exact value.
+    pub omit_raw: Vec<u64>,
+    /// Storage octet that does not denote an exact value, compared before the
+    /// subfield mask. `None` when the binding has no such exclusion.
+    pub omit_storage_byte: Option<u8>,
+    /// CMIS single-mode length conversion, when this direct binding declares one.
+    pub cmis_smf: Option<ResolvedCmisSmf>,
+    /// Positive observations combined to form a supplied enumeration.
+    pub evidence: Vec<ResolvedEvidence>,
     /// Entries of a field-level `enum_ref` or `enum_inline`, resolved at this revision.
     pub entries: Vec<ResolvedEnumEntry>,
     /// `variants.discriminator.field` when the field has a variants block.
@@ -173,6 +262,34 @@ pub struct ResolvedBinding {
     /// Variant cases in schema order. Enumeration entries live on the case
     /// that decodes them, not on [`ResolvedBinding::entries`].
     pub variants: Vec<ResolvedVariantCase>,
+}
+
+/// Edition-specific CMIS single-mode factors, in selector order.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ResolvedCmisSmf {
+    /// Metre factor for selectors `0..factors_m.len()`. Later selectors are reserved
+    /// unless [`ResolvedCmisSmf::extension`] covers selector 3.
+    pub factors_m: Vec<u32>,
+    /// Selector 3's later row. Absent when that selector is reserved.
+    pub extension: Option<ResolvedCmisSmfExtension>,
+}
+
+/// The named extension row and its four metre factors.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ResolvedCmisSmfExtension {
+    /// Page schema id of the extension row.
+    pub page_id: String,
+    /// Catalog field name. The address stays in the catalog.
+    pub field: String,
+    /// Metre factors for the extension field's four codes.
+    pub factors_m: Vec<u32>,
+}
+
+/// A validated positive claim and its passive prerequisites.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ResolvedEvidence {
+    pub rule: crate::ir::pages::EnumerationEvidence,
+    pub condition: crate::presence::EmittedPresence,
 }
 
 /// One `variants.cases` entry at one revision.

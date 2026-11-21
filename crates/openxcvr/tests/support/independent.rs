@@ -1,6 +1,9 @@
-//! Fixture identity oracles. No unified bindings, plans, or results here.
+//! Fixture oracles. No unified bindings, plans, or results here.
 use openxcvr::{
-    core::{rev::Family, transport::BufTransport},
+    core::{
+        rev::{Family, Rev},
+        transport::BufTransport,
+    },
     CmisModule, Module, Sff8472Module, Sff8636Module,
 };
 use openxcvr_cmis::generated::union::CmisPage00hAdministrative;
@@ -73,7 +76,7 @@ pub fn family_name(family: Family) -> &'static str {
     }
 }
 
-fn read_optional(path: &Path) -> Option<Vec<u8>> {
+pub fn read_optional(path: &Path) -> Option<Vec<u8>> {
     match fs::read(path) {
         Ok(bytes) => Some(bytes),
         Err(e) if e.kind() == ErrorKind::NotFound => None,
@@ -88,7 +91,7 @@ pub fn read_record(path: &Path) -> Option<Value> {
 }
 
 impl Fixture {
-    fn part(&self, label: &str) -> PathBuf {
+    pub fn part(&self, label: &str) -> PathBuf {
         let stem = self.stem.file_name().unwrap().to_str().unwrap();
         self.stem.with_file_name(format!("{stem}.{label}.bin"))
     }
@@ -109,6 +112,207 @@ impl Fixture {
                 self.stem.display()
             )
         })
+    }
+
+    /// The current qualified SFF captures are revision markers with no
+    /// assigned flags or nonzero codes. Assert the source bytes themselves;
+    /// nonzero table rows are independently exercised by the public SFF tests.
+    pub fn sff_application_result(&self) -> Option<Value> {
+        match (self.family, self.revision_byte()) {
+            (Family::Sff8472, edition @ (0x05 | 0x08 | 0x09 | 0x0a)) => {
+                let a0 = self.read("a0h");
+                assert_eq!(&a0[3..11], &[0; 8]);
+                if edition != 0x05 {
+                    assert_eq!(a0[36], 0); // Table 5-3, SFF-8024 00h unspecified
+                }
+                if edition >= 0x09 {
+                    assert_eq!(a0[92] & 0x10, 0);
+                    assert_eq!(self.read("a2h")[67], 0); // Table 9-11
+                }
+                Some(json!([]))
+            }
+            (Family::Sff8636, 0x09 | 0x0a) => {
+                assert_eq!(&self.read("page-00h")[3..11], &[0; 8]); // Table 6-17
+                assert_eq!(self.read("lower")[116], 0); // Table 6-14
+                Some(json!([]))
+            }
+            _ => None,
+        }
+    }
+
+    /// Classic on-wire descriptor tuples (not the old show/API representation).
+    /// A missing continuation or a malformed list yields no complete oracle.
+    pub fn classic_application_tuples(&self) -> Option<(u8, Vec<[u8; 4]>)> {
+        if self.family != Family::Cmis
+            || !matches!(self.revision_byte(), 0x30 | 0x40 | 0x50 | 0x51 | 0x52)
+        {
+            return None;
+        }
+        // CMIS 3.0 Tables 25/26/48; 4.0 Tables 8-12/13/39; 5.0 and
+        // 5.1 Tables 8-16/19/52; 5.2 Tables 8-17/20/53.
+        let lower = self.read("lower");
+        let mut slots = Vec::new();
+        let mut terminated = false;
+        for start in (86..118).step_by(4) {
+            if *lower.get(start)? == 0xff {
+                terminated = true;
+                break;
+            }
+            slots.push(lower.get(start..start + 3)?);
+        }
+        let upper;
+        if !terminated && lower[2] & 0x80 == 0 {
+            upper = read_optional(&self.part("page-01h"))?;
+            for start in (223 - 128..251 - 128).step_by(4) {
+                if *upper.get(start)? == 0xff {
+                    break;
+                }
+                slots.push(upper.get(start..start + 3)?);
+            }
+        }
+        if slots.is_empty() || slots.iter().any(|s| *s == [0, 0, 0]) {
+            return None;
+        }
+        Some((
+            lower[85],
+            slots
+                .iter()
+                .map(|s| [s[0], s[1], s[2] >> 4, s[2] & 15])
+                .collect(),
+        ))
+    }
+
+    /// Connector byte in an address-zero flat capture, per the family memory map.
+    pub fn connector_offset(&self) -> usize {
+        match self.family {
+            Family::Cmis => 203,    // Page 00h, upper memory.
+            Family::Sff8636 => 130, // Page 00h, upper memory.
+            Family::Sff8472 => 2,   // A0h base memory.
+            _ => unreachable!(),
+        }
+    }
+
+    pub fn connector_image(&self) -> Vec<u8> {
+        match self.family {
+            Family::Sff8472 => self.read("a0h"),
+            _ => [self.read("lower"), self.read("page-00h")].concat(),
+        }
+    }
+
+    /// Exact-edition media advertisements from the capture bytes, without
+    /// consulting a generated reader, enum, binding or unified output.
+    pub fn advertised_media(&self, edition: Rev) -> Option<(&'static str, Option<&'static str>)> {
+        match (self.family, edition.major, edition.minor) {
+            // CMIS 3.0 Table 25, 4.0 Table 8-12, 5.0–5.2 Tables 8-16/17,
+            // 5.3/5.4 Table 8-20. Only the 03h family name changes in 5.3.
+            (Family::Cmis, 3 | 4, 0) | (Family::Cmis, 5, 0..=4) => {
+                let code = *self.read("lower").get(85)?;
+                Some(match code {
+                    0 => ("undefined", None),
+                    1 => ("optical_interfaces_mmf", Some("optical_mmf")),
+                    2 => ("optical_interfaces_smf", Some("optical_smf")),
+                    3 if (edition.major, edition.minor) < (5, 3) => {
+                        ("passive_copper_cables", Some("copper"))
+                    }
+                    3 => ("passive_and_linear_active_copper_cables", Some("copper")),
+                    4 => ("active_cables", Some("active_cable")),
+                    5 => ("base_t", Some("base_t")),
+                    6..=0x3f => ("reserved_06_3f", None),
+                    0x40..=0x8f => ("custom_40_8f", None),
+                    0x90..=0xff => ("reserved_90_ff", None),
+                })
+            }
+            // SFF-8636 2.11/2.12 Table 6-20. Earlier fixtures are not
+            // interpreted using these editions unless the open is assumed.
+            (Family::Sff8636, 2, 11 | 12) => {
+                let code = *self.read("page-00h").get(147 - 128)? >> 4;
+                let names = [
+                    "nm850_vcsel",
+                    "nm1310_vcsel",
+                    "nm1550_vcsel",
+                    "nm1310_fp",
+                    "nm1310_dfb",
+                    "nm1550_dfb",
+                    "nm1310_eml",
+                    "nm1550_eml",
+                    "other_or_undefined",
+                    "nm1490_dfb",
+                    "copper_unequalized",
+                    "copper_passive_equalized",
+                    "copper_near_far_limiting_active_equalizers",
+                    "copper_far_limiting_active_equalizers",
+                    "copper_near_limiting_active_equalizers",
+                    "copper_linear_active_equalizers",
+                ];
+                let class = match code {
+                    8 => None,
+                    0xa..=0xf => Some("copper"),
+                    _ => Some("optical"),
+                };
+                Some((names[usize::from(code)], class))
+            }
+            // SFF-8472 12.3/12.4/12.5a Table 5-3. The applicable corpus
+            // has zero advertisements or a cable flag. The explicitly
+            // assumed 12.5 DAC fixture sets the active bit despite its stem.
+            // Fail on new vectors; do not use
+            // a copy of the decoder to derive their expected values.
+            (Family::Sff8472, 12, 3..=5) => {
+                let a0 = self.read("a0h");
+                match (&a0[3..=10], a0[36]) {
+                    ([0, 0, 0, 0, 0, 0, 0, 0], 0) => None,
+                    ([0, 0, 0, 0, 0, 8, 0, 0], 0) => Some(("active_cable", Some("active_cable"))),
+                    ([0, 0, 0, 0, 0, 4, 0, 0], 0) => Some(("passive_cable", Some("copper"))),
+                    (bits, extended) => panic!(
+                        "{} {}: no independent media expectation for {bits:02x?}, byte 36={extended:02x}",
+                        self.stem.display(), edition.as_str()
+                    ),
+                }
+            }
+            _ => None,
+        }
+    }
+
+    /// Exact-edition advertised power, calculated directly from the fixture.
+    pub fn advertised_watts(&self, edition: Rev) -> Option<f64> {
+        let byte = |label, offset| {
+            let data = read_optional(&self.part(label))?;
+            data.get(offset).copied()
+        };
+        match (self.family, edition.major, edition.minor) {
+            // CMIS 3.0 Table 30; 4.0 Table 8-18; 5.0–5.4 §8.3.3.
+            (Family::Cmis, 3 | 4, 0) | (Family::Cmis, 5, 0..=4) => {
+                Some(f64::from(byte("page-00h", 201 - 128)?) / 4.0)
+            }
+            // SFF-8636 2.11/2.12 §6.2.9: nonzero reports, regardless of class.
+            (Family::Sff8636, 2, 11 | 12) => match byte("lower", 107)? {
+                0 => None,
+                n => Some(f64::from(n) / 10.0),
+            },
+            // SFF-8472 12.4/12.5a Tables 8-3 and 9-11: byte 66 is a
+            // PL4 advertisement, not part of the external-calibration polynomial.
+            (Family::Sff8472, 12, 4 | 5) => {
+                let a0 = self.read("a0h");
+                if a0[64] & 0x40 == 0 || a0[92] & 0x10 != 0 {
+                    return None;
+                }
+                Some(f64::from(byte("a2h", 66)?) / 10.0)
+            }
+            _ => None,
+        }
+    }
+
+    /// Exact-edition nominal optical transmitter wavelength in nm.
+    pub fn nominal_wavelength_nm(&self, edition: Rev) -> Option<f64> {
+        match self.family {
+            Family::Cmis => cmis_wavelength_nm(
+                &self.read("lower"),
+                read_optional(&self.part("page-01h")).as_deref(),
+                edition,
+            ),
+            Family::Sff8472 => sff8472_wavelength_nm(&self.read("a0h"), edition),
+            Family::Sff8636 => sff8636_wavelength_nm(&self.read("page-00h"), edition),
+            _ => unreachable!(),
+        }
     }
 
     fn adapter(&self, unspecified: bool, context: &str) -> Box<dyn Module> {
@@ -247,6 +451,25 @@ fn date_members(facts: &mut Facts, date: &str, oracle: &str, context: &str) {
     );
 }
 
+/// Independent SFF-8024 4.14 Table 4-3 expectations for the fixture corpus
+/// and synthetic witnesses. A new fixture code needs its own expectation.
+pub fn connector_entry(code: u8) -> (&'static str, Option<&'static str>) {
+    let known = match code {
+        0x00 => return ("unknown_or_unspecified", None),
+        0x01 => "sc",
+        0x07 => "lc",
+        0x0c => "mpo_1x12",
+        0x0e..=0x1f => return ("reserved_0e_1f", None),
+        0x21 => "copper_pigtail",
+        0x23 => "no_separable_connector",
+        0x27 => "mpo_2x12",
+        0x29..=0x7f => return ("reserved_29_7f", None),
+        0x80..=0xff => return ("vendor_specific", None),
+        _ => panic!("No independent connector expectation for code 0x{code:02X}"),
+    };
+    (known, Some(known))
+}
+
 pub fn golden_identity(golden: &Value, context: &str) -> Facts {
     let id = &golden["module"]["identifier"];
     let name = string(&id["name"], context);
@@ -332,4 +555,239 @@ fn hex_byte(value: &Value, prefix: &str, context: &str) -> u8 {
         .unwrap_or_else(|| {
             panic!("{context}: expected a hex byte with prefix {prefix:?}, got {s:?}")
         })
+}
+
+/// Independent byte-level oracle for the A0h byte 19 interpretations in
+/// SFF-8472 12.3/12.4/12.5a Tables 5-3/5-6 and §6.6 (Table 6-1 from 12.4).
+/// This uses the printed byte/bit positions and multiplier table, not any
+/// generated accessors, presence rules or unified bindings.
+pub fn byte19_reaches(a0: &[u8], edition: (u8, u8)) -> (Option<f64>, Option<f64>) {
+    if !matches!(edition, (12, 3..=5)) {
+        return (None, None);
+    }
+    let optical_link = [0xfc, 0xe7, 0x77, 0xf3, 0x06, 0x70, 0x0d]
+        .into_iter()
+        .zip(&a0[3..=9])
+        .any(|(mask, byte)| mask & byte != 0);
+    let passive = a0[8] & 4 != 0 || a0[3] & 1 != 0;
+    let active = a0[8] & 8 != 0 || a0[3] & 2 != 0;
+    let copper = a0[6] & 4 != 0 || a0[9] & 0xf0 != 0;
+    let electrical = a0[6] & 8 != 0 || a0[7] & 1 != 0 || a0[8] & 0x80 != 0;
+    let extended = a0[36];
+    // Table 5-3 points to SFF-8024 Table 4-4 for the extended code.
+    let optical_pmd = matches!(extended, 0x02..=0x07 | 0x17);
+    let optical_metres = || {
+        (1..=254)
+            .contains(&a0[19])
+            .then(|| f64::from(a0[19]) * 10.0)
+    };
+    let base_nonoptical = passive || active || copper || electrical;
+    if edition.1 == 3 {
+        // Rev 12.3 has only the optical declaration and selects the extended
+        // compliance code using byte 10 bit 1 (Table 5-3).
+        let optical = if a0[10] & 2 == 0 {
+            optical_link
+        } else {
+            optical_pmd
+        };
+        return (
+            if optical && !base_nonoptical {
+                optical_metres()
+            } else {
+                None
+            },
+            None,
+        );
+    }
+
+    // Rev 12.4/12.5a use that bit for Fibre Channel Speed 2. Byte 36 is
+    // independent: copper Ethernet PMDs contradict optical evidence but
+    // do not, by themselves, identify a physical cable assembly.
+    let extended_non_pluggable =
+        matches!(extended, 0x01 | 0x08 | 0x0b..=0x0d | 0x16 | 0x18 | 0x19 | 0x1c..=0x1e);
+    let om3 = if (optical_link || optical_pmd)
+        && !base_nonoptical
+        && !matches!(a0[2], 0x20..=0x22)
+        && !extended_non_pluggable
+    {
+        optical_metres()
+    } else {
+        None
+    };
+    let cable = if passive && active {
+        false
+    } else {
+        match extended {
+            0x01 | 0x18 => !passive && a0[3] & 2 == 0 && !copper && !electrical,
+            _ if optical_link || optical_pmd => false,
+            0x08 | 0x19 => !passive,
+            0x0b..=0x0d => true,
+            _ => passive || active || copper,
+        }
+    };
+    // Unlike the optical byte, both endpoint codes are exact under Table 6-1.
+    let code = a0[19];
+    let additional =
+        cable.then(|| f64::from(code % 64) * [0.1, 1.0, 10.0, 100.0][usize::from(code / 64)]);
+    (om3, additional)
+}
+
+// Nominal wavelength oracles. Byte locations, applicability and scales are
+// transcribed from each edition's own section; nothing here reads a binding,
+// a plan or a decoder result.
+
+/// CMIS 3.0 §1.7.4.3, 4.0 §8.4.3 and 5.0–5.4 §8.4.3 with Tables 8-20/8-21:
+/// paged memory (lower byte 2 bit 7 clear), media type MMF (01h) or SMF (02h),
+/// Page 01h bytes 138-139 big-endian in units of 0.05 nm.
+pub fn cmis_wavelength_nm(lower: &[u8], page_01h: Option<&[u8]>, edition: Rev) -> Option<f64> {
+    if !matches!((edition.family, edition.major), (Family::Cmis, 3..=5)) {
+        return None;
+    }
+    if lower[2] & 0x80 != 0 || !matches!(lower[85], 1 | 2) {
+        return None;
+    }
+    let word = u16::from_be_bytes([*page_01h?.get(10)?, *page_01h?.get(11)?]);
+    (word != 0).then(|| f64::from(word) / 20.0)
+}
+
+/// SFF-8472 Rev 12.3/12.4/12.5a §8.1: A0h byte 8 bits 2 (passive cable) and 3
+/// (active cable) both clear; bytes 60-61 big-endian are the wavelength in nm.
+pub fn sff8472_wavelength_nm(a0h: &[u8], edition: Rev) -> Option<f64> {
+    if !matches!(
+        (edition.family, edition.major, edition.minor),
+        (Family::Sff8472, 12, 3..=5)
+    ) {
+        return None;
+    }
+    if a0h[8] & 0x0c != 0 {
+        return None;
+    }
+    let word = u16::from_be_bytes([a0h[60], a0h[61]]);
+    (word != 0).then(|| f64::from(word))
+}
+
+/// SFF-8636 Rev 2.11/2.12 §6.3.19 with Table 6-20 (byte 147 bits 7-4):
+/// technologies 0-7 and 9 name an optical transmitter, for which bytes 186-187
+/// big-endian are the wavelength in units of 0.05 nm. Code 8 is undefined and
+/// A..F are copper cable, whose bytes are attenuation values instead.
+pub fn sff8636_wavelength_nm(upper_00h: &[u8], edition: Rev) -> Option<f64> {
+    if !matches!(
+        (edition.family, edition.major, edition.minor),
+        (Family::Sff8636, 2, 11 | 12)
+    ) {
+        return None;
+    }
+    if !matches!(upper_00h[147 - 128] >> 4, 0..=7 | 9) {
+        return None;
+    }
+    let word = u16::from_be_bytes([upper_00h[186 - 128], upper_00h[187 - 128]]);
+    (word != 0).then(|| f64::from(word) / 20.0)
+}
+
+/// SFF-8024 Table 4-3 connectors that name an optical fibre end. SFF-8636
+/// §6.3.3 takes connector identity from that table. Unknown, reserved,
+/// vendor-specific, copper and "no separable connector" (23h) are absent.
+const SFF8636_OPTICAL_CONNECTORS: &[u8] = &[
+    0x01, 0x06, 0x07, 0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x24, 0x25, 0x26, 0x27, 0x28,
+];
+
+/// SFF-8636 Rev 2.11 and 2.12 §§6.3.9–6.3.12 with Tables 6-15 and 6-20.
+/// Returns OM3, OM2, OM1 and OM4 metres. Page 00h is stored from byte 128.
+/// This reads the printed bytes and scales; it does not call a decoder.
+pub fn sff8636_fibre_reaches(
+    upper_00h: &[u8],
+    edition: Rev,
+) -> (Option<f64>, Option<f64>, Option<f64>, Option<f64>) {
+    if !matches!(
+        (edition.family, edition.major, edition.minor),
+        (Family::Sff8636, 2, 11 | 12)
+    ) {
+        return (None, None, None, None);
+    }
+    let connector = upper_00h[130 - 128];
+    let tech = upper_00h[147 - 128] >> 4;
+    let separable = SFF8636_OPTICAL_CONNECTORS.contains(&connector);
+    // Table 6-20: 0–7 and 9 name a laser. 8 is other/undefined. A–F are copper.
+    let optical = matches!(tech, 0..=7 | 9);
+    let om = |byte, scale| (separable && optical && byte != 0).then(|| f64::from(byte) * scale);
+    let om4_byte = upper_00h[146 - 128];
+    (
+        om(upper_00h[143 - 128], 2.0),
+        om(upper_00h[144 - 128], 1.0),
+        om(upper_00h[145 - 128], 1.0),
+        // §6.3.12: OM4 is the separable 850 nm VCSEL case only. 0 is unspecified
+        // and 255 means longer than 508 m, so neither is an exact length.
+        (separable && tech == 0 && om4_byte != 0 && om4_byte != 255)
+            .then(|| f64::from(om4_byte) * 2.0),
+    )
+}
+
+/// SFF-8636 Rev 2.11 and 2.12 §6.3.12 with Tables 6-15 and 6-20.
+/// Returns physical cable assembly length in metres. Page 00h starts at 128.
+/// SFF-8636 Rev 2.11 and 2.12 §6.3.8 with Table 6-15, and INF-8074i Rev 1.0
+/// Length (9µm)-km. Returns exact metres from page 00h byte 142. 0 is
+/// unspecified, 1 covers 0–1 km, and 255 is greater than 254 km.
+pub fn sff8636_smf_reach(upper_00h: &[u8], edition: Rev) -> Option<f64> {
+    if !matches!(
+        (edition.family, edition.major, edition.minor),
+        (Family::Sff8636, 2, 11 | 12)
+    ) {
+        return None;
+    }
+    let connector = upper_00h[130 - 128];
+    let tech = upper_00h[147 - 128] >> 4;
+    let separable = SFF8636_OPTICAL_CONNECTORS.contains(&connector);
+    let optical = matches!(tech, 0..=7 | 9);
+    let byte = upper_00h[142 - 128];
+    (separable && optical && !matches!(byte, 0 | 1 | 255)).then(|| f64::from(byte) * 1000.0)
+}
+
+pub fn sff8636_cable_actual(upper_00h: &[u8], edition: Rev) -> Option<f64> {
+    if !matches!(
+        (edition.family, edition.major, edition.minor),
+        (Family::Sff8636, 2, 11 | 12)
+    ) {
+        return None;
+    }
+    let connector = upper_00h[130 - 128];
+    let tech = upper_00h[147 - 128] >> 4;
+    let qualified = match connector {
+        0x23 => matches!(tech, 0x0..=0x7 | 0x9..=0xf),
+        0x21 => matches!(tech, 0xa..=0xf),
+        _ => false,
+    };
+    let byte146 = upper_00h[146 - 128];
+    (qualified && !matches!(byte146, 0 | 1 | 255)).then(|| f64::from(byte146))
+}
+
+/// CMIS 3.0 §1.7.3.10 Table 31, 4.0 §8.3.10 Table 8-19, and 5.0–5.4 §8.3.4.
+/// Positive cable evidence is byte 85 codes 03h/04h and the low five bits of
+/// byte 211 (1–26 through 5.2, 1–27 in 5.3/5.4). Whole-byte FFh is greater
+/// than 6300 m. From 5.0 a zero base is undefined; 3.0/4.0 report it as 0 m.
+pub fn cmis_cable_actual(lower: &[u8], upper_00h: &[u8], edition: Rev) -> Option<f64> {
+    let max_lane = match (edition.family, edition.major, edition.minor) {
+        (Family::Cmis, 3, 0) | (Family::Cmis, 4, 0) | (Family::Cmis, 5, 0..=2) => 26,
+        (Family::Cmis, 5, 3..=4) => 27,
+        _ => return None,
+    };
+    let media = lower[85];
+    let lane = upper_00h[211 - 128] & 0x1f;
+    if !matches!(media, 0x03 | 0x04) || !(1..=max_lane).contains(&lane) {
+        return None;
+    }
+    let raw = upper_00h[202 - 128];
+    if raw == 0xff {
+        return None;
+    }
+    let base = raw & 0x3f;
+    if edition.major >= 5 && base == 0 {
+        return None;
+    }
+    let factor = match raw >> 6 {
+        0 => 0.1,
+        1 => 1.0,
+        2 => 10.0,
+        _ => 100.0,
+    };
+    Some(f64::from(base) * factor)
 }

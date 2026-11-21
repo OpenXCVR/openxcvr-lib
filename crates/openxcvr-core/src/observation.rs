@@ -274,8 +274,9 @@ fn field_bytes(
     supplied_bytes(view, entry.range(), generation, epoch)
 }
 
-/// Extract the raw unsigned bit pattern of a field from its bytes.
-fn raw_bits(bytes: &[u8], entry: &FieldEntry<'_>) -> Option<u64> {
+/// Extract the original unsigned bit pattern of a numeric field from bytes
+/// already supplied at its location. This performs no admission or scaling.
+pub fn field_raw_code(bytes: &[u8], entry: &FieldEntry<'_>) -> Option<u64> {
     raw_bits_at(
         entry.row.kind,
         entry.bit_offset,
@@ -286,7 +287,7 @@ fn raw_bits(bytes: &[u8], entry: &FieldEntry<'_>) -> Option<u64> {
 }
 
 /// Extract a raw unsigned code at a concrete location shape: the same
-/// extraction `raw_bits` applies to a field entry, shared with presence
+/// extraction `field_raw_code` applies to a field entry, shared with presence
 /// prerequisites so a prerequisite is read exactly as the field it names
 /// would be.
 fn raw_bits_at(
@@ -451,6 +452,18 @@ pub fn evaluate_presence(
     generation: ModuleGeneration,
     epoch: CacheEpoch,
 ) -> PresenceOutcome {
+    evaluate_presence_with(entry, None, view, generation, epoch)
+}
+
+/// Admit the raw page/field first, then the optional passive condition of
+/// one interpretation. Prerequisites still refer to the raw catalog.
+pub fn evaluate_presence_with(
+    entry: &FieldEntry<'_>,
+    additional: Option<&crate::field_catalog::FieldPresence>,
+    view: &impl ByteView,
+    generation: ModuleGeneration,
+    epoch: CacheEpoch,
+) -> PresenceOutcome {
     if entry.row.banked && entry.catalog.is_none_or(|c| c.pages.is_empty()) {
         return PresenceOutcome::Unsupported("banked page requires bank limits");
     }
@@ -462,9 +475,13 @@ pub fn evaluate_presence(
         epoch,
     };
     if entry.flat_memory == Some(true) && entry.row.page != 0 {
-        PresenceOutcome::NotAdvertised
-    } else {
-        evaluator.entry(entry, 0)
+        return PresenceOutcome::NotAdvertised;
+    }
+    match (evaluator.entry(entry, 0), additional) {
+        (PresenceOutcome::Advertised, Some(condition)) => {
+            evaluator.condition(condition, entry.bank, 0)
+        }
+        (outcome, _) => outcome,
     }
 }
 /// Evaluate only the page/bank prerequisite; field presence remains composed
@@ -1347,7 +1364,7 @@ pub fn observe_field_with(
             return observation;
         }
     };
-    let Some(raw) = raw_bits(&bytes, entry) else {
+    let Some(raw) = field_raw_code(&bytes, entry) else {
         observation.state = ObservationState::UnsupportedField;
         return observation;
     };

@@ -165,6 +165,9 @@ fields:
     size_bytes: 1
     type: u8
     encoding: { kind: scaled_unsigned, lsb_units: "0.1 W" }
+    # In 12.4 and 12.5a, Table 9-11 lists byte 66 under Capabilities, not Status or Control.
+    # Raw admission already excludes external calibration; Table 8-3 also requires level 4.
+    provides: { concept: max_power_w, present_when: "page_a0h_base_memory.options[1] == true" }
     template: operational_parameter
     scope: { module: true }
     present_when: "page_a0h_base_memory.externally_calibrated == 0"

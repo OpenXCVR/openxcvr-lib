@@ -20,12 +20,14 @@ typedef struct openxcvr_page_a0h_base_memory {
     uint8_t length_om2_10m;
     uint8_t length_om1_10m;
     uint8_t length_om4_or_copper_1m;
+    uint8_t length_byte_19;
     uint8_t length_om3_multiplier;
     uint8_t length_om3_base;
     char vendor_name[17];
     uint8_t extended_specification_compliance;
     char vendor_pn[17];
     char vendor_rev[5];
+    uint16_t nominal_optical_wavelength;
     bool fc_speed2_64gfc;
     uint8_t cc_base;
     bool options[16];
@@ -66,6 +68,10 @@ openxcvr_status openxcvr_decode_page_a0h_base_memory_vendor_rev_supplied(const u
 #define OPENXCVR_PAGE_A0H_BASE_MEMORY_WAVELENGTH_OR_CABLE_COMPLIANCE_LEN 2
 /* wire-value reader: no variant interpretation, no calibration */
 openxcvr_status openxcvr_decode_page_a0h_base_memory_wavelength_or_cable_compliance_supplied(const uint8_t *buf, size_t offset, size_t len, uint16_t *out);
+#define OPENXCVR_PAGE_A0H_BASE_MEMORY_NOMINAL_OPTICAL_WAVELENGTH_OFFSET 60
+#define OPENXCVR_PAGE_A0H_BASE_MEMORY_NOMINAL_OPTICAL_WAVELENGTH_LEN 2
+/* wire-value reader: no variant interpretation, no calibration */
+openxcvr_status openxcvr_decode_page_a0h_base_memory_nominal_optical_wavelength_supplied(const uint8_t *buf, size_t offset, size_t len, uint16_t *out);
 #define OPENXCVR_PAGE_A0H_BASE_MEMORY_VENDOR_SN_OFFSET 68
 #define OPENXCVR_PAGE_A0H_BASE_MEMORY_VENDOR_SN_LEN 16
 openxcvr_status openxcvr_decode_page_a0h_base_memory_vendor_sn_supplied(const uint8_t *buf, size_t offset, size_t len, char *out);

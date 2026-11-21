@@ -1,47 +1,76 @@
-//! Supplied-byte and direct operations use identical acquisition and encoding.
+//! Direct and supplied-byte operations agree given the same evidence.
 use openxcvr::{
-    core::{error::ModuleError, transport::Transport},
+    core::{error::ModuleError, rev::Rev, transport::Transport},
     xcvr::{
-        self, json, pure::Support, Area, Concept, ErrorKind, OpenOptions, ReadRequest, Step, Value,
+        self, json,
+        pure::{Capability, Reason, Support},
+        Area, Concept, ErrorKind, OpenOptions, ReadRequest, Step, Value,
     },
 };
-use std::path::Path;
+use std::{cell::RefCell, path::Path, rc::Rc};
 const STEMS: [&str; 3] = [
     "sff-8472/finisar-ftlx8571d3bcl-mup0wb0",
     "sff-8636/finisar-ftlc9551repm-100g-sr4",
     "cmis/fboss-cmis-5-3-osfp-800g-zr",
 ];
+fn fixture_part(stem: &str, label: &str) -> Vec<u8> {
+    std::fs::read(
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../tests/fixtures")
+            .join(format!("{stem}.{label}.bin")),
+    )
+    .unwrap()
+}
 fn image(stem: &str) -> Vec<u8> {
-    let p = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../tests/fixtures")
-        .join(stem);
     if stem.starts_with("sff-8472") {
-        std::fs::read(p.with_extension("a0h.bin")).unwrap()
+        fixture_part(stem, "a0h")
     } else {
-        [
-            std::fs::read(p.with_extension("lower.bin")).unwrap(),
-            std::fs::read(p.with_extension("page-00h.bin")).unwrap(),
-        ]
-        .concat()
+        [fixture_part(stem, "lower"), fixture_part(stem, "page-00h")].concat()
     }
 }
 fn serve(s: &mut Step, bytes: &[u8]) {
+    serve_pages(s, bytes, None);
+}
+fn serve_pages(s: &mut Step, bytes: &[u8], page01: Option<&[u8]>) {
     while let Some(r) = s.next_read().unwrap() {
         assert_eq!(Some(r), s.next_read().unwrap());
-        assert_eq!(r.page, 0);
         assert_eq!(r.bank, 0);
-        s.supply(&bytes[r.offset as usize..r.offset as usize + r.len])
-            .unwrap();
+        let offset = usize::from(r.offset);
+        let (page, start) = match r.page {
+            0 => (bytes, offset),
+            1 => (
+                page01.expect("supplied page 01h"),
+                offset.checked_sub(128).unwrap(),
+            ),
+            _ => panic!("unexpected page in {r:?}"),
+        };
+        s.supply(&page[start..start + r.len]).unwrap();
     }
 }
 #[test]
 fn all_families_match_direct_and_steps_outlive_handle() {
     for stem in STEMS {
         let bytes = image(stem);
-        let mut direct =
-            xcvr::open_bytes(xcvr::Bytes::Flat(&bytes), OpenOptions::default()).unwrap();
-        let mut s = Step::open(OpenOptions::default());
-        serve(&mut s, &bytes);
+        let page01 = stem
+            .starts_with("cmis/")
+            .then(|| fixture_part(stem, "page-01h"));
+        let options = OpenOptions::default();
+        // Give both paths the real Page 01h for the CMIS 5.3 wavelength.
+        let mut direct = if let Some(page01) = &page01 {
+            xcvr::open_bytes(
+                xcvr::Bytes::Pages(&[
+                    ("lower", &bytes[..128]),
+                    ("page-00h", &bytes[128..]),
+                    ("page-01h", page01),
+                ]),
+                options,
+            )
+            .unwrap()
+        } else {
+            xcvr::open_bytes(xcvr::Bytes::Flat(&bytes), options).unwrap()
+        };
+        let mut s = Step::open(options);
+        serve_pages(&mut s, &bytes, page01.as_deref());
         let mut stepped = s.finish_open().unwrap().unwrap();
         assert_eq!(stepped.standard(), direct.standard());
         assert_eq!(
@@ -50,7 +79,7 @@ fn all_families_match_direct_and_steps_outlive_handle() {
         );
         let standard = direct.standard();
         let id = direct.identity().unwrap();
-        let cases = [
+        let mut cases = vec![
             (
                 stepped.begin_read_area(Area::Identity),
                 json::area(Area::Identity, standard, &id.values()).unwrap(),
@@ -67,7 +96,7 @@ fn all_families_match_direct_and_steps_outlive_handle() {
                 stepped.begin_supports(Concept::VendorName),
                 json::capabilities(
                     standard,
-                    &[xcvr::pure::Capability {
+                    &[Capability {
                         standard,
                         concept: Concept::VendorName,
                         support: direct.supports(Concept::VendorName).unwrap(),
@@ -76,14 +105,65 @@ fn all_families_match_direct_and_steps_outlive_handle() {
                 .unwrap(),
             ),
         ];
+        if page01.is_some() {
+            let result = direct.get(Concept::WavelengthNm).unwrap();
+            cases.push((
+                stepped.begin_get(Concept::WavelengthNm),
+                json::concept(result.concept, result.standard, &result.value).unwrap(),
+            ));
+        }
         drop(stepped);
         drop(direct);
         for (mut step, expected) in cases {
-            serve(&mut step, &bytes);
-            assert_eq!(step.finish_json().unwrap().unwrap(), expected);
+            serve_pages(&mut step, &bytes, page01.as_deref());
+            assert_eq!(step.finish_json().unwrap().unwrap(), expected, "{stem}");
         }
     }
 }
+
+#[test]
+fn missing_cmis_page_limits_capture_support_but_not_independent_step_support() {
+    let bytes = image(STEMS[2]); // Lower memory and Page 00h only.
+    let mut capture = xcvr::open_bytes(xcvr::Bytes::Flat(&bytes), OpenOptions::default()).unwrap();
+    let standard = capture.standard();
+    assert_eq!(standard.decoded_revision, Rev::CMIS_5_3);
+    let concept = Concept::WavelengthNm;
+    assert_eq!(
+        capture.supports(concept).unwrap(),
+        Support::Unsupported(Reason::NotSupplied)
+    );
+
+    // The independent step has no capture extent. It decides from lower
+    // memory only; probing Page 01h for its payload would violate support.
+    let mut step = capture.begin_supports(concept);
+    for offset in [2, 1, 85] {
+        assert_eq!(
+            step.next_read().unwrap(),
+            Some(ReadRequest {
+                slave_addr: 0x50,
+                page: 0,
+                bank: 0,
+                offset,
+                len: 1
+            })
+        );
+        step.supply(&[bytes[usize::from(offset)]]).unwrap();
+    }
+    assert_eq!(step.next_read().unwrap(), None);
+    assert_eq!(
+        step.finish_json().unwrap().unwrap(),
+        json::capabilities(
+            standard,
+            &[Capability {
+                standard,
+                concept,
+                support: Support::Supported
+            }]
+        )
+        .unwrap()
+    );
+}
+
 #[test]
 fn named_date_code_matches_capture_and_step() {
     let mut bytes = image(STEMS[2]);
@@ -169,7 +249,15 @@ fn named_date_code_keeps_only_complete_members_of_a_short_capture() {
     assert_eq!(error.subject(), Some("date_code"));
 }
 
-struct AdvertisementOnly;
+#[derive(Clone, Default)]
+struct AdvertisementOnly(Rc<RefCell<Vec<(u8, usize)>>>);
+impl AdvertisementOnly {
+    fn assert_reads(&self, expected: &[(u8, usize)]) {
+        let mut reads = self.0.take();
+        reads.sort_unstable();
+        assert_eq!(reads, expected);
+    }
+}
 impl Transport for AdvertisementOnly {
     fn read(
         &mut self,
@@ -184,9 +272,12 @@ impl Transport for AdvertisementOnly {
             (0, 2) => &[0x11, 0x0a], // SFF-8636 2.12
             (1, 1) => &[0x0a],
             (129, 1) => &[0x10], // CLEI present
+            (130, 1) => &[0x00], // Unknown connector: reach admission, not a length byte
+            (147, 1) => &[0x00], // Optical device technology, not the wavelength payload
             (195, 1) => &[0x80], // Page 02h present
             _ => panic!("unexpected read at {offset}, length {}", out.len()),
         });
+        self.0.borrow_mut().push((offset, out.len()));
         Ok(())
     }
     fn write(&mut self, _: u8, _: u8, _: u8, _: u8, _: &[u8]) -> Result<(), ModuleError> {
@@ -196,10 +287,10 @@ impl Transport for AdvertisementOnly {
         panic!("unexpected probe")
     }
 }
-fn serve_advertisements(step: &mut Step) {
+fn serve_advertisements(step: &mut Step, transport: &mut AdvertisementOnly) {
     while let Some(r) = step.next_read().unwrap() {
         let mut data = vec![0; r.len];
-        AdvertisementOnly
+        transport
             .read(r.slave_addr, r.page, r.bank, r.offset, &mut data)
             .unwrap();
         step.supply(&data).unwrap();
@@ -207,15 +298,28 @@ fn serve_advertisements(step: &mut Step) {
 }
 #[test]
 fn caller_transports_and_steps_use_advertisements_without_probing_data() {
+    const CLEI: &[(u8, usize)] = &[(1, 1), (129, 1), (195, 1)];
+    const ALL: &[(u8, usize)] = &[(1, 1), (129, 1), (130, 1), (147, 1), (195, 1)];
     let options = OpenOptions::default();
-    let mut direct = xcvr::open_transport(AdvertisementOnly, options).unwrap();
+    let mut transport = AdvertisementOnly::default();
+    let mut direct = xcvr::open_transport(transport.clone(), options).unwrap();
+    transport.assert_reads(&[(0, 2)]);
+    assert_eq!(direct.standard().decoded_revision, Rev::SFF8636_2_12);
     assert_eq!(direct.supports(Concept::Clei).unwrap(), Support::Supported);
+    transport.assert_reads(CLEI);
     let bulk = direct.capabilities().unwrap();
+    transport.assert_reads(ALL);
     let clei = *bulk.iter().find(|c| c.concept == Concept::Clei).unwrap();
     assert_eq!(clei.support, Support::Supported);
+    let wavelength = bulk
+        .iter()
+        .find(|c| c.concept == Concept::WavelengthNm)
+        .unwrap();
+    assert_eq!(wavelength.support, Support::Supported);
 
     let mut open_step = Step::open(options);
-    serve_advertisements(&mut open_step);
+    serve_advertisements(&mut open_step, &mut transport);
+    transport.assert_reads(&[(0, 2)]);
     let stepped = open_step.finish_open().unwrap().unwrap();
     // An independent step takes reads from its supplier, not the original
     // handle. The original capture's missing page 02h is not evidence here.
@@ -223,13 +327,15 @@ fn caller_transports_and_steps_use_advertisements_without_probing_data() {
         xcvr::open_bytes(xcvr::Bytes::Pages(&[("lower", &[0x11, 0x0a])]), options).unwrap();
     for handle in [stepped, capture] {
         let mut single = handle.begin_supports(Concept::Clei);
-        serve_advertisements(&mut single);
+        serve_advertisements(&mut single, &mut transport);
+        transport.assert_reads(CLEI);
         assert_eq!(
             single.finish_json().unwrap().unwrap(),
             json::capabilities(direct.standard(), &[clei]).unwrap()
         );
         let mut all = handle.begin_capabilities();
-        serve_advertisements(&mut all);
+        serve_advertisements(&mut all, &mut transport);
+        transport.assert_reads(ALL);
         assert_eq!(
             all.finish_json().unwrap().unwrap(),
             json::capabilities(direct.standard(), &bulk).unwrap()
@@ -295,4 +401,170 @@ fn supplied_failure_is_the_transport_paths_error() {
     let message = ModuleError::Io("sentinel".into()).to_string();
     s.supply_failure(Some(&message)).unwrap();
     assert_eq!(s.finish_open().unwrap().err().unwrap(), direct);
+}
+
+#[derive(Clone)]
+struct ReachTransport {
+    bytes: Vec<u8>,
+    reads: Rc<RefCell<Vec<(u8, usize)>>>,
+}
+
+impl Transport for ReachTransport {
+    fn read(
+        &mut self,
+        address: u8,
+        page: u8,
+        bank: u8,
+        offset: u8,
+        out: &mut [u8],
+    ) -> Result<(), ModuleError> {
+        assert!([0x50, 0xa0].contains(&address));
+        assert_eq!((page, bank), (0, 0));
+        self.reads.borrow_mut().push((offset, out.len()));
+        let start = usize::from(offset);
+        out.copy_from_slice(&self.bytes[start..start + out.len()]);
+        Ok(())
+    }
+    fn write(&mut self, _: u8, _: u8, _: u8, _: u8, _: &[u8]) -> Result<(), ModuleError> {
+        panic!("not a passive read")
+    }
+    fn probe(&mut self) -> Result<(), ModuleError> {
+        panic!("unexpected probe")
+    }
+}
+
+#[test]
+fn sfp_reach_capture_transport_and_step_share_admission() {
+    let strict = OpenOptions::default();
+    for (revision, copper, extended) in [
+        (8, 0, 0),
+        (9, 0, 0),
+        (10, 4, 0),
+        (10, 8, 0),
+        (10, 0, 0x01),
+        (0, 4, 0),
+    ] {
+        let mut bytes = image(STEMS[0]);
+        bytes[94] = revision;
+        bytes[2] = if copper == 0 { 7 } else { 0x21 };
+        bytes[3..11].fill(0);
+        bytes[6] = u8::from(copper == 0);
+        bytes[8] = copper;
+        bytes[14..20].copy_from_slice(&[1, 10, 8, 9, 17, 0x86]);
+        bytes[36] = extended;
+        // This witness supplies A0h only. External calibration excludes
+        // the secondary A2h application octet on 12.4/12.5a (Table 9-11).
+        bytes[92] = 0x50;
+        bytes[63] = bytes[..63].iter().copied().fold(0, u8::wrapping_add);
+        bytes[95] = bytes[64..95].iter().copied().fold(0, u8::wrapping_add);
+        if revision == 0 {
+            assert_eq!(
+                xcvr::open_bytes(xcvr::Bytes::Flat(&bytes), strict)
+                    .err()
+                    .unwrap()
+                    .kind(),
+                ErrorKind::UnknownRevision
+            );
+        }
+        let options = strict.with_assume_nearest_revision(revision == 0);
+        let mut direct = xcvr::open_bytes(xcvr::Bytes::Flat(&bytes), options).unwrap();
+        let reads = Rc::new(RefCell::new(Vec::new()));
+        let mut live = xcvr::open_transport(
+            ReachTransport {
+                bytes: bytes.clone(),
+                reads: reads.clone(),
+            },
+            options,
+        )
+        .unwrap();
+        let standard = direct.standard();
+        assert_eq!(live.standard(), standard);
+        assert_eq!(standard.assumed, revision == 0);
+        assert_eq!(standard.reported_revision, revision);
+        for (concept, expected) in [
+            (
+                Concept::ReachSmf,
+                (copper == 0 && extended == 0).then_some(1000.0),
+            ),
+            (
+                Concept::ReachOm4,
+                (copper == 0 && extended == 0).then_some(170.0),
+            ),
+            (Concept::ReachCableSupported, (copper == 4).then_some(17.0)),
+            (Concept::ReachCableActual, (copper == 8).then_some(17.0)),
+        ] {
+            reads.borrow_mut().clear();
+            let expected_support = if expected.is_some() {
+                Support::Supported
+            } else {
+                Support::Unsupported(Reason::NotAdvertised)
+            };
+            assert_eq!(direct.supports(concept).unwrap(), expected_support);
+            assert_eq!(live.supports(concept).unwrap(), expected_support);
+            let no_length =
+                |(start, len): (u8, usize)| start >= 19 || usize::from(start) + len <= 14;
+            assert!(reads.borrow().iter().copied().all(no_length));
+            let mut support_step = direct.begin_supports(concept);
+            while let Some(r) = support_step.next_read().unwrap() {
+                assert!(no_length((r.offset, r.len)), "capability read {r:?}");
+                let start = usize::from(r.offset);
+                support_step.supply(&bytes[start..start + r.len]).unwrap();
+            }
+            let cap = Capability {
+                standard,
+                concept,
+                support: expected_support,
+            };
+            assert_eq!(
+                support_step.finish_json().unwrap().unwrap(),
+                json::capabilities(standard, &[cap]).unwrap()
+            );
+
+            reads.borrow_mut().clear();
+            let captured = direct.get(concept);
+            let transported = live.get(concept);
+            let mut step = direct.begin_get(concept);
+            serve(&mut step, &bytes);
+            if let Some(metres) = expected {
+                let captured = captured.unwrap();
+                assert_eq!(captured.value, Value::Quantity(metres));
+                assert_eq!(transported.unwrap().value, captured.value);
+                assert_eq!(
+                    step.finish_json().unwrap().unwrap(),
+                    json::concept(concept, standard, &captured.value).unwrap()
+                );
+                let payload: Vec<_> = reads
+                    .borrow()
+                    .iter()
+                    .copied()
+                    .filter(|r| !no_length(*r))
+                    .collect();
+                assert_eq!(
+                    payload,
+                    if concept == Concept::ReachSmf {
+                        [(14, 2)]
+                    } else {
+                        [(18, 1)]
+                    }
+                );
+            } else {
+                assert_eq!(captured.unwrap_err().kind(), ErrorKind::Unsupported);
+                assert_eq!(transported.unwrap_err().kind(), ErrorKind::Unsupported);
+                assert_eq!(
+                    step.finish_json().unwrap().unwrap_err().kind(),
+                    ErrorKind::Unsupported
+                );
+                assert!(reads.borrow().iter().copied().all(no_length));
+            }
+        }
+        let got = direct.media().unwrap();
+        let expected = json::area(Area::Media, standard, &got.values()).unwrap();
+        assert_eq!(
+            json::area(Area::Media, standard, &live.media().unwrap().values()).unwrap(),
+            expected
+        );
+        let mut step = direct.begin_read_area(Area::Media);
+        serve(&mut step, &bytes);
+        assert_eq!(step.finish_json().unwrap().unwrap(), expected);
+    }
 }

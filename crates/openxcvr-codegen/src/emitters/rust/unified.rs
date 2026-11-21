@@ -8,11 +8,13 @@ use std::path::PathBuf;
 use anyhow::{bail, Context};
 use heck::ToPascalCase;
 
-use crate::emitters::rust::catalog::spec_family;
+use crate::emitters::rust::catalog::{rust_presence, spec_family};
 use crate::ir::unified::{
-    ResolvedBinding, ResolvedCounterpart, ResolvedEntryValue, ResolvedEnumEntry, ResolvedFactor,
-    UnifiedConcept, UnifiedFile, UnifiedModel,
+    ComplianceByte, ComplianceName, ResolvedBinding, ResolvedComplianceSource,
+    ResolvedComplianceTest, ResolvedCounterpart, ResolvedEntryValue, ResolvedEnumEntry,
+    ResolvedFactor, UnifiedConcept, UnifiedFile, UnifiedModel,
 };
+use crate::presence::EmittedPresence;
 
 /// Emit the Rust unified module (`mod.rs` relative to `--out`).
 pub fn emit_unified(model: &UnifiedModel) -> anyhow::Result<Vec<UnifiedFile>> {
@@ -60,6 +62,19 @@ fn render(model: &UnifiedModel) -> anyhow::Result<String> {
     out.push_str("//! Concept identifiers, binding tables and typed result structures\n");
     out.push_str("//! generated from `schemas/unified/` and the family bindings.\n");
     out.push_str("use openxcvr_core::rev::{Family, Rev};\n\n");
+
+    out.push_str("use openxcvr_core::field_catalog::FieldPresence;\n");
+    if model
+        .families
+        .iter()
+        .flat_map(|f| &f.revisions)
+        .flat_map(|r| &r.bindings)
+        .any(|b| b.presence != EmittedPresence::Unconditional)
+    {
+        out.push_str(
+            "use openxcvr_core::field_catalog::{FieldKind, FieldLoc, PrerequisiteEquals};\n",
+        );
+    }
 
     render_kinds(&mut out);
     render_area_enum(&mut out, model, &concepts, &names)?;
@@ -798,8 +813,76 @@ pub struct VariantCase {
     pub entries: &'static [EnumEntry],
 }
 
+/// Exact interpretation-specific LSB of a binding over a raw scalar, in the
+/// catalog unit named here (the SI prefix is already applied).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct BindingLsb {
+    /// Numerator of the LSB fraction.
+    pub num: u64,
+    /// Denominator of the LSB fraction.
+    pub den: u64,
+    /// Catalog unit of the scaled value.
+    pub unit: openxcvr_core::field_catalog::Unit,
+}
+
+impl BindingLsb {
+    /// The LSB's magnitude in its unit.
+    pub fn lsb(self) -> f64 {
+        self.num as f64 / self.den as f64
+    }
+}
+
+/// Cable activity advertised independently of its material.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CableActivity {
+    /// Active cable.
+    Active,
+    /// Passive cable.
+    Passive,
+}
+
+/// A positive claim in a set-valued enumeration binding.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Evidence {
+    /// Family name for this positive claim.
+    pub name: &'static str,
+    /// Passive predicate that proves the claim.
+    pub when: &'static FieldPresence,
+    /// Normalized class of this claim alone.
+    pub unified: &'static str,
+    /// Broader class shared by compatible claims.
+    pub group: &'static str,
+    /// When any primary claim is set, only primary claims supply the name.
+    pub primary: bool,
+    /// Use this class only when no more specific evidence applies.
+    pub fallback_only: bool,
+    /// Activity, if explicitly advertised by the claim.
+    pub activity: Option<CableActivity>,
+}
+
+/// Metre factors for one CMIS single-mode length binding.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CmisSmfLength {
+    /// Factor for selectors `0..len`. A selector past this slice is reserved,
+    /// except selector 3 when [`CmisSmfLength::extension`] is present.
+    pub factors_m: &'static [u32],
+    /// Later row used only for a nonzero base with selector 3.
+    pub extension: Option<CmisSmfExtension>,
+}
+
+/// The catalog row selected by CMIS single-mode selector 3, and its factors.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CmisSmfExtension {
+    /// Page schema id.
+    pub page_id: &'static str,
+    /// Catalog field name. Its address is not repeated here.
+    pub field: &'static str,
+    /// Four metre factors, one per extension code.
+    pub factors_m: &'static [u32],
+}
+
 /// A concept binding in force at one family revision.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Binding {
     /// Concept this field provides.
     pub concept: Concept,
@@ -809,6 +892,18 @@ pub struct Binding {
     pub page_id: &'static str,
     /// Catalog field name at this revision.
     pub field: &'static str,
+    /// Passive advertisement of this interpretation, in addition to the row's admission.
+    pub presence: &'static FieldPresence,
+    /// Optional interpretation-specific LSB for a raw scalar quantity.
+    pub lsb: Option<BindingLsb>,
+    /// Raw scalar codes that do not specify an exact quantity.
+    pub omit_raw: &'static [u64],
+    /// Storage octet that is not an exact quantity, compared before the subfield mask.
+    pub omit_storage_byte: Option<u8>,
+    /// CMIS single-mode length conversion. Absent for every other binding.
+    pub cmis_smf: Option<CmisSmfLength>,
+    /// Positive claims in schema order; empty for scalar payloads.
+    pub evidence: &'static [Evidence],
     /// Field-level enumeration entries resolved at this revision.
     pub entries: &'static [EnumEntry],
     /// Variant discriminator field path, when the field has variants.
@@ -817,8 +912,34 @@ pub struct Binding {
     pub variants: &'static [VariantCase],
 }
 
+// The validator positively qualifies each complete compliance byte and rejects
+// overlap with restrictive field effects. No read-time standards data here.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct ComplianceTest {
+    pub at: openxcvr_core::types::management::Range,
+    pub mask: u8,
+    pub equals: u8,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct ComplianceSource {
+    pub at: openxcvr_core::types::management::Range,
+    pub namespace: &'static str,
+    pub bits: &'static [(u8, ComplianceName)],
+    pub names: &'static [(u8, &'static str)],
+    pub when: &'static [ComplianceTest],
+    pub direct_when: Option<ComplianceTest>,
+    pub qualifier: Option<ComplianceTest>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum ComplianceName {
+    Plain(&'static str),
+    Qualified(&'static [(u8, &'static str)]),
+}
+
 /// Bindings in force at one family revision.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct RevisionBindings {
     /// Family revision these bindings cover.
     pub rev: Rev,
@@ -827,7 +948,7 @@ pub struct RevisionBindings {
 }
 
 /// Binding tables of one family.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct FamilyBindings {
     /// Family the tables describe.
     pub family: Family,
@@ -840,6 +961,28 @@ pub struct FamilyBindings {
 }
 
 fn render_tables(out: &mut String, model: &UnifiedModel, names: &Names) -> anyhow::Result<()> {
+    // One constant per distinct condition, shared across operands and revisions.
+    let mut conditions = vec![EmittedPresence::Unconditional];
+    for binding in model
+        .families
+        .iter()
+        .flat_map(|f| &f.revisions)
+        .flat_map(|r| &r.bindings)
+    {
+        for condition in
+            std::iter::once(&binding.presence).chain(binding.evidence.iter().map(|e| &e.condition))
+        {
+            if !conditions.contains(condition) {
+                conditions.push(condition.clone());
+            }
+        }
+    }
+    for (id, condition) in conditions.iter().enumerate() {
+        out.push_str(&format!(
+            "static PRESENCE_{id}: FieldPresence = {};\n",
+            rust_presence(condition)
+        ));
+    }
     let mut interned: Vec<Vec<ResolvedEnumEntry>> = Vec::new();
     let mut keys: HashMap<String, usize> = HashMap::new();
     for family in &model.families {
@@ -877,7 +1020,7 @@ fn render_tables(out: &mut String, model: &UnifiedModel, names: &Names) -> anyho
             out.push_str(&format!("static {rev_static}: &[Binding] = &[\n"));
             for binding in &revision.bindings {
                 out.push_str("    ");
-                out.push_str(&emit_binding(binding, names, &keys)?);
+                out.push_str(&emit_binding(binding, names, &keys, &conditions)?);
                 out.push_str(",\n");
             }
             out.push_str("];\n\n");
@@ -911,7 +1054,106 @@ fn render_tables(out: &mut String, model: &UnifiedModel, names: &Names) -> anyho
     out.push_str("    let tables = FAMILIES.iter().find(|table| table.family == family)?;\n");
     out.push_str("    let revision = tables.revisions.iter().find(|table| table.rev == rev)?;\n");
     out.push_str("    Some(revision.bindings)\n}\n\n");
+    render_compliance(out, model)
+}
+
+fn render_compliance(out: &mut String, model: &UnifiedModel) -> anyhow::Result<()> {
+    let mut name_tables = Vec::new();
+    let mut editions = Vec::new();
+    let mut layouts: Vec<&Vec<ResolvedComplianceSource>> = Vec::new();
+    for family in &model.families {
+        let spec = spec_family(&family.spec).context("unknown compliance family")?;
+        for rev in family
+            .revisions
+            .iter()
+            .filter(|rev| !rev.compliance.is_empty())
+        {
+            let layout = match layouts.iter().position(|&prior| *prior == rev.compliance) {
+                Some(index) => index,
+                None => {
+                    let index = layouts.len();
+                    layouts.push(&rev.compliance);
+                    index
+                }
+            };
+            editions.push((rust_rev(spec, rev.major, rev.minor)?, layout));
+        }
+    }
+    for source in layouts
+        .iter()
+        .flat_map(|rows| rows.iter())
+        .filter(|row| !row.names.is_empty())
+    {
+        if !name_tables.contains(&&source.names) {
+            name_tables.push(&source.names);
+        }
+    }
+    for (index, names) in name_tables.iter().enumerate() {
+        out.push_str(&format!(
+            "static COMPLIANCE_NAMES_{index}: &[(u8, &str)] = &[\n"
+        ));
+        for (code, name) in *names {
+            out.push_str(&format!("    ({code}, {name:?}),\n"));
+        }
+        out.push_str("];\n\n");
+    }
+    for (index, layout) in layouts.into_iter().enumerate() {
+        out.push_str(&format!(
+            "static COMPLIANCE_{index}: &[ComplianceSource] = &[\n"
+        ));
+        for row in layout {
+            let names = name_tables
+                .iter()
+                .position(|&names| *names == row.names)
+                .map_or_else(|| "&[]".to_owned(), |i| format!("COMPLIANCE_NAMES_{i}"));
+            out.push_str(&format!("    {},\n", emit_compliance(row, &names)));
+        }
+        out.push_str("];\n\n");
+    }
+    out.push_str("pub(crate) static COMPLIANCE: &[(Rev, &[ComplianceSource])] = &[\n");
+    for (edition, layout) in editions {
+        out.push_str(&format!("    ({edition}, COMPLIANCE_{layout}),\n"));
+    }
+    out.push_str("];\n\n");
     Ok(())
+}
+
+fn emit_compliance(row: &ResolvedComplianceSource, names: &str) -> String {
+    fn range(at: &ComplianceByte) -> String {
+        format!("openxcvr_core::types::management::Range {{ address: {}, page: {}, bank: 0, offset: {}, len: 1 }}", at.address, at.page, at.byte)
+    }
+    fn test(test: &ResolvedComplianceTest) -> String {
+        format!(
+            "ComplianceTest {{ at: {}, mask: {}, equals: {} }}",
+            range(&test.at),
+            test.mask,
+            test.equals
+        )
+    }
+    fn optional(value: Option<&ResolvedComplianceTest>) -> String {
+        value.map_or_else(|| "None".into(), |v| format!("Some({})", test(v)))
+    }
+    let bits = row
+        .bits
+        .iter()
+        .rev()
+        .map(|(bit, name)| match name {
+            ComplianceName::Plain(name) => format!("({bit}, ComplianceName::Plain({name:?}))"),
+            ComplianceName::Qualified(names) => {
+                let names = names
+                    .iter()
+                    .map(|(code, name)| format!("({code}, {name:?})"))
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                format!("({bit}, ComplianceName::Qualified(&[{names}]))")
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(", ");
+    let when = row.when.iter().map(test).collect::<Vec<_>>().join(", ");
+    format!("ComplianceSource {{ at: {}, namespace: {:?}, bits: &[{bits}], names: {names}, when: &[{when}], direct_when: {}, qualifier: {} }}",
+        range(&row.at), row.namespace,
+        optional(row.direct_when.as_ref()), optional(row.qualifier.as_ref()))
 }
 
 fn note_entries(
@@ -968,6 +1210,7 @@ fn emit_binding(
     binding: &ResolvedBinding,
     names: &Names,
     keys: &HashMap<String, usize>,
+    conditions: &[EmittedPresence],
 ) -> anyhow::Result<String> {
     let concept = names.concept.get(&binding.concept).with_context(|| {
         format!(
@@ -1009,9 +1252,58 @@ fn emit_binding(
         }
         format!("&[{}]", parts.join(", "))
     };
+    let condition = conditions
+        .iter()
+        .position(|p| p == &binding.presence)
+        .expect("interned presence");
+    let lsb = binding.lsb.as_ref().map_or_else(
+        || "None".into(),
+        |lsb| {
+            // A 64-bit rational in the catalog unit, unlike the catalog row's
+            // 32-bit ScaledLsb: `0.05 nm` does not fit the latter.
+            format!(
+                "Some(BindingLsb {{ num: {}, den: {}, unit: openxcvr_core::field_catalog::Unit::{} }})",
+                lsb.num, lsb.den, lsb.unit
+            )
+        },
+    );
+    let cmis_smf = match &binding.cmis_smf {
+        None => "None".to_string(),
+        Some(spec) => {
+            let factors = spec
+                .factors_m
+                .iter()
+                .map(u32::to_string)
+                .collect::<Vec<_>>()
+                .join(", ");
+            let extension = match &spec.extension {
+                None => "None".to_string(),
+                Some(extension) => {
+                    let extension_factors = extension
+                        .factors_m
+                        .iter()
+                        .map(u32::to_string)
+                        .collect::<Vec<_>>()
+                        .join(", ");
+                    format!(
+                        "Some(CmisSmfExtension {{ page_id: {:?}, field: {:?}, factors_m: &[{extension_factors}] }})",
+                        extension.page_id, extension.field
+                    )
+                }
+            };
+            format!("Some(CmisSmfLength {{ factors_m: &[{factors}], extension: {extension} }})")
+        }
+    };
+    let evidence = binding.evidence.iter().map(|e| {
+        let when = conditions.iter().position(|p| p == &e.condition).expect("interned evidence");
+        let rule = &e.rule;
+        let activity = rule.activity.map_or_else(|| "None".into(), |activity| format!("Some(CableActivity::{activity:?})"));
+        format!("Evidence {{ name: {:?}, when: &PRESENCE_{when}, unified: {:?}, group: {:?}, primary: {}, fallback_only: {}, activity: {activity} }}",
+            rule.name, rule.unified, rule.group.as_ref().unwrap_or(&rule.unified), rule.primary, rule.fallback_only)
+    }).collect::<Vec<_>>().join(", ");
     Ok(format!(
-        "Binding {{ concept: Concept::{concept}, role: {role}, page_id: {:?}, field: {:?}, entries: {entries}, discriminator: {discriminator}, variants: {variants} }}",
-        binding.page_id, binding.field
+        "Binding {{ concept: Concept::{concept}, role: {role}, page_id: {:?}, field: {:?}, presence: &PRESENCE_{condition}, lsb: {lsb}, omit_raw: &{:?}, omit_storage_byte: {:?}, cmis_smf: {cmis_smf}, evidence: &[{evidence}], entries: {entries}, discriminator: {discriminator}, variants: {variants} }}",
+        binding.page_id, binding.field, binding.omit_raw, binding.omit_storage_byte
     ))
 }
 
@@ -1308,6 +1600,14 @@ fn value_conversion(
     Ok(format!("match value {{ Value::{variant}(value) => Ok(value), _ => Err(mismatch(\"expected {variant}\")) }}"))
 }
 
+/// Module `list: true` records are `Option<Vec<T>>`: one list at the parent
+/// concept. Lane records are not this shape. Scalar records stay flattened.
+fn module_record_list(concept: &UnifiedConcept) -> bool {
+    concept.kind == "record"
+        && concept.list == Some(true)
+        && concept.cardinality.as_deref() != Some("lane")
+}
+
 fn render_from_values(
     out: &mut String,
     concepts: &[UnifiedConcept],
@@ -1326,7 +1626,9 @@ fn render_from_values(
     out.push_str("            let mismatch = |detail: &str| ValueMismatch { concept, detail: detail.to_string() };\n            match concept {\n");
     for concept in concepts {
         let field = field_ident(&concept.name)?;
-        if concept.kind == "record" {
+        if module_record_list(concept) {
+            render_module_record_list_arm(out, concept, names)?;
+        } else if concept.kind == "record" {
             let members = concept.members.as_deref().unwrap_or(&[]);
             let record = &names.concept[&concept.name];
             let init = members
@@ -1355,6 +1657,71 @@ fn render_from_values(
         }
     }
     out.push_str("                _ => return Err(mismatch(\"expected a leaf concept of this area\")),\n            }\n        }\n        Ok(result)\n    }\n");
+    Ok(())
+}
+
+fn render_module_record_list_arm(
+    out: &mut String,
+    concept: &UnifiedConcept,
+    names: &Names,
+) -> anyhow::Result<()> {
+    let field = field_ident(&concept.name)?;
+    let parent = &names.concept[&concept.name];
+    let members = concept.members.as_deref().unwrap_or(&[]);
+    let init = if members.is_empty() {
+        format!("let record = {parent};")
+    } else {
+        let fields = members
+            .iter()
+            .map(|member| Ok(format!("{}: None", field_ident(&member.name)?)))
+            .collect::<anyhow::Result<Vec<_>>>()?
+            .join(", ");
+        format!("let mut record = {parent} {{ {fields} }};")
+    };
+    out.push_str(&format!("                Concept::{parent} => {{\n"));
+    out.push_str("                    let items = match value {\n");
+    out.push_str("                        Value::List(values) => values,\n");
+    out.push_str("                        _ => return Err(mismatch(\"expected list\")),\n");
+    out.push_str("                    };\n");
+    out.push_str("                    let mut records = Vec::with_capacity(items.len());\n");
+    out.push_str("                    for item in items {\n");
+    out.push_str("                        let pairs = match item {\n");
+    out.push_str("                            Value::Record(pairs) => pairs,\n");
+    out.push_str("                            _ => return Err(mismatch(\"expected record\")),\n");
+    out.push_str("                        };\n");
+    out.push_str(&format!("                        {init}\n"));
+    if members.is_empty() {
+        out.push_str("                        for (member, _) in pairs {\n");
+        out.push_str("                            return Err(ValueMismatch { concept: member, detail: \"expected a member of this record\".to_string() });\n");
+        out.push_str("                        }\n");
+    } else {
+        out.push_str("                        for (member, member_value) in pairs {\n");
+        out.push_str("                            match member {\n");
+        for member in members {
+            let variant = &names.concept[&format!("{}.{}", concept.name, member.name)];
+            let member_field = field_ident(&member.name)?;
+            let conversion = value_conversion(member, names, false, member.list.unwrap_or(false))?;
+            out.push_str(&format!(
+                "                                Concept::{variant} => {{\n"
+            ));
+            out.push_str("                                    let concept = member;\n");
+            out.push_str("                                    let mismatch = |detail: &str| ValueMismatch { concept, detail: detail.to_string() };\n");
+            out.push_str("                                    let value = member_value;\n");
+            out.push_str(&format!(
+                "                                    record.{member_field} = Some(({conversion})?);\n"
+            ));
+            out.push_str("                                }\n");
+        }
+        out.push_str("                                _ => return Err(ValueMismatch { concept: member, detail: \"expected a member of this record\".to_string() }),\n");
+        out.push_str("                            }\n");
+        out.push_str("                        }\n");
+    }
+    out.push_str("                        records.push(record);\n");
+    out.push_str("                    }\n");
+    out.push_str(&format!(
+        "                    result.{field} = Some(records);\n"
+    ));
+    out.push_str("                },\n");
     Ok(())
 }
 
@@ -1392,7 +1759,9 @@ fn render_values(
     out.push_str("    pub fn values(&self) -> Vec<(Concept, Value)> {\n        let mut values = Vec::new();\n");
     for concept in concepts {
         let field = field_ident(&concept.name)?;
-        if concept.kind == "record" {
+        if module_record_list(concept) {
+            render_module_record_list_values(out, concept, names)?;
+        } else if concept.kind == "record" {
             out.push_str(&format!("        if let Some(record) = &self.{field} {{\n"));
             for member in concept.members.as_deref().unwrap_or(&[]) {
                 let variant = &names.concept[&format!("{}.{}", concept.name, member.name)];
@@ -1412,6 +1781,41 @@ fn render_values(
         }
     }
     out.push_str("        values\n    }\n");
+    Ok(())
+}
+
+fn render_module_record_list_values(
+    out: &mut String,
+    concept: &UnifiedConcept,
+    names: &Names,
+) -> anyhow::Result<()> {
+    let field = field_ident(&concept.name)?;
+    let parent = &names.concept[&concept.name];
+    let members = concept.members.as_deref().unwrap_or(&[]);
+    out.push_str(&format!(
+        "        if let Some(records) = &self.{field} {{\n"
+    ));
+    out.push_str("            let mut items = Vec::with_capacity(records.len());\n");
+    if members.is_empty() {
+        out.push_str("            for _ in records {\n");
+        out.push_str("                items.push(Value::Record(Vec::new()));\n");
+        out.push_str("            }\n");
+    } else {
+        out.push_str("            for record in records {\n");
+        out.push_str("                let mut members = Vec::new();\n");
+        for member in members {
+            let variant = &names.concept[&format!("{}.{}", concept.name, member.name)];
+            let member_field = field_ident(&member.name)?;
+            let conversion = leaf_value(member, false, member.list.unwrap_or(false))?;
+            out.push_str(&format!("                if let Some(value) = &record.{member_field} {{ members.push((Concept::{variant}, {conversion})); }}\n"));
+        }
+        out.push_str("                items.push(Value::Record(members));\n");
+        out.push_str("            }\n");
+    }
+    out.push_str(&format!(
+        "            values.push((Concept::{parent}, Value::List(items)));\n"
+    ));
+    out.push_str("        }\n");
     Ok(())
 }
 

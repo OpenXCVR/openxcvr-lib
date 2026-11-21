@@ -12,78 +12,104 @@ entries:
   - value: 0x00
     name: unknown_or_unspecified
     description: Unknown or unspecified
+    unified: none
   - value: 0x01
     name: sc
     description: SC Subscriber Connector
+    unified: sc
   - value: 0x02
     name: fibre_channel_style_1_copper
     description: Fibre Channel Style 1 copper connector
+    unified: fibre_channel_style_1_copper
   - value: 0x03
     name: fibre_channel_style_2_copper
     description: Fibre Channel Style 2 copper connector
+    unified: fibre_channel_style_2_copper
   - value: 0x04
     name: bnc_tnc
     description: BNC/TNC connector
+    unified: bnc_tnc
   - value: 0x05
     name: fibre_channel_coax_headers
     description: Fibre Channel coax headers
+    unified: fibre_channel_coax_headers
   - value: 0x06
     name: fiber_jack
     description: Fiber Jack
+    unified: fiber_jack
   - value: 0x07
     name: lc
     description: LC Lucent Connector
+    unified: lc
   - value: 0x08
     name: mt_rj
     description: MT-RJ Mechanical Transfer Registered Jack
+    unified: mt_rj
   - value: 0x09
     name: mu
     description: MU Multiple Optical
+    unified: mu
   - value: 0x0a
     name: sg
     description: SG
+    unified: sg
   - value: 0x0b
     name: optical_pigtail
     description: Optical pigtail
+    unified: optical_pigtail
   - value: 0x0c
     name: mpo_1x12
     description: MPO 1x12
+    unified: mpo_1x12
   - value: 0x0d
     name: mpo_2x16
     description: MPO 2x16
+    unified: mpo_2x16
   - value: 0x0e..0x1f
     name: reserved_0e_1f
     description: Reserved
+    unified: none
   - value: 0x20
     name: hssdc_ii
     description: HSSDC II
+    unified: hssdc_ii
   - value: 0x21
     name: copper_pigtail
     description: Copper pigtail
+    unified: copper_pigtail
   - value: 0x22
     name: rj45
     description: RJ45
+    unified: rj45
   - value: 0x23
     name: no_separable_connector
     description: No separable connector
+    unified: no_separable_connector
   - value: 0x24
     name: mxc_2x16
     description: MXC 2x16
+    unified: mxc_2x16
   - value: 0x25
     name: cs_optical
     description: CS optical connector
+    unified: cs_optical
   - value: 0x26
     name: sn_optical
     description: SN optical connector
+    unified: sn_optical
   - value: 0x27
     name: mpo_2x12
     description: MPO 2x12
+    unified: mpo_2x12
   - value: 0x28
     name: mpo_1x16
     description: MPO 1x16
+    unified: mpo_1x16
   - value: 0x29..0x7f
     name: reserved_29_7f
     description: Reserved
+    unified: none
   - value: 0x80..0xff
     name: vendor_specific
     description: Vendor specific
+    unified: none

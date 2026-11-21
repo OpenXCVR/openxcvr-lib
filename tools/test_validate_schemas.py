@@ -1935,6 +1935,8 @@ def check_unified_real_vocabulary_declares_settled_entries():
     ]
     assert [(op["name"], op["roles"]) for op in vocab["operations"]] == [
         ("scale", ["value", "scale"]),
+        ("agree_bounded", ["coarse", "fine"]),
+        ("count_clear", [f"flag_{i}" for i in range(1, 9)]),
     ]
     assert [(area["name"], area["call"]) for area in vocab["areas"]] == [
         ("identity", "identity"), ("media", "media"), ("readings", "readings"),

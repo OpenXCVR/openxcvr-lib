@@ -53,6 +53,41 @@ typedef int32_t openxcvr_unified_concept;
 #define OPENXCVR_UNIFIED_CONCEPT_DATE_CODE_DAY 10
 #define OPENXCVR_UNIFIED_CONCEPT_DATE_CODE_LOT 11
 #define OPENXCVR_UNIFIED_CONCEPT_CLEI 12
+#define OPENXCVR_UNIFIED_CONCEPT_CONNECTOR 13
+#define OPENXCVR_UNIFIED_CONCEPT_REACH 14
+#define OPENXCVR_UNIFIED_CONCEPT_REACH_OM3 15
+#define OPENXCVR_UNIFIED_CONCEPT_REACH_CABLE_ADDITIONAL 16
+#define OPENXCVR_UNIFIED_CONCEPT_REACH_OM1 20
+#define OPENXCVR_UNIFIED_CONCEPT_REACH_OM2 21
+#define OPENXCVR_UNIFIED_CONCEPT_REACH_SMF 22
+#define OPENXCVR_UNIFIED_CONCEPT_REACH_OM4 23
+#define OPENXCVR_UNIFIED_CONCEPT_REACH_CABLE_SUPPORTED 24
+#define OPENXCVR_UNIFIED_CONCEPT_REACH_CABLE_ACTUAL 25
+#define OPENXCVR_UNIFIED_CONCEPT_REACH_OM5 26
+#define OPENXCVR_UNIFIED_CONCEPT_MAX_POWER_W 17
+#define OPENXCVR_UNIFIED_CONCEPT_WAVELENGTH_NM 18
+#define OPENXCVR_UNIFIED_CONCEPT_MEDIA_TYPE 19
+#define OPENXCVR_UNIFIED_CONCEPT_HOST_LANE_COUNT 27
+#define OPENXCVR_UNIFIED_CONCEPT_MEDIA_LANE_COUNT 28
+#define OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS 29
+#define OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_DECLARATION_KIND 30
+#define OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_HOST_INTERFACE_NAMESPACE 31
+#define OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_HOST_INTERFACE_CODE 32
+#define OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_HOST_INTERFACE_NAME 33
+#define OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_MEDIA_INTERFACE_NAMESPACE 34
+#define OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_MEDIA_INTERFACE_CODE 35
+#define OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_MEDIA_INTERFACE_NAME 36
+#define OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_HOST_LANE_COUNT 37
+#define OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_MEDIA_LANE_COUNT 38
+#define OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_MEDIA_TYPE_CODE 39
+#define OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_APPLICATION_NUMBER 40
+#define OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_HOST_INTERFACE_GROUP 41
+#define OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_MEDIA_INTERFACE_GROUP 42
+#define OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_COMPLIANCE_NAMESPACE 43
+#define OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_COMPLIANCE_BYTE 44
+#define OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_COMPLIANCE_BIT 45
+#define OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_COMPLIANCE_CODE 46
+#define OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_COMPLIANCE_NAME 47
 
 typedef int32_t openxcvr_unified_area;
 #define OPENXCVR_UNIFIED_AREA_IDENTITY 1
@@ -150,6 +185,50 @@ typedef struct openxcvr_unified_form_factor_value {
     openxcvr_unified_form_factor value;
 } openxcvr_unified_form_factor_value;
 
+typedef int32_t openxcvr_unified_connector;
+#define OPENXCVR_UNIFIED_CONNECTOR_NONE 0
+#define OPENXCVR_UNIFIED_CONNECTOR_SC 1
+#define OPENXCVR_UNIFIED_CONNECTOR_FIBRE_CHANNEL_STYLE_1_COPPER 2
+#define OPENXCVR_UNIFIED_CONNECTOR_FIBRE_CHANNEL_STYLE_2_COPPER 3
+#define OPENXCVR_UNIFIED_CONNECTOR_BNC_TNC 4
+#define OPENXCVR_UNIFIED_CONNECTOR_FIBRE_CHANNEL_COAX_HEADERS 5
+#define OPENXCVR_UNIFIED_CONNECTOR_FIBER_JACK 6
+#define OPENXCVR_UNIFIED_CONNECTOR_LC 7
+#define OPENXCVR_UNIFIED_CONNECTOR_MT_RJ 8
+#define OPENXCVR_UNIFIED_CONNECTOR_MU 9
+#define OPENXCVR_UNIFIED_CONNECTOR_SG 10
+#define OPENXCVR_UNIFIED_CONNECTOR_OPTICAL_PIGTAIL 11
+#define OPENXCVR_UNIFIED_CONNECTOR_MPO_1X12 12
+#define OPENXCVR_UNIFIED_CONNECTOR_MPO_2X16 13
+#define OPENXCVR_UNIFIED_CONNECTOR_HSSDC_II 14
+#define OPENXCVR_UNIFIED_CONNECTOR_COPPER_PIGTAIL 15
+#define OPENXCVR_UNIFIED_CONNECTOR_RJ45 16
+#define OPENXCVR_UNIFIED_CONNECTOR_NO_SEPARABLE_CONNECTOR 17
+#define OPENXCVR_UNIFIED_CONNECTOR_MXC_2X16 18
+#define OPENXCVR_UNIFIED_CONNECTOR_CS_OPTICAL 19
+#define OPENXCVR_UNIFIED_CONNECTOR_SN_OPTICAL 20
+#define OPENXCVR_UNIFIED_CONNECTOR_MPO_2X12 21
+#define OPENXCVR_UNIFIED_CONNECTOR_MPO_1X16 22
+
+typedef struct openxcvr_unified_connector_value {
+    openxcvr_unified_text name;
+    openxcvr_unified_connector value;
+} openxcvr_unified_connector_value;
+
+typedef int32_t openxcvr_unified_media_type;
+#define OPENXCVR_UNIFIED_MEDIA_TYPE_NONE 0
+#define OPENXCVR_UNIFIED_MEDIA_TYPE_OPTICAL_MMF 1
+#define OPENXCVR_UNIFIED_MEDIA_TYPE_OPTICAL_SMF 2
+#define OPENXCVR_UNIFIED_MEDIA_TYPE_OPTICAL 3
+#define OPENXCVR_UNIFIED_MEDIA_TYPE_COPPER 4
+#define OPENXCVR_UNIFIED_MEDIA_TYPE_ACTIVE_CABLE 5
+#define OPENXCVR_UNIFIED_MEDIA_TYPE_BASE_T 6
+
+typedef struct openxcvr_unified_media_type_value {
+    openxcvr_unified_text name;
+    openxcvr_unified_media_type value;
+} openxcvr_unified_media_type_value;
+
 typedef struct openxcvr_unified_date_code_record {
     bool has_year;
     uint64_t year;
@@ -177,10 +256,84 @@ typedef struct openxcvr_unified_identity {
 } openxcvr_unified_identity;
 
 #define OPENXCVR_UNIFIED_IDENTITY_VERSION 1
+typedef struct openxcvr_unified_reach_record {
+    bool has_om3;
+    double om3;
+    bool has_cable_additional;
+    double cable_additional;
+    bool has_om1;
+    double om1;
+    bool has_om2;
+    double om2;
+    bool has_smf;
+    double smf;
+    bool has_om4;
+    double om4;
+    bool has_cable_supported;
+    double cable_supported;
+    bool has_cable_actual;
+    double cable_actual;
+    bool has_om5;
+    double om5;
+} openxcvr_unified_reach_record;
+
+typedef struct openxcvr_unified_applications_record {
+    openxcvr_unified_text declaration_kind;
+    openxcvr_unified_text host_interface_namespace;
+    bool has_host_interface_code;
+    uint64_t host_interface_code;
+    openxcvr_unified_text host_interface_name;
+    openxcvr_unified_text media_interface_namespace;
+    bool has_media_interface_code;
+    uint64_t media_interface_code;
+    openxcvr_unified_text media_interface_name;
+    bool has_host_lane_count;
+    uint64_t host_lane_count;
+    bool has_media_lane_count;
+    uint64_t media_lane_count;
+    bool has_media_type_code;
+    uint64_t media_type_code;
+    bool has_application_number;
+    uint64_t application_number;
+    bool has_host_interface_group;
+    uint64_t host_interface_group;
+    bool has_media_interface_group;
+    uint64_t media_interface_group;
+    openxcvr_unified_text compliance_namespace;
+    bool has_compliance_byte;
+    uint64_t compliance_byte;
+    bool has_compliance_bit;
+    uint64_t compliance_bit;
+    bool has_compliance_code;
+    uint64_t compliance_code;
+    openxcvr_unified_text compliance_name;
+} openxcvr_unified_applications_record;
+
+typedef struct openxcvr_unified_applications_list {
+    const openxcvr_unified_applications_record * items;
+    size_t count;
+} openxcvr_unified_applications_list;
+
 typedef struct openxcvr_unified_media {
     size_t size;
     uint32_t version;
     openxcvr_unified_standard standard;
+    bool has_connector;
+    openxcvr_unified_connector_value connector;
+    bool has_reach;
+    openxcvr_unified_reach_record reach;
+    bool has_max_power_w;
+    double max_power_w;
+    bool has_wavelength_nm;
+    double wavelength_nm;
+    bool has_media_type;
+    openxcvr_unified_media_type_value media_type;
+    bool has_host_lane_count;
+    uint64_t host_lane_count;
+    bool has_media_lane_count;
+    uint64_t media_lane_count;
+    bool has_applications;
+    openxcvr_unified_applications_list applications;
 } openxcvr_unified_media;
 
 #define OPENXCVR_UNIFIED_MEDIA_VERSION 1
@@ -285,6 +438,9 @@ void openxcvr_unified_step_free(openxcvr_unified_step *step);
 int32_t openxcvr_unified_read_identity(openxcvr_unified_xcvr *xcvr, openxcvr_unified_identity **out, openxcvr_unified_error **err);
 int32_t openxcvr_unified_read_identity_json(openxcvr_unified_xcvr *xcvr, char **json, size_t *len);
 void openxcvr_unified_identity_free(openxcvr_unified_identity *value);
+int32_t openxcvr_unified_read_media(openxcvr_unified_xcvr *xcvr, openxcvr_unified_media **out, openxcvr_unified_error **err);
+int32_t openxcvr_unified_read_media_json(openxcvr_unified_xcvr *xcvr, char **json, size_t *len);
+void openxcvr_unified_media_free(openxcvr_unified_media *value);
 #ifdef __cplusplus
 }
 #endif

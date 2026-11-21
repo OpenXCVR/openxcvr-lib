@@ -19,6 +19,28 @@ fields:
       pdf_page: 170
       quote: "U16 wavelength tolerance tol as the worst case +/-tol"
 
+  # CMIS 5.0 Table 8-40: bit 7 is reserved, not the 5.1 NetworkPathPagesSupported bit.
+  - name: reserved_pages_supported_bit7_cmis50
+    offset: 142
+    bit_offset: 7
+    bit_width: 1
+    type: bitmap
+    access: ro
+    since: "5.0"
+    until: "5.1"
+    field_type: Reserved
+    tags: [Reserved]
+    scope: { module: true }
+    flags: { is_readable: true, is_writable: false, is_dynamic: false }
+    read_effect: none
+    read_effect_provenance:
+      source: "CMIS5p0_Third_Party_Spec"
+      section: "§8.4; §8.4.4; §8.1.3.1"
+      table: "Table 8-40"
+      row: "142 bit 7 Reserved"
+      pdf_page: [128, 130, 103]
+      basis: "The page is static RO, and this reserved location has no defined function or read-triggered action."
+
   - name: network_path_pages_supported
     display_name: NetworkPathPagesSupported
     offset: 142
@@ -28,16 +50,46 @@ fields:
     since: "5.1"
     access: ro
     changed_in:
-      - rev: "5.3"
+      - &lane_banks_5_1
+        rev: "5.1"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS5p1_Third_Party_Spec"
+          section: "§8.4; §8.4.4"
+          table: "Table 8-40"
+          row: "142 all bits (including any reserved bits)"
+          pdf_page: [144, 146]
+          basis: "§8.4 states Page 01h is static and read-only; this table defines the entire byte as plain RO, with no read-triggered action."
+      - &lane_banks_5_2
+        rev: "5.2"
+        read_effect: none
+        read_effect_provenance:
+          source: "OIF-CMIS-05.2"
+          section: "§8.4; §8.4.4"
+          table: "Table 8-41"
+          row: "142 all bits (including any reserved bits)"
+          pdf_page: [147, 149]
+          basis: "§8.4 states Page 01h is static and read-only; this table defines the entire byte as plain RO, with no read-triggered action."
+      - &lane_banks_5_3
+        rev: "5.3"
         read_effect: none
         read_effect_provenance:
           source: "OIF-CMIS-05.3"
           section: "§8.4; §8.4.4"
           table: "Table 8-46"
-          row: "142 NetworkPathPagesSupported"
+          row: "142 all bits (including any reserved bits)"
           pdf_page: [168, 171]
-          access: "RO Rqd."
-          basis: "§8.4 states all Page 01h fields are read-only and static; Table 8-46 defines all bits of byte 142 as plain RO, with no read-triggered action. Qualification is CMIS 5.3 only."
+          basis: "§8.4 states Page 01h is static and read-only; this table defines the entire byte as plain RO, with no read-triggered action."
+      - &lane_banks_5_4
+        rev: "5.4"
+        read_effect: none
+        read_effect_provenance:
+          source: "OIF-CMIS-05.4"
+          section: "§8.4; §8.4.4"
+          table: "Table 8-47"
+          row: "142 all bits (including any reserved bits)"
+          pdf_page: [195, 197]
+          basis: "§8.4 states Page 01h is static and read-only; this table defines the entire byte as plain RO, with no read-triggered action."
     field_type: CapabilityFlag
     tags: [CapabilityFlag]
     scope: { module: true }
@@ -61,16 +113,20 @@ fields:
     since: "4.0"
     access: ro
     changed_in:
-      - rev: "5.3"
+      - &lane_banks_5_0
+        rev: "5.0"
         read_effect: none
         read_effect_provenance:
-          source: "OIF-CMIS-05.3"
+          source: "CMIS5p0_Third_Party_Spec"
           section: "§8.4; §8.4.4"
-          table: "Table 8-46"
-          row: "142 VDMPagesSupported"
-          pdf_page: [168, 171]
-          access: "RO Rqd."
-          basis: "§8.4 states all Page 01h fields are read-only and static; Table 8-46 defines all bits of byte 142 as plain RO, with no read-triggered action. Qualification is CMIS 5.3 only."
+          table: "Table 8-40"
+          row: "142 all bits (including any reserved bits)"
+          pdf_page: [128, 130]
+          basis: "§8.4 states Page 01h is static and read-only; this table defines the entire byte as plain RO, with no read-triggered action."
+      - *lane_banks_5_1
+      - *lane_banks_5_2
+      - *lane_banks_5_3
+      - *lane_banks_5_4
     field_type: CapabilityFlag
     tags: [CapabilityFlag]
     scope: { module: true }
@@ -93,16 +149,11 @@ fields:
     type: bool
     access: ro
     changed_in:
-      - rev: "5.3"
-        read_effect: none
-        read_effect_provenance:
-          source: "OIF-CMIS-05.3"
-          section: "§8.4; §8.4.4"
-          table: "Table 8-46"
-          row: "142 DiagnosticPagesSupported"
-          pdf_page: [168, 171]
-          access: "RO Rqd."
-          basis: "§8.4 states all Page 01h fields are read-only and static; Table 8-46 defines all bits of byte 142 as plain RO, with no read-triggered action. Qualification is CMIS 5.3 only."
+      - *lane_banks_5_0
+      - *lane_banks_5_1
+      - *lane_banks_5_2
+      - *lane_banks_5_3
+      - *lane_banks_5_4
     field_type: CapabilityFlag
     tags: [CapabilityFlag]
     scope: { module: true }
@@ -125,16 +176,11 @@ fields:
     type: bool
     access: ro
     changed_in:
-      - rev: "5.3"
-        read_effect: none
-        read_effect_provenance:
-          source: "OIF-CMIS-05.3"
-          section: "§8.4; §8.4.4"
-          table: "Table 8-46"
-          row: "142 CoherentPagesSupported"
-          pdf_page: [168, 171]
-          access: "RO Rqd."
-          basis: "§8.4 states all Page 01h fields are read-only and static; Table 8-46 defines all bits of byte 142 as plain RO, with no read-triggered action. Qualification is CMIS 5.3 only."
+      - *lane_banks_5_0
+      - *lane_banks_5_1
+      - *lane_banks_5_2
+      - *lane_banks_5_3
+      - *lane_banks_5_4
     field_type: CapabilityFlag
     tags: [CapabilityFlag]
     scope: { module: true }
@@ -157,16 +203,11 @@ fields:
     type: bool
     access: ro
     changed_in:
-      - rev: "5.3"
-        read_effect: none
-        read_effect_provenance:
-          source: "OIF-CMIS-05.3"
-          section: "§8.4; §8.4.4"
-          table: "Table 8-46"
-          row: "142 CmisFfSupported"
-          pdf_page: [168, 171]
-          access: "RO Rqd."
-          basis: "§8.4 states all Page 01h fields are read-only and static; Table 8-46 defines all bits of byte 142 as plain RO, with no read-triggered action. Qualification is CMIS 5.3 only."
+      - *lane_banks_5_0
+      - *lane_banks_5_1
+      - *lane_banks_5_2
+      - *lane_banks_5_3
+      - *lane_banks_5_4
     field_type: CapabilityFlag
     tags: [CapabilityFlag]
     scope: { module: true }
@@ -189,16 +230,11 @@ fields:
     type: bool
     access: ro
     changed_in:
-      - rev: "5.3"
-        read_effect: none
-        read_effect_provenance:
-          source: "OIF-CMIS-05.3"
-          section: "§8.4; §8.4.4"
-          table: "Table 8-46"
-          row: "142 Page03hSupported"
-          pdf_page: [168, 171]
-          access: "RO Rqd."
-          basis: "§8.4 states all Page 01h fields are read-only and static; Table 8-46 defines all bits of byte 142 as plain RO, with no read-triggered action. Qualification is CMIS 5.3 only."
+      - *lane_banks_5_0
+      - *lane_banks_5_1
+      - *lane_banks_5_2
+      - *lane_banks_5_3
+      - *lane_banks_5_4
     field_type: CapabilityFlag
     tags: [CapabilityFlag]
     scope: { module: true }
@@ -221,16 +257,11 @@ fields:
     type: u2
     access: ro
     changed_in:
-      - rev: "5.3"
-        read_effect: none
-        read_effect_provenance:
-          source: "OIF-CMIS-05.3"
-          section: "§8.4; §8.4.4"
-          table: "Table 8-46"
-          row: "142 BanksSupported"
-          pdf_page: [168, 171]
-          access: "RO Rqd."
-          basis: "§8.4 states all Page 01h fields are read-only and static; Table 8-46 defines all bits of byte 142 as plain RO, with no read-triggered action. Qualification is CMIS 5.3 only."
+      - *lane_banks_5_0
+      - *lane_banks_5_1
+      - *lane_banks_5_2
+      - *lane_banks_5_3
+      - *lane_banks_5_4
     field_type: CapabilityAdvertisement
     tags: [CapabilityAdvertisement]
     scope: { module: true }
@@ -244,6 +275,7 @@ fields:
       section: "CMIS 5.3 § 8.4.4"
       pdf_page: 171
       quote: "Banks supported for Pages in range 10h-2Fh"
+
 
   - name: mod_sel_wait_time_exponent
     display_name: ModSelWaitTimeExponent

@@ -28,6 +28,7 @@ fields:
     size_bytes: 1
     type: enum_ref
     enum_ref: Sff8024ConnectorType
+    provides: connector
     template: operational_parameter
     scope: { module: true }
     provenance: { section: "SFF-8472 v12.5a § 5.3", pdf_page: 21, table: "SFF-8024 Table 4-3", quote: "Connector" }
@@ -77,6 +78,8 @@ fields:
     scope: { module: true }
     provenance: { section: "SFF-8472 v12.5a § 5.7", pdf_page: 26, table: "Table 5-6", quote: "Rate Identifier" }
 
+  # §§6.1–6.2 dedicate both bytes to SMF in 12.3. From 12.4 they are
+  # overloaded with copper attenuation; both operands need optical evidence.
   - name: length_smf_km
     display_name: LengthSMFkm
     offset: 14
@@ -85,6 +88,45 @@ fields:
     encoding: { kind: scaled_unsigned, lsb_units: "1 km", special: "For copper assemblies, attenuation at 12.9 GHz in 1 dB units" }
     template: operational_parameter
     scope: { module: true }
+    provides:
+      - { concept: reach.smf, role: coarse, since: "12.3", until: "12.4" }
+      - concept: reach.smf
+        role: coarse
+        since: "12.4"
+        present_when: &sfp_optical_link
+          - &sfp_not_copper >-
+              (transceiver_compliance[28] == false && transceiver_compliance[29] == false &&
+              transceiver_compliance[39] == false && transceiver_compliance[40] == false &&
+              transceiver_compliance[48] == false && transceiver_compliance[49] == false &&
+              transceiver_compliance[50] == false && transceiver_compliance[51] == false &&
+              transceiver_compliance[7] == false && transceiver_compliance[45] == false &&
+              transceiver_compliance[6] == false && transceiver_compliance[44] == false) &&
+              (connector_type != 0x20 && connector_type != 0x21 && connector_type != 0x22)
+          - >-
+              (transceiver_compliance[0] == true || transceiver_compliance[1] == true ||
+              transceiver_compliance[2] == true || transceiver_compliance[3] == true ||
+              transceiver_compliance[4] == true || transceiver_compliance[5] == true ||
+              transceiver_compliance[8] == true || transceiver_compliance[9] == true ||
+              transceiver_compliance[10] == true || transceiver_compliance[13] == true ||
+              transceiver_compliance[14] == true || transceiver_compliance[15] == true ||
+              transceiver_compliance[17] == true || transceiver_compliance[18] == true ||
+              transceiver_compliance[19] == true || transceiver_compliance[21] == true ||
+              transceiver_compliance[22] == true || transceiver_compliance[23] == true ||
+              transceiver_compliance[24] == true || transceiver_compliance[25] == true ||
+              transceiver_compliance[26] == true || transceiver_compliance[27] == true ||
+              transceiver_compliance[30] == true || transceiver_compliance[31] == true ||
+              transceiver_compliance[37] == true || transceiver_compliance[38] == true ||
+              transceiver_compliance[41] == true || transceiver_compliance[42] == true ||
+              transceiver_compliance[43] == true || transceiver_compliance[52] == true ||
+              transceiver_compliance[53] == true || transceiver_compliance[55] == true) ||
+              ((extended_specification_compliance >= 0x02 && extended_specification_compliance <= 0x07) ||
+              extended_specification_compliance == 0x17)
+          - >-
+              ((extended_specification_compliance < 0x0b || extended_specification_compliance > 0x0d) &&
+              extended_specification_compliance != 0x01 && extended_specification_compliance != 0x08 &&
+              extended_specification_compliance != 0x18 && extended_specification_compliance != 0x19 &&
+              extended_specification_compliance != 0x16 && (extended_specification_compliance < 0x1c ||
+              extended_specification_compliance > 0x1e))
     provenance: { section: "SFF-8472 v12.5a § 6.1", pdf_page: 29, quote: "SMF link length in km" }
 
   - name: length_smf_100m
@@ -95,6 +137,12 @@ fields:
     encoding: { kind: scaled_unsigned, lsb_units: "100 m", special: "For copper assemblies, attenuation at 25.78 GHz in 1 dB units" }
     template: operational_parameter
     scope: { module: true }
+    provides:
+      - { concept: reach.smf, role: fine, since: "12.3", until: "12.4" }
+      - concept: reach.smf
+        role: fine
+        since: "12.4"
+        present_when: *sfp_optical_link
     provenance: { section: "SFF-8472 v12.5a § 6.2", pdf_page: 29, quote: "SMF link length in 100 m units" }
 
   - name: length_om2_10m
@@ -105,6 +153,7 @@ fields:
     encoding: { kind: scaled_unsigned, lsb_units: "10 m" }
     template: operational_parameter
     scope: { module: true }
+    provides: { concept: reach.om2, since: "12.3", omit_raw: [0, 255] }
     provenance: { section: "SFF-8472 v12.5a § 6.3", pdf_page: 29, quote: "50 um OM2 fiber link length" }
 
   - name: length_om1_10m
@@ -115,6 +164,7 @@ fields:
     encoding: { kind: scaled_unsigned, lsb_units: "10 m" }
     template: operational_parameter
     scope: { module: true }
+    provides: { concept: reach.om1, since: "12.3", omit_raw: [0, 255] }
     provenance: { section: "SFF-8472 v12.5a § 6.4", pdf_page: 29, quote: "62.5 um OM1 fiber link length" }
 
   - name: length_om4_or_copper_1m
@@ -126,7 +176,192 @@ fields:
     template: operational_parameter
     scope: { module: true }
     since: "11.3"
+    # §6.5 is not byte 19's §6.6: active is not copper, and AOC
+    # evidence alone does not resolve OM4 vs actual cable length. Table 5-3
+    # supplies optical PMD, copper material, and activity independently;
+    # byte 36 names AOC, ACC, CR, and optical PMDs (SFF-8024 Table 4-4).
+    # In 12.3, byte 10 bit 1 selects byte 36; in 12.4+ it selects FC Speed 2.
+    provides:
+      - concept: reach.om4
+        since: "12.3"
+        until: "12.4"
+        omit_raw: [0, 255]
+        present_when:
+          - *sfp_not_copper
+          - >-
+              (transceiver_compliance[0] == true || transceiver_compliance[1] == true ||
+              transceiver_compliance[2] == true || transceiver_compliance[3] == true ||
+              transceiver_compliance[4] == true || transceiver_compliance[5] == true ||
+              transceiver_compliance[8] == true || transceiver_compliance[9] == true ||
+              transceiver_compliance[10] == true || transceiver_compliance[13] == true ||
+              transceiver_compliance[14] == true || transceiver_compliance[15] == true ||
+              transceiver_compliance[17] == true || transceiver_compliance[18] == true ||
+              transceiver_compliance[19] == true || transceiver_compliance[21] == true ||
+              transceiver_compliance[22] == true || transceiver_compliance[23] == true ||
+              transceiver_compliance[24] == true || transceiver_compliance[25] == true ||
+              transceiver_compliance[26] == true || transceiver_compliance[27] == true ||
+              transceiver_compliance[30] == true || transceiver_compliance[31] == true ||
+              transceiver_compliance[37] == true || transceiver_compliance[38] == true ||
+              transceiver_compliance[41] == true || transceiver_compliance[42] == true ||
+              transceiver_compliance[43] == true || transceiver_compliance[52] == true ||
+              transceiver_compliance[53] == true || transceiver_compliance[55] == true) ||
+              (transceiver_compliance[62] == true && ((extended_specification_compliance >= 0x02 &&
+              extended_specification_compliance <= 0x07) || extended_specification_compliance == 0x17))
+          - >-
+              transceiver_compliance[62] == false || ((extended_specification_compliance < 0x0b ||
+              extended_specification_compliance > 0x0d) && extended_specification_compliance != 0x01 &&
+              extended_specification_compliance != 0x08 && extended_specification_compliance != 0x18 &&
+              extended_specification_compliance != 0x19 && extended_specification_compliance != 0x16 &&
+              (extended_specification_compliance < 0x1c || extended_specification_compliance > 0x1e))
+      - concept: reach.om4
+        since: "12.4"
+        omit_raw: [0, 255]
+        present_when: *sfp_optical_link
+      - concept: reach.cable_supported
+        since: "12.3"
+        until: "12.4"
+        lsb_units: "1 m"
+        omit_raw: [0, 255]
+        present_when:
+          - &sfp_no_optical >-
+              (transceiver_compliance[0] == false && transceiver_compliance[1] == false &&
+              transceiver_compliance[2] == false && transceiver_compliance[3] == false &&
+              transceiver_compliance[4] == false && transceiver_compliance[5] == false &&
+              transceiver_compliance[8] == false && transceiver_compliance[9] == false &&
+              transceiver_compliance[10] == false && transceiver_compliance[13] == false &&
+              transceiver_compliance[14] == false && transceiver_compliance[15] == false &&
+              transceiver_compliance[17] == false && transceiver_compliance[18] == false &&
+              transceiver_compliance[19] == false && transceiver_compliance[21] == false &&
+              transceiver_compliance[22] == false && transceiver_compliance[23] == false &&
+              transceiver_compliance[24] == false && transceiver_compliance[25] == false &&
+              transceiver_compliance[26] == false && transceiver_compliance[27] == false &&
+              transceiver_compliance[30] == false && transceiver_compliance[31] == false &&
+              transceiver_compliance[37] == false && transceiver_compliance[38] == false &&
+              transceiver_compliance[41] == false && transceiver_compliance[42] == false &&
+              transceiver_compliance[43] == false && transceiver_compliance[52] == false &&
+              transceiver_compliance[53] == false && transceiver_compliance[55] == false)
+          - &sfp_no_active_flag >-
+              (transceiver_compliance[6] == false && transceiver_compliance[44] == false)
+          - &sfp_no_extended_optical_12_3 >-
+              transceiver_compliance[62] == false || ((extended_specification_compliance < 0x01 ||
+              extended_specification_compliance > 0x07) && extended_specification_compliance != 0x17 &&
+              extended_specification_compliance != 0x18)
+          - >-
+              transceiver_compliance[62] == false || (extended_specification_compliance != 0x08 &&
+              extended_specification_compliance != 0x19)
+          - >-
+              (transceiver_compliance[29] == true || transceiver_compliance[39] == true ||
+              transceiver_compliance[40] == true || transceiver_compliance[48] == true ||
+              transceiver_compliance[49] == true || transceiver_compliance[50] == true ||
+              transceiver_compliance[51] == true || transceiver_compliance[7] == true ||
+              transceiver_compliance[45] == true) || (transceiver_compliance[62] == true &&
+              (extended_specification_compliance >= 0x0b && extended_specification_compliance <= 0x0d))
+      - concept: reach.cable_supported
+        since: "12.4"
+        lsb_units: "1 m"
+        omit_raw: [0, 255]
+        present_when:
+          - *sfp_no_optical
+          - *sfp_no_active_flag
+          - &sfp_no_extended_optical_12_4 >-
+              ((extended_specification_compliance < 0x01 || extended_specification_compliance > 0x07) &&
+              extended_specification_compliance != 0x17 && extended_specification_compliance != 0x18)
+          - >-
+              (extended_specification_compliance != 0x08 && extended_specification_compliance != 0x19)
+          - >-
+              (transceiver_compliance[29] == true || transceiver_compliance[39] == true ||
+              transceiver_compliance[40] == true || transceiver_compliance[48] == true ||
+              transceiver_compliance[49] == true || transceiver_compliance[50] == true ||
+              transceiver_compliance[51] == true || transceiver_compliance[7] == true ||
+              transceiver_compliance[45] == true) || (extended_specification_compliance >= 0x0b &&
+              extended_specification_compliance <= 0x0d)
+      - concept: reach.cable_actual
+        form: direct
+        since: "12.3"
+        until: "12.4"
+        lsb_units: "1 m"
+        omit_raw: [0, 255]
+        present_when:
+          - *sfp_no_optical
+          - &sfp_no_passive_flag >-
+              (transceiver_compliance[7] == false && transceiver_compliance[45] == false)
+          - *sfp_no_extended_optical_12_3
+          - >-
+              ((transceiver_compliance[6] == true) || ((transceiver_compliance[44] == true) &&
+              (connector_type == 0x21 || (transceiver_compliance[29] == true || transceiver_compliance[39]
+              == true || transceiver_compliance[40] == true || transceiver_compliance[48] == true ||
+              transceiver_compliance[49] == true || transceiver_compliance[50] == true ||
+              transceiver_compliance[51] == true) || (transceiver_compliance[62] == true &&
+              (extended_specification_compliance >= 0x0b && extended_specification_compliance <= 0x0d))))
+              || (transceiver_compliance[62] == true && (extended_specification_compliance == 0x08 ||
+              extended_specification_compliance == 0x19)))
+      - concept: reach.cable_actual
+        form: direct
+        since: "12.4"
+        lsb_units: "1 m"
+        omit_raw: [0, 255]
+        present_when:
+          - *sfp_no_optical
+          - *sfp_no_passive_flag
+          - *sfp_no_extended_optical_12_4
+          - >-
+              ((transceiver_compliance[6] == true) || ((transceiver_compliance[44] == true) &&
+              (connector_type == 0x21 || (transceiver_compliance[29] == true || transceiver_compliance[39]
+              == true || transceiver_compliance[40] == true || transceiver_compliance[48] == true ||
+              transceiver_compliance[49] == true || transceiver_compliance[50] == true ||
+              transceiver_compliance[51] == true) || (extended_specification_compliance >= 0x0b &&
+              extended_specification_compliance <= 0x0d))) || (extended_specification_compliance == 0x08
+              || extended_specification_compliance == 0x19))
     provenance: { section: "SFF-8472 v12.5a § 6.5", pdf_page: 29, quote: "50 um OM4 fiber or copper/active cable link length", lineage: "SFF-8472 Rev 12.5a change history, Rev 11.3: 'Added OM4 to Table 3.1 and Address A0h, Byte 18'" }
+
+  # Raw byte and its original accessors have no medium or revision-dependent
+  # interpretation. SFF-8472 12.3/12.4/12.5a §5 Table 5-3 supplies the
+  # positive optical/cable technology. Only 12.3 gates byte 36 on byte 10
+  # bit 1; from 12.4 that bit selects Fibre Channel Speed 2 instead.
+  # Registry evidence below uses the established SFF-8024 Table 4-4 codes
+  # (01/18 AOC, 08/19 ACC, 0B–0D CR, 02–07/17 optical). Bare optical
+  # compliance is not a cable claim; an explicitly coded AOC can advertise
+  # an optical link protocol, but cannot also be a passive/copper cable.
+  - name: length_byte_19
+    display_name: LengthByte19
+    offset: 19
+    size_bytes: 1
+    type: u8
+    template: operational_parameter
+    scope: { module: true }
+    provides:
+      - concept: reach.om3
+        since: "12.3"
+        until: "12.4"
+        lsb_units: "10 m"
+        omit_raw: [0, 255]
+        present_when: >-
+          (((transceiver_compliance[62] == false && (transceiver_compliance[0] == true || transceiver_compliance[1]
+          == true || transceiver_compliance[2] == true || transceiver_compliance[3] == true ||
+          transceiver_compliance[4] == true || transceiver_compliance[5] == true || transceiver_compliance[8] ==
+          true || transceiver_compliance[9] == true || transceiver_compliance[10] == true ||
+          transceiver_compliance[13] == true || transceiver_compliance[14] == true || transceiver_compliance[15] ==
+          true || transceiver_compliance[17] == true || transceiver_compliance[18] == true ||
+          transceiver_compliance[19] == true || transceiver_compliance[21] == true || transceiver_compliance[22] ==
+          true || transceiver_compliance[23] == true || transceiver_compliance[24] == true ||
+          transceiver_compliance[25] == true || transceiver_compliance[26] == true || transceiver_compliance[27] ==
+          true || transceiver_compliance[30] == true || transceiver_compliance[31] == true ||
+          transceiver_compliance[37] == true || transceiver_compliance[38] == true || transceiver_compliance[41] ==
+          true || transceiver_compliance[42] == true || transceiver_compliance[43] == true ||
+          transceiver_compliance[52] == true || transceiver_compliance[53] == true || transceiver_compliance[55] ==
+          true)) || (transceiver_compliance[62] == true && ((extended_specification_compliance >= 0x02 &&
+          extended_specification_compliance <= 0x07) || extended_specification_compliance == 0x17))) &&
+          (transceiver_compliance[45] != true && transceiver_compliance[7] != true) && (transceiver_compliance[44]
+          != true && transceiver_compliance[6] != true) && (transceiver_compliance[29] != true &&
+          transceiver_compliance[48] != true && transceiver_compliance[49] != true && transceiver_compliance[50] !=
+          true && transceiver_compliance[51] != true) && (transceiver_compliance[28] != true &&
+          transceiver_compliance[39] != true && transceiver_compliance[40] != true))
+      - concept: reach.om3
+        since: "12.4"
+        lsb_units: "10 m"
+        omit_raw: [0, 255]
+        present_when: *sfp_optical_link
+    provenance: { section: "SFF-8472 Rev 12.3/12.4/12.5a § 6.6", pdf_page: 29, quote: "The value is in units of 10 meters" }
 
   - name: length_om3_multiplier
     display_name: LengthOM3Multiplier
@@ -136,11 +371,57 @@ fields:
     type: u2
     template: operational_parameter
     scope: { module: true }
+    behavior: { part_of: length_byte_19 }
+    provides:
+      concept: reach.cable_additional
+      role: scale
+      since: "12.4"
+      present_when: &additional_cable
+        # Neither cable material nor an extended code resolves two opposing flags.
+        - >-
+          ((transceiver_compliance[7] == false && transceiver_compliance[45] == false) ||
+          (transceiver_compliance[6] == false && transceiver_compliance[44] == false))
+        # AOC permits base optical link compliance, unlike copper cable.
+        - >-
+          ((extended_specification_compliance == 0x01 || extended_specification_compliance == 0x18) &&
+          transceiver_compliance[7] == false && transceiver_compliance[45] == false &&
+          transceiver_compliance[6] == false && transceiver_compliance[29] == false &&
+          transceiver_compliance[48] == false && transceiver_compliance[49] == false &&
+          transceiver_compliance[50] == false && transceiver_compliance[51] == false &&
+          transceiver_compliance[28] == false && transceiver_compliance[39] == false &&
+          transceiver_compliance[40] == false) ||
+          ((transceiver_compliance[0] == false && transceiver_compliance[1] == false &&
+          transceiver_compliance[2] == false && transceiver_compliance[3] == false &&
+          transceiver_compliance[4] == false && transceiver_compliance[5] == false &&
+          transceiver_compliance[8] == false && transceiver_compliance[9] == false &&
+          transceiver_compliance[10] == false && transceiver_compliance[13] == false &&
+          transceiver_compliance[14] == false && transceiver_compliance[15] == false &&
+          transceiver_compliance[17] == false && transceiver_compliance[18] == false &&
+          transceiver_compliance[19] == false && transceiver_compliance[21] == false &&
+          transceiver_compliance[22] == false && transceiver_compliance[23] == false &&
+          transceiver_compliance[24] == false && transceiver_compliance[25] == false &&
+          transceiver_compliance[26] == false && transceiver_compliance[27] == false &&
+          transceiver_compliance[30] == false && transceiver_compliance[31] == false &&
+          transceiver_compliance[37] == false && transceiver_compliance[38] == false &&
+          transceiver_compliance[41] == false && transceiver_compliance[42] == false &&
+          transceiver_compliance[43] == false && transceiver_compliance[52] == false &&
+          transceiver_compliance[53] == false && transceiver_compliance[55] == false) &&
+          ((extended_specification_compliance < 0x01 || extended_specification_compliance > 0x07) &&
+          extended_specification_compliance != 0x17 && extended_specification_compliance != 0x18) &&
+          (((extended_specification_compliance == 0x08 || extended_specification_compliance == 0x19) &&
+          transceiver_compliance[7] == false && transceiver_compliance[45] == false) ||
+          (extended_specification_compliance >= 0x0b && extended_specification_compliance <= 0x0d) ||
+          ((extended_specification_compliance != 0x08 && extended_specification_compliance != 0x19) &&
+          (transceiver_compliance[7] == true || transceiver_compliance[45] == true ||
+          transceiver_compliance[6] == true || transceiver_compliance[44] == true ||
+          transceiver_compliance[29] == true || transceiver_compliance[48] == true ||
+          transceiver_compliance[49] == true || transceiver_compliance[50] == true ||
+          transceiver_compliance[51] == true))))
     enum_inline:
-      - { value: 0, name: times_0_1m, description: "Base length multiplier is 0.1 m" }
-      - { value: 1, name: times_1m, description: "Base length multiplier is 1 m" }
-      - { value: 2, name: times_10m, description: "Base length multiplier is 10 m" }
-      - { value: 3, name: times_100m, description: "Base length multiplier is 100 m" }
+      - { value: 0, name: times_0_1m, factor: 0.1, description: "Base length multiplier is 0.1 m" }
+      - { value: 1, name: times_1m, factor: 1, description: "Base length multiplier is 1 m" }
+      - { value: 2, name: times_10m, factor: 10, description: "Base length multiplier is 10 m" }
+      - { value: 3, name: times_100m, factor: 100, description: "Base length multiplier is 100 m" }
     provenance: { section: "SFF-8472 v12.5a § 6.6", pdf_page: 29, quote: "Length multiplier for bits 5-0" }
 
   - name: length_om3_base
@@ -149,6 +430,13 @@ fields:
     bit_offset: 0
     bit_width: 6
     type: u6
+    behavior: { part_of: length_byte_19 }
+    provides:
+      concept: reach.cable_additional
+      role: value
+      since: "12.4"
+      present_when: *additional_cable
+      lsb_units: "1 m"
     template: operational_parameter
     scope: { module: true }
     provenance: { section: "SFF-8472 v12.5a § 6.6", pdf_page: 29, quote: "50 um OM3 fiber or active/copper cable base length" }
@@ -168,6 +456,260 @@ fields:
     size_bytes: 1
     type: enum_ref
     enum_ref: Sff8024ExtendedSpecCompliance
+    # Table 5-3 (12.3/12.4/12.5a). The FC media labels are in ascending
+    # wire-bit order (the raw compliance accessor indexes MSB first).
+    # If present they supply the name, not the entire classification: other
+    # asserted interfaces/cable technologies can corroborate or conflict.
+    provides:
+      concept: media_type
+      since: "12.3"
+      evidence:
+        - name: single_mode
+          when: "transceiver_compliance[55] == true"
+          unified: optical_smf
+          group: optical
+          primary: true
+        - name: multimode_50um
+          when: "transceiver_compliance[53] == true"
+          unified: optical_mmf
+          group: optical
+          primary: true
+        - name: multimode_62_5um
+          when: "transceiver_compliance[52] == true"
+          unified: optical_mmf
+          group: optical
+          primary: true
+        - name: video_coax
+          when: "transceiver_compliance[51] == true"
+          unified: copper
+          primary: true
+        - name: miniature_coax
+          when: "transceiver_compliance[50] == true"
+          unified: copper
+          primary: true
+        - name: twisted_pair
+          when: "transceiver_compliance[49] == true"
+          unified: copper
+          primary: true
+        - name: twin_axial_pair
+          when: "transceiver_compliance[48] == true"
+          unified: copper
+          primary: true
+        - name: base_10g_er
+          when: "transceiver_compliance[0] == true"
+          unified: optical_smf
+          group: optical
+        - name: base_10g_lrm
+          when: "transceiver_compliance[1] == true"
+          unified: optical_mmf
+          group: optical
+        - name: base_10g_lr
+          when: "transceiver_compliance[2] == true"
+          unified: optical_smf
+          group: optical
+        - name: base_10g_sr
+          when: "transceiver_compliance[3] == true"
+          unified: optical_mmf
+          group: optical
+        - name: infiniband_1x_sx
+          when: "transceiver_compliance[4] == true"
+          unified: optical_mmf
+          group: optical
+        - name: infiniband_1x_lx
+          when: "transceiver_compliance[5] == true"
+          unified: optical_smf
+          group: optical
+        - name: infiniband_1x_copper_active
+          when: "transceiver_compliance[6] == true"
+          unified: copper
+          activity: active
+        - name: infiniband_1x_copper_passive
+          when: "transceiver_compliance[7] == true"
+          unified: copper
+          activity: passive
+        - name: escon_mmf
+          when: "transceiver_compliance[8] == true"
+          unified: optical_mmf
+          group: optical
+        - name: escon_smf
+          when: "transceiver_compliance[9] == true"
+          unified: optical_smf
+          group: optical
+        - name: oc_192_sr
+          when: "transceiver_compliance[10] == true"
+          unified: optical
+        - name: oc_48_lr
+          when: "transceiver_compliance[13] == true"
+          unified: optical_smf
+          group: optical
+        - name: oc_48_ir
+          when: "transceiver_compliance[14] == true"
+          unified: optical_smf
+          group: optical
+        - name: oc_48_sr
+          when: "transceiver_compliance[15] == true"
+          unified: optical
+        - name: oc_12_smf_lr
+          when: "transceiver_compliance[17] == true"
+          unified: optical_smf
+          group: optical
+        - name: oc_12_smf_ir
+          when: "transceiver_compliance[18] == true"
+          unified: optical_smf
+          group: optical
+        - name: oc_12_sr
+          when: "transceiver_compliance[19] == true"
+          unified: optical
+        - name: oc_3_smf_lr
+          when: "transceiver_compliance[21] == true"
+          unified: optical_smf
+          group: optical
+        - name: oc_3_smf_ir
+          when: "transceiver_compliance[22] == true"
+          unified: optical_smf
+          group: optical
+        - name: oc_3_sr
+          when: "transceiver_compliance[23] == true"
+          unified: optical
+        - name: base_px
+          when: "transceiver_compliance[24] == true"
+          unified: optical
+        - name: base_bx10
+          when: "transceiver_compliance[25] == true"
+          unified: optical
+        - name: base_100_fx
+          when: "transceiver_compliance[26] == true"
+          unified: optical
+        - name: base_100_lx_lx10
+          when: "transceiver_compliance[27] == true"
+          unified: optical
+        - name: base_1000_t
+          when: "transceiver_compliance[28] == true"
+          unified: base_t
+        - name: base_1000_cx
+          when: "transceiver_compliance[29] == true"
+          unified: copper
+        - name: base_1000_lx
+          when: "transceiver_compliance[30] == true"
+          unified: optical
+        - name: base_1000_sx
+          when: "transceiver_compliance[31] == true"
+          unified: optical_mmf
+          group: optical
+        - name: shortwave_laser_linear_rx
+          when: "transceiver_compliance[37] == true"
+          unified: optical
+        - name: longwave_laser_lc
+          when: "transceiver_compliance[38] == true"
+          unified: optical
+        - name: electrical_inter_enclosure
+          when: "transceiver_compliance[39] == true"
+          unified: copper
+        - name: electrical_intra_enclosure
+          when: "transceiver_compliance[40] == true"
+          unified: copper
+        - name: shortwave_laser_wo_ofc
+          when: "transceiver_compliance[41] == true"
+          unified: optical
+        - name: shortwave_laser_with_ofc
+          when: "transceiver_compliance[42] == true"
+          unified: optical
+        - name: longwave_laser_ll
+          when: "transceiver_compliance[43] == true"
+          unified: optical
+        - name: active_cable
+          when: "transceiver_compliance[44] == true"
+          unified: active_cable
+          fallback_only: true
+          activity: active
+        - name: passive_cable
+          when: "transceiver_compliance[45] == true"
+          unified: copper
+          activity: passive
+        # 12.3 Table 5-3: byte 10 bit 1 selects byte 36. From 12.4 it
+        # selects FC Speed 2 instead; byte 36 is a separate code.
+        - name: aoc_100g_ber_5e_5
+          when: "extended_specification_compliance == 0x01"
+          guard_before: &extended_media_12_3 {until: "12.4", when: "transceiver_compliance[62] == true"}
+          unified: optical
+          activity: active
+        - name: base_100g_sr4_or_25g_sr
+          when: "extended_specification_compliance == 0x02"
+          guard_before: *extended_media_12_3
+          unified: optical_mmf
+          group: optical
+        - name: base_100g_lr4_or_25g_lr
+          when: "extended_specification_compliance == 0x03"
+          guard_before: *extended_media_12_3
+          unified: optical_smf
+          group: optical
+        - name: base_100g_er4_or_25g_er
+          when: "extended_specification_compliance == 0x04"
+          guard_before: *extended_media_12_3
+          unified: optical_smf
+          group: optical
+        - name: base_100g_sr10
+          when: "extended_specification_compliance == 0x05"
+          guard_before: *extended_media_12_3
+          unified: optical_mmf
+          group: optical
+        - name: cwmd4_100g
+          when: "extended_specification_compliance == 0x06"
+          guard_before: *extended_media_12_3
+          unified: optical_smf
+          group: optical
+        - name: psm4_parallel_smf_100g
+          when: "extended_specification_compliance == 0x07"
+          guard_before: *extended_media_12_3
+          unified: optical_smf
+          group: optical
+        - name: acc_100g_ber_5e_5
+          when: "extended_specification_compliance == 0x08"
+          guard_before: *extended_media_12_3
+          unified: copper
+          activity: active
+        - name: base_25g_cr_rs_fec
+          when: "extended_specification_compliance == 0x0b"
+          guard_before: *extended_media_12_3
+          unified: copper
+        - name: base_25g_cr_firecode_fec
+          when: "extended_specification_compliance == 0x0c"
+          guard_before: *extended_media_12_3
+          unified: copper
+        - name: base_25g_cr_no_fec
+          when: "extended_specification_compliance == 0x0d"
+          guard_before: *extended_media_12_3
+          unified: copper
+        - name: base_10g_t_sfi
+          when: "extended_specification_compliance == 0x16"
+          guard_before: *extended_media_12_3
+          unified: base_t
+        - name: clr4_100g
+          when: "extended_specification_compliance == 0x17"
+          guard_before: *extended_media_12_3
+          unified: optical
+        - name: aoc_100g_ber_1e_12
+          when: "extended_specification_compliance == 0x18"
+          guard_before: *extended_media_12_3
+          unified: optical
+          activity: active
+        - name: acc_100g_ber_1e_12
+          when: "extended_specification_compliance == 0x19"
+          guard_before: *extended_media_12_3
+          unified: copper
+          activity: active
+        - name: base_10g_t_short_reach
+          when: "extended_specification_compliance == 0x1c"
+          guard_before: *extended_media_12_3
+          unified: base_t
+        - name: base_5g_t
+          when: "extended_specification_compliance == 0x1d"
+          guard_before: *extended_media_12_3
+          unified: base_t
+        - name: base_2_5g_t
+          when: "extended_specification_compliance == 0x1e"
+          guard_before: *extended_media_12_3
+          unified: base_t
     template: capability_advertisement
     scope: { module: true }
     provenance: { section: "SFF-8472 v12.5a § 5.4", pdf_page: 25, quote: "Extended Specification Compliance Codes" }
@@ -214,6 +756,29 @@ fields:
     template: operational_parameter
     scope: { module: true }
     provenance: { section: "SFF-8472 v12.5a § 8.1", pdf_page: 31, tables: ["Table 8-1", "Table 8-2"], quote: "Wavelength / Cable Specification Compliance" }
+
+  # The legacy row has a variants projection, not a scalar numeric one.
+  # Keep that raw interface and bind a separate raw view with both cable bits clear.
+  - name: nominal_optical_wavelength
+    display_name: NominalOpticalWavelength
+    offset: 60
+    size_bytes: 2
+    type: u16be
+    since: "12.3"
+    behavior: { part_of: wavelength_or_cable_compliance }
+    provides:
+      concept: wavelength_nm
+      # A0h byte 8 bit 2 (passive cable, Table 8-1) and bit 3 (active cable, Table 8-2).
+      present_when: "transceiver_compliance[45] == false && transceiver_compliance[44] == false"
+      lsb_units: "1 nm"
+      omit_raw: [0]
+    template: operational_parameter
+    scope: { module: true }
+    provenance:
+      section: "SFF-8472 Rev 12.3, 12.4 and 12.5a §8.1"
+      tables: ["Tables 8-1 and 8-2"]
+      quote: "Nominal transmitter output wavelength with A0h byte 8 bits 2 and 3 clear."
+      lineage: "The two-bit qualifier is bound at Rev 12.3 and later only. A Rev 11.0 document (not in the cached standards set) states the same rule on p. 19 and dates the cable tables to Rev 10.4; extending the binding to earlier editions needs that document registered as evidence."
 
   - name: fc_speed2_64gfc
     display_name: FCSpeed2_64GFC

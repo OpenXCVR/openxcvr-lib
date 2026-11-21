@@ -407,18 +407,53 @@ func plainResult(v reflect.Value) (any, error) {
 }
 
 var ConceptCodes = map[string]int32{
-	"form_factor":       1,
-	"vendor_name":       2,
-	"vendor_oui":        3,
-	"part_number":       4,
-	"hardware_revision": 5,
-	"serial_number":     6,
-	"date_code":         7,
-	"date_code.year":    8,
-	"date_code.month":   9,
-	"date_code.day":     10,
-	"date_code.lot":     11,
-	"clei":              12,
+	"form_factor":                            1,
+	"vendor_name":                            2,
+	"vendor_oui":                             3,
+	"part_number":                            4,
+	"hardware_revision":                      5,
+	"serial_number":                          6,
+	"date_code":                              7,
+	"date_code.year":                         8,
+	"date_code.month":                        9,
+	"date_code.day":                          10,
+	"date_code.lot":                          11,
+	"clei":                                   12,
+	"connector":                              13,
+	"reach":                                  14,
+	"reach.om3":                              15,
+	"reach.cable_additional":                 16,
+	"reach.om1":                              20,
+	"reach.om2":                              21,
+	"reach.smf":                              22,
+	"reach.om4":                              23,
+	"reach.cable_supported":                  24,
+	"reach.cable_actual":                     25,
+	"reach.om5":                              26,
+	"max_power_w":                            17,
+	"wavelength_nm":                          18,
+	"media_type":                             19,
+	"host_lane_count":                        27,
+	"media_lane_count":                       28,
+	"applications":                           29,
+	"applications.declaration_kind":          30,
+	"applications.host_interface_namespace":  31,
+	"applications.host_interface_code":       32,
+	"applications.host_interface_name":       33,
+	"applications.media_interface_namespace": 34,
+	"applications.media_interface_code":      35,
+	"applications.media_interface_name":      36,
+	"applications.host_lane_count":           37,
+	"applications.media_lane_count":          38,
+	"applications.media_type_code":           39,
+	"applications.application_number":        40,
+	"applications.host_interface_group":      41,
+	"applications.media_interface_group":     42,
+	"applications.compliance_namespace":      43,
+	"applications.compliance_byte":           44,
+	"applications.compliance_bit":            45,
+	"applications.compliance_code":           46,
+	"applications.compliance_name":           47,
 }
 var AreaCodes = map[string]int32{
 	"identity":   1,
@@ -458,23 +493,92 @@ var enumValues = map[string][]string{
 		"cdfp_x8_pcie_cmis",
 		"cdfp_x16_pcie_cmis",
 	},
+	"connector": {
+		"sc",
+		"fibre_channel_style_1_copper",
+		"fibre_channel_style_2_copper",
+		"bnc_tnc",
+		"fibre_channel_coax_headers",
+		"fiber_jack",
+		"lc",
+		"mt_rj",
+		"mu",
+		"sg",
+		"optical_pigtail",
+		"mpo_1x12",
+		"mpo_2x16",
+		"hssdc_ii",
+		"copper_pigtail",
+		"rj45",
+		"no_separable_connector",
+		"mxc_2x16",
+		"cs_optical",
+		"sn_optical",
+		"mpo_2x12",
+		"mpo_1x16",
+	},
+	"media_type": {
+		"optical_mmf",
+		"optical_smf",
+		"optical",
+		"copper",
+		"active_cable",
+		"base_t",
+	},
 }
 var conceptTypes = map[string]reflect.Type{
-	"form_factor":       reflect.TypeOf((*Enumerated)(nil)).Elem(),
-	"vendor_name":       reflect.TypeOf((*string)(nil)).Elem(),
-	"vendor_oui":        reflect.TypeOf((*string)(nil)).Elem(),
-	"part_number":       reflect.TypeOf((*string)(nil)).Elem(),
-	"hardware_revision": reflect.TypeOf((*string)(nil)).Elem(),
-	"serial_number":     reflect.TypeOf((*string)(nil)).Elem(),
-	"date_code":         reflect.TypeOf((*DateCode)(nil)).Elem(),
-	"date_code.year":    reflect.TypeOf((*uint64)(nil)).Elem(),
-	"date_code.month":   reflect.TypeOf((*uint64)(nil)).Elem(),
-	"date_code.day":     reflect.TypeOf((*uint64)(nil)).Elem(),
-	"date_code.lot":     reflect.TypeOf((*string)(nil)).Elem(),
-	"clei":              reflect.TypeOf((*string)(nil)).Elem(),
+	"form_factor":                            reflect.TypeOf((*Enumerated)(nil)).Elem(),
+	"vendor_name":                            reflect.TypeOf((*string)(nil)).Elem(),
+	"vendor_oui":                             reflect.TypeOf((*string)(nil)).Elem(),
+	"part_number":                            reflect.TypeOf((*string)(nil)).Elem(),
+	"hardware_revision":                      reflect.TypeOf((*string)(nil)).Elem(),
+	"serial_number":                          reflect.TypeOf((*string)(nil)).Elem(),
+	"date_code":                              reflect.TypeOf((*DateCode)(nil)).Elem(),
+	"date_code.year":                         reflect.TypeOf((*uint64)(nil)).Elem(),
+	"date_code.month":                        reflect.TypeOf((*uint64)(nil)).Elem(),
+	"date_code.day":                          reflect.TypeOf((*uint64)(nil)).Elem(),
+	"date_code.lot":                          reflect.TypeOf((*string)(nil)).Elem(),
+	"clei":                                   reflect.TypeOf((*string)(nil)).Elem(),
+	"connector":                              reflect.TypeOf((*Enumerated)(nil)).Elem(),
+	"reach":                                  reflect.TypeOf((*Reach)(nil)).Elem(),
+	"reach.om3":                              reflect.TypeOf((*float64)(nil)).Elem(),
+	"reach.cable_additional":                 reflect.TypeOf((*float64)(nil)).Elem(),
+	"reach.om1":                              reflect.TypeOf((*float64)(nil)).Elem(),
+	"reach.om2":                              reflect.TypeOf((*float64)(nil)).Elem(),
+	"reach.smf":                              reflect.TypeOf((*float64)(nil)).Elem(),
+	"reach.om4":                              reflect.TypeOf((*float64)(nil)).Elem(),
+	"reach.cable_supported":                  reflect.TypeOf((*float64)(nil)).Elem(),
+	"reach.cable_actual":                     reflect.TypeOf((*float64)(nil)).Elem(),
+	"reach.om5":                              reflect.TypeOf((*float64)(nil)).Elem(),
+	"max_power_w":                            reflect.TypeOf((*float64)(nil)).Elem(),
+	"wavelength_nm":                          reflect.TypeOf((*float64)(nil)).Elem(),
+	"media_type":                             reflect.TypeOf((*Enumerated)(nil)).Elem(),
+	"host_lane_count":                        reflect.TypeOf((*uint64)(nil)).Elem(),
+	"media_lane_count":                       reflect.TypeOf((*uint64)(nil)).Elem(),
+	"applications":                           reflect.TypeOf((*[]Applications)(nil)).Elem(),
+	"applications.declaration_kind":          reflect.TypeOf((*string)(nil)).Elem(),
+	"applications.host_interface_namespace":  reflect.TypeOf((*string)(nil)).Elem(),
+	"applications.host_interface_code":       reflect.TypeOf((*uint64)(nil)).Elem(),
+	"applications.host_interface_name":       reflect.TypeOf((*string)(nil)).Elem(),
+	"applications.media_interface_namespace": reflect.TypeOf((*string)(nil)).Elem(),
+	"applications.media_interface_code":      reflect.TypeOf((*uint64)(nil)).Elem(),
+	"applications.media_interface_name":      reflect.TypeOf((*string)(nil)).Elem(),
+	"applications.host_lane_count":           reflect.TypeOf((*uint64)(nil)).Elem(),
+	"applications.media_lane_count":          reflect.TypeOf((*uint64)(nil)).Elem(),
+	"applications.media_type_code":           reflect.TypeOf((*uint64)(nil)).Elem(),
+	"applications.application_number":        reflect.TypeOf((*uint64)(nil)).Elem(),
+	"applications.host_interface_group":      reflect.TypeOf((*uint64)(nil)).Elem(),
+	"applications.media_interface_group":     reflect.TypeOf((*uint64)(nil)).Elem(),
+	"applications.compliance_namespace":      reflect.TypeOf((*string)(nil)).Elem(),
+	"applications.compliance_byte":           reflect.TypeOf((*uint64)(nil)).Elem(),
+	"applications.compliance_bit":            reflect.TypeOf((*uint64)(nil)).Elem(),
+	"applications.compliance_code":           reflect.TypeOf((*uint64)(nil)).Elem(),
+	"applications.compliance_name":           reflect.TypeOf((*string)(nil)).Elem(),
 }
 var conceptEnums = map[string]string{
 	"form_factor": "form_factor",
+	"connector":   "connector",
+	"media_type":  "media_type",
 }
 var areaTypes = map[reflect.Type]string{
 	reflect.TypeOf(Identity{}):   "identity",
@@ -491,6 +595,37 @@ type DateCode struct {
 	Month *uint64 `json:"month,omitempty" enum:""`
 	Day   *uint64 `json:"day,omitempty" enum:""`
 	Lot   *string `json:"lot,omitempty" enum:""`
+}
+type Reach struct {
+	Om3             *float64 `json:"om3,omitempty" enum:""`
+	CableAdditional *float64 `json:"cable_additional,omitempty" enum:""`
+	Om1             *float64 `json:"om1,omitempty" enum:""`
+	Om2             *float64 `json:"om2,omitempty" enum:""`
+	Smf             *float64 `json:"smf,omitempty" enum:""`
+	Om4             *float64 `json:"om4,omitempty" enum:""`
+	CableSupported  *float64 `json:"cable_supported,omitempty" enum:""`
+	CableActual     *float64 `json:"cable_actual,omitempty" enum:""`
+	Om5             *float64 `json:"om5,omitempty" enum:""`
+}
+type Applications struct {
+	DeclarationKind         *string `json:"declaration_kind,omitempty" enum:""`
+	HostInterfaceNamespace  *string `json:"host_interface_namespace,omitempty" enum:""`
+	HostInterfaceCode       *uint64 `json:"host_interface_code,omitempty" enum:""`
+	HostInterfaceName       *string `json:"host_interface_name,omitempty" enum:""`
+	MediaInterfaceNamespace *string `json:"media_interface_namespace,omitempty" enum:""`
+	MediaInterfaceCode      *uint64 `json:"media_interface_code,omitempty" enum:""`
+	MediaInterfaceName      *string `json:"media_interface_name,omitempty" enum:""`
+	HostLaneCount           *uint64 `json:"host_lane_count,omitempty" enum:""`
+	MediaLaneCount          *uint64 `json:"media_lane_count,omitempty" enum:""`
+	MediaTypeCode           *uint64 `json:"media_type_code,omitempty" enum:""`
+	ApplicationNumber       *uint64 `json:"application_number,omitempty" enum:""`
+	HostInterfaceGroup      *uint64 `json:"host_interface_group,omitempty" enum:""`
+	MediaInterfaceGroup     *uint64 `json:"media_interface_group,omitempty" enum:""`
+	ComplianceNamespace     *string `json:"compliance_namespace,omitempty" enum:""`
+	ComplianceByte          *uint64 `json:"compliance_byte,omitempty" enum:""`
+	ComplianceBit           *uint64 `json:"compliance_bit,omitempty" enum:""`
+	ComplianceCode          *uint64 `json:"compliance_code,omitempty" enum:""`
+	ComplianceName          *string `json:"compliance_name,omitempty" enum:""`
 }
 type Identity struct {
 	Standard         Standard    `json:"standard"`
@@ -511,7 +646,15 @@ func (x *Xcvr) Identity() (*Identity, error) {
 }
 
 type Media struct {
-	Standard Standard `json:"standard"`
+	Standard       Standard       `json:"standard"`
+	Connector      *Enumerated    `json:"connector,omitempty" enum:"connector"`
+	Reach          *Reach         `json:"reach,omitempty" enum:""`
+	MaxPowerW      *float64       `json:"max_power_w,omitempty" enum:""`
+	WavelengthNm   *float64       `json:"wavelength_nm,omitempty" enum:""`
+	MediaType      *Enumerated    `json:"media_type,omitempty" enum:"media_type"`
+	HostLaneCount  *uint64        `json:"host_lane_count,omitempty" enum:""`
+	MediaLaneCount *uint64        `json:"media_lane_count,omitempty" enum:""`
+	Applications   []Applications `json:"applications,omitempty" enum:""`
 }
 
 func (x *Xcvr) Media() (*Media, error) {

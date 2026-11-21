@@ -910,6 +910,12 @@
       "type": "string",
       "x-openxcvr-since": "5.3"
     },
+    "reserved_pages_supported_bit7_cmis50": {
+      "contentEncoding": "base64",
+      "type": "string",
+      "x-openxcvr-since": "5.0",
+      "x-openxcvr-until": "5.1"
+    },
     "rx_cdr_bypass_control_supported": {
       "type": "boolean",
       "x-openxcvr-provenance": {
@@ -1272,6 +1278,7 @@
     "length_multiplier_smf2",
     "nominal_wavelength",
     "wavelength_tolerance",
+    "reserved_pages_supported_bit7_cmis50",
     "network_path_pages_supported",
     "vdm_pages_supported",
     "diagnostic_pages_supported",

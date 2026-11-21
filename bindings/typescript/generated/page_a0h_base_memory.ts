@@ -19,6 +19,7 @@ export interface PageA0hBaseMemory {
   lengthOm210m: number;
   lengthOm110m: number;
   lengthOm4OrCopper1m: number;
+  lengthByte19: number;
   lengthOm3Multiplier: number;
   lengthOm3Base: number;
   vendorName: string;
@@ -27,6 +28,7 @@ export interface PageA0hBaseMemory {
   vendorPn: string;
   vendorRev: string;
   wavelengthOrCableCompliance: number;
+  nominalOpticalWavelength: number;
   fcSpeed264gfc: boolean;
   ccBase: number;
   options: boolean[];
@@ -70,6 +72,7 @@ export function decodePageA0hBaseMemory(buf: Uint8Array): PageA0hBaseMemory {
     lengthOm210m: buf[16],
     lengthOm110m: buf[17],
     lengthOm4OrCopper1m: buf[18],
+    lengthByte19: buf[19],
     lengthOm3Multiplier: ((buf[19] >> 6) & 0x3),
     lengthOm3Base: (buf[19] & 0x3F),
     vendorName: trimTrailingSpaces(new TextDecoder().decode(buf.subarray(20, 36))),
@@ -78,6 +81,7 @@ export function decodePageA0hBaseMemory(buf: Uint8Array): PageA0hBaseMemory {
     vendorPn: trimTrailingSpaces(new TextDecoder().decode(buf.subarray(40, 56))),
     vendorRev: trimTrailingSpaces(new TextDecoder().decode(buf.subarray(56, 60))),
     wavelengthOrCableCompliance: dv.getUint16(60, false),
+    nominalOpticalWavelength: dv.getUint16(60, false),
     fcSpeed264gfc: ((buf[62] >> 0) & 0x1) !== 0,
     ccBase: buf[63],
     options: [((buf[64] >> 7) & 0x1) !== 0, ((buf[64] >> 6) & 0x1) !== 0, ((buf[64] >> 5) & 0x1) !== 0, ((buf[64] >> 4) & 0x1) !== 0, ((buf[64] >> 3) & 0x1) !== 0, ((buf[64] >> 2) & 0x1) !== 0, ((buf[64] >> 1) & 0x1) !== 0, ((buf[64] >> 0) & 0x1) !== 0, ((buf[65] >> 7) & 0x1) !== 0, ((buf[65] >> 6) & 0x1) !== 0, ((buf[65] >> 5) & 0x1) !== 0, ((buf[65] >> 4) & 0x1) !== 0, ((buf[65] >> 3) & 0x1) !== 0, ((buf[65] >> 2) & 0x1) !== 0, ((buf[65] >> 1) & 0x1) !== 0, ((buf[65] >> 0) & 0x1) !== 0],

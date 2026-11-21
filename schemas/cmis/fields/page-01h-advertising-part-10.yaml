@@ -179,6 +179,14 @@ fields:
     since: "5.4"
     type: bool
     access: ro
+    read_effect: none
+    read_effect_provenance: &extended_lane_banks_5_4
+      source: "OIF-CMIS-05.4"
+      section: "§8.4; §8.4.14"
+      table: "Table 8-58"
+      row: "174 bits 7:0 (Page60hSupported, Page61hSupported, Page62hSupported, ExtraLaneBanksSupported)"
+      pdf_page: [195, 207]
+      basis: "Page 01h fields are static and read-only. The whole byte is plain RO Cond. without any read-triggered action; the low five bits are valid only when BanksSupported is 11b."
     field_type: CapabilityFlag
     tags: [CapabilityFlag]
     scope: { module: true }
@@ -202,6 +210,8 @@ fields:
     since: "5.4"
     type: bool
     access: ro
+    read_effect: none
+    read_effect_provenance: *extended_lane_banks_5_4
     field_type: CapabilityFlag
     tags: [CapabilityFlag]
     scope: { module: true }
@@ -225,6 +235,8 @@ fields:
     since: "5.4"
     type: bool
     access: ro
+    read_effect: none
+    read_effect_provenance: *extended_lane_banks_5_4
     field_type: CapabilityFlag
     tags: [CapabilityFlag]
     scope: { module: true }
@@ -248,6 +260,8 @@ fields:
     since: "5.4"
     type: u5
     access: ro
+    read_effect: none
+    read_effect_provenance: *extended_lane_banks_5_4
     field_type: CapabilityAdvertisement
     tags: [CapabilityAdvertisement]
     scope: { module: true }
@@ -267,6 +281,39 @@ fields:
       table: "Table 8-58"
       quote: "ExtraLaneBanksSupported: n: The number n < 32 of non-trivially supported banks for lane-banked pages, indicating management registers support for (n + 1) * 8 lanes. This field is valid only when 01h:142.1-0 = 11b"
 
+  - name: reserved_nad_banks_high_nibble_cmis53
+    display_name: ReservedNADBanksHighNibbleCmis53
+    offset: 175
+    bit_offset: 4
+    bit_width: 4
+    type: u4
+    emit_value: false
+    since: "5.3"
+    until: "5.4"
+    access: ro
+    read_effect: none
+    read_effect_provenance:
+      source: "OIF-CMIS-05.3"
+      section: "§8.4.13"
+      table: "Table 8-57"
+      row: "175 bits 7:4 (Reserved)"
+      pdf_page: 182
+      basis: "Plain RO reserved bits in a static application advertisement byte."
+    field_type: Reserved
+    tags: [Reserved]
+    scope: { module: true }
+    flags:
+      is_required: true
+      is_readable: true
+      is_writable: false
+      is_ever_writable: false
+      is_dynamic: false
+    provenance:
+      section: "CMIS 5.3 § 8.4.13"
+      table: "Table 8-57"
+      pdf_page: 182
+      quote: "175: 7-4 Reserved"
+
   - name: nad_banks_supported
     display_name: NADBanksSupported
     offset: 175
@@ -275,9 +322,26 @@ fields:
     type: u4
     since: "5.3"
     access: ro
+    read_effect: none
+    read_effect_provenance:
+      source: "OIF-CMIS-05.3"
+      section: "§8.4.13"
+      table: "Table 8-57"
+      row: "175 bits 3:0 (NADBanksSupported)"
+      pdf_page: 182
+      basis: "Plain RO static advertisement, with no read-triggered effect."
     changed_in:
       - rev: "5.4"
         bit_width: 8
+        type: u8
+        read_effect: none
+        read_effect_provenance:
+          source: "OIF-CMIS-05.4"
+          section: "§8.4.15"
+          table: "Table 8-59"
+          row: "175 bits 7:0 (NADBanksSupported)"
+          pdf_page: 208
+          basis: "Plain RO static advertisement, with no read-triggered effect."
         provenance:
           section: "CMIS 5.4 § 8.4.15"
           pdf_page: 208
@@ -320,6 +384,7 @@ fields:
       quote: "Bits 0-7 form a bitmap of media lane assignment options for AppSel code app"
 
   - name: host_interface_id_app
+    provides: { concept: applications.host_interface_code, since: "3.0" }
     display_name: HostInterfaceIDApp<app>
     instances: { index: app, start: 1, end: 7 }
     offset_expr: "223 + 4 * (app - 1)"
@@ -327,6 +392,25 @@ fields:
     type: u8
     enum_ref: Sff8024HostElectricalInterface
     access: ro
+    changed_in:
+      - rev: "5.3"
+        read_effect: none
+        read_effect_provenance:
+          source: "OIF-CMIS-05.3"
+          section: "§8.4.15"
+          table: "Table 8-59"
+          row: "Additional Application Descriptor registers: HostInterfaceID (AppSel 9..15)"
+          pdf_page: 183
+          basis: "Plain RO static application advertising, with no read-triggered effect."
+      - rev: "5.4"
+        read_effect: none
+        read_effect_provenance:
+          source: "OIF-CMIS-05.4"
+          section: "§8.4.17"
+          table: "Table 8-61"
+          row: "Additional Application Descriptor registers: HostInterfaceID (AppSel 9..15)"
+          pdf_page: 209
+          basis: "Plain RO static application advertising, with no read-triggered effect."
     field_type: CapabilityAdvertisement
     tags: [CapabilityAdvertisement]
     scope: { module: true }
@@ -342,6 +426,7 @@ fields:
       quote: "HostInterfaceID field of additional Application Descriptor slot app"
 
   - name: media_interface_id_app
+    provides: { concept: applications.media_interface_code, since: "3.0" }
     display_name: MediaInterfaceIDApp<app>
     instances: { index: app, start: 1, end: 7 }
     offset_expr: "224 + 4 * (app - 1)"
@@ -361,6 +446,25 @@ fields:
         - when: { value: 0x05 }
           enum_ref: Sff8024BaseTCodes
     access: ro
+    changed_in:
+      - rev: "5.3"
+        read_effect: none
+        read_effect_provenance:
+          source: "OIF-CMIS-05.3"
+          section: "§8.4.15"
+          table: "Table 8-59"
+          row: "Additional Application Descriptor registers: MediaInterfaceID (AppSel 9..15)"
+          pdf_page: 183
+          basis: "Plain RO static application advertising, with no read-triggered effect."
+      - rev: "5.4"
+        read_effect: none
+        read_effect_provenance:
+          source: "OIF-CMIS-05.4"
+          section: "§8.4.17"
+          table: "Table 8-61"
+          row: "Additional Application Descriptor registers: MediaInterfaceID (AppSel 9..15)"
+          pdf_page: 209
+          basis: "Plain RO static application advertising, with no read-triggered effect."
     field_type: CapabilityAdvertisement
     tags: [CapabilityAdvertisement]
     scope: { module: true }
@@ -376,6 +480,7 @@ fields:
       quote: "MediaInterfaceID field of additional Application Descriptor slot app"
 
   - name: host_lane_count_app
+    provides: { concept: applications.host_lane_count, since: "3.0" }
     display_name: HostLaneCountApp<app>
     instances: { index: app, start: 1, end: 7 }
     offset_expr: "225 + 4 * (app - 1)"
@@ -383,6 +488,25 @@ fields:
     bit_width: 4
     type: u4
     access: ro
+    changed_in:
+      - rev: "5.3"
+        read_effect: none
+        read_effect_provenance:
+          source: "OIF-CMIS-05.3"
+          section: "§8.4.15"
+          table: "Table 8-59"
+          row: "Additional Application Descriptor registers: HostLaneCount (AppSel 9..15)"
+          pdf_page: 183
+          basis: "Plain RO static application advertising, with no read-triggered effect."
+      - rev: "5.4"
+        read_effect: none
+        read_effect_provenance:
+          source: "OIF-CMIS-05.4"
+          section: "§8.4.17"
+          table: "Table 8-61"
+          row: "Additional Application Descriptor registers: HostLaneCount (AppSel 9..15)"
+          pdf_page: 209
+          basis: "Plain RO static application advertising, with no read-triggered effect."
     field_type: CapabilityAdvertisement
     tags: [CapabilityAdvertisement]
     scope: { module: true }
@@ -398,12 +522,32 @@ fields:
       quote: "Host lane count for additional Application Descriptor slot app"
 
   - name: media_lane_count_app
+    provides: { concept: applications.media_lane_count, since: "3.0" }
     display_name: MediaLaneCountApp<app>
     instances: { index: app, start: 1, end: 7 }
     offset_expr: "225 + 4 * (app - 1)"
     size_bytes: 1
     type: u4
     access: ro
+    changed_in:
+      - rev: "5.3"
+        read_effect: none
+        read_effect_provenance:
+          source: "OIF-CMIS-05.3"
+          section: "§8.4.15"
+          table: "Table 8-59"
+          row: "Additional Application Descriptor registers: MediaLaneCount (AppSel 9..15)"
+          pdf_page: 183
+          basis: "Plain RO static application advertising, with no read-triggered effect."
+      - rev: "5.4"
+        read_effect: none
+        read_effect_provenance:
+          source: "OIF-CMIS-05.4"
+          section: "§8.4.17"
+          table: "Table 8-61"
+          row: "Additional Application Descriptor registers: MediaLaneCount (AppSel 9..15)"
+          pdf_page: 209
+          basis: "Plain RO static application advertising, with no read-triggered effect."
     field_type: CapabilityAdvertisement
     tags: [CapabilityAdvertisement]
     scope: { module: true }

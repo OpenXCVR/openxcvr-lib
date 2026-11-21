@@ -97,12 +97,14 @@ openxcvr_status openxcvr_decode_page_a0h_base_memory(const uint8_t *buf, size_t 
     out->length_om2_10m = buf[16];
     out->length_om1_10m = buf[17];
     out->length_om4_or_copper_1m = buf[18];
+    out->length_byte_19 = buf[19];
     out->length_om3_multiplier = (uint8_t)((buf[19] >> 6) & 0x3u);
     out->length_om3_base = (uint8_t)((buf[19] >> 0) & 0x3Fu);
     openxcvr_copy_ascii(out->vendor_name, sizeof(out->vendor_name), &buf[20], 16);
     out->extended_specification_compliance = buf[36];
     openxcvr_copy_ascii(out->vendor_pn, sizeof(out->vendor_pn), &buf[40], 16);
     openxcvr_copy_ascii(out->vendor_rev, sizeof(out->vendor_rev), &buf[56], 4);
+    out->nominal_optical_wavelength = (uint16_t)(((uint16_t)buf[60] << 8) | (uint16_t)buf[61]);
     out->fc_speed2_64gfc = (((buf[62] >> 0) & 0x1u) != 0);
     out->cc_base = buf[63];
     out->options[0] = (((buf[64] >> 7) & 0x1u) != 0);
@@ -191,6 +193,16 @@ openxcvr_status openxcvr_decode_page_a0h_base_memory_vendor_rev_supplied(const u
 
 /* wire-value reader: no variant interpretation, no calibration */
 openxcvr_status openxcvr_decode_page_a0h_base_memory_wavelength_or_cable_compliance_supplied(const uint8_t *buf, size_t offset, size_t len, uint16_t *out) {
+    if (buf == NULL || out == NULL || offset > 256 || len > 256 - offset) return OPENXCVR_ERR_INVALID_ARGUMENT;
+    if (offset > 60) return OPENXCVR_ERR_INSUFFICIENT_INPUT;
+    size_t start = 60 - offset;
+    if (start > len || 2 > len - start) return OPENXCVR_ERR_INSUFFICIENT_INPUT;
+    *out = (uint16_t)(((uint16_t)buf[start] << 8) | (uint16_t)buf[start + 1]);
+    return OPENXCVR_OK;
+}
+
+/* wire-value reader: no variant interpretation, no calibration */
+openxcvr_status openxcvr_decode_page_a0h_base_memory_nominal_optical_wavelength_supplied(const uint8_t *buf, size_t offset, size_t len, uint16_t *out) {
     if (buf == NULL || out == NULL || offset > 256 || len > 256 - offset) return OPENXCVR_ERR_INVALID_ARGUMENT;
     if (offset > 60) return OPENXCVR_ERR_INSUFFICIENT_INPUT;
     size_t start = 60 - offset;

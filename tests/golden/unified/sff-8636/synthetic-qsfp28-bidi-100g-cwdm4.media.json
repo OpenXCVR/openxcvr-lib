@@ -1,0 +1,1 @@
+{"area":"media","standard":{"assumed":true,"decoded_revision":"2.12","family":"sff-8636","reported_revision":0},"values":{"connector":{"name":"lc","unified":"lc"},"media_type":{"name":"nm1310_dfb","unified":"optical"},"reach":{"smf":2000},"wavelength_nm":850}}
