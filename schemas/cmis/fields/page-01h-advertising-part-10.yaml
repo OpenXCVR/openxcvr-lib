@@ -133,6 +133,14 @@ fields:
     since: "5.4"
     type: bool
     access: ro
+    read_effect: none
+    read_effect_provenance: &page_support_5_4
+      source: "OIF-CMIS-05.4"
+      section: "§8.4; §8.4.14"
+      table: "Table 8-58"
+      row: "173 bits 7:6 (PageChSupported, PageDhSupported), bits 5:0 Reserved"
+      pdf_page: [195, 207]
+      basis: "All Page 01h fields are static RO. Both flags and the reserved bits have no read-triggered action."
     field_type: CapabilityFlag
     tags: [CapabilityFlag]
     scope: { module: true }
@@ -156,6 +164,8 @@ fields:
     since: "5.4"
     type: bool
     access: ro
+    read_effect: none
+    read_effect_provenance: *page_support_5_4
     field_type: CapabilityFlag
     tags: [CapabilityFlag]
     scope: { module: true }
@@ -170,6 +180,21 @@ fields:
       pdf_page: 207
       table: "Table 8-58"
       quote: "1b: Page 0Dh supported (see section 8.12)"
+
+  - name: reserved_page_support_173_bits_5_0
+    offset: 173
+    bit_offset: 0
+    bit_width: 6
+    type: u6
+    since: "5.4"
+    access: ro
+    emit_value: false
+    read_effect: none
+    read_effect_provenance: *page_support_5_4
+    field_type: Reserved
+    tags: [Reserved]
+    scope: { module: true }
+    flags: { is_readable: true, is_writable: false, is_dynamic: false }
 
   - name: page_60h_supported
     display_name: Page60hSupported

@@ -1,0 +1,1 @@
+{"area":"readings","standard":{"assumed":false,"decoded_revision":"5.3","family":"cmis","reported_revision":83},"values":{"laser_temperature_c":45.3203125,"rx_power_dbm":[{"lane":1,"value":{"dbm":1.1948683556463546}}],"supply_voltage_v":3.1944000000000004,"temperature_c":66,"tx_power_dbm":[{"lane":1,"value":{"dbm":1.012657849913352}}]}}

@@ -85,6 +85,7 @@ export interface Sff8636Page00hUpperAdministrative {
   reservedComplianceSasLowBits: number;
   reservedExtendedRateSelect: number;
   reservedDiagnosticMonitoringType: number;
+  reservedDiagnosticMonitoringTypeLow: number;
   reservedEnhancedOptionsHigh: number;
 }
 
@@ -172,6 +173,7 @@ export function decodeSff8636Page00hUpperAdministrative(buf: Uint8Array): Sff863
     reservedComplianceSasLowBits: (buf[5] & 0xF),
     reservedExtendedRateSelect: ((buf[13] >> 2) & 0x3F),
     reservedDiagnosticMonitoringType: ((buf[92] >> 6) & 0x3),
+    reservedDiagnosticMonitoringTypeLow: (buf[92] & 0x3),
     reservedEnhancedOptionsHigh: ((buf[93] >> 5) & 0x7),
   };
 }

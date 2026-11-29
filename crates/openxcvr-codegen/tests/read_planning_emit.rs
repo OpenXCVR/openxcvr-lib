@@ -231,8 +231,14 @@ fn page01_byte142_requires_whole_byte_evidence_from_the_resolved_edition() {
         .filter(|f| f.offset == Some(142))
         .collect();
     for (revision, evidence) in [
-        (Rev::V3_0, None),
-        (Rev::V4_0, None),
+        (
+            Rev::V3_0,
+            Some(("CMIS3p0_Third_Party_Spec", "Table 40", 67)),
+        ),
+        (
+            Rev::V4_0,
+            Some(("CMIS4p0_Third_Party_Spec", "Table 8-28", 103)),
+        ),
         (
             Rev::V5_0,
             Some(("CMIS5p0_Third_Party_Spec", "Table 8-40", 130)),
@@ -278,17 +284,18 @@ fn page01_byte142_requires_whole_byte_evidence_from_the_resolved_edition() {
                 .iter()
                 .any(|p| p.as_u64() == Some(page)));
             let bit = field.bit_offset.unwrap();
-            if bit == 7 {
+            let mask = (((1u16 << field.bit_width.unwrap()) - 1) << bit) as u8;
+            if mask & 0x80 != 0 {
                 assert_eq!(
                     field.name,
-                    if revision == Rev::V5_0 {
-                        "reserved_pages_supported_bit7_cmis50"
-                    } else {
-                        "network_path_pages_supported"
+                    match revision {
+                        Rev::V3_0 => "reserved_pages_supported_high_cmis30",
+                        Rev::V4_0 => "reserved_pages_supported_high_cmis40",
+                        Rev::V5_0 => "reserved_pages_supported_bit7_cmis50",
+                        _ => "network_path_pages_supported",
                     }
                 );
             }
-            let mask = (((1u16 << field.bit_width.unwrap()) - 1) << bit) as u8;
             assert_eq!(qualified & mask, 0, "overlap at {revision:?}");
             qualified |= mask;
         }
@@ -304,11 +311,8 @@ fn page01_byte142_requires_whole_byte_evidence_from_the_resolved_edition() {
     }
     let output = emit_page_per_rev(&schema, Rev::V4_0);
     assert!(output.contains("CMIS 4.0 per-byte classification"));
-    // Page-relative index 14 is byte 142: bits 6:0 are unqualified and bit 7
-    // is uncovered in 4.0. That says nothing about wavelength at 138–139.
-    assert!(output.contains(
-        "14 => ByteClassification::from_masks(0x00, 0x7f, 0x80, 0x00, &[], ChangeSource::Static)"
-    ));
+    // Byte 142 is qualified in the existing 4.0 table, not a grant for 141 or 143.
+    assert!(output.contains("14 => ByteClassification::from_masks(0xff, 0x00, 0x00, 0x00, &[ReadEffect::None], ChangeSource::Static)"));
     for revision in [Rev::V3_0, Rev::V5_0, Rev::V5_1, Rev::V5_2] {
         assert!(
             !emit_page_per_rev(&schema, revision).contains("pub fn read_classifications()"),
@@ -318,15 +322,18 @@ fn page01_byte142_requires_whole_byte_evidence_from_the_resolved_edition() {
 }
 
 #[test]
-fn page01_capability_and_firmware_effects_are_bound_to_53() {
-    use openxcvr_codegen::ir::{pages::ReadEffectMetadata, version::resolve_field_for_rev};
+fn page01_capability_and_firmware_effects_have_edition_provenance() {
+    use openxcvr_codegen::ir::{
+        pages::ReadEffectMetadata,
+        version::{applicable_revs, resolve_field_for_rev},
+    };
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../schemas/cmis");
     for (page, offsets, section, table) in [
         (
             "page-01h-advertising.yaml",
             vec![
-                128, 129, 145, 146, 147, 150, 151, 153, 154, 155, 156, 157, 158, 159, 160, 161,
-                162, 163, 164, 165, 166,
+                128, 129, 145, 146, 147, 150, 151, 153, 154, 155, 156, 157, 158, 159, 161, 162,
+                163, 164, 165, 166,
             ],
             "8.4",
             "Table 8-",
@@ -351,8 +358,16 @@ fn page01_capability_and_firmware_effects_are_bound_to_53() {
                             "{}",
                             field.name
                         );
+                        let (source, table) = if page == "page-01h-advertising.yaml"
+                            && offset == 151
+                            && revision == Rev::V5_4
+                        {
+                            ("OIF-CMIS-05.4", "Table 8-50")
+                        } else {
+                            ("OIF-CMIS-05.3", table)
+                        };
                         let provenance = format!("{:?}", resolved.metadata.read_effect_provenance);
-                        for citation in ["OIF-CMIS-05.3", section, table, "row", "pdf_page"] {
+                        for citation in [source, section, table, "row", "pdf_page"] {
                             assert!(
                                 provenance.contains(citation),
                                 "{}: {provenance}",
@@ -370,6 +385,159 @@ fn page01_capability_and_firmware_effects_are_bound_to_53() {
                 }
             }
         }
+    }
+
+    // Byte 160 (TxBias/OpticalPower monitors advertisement + Reserved 7:5) is
+    // independently source-qualified across all seven CMIS editions.
+    let page01 =
+        openxcvr_codegen::parser::pages::load_page_schema(&root.join("page-01h-advertising.yaml"))
+            .unwrap();
+    let byte160_fields: Vec<_> = page01
+        .fields
+        .iter()
+        .filter(|f| f.offset == Some(160))
+        .collect();
+    let actual_names: Vec<_> = byte160_fields.iter().map(|f| f.name.as_str()).collect();
+    assert_eq!(
+        actual_names,
+        vec![
+            "tx_bias_current_scaling_factor",
+            "rx_optical_power_mon_supported",
+            "tx_optical_power_mon_supported",
+            "tx_bias_mon_supported",
+            "reserved_byte160_bits7_5_cmis53",
+        ]
+    );
+    for (revision, source, section, table, pdf_pages) in [
+        (
+            Rev::V3_0,
+            "CMIS3p0_Third_Party_Spec",
+            "§1.7.4; §1.7.4.9",
+            "Table 45",
+            &[64u64, 71, 72][..],
+        ),
+        (
+            Rev::V4_0,
+            "CMIS4p0_Third_Party_Spec",
+            "§8.4; §8.4.9",
+            "Table 8-33",
+            &[100u64, 106, 107][..],
+        ),
+        (
+            Rev::V5_0,
+            "CMIS5p0_Third_Party_Spec",
+            "§8.4; §8.4.9",
+            "Table 8-46",
+            &[128u64, 134][..],
+        ),
+        (
+            Rev::V5_1,
+            "CMIS5p1_Third_Party_Spec",
+            "§8.4; §8.4.9",
+            "Table 8-46",
+            &[144u64, 150][..],
+        ),
+        (
+            Rev::V5_2,
+            "OIF-CMIS-05.2",
+            "§8.4; §8.4.9",
+            "Table 8-47",
+            &[147u64, 153][..],
+        ),
+        (
+            Rev::V5_3,
+            "OIF-CMIS-05.3",
+            "§8.4; §8.4.9",
+            "Table 8-52",
+            &[168u64, 176][..],
+        ),
+        (
+            Rev::V5_4,
+            "OIF-CMIS-05.4",
+            "§8.4; §8.4.9",
+            "Table 8-53",
+            &[195u64, 202][..],
+        ),
+    ] {
+        let mut qualified = 0u8;
+        for &field in &byte160_fields {
+            assert!(
+                applicable_revs(field, Rev::CMIS_ALL).contains(&revision),
+                "{} missing at {revision:?}",
+                field.name
+            );
+            let resolved = resolve_field_for_rev(field, revision);
+            assert_eq!(
+                resolved.metadata.read_effect,
+                Some(ReadEffectMetadata::None),
+                "{} at {revision:?}",
+                field.name
+            );
+            let cite = resolved
+                .metadata
+                .read_effect_provenance
+                .expect("byte 160 provenance");
+            assert_eq!(
+                cite["source"].as_str(),
+                Some(source),
+                "{} at {revision:?}",
+                field.name
+            );
+            assert_eq!(
+                cite["section"].as_str(),
+                Some(section),
+                "{} at {revision:?}",
+                field.name
+            );
+            assert_eq!(
+                cite["table"].as_str(),
+                Some(table),
+                "{} at {revision:?}",
+                field.name
+            );
+            assert_eq!(
+                cite["row"].as_str(),
+                Some("160 bits 7:0, including Reserved 7:5"),
+                "{} at {revision:?}",
+                field.name
+            );
+            let pages: Vec<_> = cite["pdf_page"]
+                .as_sequence()
+                .expect("pdf_page sequence")
+                .iter()
+                .map(|p| p.as_u64().expect("u64 pdf_page"))
+                .collect();
+            assert_eq!(pages, pdf_pages, "{} at {revision:?}", field.name);
+            assert!(
+                cite["basis"].as_str().is_some_and(|b| !b.is_empty()),
+                "{} at {revision:?}",
+                field.name
+            );
+            let bit = field.bit_offset.expect("bit_offset");
+            let width = field.bit_width.expect("bit_width");
+            let mask = (((1u16 << width) - 1) << bit) as u8;
+            assert_eq!(qualified & mask, 0, "overlap at {revision:?}");
+            qualified |= mask;
+        }
+        assert_eq!(qualified, 0xff, "{revision:?}");
+    }
+
+    for output in [emit_page(&page01), emit_page_per_rev(&page01, Rev::V5_3)] {
+        assert!(output.contains("25..=38 => ByteClassification::from_masks(0xff, 0x00, 0x00, 0x00, &[ReadEffect::None], ChangeSource::Static)"));
+    }
+    let output_v40 = emit_page_per_rev(&page01, Rev::V4_0);
+    assert!(output_v40.contains(
+        "31 => ByteClassification::from_masks(0x00, 0x3f, 0xc0, 0x00, &[], ChangeSource::Static)"
+    ));
+    assert!(output_v40.contains("32 => ByteClassification::from_masks(0xff, 0x00, 0x00, 0x00, &[ReadEffect::None], ChangeSource::Static)"));
+    assert!(output_v40.contains(
+        "33 => ByteClassification::from_masks(0x00, 0x7f, 0x80, 0x00, &[], ChangeSource::Static)"
+    ));
+    for revision in [Rev::V3_0, Rev::V5_0, Rev::V5_1, Rev::V5_2, Rev::V5_4] {
+        assert!(
+            !emit_page_per_rev(&page01, revision).contains("pub fn read_classifications()"),
+            "{revision:?}"
+        );
     }
 }
 
@@ -437,7 +605,7 @@ fn cmis53_status_qualification_is_revision_isolated_and_requires_all_constituent
         let mut missing = schema.clone();
         missing.fields.retain(|f| f.name != name);
         assert!(!emit_page(&missing).contains(
-            "3 => ByteClassification::from_masks(0xff, 0x00, 0x00, 0x00, &[ReadEffect::None]"
+            " 3 => ByteClassification::from_masks(0xff, 0x00, 0x00, 0x00, &[ReadEffect::None]"
         ));
         let mut unknown = schema.clone();
         let uncertain = unknown.fields.iter_mut().find(|f| f.name == name).unwrap();
@@ -445,7 +613,7 @@ fn cmis53_status_qualification_is_revision_isolated_and_requires_all_constituent
         uncertain.metadata.read_effect = Some(ReadEffectMetadata::Unknown);
         uncertain.metadata.read_effect_provenance = None;
         assert!(!emit_page(&unknown).contains(
-            "3 => ByteClassification::from_masks(0xff, 0x00, 0x00, 0x00, &[ReadEffect::None]"
+            " 3 => ByteClassification::from_masks(0xff, 0x00, 0x00, 0x00, &[ReadEffect::None]"
         ));
     }
     let output = emit_page(&schema);

@@ -152,6 +152,16 @@ fields:
     type: bool
     access: ro
     changed_in:
+      - &media_lane_flags_3_0
+        rev: "3.0"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS3p0_Third_Party_Spec"
+          section: "§1.7.3; §1.7.3.13"
+          table: "Table 34"
+          row: "210 bits 7:0, near-end implementation for media lanes 8 through 1"
+          pdf_page: [58, 62]
+          basis: "Upper Page 00h is static read-only. All eight flags are RO optional, with no read-triggered action. This byte describes only near-end media lanes 1–8."
       - rev: "4.0"
         read_effect: none
         read_effect_provenance:
@@ -244,6 +254,7 @@ fields:
     type: bool
     access: ro
     changed_in:
+      - *media_lane_flags_3_0
       - rev: "4.0"
         read_effect: none
         read_effect_provenance:
@@ -291,6 +302,7 @@ fields:
     type: bool
     access: ro
     changed_in:
+      - *media_lane_flags_3_0
       - rev: "4.0"
         read_effect: none
         read_effect_provenance:
@@ -338,6 +350,7 @@ fields:
     type: bool
     access: ro
     changed_in:
+      - *media_lane_flags_3_0
       - rev: "4.0"
         read_effect: none
         read_effect_provenance:
@@ -385,6 +398,7 @@ fields:
     type: bool
     access: ro
     changed_in:
+      - *media_lane_flags_3_0
       - rev: "4.0"
         read_effect: none
         read_effect_provenance:
@@ -432,6 +446,7 @@ fields:
     type: bool
     access: ro
     changed_in:
+      - *media_lane_flags_3_0
       - rev: "4.0"
         read_effect: none
         read_effect_provenance:
@@ -479,6 +494,7 @@ fields:
     type: bool
     access: ro
     changed_in:
+      - *media_lane_flags_3_0
       - rev: "4.0"
         read_effect: none
         read_effect_provenance:
@@ -526,6 +542,7 @@ fields:
     type: bool
     access: ro
     changed_in:
+      - *media_lane_flags_3_0
       - rev: "4.0"
         read_effect: none
         read_effect_provenance:

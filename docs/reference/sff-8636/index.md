@@ -11,7 +11,7 @@
 | Page | Title | Address | Size | Fields |
 |---|---|---|---|---|
 | [`Sff8636LowerMemory`](pages/sff8636_lower_memory.md) | SFF-8636 Lower Page (00h:0..127) | `lower` | 128 | 76 |
-| [`Sff8636Page00hUpperAdministrative`](pages/sff8636_page00h_upper_administrative.md) | SFF-8636 Upper Page 00h Administrative Information | `00h` | 128 | 79 |
+| [`Sff8636Page00hUpperAdministrative`](pages/sff8636_page00h_upper_administrative.md) | SFF-8636 Upper Page 00h Administrative Information | `00h` | 128 | 80 |
 | [`Sff8636Page02hUserEeprom`](pages/sff8636_page02h_user_eeprom.md) | SFF-8636 Upper Page 02h User EEPROM | `02h` | 128 | 2 |
 | [`Sff8636Page03hThresholdsAndControls`](pages/sff8636_page03h_thresholds_and_controls.md) | SFF-8636 Upper Page 03h Thresholds and Controls | `03h` | 128 | 39 |
 | [`Sff8636Page20hPam4Monitoring1`](pages/sff8636_page20h_pam4_monitoring1.md) | SFF-8636 Page 20h PAM4/DWDM Monitoring | `20h` | 128 | 18 |

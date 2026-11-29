@@ -14,11 +14,11 @@ hand-listed. For each capture stem, the Rust core opens it through
 
 | Fixture condition | Golden | Name |
 |---|---|---|
-| Strict open succeeds | one canonical JSON result for each area | `<family>/<stem>.identity.json` and `<family>/<stem>.media.json` |
-| SFF compliance byte `0x00` (unspecified) | both area results from the opt-in open (`assume_nearest_revision`, `assumed: true`) | same two area files |
+| Strict open succeeds | one canonical JSON result for each area | `<family>/<stem>.identity.json`, `.media.json` and `.readings.json` |
+| SFF compliance byte `0x00` (unspecified) | all area results from the opt-in open (`assume_nearest_revision`, `assumed: true`) | same three area files |
 | Refused strict open (e.g. the anomalous CMIS `0x05` byte) | canonical JSON of the typed error; no area result | `<family>/<stem>.open-error.json` |
 
-Today 44 captures yield 43 identity and 43 media results, plus one refused
+Today 44 captures yield 43 results for each of identity, media and readings, plus one refused
 open, `cmis/fboss-cmis-anomalous-qsfpdd-400g-cr8`, whose typed error is
 `unknown_revision` with the core's message. Five successful captures (four
 SFF-8636 captures and the SFF-8472 passive DAC) require explicit opt-in.
@@ -49,6 +49,14 @@ and 12.5a, and SFF-8636 2.11 and 2.12. The Finisar SFF-8472 10.2 captures and th
 SFF-8636 capture reporting the 2.5–2.7 group still lack matching historical
 application-table evidence; current tables are not substituted for theirs.
 
+`readings` contains module temperature (°C) and input supply voltage (V),
+plus TX optical power (dBm), RX optical power (dBm) and TX bias (mA) on lane 1
+for qualified SFF-8472 Rev 12.3, 12.4 and 12.5a captures. Exactly zero calibrated optical power is
+`{"no_power":true}` as the lane value, distinct from finite 0 dBm. A fixture
+without a supported or supplied reading has a typed area error in `.readings.json`,
+not a successful object with zero measurements. The Rust corpus check covers
+this area; the wrapper fixture loops below currently compare identity and media only.
+
 The bytes are `openxcvr::xcvr::json::area` / `json::error` output: RFC 8785
 canonical JSON, keys sorted by UTF-16 code units, no whitespace. Absent fields
 are omitted. A supplied enum with a source name but no unified classification
@@ -66,7 +74,7 @@ Both run `cargo test -p openxcvr --test unified_goldens`. The writer sets
 variable is already exported: it removes nothing. The check fails on a golden
 that matches no fixture (extra), a fixture with no golden (missing) and any
 byte difference (stale). The writer prunes only regular files whose names end
-in `.identity.json`, `.media.json` or `.open-error.json` inside the per-family
+in `.identity.json`, `.media.json`, `.readings.json` or `.open-error.json` inside the per-family
 directory; any other entry is refused and left in place. The equality gate
 `tools/check-regen-equality.sh` regenerates this corpus too, so a committed
 golden cannot drift from the core.

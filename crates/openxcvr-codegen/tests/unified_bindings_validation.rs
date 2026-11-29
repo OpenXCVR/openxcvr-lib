@@ -1129,6 +1129,122 @@ fn composite_role_floors_cannot_leave_partial_interpretations() {
     );
 }
 
+const LASER_TEMPERATURE: &str = "  - { name: laser_temperature_c, code: 53, cardinality: module, kind: quantity, unit: C, description: Absolute laser temperature. }\n";
+
+#[test]
+fn signed_binding_lsb_requires_an_unscaled_raw_scalar_quantity() {
+    let fields = "  - name: monitor\n    offset: 0\n    type: i16be\n    provides: { concept: laser_temperature_c, lsb_units: '1/256 deg C' }\n";
+    for kind in ["i8", "i16be", "i32be"] {
+        let fields = fields.replace("i16be", kind);
+        let case = load_case(&[("mon.yaml", &page(&fields))], &[], LASER_TEMPERATURE);
+        validate(&case).unwrap_or_else(|err| panic!("{kind}: {err:#}"));
+    }
+    for (invalid, expected) in [
+        (
+            fields.replace(
+                "    provides:",
+                "    encoding: { kind: scaled_signed, lsb_units: '1 deg C' }\n    provides:",
+            ),
+            "invalid provides.lsb_units",
+        ),
+        (
+            fields.replace("type: i16be", "type: f16be\n    unit: ratio"),
+            "invalid provides.lsb_units",
+        ),
+        (
+            fields.replace("1/256 deg C", "0 deg C"),
+            "invalid provides.lsb_units",
+        ),
+        (
+            fields.replace("1/256 deg C", "-1/256 deg C"),
+            "invalid provides.lsb_units",
+        ),
+        (fields.replace("1/256 deg C", "1/256 V"), "cannot convert"),
+        (
+            fields.replace("concept: laser_temperature_c", "concept: date_code.year"),
+            "invalid provides.lsb_units",
+        ),
+    ] {
+        let case = load_case(&[("mon.yaml", &page(&invalid))], &[], LASER_TEMPERATURE);
+        let err = validate(&case).expect_err("invalid binding LSB");
+        assert!(format!("{err:#}").contains(expected), "{invalid}: {err:#}");
+    }
+}
+
+#[test]
+fn unique_alternatives_require_distinct_guarded_direct_module_sources() {
+    let fields = r#"  - name: aux2
+    offset: 0
+    type: i16be
+    provides: { concept: laser_temperature_c, alternative: true, present_when: 'a == true', lsb_units: '1/256 deg C' }
+  - name: aux3
+    offset: 2
+    type: i16be
+    provides: { concept: laser_temperature_c, alternative: true, present_when: 'b == true', lsb_units: '1/256 deg C' }
+  - name: a
+    offset: 4
+    type: bool
+  - name: b
+    offset: 5
+    type: bool
+"#;
+    let validate_fields = |fields: &str, concepts: &str| {
+        let case = load_case(&[("mon.yaml", &page(fields))], &[], concepts);
+        validate(&case).map_err(|err| format!("{err:#}"))
+    };
+    validate_fields(fields, LASER_TEMPERATURE).unwrap();
+    let repeated_row = fields[..fields.find("  - name: aux3").unwrap()]
+        .replace("    provides: {", "    provides:\n      - {")
+        + "      - { concept: laser_temperature_c, alternative: true, present_when: 'b == true', lsb_units: '1/256 deg C' }\n"
+        + &fields[fields.find("  - name: a\n").unwrap()..];
+    for (invalid, expected) in [
+        (
+            fields.replace("alternative: true, ", ""),
+            "for lane all at revision",
+        ),
+        (
+            fields.replacen("alternative: true, ", "", 1),
+            "for lane all at revision",
+        ),
+        (
+            fields.replace("present_when: 'b == true', ", ""),
+            "provides.alternative requires",
+        ),
+        (
+            fields.replace("present_when: 'b == true'", "present_when: []"),
+            "empty binding condition",
+        ),
+        (
+            fields.replace(
+                "    provides:",
+                "    instances: { index: lane, start: 1, end: 1 }\n    provides:",
+            ),
+            "provides.alternative requires",
+        ),
+        (repeated_row, "Mon.aux2 and Mon.aux2"),
+    ] {
+        let err = validate_fields(&invalid, LASER_TEMPERATURE).unwrap_err();
+        assert!(err.contains(expected), "{invalid}: {err}");
+    }
+    let lane_concept = LASER_TEMPERATURE.replace("cardinality: module", "cardinality: lane");
+    assert!(validate_fields(
+        &fields.replace("alternative: true,", "project_lane: 1, alternative: true,"),
+        &lane_concept
+    )
+    .unwrap_err()
+    .contains("provides.alternative requires"));
+    let composite = LASER_TEMPERATURE.replace(
+        "description:",
+        "composite: { operation: scale, roles: [value, scale] }, description:",
+    );
+    assert!(validate_fields(
+        &fields.replace("alternative: true,", "form: direct, alternative: true,"),
+        &composite
+    )
+    .unwrap_err()
+    .contains("provides.alternative requires"));
+}
+
 #[test]
 fn scaled_quantity_sentinels_are_checked_in_the_wire_domain() {
     let extra = "  - { name: test_length, code: 9, cardinality: module, kind: quantity, unit: m, description: A length. }\n";
@@ -1514,7 +1630,7 @@ fn storage_octet_exclusion_is_a_one_byte_quantity_value_or_direct_binding() {
     offset: 0
     type: u8
     encoding: { kind: scaled_unsigned, lsb_units: "1 mW" }
-    provides: { concept: tx_power, omit_if_storage_byte: 0 }
+    provides: { concept: tx_power, project_lane: 1, omit_if_storage_byte: 0 }
 "#;
     let case = load_case(&[("mon.yaml", &page(plain))], &[], "");
     validate(&case).unwrap_or_else(|err| {
@@ -1883,4 +1999,114 @@ compliance_tables:
     assert!(check(&alias, extra)
         .unwrap_err()
         .contains("passive compliance read conflicts with restrictive_alias"));
+}
+
+fn selector_case(selector: &str, cases: &str) -> Case {
+    let fields = format!(
+        r#"
+  - name: selector
+    offset: 0
+    type: {selector}
+  - name: selected
+    offset: 1
+    type: u8
+    provides: test_count
+    variants:
+      discriminator: {{ field: selector }}
+      cases:
+{cases}
+"#
+    );
+    let extra = "  - { name: test_count, code: 9, cardinality: module, kind: count, description: A selected count. }\n";
+    load_case(&[("mon.yaml", &page(&fields))], &[], extra)
+}
+
+fn emit_selector_case(case: &Case) -> anyhow::Result<String> {
+    let model = validate_unified_bindings(
+        &case.unified,
+        &[UnifiedFamilyInput {
+            spec: "cmis",
+            pages: &case.pages,
+            enums: &case.enums,
+            catalog_info: &case.info,
+        }],
+    )?;
+    Ok(
+        openxcvr_codegen::emitters::rust::unified::emit_unified(&model)?
+            .remove(0)
+            .contents,
+    )
+}
+
+#[test]
+fn variant_selectors_keep_native_booleans_distinct_from_strings() {
+    let cases = "        - when: { value: false }\n        - when: { value: true }";
+    let emitted = emit_selector_case(&selector_case("bool", cases)).unwrap();
+    for code in [0, 1] {
+        assert!(emitted.contains(&format!("VariantCase {{ when: {code},")));
+    }
+    for flag in ["true", "false"] {
+        let quoted = cases.replace(flag, &format!("'{flag}'"));
+        let msg = rejection(&selector_case("bool", &quoted), "selected", "test_count");
+        assert!(msg.contains("variant case `when`"), "{msg}");
+    }
+}
+
+#[test]
+fn variant_selectors_reject_ambiguous_lowered_codes() {
+    for cases in [
+        "        - when: { value: false }\n        - when: { value: 0 }",
+        "        - when: true\n        - when: { value: '1' }",
+        "        - when: 7\n        - when: { value: 7 }",
+    ] {
+        let msg = rejection(&selector_case("u8", cases), "selected", "test_count");
+        assert!(msg.contains("duplicate variant selector code"), "{msg}");
+        assert!(msg.contains("revision 3.0"), "{msg}");
+    }
+}
+
+#[test]
+fn variant_selectors_preserve_integer_codes() {
+    let cases = "        - when: { value: 7 }\n        - when: 11\n        - when: { value: '19' }";
+    let emitted = emit_selector_case(&selector_case("u8", cases)).unwrap();
+    for code in [7, 11, 19] {
+        assert!(emitted.contains(&format!("VariantCase {{ when: {code},")));
+    }
+}
+
+#[test]
+fn scalar_lane_projection_is_explicit_and_cannot_relabel_a_lane() {
+    let module = "  - { name: module_power, code: 9, cardinality: module, kind: quantity, unit: mW, description: Module power. }\n";
+    let projected = "    provides: { concept: tx_power, project_lane: 1 }\n";
+    let scalar = |extra: &str| scaled("monitor", 0, "0.1 uW", extra);
+    let checked = |fields: &str| load_case(&[("mon.yaml", &page(fields))], &[], module);
+
+    // Deleting the declaration is not equivalent to a single-lane binding.
+    let msg = rejection(
+        &checked(&scalar("    provides: tx_power\n")),
+        "monitor",
+        "tx_power",
+    );
+    assert!(
+        msg.contains("requires explicit provides.project_lane"),
+        "{msg}"
+    );
+    validate(&checked(&scalar(projected))).unwrap_or_else(|e| panic!("{e}"));
+
+    for (declaration, concept, error) in [
+        (
+            projected.replace("tx_power", "module_power"),
+            "module_power",
+            "requires a direct lane quantity",
+        ),
+        (
+            format!("    instances: {{ index: lane, start: 1, end: 1 }}\n{projected}"),
+            "tx_power",
+            "requires a scalar source",
+        ),
+        (projected.replace(": 1", ": 2"), "tx_power", "must be 1"),
+    ] {
+        let msg = rejection(&checked(&scalar(&declaration)), "monitor", concept);
+        assert!(msg.contains(error), "{msg}");
+    }
 }

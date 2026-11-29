@@ -344,6 +344,7 @@ void openxcvr_unified_step_free(openxcvr_unified_step *step);
         rust.push_str(&format!("    {carrier},\n"));
     }
     rust.push_str("}\n\n/// Unknown concept, wrong area or wrong value kind; nothing was changed.\n#[derive(Debug, Clone, Copy, PartialEq, Eq)]\npub struct SetError;\n\n");
+    emit_lane_storage(&mut rust, &concepts);
     rust.push_str(&setters);
     rust.push_str(abi.lookups.trim_end());
     rust.push_str("\n\n");
@@ -358,6 +359,51 @@ void openxcvr_unified_step_free(openxcvr_unified_step *step);
             contents: rust,
         },
     ])
+}
+
+// Own only the shapes the bridge can project today. The mirror takes scalar
+// Leaf values so it still compiles without the runtime crate in the ABI probes.
+fn emit_lane_storage(out: &mut String, concepts: &[(String, &UnifiedConcept)]) {
+    let lanes: Vec<_> = concepts
+        .iter()
+        .filter(|(_, c)| {
+            c.cardinality.as_deref() == Some("lane") && c.kind == "quantity" && c.list != Some(true)
+        })
+        .collect();
+    out.push_str("enum LaneAllocation {\n");
+    for (full, _) in &lanes {
+        let name = full.replace('.', "_");
+        let variant = name.to_pascal_case();
+        out.push_str(&format!("    {variant}(Box<[{PREFIX}{name}_lane]>),\n"));
+    }
+    out.push_str("}\n\n/// Finalized typed slices backing lane carriers in an owned C result.\n/// Moving the owner or growing its allocation list cannot move the items.\n#[derive(Default)]\npub(crate) struct LaneStorage(Vec<LaneAllocation>);\n\nimpl LaneStorage {\n    pub(crate) fn project(\n        &mut self,\n        concept: i32,\n        rows: impl IntoIterator<Item = Result<(u16, Leaf), SetError>>,\n    ) -> Result<Leaf, SetError> {\n        match (concept, rows) {\n");
+    for (full, c) in lanes {
+        let name = full.replace('.', "_");
+        let variant = name.to_pascal_case();
+        let code = format!("OPENXCVR_UNIFIED_CONCEPT_{}", name.to_uppercase());
+        let (pattern, value) = if c.unit.as_deref() == Some("dBm") {
+            (
+                "Leaf::Dbm { no_power, dbm }",
+                format!("value: {PREFIX}dbm {{ no_power, dbm }}"),
+            )
+        } else {
+            ("Leaf::Quantity(value)", "value".into())
+        };
+        out.push_str(&format!(r#"            ({code}, rows) => {{
+                let items = rows.into_iter().map(|row| {{
+                    let (lane, {pattern}) = row? else {{ return Err(SetError); }};
+                    Ok({PREFIX}{name}_lane {{ lane, {value} }})
+                }}).collect::<Result<Box<[_]>, SetError>>()?;
+                self.0.push(LaneAllocation::{variant}(items));
+                let Some(LaneAllocation::{variant}(items)) = self.0.last() else {{ return Err(SetError); }};
+                Ok(Leaf::{variant}Lanes({PREFIX}{name}_lanes {{
+                    items: if items.is_empty() {{ core::ptr::null() }} else {{ items.as_ptr() }},
+                    count: items.len(),
+                }}))
+            }},
+"#));
+    }
+    out.push_str("            _ => Err(SetError),\n        }\n    }\n}\n\n");
 }
 
 fn code(code: Option<i32>, name: &str) -> anyhow::Result<i32> {

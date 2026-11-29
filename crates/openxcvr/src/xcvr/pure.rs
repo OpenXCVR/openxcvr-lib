@@ -10,7 +10,7 @@
 //! Legacy observation, detection, constructors and catalogs retain their gates.
 use super::{
     compose::{combine, Declaration, Operand},
-    media, revision, ErrorKind, OpenOptions, XcvrError,
+    media, readings, revision, ErrorKind, OpenOptions, XcvrError,
 };
 use crate::catalog::{self, FieldEntry, FieldKind, FieldQuery, LaneSelection};
 use crate::generated::unified::{self as tables, *};
@@ -20,8 +20,8 @@ use crate::observation::{
     FieldAdmissionReason, FieldPlanRefusalReason, PlannedRead,
 };
 use openxcvr_core::observation::{
-    evaluate_presence_with, field_raw_code, observe_field, FieldValue, ObserveOptions,
-    PresenceOutcome,
+    evaluate_presence_with, field_raw_code, observe_field, FieldObservation, FieldValue,
+    ObservationState, ObserveOptions, PresenceOutcome,
 };
 use openxcvr_core::types::management::{supplied_bytes, ByteView, InputError, Range, Snapshot};
 use openxcvr_core::Family;
@@ -91,7 +91,7 @@ pub(super) fn input(error: impl std::fmt::Display) -> XcvrError {
         format!("Invalid supplied input: {error}."),
     )
 }
-fn missing(subject: &str) -> XcvrError {
+pub(super) fn missing(subject: &str) -> XcvrError {
     XcvrError::new(
         ErrorKind::NotSupplied,
         Some(subject.into()),
@@ -225,17 +225,35 @@ fn matches(request: Request, concept: Concept) -> bool {
         Request::Concept(wanted) => wanted == concept || concept.record() == Some(wanted),
     }
 }
-fn entries(standard: Standard, binding: &Binding) -> Result<Vec<FieldEntry<'static>>, XcvrError> {
-    catalog::resolve(
+pub(super) fn entries(
+    standard: Standard,
+    binding: &Binding,
+) -> Result<Vec<FieldEntry<'static>>, XcvrError> {
+    let lane = match (binding.concept.cardinality(), binding.project_lane) {
+        // The output lane is not a selector on the underlying family field.
+        (_, Some(_)) => LaneSelection::Unspecified,
+        (Cardinality::Lane, None) => LaneSelection::All,
+        _ => LaneSelection::Unspecified,
+    };
+    let entries = catalog::resolve(
         standard.decoded_revision,
         &FieldQuery {
             pattern: binding.field,
-            lane: LaneSelection::Unspecified,
+            lane,
             page: Some(binding.page_id),
             bank: 0,
         },
     )
-    .map_err(input)
+    .map_err(input)?;
+    if binding.project_lane.is_some()
+        && !matches!(entries.as_slice(), [entry] if entry.row.instances.is_none())
+    {
+        return Err(invalid(
+            binding.concept,
+            "projection requires one scalar source",
+        ));
+    }
+    Ok(entries)
 }
 // Binding discriminators may be multi-bit enumeration codes; the catalog's
 // `VariantDiscriminator` is narrower (a calibration selector bit), so resolve
@@ -378,12 +396,38 @@ pub(super) fn read_plan_with_layout(
             return Err(not_decoded(concept));
         }
     }
-    let requested = bindings
-        .iter()
-        .filter(|b| matches(request, b.concept) && !media::application_member(b.concept))
-        .collect::<Vec<_>>();
-    let read_mode = ReadMode::new(capture, matches!(request, Request::Concept(_)));
-    let mut plan = plan_bindings_with_layout(standard, &requested, view, flat_memory, read_mode)?;
+    let (monitors, requested) = split_cmis_lane_monitors(
+        standard,
+        bindings
+            .iter()
+            .filter(|b| matches(request, b.concept) && !media::application_member(b.concept)),
+    );
+    let read_mode = ReadMode::new(
+        capture,
+        matches!(request, Request::Concept(_) | Request::Area(Area::Readings)),
+    );
+    let mut plan = if !monitors.is_empty() && requested.is_empty() {
+        ReadPlan {
+            standard: Some(standard),
+            reads: Vec::new(),
+        }
+    } else {
+        plan_bindings_with_layout(standard, &requested, view, flat_memory, read_mode)?
+    };
+    for binding in monitors {
+        if !plan.reads.is_empty() {
+            break;
+        }
+        match cmis_lane_monitor_reads(standard, binding, view, flat_memory, read_mode, false) {
+            Ok(reads) => plan.reads = reads,
+            // Preserve other available area members. The decoder reports this
+            // refusal if no member can be measured.
+            Err(e)
+                if request == Request::Area(Area::Readings)
+                    && readings::lane_monitor_unavailable(&e) => {}
+            Err(e) => return Err(e),
+        }
+    }
     if plan.reads.is_empty()
         && request == Request::Area(Area::Media)
         && media::bound(standard, bindings)
@@ -420,14 +464,15 @@ pub(crate) fn capability_plan_with_layout(
 ) -> Result<ReadPlan, XcvrError> {
     view.validate().map_err(input)?;
     let bindings = bound(standard)?;
-    let requested = bindings
-        .iter()
-        .filter(|b| {
+    let (monitors, requested) = split_cmis_lane_monitors(
+        standard,
+        bindings.iter().filter(|b| {
             request.is_none_or(|r| matches(r, b.concept)) && !media::application_member(b.concept)
-        })
-        .collect::<Vec<_>>();
+        }),
+    );
     let resolved = resolve_bindings(standard, &requested, flat_memory)?;
-    let reads = if resolved.is_empty() {
+    let read_mode = ReadMode::new(capture, matches!(request, Some(Request::Concept(_))));
+    let mut reads = if resolved.is_empty() {
         if request.is_none_or(|r| matches(r, Concept::Applications))
             && media::bound(standard, bindings)
         {
@@ -436,14 +481,99 @@ pub(crate) fn capability_plan_with_layout(
             Vec::new()
         }
     } else {
-        let read_mode = ReadMode::new(capture, matches!(request, Some(Request::Concept(_))));
         binding_advertisement_reads(standard, &resolved, view, read_mode)?
     };
+    for binding in monitors {
+        if !reads.is_empty() {
+            break;
+        }
+        match cmis_lane_monitor_reads(standard, binding, view, flat_memory, read_mode, true) {
+            Ok(next) => reads = next,
+            // Qualification failures are described by the capability result.
+            Err(e) if readings::lane_monitor_unavailable(&e) => {}
+            Err(e) => return Err(e),
+        }
+    }
     check_passive(standard, &reads.iter().map(|r| r.range).collect::<Vec<_>>())?;
     Ok(ReadPlan {
         standard: Some(standard),
         reads,
     })
+}
+
+fn split_cmis_lane_monitors<'a>(
+    standard: Standard,
+    requested: impl Iterator<Item = &'a Binding>,
+) -> (Vec<&'a Binding>, Vec<&'a Binding>) {
+    requested.partition(|b| readings::is_cmis_lane_monitor(standard, b.concept))
+}
+
+fn cmis_lane_monitor_reads(
+    standard: Standard,
+    binding: &Binding,
+    view: &Snapshot,
+    flat_memory: Option<bool>,
+    mode: ReadMode,
+    capability: bool,
+) -> Result<Vec<PlannedRead>, XcvrError> {
+    use readings::{CmisLaneMonitor, LaneMonitorIssue};
+    let monitor = CmisLaneMonitor::new(standard, binding, view, flat_memory);
+    let plan = || -> Result<Vec<PlannedRead>, LaneMonitorIssue> {
+        monitor.exact_revision()?;
+        monitor.acquire(revision_range(standard.family), "revision")?;
+        let Some(lanes) = monitor.lanes()? else {
+            return Ok(Vec::new());
+        };
+        if capability {
+            return Ok(Vec::new());
+        }
+        let mut reads = Vec::new();
+        for lane in &lanes {
+            let range = lane.range();
+            match monitor.sample(lane) {
+                Ok(_) => {}
+                Err(LaneMonitorIssue::Need(_)) => {
+                    let plan = remaining_reads(standard, &[*lane], view)?;
+                    // The bias scale is a shared catalog dependency, already
+                    // supplied by the monitor advertisement round.
+                    let pending = unanswered(plan.reads, view);
+                    if !plan.refusals.is_empty()
+                        || !plan.acquisition_required.is_empty()
+                        || !matches!(pending.as_slice(), [r] if r.range == range)
+                    {
+                        return Err(invalid(
+                            binding.concept,
+                            "monitor word did not plan one coherent transfer",
+                        )
+                        .into());
+                    }
+                    reads.extend(pending);
+                }
+                Err(issue) => return Err(issue),
+            }
+        }
+        if reads.is_empty() {
+            monitor.check_samples(&lanes)?;
+        }
+        Ok(reads)
+    };
+    let reads = match plan() {
+        Ok(reads) => reads,
+        Err(LaneMonitorIssue::Need(read)) => vec![read],
+        Err(LaneMonitorIssue::Error(e)) => return Err(e),
+    };
+    if !reads.is_empty() && mode.requires_qualified(binding) {
+        let reference = entries(standard, binding)?;
+        // Even aggregate capability probes must not turn an unqualified
+        // transfer into evidence. Named policy retains its detailed refusal.
+        for read in &reads {
+            if !mode.permits(&reference[0], binding, read.range)? {
+                return Ok(Vec::new());
+            }
+        }
+    }
+    check_passive(standard, &reads.iter().map(|r| r.range).collect::<Vec<_>>())?;
+    Ok(reads)
 }
 
 struct Resolved<'a> {
@@ -471,9 +601,46 @@ fn resolve_bindings<'a>(
         .collect()
 }
 
+enum UniqueSource<'r, 'b> {
+    Selected(&'r Resolved<'b>),
+    NotAdvertised,
+    Unresolved(PresenceOutcome),
+    Ambiguous,
+}
+
+/// Decide from all candidate advertisements before checking any payload extent
+/// or planning a sample. A missing prerequisite can never break a tie.
+fn unique_source<'r, 'b>(
+    resolved: &'r [Resolved<'b>],
+    concept: Concept,
+    view: &Snapshot,
+) -> UniqueSource<'r, 'b> {
+    let mut selected = None;
+    let mut unresolved = None;
+    for candidate in resolved.iter().filter(|r| r.binding.concept == concept) {
+        match advertised(&candidate.entries[0], candidate.binding, view) {
+            PresenceOutcome::Advertised if selected.is_some() => return UniqueSource::Ambiguous,
+            PresenceOutcome::Advertised => selected = Some(candidate),
+            PresenceOutcome::NotAdvertised => {}
+            outcome => {
+                unresolved.get_or_insert(outcome);
+            }
+        }
+    }
+    match (selected, unresolved) {
+        (_, Some(outcome)) => UniqueSource::Unresolved(outcome),
+        (Some(candidate), None) => UniqueSource::Selected(candidate),
+        (None, None) => UniqueSource::NotAdvertised,
+    }
+}
+
+fn ambiguous_source(concept: Concept) -> XcvrError {
+    invalid(concept, "multiple alternative sources are advertised")
+}
+
 // Captures copy already-acquired bytes and never transfer from a module.
 // Caller steps and live transports must qualify each physical transfer for
-// the new flag-count operation, without tightening legacy binding policies.
+// module readings and flag counts, without tightening other binding policies.
 #[derive(Clone, Copy)]
 enum ReadMode {
     Capture,
@@ -491,7 +658,9 @@ impl ReadMode {
     }
 
     fn requires_qualified(self, binding: &Binding) -> bool {
-        !matches!(self, Self::Capture) && binding.concept.composite() == Some(Operation::CountClear)
+        !matches!(self, Self::Capture)
+            && (binding.concept.area() == Area::Readings
+                || binding.concept.composite() == Some(Operation::CountClear))
     }
 
     fn permits(
@@ -529,6 +698,14 @@ fn binding_advertisement_reads(
 ) -> Result<Vec<PlannedRead>, XcvrError> {
     let mut entries = Vec::new();
     for r in resolved {
+        if r.binding.alternative
+            && matches!(
+                unique_source(resolved, r.binding.concept, view),
+                UniqueSource::Ambiguous
+            )
+        {
+            continue;
+        }
         for e in &r.entries {
             if read_mode.requires_qualified(r.binding) {
                 let needed = match advertised(e, r.binding, view) {
@@ -550,7 +727,18 @@ fn binding_advertisement_reads(
             entries.push((e, Some(r.binding.presence)));
         }
     }
-    advertisement_round(standard, entries, view)
+    let reads = advertisement_round(standard, entries, view)?;
+    // The revision recheck is a physical transfer too. Report an unqualified
+    // readings request before acquisition, without changing unrelated areas.
+    if let (ReadMode::Named, Some(r)) = (read_mode, resolved.first()) {
+        if r.binding.concept.area() == Area::Readings {
+            let gate = revision_range(standard.family);
+            if reads.iter().any(|r| r.range == gate) {
+                read_mode.permits(&r.entries[0], r.binding, gate)?;
+            }
+        }
+    }
+    Ok(reads)
 }
 
 pub(super) fn advertisement_reads(
@@ -583,7 +771,11 @@ fn advertisement_round<'a, 'row: 'a>(
     Ok(unanswered(prelude.reads, view))
 }
 
-fn advertised(entry: &FieldEntry<'_>, binding: &Binding, view: &Snapshot) -> PresenceOutcome {
+pub(super) fn advertised(
+    entry: &FieldEntry<'_>,
+    binding: &Binding,
+    view: &Snapshot,
+) -> PresenceOutcome {
     evaluate_presence_with(
         entry,
         Some(binding.presence),
@@ -591,6 +783,12 @@ fn advertised(entry: &FieldEntry<'_>, binding: &Binding, view: &Snapshot) -> Pre
         view.generation,
         view.epoch,
     )
+}
+
+fn instanced_reading(binding: &Binding) -> bool {
+    binding.concept.area() == Area::Readings
+        && binding.concept.cardinality() == Cardinality::Lane
+        && binding.project_lane.is_none()
 }
 
 fn remaining_reads(
@@ -658,6 +856,12 @@ fn plan_bindings_with_layout(
         let mut planned = Vec::new();
         let mut refused_composites = std::collections::HashSet::new();
         for r in &resolved {
+            if r.binding.alternative
+                && !matches!(unique_source(&resolved, r.binding.concept, view),
+                    UniqueSource::Selected(selected) if std::ptr::eq(selected, r))
+            {
+                continue;
+            }
             let mut admitted = Vec::new();
             for entry in &r.entries {
                 if advertised(entry, r.binding, view) != PresenceOutcome::Advertised {
@@ -693,6 +897,42 @@ fn plan_bindings_with_layout(
                     ));
                 }
                 planned.push((r.binding, Vec::new(), plan.reads));
+                continue;
+            }
+            if r.binding.concept.area() == Area::Readings {
+                let mut data = Vec::new();
+                for entry in admitted {
+                    if instanced_reading(r.binding) || r.binding.alternative {
+                        let range = entry.range();
+                        // Never ask for the remainder of a partly answered sample:
+                        // its bytes must arrive together or not yield a reading.
+                        if unanswered([read(range, entry.row.name)], view)
+                            .first()
+                            .is_none_or(|pending| pending.range != range)
+                        {
+                            continue;
+                        }
+                    }
+                    let row = readings::internal_plan_row(&entry, r.binding.concept, view)?;
+                    let plan_entry = FieldEntry {
+                        row: row.as_ref().unwrap_or(entry.row),
+                        ..entry
+                    };
+                    let plan = remaining_reads(standard, &[plan_entry], view)?;
+                    let pending = unanswered(plan.reads, view);
+                    let mut permitted = true;
+                    if read_mode.requires_qualified(r.binding) {
+                        for read in &pending {
+                            permitted &= read_mode.permits(&entry, r.binding, read.range)?;
+                        }
+                    }
+                    if permitted {
+                        data.extend(pending);
+                    }
+                }
+                if !data.is_empty() {
+                    planned.push((r.binding, Vec::new(), data));
+                }
                 continue;
             }
             let mut plan = remaining_reads(standard, &admitted, view)?;
@@ -763,10 +1003,17 @@ fn plan_bindings_with_layout(
         }
         let mut discriminator_reads = Vec::new();
         let mut data_reads = Vec::new();
+        let mut scalar_reads = Vec::new();
         for (binding, discriminators, data) in decoded {
             if !refused_composites.contains(&binding.concept) {
                 discriminator_reads.extend(discriminators);
-                data_reads.extend(data);
+                if binding.concept.area() == Area::Readings {
+                    // Do not merge neighbouring 16-bit monitor values: the
+                    // coherency contract is one transfer per measurement.
+                    scalar_reads.extend(data);
+                } else {
+                    data_reads.extend(data);
+                }
             }
         }
         reads = unanswered(
@@ -774,7 +1021,9 @@ fn plan_bindings_with_layout(
             view,
         );
         if reads.is_empty() {
-            reads = unanswered(coalesce_field_reads(data_reads).map_err(input)?, view);
+            let mut data = coalesce_field_reads(data_reads).map_err(input)?;
+            data.extend(scalar_reads);
+            reads = unanswered(data, view);
         }
         // The CMIS extension byte is a later round, never coalesced into the
         // primary or neighbouring length bytes.
@@ -824,14 +1073,40 @@ pub(crate) fn supports_with_layout(
     if relevant.is_empty() {
         return Ok(Support::Unsupported(unbound_reason(standard, concept)));
     }
+    if readings::is_cmis_lane_monitor(standard, concept) {
+        return readings::CmisLaneMonitor::new(standard, relevant[0], view, flat_memory).support();
+    }
     let resolved = resolve_bindings(standard, &relevant, flat_memory)?;
+    if resolved[0].binding.alternative {
+        return match unique_source(&resolved, concept, view) {
+            UniqueSource::Selected(r) => {
+                let discriminators = discriminator_entries(standard, r.binding)?;
+                entry_support(
+                    &r.entries[0],
+                    r.binding,
+                    view,
+                    &discriminators,
+                    &known_absent,
+                )
+            }
+            UniqueSource::NotAdvertised => Ok(Support::Unsupported(Reason::NotAdvertised)),
+            UniqueSource::Unresolved(outcome) => presence_support(outcome),
+            UniqueSource::Ambiguous => Err(ambiguous_source(concept)),
+        };
+    }
     let mut leaves = Vec::new();
     for r in &resolved {
         let discriminators = discriminator_entries(standard, r.binding)?;
         for entry in &r.entries {
             let support = entry_support(entry, r.binding, view, &discriminators, &known_absent)?;
             if let Some((_, prior)) = leaves.iter_mut().find(|(c, _)| *c == r.binding.concept) {
-                if matches!(support, Support::Unsupported(_))
+                if instanced_reading(r.binding) {
+                    // A lane list can report any available lane. It is not a
+                    // composite in which every operand must be supplied.
+                    if support == Support::Supported {
+                        *prior = support;
+                    }
+                } else if matches!(support, Support::Unsupported(_))
                     && *prior != Support::Unsupported(Reason::NotAdvertised)
                 {
                     *prior = support;
@@ -841,8 +1116,8 @@ pub(crate) fn supports_with_layout(
             }
         }
     }
-    // Each leaf (including a composite's entire operand set) is required
-    // together; a record needs any complete leaf, not a partial operand.
+    // A record needs any complete leaf. A composite leaf needs all its
+    // operands, whereas a readings lane list needs at least one lane.
     if leaves
         .iter()
         .any(|(_, support)| *support == Support::Supported)
@@ -872,6 +1147,33 @@ fn unbound_reason(standard: Standard, concept: Concept) -> Reason {
     }
 }
 
+fn presence_support(outcome: PresenceOutcome) -> Result<Support, XcvrError> {
+    match outcome {
+        PresenceOutcome::Advertised => Ok(Support::Supported),
+        PresenceOutcome::NotAdvertised => Ok(Support::Unsupported(Reason::NotAdvertised)),
+        PresenceOutcome::Need(_) => Ok(Support::Unsupported(Reason::NotSupplied)),
+        PresenceOutcome::Unknown { missing, reasons } => Err(XcvrError::new(
+            if missing.is_some() {
+                ErrorKind::NotSupplied
+            } else {
+                ErrorKind::Unsupported
+            },
+            None,
+            format!("Presence is unknown: {}.", reasons.join("; ")),
+        )),
+        PresenceOutcome::Unsupported(expr) => Err(XcvrError::new(
+            ErrorKind::Unsupported,
+            None,
+            format!("Presence expression is not evaluable: {expr}."),
+        )),
+        PresenceOutcome::Effect(effect) => Err(effect_error(
+            crate::observation::effect_reason(effect),
+            "Use an explicitly authorized read instead.",
+        )),
+        PresenceOutcome::Invalid => Err(input("invalid presence prerequisite")),
+    }
+}
+
 fn entry_support(
     entry: &FieldEntry<'_>,
     binding: &Binding,
@@ -879,35 +1181,9 @@ fn entry_support(
     discriminators: &[FieldEntry<'_>],
     known_absent: &impl Fn(Range) -> bool,
 ) -> Result<Support, XcvrError> {
-    match advertised(entry, binding, view) {
-        PresenceOutcome::Advertised => {}
-        PresenceOutcome::NotAdvertised => return Ok(Support::Unsupported(Reason::NotAdvertised)),
-        PresenceOutcome::Need(_) => return Ok(Support::Unsupported(Reason::NotSupplied)),
-        PresenceOutcome::Unknown { missing, reasons } => {
-            return Err(XcvrError::new(
-                if missing.is_some() {
-                    ErrorKind::NotSupplied
-                } else {
-                    ErrorKind::Unsupported
-                },
-                None,
-                format!("Presence is unknown: {}.", reasons.join("; ")),
-            ));
-        }
-        PresenceOutcome::Unsupported(expr) => {
-            return Err(XcvrError::new(
-                ErrorKind::Unsupported,
-                None,
-                format!("Presence expression is not evaluable: {expr}."),
-            ));
-        }
-        PresenceOutcome::Effect(effect) => {
-            return Err(effect_error(
-                crate::observation::effect_reason(effect),
-                "Use an explicitly authorized read instead.",
-            ))
-        }
-        PresenceOutcome::Invalid => return Err(input("invalid presence prerequisite")),
+    let support = presence_support(advertised(entry, binding, view))?;
+    if support != Support::Supported {
+        return Ok(support);
     }
     // Check payload extent only after admission, so missing data cannot
     // mask a negative or missing advertisement.
@@ -919,6 +1195,12 @@ fn entry_support(
             .discriminator
             .as_ref()
             .is_some_and(|d| unavailable(d.loc.range(entry.bank)))
+    {
+        return Ok(Support::Unsupported(Reason::NotSupplied));
+    }
+    if binding.concept.area() == Area::Readings
+        && readings::external_constants(entry, binding.concept, view)?
+            .is_some_and(|ranges| ranges.into_iter().any(unavailable))
     {
         return Ok(Support::Unsupported(Reason::NotSupplied));
     }
@@ -955,6 +1237,15 @@ pub(crate) fn get_with_layout(
     view: &Snapshot,
     flat_memory: Option<bool>,
 ) -> Result<Value, XcvrError> {
+    if readings::is_cmis_lane_monitor(standard, concept) {
+        view.validate().map_err(input)?;
+        let binding = bound(standard)?
+            .iter()
+            .find(|b| b.concept == concept)
+            .ok_or_else(|| unavailable_value(concept, unbound_reason(standard, concept)))?;
+        return get_cmis_lane_monitor(standard, binding, view, flat_memory)?
+            .ok_or_else(|| unavailable_value(concept, Reason::NotAdvertised));
+    }
     if concept == Concept::Applications {
         view.validate().map_err(input)?;
         let bindings = bound(standard)?;
@@ -974,6 +1265,35 @@ pub(crate) fn get_with_layout(
         Support::Supported => get_leaf(standard, concept, view, flat_memory),
         Support::Unsupported(reason) => Err(unavailable_value(concept, reason)),
     }
+}
+
+fn get_cmis_lane_monitor(
+    standard: Standard,
+    binding: &Binding,
+    view: &Snapshot,
+    flat_memory: Option<bool>,
+) -> Result<Option<Value>, XcvrError> {
+    let concept = binding.concept;
+    let monitor = readings::CmisLaneMonitor::new(standard, binding, view, flat_memory);
+    let Some(lanes) = monitor.lanes().map_err(|issue| issue.into_error(concept))? else {
+        return Ok(None);
+    };
+    monitor
+        .check_samples(&lanes)
+        .map_err(|issue| issue.into_error(concept))?;
+    lanes
+        .iter()
+        .map(|entry| {
+            check_passive(standard, &[entry.range()])?;
+            let value =
+                decode(standard, binding, entry, view)?.ok_or_else(|| missing(concept.name()))?;
+            Ok(Lane {
+                lane: entry.lane.expect("qualified physical lane"),
+                value,
+            })
+        })
+        .collect::<Result<_, XcvrError>>()
+        .map(|lanes| Some(Value::Lanes(lanes)))
 }
 
 fn get_record(
@@ -1027,7 +1347,7 @@ fn get_leaf(
     view: &Snapshot,
     flat_memory: Option<bool>,
 ) -> Result<Value, XcvrError> {
-    if concept.cardinality() == Cardinality::Lane || concept.is_list() {
+    if concept.is_list() {
         return Err(not_decoded(concept));
     }
     let bindings: Vec<_> = bound(standard)?
@@ -1074,13 +1394,56 @@ fn get_leaf(
         }
         return combine(concept, operation, &operands);
     }
-    let r = resolved.first().ok_or_else(|| not_decoded(concept))?;
+    let mut r = resolved.first().ok_or_else(|| not_decoded(concept))?;
+    if r.binding.alternative {
+        r = match unique_source(&resolved, concept, view) {
+            UniqueSource::Selected(r) => r,
+            UniqueSource::NotAdvertised => {
+                return Err(unavailable_value(concept, Reason::NotAdvertised))
+            }
+            UniqueSource::Unresolved(outcome) => {
+                presence_support(outcome)?;
+                return Err(missing(concept.name()));
+            }
+            UniqueSource::Ambiguous => return Err(ambiguous_source(concept)),
+        };
+    }
+    if instanced_reading(r.binding) {
+        let mut lanes = Vec::new();
+        for entry in &r.entries {
+            let lane = entry
+                .lane
+                .ok_or_else(|| invalid(concept, "instanced reading has no catalog lane ID"))?;
+            let range = entry.range();
+            if advertised(entry, r.binding, view) != PresenceOutcome::Advertised
+                || view.get(range).and_then(|o| o.bytes()).is_none()
+            {
+                continue;
+            }
+            check_passive(standard, &[range])?;
+            if let Some(value) = decode(standard, r.binding, entry, view)? {
+                lanes.push(Lane { lane, value });
+            }
+        }
+        return if lanes.is_empty() {
+            Err(missing(concept.name()))
+        } else {
+            Ok(Value::Lanes(lanes))
+        };
+    }
+    if concept.cardinality() == Cardinality::Lane && r.binding.project_lane.is_none() {
+        return Err(not_decoded(concept));
+    }
     let entry = &r.entries[0];
     check_passive(standard, &[entry.range()])?;
     if !r.binding.evidence.is_empty() {
         return evidence_value(r.binding, entry, view);
     }
-    decode(standard, r.binding, entry, view)?.ok_or_else(|| missing(concept.name()))
+    let value = decode(standard, r.binding, entry, view)?.ok_or_else(|| missing(concept.name()))?;
+    Ok(match r.binding.project_lane {
+        Some(lane) => Value::Lanes(vec![Lane { lane, value }]),
+        None => value,
+    })
 }
 
 fn evidence_value(
@@ -1169,32 +1532,36 @@ fn not_decoded(concept: Concept) -> XcvrError {
         format!("{} is not decoded yet.", concept.name()),
     )
 }
-fn numeric(
-    entry: &FieldEntry<'_>,
-    view: &Snapshot,
-    concept: Concept,
-) -> Result<FieldValue, XcvrError> {
+fn observe_numeric(entry: &FieldEntry<'_>, view: &Snapshot) -> Result<FieldObservation, XcvrError> {
     // The caller's Standard has already decided the revision, including assumptions.
     let entry = FieldEntry {
         revision_probe: None,
         ..*entry
     };
     bytes(view, entry.range())?;
-    let observed = observe_field(
+    Ok(observe_field(
         &entry,
         view,
         view.generation,
         view.epoch,
         &ObserveOptions::default(),
-    );
+    ))
+}
+fn numeric_value(observed: &FieldObservation, concept: Concept) -> Result<FieldValue, XcvrError> {
     observed.value.ok_or_else(|| match observed.state {
-        crate::observation::ObservationState::NotSupplied
-        | crate::observation::ObservationState::Uncalibrated => missing(concept.name()),
+        ObservationState::NotSupplied | ObservationState::Uncalibrated => missing(concept.name()),
         _ => invalid(
             concept,
             format!("catalog observation: {:?}", observed.state),
         ),
     })
+}
+fn numeric(
+    entry: &FieldEntry<'_>,
+    view: &Snapshot,
+    concept: Concept,
+) -> Result<FieldValue, XcvrError> {
+    numeric_value(&observe_numeric(entry, view)?, concept)
 }
 fn raw(entry: &FieldEntry<'_>, view: &Snapshot, concept: Concept) -> Result<u64, XcvrError> {
     match numeric(entry, view, concept)? {
@@ -1359,12 +1726,13 @@ fn cmis_smf_extension_entry(
     Ok(entry)
 }
 
-fn quantity(
+// Preserve the observer's state and catalog unit until presentation, applying
+// only the binding's existing wire exclusions and optional scalar override.
+fn quantity_source(
     binding: &Binding,
     entry: &FieldEntry<'_>,
     view: &Snapshot,
-) -> Result<Option<f64>, XcvrError> {
-    use openxcvr_core::field_catalog::Unit as CatalogUnit;
+) -> Result<Option<FieldObservation>, XcvrError> {
     let concept = binding.concept;
     // The exclusion is the storage octet already acquired for this field,
     // before any subfield mask. It does not address another byte.
@@ -1380,22 +1748,60 @@ fn quantity(
             return Ok(None);
         }
     }
-    let observed = numeric(entry, view, concept)?;
-    let wire_code = || match observed {
+    let mut observed = if concept == Concept::TxBiasMa && entry.rev.family == Family::Cmis {
+        // The family observer applies the schema's bias-scale dependency;
+        // the core numeric observer alone would return the base 2 µA LSB.
+        crate::observation::observe_field_decoded(entry, view, view.generation, view.epoch, false)
+    } else {
+        observe_numeric(entry, view)?
+    };
+    let measured = numeric_value(&observed, concept)?;
+    let wire_code = || match measured {
         FieldValue::Raw(code) => Ok(code),
-        FieldValue::Scaled { .. } => field_raw_code(&bytes(view, entry.range())?, entry)
+        FieldValue::Scaled { .. } => field_raw_code(&stored, entry)
             .ok_or_else(|| invalid(concept, "quantity has no scalar wire code")),
     };
     // Compare in the source domain: scaling may lose information about the wire code.
     if !binding.omit_raw.is_empty() && binding.omit_raw.contains(&wire_code()?) {
         return Ok(None);
     }
-    let (value, source) = match (binding.lsb, observed) {
-        (Some(lsb), _) => (wire_code()? as f64 * lsb.lsb(), lsb.unit),
-        (None, FieldValue::Scaled { value, unit }) => (value, unit),
-        (None, FieldValue::Raw(_)) => {
-            return Err(invalid(concept, "raw quantity has no binding LSB"))
-        }
+    if let Some(lsb) = binding.lsb {
+        let code = wire_code()?;
+        // The observer retains the wire bits for raw rows. Interpret the sign
+        // only for the binding's LSB, after any wire-code exclusions.
+        let magnitude = match entry.row.kind {
+            FieldKind::I8 | FieldKind::I16Be | FieldKind::I32Be => {
+                let shift = 64 - entry.row.bit_width;
+                (((code << shift) as i64) >> shift) as f64
+            }
+            _ => code as f64,
+        };
+        observed.value = Some(FieldValue::Scaled {
+            value: magnitude * lsb.lsb(),
+            unit: lsb.unit,
+        });
+    } else if matches!(measured, FieldValue::Raw(_)) {
+        return Err(invalid(concept, "raw quantity has no binding LSB"));
+    }
+    Ok(Some(observed))
+}
+
+fn quantity(
+    binding: &Binding,
+    entry: &FieldEntry<'_>,
+    view: &Snapshot,
+) -> Result<Option<f64>, XcvrError> {
+    use openxcvr_core::field_catalog::Unit as CatalogUnit;
+    let Some(observed) = quantity_source(binding, entry, view)? else {
+        return Ok(None);
+    };
+    let concept = binding.concept;
+    let FieldValue::Scaled {
+        value,
+        unit: source,
+    } = numeric_value(&observed, concept)?
+    else {
+        return Err(invalid(concept, "quantity has no scaled observation"));
     };
     let factor = match (source, concept.unit()) {
         (CatalogUnit::Meter, Some(Unit::M))
@@ -1548,19 +1954,18 @@ fn decode(
             })
         }
         (ConceptKind::Count, _) => Value::Count(raw(entry, view, concept)?),
+        (ConceptKind::Quantity, _) if concept.unit() == Some(Unit::DBm) => {
+            return quantity_source(binding, entry, view)?
+                .map(|source| readings::dbm(concept, &source).map(Value::Dbm))
+                .transpose();
+        }
         (ConceptKind::Quantity, _) => {
             let decoded = if binding.cmis_smf.is_some() {
                 cmis_smf_metres(standard, binding, entry, view)?
             } else {
                 quantity(binding, entry, view)?
             };
-            return Ok(decoded.map(|value| {
-                if concept.unit() == Some(Unit::DBm) {
-                    Value::Dbm(Dbm::Value(value))
-                } else {
-                    Value::Quantity(value)
-                }
-            }));
+            return Ok(decoded.map(Value::Quantity));
         }
         (ConceptKind::Enumeration, _) => {
             let found = enum_entry(standard, binding, entry, view)?;
@@ -1604,6 +2009,21 @@ pub(crate) fn media_with_layout(
     Media::from_values(standard, values).map_err(|e| invalid(e.concept, e.detail))
 }
 
+/// Decode module readings from supplied observations, without acquiring bytes.
+pub fn readings(standard: Standard, view: &Snapshot) -> Result<Readings, XcvrError> {
+    readings_with_layout(standard, view, None)
+}
+pub(crate) fn readings_with_layout(
+    standard: Standard,
+    view: &Snapshot,
+    flat_memory: Option<bool>,
+) -> Result<Readings, XcvrError> {
+    super::readings::decode(
+        standard,
+        area_values(Area::Readings, standard, view, flat_memory)?,
+    )
+}
+
 fn area_values(
     area: Area,
     standard: Standard,
@@ -1612,6 +2032,7 @@ fn area_values(
 ) -> Result<Vec<(Concept, Value)>, XcvrError> {
     let mut values = Vec::new();
     let mut supported = false;
+    let mut lane_error = None;
     for &concept in area.concepts().iter().filter(|c| {
         (c.kind() != ConceptKind::Record || c.is_list()) && !media::application_member(**c)
     }) {
@@ -1623,6 +2044,21 @@ fn area_values(
                 if let Some(value) = media::value(standard, bindings, view, flat_memory, false)? {
                     values.push((concept, value));
                 }
+            }
+            continue;
+        }
+        if readings::is_cmis_lane_monitor(standard, concept) {
+            view.validate().map_err(input)?;
+            let Some(binding) = bound(standard)?.iter().find(|b| b.concept == concept) else {
+                continue;
+            };
+            match get_cmis_lane_monitor(standard, binding, view, flat_memory) {
+                Ok(Some(value)) => values.push((concept, value)),
+                Ok(None) => {}
+                Err(e) if readings::lane_monitor_unavailable(&e) => {
+                    lane_error.get_or_insert(e);
+                }
+                Err(e) => return Err(e),
             }
             continue;
         }
@@ -1643,7 +2079,10 @@ fn area_values(
             Err(e) => return Err(e),
         }
     }
-    if !supported {
+    if let Some(error) = lane_error.filter(|_| values.is_empty()) {
+        return Err(error);
+    }
+    if values.is_empty() && !supported {
         return Err(XcvrError::new(
             ErrorKind::Unsupported,
             Some(area.name().into()),
@@ -1674,10 +2113,12 @@ mod tests {
     static MEDIA_INTERFACE: Binding = Binding {
         concept: Concept::FormFactor,
         role: None,
+        project_lane: None,
         page_id: "CmisLowerMemory",
         field: "media_interface_id_app",
         presence: &UNCONDITIONAL,
         lsb: None,
+        alternative: false,
         omit_raw: &[],
         omit_storage_byte: None,
         cmis_smf: None,
@@ -1720,6 +2161,491 @@ mod tests {
             });
         }
         view
+    }
+
+    // Test only: bind the real TX catalog row to its advertisement without
+    // making any public claim about physical lane population or sample values.
+    static CMIS_TX_MONITOR: Binding = Binding {
+        concept: Concept::TxPowerDbm,
+        page_id: "CmisPage11hLaneStatus",
+        field: "optical_power_tx",
+        presence: &openxcvr_core::field_catalog::FieldPresence::Equals(
+            openxcvr_core::field_catalog::PrerequisiteEquals {
+                field: "tx_optical_power_mon_supported",
+                loc: openxcvr_core::field_catalog::FieldLoc {
+                    address: 0x50,
+                    page: 1,
+                    offset: 160,
+                    len: 1,
+                },
+                banked: false,
+                kind: FieldKind::Bool,
+                bit_offset: 1,
+                bit_width: 1,
+                expected: 1,
+                content_switch: None,
+            },
+        ),
+        discriminator: None,
+        variants: &[],
+        ..MEDIA_INTERFACE
+    };
+
+    macro_rules! cmis_lower {
+        ($name:literal) => {
+            include_bytes!(concat!(
+                "../../../../tests/fixtures/cmis/",
+                $name,
+                ".lower.bin"
+            ))
+        };
+    }
+
+    const CMIS_MONITOR_EDITIONS: [(u8, &[u8]); 7] = [
+        (0x30, cmis_lower!("synthetic-cmis-3-0-qsfp-dd")),
+        (0x40, cmis_lower!("fboss-cmis-4-0-qsfpdd-400g-dr4")),
+        (0x50, cmis_lower!("fboss-cmis-5-0-osfp-2x400g-fr4")),
+        (0x51, cmis_lower!("fboss-cmis-5-1-osfp-2x400g-fr4-lite")),
+        (0x52, cmis_lower!("synthetic-cmis-5-2-qsfp-dd")),
+        (0x53, cmis_lower!("fboss-cmis-5-3-osfp-800g-zr")),
+        (0x54, cmis_lower!("synthetic-cmis-5-4-qsfp-dd-vdm")),
+    ];
+
+    const CMIS_MONITOR_AD: Range = Range {
+        address: 0x50,
+        page: 1,
+        bank: 0,
+        offset: 160,
+        len: 1,
+    };
+
+    fn supply_monitor_bytes(snapshot: &mut Snapshot, range: Range, bytes: &[u8]) {
+        snapshot.ranges.push(RangeObservation {
+            range,
+            outcome: RangeOutcome::Bytes(bytes.to_vec()),
+            ..snapshot.ranges[0].clone()
+        });
+    }
+
+    fn cmis_monitor_snapshot(reported: u8, lower: &[u8]) -> (Standard, Snapshot) {
+        assert_eq!(lower[1], reported);
+        let mut snapshot = view(&[(0, &lower[..3])]);
+        let standard = super::standard(&snapshot, OpenOptions::default()).unwrap();
+        assert_eq!(standard.family, Family::Cmis);
+        assert!(!standard.assumed);
+        // Supply only the bank evidence. This is not a request to acquire
+        // 01h:142, nor is the bank advertisement evidence of populated lanes.
+        supply_monitor_bytes(
+            &mut snapshot,
+            Range {
+                offset: 142,
+                ..CMIS_MONITOR_AD
+            },
+            &[1],
+        );
+        (standard, snapshot)
+    }
+
+    fn monitor_bank_one(standard: Standard) -> Vec<FieldEntry<'static>> {
+        catalog::resolve(
+            standard.decoded_revision,
+            &FieldQuery {
+                pattern: CMIS_TX_MONITOR.field,
+                page: Some(CMIS_TX_MONITOR.page_id),
+                lane: LaneSelection::All,
+                bank: 1,
+            },
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn cmis_monitor_qualification_named_discovery_reads_only_the_advertisement() {
+        let mut refusals = Vec::new();
+        for (reported, lower) in CMIS_MONITOR_EDITIONS {
+            let (standard, snapshot) = cmis_monitor_snapshot(reported, lower);
+            let resolved = [Resolved {
+                binding: &CMIS_TX_MONITOR,
+                entries: monitor_bank_one(standard),
+            }];
+            let plan = binding_advertisement_reads(standard, &resolved, &snapshot, ReadMode::Named);
+            match plan {
+                Ok(reads) => assert_eq!(
+                    reads.iter().map(|r| r.range).collect::<Vec<_>>(),
+                    [CMIS_MONITOR_AD],
+                    "reported {reported:02X}h"
+                ),
+                Err(error) => refusals.push(format!("{reported:02X}h: {error}")),
+            }
+        }
+        assert!(refusals.is_empty(), "{}", refusals.join("\n"));
+    }
+
+    #[test]
+    fn cmis_monitor_qualification_strict_mode_rejects_anomalous_revision() {
+        let lower = cmis_lower!("fboss-cmis-anomalous-qsfpdd-400g-cr8");
+        assert_eq!(lower[1], 0x05);
+        let snapshot = view(&[(0, &lower[..3])]);
+        let error = super::standard(&snapshot, OpenOptions::default()).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::UnknownRevision);
+    }
+
+    #[test]
+    fn cmis_monitor_qualification_named_samples_are_complete_scalars() {
+        let mut refusals = Vec::new();
+        for (reported, lower) in CMIS_MONITOR_EDITIONS {
+            let (standard, mut snapshot) = cmis_monitor_snapshot(reported, lower);
+            supply_monitor_bytes(&mut snapshot, CMIS_MONITOR_AD, &[2]);
+            let expected = (154..=168).step_by(2).map(|offset| Range {
+                page: 0x11,
+                ..range(offset, 2)
+            });
+            // With the advertisement already supplied this hits the sample
+            // gate independently of the advertisement's own qualification.
+            match plan_bindings(standard, &[&CMIS_TX_MONITOR], &snapshot) {
+                Ok(plan) => assert_eq!(
+                    plan.reads.iter().map(|r| r.range).collect::<Vec<_>>(),
+                    expected.clone().collect::<Vec<_>>(),
+                    "reported {reported:02X}h"
+                ),
+                Err(error) => refusals.push(format!("{reported:02X}h: {error}")),
+            }
+            // The binding resolver defaults to bank 0. For nonzero bank use
+            // real resolved entries, the same admission and named gate, and
+            // the same remaining-read planner, one scalar entry at a time.
+            let entries = monitor_bank_one(standard);
+            assert_eq!(entries.len(), expected.clone().count());
+            for (entry, want) in entries.iter().zip(expected) {
+                let want = Range { bank: 1, ..want };
+                assert_eq!(
+                    advertised(entry, &CMIS_TX_MONITOR, &snapshot),
+                    PresenceOutcome::Advertised
+                );
+                assert_eq!(entry.range(), want);
+                match ReadMode::Named.permits(entry, &CMIS_TX_MONITOR, want) {
+                    Ok(true) => {
+                        let plan = remaining_reads(standard, &[*entry], &snapshot).unwrap();
+                        assert!(plan.refusals.is_empty());
+                        assert_eq!(
+                            plan.reads.iter().map(|r| r.range).collect::<Vec<_>>(),
+                            [want]
+                        );
+                    }
+                    Ok(false) => unreachable!("named mode returns an explicit refusal"),
+                    Err(error) => {
+                        refusals.push(format!("{reported:02X}h bank 1: {error}"));
+                        break;
+                    }
+                }
+            }
+        }
+        assert!(refusals.is_empty(), "{}", refusals.join("\n"));
+    }
+
+    // These are planner probes over real catalog rows, not public bindings.
+    // PM details are explicitly requested only after the caller has a reason
+    // to disambiguate and has established feature support.
+    static CMIS_MEDIA_LANE_MASK: Binding = Binding {
+        concept: Concept::TemperatureC,
+        page_id: "CmisPage00hAdministrative",
+        field: "media_lane_unsupported_lane_1",
+        presence: &UNCONDITIONAL,
+        ..CMIS_TX_MONITOR
+    };
+    static CMIS_PM_FEATURE: Binding = Binding {
+        page_id: "CmisPage0ChModuleManagement",
+        field: "consolidated_pm_feature_support",
+        ..CMIS_MEDIA_LANE_MASK
+    };
+    const CMIS_PM_PAGE_AD: Range = Range {
+        offset: 173,
+        ..CMIS_MONITOR_AD
+    };
+    const CMIS_PM_SUPPORT: Range = Range {
+        page: 0x0c,
+        offset: 160,
+        ..CMIS_MONITOR_AD
+    };
+    static CMIS_PM_DETAILS: Binding = Binding {
+        field: "na_supported",
+        presence: &openxcvr_core::field_catalog::FieldPresence::Compare {
+            prerequisite: openxcvr_core::field_catalog::PrerequisiteEquals {
+                field: "consolidated_pm_feature_support",
+                loc: openxcvr_core::field_catalog::FieldLoc {
+                    address: CMIS_PM_SUPPORT.address,
+                    page: CMIS_PM_SUPPORT.page,
+                    offset: CMIS_PM_SUPPORT.offset as u16,
+                    len: CMIS_PM_SUPPORT.len,
+                },
+                banked: false,
+                kind: FieldKind::U8,
+                bit_offset: 0,
+                bit_width: 8,
+                expected: 0,
+                content_switch: None,
+            },
+            op: openxcvr_core::field_catalog::CompareOp::Ne,
+        },
+        ..CMIS_PM_FEATURE
+    };
+
+    fn bank_pm_snapshot(reported: u8, flat: bool) -> (Standard, Snapshot) {
+        let lower = match reported {
+            0x30 => cmis_lower!("synthetic-cmis-3-0-qsfp-dd"),
+            0x40 => cmis_lower!("fboss-cmis-4-0-qsfpdd-400g-fr4-multiport"),
+            0x53 => cmis_lower!("fboss-cmis-5-3-osfp-800g-zr"),
+            0x54 => cmis_lower!("synthetic-cmis-5-4-qsfp-dd-vdm"),
+            _ => unreachable!("no fixture for {reported:02x}h"),
+        };
+        assert_eq!(lower[1], reported);
+        assert_eq!(lower[2] & 0x80, 0);
+        let mut head = [lower[0], lower[1], lower[2]];
+        if flat {
+            head[2] |= 0x80;
+        }
+        let snapshot = view(&[(0, &head)]);
+        let standard = super::standard(&snapshot, OpenOptions::default()).unwrap();
+        assert!(!standard.assumed);
+        (standard, snapshot)
+    }
+
+    fn planned_ranges(plan: super::ReadPlan) -> Vec<Range> {
+        plan.reads.into_iter().map(|r| r.range).collect()
+    }
+
+    fn assert_unqualified_neighbors(entry: &FieldEntry<'_>, byte: Range, neighbors: &[u8]) {
+        for &offset in neighbors {
+            let error = ReadMode::Named
+                .permits(entry, &CMIS_TX_MONITOR, Range { offset, ..byte })
+                .unwrap_err();
+            assert_eq!(error.kind(), ErrorKind::Unsupported);
+            assert!(error.to_string().contains(&format!("byte {offset}.")));
+        }
+    }
+
+    #[test]
+    fn cmis_bank_pm_qualification_bank_discovery_at_30_and_40() {
+        let bank_ad = Range {
+            offset: 142,
+            ..CMIS_MONITOR_AD
+        };
+        let mut refusals = Vec::new();
+        for reported in [0x30, 0x40] {
+            let (standard, snapshot) = bank_pm_snapshot(reported, false);
+            let resolved = [Resolved {
+                binding: &CMIS_TX_MONITOR,
+                entries: monitor_bank_one(standard),
+            }];
+            let plan = |view: &Snapshot| {
+                binding_advertisement_reads(standard, &resolved, view, ReadMode::Named)
+                    .map(|reads| reads.into_iter().map(|r| r.range).collect::<Vec<_>>())
+            };
+            let (_, flat) = bank_pm_snapshot(reported, true);
+            assert!(plan(&flat).unwrap().is_empty());
+            assert_unqualified_neighbors(&resolved[0].entries[0], bank_ad, &[141, 143]);
+            match plan(&snapshot) {
+                Ok(reads) => assert_eq!(reads, [bank_ad]),
+                Err(error) => refusals.push(format!("{reported:02X}h: {error}")),
+            }
+            // Code 10b stays reserved at 3.0 but admits bank 1 at 4.0.
+            // Reading the bank byte never proves any physical lane exists.
+            for (code, admitted) in [(0, false), (1, true), (2, reported == 0x40), (3, false)] {
+                let mut supplied = snapshot.clone();
+                supply_monitor_bytes(&mut supplied, bank_ad, &[code]);
+                let expected = if admitted {
+                    &[CMIS_MONITOR_AD][..]
+                } else {
+                    &[]
+                };
+                assert_eq!(
+                    plan(&supplied).unwrap(),
+                    expected,
+                    "{reported:02X}h / {code}"
+                );
+            }
+        }
+        assert!(refusals.is_empty(), "{}", refusals.join("\n"));
+    }
+
+    #[test]
+    fn cmis_bank_pm_qualification_30_mask_is_one_module_byte() {
+        let (standard, mut snapshot) = bank_pm_snapshot(0x30, false);
+        supply_monitor_bytes(
+            &mut snapshot,
+            Range {
+                offset: 142,
+                ..CMIS_MONITOR_AD
+            },
+            &[0],
+        );
+        let mask = range(210, 1);
+        let entry = entries(standard, &CMIS_MEDIA_LANE_MASK).unwrap()[0];
+        assert_unqualified_neighbors(&entry, mask, &[209]);
+        // The independently qualified far-end byte is still not requested.
+        assert!(ReadMode::Named
+            .permits(&entry, &CMIS_MEDIA_LANE_MASK, range(211, 1))
+            .unwrap());
+        assert_eq!(
+            planned_ranges(plan_bindings(standard, &[&CMIS_MEDIA_LANE_MASK], &snapshot).unwrap()),
+            [mask]
+        );
+    }
+
+    #[test]
+    fn cmis_bank_pm_qualification_54_page_advertisement() {
+        let (standard, snapshot) = bank_pm_snapshot(0x54, false);
+        let entry = entries(standard, &CMIS_PM_FEATURE).unwrap()[0];
+        assert_unqualified_neighbors(&entry, CMIS_PM_PAGE_AD, &[172]);
+        // The adjacent bank extension was independently qualified before this task.
+        assert!(ReadMode::Named
+            .permits(
+                &entry,
+                &CMIS_PM_FEATURE,
+                Range {
+                    offset: 174,
+                    ..CMIS_PM_PAGE_AD
+                }
+            )
+            .unwrap());
+        assert_eq!(
+            planned_ranges(plan_bindings(standard, &[&CMIS_PM_FEATURE], &snapshot).unwrap()),
+            [CMIS_PM_PAGE_AD]
+        );
+    }
+
+    #[test]
+    fn cmis_bank_pm_qualification_54_feature_after_page_admission() {
+        let (standard, mut snapshot) = bank_pm_snapshot(0x54, false);
+        supply_monitor_bytes(&mut snapshot, CMIS_PM_PAGE_AD, &[0x80]);
+        let entry = entries(standard, &CMIS_PM_FEATURE).unwrap()[0];
+        assert_unqualified_neighbors(&entry, CMIS_PM_SUPPORT, &[159, 161]);
+        assert_eq!(
+            planned_ranges(plan_bindings(standard, &[&CMIS_PM_FEATURE], &snapshot).unwrap()),
+            [CMIS_PM_SUPPORT]
+        );
+    }
+
+    #[test]
+    fn cmis_bank_pm_qualification_54_details_after_feature_support() {
+        let (standard, mut snapshot) = bank_pm_snapshot(0x54, false);
+        supply_monitor_bytes(&mut snapshot, CMIS_PM_PAGE_AD, &[0x80]);
+        let unsupported = {
+            let mut snapshot = snapshot.clone();
+            supply_monitor_bytes(&mut snapshot, CMIS_PM_SUPPORT, &[0]);
+            snapshot
+        };
+        assert!(plan_bindings(standard, &[&CMIS_PM_DETAILS], &unsupported)
+            .unwrap()
+            .reads
+            .is_empty());
+        supply_monitor_bytes(&mut snapshot, CMIS_PM_SUPPORT, &[0x54]);
+        let details = Range {
+            offset: 192,
+            ..CMIS_PM_SUPPORT
+        };
+        let entry = entries(standard, &CMIS_PM_DETAILS).unwrap()[0];
+        assert_unqualified_neighbors(&entry, details, &[191, 193]);
+        assert_eq!(
+            planned_ranges(plan_bindings(standard, &[&CMIS_PM_DETAILS], &snapshot).unwrap()),
+            [details]
+        );
+        assert_eq!(
+            planned_ranges(
+                plan_bindings(standard, &[&CMIS_PM_DETAILS], &view_with_pm_page_ad(0x80)).unwrap()
+            ),
+            [CMIS_PM_SUPPORT]
+        );
+    }
+
+    fn view_with_pm_page_ad(support: u8) -> Snapshot {
+        let (_, mut snapshot) = bank_pm_snapshot(0x54, false);
+        supply_monitor_bytes(&mut snapshot, CMIS_PM_PAGE_AD, &[support]);
+        snapshot
+    }
+
+    #[test]
+    fn cmis_bank_pm_qualification_does_not_grant_pm_page_presence() {
+        let (old, _) = bank_pm_snapshot(0x53, false);
+        let (standard, mut flat) = bank_pm_snapshot(0x54, true);
+        supply_monitor_bytes(&mut flat, CMIS_PM_PAGE_AD, &[0x80]);
+        let absent = view_with_pm_page_ad(0);
+        for binding in [&CMIS_PM_FEATURE, &CMIS_PM_DETAILS] {
+            assert!(entries(old, binding).is_err(), "5.3 has no Page 0Ch row");
+            for snapshot in [&flat, &absent] {
+                assert!(plan_bindings(standard, &[binding], snapshot)
+                    .unwrap()
+                    .reads
+                    .is_empty());
+            }
+        }
+        let entry = monitor_bank_one(old)[0];
+        assert_unqualified_neighbors(&entry, CMIS_PM_PAGE_AD, &[173]);
+    }
+
+    #[test]
+    fn cmis_bank_pm_qualification_54_nonzero_samples_need_no_pm_discovery() {
+        let (standard, mut snapshot) = bank_pm_snapshot(0x54, false);
+        supply_monitor_bytes(&mut snapshot, CMIS_MONITOR_AD, &[2]);
+        let expected: Vec<_> = (154..=168)
+            .step_by(2)
+            .map(|offset| Range {
+                page: 0x11,
+                ..range(offset, 2)
+            })
+            .collect();
+        assert_eq!(
+            planned_ranges(plan_bindings(standard, &[&CMIS_TX_MONITOR], &snapshot).unwrap()),
+            expected
+        );
+        for word in expected {
+            supply_monitor_bytes(&mut snapshot, word, &[0x27, 0x10]);
+        }
+        assert!(plan_bindings(standard, &[&CMIS_TX_MONITOR], &snapshot)
+            .unwrap()
+            .reads
+            .is_empty());
+    }
+
+    #[test]
+    fn one_advertised_alternative_cannot_win_over_an_unresolved_candidate() {
+        use openxcvr_core::field_catalog::FieldPresence;
+        let standard = standard();
+        let concept = Concept::LaserTemperatureC;
+        let candidates: Vec<_> = bound(standard)
+            .unwrap()
+            .iter()
+            .filter(|b| b.concept == concept)
+            .collect();
+        let FieldPresence::All(guard) = candidates[0].presence else {
+            panic!("expected CMIS prerequisites")
+        };
+        // Make the first source's predicate independent of Page 01h, so
+        // one source can be true while the second still needs evidence.
+        let first = Binding {
+            presence: &guard[0],
+            ..*candidates[0]
+        };
+        let candidates = [&first, candidates[1]];
+        let mut snapshot = view(&[(1, &[0x53, 0])]);
+        let resolved = resolve_bindings(standard, &candidates, None).unwrap();
+        assert_eq!(
+            advertised(&resolved[0].entries[0], &first, &snapshot),
+            PresenceOutcome::Advertised
+        );
+        assert!(matches!(
+            unique_source(&resolved, concept, &snapshot),
+            UniqueSource::Unresolved(PresenceOutcome::Need(_))
+        ));
+        let pending = plan_bindings(standard, &candidates, &snapshot).unwrap();
+        assert_eq!(pending.reads.len(), 1);
+        let ad = pending.reads[0].range;
+        assert_eq!((ad.page, ad.offset, ad.len), (1, 159, 1));
+        supply_monitor_bytes(&mut snapshot, ad, &[0]);
+        assert!(
+            matches!(unique_source(&resolved, concept, &snapshot), UniqueSource::Selected(r) if r.binding.field == "aux2_mon_value")
+        );
+        let data = planned_ranges(plan_bindings(standard, &candidates, &snapshot).unwrap());
+        assert_eq!(data, [range(20, 2)]);
     }
 
     fn planned(parts: &[(u8, &[u8])]) -> Vec<(u8, u16)> {
@@ -1803,14 +2729,16 @@ mod tests {
         };
         // Rev 2.12: byte 195 advertises Page 02h, then byte 129 advertises CLEI.
         // Byte 130 is the connector advertisement for OM reach; byte 147 is
-        // transmitter technology for wavelength and that reach. Neither plan
-        // reads an OM length or the wavelength word.
+        // transmitter technology for wavelength and that reach. Byte 220
+        // advertises TX power and module monitors. No payload is requested.
         assert_eq!(planned(clei, &snapshot), [range(195, 1)]);
         assert_eq!(
             planned(None, &snapshot),
-            [range(130, 1), range(147, 1), range(195, 1)]
+            [range(130, 1), range(147, 1), range(195, 1), range(220, 1)]
         );
-        snapshot.ranges.extend(view(&[(195, &[0x80])]).ranges);
+        snapshot
+            .ranges
+            .extend(view(&[(195, &[0x80]), (220, &[0x34])]).ranges);
         assert_eq!(planned(clei, &snapshot), [range(129, 1)]);
         // Bytes 129 and 130 are adjacent advertisements, so the plan reads them together.
         assert_eq!(planned(None, &snapshot), [range(129, 2), range(147, 1)]);
@@ -1830,7 +2758,7 @@ mod tests {
                 .ranges
                 .extend(view(&[(130, &[0x07]), (147, &[0x00])]).ranges);
             assert!(planned(None, &snapshot).is_empty());
-            snapshot.ranges.truncate(2);
+            snapshot.ranges.truncate(3);
         }
     }
 
@@ -1874,7 +2802,8 @@ mod tests {
         // type even before the memory model is known. Connector 203 is staged
         // only after an optical media code, and never widens onto byte 202
         // or Page 01h lengths. Paged modules need the banks advertisement
-        // for media_lane_count. Capability must not acquire its payload.
+        // for media_lane_count and the module monitor advertisement for
+        // readings. Capability must not acquire either area's payload.
         let covered = |parts: &[(u8, &[u8])]| {
             planned(parts)
                 .into_iter()
@@ -1888,7 +2817,7 @@ mod tests {
             let bytes = covered(parts);
             assert!(
                 bytes.iter().all(|&(page, offset)| {
-                    !((page == 0 && matches!(offset, 202 | 210))
+                    !((page == 0 && matches!(offset, 14..=17 | 202 | 210))
                         || (page == 1 && (132..=137).contains(&offset)))
                 }),
                 "{bytes:?}"
@@ -1906,7 +2835,14 @@ mod tests {
             page: 1,
             ..range(142, 1)
         };
-        assert_eq!(planned(&[(1, &[0x53, 0x00])]), [range(85, 1), banks]);
+        let monitors = Range {
+            page: 1,
+            ..range(159, 1)
+        };
+        assert_eq!(
+            planned(&[(1, &[0x53, 0x00])]),
+            [range(85, 1), banks, monitors]
+        );
         forbid(&[(1, &[0x53, 0x00])]);
         let connector = Range {
             address: 0x50,
@@ -1917,12 +2853,12 @@ mod tests {
         };
         assert_eq!(
             planned(&[(1, &[0x53, 0x00]), (85, &[0x02])]),
-            [connector, banks]
+            [connector, banks, monitors]
         );
         forbid(&[(1, &[0x53, 0x00]), (85, &[0x02])]);
         assert_eq!(
             planned(&[(1, &[0x53, 0x00]), (85, &[0x01])]),
-            [connector, banks]
+            [connector, banks, monitors]
         );
     }
 
@@ -1934,10 +2870,12 @@ mod tests {
         static BINDING: Binding = Binding {
             concept: Concept::Clei,
             role: None,
+            project_lane: None,
             page_id: "CmisPage2FhVdmAdvertisement",
             field: "power_saving_support",
             presence: &UNCONDITIONAL,
             lsb: None,
+            alternative: false,
             omit_raw: &[],
             omit_storage_byte: None,
             cmis_smf: None,

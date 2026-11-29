@@ -86,6 +86,10 @@ fields:
     provenance: { section: "SFF-8472 v12.5a § 9.4", pdf_page: 39, table: "Table 9-5", quote: "Optional TEC Current High/Low Alarm and Warning", lineage: "SFF-8472 Rev 12.5a change history, Rev 11.4: 'Laser temperature and TEC current alarms and warnings'" }
 
   - name: external_calibration_constants
+    changed_in: &sfp_calibration_read
+      - rev: "12.3"
+        read_effect: none
+        read_effect_provenance: { source: "SFF-8472 Rev 12.3, Rev 12.4 and Rev 12.5a", section: "§9.5", table: "Table 9-6", basis: "Static external-calibration constants; acquire only with external calibration selected." }
     display_name: ExternalCalibrationConstants
     offset: 56
     size_bytes: 36
@@ -97,6 +101,7 @@ fields:
     provenance: { section: "SFF-8472 v12.5a § 9.5", pdf_page: 40, table: "Table 9-6", quote: "Calibration Constants for External Calibration Option" }
 
   - name: rx_power_coefficient
+    changed_in: *sfp_calibration_read
     display_name: RxPwrCoeff<degree>
     instances: { index: degree, start: 0, end: 4 }
     offset_expr: "72 - 4 * degree"
@@ -110,6 +115,7 @@ fields:
     provenance: { section: "SFF-8472 v12.5a § 9.5", pdf_page: 40, table: "Table 9-6", quote: "Rx_PWR(4) through Rx_PWR(0)" }
 
   - name: external_calibration_linear_term
+    changed_in: *sfp_calibration_read
     display_name: ExternalCal<parameter><term>
     instances: { index: term, start: 0, end: 7 }
     offset_expr: "76 + 2 * term"
@@ -127,6 +133,12 @@ fields:
     provenance: { section: "SFF-8472 v12.5a § 9.5", pdf_page: 40, table: "Table 9-6", quote: "Slopes and offsets for Tx bias, Tx power, temperature, and voltage" }
 
   - name: enhanced_controls_advertisement
+    # Same physical bytes as Rx_PWR(4). Passive qualification cannot see which
+    # allocation is selected, so the alias is declared with the coefficients.
+    changed_in: &sfp_rx_coeff_alias
+      - rev: "12.4"
+        read_effect: none
+        read_effect_provenance: { source: "SFF-8472 Rev 12.4 and Rev 12.5a", section: "§9.5; §9.6", table: "Table 9-6; Tables 9-11 through 9-15", basis: "These bytes are Rx_PWR(4) through Rx_PWR(0) when externally calibrated, and the non-external enhanced allocation otherwise. Neither allocation is clear-on-read." }
     display_name: EnhancedControlsAdvertisement
     offset: 56
     size_bytes: 2
@@ -138,6 +150,7 @@ fields:
     provenance: { section: "SFF-8472 v12.5a § 9.6", pdf_page: 42, table: "Table 9-12", quote: "Enhanced Control Advertisement", lineage: "Added at Rev 12.4 (SFF-8472 Rev 12.5a change history, Rev 12.4: 'Added Section 9.6 on Additional Enhanced Features ... Tables 9-12 (Enhanced Control Advertisement)'). Rev 12.4 § 9.6 Table 9-11 (p. 34) allocates A2h bytes 56-57 'Enhanced Controls Advertisements'; the Rev 12.3 document has no Section 9.6 (its 9.6 is CC_DMI)" }
 
   - name: enhanced_flags_advertisement
+    changed_in: *sfp_rx_coeff_alias
     display_name: EnhancedFlagsAdvertisement
     offset: 58
     size_bytes: 2
@@ -149,6 +162,7 @@ fields:
     provenance: { section: "SFF-8472 v12.5a § 9.6", pdf_page: 42, table: "Table 9-13", quote: "Enhanced Flags Advertisement", lineage: "Added at Rev 12.4 (SFF-8472 Rev 12.5a change history, Rev 12.4: 'Added Section 9.6 ... Tables 9-13 (Enhanced Flag Advertisement)'). Rev 12.4 § 9.6 Table 9-11 (p. 34) allocates A2h bytes 58-59 'Enhanced Status Advertisements'; the Rev 12.3 document has no Section 9.6 (its 9.6 is CC_DMI)" }
 
   - name: signal_integrity_control_advertisement
+    changed_in: *sfp_rx_coeff_alias
     display_name: SignalIntegrityControlAdvertisement
     offset: 60
     size_bytes: 6
@@ -160,6 +174,7 @@ fields:
     provenance: { section: "SFF-8472 v12.5a § 9.6", pdf_page: 43, table: "Table 9-14", quote: "Enhanced Signal Integrity Control Advertisement", lineage: "Added at Rev 12.4 (SFF-8472 Rev 12.5a change history, Rev 12.4: 'Added Section 9.6 ... Tables 9-14 (Enhanced Signal Integrity Control Advertisement)'). Rev 12.4 § 9.6 Table 9-11 (p. 34) allocates A2h bytes 60-65 'Enhanced Signal Integrity Controls Advertisement'; the Rev 12.3 document has no Section 9.6 (its 9.6 is CC_DMI)" }
 
   - name: max_power_consumption
+    changed_in: *sfp_rx_coeff_alias
     display_name: MaxPowerConsumption
     offset: 66
     size_bytes: 1
@@ -175,6 +190,7 @@ fields:
     provenance: { section: "SFF-8472 v12.5a § 9.6", pdf_page: 42, table: "Table 9-11", quote: "Max Power Consumption", lineage: "Added at Rev 12.4 (SFF-8472 Rev 12.5a change history, Rev 12.4: 'Added Section 9.6 ... Table 9-11 with definitions for all bytes used'). Rev 12.4 § 9.6 Table 9-11 (p. 34) defines A2h byte 66 'Max Power Consumption'; the Rev 12.3 document has no Section 9.6 (its 9.6 is CC_DMI)" }
 
   - name: secondary_extended_specification_compliance
+    changed_in: *sfp_rx_coeff_alias
     display_name: SecondaryExtSpecCompliance
     offset: 67
     size_bytes: 1
@@ -187,6 +203,7 @@ fields:
     provenance: { section: "SFF-8472 v12.5a § 9.6", pdf_page: 42, table: "Table 9-11", quote: "Secondary Extended Spec compliance", lineage: "Added at Rev 12.4 (SFF-8472 Rev 12.5a change history, Rev 12.4: 'Added Section 9.6 ... Table 9-11 with definitions for all bytes used'). Rev 12.4 § 9.6 Table 9-11 (p. 34) defines A2h byte 67 'Secondary Extended Spec compliance'; the Rev 12.3 document has no Section 9.6 (its 9.6 is CC_DMI)" }
 
   - name: enhanced_control_registers
+    changed_in: *sfp_rx_coeff_alias
     display_name: EnhancedControlRegisters
     offset: 71
     size_bytes: 4
@@ -199,6 +216,12 @@ fields:
     provenance: { section: "SFF-8472 v12.5a § 9.6", pdf_page: 44, table: "Table 9-15", quote: "Enhanced Control Registers", lineage: "Added at Rev 12.4 (SFF-8472 Rev 12.5a change history, Rev 12.4: 'Added Section 9.6 ... Tables 9-15 (Enhanced Control)'). Rev 12.4 § 9.6 Table 9-11 (p. 34) allocates A2h bytes 71-74 'Enhanced Control Registers'; the Rev 12.3 document has no Section 9.6 (its 9.6 is CC_DMI)" }
 
   - name: reserved_calibration_or_enhanced_tail
+    # This view overlaps the external constants. Qualify the alias as well:
+    # the bytes are EEPROM calibration data or reserved, not read-to-clear.
+    changed_in:
+      - rev: "12.3"
+        read_effect: none
+        read_effect_provenance: { source: "SFF-8472 Rev 12.3, Rev 12.4 and Rev 12.5a", table: "Table 9-6; Rev 12.4/12.5a Table 9-11", basis: "EEPROM constants or reserved bytes, including the later non-external allocation of bytes 75-94." }
     display_name: ReservedCalibrationOrEnhancedTail
     offset: 75
     size_bytes: 20
@@ -219,6 +242,21 @@ fields:
     provenance: { section: "SFF-8472 v12.5a § 9.7", pdf_page: 45, quote: "CC_DMI" }
 
   - name: temperature
+    # A2h direct addressing only, with exactly one calibration mode. Rev 11.0
+    # Tables 3.9, 3.16, 3.17 establish capture decoding, but changed_in cannot
+    # end a one-edition passive qualification without a restrictive override.
+    provides:
+      - concept: temperature_c
+        since: "11.0"
+        until: "11.3"
+        present_when: &direct_calibrated "page_a0h_base_memory.address_change_required == false && ((page_a0h_base_memory.internally_calibrated == true && page_a0h_base_memory.externally_calibrated == false) || (page_a0h_base_memory.internally_calibrated == false && page_a0h_base_memory.externally_calibrated == true))"
+      - concept: temperature_c
+        since: "12.3"
+        present_when: *direct_calibrated
+    changed_in: &sfp_monitor_read
+      - rev: "12.3"
+        read_effect: none
+        read_effect_provenance: { source: "SFF-8472 Rev 12.3, Rev 12.4 and Rev 12.5a", section: "§9.1; Rev 12.3 §9.7; Rev 12.4/12.5a §9.8", table: "Rev 12.3 Table 9-11; Rev 12.4/12.5a Table 9-16", basis: "Read-only A/D monitor result; read both octets in one sequence. The later status/control bytes are separate." }
     present_when: "page_a0h_base_memory.digital_diagnostics_implemented == true"
     display_name: Temperature
     offset: 96
@@ -236,6 +274,16 @@ fields:
     provenance: { section: "SFF-8472 v12.5a §§ 9.3, 9.8", pdf_page: 46, table: "Table 9-16", quote: "Temperature MSB/LSB" }
 
   - name: supply_voltage
+    # A2h direct addressing only, with exactly one calibration mode.
+    provides:
+      - concept: supply_voltage_v
+        since: "11.0"
+        until: "11.3"
+        present_when: *direct_calibrated
+      - concept: supply_voltage_v
+        since: "12.3"
+        present_when: *direct_calibrated
+    changed_in: *sfp_monitor_read
     present_when: "page_a0h_base_memory.digital_diagnostics_implemented == true"
     display_name: Vcc
     offset: 98

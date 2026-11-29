@@ -174,13 +174,25 @@ raw row’s revision window or bypasses its page or field admission:
   still cannot bind a composite directly. Unknown forms are rejected, as is
   `direct` on a role, a record, a list, a non-quantity, or a concept that is
   not composite.
+  `project_lane: 1` explicitly projects a scalar field to lane 1 of a direct
+  lane quantity. A scalar cannot provide a lane without that declaration, and
+  an instanced field or a module concept cannot use the projection. The raw
+  field is unchanged, including how it is read and addressed.
   Optional `present_when` adds to raw page/field admission. It accepts a passive
   scalar condition below, or a nonempty list of conditions all required (for
   example to reuse clauses via YAML aliases). Prerequisites must apply throughout
   the effective window; the binding's own payload and selectors are not passive
   advertisement prerequisites.
+  `alternative: true` opts a direct, module-scoped scalar binding into unique
+  source selection. Every candidate for that concept in the same revision must
+  opt in, have a nonempty `present_when`, and name a different page/field.
+  A source is selected only when it is advertised and every other candidate
+  is known not to be advertised. Multiple advertised sources are invalid;
+  missing prerequisites never count as a negative advertisement.
 - a quantity binding of an unsigned scalar may supply or override ordinary fixed
   scaling with `lsb_units: "<number> <unit>"`, using the catalog LSB grammar.
+  An unscaled signed `i8`, `i16be`, or `i32be` quantity may also supply this
+  scale; it multiplies the signed value, leaving the native row unchanged.
   Optional `omit_raw: [<code>, ...]` identifies raw codes that do not state an
   exact quantity, even on already-scaled rows. These constraints apply only
   during unified decode, not to raw access or capability planning.

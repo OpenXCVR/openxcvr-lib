@@ -9,10 +9,12 @@ mod kmod;
 mod media;
 mod open;
 pub mod pure;
+mod readings;
 pub mod revision;
 pub mod underneath;
 pub use crate::generated::unified::{
-    Applications, Area, Concept, Connector, Identity, Media, MediaType, NamedValue, Standard, Value,
+    Applications, Area, Concept, Connector, Dbm, Identity, Lane, Media, MediaType, NamedValue,
+    Readings, Standard, Value,
 };
 pub use error::{ErrorKind, XcvrError};
 pub use handle::{ReadRequest, Step, Xcvr};

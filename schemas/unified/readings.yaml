@@ -1,0 +1,46 @@
+schema: openxcvr.unified_area.v1
+kind: unified_area
+area: readings
+concepts:
+  - name: temperature_c
+    code: 48
+    cardinality: module
+    kind: quantity
+    unit: C
+    description: Measured module temperature in degrees Celsius.
+  - name: supply_voltage_v
+    code: 49
+    cardinality: module
+    kind: quantity
+    unit: V
+    description: Measured module input supply voltage in volts.
+  - name: tx_power_dbm
+    code: 50
+    cardinality: lane
+    kind: quantity
+    unit: dBm
+    description: Measured transmit optical power in dBm per lane; exactly zero power is no_power.
+  - name: tx_bias_ma
+    code: 51
+    cardinality: lane
+    kind: quantity
+    unit: mA
+    description: Measured transmitter bias current in milliamperes per lane.
+  - name: rx_power_dbm
+    code: 52
+    cardinality: lane
+    kind: quantity
+    unit: dBm
+    description: Measured receive optical power in dBm per lane; exactly zero power is no_power.
+  - name: laser_temperature_c
+    code: 53
+    cardinality: module
+    kind: quantity
+    unit: C
+    description: Measured absolute laser temperature in degrees Celsius.
+  - name: tec_current_ma
+    code: 54
+    cardinality: module
+    kind: quantity
+    unit: mA
+    description: Measured thermoelectric cooler current in milliamperes, not a percentage of maximum.

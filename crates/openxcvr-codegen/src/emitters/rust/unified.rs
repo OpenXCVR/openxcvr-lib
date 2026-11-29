@@ -892,10 +892,14 @@ pub struct Binding {
     pub page_id: &'static str,
     /// Catalog field name at this revision.
     pub field: &'static str,
+    /// Fixed result lane when the binding projects one scalar source.
+    pub project_lane: Option<u16>,
     /// Passive advertisement of this interpretation, in addition to the row's admission.
     pub presence: &'static FieldPresence,
     /// Optional interpretation-specific LSB for a raw scalar quantity.
     pub lsb: Option<BindingLsb>,
+    /// Whether this binding must be the uniquely advertised source.
+    pub alternative: bool,
     /// Raw scalar codes that do not specify an exact quantity.
     pub omit_raw: &'static [u64],
     /// Storage octet that is not an exact quantity, compared before the subfield mask.
@@ -1240,7 +1244,7 @@ fn emit_binding(
     } else {
         let mut parts = Vec::new();
         for case in &binding.variants {
-            let when = when_code(binding, &case.when)?;
+            let when = case.when;
             let enum_ref = match &case.enum_ref {
                 None => "None".to_string(),
                 Some(id) => format!("Some({id:?})"),
@@ -1302,18 +1306,9 @@ fn emit_binding(
             rule.name, rule.unified, rule.group.as_ref().unwrap_or(&rule.unified), rule.primary, rule.fallback_only)
     }).collect::<Vec<_>>().join(", ");
     Ok(format!(
-        "Binding {{ concept: Concept::{concept}, role: {role}, page_id: {:?}, field: {:?}, presence: &PRESENCE_{condition}, lsb: {lsb}, omit_raw: &{:?}, omit_storage_byte: {:?}, cmis_smf: {cmis_smf}, evidence: &[{evidence}], entries: {entries}, discriminator: {discriminator}, variants: {variants} }}",
-        binding.page_id, binding.field, binding.omit_raw, binding.omit_storage_byte
+        "Binding {{ concept: Concept::{concept}, role: {role}, page_id: {:?}, field: {:?}, project_lane: {:?}, presence: &PRESENCE_{condition}, lsb: {lsb}, alternative: {}, omit_raw: &{:?}, omit_storage_byte: {:?}, cmis_smf: {cmis_smf}, evidence: &[{evidence}], entries: {entries}, discriminator: {discriminator}, variants: {variants} }}",
+        binding.page_id, binding.field, binding.project_lane, binding.alternative, binding.omit_raw, binding.omit_storage_byte
     ))
-}
-
-fn when_code(binding: &ResolvedBinding, when: &str) -> anyhow::Result<u64> {
-    when.parse::<u64>().with_context(|| {
-        format!(
-            "unified binding {} variant case `when` is not {{ value: N }} ({when:?})",
-            binding.field
-        )
-    })
 }
 
 fn rust_rev(

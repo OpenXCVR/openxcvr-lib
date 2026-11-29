@@ -109,6 +109,74 @@ fields:
     type: u16be
     encoding: { kind: scaled_unsigned, lsb_units: "0.1 uW" }
     access: ro
+    provides:
+      concept: tx_power_dbm
+      since: "3.0"
+      present_when: "page_01h_advertising.tx_optical_power_mon_supported == true"
+    changed_in:
+      - rev: "3.0"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS3p0_Third_Party_Spec"
+          section: "§1.7.7.3; §1.3.5.1"
+          table: "Table 70"
+          row: "154–169 Tx1 Power MSB through Tx8 Power LSB"
+          pdf_page: [12, 104, 105]
+          basis: "The table defines read-only TX power measurements, not latched flags. The coherency section requires one two-byte read per 16-bit measurement."
+      - rev: "4.0"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS4p0_Third_Party_Spec"
+          section: "§8.8.3; §5.4.2"
+          table: "Table 8-62"
+          row: "154–169 Tx1 Power MSB through Tx8 Power LSB"
+          pdf_page: [26, 143]
+          basis: "The table defines read-only TX power measurements, not latched flags. The coherency section requires one two-byte read per 16-bit measurement."
+      - rev: "5.0"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS5p0_Third_Party_Spec"
+          section: "§8.9.4; §5.2.5.1"
+          table: "Table 8-79"
+          row: "154–169 OpticalPowerTx1 through OpticalPowerTx8"
+          pdf_page: [40, 167]
+          basis: "The table defines read-only U16 TX power measurements, not latched flags. A size-matched scalar read is coherent; read each word in one two-byte transfer."
+      - rev: "5.1"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS5p1_Third_Party_Spec"
+          section: "§8.9.4; §5.2.5.1"
+          table: "Table 8-79"
+          row: "154–169 OpticalPowerTx1 through OpticalPowerTx8"
+          pdf_page: [44, 183]
+          basis: "The table defines read-only U16 TX power measurements, not latched flags. A size-matched scalar read is coherent; read each word in one two-byte transfer."
+      - rev: "5.2"
+        read_effect: none
+        read_effect_provenance:
+          source: "OIF-CMIS-05.2"
+          section: "§8.10.4; §5.2.5.1"
+          table: "Table 8-82"
+          row: "154–169 OpticalPowerTx1 through OpticalPowerTx8"
+          pdf_page: [45, 187]
+          basis: "The table defines read-only U16 TX power measurements, not latched flags. A size-matched scalar read is coherent; read each word in one two-byte transfer."
+      - rev: "5.3"
+        read_effect: none
+        read_effect_provenance:
+          source: "OIF-CMIS-05.3"
+          section: "§8.10.4; §5.2.5.1"
+          table: "Table 8-89"
+          row: "154–169 OpticalPowerTx1 through OpticalPowerTx8"
+          pdf_page: [54, 213]
+          basis: "The table defines read-only U16 TX power measurements, not latched flags. A size-matched scalar read is coherent; read each word in one two-byte transfer."
+      - rev: "5.4"
+        read_effect: none
+        read_effect_provenance:
+          source: "OIF-CMIS-05.4"
+          section: "§8.14.4; §5.2.5.1"
+          table: "Table 8-99"
+          row: "154–169 OpticalPowerTx1 through OpticalPowerTx8"
+          pdf_page: [64, 242]
+          basis: "The table defines read-only U16 TX power measurements, not latched flags. A size-matched scalar read is coherent; read each word in one two-byte transfer."
     field_type: Telemetry
     tags: [Monitor, "Monitor::OpticalPower"]
     scope: { lane: lane }
@@ -132,6 +200,33 @@ fields:
     type: u16be
     encoding: { kind: scaled_unsigned, lsb_units: "2 uA times TxBiasCurrentScalingFactor (Page 01h:160)" }
     access: ro
+    provides:
+      concept: tx_bias_ma
+      since: "5.3"
+      # The catalog's 2 µA LSB and the existing CMIS field observer supply
+      # the calibrated value. A reserved multiplier cannot admit a word.
+      present_when:
+        - "page_01h_advertising.tx_bias_mon_supported == true"
+        - "page_01h_advertising.tx_bias_current_scaling_factor <= 2"
+    changed_in:
+      - rev: "5.3"
+        read_effect: none
+        read_effect_provenance:
+          source: "OIF-CMIS-05.3"
+          section: "§8.10.4; §5.2.5.1"
+          table: "Table 8-89"
+          row: "170–185 LaserBiasTx1 through LaserBiasTx8"
+          pdf_page: [54, 213, 214]
+          basis: "Plain read-only U16 bias samples, not latched flags. Read each word in one size-matched transfer for coherency."
+      - rev: "5.4"
+        read_effect: none
+        read_effect_provenance:
+          source: "OIF-CMIS-05.4"
+          section: "§8.14.4; §5.2.5.1"
+          table: "Table 8-99"
+          row: "170–185 LaserBiasTx1 through LaserBiasTx8"
+          pdf_page: [64, 242, 243]
+          basis: "Plain read-only U16 bias samples, not latched flags. Read each word in one size-matched transfer for coherency."
     field_type: Telemetry
     tags: [Monitor, "Monitor::BiasCurrent"]
     scope: { lane: lane }
@@ -155,6 +250,31 @@ fields:
     type: u16be
     encoding: { kind: scaled_unsigned, lsb_units: "0.1 uW" }
     access: ro
+    provides:
+      concept: rx_power_dbm
+      since: "5.3"
+      present_when:
+        - "page_01h_advertising.rx_optical_power_mon_supported == true"
+        - "page_01h_advertising.rx_power_measurement_type == true"
+    changed_in:
+      - rev: "5.3"
+        read_effect: none
+        read_effect_provenance:
+          source: "OIF-CMIS-05.3"
+          section: "§8.10.4; §5.2.5.1"
+          table: "Table 8-89"
+          row: "186–201 OpticalPowerRx1 through OpticalPowerRx8"
+          pdf_page: [54, 214]
+          basis: "Plain read-only U16 RX power measurements, not latched flags. Read each word in one size-matched transfer for coherency."
+      - rev: "5.4"
+        read_effect: none
+        read_effect_provenance:
+          source: "OIF-CMIS-05.4"
+          section: "§8.14.4; §5.2.5.1"
+          table: "Table 8-99"
+          row: "186–201 OpticalPowerRx1 through OpticalPowerRx8"
+          pdf_page: [64, 242, 243]
+          basis: "Plain read-only U16 RX power measurements, not latched flags. Read each word in one size-matched transfer for coherency."
     field_type: Telemetry
     tags: [Monitor, "Monitor::OpticalPower"]
     scope: { lane: lane }

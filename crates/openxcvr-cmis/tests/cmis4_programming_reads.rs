@@ -76,7 +76,7 @@ fn a_unrelated_unknown_and_boundary_bytes_remain_refused_at_both_revisions() {
     for rev in [Rev::CMIS_4_0, Rev::CMIS_5_3] {
         let planner = CmisReadPlanner::for_revision(rev).unwrap();
         // Lower 85–117 is independently qualified by application_advertising_reads.
-        for byte in (223..=255).chain([14, 25, 41]) {
+        for byte in (223..=255).chain([18, 25, 41]) {
             assert!(
                 matches!(
                     planner.classify_range(rev, range(byte, 1)),
@@ -87,6 +87,16 @@ fn a_unrelated_unknown_and_boundary_bytes_remain_refused_at_both_revisions() {
         }
     }
     let planner = CmisReadPlanner::for_revision(Rev::CMIS_4_0).unwrap();
+    // The 5.3 monitor qualification is not evidence for a 4.0 physical read.
+    for byte in 14..=17 {
+        assert_eq!(
+            planner.classify_range(Rev::CMIS_4_0, range(byte, 1)),
+            Ok(RangeClassified::NonPassive {
+                byte,
+                reason: NonPassiveReason::ReadEffectUnknown
+            })
+        );
+    }
     for ranges in [vec![range(128, 96)], vec![range(128, 94), range(222, 2)]] {
         assert_eq!(
             planner.plan_observation(&input(ranges, 95)),

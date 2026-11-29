@@ -87,6 +87,13 @@ pub const OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_COMPLIANCE_BYTE: i32 = 44;
 pub const OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_COMPLIANCE_BIT: i32 = 45;
 pub const OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_COMPLIANCE_CODE: i32 = 46;
 pub const OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_COMPLIANCE_NAME: i32 = 47;
+pub const OPENXCVR_UNIFIED_CONCEPT_TEMPERATURE_C: i32 = 48;
+pub const OPENXCVR_UNIFIED_CONCEPT_SUPPLY_VOLTAGE_V: i32 = 49;
+pub const OPENXCVR_UNIFIED_CONCEPT_TX_POWER_DBM: i32 = 50;
+pub const OPENXCVR_UNIFIED_CONCEPT_TX_BIAS_MA: i32 = 51;
+pub const OPENXCVR_UNIFIED_CONCEPT_RX_POWER_DBM: i32 = 52;
+pub const OPENXCVR_UNIFIED_CONCEPT_LASER_TEMPERATURE_C: i32 = 53;
+pub const OPENXCVR_UNIFIED_CONCEPT_TEC_CURRENT_MA: i32 = 54;
 
 #[allow(non_camel_case_types)]
 pub type openxcvr_unified_area = i32;
@@ -400,10 +407,72 @@ pub const OPENXCVR_UNIFIED_MEDIA_VERSION: u32 = 1;
 #[allow(non_camel_case_types)]
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_tx_power_dbm_lane {
+    pub r#lane: u16,
+    pub r#value: openxcvr_unified_dbm,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_tx_power_dbm_lanes {
+    pub r#items: *const openxcvr_unified_tx_power_dbm_lane,
+    pub r#count: usize,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_tx_bias_ma_lane {
+    pub r#lane: u16,
+    pub r#value: f64,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_tx_bias_ma_lanes {
+    pub r#items: *const openxcvr_unified_tx_bias_ma_lane,
+    pub r#count: usize,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_rx_power_dbm_lane {
+    pub r#lane: u16,
+    pub r#value: openxcvr_unified_dbm,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_rx_power_dbm_lanes {
+    pub r#items: *const openxcvr_unified_rx_power_dbm_lane,
+    pub r#count: usize,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
 pub struct openxcvr_unified_readings {
     pub r#size: usize,
     pub r#version: u32,
     pub r#standard: openxcvr_unified_standard,
+    pub r#has_temperature_c: bool,
+    pub r#temperature_c: f64,
+    pub r#has_supply_voltage_v: bool,
+    pub r#supply_voltage_v: f64,
+    pub r#has_tx_power_dbm: bool,
+    pub r#tx_power_dbm: openxcvr_unified_tx_power_dbm_lanes,
+    pub r#has_tx_bias_ma: bool,
+    pub r#tx_bias_ma: openxcvr_unified_tx_bias_ma_lanes,
+    pub r#has_rx_power_dbm: bool,
+    pub r#rx_power_dbm: openxcvr_unified_rx_power_dbm_lanes,
+    pub r#has_laser_temperature_c: bool,
+    pub r#laser_temperature_c: f64,
+    pub r#has_tec_current_ma: bool,
+    pub r#tec_current_ma: f64,
 }
 
 pub const OPENXCVR_UNIFIED_READINGS_VERSION: u32 = 1;
@@ -470,11 +539,112 @@ pub enum Leaf {
     ReachRecord(openxcvr_unified_reach_record),
     ApplicationsRecord(openxcvr_unified_applications_record),
     ApplicationsList(openxcvr_unified_applications_list),
+    TxPowerDbmLanes(openxcvr_unified_tx_power_dbm_lanes),
+    TxBiasMaLanes(openxcvr_unified_tx_bias_ma_lanes),
+    RxPowerDbmLanes(openxcvr_unified_rx_power_dbm_lanes),
 }
 
 /// Unknown concept, wrong area or wrong value kind; nothing was changed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SetError;
+
+enum LaneAllocation {
+    TxPowerDbm(Box<[openxcvr_unified_tx_power_dbm_lane]>),
+    TxBiasMa(Box<[openxcvr_unified_tx_bias_ma_lane]>),
+    RxPowerDbm(Box<[openxcvr_unified_rx_power_dbm_lane]>),
+}
+
+/// Finalized typed slices backing lane carriers in an owned C result.
+/// Moving the owner or growing its allocation list cannot move the items.
+#[derive(Default)]
+pub(crate) struct LaneStorage(Vec<LaneAllocation>);
+
+impl LaneStorage {
+    pub(crate) fn project(
+        &mut self,
+        concept: i32,
+        rows: impl IntoIterator<Item = Result<(u16, Leaf), SetError>>,
+    ) -> Result<Leaf, SetError> {
+        match (concept, rows) {
+            (OPENXCVR_UNIFIED_CONCEPT_TX_POWER_DBM, rows) => {
+                let items = rows
+                    .into_iter()
+                    .map(|row| {
+                        let (lane, Leaf::Dbm { no_power, dbm }) = row? else {
+                            return Err(SetError);
+                        };
+                        Ok(openxcvr_unified_tx_power_dbm_lane {
+                            lane,
+                            value: openxcvr_unified_dbm { no_power, dbm },
+                        })
+                    })
+                    .collect::<Result<Box<[_]>, SetError>>()?;
+                self.0.push(LaneAllocation::TxPowerDbm(items));
+                let Some(LaneAllocation::TxPowerDbm(items)) = self.0.last() else {
+                    return Err(SetError);
+                };
+                Ok(Leaf::TxPowerDbmLanes(openxcvr_unified_tx_power_dbm_lanes {
+                    items: if items.is_empty() {
+                        core::ptr::null()
+                    } else {
+                        items.as_ptr()
+                    },
+                    count: items.len(),
+                }))
+            }
+            (OPENXCVR_UNIFIED_CONCEPT_TX_BIAS_MA, rows) => {
+                let items = rows
+                    .into_iter()
+                    .map(|row| {
+                        let (lane, Leaf::Quantity(value)) = row? else {
+                            return Err(SetError);
+                        };
+                        Ok(openxcvr_unified_tx_bias_ma_lane { lane, value })
+                    })
+                    .collect::<Result<Box<[_]>, SetError>>()?;
+                self.0.push(LaneAllocation::TxBiasMa(items));
+                let Some(LaneAllocation::TxBiasMa(items)) = self.0.last() else {
+                    return Err(SetError);
+                };
+                Ok(Leaf::TxBiasMaLanes(openxcvr_unified_tx_bias_ma_lanes {
+                    items: if items.is_empty() {
+                        core::ptr::null()
+                    } else {
+                        items.as_ptr()
+                    },
+                    count: items.len(),
+                }))
+            }
+            (OPENXCVR_UNIFIED_CONCEPT_RX_POWER_DBM, rows) => {
+                let items = rows
+                    .into_iter()
+                    .map(|row| {
+                        let (lane, Leaf::Dbm { no_power, dbm }) = row? else {
+                            return Err(SetError);
+                        };
+                        Ok(openxcvr_unified_rx_power_dbm_lane {
+                            lane,
+                            value: openxcvr_unified_dbm { no_power, dbm },
+                        })
+                    })
+                    .collect::<Result<Box<[_]>, SetError>>()?;
+                self.0.push(LaneAllocation::RxPowerDbm(items));
+                let Some(LaneAllocation::RxPowerDbm(items)) = self.0.last() else {
+                    return Err(SetError);
+                };
+                Ok(Leaf::RxPowerDbmLanes(openxcvr_unified_rx_power_dbm_lanes {
+                    items: if items.is_empty() {
+                        core::ptr::null()
+                    } else {
+                        items.as_ptr()
+                    },
+                    count: items.len(),
+                }))
+            }
+            _ => Err(SetError),
+        }
+    }
+}
 
 impl openxcvr_unified_identity {
     /// Zero-initialized, absent members; pointers are never dereferenced.
@@ -822,6 +992,41 @@ impl openxcvr_unified_readings {
     /// Store a caller-owned value. An error leaves every field unchanged.
     pub fn set(&mut self, concept: i32, leaf: Leaf) -> Result<(), SetError> {
         match (concept, leaf) {
+            (48, Leaf::Quantity(value)) => {
+                self.temperature_c = value;
+                self.has_temperature_c = true;
+                Ok(())
+            }
+            (49, Leaf::Quantity(value)) => {
+                self.supply_voltage_v = value;
+                self.has_supply_voltage_v = true;
+                Ok(())
+            }
+            (50, Leaf::TxPowerDbmLanes(value)) => {
+                self.tx_power_dbm = value;
+                self.has_tx_power_dbm = true;
+                Ok(())
+            }
+            (51, Leaf::TxBiasMaLanes(value)) => {
+                self.tx_bias_ma = value;
+                self.has_tx_bias_ma = true;
+                Ok(())
+            }
+            (52, Leaf::RxPowerDbmLanes(value)) => {
+                self.rx_power_dbm = value;
+                self.has_rx_power_dbm = true;
+                Ok(())
+            }
+            (53, Leaf::Quantity(value)) => {
+                self.laser_temperature_c = value;
+                self.has_laser_temperature_c = true;
+                Ok(())
+            }
+            (54, Leaf::Quantity(value)) => {
+                self.tec_current_ma = value;
+                self.has_tec_current_ma = true;
+                Ok(())
+            }
             _ => Err(SetError),
         }
     }
@@ -988,6 +1193,13 @@ pub fn concept_code(name: &str) -> Option<i32> {
         "applications.compliance_bit" => Some(45),
         "applications.compliance_code" => Some(46),
         "applications.compliance_name" => Some(47),
+        "temperature_c" => Some(48),
+        "supply_voltage_v" => Some(49),
+        "tx_power_dbm" => Some(50),
+        "tx_bias_ma" => Some(51),
+        "rx_power_dbm" => Some(52),
+        "laser_temperature_c" => Some(53),
+        "tec_current_ma" => Some(54),
         _ => None,
     }
 }
@@ -1109,6 +1321,14 @@ macro_rules! bind_published_areas {
             media,
             openxcvr_unified_media,
             openxcvr::xcvr::Area::Media
+        );
+        $bind!(
+            openxcvr_unified_read_readings,
+            openxcvr_unified_read_readings_json,
+            openxcvr_unified_readings_free,
+            readings,
+            openxcvr_unified_readings,
+            openxcvr::xcvr::Area::Readings
         );
     };
 }

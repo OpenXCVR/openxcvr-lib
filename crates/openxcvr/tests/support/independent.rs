@@ -791,3 +791,75 @@ pub fn cmis_cable_actual(lower: &[u8], upper_00h: &[u8], edition: Rev) -> Option
     };
     Some(f64::from(base) * factor)
 }
+
+/// CMIS 3.0 Tables 22/45, 4.0 Tables 8-6/8-33, 5.0 and 5.1 Tables
+/// 8-9/8-46, 5.2 Tables 8-10/8-47, 5.3 Tables 8-10/8-52, and 5.4
+/// Tables 8-10/8-53. Only 5.4 Table 7-8 assigns these pseudo-NA codes.
+pub fn cmis_module_readings(lower: &[u8], upper_01h: &[u8]) -> (Option<f64>, Option<f64>) {
+    assert!(matches!(lower[1], 0x30 | 0x40 | 0x50..=0x54));
+    if lower[2] & 0x80 != 0 {
+        return (None, None);
+    }
+    let flags = upper_01h[159 - 128];
+    let temp = i16::from_be_bytes([lower[14], lower[15]]);
+    let vcc = u16::from_be_bytes([lower[16], lower[17]]);
+    (
+        (flags & 1 != 0 && (lower[1] != 0x54 || temp != i16::MIN)).then(|| f64::from(temp) / 256.0),
+        (flags & 2 != 0 && (lower[1] != 0x54 || vcc != 0)).then(|| f64::from(vcc) / 10_000.0),
+    )
+}
+
+/// OIF-CMIS-05.3 Tables 8-10, 8-49 and 8-52. A supported auxiliary
+/// monitor reports absolute laser temperature only with observable bit 0.
+pub fn cmis_53_laser_temperature(lower: &[u8], upper_01h: &[u8]) -> Option<f64> {
+    if lower[1] != 0x53 || lower[2] & 0x80 != 0 {
+        return None;
+    }
+    let observable = upper_01h[145 - 128];
+    let support = upper_01h[159 - 128];
+    let aux2 = support & 0x08 != 0 && observable & 0x02 == 0;
+    let aux3 = support & 0x10 != 0 && observable & 0x04 == 0;
+    let offset = match (aux2, aux3) {
+        (true, false) => 20,
+        (false, true) => 22,
+        _ => return None,
+    };
+    Some(f64::from(i16::from_be_bytes([lower[offset], lower[offset + 1]])) / 256.0)
+}
+
+/// SFF-8636 Rev 2.11/2.12 Tables 6-8 and 6-24. The flat-memory bit
+/// does not remove upper page 00h, so the same monitor flags apply.
+pub fn qsfp_module_readings(lower: &[u8], upper_00h: &[u8]) -> (Option<f64>, Option<f64>) {
+    assert!(matches!(lower[1], 0x09 | 0x0a));
+    let flags = upper_00h[220 - 128];
+    (
+        (flags & 0x20 != 0).then(|| f64::from(i16::from_be_bytes([lower[22], lower[23]])) / 256.0),
+        (flags & 0x10 != 0)
+            .then(|| f64::from(u16::from_be_bytes([lower[26], lower[27]])) / 10_000.0),
+    )
+}
+
+/// SFF-8636 Rev 2.11 and Rev 2.12 §6.2.5 and Tables 6-9/6-24.
+/// Outer None means no qualified advertisement; inner None means 0 mW.
+pub fn qsfp_tx_dbm(lower: &[u8], upper_00h: &[u8]) -> Option<[Option<f64>; 4]> {
+    if !matches!(lower[1], 0x09 | 0x0a) || upper_00h[92] & 4 == 0 {
+        return None;
+    }
+    Some([50, 52, 54, 56].map(|msb| {
+        let count = u16::from_be_bytes([lower[msb], lower[msb + 1]]);
+        (count != 0).then(|| 10.0 * (f64::from(count) / 10_000.0).log10())
+    }))
+}
+
+/// SFF-8636 Rev 2.11 and Rev 2.12 §6.2.5 and §6.3.27, Tables 6-9 and 6-24.
+/// Bit 220.3 set is average input power. Clear is unsupported or OMA, not
+/// this concept. Outer None means no qualified advertisement; inner None is 0 mW.
+pub fn qsfp_rx_dbm(lower: &[u8], upper_00h: &[u8]) -> Option<[Option<f64>; 4]> {
+    if !matches!(lower[1], 0x09 | 0x0a) || upper_00h[92] & 0x08 == 0 {
+        return None;
+    }
+    Some([34, 36, 38, 40].map(|msb| {
+        let count = u16::from_be_bytes([lower[msb], lower[msb + 1]]);
+        (count != 0).then(|| 10.0 * (f64::from(count) / 10_000.0).log10())
+    }))
+}

@@ -1263,3 +1263,714 @@ fn cmis_cable_actual_matches_the_independent_length_section() {
         }
     }
 }
+
+fn check_module_readings(xcvr: &mut Xcvr, want: (Option<f64>, Option<f64>), context: &str) {
+    use openxcvr::xcvr::Value::Quantity;
+    let result = xcvr.readings();
+    if want == (None, None) {
+        let error = result.unwrap_err();
+        assert!(
+            matches!(
+                error.kind(),
+                ErrorKind::Unsupported | ErrorKind::NotSupplied
+            ),
+            "{context}: expected no readings, got {error:?}"
+        );
+    } else {
+        let result =
+            result.unwrap_or_else(|error| panic!("{context}: expected {want:?}: {error:?}"));
+        assert_eq!(result.standard, xcvr.standard(), "{context}: provenance");
+        assert_quantity(result.temperature_c, want.0, "temperature_c", context);
+        assert_quantity(result.supply_voltage_v, want.1, "supply_voltage_v", context);
+    }
+    for (concept, expected) in [
+        (Concept::TemperatureC, want.0),
+        (Concept::SupplyVoltageV, want.1),
+    ] {
+        match xcvr.get(concept) {
+            Ok(named) => {
+                assert_eq!((named.concept, named.standard), (concept, xcvr.standard()));
+                let Quantity(value) = named.value else {
+                    panic!("{context}: expected quantity")
+                };
+                assert_quantity(Some(value), expected, concept.name(), context);
+            }
+            Err(error) => assert!(
+                expected.is_none()
+                    && matches!(
+                        error.kind(),
+                        ErrorKind::Unsupported | ErrorKind::NotSupplied
+                    ),
+                "{context}: {} expected {expected:?}, got {error:?}",
+                concept.name()
+            ),
+        }
+    }
+}
+
+fn assert_quantity(got: Option<f64>, want: Option<f64>, concept: &str, context: &str) {
+    assert!(
+        match (got, want) {
+            (Some(got), Some(want)) => (got - want).abs() < 1e-12,
+            _ => got == want,
+        },
+        "{context}: {concept}: expected {want:?}, got {got:?}"
+    );
+}
+
+#[test]
+fn cmis_laser_temperature_matches_independent_signed_cmis_53_words() {
+    use openxcvr::xcvr::{pure::Support, Value::Quantity};
+    let fixture = independent::fixtures(Family::Cmis)
+        .into_iter()
+        .find(|f| f.stem.ends_with("fboss-cmis-5-3-osfp-800g-zr"))
+        .unwrap();
+    let mut lower = std::fs::read(fixture.part("lower")).unwrap();
+    let mut page1 = std::fs::read(fixture.part("page-01h")).unwrap();
+    let concept = Concept::LaserTemperatureC;
+    let check = |mut xcvr: Xcvr, lower: &[u8], page1: &[u8], want: f64, context: &str| {
+        let expected = independent::cmis_53_laser_temperature(lower, page1);
+        assert_eq!(
+            expected,
+            Some(want),
+            "{context}: independent CMIS 5.3 reading"
+        );
+        let readings = xcvr.readings().unwrap();
+        assert_quantity(
+            readings.laser_temperature_c,
+            expected,
+            concept.name(),
+            context,
+        );
+        assert!(readings.tec_current_ma.is_none());
+        assert_eq!(
+            xcvr.get(concept).unwrap().value,
+            Quantity(want),
+            "{context}"
+        );
+        assert_eq!(xcvr.supports(concept).unwrap(), Support::Supported);
+        let caps = xcvr.capabilities().unwrap();
+        assert_eq!(
+            caps.iter().find(|c| c.concept == concept).unwrap().support,
+            Support::Supported
+        );
+    };
+    assert_eq!(lower[20..22], [0x2d, 0x52]);
+    check(
+        open_path(&fixture.stem, OpenOptions::default()).unwrap(),
+        &lower,
+        &page1,
+        45.3203125,
+        "fboss-cmis-5-3-osfp-800g-zr Aux2 raw 0x2d52",
+    );
+    page1[31] = (page1[31] & !0x08) | 0x10;
+    page1[17] &= !0x04;
+    for (raw, want) in [(0xff80_u16, -0.5), (0x8000, -128.0)] {
+        lower[22..24].copy_from_slice(&raw.to_be_bytes());
+        let handle = open_bytes(
+            Bytes::Pages(&[("lower", &lower), ("page-01h", &page1)]),
+            OpenOptions::default(),
+        )
+        .unwrap();
+        check(
+            handle,
+            &lower,
+            &page1,
+            want,
+            &format!("CMIS 5.3 Aux3 raw {raw:#06x}"),
+        );
+    }
+}
+
+#[test]
+fn cmis_module_readings_match_exact_edition_fixture_bytes() {
+    for fixture in independent::fixtures(Family::Cmis) {
+        let lower = std::fs::read(fixture.part("lower")).unwrap();
+        let rev = match lower[1] {
+            0x05 => {
+                // Anomalous, not a declaration of 5.0.
+                assert_eq!(
+                    open_path(&fixture.stem, OpenOptions::default())
+                        .err()
+                        .unwrap()
+                        .kind(),
+                    ErrorKind::UnknownRevision
+                );
+                continue;
+            }
+            0x30 => Rev::CMIS_3_0,
+            0x40 => Rev::CMIS_4_0,
+            0x50 => Rev::CMIS_5_0,
+            0x51 => Rev::CMIS_5_1,
+            0x52 => Rev::CMIS_5_2,
+            0x53 => Rev::CMIS_5_3,
+            0x54 => Rev::CMIS_5_4,
+            other => panic!(
+                "{}: qualify CMIS revision {other:#04x}",
+                fixture.stem.display()
+            ),
+        };
+        let upper = independent::read_optional(&fixture.part("page-01h")).unwrap_or_default();
+        // First use original captures (in particular the signed 5.1 FR4-Lite
+        // sample); then perturb each revision's independent advertisement bits.
+        let mut handle = open_path(&fixture.stem, OpenOptions::default()).unwrap();
+        assert_eq!(handle.standard().decoded_revision, rev);
+        assert_eq!(handle.standard().reported_revision, lower[1]);
+        let context = format!("{} CMIS {}", fixture.stem.display(), rev.as_str());
+        check_module_readings(
+            &mut handle,
+            independent::cmis_module_readings(&lower, &upper),
+            &context,
+        );
+        if lower[2] & 0x80 != 0 {
+            continue;
+        }
+        let mut lower = lower;
+        let mut upper = upper;
+        for (flags, temp, vcc) in [
+            (1_u8, -416_i16, 30_000_u16),
+            (2, -1, 33_079),
+            (3, i16::MIN, 0),
+            (3, 0, 32_000),
+        ] {
+            upper[31] = flags;
+            lower[14..16].copy_from_slice(&temp.to_be_bytes());
+            lower[16..18].copy_from_slice(&vcc.to_be_bytes());
+            let mut handle = open_bytes(
+                Bytes::Pages(&[("lower", &lower), ("page-01h", &upper)]),
+                OpenOptions::default(),
+            )
+            .unwrap();
+            check_module_readings(
+                &mut handle,
+                independent::cmis_module_readings(&lower, &upper),
+                &format!("{context}: flags={flags}, words={temp}/{vcc}"),
+            );
+        }
+    }
+}
+
+#[test]
+fn sff8636_module_readings_match_211_and_212_fixture_bytes() {
+    for fixture in independent::fixtures(Family::Sff8636) {
+        let lower = std::fs::read(fixture.part("lower")).unwrap();
+        let rev = match lower[1] {
+            0 => continue, // No declared edition.
+            0x03..=0x08 => {
+                let mut handle = open_path(&fixture.stem, OpenOptions::default()).unwrap();
+                assert_eq!(handle.standard().reported_revision, lower[1]);
+                assert_eq!(
+                    handle.readings().unwrap_err().kind(),
+                    ErrorKind::Unsupported
+                );
+                continue;
+            }
+            0x09 => Rev::SFF8636_2_11,
+            0x0a => Rev::SFF8636_2_12,
+            other => panic!(
+                "{}: qualify SFF-8636 revision {other:#04x}",
+                fixture.stem.display()
+            ),
+        };
+        let mut lower = lower;
+        let mut upper = std::fs::read(fixture.part("page-00h")).unwrap();
+        lower[22..24].copy_from_slice(&(-608_i16).to_be_bytes());
+        lower[26..28].copy_from_slice(&32_567_u16.to_be_bytes());
+        for flags in [0, 0x10, 0x20, 0x30] {
+            upper[92] = flags;
+            let mut handle = open_bytes(
+                Bytes::Pages(&[("lower", &lower), ("page-00h", &upper)]),
+                OpenOptions::default(),
+            )
+            .unwrap();
+            assert_eq!(handle.standard().reported_revision, lower[1]);
+            assert_eq!(handle.standard().decoded_revision, rev);
+            check_module_readings(
+                &mut handle,
+                independent::qsfp_module_readings(&lower, &upper),
+                &format!(
+                    "{} SFF-8636 {}: byte 220={flags:#04x}",
+                    fixture.stem.display(),
+                    rev.as_str()
+                ),
+            );
+        }
+    }
+}
+
+#[test]
+fn sfp_transmit_readings_match_exact_edition_literals() {
+    use openxcvr::xcvr::{Dbm, Value as Decoded};
+
+    let power = Concept::from_name("tx_power_dbm").expect("declare TX power");
+    let bias = Concept::from_name("tx_bias_ma").expect("declare TX bias");
+    let mut witnessed = BTreeSet::new();
+    for fixture in independent::fixtures(Family::Sff8472) {
+        let mut a0 = std::fs::read(fixture.part("a0h")).unwrap();
+        if !matches!(a0[94], 0x08..=0x0a) {
+            continue;
+        }
+        witnessed.insert(a0[94]);
+        let mut a2 = std::fs::read(fixture.part("a2h")).unwrap();
+        // SFF-8472 Rev 12.3, 12.4 and 12.5a, each §§9.2–9.3 and Table 9-6:
+        // bias slope 1.5, offset −250 counts (2 µA/LSB);
+        // TX power slope 1.25, offset −2500 counts (0.1 µW/LSB).
+        a2[76..84].copy_from_slice(&[1, 128, 0xff, 0x06, 1, 64, 0xf6, 0x3c]);
+        for (flags, bias_count, power_count, expected_ma, expected_dbm) in [
+            (0x60, 750_u16, 10_000_u16, 1.5, Some(0.0)),
+            (0x60, 500, 1_000, 1.0, Some(-10.0)),
+            (0x60, 0, 0, 0.0, None),
+            (0x50, 750, 10_000, 1.75, Some(0.0)),
+            (0x50, 500, 2_800, 1.0, Some(-10.0)),
+            (0x50, 750, 2_000, 1.75, None), // nonzero raw, calibrated to exactly 0 W
+        ] {
+            a0[92] = flags;
+            a2[100..102].copy_from_slice(&bias_count.to_be_bytes());
+            a2[102..104].copy_from_slice(&power_count.to_be_bytes());
+            let mut handle = open_bytes(
+                Bytes::Pages(&[("a0h", &a0), ("a2h", &a2)]),
+                OpenOptions::default(),
+            )
+            .unwrap();
+            assert_eq!(handle.standard().reported_revision, a0[94]);
+            assert!(!handle.standard().assumed);
+            let context = format!(
+                "{} revision={:#04x} flags={flags:#04x} words={bias_count}/{power_count}",
+                fixture.stem.display(),
+                a0[94]
+            );
+            for (concept, expected) in [
+                (
+                    power,
+                    Decoded::Dbm(expected_dbm.map_or(Dbm::NoPower, Dbm::Value)),
+                ),
+                (bias, Decoded::Quantity(expected_ma)),
+            ] {
+                let named = handle
+                    .get(concept)
+                    .unwrap_or_else(|e| panic!("{context}: {e:?}"));
+                let Decoded::Lanes(lanes) = named.value else {
+                    panic!("{context}: {} is not lanes", concept.name());
+                };
+                assert_eq!(lanes.len(), 1, "{context}");
+                assert_eq!(lanes[0].lane, 1, "{context}");
+                match (&lanes[0].value, expected) {
+                    (Decoded::Dbm(Dbm::Value(got)), Decoded::Dbm(Dbm::Value(expected)))
+                    | (Decoded::Quantity(got), Decoded::Quantity(expected)) => assert!(
+                        (*got - expected).abs() < 1e-12,
+                        "{context}: {} got {got}, expected {expected}",
+                        concept.name()
+                    ),
+                    (got, expected) => assert_eq!(got, &expected, "{context}"),
+                }
+            }
+        }
+    }
+    assert_eq!(witnessed, BTreeSet::from([0x08, 0x09, 0x0a]));
+}
+
+#[test]
+fn sfp_receive_power_matches_exact_edition_literals() {
+    use openxcvr::xcvr::{Dbm, Value as Decoded};
+
+    let rx = Concept::from_name("rx_power_dbm").expect("declare RX power");
+    let mut witnessed = BTreeSet::new();
+    for fixture in independent::fixtures(Family::Sff8472) {
+        let mut a0 = std::fs::read(fixture.part("a0h")).unwrap();
+        if !matches!(a0[94], 0x08..=0x0a) {
+            continue;
+        }
+        witnessed.insert(a0[94]);
+        let mut a2 = std::fs::read(fixture.part("a2h")).unwrap();
+        // SFF-8472 Rev 12.3, 12.4 and 12.5a §§9.2–9.3 item 5 and Table 9-6:
+        // ADC at A2h 104, 0.1 µW/count; degree 0 at 72, degree 1 at 68,
+        // degree 4 at 56. The counts below are chosen so the polynomial is
+        // not the identity and is not a single term.
+        a2[56..76].fill(0);
+        a2[72..76].copy_from_slice(&1000.0f32.to_be_bytes());
+        a2[68..72].copy_from_slice(&100.0f32.to_be_bytes());
+        a2[64..68].copy_from_slice(&10.0f32.to_be_bytes());
+        let raw = 3u16;
+        let counts = 10.0 * f64::from(raw * raw) + 100.0 * f64::from(raw) + 1000.0;
+        let watts = counts / 10_000_000.0;
+        let expected = 10.0 * ((watts * 1000.0).log10());
+        for (flags, word, expected_dbm) in [
+            (0x60, 10_000u16, Some(0.0)),
+            (0x60, 0, None),
+            (0x50, raw, Some(expected)),
+            (0x50, 0, Some(0.0)), // positive degree 0; raw zero is not no_power
+        ] {
+            a0[92] = flags;
+            if flags == 0x50 && word == 0 {
+                a2[56..76].fill(0);
+                a2[72..76].copy_from_slice(&10_000.0f32.to_be_bytes());
+            }
+            a2[104..106].copy_from_slice(&word.to_be_bytes());
+            let mut handle = open_bytes(
+                Bytes::Pages(&[("a0h", &a0), ("a2h", &a2)]),
+                OpenOptions::default(),
+            )
+            .unwrap();
+            assert_eq!(handle.standard().reported_revision, a0[94]);
+            assert!(!handle.standard().assumed);
+            let named = handle.get(rx).unwrap();
+            let Decoded::Lanes(lanes) = named.value else {
+                panic!("{} is not lanes", rx.name());
+            };
+            assert_eq!(lanes.len(), 1);
+            assert_eq!(lanes[0].lane, 1);
+            match (&lanes[0].value, expected_dbm) {
+                (Decoded::Dbm(Dbm::Value(got)), Some(expected)) => assert!(
+                    (*got - expected).abs() < 1e-9,
+                    "{} flags={flags:#04x} raw={word}: got {got}, expected {expected}",
+                    fixture.stem.display()
+                ),
+                (Decoded::Dbm(Dbm::NoPower), None) => {}
+                (got, expected) => panic!(
+                    "{} flags={flags:#04x} raw={word}: got {got:?}, expected {expected:?}",
+                    fixture.stem.display()
+                ),
+            }
+            if flags == 0x50 && word == 0 {
+                a2[56..76].fill(0);
+                a2[72..76].copy_from_slice(&1000.0f32.to_be_bytes());
+                a2[68..72].copy_from_slice(&100.0f32.to_be_bytes());
+                a2[64..68].copy_from_slice(&10.0f32.to_be_bytes());
+            }
+        }
+        a0[92] = 0x50;
+        a2[56..76].fill(0);
+        a2[104..106].copy_from_slice(&4_000u16.to_be_bytes());
+        let mut handle = open_bytes(
+            Bytes::Pages(&[("a0h", &a0), ("a2h", &a2)]),
+            OpenOptions::default(),
+        )
+        .unwrap();
+        let Decoded::Lanes(lanes) = handle.get(rx).unwrap().value else {
+            panic!("lanes");
+        };
+        assert_eq!(lanes[0].value, Decoded::Dbm(Dbm::NoPower));
+    }
+    assert_eq!(witnessed, BTreeSet::from([0x08, 0x09, 0x0a]));
+}
+
+fn assert_qsfp_lanes(
+    xcvr: &mut Xcvr,
+    concept: Concept,
+    typed: Option<&[openxcvr::xcvr::Lane<openxcvr::xcvr::Dbm>]>,
+    expected: Option<[Option<f64>; 4]>,
+    context: &str,
+) {
+    use openxcvr::xcvr::{Dbm, Value as Decoded};
+    let result = xcvr.get(concept);
+    let Some(expected) = expected else {
+        assert!(typed.is_none(), "{context}: {}", concept.name());
+        assert_eq!(
+            result.unwrap_err().kind(),
+            ErrorKind::Unsupported,
+            "{context}: {}",
+            concept.name()
+        );
+        return;
+    };
+    let Decoded::Lanes(named) = result.unwrap().value else {
+        panic!("{context}: {} missing lane list", concept.name())
+    };
+    let typed =
+        typed.unwrap_or_else(|| panic!("{context}: {} missing typed lanes", concept.name()));
+    assert_eq!(named.len(), 4, "{context}");
+    assert_eq!(typed.len(), 4, "{context}");
+    for (index, ((named, typed), want)) in named.iter().zip(typed).zip(expected).enumerate() {
+        assert_eq!(named.lane, (index + 1) as u16, "{context}");
+        assert_eq!(
+            (named.lane, &named.value),
+            (typed.lane, &Decoded::Dbm(typed.value)),
+            "{context}"
+        );
+        let got = match typed.value {
+            Dbm::NoPower => None,
+            Dbm::Value(dbm) => Some(dbm),
+        };
+        assert_quantity(
+            got,
+            want,
+            concept.name(),
+            &format!("{context}: lane {}", named.lane),
+        );
+    }
+}
+
+#[test]
+fn qsfp_tx_power_matches_exact_edition_literals() {
+    let samples = [0x27, 0x10, 0, 0, 0x03, 0xe8, 0, 100];
+    let mut witnessed = BTreeSet::new();
+    for fixture in independent::fixtures(Family::Sff8636) {
+        let mut lower = std::fs::read(fixture.part("lower")).unwrap();
+        if !matches!(lower[1], 0x09 | 0x0a) {
+            continue;
+        }
+        witnessed.insert(lower[1]);
+        let mut upper = std::fs::read(fixture.part("page-00h")).unwrap();
+        let recorded_flags = upper[92];
+        let recorded_tx: [u8; 8] = lower[50..58].try_into().unwrap();
+        let recorded_rx: [u8; 8] = lower[34..42].try_into().unwrap();
+        // Recorded bytes, reserved/type bits, and the two opposing masks.
+        // Nonzero samples sit in both regions so a clear bit cannot be inferred
+        // from a zero word.
+        for (flags, tx_words, rx_words) in [
+            (recorded_flags, recorded_tx, recorded_rx),
+            (0xcb, samples, samples),
+            (0xcf, samples, samples),
+            (0x04, samples, samples),
+            (0x08, samples, samples),
+        ] {
+            lower[50..58].copy_from_slice(&tx_words);
+            lower[34..42].copy_from_slice(&rx_words);
+            upper[92] = flags;
+            let mut xcvr = open_bytes(
+                Bytes::Pages(&[("lower", &lower), ("page-00h", &upper)]),
+                OpenOptions::default(),
+            )
+            .unwrap();
+            let context = format!(
+                "SFF-8636 revision {:#04x}, advertisement {flags:#04x}",
+                lower[1]
+            );
+            let expected_tx = independent::qsfp_tx_dbm(&lower, &upper);
+            let expected_rx = independent::qsfp_rx_dbm(&lower, &upper);
+            if expected_tx.is_none() && expected_rx.is_none() {
+                assert_qsfp_lanes(&mut xcvr, Concept::TxPowerDbm, None, None, &context);
+                assert_qsfp_lanes(&mut xcvr, Concept::RxPowerDbm, None, None, &context);
+                continue;
+            }
+            let typed = xcvr.readings().unwrap();
+            assert!(typed.tx_bias_ma.is_none(), "{context}");
+            assert_qsfp_lanes(
+                &mut xcvr,
+                Concept::TxPowerDbm,
+                typed.tx_power_dbm.as_deref(),
+                expected_tx,
+                &context,
+            );
+            assert_qsfp_lanes(
+                &mut xcvr,
+                Concept::RxPowerDbm,
+                typed.rx_power_dbm.as_deref(),
+                expected_rx,
+                &context,
+            );
+        }
+    }
+    assert_eq!(witnessed, BTreeSet::from([0x09, 0x0a]));
+}
+
+#[test]
+fn cmis_tx_power_matches_independent_edition_literals() {
+    use openxcvr::xcvr::{Dbm, Value as ReadingValue};
+    let lower =
+        include_bytes!("../../../tests/fixtures/cmis/fboss-cmis-5-3-osfp-800g-zr.lower.bin");
+    let page0 =
+        include_bytes!("../../../tests/fixtures/cmis/fboss-cmis-5-3-osfp-800g-zr.page-00h.bin");
+    let page1 =
+        include_bytes!("../../../tests/fixtures/cmis/fboss-cmis-5-3-osfp-800g-zr.page-01h.bin");
+    let page11 =
+        include_bytes!("../../../tests/fixtures/cmis/fboss-cmis-5-3-osfp-800g-zr.page-11h.bin");
+    assert_eq!(lower[..3], [0x19, 0x53, 0x4a]);
+    assert_eq!(page0[210 - 128], 0xfe); // CMIS 5.3 Table 8-35: only lane 1 implemented.
+    assert_eq!(page1[142 - 128] & 3, 0);
+    assert_eq!(page1[160 - 128] & 2, 2);
+    assert_eq!(page11[154 - 128..156 - 128], [0x31, 0x52]);
+    let mut xcvr = open_bytes(
+        Bytes::Pages(&[
+            ("lower", lower),
+            ("page-00h", page0),
+            ("page-01h", page1),
+            ("page-11h", page11),
+        ]),
+        OpenOptions::default(),
+    )
+    .unwrap();
+    let named = xcvr.get(Concept::TxPowerDbm).unwrap();
+    let ReadingValue::Lanes(lanes) = named.value else {
+        panic!("not a TX lane list")
+    };
+    assert_eq!(lanes.len(), 1);
+    assert_eq!(lanes[0].lane, 1);
+    let ReadingValue::Dbm(Dbm::Value(power)) = lanes[0].value else {
+        panic!("not a TX measurement")
+    };
+    // CMIS 5.3 Table 8-89: 12626 × 0.1 µW = 1.2626 mW.
+    assert!((power - 1.012658).abs() < 1e-5, "lane 1 power {power} dBm");
+    let mut step = xcvr.begin_get(Concept::TxPowerDbm);
+    let mut trace = Vec::new();
+    while let Some(r) = step.next_read().unwrap() {
+        assert_eq!((r.slave_addr, r.bank), (0x50, 0));
+        let offset = usize::from(r.offset);
+        let (data, at) = match r.page {
+            0 if offset < 128 => (lower, offset),
+            0 => (page0, offset - 128),
+            1 => (page1, offset - 128),
+            0x11 => (page11, offset - 128),
+            _ => panic!("unexpected read {r:?}"),
+        };
+        trace.push((r.page, r.offset, r.len));
+        step.supply(&data[at..at + r.len]).unwrap();
+    }
+    assert_eq!(
+        trace,
+        [
+            (0, 1, 1),
+            (0, 2, 1),
+            (1, 160, 1),
+            (1, 142, 1),
+            (0, 0, 1),
+            (0, 210, 1),
+            (0x11, 154, 2)
+        ]
+    );
+    let result = step.finish_json().unwrap().unwrap();
+    eprintln!("Unmodified FBOSS CMIS 5.3: {trace:?} => {result}");
+    let json: Value = serde_json::from_str(&result).unwrap();
+    assert_eq!(json["value"].as_array().unwrap().len(), 1);
+    assert_eq!(json["value"][0]["lane"], 1);
+    assert!((json["value"][0]["value"]["dbm"].as_f64().unwrap() - 1.012658).abs() < 1e-5);
+    let area = xcvr.readings().unwrap();
+    let typed = area.tx_power_dbm.unwrap();
+    assert_eq!(typed.len(), 1);
+    assert_eq!(typed[0].lane, 1);
+    assert_eq!(typed[0].value, Dbm::Value(power));
+}
+
+#[test]
+fn cmis_tx_power_preserves_nonadjacent_physical_ids_and_scale() {
+    use openxcvr::xcvr::{Dbm, Value as ReadingValue};
+    let lower =
+        include_bytes!("../../../tests/fixtures/cmis/fboss-cmis-5-0-osfp-2x400g-fr4.lower.bin");
+    assert_eq!(lower[1], 0x50);
+    let mut page0 = [0; 128];
+    let mut page1 = [0; 128];
+    let mut page11 = [0; 128];
+    // CMIS 5.0 Tables 8-31 and 8-79. Clear bits 1 and 6 describe
+    // lanes 2 and 7, whose 1000 and 100 count words are -10 and -20 dBm.
+    page0[82] = 0xbd;
+    page1[32] = 0x02;
+    page11[26..40].copy_from_slice(&[0x27, 0x10, 0x03, 0xe8, 0, 0, 0, 0, 0, 0, 0x55, 0x55, 0, 100]);
+    let mut xcvr = open_bytes(
+        Bytes::Pages(&[
+            ("lower", lower),
+            ("page-00h", &page0),
+            ("page-01h", &page1),
+            ("page-11h", &page11),
+        ]),
+        OpenOptions::default(),
+    )
+    .unwrap();
+    let ReadingValue::Lanes(named) = xcvr.get(Concept::TxPowerDbm).unwrap().value else {
+        panic!("not a TX lane list")
+    };
+    let area = xcvr.readings().unwrap().tx_power_dbm.unwrap();
+    assert_eq!(named.len(), 2);
+    assert_eq!(area.len(), 2);
+    for (i, (lane, dbm)) in [(2, -10.0), (7, -20.0)].into_iter().enumerate() {
+        assert_eq!((named[i].lane, area[i].lane), (lane, lane));
+        for value in [&named[i].value, &ReadingValue::Dbm(area[i].value)] {
+            let ReadingValue::Dbm(Dbm::Value(got)) = value else {
+                panic!("not a TX measurement")
+            };
+            assert!((got - dbm).abs() < 1e-9, "lane {lane} power {got} dBm");
+        }
+    }
+}
+
+#[test]
+fn cmis_tx_bias_matches_independent_53_capture() {
+    use openxcvr::xcvr::Value as ReadingValue;
+    let lower =
+        include_bytes!("../../../tests/fixtures/cmis/fboss-cmis-5-3-osfp-800g-zr.lower.bin");
+    let page0 =
+        include_bytes!("../../../tests/fixtures/cmis/fboss-cmis-5-3-osfp-800g-zr.page-00h.bin");
+    let page1 =
+        include_bytes!("../../../tests/fixtures/cmis/fboss-cmis-5-3-osfp-800g-zr.page-01h.bin");
+    let page11 =
+        include_bytes!("../../../tests/fixtures/cmis/fboss-cmis-5-3-osfp-800g-zr.page-11h.bin");
+    assert_eq!(lower[..3], [0x19, 0x53, 0x4a]);
+    assert_eq!(page0[210 - 128], 0xfe);
+    assert_eq!(page1[142 - 128] & 3, 0);
+    assert_eq!(page1[160 - 128], 0x17);
+    assert_eq!(page11[170 - 128..172 - 128], [0x70, 0x99]);
+    let mut xcvr = open_bytes(
+        Bytes::Pages(&[
+            ("lower", lower),
+            ("page-00h", page0),
+            ("page-01h", page1),
+            ("page-11h", page11),
+        ]),
+        OpenOptions::default(),
+    )
+    .unwrap();
+    let ReadingValue::Lanes(named) = xcvr.get(Concept::TxBiasMa).unwrap().value else {
+        panic!("not a bias lane list")
+    };
+    let area = xcvr.readings().unwrap().tx_bias_ma.unwrap();
+    assert_eq!((named.len(), area.len()), (1, 1));
+    assert_eq!((named[0].lane, area[0].lane), (1, 1));
+    let ReadingValue::Quantity(named_ma) = named[0].value else {
+        panic!("not a bias quantity")
+    };
+    // CMIS 5.3 Tables 8-52 and 8-89: 28825 × 4 × 2 µA = 230.6 mA.
+    for (surface, ma) in [("named", named_ma), ("typed area", area[0].value)] {
+        assert!(
+            (ma - 230.6).abs() < 1e-9,
+            "{surface}: lane 1 bias {ma} mA, expected 230.6"
+        );
+    }
+}
+
+#[test]
+fn cmis_rx_power_matches_independent_53_capture() {
+    use openxcvr::xcvr::{Dbm, Value as ReadingValue};
+    let lower =
+        include_bytes!("../../../tests/fixtures/cmis/fboss-cmis-5-3-osfp-800g-zr.lower.bin");
+    let page0 =
+        include_bytes!("../../../tests/fixtures/cmis/fboss-cmis-5-3-osfp-800g-zr.page-00h.bin");
+    let page1 =
+        include_bytes!("../../../tests/fixtures/cmis/fboss-cmis-5-3-osfp-800g-zr.page-01h.bin");
+    let page11 =
+        include_bytes!("../../../tests/fixtures/cmis/fboss-cmis-5-3-osfp-800g-zr.page-11h.bin");
+    assert_eq!(lower[..2], [0x19, 0x53]);
+    assert_eq!(page0[210 - 128], 0xfe);
+    assert_eq!(page1[151 - 128], 0x18);
+    assert_eq!(page1[160 - 128], 0x17);
+    assert_eq!(page11[186 - 128..188 - 128], [0x33, 0x6f]);
+    // CMIS 5.3 Tables 8-49/52/89: average RX; 13167 × 0.1 µW = 1.3167 mW.
+    let expected = 10.0 * 1.3167_f64.log10();
+    let mut xcvr = open_bytes(
+        Bytes::Pages(&[
+            ("lower", lower),
+            ("page-00h", page0),
+            ("page-01h", page1),
+            ("page-11h", page11),
+        ]),
+        OpenOptions::default(),
+    )
+    .unwrap();
+    let ReadingValue::Lanes(named) = xcvr.get(Concept::RxPowerDbm).unwrap().value else {
+        panic!("not an RX lane list");
+    };
+    let area = xcvr.readings().unwrap().rx_power_dbm.unwrap();
+    assert_eq!((named.len(), area.len()), (1, 1));
+    assert_eq!((named[0].lane, area[0].lane), (1, 1));
+    let ReadingValue::Dbm(Dbm::Value(named_dbm)) = named[0].value else {
+        panic!("not an RX measurement");
+    };
+    let Dbm::Value(area_dbm) = area[0].value else {
+        panic!("not a typed RX measurement");
+    };
+    for (surface, dbm) in [("named", named_dbm), ("typed area", area_dbm)] {
+        assert!(
+            (dbm - expected).abs() < 1e-12,
+            "{surface}: lane 1 RX {dbm} dBm, expected {expected}"
+        );
+    }
+    eprintln!("Unmodified CMIS 5.3 FBOSS: lane 1 RX {named_dbm} dBm (expected {expected})");
+}

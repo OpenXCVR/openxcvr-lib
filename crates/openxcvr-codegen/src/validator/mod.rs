@@ -1632,6 +1632,8 @@ struct BoundRow {
     since: Option<(u8, u8)>,
     until: Option<(u8, u8)>,
     presence: EmittedPresence,
+    alternative: bool,
+    project_lane: Option<u16>,
     lsb: Option<EmittedBindingLsb>,
     omit_raw: Vec<u64>,
     omit_storage_byte: Option<u8>,
@@ -1916,16 +1918,18 @@ fn validate_family(
                 }
             }
         }
+        let signed = matches!(row.kind, "I8" | "I16Be" | "I32Be");
         let lsb = mapping.and_then(|m| m.lsb_units.as_deref()).and_then(|text| {
             match parse_lsb_wide(text) {
                 Ok((num, den, unit, None)) if num != 0
                     && needs_unit(&accepted.concept.kind, accepted.role)
-                    && matches!(row.scaling, EmittedScaling::None | EmittedScaling::Scaled(EmittedScaled { signed: false, .. }))
+                    && (matches!(row.scaling, EmittedScaling::None)
+                        || (!signed && matches!(row.scaling, EmittedScaling::Scaled(EmittedScaled { signed: false, .. }))))
                     && scalar_code_kind(row.kind, u32::from(row.bit_width))
-                    && !matches!(row.kind, "I8" | "I16Be" | "I32Be" | "F16Be") =>
+                    && row.kind != "F16Be" =>
                     Some(EmittedBindingLsb { num, den, unit }),
                 _ => {
-                    failures.push(format!("{at}: invalid provides.lsb_units {text:?}; expected an unsigned raw quantity and a positive LSB with unit"));
+                    failures.push(format!("{at}: invalid provides.lsb_units {text:?}; expected an unsigned raw or fixed-scaled quantity or an unscaled signed raw quantity, and a positive LSB with unit"));
                     None
                 }
             }
@@ -2039,6 +2043,50 @@ fn validate_family(
                 }
                 .compile(spec)
             });
+        let project_lane = mapping.and_then(|m| m.project_lane);
+        let cardinality = accepted.concept.cardinality.as_deref().or_else(|| {
+            let (parent, _) = accepted.full_name.split_once('.')?;
+            ctx.concepts.get(parent)?.cardinality.as_deref()
+        });
+        let source_instances = row.instances.as_ref();
+        let lane_source = source_instances.is_some_and(|instances| instances.index == "lane");
+        if let Some(lane) = project_lane {
+            if cardinality != Some("lane")
+                || accepted.concept.kind != "quantity"
+                || accepted.concept.composite.is_some()
+                || accepted.concept.list == Some(true)
+                || accepted.full_name.contains('.')
+            {
+                failures.push(format!(
+                    "{at}: provides.project_lane requires a direct lane quantity"
+                ));
+            }
+            if source_instances.is_some() {
+                failures.push(format!(
+                    "{at}: provides.project_lane requires a scalar source"
+                ));
+            }
+            if lane != 1 {
+                failures.push(format!("{at}: provides.project_lane must be 1"));
+            }
+        } else if cardinality == Some("lane") && !lane_source {
+            failures.push(format!("{at}: a lane concept without a lane source requires explicit provides.project_lane"));
+        }
+        let alternative = mapping.is_some_and(|m| m.alternative);
+        if alternative
+            && (cardinality != Some("module")
+                || accepted.role.is_some()
+                || accepted.concept.composite.is_some()
+                || accepted.concept.list == Some(true)
+                || accepted.full_name.contains('.')
+                || source_instances.is_some()
+                || !scalar_code_kind(row.kind, u32::from(row.bit_width))
+                || condition.is_none())
+        {
+            failures.push(format!(
+                "{at}: provides.alternative requires a direct module-scoped scalar binding with provides.present_when"
+            ));
+        }
         let binding = BoundRow {
             page_id: row.page_id.clone(),
             schema_name: field.name.clone(),
@@ -2049,16 +2097,18 @@ fn validate_family(
             since,
             until,
             presence: condition.cloned().unwrap_or(EmittedPresence::Unconditional),
+            alternative,
+            project_lane,
             lsb,
             omit_raw: omit_raw.to_vec(),
             omit_storage_byte,
             cmis_smf,
             enum_name_before: mapping.and_then(|m| m.enum_name_before.clone()),
             evidence: compiled,
-            lanes: row
-                .instances
-                .as_ref()
-                .map(|instances| (instances.first, instances.last)),
+            lanes: project_lane.map_or_else(
+                || source_instances.map(|instances| (instances.first, instances.last)),
+                |lane| Some((i64::from(lane), i64::from(lane))),
+            ),
         };
         if evidence.is_empty() {
             check_enums(
@@ -2075,7 +2125,7 @@ fn validate_family(
     }
     check_duplicates(&ctx, &bindings, &revisions, failures);
     check_composites(&ctx, &bindings, failures);
-    let mut surface = build_surface(family, &bindings, &revisions);
+    let mut surface = build_surface(family, &bindings, &revisions, failures);
     for table in unified
         .areas
         .iter()
@@ -2308,6 +2358,7 @@ fn build_surface(
     family: &UnifiedFamilyInput<'_>,
     bindings: &[BoundRow],
     revisions: &[((u8, u8), Rev)],
+    failures: &mut Vec<String>,
 ) -> FamilySurface {
     let mut revision_surfaces = Vec::with_capacity(revisions.len());
     for &((major, minor), rev) in revisions {
@@ -2322,7 +2373,19 @@ fn build_surface(
             };
             let resolved = resolve_field_for_rev(field, rev);
             let (mut entries, discriminator, variants) = if binding.evidence.is_empty() {
-                resolved_decode(&resolved, family.enums, rev)
+                match resolved_decode(&resolved, family.enums, rev) {
+                    Ok(decoded) => decoded,
+                    Err(error) => {
+                        failures.push(format!(
+                            "{} {}: concept {} at revision {}: {error}",
+                            family.spec,
+                            binding.field,
+                            binding.concept,
+                            rev.as_str()
+                        ));
+                        continue;
+                    }
+                }
             } else {
                 (Vec::new(), None, Vec::new())
             };
@@ -2341,7 +2404,9 @@ fn build_surface(
                 role: binding.role.clone(),
                 page_id: binding.page_id.clone(),
                 field: binding.row_name.clone(),
+                project_lane: binding.project_lane,
                 presence: binding.presence.clone(),
+                alternative: binding.alternative,
                 lsb: binding.lsb,
                 omit_raw: binding.omit_raw.clone(),
                 omit_storage_byte: binding.omit_storage_byte,
@@ -2387,15 +2452,17 @@ fn page_field<'a>(pages: &'a [PageSchema], page_id: &str, name: &str) -> Option<
         .find(|field| field.name == name)
 }
 
+type ResolvedDecode = (
+    Vec<ResolvedEnumEntry>,
+    Option<String>,
+    Vec<ResolvedVariantCase>,
+);
+
 fn resolved_decode(
     field: &PageField,
     enums: &[EnumSchema],
     rev: Rev,
-) -> (
-    Vec<ResolvedEnumEntry>,
-    Option<String>,
-    Vec<ResolvedVariantCase>,
-) {
+) -> anyhow::Result<ResolvedDecode> {
     let mut entries = Vec::new();
     if let Some(id) = &field.enum_ref {
         entries.extend(enum_ref_entries(id, enums, rev));
@@ -2414,8 +2481,9 @@ fn resolved_decode(
         .variants
         .as_ref()
         .map(|variants| variant_surface(variants, enums, rev))
-        .unwrap_or_else(|| (None, Vec::new()));
-    (entries, discriminator, variants)
+        .transpose()?
+        .unwrap_or_default();
+    Ok((entries, discriminator, variants))
 }
 
 fn enum_ref_entries(id: &str, enums: &[EnumSchema], rev: Rev) -> Vec<ResolvedEnumEntry> {
@@ -2437,7 +2505,7 @@ fn variant_surface(
     variants: &serde_norway::Value,
     enums: &[EnumSchema],
     rev: Rev,
-) -> (Option<String>, Vec<ResolvedVariantCase>) {
+) -> anyhow::Result<(Option<String>, Vec<ResolvedVariantCase>)> {
     let discriminator = variants
         .get("discriminator")
         .and_then(|value| value.as_mapping())
@@ -2445,14 +2513,16 @@ fn variant_surface(
         .and_then(|value| value.as_str())
         .map(str::to_string);
     let Some(cases) = variants.get("cases").and_then(|value| value.as_sequence()) else {
-        return (discriminator, Vec::new());
+        return Ok((discriminator, Vec::new()));
     };
     let mut resolved = Vec::new();
+    let mut codes = HashSet::new();
     for case in cases {
         let Some(map) = case.as_mapping() else {
             continue;
         };
-        let when = case.get("when").map(when_token).unwrap_or_default();
+        let when = when_code(map.get("when"))?;
+        ensure!(codes.insert(when), "duplicate variant selector code {when}");
         let enum_ref = map
             .get("enum_ref")
             .and_then(|value| value.as_str())
@@ -2477,24 +2547,25 @@ fn variant_surface(
             entries,
         });
     }
-    (discriminator, resolved)
+    Ok((discriminator, resolved))
 }
 
-fn when_token(value: &serde_norway::Value) -> String {
-    if let Some(map) = value.as_mapping() {
-        if let Some(inner) = map.get("value") {
-            return yaml_scalar(inner);
-        }
+fn when_code(value: Option<&serde_norway::Value>) -> anyhow::Result<u64> {
+    let value = value.map(|value| value.get("value").unwrap_or(value));
+    if let Some(flag) = value.and_then(serde_norway::Value::as_bool) {
+        return Ok(u64::from(flag));
     }
-    yaml_scalar(value)
+    // Keep the previous integer token interpretation, including decimal
+    // strings, without making quoted booleans into native booleans.
+    let token = value.map(yaml_scalar).unwrap_or_default();
+    token.parse::<u64>().with_context(|| {
+        format!("variant case `when` is not an unsigned code or native boolean ({token:?})")
+    })
 }
 
 fn yaml_scalar(value: &serde_norway::Value) -> String {
     if let Some(text) = value.as_str() {
         return text.to_string();
-    }
-    if let Some(flag) = value.as_bool() {
-        return flag.to_string();
     }
     if let Some(number) = value.as_i64() {
         return number.to_string();
@@ -3214,6 +3285,15 @@ fn check_duplicates(
     for (index, left) in bindings.iter().enumerate() {
         for right in bindings.iter().skip(index + 1) {
             if left.concept != right.concept || left.role != right.role {
+                continue;
+            }
+            // Explicit, individually validated alternatives may coexist only
+            // when they name distinct catalog rows. Every other overlap is
+            // still checked by revision and lane below.
+            if left.alternative
+                && right.alternative
+                && (left.page_id != right.page_id || left.row_name != right.row_name)
+            {
                 continue;
             }
             // Record-list instance indices are local to their schema page.

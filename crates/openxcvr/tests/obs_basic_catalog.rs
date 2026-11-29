@@ -229,6 +229,28 @@ fn sff8636_legacy_windows_resolve_per_revision() {
 }
 
 #[test]
+fn qsfp_optical_monitor_words_keep_their_edition_specific_read_effect() {
+    for (name, offsets) in [
+        ("tx_power_lane", &[50u8, 52, 54, 56][..]),
+        ("rx_power_lane", &[34, 36, 38, 40][..]),
+    ] {
+        for (rev, effects) in [
+            (Rev::SFF8636_2_8, &[][..]),
+            (Rev::SFF8636_2_11, &[ReadEffect::None][..]),
+            (Rev::SFF8636_2_12, &[ReadEffect::None][..]),
+        ] {
+            let words = resolve(rev, &query_all_lanes(name)).unwrap();
+            assert_eq!(words.len(), 4, "{name} at {rev:?}");
+            for (word, offset) in words.iter().zip(offsets.iter().copied()) {
+                let r = word.range();
+                assert_eq!((r.address, r.page, r.offset, r.len), (0x50, 0, offset, 2));
+                assert_eq!(word.row.read_effects, effects, "{name} {rev:?} at {offset}");
+            }
+        }
+    }
+}
+
+#[test]
 fn family_catalog_table_lookup() {
     assert_eq!(
         family_catalog(Family::Cmis).map(|c| c.rows.len()),
@@ -237,8 +259,13 @@ fn family_catalog_table_lookup() {
     assert!(family_catalog(Family::Cmis).unwrap().rows.len() > 500);
     // Census from the regenerated per-rev span catalogs (see
     // crates/openxcvr-sff8636/src/generated/catalog.rs: one row per field
-    // revision span, including the tier-2 legacy SFF-8079 rows).
-    assert_eq!(family_catalog(Family::Sff8636).unwrap().rows.len(), 252);
+    // revision span, including the tier-2 legacy SFF-8079 rows and the 9
+    // SFF-8636 2.11/2.12 read-effect qualification rows added in Task 22).
+    assert_eq!(family_catalog(Family::Sff8636).unwrap().rows.len(), 261);
+    assert!(std::ptr::eq(
+        family_catalog(Family::Sff8636).unwrap(),
+        &openxcvr_sff8636::generated::catalog::CATALOG
+    ));
     use openxcvr_core::field_catalog::FieldKind;
 
     let sfp = family_catalog(Family::Sff8472).unwrap();

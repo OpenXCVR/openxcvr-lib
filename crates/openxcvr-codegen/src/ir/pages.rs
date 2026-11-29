@@ -367,10 +367,16 @@ pub struct ProvidesMapping {
     pub since: Option<String>,
     #[serde(default, deserialize_with = "present_string")]
     pub until: Option<String>,
+    /// Explicit one-lane result for a scalar source; only lane 1 is supported.
+    #[serde(default)]
+    pub project_lane: Option<u16>,
     #[serde(default, deserialize_with = "present_value")]
     pub present_when: Option<serde_norway::Value>,
     #[serde(default, deserialize_with = "present_string")]
     pub lsb_units: Option<String>,
+    /// Select this direct scalar only when it is the uniquely advertised source.
+    #[serde(default)]
+    pub alternative: bool,
     #[serde(default)]
     pub omit_raw: Vec<u64>,
     /// One storage octet that is not an exact quantity, compared before the

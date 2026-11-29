@@ -53,6 +53,13 @@ public const CONCEPT_CODES = [
 'applications.compliance_bit' => 45,
 'applications.compliance_code' => 46,
 'applications.compliance_name' => 47,
+'temperature_c' => 48,
+'supply_voltage_v' => 49,
+'tx_power_dbm' => 50,
+'tx_bias_ma' => 51,
+'rx_power_dbm' => 52,
+'laser_temperature_c' => 53,
+'tec_current_ma' => 54,
 ];
 public const CONCEPT_TYPES = [
 'form_factor' => ['kind' => 'enumeration', 'enum' => 'form_factor'],
@@ -102,6 +109,13 @@ public const CONCEPT_TYPES = [
 'applications.compliance_bit' => ['kind' => 'count'],
 'applications.compliance_code' => ['kind' => 'count'],
 'applications.compliance_name' => ['kind' => 'text'],
+'temperature_c' => ['kind' => 'quantity'],
+'supply_voltage_v' => ['kind' => 'quantity'],
+'tx_power_dbm' => ['kind' => 'dbm', 'lane' => true],
+'tx_bias_ma' => ['kind' => 'quantity', 'lane' => true],
+'rx_power_dbm' => ['kind' => 'dbm', 'lane' => true],
+'laser_temperature_c' => ['kind' => 'quantity'],
+'tec_current_ma' => ['kind' => 'quantity'],
 ];
 public const AREA_CODES = [
 'identity' => 1,
@@ -124,9 +138,11 @@ public const AREA_CALLS = [
 public const DIRECT_AREA_CALLS = [
 'identity' => 'identity',
 'media' => 'media',
+'readings' => 'readings',
 ];
 public const DIRECT_AREA_DECLARATIONS = 'int32_t openxcvr_unified_read_identity_json(openxcvr_unified_xcvr *, char **, size_t *);
 int32_t openxcvr_unified_read_media_json(openxcvr_unified_xcvr *, char **, size_t *);
+int32_t openxcvr_unified_read_readings_json(openxcvr_unified_xcvr *, char **, size_t *);
 ';
 public const ENUMERATIONS = [
 'form_factor' => ['soldered_module_sff8472','sfp_sff8472','qsfp_inf8438','qsfp_plus_sff8636','qsfp28_sff8636','micro_qsfp','qsfp_dd','osfp','dsfp','qsfp_plus_cmis','sfp_dd_cmis','sfp_plus_cmis','osfp_xd_cmis','oif_elsfp_cmis','cdfp_x4_pcie_cmis','cdfp_x8_pcie_cmis','cdfp_x16_pcie_cmis',],

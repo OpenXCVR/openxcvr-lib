@@ -72,6 +72,19 @@ final class UnifiedIdentityTest extends TestCase
             }
         }
     }
+    public function testCmis53LaserTemperature(): void
+    {
+        $h = Xcvr::openPath(self::root() . '/tests/fixtures/' . self::STEMS[2]);
+        try {
+            $r = $h->readings();
+            self::assertSame(45.3203125, $r->laser_temperature_c);
+            self::assertNull($r->tec_current_ma);
+            self::assertSame(45.3203125, $h->get('laser_temperature_c')->value);
+            self::assertTrue($h->supports('laser_temperature_c')->supported);
+            self::assertFalse($h->supports('tec_current_ma')->supported);
+            self::assertSame($this->raw($h, 'read_area', null, 'readings'), CanonicalJson::encode($r->toJson()));
+        } finally { $h->close(); }
+    }
     public function testNamedDateCode(): void
     {
         $data = self::image(self::STEMS[2]);
@@ -281,8 +294,11 @@ final class UnifiedFixtureTransport implements Transport
     public function read(int $slaveAddr, int $page, int $bank, int $offset, int $length): string
     {
         if ($this->action !== null) { ($this->action)(); }
-        // A paged CMIS 5.3 module needs BanksSupported to qualify its media lane count.
-        if ($this->page01 !== null && [$slaveAddr, $bank, $page, $offset, $length] === [0x50, 0, 1, 142, 1]) {
+        // CMIS 5.3 Page 01h: bank count, laser observable, RX type, and monitor support.
+        if ($this->page01 !== null && in_array([$slaveAddr, $bank, $page, $offset, $length], [
+            [0x50, 0, 1, 142, 1], [0x50, 0, 1, 145, 1], [0x50, 0, 1, 151, 1],
+            [0x50, 0, 1, 159, 1], [0x50, 0, 1, 160, 1],
+        ], true)) {
             return substr($this->page01, $offset - 128, $this->short ? 0 : 1);
         }
         if ($page !== 0 || $bank !== 0 || !in_array($slaveAddr, [0x50, 0xa0], true)) { throw new \RuntimeException('Unexpected fixture read.'); }

@@ -12,6 +12,10 @@ fields:
     provenance: { section: "SFF-8636 v2.11 § 6.2.1", pdf_page: 31, table: "Table 6-2", quote: "Identifier (See SFF-8024 Transceiver Management)" }
 
   - name: revision_compliance
+    changed_in:
+      - rev: "2.11"
+        read_effect: none
+        read_effect_provenance: { source: "SFF-8636 Rev 2.11 and Rev 2.12", section: "§§ 6.2, 6.2.2–6.2.3", table: "Tables 6-2 to 6-5", basis: "Byte 1 is the read-only revision/compliance octet; the startup acknowledgment is on byte 2 and clear-on-read flags start at byte 3. The 2.12 revision table assigns 09h to Rev 2.11 and 0Ah to Rev 2.12." }
     display_name: RevisionCompliance
     offset: 1
     size_bytes: 1
@@ -248,6 +252,12 @@ fields:
     provenance: { section: "SFF-8636 v2.11 § 6.2.3", pdf_page: 33, table: "Table 6-7", quote: "Channel Monitor Interrupt Flags" }
 
   - name: temperature
+    # Directly qualified against both Rev 2.11 and Rev 2.12. Require the
+    # actual reported code as well as the decoded edition: an assumed edition
+    # must not interpret byte 220 as this advertisement.
+    provides:
+      - { concept: temperature_c, since: "2.11", until: "2.12", present_when: "revision_compliance == 0x09 && page_00h_upper_administrative.temperature_monitoring_implemented == true" }
+      - { concept: temperature_c, since: "2.12", present_when: "revision_compliance == 0x0a && page_00h_upper_administrative.temperature_monitoring_implemented == true" }
     display_name: Temperature
     offset: 22
     size_bytes: 2
@@ -258,6 +268,12 @@ fields:
     provenance: { section: "SFF-8636 v2.11 § 6.2.4", pdf_page: 35, table: "Table 6-8", quote: "Internally measured temperature" }
 
   - name: supply_voltage
+    # Directly qualified against both Rev 2.11 and Rev 2.12. Require the
+    # actual reported code as well as the decoded edition: an assumed edition
+    # must not interpret byte 220 as this advertisement.
+    provides:
+      - { concept: supply_voltage_v, since: "2.11", until: "2.12", present_when: "revision_compliance == 0x09 && page_00h_upper_administrative.voltage_monitoring_implemented == true" }
+      - { concept: supply_voltage_v, since: "2.12", present_when: "revision_compliance == 0x0a && page_00h_upper_administrative.voltage_monitoring_implemented == true" }
     display_name: SupplyVoltage
     offset: 26
     size_bytes: 2

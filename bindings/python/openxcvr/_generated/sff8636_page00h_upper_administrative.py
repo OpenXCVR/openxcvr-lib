@@ -84,6 +84,7 @@ class Sff8636Page00hUpperAdministrative:
     reserved_compliance_sas_low_bits: int
     reserved_extended_rate_select: int
     reserved_diagnostic_monitoring_type: int
+    reserved_diagnostic_monitoring_type_low: int
     reserved_enhanced_options_high: int
 
     @classmethod
@@ -177,6 +178,7 @@ class Sff8636Page00hUpperAdministrative:
             reserved_compliance_sas_low_bits = buf[5] & 0xF,
             reserved_extended_rate_select = (buf[13] >> 2) & 0x3F,
             reserved_diagnostic_monitoring_type = (buf[92] >> 6) & 0x3,
+            reserved_diagnostic_monitoring_type_low = buf[92] & 0x3,
             reserved_enhanced_options_high = (buf[93] >> 5) & 0x7,
         )
 

@@ -1,5 +1,26 @@
 fields:
   - name: vcc_mon_voltage
+    provides:
+      - concept: supply_voltage_v
+        since: "3.0"
+        until: "5.4"
+        present_when: &paged_monitor "lower_memory.memory_model == false && page_01h_advertising.vcc_mon_supported == true"
+      - concept: supply_voltage_v
+        since: "5.4"
+        present_when: *paged_monitor
+        # CMIS 5.4 §7.10.2, Table 7-8 assigns a pseudo-NA code.
+        omit_raw: [0]
+    # Earlier editions decode from captures; leave their physical-read
+    # qualification unchanged until the entire acquisition is qualified.
+    changed_in:
+      - rev: "5.3"
+        read_effect: none
+        read_effect_provenance:
+          source: "OIF-CMIS-05.3 and OIF-CMIS-05.4"
+          section: "§8.2.5"
+          table: "Table 8-10 in both editions"
+          row: "Lower Memory 16-17 VccMonVoltage"
+          basis: "Both editions define the live value as plain RO Adv.; no read-triggered action."
     display_name: VccMonVoltage
     offset: 16
     size_bytes: 2
@@ -42,6 +63,28 @@ fields:
       quote: "S16 Aux1 Monitor (see Table 8-49) (Current Value)."
 
   - name: aux2_mon_value
+    # CMIS 5.3 Tables 8-10, 8-49 and 8-52: a supported Aux2 with
+    # observable 0b reports laser temperature, not TEC %.
+    provides:
+      concept: laser_temperature_c
+      since: "5.3"
+      until: "5.4"
+      alternative: true
+      present_when: "lower_memory.memory_model == false && page_01h_advertising.aux2_mon_supported == true && page_01h_advertising.aux2_mon_observable == false"
+      lsb_units: "1/256 deg C"
+    changed_in:
+      - rev: "5.3"
+        read_effect: none
+        read_effect_provenance:
+          source: "OIF-CMIS-05.3"
+          section: "§8.2.5"
+          table: "Table 8-10"
+          row: "Lower Memory 20-21 Aux2MonValue"
+          basis: "The live monitor word is plain RO Adv.; no read-triggered action."
+      # Do not carry the 5.3 qualification outside its evidence window.
+      - rev: "5.4"
+        read_effect: unknown
+        read_effect_provenance: null
     display_name: Aux2MonValue
     offset: 20
     size_bytes: 2
@@ -63,6 +106,28 @@ fields:
       quote: "S16 Aux2 Monitor (see Table 8-49) (Current Value)."
 
   - name: aux3_mon_value
+    # CMIS 5.3 Tables 8-10, 8-49 and 8-52: a supported Aux3 with
+    # observable 0b reports laser temperature, not Vcc2.
+    provides:
+      concept: laser_temperature_c
+      since: "5.3"
+      until: "5.4"
+      alternative: true
+      present_when: "lower_memory.memory_model == false && page_01h_advertising.aux3_mon_supported == true && page_01h_advertising.aux3_mon_observable == false"
+      lsb_units: "1/256 deg C"
+    changed_in:
+      - rev: "5.3"
+        read_effect: none
+        read_effect_provenance:
+          source: "OIF-CMIS-05.3"
+          section: "§8.2.5"
+          table: "Table 8-10"
+          row: "Lower Memory 22-23 Aux3MonValue"
+          basis: "The live monitor word is plain RO Adv.; no read-triggered action."
+      # Do not carry the 5.3 qualification outside its evidence window.
+      - rev: "5.4"
+        read_effect: unknown
+        read_effect_provenance: null
     display_name: Aux3MonValue
     offset: 22
     size_bytes: 2

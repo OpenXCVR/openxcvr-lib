@@ -241,6 +241,10 @@ pub struct ResolvedBinding {
     pub page_id: String,
     /// Catalog row name of the field at this revision.
     pub field: String,
+    /// Fixed result lane when the binding projects one scalar source.
+    pub project_lane: Option<u16>,
+    /// Requires unique advertisement among this concept's sources.
+    pub alternative: bool,
     /// Binding-only advertisement, independent of the raw catalog row.
     pub presence: crate::presence::EmittedPresence,
     /// Optional LSB of an interpretation of a raw scalar, exact in its base
@@ -295,8 +299,8 @@ pub struct ResolvedEvidence {
 /// One `variants.cases` entry at one revision.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ResolvedVariantCase {
-    /// Discriminator value from `when.value`, rendered as a decimal or string.
-    pub when: String,
+    /// Validated discriminator code. Native YAML booleans lower to 0 or 1.
+    pub when: u64,
     /// `enum_ref` on the case, when the case names one.
     pub enum_ref: Option<String>,
     /// Entries the case decodes, resolved at this revision. Empty when the

@@ -1326,7 +1326,8 @@ impl CmisPage01hAdvertising {
     }
 }
 
-// 3 field(s) skipped (variants/composite/variable-length):
+// 4 field(s) skipped (variants/composite/variable-length):
+//   reserved_byte160_bits7_5_cmis53
 //   media_lane_assignment_options_app
 //   media_interface_id_app
 //   host_lane_assignment_options_app

@@ -88,6 +88,7 @@ class Sff8636Page00hUpperAdministrativePresence:
     reserved_compliance_sas_low_bits: bool
     reserved_extended_rate_select: bool
     reserved_diagnostic_monitoring_type: bool
+    reserved_diagnostic_monitoring_type_low: bool
     reserved_enhanced_options_high: bool
 
 
@@ -202,6 +203,7 @@ class Sff8636Page00hUpperAdministrativeChecked:
                     reserved_compliance_sas_low_bits=buf[5] & 0xF,
                     reserved_extended_rate_select=(buf[13] >> 2) & 0x3F,
                     reserved_diagnostic_monitoring_type=(buf[92] >> 6) & 0x3,
+                    reserved_diagnostic_monitoring_type_low=0,
                     reserved_enhanced_options_high=(buf[93] >> 5) & 0x7,
                 ),
                 present=Sff8636Page00hUpperAdministrativePresence(
@@ -283,6 +285,7 @@ class Sff8636Page00hUpperAdministrativeChecked:
                     reserved_compliance_sas_low_bits=True,
                     reserved_extended_rate_select=True,
                     reserved_diagnostic_monitoring_type=True,
+                    reserved_diagnostic_monitoring_type_low=False,
                     reserved_enhanced_options_high=True,
                 ),
             )
@@ -376,6 +379,7 @@ class Sff8636Page00hUpperAdministrativeChecked:
                     reserved_compliance_sas_low_bits=buf[5] & 0xF,
                     reserved_extended_rate_select=(buf[13] >> 2) & 0x3F,
                     reserved_diagnostic_monitoring_type=(buf[92] >> 6) & 0x3,
+                    reserved_diagnostic_monitoring_type_low=0,
                     reserved_enhanced_options_high=(buf[93] >> 5) & 0x7,
                 ),
                 present=Sff8636Page00hUpperAdministrativePresence(
@@ -457,6 +461,7 @@ class Sff8636Page00hUpperAdministrativeChecked:
                     reserved_compliance_sas_low_bits=True,
                     reserved_extended_rate_select=True,
                     reserved_diagnostic_monitoring_type=True,
+                    reserved_diagnostic_monitoring_type_low=False,
                     reserved_enhanced_options_high=True,
                 ),
             )
@@ -550,6 +555,7 @@ class Sff8636Page00hUpperAdministrativeChecked:
                     reserved_compliance_sas_low_bits=buf[5] & 0xF,
                     reserved_extended_rate_select=(buf[13] >> 2) & 0x3F,
                     reserved_diagnostic_monitoring_type=(buf[92] >> 6) & 0x3,
+                    reserved_diagnostic_monitoring_type_low=0,
                     reserved_enhanced_options_high=(buf[93] >> 5) & 0x7,
                 ),
                 present=Sff8636Page00hUpperAdministrativePresence(
@@ -631,6 +637,7 @@ class Sff8636Page00hUpperAdministrativeChecked:
                     reserved_compliance_sas_low_bits=True,
                     reserved_extended_rate_select=True,
                     reserved_diagnostic_monitoring_type=True,
+                    reserved_diagnostic_monitoring_type_low=False,
                     reserved_enhanced_options_high=True,
                 ),
             )
@@ -724,6 +731,7 @@ class Sff8636Page00hUpperAdministrativeChecked:
                     reserved_compliance_sas_low_bits=buf[5] & 0xF,
                     reserved_extended_rate_select=(buf[13] >> 2) & 0x3F,
                     reserved_diagnostic_monitoring_type=(buf[92] >> 6) & 0x3,
+                    reserved_diagnostic_monitoring_type_low=0,
                     reserved_enhanced_options_high=(buf[93] >> 5) & 0x7,
                 ),
                 present=Sff8636Page00hUpperAdministrativePresence(
@@ -805,6 +813,7 @@ class Sff8636Page00hUpperAdministrativeChecked:
                     reserved_compliance_sas_low_bits=True,
                     reserved_extended_rate_select=True,
                     reserved_diagnostic_monitoring_type=True,
+                    reserved_diagnostic_monitoring_type_low=False,
                     reserved_enhanced_options_high=True,
                 ),
             )
@@ -898,6 +907,7 @@ class Sff8636Page00hUpperAdministrativeChecked:
                     reserved_compliance_sas_low_bits=buf[5] & 0xF,
                     reserved_extended_rate_select=(buf[13] >> 2) & 0x3F,
                     reserved_diagnostic_monitoring_type=(buf[92] >> 6) & 0x3,
+                    reserved_diagnostic_monitoring_type_low=0,
                     reserved_enhanced_options_high=(buf[93] >> 5) & 0x7,
                 ),
                 present=Sff8636Page00hUpperAdministrativePresence(
@@ -979,6 +989,7 @@ class Sff8636Page00hUpperAdministrativeChecked:
                     reserved_compliance_sas_low_bits=True,
                     reserved_extended_rate_select=True,
                     reserved_diagnostic_monitoring_type=True,
+                    reserved_diagnostic_monitoring_type_low=False,
                     reserved_enhanced_options_high=True,
                 ),
             )
@@ -1072,6 +1083,7 @@ class Sff8636Page00hUpperAdministrativeChecked:
                     reserved_compliance_sas_low_bits=buf[5] & 0xF,
                     reserved_extended_rate_select=(buf[13] >> 2) & 0x3F,
                     reserved_diagnostic_monitoring_type=(buf[92] >> 6) & 0x3,
+                    reserved_diagnostic_monitoring_type_low=0,
                     reserved_enhanced_options_high=(buf[93] >> 5) & 0x7,
                 ),
                 present=Sff8636Page00hUpperAdministrativePresence(
@@ -1153,6 +1165,7 @@ class Sff8636Page00hUpperAdministrativeChecked:
                     reserved_compliance_sas_low_bits=True,
                     reserved_extended_rate_select=True,
                     reserved_diagnostic_monitoring_type=True,
+                    reserved_diagnostic_monitoring_type_low=False,
                     reserved_enhanced_options_high=True,
                 ),
             )
@@ -1246,6 +1259,7 @@ class Sff8636Page00hUpperAdministrativeChecked:
                     reserved_compliance_sas_low_bits=buf[5] & 0xF,
                     reserved_extended_rate_select=(buf[13] >> 2) & 0x3F,
                     reserved_diagnostic_monitoring_type=(buf[92] >> 6) & 0x3,
+                    reserved_diagnostic_monitoring_type_low=buf[92] & 0x3,
                     reserved_enhanced_options_high=(buf[93] >> 5) & 0x7,
                 ),
                 present=Sff8636Page00hUpperAdministrativePresence(
@@ -1327,6 +1341,7 @@ class Sff8636Page00hUpperAdministrativeChecked:
                     reserved_compliance_sas_low_bits=True,
                     reserved_extended_rate_select=True,
                     reserved_diagnostic_monitoring_type=True,
+                    reserved_diagnostic_monitoring_type_low=True,
                     reserved_enhanced_options_high=True,
                 ),
             )
@@ -1420,6 +1435,7 @@ class Sff8636Page00hUpperAdministrativeChecked:
                     reserved_compliance_sas_low_bits=buf[5] & 0xF,
                     reserved_extended_rate_select=(buf[13] >> 2) & 0x3F,
                     reserved_diagnostic_monitoring_type=(buf[92] >> 6) & 0x3,
+                    reserved_diagnostic_monitoring_type_low=buf[92] & 0x3,
                     reserved_enhanced_options_high=(buf[93] >> 5) & 0x7,
                 ),
                 present=Sff8636Page00hUpperAdministrativePresence(
@@ -1501,6 +1517,7 @@ class Sff8636Page00hUpperAdministrativeChecked:
                     reserved_compliance_sas_low_bits=True,
                     reserved_extended_rate_select=True,
                     reserved_diagnostic_monitoring_type=True,
+                    reserved_diagnostic_monitoring_type_low=True,
                     reserved_enhanced_options_high=True,
                 ),
             )

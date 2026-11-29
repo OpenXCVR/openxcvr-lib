@@ -16,7 +16,7 @@ fn range(offset: u8, len: u16) -> Range {
 }
 
 #[test]
-fn byte142_is_completely_qualified_only_at_53() {
+fn byte142_is_completely_qualified_without_expanding_legacy_planner_scope() {
     let metadata = CmisPage01hAdvertising::read_classifications();
     assert_eq!(
         metadata,
@@ -27,8 +27,10 @@ fn byte142_is_completely_qualified_only_at_53() {
         let offset = 128 + index;
         assert_eq!(
             byte.is_qualified_none(),
-            // Table 8-27: fibre lengths 132–136; byte 137 is reserved in 4.0.
-            matches!(offset, 132..=136 | 138..=139),
+            // Table 8-27: fibre lengths 132–136 (byte 137 is reserved in 4.0);
+            // Table 8-29: wavelength 138–139; Table 8-28: banks 142;
+            // Table 8-33: monitor advertisement 160.
+            matches!(offset, 132..=136 | 138..=139 | 142 | 160),
             "4.0 byte {offset}"
         );
     }
@@ -255,13 +257,33 @@ fn capabilities_are_complete_passive_physical_bytes_only_at_53() {
         .filter(|offset| !metadata[usize::from(*offset - 128)].is_qualified_none())
         .collect();
     assert!(unqualified.is_empty(), "unqualified bytes: {unqualified:?}");
+    let v40_qualified: Vec<_> = CAPABILITY_BYTES
+        .iter()
+        .copied()
+        .filter(|offset| old[usize::from(*offset - 128)].is_qualified_none())
+        .collect();
+    assert_eq!(v40_qualified, vec![160]);
+    let v40_byte160 = &old[160 - 128];
+    assert!(v40_byte160.is_qualified_none());
+    assert_eq!(v40_byte160.readable_mask, 0xff);
+    assert_eq!(
+        (
+            v40_byte160.unknown_mask,
+            v40_byte160.uncovered_mask,
+            v40_byte160.write_only_mask
+        ),
+        (0, 0, 0)
+    );
+    assert_eq!(v40_byte160.known_effects, vec![ReadEffect::None]);
+    assert_eq!(v40_byte160.change_source, ChangeSource::Static);
     for &offset in CAPABILITY_BYTES {
         assert!(
             metadata[usize::from(offset - 128)].is_qualified_none(),
             "byte {offset}"
         );
-        assert!(
-            !old[usize::from(offset - 128)].is_qualified_none(),
+        assert_eq!(
+            old[usize::from(offset - 128)].is_qualified_none(),
+            offset == 160,
             "4.0 byte {offset}"
         );
         assert!(matches!(

@@ -9,6 +9,12 @@ fields:
     provenance: { section: "SFF-8636 v2.11 § 6.3.26", pdf_page: 55, table: "Table 6-23", quote: "Vendor Specific lot code" }
 
   - name: temperature_monitoring_implemented
+    # Qualify the physical byte only where both reserved regions and every
+    # feature bit are defined by the inspected editions.
+    changed_in: &diag_type_passive
+      - rev: "2.11"
+        read_effect: none
+        read_effect_provenance: { source: "SFF-8636 Rev 2.11 and Rev 2.12", section: "§§ 3.1, 6.3, 6.3.27", table: "Tables 6-1, 6-15 and 6-24", basis: "Byte 220 is in the read-only Extended ID. Bits 5–2 describe diagnostics; both 7–6 and 1–0 are reserved for future standardization, not vendor use, and receivers do not check them for zero. This is identification data, not a latched status register." }
     display_name: TemperatureMonitoringImplemented
     offset: 220
     bit_offset: 5
@@ -19,6 +25,7 @@ fields:
     provenance: { section: "SFF-8636 v2.11 § 6.3.27", pdf_page: 55, table: "Table 6-24", quote: "Temperature monitoring implemented" }
 
   - name: voltage_monitoring_implemented
+    changed_in: *diag_type_passive
     display_name: VoltageMonitoringImplemented
     offset: 220
     bit_offset: 4
@@ -29,6 +36,7 @@ fields:
     provenance: { section: "SFF-8636 v2.11 § 6.3.27", pdf_page: 55, table: "Table 6-24", quote: "Supply voltage monitoring implemented" }
 
   - name: rx_power_average
+    changed_in: *diag_type_passive
     display_name: RxPowerAverage
     offset: 220
     bit_offset: 3
@@ -42,6 +50,7 @@ fields:
     provenance: { section: "SFF-8636 v2.11 § 6.3.27", pdf_page: 55, table: "Table 6-24", quote: "Received power measurement type" }
 
   - name: tx_power_monitoring_implemented
+    changed_in: *diag_type_passive
     display_name: TxPowerMonitoringImplemented
     offset: 220
     bit_offset: 2
@@ -129,6 +138,7 @@ fields:
     provenance: { section: "SFF-8636 v2.11 § 6.3.7", pdf_page: 49, table: "Table 6-18", quote: "Reserved" }
 
   - name: reserved_diagnostic_monitoring_type
+    changed_in: *diag_type_passive
     display_name: ReservedDiagnosticMonitoringType
     offset: 220
     bit_offset: 6
@@ -137,6 +147,18 @@ fields:
     template: reserved
     scope: { module: true }
     provenance: { section: "SFF-8636 v2.11 § 6.3.27", pdf_page: 55, table: "Table 6-24", quote: "Reserved" }
+
+  - name: reserved_diagnostic_monitoring_type_low
+    display_name: ReservedDiagnosticMonitoringTypeLow
+    offset: 220
+    bit_offset: 0
+    bit_width: 2
+    type: bitmap
+    template: reserved
+    scope: { module: true }
+    since: "2.11"
+    changed_in: *diag_type_passive
+    provenance: { section: "SFF-8636 v2.11 § 6.3.27", pdf_page: 56, table: "Table 6-24", quote: "Reserved" }
 
   - name: reserved_enhanced_options_high
     display_name: ReservedEnhancedOptionsHigh

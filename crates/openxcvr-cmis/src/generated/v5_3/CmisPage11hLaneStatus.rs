@@ -737,7 +737,15 @@ impl CmisPage11hLaneStatus {
                 &[ReadEffect::ClearOnRead],
                 ChangeSource::Dynamic,
             ),
-            26..=107 => {
+            26..=73 => ByteClassification::from_masks(
+                0xff,
+                0x00,
+                0x00,
+                0x00,
+                &[ReadEffect::None],
+                ChangeSource::Dynamic,
+            ),
+            74..=107 => {
                 ByteClassification::from_masks(0x00, 0xff, 0x00, 0x00, &[], ChangeSource::Dynamic)
             }
             108..=111 => {

@@ -162,15 +162,76 @@ fields:
     type: u2
     access: ro
     changed_in:
-      - rev: "5.3"
+      - &monitor_ad_160_3_0
+        rev: "3.0"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS3p0_Third_Party_Spec"
+          section: "§1.7.4; §1.7.4.9"
+          table: "Table 45"
+          row: "160 bits 7:0, including Reserved 7:5"
+          pdf_page: [64, 71, 72]
+          basis: "The page is read-only and static. The monitor table accounts for all eight bits, including reserved bits 7:5, and specifies no read-triggered action."
+      - &monitor_ad_160_4_0
+        rev: "4.0"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS4p0_Third_Party_Spec"
+          section: "§8.4; §8.4.9"
+          table: "Table 8-33"
+          row: "160 bits 7:0, including Reserved 7:5"
+          pdf_page: [100, 106, 107]
+          basis: "The page is read-only and static. The monitor table accounts for all eight bits, including reserved bits 7:5, and specifies no read-triggered action."
+      - &monitor_ad_160_5_0
+        rev: "5.0"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS5p0_Third_Party_Spec"
+          section: "§8.4; §8.4.9"
+          table: "Table 8-46"
+          row: "160 bits 7:0, including Reserved 7:5"
+          pdf_page: [128, 134]
+          basis: "The page is read-only and static. The monitor table accounts for all eight bits, including reserved bits 7:5, and specifies no read-triggered action."
+      - &monitor_ad_160_5_1
+        rev: "5.1"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS5p1_Third_Party_Spec"
+          section: "§8.4; §8.4.9"
+          table: "Table 8-46"
+          row: "160 bits 7:0, including Reserved 7:5"
+          pdf_page: [144, 150]
+          basis: "The page is read-only and static. The monitor table accounts for all eight bits, including reserved bits 7:5, and specifies no read-triggered action."
+      - &monitor_ad_160_5_2
+        rev: "5.2"
+        read_effect: none
+        read_effect_provenance:
+          source: "OIF-CMIS-05.2"
+          section: "§8.4; §8.4.9"
+          table: "Table 8-47"
+          row: "160 bits 7:0, including Reserved 7:5"
+          pdf_page: [147, 153]
+          basis: "The page is read-only and static. The monitor table accounts for all eight bits, including reserved bits 7:5, and specifies no read-triggered action."
+      - &monitor_ad_160_5_3
+        rev: "5.3"
         read_effect: none
         read_effect_provenance:
           source: "OIF-CMIS-05.3"
           section: "§8.4; §8.4.9"
           table: "Table 8-52"
-          row: "160 TxBiasCurrentScalingFactor"
+          row: "160 bits 7:0, including Reserved 7:5"
           pdf_page: [168, 176]
-          basis: "§8.4 states all Page 01h fields are read-only and static; Table 8-52 defines this field as plain RO with no read-triggered action. Qualification is CMIS 5.3 only."
+          basis: "The page is read-only and static. The monitor table accounts for all eight bits, including reserved bits 7:5, and specifies no read-triggered action."
+      - &monitor_ad_160_5_4
+        rev: "5.4"
+        read_effect: none
+        read_effect_provenance:
+          source: "OIF-CMIS-05.4"
+          section: "§8.4; §8.4.9"
+          table: "Table 8-53"
+          row: "160 bits 7:0, including Reserved 7:5"
+          pdf_page: [195, 202]
+          basis: "The page is read-only and static. The monitor table accounts for all eight bits, including reserved bits 7:5, and specifies no read-triggered action."
     field_type: CapabilityAdvertisement
     tags: [CapabilityAdvertisement, Monitor::BiasCurrent]
     scope: { module: true }
@@ -193,15 +254,13 @@ fields:
     type: bool
     access: ro
     changed_in:
-      - rev: "5.3"
-        read_effect: none
-        read_effect_provenance:
-          source: "OIF-CMIS-05.3"
-          section: "§8.4; §8.4.9"
-          table: "Table 8-52"
-          row: "160 RxOpticalPowerMonSupported"
-          pdf_page: [168, 176]
-          basis: "§8.4 states all Page 01h fields are read-only and static; Table 8-52 defines this field as plain RO with no read-triggered action. Qualification is CMIS 5.3 only."
+      - *monitor_ad_160_3_0
+      - *monitor_ad_160_4_0
+      - *monitor_ad_160_5_0
+      - *monitor_ad_160_5_1
+      - *monitor_ad_160_5_2
+      - *monitor_ad_160_5_3
+      - *monitor_ad_160_5_4
     field_type: CapabilityFlag
     tags: [CapabilityFlag, Monitor::OpticalPower]
     scope: { module: true }
@@ -224,15 +283,13 @@ fields:
     type: bool
     access: ro
     changed_in:
-      - rev: "5.3"
-        read_effect: none
-        read_effect_provenance:
-          source: "OIF-CMIS-05.3"
-          section: "§8.4; §8.4.9"
-          table: "Table 8-52"
-          row: "160 TxOpticalPowerMonSupported"
-          pdf_page: [168, 176]
-          basis: "§8.4 states all Page 01h fields are read-only and static; Table 8-52 defines this field as plain RO with no read-triggered action. Qualification is CMIS 5.3 only."
+      - *monitor_ad_160_3_0
+      - *monitor_ad_160_4_0
+      - *monitor_ad_160_5_0
+      - *monitor_ad_160_5_1
+      - *monitor_ad_160_5_2
+      - *monitor_ad_160_5_3
+      - *monitor_ad_160_5_4
     field_type: CapabilityFlag
     tags: [CapabilityFlag, Monitor::OpticalPower]
     scope: { module: true }
@@ -255,15 +312,13 @@ fields:
     type: bool
     access: ro
     changed_in:
-      - rev: "5.3"
-        read_effect: none
-        read_effect_provenance:
-          source: "OIF-CMIS-05.3"
-          section: "§8.4; §8.4.9"
-          table: "Table 8-52"
-          row: "160 TxBiasMonSupported"
-          pdf_page: [168, 176]
-          basis: "§8.4 states all Page 01h fields are read-only and static; Table 8-52 defines this field as plain RO with no read-triggered action. Qualification is CMIS 5.3 only."
+      - *monitor_ad_160_3_0
+      - *monitor_ad_160_4_0
+      - *monitor_ad_160_5_0
+      - *monitor_ad_160_5_1
+      - *monitor_ad_160_5_2
+      - *monitor_ad_160_5_3
+      - *monitor_ad_160_5_4
     field_type: CapabilityFlag
     tags: [CapabilityFlag, Monitor::BiasCurrent]
     scope: { module: true }
@@ -368,24 +423,22 @@ fields:
       is_ever_writable: false
       is_dynamic: false
 
+  # Keep the existing catalog name; these bits were also reserved before 5.3.
   - name: reserved_byte160_bits7_5_cmis53
     display_name: ReservedByte160Bits7To5Cmis53
     offset: 160
     bit_offset: 5
     bit_width: 3
-    since: "5.3"
     type: bitmap
     access: ro
     changed_in:
-      - rev: "5.3"
-        read_effect: none
-        read_effect_provenance:
-          source: "OIF-CMIS-05.3"
-          section: "§8.4; §8.4.9"
-          table: "Table 8-52"
-          row: "160 bits 7-5 Reserved"
-          pdf_page: [168, 176]
-          basis: "§8.4 states all Page 01h fields are read-only and static; Table 8-52 reserves these physical bits without assigning feature semantics or a read-triggered action. Qualification is CMIS 5.3 only."
+      - *monitor_ad_160_3_0
+      - *monitor_ad_160_4_0
+      - *monitor_ad_160_5_0
+      - *monitor_ad_160_5_1
+      - *monitor_ad_160_5_2
+      - *monitor_ad_160_5_3
+      - *monitor_ad_160_5_4
     field_type: Reserved
     tags: [Reserved]
     scope: { module: true }

@@ -756,10 +756,11 @@ impl Sff8636Page00hUpperAdministrative {
     }
 }
 
-// 6 field(s) skipped (variants/composite/variable-length):
+// 7 field(s) skipped (variants/composite/variable-length):
 //   date_code
 //   reserved_compliance_sonet_high_bits
 //   reserved_compliance_sas_low_bits
 //   reserved_extended_rate_select
 //   reserved_diagnostic_monitoring_type
+//   reserved_diagnostic_monitoring_type_low
 //   reserved_enhanced_options_high

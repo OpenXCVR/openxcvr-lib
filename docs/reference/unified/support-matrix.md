@@ -55,6 +55,13 @@ A unified concept is a family-independent transceiver property declared under `s
 | `applications.compliance_bit` | — | — | — | — | — | — | — |
 | `applications.compliance_code` | — | — | — | — | — | — | — |
 | `applications.compliance_name` | — | — | — | — | — | — | — |
+| `temperature_c` | yes | yes | yes | yes | yes | yes | yes |
+| `supply_voltage_v` | yes | yes | yes | yes | yes | yes | yes |
+| `tx_power_dbm` | yes | yes | yes | yes | yes | yes | yes |
+| `tx_bias_ma` | — | — | — | — | — | yes | yes |
+| `rx_power_dbm` | — | — | — | — | — | yes | yes |
+| `laser_temperature_c` | — | — | — | — | — | yes | — |
+| `tec_current_ma` | — | — | — | — | — | — | — |
 
 ### CMIS direct field bindings
 
@@ -83,6 +90,8 @@ A unified concept is a family-independent transceiver property declared under `s
 | `date_code.year` | — | `CmisPage00hAdministrative` | `date_code_year` | 3.0–5.4 |
 | `form_factor` | — | `CmisLowerMemory` | `sff8024_identifier` | 3.0–5.4 |
 | `hardware_revision` | — | `CmisPage00hAdministrative` | `vendor_rev` | 3.0–5.4 |
+| `laser_temperature_c` | — | `CmisLowerMemory` | `aux2_mon_value` | 5.3 |
+| `laser_temperature_c` | — | `CmisLowerMemory` | `aux3_mon_value` | 5.3 |
 | `max_power_w` | — | `CmisPage00hAdministrative` | `max_power` | 3.0–5.4 |
 | `media_lane_count` | `flag_1` | `CmisPage00hAdministrative` | `media_lane_unsupported_lane_1` | 5.0–5.4 |
 | `media_lane_count` | `flag_2` | `CmisPage00hAdministrative` | `media_lane_unsupported_lane_2` | 5.0–5.4 |
@@ -101,7 +110,12 @@ A unified concept is a family-independent transceiver property declared under `s
 | `reach.om4` | — | `CmisPage01hAdvertising` | `length_om4` | 3.0–5.4 |
 | `reach.om5` | — | `CmisPage01hAdvertising` | `length_om5` | 3.0–5.4 |
 | `reach.smf` | — | `CmisPage01hAdvertising` | `base_length_smf` | 3.0–5.4 |
+| `rx_power_dbm` | — | `CmisPage11hLaneStatus` | `optical_power_rx` | 5.3–5.4 |
 | `serial_number` | — | `CmisPage00hAdministrative` | `vendor_sn` | 3.0–5.4 |
+| `supply_voltage_v` | — | `CmisLowerMemory` | `vcc_mon_voltage` | 3.0–5.4 |
+| `temperature_c` | — | `CmisLowerMemory` | `temp_mon_value` | 3.0–5.4 |
+| `tx_bias_ma` | — | `CmisPage11hLaneStatus` | `laser_bias_tx` | 5.3–5.4 |
+| `tx_power_dbm` | — | `CmisPage11hLaneStatus` | `optical_power_tx` | 3.0–5.4 |
 | `vendor_name` | — | `CmisPage00hAdministrative` | `vendor_name` | 3.0–5.4 |
 | `vendor_oui` | — | `CmisPage00hAdministrative` | `vendor_oui` | 3.0–5.4 |
 | `wavelength_nm` | — | `CmisPage01hAdvertising` | `nominal_wavelength` | 3.0–5.4 |
@@ -157,6 +171,13 @@ A unified concept is a family-independent transceiver property declared under `s
 | `applications.compliance_bit` | — | — | — | — | — | — | — | — |
 | `applications.compliance_code` | — | — | — | — | — | — | — | — |
 | `applications.compliance_name` | — | — | — | — | — | — | — | — |
+| `temperature_c` | — | — | — | — | — | — | yes | yes |
+| `supply_voltage_v` | — | — | — | — | — | — | yes | yes |
+| `tx_power_dbm` | — | — | — | — | — | — | yes | yes |
+| `tx_bias_ma` | — | — | — | — | — | — | — | — |
+| `rx_power_dbm` | — | — | — | — | — | — | yes | yes |
+| `laser_temperature_c` | — | — | — | — | — | — | — | — |
+| `tec_current_ma` | — | — | — | — | — | — | — | — |
 
 ### SFF-8636 direct field bindings
 
@@ -179,7 +200,11 @@ A unified concept is a family-independent transceiver property declared under `s
 | `reach.om3` | — | `Sff8636Page00hUpperAdministrative` | `length_om3_2m` | 2.11–2.12 |
 | `reach.om4` | — | `Sff8636Page00hUpperAdministrative` | `length_cable_or_om4` | 2.11–2.12 |
 | `reach.smf` | — | `Sff8636Page00hUpperAdministrative` | `length_smf_km` | 2.11–2.12 |
+| `rx_power_dbm` | — | `Sff8636LowerMemory` | `rx_power_lane` | 2.11–2.12 |
 | `serial_number` | — | `Sff8636Page00hUpperAdministrative` | `vendor_sn` | 1.3–2.12 |
+| `supply_voltage_v` | — | `Sff8636LowerMemory` | `supply_voltage` | 2.11–2.12 |
+| `temperature_c` | — | `Sff8636LowerMemory` | `temperature` | 2.11–2.12 |
+| `tx_power_dbm` | — | `Sff8636LowerMemory` | `tx_power_lane` | 2.11–2.12 |
 | `vendor_name` | — | `Sff8636Page00hUpperAdministrative` | `vendor_name` | 1.3–2.12 |
 | `vendor_oui` | — | `Sff8636Page00hUpperAdministrative` | `vendor_oui` | 1.3–2.12 |
 | `wavelength_nm` | — | `Sff8636Page00hUpperAdministrative` | `wavelength_or_copper_attenuation_2p5_5ghz` | 2.11–2.12 |
@@ -235,6 +260,13 @@ A unified concept is a family-independent transceiver property declared under `s
 | `applications.compliance_bit` | — | — | — | — | — | — | — | — | — | — |
 | `applications.compliance_code` | — | — | — | — | — | — | — | — | — | — |
 | `applications.compliance_name` | — | — | — | — | — | — | — | — | — | — |
+| `temperature_c` | — | — | — | — | yes | — | — | yes | yes | yes |
+| `supply_voltage_v` | — | — | — | — | yes | — | — | yes | yes | yes |
+| `tx_power_dbm` | — | — | — | — | — | — | — | yes | yes | yes |
+| `tx_bias_ma` | — | — | — | — | — | — | — | yes | yes | yes |
+| `rx_power_dbm` | — | — | — | — | — | — | — | yes | yes | yes |
+| `laser_temperature_c` | — | — | — | — | — | — | — | — | — | — |
+| `tec_current_ma` | — | — | — | — | — | — | — | — | — | — |
 
 ### SFF-8472 direct field bindings
 
@@ -260,7 +292,12 @@ A unified concept is a family-independent transceiver property declared under `s
 | `reach.om4` | — | `page_a0h_base_memory` | `length_om4_or_copper_1m` | 12.3–12.5 |
 | `reach.smf` | `coarse` | `page_a0h_base_memory` | `length_smf_km` | 12.3–12.5 |
 | `reach.smf` | `fine` | `page_a0h_base_memory` | `length_smf_100m` | 12.3–12.5 |
+| `rx_power_dbm` | — | `page_a2h_diagnostics_base` | `rx_power` | 12.3–12.5 |
 | `serial_number` | — | `page_a0h_base_memory` | `vendor_sn` | 9.3–12.5 |
+| `supply_voltage_v` | — | `page_a2h_diagnostics_base` | `supply_voltage` | 11.0, 12.3–12.5 |
+| `temperature_c` | — | `page_a2h_diagnostics_base` | `temperature` | 11.0, 12.3–12.5 |
+| `tx_bias_ma` | — | `page_a2h_diagnostics_base` | `tx_bias` | 12.3–12.5 |
+| `tx_power_dbm` | — | `page_a2h_diagnostics_base` | `tx_power` | 12.3–12.5 |
 | `vendor_name` | — | `page_a0h_base_memory` | `vendor_name` | 9.3–12.5 |
 | `vendor_oui` | — | `page_a0h_base_memory` | `vendor_oui` | 9.3–12.5 |
 | `wavelength_nm` | — | `page_a0h_base_memory` | `nominal_optical_wavelength` | 12.3–12.5 |

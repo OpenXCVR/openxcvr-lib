@@ -78,6 +78,10 @@ fields:
     provenance: { section: "SFF-8472 v12.5a § 8.7", pdf_page: 32, table: "Table 8-4", quote: "ASCII code, vendor specific lot code, may be blank" }
 
   - name: diagnostic_monitoring_type
+    changed_in: &ddm_advertisement_read
+      - rev: "12.3"
+        read_effect: none
+        read_effect_provenance: { source: "SFF-8472 Rev 12.3, Rev 12.4 and Rev 12.5a", section: "§8.8", table: "Table 8-5", basis: "Static A0h diagnostic type advertisement, not a status or control register." }
     display_name: DiagnosticMonitoringType
     offset: 92
     size_bytes: 1
@@ -90,6 +94,7 @@ fields:
     provenance: { section: "SFF-8472 v12.5a § 8.8", pdf_page: 34, table: "Table 8-5", quote: "Diagnostic Monitoring Type" }
 
   - name: digital_diagnostics_implemented
+    changed_in: *ddm_advertisement_read
     display_name: DDMImplemented
     offset: 92
     bit_offset: 6
@@ -100,6 +105,7 @@ fields:
     provenance: { section: "SFF-8472 v12.5a § 8.8", pdf_page: 34, table: "Table 8-5", quote: "Digital diagnostic monitoring implemented" }
 
   - name: internally_calibrated
+    changed_in: *ddm_advertisement_read
     display_name: InternallyCalibrated
     offset: 92
     bit_offset: 5
@@ -110,6 +116,7 @@ fields:
     provenance: { section: "SFF-8472 v12.5a § 8.8", pdf_page: 34, table: "Table 8-5", quote: "Internally calibrated" }
 
   - name: externally_calibrated
+    changed_in: *ddm_advertisement_read
     display_name: ExternallyCalibrated
     offset: 92
     bit_offset: 4
@@ -120,6 +127,7 @@ fields:
     provenance: { section: "SFF-8472 v12.5a § 8.8", pdf_page: 34, table: "Table 8-5", quote: "Externally calibrated" }
 
   - name: rx_power_average
+    changed_in: *ddm_advertisement_read
     display_name: RxPowerAverage
     offset: 92
     bit_offset: 3
@@ -133,6 +141,7 @@ fields:
     provenance: { section: "SFF-8472 v12.5a § 8.8", pdf_page: 34, table: "Table 8-5", quote: "Received power measurement type" }
 
   - name: address_change_required
+    changed_in: *ddm_advertisement_read
     display_name: AddressChangeRequired
     offset: 92
     bit_offset: 2
@@ -143,6 +152,8 @@ fields:
     provenance: { section: "SFF-8472 v12.5a § 8.8", pdf_page: 34, table: "Table 8-5", quote: "Address change required" }
 
   - name: remote_performance_monitoring_supported
+    read_effect: none
+    read_effect_provenance: { source: "SFF-8472 Rev 12.5a", section: "§8.8", table: "Table 8-5", basis: "Static A0h diagnostic type advertisement." }
     display_name: RemotePerformanceMonitoringSupported
     offset: 92
     bit_offset: 1
@@ -167,6 +178,10 @@ fields:
     provenance: { section: "SFF-8472 v12.5a § 8.10", pdf_page: 34, table: "Table 8-6", quote: "Enhanced Options" }
 
   - name: sff8472_compliance
+    changed_in:
+      - rev: "12.3"
+        read_effect: none
+        read_effect_provenance: { source: "SFF-8472 Rev 12.3, Rev 12.4 and Rev 12.5a", table: "Table 8-8", basis: "Static A0h revision declaration, not a status or control register." }
     display_name: SFF8472Compliance
     offset: 94
     size_bytes: 1

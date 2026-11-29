@@ -224,6 +224,27 @@ fields:
   # ===========================================================================
 
   - name: temp_mon_value
+    provides:
+      - concept: temperature_c
+        since: "3.0"
+        until: "5.4"
+        present_when: &paged_monitor "lower_memory.memory_model == false && page_01h_advertising.temp_mon_supported == true"
+      - concept: temperature_c
+        since: "5.4"
+        present_when: *paged_monitor
+        # CMIS 5.4 §7.10.2, Table 7-8 assigns a pseudo-NA code.
+        omit_raw: [0x8000]
+    # Earlier editions decode from captures; leave their physical-read
+    # qualification unchanged until the entire acquisition is qualified.
+    changed_in:
+      - rev: "5.3"
+        read_effect: none
+        read_effect_provenance:
+          source: "OIF-CMIS-05.3 and OIF-CMIS-05.4"
+          section: "§8.2.5"
+          table: "Table 8-10 in both editions"
+          row: "Lower Memory 14-15 TempMonValue"
+          basis: "Both editions define the live value as plain RO Adv.; no read-triggered action."
     display_name: TempMonValue
     offset: 14
     size_bytes: 2

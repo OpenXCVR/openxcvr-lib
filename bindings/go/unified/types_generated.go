@@ -454,6 +454,13 @@ var ConceptCodes = map[string]int32{
 	"applications.compliance_bit":            45,
 	"applications.compliance_code":           46,
 	"applications.compliance_name":           47,
+	"temperature_c":                          48,
+	"supply_voltage_v":                       49,
+	"tx_power_dbm":                           50,
+	"tx_bias_ma":                             51,
+	"rx_power_dbm":                           52,
+	"laser_temperature_c":                    53,
+	"tec_current_ma":                         54,
 }
 var AreaCodes = map[string]int32{
 	"identity":   1,
@@ -574,6 +581,13 @@ var conceptTypes = map[string]reflect.Type{
 	"applications.compliance_bit":            reflect.TypeOf((*uint64)(nil)).Elem(),
 	"applications.compliance_code":           reflect.TypeOf((*uint64)(nil)).Elem(),
 	"applications.compliance_name":           reflect.TypeOf((*string)(nil)).Elem(),
+	"temperature_c":                          reflect.TypeOf((*float64)(nil)).Elem(),
+	"supply_voltage_v":                       reflect.TypeOf((*float64)(nil)).Elem(),
+	"tx_power_dbm":                           reflect.TypeOf((*[]Lane[Dbm])(nil)).Elem(),
+	"tx_bias_ma":                             reflect.TypeOf((*[]Lane[float64])(nil)).Elem(),
+	"rx_power_dbm":                           reflect.TypeOf((*[]Lane[Dbm])(nil)).Elem(),
+	"laser_temperature_c":                    reflect.TypeOf((*float64)(nil)).Elem(),
+	"tec_current_ma":                         reflect.TypeOf((*float64)(nil)).Elem(),
 }
 var conceptEnums = map[string]string{
 	"form_factor": "form_factor",
@@ -664,7 +678,14 @@ func (x *Xcvr) Media() (*Media, error) {
 }
 
 type Readings struct {
-	Standard Standard `json:"standard"`
+	Standard          Standard        `json:"standard"`
+	TemperatureC      *float64        `json:"temperature_c,omitempty" enum:""`
+	SupplyVoltageV    *float64        `json:"supply_voltage_v,omitempty" enum:""`
+	TxPowerDbm        []Lane[Dbm]     `json:"tx_power_dbm,omitempty" enum:""`
+	TxBiasMa          []Lane[float64] `json:"tx_bias_ma,omitempty" enum:""`
+	RxPowerDbm        []Lane[Dbm]     `json:"rx_power_dbm,omitempty" enum:""`
+	LaserTemperatureC *float64        `json:"laser_temperature_c,omitempty" enum:""`
+	TecCurrentMa      *float64        `json:"tec_current_ma,omitempty" enum:""`
 }
 
 func (x *Xcvr) Readings() (*Readings, error) {

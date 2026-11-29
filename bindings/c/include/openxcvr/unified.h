@@ -88,6 +88,13 @@ typedef int32_t openxcvr_unified_concept;
 #define OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_COMPLIANCE_BIT 45
 #define OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_COMPLIANCE_CODE 46
 #define OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_COMPLIANCE_NAME 47
+#define OPENXCVR_UNIFIED_CONCEPT_TEMPERATURE_C 48
+#define OPENXCVR_UNIFIED_CONCEPT_SUPPLY_VOLTAGE_V 49
+#define OPENXCVR_UNIFIED_CONCEPT_TX_POWER_DBM 50
+#define OPENXCVR_UNIFIED_CONCEPT_TX_BIAS_MA 51
+#define OPENXCVR_UNIFIED_CONCEPT_RX_POWER_DBM 52
+#define OPENXCVR_UNIFIED_CONCEPT_LASER_TEMPERATURE_C 53
+#define OPENXCVR_UNIFIED_CONCEPT_TEC_CURRENT_MA 54
 
 typedef int32_t openxcvr_unified_area;
 #define OPENXCVR_UNIFIED_AREA_IDENTITY 1
@@ -337,10 +344,54 @@ typedef struct openxcvr_unified_media {
 } openxcvr_unified_media;
 
 #define OPENXCVR_UNIFIED_MEDIA_VERSION 1
+typedef struct openxcvr_unified_tx_power_dbm_lane {
+    uint16_t lane;
+    openxcvr_unified_dbm value;
+} openxcvr_unified_tx_power_dbm_lane;
+
+typedef struct openxcvr_unified_tx_power_dbm_lanes {
+    const openxcvr_unified_tx_power_dbm_lane * items;
+    size_t count;
+} openxcvr_unified_tx_power_dbm_lanes;
+
+typedef struct openxcvr_unified_tx_bias_ma_lane {
+    uint16_t lane;
+    double value;
+} openxcvr_unified_tx_bias_ma_lane;
+
+typedef struct openxcvr_unified_tx_bias_ma_lanes {
+    const openxcvr_unified_tx_bias_ma_lane * items;
+    size_t count;
+} openxcvr_unified_tx_bias_ma_lanes;
+
+typedef struct openxcvr_unified_rx_power_dbm_lane {
+    uint16_t lane;
+    openxcvr_unified_dbm value;
+} openxcvr_unified_rx_power_dbm_lane;
+
+typedef struct openxcvr_unified_rx_power_dbm_lanes {
+    const openxcvr_unified_rx_power_dbm_lane * items;
+    size_t count;
+} openxcvr_unified_rx_power_dbm_lanes;
+
 typedef struct openxcvr_unified_readings {
     size_t size;
     uint32_t version;
     openxcvr_unified_standard standard;
+    bool has_temperature_c;
+    double temperature_c;
+    bool has_supply_voltage_v;
+    double supply_voltage_v;
+    bool has_tx_power_dbm;
+    openxcvr_unified_tx_power_dbm_lanes tx_power_dbm;
+    bool has_tx_bias_ma;
+    openxcvr_unified_tx_bias_ma_lanes tx_bias_ma;
+    bool has_rx_power_dbm;
+    openxcvr_unified_rx_power_dbm_lanes rx_power_dbm;
+    bool has_laser_temperature_c;
+    double laser_temperature_c;
+    bool has_tec_current_ma;
+    double tec_current_ma;
 } openxcvr_unified_readings;
 
 #define OPENXCVR_UNIFIED_READINGS_VERSION 1
@@ -441,6 +492,9 @@ void openxcvr_unified_identity_free(openxcvr_unified_identity *value);
 int32_t openxcvr_unified_read_media(openxcvr_unified_xcvr *xcvr, openxcvr_unified_media **out, openxcvr_unified_error **err);
 int32_t openxcvr_unified_read_media_json(openxcvr_unified_xcvr *xcvr, char **json, size_t *len);
 void openxcvr_unified_media_free(openxcvr_unified_media *value);
+int32_t openxcvr_unified_read_readings(openxcvr_unified_xcvr *xcvr, openxcvr_unified_readings **out, openxcvr_unified_error **err);
+int32_t openxcvr_unified_read_readings_json(openxcvr_unified_xcvr *xcvr, char **json, size_t *len);
+void openxcvr_unified_readings_free(openxcvr_unified_readings *value);
 #ifdef __cplusplus
 }
 #endif

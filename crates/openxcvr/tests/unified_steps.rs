@@ -275,6 +275,7 @@ impl Transport for AdvertisementOnly {
             (130, 1) => &[0x00], // Unknown connector: reach admission, not a length byte
             (147, 1) => &[0x00], // Optical device technology, not the wavelength payload
             (195, 1) => &[0x80], // Page 02h present
+            (220, 1) => &[0x04], // TX power advertised; never serve a sample word
             _ => panic!("unexpected read at {offset}, length {}", out.len()),
         });
         self.0.borrow_mut().push((offset, out.len()));
@@ -299,7 +300,7 @@ fn serve_advertisements(step: &mut Step, transport: &mut AdvertisementOnly) {
 #[test]
 fn caller_transports_and_steps_use_advertisements_without_probing_data() {
     const CLEI: &[(u8, usize)] = &[(1, 1), (129, 1), (195, 1)];
-    const ALL: &[(u8, usize)] = &[(1, 1), (129, 1), (130, 1), (147, 1), (195, 1)];
+    const ALL: &[(u8, usize)] = &[(1, 1), (129, 1), (130, 1), (147, 1), (195, 1), (220, 1)];
     let options = OpenOptions::default();
     let mut transport = AdvertisementOnly::default();
     let mut direct = xcvr::open_transport(transport.clone(), options).unwrap();
@@ -309,6 +310,11 @@ fn caller_transports_and_steps_use_advertisements_without_probing_data() {
     transport.assert_reads(CLEI);
     let bulk = direct.capabilities().unwrap();
     transport.assert_reads(ALL);
+    let tx = bulk
+        .iter()
+        .find(|c| c.concept == Concept::TxPowerDbm)
+        .unwrap();
+    assert_eq!(tx.support, Support::Supported);
     let clei = *bulk.iter().find(|c| c.concept == Concept::Clei).unwrap();
     assert_eq!(clei.support, Support::Supported);
     let wavelength = bulk

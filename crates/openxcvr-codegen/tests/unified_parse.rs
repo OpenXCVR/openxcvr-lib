@@ -40,6 +40,17 @@ fn real_unified_documents_load() {
             .find(|area| area.area == name)
             .unwrap_or_else(|| panic!("missing {name} area"))
     };
+    let readings = area("readings");
+    for (name, code, unit) in [
+        ("laser_temperature_c", 53, "C"),
+        ("tec_current_ma", 54, "mA"),
+    ] {
+        let concept = readings.concepts.iter().find(|c| c.name == name).unwrap();
+        assert_eq!(concept.code, Some(code));
+        assert_eq!(concept.kind, "quantity");
+        assert_eq!(concept.cardinality.as_deref(), Some("module"));
+        assert_eq!(concept.unit.as_deref(), Some(unit));
+    }
     let identity = area("identity");
     let media = area("media");
     let media_concept = |name| {
@@ -237,8 +248,10 @@ fn provides_parses_both_forms_and_absent_stays_absent() {
                 role: Some("value".to_string()),
                 since: None,
                 until: None,
+                project_lane: None,
                 present_when: None,
                 lsb_units: None,
+                alternative: false,
                 omit_raw: vec![],
                 omit_if_storage_byte: None,
                 cmis_smf_length: None,
@@ -297,8 +310,10 @@ fn provides_survives_resolve_field_for_rev() {
                 role: Some("scale".to_string()),
                 since: None,
                 until: None,
+                project_lane: None,
                 present_when: None,
                 lsb_units: None,
+                alternative: false,
                 omit_raw: vec![],
                 omit_if_storage_byte: None,
                 cmis_smf_length: None,

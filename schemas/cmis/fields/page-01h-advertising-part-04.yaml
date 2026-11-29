@@ -16,6 +16,16 @@ fields:
           row: "151 OpticalDetectorType"
           pdf_page: [168, 173, 174]
           basis: "§8.4 states all Page 01h fields are read-only and static; Table 8-49 defines this field as plain RO with no read-triggered action. Qualification is CMIS 5.3 only."
+      - &characteristics_byte_151_5_4
+        rev: "5.4"
+        read_effect: none
+        read_effect_provenance:
+          source: "OIF-CMIS-05.4"
+          section: "§8.4; §8.4.6"
+          table: "Table 8-50"
+          row: "151 bits 7:0, including RxPowerMeasurementType at bit 4"
+          pdf_page: [195, 199, 200]
+          basis: "Page 01h is static and read-only. The characteristics table accounts for the entire byte as plain RO with no read-triggered action."
     field_type: CapabilityFlag
     tags: [CapabilityFlag]
     scope: { module: true }
@@ -47,6 +57,7 @@ fields:
           row: "151 RxOutputEqType"
           pdf_page: [168, 173, 174]
           basis: "§8.4 states all Page 01h fields are read-only and static; Table 8-49 defines this field as plain RO with no read-triggered action. Qualification is CMIS 5.3 only."
+      - *characteristics_byte_151_5_4
     field_type: CapabilityAdvertisement
     tags: [CapabilityAdvertisement]
     scope: { module: true }
@@ -78,6 +89,7 @@ fields:
           row: "151 RxPowerMeasurementType"
           pdf_page: [168, 173, 174]
           basis: "§8.4 states all Page 01h fields are read-only and static; Table 8-49 defines this field as plain RO with no read-triggered action. Qualification is CMIS 5.3 only."
+      - *characteristics_byte_151_5_4
     field_type: CapabilityFlag
     tags: [CapabilityFlag]
     scope: { module: true }
@@ -109,6 +121,7 @@ fields:
           row: "151 RxLOSType"
           pdf_page: [168, 173, 174]
           basis: "§8.4 states all Page 01h fields are read-only and static; Table 8-49 defines this field as plain RO with no read-triggered action. Qualification is CMIS 5.3 only."
+      - *characteristics_byte_151_5_4
     field_type: CapabilityFlag
     tags: [CapabilityFlag]
     scope: { module: true }
@@ -140,6 +153,7 @@ fields:
           row: "151 RxLOSIsFast"
           pdf_page: [168, 173, 174]
           basis: "§8.4 states all Page 01h fields are read-only and static; Table 8-49 defines this field as plain RO with no read-triggered action. Qualification is CMIS 5.3 only."
+      - *characteristics_byte_151_5_4
     field_type: CapabilityFlag
     tags: [CapabilityFlag]
     scope: { module: true }
@@ -171,6 +185,7 @@ fields:
           row: "151 TxDisableIsFast"
           pdf_page: [168, 173, 174]
           basis: "§8.4 states all Page 01h fields are read-only and static; Table 8-49 defines this field as plain RO with no read-triggered action. Qualification is CMIS 5.3 only."
+      - *characteristics_byte_151_5_4
     field_type: CapabilityFlag
     tags: [CapabilityFlag]
     scope: { module: true }
@@ -202,6 +217,7 @@ fields:
           row: "151 TxDisableIsModuleWide"
           pdf_page: [168, 173, 174]
           basis: "§8.4 states all Page 01h fields are read-only and static; Table 8-49 defines this field as plain RO with no read-triggered action. Qualification is CMIS 5.3 only."
+      - *characteristics_byte_151_5_4
     field_type: CapabilityFlag
     tags: [CapabilityFlag]
     scope: { module: true }

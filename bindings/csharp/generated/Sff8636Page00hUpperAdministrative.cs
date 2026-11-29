@@ -82,6 +82,7 @@ namespace OpenXcvr.Generated
         int ReservedComplianceSasLowBits,
         int ReservedExtendedRateSelect,
         int ReservedDiagnosticMonitoringType,
+        int ReservedDiagnosticMonitoringTypeLow,
         int ReservedEnhancedOptionsHigh
     )
     {
@@ -170,6 +171,7 @@ namespace OpenXcvr.Generated
                 (buf[5] & 0xF),
                 ((buf[13] >> 2) & 0x3F),
                 ((buf[92] >> 6) & 0x3),
+                (buf[92] & 0x3),
                 ((buf[93] >> 5) & 0x7)
             );
         }

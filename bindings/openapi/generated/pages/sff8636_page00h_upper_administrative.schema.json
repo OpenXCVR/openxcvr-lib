@@ -612,6 +612,17 @@
         "table": "Table 6-24"
       }
     },
+    "reserved_diagnostic_monitoring_type_low": {
+      "contentEncoding": "base64",
+      "type": "string",
+      "x-openxcvr-provenance": {
+        "pdf_page": 56,
+        "quote": "Reserved",
+        "section": "SFF-8636 v2.11 § 6.3.27",
+        "table": "Table 6-24"
+      },
+      "x-openxcvr-since": "2.11"
+    },
     "reserved_enhanced_options_high": {
       "contentEncoding": "base64",
       "type": "string",
@@ -917,6 +928,7 @@
     "reserved_compliance_sas_low_bits",
     "reserved_extended_rate_select",
     "reserved_diagnostic_monitoring_type",
+    "reserved_diagnostic_monitoring_type_low",
     "reserved_enhanced_options_high"
   ],
   "title": "Sff8636Page00hUpperAdministrative",

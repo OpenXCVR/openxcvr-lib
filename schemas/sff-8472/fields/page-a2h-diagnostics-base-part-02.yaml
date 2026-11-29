@@ -1,5 +1,15 @@
 fields:
   - name: tx_bias
+    # Bind only the witnessed editions, using the same direct calibration
+    # admission as the module scalars in part 01 (includes parse separately).
+    provides:
+      - { concept: tx_bias_ma, project_lane: 1, since: "12.3", until: "12.4", present_when: &sfp_tx_direct "page_a0h_base_memory.address_change_required == false && ((page_a0h_base_memory.internally_calibrated == true && page_a0h_base_memory.externally_calibrated == false) || (page_a0h_base_memory.internally_calibrated == false && page_a0h_base_memory.externally_calibrated == true))" }
+      - { concept: tx_bias_ma, project_lane: 1, since: "12.4", until: "12.5", present_when: *sfp_tx_direct }
+      - { concept: tx_bias_ma, project_lane: 1, since: "12.5", present_when: *sfp_tx_direct }
+    changed_in: &sfp_tx_read
+      - rev: "12.3"
+        read_effect: none
+        read_effect_provenance: { source: "SFF-8472 Rev 12.3, Rev 12.4 and Rev 12.5a", section: "§9.1; Rev 12.3 §9.7; Rev 12.4/12.5a §9.8", table: "Rev 12.3 Table 9-11; Rev 12.4/12.5a Table 9-16", basis: "Read-only A/D monitor word; read both octets in one sequence. Status/control bytes are separate." }
     present_when: "page_a0h_base_memory.digital_diagnostics_implemented == true"
     display_name: TxBias
     offset: 100
@@ -17,6 +27,11 @@ fields:
     provenance: { section: "SFF-8472 v12.5a §§ 9.3, 9.8", pdf_page: 46, table: "Table 9-16", quote: "TX Bias MSB/LSB" }
 
   - name: tx_power
+    provides:
+      - { concept: tx_power_dbm, project_lane: 1, since: "12.3", until: "12.4", present_when: *sfp_tx_direct }
+      - { concept: tx_power_dbm, project_lane: 1, since: "12.4", until: "12.5", present_when: *sfp_tx_direct }
+      - { concept: tx_power_dbm, project_lane: 1, since: "12.5", present_when: *sfp_tx_direct }
+    changed_in: *sfp_tx_read
     present_when: "page_a0h_base_memory.digital_diagnostics_implemented == true"
     display_name: TxPower
     offset: 102
@@ -34,6 +49,11 @@ fields:
     provenance: { section: "SFF-8472 v12.5a §§ 9.3, 9.8", pdf_page: 46, table: "Table 9-16", quote: "TX Power MSB/LSB" }
 
   - name: rx_power
+    provides:
+      - { concept: rx_power_dbm, project_lane: 1, since: "12.3", until: "12.4", present_when: *sfp_tx_direct }
+      - { concept: rx_power_dbm, project_lane: 1, since: "12.4", until: "12.5", present_when: *sfp_tx_direct }
+      - { concept: rx_power_dbm, project_lane: 1, since: "12.5", present_when: *sfp_tx_direct }
+    changed_in: *sfp_tx_read
     present_when: "page_a0h_base_memory.digital_diagnostics_implemented == true"
     display_name: RxPower
     offset: 104

@@ -810,7 +810,14 @@ impl CmisPage01hAdvertising {
             ),
             12 => ByteClassification::from_masks(0x00, 0xff, 0x00, 0x00, &[], ChangeSource::Static),
             13 => ByteClassification::from_masks(0x00, 0xff, 0x00, 0x00, &[], ChangeSource::Static),
-            14 => ByteClassification::from_masks(0x00, 0x7f, 0x80, 0x00, &[], ChangeSource::Static),
+            14 => ByteClassification::from_masks(
+                0xff,
+                0x00,
+                0x00,
+                0x00,
+                &[ReadEffect::None],
+                ChangeSource::Static,
+            ),
             15 => ByteClassification::from_masks(0x00, 0xff, 0x00, 0x00, &[], ChangeSource::Static),
             16 => ByteClassification::from_masks(0x00, 0xff, 0x00, 0x00, &[], ChangeSource::Static),
             17 => ByteClassification::from_masks(0x00, 0xe7, 0x18, 0x00, &[], ChangeSource::Static),
@@ -821,7 +828,14 @@ impl CmisPage01hAdvertising {
             29 => ByteClassification::from_masks(0x00, 0x0f, 0xf0, 0x00, &[], ChangeSource::Static),
             30 => ByteClassification::from_masks(0x00, 0x06, 0xf9, 0x00, &[], ChangeSource::Static),
             31 => ByteClassification::from_masks(0x00, 0x3f, 0xc0, 0x00, &[], ChangeSource::Static),
-            32 => ByteClassification::from_masks(0x00, 0x1f, 0xe0, 0x00, &[], ChangeSource::Static),
+            32 => ByteClassification::from_masks(
+                0xff,
+                0x00,
+                0x00,
+                0x00,
+                &[ReadEffect::None],
+                ChangeSource::Static,
+            ),
             33 => ByteClassification::from_masks(0x00, 0x7f, 0x80, 0x00, &[], ChangeSource::Static),
             34 => ByteClassification::from_masks(0x00, 0x3f, 0xc0, 0x00, &[], ChangeSource::Static),
             35 => ByteClassification::from_masks(0x00, 0xff, 0x00, 0x00, &[], ChangeSource::Static),
@@ -1365,7 +1379,8 @@ impl CmisPage01hAdvertising {
     }
 }
 
-// 3 field(s) skipped (variants/composite/variable-length):
+// 4 field(s) skipped (variants/composite/variable-length):
+//   reserved_byte160_bits7_5_cmis53
 //   media_lane_assignment_options_app
 //   media_interface_id_app
 //   host_lane_assignment_options_app

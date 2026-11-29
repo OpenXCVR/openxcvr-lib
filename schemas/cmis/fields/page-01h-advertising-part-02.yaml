@@ -19,6 +19,52 @@ fields:
       pdf_page: 170
       quote: "U16 wavelength tolerance tol as the worst case +/-tol"
 
+  # Cover the high bits that lack rows in these editions, without emitting
+  # new values. The existing aliases at bits 4:3 remain unchanged.
+  - name: reserved_pages_supported_high_cmis30
+    offset: 142
+    bit_offset: 6
+    bit_width: 2
+    type: u2
+    access: ro
+    since: "3.0"
+    until: "4.0"
+    emit_value: false
+    field_type: Reserved
+    tags: [Reserved]
+    scope: { module: true }
+    flags: { is_readable: true, is_writable: false, is_dynamic: false }
+    read_effect: none
+    read_effect_provenance: &lane_bank_evidence_3_0
+      source: "CMIS3p0_Third_Party_Spec"
+      section: "§1.7.4; §1.7.4.5"
+      table: "Table 40"
+      row: "142: 7:6 and 4:3 Reserved; bit 5 diagnostic pages; bit 2 Page 03h; bits 1:0 Implemented Banks"
+      pdf_page: [64, 67]
+      basis: "The page is static RO. All eight bits, including the reserved spans, have no read-triggered action."
+
+  - name: reserved_pages_supported_high_cmis40
+    offset: 142
+    bit_offset: 7
+    bit_width: 1
+    type: bitmap
+    access: ro
+    since: "4.0"
+    until: "5.0"
+    emit_value: false
+    field_type: Reserved
+    tags: [Reserved]
+    scope: { module: true }
+    flags: { is_readable: true, is_writable: false, is_dynamic: false }
+    read_effect: none
+    read_effect_provenance: &lane_bank_evidence_4_0
+      source: "CMIS4p0_Third_Party_Spec"
+      section: "§8.4; §8.4.5"
+      table: "Table 8-28"
+      row: "142: bit 7 and bits 4:3 Reserved; bits 6:5 VDM/diagnostic pages; bit 2 Page 03h; bits 1:0 Implemented Banks"
+      pdf_page: [100, 103]
+      basis: "The page is static RO. All eight bits, including the reserved spans, have no read-triggered action."
+
   # CMIS 5.0 Table 8-40: bit 7 is reserved, not the 5.1 NetworkPathPagesSupported bit.
   - name: reserved_pages_supported_bit7_cmis50
     offset: 142
@@ -112,6 +158,8 @@ fields:
     type: bool
     since: "4.0"
     access: ro
+    read_effect: none
+    read_effect_provenance: *lane_bank_evidence_4_0
     changed_in:
       - &lane_banks_5_0
         rev: "5.0"
@@ -149,6 +197,14 @@ fields:
     type: bool
     access: ro
     changed_in:
+      - &lane_banks_3_0
+        rev: "3.0"
+        read_effect: none
+        read_effect_provenance: *lane_bank_evidence_3_0
+      - &lane_banks_4_0
+        rev: "4.0"
+        read_effect: none
+        read_effect_provenance: *lane_bank_evidence_4_0
       - *lane_banks_5_0
       - *lane_banks_5_1
       - *lane_banks_5_2
@@ -176,6 +232,8 @@ fields:
     type: bool
     access: ro
     changed_in:
+      - *lane_banks_3_0
+      - *lane_banks_4_0
       - *lane_banks_5_0
       - *lane_banks_5_1
       - *lane_banks_5_2
@@ -203,6 +261,8 @@ fields:
     type: bool
     access: ro
     changed_in:
+      - *lane_banks_3_0
+      - *lane_banks_4_0
       - *lane_banks_5_0
       - *lane_banks_5_1
       - *lane_banks_5_2
@@ -230,6 +290,8 @@ fields:
     type: bool
     access: ro
     changed_in:
+      - *lane_banks_3_0
+      - *lane_banks_4_0
       - *lane_banks_5_0
       - *lane_banks_5_1
       - *lane_banks_5_2
@@ -257,6 +319,8 @@ fields:
     type: u2
     access: ro
     changed_in:
+      - *lane_banks_3_0
+      - *lane_banks_4_0
       - *lane_banks_5_0
       - *lane_banks_5_1
       - *lane_banks_5_2

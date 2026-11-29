@@ -7,12 +7,12 @@
 //! loader and template assertions are floors and path pins, while bucket
 //! totality is an exact census):
 //!
-//! * the **292 strict-namespace documents** — 156 `openxcvr.page.v1` +
+//! * the **293 strict-namespace documents** — 156 `openxcvr.page.v1` +
 //!   6 `openxcvr.page.v2` + 86 `openxcvr.enum.v2` +
 //!   2 `openxcvr.state_machine.v1` + 1 `openxcvr.state_machine.v2` +
 //!   33 `openxcvr.cdb_command.v1` +
 //!   4 `openxcvr.tom_message.v1` + 1 `openxcvr.calibration.v1` +
-//!   1 `openxcvr.unified_vocabulary.v1` + 2 `openxcvr.unified_area.v1` — each
+//!   1 `openxcvr.unified_vocabulary.v1` + 3 `openxcvr.unified_area.v1` — each
 //!   loaded by its production loader;
 //! * the **16 strict index documents** — 15 `openxcvr.schema_index.v1` +
 //!   1 `openxcvr.cdb_command_index.v1` — each loaded strictly through
@@ -20,8 +20,8 @@
 //! * the **118 field/entry fragments**, deserialized transitively by the
 //!   strict documents that include them.
 //!
-//! All 426 schema files under `schemas/` are covered across these buckets:
-//! 292 strict documents + 16 strict index documents + 118 fragments = 426 schema
+//! All 427 schema files under `schemas/` are covered across these buckets:
+//! 293 strict documents + 16 strict index documents + 118 fragments = 427 schema
 //! files total. `schemas/unified/media.yaml` is the second strict unified area.
 //!
 //! The vocabulary declaration made every key the tree already
@@ -97,7 +97,7 @@ fn every_schema_document_loads_through_the_production_loaders() {
         // pages that begin with a `---` document marker (review B1).
         let kind = probe_schema_kind(path);
         // The strict namespaces are the ones a production loader exists
-        // for. All 292 schema documents in the tree are covered here.
+        // for. All 293 schema documents in the tree are covered here.
         // The rest of the tree is covered by the other guards in this file:
         // fragments are deserialized transitively by the strict documents
         // that include them, and `_index.yaml` templates by the
@@ -264,11 +264,11 @@ fn every_schema_yaml_file_is_in_a_covered_bucket() {
     );
     assert_eq!(
         files.len(),
-        426,
-        "census mismatch: expected 426 schema YAML files under {}",
+        427,
+        "census mismatch: expected 427 schema YAML files under {}",
         root.display()
     );
-    assert_eq!(docs.len(), 292, "expected 292 covered schema documents");
+    assert_eq!(docs.len(), 293, "expected 293 covered schema documents");
     assert_eq!(
         kinds,
         BTreeMap::from([
@@ -280,7 +280,7 @@ fn every_schema_yaml_file_is_in_a_covered_bucket() {
             ("openxcvr.state_machine.v1".to_string(), 2),
             ("openxcvr.state_machine.v2".to_string(), 1),
             ("openxcvr.tom_message.v1".to_string(), 4),
-            ("openxcvr.unified_area.v1".to_string(), 2),
+            ("openxcvr.unified_area.v1".to_string(), 3),
             ("openxcvr.unified_vocabulary.v1".to_string(), 1),
         ]),
         "strict-namespace category counts drifted"
@@ -1355,6 +1355,38 @@ fn accepts_omit_if_storage_byte_and_rejects_a_misspelling() {
     let err = load_page_schema(&page).expect_err("misspelled key must be rejected");
     let msg = format!("{err:#}");
     assert!(msg.contains("unknown field `omit_if_storage_byt`"), "{msg}");
+}
+
+#[test]
+fn accepts_provides_alternative_and_rejects_a_misspelling() {
+    let good = format!(
+        "{PAGE_HEADER}fields:\n  - name: f\n    offset: 0\n    type: i16be\n    provides: {{ concept: laser_temperature_c, alternative: true, lsb_units: '1/256 deg C' }}\n"
+    );
+    let dir = tempfile::tempdir().expect("tempdir");
+    let page = dir.path().join("page.yaml");
+    std::fs::write(&page, &good).expect("write control page");
+    let schema = load_page_schema(&page).expect("alternative is a provides key");
+    let Some(openxcvr_codegen::ir::pages::Provides::Mapping(mapping)) =
+        schema.fields[0].provides.as_ref()
+    else {
+        panic!("expected a provides mapping")
+    };
+    assert!(mapping.alternative);
+    assert_eq!(mapping.lsb_units.as_deref(), Some("1/256 deg C"));
+    for (bad, expected) in [
+        (
+            good.replace("alternative:", "alternativ:"),
+            "unknown field `alternativ`",
+        ),
+        (
+            good.replace("alternative: true", "alternative: unique"),
+            "expected a boolean",
+        ),
+    ] {
+        std::fs::write(&page, bad).expect("write invalid page");
+        let err = load_page_schema(&page).expect_err("invalid alternative");
+        assert!(format!("{err:#}").contains(expected), "{err:#}");
+    }
 }
 
 /// An entry-level `unifed:` for `unified:` inside an enumeration document.

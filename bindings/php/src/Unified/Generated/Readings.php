@@ -8,8 +8,22 @@ final readonly class Readings extends Record
 {
 public const AREA = 'readings';
 public const FIELDS = [
+'temperature_c' => ['kind' => 'quantity'],
+'supply_voltage_v' => ['kind' => 'quantity'],
+'tx_power_dbm' => ['kind' => 'dbm', 'lane' => true],
+'tx_bias_ma' => ['kind' => 'quantity', 'lane' => true],
+'rx_power_dbm' => ['kind' => 'dbm', 'lane' => true],
+'laser_temperature_c' => ['kind' => 'quantity'],
+'tec_current_ma' => ['kind' => 'quantity'],
 ];
 public function __construct(
 public Standard $standard,
+public ?float $temperature_c = null,
+public ?float $supply_voltage_v = null,
+public ?array $tx_power_dbm = null,
+public ?array $tx_bias_ma = null,
+public ?array $rx_power_dbm = null,
+public ?float $laser_temperature_c = null,
+public ?float $tec_current_ma = null,
 ) {}
 }

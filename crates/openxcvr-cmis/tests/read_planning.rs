@@ -44,7 +44,20 @@ fn fixture_advertised_53_uses_real_generated_metadata_and_refuses_unmarked_reads
     assert_eq!(lower.len(), 128);
     assert_eq!(upper.len(), 128);
     let planner = CmisReadPlanner::cmis_5_3();
-    for requested in [range(14, 1), range(128, 16)] {
+    // Table 8-10: temperature and Vcc are dynamic, read-only samples.
+    let monitors = range(14, 4);
+    assert_eq!(
+        planner.classify_range(revision, monitors),
+        Ok(RangeClassified::Passive {
+            change_source: ChangeSource::Dynamic
+        })
+    );
+    let plan = planner
+        .plan_observation(&request(revision, vec![monitors]))
+        .unwrap();
+    assert_eq!(plan.steps.len(), 1);
+    assert_eq!(plan.steps[0].physical_range, monitors);
+    for requested in [range(18, 1), range(128, 16)] {
         assert_eq!(
             planner.classify_range(revision, requested),
             Ok(RangeClassified::NonPassive {
@@ -172,7 +185,9 @@ fn actual_metadata_gaps_are_enumerated_from_generated_tables() {
         for (offset, classification) in table.iter().enumerate().take(end).skip(start) {
             // CMIS 5.3 passive set at this revision: lower bytes 0-2 (Table 8-5
             // identity bytes), 3 (Table 8-6 global status; Reserved bits are
-            // nonfunctional per §8.1.3.1), 37 (dynamic CdbStatus1, § 8.2.8 Tables 8-13/14,
+            // nonfunctional per §8.1.3.1), 14-17 and 20-23 (module monitors,
+            // Table 8-10: TempMon, VccMon, Aux2Mon, Aux3Mon),
+            // 37 (dynamic CdbStatus1, § 8.2.8 Tables 8-13/14,
             // p.151; plain RO per Table 8-3, p.138),
             // 39-40 (active firmware, § 8.2.9 Table 8-15),
             // 85-117 (application advertising, § 8.2.13),
@@ -182,6 +197,8 @@ fn actual_metadata_gaps_are_enumerated_from_generated_tables() {
             // 201–202 (Tables 8-31/32: power and cable length), 210 (Table 8-35:
             // media support flags), and 211 (Table 8-36: cable configuration).
             let expected_passive = offset <= 3
+                || (14..=17).contains(&offset)
+                || (20..=23).contains(&offset)
                 || offset == 37
                 || (39..=40).contains(&offset)
                 || (85..=117).contains(&offset)
@@ -196,8 +213,7 @@ fn actual_metadata_gaps_are_enumerated_from_generated_tables() {
             // CdbStatus1 is module-updated. BankSelect/PageSelect also stay
             // dynamic (PageMapping Validity clears PageSelect): read effect
             // None is not evidence of a static change source.
-            let expected_change = if offset == 3 || offset == 37 || (0x7e..=0x7f).contains(&offset)
-            {
+            let expected_change = if matches!(offset, 3 | 14..=17 | 20..=23 | 37 | 0x7e..=0x7f) {
                 ChangeSource::Dynamic
             } else {
                 ChangeSource::Static

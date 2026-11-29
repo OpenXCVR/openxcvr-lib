@@ -48,6 +48,14 @@ fields:
     encoding: bcd
     description: "FeatureSupport byte of the ConsolidatedPmFeature FeatureAdvertisement: 0 = Consolidated Performance Monitoring feature is not supported; >0 = CmisRevision of the feature definition (U4 major, U4 minor, upper nibble major per the CmisRevision convention)."
     access: ro
+    read_effect: none
+    read_effect_provenance:
+      source: "OIF-CMIS-05.4"
+      section: "§8.11"
+      table: "Table 8-71; Table 8-72"
+      row: "160 bits 7:0 (ConsolidatedPmFeature.FeatureSupport)"
+      pdf_page: 218
+      basis: "The first byte of the feature advertisement is plain RO, without any read-triggered action."
     field_type: CapabilityAdvertisement
     tags: [CapabilityAdvertisement]
     scope: { module: true }
@@ -246,6 +254,14 @@ fields:
     since: "5.4"
     description: "1b: NA values are supported for observable samples."
     access: ro
+    read_effect: none
+    read_effect_provenance: &pm_na_support_5_4
+      source: "OIF-CMIS-05.4"
+      section: "§8.11"
+      table: "Table 8-73"
+      row: "192 bits 7:1 (NA processing flags), bit 0 Reserved"
+      pdf_page: 219
+      basis: "The entire NA processing support register is plain RO Cnd. with no read-triggered action. Its contents are ignored when PM feature support is not advertised."
     field_type: CapabilityFlag
     tags: [CapabilityFlag]
     scope: { module: true }
@@ -270,6 +286,8 @@ fields:
     since: "5.4"
     description: "0b: NA values are not fed to / ignored by threshold detectors."
     access: ro
+    read_effect: none
+    read_effect_provenance: *pm_na_support_5_4
     field_type: CapabilityFlag
     tags: [CapabilityFlag]
     scope: { module: true }
@@ -294,6 +312,8 @@ fields:
     since: "5.4"
     description: "1b: NA values feed range statistics min and max."
     access: ro
+    read_effect: none
+    read_effect_provenance: *pm_na_support_5_4
     field_type: CapabilityFlag
     tags: [CapabilityFlag]
     scope: { module: true }
@@ -318,6 +338,8 @@ fields:
     since: "5.4"
     description: "1b: NA values feed average computations."
     access: ro
+    read_effect: none
+    read_effect_provenance: *pm_na_support_5_4
     field_type: CapabilityFlag
     tags: [CapabilityFlag]
     scope: { module: true }
@@ -342,6 +364,8 @@ fields:
     since: "5.4"
     description: "1b: NA values feed event counter stats."
     access: ro
+    read_effect: none
+    read_effect_provenance: *pm_na_support_5_4
     field_type: CapabilityFlag
     tags: [CapabilityFlag]
     scope: { module: true }
@@ -366,6 +390,8 @@ fields:
     since: "5.4"
     description: "1b: NA values saturate non-random totals."
     access: ro
+    read_effect: none
+    read_effect_provenance: *pm_na_support_5_4
     field_type: CapabilityFlag
     tags: [CapabilityFlag]
     scope: { module: true }
@@ -390,6 +416,8 @@ fields:
     since: "5.4"
     description: "0b: NA values are not fed to diagnostics statistics observables."
     access: ro
+    read_effect: none
+    read_effect_provenance: *pm_na_support_5_4
     field_type: CapabilityFlag
     tags: [CapabilityFlag]
     scope: { module: true }
@@ -413,6 +441,8 @@ fields:
     type: bitmap
     since: "5.4"
     access: ro
+    read_effect: none
+    read_effect_provenance: *pm_na_support_5_4
     field_type: Reserved
     tags: [Reserved]
     scope: { module: true }

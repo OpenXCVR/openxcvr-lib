@@ -1,7 +1,7 @@
 //! Caller-directed acquisition, shared by transport handles and supplied-byte steps.
 use super::{
     json, media, open::Capture, pure, underneath, Area, Concept, ErrorKind, FieldReading, Identity,
-    Media, NamedValue, OpenOptions, Page, PageSet, RawPage, Standard, XcvrError,
+    Media, NamedValue, OpenOptions, Page, PageSet, RawPage, Readings, Standard, XcvrError,
 };
 use openxcvr_core::{
     field_catalog::FieldEntry, transport::Transport, types::management::*, Family,
@@ -189,6 +189,13 @@ impl Xcvr {
             _ => unreachable!(),
         }
     }
+    /// Read available module and lane measurements.
+    pub fn readings(&mut self) -> Result<Readings, XcvrError> {
+        match self.run(Operation::Area(self.standard, Area::Readings))? {
+            Output::Readings(v) => Ok(*v),
+            _ => unreachable!(),
+        }
+    }
     /// Read one concept with the standard used to decode it.
     pub fn get(&mut self, concept: Concept) -> Result<NamedValue, XcvrError> {
         match self.run(Operation::Get(self.standard, concept))? {
@@ -249,6 +256,7 @@ enum Output {
     Standard(Standard),
     Identity(Box<Identity>),
     Media(Box<Media>),
+    Readings(Box<Readings>),
     Value(NamedValue),
     Support(pure::Support),
     Capabilities(Vec<pure::Capability>),
@@ -361,6 +369,9 @@ impl Operation {
             Self::Area(s, Area::Media) => {
                 pure::media_with_layout(s, view, flat).map(|v| Output::Media(Box::new(v)))
             }
+            Self::Area(s, Area::Readings) => {
+                pure::readings_with_layout(s, view, flat).map(|v| Output::Readings(Box::new(v)))
+            }
             Self::Area(_, a) => Err(XcvrError::new(
                 ErrorKind::Unsupported,
                 Some(a.name().into()),
@@ -395,6 +406,7 @@ impl Operation {
         match (self, output) {
             (Self::Area(_, a), Output::Identity(v)) => json::area(a, v.standard, &v.values()),
             (Self::Area(_, a), Output::Media(v)) => json::area(a, v.standard, &v.values()),
+            (Self::Area(_, a), Output::Readings(v)) => json::area(a, v.standard, &v.values()),
             (Self::Get(..), Output::Value(v)) => json::concept(v.concept, v.standard, &v.value),
             (Self::Supports(s, c), Output::Support(support)) => json::capabilities(
                 s,

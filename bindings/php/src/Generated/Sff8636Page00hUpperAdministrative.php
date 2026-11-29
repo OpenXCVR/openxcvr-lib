@@ -91,6 +91,7 @@ readonly class Sff8636Page00hUpperAdministrative
             reservedComplianceSasLowBits: ord($buf[5]) & 0xF,
             reservedExtendedRateSelect: (ord($buf[13]) >> 2) & 0x3F,
             reservedDiagnosticMonitoringType: (ord($buf[92]) >> 6) & 0x3,
+            reservedDiagnosticMonitoringTypeLow: ord($buf[92]) & 0x3,
             reservedEnhancedOptionsHigh: (ord($buf[93]) >> 5) & 0x7,
         );
     }
@@ -239,6 +240,7 @@ readonly class Sff8636Page00hUpperAdministrative
         public readonly int $reservedComplianceSasLowBits,
         public readonly int $reservedExtendedRateSelect,
         public readonly int $reservedDiagnosticMonitoringType,
+        public readonly int $reservedDiagnosticMonitoringTypeLow,
         public readonly int $reservedEnhancedOptionsHigh,
     ) {}
 }

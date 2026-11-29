@@ -109,8 +109,52 @@ static void check(openxcvr_unified_xcvr *h, const struct fixture *f, bool suppli
         OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_COMPLIANCE_CODE,
         OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_COMPLIANCE_NAME,
     };
+    const openxcvr_unified_concept readings[] = {
+        OPENXCVR_UNIFIED_CONCEPT_TEMPERATURE_C, OPENXCVR_UNIFIED_CONCEPT_SUPPLY_VOLTAGE_V,
+        OPENXCVR_UNIFIED_CONCEPT_TX_POWER_DBM, OPENXCVR_UNIFIED_CONCEPT_TX_BIAS_MA,
+        OPENXCVR_UNIFIED_CONCEPT_RX_POWER_DBM,
+        OPENXCVR_UNIFIED_CONCEPT_LASER_TEMPERATURE_C, OPENXCVR_UNIFIED_CONCEPT_TEC_CURRENT_MA,
+    };
     const size_t previous_count = 19;
-    assert(caps && caps->size == sizeof(*caps) && caps->version == 1 && caps->count == previous_count + sizeof(new_reaches) / sizeof(*new_reaches) + 2 + 1 + sizeof(application_members) / sizeof(*application_members));
+    const size_t expected_count = previous_count + sizeof(new_reaches) / sizeof(*new_reaches)
+        + 2 + 1 + sizeof(application_members) / sizeof(*application_members)
+        + sizeof(readings) / sizeof(*readings);
+    assert(caps && caps->size == sizeof(*caps) && caps->version == 1 && caps->count == expected_count);
+    bool seen[55] = {false}; /* This fixture expects each stable ID 1 through 54 once. */
+    assert(expected_count == sizeof(seen) / sizeof(*seen) - 1);
+    for (size_t i = 0; i < caps->count; ++i) {
+        const openxcvr_unified_concept c = caps->items[i].concept;
+        assert(c > 0 && (size_t)c <= expected_count && !seen[c]);
+        seen[c] = true;
+    }
+    for (size_t i = 0; i < sizeof(readings) / sizeof(*readings); ++i) {
+        assert(readings[i] == (openxcvr_unified_concept)(48 + i));
+    }
+    /* CMIS 5.3 Page 01h byte 159 is 0Bh: both module monitors are advertised.
+     * The flat fixture omits Page 01h; these older SFF revisions have no binding. */
+    const bool monitor_page = cmis && supplies_wavelength;
+    const int32_t monitor_reason = monitor_page ? 0
+        : cmis ? OPENXCVR_UNIFIED_REASON_NOT_SUPPLIED : OPENXCVR_UNIFIED_REASON_REVISION_HAS_NONE;
+    check_capability(caps, OPENXCVR_UNIFIED_CONCEPT_TEMPERATURE_C, monitor_page, monitor_reason);
+    check_capability(caps, OPENXCVR_UNIFIED_CONCEPT_SUPPLY_VOLTAGE_V, monitor_page, monitor_reason);
+    const int32_t tx_reason = f->family == OPENXCVR_UNIFIED_FAMILY_SFF_8472
+        ? OPENXCVR_UNIFIED_REASON_REVISION_HAS_NONE : OPENXCVR_UNIFIED_REASON_FAMILY_HAS_NONE;
+    /* The QSFP fixture reports Rev 2.5. TX power and average RX power are
+     * bound in the family at Rev 2.11/2.12, but not at this revision. */
+    const int32_t power_reason = f->family == OPENXCVR_UNIFIED_FAMILY_SFF_8636
+        ? OPENXCVR_UNIFIED_REASON_REVISION_HAS_NONE : tx_reason;
+    /* The ZR fixture has a qualified single near-end lane whenever Page 01h is
+     * supplied. Capability does not need Page 11h, even over the recorder. */
+    check_capability(caps, OPENXCVR_UNIFIED_CONCEPT_TX_POWER_DBM, monitor_page,
+                     cmis ? monitor_reason : power_reason);
+    check_capability(caps, OPENXCVR_UNIFIED_CONCEPT_TX_BIAS_MA, monitor_page,
+                     cmis ? monitor_reason : tx_reason);
+    check_capability(caps, OPENXCVR_UNIFIED_CONCEPT_RX_POWER_DBM, monitor_page,
+                     cmis ? monitor_reason : power_reason);
+    check_capability(caps, OPENXCVR_UNIFIED_CONCEPT_LASER_TEMPERATURE_C, monitor_page,
+                     cmis ? monitor_reason : OPENXCVR_UNIFIED_REASON_FAMILY_HAS_NONE);
+    check_capability(caps, OPENXCVR_UNIFIED_CONCEPT_TEC_CURRENT_MA, false,
+                     OPENXCVR_UNIFIED_REASON_FAMILY_HAS_NONE);
     assert(OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS == 29);
     /* Capabilities do not read a descriptor to decide completeness. The
      * historical SFF editions in this test have no qualified list table. */
@@ -237,7 +281,12 @@ static int32_t read_bytes(void *ctx, uint8_t addr, uint8_t page, uint8_t bank, u
     struct transport_ctx *t = (struct transport_ctx *)ctx;
     /* Identifier probes use 0x50; SFF-8472 A0h requests use 0xa0. */
     if ((addr != 0x50 && !(addr == 0xa0 && page == 0)) || bank) { return -5; }
-    if (page == 1 && t->page01 && offset >= 128 && len <= 256u - offset) {
+    /* The CMIS 5.3 recorder supplies only the Page 01h reads exercised here,
+     * including laser observable (145), RX measurement type (151),
+     * and scalar/optical advertisements (159/160). */
+    if (addr == 0x50 && page == 1 && t->page01 &&
+        ((len == 1 && (offset == 132 || offset == 137 || offset == 142 || offset == 145 || offset == 151 || offset == 159 || offset == 160 || offset == 175))
+         || (offset == 138 && len == 2))) {
         memcpy(buf, t->page01 + (offset - 128), len); return 0;
     }
     if (page || (size_t)offset > t->len || len > t->len - offset) { return -5; }

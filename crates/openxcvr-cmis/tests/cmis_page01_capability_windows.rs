@@ -237,14 +237,12 @@ fn v4_and_v53_read_classification_masks() {
     // v5_3 and union classifications remain identical
     assert_eq!(v5_classes, union_classes);
 
-    // Byte 142 (index 14) and Byte 156 (index 28) at CMIS 4.0:
-    // Bit 7 is uncovered, not unknown.
-    // Index 14 (byte 142): unknown_mask has bit 7 cleared (0x7f), uncovered_mask has bit 7 set (0x80)
-    assert_eq!(v4_classes[14].readable_mask, 0x00);
-    assert_eq!(v4_classes[14].unknown_mask, 0x7f);
-    assert_eq!(v4_classes[14].uncovered_mask, 0x80);
+    // CMIS 4.0 §8.4, Table 8-28: all of byte 142 is static RO, including reserved bits.
+    assert_eq!(v4_classes[14].readable_mask, 0xff);
+    assert_eq!(v4_classes[14].unknown_mask, 0x00);
+    assert_eq!(v4_classes[14].uncovered_mask, 0x00);
     assert_eq!(v4_classes[14].write_only_mask, 0x00);
-    assert!(!v4_classes[14].is_qualified_none());
+    assert!(v4_classes[14].is_qualified_none());
 
     // Index 28 (byte 156): unknown_mask has bit 7 cleared (0x07), uncovered_mask has bit 7 set (0xf8)
     assert_eq!(v4_classes[28].readable_mask, 0x00);

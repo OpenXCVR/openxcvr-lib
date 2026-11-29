@@ -346,6 +346,13 @@ CONCEPT_CODES = {
     "applications.compliance_bit": 45,
     "applications.compliance_code": 46,
     "applications.compliance_name": 47,
+    "temperature_c": 48,
+    "supply_voltage_v": 49,
+    "tx_power_dbm": 50,
+    "tx_bias_ma": 51,
+    "rx_power_dbm": 52,
+    "laser_temperature_c": 53,
+    "tec_current_ma": 54,
 }
 AREA_CODES = {
     "identity": 1,
@@ -489,8 +496,22 @@ Media._fields = {
 class Readings(_Area):
     _area = "readings"
     standard: Standard
+    temperature_c: float | None = None
+    supply_voltage_v: float | None = None
+    tx_power_dbm: tuple[Lane[Dbm], ...] | None = None
+    tx_bias_ma: tuple[Lane[float], ...] | None = None
+    rx_power_dbm: tuple[Lane[Dbm], ...] | None = None
+    laser_temperature_c: float | None = None
+    tec_current_ma: float | None = None
 
 Readings._fields = {
+    "temperature_c": float,
+    "supply_voltage_v": float,
+    "tx_power_dbm": ("lanes", Dbm),
+    "tx_bias_ma": ("lanes", float),
+    "rx_power_dbm": ("lanes", Dbm),
+    "laser_temperature_c": float,
+    "tec_current_ma": float,
 }
 
 @dataclass(frozen=True, slots=True)
@@ -573,6 +594,13 @@ _CONCEPT_TYPES = {
     "applications.compliance_bit": int,
     "applications.compliance_code": int,
     "applications.compliance_name": str,
+    "temperature_c": float,
+    "supply_voltage_v": float,
+    "tx_power_dbm": ("lanes", Dbm),
+    "tx_bias_ma": ("lanes", float),
+    "rx_power_dbm": ("lanes", Dbm),
+    "laser_temperature_c": float,
+    "tec_current_ma": float,
 }
 AREA_TYPES = {
     "identity": Identity,

@@ -10,7 +10,8 @@ pub use generated::*;
 use openxcvr::{
     core::{error::ModuleError, transport::Transport, Family},
     xcvr::{
-        self, json, pure, Area, Concept, ErrorKind, OpenOptions, Standard, Value, Xcvr, XcvrError,
+        self, json, pure, Area, Concept, Dbm, ErrorKind, OpenOptions, Standard, Value, Xcvr,
+        XcvrError,
     },
 };
 use std::{
@@ -75,6 +76,7 @@ struct Owned<T> {
     public: T,
     strings: Vec<Box<[u8]>>,
     application_records: Option<Box<[openxcvr_unified_applications_record]>>,
+    lanes: LaneStorage,
 }
 impl<T> Owned<T> {
     fn new(public: T) -> Self {
@@ -82,6 +84,7 @@ impl<T> Owned<T> {
             public,
             strings: Vec::new(),
             application_records: None,
+            lanes: LaneStorage::default(),
         }
     }
     fn text(&mut self, text: &str) -> openxcvr_unified_text {
@@ -339,6 +342,18 @@ fn capability(c: Concept, s: pure::Support) -> Result<openxcvr_unified_capabilit
         },
     })
 }
+fn dbm_leaf(value: Dbm) -> Leaf {
+    match value {
+        Dbm::NoPower => Leaf::Dbm {
+            no_power: true,
+            dbm: 0.0,
+        },
+        Dbm::Value(dbm) => Leaf::Dbm {
+            no_power: false,
+            dbm,
+        },
+    }
+}
 fn leaf<T>(owner: &mut Owned<T>, concept: Concept, value: Value) -> Result<Leaf> {
     Ok(match value {
         Value::Text(text) => {
@@ -351,14 +366,19 @@ fn leaf<T>(owner: &mut Owned<T>, concept: Concept, value: Value) -> Result<Leaf>
         Value::Count(n) => Leaf::Count(n),
         Value::Flag(b) => Leaf::Flag(b),
         Value::Quantity(n) => Leaf::Quantity(n),
-        Value::Dbm(openxcvr::generated::unified::Dbm::NoPower) => Leaf::Dbm {
-            no_power: true,
-            dbm: 0.0,
-        },
-        Value::Dbm(openxcvr::generated::unified::Dbm::Value(dbm)) => Leaf::Dbm {
-            no_power: false,
-            dbm,
-        },
+        Value::Dbm(dbm) => dbm_leaf(dbm),
+        Value::Lanes(lanes) => {
+            let code = concept_code(concept.name()).ok_or_else(internal)?;
+            let rows = lanes.into_iter().map(|lane| {
+                let value = match lane.value {
+                    Value::Quantity(n) => Leaf::Quantity(n),
+                    Value::Dbm(dbm) => dbm_leaf(dbm),
+                    _ => return Err(SetError),
+                };
+                Ok((lane.lane, value))
+            });
+            owner.lanes.project(code, rows).map_err(|_| internal())?
+        }
         Value::Enumeration { name, unified } => {
             // Enumeration lookup is generated. No concept field or enumeration
             // names occur here.
@@ -931,3 +951,82 @@ pub unsafe extern "C" fn openxcvr_unified_step_free(p: *mut openxcvr_unified_ste
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod lane_tests {
+    use super::*;
+    use xcvr::Lane;
+
+    #[test]
+    fn empty_lanes_are_present_with_null_items() {
+        let mut owner = Owned::new(openxcvr_unified_readings::new());
+        for c in [Concept::TxPowerDbm, Concept::TxBiasMa] {
+            let value = leaf(&mut owner, c, Value::Lanes(Vec::new())).unwrap();
+            owner
+                .public
+                .set(concept_code(c.name()).unwrap(), value)
+                .unwrap();
+        }
+        let result = owner.into_raw();
+        unsafe {
+            assert!((*result).has_tx_power_dbm && (*result).has_tx_bias_ma);
+            assert!((*result).tx_power_dbm.items.is_null() && (*result).tx_power_dbm.count == 0);
+            assert!((*result).tx_bias_ma.items.is_null() && (*result).tx_bias_ma.count == 0);
+            openxcvr_unified_readings_free(result);
+        }
+    }
+
+    #[test]
+    fn bad_lane_does_not_publish_partially_projected_result() {
+        let bytes =
+            include_bytes!("../../../../tests/fixtures/sff-8472/synthetic-sff8472-rev12-5.a0h.bin");
+        let h =
+            own_handle(xcvr::open_bytes(xcvr::Bytes::Flat(bytes), OpenOptions::default()).unwrap());
+        let mut result = ptr::dangling_mut();
+        let mut error = ptr::null_mut();
+        // One concept is already boxed, and the next has one valid row before
+        // a numeric leaf of the wrong kind. Both allocations must be dropped.
+        unsafe {
+            let status = read_published_area(
+                h,
+                &mut result,
+                &mut error,
+                openxcvr_unified_readings::new,
+                |r, s| r.standard = s,
+                openxcvr_unified_readings::set,
+                |h| {
+                    Ok((
+                        h.standard(),
+                        vec![
+                            (
+                                Concept::TxBiasMa,
+                                Value::Lanes(vec![Lane {
+                                    lane: 1,
+                                    value: Value::Quantity(1.5),
+                                }]),
+                            ),
+                            (
+                                Concept::TxPowerDbm,
+                                Value::Lanes(vec![
+                                    Lane {
+                                        lane: 1,
+                                        value: Value::Dbm(Dbm::NoPower),
+                                    },
+                                    Lane {
+                                        lane: 2,
+                                        value: Value::Quantity(0.0),
+                                    },
+                                ]),
+                            ),
+                        ],
+                    ))
+                },
+            );
+            assert_eq!(status, OPENXCVR_UNIFIED_ERROR_KIND_INVALID_DATA);
+            assert!(result.is_null() && !error.is_null());
+            assert_eq!((*error).kind, status);
+            openxcvr_unified_error_free(error);
+            openxcvr_unified_close(h);
+        }
+    }
+}
