@@ -108,6 +108,15 @@ func Decodepage_a0h_base_memory(buf []byte) (*page_a0h_base_memory, error) {
 	}, nil
 }
 
+// IsSff8472RevisionByteSupported reports whether the schema models this wire revision.
+func IsSff8472RevisionByteSupported(revision int) bool {
+	switch revision {
+	case 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A:
+		return true
+	}
+	return false
+}
+
 func Setpage_a0h_base_memorySff8024Identifier(buf []byte, value int) {
 	buf[0] = byte(value)
 }

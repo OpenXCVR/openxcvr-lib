@@ -148,17 +148,13 @@ assert.strictEqual(sff8472Diffs.length, 0, 'SFF-8472 parity diffs in consumer: '
 
     // Check (3): compile consumer.ts with tsc
     const consumerTs = `
-import { decodeCmis, type CmisDecodeResult } from "@openxcvr/transceivers";
+import { decodeCmis } from "@openxcvr/transceivers";
 
 const dummy = new Uint8Array(128);
-const result: CmisDecodeResult = decodeCmis({ lower: dummy, page00h: dummy });
-
-if (result.decode_status === "ok") {
-  const modType: string | null = result.module.module_type;
-  if (modType !== null) {
-    console.log(modType);
-  }
-}
+const result = decodeCmis({ lower: dummy, page00h: dummy });
+const status: "ok" = result.decode_status;
+const modType: string | null = result.module.module_type;
+console.log(status, modType);
 `;
     fs.writeFileSync(path.join(consumerDir, 'consumer.ts'), consumerTs);
     execFileSync(
@@ -168,15 +164,14 @@ if (result.decode_status === "ok") {
     );
 
     // Check (4): compile consumer-negative.ts must fail naming each of the 3 lines
-    const line1Comment = '// line 1: identity without narrowing';
+    const line1Comment = '// line 1: identity on legacy JSON without narrowing';
     const line2Comment = '// line 2: applications assigned to non-null array';
     const line3Comment = '// line 3: decodeCmis called with number[]';
 
     const consumerNegativeTs = `
 import { decodeCmis, type CmisDecodeResult, type CmisApplication } from "@openxcvr/transceivers";
 
-const dummy = new Uint8Array(128);
-const result: CmisDecodeResult = decodeCmis({ lower: dummy, page00h: dummy });
+declare const result: CmisDecodeResult;
 
 ${line1Comment}
 const ident = result.identity;

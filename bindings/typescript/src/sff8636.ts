@@ -1,6 +1,6 @@
 import type { Sff8636DecodeResult } from "./types.js";
 import { checkPage, checksumBlock, hex, hexBytes, hexNibble, joinDateCode, oui, roundTo } from "./common.js";
-import { decodeSff8636LowerMemory } from "../generated/sff8636_lower_memory.js";
+import { decodeSff8636LowerMemory, isSff8636RevisionByteSupported } from "../generated/sff8636_lower_memory.js";
 import { decodeSff8636Page00hUpperAdministrative } from "../generated/sff8636_page00h_upper_administrative.js";
 import { Sff8024IdentifierLabel } from "../generated/enums/sff8024_identifier.js";
 import { Sff8024ConnectorTypeLabel } from "../generated/enums/sff8024_connector_type.js";
@@ -22,14 +22,17 @@ export interface Sff8636Pages {
   page03h?: Uint8Array;
 }
 
-/**
- * Decode SFF-8636 (QSFP+/QSFP28) lower memory + Page 00h into the shared
- * golden JSON shape. Field-for-field port of the Python facade
- * decode_sff8636 (bindings/python/openxcvr/_sff8636.py); the result is
- * ok-only — a missing or short page throws instead of producing a rejected
- * document.
- */
+/** Decode SFF-8636 lower memory and Page 00h; throw for unsupported revisions. */
 export function decodeSff8636(pages: Sff8636Pages): Sff8636DecodeResult {
+  return decode(pages, true);
+}
+
+/** Decode the union of SFF-8636 fields without claiming a revision. */
+export function decodeSff8636UnionView(pages: Sff8636Pages): Sff8636DecodeResult {
+  return decode(pages, false);
+}
+
+function decode(pages: Sff8636Pages, strict: boolean): Sff8636DecodeResult {
   if (!pages || typeof pages !== "object") {
     throw new TypeError("pages must be an object");
   }
@@ -38,6 +41,9 @@ export function decodeSff8636(pages: Sff8636Pages): Sff8636DecodeResult {
   const page00hBuf = checkPage("page00h", pages.page00h, true)!;
 
   const lower = decodeSff8636LowerMemory(lowerBuf);
+  if (strict && !isSff8636RevisionByteSupported(lower.revisionCompliance)) {
+    throw new RangeError(`unsupported SFF-8636 revision byte ${hex(lower.revisionCompliance)}`);
+  }
   const page00h = decodeSff8636Page00hUpperAdministrative(page00hBuf);
 
   const extSpec = page00h.extSpecCompliance !== 0

@@ -19,11 +19,23 @@ from ._common import (
 )
 
 def decode_sff8636(pages: dict[str, bytes]) -> dict[str, Any]:
+    """Decode SFF-8636 pages, raising ValueError for an unsupported revision."""
+    return _decode_sff8636(pages, strict=True)
+
+
+def decode_sff8636_union_view(pages: dict[str, bytes]) -> dict[str, Any]:
+    """Decode SFF-8636 pages against the union of fields without claiming a revision."""
+    return _decode_sff8636(pages, strict=False)
+
+
+def _decode_sff8636(pages: dict[str, bytes], *, strict: bool) -> dict[str, Any]:
     _reject_unknown_page_keys("sff-8636", pages, _SFF8636_KEY_SET)
     lower_buf = pages["lower"]
     page00h_buf = pages["00h"]
 
     lower = _load_generated("sff8636_lower_memory").Sff8636LowerMemory.decode(lower_buf)
+    if strict and not _load_generated("sff8636_lower_memory_revision").is_revision_byte_supported(lower.revision_compliance):
+        raise ValueError(f"unsupported SFF-8636 revision byte 0x{lower.revision_compliance:02X}")
     page00h = _load_generated("sff8636_page00h_upper_administrative").Sff8636Page00hUpperAdministrative.decode(page00h_buf)
 
     ext_spec = None

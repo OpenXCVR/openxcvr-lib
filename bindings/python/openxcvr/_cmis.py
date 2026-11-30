@@ -5,7 +5,6 @@ from typing import Any, Callable, Optional
 
 from ._common import (
     _CmisKeySet,
-    _VALID_CMIS_MAJORS,
     _enum_label,
     _load_generated,
     _lookup_connector,
@@ -215,9 +214,8 @@ def _decode_lanes_flags(
     only scaling, dp_state naming, and flag-key remapping. `projection` is
     the schema-owned generated name projection bound once by the caller for
     the module's revision byte (Lower:1): its literal string names a raw at
-    that revision, and `None` (reserved/unapplicable raw, or a refused —
-    unsupported present — context, selected before any call) renders the
-    `Unknown<n>` fallback.
+    that revision, and `None` for an unnamed raw renders the `Unknown<n>`
+    fallback.
     """
     p11 = _load_generated("cmis_page11h_lane_status").CmisPage11hLaneStatus.decode(page11h_buf)
 
@@ -283,7 +281,7 @@ def decode_cmis(pages: dict[str, bytes]) -> dict[str, Any]:
     pages keys: 'lower' (required), '00h' (required), '01h' (optional),
     '11h' (optional; present -> per-lane lanes/flags blocks), and the VDM
     pages '20h'-'2fh' (optional; the complete VDM page set present -> the
-    `vdm` block). An unknown key fails closed (ValueError naming the key).
+    `vdm` block). An unknown key or unsupported revision raises ValueError.
     """
     _reject_unknown_page_keys("cmis", pages, _CmisKeySet)
     lower_buf = pages["lower"]
@@ -291,25 +289,13 @@ def decode_cmis(pages: dict[str, bytes]) -> dict[str, Any]:
     page01h_buf = pages.get("01h")
     page11h_buf = pages.get("11h")
 
-    cmis_byte = lower_buf[1]
+    lower = _load_generated("cmis_lower_memory").CmisLowerMemory.decode(lower_buf)
+    cmis_byte = lower.cmis_revision
+    if not _load_generated("cmis_lower_memory_revision").is_revision_byte_supported(cmis_byte):
+        raise ValueError(f"unsupported CMIS revision byte 0x{cmis_byte:02X}")
     cmis_major = cmis_byte >> 4
     cmis_minor = cmis_byte & 0xF
 
-    if cmis_major not in _VALID_CMIS_MAJORS:
-        return {
-            "decode_status": "rejected",
-            "rejection": {
-                "detail": (
-                    f"Lower memory byte 1 = 0x{cmis_byte:02X}; "
-                    "CMIS 5.3 § 8.2.1 defines major revisions 1.x, 3.0, 4.0, 5.0, 5.1, 5.3. "
-                    f"The fboss test corpus uses 0x{cmis_byte:02X} as an explicit anomalous-rev "
-                    "regression target."
-                ),
-                "reason": f"unknown_major_revision: 0x{cmis_byte:02X}",
-            },
-        }
-
-    lower = _load_generated("cmis_lower_memory").CmisLowerMemory.decode(lower_buf)
     page00h = _load_generated("cmis_page00h_administrative").CmisPage00hAdministrative.decode(page00h_buf)
 
     vendor_oui = "{:02X}:{:02X}:{:02X}".format(*page00h_buf[17:20])
@@ -357,12 +343,7 @@ def decode_cmis(pages: dict[str, bytes]) -> dict[str, Any]:
     # ─── lanes / flags (CMIS Page 11h) ────────────────────────────────────────
     # Present only for paged modules that expose Page 11h; flat-memory modules
     # (no Page 11h fixture) keep both null, matching the OpenAPI contract.
-    # The schema-owned DPSM name projection is bound ONCE here, from the
-    # module's revision byte (Lower:1), before the lane loop: a supported
-    # context uses the bound callable (ordinary missing-name fallback for
-    # reserved raws); an unsupported present context (admitted major, byte
-    # outside the six catalog revisions) selects the fallback branch before
-    # any call — every raw renders Unknown<n>.
+    # Bind the DPSM name projection to the admitted revision before the lane loop.
     if page11h_buf is not None and not memory_model_is_flat:
         projection = _load_generated(
             "enums/cmis_data_path_state"

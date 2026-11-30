@@ -3,10 +3,13 @@ import path from 'node:path';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
-import { decodeSff8636, decodeSff8472 } from '../dist/index.js';
+import { decodeSff8636, decodeSff8472, decodeSff8636UnionView, decodeSff8472UnionView } from '../dist/index.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, '../../..');
+const rustAcceptance = JSON.parse(fs.readFileSync(
+  path.join(repoRoot, 'tests/fixtures/facade-revision-acceptance.json'), 'utf8'
+));
 
 // Golden family -> golden dir, fixture dir, fixture suffixes (per brief), and
 // the pages object the decoder takes.
@@ -16,14 +19,18 @@ const FAMILIES = [
     goldenDir: path.join(repoRoot, 'tests/golden/sff-8636'),
     fixtureDir: path.join(repoRoot, 'tests/fixtures/sff-8636'),
     suffixes: ['lower', 'page-00h'],
-    decode: (pages) => decodeSff8636(pages),
+    offset: 1,
+    decode: decodeSff8636,
+    unionView: decodeSff8636UnionView,
   },
   {
     family: 'sff-8472',
     goldenDir: path.join(repoRoot, 'tests/golden/sff-8472'),
     fixtureDir: path.join(repoRoot, 'tests/fixtures/sff-8472'),
     suffixes: ['a0h', 'a2h'],
-    decode: (pages) => decodeSff8472(pages),
+    offset: 94,
+    decode: decodeSff8472,
+    unionView: decodeSff8472UnionView,
   },
 ];
 
@@ -78,7 +85,7 @@ function deepCompare(actual, expected, currentPath = '') {
   return diffs;
 }
 
-for (const { family, goldenDir, fixtureDir, suffixes, decode } of FAMILIES) {
+for (const { family, goldenDir, fixtureDir, suffixes, offset, decode, unionView } of FAMILIES) {
   test(`${family} golden parity`, () => {
     const goldenFiles = fs.readdirSync(goldenDir)
       .filter((f) => f.endsWith('.json') && !f.startsWith('_'))
@@ -98,7 +105,8 @@ for (const { family, goldenDir, fixtureDir, suffixes, decode } of FAMILIES) {
         return new Uint8Array(fs.readFileSync(fixturePath));
       });
 
-      const actual = decode({
+      const decodeCapture = rustAcceptance[family][pageBuffers[0][offset]] ? decode : unionView;
+      const actual = decodeCapture({
         lower: pageBuffers[0],
         page00h: pageBuffers[1],
         a0h: pageBuffers[0],
@@ -131,16 +139,16 @@ test('SFF-8636 alarm-only interrupt witness (design-r3 R2)', () => {
     lower[i] = 0x11;
   }
 
-  const result = decodeSff8636({ lower, page00h });
+  const result = decodeSff8636UnionView({ lower, page00h });
 
   // Expected value computed once with the Python facade on the same bytes:
   //   cd bindings/python && python3 -c '
-  //   from openxcvr import decode_sff8636
+  //   from openxcvr import decode_sff8636_union_view
   //   lower = bytearray(open("../../tests/fixtures/sff-8636/finisar-ftl410qe3c-40g-sr4.lower.bin","rb").read())
   //   lower[3] = 0
   //   for i in range(9, 15): lower[i] = 0x11
   //   pages = {"lower": bytes(lower), "00h": open("../../tests/fixtures/sff-8636/finisar-ftl410qe3c-40g-sr4.page-00h.bin","rb").read()}
-  //   print(decode_sff8636(pages)["flags"]["interrupt_asserted"])'
+  //   print(decode_sff8636_union_view(pages)["flags"]["interrupt_asserted"])'
   // which printed: interrupt_asserted: True
   assert.strictEqual(result.flags.interrupt_asserted, true);
 });
@@ -158,16 +166,16 @@ test('SFF-8636 interrupt witness, zeroed alarm nibbles (design-r3 R2 second half
     lower[i] = 0;
   }
 
-  const result = decodeSff8636({ lower, page00h });
+  const result = decodeSff8636UnionView({ lower, page00h });
 
   // Expected value computed once with the Python facade on the same bytes:
   //   cd bindings/python && python3 -c '
-  //   from openxcvr import decode_sff8636
+  //   from openxcvr import decode_sff8636_union_view
   //   lower = bytearray(open("../../tests/fixtures/sff-8636/finisar-ftl410qe3c-40g-sr4.lower.bin","rb").read())
   //   lower[3] = 0
   //   for i in range(9, 15): lower[i] = 0
   //   pages = {"lower": bytes(lower), "00h": open("../../tests/fixtures/sff-8636/finisar-ftl410qe3c-40g-sr4.page-00h.bin","rb").read()}
-  //   print(decode_sff8636(pages)["flags"]["interrupt_asserted"])'
+  //   print(decode_sff8636_union_view(pages)["flags"]["interrupt_asserted"])'
   // which printed: interrupt_asserted: False
   assert.strictEqual(result.flags.interrupt_asserted, false);
 });

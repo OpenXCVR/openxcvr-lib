@@ -66,6 +66,7 @@ cross-language API.
 | Operation | Python | Go | TypeScript |
 | --- | --- | --- | --- |
 | Decode a family | `decode_cmis`, `decode_sff8636`, `decode_sff8472` | `DecodeCmis`, `DecodeSff8636`, `DecodeSff8472` | `decodeCmis`, `decodeSff8636`, `decodeSff8472` |
+| Decode an SFF capture without revision admission | `decode_sff8636_union_view`, `decode_sff8472_union_view` | `DecodeSff8636UnionView`, `DecodeSff8472UnionView` | `decodeSff8636UnionView`, `decodeSff8472UnionView` |
 | Lane signal flags | `decode_sff8636_lane_signal_flags`, `decode_sff8472_lane_signal_flags` | `DecodeSff8636LaneSignalFlags`, `DecodeSff8472LaneSignalFlags` | `decodeSff8636LaneSignalFlags`, `decodeSff8472LaneSignalFlags` |
 | Threshold decision | `evaluate_sff8636_thresholds`, `evaluate_sff8472_thresholds` | `EvaluateSff8636Thresholds`, `EvaluateSff8472Thresholds` | `evaluateSff8636Thresholds`, `evaluateSff8472Thresholds` |
 
@@ -103,9 +104,17 @@ before that pad can run.
 
 ### Result and error shape
 
-- Decode returns the shared JSON document (`decode_status` `ok` or, for an
-  unsupported CMIS major revision, `rejected` plus `rejection`). It does not
-  throw for an unknown revision.
+- Decode returns the shared JSON document with `decode_status` `ok`. A
+  revision byte the Rust library refuses (including `0x00` and any CMIS byte
+  outside the known revisions) is an error: Python raises `ValueError`, Go
+  returns an error and a nil document, TypeScript throws `RangeError`. The
+  accepted bytes are generated from the schemas and match
+  `Rev::from_major_byte_cmis` and `Rev::from_compliance_byte_sff8636` /
+  `_sff8472` for all 256 values. Older `rejected` documents remain readable as
+  historical JSON but are no longer produced.
+- The SFF union-view operations decode a capture whose revision byte is
+  unspecified or unrecognized through every generated field, with the same
+  result shape and no revision claim. CMIS has no union view.
 - Lane flags return a list of records. `index` is **1-based**. Flags the
   revision does not model are absent, not `false`. SFF-8472 has no `tx_los`
   and no CDR-LOL fields. Rust [`LaneStatus::index`](../crates/openxcvr-core/src/types.rs)

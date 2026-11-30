@@ -22,7 +22,6 @@ def _load_generated(name: str):
 
 # ─── SFF-8024 lookup tables ───────────────────────────────────────────────────
 
-_VALID_CMIS_MAJORS = {3, 4, 5}
 
 _SFF8636_EXT_SPEC = {
     0x02: "base_100g_sr4_or_25g_sr",

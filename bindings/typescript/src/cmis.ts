@@ -1,7 +1,6 @@
 import type {
   CmisApplication,
   CmisDecodeOk,
-  CmisDecodeResult,
   CmisIdentity,
   CmisLaneFlags,
   CmisLaneStatus,
@@ -11,7 +10,7 @@ import type {
   CmisPages,
 } from "./types.js";
 import { checkPage, hex, joinDateCode, oui } from "./common.js";
-import { decodeCmisLowerMemory } from "../generated/cmis_lower_memory.js";
+import { decodeCmisLowerMemory, isCmisRevisionByteSupported } from "../generated/cmis_lower_memory.js";
 import { decodeCmisPage00hAdministrative } from "../generated/cmis_page00h_administrative.js";
 import { decodeCmisPage01hAdvertising } from "../generated/cmis_page01h_advertising.js";
 import { decodeCmisPage11hLaneStatus } from "../generated/cmis_page11h_lane_status.js";
@@ -254,7 +253,8 @@ function decodeVdm(pages: CmisPages): CmisVdmBlock {
   };
 }
 
-export function decodeCmis(pages: CmisPages): CmisDecodeResult {
+/** Decode a CMIS capture; throw for unsupported revision bytes. */
+export function decodeCmis(pages: CmisPages): CmisDecodeOk {
   if (!pages || typeof pages !== "object") {
     throw new TypeError("pages must be an object");
   }
@@ -269,18 +269,8 @@ export function decodeCmis(pages: CmisPages): CmisDecodeResult {
   const cmisMajor = cmisByte >> 4;
   const cmisMinor = cmisByte & 0x0f;
 
-  if (cmisMajor !== 3 && cmisMajor !== 4 && cmisMajor !== 5) {
-    const hexByte = cmisByte.toString(16).toUpperCase().padStart(2, "0");
-    return {
-      decode_status: "rejected",
-      rejection: {
-        reason: `unknown_major_revision: 0x${hexByte}`,
-        detail:
-          `Lower memory byte 1 = 0x${hexByte}; ` +
-          "CMIS 5.3 § 8.2.1 defines major revisions 1.x, 3.0, 4.0, 5.0, 5.1, 5.3. " +
-          `The fboss test corpus uses 0x${hexByte} as an explicit anomalous-rev regression target.`,
-      },
-    };
+  if (!isCmisRevisionByteSupported(cmisByte)) {
+    throw new RangeError(`unsupported CMIS revision byte ${hex(cmisByte)}`);
   }
 
   const p00 = decodeCmisPage00hAdministrative(page00hBuf);

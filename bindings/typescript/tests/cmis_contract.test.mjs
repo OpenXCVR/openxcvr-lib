@@ -28,37 +28,15 @@ function loadBuffers(stem) {
   return pages;
 }
 
-test('rejection on anomalous golden and synthetic major 0x60', () => {
-  const anomalousPages = loadBuffers('fboss-cmis-anomalous-qsfpdd-400g-cr8');
-  const resAnomalous = decodeCmis(anomalousPages);
-  assert.strictEqual(resAnomalous.decode_status, 'rejected');
-  assert.strictEqual(resAnomalous.rejection.reason, 'unknown_major_revision: 0x05');
-  assert.strictEqual(
-    resAnomalous.rejection.detail,
-    'Lower memory byte 1 = 0x05; CMIS 5.3 § 8.2.1 defines major revisions 1.x, 3.0, 4.0, 5.0, 5.1, 5.3. The fboss test corpus uses 0x05 as an explicit anomalous-rev regression target.'
-  );
-
-  const zrPages = loadBuffers('fboss-cmis-5-3-osfp-800g-zr');
-  const syntheticLower = new Uint8Array(zrPages.lower);
-  syntheticLower[1] = 0x60;
-  const resSynthetic = decodeCmis({ ...zrPages, lower: syntheticLower });
-  assert.strictEqual(resSynthetic.decode_status, 'rejected');
-  assert.strictEqual(resSynthetic.rejection.reason, 'unknown_major_revision: 0x60');
-  assert.strictEqual(
-    resSynthetic.rejection.detail,
-    'Lower memory byte 1 = 0x60; CMIS 5.3 § 8.2.1 defines major revisions 1.x, 3.0, 4.0, 5.0, 5.1, 5.3. The fboss test corpus uses 0x60 as an explicit anomalous-rev regression target.'
-  );
-});
-
-test('unsupported minor 0x55 produces Unknown<n> for every dp_state', () => {
-  const zrPages = loadBuffers('fboss-cmis-5-3-osfp-800g-zr');
-  const lower = new Uint8Array(zrPages.lower);
-  lower[1] = 0x55;
-  const res = decodeCmis({ ...zrPages, lower });
-  assert.strictEqual(res.decode_status, 'ok');
-  assert.ok(res.lanes && res.lanes.length === 8);
-  for (const lane of res.lanes) {
-    assert.match(lane.dp_state, /^Unknown\d+$/);
+test('unsupported revision bytes 0x55 and 0x60 throw with full capture pages', () => {
+  const pages = loadBuffers('fboss-cmis-5-3-osfp-800g-zr');
+  for (const byte of [0x55, 0x60]) {
+    const lower = new Uint8Array(pages.lower);
+    lower[1] = byte;
+    const hex = byte.toString(16).toUpperCase();
+    assert.throws(() => decodeCmis({ ...pages, lower }), {
+      name: 'RangeError', message: 'unsupported CMIS revision byte 0x' + hex,
+    });
   }
 });
 

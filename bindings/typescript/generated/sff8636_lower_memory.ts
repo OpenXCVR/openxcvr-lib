@@ -164,6 +164,13 @@ export function decodeSff8636LowerMemory(buf: Uint8Array): Sff8636LowerMemory {
   };
 }
 
+const Sff8636RevisionBytes = new Set([0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A]);
+
+/** Whether the schema models this wire revision. */
+export function isSff8636RevisionByteSupported(revision: number): boolean {
+  return Sff8636RevisionBytes.has(revision);
+}
+
 export function setSff8636LowerMemorySff8024Identifier(buf: Uint8Array, value: number): void {
   buf[0] = value & 0xFF;
 }

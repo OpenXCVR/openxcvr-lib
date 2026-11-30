@@ -1,6 +1,6 @@
 import type { Sff8472DecodeResult } from "./types.js";
 import { checkPagePadded, checksumBlock, hex, hexBytes, oui, roundTo } from "./common.js";
-import { decodePageA0hBaseMemory } from "../generated/page_a0h_base_memory.js";
+import { decodePageA0hBaseMemory, isSff8472RevisionByteSupported } from "../generated/page_a0h_base_memory.js";
 import { decodePageA2hDiagnosticsBase } from "../generated/page_a2h_diagnostics_base.js";
 import { Sff8024IdentifierLabel } from "../generated/enums/sff8024_identifier.js";
 import { Sff8024ConnectorTypeLabel } from "../generated/enums/sff8024_connector_type.js";
@@ -13,13 +13,8 @@ export interface Sff8472Pages {
 
 /**
  * Decode SFF-8472 (SFP/SFP+) A0h base memory + A2h diagnostics pages into the
- * shared golden JSON shape. Field-for-field port of the Python facade
- * decode_sff8472 (bindings/python/openxcvr/_sff8472.py); the result is
- * ok-only. An A0h or A2h page shorter than 256 bytes is zero-padded,
- * exactly like the Python _pad_page helper; only a missing or
- * non-Uint8Array page throws instead of producing a rejected document.
- * (The CMIS and SFF-8636 page checks are stricter: they reject a page
- * under 128 bytes.)
+ * shared golden JSON shape. A missing page, a non-Uint8Array page, or an
+ * unsupported revision throws. Pages shorter than 256 bytes are zero-padded.
  *
  * Telemetry in this result is uncalibrated: SFF-8472 external calibration
  * constants are not applied. Check calibration.externally_calibrated;
@@ -27,6 +22,15 @@ export interface Sff8472Pages {
  * APIs.
  */
 export function decodeSff8472(pages: Sff8472Pages): Sff8472DecodeResult {
+  return decode(pages, true);
+}
+
+/** Decode the union of SFF-8472 fields without claiming a revision or calibrating telemetry. */
+export function decodeSff8472UnionView(pages: Sff8472Pages): Sff8472DecodeResult {
+  return decode(pages, false);
+}
+
+function decode(pages: Sff8472Pages, strict: boolean): Sff8472DecodeResult {
   if (!pages || typeof pages !== "object") {
     throw new TypeError("pages must be an object");
   }
@@ -35,6 +39,9 @@ export function decodeSff8472(pages: Sff8472Pages): Sff8472DecodeResult {
   const a2hBuf = checkPagePadded("a2h", pages.a2h, 256);
 
   const a0h = decodePageA0hBaseMemory(a0hBuf);
+  if (strict && !isSff8472RevisionByteSupported(a0h.sff8472Compliance)) {
+    throw new RangeError(`unsupported SFF-8472 revision byte ${hex(a0h.sff8472Compliance)}`);
+  }
   const a2h = decodePageA2hDiagnosticsBase(a2hBuf);
 
   const moduleType =

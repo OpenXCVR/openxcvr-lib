@@ -9,6 +9,7 @@ import (
 )
 
 // DecodeCmis decodes a CMIS module's EEPROM pages into a JSON-compatible map.
+// Unsupported revision bytes return an error and no document.
 //
 // Optional pages follow the facade contract (bindings/README.md): a nil
 // optional field is an absent page; a present (non-nil) field, including an
@@ -30,18 +31,8 @@ func DecodeCmis(pages Pages) (map[string]interface{}, error) {
 	cmisM := (cmisByte >> 4) & 0xF
 	cmism := cmisByte & 0xF
 
-	if cmisM != 3 && cmisM != 4 && cmisM != 5 {
-		return map[string]interface{}{
-			"decode_status": "rejected",
-			"rejection": map[string]interface{}{
-				"detail": fmt.Sprintf(
-					"Lower memory byte 1 = 0x%02X; "+
-						"CMIS 5.3 § 8.2.1 defines major revisions 1.x, 3.0, 4.0, 5.0, 5.1, 5.3. "+
-						"The fboss test corpus uses 0x%02X as an explicit anomalous-rev regression target.",
-					cmisByte, cmisByte),
-				"reason": fmt.Sprintf("unknown_major_revision: 0x%02X", cmisByte),
-			},
-		}, nil
+	if !generated.IsCmisRevisionByteSupported(cmisByte) {
+		return nil, fmt.Errorf("unsupported CMIS revision byte 0x%02X", cmisByte)
 	}
 
 	lower, err := generated.DecodeCmisLowerMemory(pages.Lower)
@@ -144,13 +135,8 @@ func DecodeCmis(pages Pages) (map[string]interface{}, error) {
 
 	// ─── lanes / flags (CMIS Page 11h) ─────────────────────────────────────────
 	// Present only for paged modules that expose Page 11h; flat-memory modules
-	// (no Page 11h) keep both nil, matching the OpenAPI contract. The
-	// schema-owned DPSM name projection is bound ONCE here, from the module's
-	// revision byte (Lower:1 = cmisByte), before the lane loop: a supported
-	// context uses the bound callable; a refused — unsupported present —
-	// context (admitted major, byte outside the six catalog revisions)
-	// explicitly keeps a nil projection so the fallback branch is selected
-	// before any call and every raw renders Unknown<n>.
+	// (no Page 11h) keep both nil, matching the OpenAPI contract. Bind the
+	// DPSM name projection to the admitted revision before the lane loop.
 	var lanes interface{}
 	var flags interface{}
 	if pages.Page11h != nil && !lower.MemoryModel {
@@ -203,9 +189,7 @@ func DecodeCmis(pages Pages) (map[string]interface{}, error) {
 // naming via the schema-owned projection, and flag-key remapping
 // (OpticalPower*Tx→tx_power, LaserBias*Tx→tx_bias, OpticalPower*Rx→rx_power).
 // `projection` is the generated name projection bound once by the caller for
-// the module's revision byte: a nil projection (refused — unsupported
-// present — context, selected before any call) renders every raw with the
-// Unknown<n> fallback, as does a reserved raw the projection does not name.
+// the module's revision byte; unnamed raws render as Unknown<n>.
 func decodeLanesFlags(lower, page01h, page11h []byte, projection genums.CmisDataPathStateProjection) (interface{}, interface{}, error) {
 	p11, err := generated.DecodeCmisPage11hLaneStatus(page11h)
 	if err != nil {

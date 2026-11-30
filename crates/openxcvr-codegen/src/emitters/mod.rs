@@ -12,11 +12,27 @@ pub mod typescript;
 use crate::ir::enums::{EnumEntry, EnumSchema};
 use crate::ir::naming::{NamingPolicy, RustNaming};
 use crate::ir::pages::PageSchema;
-use crate::ir::version::{resolve_enum_entries_for_rev, Rev};
+use crate::ir::version::{resolve_enum_entries_for_rev, Family, Rev};
 
 pub trait Emitter {
     fn emit_enum(&self, schema: &EnumSchema) -> String;
     fn emit_page(&self, schema: &PageSchema) -> String;
+}
+
+/// Facade revision admission belongs to the schema page that reports the
+/// wire revision. Use the same family domain as the checked page emitters,
+/// not the set of enum labels (which can include reserved and legacy codes).
+fn facade_revision_domain(schema: &PageSchema) -> Option<(&'static str, &'static [Rev])> {
+    let family = Family::from_spec_id(&schema.spec.as_ref()?.id)?;
+    let (name, probe) = match family {
+        Family::Cmis => ("Cmis", "cmis_revision"),
+        Family::Sff8636 => ("Sff8636", "revision_compliance"),
+        Family::Sff8472 => ("Sff8472", "sff8472_compliance"),
+    };
+    schema
+        .value_fields()
+        .any(|field| field.name == probe)
+        .then(|| (name, family.revs()))
 }
 
 /// (raw value, canonical name) pairs of the single entries applicable at

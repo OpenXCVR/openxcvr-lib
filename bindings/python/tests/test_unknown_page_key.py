@@ -32,11 +32,15 @@ def _cmis_valid() -> dict[str, bytes]:
 
 
 def _sff8636_valid() -> dict[str, bytes]:
-    return {"lower": bytes(128), "00h": bytes(128)}
+    lower = bytearray(128)
+    lower[1] = 0x07
+    return {"lower": bytes(lower), "00h": bytes(128)}
 
 
 def _sff8472_valid() -> dict[str, bytes]:
-    return {"a0h": bytes(256), "a2h": bytes(256)}
+    a0h = bytearray(256)
+    a0h[94] = 0x03
+    return {"a0h": bytes(a0h), "a2h": bytes(256)}
 
 
 @pytest.mark.parametrize(

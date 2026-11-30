@@ -342,6 +342,23 @@ pub fn emit_page(schema: &PageSchema) -> String {
         min_size = min_size,
         inits = inits,
     );
+    if let Some((family, domain)) = super::super::facade_revision_domain(schema) {
+        let bytes = domain
+            .iter()
+            .map(|rev| format!("0x{:02X}", rev.family_rev_byte()))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let name = format!("Is{family}RevisionByteSupported");
+        out.push_str(&format!(
+            "\n// {name} reports whether the schema models this wire revision.\n\
+             func {name}(revision int) bool {{\n\
+             \tswitch revision {{\n\
+             \tcase {bytes}:\n\
+             \t\treturn true\n\
+             \t}}\n\
+             \treturn false\n}}\n"
+        ));
+    }
     for f in schema.value_fields() {
         if let Some(s) = emit_setter_go(f, base, type_name) {
             out.push_str(&s);

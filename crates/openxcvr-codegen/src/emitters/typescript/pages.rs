@@ -425,6 +425,19 @@ pub fn emit_page(schema: &PageSchema) -> String {
          \x20\x20\x20 throw new Error(`expected >={min_size} bytes, got ${{buf.length}}`);\n\
          \x20 }}\n{view_decl}  return {{\n{inits}  }};\n}}\n"
     );
+    if let Some((family, domain)) = super::super::facade_revision_domain(schema) {
+        let bytes = domain
+            .iter()
+            .map(|rev| format!("0x{:02X}", rev.family_rev_byte()))
+            .collect::<Vec<_>>()
+            .join(", ");
+        out.push_str(&format!(
+            "\nconst {family}RevisionBytes = new Set([{bytes}]);\n\n\
+             /** Whether the schema models this wire revision. */\n\
+             export function is{family}RevisionByteSupported(revision: number): boolean {{\n\
+             \x20 return {family}RevisionBytes.has(revision);\n}}\n"
+        ));
+    }
     for f in schema.value_fields() {
         if let Some(s) = emit_setter_ts(f, base, &type_name) {
             out.push_str(&s);

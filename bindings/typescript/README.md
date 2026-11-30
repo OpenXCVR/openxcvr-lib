@@ -56,9 +56,6 @@ page00h.fill(0x20, 1, 17);
 page00h.set(new TextEncoder().encode("SYNTHETIC"), 1);
 
 const result = decodeCmis(cmisPagesFromCanonical({ lower, "00h": page00h }));
-if (result.decode_status !== "ok") {
-  throw new Error(result.rejection.reason);
-}
 console.log(result.identity.vendor_name, result.module.cmis_revision);
 ```
 
@@ -69,17 +66,23 @@ That prints `SYNTHETIC 5.0`.
 | Function | Input | Result |
 | --- | --- | --- |
 | `cmisPagesFromCanonical` / `sff8636PagesFromCanonical` / `sff8472PagesFromCanonical` | `CanonicalPages` (`Record<string, Uint8Array \| undefined>`) | `CmisPages`, `Sff8636Pages`, `Sff8472Pages` |
-| `decodeCmis(pages: CmisPages): CmisDecodeResult` | `lower`, `page00h`; optional `page01h`, `page11h`, `page20h`–`page2fh` (no `page2eh`) | `decode_status` `"ok"` or `"rejected"` |
+| `decodeCmis(pages: CmisPages): CmisDecodeOk` | `lower`, `page00h`; optional `page01h`, `page11h`, `page20h`–`page2fh` (no `page2eh`) | `decode_status` `"ok"` |
 | `decodeSff8636(pages: Sff8636Pages): Sff8636DecodeResult` | `lower`, `page00h`; `page03h` is unread | ok-only |
 | `decodeSff8472(pages: Sff8472Pages): Sff8472DecodeResult` | `a0h`, `a2h` | ok-only. Short pages are zero-padded to 256 |
+| `decodeSff8636UnionView` / `decodeSff8472UnionView` | Same page objects as the strict functions | Union of the facade fields, with no revision claim |
 | `decodeSff8636LaneSignalFlags` / `decodeSff8472LaneSignalFlags` | the same page objects | lane records, `index` 1-based |
 | `evaluateSff8636Thresholds` / `evaluateSff8472Thresholds` | `page03h` must be a `Uint8Array` of at least 128 bytes for SFF-8636 | `{high_alarm, low_alarm, high_warning, low_warning}` per monitor |
 
-`decodeCmis` checks length before the revision test: a `lower` or `page00h`
-shorter than 128 throws `RangeError` and never returns `rejected`. An unknown
-major on a full page returns `rejection.reason` `unknown_major_revision: 0xNN`
-and does not throw. `lanes` / `flags` need `page11h` on a paged module. The
-`vdm` block needs the complete 15-page set.
+`decodeCmis`, `decodeSff8636`, and `decodeSff8472` require a known revision
+byte (lower byte 1 for CMIS and SFF-8636; A0h byte 94 for SFF-8472). They throw
+`RangeError` naming the family and byte for unspecified (`0x00`) and unknown
+bytes, including CMIS `0x55`. To read a legacy SFF capture without claiming any
+revision, call `decodeSff8636UnionView` or `decodeSff8472UnionView`. These
+functions ignore the revision gate and decode the union of the facade's
+fields, not a guessed revision. CMIS has no union view.
+
+CMIS `lanes` / `flags` need `page11h` on a paged module. The `vdm` block needs
+the complete 15-page set.
 
 SFF-8636 lane records include `tx_los`, `tx_cdr_lol`, and `rx_cdr_lol`.
 `tx_adaptive_eq_fault` is omitted for compliance bytes `0x03`–`0x05`.
@@ -119,7 +122,9 @@ const evaluation = evaluateSff8636Thresholds(pages);
 ```
 
 `Sff8636DecodeResult` and `Sff8472DecodeResult` alias OpenAPI components.
-`CmisDecodeResult` is the generated component refined in `src/types.ts`.
+`CmisDecodeResult` still describes the OpenAPI JSON union, including
+historical rejection documents. The strict `decodeCmis` returns only the
+`CmisDecodeOk` arm.
 `npm test` typechecks that contract with `tsc -p tsconfig.test.json` before
 the Node tests.
 

@@ -7,11 +7,23 @@ import (
 	"github.com/OpenXCVR/openxcvr-lib/bindings/go/generated"
 )
 
-// DecodeSff8636 decodes SFF-8636 module pages into the shared golden JSON shape.
+// DecodeSff8636 decodes SFF-8636 pages and rejects unsupported revision bytes.
 func DecodeSff8636(pages Sff8636Pages) (map[string]interface{}, error) {
+	return decodeSff8636(pages, true)
+}
+
+// DecodeSff8636UnionView decodes the union of SFF-8636 fields without claiming a revision.
+func DecodeSff8636UnionView(pages Sff8636Pages) (map[string]interface{}, error) {
+	return decodeSff8636(pages, false)
+}
+
+func decodeSff8636(pages Sff8636Pages, strict bool) (map[string]interface{}, error) {
 	lower, err := generated.DecodeSff8636LowerMemory(pages.Lower)
 	if err != nil {
 		return nil, fmt.Errorf("sff-8636 lower: %w", err)
+	}
+	if strict && !generated.IsSff8636RevisionByteSupported(lower.RevisionCompliance) {
+		return nil, fmt.Errorf("unsupported SFF-8636 revision byte 0x%02X", lower.RevisionCompliance)
 	}
 	page00h, err := generated.DecodeSff8636Page00hUpperAdministrative(pages.Page00h)
 	if err != nil {

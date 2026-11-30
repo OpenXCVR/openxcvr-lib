@@ -8,6 +8,11 @@ from .page_a0h_base_memory import page_a0h_base_memory
 _SUPPORTED_REVISION_BYTES = (0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A)
 
 
+def is_revision_byte_supported(revision: int) -> bool:
+    """Whether the schema models this wire revision."""
+    return revision in _SUPPORTED_REVISION_BYTES
+
+
 @dataclass(frozen=True)
 class page_a0h_base_memoryPresence:
     sff8024_identifier: bool

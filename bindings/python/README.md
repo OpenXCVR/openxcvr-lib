@@ -50,6 +50,8 @@ from openxcvr import (
     decode_cmis,
     decode_sff8636,
     decode_sff8472,
+    decode_sff8636_union_view,
+    decode_sff8472_union_view,
     decode_sff8636_lane_signal_flags,
     decode_sff8472_lane_signal_flags,
     evaluate_sff8636_thresholds,
@@ -62,9 +64,9 @@ return `list[dict]`. Threshold functions return `dict`.
 
 | Function | Required keys | Optional keys |
 | --- | --- | --- |
-| `decode_cmis` | `lower`, `00h` (>= 128 bytes once the major is admitted) | `01h`, `11h`, VDM `20h`–`27h`, `28h`–`2dh`, `2fh` |
-| `decode_sff8636` | `lower`, `00h` | `03h` is accepted and unread |
-| `decode_sff8472` | `a0h`, `a2h` (shorter buffers are zero-padded to 256) | none |
+| `decode_cmis` | `lower`, `00h` (>= 128 bytes) | `01h`, `11h`, VDM `20h`–`27h`, `28h`–`2dh`, `2fh` |
+| `decode_sff8636` / `decode_sff8636_union_view` | `lower`, `00h` | `03h` is accepted and unread |
+| `decode_sff8472` / `decode_sff8472_union_view` | `a0h`, `a2h` (shorter buffers are zero-padded to 256) | none |
 | `decode_sff8636_lane_signal_flags` | `lower` (short buffers are zero-padded to 128) | other SFF-8636 keys are allowed and unread |
 | `decode_sff8472_lane_signal_flags` | `a0h`, `a2h` | none |
 | `evaluate_sff8636_thresholds` | `lower`, `03h` (>= 128; never fabricated) | `00h` is allowed and unread |
@@ -73,9 +75,15 @@ return `list[dict]`. Threshold functions return `dict`.
 `decode_cmis` emits `lanes` and `flags` only when `11h` is present on a paged
 module. Page `11h` without page `01h` raises `ValueError` (the Tx-bias
 multiplier is on page `01h`). The `vdm` block is emitted only when the full
-15-page set is supplied (`2eh` is not a key). An unknown CMIS major (not 3, 4,
-or 5) returns `decode_status: "rejected"` with `rejection.reason`
-`unknown_major_revision: 0xNN` and does not raise.
+15-page set is supplied (`2eh` is not a key).
+
+`decode_cmis`, `decode_sff8636`, and `decode_sff8472` require a known revision
+byte (lower byte 1 for CMIS and SFF-8636; A0h byte 94 for SFF-8472). They
+raise `ValueError`, not a result dict, for unspecified (`0x00`) and unknown
+bytes, including CMIS `0x55`. To read a legacy SFF capture without claiming any
+revision, call `decode_sff8636_union_view` or `decode_sff8472_union_view` with
+the same pages. These functions ignore the revision gate and decode the union
+of the facade's fields, not a guessed revision. CMIS has no union view.
 
 SFF-8636 lane records use 1-based `index` and include `rx_los`, `tx_disable`,
 `tx_fault`, `tx_los`, `tx_cdr_lol`, `rx_cdr_lol`. `tx_adaptive_eq_fault` is
@@ -116,10 +124,9 @@ trip. `evaluate_sff8472_thresholds` returns the five A2h base monitors
 - Unknown canonical key: `ValueError` naming the family and key
   (`cmis pages: unknown key '2eh'`).
 - Missing required key on decode or on the SFF-8472 helpers: `KeyError`.
-- Admitted CMIS page shorter than 128 bytes, or SFF-8636 `lower`/`00h` shorter
-  than 128: `ValueError` from the generated decoder (`expected >=128 bytes`).
-  A short `lower` whose byte 1 is still an unknown major returns `rejected`
-  instead of raising, because the revision check runs first.
+- Unsupported revision: `ValueError` naming the family and byte.
+- Required CMIS or SFF-8636 page shorter than 128 bytes: `ValueError` from
+  the generated decoder (`expected >=128 bytes`).
 - `evaluate_sff8636_thresholds` with missing or short `03h`: `ValueError`
   `sff-8636 page03h: expected >=128 bytes, got N`.
 - SFF-8472 A0h byte 92 with neither calibration bit set, on threshold

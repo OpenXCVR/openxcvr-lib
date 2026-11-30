@@ -108,6 +108,13 @@ export function decodePageA0hBaseMemory(buf: Uint8Array): PageA0hBaseMemory {
   };
 }
 
+const Sff8472RevisionBytes = new Set([0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A]);
+
+/** Whether the schema models this wire revision. */
+export function isSff8472RevisionByteSupported(revision: number): boolean {
+  return Sff8472RevisionBytes.has(revision);
+}
+
 export function setPageA0hBaseMemorySff8024Identifier(buf: Uint8Array, value: number): void {
   buf[0] = value & 0xFF;
 }

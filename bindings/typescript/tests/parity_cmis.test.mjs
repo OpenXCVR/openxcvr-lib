@@ -162,17 +162,18 @@ test('CMIS golden parity', () => {
       }
     }
 
-    const actual = decodeCmis(pages);
     executed++;
-
-    if (actual.decode_status === 'ok') {
-      assert.strictEqual(
-        actual.module?.module_type,
-        null,
-        `module.module_type must be null for ok result in ${file}`
-      );
+    if (expected.decode_status === 'rejected') {
+      // The historical JSON records the byte; the facade now throws instead.
+      const hex = '0x' + pages.lower[1].toString(16).toUpperCase().padStart(2, '0');
+      assert.equal(expected.rejection.reason, `unknown_major_revision: ${hex}`);
+      assert.throws(() => decodeCmis(pages), {
+        name: 'RangeError', message: `unsupported CMIS revision byte ${hex}`,
+      });
+      continue;
     }
-
+    const actual = decodeCmis(pages);
+    assert.strictEqual(actual.module?.module_type, null, `module.module_type must be null in ${file}`);
     const normalizedActual = JSON.parse(JSON.stringify(actual));
     const diffs = deepCompare(normalizedActual, expected);
     assert.strictEqual(

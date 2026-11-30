@@ -11,8 +11,12 @@ from typing import Any
 
 import pytest
 
-from openxcvr import decode_cmis, decode_sff8472, decode_sff8636
+from openxcvr import (
+    decode_cmis, decode_sff8472, decode_sff8472_union_view,
+    decode_sff8636, decode_sff8636_union_view,
+)
 from tests.conftest import PARITY_CASES
+from tests.test_facade_revisions import RUST_ACCEPTANCE
 
 _CMIS_SKIP_KEYS = frozenset({"_metadata", "module_type"})
 _SKIP_KEYS = frozenset({"_metadata"})
@@ -66,13 +70,25 @@ def test_cmis_lane_status_latches() -> None:
 @pytest.mark.parametrize("spec,stem,pages,golden", PARITY_CASES)
 def test_parity(spec: str, stem: str, pages: dict[str, bytes], golden: dict) -> None:
     if spec == "cmis":
+        if golden["decode_status"] == "rejected":
+            # Historical error golden: the strict facade now throws rather than
+            # serializing the refusal, but the recorded byte must still fail.
+            byte = golden["rejection"]["reason"].split(": ")[1]
+            assert byte == f"0x{pages['lower'][1]:02X}"
+            with pytest.raises(ValueError, match=f"unsupported CMIS revision byte {byte}"):
+                decode_cmis(pages)
+            return
         result = decode_cmis(pages)
         skip_keys = _CMIS_SKIP_KEYS
     elif spec == "sff-8636":
-        result = decode_sff8636(pages)
+        byte = pages["lower"][1]
+        decode = decode_sff8636 if RUST_ACCEPTANCE[spec][byte] else decode_sff8636_union_view
+        result = decode(pages)
         skip_keys = _SKIP_KEYS
     elif spec == "sff-8472":
-        result = decode_sff8472(pages)
+        byte = pages["a0h"][94]
+        decode = decode_sff8472 if RUST_ACCEPTANCE[spec][byte] else decode_sff8472_union_view
+        result = decode(pages)
         skip_keys = _SKIP_KEYS
     else:
         raise AssertionError(f"unknown spec {spec}")

@@ -10,11 +10,9 @@
 package openxcvr
 
 import (
-	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
-	"reflect"
 	"strings"
 	"testing"
 
@@ -177,8 +175,7 @@ func TestDpsmProjectionFlatLabelsRemainRevisionBlind(t *testing.T) {
 //
 // These exercise the PUBLIC DecodeCmis entrypoint (not the projection
 // factory) over the independently authored reserved fixture's pages, built
-// in memory — no corpus file is modified. Expected non-label snapshot values
-// come from the independently authored golden, never from a decoder run.
+// in memory — no corpus file is modified.
 
 func unsupportedContextBytes() []byte {
 	out := []byte{}
@@ -226,95 +223,13 @@ func reservedFixturePages(t *testing.T) Pages {
 	}
 }
 
-func reservedGolden(t *testing.T) map[string]interface{} {
-	t.Helper()
-	data, err := os.ReadFile(filepath.Join("..", "..", "tests", "golden", "cmis", "synthetic-cmis-3-0-qsfp-dd-dp-reserved.json"))
-	if err != nil {
-		t.Fatalf("read reserved golden: %v", err)
-	}
-	var golden map[string]interface{}
-	if err := json.Unmarshal(data, &golden); err != nil {
-		t.Fatalf("parse reserved golden: %v", err)
-	}
-	return golden
-}
-
-func contextPages(base Pages, contextByte byte, raw byte) Pages {
-	lower := append([]byte(nil), base.Lower...)
-	lower[1] = contextByte
-	p11 := append([]byte(nil), base.Page11h...)
-	state := raw | (raw << 4)
-	for i := 0; i < 4; i++ {
-		p11[i] = state
-	}
-	return Pages{Lower: lower, Page00h: base.Page00h, Page01h: base.Page01h, Page11h: p11}
-}
-
-func TestDpsmProjectionUnsupportedPresentContextsKeepSnapshotAndUseUnknown(t *testing.T) {
-	golden := reservedGolden(t)
-	gIdentity := golden["identity"].(map[string]interface{})
-	gMonitoring := golden["monitoring"].(map[string]interface{})
-	gModule := golden["module"].(map[string]interface{})
-	gFlags := golden["flags"].(map[string]interface{})
-	base := reservedFixturePages(t)
+func TestDpsmProjectionUnsupportedRevisionRefusedEvenWithPage11(t *testing.T) {
+	pages := reservedFixturePages(t)
 	for _, ctx := range unsupportedContextBytes() {
-		for raw := 0; raw <= 15; raw++ {
-			result, err := DecodeCmis(contextPages(base, ctx, byte(raw)))
-			if err != nil {
-				t.Fatalf("ctx %#04x raw %#04x: DecodeCmis: %v", ctx, raw, err)
-			}
-			if result["decode_status"] != "ok" {
-				t.Fatalf("ctx %#04x raw %#04x: admission changed: %v", ctx, raw, result)
-			}
-			// Admission/snapshot unchanged apart from revision text and labels.
-			if !reflect.DeepEqual(result["identity"], gIdentity) {
-				t.Fatalf("ctx %#04x raw %#04x: identity snapshot changed", ctx, raw)
-			}
-			if !reflect.DeepEqual(result["monitoring"], gMonitoring) {
-				t.Fatalf("ctx %#04x raw %#04x: monitoring snapshot changed", ctx, raw)
-			}
-			if result["applications"] != nil {
-				t.Fatalf("ctx %#04x raw %#04x: applications snapshot changed", ctx, raw)
-			}
-			module := result["module"].(map[string]interface{})
-			wantRev := fmt.Sprintf("%d.%d", ctx>>4, ctx&0xF)
-			if module["cmis_revision"] != wantRev {
-				t.Fatalf("ctx %#04x: revision text %v, want %v", ctx, module["cmis_revision"], wantRev)
-			}
-			if module["memory_model"] != "paged" || module["module_state"] != gModule["module_state"] || module["module_type"] != nil {
-				t.Fatalf("ctx %#04x raw %#04x: module snapshot changed: %v", ctx, raw, module)
-			}
-			flags := result["flags"].(map[string]interface{})
-			if flags["interrupt_asserted"] != gFlags["interrupt_asserted"] {
-				t.Fatalf("ctx %#04x raw %#04x: flag snapshot changed", ctx, raw)
-			}
-			if !reflect.DeepEqual(flags["lanes"], gFlags["lanes"]) {
-				t.Fatalf("ctx %#04x raw %#04x: lane-flag snapshot changed", ctx, raw)
-			}
-			// Every present raw renders Unknown<n> — including Unknown0..Unknown4.
-			want := fmt.Sprintf("Unknown%d", raw)
-			lanes := result["lanes"].([]interface{})
-			if len(lanes) != 8 {
-				t.Fatalf("ctx %#04x raw %#04x: lane count %d", ctx, raw, len(lanes))
-			}
-			for i, laneIface := range lanes {
-				lane := laneIface.(map[string]interface{})
-				if lane["dp_state"] != want {
-					t.Fatalf("ctx %#04x raw %#04x lane %d: dp_state %v, want %q",
-						ctx, raw, i+1, lane["dp_state"], want)
-				}
-				gLane := golden["lanes"].([]interface{})[i].(map[string]interface{})
-				if float64(lane["index"].(int)) != gLane["index"].(float64) {
-					t.Fatalf("ctx %#04x raw %#04x lane %d: index changed to %v (golden %v)",
-						ctx, raw, i+1, lane["index"], gLane["index"])
-				}
-				for _, key := range []string{"rx_power_mw", "tx_bias_ma", "tx_power_mw"} {
-					if !reflect.DeepEqual(lane[key], gLane[key]) {
-						t.Fatalf("ctx %#04x raw %#04x lane %d: %v changed to %v (golden %v)",
-							ctx, raw, i+1, key, lane[key], gLane[key])
-					}
-				}
-			}
+		pages.Lower[1] = ctx
+		result, err := DecodeCmis(pages)
+		if result != nil || err == nil || !strings.Contains(err.Error(), fmt.Sprintf("unsupported CMIS revision byte 0x%02X", ctx)) {
+			t.Fatalf("ctx %#04x: expected revision error and no document, got %v, %v", ctx, result, err)
 		}
 	}
 }

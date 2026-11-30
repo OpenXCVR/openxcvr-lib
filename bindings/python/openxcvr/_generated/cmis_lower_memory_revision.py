@@ -8,6 +8,11 @@ from .cmis_lower_memory import CmisLowerMemory
 _SUPPORTED_REVISION_BYTES = (0x30, 0x40, 0x50, 0x51, 0x52, 0x53, 0x54)
 
 
+def is_revision_byte_supported(revision: int) -> bool:
+    """Whether the schema models this wire revision."""
+    return revision in _SUPPORTED_REVISION_BYTES
+
+
 @dataclass(frozen=True)
 class CmisLowerMemoryPresence:
     sff8024_identifier: bool

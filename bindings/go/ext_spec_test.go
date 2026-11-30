@@ -23,12 +23,12 @@ func TestSff8636ExtSpecUnknownFallback(t *testing.T) {
 	copy(mutatedPage00h, page00hBytes)
 	mutatedPage00h[64] = 0x03
 
-	res, err := DecodeSff8636(Sff8636Pages{
+	res, err := DecodeSff8636UnionView(Sff8636Pages{
 		Lower:   lowerBytes,
 		Page00h: mutatedPage00h,
 	})
 	if err != nil {
-		t.Fatalf("DecodeSff8636 failed: %v", err)
+		t.Fatalf("DecodeSff8636UnionView failed: %v", err)
 	}
 
 	compliance, ok := res["compliance"].(map[string]interface{})

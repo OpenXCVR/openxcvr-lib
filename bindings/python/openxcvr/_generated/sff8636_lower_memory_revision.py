@@ -8,6 +8,11 @@ from .sff8636_lower_memory import Sff8636LowerMemory
 _SUPPORTED_REVISION_BYTES = (0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A)
 
 
+def is_revision_byte_supported(revision: int) -> bool:
+    """Whether the schema models this wire revision."""
+    return revision in _SUPPORTED_REVISION_BYTES
+
+
 @dataclass(frozen=True)
 class Sff8636LowerMemoryPresence:
     sff8024_identifier: bool

@@ -245,6 +245,15 @@ func DecodeCmisLowerMemory(buf []byte) (*CmisLowerMemory, error) {
 	}, nil
 }
 
+// IsCmisRevisionByteSupported reports whether the schema models this wire revision.
+func IsCmisRevisionByteSupported(revision int) bool {
+	switch revision {
+	case 0x30, 0x40, 0x50, 0x51, 0x52, 0x53, 0x54:
+		return true
+	}
+	return false
+}
+
 func SetCmisLowerMemorySff8024Identifier(buf []byte, value int) {
 	buf[0] = byte(value)
 }

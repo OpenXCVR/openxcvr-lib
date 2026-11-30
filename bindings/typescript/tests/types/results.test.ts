@@ -17,7 +17,12 @@ import type { components } from "../../generated/openapi/cmis.js";
 type Expect<T extends true> = T;
 
 const pages = { lower: new Uint8Array(128), page00h: new Uint8Array(128) };
-const result: CmisDecodeResult = decodeCmis(pages);
+const strictResult = decodeCmis(pages);
+const okStatus: "ok" = strictResult.decode_status;
+void okStatus;
+
+// The OpenAPI union is still available for historical JSON documents.
+declare const result: CmisDecodeResult;
 
 // ─── narrowing on decode_status ──────────────────────────────────────────────
 

@@ -166,11 +166,23 @@ func runCmisParity(t *testing.T, repoRoot string) {
 				assignVdmPage(&decodePages, tag, data)
 			}
 
+			golden := readGolden(t, filepath.Join(goldenDir, e.Name()))
 			result, err := DecodeCmis(decodePages)
+			if golden["decode_status"] == "rejected" {
+				// The historical JSON records the byte; the facade now errors instead.
+				byteHex := fmt.Sprintf("0x%02X", lower[1])
+				if reason := golden["rejection"].(map[string]interface{})["reason"]; reason != "unknown_major_revision: "+byteHex {
+					t.Fatalf("golden reason %v does not match capture revision %s", reason, byteHex)
+				}
+				if result != nil || err == nil || !strings.Contains(err.Error(), "unsupported CMIS revision byte "+byteHex) {
+					t.Fatalf("expected revision error for %s, got %v, %v", byteHex, result, err)
+				}
+				return
+			}
 			if err != nil {
 				t.Fatalf("DecodeCmis error: %v", err)
 			}
-			assertGoldenParity(t, stem, result, readGolden(t, filepath.Join(goldenDir, e.Name())), cmisSkipKeys)
+			assertGoldenParity(t, stem, result, golden, cmisSkipKeys)
 		})
 	}
 }
@@ -180,15 +192,22 @@ func runSff8636Parity(t *testing.T, repoRoot string) {
 	goldenDir := filepath.Join(repoRoot, "tests", "golden", "sff-8636")
 	fixtureDir := filepath.Join(repoRoot, "tests", "fixtures", "sff-8636")
 
+	accepted := rustFacadeAcceptance(t)["sff-8636"]
+
 	for _, e := range readJSONEntries(t, goldenDir) {
 		stem := strings.TrimSuffix(e.Name(), ".json")
 		t.Run("sff-8636/"+stem, func(t *testing.T) {
-			result, err := DecodeSff8636(Sff8636Pages{
+			pages := Sff8636Pages{
 				Lower:   readFile(t, filepath.Join(fixtureDir, stem+".lower.bin")),
 				Page00h: readFile(t, filepath.Join(fixtureDir, stem+".page-00h.bin")),
-			})
+			}
+			decode := DecodeSff8636
+			if !accepted[pages.Lower[1]] {
+				decode = DecodeSff8636UnionView
+			}
+			result, err := decode(pages)
 			if err != nil {
-				t.Fatalf("DecodeSff8636 error: %v", err)
+				t.Fatalf("sff-8636 decode error: %v", err)
 			}
 			assertGoldenParity(t, stem, result, readGolden(t, filepath.Join(goldenDir, e.Name())), legacySkipKeys)
 		})
@@ -200,15 +219,22 @@ func runSff8472Parity(t *testing.T, repoRoot string) {
 	goldenDir := filepath.Join(repoRoot, "tests", "golden", "sff-8472")
 	fixtureDir := filepath.Join(repoRoot, "tests", "fixtures", "sff-8472")
 
+	accepted := rustFacadeAcceptance(t)["sff-8472"]
+
 	for _, e := range readJSONEntries(t, goldenDir) {
 		stem := strings.TrimSuffix(e.Name(), ".json")
 		t.Run("sff-8472/"+stem, func(t *testing.T) {
-			result, err := DecodeSff8472(Sff8472Pages{
+			pages := Sff8472Pages{
 				A0h: readFile(t, filepath.Join(fixtureDir, stem+".a0h.bin")),
 				A2h: readFile(t, filepath.Join(fixtureDir, stem+".a2h.bin")),
-			})
+			}
+			decode := DecodeSff8472
+			if !accepted[pages.A0h[94]] {
+				decode = DecodeSff8472UnionView
+			}
+			result, err := decode(pages)
 			if err != nil {
-				t.Fatalf("DecodeSff8472 error: %v", err)
+				t.Fatalf("sff-8472 decode error: %v", err)
 			}
 			assertGoldenParity(t, stem, result, readGolden(t, filepath.Join(goldenDir, e.Name())), legacySkipKeys)
 		})

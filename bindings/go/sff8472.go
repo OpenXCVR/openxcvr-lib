@@ -7,13 +7,25 @@ import (
 	"github.com/OpenXCVR/openxcvr-lib/bindings/go/generated"
 )
 
-// DecodeSff8472 decodes SFF-8472 A0h/A2h bytes into the shared golden JSON shape.
+// DecodeSff8472 decodes SFF-8472 pages and rejects unsupported revision bytes.
 func DecodeSff8472(pages Sff8472Pages) (map[string]interface{}, error) {
+	return decodeSff8472(pages, true)
+}
+
+// DecodeSff8472UnionView decodes the union of SFF-8472 fields without claiming a revision.
+func DecodeSff8472UnionView(pages Sff8472Pages) (map[string]interface{}, error) {
+	return decodeSff8472(pages, false)
+}
+
+func decodeSff8472(pages Sff8472Pages, strict bool) (map[string]interface{}, error) {
 	a0hBuf := padPage(pages.A0h, 256)
 	a2hBuf := padPage(pages.A2h, 256)
 	a0h, err := generated.Decodepage_a0h_base_memory(a0hBuf)
 	if err != nil {
 		return nil, fmt.Errorf("sff-8472 a0h: %w", err)
+	}
+	if strict && !generated.IsSff8472RevisionByteSupported(a0h.Sff8472Compliance) {
+		return nil, fmt.Errorf("unsupported SFF-8472 revision byte 0x%02X", a0h.Sff8472Compliance)
 	}
 	a2h, err := generated.Decodepage_a2h_diagnostics_base(a2hBuf)
 	if err != nil {

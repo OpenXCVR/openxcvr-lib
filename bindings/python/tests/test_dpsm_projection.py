@@ -154,10 +154,8 @@ def test_flat_enum_semantics_remain_revision_blind() -> None:
 #
 # These exercise the PUBLIC `decode_cmis` entrypoint (not the projection
 # factory) over the independently authored reserved fixture's pages, built in
-# memory — no corpus file is modified. Expected non-label snapshot values come
-# from the independently authored golden, never from a decoder run.
+# memory — no corpus file is modified.
 
-import json
 import pathlib
 
 from openxcvr import decode_cmis
@@ -178,11 +176,6 @@ assert 0x41 in UNSUPPORTED_CONTEXTS
 assert 0x55 in UNSUPPORTED_CONTEXTS
 
 
-def _reserved_golden() -> dict:
-    path = REPO_ROOT / "tests" / "golden" / "cmis" / f"{RESERVED_STEM}.json"
-    return json.loads(path.read_text())
-
-
 def _reserved_page(suffix: str) -> bytearray:
     path = REPO_ROOT / "tests" / "fixtures" / "cmis" / f"{RESERVED_STEM}.{suffix}.bin"
     data = bytearray(path.read_bytes())
@@ -190,60 +183,15 @@ def _reserved_page(suffix: str) -> bytearray:
     return data
 
 
-def _pages_for(context_byte: int, raw: int) -> dict[str, bytes]:
-    """Reserved-fixture pages, in memory, with Lower:1 = context byte and all
-    eight lane state nibbles = raw (packed per Table 65)."""
-    lower = _reserved_page("lower")
-    lower[1] = context_byte
-    p11 = _reserved_page("page-11h")
-    state = raw | (raw << 4)
-    for i in range(4):
-        p11[i] = state
-    return {
-        "lower": bytes(lower),
-        "00h": bytes(_reserved_page("page-00h")),
-        "01h": bytes(_reserved_page("page-01h")),
-        "11h": bytes(p11),
-    }
-
-
 @pytest.mark.parametrize("ctx", UNSUPPORTED_CONTEXTS, ids=[f"ctx-0x{b:02x}" for b in UNSUPPORTED_CONTEXTS])
-def test_unsupported_present_contexts_keep_snapshot_and_use_unknown(ctx: int) -> None:
-    """Every nibble 0-15 across all major-3/4/5 context bytes outside the
-    six-byte catalog: admission is unchanged (decode_status ok, paged model,
-    same identity/monitors/flags) and every present DPSM raw renders
-    Unknown<n> — including Unknown0..Unknown4, the values a borrowed
-    unversioned table would wrongly name."""
-    golden = _reserved_golden()
-    major, minor = ctx >> 4, ctx & 0xF
-    for raw in range(16):
-        result = decode_cmis(_pages_for(ctx, raw))
-        assert result["decode_status"] == "ok", (ctx, raw, result.get("rejection"))
-        lanes = result["lanes"]
-        assert isinstance(lanes, list) and len(lanes) == 8, (ctx, raw)
-        want = f"Unknown{raw}"
-        for i, lane in enumerate(lanes):
-            assert lane["dp_state"] == want, (ctx, raw, i, lane["dp_state"])
-            assert lane["index"] == i + 1
-        # Non-label snapshot values: byte-identical to the independently
-        # authored golden apart from the device revision text.
-        assert result["identity"] == golden["identity"]
-        assert result["monitoring"] == golden["monitoring"]
-        assert result["applications"] == golden["applications"] is None
-        assert result["module"]["connector"] == golden["module"]["connector"]
-        assert result["module"]["identifier"] == golden["module"]["identifier"]
-        assert result["module"]["memory_model"] == "paged"
-        assert result["module"]["module_state"] == golden["module"]["module_state"]
-        assert result["module"]["module_type"] is None
-        assert result["module"]["cmis_revision"] == f"{major}.{minor}"
-        assert result["flags"]["interrupt_asserted"] == golden["flags"]["interrupt_asserted"]
-        for key in ("temp_high_alarm", "temp_low_alarm", "supply_high_alarm", "supply_low_alarm"):
-            assert result["flags"][key] == golden["flags"][key]
-        for i, lf in enumerate(result["flags"]["lanes"]):
-            assert lf == golden["flags"]["lanes"][i]
-        for i, lane in enumerate(lanes):
-            for key in ("rx_power_mw", "tx_bias_ma", "tx_power_mw"):
-                assert lane[key] == golden["lanes"][i][key], (ctx, raw, i, key)
+def test_unsupported_revision_is_refused_even_with_page11(ctx: int) -> None:
+    lower = _reserved_page("lower")
+    lower[1] = ctx
+    pages = {"lower": bytes(lower), **{
+        key: bytes(_reserved_page(f"page-{key}")) for key in ("00h", "01h", "11h")
+    }}
+    with pytest.raises(ValueError, match=f"unsupported CMIS revision byte 0x{ctx:02X}"):
+        decode_cmis(pages)
 
 
 def test_missing_page11_behavior_is_unchanged() -> None:

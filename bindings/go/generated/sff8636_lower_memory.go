@@ -169,6 +169,15 @@ func DecodeSff8636LowerMemory(buf []byte) (*Sff8636LowerMemory, error) {
 	}, nil
 }
 
+// IsSff8636RevisionByteSupported reports whether the schema models this wire revision.
+func IsSff8636RevisionByteSupported(revision int) bool {
+	switch revision {
+	case 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A:
+		return true
+	}
+	return false
+}
+
 func SetSff8636LowerMemorySff8024Identifier(buf []byte, value int) {
 	buf[0] = byte(value)
 }

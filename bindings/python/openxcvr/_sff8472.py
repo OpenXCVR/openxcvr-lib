@@ -19,11 +19,23 @@ from ._common import (
 )
 
 def decode_sff8472(pages: dict[str, bytes]) -> dict[str, Any]:
+    """Decode SFF-8472 pages, raising ValueError for an unsupported revision."""
+    return _decode_sff8472(pages, strict=True)
+
+
+def decode_sff8472_union_view(pages: dict[str, bytes]) -> dict[str, Any]:
+    """Decode SFF-8472 pages against the union of fields without claiming a revision."""
+    return _decode_sff8472(pages, strict=False)
+
+
+def _decode_sff8472(pages: dict[str, bytes], *, strict: bool) -> dict[str, Any]:
     _reject_unknown_page_keys("sff-8472", pages, _SFF8472_KEY_SET)
     a0h_buf = _pad_page(pages["a0h"], 256)
     a2h_buf = _pad_page(pages["a2h"], 256)
 
     a0h = _load_generated("page_a0h_base_memory").page_a0h_base_memory.decode(a0h_buf)
+    if strict and not _load_generated("page_a0h_base_memory_revision").is_revision_byte_supported(a0h.sff8472_compliance):
+        raise ValueError(f"unsupported SFF-8472 revision byte 0x{a0h.sff8472_compliance:02X}")
     a2h = _load_generated("page_a2h_diagnostics_base").page_a2h_diagnostics_base.decode(a2h_buf)
 
     module_type = "10GBASE-SR SFP+" if len(a0h.transceiver_compliance) > 3 and a0h.transceiver_compliance[3] else None

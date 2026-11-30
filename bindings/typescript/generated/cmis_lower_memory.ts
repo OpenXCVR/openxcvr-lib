@@ -240,6 +240,13 @@ export function decodeCmisLowerMemory(buf: Uint8Array): CmisLowerMemory {
   };
 }
 
+const CmisRevisionBytes = new Set([0x30, 0x40, 0x50, 0x51, 0x52, 0x53, 0x54]);
+
+/** Whether the schema models this wire revision. */
+export function isCmisRevisionByteSupported(revision: number): boolean {
+  return CmisRevisionBytes.has(revision);
+}
+
 export function setCmisLowerMemorySff8024Identifier(buf: Uint8Array, value: number): void {
   buf[0] = value & 0xFF;
 }
