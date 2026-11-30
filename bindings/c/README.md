@@ -1,5 +1,29 @@
 # openxcvr C binding
 
+## Unified API
+
+Start with [`openxcvr/unified.h`](include/openxcvr/unified.h) for identity,
+readings, health, and status from a capture or live module. The
+[C quickstart](../../docs/guides/quickstart-c.md) builds and links a sample
+program. For installation and linking, see the
+[unified library build](#unified-library-optional) below.
+
+Use `openxcvr_unified_open_path`, `openxcvr_unified_open_bytes`, or on Linux
+`openxcvr_unified_open_eeprom`. Close the handle with
+`openxcvr_unified_close`. The library owns allocated results; release them
+with their matching free functions. The
+[error catalog](../../docs/error-catalog.md#unified-error-kinds) lists the
+stable error codes. Set the options' `size` when passing a non-null
+options struct. `assume_nearest_revision` and `acknowledge_startup_interrupt`
+are both off by default; see the [open rules](../../docs/guides/api-guide.md#open-a-source).
+
+`openxcvr_unified_read_vdm` and `openxcvr_unified_read_firmware` are read
+queries. `openxcvr_unified_plan_control` returns a caller-driven control
+plan. `openxcvr_unified_begin_select_application`,
+`openxcvr_unified_begin_firmware_update`, and
+`openxcvr_unified_begin_diagnostics` start caller-driven steppers; see
+[controls and advanced monitoring](../../docs/guides/api-guide.md#controls-and-advanced-monitoring).
+
 ## Overview
 
 C99 library `libopenxcvr_c` for CMIS, SFF-8636, and SFF-8472. Public headers
@@ -111,7 +135,7 @@ must yield `OPENXCVR_ERR_IO`: Linux exercises `fread`/`ferror` on a directory,
 whereas Windows may reject it at `fopen`. Both retain the 100-byte short-page
 zero-padding oracle; they do not prove identical internal branch coverage.
 
-## Quickstart
+## Page decoder example
 
 Synthetic bytes only. The JSON writer reads the vendor name from page `00h`
 bytes 1–16 and strips trailing spaces. Fill the raw arrays, then run the

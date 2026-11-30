@@ -1,6 +1,22 @@
 # openxcvr Go bindings
 
-Go binding: generated page decoders emitted from the same schemas as the Rust crates, with a hand-written facade on top.
+## Unified API
+
+Start with [`unified`](unified/unified.go) for captures and live modules.
+The [Go quickstart](../../docs/guides/quickstart-go.md) shows how to build the
+native library and load it with `OPENXCVR_UNIFIED_LIBRARY`. Unified opens
+need cgo and a compatible shared library. The page decoders below do not.
+
+Use `OpenPath`, `OpenBytes`, or on Linux `OpenEEPROM` to obtain an `Xcvr`.
+Call `Close` when done and do not share a handle across concurrent calls.
+Use `Error.Kind` for [failed requests](../../docs/error-catalog.md#unified-error-kinds).
+The options `AssumeNearestRevision()` and `AcknowledgeStartupInterrupt()`
+are opt-ins; see the [open rules](../../docs/guides/api-guide.md#open-a-source).
+
+`Vdm` and `Firmware` are read queries. `PlanTxDisable`, `PlanLowPower`, and
+`PlanReset` return caller-driven plans. `PlanSelectApplication`,
+`PlanFirmwareUpdate`, and `PlanDiagnostics` are caller-driven steppers; see
+[controls and advanced monitoring](../../docs/guides/api-guide.md#controls-and-advanced-monitoring).
 
 ## Overview
 
@@ -33,7 +49,9 @@ replace github.com/OpenXCVR/openxcvr-lib/bindings/go => /path/to/openxcvr-lib/bi
 
 Go 1.21 or newer. The module has no third-party dependencies.
 
-## Quickstart
+## Page decoder example
+
+The retained page-map facade is available without the native library.
 
 Synthetic bytes only. `0x50` in lower memory byte 1 is CMIS 5.0. Page `00h`
 bytes 1–16 are the vendor name.

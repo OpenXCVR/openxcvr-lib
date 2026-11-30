@@ -1,17 +1,16 @@
 # Concepts
 
 What openxcvr-lib does, which spec families the unified handle covers, and
-what it refuses to guess. Install first ([installation](installation.md)),
-then run the zero-setup decode ([quickstart](quickstart.md)). Signatures
-and copyable examples are the [API guide](api-guide.md).
+which reads can affect a live module. Try the [quickstart](quickstart.md)
+first. For the calls and their types, see the [API guide](api-guide.md).
 
 ## What the library does
 
-The library parses transceiver memory maps and answers questions about
-them. A call such as `vendor_info` or [`detect`](../../crates/openxcvr/src/unified.rs)
-reads bytes through a transport the caller already holds. Nothing in the
-library opens a device, retries a transfer, arms a timer, or keeps a
-resident cache on its own initiative.
+The unified [`Xcvr`](../../crates/openxcvr/src/xcvr/handle.rs) handle answers
+questions such as who made the module and how hot it is. A query reads
+from the source you opened: a capture, a live Linux device, or your own
+transport. The library does not open devices, retry transfers, arm timers,
+or maintain a resident cache on its own initiative.
 
 Pure routines return decisions: a revision, a decoded value, a threshold
 evaluation, a field-availability report, or a plan of which ranges to read.
@@ -26,23 +25,22 @@ generated pages to change a field's meaning.
 
 ## Spec families
 
-Three families share one [`UnifiedModule`](../../crates/openxcvr/src/unified.rs)
-surface. SFF-8024 is the identifier registry used to route them; it is not
+Three families share one `Xcvr` surface. SFF-8024 is the identifier registry used to route them; it is not
 itself a module variant.
 
 | Family | Modules the dispatcher routes here | Revision byte the library trusts |
 | --- | --- | --- |
 | CMIS | QSFP-DD (0x18) and OSFP (0x19) for every byte 1, plus pure-CMIS identifiers (DSFP 0x1B and 0x1E–0x25) | Lower memory byte 1, packed BCD (`0x52` is 5.2). Known: `0x30`, `0x40`, `0x50`–`0x54`. |
-| SFF-8636 | QSFP+ / QSFP28 (0x0C, 0x0D, 0x11, 0x17) | Lower memory byte 1, SFF-8636 Table 6-4. `0x00` (unspecified) is refused. |
-| SFF-8472 | SFP / SFP+ / SFP28 (identifier 0x02 or 0x03), addresses A0h and A2h | A0h byte 94, Table 8-8. `0x00` (unspecified) is refused. |
+| SFF-8636 | QSFP+ / QSFP28 (0x0C, 0x0D, 0x11, 0x17) | Lower memory byte 1, SFF-8636 Table 6-4. `0x00` (unspecified) is refused by default. |
+| SFF-8472 | SFP / SFP+ / SFP28 (identifier 0x02 or 0x03), addresses A0h and A2h | A0h byte 94, Table 8-8. `0x00` (unspecified) is refused by default. |
 
 `dispatch_identifier` only chooses the family. It does not admit the
 revision, and byte 1 does not affect routing for any identifier.
 QSFP-DD (`0x18`) and OSFP (`0x19`) are CMIS whatever byte 1 says
 (SFF-8024 Rev 4.14 Table 3-1 names CMIS as their only management
 interface). A QSFP-DD whose byte 1 is `0x00` is routed to CMIS, and
-revision detection then still fails closed because `0x00` is not a known
-CMIS revision.
+opening it with default options fails because `0x00` is not a known CMIS
+revision.
 
 The generated reference also renders namespaces the unified handle does
 not open as their own family: C-CMIS, ELSFP, CMIS-LT, CMIS-VCS.
@@ -51,6 +49,12 @@ for `Family::CCmis` and `Family::Elsfp`. There is no field-availability
 report for them, and the library will not invent one.
 
 ## Detect, then open
+
+The unified open reads the identifier and revision for you. You do not need
+to call `detect` first. Choose an open by source; see the
+[API guide](api-guide.md#open-a-source).
+
+### Retained Rust adapters
 
 [`detect`](../../crates/openxcvr/src/unified.rs) reads byte 0 (SFF-8024
 identifier) and the family's revision byte, and returns `Detected { kind, rev }`.
@@ -66,23 +70,50 @@ one of three ways:
   call the family's `new`, not `open`. They decode through the union of
   generated fields. `detected_rev()` is `None`.
 - **Custom.** `open_custom` boxes any [`Module`](../../crates/openxcvr-core/src/module.rs)
-  you built over your own transport. The unified handle does not copy the
-  inner revision. `detected_rev()` is `None` even when the adapter you
-  boxed had already detected one. Keep that `Rev` yourself.
+  you built over your own transport. `detected_rev()` reports the inner
+  adapter's revision when the adapter provides one.
 
-## Fail closed
+## Revision handling
 
-An unknown identifier is `ModuleError::UnknownIdentifier`. An unknown or
-unspecified revision byte is `ModuleError::Detection` carrying
-`DetectError::UnsupportedRev` (the byte, and the revisions this library
-knows for that family). `is_unsupported_revision()` is true only for that
-case.
+With default options, the unified API refuses unknown identifiers with
+`unknown_identifier`, and unknown or unspecified revisions with
+`unknown_revision`. The revision error names the reported byte and the known
+revisions. Only the revision decision is configurable.
 
-There is no path that substitutes the newest revision the crate was built
-with. `revision_report` on a handle with no detected revision returns
-`RevisionReportError::RevisionNotDetected` instead of filling the report
-from a guess. `field_availability` refuses a revision the catalog does not
-list, including a revision of another family.
+Set `assume_nearest_revision` on an individual open to allow these fallbacks:
+
+- A newer CMIS minor in a known major uses the newest supported minor of
+  that major. An unrecognized minor that is not newer is still refused.
+- An unknown CMIS major, or an unknown SFF compliance byte, uses the newest
+  supported revision of that family. This includes unspecified or reserved
+  bytes that fall into these cases.
+
+Keep the `standard` record with whatever you display or store. It has the
+family, the reported revision byte, the decoded revision, and `assumed`.
+`assumed` is true when a fallback was used; a known revision is decoded as
+reported even when the option is on. The option does not change `detect`,
+the family constructors that detect a revision, or the catalog. A
+`revision_report` still needs a detected revision.
+
+## Reads that affect a module
+
+Use `status()` for passive status and `health()` for threshold verdicts
+calculated from readings, not the module's latched alarms. `summary()`
+includes neither a latched-flags read nor a startup acknowledgment.
+`latched_flags()` is an explicit request to read flags that may clear on a
+live module. A passive request that would touch a state-changing byte can
+fail with `state_changing_read` before that read. A failed clearing call can
+still have affected the module.
+
+`open_i2c` needs lower-memory byte 2 to discover which memory is accessible.
+On SFF-8636, reading it acknowledges the startup interrupt. The per-open
+option `acknowledge_startup_interrupt` is **off by default**; without it,
+the open refuses with `state_changing_read` before reading byte 2. With it,
+the open reads byte 2 once and does not read bytes 3–21 during discovery. If
+the module reports that its data is not ready, the open returns `not_ready`
+and no handle. An error after that read warns that acknowledgment may have
+occurred. The option permits no other read and does not carry into queries.
+CMIS 3.0 reads byte 2 during I2C open without the option.
 
 ## Decisions, not actions
 

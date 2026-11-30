@@ -1,12 +1,27 @@
 # Bindings
 
-Generated and hand-maintained binding surfaces emitted from the OpenXCVR schema
-model. See [../README.md](../README.md) for library-wide validation commands.
+## Unified API
 
-Each language guide uses the same sections: Overview, Installation, Quickstart,
-Usage, Error handling, Regeneration. The guides document the facade that is
-actually implemented. They do not invent a canonical page map, lane-flag
-entry point, or threshold evaluator for a language that does not have one.
+Use the same queries for transceiver identity, readings, health, and status
+from [Rust](../docs/guides/quickstart.md), [Python](python/README.md),
+[Go](go/README.md), [PHP](php/README.md), or [C](c/README.md). These bindings
+share one implementation: Rust calls it directly, and the other four use
+`openxcvr_unified`. C gets typed structures with matching free functions;
+Python, Go, and PHP get typed results built from the same values.
+
+Start with a [no-hardware quickstart](../docs/guides/quickstart.md) and use
+an installed copy of the native library or build it from the checkout. The
+language guides describe loading and ownership. See the
+[API guide](../docs/guides/api-guide.md) and
+[error catalog](../docs/error-catalog.md#unified-error-kinds) for the shared
+contract.
+
+## Generated decoders and page-map facades
+
+Older decoders remain available and do not depend on the unified library.
+TypeScript, Java, and C# use those decoders, not the unified API. The
+[page-map facade contract](#consumer-facade-contract) below is separate from
+`Xcvr` and applies only to the languages listed in that section.
 
 ## Regeneration
 

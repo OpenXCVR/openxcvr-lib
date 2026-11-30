@@ -1,12 +1,39 @@
 # Error catalog — meaning and retry guidance per public error type
 
-This catalog maps the operational Rust error types — module I/O and decode,
-revision detection, transport classification, supplied-data observation, and
-the revision/field-availability report — to their meaning and retry guidance:
-which failures are deterministic (a retry of the identical call cannot change
-the outcome), which may clear on their own, and which must never be replayed.
-Retry *policy* — delay, backoff, attempt budget — always stays with the caller;
-this catalog is what the caller decides against.
+Match on the unified error kind, not the message. When available, the
+subject names the concept or source involved. Retry delay, backoff, and
+attempt limits are caller decisions; the library does not retry for you.
+
+## Unified error kinds
+
+Rust returns `XcvrError`; use `kind()` (the `ErrorKind` variant) for control
+flow. Python and PHP expose the string `kind`; Go exposes `Error.Kind`.
+C returns 0 on success or the numeric kind below, with optional owned
+error details. These codes come from [`openxcvr/unified.h`](../bindings/c/include/openxcvr/unified.h),
+not from the older C `openxcvr_status` enum.
+
+| Code | Kind | Meaning and response |
+| --- | --- | --- |
+| 1 | `unsupported` | The concept, area, operation, or source is not supported. Check capabilities or choose a supported source; do not repeat the same request. |
+| 2 | `unknown_revision` | The reported revision byte is not accepted. Use a library that supports it or explicitly opt in to the [nearest-revision rule](guides/concepts.md#revision-handling) where it applies. Repeating the same open does not help. |
+| 3 | `unknown_identifier` | The identifier does not select a supported family. Check the device or capture. No option overrides it. |
+| 4 | `not_supplied` | Required bytes are absent, for example a missing page in a capture. Supply the missing input. |
+| 5 | `invalid_data` | Supplied values cannot be decoded or are inconsistent. Diagnose the input; do not retry unchanged bytes. |
+| 6 | `transport` | Opening the source or transferring data failed. Diagnose the underlying I/O problem. Do not blindly replay a potentially effective operation. |
+| 7 | `state_changing_read` | A read was refused because it would clear flags, acknowledge startup, or has an unknown effect. An opt-in can permit a known effect only. See [reads that affect a module](guides/concepts.md#reads-that-affect-a-module). |
+| 8 | `invalid_request` | The request or its arguments do not fit this call. Correct the request before trying again. |
+| 9 | `not_ready` | The SFF-8636 I2C startup status reports that module data is not ready. No handle is returned. The caller may try a new open after waiting; the startup interrupt acknowledgment may already have occurred. |
+
+A failure after an explicitly authorized clearing or acknowledgment read
+can still have affected the module. Do not treat an error as proof that the
+read had no effect. A failure to load the shared library in the language
+binding is separate from these core kinds; see the
+[binding setup instructions](../bindings/README.md#unified-api).
+
+## Retained Rust error types
+
+The sections below cover the retained module, transport, revision report,
+and supplied-data APIs, not the unified `XcvrError`.
 
 The control flow (source chains, `is_unsupported_revision`, retryability, and
 remedies) is [error handling](guides/error-handling.md). The architecture is
@@ -27,7 +54,7 @@ Ground rules:
   replayed implicitly. Re-read the affected bytes first; that rule has no
   exception.
 
-## `openxcvr_core::error::ModuleError` — the unified module surface
+## `openxcvr_core::error::ModuleError` — the Module-trait surface
 
 | Variant | Meaning | Retry guidance |
 | --- | --- | --- |
@@ -46,7 +73,7 @@ revision, or the vendor's tooling. Never a retry, never an assumed revision.
 
 | Type / variant | Meaning | Retry guidance |
 | --- | --- | --- |
-| `DetectError::Transport(ModuleError)` | The transport read that probes the revision byte failed. | Transport guidance (see [`ModuleError::Io`](#openxcvr_coreerror-module_error--the-unified-module-surface)). The probe is a plain read; retrying it is safe once the transport condition clears. |
+| `DetectError::Transport(ModuleError)` | The transport read that probes the revision byte failed. | Transport guidance (see [`ModuleError::Io`](#openxcvr_coreerror-module_error--the-module-trait-surface)). The probe is a plain read; retrying it is safe once the transport condition clears. |
 | `DetectError::UnsupportedRev { detected_byte, known_revs }` | The revision byte does not map to a revision this library knows (including the family's unspecified code); carries the byte and the known domain. | Deterministic on this module. Never assume a revision it does not report (fail-closed). Predicate: `is_unsupported_revision()`. |
 | `EncodeError::UnsupportedInRev { field, available_since, detected }` | The field is not writable at the revision being encoded (it may exist only in later revisions). | Deterministic at that revision; encode for a revision where the field exists, or skip it. Predicate: `is_unsupported_in_revision()`. |
 | `MgmtError::NotSupportedInRev { op, detected }` | The management operation does not exist at the revision in force. | Deterministic at that revision. Predicate: `is_unsupported_in_revision()`. |
@@ -59,7 +86,7 @@ The report is not filled with a guess. None of these is a retry.
 
 | Variant | Meaning | Retry guidance |
 | --- | --- | --- |
-| `RevisionNotDetected` | `detected_rev()` is `None`: a rev-agnostic mmap constructor (`open_sff8472_mmap`, `open_sff8636_mmap`) or `open_custom`. | Detect first (`detect`, `open_auto_mmap`, the family `open` / CMIS `new`) and keep that `Rev`. Do not substitute the newest `Rev` constant. |
+| `RevisionNotDetected` | `detected_rev()` is `None`: a rev-agnostic mmap constructor (`open_sff8472_mmap`, `open_sff8636_mmap`) or `open_custom` wrapping an adapter without a detected revision. | Detect first (`detect`, `open_auto_mmap`, the family `open` / CMIS `new`) and keep that `Rev`. Do not substitute the newest `Rev` constant. |
 | `NoCatalog { family }` | The family has no generated schema catalog (C-CMIS and ELSFP: `family_catalog` returns `None`). | Not a retry. Field availability is not guessed. |
 | `UnsupportedRevision { rev }` | `rev` is outside the catalog's supported set, or it belongs to another family than the catalog. | Not a retry. Pass a revision from `Rev::known_for` for that family. |
 

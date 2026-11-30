@@ -1,34 +1,29 @@
 # Task cookbook
 
-Copy-paste recipes for the jobs a consumer actually does. Rust is the
-primary snippet. Python, Go, and TypeScript appear where the
-[facade contract](../bindings/README.md#consumer-facade-contract)
-implements the same operation. Architecture and error meanings are the
-[consumer guide](consumer-guide.md) and the
-[error catalog](error-catalog.md). Per-field tables are the generated
-[schema reference](reference/index.md); this page does not restate them.
-A zero-setup tour of one embedded sample is the
-[quickstart](guides/quickstart.md).
+Use the unified `Xcvr` API for everyday reads. These recipes point to the
+calls and examples you need without requiring you to identify the memory
+layout first. Start with the [quickstart in your language](guides/quickstart.md)
+if you want to try the sample before connecting a module.
 
-Every byte below is hand-built. Nothing here is a vendor capture. The
-identity strings match the committed synthetic CMIS 5.2 page described in
-[`tests/fixtures/cmis/synthetic-cmis-5-2-qsfp-dd.md`](../tests/fixtures/cmis/synthetic-cmis-5-2-qsfp-dd.md).
-The library parses and decides; it does not open an I2C device. Snippets
-that need a bus take [`BufTransport`](../crates/openxcvr-core/src/transport.rs)
-or a transport the snippet itself implements.
+## Unified recipes
 
-Rust snippets are `fn main() -> Result<(), Box<dyn std::error::Error>>`
-bodies. `openxcvr::prelude` covers the unified module, detection, errors,
-revisions, and threshold decisions. Recipes that name `openxcvr_cmis`
-depend on that crate as well (`crates/openxcvr-cmis`). Neither crate is
-published; depend on it by path inside this workspace.
-
-Every Rust block in a recipe is compiled and run by
-`cargo test --doc -p openxcvr`; a recipe that stops matching the API fails
-the workspace tests. The Python, Go and TypeScript blocks are not executed
-by that check.
+| Task | Recipe |
+| --- | --- |
+| Open a capture or a live module | Pick the [open for your source](guides/api-guide.md#open-a-source), then use the same queries. For direct I2C, read the [startup acknowledgment rules](guides/concepts.md#reads-that-affect-a-module) before enabling `acknowledge_startup_interrupt`. |
+| Show who made a module | Use `identity()` for the vendor name, part number, and serial number. The reported protocol revision is in `standard`, not the vendor's hardware revision. |
+| Display readings and their limits | Use `readings()` for measurements and `health()` for threshold comparisons. Use `summary()` for identity, media, readings, health, and status together. Show absent values as unavailable rather than filling them with zero. See the [query example](guides/api-guide.md#choose-a-query). |
+| Inspect status without consuming flags | Use `status()`, not `latched_flags()`. The latter may clear the flags on a live module. |
+| Diagnose a missing value or failed open | Check a concept with `supports()` and match failures by [kind](error-catalog.md#unified-error-kinds). Do not implicitly retry or enable an option just to suppress an error. |
 
 ## Recipes
+
+These are lower-level recipes for working with supplied pages, retained
+family adapters, and pure decisions. Rust blocks in the linked recipes are
+checked by `cargo test --doc -p openxcvr`. Where they also show Python, Go,
+or TypeScript, they use the retained
+[page-map facade](../bindings/README.md#consumer-facade-contract), not the
+unified API. The [generated reference](reference/index.md) is the source
+for per-field layouts.
 
 | Recipe | Goal |
 | --- | --- |

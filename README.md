@@ -1,73 +1,22 @@
 # openxcvr-lib
 
-A schema-first library for pluggable-transceiver memory maps. It decodes the
-management memory of SFP, QSFP and QSFP-DD/OSFP class modules — SFF-8472,
-SFF-8636 and CMIS — into typed values, and answers planning questions about a
-module: which revision it reports, which fields exist at that revision, and
-which byte ranges a read needs.
-
-One set of YAML schemas is the source. A code generator turns it into the Rust
-crates, eight language bindings and a browsable field reference, so every
-surface describes the same bytes the same way.
-
-The library parses and decides. It does not open a device, retry a transfer or
-schedule I/O on its own initiative: the caller owns the bus and hands the
-library a transport, or the bytes it has already read.
-
-New here? Run the example below, then follow the
-[documentation map](docs/README.md).
+Open a pluggable transceiver and read its identity, temperature, voltage,
+health, and status with one API. The unified `Xcvr` handle works with
+captures, in-memory bytes, and live modules. You use the same queries
+whether the module follows CMIS, SFF-8636, or SFF-8472. Each result identifies
+the standard and revision used to decode it.
 
 ## Try it
 
-No hardware and no fixture files are needed. With Rust 1.82 or newer, from any
-directory of a checkout:
+Start with the synthetic sample; no module or device permissions are needed.
+Choose your language: [Rust](docs/guides/quickstart.md),
+[Python](docs/guides/quickstart-python.md), [Go](docs/guides/quickstart-go.md),
+[PHP](docs/guides/quickstart-php.md), or [C](docs/guides/quickstart-c.md).
+Each quickstart shows how to switch from the sample to a live Linux module.
 
-```sh
-cargo run -p openxcvr --example zero-setup
-```
-
-```text
-source: embedded synthetic CMIS 5.2 QSFP-DD (tools/build-cmis-5-2-synthetic.py)
-vendor: CMIS_5_2_SYNTH
-part: FIXTURE-SYNTH-V1
-serial: SYNTHETIC0000001
-vendor rev: 00
-spec revision: CMIS 5.2 (lower byte 1 = 0x52)
-identifier: 0x18
-```
-
-Every decode starts the same way: route the identifier byte to a family and
-read the revision the module itself reports. In your own program:
-
-```rust
-use openxcvr::core::transport::BufTransport;
-use openxcvr::prelude::*;
-
-fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let mut lower = vec![0u8; 128]; // lower memory, as read from a module
-    lower[0] = 0x18; // SFF-8024 identifier: QSFP-DD
-    lower[1] = 0x52; // revision byte: CMIS 5.2
-
-    let mut transport = BufTransport::from_slice(&lower);
-    let detected = detect(&mut transport)?;
-    assert_eq!(detected.kind, SpecKind::Cmis);
-    assert_eq!(detected.rev, Rev::CMIS_5_2);
-    println!("{:?} revision {}", detected.kind, detected.rev.as_str());
-    Ok(())
-}
-```
-
-`BufTransport` stands in for a bus here; a hardware backend implements the same
-`Transport` trait. The crates are not published to a registry, so depend on
-them by path ([installation](docs/guides/installation.md)). The
-[quickstart](docs/guides/quickstart.md) explains the example run above.
-
-That snippet only identifies the family. The primary unified API is
-`xcvr::Xcvr`: `open_path`, `open_bytes`, `open_transport`, `open_i2c`,
-`open_eeprom` and `open_kmod` return an `Xcvr` whose queries use one
-vocabulary (`Identity`, `Media`, `Readings`, `Health`, `Status`).
-`UnifiedModule` remains the `Module`-trait layer for positional mmap
-constructors and custom transports; it is not the front door.
+The [consumer guide](docs/consumer-guide.md) explains when to use the handle,
+the pure API, or the retained family-specific decoders. The library does not
+poll or schedule I/O for you. You choose the source and when to query it.
 
 ## What it supports
 
@@ -77,10 +26,10 @@ constructors and custom transports; it is not the front door.
 | SFF-8636 | QSFP+, QSFP28 | Detects the compliance code in lower-memory byte 1. |
 | SFF-8472 | SFP, SFP+, SFP28 (addresses A0h and A2h) | Detects the compliance code in A0h byte 94. |
 
-Detection fails closed. An unknown identifier, an unknown revision, or an
-unspecified (`0x00`) compliance code is an error; the library never substitutes
-a later revision. The exact routing and revision rules are in
-[concepts](docs/guides/concepts.md).
+An unknown identifier is always refused. Unknown and unspecified revisions
+are refused by default. The unified API can use the nearest supported
+revision only if you enable `assume_nearest_revision` for that open; the
+result marks the assumption. See [revision handling](docs/guides/concepts.md#revision-handling).
 
 The schemas also describe C-CMIS, ELSFP, CMIS-LT and CMIS-VCS. Those appear in
 the [generated reference](docs/reference/index.md), but the unified module
@@ -93,10 +42,10 @@ Python and TypeScript, indexed in [bindings/README.md](bindings/README.md).
 
 | You want to | Start at |
 | --- | --- |
-| Decode a module from Rust | [Quickstart](docs/guides/quickstart.md), then the [API guide](docs/guides/api-guide.md) |
+| Read a module from Rust | [Quickstart](docs/guides/quickstart.md), then the [API guide](docs/guides/api-guide.md) |
 | Follow the guides in order | [Consumer guide](docs/consumer-guide.md) |
 | Solve one specific task | [Task cookbook](docs/cookbook.md) |
-| Use another language | [Bindings](bindings/README.md) |
+| Use another language | [Bindings and quickstarts](bindings/README.md) |
 | Look up a field, page or enum | [Generated reference](docs/reference/index.md) |
 | Understand an error | [Error handling](docs/guides/error-handling.md) and the [error catalog](docs/error-catalog.md) |
 | Understand how the library is built | [Architecture](docs/architecture.md) |
@@ -122,18 +71,19 @@ cargo fmt --check
 cargo test --workspace
 cargo clippy --workspace --all-targets -- -D warnings
 python3 tools/validate-schemas.py
+python3 tools/test_quickstarts.py
 ```
 
-`cargo test --workspace` also compiles and runs the Rust examples in these
-documents. The full check set, including regeneration and the C binding build,
-is in [contributing](docs/contributing.md); what each test layer proves is in
-[testing](docs/testing.md).
+`cargo test --workspace` also checks the Rust doctests in these documents.
+`tools/test_quickstarts.py` runs the published Linux quickstart commands;
+install the toolchains in the five quickstarts first. See
+[contributing](docs/contributing.md) for the full check set and
+[testing](docs/testing.md) for what each test layer verifies.
 
 ## Status and boundaries
 
 Version 0.2.0, MIT licensed, minimum supported Rust 1.82. Workspace crates are
 `publish = false`; [versioning](docs/versioning.md) says how versions are
-named. Support for a revision means the library decodes it from the schemas
-— it is not a qualification of any particular hardware. The library parses
-and decides; it does not drive a module. A kernel module, userland tools and
-packaging are separate components and are not part of this tree.
+named. Decoding a revision from the schemas does not qualify any particular
+hardware. The library reads only on request and does not execute control
+plans. The kernel module, userland tools, and packaging are separate.

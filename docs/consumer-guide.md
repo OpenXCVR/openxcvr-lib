@@ -1,54 +1,47 @@
 # Consumer guide — using openxcvr-lib from your code
 
-Guided walkthrough for code that reads a pluggable transceiver, or plans
-those reads. You consume this library's generated output; you do not edit
-schemas or the generated reference. This page is the order to read. The
-linked guides hold the detail.
+Use the unified `Xcvr` API to read a pluggable transceiver. Open a source,
+then ask for identity, readings such as temperature, health, or status.
+You do not need to know the module's standard or how its memory is laid
+out. The result tells you which standard and revision were used.
 
 ## Read in this order
 
-1. [Installation](guides/installation.md) — the Rust crate, MSRV 1.82, and each binding's install section.
-2. [Concepts](guides/concepts.md) — spec families, `detect` → `Detected` → `UnifiedModule`, fail-closed revisions, and the pure-decision boundary.
-3. [Quickstart](guides/quickstart.md) — zero-setup decode, no fixture path and no hardware: `cargo run -p openxcvr --example zero-setup`.
-4. [API guide](guides/api-guide.md) — `use openxcvr::prelude::*;`, constructors, the revision report, thresholds, lane flags, and the test kit.
-5. [Error handling](guides/error-handling.md) — variants, source chains, and remedies. The tables are the [error catalog](error-catalog.md).
+1. **Run a quickstart:** [Rust](guides/quickstart.md),
+   [Python](guides/quickstart-python.md), [Go](guides/quickstart-go.md),
+   [PHP](guides/quickstart-php.md), or [C](guides/quickstart-c.md).
+   Start with the synthetic sample, then use the same queries on a live source.
+2. **Choose a source and a query:** the [API guide](guides/api-guide.md) covers
+   files, in-memory bytes, caller transports, and live Linux devices.
+3. **Understand the result:** [concepts](guides/concepts.md) covers revisions
+   and which reads can affect a live module. For failures, match the kind in
+   the [error catalog](error-catalog.md), not the error message.
 
-Task-shaped recipes are in the [cookbook](cookbook.md). Whole integration
-paths — offline capture analysis, live monitoring through your own
-transport, or a managed daemon — are the three
-[journey guides](README.md#do-a-task). Consuming the
-generated surfaces from another language starts at the per-binding guides
-indexed in [bindings/README.md](../bindings/README.md).
+The [cookbook](cookbook.md) has task-specific recipes. The
+[journey guides](README.md#do-a-task) cover whole integrations. Use the
+[generated reference](reference/index.md) when you need to look up a
+particular field or memory layout.
 
-## What you are calling
+## Choose a library surface
 
-`use openxcvr::prelude::*;` is the Rust front door
-([`prelude`](../crates/openxcvr/src/prelude.rs)).
-[`detect`](../crates/openxcvr/src/unified.rs) reads the identifier and the
-family's revision byte from a transport you own and returns `Detected`.
-An unknown identifier or an unknown revision is an error. The library does
-not substitute a later revision.
+| If you need to… | Use… |
+| --- | --- |
+| Read a module or a capture in Rust | Depend on `crates/openxcvr` by path and import `openxcvr::prelude::*`. The [installation guide](guides/installation.md) gives the dependency details. |
+| Read a module or a capture in Python, Go, PHP, or C | Use the [unified bindings](../bindings/README.md). They use the same Rust core, compiled as `openxcvr_unified`. |
+| Plan or decode with your own I/O loop in Rust | Use [`openxcvr::xcvr::pure`](../crates/openxcvr/src/xcvr/pure.rs). The caller owns device access, timing, scheduling, and caching. |
+| Keep an existing integration or work directly with a family's memory map | Use the retained `Module` trait, `UnifiedModule`, family crates, or the [generated bindings](../bindings/README.md#surfaces). These are not alternate names for `Xcvr`. |
 
-[`UnifiedModule`](../crates/openxcvr/src/unified.rs) is the spec-agnostic
-handle. Its methods read through that transport when you call them. They
-do not open a device on their own, retry, or schedule I/O. Live admission,
-clocks, and execution belong to the caller. See [concepts](guides/concepts.md).
+## Defaults worth keeping
 
-Field meanings at a revision are the generated
-[schema reference](reference/index.md). Do not hand-edit those pages.
-`revision_report` is the runtime view of which schema fields apply at the
-revision detection proved.
+- A unified open refuses unknown revisions unless you set
+  `assume_nearest_revision` for that open. Keep the result's `standard`
+  with the values, especially when `assumed` is true.
+- `status()` and `summary()` do not clear latched flags. The I2C open option
+  `acknowledge_startup_interrupt` separately permits the SFF-8636 startup
+  acknowledgment, and is off by default. See the
+  [read-effect rules](guides/concepts.md#reads-that-affect-a-module).
+- Optional values can be absent. Check capabilities and treat an absent
+  reading differently from a measured zero.
 
-## Invariants the guides rely on
-
-- Detection reads the module's own revision byte. Unknown and unspecified codes fail. There is no assume-latest path.
-- `open_sff8472_mmap` and `open_sff8636_mmap` are rev-agnostic. `revision_report` returns `RevisionNotDetected` until you open through detection (`open_auto_mmap`, or the family's `open` / CMIS `new`).
-- `UnifiedModule::open_custom` does not keep the inner handle's revision. Save the `Rev` from `detect` and pass it to `field_availability`.
-- Match error variants, or ask `is_unsupported_revision` / `openxcvr::classify::is_retryable`. Do not parse `Display`.
-- A write that may have reached the device is not replayed. Re-read, then decide. The [error catalog](error-catalog.md) is the full table.
-
-## Also from here
-
-- Crate overview and supplied-input planning: [`crates/openxcvr/README.md`](../crates/openxcvr/README.md).
-- Fixture corpus: [`tests/fixtures/README.md`](../tests/fixtures/README.md).
-- Publication (workspace crates are `publish = false`): [versioning](versioning.md).
+See also the [crate overview](../crates/openxcvr/README.md),
+[fixture corpus](../tests/fixtures/README.md), and [versioning](versioning.md).

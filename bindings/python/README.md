@@ -1,6 +1,25 @@
 # openxcvr Python bindings
 
-Python binding: generated page decoders emitted from the same schemas as the Rust crates, with a hand-written facade in the public `openxcvr` module on top.
+## Unified API
+
+Start with [`openxcvr.unified`](openxcvr/unified.py) for captures and live
+modules. The [Python quickstart](../../docs/guides/quickstart-python.md)
+builds and loads the shared library and reads the synthetic sample. Set
+`OPENXCVR_UNIFIED_LIBRARY` to the absolute path of a compatible release
+library if it is not discoverable by the loader. Opening requires the
+library; the page decoders below do not.
+
+Use `open_path`, `open_bytes`, or on Linux `open_eeprom` to obtain an `Xcvr`.
+Use a `with` block or call `close()` when finished. Results are typed data
+classes. Match `XcvrError.kind` against the
+[error catalog](../../docs/error-catalog.md#unified-error-kinds). The
+`assume_nearest_revision` and `acknowledge_startup_interrupt` keywords are
+off by default; see the [open rules](../../docs/guides/api-guide.md#open-a-source).
+
+`vdm` and `firmware` are read queries. `plan_tx_disable`, `plan_low_power`,
+and `plan_reset` return caller-driven plans. `plan_select_application`,
+`plan_firmware_update`, and `plan_diagnostics` are caller-driven steppers;
+see [controls and advanced monitoring](../../docs/guides/api-guide.md#controls-and-advanced-monitoring).
 
 ## Overview
 
@@ -23,7 +42,9 @@ pip install ./bindings/python
 pip install -e ./bindings/python
 ```
 
-## Quickstart
+## Page decoder example
+
+The retained page-map facade is available without the native library.
 
 Synthetic bytes only. CMIS lower memory byte 1 is the revision (`0x50` is
 CMIS 5.0). Page `00h` bytes 1–16 are the vendor name; the facade strips

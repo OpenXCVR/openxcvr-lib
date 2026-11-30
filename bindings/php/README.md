@@ -1,6 +1,23 @@
 # openxcvr PHP bindings
 
-PHP binding: generated page classes emitted from the same schemas as the Rust crates, with a hand-written `Openxcvr\OpenxcvrDecoder` facade on top.
+## Unified API
+
+Start with [`Openxcvr\Unified\Xcvr`](src/Unified/Xcvr.php) for captures and
+live modules. The [PHP quickstart](../../docs/guides/quickstart-php.md) shows
+how to build and load the shared library with `OPENXCVR_UNIFIED_LIBRARY`.
+Unified opens need PHP FFI; the page decoders below do not.
+
+Use `Xcvr::openPath`, `Xcvr::openBytes`, or on Linux `Xcvr::openEeprom`.
+Close the handle with `close()`. Results are typed read-only objects. On an
+`XcvrError`, match its `kind` against the
+[error catalog](../../docs/error-catalog.md#unified-error-kinds).
+The `assumeNearestRevision` and `acknowledgeStartupInterrupt` arguments are
+off by default; see the [open rules](../../docs/guides/api-guide.md#open-a-source).
+
+`vdm` and `firmware` are read queries. `planTxDisable`, `planLowPower`, and
+`planReset` return caller-driven plans. `planSelectApplication`,
+`planFirmwareUpdate`, and `planDiagnostics` are caller-driven steppers; see
+[controls and advanced monitoring](../../docs/guides/api-guide.md#controls-and-advanced-monitoring).
 
 ## Overview
 
@@ -36,7 +53,9 @@ For development inside this directory: `composer install`.
 
 PSR-4 maps `Openxcvr\` to `src/`.
 
-## Quickstart
+## Page decoder example
+
+The retained `OpenxcvrDecoder` facade is available without the native library.
 
 Synthetic bytes only. Lower byte 1 `0x50` is CMIS 5.0. Page `00h` bytes 1–16
 are the vendor name; trailing spaces are stripped. Empty strings for the

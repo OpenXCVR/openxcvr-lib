@@ -1,85 +1,90 @@
-# Quickstart — zero-setup decode
+# Quickstart — Rust
 
-Decode a module image with no fixture checkout path and no hardware. The
-`zero-setup` and `explore-module` examples under
-[`crates/openxcvr/examples/`](../../crates/openxcvr/examples/zero-setup.rs)
-embed a synthetic sample, so they run from any working directory.
+Read a transceiver's vendor name, temperature, and supply voltage without
+looking up its memory layout. Use this guide for Rust, or follow the
+[Python](quickstart-python.md), [Go](quickstart-go.md), [PHP](quickstart-php.md),
+or [C](quickstart-c.md) quickstart.
 
-## Run the embedded sample
+## Install and read the sample
 
-From the repository:
+Install Rust 1.82 or newer with Cargo. Open Bash in the root of an
+`openxcvr-lib` checkout. The project below installs no system packages: it
+uses `openxcvr` as a local Cargo dependency and compiles in the
+[synthetic sample](../../tests/fixtures/cmis/synthetic-cmis-5-2-qsfp-dd.md).
+The sample needs no hardware, and the compiled program needs no capture at
+runtime.
 
-```sh
-cargo run -p openxcvr --example zero-setup
+```bash quickstart
+(
+set -eu
+work=$(mktemp -d "${QUICKSTART_SCRATCH:-${TMPDIR:-/tmp}}/openxcvr-XXXXXX")
+trap 'rm -rf "$work"' EXIT
+mkdir "$work/src"
+cat > "$work/Cargo.toml" <<EOF_MANIFEST
+[package]
+name = "read-module"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+openxcvr = { path = "$PWD/crates/openxcvr" }
+EOF_MANIFEST
+cat > "$work/src/main.rs" <<'EOF_RUST'
+use openxcvr::prelude::*;
+
+macro_rules! sample {
+    ($suffix:literal) => {
+        include_bytes!(concat!(env!("SAMPLE_STEM"), $suffix)).as_slice()
+    };
+}
+
+fn main() -> Result<(), XcvrError> {
+    let pages = [
+        ("lower", sample!(".lower.bin")),
+        ("page-00h", sample!(".page-00h.bin")),
+        ("page-01h", sample!(".page-01h.bin")),
+        ("page-02h", sample!(".page-02h.bin")),
+        ("page-10h", sample!(".page-10h.bin")),
+        ("page-11h", sample!(".page-11h.bin")),
+    ];
+    let mut module = open_bytes(Bytes::Pages(&pages), OpenOptions::default())?;
+    let summary = module.summary()?;
+    if let Some(id) = summary.identity {
+        if let Some(vendor) = id.vendor_name {
+            println!("vendor: {vendor}");
+        }
+    }
+    if let Some(readings) = summary.readings {
+        if let Some(temp) = readings.temperature_c {
+            println!("temperature: {temp:.2} C");
+        }
+        if let Some(volts) = readings.supply_voltage_v {
+            println!("supply: {volts:.2} V");
+        }
+    }
+    Ok(())
+}
+EOF_RUST
+SAMPLE_STEM="$PWD/tests/fixtures/cmis/synthetic-cmis-5-2-qsfp-dd" \
+    CARGO_TARGET_DIR="$work/target" cargo run --quiet --manifest-path "$work/Cargo.toml"
+)
 ```
 
-From anywhere else, point Cargo at this repo's manifest:
+Expect `vendor: CMIS_5_2_SYNTH`. The sample does not advertise temperature
+or supply voltage, so it prints neither. `summary()` includes the areas
+it can read, including health and status when available. For just
+measurements, use `module.readings()` on a source that supports them.
 
-```sh
-cargo run --manifest-path /path/to/openxcvr-lib/Cargo.toml -p openxcvr --example zero-setup
-```
+## Switch to a capture or live readings
 
-The example prints the vendor strings and the spec revision proven from
-lower-memory byte 1. [`CmisModule::from_bytes`](../../crates/openxcvr-cmis/src/module.rs)
-fails closed on a revision byte this library does not know; the example does
-not substitute a later revision.
+When adapting the program, replace `open_bytes` with `open_path`, passing
+your capture path and `OpenOptions::default()`. To read a live Linux module,
+use `open_eeprom` with the kernel driver's `eeprom` file path and the same
+options. The file must belong to the intended port and be readable by your
+process. Leave `summary()` or `readings()` unchanged and call it again to
+get a fresh observation; the handle does not poll on its own.
 
-## What the sample is
-
-The bytes are the committed output of
-[`tools/build-cmis-5-2-synthetic.py`](../../tools/build-cmis-5-2-synthetic.py):
-a hand-authored CMIS 5.2 QSFP-DD image (lower memory plus pages 00h, 01h,
-02h, 10h and 11h). Vendor strings are placeholders (`CMIS_5_2_SYNTH`), not a
-module that was captured from hardware. Provenance:
-[`tests/fixtures/cmis/synthetic-cmis-5-2-qsfp-dd.md`](../../tests/fixtures/cmis/synthetic-cmis-5-2-qsfp-dd.md).
-
-`tests/fixtures/cmis/ATTRIBUTIONS.md` describes other files in that directory
-that were derived from fboss. Those files are not embedded.
-
-[`examples/quickstart.rs`](../../crates/openxcvr/examples/quickstart.rs) and
-[`examples/read-vendor-info.rs`](../../crates/openxcvr/examples/read-vendor-info.rs)
-still open fixture paths relative to the repository root. Use `zero-setup`
-when you do not want that precondition.
-
-## Explore pages and fields
-
-[`explore-module`](../../crates/openxcvr/examples/explore-module.rs) lists the
-pages that were supplied and decodes one page or field at a time. It is the
-same embedded sample unless you pass a capture.
-
-```sh
-cargo run -p openxcvr --example explore-module
-cargo run -p openxcvr --example explore-module -- --tour
-cargo run -p openxcvr --example explore-module -- tests/fixtures/cmis/synthetic-cmis-5-2-qsfp-dd.lower.bin
-```
-
-A terminal starts a command loop: `vendor`, `pages`, `page <label>`,
-`field [page] <name>`, `quit`. A pipe runs the commands it is given and
-exits. With no commands (and when `--tour` is set) it prints a short tour:
-revision, vendor, and a few decoded fields.
-
-A path is one of:
-
-- a `*.lower.bin` file — sibling `<stem>.page-XXh.bin` files in the same
-  directory are loaded with it;
-- a directory that contains exactly one `*.lower.bin`;
-- a dense image whose length is a multiple of 128 bytes (first window is
-  lower memory, then upper pages `00h`, `01h`, …).
-
-Each named page file must be exactly 128 bytes. A missing page is reported
-as missing. The dense transport image has zeros in gaps between sparse
-pages; the explorer does not decode those gaps, and it will not read vendor
-identity unless page 00h was supplied.
-
-Decoding reads only the supplied bytes. It does not open an I2C device.
-
-## Where next
-
-The rest of the usage spine starts at the [consumer guide](../consumer-guide.md):
-[install](installation.md), [concepts](concepts.md), this quickstart, the
-[API guide](api-guide.md), then [error handling](error-handling.md).
-
-For task-shaped recipes — decode, detect, thresholds, lane status, error
-triage — open the [cookbook](../cookbook.md). For consuming the library from
-another language, the per-binding guides are indexed in
-[bindings/README.md](../../bindings/README.md).
+If you own the I2C bus directly, see the [API guide](api-guide.md#open-a-source)
+before using `open_i2c` and the startup acknowledgment option. For
+family-specific work, the [API guide](api-guide.md) also covers the retained
+Rust adapters.
