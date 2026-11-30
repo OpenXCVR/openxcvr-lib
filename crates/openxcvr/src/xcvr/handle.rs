@@ -1,8 +1,8 @@
 //! Caller-directed acquisition, shared by transport handles and supplied-byte steps.
 use super::{
-    json, media, open::Capture, pure, underneath, Area, Concept, ErrorKind, FieldReading, Health,
-    Identity, Media, NamedValue, OpenOptions, Page, PageSet, RawPage, Readings, Standard,
-    XcvrError,
+    json, media, open::Capture, pure, status, underneath, Area, Concept, ErrorKind, FieldReading,
+    Health, Identity, LatchedFlags, Media, NamedValue, OpenOptions, Page, PageSet, RawPage,
+    Readings, Standard, Status, XcvrError,
 };
 use openxcvr_core::{
     field_catalog::FieldEntry, transport::Transport, types::management::*, Family,
@@ -63,7 +63,13 @@ impl Xcvr {
                 if !capture.supplies(ReadRequest::for_range(range, operation.family())))
                 })
             })
-            .map_err(|e| operation.annotate(e, &acquisition))
+            .map_err(|e| {
+                if captured && matches!(operation, Operation::LatchedFlags(_)) {
+                    e
+                } else {
+                    operation.annotate(e, &acquisition)
+                }
+            })
     }
     fn capture_pages(&self) -> Option<Vec<Page>> {
         match &self.source {
@@ -204,6 +210,25 @@ impl Xcvr {
             _ => unreachable!(),
         }
     }
+    /// Read status without clearing a latched flag or acknowledging startup.
+    pub fn status(&mut self) -> Result<Status, XcvrError> {
+        match self.run(Operation::Area(self.standard, Area::Status))? {
+            Output::Status(v) => Ok(*v),
+            _ => unreachable!(),
+        }
+    }
+    /// Read latched status and alarm/warning flags. On a live module the
+    /// addressed flag bytes may clear; no startup acknowledgement is requested.
+    pub fn latched_flags(&mut self) -> Result<LatchedFlags, XcvrError> {
+        match self.run(Operation::LatchedFlags(self.standard))? {
+            Output::LatchedFlags(v) => Ok(*v),
+            _ => unreachable!(),
+        }
+    }
+    /// Begin the explicitly clearing operation with caller-supplied reads.
+    pub fn begin_latched_flags(&self) -> Step {
+        Step::with_layout(Operation::LatchedFlags(self.standard), self.flat_memory)
+    }
     /// Read one concept with the standard used to decode it.
     pub fn get(&mut self, concept: Concept) -> Result<NamedValue, XcvrError> {
         match self.run(Operation::Get(self.standard, concept))? {
@@ -253,6 +278,7 @@ impl Xcvr {
 enum Operation {
     Open(OpenOptions),
     Area(Standard, Area),
+    LatchedFlags(Standard),
     Get(Standard, Concept),
     Supports(Standard, Concept),
     Capabilities(Standard),
@@ -266,6 +292,8 @@ enum Output {
     Media(Box<Media>),
     Readings(Box<Readings>),
     Health(Box<Health>),
+    Status(Box<Status>),
+    LatchedFlags(Box<LatchedFlags>),
     Value(NamedValue),
     Support(pure::Support),
     Capabilities(Vec<pure::Capability>),
@@ -282,19 +310,20 @@ impl Operation {
     }
     fn annotate<P>(self, error: XcvrError, acquisition: &Acquisition<P>) -> XcvrError {
         match self {
-            Self::Field(s, _, true) | Self::RawPage(s, _, _, true) | Self::PageSet(s, true) => {
-                underneath::with_effect_uncertainty(
-                    s,
-                    error,
-                    acquisition
-                        .view
-                        .ranges
-                        .iter()
-                        .filter(|obs| obs.bytes().is_some())
-                        .map(|obs| obs.range)
-                        .chain(acquisition.outstanding.map(|(range, _)| range)),
-                )
-            }
+            Self::Field(s, _, true)
+            | Self::RawPage(s, _, _, true)
+            | Self::PageSet(s, true)
+            | Self::LatchedFlags(s) => underneath::with_effect_uncertainty(
+                s,
+                error,
+                acquisition
+                    .view
+                    .ranges
+                    .iter()
+                    .filter(|obs| obs.bytes().is_some())
+                    .map(|obs| obs.range)
+                    .chain(acquisition.outstanding.map(|(range, _)| range)),
+            ),
             _ => error,
         }
     }
@@ -302,6 +331,7 @@ impl Operation {
         match self {
             Self::Open(_) => None,
             Self::Area(s, _)
+            | Self::LatchedFlags(s)
             | Self::Get(s, _)
             | Self::Supports(s, _)
             | Self::Capabilities(s)
@@ -330,6 +360,14 @@ impl Operation {
                 flat,
                 captured,
                 (a == Area::Media && media::later(s)).then_some(progress),
+            ),
+            Self::LatchedFlags(s) => status::plan(
+                s,
+                pure::Request::Area(Area::LatchedFlags),
+                view,
+                flat,
+                captured,
+                true,
             ),
             Self::Get(s, c) => pure::read_plan_with_layout(
                 s,
@@ -384,6 +422,12 @@ impl Operation {
             Self::Area(s, Area::Health) => {
                 pure::health_with_layout(s, view, flat).map(|v| Output::Health(Box::new(v)))
             }
+            Self::Area(s, Area::Status) => {
+                status::status(s, view, flat).map(|v| Output::Status(Box::new(v)))
+            }
+            Self::LatchedFlags(s) => {
+                status::latched_flags(s, view, flat).map(|v| Output::LatchedFlags(Box::new(v)))
+            }
             Self::Area(_, a) => Err(XcvrError::new(
                 ErrorKind::Unsupported,
                 Some(a.name().into()),
@@ -420,6 +464,10 @@ impl Operation {
             (Self::Area(_, a), Output::Media(v)) => json::area(a, v.standard, &v.values()),
             (Self::Area(_, a), Output::Readings(v)) => json::area(a, v.standard, &v.values()),
             (Self::Area(_, a), Output::Health(v)) => json::area(a, v.standard, &v.values()),
+            (Self::Area(_, a), Output::Status(v)) => json::area(a, v.standard, &v.values()),
+            (Self::LatchedFlags(_), Output::LatchedFlags(v)) => {
+                json::area(Area::LatchedFlags, v.standard, &v.values())
+            }
             (Self::Get(..), Output::Value(v)) => json::concept(v.concept, v.standard, &v.value),
             (Self::Supports(s, c), Output::Support(support)) => json::capabilities(
                 s,

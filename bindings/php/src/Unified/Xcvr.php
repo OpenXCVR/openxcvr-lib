@@ -114,6 +114,7 @@ final class Xcvr
     {
         $ffi = $this->ffi; $step = $ffi->new('openxcvr_unified_step *'); $err = $ffi->new('openxcvr_unified_error *');
         $args = [$this->handle];
+        if ($operation === 'read_area' && $area === 'latched_flags') { $operation = 'latched_flags'; }
         if ($operation === 'read_area') { $args[] = Types::AREA_CODES[$area]; }
         elseif ($code !== null) { $args[] = $code; }
         $call = 'openxcvr_unified_begin_' . $operation;

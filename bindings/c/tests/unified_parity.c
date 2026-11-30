@@ -484,6 +484,121 @@ static void serialize_health(struct sbuf *out, const openxcvr_unified_health *he
     sbuf_str(out, "}}");
 }
 
+static const char *state_name(int32_t value, const char *const *names, size_t count) {
+    assert(value >= 0 && (size_t)value < count);
+    return names[value];
+}
+
+static const char *module_state_name(openxcvr_unified_module_state value) {
+    static const char *const names[] = {NULL, "low_power", "powering_up", "ready", "powering_down", "fault"};
+    return state_name(value, names, sizeof(names) / sizeof(*names));
+}
+
+static const char *data_path_state_name(openxcvr_unified_data_path_state value) {
+    static const char *const names[] = {NULL, "deactivated", "initializing", "deinitializing", "activated",
+        "tx_turning_on", "tx_turning_off", "initialized"};
+    return state_name(value, names, sizeof(names) / sizeof(*names));
+}
+
+#define STATUS_FLAG(member) do { \
+    if (value->has_##member) { \
+        sbuf_member(out, &first, #member); \
+        sbuf_str(out, value->member ? "true" : "false"); \
+    } \
+} while (0)
+#define STATUS_LANES(member, body) do { \
+    if (value->has_##member) { \
+        sbuf_member(out, &first, #member); \
+        assert(value->member.items || value->member.count == 0); \
+        sbuf_str(out, "["); \
+        for (size_t i = 0; i < value->member.count; ++i) { \
+            if (i) { sbuf_str(out, ","); } \
+            sbuf_str(out, "{\"lane\":"); \
+            sbuf_uint(out, value->member.items[i].lane); \
+            sbuf_str(out, ",\"value\":"); \
+            body; \
+            sbuf_str(out, "}"); \
+        } \
+        sbuf_str(out, "]"); \
+    } \
+} while (0)
+#define STATUS_FLAG_LANES(member) STATUS_LANES(member, sbuf_str(out, value->member.items[i].value ? "true" : "false"))
+
+static void serialize_status(struct sbuf *out, const openxcvr_unified_status *value) {
+    int first = 1;
+    assert(value->size == sizeof(*value) && value->version == OPENXCVR_UNIFIED_STATUS_VERSION);
+    sbuf_str(out, "{\"area\":\"status\",\"standard\":");
+    serialize_standard(out, &value->standard);
+    sbuf_str(out, ",\"values\":{");
+    STATUS_LANES(data_path_state, serialize_enum(out, &value->data_path_state.items[i].value.name,
+        data_path_state_name(value->data_path_state.items[i].value.value)));
+    STATUS_FLAG(low_power);
+    if (value->has_module_state) {
+        sbuf_member(out, &first, "module_state");
+        serialize_enum(out, &value->module_state.name, module_state_name(value->module_state.value));
+    }
+    STATUS_FLAG_LANES(rx_cdr_lol);
+    STATUS_FLAG_LANES(rx_los);
+    STATUS_FLAG_LANES(tx_cdr_lol);
+    STATUS_FLAG_LANES(tx_disabled);
+    STATUS_FLAG_LANES(tx_fault);
+    STATUS_FLAG_LANES(tx_los);
+    sbuf_str(out, "}}");
+}
+
+static void serialize_latched_flags(struct sbuf *out, const openxcvr_unified_latched_flags *value) {
+    int first = 1;
+    assert(value->size == sizeof(*value) && value->version == OPENXCVR_UNIFIED_LATCHED_FLAGS_VERSION);
+    sbuf_str(out, "{\"area\":\"latched_flags\",\"standard\":");
+    serialize_standard(out, &value->standard);
+    sbuf_str(out, ",\"values\":{");
+    STATUS_FLAG(aux1_high_alarm_flag);
+    STATUS_FLAG(aux1_high_warning_flag);
+    STATUS_FLAG(aux1_low_alarm_flag);
+    STATUS_FLAG(aux1_low_warning_flag);
+    STATUS_FLAG(aux2_high_alarm_flag);
+    STATUS_FLAG(aux2_high_warning_flag);
+    STATUS_FLAG(aux2_low_alarm_flag);
+    STATUS_FLAG(aux2_low_warning_flag);
+    STATUS_FLAG(aux3_high_alarm_flag);
+    STATUS_FLAG(aux3_high_warning_flag);
+    STATUS_FLAG(aux3_low_alarm_flag);
+    STATUS_FLAG(aux3_low_warning_flag);
+    STATUS_FLAG(custom_high_alarm_flag);
+    STATUS_FLAG(custom_high_warning_flag);
+    STATUS_FLAG(custom_low_alarm_flag);
+    STATUS_FLAG(custom_low_warning_flag);
+    STATUS_FLAG_LANES(latched_rx_cdr_lol);
+    STATUS_FLAG_LANES(latched_rx_los);
+    STATUS_FLAG_LANES(latched_tx_cdr_lol);
+    STATUS_FLAG_LANES(latched_tx_fault);
+    STATUS_FLAG_LANES(latched_tx_los);
+    STATUS_FLAG_LANES(rx_power_high_alarm_flag);
+    STATUS_FLAG_LANES(rx_power_high_warning_flag);
+    STATUS_FLAG_LANES(rx_power_low_alarm_flag);
+    STATUS_FLAG_LANES(rx_power_low_warning_flag);
+    STATUS_FLAG(supply_voltage_high_alarm_flag);
+    STATUS_FLAG(supply_voltage_high_warning_flag);
+    STATUS_FLAG(supply_voltage_low_alarm_flag);
+    STATUS_FLAG(supply_voltage_low_warning_flag);
+    STATUS_FLAG(temperature_high_alarm_flag);
+    STATUS_FLAG(temperature_high_warning_flag);
+    STATUS_FLAG(temperature_low_alarm_flag);
+    STATUS_FLAG(temperature_low_warning_flag);
+    STATUS_FLAG_LANES(tx_bias_high_alarm_flag);
+    STATUS_FLAG_LANES(tx_bias_high_warning_flag);
+    STATUS_FLAG_LANES(tx_bias_low_alarm_flag);
+    STATUS_FLAG_LANES(tx_bias_low_warning_flag);
+    STATUS_FLAG_LANES(tx_power_high_alarm_flag);
+    STATUS_FLAG_LANES(tx_power_high_warning_flag);
+    STATUS_FLAG_LANES(tx_power_low_alarm_flag);
+    STATUS_FLAG_LANES(tx_power_low_warning_flag);
+    sbuf_str(out, "}}");
+}
+#undef STATUS_FLAG_LANES
+#undef STATUS_LANES
+#undef STATUS_FLAG
+
 static void serialize_error(struct sbuf *out, const openxcvr_unified_error *error) {
     assert(error->size == sizeof(*error));
     sbuf_str(out, "{\"kind\":\"");
@@ -609,6 +724,7 @@ static uint8_t revision_byte(const char *root, const struct family_spec *family,
 static void check_fixture(const char *root, const struct family_spec *family, const char *stem,
                           unsigned long *opened, unsigned long *rejected) {
     char fixture[4096], identity_golden[4096], media_golden[4096], health_golden[4096], error_golden[4096];
+    char status_golden[4096], latched_flags_golden[4096];
     struct sbuf out = {NULL, 0, 0};
     openxcvr_unified_options options;
     openxcvr_unified_xcvr *handle = NULL;
@@ -623,6 +739,11 @@ static void check_fixture(const char *root, const struct family_spec *family, co
     assert(snprintf(health_golden, sizeof(health_golden), "%s/tests/golden/unified/%s/%s.health.json",
                     root, family->name, stem) > 0);
     assert(snprintf(error_golden, sizeof(error_golden), "%s/tests/golden/unified/%s/%s.open-error.json",
+                    root, family->name, stem) > 0);
+
+    assert(snprintf(status_golden, sizeof(status_golden), "%s/tests/golden/unified/%s/%s.status.json",
+                    root, family->name, stem) > 0);
+    assert(snprintf(latched_flags_golden, sizeof(latched_flags_golden), "%s/tests/golden/unified/%s/%s.latched_flags.json",
                     root, family->name, stem) > 0);
 
     /* 0x00 is a defined "unspecified compliance" code in both SFF families:
@@ -658,8 +779,30 @@ static void check_fixture(const char *root, const struct family_spec *family, co
             openxcvr_unified_error_free(error);
         }
         compare_golden(&out, health_golden);
+#define COMPARE_STATUS_AREA(area) do { \
+    openxcvr_unified_##area *value = NULL; \
+    error = NULL; \
+    status = openxcvr_unified_read_##area(handle, &value, &error); \
+    if (status == 0) { \
+        assert(value && !error); \
+        serialize_##area(&out, value); \
+        openxcvr_unified_##area##_free(value); \
+    } else { \
+        assert(!value && error && status == error->kind); \
+        assert(status == OPENXCVR_UNIFIED_ERROR_KIND_UNSUPPORTED || \
+               status == OPENXCVR_UNIFIED_ERROR_KIND_NOT_SUPPLIED || \
+               status == OPENXCVR_UNIFIED_ERROR_KIND_STATE_CHANGING_READ || \
+               status == OPENXCVR_UNIFIED_ERROR_KIND_INVALID_DATA); \
+        serialize_error(&out, error); \
+        openxcvr_unified_error_free(error); \
+    } \
+    compare_golden(&out, area##_golden); \
+} while (0)
+        COMPARE_STATUS_AREA(status);
+        COMPARE_STATUS_AREA(latched_flags);
+#undef COMPARE_STATUS_AREA
         openxcvr_unified_close(handle);
-        printf("parity ok: %s/%s identity, media and health%s\n", family->name, stem,
+        printf("parity ok: %s/%s identity, media, health, status and latched flags%s\n", family->name, stem,
                options.assume_nearest_revision ? " (assumed 0x00)" : "");
         (*opened)++;
     } else {
@@ -669,6 +812,8 @@ static void check_fixture(const char *root, const struct family_spec *family, co
         require_no_golden(identity_golden);
         require_no_golden(media_golden);
         require_no_golden(health_golden);
+        require_no_golden(status_golden);
+        require_no_golden(latched_flags_golden);
         serialize_error(&out, error);
         compare_golden(&out, error_golden);
         openxcvr_unified_error_free(error);

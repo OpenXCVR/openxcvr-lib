@@ -2140,7 +2140,10 @@ fn a_numeric_instance_selects_the_dimension_not_an_enum_payload() {
             .iter()
             .find(|b| b.concept == "bound")
             .unwrap();
-        assert_eq!(bound.instance, Some(1));
+        assert_eq!(
+            bound.instance,
+            Some(openxcvr_codegen::ir::pages::BindingInstance::Index(1))
+        );
         assert!(bound.entries.is_empty() && bound.variants.is_empty());
     }
     let invalid = fields.replace("instance: 1", "instance: 2");

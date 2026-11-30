@@ -12,4 +12,5 @@ public function health(): Health { return Health::fromJson($this->readArea('heal
 public function status(): Status { return Status::fromJson($this->readArea('status')); }
 public function vdm(): Monitoring { return Monitoring::fromJson($this->readArea('monitoring')); }
 public function firmware(): Firmware { return Firmware::fromJson($this->readArea('firmware')); }
+public function latchedFlags(): LatchedFlags { return LatchedFlags::fromJson($this->readArea('latched_flags')); }
 }

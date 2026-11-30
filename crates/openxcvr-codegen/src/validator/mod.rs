@@ -1635,7 +1635,7 @@ struct BoundRow {
     presence: EmittedPresence,
     alternative: bool,
     project_lane: Option<u16>,
-    instance: Option<u16>,
+    instance: Option<crate::ir::pages::BindingInstance>,
     lsb: Option<EmittedBindingLsb>,
     omit_raw: Vec<u64>,
     omit_storage_byte: Option<u8>,
@@ -2115,6 +2115,9 @@ fn validate_family(
                 }
                 .compile(spec)
             });
+        if accepted.concept.kind == "flag" && (row.kind != "Bool" || row.bit_width != 1) {
+            failures.push(format!("{at}: a flag binding requires a Boolean field"));
+        }
         let project_lane = mapping.and_then(|m| m.project_lane);
         let cardinality = accepted.concept.cardinality.as_deref().or_else(|| {
             let (parent, _) = accepted.full_name.split_once('.')?;
@@ -2130,30 +2133,58 @@ fn validate_family(
             });
         let instance = mapping.and_then(|m| m.instance);
         let source_instances = row.instances.as_ref();
-        if let Some(index) = instance {
-            if !source_instances.is_some_and(|dim| {
-                dim.index != "lane" && (dim.first..=dim.last).contains(&i64::from(index))
-            }) || project_lane.is_some()
-                || accepted.concept.kind != "quantity"
-                || accepted.role.is_some()
-                || accepted.concept.list == Some(true)
-            {
-                failures.push(format!("{at}: provides.instance requires an in-range index of a non-lane dimension and a direct quantity"));
+        use crate::ir::pages::BindingInstance;
+        let stride_lanes = match instance {
+            Some(BindingInstance::Index(index)) => {
+                if !source_instances.is_some_and(|dim| {
+                    dim.index != "lane" && (dim.first..=dim.last).contains(&i64::from(index))
+                }) || project_lane.is_some()
+                    || !matches!(accepted.concept.kind.as_str(), "quantity" | "flag")
+                    || accepted.role.is_some()
+                    || accepted.concept.list == Some(true)
+                {
+                    failures.push(format!("{at}: provides.instance requires an in-range index of a non-lane dimension and a direct quantity or flag"));
+                }
+                None
             }
-        }
+            Some(BindingInstance::LaneStride { first, step }) => {
+                let lanes = source_instances.and_then(|dim| {
+                    let (first, step) = (i64::from(first), i64::from(step));
+                    (dim.index != "lane"
+                        && step > 1
+                        && first >= dim.first
+                        && first - dim.first < step
+                        && first <= dim.last
+                        && (dim.last - dim.first + 1) % step == 0)
+                        .then(|| (1, 1 + (dim.last - first) / step))
+                });
+                if lanes.is_none()
+                    || project_lane.is_some()
+                    || cardinality != Some("lane")
+                    || accepted.concept.kind != "flag"
+                    || row.kind != "Bool"
+                    || accepted.role.is_some()
+                    || accepted.concept.list == Some(true)
+                {
+                    failures.push(format!("{at}: a lane stride requires a complete regular group of non-lane Boolean instances and a direct lane flag"));
+                }
+                lanes
+            }
+            None => None,
+        };
         if health_bound && instance.is_none() {
             failures.push(format!("{at}: a health bound requires provides.instance"));
         }
         let lane_source = source_instances.is_some_and(|instances| instances.index == "lane");
         if let Some(lane) = project_lane {
             if cardinality != Some("lane")
-                || accepted.concept.kind != "quantity"
+                || !matches!(accepted.concept.kind.as_str(), "quantity" | "flag")
                 || accepted.concept.composite.is_some()
                 || accepted.concept.list == Some(true)
                 || accepted.full_name.contains('.')
             {
                 failures.push(format!(
-                    "{at}: provides.project_lane requires a direct lane quantity"
+                    "{at}: provides.project_lane requires a direct lane quantity or flag"
                 ));
             }
             if source_instances.is_some() {
@@ -2166,6 +2197,7 @@ fn validate_family(
             }
         } else if cardinality == Some("lane")
             && !lane_source
+            && stride_lanes.is_none()
             && !(health_bound && instance.is_some())
         {
             failures.push(format!("{at}: a lane concept without a lane source requires explicit provides.project_lane"));
@@ -2204,10 +2236,12 @@ fn validate_family(
             cmis_smf,
             enum_name_before: mapping.and_then(|m| m.enum_name_before.clone()),
             evidence: compiled,
-            lanes: project_lane.map_or_else(
-                || source_instances.map(|instances| (instances.first, instances.last)),
-                |lane| Some((i64::from(lane), i64::from(lane))),
-            ),
+            lanes: stride_lanes.or_else(|| {
+                project_lane.map_or_else(
+                    || source_instances.map(|instances| (instances.first, instances.last)),
+                    |lane| Some((i64::from(lane), i64::from(lane))),
+                )
+            }),
         };
         if evidence.is_empty() {
             check_enums(

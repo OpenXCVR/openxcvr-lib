@@ -12,10 +12,12 @@ mod open;
 pub mod pure;
 mod readings;
 pub mod revision;
+mod status;
 pub mod underneath;
 pub use crate::generated::unified::{
-    Applications, Area, Concept, Connector, Dbm, Health, HealthVerdict, Identity, Lane, Media,
-    MediaType, NamedValue, Readings, Standard, TrippedBound, Value,
+    Applications, Area, Concept, Connector, DataPathState, Dbm, Health, HealthVerdict, Identity,
+    Lane, LatchedFlags, Media, MediaType, ModuleState, NamedValue, Readings, Standard, Status,
+    TrippedBound, Value,
 };
 pub use error::{ErrorKind, XcvrError};
 pub use handle::{ReadRequest, Step, Xcvr};

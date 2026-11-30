@@ -510,24 +510,76 @@ var ConceptCodes = map[string]int32{
 	"rx_power_dbm":                             52,
 	"laser_temperature_c":                      53,
 	"tec_current_ma":                           54,
+	"module_state":                             104,
+	"low_power":                                105,
+	"rx_los":                                   106,
+	"tx_los":                                   107,
+	"tx_fault":                                 108,
+	"rx_cdr_lol":                               109,
+	"tx_cdr_lol":                               110,
+	"tx_disabled":                              111,
+	"data_path_state":                          112,
+	"temperature_high_alarm_flag":              113,
+	"temperature_low_alarm_flag":               114,
+	"temperature_high_warning_flag":            115,
+	"temperature_low_warning_flag":             116,
+	"supply_voltage_high_alarm_flag":           117,
+	"supply_voltage_low_alarm_flag":            118,
+	"supply_voltage_high_warning_flag":         119,
+	"supply_voltage_low_warning_flag":          120,
+	"rx_power_high_alarm_flag":                 121,
+	"rx_power_low_alarm_flag":                  122,
+	"rx_power_high_warning_flag":               123,
+	"rx_power_low_warning_flag":                124,
+	"tx_bias_high_alarm_flag":                  125,
+	"tx_bias_low_alarm_flag":                   126,
+	"tx_bias_high_warning_flag":                127,
+	"tx_bias_low_warning_flag":                 128,
+	"tx_power_high_alarm_flag":                 129,
+	"tx_power_low_alarm_flag":                  130,
+	"tx_power_high_warning_flag":               131,
+	"tx_power_low_warning_flag":                132,
+	"aux1_high_alarm_flag":                     133,
+	"aux1_low_alarm_flag":                      134,
+	"aux1_high_warning_flag":                   135,
+	"aux1_low_warning_flag":                    136,
+	"aux2_high_alarm_flag":                     137,
+	"aux2_low_alarm_flag":                      138,
+	"aux2_high_warning_flag":                   139,
+	"aux2_low_warning_flag":                    140,
+	"aux3_high_alarm_flag":                     141,
+	"aux3_low_alarm_flag":                      142,
+	"aux3_high_warning_flag":                   143,
+	"aux3_low_warning_flag":                    144,
+	"custom_high_alarm_flag":                   145,
+	"custom_low_alarm_flag":                    146,
+	"custom_high_warning_flag":                 147,
+	"custom_low_warning_flag":                  148,
+	"latched_rx_los":                           149,
+	"latched_tx_los":                           150,
+	"latched_tx_fault":                         151,
+	"latched_rx_cdr_lol":                       152,
+	"latched_tx_cdr_lol":                       153,
 }
 var AreaCodes = map[string]int32{
-	"identity":   1,
-	"media":      2,
-	"readings":   3,
-	"health":     4,
-	"status":     5,
-	"monitoring": 6,
-	"firmware":   7,
+	"identity":      1,
+	"media":         2,
+	"readings":      3,
+	"health":        4,
+	"status":        5,
+	"monitoring":    6,
+	"firmware":      7,
+	"latched_flags": 8,
 }
 var AreaCalls = map[string]string{
-	"identity":   "identity",
-	"media":      "media",
-	"readings":   "readings",
-	"health":     "health",
-	"status":     "status",
-	"monitoring": "vdm",
-	"firmware":   "firmware",
+	"identity":      "identity",
+	"media":         "media",
+	"readings":      "readings",
+	"health":        "health",
+	"status":        "status",
+	"monitoring":    "vdm",
+	"firmware":      "firmware",
+	"latched_flags": "latched_flags",
 }
 var enumValues = map[string][]string{
 	"form_factor": {
@@ -591,6 +643,22 @@ var enumValues = map[string][]string{
 		"low_alarm",
 		"high_warning",
 		"low_warning",
+	},
+	"module_state": {
+		"low_power",
+		"powering_up",
+		"ready",
+		"powering_down",
+		"fault",
+	},
+	"data_path_state": {
+		"deactivated",
+		"initializing",
+		"deinitializing",
+		"activated",
+		"tx_turning_on",
+		"tx_turning_off",
+		"initialized",
 	},
 }
 var conceptTypes = map[string]reflect.Type{
@@ -697,6 +765,56 @@ var conceptTypes = map[string]reflect.Type{
 	"rx_power_dbm":                             reflect.TypeOf((*[]Lane[Dbm])(nil)).Elem(),
 	"laser_temperature_c":                      reflect.TypeOf((*float64)(nil)).Elem(),
 	"tec_current_ma":                           reflect.TypeOf((*float64)(nil)).Elem(),
+	"module_state":                             reflect.TypeOf((*Enumerated)(nil)).Elem(),
+	"low_power":                                reflect.TypeOf((*bool)(nil)).Elem(),
+	"rx_los":                                   reflect.TypeOf((*[]Lane[bool])(nil)).Elem(),
+	"tx_los":                                   reflect.TypeOf((*[]Lane[bool])(nil)).Elem(),
+	"tx_fault":                                 reflect.TypeOf((*[]Lane[bool])(nil)).Elem(),
+	"rx_cdr_lol":                               reflect.TypeOf((*[]Lane[bool])(nil)).Elem(),
+	"tx_cdr_lol":                               reflect.TypeOf((*[]Lane[bool])(nil)).Elem(),
+	"tx_disabled":                              reflect.TypeOf((*[]Lane[bool])(nil)).Elem(),
+	"data_path_state":                          reflect.TypeOf((*[]Lane[Enumerated])(nil)).Elem(),
+	"temperature_high_alarm_flag":              reflect.TypeOf((*bool)(nil)).Elem(),
+	"temperature_low_alarm_flag":               reflect.TypeOf((*bool)(nil)).Elem(),
+	"temperature_high_warning_flag":            reflect.TypeOf((*bool)(nil)).Elem(),
+	"temperature_low_warning_flag":             reflect.TypeOf((*bool)(nil)).Elem(),
+	"supply_voltage_high_alarm_flag":           reflect.TypeOf((*bool)(nil)).Elem(),
+	"supply_voltage_low_alarm_flag":            reflect.TypeOf((*bool)(nil)).Elem(),
+	"supply_voltage_high_warning_flag":         reflect.TypeOf((*bool)(nil)).Elem(),
+	"supply_voltage_low_warning_flag":          reflect.TypeOf((*bool)(nil)).Elem(),
+	"rx_power_high_alarm_flag":                 reflect.TypeOf((*[]Lane[bool])(nil)).Elem(),
+	"rx_power_low_alarm_flag":                  reflect.TypeOf((*[]Lane[bool])(nil)).Elem(),
+	"rx_power_high_warning_flag":               reflect.TypeOf((*[]Lane[bool])(nil)).Elem(),
+	"rx_power_low_warning_flag":                reflect.TypeOf((*[]Lane[bool])(nil)).Elem(),
+	"tx_bias_high_alarm_flag":                  reflect.TypeOf((*[]Lane[bool])(nil)).Elem(),
+	"tx_bias_low_alarm_flag":                   reflect.TypeOf((*[]Lane[bool])(nil)).Elem(),
+	"tx_bias_high_warning_flag":                reflect.TypeOf((*[]Lane[bool])(nil)).Elem(),
+	"tx_bias_low_warning_flag":                 reflect.TypeOf((*[]Lane[bool])(nil)).Elem(),
+	"tx_power_high_alarm_flag":                 reflect.TypeOf((*[]Lane[bool])(nil)).Elem(),
+	"tx_power_low_alarm_flag":                  reflect.TypeOf((*[]Lane[bool])(nil)).Elem(),
+	"tx_power_high_warning_flag":               reflect.TypeOf((*[]Lane[bool])(nil)).Elem(),
+	"tx_power_low_warning_flag":                reflect.TypeOf((*[]Lane[bool])(nil)).Elem(),
+	"aux1_high_alarm_flag":                     reflect.TypeOf((*bool)(nil)).Elem(),
+	"aux1_low_alarm_flag":                      reflect.TypeOf((*bool)(nil)).Elem(),
+	"aux1_high_warning_flag":                   reflect.TypeOf((*bool)(nil)).Elem(),
+	"aux1_low_warning_flag":                    reflect.TypeOf((*bool)(nil)).Elem(),
+	"aux2_high_alarm_flag":                     reflect.TypeOf((*bool)(nil)).Elem(),
+	"aux2_low_alarm_flag":                      reflect.TypeOf((*bool)(nil)).Elem(),
+	"aux2_high_warning_flag":                   reflect.TypeOf((*bool)(nil)).Elem(),
+	"aux2_low_warning_flag":                    reflect.TypeOf((*bool)(nil)).Elem(),
+	"aux3_high_alarm_flag":                     reflect.TypeOf((*bool)(nil)).Elem(),
+	"aux3_low_alarm_flag":                      reflect.TypeOf((*bool)(nil)).Elem(),
+	"aux3_high_warning_flag":                   reflect.TypeOf((*bool)(nil)).Elem(),
+	"aux3_low_warning_flag":                    reflect.TypeOf((*bool)(nil)).Elem(),
+	"custom_high_alarm_flag":                   reflect.TypeOf((*bool)(nil)).Elem(),
+	"custom_low_alarm_flag":                    reflect.TypeOf((*bool)(nil)).Elem(),
+	"custom_high_warning_flag":                 reflect.TypeOf((*bool)(nil)).Elem(),
+	"custom_low_warning_flag":                  reflect.TypeOf((*bool)(nil)).Elem(),
+	"latched_rx_los":                           reflect.TypeOf((*[]Lane[bool])(nil)).Elem(),
+	"latched_tx_los":                           reflect.TypeOf((*[]Lane[bool])(nil)).Elem(),
+	"latched_tx_fault":                         reflect.TypeOf((*[]Lane[bool])(nil)).Elem(),
+	"latched_rx_cdr_lol":                       reflect.TypeOf((*[]Lane[bool])(nil)).Elem(),
+	"latched_tx_cdr_lol":                       reflect.TypeOf((*[]Lane[bool])(nil)).Elem(),
 }
 var conceptEnums = map[string]string{
 	"temperature_c_health.verdict":             "health_verdict",
@@ -716,15 +834,18 @@ var conceptEnums = map[string]string{
 	"form_factor":                              "form_factor",
 	"connector":                                "connector",
 	"media_type":                               "media_type",
+	"module_state":                             "module_state",
+	"data_path_state":                          "data_path_state",
 }
 var areaTypes = map[reflect.Type]string{
-	reflect.TypeOf(Identity{}):   "identity",
-	reflect.TypeOf(Media{}):      "media",
-	reflect.TypeOf(Readings{}):   "readings",
-	reflect.TypeOf(Health{}):     "health",
-	reflect.TypeOf(Status{}):     "status",
-	reflect.TypeOf(Monitoring{}): "monitoring",
-	reflect.TypeOf(Firmware{}):   "firmware",
+	reflect.TypeOf(Identity{}):     "identity",
+	reflect.TypeOf(Media{}):        "media",
+	reflect.TypeOf(Readings{}):     "readings",
+	reflect.TypeOf(Health{}):       "health",
+	reflect.TypeOf(Status{}):       "status",
+	reflect.TypeOf(Monitoring{}):   "monitoring",
+	reflect.TypeOf(Firmware{}):     "firmware",
+	reflect.TypeOf(LatchedFlags{}): "latched_flags",
 }
 
 type TemperatureCHealth struct {
@@ -891,7 +1012,16 @@ func (x *Xcvr) Health() (*Health, error) {
 }
 
 type Status struct {
-	Standard Standard `json:"standard"`
+	Standard      Standard           `json:"standard"`
+	ModuleState   *Enumerated        `json:"module_state,omitempty" enum:"module_state"`
+	LowPower      *bool              `json:"low_power,omitempty" enum:""`
+	RxLos         []Lane[bool]       `json:"rx_los,omitempty" enum:""`
+	TxLos         []Lane[bool]       `json:"tx_los,omitempty" enum:""`
+	TxFault       []Lane[bool]       `json:"tx_fault,omitempty" enum:""`
+	RxCdrLol      []Lane[bool]       `json:"rx_cdr_lol,omitempty" enum:""`
+	TxCdrLol      []Lane[bool]       `json:"tx_cdr_lol,omitempty" enum:""`
+	TxDisabled    []Lane[bool]       `json:"tx_disabled,omitempty" enum:""`
+	DataPathState []Lane[Enumerated] `json:"data_path_state,omitempty" enum:"data_path_state"`
 }
 
 func (x *Xcvr) Status() (*Status, error) {
@@ -917,5 +1047,56 @@ type Firmware struct {
 func (x *Xcvr) Firmware() (*Firmware, error) {
 	var result Firmware
 	err := x.call("read_firmware", 0, &result)
+	return &result, err
+}
+
+type LatchedFlags struct {
+	Standard                     Standard     `json:"standard"`
+	TemperatureHighAlarmFlag     *bool        `json:"temperature_high_alarm_flag,omitempty" enum:""`
+	TemperatureLowAlarmFlag      *bool        `json:"temperature_low_alarm_flag,omitempty" enum:""`
+	TemperatureHighWarningFlag   *bool        `json:"temperature_high_warning_flag,omitempty" enum:""`
+	TemperatureLowWarningFlag    *bool        `json:"temperature_low_warning_flag,omitempty" enum:""`
+	SupplyVoltageHighAlarmFlag   *bool        `json:"supply_voltage_high_alarm_flag,omitempty" enum:""`
+	SupplyVoltageLowAlarmFlag    *bool        `json:"supply_voltage_low_alarm_flag,omitempty" enum:""`
+	SupplyVoltageHighWarningFlag *bool        `json:"supply_voltage_high_warning_flag,omitempty" enum:""`
+	SupplyVoltageLowWarningFlag  *bool        `json:"supply_voltage_low_warning_flag,omitempty" enum:""`
+	RxPowerHighAlarmFlag         []Lane[bool] `json:"rx_power_high_alarm_flag,omitempty" enum:""`
+	RxPowerLowAlarmFlag          []Lane[bool] `json:"rx_power_low_alarm_flag,omitempty" enum:""`
+	RxPowerHighWarningFlag       []Lane[bool] `json:"rx_power_high_warning_flag,omitempty" enum:""`
+	RxPowerLowWarningFlag        []Lane[bool] `json:"rx_power_low_warning_flag,omitempty" enum:""`
+	TxBiasHighAlarmFlag          []Lane[bool] `json:"tx_bias_high_alarm_flag,omitempty" enum:""`
+	TxBiasLowAlarmFlag           []Lane[bool] `json:"tx_bias_low_alarm_flag,omitempty" enum:""`
+	TxBiasHighWarningFlag        []Lane[bool] `json:"tx_bias_high_warning_flag,omitempty" enum:""`
+	TxBiasLowWarningFlag         []Lane[bool] `json:"tx_bias_low_warning_flag,omitempty" enum:""`
+	TxPowerHighAlarmFlag         []Lane[bool] `json:"tx_power_high_alarm_flag,omitempty" enum:""`
+	TxPowerLowAlarmFlag          []Lane[bool] `json:"tx_power_low_alarm_flag,omitempty" enum:""`
+	TxPowerHighWarningFlag       []Lane[bool] `json:"tx_power_high_warning_flag,omitempty" enum:""`
+	TxPowerLowWarningFlag        []Lane[bool] `json:"tx_power_low_warning_flag,omitempty" enum:""`
+	Aux1HighAlarmFlag            *bool        `json:"aux1_high_alarm_flag,omitempty" enum:""`
+	Aux1LowAlarmFlag             *bool        `json:"aux1_low_alarm_flag,omitempty" enum:""`
+	Aux1HighWarningFlag          *bool        `json:"aux1_high_warning_flag,omitempty" enum:""`
+	Aux1LowWarningFlag           *bool        `json:"aux1_low_warning_flag,omitempty" enum:""`
+	Aux2HighAlarmFlag            *bool        `json:"aux2_high_alarm_flag,omitempty" enum:""`
+	Aux2LowAlarmFlag             *bool        `json:"aux2_low_alarm_flag,omitempty" enum:""`
+	Aux2HighWarningFlag          *bool        `json:"aux2_high_warning_flag,omitempty" enum:""`
+	Aux2LowWarningFlag           *bool        `json:"aux2_low_warning_flag,omitempty" enum:""`
+	Aux3HighAlarmFlag            *bool        `json:"aux3_high_alarm_flag,omitempty" enum:""`
+	Aux3LowAlarmFlag             *bool        `json:"aux3_low_alarm_flag,omitempty" enum:""`
+	Aux3HighWarningFlag          *bool        `json:"aux3_high_warning_flag,omitempty" enum:""`
+	Aux3LowWarningFlag           *bool        `json:"aux3_low_warning_flag,omitempty" enum:""`
+	CustomHighAlarmFlag          *bool        `json:"custom_high_alarm_flag,omitempty" enum:""`
+	CustomLowAlarmFlag           *bool        `json:"custom_low_alarm_flag,omitempty" enum:""`
+	CustomHighWarningFlag        *bool        `json:"custom_high_warning_flag,omitempty" enum:""`
+	CustomLowWarningFlag         *bool        `json:"custom_low_warning_flag,omitempty" enum:""`
+	LatchedRxLos                 []Lane[bool] `json:"latched_rx_los,omitempty" enum:""`
+	LatchedTxLos                 []Lane[bool] `json:"latched_tx_los,omitempty" enum:""`
+	LatchedTxFault               []Lane[bool] `json:"latched_tx_fault,omitempty" enum:""`
+	LatchedRxCdrLol              []Lane[bool] `json:"latched_rx_cdr_lol,omitempty" enum:""`
+	LatchedTxCdrLol              []Lane[bool] `json:"latched_tx_cdr_lol,omitempty" enum:""`
+}
+
+func (x *Xcvr) LatchedFlags() (*LatchedFlags, error) {
+	var result LatchedFlags
+	err := x.call("read_latched_flags", 0, &result)
 	return &result, err
 }

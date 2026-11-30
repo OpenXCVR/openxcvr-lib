@@ -89,6 +89,18 @@ func requireNoParityGolden(t *testing.T, path string) {
 	}
 }
 
+func requireStatusGolden(t *testing.T, path string, value any, err error) {
+	t.Helper()
+	if err != nil {
+		e, ok := err.(*Error)
+		if !ok || (e.Kind != "unsupported" && e.Kind != "not_supplied" && e.Kind != "state_changing_read" && e.Kind != "invalid_data") {
+			t.Fatalf("%s: unexpected error %v", path, err)
+		}
+		value = e
+	}
+	requireParityGolden(t, path, value)
+}
+
 func TestUnifiedGoldenParity(t *testing.T) {
 	opened, rejected := 0, 0
 	for _, family := range parityFamilies {
@@ -101,6 +113,8 @@ func TestUnifiedGoldenParity(t *testing.T) {
 					requireNoParityGolden(t, prefix+".identity.json")
 					requireNoParityGolden(t, prefix+".media.json")
 					requireNoParityGolden(t, prefix+".health.json")
+					requireNoParityGolden(t, prefix+".status.json")
+					requireNoParityGolden(t, prefix+".latched_flags.json")
 					rejected++
 					return
 				}
@@ -118,6 +132,10 @@ func TestUnifiedGoldenParity(t *testing.T) {
 				} else {
 					requireParityGolden(t, prefix+".health.json", health)
 				}
+				status, err := x.Status()
+				requireStatusGolden(t, prefix+".status.json", status, err)
+				latched, err := x.LatchedFlags()
+				requireStatusGolden(t, prefix+".latched_flags.json", latched, err)
 				opened++
 			})
 		}

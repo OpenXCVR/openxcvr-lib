@@ -302,6 +302,7 @@ void openxcvr_unified_string_free(char *string);
  */
 typedef struct openxcvr_unified_step openxcvr_unified_step;
 int32_t openxcvr_unified_begin_open(const openxcvr_unified_options *options, openxcvr_unified_step **out, openxcvr_unified_error **err);
+int32_t openxcvr_unified_begin_latched_flags(const openxcvr_unified_xcvr *xcvr, openxcvr_unified_step **out, openxcvr_unified_error **err);
 int32_t openxcvr_unified_begin_read_area(const openxcvr_unified_xcvr *xcvr, openxcvr_unified_area area, openxcvr_unified_step **out, openxcvr_unified_error **err);
 int32_t openxcvr_unified_begin_get_value(const openxcvr_unified_xcvr *xcvr, openxcvr_unified_concept concept, openxcvr_unified_step **out, openxcvr_unified_error **err);
 int32_t openxcvr_unified_begin_check_support(const openxcvr_unified_xcvr *xcvr, openxcvr_unified_concept concept, openxcvr_unified_step **out, openxcvr_unified_error **err);
@@ -367,7 +368,10 @@ fn emit_lane_storage(out: &mut String, concepts: &[(String, &UnifiedConcept)]) {
         .iter()
         .filter(|(_, c)| {
             c.cardinality.as_deref() == Some("lane")
-                && matches!(c.kind.as_str(), "quantity" | "record")
+                && matches!(
+                    c.kind.as_str(),
+                    "quantity" | "record" | "flag" | "enumeration"
+                )
                 && c.list != Some(true)
         })
         .collect();
@@ -384,6 +388,14 @@ fn emit_lane_storage(out: &mut String, concepts: &[(String, &UnifiedConcept)]) {
         let code = format!("OPENXCVR_UNIFIED_CONCEPT_{}", name.to_uppercase());
         let (pattern, value) = if c.kind == "record" {
             (format!("Leaf::{variant}Record(value)"), "value".into())
+        } else if c.kind == "flag" {
+            ("Leaf::Flag(value)".into(), "value".into())
+        } else if c.kind == "enumeration" {
+            let kind = c.enumeration.as_deref().expect("validated enumeration");
+            (
+                "Leaf::Enumeration { name_data, name_len, code }".into(),
+                format!("value: {PREFIX}{kind}_value {{ name: {PREFIX}text {{ data: name_data, len: name_len }}, value: code }}"),
+            )
         } else if c.unit.as_deref() == Some("dBm") {
             (
                 "Leaf::Dbm { no_power, dbm }".into(),

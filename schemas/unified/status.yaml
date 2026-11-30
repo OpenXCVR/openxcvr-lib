@@ -1,0 +1,297 @@
+schema: openxcvr.unified_area.v1
+kind: unified_area
+area: status
+concepts:
+  - name: module_state
+    code: 104
+    cardinality: module
+    kind: enumeration
+    enumeration: module_state
+    description: "Reported operating state, with the family name and a unified counterpart when one exists."
+  - name: low_power
+    code: 105
+    cardinality: module
+    kind: flag
+    description: "Software low-power selection or request; not a measurement of the actual power mode."
+  - name: rx_los
+    code: 106
+    cardinality: lane
+    kind: flag
+    description: "Receive loss of signal; use latched_flags on families with a clear-on-read source."
+  - name: tx_los
+    code: 107
+    cardinality: lane
+    kind: flag
+    description: "Transmit loss of signal; use latched_flags for the latched source."
+  - name: tx_fault
+    code: 108
+    cardinality: lane
+    kind: flag
+    description: "Transmit fault indication; use latched_flags on families with a clear-on-read source."
+  - name: rx_cdr_lol
+    code: 109
+    cardinality: lane
+    kind: flag
+    description: "Receive CDR loss of lock; use latched_flags for the latched source."
+  - name: tx_cdr_lol
+    code: 110
+    cardinality: lane
+    kind: flag
+    description: "Transmit CDR loss of lock; use latched_flags for the latched source."
+  - name: tx_disabled
+    code: 111
+    cardinality: lane
+    kind: flag
+    description: "Reported transmitter disable control or pin state, not a measurement of optical output."
+  - name: data_path_state
+    code: 112
+    cardinality: lane
+    kind: enumeration
+    enumeration: data_path_state
+    description: "Reported host-lane data path state, with the family name and a unified counterpart when one exists."
+  - name: temperature_high_alarm_flag
+    code: 113
+    cardinality: module
+    kind: flag
+    area: latched_flags
+    description: "Temperature latched high alarm flag."
+  - name: temperature_low_alarm_flag
+    code: 114
+    cardinality: module
+    kind: flag
+    area: latched_flags
+    description: "Temperature latched low alarm flag."
+  - name: temperature_high_warning_flag
+    code: 115
+    cardinality: module
+    kind: flag
+    area: latched_flags
+    description: "Temperature latched high warning flag."
+  - name: temperature_low_warning_flag
+    code: 116
+    cardinality: module
+    kind: flag
+    area: latched_flags
+    description: "Temperature latched low warning flag."
+  - name: supply_voltage_high_alarm_flag
+    code: 117
+    cardinality: module
+    kind: flag
+    area: latched_flags
+    description: "Supply voltage latched high alarm flag."
+  - name: supply_voltage_low_alarm_flag
+    code: 118
+    cardinality: module
+    kind: flag
+    area: latched_flags
+    description: "Supply voltage latched low alarm flag."
+  - name: supply_voltage_high_warning_flag
+    code: 119
+    cardinality: module
+    kind: flag
+    area: latched_flags
+    description: "Supply voltage latched high warning flag."
+  - name: supply_voltage_low_warning_flag
+    code: 120
+    cardinality: module
+    kind: flag
+    area: latched_flags
+    description: "Supply voltage latched low warning flag."
+  - name: rx_power_high_alarm_flag
+    code: 121
+    cardinality: lane
+    kind: flag
+    area: latched_flags
+    description: "Receive optical power latched high alarm flag."
+  - name: rx_power_low_alarm_flag
+    code: 122
+    cardinality: lane
+    kind: flag
+    area: latched_flags
+    description: "Receive optical power latched low alarm flag."
+  - name: rx_power_high_warning_flag
+    code: 123
+    cardinality: lane
+    kind: flag
+    area: latched_flags
+    description: "Receive optical power latched high warning flag."
+  - name: rx_power_low_warning_flag
+    code: 124
+    cardinality: lane
+    kind: flag
+    area: latched_flags
+    description: "Receive optical power latched low warning flag."
+  - name: tx_bias_high_alarm_flag
+    code: 125
+    cardinality: lane
+    kind: flag
+    area: latched_flags
+    description: "Transmit bias current latched high alarm flag."
+  - name: tx_bias_low_alarm_flag
+    code: 126
+    cardinality: lane
+    kind: flag
+    area: latched_flags
+    description: "Transmit bias current latched low alarm flag."
+  - name: tx_bias_high_warning_flag
+    code: 127
+    cardinality: lane
+    kind: flag
+    area: latched_flags
+    description: "Transmit bias current latched high warning flag."
+  - name: tx_bias_low_warning_flag
+    code: 128
+    cardinality: lane
+    kind: flag
+    area: latched_flags
+    description: "Transmit bias current latched low warning flag."
+  - name: tx_power_high_alarm_flag
+    code: 129
+    cardinality: lane
+    kind: flag
+    area: latched_flags
+    description: "Transmit optical power latched high alarm flag."
+  - name: tx_power_low_alarm_flag
+    code: 130
+    cardinality: lane
+    kind: flag
+    area: latched_flags
+    description: "Transmit optical power latched low alarm flag."
+  - name: tx_power_high_warning_flag
+    code: 131
+    cardinality: lane
+    kind: flag
+    area: latched_flags
+    description: "Transmit optical power latched high warning flag."
+  - name: tx_power_low_warning_flag
+    code: 132
+    cardinality: lane
+    kind: flag
+    area: latched_flags
+    description: "Transmit optical power latched low warning flag."
+  - name: aux1_high_alarm_flag
+    code: 133
+    cardinality: module
+    kind: flag
+    area: latched_flags
+    description: "Auxiliary monitor 1 latched high alarm flag."
+  - name: aux1_low_alarm_flag
+    code: 134
+    cardinality: module
+    kind: flag
+    area: latched_flags
+    description: "Auxiliary monitor 1 latched low alarm flag."
+  - name: aux1_high_warning_flag
+    code: 135
+    cardinality: module
+    kind: flag
+    area: latched_flags
+    description: "Auxiliary monitor 1 latched high warning flag."
+  - name: aux1_low_warning_flag
+    code: 136
+    cardinality: module
+    kind: flag
+    area: latched_flags
+    description: "Auxiliary monitor 1 latched low warning flag."
+  - name: aux2_high_alarm_flag
+    code: 137
+    cardinality: module
+    kind: flag
+    area: latched_flags
+    description: "Auxiliary monitor 2 latched high alarm flag."
+  - name: aux2_low_alarm_flag
+    code: 138
+    cardinality: module
+    kind: flag
+    area: latched_flags
+    description: "Auxiliary monitor 2 latched low alarm flag."
+  - name: aux2_high_warning_flag
+    code: 139
+    cardinality: module
+    kind: flag
+    area: latched_flags
+    description: "Auxiliary monitor 2 latched high warning flag."
+  - name: aux2_low_warning_flag
+    code: 140
+    cardinality: module
+    kind: flag
+    area: latched_flags
+    description: "Auxiliary monitor 2 latched low warning flag."
+  - name: aux3_high_alarm_flag
+    code: 141
+    cardinality: module
+    kind: flag
+    area: latched_flags
+    description: "Auxiliary monitor 3 latched high alarm flag."
+  - name: aux3_low_alarm_flag
+    code: 142
+    cardinality: module
+    kind: flag
+    area: latched_flags
+    description: "Auxiliary monitor 3 latched low alarm flag."
+  - name: aux3_high_warning_flag
+    code: 143
+    cardinality: module
+    kind: flag
+    area: latched_flags
+    description: "Auxiliary monitor 3 latched high warning flag."
+  - name: aux3_low_warning_flag
+    code: 144
+    cardinality: module
+    kind: flag
+    area: latched_flags
+    description: "Auxiliary monitor 3 latched low warning flag."
+  - name: custom_high_alarm_flag
+    code: 145
+    cardinality: module
+    kind: flag
+    area: latched_flags
+    description: "Custom monitor latched high alarm flag."
+  - name: custom_low_alarm_flag
+    code: 146
+    cardinality: module
+    kind: flag
+    area: latched_flags
+    description: "Custom monitor latched low alarm flag."
+  - name: custom_high_warning_flag
+    code: 147
+    cardinality: module
+    kind: flag
+    area: latched_flags
+    description: "Custom monitor latched high warning flag."
+  - name: custom_low_warning_flag
+    code: 148
+    cardinality: module
+    kind: flag
+    area: latched_flags
+    description: "Custom monitor latched low warning flag."
+  - name: latched_rx_los
+    code: 149
+    cardinality: lane
+    kind: flag
+    area: latched_flags
+    description: "Receive loss of signal, latched until read."
+  - name: latched_tx_los
+    code: 150
+    cardinality: lane
+    kind: flag
+    area: latched_flags
+    description: "Transmit loss of signal, latched until read."
+  - name: latched_tx_fault
+    code: 151
+    cardinality: lane
+    kind: flag
+    area: latched_flags
+    description: "Transmit fault indication, latched until read."
+  - name: latched_rx_cdr_lol
+    code: 152
+    cardinality: lane
+    kind: flag
+    area: latched_flags
+    description: "Receive CDR loss of lock, latched until read."
+  - name: latched_tx_cdr_lol
+    code: 153
+    cardinality: lane
+    kind: flag
+    area: latched_flags
+    description: "Transmit CDR loss of lock, latched until read."

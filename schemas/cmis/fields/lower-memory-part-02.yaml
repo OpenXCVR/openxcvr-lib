@@ -269,6 +269,7 @@ fields:
   #   byte 11 bits 4..7: custom hi-alarm, lo-alarm, hi-warn, lo-warn
 
   - name: temp_mon_high_alarm_flag
+    provides: { concept: temperature_high_alarm_flag, present_when: "lower_memory.memory_model == false && page_01h_advertising.temp_mon_supported == true" }
     display_name: TempMonHighAlarmFlag
     offset: 9
     bit_offset: 0
@@ -291,6 +292,7 @@ fields:
       quote: "Latched Flag for high temperature alarm."
 
   - name: temp_mon_low_alarm_flag
+    provides: { concept: temperature_low_alarm_flag, present_when: "lower_memory.memory_model == false && page_01h_advertising.temp_mon_supported == true" }
     display_name: TempMonLowAlarmFlag
     offset: 9
     bit_offset: 1
@@ -313,6 +315,7 @@ fields:
       quote: "Latched Flag for low temperature alarm."
 
   - name: temp_mon_high_warning_flag
+    provides: { concept: temperature_high_warning_flag, present_when: "lower_memory.memory_model == false && page_01h_advertising.temp_mon_supported == true" }
     display_name: TempMonHighWarningFlag
     offset: 9
     bit_offset: 2

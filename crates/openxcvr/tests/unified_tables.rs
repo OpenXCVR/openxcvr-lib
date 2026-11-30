@@ -153,7 +153,20 @@ fn every_binding_matches_the_family_catalog_at_its_revision() {
                     expects_evidence,
                     "{description} evidence"
                 );
-                assert_eq!(has_entries, expects_entries, "{description} entries");
+                if binding.concept.kind() == ConceptKind::Flag {
+                    // A Boolean field may also label 0 and 1 in the family
+                    // schema. Unified status decodes the Boolean, not the label.
+                    assert!(binding.variants.is_empty(), "{description}");
+                    assert!(
+                        binding
+                            .entries
+                            .iter()
+                            .all(|entry| matches!(entry.code, EntryCode::Single(0 | 1))),
+                        "{description} Boolean entries"
+                    );
+                } else {
+                    assert_eq!(has_entries, expects_entries, "{description} entries");
+                }
                 if expects_evidence {
                     assert!(
                         binding.variants.is_empty() && binding.discriminator.is_none(),

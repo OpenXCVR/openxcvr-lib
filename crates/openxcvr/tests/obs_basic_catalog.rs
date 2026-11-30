@@ -251,6 +251,46 @@ fn qsfp_optical_monitor_words_keep_their_edition_specific_read_effect() {
 }
 
 #[test]
+fn sff_status_read_effects_only_qualify_witnessed_editions() {
+    for (name, offset, lane) in [
+        ("tx_disable_lane", 86, LaneSelection::All),
+        ("power_set", 93, LaneSelection::Unspecified),
+        ("power_override", 93, LaneSelection::Unspecified),
+    ] {
+        for (rev, expected) in [
+            (Rev::SFF8636_2_8, &[][..]),
+            (Rev::SFF8636_2_11, &[ReadEffect::None][..]),
+            (Rev::SFF8636_2_12, &[ReadEffect::None][..]),
+        ] {
+            let entries = resolve(
+                rev,
+                &FieldQuery {
+                    lane,
+                    ..query(name)
+                },
+            )
+            .unwrap();
+            assert!(!entries.is_empty());
+            for entry in entries {
+                assert_eq!(entry.range().offset, offset);
+                assert_eq!(entry.row.read_effects, expected, "{name} at {rev:?}");
+            }
+        }
+    }
+    for name in ["tx_disable_state", "tx_fault_state", "rx_los_state"] {
+        for (rev, expected) in [
+            (Rev::SFF8472_11_4, &[][..]),
+            (Rev::SFF8472_12_3, &[ReadEffect::None][..]),
+            (Rev::SFF8472_12_5, &[ReadEffect::None][..]),
+        ] {
+            let entry = resolve(rev, &query(name)).unwrap()[0];
+            assert_eq!(entry.range().offset, 110);
+            assert_eq!(entry.row.read_effects, expected, "{name} at {rev:?}");
+        }
+    }
+}
+
+#[test]
 fn family_catalog_table_lookup() {
     assert_eq!(
         family_catalog(Family::Cmis).map(|c| c.rows.len()),
@@ -265,7 +305,8 @@ fn family_catalog_table_lookup() {
     // SFF-8636 2.11/2.12 monitor rows and five Page 03h threshold rows
     // split at the first qualified edition. Lower byte 2 adds a row for
     // bits 7-4 (reserved for microQSFP MSA) and a row for reserved bit 3.
-    assert_eq!(family_catalog(Family::Sff8636).unwrap().rows.len(), 268);
+    // The three passive status/control rows split again at Rev 2.11.
+    assert_eq!(family_catalog(Family::Sff8636).unwrap().rows.len(), 271);
     assert!(std::ptr::eq(
         family_catalog(Family::Sff8636).unwrap(),
         &openxcvr_sff8636::generated::catalog::CATALOG

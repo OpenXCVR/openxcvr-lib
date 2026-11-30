@@ -72,5 +72,37 @@ pub fn load_unified_schemas(dir: &Path) -> Result<UnifiedSchemas> {
 
     let vocabulary = vocabulary
         .with_context(|| format!("unified: missing vocabulary document in {}", dir.display()))?;
+    // A schema may keep two closely related calls together. Normalize the
+    // concepts into one document per callable area before testing or emitting.
+    let mut companions = std::collections::BTreeMap::<String, UnifiedAreaDocument>::new();
+    let primary: std::collections::BTreeSet<_> = areas.iter().map(|a| a.area.clone()).collect();
+    for doc in &mut areas {
+        let mut retained = Vec::new();
+        for mut concept in std::mem::take(&mut doc.concepts) {
+            if concept.members.iter().flatten().any(|m| m.area.is_some()) {
+                bail!("{}: a record member cannot declare an area", concept.name);
+            }
+            if let Some(area) = concept.area.take() {
+                if primary.contains(&area) || !vocabulary.areas.iter().any(|a| a.name == area) {
+                    bail!("{}: invalid companion area {area}", concept.name);
+                }
+                companions
+                    .entry(area.clone())
+                    .or_insert_with(|| UnifiedAreaDocument {
+                        schema: doc.schema.clone(),
+                        kind: doc.kind.clone(),
+                        area,
+                        concepts: Vec::new(),
+                        compliance_tables: Vec::new(),
+                    })
+                    .concepts
+                    .push(concept);
+            } else {
+                retained.push(concept);
+            }
+        }
+        doc.concepts = retained;
+    }
+    areas.extend(companions.into_values());
     Ok(UnifiedSchemas { vocabulary, areas })
 }

@@ -196,6 +196,7 @@ fields:
       quote: "Self-clearing trigger bit that causes the module to be reset when 1b is written to it."
 
   - name: low_pwr_request_sw
+    provides: { concept: low_power, present_when: "lower_memory.memory_model == false" }
     display_name: LowPwrRequestSW
     offset: 26
     bit_offset: 4

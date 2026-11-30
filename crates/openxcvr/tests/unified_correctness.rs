@@ -2238,3 +2238,311 @@ fn health_thresholds_and_verdicts_match_independent_wire_tables() {
         }
     }
 }
+
+fn status_facts(
+    area: Area,
+    standard: Standard,
+    values: &[(Concept, openxcvr::xcvr::Value)],
+) -> Facts {
+    let wire = openxcvr::xcvr::json::area(area, standard, values).unwrap();
+    serde_json::from_str::<Value>(&wire).unwrap()["values"]
+        .as_object()
+        .unwrap()
+        .clone()
+}
+
+fn check_status_values(actual: &Facts, expected: &Facts, context: &str) {
+    for (concept, expected) in expected {
+        assert_eq!(actual.get(concept), Some(expected), "{context}: {concept}");
+    }
+    assert_eq!(actual.len(), expected.len(), "{context}: extra concepts");
+}
+
+#[test]
+fn status_and_latched_flags_match_primary_byte_formulas() {
+    for edition in [0x30, 0x40, 0x50, 0x51, 0x52, 0x53, 0x54] {
+        let mut lower = [0; 128];
+        lower[..2].copy_from_slice(&[0x18, edition]);
+        let mut ads = [0; 128];
+        ads[155 - 128] = 2;
+        ads[159 - 128] = 0x3f;
+        ads[160 - 128] = 7;
+        let mut controls = [0; 128];
+        let mut lanes = [0; 256];
+        let context =
+            format!("CMIS {edition:02x} Tables 18–19/65–66, 8-2/3 and 8-57/58, 8-6/7 and 8-83/84");
+        // This walks every status code, including reserved module codes, and
+        // tests both values of each disable and low-power control in every lane.
+        for code in 0..8 {
+            lower[3] = (code << 1) | 1;
+            lower[26] = if code % 2 == 0 { 0x40 } else { 0x50 };
+            controls[2] = if code % 2 == 0 { 0xa6 } else { 0x59 };
+            lanes[128..132].copy_from_slice(if edition == 0x30 {
+                &[0x21, 0x43, 0x04, 0x81]
+            } else {
+                &[0x21, 0x43, 0x65, 0x87]
+            });
+            let mut h = open_bytes(
+                Bytes::Pages(&[
+                    ("lower", &lower),
+                    ("page-01h", &ads),
+                    ("page-10h", &controls),
+                    ("page-11h", &lanes[128..]),
+                ]),
+                OpenOptions::default(),
+            )
+            .unwrap();
+            let result = h.status().unwrap_or_else(|e| panic!("{context}: {e:?}"));
+            let expected = json!({
+                "module_state": independent::cmis_module_state(edition, lower[3]),
+                "low_power": independent::bit(lower[26], 4),
+                "tx_disabled": independent::lane_bits(controls[2], 0, 8),
+                "data_path_state": independent::cmis_data_path_state(&lanes),
+            });
+            assert_eq!(result.standard, h.standard());
+            check_status_values(
+                &status_facts(Area::Status, result.standard, &result.values()),
+                expected.as_object().unwrap(),
+                &context,
+            );
+        }
+        // The same latched status flags are intentionally not visible via the
+        // passive area/get, even though this fixture already supplies the bytes.
+        ads[157 - 128] = 7;
+        ads[158 - 128] = 6;
+        for mask in [0x96, 0x69] {
+            lower[9..12].copy_from_slice(&[mask, mask.rotate_left(1), mask.rotate_left(3)]);
+            for (i, byte) in lanes[135..153].iter_mut().enumerate() {
+                *byte = mask.rotate_left(i as u32 % 8);
+            }
+            let mut h = open_bytes(
+                Bytes::Pages(&[
+                    ("lower", &lower),
+                    ("page-01h", &ads),
+                    ("page-11h", &lanes[128..]),
+                ]),
+                OpenOptions::default(),
+            )
+            .unwrap();
+            let expected = independent::cmis_flags(&lower, &lanes);
+            let result = h.latched_flags().unwrap();
+            assert_eq!(result.standard, h.standard());
+            check_status_values(
+                &status_facts(Area::LatchedFlags, result.standard, &result.values()),
+                &expected,
+                &context,
+            );
+            for c in [
+                Concept::RxLos,
+                Concept::TxLos,
+                Concept::TxFault,
+                Concept::RxCdrLol,
+                Concept::TxCdrLol,
+            ] {
+                assert_eq!(
+                    h.get(c).unwrap_err().kind(),
+                    ErrorKind::StateChangingRead,
+                    "{context}: {}",
+                    c.name()
+                );
+            }
+            // Mixed module: status() returns only the passive status fields
+            // and omits all five clear-on-read lane flags.
+            let passive_status = h.status().unwrap_or_else(|e| panic!("{context}: {e:?}"));
+            let expected_passive = json!({
+                "module_state": independent::cmis_module_state(edition, lower[3]),
+                "low_power": independent::bit(lower[26], 4),
+                "data_path_state": independent::cmis_data_path_state(&lanes),
+            });
+            check_status_values(
+                &status_facts(
+                    Area::Status,
+                    passive_status.standard,
+                    &passive_status.values(),
+                ),
+                expected_passive.as_object().unwrap(),
+                &context,
+            );
+        }
+    }
+    for edition in [9, 10] {
+        let mut lower = [0; 128];
+        lower[..3].copy_from_slice(&[0x11, edition, 2]);
+        let mut ads = [0; 128];
+        ads[194 - 128] = 0x30;
+        ads[195 - 128] = 0x1a;
+        ads[220 - 128] = 0x34;
+        for mask in [0x96u8, 0x69] {
+            for (i, byte) in lower[3..15].iter_mut().enumerate() {
+                *byte = mask.rotate_left(i as u32 % 8);
+            }
+            lower[86] = mask;
+            lower[93] = if mask & 1 == 0 { 3 } else { 1 };
+            let mut h = open_bytes(
+                Bytes::Pages(&[("lower", &lower), ("page-00h", &ads)]),
+                OpenOptions::default(),
+            )
+            .unwrap();
+            let result = h.latched_flags().unwrap();
+            check_status_values(
+                &status_facts(Area::LatchedFlags, result.standard, &result.values()),
+                &independent::qsfp_flags(&lower),
+                "SFF-8636 Tables 6-5 to 6-7",
+            );
+            let expected_low_power = json!(independent::bit(lower[93], 1));
+            let expected_tx_disabled = independent::lane_bits(lower[86], 0, 4);
+            for (c, value) in [
+                (Concept::LowPower, expected_low_power.clone()),
+                (Concept::TxDisabled, expected_tx_disabled.clone()),
+            ] {
+                let named = h.get(c).unwrap();
+                let actual: Value = serde_json::from_str(
+                    &openxcvr::xcvr::json::concept(c, named.standard, &named.value).unwrap(),
+                )
+                .unwrap();
+                assert_eq!(actual["value"], value, "SFF-8636 Table 6-10: {}", c.name());
+            }
+            for c in [
+                Concept::RxLos,
+                Concept::TxLos,
+                Concept::TxFault,
+                Concept::RxCdrLol,
+                Concept::TxCdrLol,
+            ] {
+                assert_eq!(
+                    h.get(c).unwrap_err().kind(),
+                    ErrorKind::StateChangingRead,
+                    "SFF-8636 {}",
+                    c.name()
+                );
+            }
+            let passive_status = h.status().unwrap();
+            let expected_passive = json!({
+                "low_power": expected_low_power,
+                "tx_disabled": expected_tx_disabled,
+            });
+            check_status_values(
+                &status_facts(
+                    Area::Status,
+                    passive_status.standard,
+                    &passive_status.values(),
+                ),
+                expected_passive.as_object().unwrap(),
+                "SFF-8636 Table 6-10 passive status",
+            );
+        }
+    }
+    for edition in [8, 9, 10] {
+        let mut a0 = [0; 256];
+        a0[0] = 3;
+        a0[93] = 0x70;
+        a0[94] = edition;
+        let mut a2 = [0; 256];
+        for byte in [0x83, 0x7c] {
+            a2[110] = byte;
+            let mut h = open_bytes(
+                Bytes::Pages(&[("a0h", &a0), ("a2h", &a2)]),
+                OpenOptions::default(),
+            )
+            .unwrap();
+            let result = h.status().unwrap();
+            let expected = json!({"rx_los": independent::lane_bits(byte, 1, 1),
+                "tx_fault": independent::lane_bits(byte, 2, 1), "tx_disabled": independent::lane_bits(byte, 7, 1)});
+            check_status_values(
+                &status_facts(Area::Status, result.standard, &result.values()),
+                expected.as_object().unwrap(),
+                "SFF-8472 A2h status/control table",
+            );
+            assert_eq!(
+                h.latched_flags().unwrap_err().kind(),
+                ErrorKind::Unsupported
+            );
+        }
+    }
+}
+
+#[test]
+fn captured_status_and_latched_flags_match_wire_bytes_and_advertisements() {
+    for family in [Family::Cmis, Family::Sff8636, Family::Sff8472] {
+        for fixture in independent::fixtures(family) {
+            let assumed = family != Family::Cmis && fixture.revision_byte() == 0;
+            let options = OpenOptions::default().with_assume_nearest_revision(assumed);
+            let mut h = match open_path(&fixture.stem, options) {
+                Ok(h) => h,
+                Err(error) => {
+                    assert_eq!(
+                        error.kind(),
+                        ErrorKind::UnknownRevision,
+                        "{}",
+                        fixture.stem.display()
+                    );
+                    continue;
+                }
+            };
+            let context = fixture.stem.display().to_string();
+            let (status, latched, cor, invalid_dp) =
+                independent::captured_status(&fixture, &h.standard().decoded_revision.as_str());
+            for (name, expected) in &status {
+                let concept = Concept::ALL
+                    .iter()
+                    .copied()
+                    .find(|c| c.name() == name)
+                    .unwrap();
+                let named = h
+                    .get(concept)
+                    .unwrap_or_else(|e| panic!("{context} {name}: {e:?}"));
+                let json: Value = serde_json::from_str(
+                    &openxcvr::xcvr::json::concept(concept, named.standard, &named.value).unwrap(),
+                )
+                .unwrap();
+                assert_eq!(json["value"], *expected, "{context} {name}");
+            }
+            if invalid_dp {
+                assert_eq!(
+                    h.status().unwrap_err().kind(),
+                    ErrorKind::InvalidData,
+                    "{context}"
+                );
+            } else if !status.is_empty() {
+                let result = h.status().unwrap_or_else(|e| panic!("{context}: {e:?}"));
+                check_status_values(
+                    &status_facts(Area::Status, result.standard, &result.values()),
+                    &status,
+                    &context,
+                );
+            } else if cor {
+                assert_eq!(
+                    h.status().unwrap_err().kind(),
+                    ErrorKind::StateChangingRead,
+                    "{context}"
+                );
+            } else {
+                assert!(
+                    matches!(
+                        h.status().unwrap_err().kind(),
+                        ErrorKind::Unsupported | ErrorKind::NotSupplied
+                    ),
+                    "{context}"
+                );
+            }
+            if !latched.is_empty() {
+                let result = h
+                    .latched_flags()
+                    .unwrap_or_else(|e| panic!("{context}: {e:?}"));
+                check_status_values(
+                    &status_facts(Area::LatchedFlags, result.standard, &result.values()),
+                    &latched,
+                    &context,
+                );
+            } else {
+                assert!(
+                    matches!(
+                        h.latched_flags().unwrap_err().kind(),
+                        ErrorKind::Unsupported | ErrorKind::NotSupplied
+                    ),
+                    "{context}"
+                );
+            }
+        }
+    }
+}

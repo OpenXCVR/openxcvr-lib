@@ -402,6 +402,56 @@ CONCEPT_CODES = {
     "rx_power_dbm": 52,
     "laser_temperature_c": 53,
     "tec_current_ma": 54,
+    "module_state": 104,
+    "low_power": 105,
+    "rx_los": 106,
+    "tx_los": 107,
+    "tx_fault": 108,
+    "rx_cdr_lol": 109,
+    "tx_cdr_lol": 110,
+    "tx_disabled": 111,
+    "data_path_state": 112,
+    "temperature_high_alarm_flag": 113,
+    "temperature_low_alarm_flag": 114,
+    "temperature_high_warning_flag": 115,
+    "temperature_low_warning_flag": 116,
+    "supply_voltage_high_alarm_flag": 117,
+    "supply_voltage_low_alarm_flag": 118,
+    "supply_voltage_high_warning_flag": 119,
+    "supply_voltage_low_warning_flag": 120,
+    "rx_power_high_alarm_flag": 121,
+    "rx_power_low_alarm_flag": 122,
+    "rx_power_high_warning_flag": 123,
+    "rx_power_low_warning_flag": 124,
+    "tx_bias_high_alarm_flag": 125,
+    "tx_bias_low_alarm_flag": 126,
+    "tx_bias_high_warning_flag": 127,
+    "tx_bias_low_warning_flag": 128,
+    "tx_power_high_alarm_flag": 129,
+    "tx_power_low_alarm_flag": 130,
+    "tx_power_high_warning_flag": 131,
+    "tx_power_low_warning_flag": 132,
+    "aux1_high_alarm_flag": 133,
+    "aux1_low_alarm_flag": 134,
+    "aux1_high_warning_flag": 135,
+    "aux1_low_warning_flag": 136,
+    "aux2_high_alarm_flag": 137,
+    "aux2_low_alarm_flag": 138,
+    "aux2_high_warning_flag": 139,
+    "aux2_low_warning_flag": 140,
+    "aux3_high_alarm_flag": 141,
+    "aux3_low_alarm_flag": 142,
+    "aux3_high_warning_flag": 143,
+    "aux3_low_warning_flag": 144,
+    "custom_high_alarm_flag": 145,
+    "custom_low_alarm_flag": 146,
+    "custom_high_warning_flag": 147,
+    "custom_low_warning_flag": 148,
+    "latched_rx_los": 149,
+    "latched_tx_los": 150,
+    "latched_tx_fault": 151,
+    "latched_rx_cdr_lol": 152,
+    "latched_tx_cdr_lol": 153,
 }
 AREA_CODES = {
     "identity": 1,
@@ -411,6 +461,7 @@ AREA_CODES = {
     "status": 5,
     "monitoring": 6,
     "firmware": 7,
+    "latched_flags": 8,
 }
 
 @dataclass(frozen=True, slots=True)
@@ -715,8 +766,26 @@ Health._fields = {
 class Status(_Area):
     _area = "status"
     standard: Standard
+    module_state: Enumerated | None = None
+    low_power: bool | None = None
+    rx_los: tuple[Lane[bool], ...] | None = None
+    tx_los: tuple[Lane[bool], ...] | None = None
+    tx_fault: tuple[Lane[bool], ...] | None = None
+    rx_cdr_lol: tuple[Lane[bool], ...] | None = None
+    tx_cdr_lol: tuple[Lane[bool], ...] | None = None
+    tx_disabled: tuple[Lane[bool], ...] | None = None
+    data_path_state: tuple[Lane[Enumerated], ...] | None = None
 
 Status._fields = {
+    "module_state": ("enumeration", ("low_power", "powering_up", "ready", "powering_down", "fault",)),
+    "low_power": bool,
+    "rx_los": ("lanes", bool),
+    "tx_los": ("lanes", bool),
+    "tx_fault": ("lanes", bool),
+    "rx_cdr_lol": ("lanes", bool),
+    "tx_cdr_lol": ("lanes", bool),
+    "tx_disabled": ("lanes", bool),
+    "data_path_state": ("lanes", ("enumeration", ("deactivated", "initializing", "deinitializing", "activated", "tx_turning_on", "tx_turning_off", "initialized",))),
 }
 
 @dataclass(frozen=True, slots=True)
@@ -733,6 +802,96 @@ class Firmware(_Area):
     standard: Standard
 
 Firmware._fields = {
+}
+
+@dataclass(frozen=True, slots=True)
+class LatchedFlags(_Area):
+    _area = "latched_flags"
+    standard: Standard
+    temperature_high_alarm_flag: bool | None = None
+    temperature_low_alarm_flag: bool | None = None
+    temperature_high_warning_flag: bool | None = None
+    temperature_low_warning_flag: bool | None = None
+    supply_voltage_high_alarm_flag: bool | None = None
+    supply_voltage_low_alarm_flag: bool | None = None
+    supply_voltage_high_warning_flag: bool | None = None
+    supply_voltage_low_warning_flag: bool | None = None
+    rx_power_high_alarm_flag: tuple[Lane[bool], ...] | None = None
+    rx_power_low_alarm_flag: tuple[Lane[bool], ...] | None = None
+    rx_power_high_warning_flag: tuple[Lane[bool], ...] | None = None
+    rx_power_low_warning_flag: tuple[Lane[bool], ...] | None = None
+    tx_bias_high_alarm_flag: tuple[Lane[bool], ...] | None = None
+    tx_bias_low_alarm_flag: tuple[Lane[bool], ...] | None = None
+    tx_bias_high_warning_flag: tuple[Lane[bool], ...] | None = None
+    tx_bias_low_warning_flag: tuple[Lane[bool], ...] | None = None
+    tx_power_high_alarm_flag: tuple[Lane[bool], ...] | None = None
+    tx_power_low_alarm_flag: tuple[Lane[bool], ...] | None = None
+    tx_power_high_warning_flag: tuple[Lane[bool], ...] | None = None
+    tx_power_low_warning_flag: tuple[Lane[bool], ...] | None = None
+    aux1_high_alarm_flag: bool | None = None
+    aux1_low_alarm_flag: bool | None = None
+    aux1_high_warning_flag: bool | None = None
+    aux1_low_warning_flag: bool | None = None
+    aux2_high_alarm_flag: bool | None = None
+    aux2_low_alarm_flag: bool | None = None
+    aux2_high_warning_flag: bool | None = None
+    aux2_low_warning_flag: bool | None = None
+    aux3_high_alarm_flag: bool | None = None
+    aux3_low_alarm_flag: bool | None = None
+    aux3_high_warning_flag: bool | None = None
+    aux3_low_warning_flag: bool | None = None
+    custom_high_alarm_flag: bool | None = None
+    custom_low_alarm_flag: bool | None = None
+    custom_high_warning_flag: bool | None = None
+    custom_low_warning_flag: bool | None = None
+    latched_rx_los: tuple[Lane[bool], ...] | None = None
+    latched_tx_los: tuple[Lane[bool], ...] | None = None
+    latched_tx_fault: tuple[Lane[bool], ...] | None = None
+    latched_rx_cdr_lol: tuple[Lane[bool], ...] | None = None
+    latched_tx_cdr_lol: tuple[Lane[bool], ...] | None = None
+
+LatchedFlags._fields = {
+    "temperature_high_alarm_flag": bool,
+    "temperature_low_alarm_flag": bool,
+    "temperature_high_warning_flag": bool,
+    "temperature_low_warning_flag": bool,
+    "supply_voltage_high_alarm_flag": bool,
+    "supply_voltage_low_alarm_flag": bool,
+    "supply_voltage_high_warning_flag": bool,
+    "supply_voltage_low_warning_flag": bool,
+    "rx_power_high_alarm_flag": ("lanes", bool),
+    "rx_power_low_alarm_flag": ("lanes", bool),
+    "rx_power_high_warning_flag": ("lanes", bool),
+    "rx_power_low_warning_flag": ("lanes", bool),
+    "tx_bias_high_alarm_flag": ("lanes", bool),
+    "tx_bias_low_alarm_flag": ("lanes", bool),
+    "tx_bias_high_warning_flag": ("lanes", bool),
+    "tx_bias_low_warning_flag": ("lanes", bool),
+    "tx_power_high_alarm_flag": ("lanes", bool),
+    "tx_power_low_alarm_flag": ("lanes", bool),
+    "tx_power_high_warning_flag": ("lanes", bool),
+    "tx_power_low_warning_flag": ("lanes", bool),
+    "aux1_high_alarm_flag": bool,
+    "aux1_low_alarm_flag": bool,
+    "aux1_high_warning_flag": bool,
+    "aux1_low_warning_flag": bool,
+    "aux2_high_alarm_flag": bool,
+    "aux2_low_alarm_flag": bool,
+    "aux2_high_warning_flag": bool,
+    "aux2_low_warning_flag": bool,
+    "aux3_high_alarm_flag": bool,
+    "aux3_low_alarm_flag": bool,
+    "aux3_high_warning_flag": bool,
+    "aux3_low_warning_flag": bool,
+    "custom_high_alarm_flag": bool,
+    "custom_low_alarm_flag": bool,
+    "custom_high_warning_flag": bool,
+    "custom_low_warning_flag": bool,
+    "latched_rx_los": ("lanes", bool),
+    "latched_tx_los": ("lanes", bool),
+    "latched_tx_fault": ("lanes", bool),
+    "latched_rx_cdr_lol": ("lanes", bool),
+    "latched_tx_cdr_lol": ("lanes", bool),
 }
 
 _CONCEPT_TYPES = {
@@ -839,6 +998,56 @@ _CONCEPT_TYPES = {
     "rx_power_dbm": ("lanes", Dbm),
     "laser_temperature_c": float,
     "tec_current_ma": float,
+    "module_state": ("enumeration", ("low_power", "powering_up", "ready", "powering_down", "fault",)),
+    "low_power": bool,
+    "rx_los": ("lanes", bool),
+    "tx_los": ("lanes", bool),
+    "tx_fault": ("lanes", bool),
+    "rx_cdr_lol": ("lanes", bool),
+    "tx_cdr_lol": ("lanes", bool),
+    "tx_disabled": ("lanes", bool),
+    "data_path_state": ("lanes", ("enumeration", ("deactivated", "initializing", "deinitializing", "activated", "tx_turning_on", "tx_turning_off", "initialized",))),
+    "temperature_high_alarm_flag": bool,
+    "temperature_low_alarm_flag": bool,
+    "temperature_high_warning_flag": bool,
+    "temperature_low_warning_flag": bool,
+    "supply_voltage_high_alarm_flag": bool,
+    "supply_voltage_low_alarm_flag": bool,
+    "supply_voltage_high_warning_flag": bool,
+    "supply_voltage_low_warning_flag": bool,
+    "rx_power_high_alarm_flag": ("lanes", bool),
+    "rx_power_low_alarm_flag": ("lanes", bool),
+    "rx_power_high_warning_flag": ("lanes", bool),
+    "rx_power_low_warning_flag": ("lanes", bool),
+    "tx_bias_high_alarm_flag": ("lanes", bool),
+    "tx_bias_low_alarm_flag": ("lanes", bool),
+    "tx_bias_high_warning_flag": ("lanes", bool),
+    "tx_bias_low_warning_flag": ("lanes", bool),
+    "tx_power_high_alarm_flag": ("lanes", bool),
+    "tx_power_low_alarm_flag": ("lanes", bool),
+    "tx_power_high_warning_flag": ("lanes", bool),
+    "tx_power_low_warning_flag": ("lanes", bool),
+    "aux1_high_alarm_flag": bool,
+    "aux1_low_alarm_flag": bool,
+    "aux1_high_warning_flag": bool,
+    "aux1_low_warning_flag": bool,
+    "aux2_high_alarm_flag": bool,
+    "aux2_low_alarm_flag": bool,
+    "aux2_high_warning_flag": bool,
+    "aux2_low_warning_flag": bool,
+    "aux3_high_alarm_flag": bool,
+    "aux3_low_alarm_flag": bool,
+    "aux3_high_warning_flag": bool,
+    "aux3_low_warning_flag": bool,
+    "custom_high_alarm_flag": bool,
+    "custom_low_alarm_flag": bool,
+    "custom_high_warning_flag": bool,
+    "custom_low_warning_flag": bool,
+    "latched_rx_los": ("lanes", bool),
+    "latched_tx_los": ("lanes", bool),
+    "latched_tx_fault": ("lanes", bool),
+    "latched_rx_cdr_lol": ("lanes", bool),
+    "latched_tx_cdr_lol": ("lanes", bool),
 }
 AREA_TYPES = {
     "identity": Identity,
@@ -848,6 +1057,7 @@ AREA_TYPES = {
     "status": Status,
     "monitoring": Monitoring,
     "firmware": Firmware,
+    "latched_flags": LatchedFlags,
 }
 AREA_CALLS = {
     "identity": "identity",
@@ -857,4 +1067,5 @@ AREA_CALLS = {
     "status": "status",
     "vdm": "monitoring",
     "firmware": "firmware",
+    "latched_flags": "latched_flags",
 }

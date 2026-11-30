@@ -143,6 +143,56 @@ pub const OPENXCVR_UNIFIED_CONCEPT_TX_BIAS_MA: i32 = 51;
 pub const OPENXCVR_UNIFIED_CONCEPT_RX_POWER_DBM: i32 = 52;
 pub const OPENXCVR_UNIFIED_CONCEPT_LASER_TEMPERATURE_C: i32 = 53;
 pub const OPENXCVR_UNIFIED_CONCEPT_TEC_CURRENT_MA: i32 = 54;
+pub const OPENXCVR_UNIFIED_CONCEPT_MODULE_STATE: i32 = 104;
+pub const OPENXCVR_UNIFIED_CONCEPT_LOW_POWER: i32 = 105;
+pub const OPENXCVR_UNIFIED_CONCEPT_RX_LOS: i32 = 106;
+pub const OPENXCVR_UNIFIED_CONCEPT_TX_LOS: i32 = 107;
+pub const OPENXCVR_UNIFIED_CONCEPT_TX_FAULT: i32 = 108;
+pub const OPENXCVR_UNIFIED_CONCEPT_RX_CDR_LOL: i32 = 109;
+pub const OPENXCVR_UNIFIED_CONCEPT_TX_CDR_LOL: i32 = 110;
+pub const OPENXCVR_UNIFIED_CONCEPT_TX_DISABLED: i32 = 111;
+pub const OPENXCVR_UNIFIED_CONCEPT_DATA_PATH_STATE: i32 = 112;
+pub const OPENXCVR_UNIFIED_CONCEPT_TEMPERATURE_HIGH_ALARM_FLAG: i32 = 113;
+pub const OPENXCVR_UNIFIED_CONCEPT_TEMPERATURE_LOW_ALARM_FLAG: i32 = 114;
+pub const OPENXCVR_UNIFIED_CONCEPT_TEMPERATURE_HIGH_WARNING_FLAG: i32 = 115;
+pub const OPENXCVR_UNIFIED_CONCEPT_TEMPERATURE_LOW_WARNING_FLAG: i32 = 116;
+pub const OPENXCVR_UNIFIED_CONCEPT_SUPPLY_VOLTAGE_HIGH_ALARM_FLAG: i32 = 117;
+pub const OPENXCVR_UNIFIED_CONCEPT_SUPPLY_VOLTAGE_LOW_ALARM_FLAG: i32 = 118;
+pub const OPENXCVR_UNIFIED_CONCEPT_SUPPLY_VOLTAGE_HIGH_WARNING_FLAG: i32 = 119;
+pub const OPENXCVR_UNIFIED_CONCEPT_SUPPLY_VOLTAGE_LOW_WARNING_FLAG: i32 = 120;
+pub const OPENXCVR_UNIFIED_CONCEPT_RX_POWER_HIGH_ALARM_FLAG: i32 = 121;
+pub const OPENXCVR_UNIFIED_CONCEPT_RX_POWER_LOW_ALARM_FLAG: i32 = 122;
+pub const OPENXCVR_UNIFIED_CONCEPT_RX_POWER_HIGH_WARNING_FLAG: i32 = 123;
+pub const OPENXCVR_UNIFIED_CONCEPT_RX_POWER_LOW_WARNING_FLAG: i32 = 124;
+pub const OPENXCVR_UNIFIED_CONCEPT_TX_BIAS_HIGH_ALARM_FLAG: i32 = 125;
+pub const OPENXCVR_UNIFIED_CONCEPT_TX_BIAS_LOW_ALARM_FLAG: i32 = 126;
+pub const OPENXCVR_UNIFIED_CONCEPT_TX_BIAS_HIGH_WARNING_FLAG: i32 = 127;
+pub const OPENXCVR_UNIFIED_CONCEPT_TX_BIAS_LOW_WARNING_FLAG: i32 = 128;
+pub const OPENXCVR_UNIFIED_CONCEPT_TX_POWER_HIGH_ALARM_FLAG: i32 = 129;
+pub const OPENXCVR_UNIFIED_CONCEPT_TX_POWER_LOW_ALARM_FLAG: i32 = 130;
+pub const OPENXCVR_UNIFIED_CONCEPT_TX_POWER_HIGH_WARNING_FLAG: i32 = 131;
+pub const OPENXCVR_UNIFIED_CONCEPT_TX_POWER_LOW_WARNING_FLAG: i32 = 132;
+pub const OPENXCVR_UNIFIED_CONCEPT_AUX1_HIGH_ALARM_FLAG: i32 = 133;
+pub const OPENXCVR_UNIFIED_CONCEPT_AUX1_LOW_ALARM_FLAG: i32 = 134;
+pub const OPENXCVR_UNIFIED_CONCEPT_AUX1_HIGH_WARNING_FLAG: i32 = 135;
+pub const OPENXCVR_UNIFIED_CONCEPT_AUX1_LOW_WARNING_FLAG: i32 = 136;
+pub const OPENXCVR_UNIFIED_CONCEPT_AUX2_HIGH_ALARM_FLAG: i32 = 137;
+pub const OPENXCVR_UNIFIED_CONCEPT_AUX2_LOW_ALARM_FLAG: i32 = 138;
+pub const OPENXCVR_UNIFIED_CONCEPT_AUX2_HIGH_WARNING_FLAG: i32 = 139;
+pub const OPENXCVR_UNIFIED_CONCEPT_AUX2_LOW_WARNING_FLAG: i32 = 140;
+pub const OPENXCVR_UNIFIED_CONCEPT_AUX3_HIGH_ALARM_FLAG: i32 = 141;
+pub const OPENXCVR_UNIFIED_CONCEPT_AUX3_LOW_ALARM_FLAG: i32 = 142;
+pub const OPENXCVR_UNIFIED_CONCEPT_AUX3_HIGH_WARNING_FLAG: i32 = 143;
+pub const OPENXCVR_UNIFIED_CONCEPT_AUX3_LOW_WARNING_FLAG: i32 = 144;
+pub const OPENXCVR_UNIFIED_CONCEPT_CUSTOM_HIGH_ALARM_FLAG: i32 = 145;
+pub const OPENXCVR_UNIFIED_CONCEPT_CUSTOM_LOW_ALARM_FLAG: i32 = 146;
+pub const OPENXCVR_UNIFIED_CONCEPT_CUSTOM_HIGH_WARNING_FLAG: i32 = 147;
+pub const OPENXCVR_UNIFIED_CONCEPT_CUSTOM_LOW_WARNING_FLAG: i32 = 148;
+pub const OPENXCVR_UNIFIED_CONCEPT_LATCHED_RX_LOS: i32 = 149;
+pub const OPENXCVR_UNIFIED_CONCEPT_LATCHED_TX_LOS: i32 = 150;
+pub const OPENXCVR_UNIFIED_CONCEPT_LATCHED_TX_FAULT: i32 = 151;
+pub const OPENXCVR_UNIFIED_CONCEPT_LATCHED_RX_CDR_LOL: i32 = 152;
+pub const OPENXCVR_UNIFIED_CONCEPT_LATCHED_TX_CDR_LOL: i32 = 153;
 
 #[allow(non_camel_case_types)]
 pub type openxcvr_unified_area = i32;
@@ -153,6 +203,7 @@ pub const OPENXCVR_UNIFIED_AREA_HEALTH: i32 = 4;
 pub const OPENXCVR_UNIFIED_AREA_STATUS: i32 = 5;
 pub const OPENXCVR_UNIFIED_AREA_MONITORING: i32 = 6;
 pub const OPENXCVR_UNIFIED_AREA_FIRMWARE: i32 = 7;
+pub const OPENXCVR_UNIFIED_AREA_LATCHED_FLAGS: i32 = 8;
 
 #[allow(non_camel_case_types)]
 #[repr(C)]
@@ -356,6 +407,42 @@ pub const OPENXCVR_UNIFIED_TRIPPED_BOUND_LOW_WARNING: i32 = 4;
 pub struct openxcvr_unified_tripped_bound_value {
     pub r#name: openxcvr_unified_text,
     pub r#value: openxcvr_unified_tripped_bound,
+}
+
+#[allow(non_camel_case_types)]
+pub type openxcvr_unified_module_state = i32;
+pub const OPENXCVR_UNIFIED_MODULE_STATE_NONE: i32 = 0;
+pub const OPENXCVR_UNIFIED_MODULE_STATE_LOW_POWER: i32 = 1;
+pub const OPENXCVR_UNIFIED_MODULE_STATE_POWERING_UP: i32 = 2;
+pub const OPENXCVR_UNIFIED_MODULE_STATE_READY: i32 = 3;
+pub const OPENXCVR_UNIFIED_MODULE_STATE_POWERING_DOWN: i32 = 4;
+pub const OPENXCVR_UNIFIED_MODULE_STATE_FAULT: i32 = 5;
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_module_state_value {
+    pub r#name: openxcvr_unified_text,
+    pub r#value: openxcvr_unified_module_state,
+}
+
+#[allow(non_camel_case_types)]
+pub type openxcvr_unified_data_path_state = i32;
+pub const OPENXCVR_UNIFIED_DATA_PATH_STATE_NONE: i32 = 0;
+pub const OPENXCVR_UNIFIED_DATA_PATH_STATE_DEACTIVATED: i32 = 1;
+pub const OPENXCVR_UNIFIED_DATA_PATH_STATE_INITIALIZING: i32 = 2;
+pub const OPENXCVR_UNIFIED_DATA_PATH_STATE_DEINITIALIZING: i32 = 3;
+pub const OPENXCVR_UNIFIED_DATA_PATH_STATE_ACTIVATED: i32 = 4;
+pub const OPENXCVR_UNIFIED_DATA_PATH_STATE_TX_TURNING_ON: i32 = 5;
+pub const OPENXCVR_UNIFIED_DATA_PATH_STATE_TX_TURNING_OFF: i32 = 6;
+pub const OPENXCVR_UNIFIED_DATA_PATH_STATE_INITIALIZED: i32 = 7;
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_data_path_state_value {
+    pub r#name: openxcvr_unified_text,
+    pub r#value: openxcvr_unified_data_path_state,
 }
 
 #[allow(non_camel_case_types)]
@@ -757,10 +844,140 @@ pub const OPENXCVR_UNIFIED_HEALTH_VERSION: u32 = 1;
 #[allow(non_camel_case_types)]
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_rx_los_lane {
+    pub r#lane: u16,
+    pub r#value: bool,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_rx_los_lanes {
+    pub r#items: *const openxcvr_unified_rx_los_lane,
+    pub r#count: usize,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_tx_los_lane {
+    pub r#lane: u16,
+    pub r#value: bool,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_tx_los_lanes {
+    pub r#items: *const openxcvr_unified_tx_los_lane,
+    pub r#count: usize,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_tx_fault_lane {
+    pub r#lane: u16,
+    pub r#value: bool,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_tx_fault_lanes {
+    pub r#items: *const openxcvr_unified_tx_fault_lane,
+    pub r#count: usize,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_rx_cdr_lol_lane {
+    pub r#lane: u16,
+    pub r#value: bool,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_rx_cdr_lol_lanes {
+    pub r#items: *const openxcvr_unified_rx_cdr_lol_lane,
+    pub r#count: usize,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_tx_cdr_lol_lane {
+    pub r#lane: u16,
+    pub r#value: bool,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_tx_cdr_lol_lanes {
+    pub r#items: *const openxcvr_unified_tx_cdr_lol_lane,
+    pub r#count: usize,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_tx_disabled_lane {
+    pub r#lane: u16,
+    pub r#value: bool,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_tx_disabled_lanes {
+    pub r#items: *const openxcvr_unified_tx_disabled_lane,
+    pub r#count: usize,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_data_path_state_lane {
+    pub r#lane: u16,
+    pub r#value: openxcvr_unified_data_path_state_value,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_data_path_state_lanes {
+    pub r#items: *const openxcvr_unified_data_path_state_lane,
+    pub r#count: usize,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
 pub struct openxcvr_unified_status {
     pub r#size: usize,
     pub r#version: u32,
     pub r#standard: openxcvr_unified_standard,
+    pub r#has_module_state: bool,
+    pub r#module_state: openxcvr_unified_module_state_value,
+    pub r#has_low_power: bool,
+    pub r#low_power: bool,
+    pub r#has_rx_los: bool,
+    pub r#rx_los: openxcvr_unified_rx_los_lanes,
+    pub r#has_tx_los: bool,
+    pub r#tx_los: openxcvr_unified_tx_los_lanes,
+    pub r#has_tx_fault: bool,
+    pub r#tx_fault: openxcvr_unified_tx_fault_lanes,
+    pub r#has_rx_cdr_lol: bool,
+    pub r#rx_cdr_lol: openxcvr_unified_rx_cdr_lol_lanes,
+    pub r#has_tx_cdr_lol: bool,
+    pub r#tx_cdr_lol: openxcvr_unified_tx_cdr_lol_lanes,
+    pub r#has_tx_disabled: bool,
+    pub r#tx_disabled: openxcvr_unified_tx_disabled_lanes,
+    pub r#has_data_path_state: bool,
+    pub r#data_path_state: openxcvr_unified_data_path_state_lanes,
 }
 
 pub const OPENXCVR_UNIFIED_STATUS_VERSION: u32 = 1;
@@ -784,6 +1001,370 @@ pub struct openxcvr_unified_firmware {
 }
 
 pub const OPENXCVR_UNIFIED_FIRMWARE_VERSION: u32 = 1;
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_rx_power_high_alarm_flag_lane {
+    pub r#lane: u16,
+    pub r#value: bool,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_rx_power_high_alarm_flag_lanes {
+    pub r#items: *const openxcvr_unified_rx_power_high_alarm_flag_lane,
+    pub r#count: usize,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_rx_power_low_alarm_flag_lane {
+    pub r#lane: u16,
+    pub r#value: bool,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_rx_power_low_alarm_flag_lanes {
+    pub r#items: *const openxcvr_unified_rx_power_low_alarm_flag_lane,
+    pub r#count: usize,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_rx_power_high_warning_flag_lane {
+    pub r#lane: u16,
+    pub r#value: bool,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_rx_power_high_warning_flag_lanes {
+    pub r#items: *const openxcvr_unified_rx_power_high_warning_flag_lane,
+    pub r#count: usize,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_rx_power_low_warning_flag_lane {
+    pub r#lane: u16,
+    pub r#value: bool,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_rx_power_low_warning_flag_lanes {
+    pub r#items: *const openxcvr_unified_rx_power_low_warning_flag_lane,
+    pub r#count: usize,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_tx_bias_high_alarm_flag_lane {
+    pub r#lane: u16,
+    pub r#value: bool,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_tx_bias_high_alarm_flag_lanes {
+    pub r#items: *const openxcvr_unified_tx_bias_high_alarm_flag_lane,
+    pub r#count: usize,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_tx_bias_low_alarm_flag_lane {
+    pub r#lane: u16,
+    pub r#value: bool,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_tx_bias_low_alarm_flag_lanes {
+    pub r#items: *const openxcvr_unified_tx_bias_low_alarm_flag_lane,
+    pub r#count: usize,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_tx_bias_high_warning_flag_lane {
+    pub r#lane: u16,
+    pub r#value: bool,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_tx_bias_high_warning_flag_lanes {
+    pub r#items: *const openxcvr_unified_tx_bias_high_warning_flag_lane,
+    pub r#count: usize,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_tx_bias_low_warning_flag_lane {
+    pub r#lane: u16,
+    pub r#value: bool,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_tx_bias_low_warning_flag_lanes {
+    pub r#items: *const openxcvr_unified_tx_bias_low_warning_flag_lane,
+    pub r#count: usize,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_tx_power_high_alarm_flag_lane {
+    pub r#lane: u16,
+    pub r#value: bool,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_tx_power_high_alarm_flag_lanes {
+    pub r#items: *const openxcvr_unified_tx_power_high_alarm_flag_lane,
+    pub r#count: usize,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_tx_power_low_alarm_flag_lane {
+    pub r#lane: u16,
+    pub r#value: bool,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_tx_power_low_alarm_flag_lanes {
+    pub r#items: *const openxcvr_unified_tx_power_low_alarm_flag_lane,
+    pub r#count: usize,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_tx_power_high_warning_flag_lane {
+    pub r#lane: u16,
+    pub r#value: bool,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_tx_power_high_warning_flag_lanes {
+    pub r#items: *const openxcvr_unified_tx_power_high_warning_flag_lane,
+    pub r#count: usize,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_tx_power_low_warning_flag_lane {
+    pub r#lane: u16,
+    pub r#value: bool,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_tx_power_low_warning_flag_lanes {
+    pub r#items: *const openxcvr_unified_tx_power_low_warning_flag_lane,
+    pub r#count: usize,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_latched_rx_los_lane {
+    pub r#lane: u16,
+    pub r#value: bool,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_latched_rx_los_lanes {
+    pub r#items: *const openxcvr_unified_latched_rx_los_lane,
+    pub r#count: usize,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_latched_tx_los_lane {
+    pub r#lane: u16,
+    pub r#value: bool,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_latched_tx_los_lanes {
+    pub r#items: *const openxcvr_unified_latched_tx_los_lane,
+    pub r#count: usize,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_latched_tx_fault_lane {
+    pub r#lane: u16,
+    pub r#value: bool,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_latched_tx_fault_lanes {
+    pub r#items: *const openxcvr_unified_latched_tx_fault_lane,
+    pub r#count: usize,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_latched_rx_cdr_lol_lane {
+    pub r#lane: u16,
+    pub r#value: bool,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_latched_rx_cdr_lol_lanes {
+    pub r#items: *const openxcvr_unified_latched_rx_cdr_lol_lane,
+    pub r#count: usize,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_latched_tx_cdr_lol_lane {
+    pub r#lane: u16,
+    pub r#value: bool,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_latched_tx_cdr_lol_lanes {
+    pub r#items: *const openxcvr_unified_latched_tx_cdr_lol_lane,
+    pub r#count: usize,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_latched_flags {
+    pub r#size: usize,
+    pub r#version: u32,
+    pub r#standard: openxcvr_unified_standard,
+    pub r#has_temperature_high_alarm_flag: bool,
+    pub r#temperature_high_alarm_flag: bool,
+    pub r#has_temperature_low_alarm_flag: bool,
+    pub r#temperature_low_alarm_flag: bool,
+    pub r#has_temperature_high_warning_flag: bool,
+    pub r#temperature_high_warning_flag: bool,
+    pub r#has_temperature_low_warning_flag: bool,
+    pub r#temperature_low_warning_flag: bool,
+    pub r#has_supply_voltage_high_alarm_flag: bool,
+    pub r#supply_voltage_high_alarm_flag: bool,
+    pub r#has_supply_voltage_low_alarm_flag: bool,
+    pub r#supply_voltage_low_alarm_flag: bool,
+    pub r#has_supply_voltage_high_warning_flag: bool,
+    pub r#supply_voltage_high_warning_flag: bool,
+    pub r#has_supply_voltage_low_warning_flag: bool,
+    pub r#supply_voltage_low_warning_flag: bool,
+    pub r#has_rx_power_high_alarm_flag: bool,
+    pub r#rx_power_high_alarm_flag: openxcvr_unified_rx_power_high_alarm_flag_lanes,
+    pub r#has_rx_power_low_alarm_flag: bool,
+    pub r#rx_power_low_alarm_flag: openxcvr_unified_rx_power_low_alarm_flag_lanes,
+    pub r#has_rx_power_high_warning_flag: bool,
+    pub r#rx_power_high_warning_flag: openxcvr_unified_rx_power_high_warning_flag_lanes,
+    pub r#has_rx_power_low_warning_flag: bool,
+    pub r#rx_power_low_warning_flag: openxcvr_unified_rx_power_low_warning_flag_lanes,
+    pub r#has_tx_bias_high_alarm_flag: bool,
+    pub r#tx_bias_high_alarm_flag: openxcvr_unified_tx_bias_high_alarm_flag_lanes,
+    pub r#has_tx_bias_low_alarm_flag: bool,
+    pub r#tx_bias_low_alarm_flag: openxcvr_unified_tx_bias_low_alarm_flag_lanes,
+    pub r#has_tx_bias_high_warning_flag: bool,
+    pub r#tx_bias_high_warning_flag: openxcvr_unified_tx_bias_high_warning_flag_lanes,
+    pub r#has_tx_bias_low_warning_flag: bool,
+    pub r#tx_bias_low_warning_flag: openxcvr_unified_tx_bias_low_warning_flag_lanes,
+    pub r#has_tx_power_high_alarm_flag: bool,
+    pub r#tx_power_high_alarm_flag: openxcvr_unified_tx_power_high_alarm_flag_lanes,
+    pub r#has_tx_power_low_alarm_flag: bool,
+    pub r#tx_power_low_alarm_flag: openxcvr_unified_tx_power_low_alarm_flag_lanes,
+    pub r#has_tx_power_high_warning_flag: bool,
+    pub r#tx_power_high_warning_flag: openxcvr_unified_tx_power_high_warning_flag_lanes,
+    pub r#has_tx_power_low_warning_flag: bool,
+    pub r#tx_power_low_warning_flag: openxcvr_unified_tx_power_low_warning_flag_lanes,
+    pub r#has_aux1_high_alarm_flag: bool,
+    pub r#aux1_high_alarm_flag: bool,
+    pub r#has_aux1_low_alarm_flag: bool,
+    pub r#aux1_low_alarm_flag: bool,
+    pub r#has_aux1_high_warning_flag: bool,
+    pub r#aux1_high_warning_flag: bool,
+    pub r#has_aux1_low_warning_flag: bool,
+    pub r#aux1_low_warning_flag: bool,
+    pub r#has_aux2_high_alarm_flag: bool,
+    pub r#aux2_high_alarm_flag: bool,
+    pub r#has_aux2_low_alarm_flag: bool,
+    pub r#aux2_low_alarm_flag: bool,
+    pub r#has_aux2_high_warning_flag: bool,
+    pub r#aux2_high_warning_flag: bool,
+    pub r#has_aux2_low_warning_flag: bool,
+    pub r#aux2_low_warning_flag: bool,
+    pub r#has_aux3_high_alarm_flag: bool,
+    pub r#aux3_high_alarm_flag: bool,
+    pub r#has_aux3_low_alarm_flag: bool,
+    pub r#aux3_low_alarm_flag: bool,
+    pub r#has_aux3_high_warning_flag: bool,
+    pub r#aux3_high_warning_flag: bool,
+    pub r#has_aux3_low_warning_flag: bool,
+    pub r#aux3_low_warning_flag: bool,
+    pub r#has_custom_high_alarm_flag: bool,
+    pub r#custom_high_alarm_flag: bool,
+    pub r#has_custom_low_alarm_flag: bool,
+    pub r#custom_low_alarm_flag: bool,
+    pub r#has_custom_high_warning_flag: bool,
+    pub r#custom_high_warning_flag: bool,
+    pub r#has_custom_low_warning_flag: bool,
+    pub r#custom_low_warning_flag: bool,
+    pub r#has_latched_rx_los: bool,
+    pub r#latched_rx_los: openxcvr_unified_latched_rx_los_lanes,
+    pub r#has_latched_tx_los: bool,
+    pub r#latched_tx_los: openxcvr_unified_latched_tx_los_lanes,
+    pub r#has_latched_tx_fault: bool,
+    pub r#latched_tx_fault: openxcvr_unified_latched_tx_fault_lanes,
+    pub r#has_latched_rx_cdr_lol: bool,
+    pub r#latched_rx_cdr_lol: openxcvr_unified_latched_rx_cdr_lol_lanes,
+    pub r#has_latched_tx_cdr_lol: bool,
+    pub r#latched_tx_cdr_lol: openxcvr_unified_latched_tx_cdr_lol_lanes,
+}
+
+pub const OPENXCVR_UNIFIED_LATCHED_FLAGS_VERSION: u32 = 1;
 /// Typed values backed by caller-owned storage; no allocation or dereference.
 #[derive(Clone, Copy, Debug)]
 pub enum Leaf {
@@ -820,6 +1401,30 @@ pub enum Leaf {
     RxPowerDbmHealthLanes(openxcvr_unified_rx_power_dbm_health_lanes),
     LaserTemperatureCHealthRecord(openxcvr_unified_laser_temperature_c_health_record),
     TecCurrentMaHealthRecord(openxcvr_unified_tec_current_ma_health_record),
+    RxLosLanes(openxcvr_unified_rx_los_lanes),
+    TxLosLanes(openxcvr_unified_tx_los_lanes),
+    TxFaultLanes(openxcvr_unified_tx_fault_lanes),
+    RxCdrLolLanes(openxcvr_unified_rx_cdr_lol_lanes),
+    TxCdrLolLanes(openxcvr_unified_tx_cdr_lol_lanes),
+    TxDisabledLanes(openxcvr_unified_tx_disabled_lanes),
+    DataPathStateLanes(openxcvr_unified_data_path_state_lanes),
+    RxPowerHighAlarmFlagLanes(openxcvr_unified_rx_power_high_alarm_flag_lanes),
+    RxPowerLowAlarmFlagLanes(openxcvr_unified_rx_power_low_alarm_flag_lanes),
+    RxPowerHighWarningFlagLanes(openxcvr_unified_rx_power_high_warning_flag_lanes),
+    RxPowerLowWarningFlagLanes(openxcvr_unified_rx_power_low_warning_flag_lanes),
+    TxBiasHighAlarmFlagLanes(openxcvr_unified_tx_bias_high_alarm_flag_lanes),
+    TxBiasLowAlarmFlagLanes(openxcvr_unified_tx_bias_low_alarm_flag_lanes),
+    TxBiasHighWarningFlagLanes(openxcvr_unified_tx_bias_high_warning_flag_lanes),
+    TxBiasLowWarningFlagLanes(openxcvr_unified_tx_bias_low_warning_flag_lanes),
+    TxPowerHighAlarmFlagLanes(openxcvr_unified_tx_power_high_alarm_flag_lanes),
+    TxPowerLowAlarmFlagLanes(openxcvr_unified_tx_power_low_alarm_flag_lanes),
+    TxPowerHighWarningFlagLanes(openxcvr_unified_tx_power_high_warning_flag_lanes),
+    TxPowerLowWarningFlagLanes(openxcvr_unified_tx_power_low_warning_flag_lanes),
+    LatchedRxLosLanes(openxcvr_unified_latched_rx_los_lanes),
+    LatchedTxLosLanes(openxcvr_unified_latched_tx_los_lanes),
+    LatchedTxFaultLanes(openxcvr_unified_latched_tx_fault_lanes),
+    LatchedRxCdrLolLanes(openxcvr_unified_latched_rx_cdr_lol_lanes),
+    LatchedTxCdrLolLanes(openxcvr_unified_latched_tx_cdr_lol_lanes),
 }
 
 /// Unknown concept, wrong area or wrong value kind; nothing was changed.
@@ -833,6 +1438,30 @@ enum LaneAllocation {
     TxPowerDbm(Box<[openxcvr_unified_tx_power_dbm_lane]>),
     TxBiasMa(Box<[openxcvr_unified_tx_bias_ma_lane]>),
     RxPowerDbm(Box<[openxcvr_unified_rx_power_dbm_lane]>),
+    RxLos(Box<[openxcvr_unified_rx_los_lane]>),
+    TxLos(Box<[openxcvr_unified_tx_los_lane]>),
+    TxFault(Box<[openxcvr_unified_tx_fault_lane]>),
+    RxCdrLol(Box<[openxcvr_unified_rx_cdr_lol_lane]>),
+    TxCdrLol(Box<[openxcvr_unified_tx_cdr_lol_lane]>),
+    TxDisabled(Box<[openxcvr_unified_tx_disabled_lane]>),
+    DataPathState(Box<[openxcvr_unified_data_path_state_lane]>),
+    RxPowerHighAlarmFlag(Box<[openxcvr_unified_rx_power_high_alarm_flag_lane]>),
+    RxPowerLowAlarmFlag(Box<[openxcvr_unified_rx_power_low_alarm_flag_lane]>),
+    RxPowerHighWarningFlag(Box<[openxcvr_unified_rx_power_high_warning_flag_lane]>),
+    RxPowerLowWarningFlag(Box<[openxcvr_unified_rx_power_low_warning_flag_lane]>),
+    TxBiasHighAlarmFlag(Box<[openxcvr_unified_tx_bias_high_alarm_flag_lane]>),
+    TxBiasLowAlarmFlag(Box<[openxcvr_unified_tx_bias_low_alarm_flag_lane]>),
+    TxBiasHighWarningFlag(Box<[openxcvr_unified_tx_bias_high_warning_flag_lane]>),
+    TxBiasLowWarningFlag(Box<[openxcvr_unified_tx_bias_low_warning_flag_lane]>),
+    TxPowerHighAlarmFlag(Box<[openxcvr_unified_tx_power_high_alarm_flag_lane]>),
+    TxPowerLowAlarmFlag(Box<[openxcvr_unified_tx_power_low_alarm_flag_lane]>),
+    TxPowerHighWarningFlag(Box<[openxcvr_unified_tx_power_high_warning_flag_lane]>),
+    TxPowerLowWarningFlag(Box<[openxcvr_unified_tx_power_low_warning_flag_lane]>),
+    LatchedRxLos(Box<[openxcvr_unified_latched_rx_los_lane]>),
+    LatchedTxLos(Box<[openxcvr_unified_latched_tx_los_lane]>),
+    LatchedTxFault(Box<[openxcvr_unified_latched_tx_fault_lane]>),
+    LatchedRxCdrLol(Box<[openxcvr_unified_latched_rx_cdr_lol_lane]>),
+    LatchedTxCdrLol(Box<[openxcvr_unified_latched_tx_cdr_lol_lane]>),
 }
 
 /// Finalized typed slices backing lane carriers in an owned C result.
@@ -996,6 +1625,611 @@ impl LaneStorage {
                     },
                     count: items.len(),
                 }))
+            }
+            (OPENXCVR_UNIFIED_CONCEPT_RX_LOS, rows) => {
+                let items = rows
+                    .into_iter()
+                    .map(|row| {
+                        let (lane, Leaf::Flag(value)) = row? else {
+                            return Err(SetError);
+                        };
+                        Ok(openxcvr_unified_rx_los_lane { lane, value })
+                    })
+                    .collect::<Result<Box<[_]>, SetError>>()?;
+                self.0.push(LaneAllocation::RxLos(items));
+                let Some(LaneAllocation::RxLos(items)) = self.0.last() else {
+                    return Err(SetError);
+                };
+                Ok(Leaf::RxLosLanes(openxcvr_unified_rx_los_lanes {
+                    items: if items.is_empty() {
+                        core::ptr::null()
+                    } else {
+                        items.as_ptr()
+                    },
+                    count: items.len(),
+                }))
+            }
+            (OPENXCVR_UNIFIED_CONCEPT_TX_LOS, rows) => {
+                let items = rows
+                    .into_iter()
+                    .map(|row| {
+                        let (lane, Leaf::Flag(value)) = row? else {
+                            return Err(SetError);
+                        };
+                        Ok(openxcvr_unified_tx_los_lane { lane, value })
+                    })
+                    .collect::<Result<Box<[_]>, SetError>>()?;
+                self.0.push(LaneAllocation::TxLos(items));
+                let Some(LaneAllocation::TxLos(items)) = self.0.last() else {
+                    return Err(SetError);
+                };
+                Ok(Leaf::TxLosLanes(openxcvr_unified_tx_los_lanes {
+                    items: if items.is_empty() {
+                        core::ptr::null()
+                    } else {
+                        items.as_ptr()
+                    },
+                    count: items.len(),
+                }))
+            }
+            (OPENXCVR_UNIFIED_CONCEPT_TX_FAULT, rows) => {
+                let items = rows
+                    .into_iter()
+                    .map(|row| {
+                        let (lane, Leaf::Flag(value)) = row? else {
+                            return Err(SetError);
+                        };
+                        Ok(openxcvr_unified_tx_fault_lane { lane, value })
+                    })
+                    .collect::<Result<Box<[_]>, SetError>>()?;
+                self.0.push(LaneAllocation::TxFault(items));
+                let Some(LaneAllocation::TxFault(items)) = self.0.last() else {
+                    return Err(SetError);
+                };
+                Ok(Leaf::TxFaultLanes(openxcvr_unified_tx_fault_lanes {
+                    items: if items.is_empty() {
+                        core::ptr::null()
+                    } else {
+                        items.as_ptr()
+                    },
+                    count: items.len(),
+                }))
+            }
+            (OPENXCVR_UNIFIED_CONCEPT_RX_CDR_LOL, rows) => {
+                let items = rows
+                    .into_iter()
+                    .map(|row| {
+                        let (lane, Leaf::Flag(value)) = row? else {
+                            return Err(SetError);
+                        };
+                        Ok(openxcvr_unified_rx_cdr_lol_lane { lane, value })
+                    })
+                    .collect::<Result<Box<[_]>, SetError>>()?;
+                self.0.push(LaneAllocation::RxCdrLol(items));
+                let Some(LaneAllocation::RxCdrLol(items)) = self.0.last() else {
+                    return Err(SetError);
+                };
+                Ok(Leaf::RxCdrLolLanes(openxcvr_unified_rx_cdr_lol_lanes {
+                    items: if items.is_empty() {
+                        core::ptr::null()
+                    } else {
+                        items.as_ptr()
+                    },
+                    count: items.len(),
+                }))
+            }
+            (OPENXCVR_UNIFIED_CONCEPT_TX_CDR_LOL, rows) => {
+                let items = rows
+                    .into_iter()
+                    .map(|row| {
+                        let (lane, Leaf::Flag(value)) = row? else {
+                            return Err(SetError);
+                        };
+                        Ok(openxcvr_unified_tx_cdr_lol_lane { lane, value })
+                    })
+                    .collect::<Result<Box<[_]>, SetError>>()?;
+                self.0.push(LaneAllocation::TxCdrLol(items));
+                let Some(LaneAllocation::TxCdrLol(items)) = self.0.last() else {
+                    return Err(SetError);
+                };
+                Ok(Leaf::TxCdrLolLanes(openxcvr_unified_tx_cdr_lol_lanes {
+                    items: if items.is_empty() {
+                        core::ptr::null()
+                    } else {
+                        items.as_ptr()
+                    },
+                    count: items.len(),
+                }))
+            }
+            (OPENXCVR_UNIFIED_CONCEPT_TX_DISABLED, rows) => {
+                let items = rows
+                    .into_iter()
+                    .map(|row| {
+                        let (lane, Leaf::Flag(value)) = row? else {
+                            return Err(SetError);
+                        };
+                        Ok(openxcvr_unified_tx_disabled_lane { lane, value })
+                    })
+                    .collect::<Result<Box<[_]>, SetError>>()?;
+                self.0.push(LaneAllocation::TxDisabled(items));
+                let Some(LaneAllocation::TxDisabled(items)) = self.0.last() else {
+                    return Err(SetError);
+                };
+                Ok(Leaf::TxDisabledLanes(openxcvr_unified_tx_disabled_lanes {
+                    items: if items.is_empty() {
+                        core::ptr::null()
+                    } else {
+                        items.as_ptr()
+                    },
+                    count: items.len(),
+                }))
+            }
+            (OPENXCVR_UNIFIED_CONCEPT_DATA_PATH_STATE, rows) => {
+                let items = rows
+                    .into_iter()
+                    .map(|row| {
+                        let (
+                            lane,
+                            Leaf::Enumeration {
+                                name_data,
+                                name_len,
+                                code,
+                            },
+                        ) = row?
+                        else {
+                            return Err(SetError);
+                        };
+                        Ok(openxcvr_unified_data_path_state_lane {
+                            lane,
+                            value: openxcvr_unified_data_path_state_value {
+                                name: openxcvr_unified_text {
+                                    data: name_data,
+                                    len: name_len,
+                                },
+                                value: code,
+                            },
+                        })
+                    })
+                    .collect::<Result<Box<[_]>, SetError>>()?;
+                self.0.push(LaneAllocation::DataPathState(items));
+                let Some(LaneAllocation::DataPathState(items)) = self.0.last() else {
+                    return Err(SetError);
+                };
+                Ok(Leaf::DataPathStateLanes(
+                    openxcvr_unified_data_path_state_lanes {
+                        items: if items.is_empty() {
+                            core::ptr::null()
+                        } else {
+                            items.as_ptr()
+                        },
+                        count: items.len(),
+                    },
+                ))
+            }
+            (OPENXCVR_UNIFIED_CONCEPT_RX_POWER_HIGH_ALARM_FLAG, rows) => {
+                let items = rows
+                    .into_iter()
+                    .map(|row| {
+                        let (lane, Leaf::Flag(value)) = row? else {
+                            return Err(SetError);
+                        };
+                        Ok(openxcvr_unified_rx_power_high_alarm_flag_lane { lane, value })
+                    })
+                    .collect::<Result<Box<[_]>, SetError>>()?;
+                self.0.push(LaneAllocation::RxPowerHighAlarmFlag(items));
+                let Some(LaneAllocation::RxPowerHighAlarmFlag(items)) = self.0.last() else {
+                    return Err(SetError);
+                };
+                Ok(Leaf::RxPowerHighAlarmFlagLanes(
+                    openxcvr_unified_rx_power_high_alarm_flag_lanes {
+                        items: if items.is_empty() {
+                            core::ptr::null()
+                        } else {
+                            items.as_ptr()
+                        },
+                        count: items.len(),
+                    },
+                ))
+            }
+            (OPENXCVR_UNIFIED_CONCEPT_RX_POWER_LOW_ALARM_FLAG, rows) => {
+                let items = rows
+                    .into_iter()
+                    .map(|row| {
+                        let (lane, Leaf::Flag(value)) = row? else {
+                            return Err(SetError);
+                        };
+                        Ok(openxcvr_unified_rx_power_low_alarm_flag_lane { lane, value })
+                    })
+                    .collect::<Result<Box<[_]>, SetError>>()?;
+                self.0.push(LaneAllocation::RxPowerLowAlarmFlag(items));
+                let Some(LaneAllocation::RxPowerLowAlarmFlag(items)) = self.0.last() else {
+                    return Err(SetError);
+                };
+                Ok(Leaf::RxPowerLowAlarmFlagLanes(
+                    openxcvr_unified_rx_power_low_alarm_flag_lanes {
+                        items: if items.is_empty() {
+                            core::ptr::null()
+                        } else {
+                            items.as_ptr()
+                        },
+                        count: items.len(),
+                    },
+                ))
+            }
+            (OPENXCVR_UNIFIED_CONCEPT_RX_POWER_HIGH_WARNING_FLAG, rows) => {
+                let items = rows
+                    .into_iter()
+                    .map(|row| {
+                        let (lane, Leaf::Flag(value)) = row? else {
+                            return Err(SetError);
+                        };
+                        Ok(openxcvr_unified_rx_power_high_warning_flag_lane { lane, value })
+                    })
+                    .collect::<Result<Box<[_]>, SetError>>()?;
+                self.0.push(LaneAllocation::RxPowerHighWarningFlag(items));
+                let Some(LaneAllocation::RxPowerHighWarningFlag(items)) = self.0.last() else {
+                    return Err(SetError);
+                };
+                Ok(Leaf::RxPowerHighWarningFlagLanes(
+                    openxcvr_unified_rx_power_high_warning_flag_lanes {
+                        items: if items.is_empty() {
+                            core::ptr::null()
+                        } else {
+                            items.as_ptr()
+                        },
+                        count: items.len(),
+                    },
+                ))
+            }
+            (OPENXCVR_UNIFIED_CONCEPT_RX_POWER_LOW_WARNING_FLAG, rows) => {
+                let items = rows
+                    .into_iter()
+                    .map(|row| {
+                        let (lane, Leaf::Flag(value)) = row? else {
+                            return Err(SetError);
+                        };
+                        Ok(openxcvr_unified_rx_power_low_warning_flag_lane { lane, value })
+                    })
+                    .collect::<Result<Box<[_]>, SetError>>()?;
+                self.0.push(LaneAllocation::RxPowerLowWarningFlag(items));
+                let Some(LaneAllocation::RxPowerLowWarningFlag(items)) = self.0.last() else {
+                    return Err(SetError);
+                };
+                Ok(Leaf::RxPowerLowWarningFlagLanes(
+                    openxcvr_unified_rx_power_low_warning_flag_lanes {
+                        items: if items.is_empty() {
+                            core::ptr::null()
+                        } else {
+                            items.as_ptr()
+                        },
+                        count: items.len(),
+                    },
+                ))
+            }
+            (OPENXCVR_UNIFIED_CONCEPT_TX_BIAS_HIGH_ALARM_FLAG, rows) => {
+                let items = rows
+                    .into_iter()
+                    .map(|row| {
+                        let (lane, Leaf::Flag(value)) = row? else {
+                            return Err(SetError);
+                        };
+                        Ok(openxcvr_unified_tx_bias_high_alarm_flag_lane { lane, value })
+                    })
+                    .collect::<Result<Box<[_]>, SetError>>()?;
+                self.0.push(LaneAllocation::TxBiasHighAlarmFlag(items));
+                let Some(LaneAllocation::TxBiasHighAlarmFlag(items)) = self.0.last() else {
+                    return Err(SetError);
+                };
+                Ok(Leaf::TxBiasHighAlarmFlagLanes(
+                    openxcvr_unified_tx_bias_high_alarm_flag_lanes {
+                        items: if items.is_empty() {
+                            core::ptr::null()
+                        } else {
+                            items.as_ptr()
+                        },
+                        count: items.len(),
+                    },
+                ))
+            }
+            (OPENXCVR_UNIFIED_CONCEPT_TX_BIAS_LOW_ALARM_FLAG, rows) => {
+                let items = rows
+                    .into_iter()
+                    .map(|row| {
+                        let (lane, Leaf::Flag(value)) = row? else {
+                            return Err(SetError);
+                        };
+                        Ok(openxcvr_unified_tx_bias_low_alarm_flag_lane { lane, value })
+                    })
+                    .collect::<Result<Box<[_]>, SetError>>()?;
+                self.0.push(LaneAllocation::TxBiasLowAlarmFlag(items));
+                let Some(LaneAllocation::TxBiasLowAlarmFlag(items)) = self.0.last() else {
+                    return Err(SetError);
+                };
+                Ok(Leaf::TxBiasLowAlarmFlagLanes(
+                    openxcvr_unified_tx_bias_low_alarm_flag_lanes {
+                        items: if items.is_empty() {
+                            core::ptr::null()
+                        } else {
+                            items.as_ptr()
+                        },
+                        count: items.len(),
+                    },
+                ))
+            }
+            (OPENXCVR_UNIFIED_CONCEPT_TX_BIAS_HIGH_WARNING_FLAG, rows) => {
+                let items = rows
+                    .into_iter()
+                    .map(|row| {
+                        let (lane, Leaf::Flag(value)) = row? else {
+                            return Err(SetError);
+                        };
+                        Ok(openxcvr_unified_tx_bias_high_warning_flag_lane { lane, value })
+                    })
+                    .collect::<Result<Box<[_]>, SetError>>()?;
+                self.0.push(LaneAllocation::TxBiasHighWarningFlag(items));
+                let Some(LaneAllocation::TxBiasHighWarningFlag(items)) = self.0.last() else {
+                    return Err(SetError);
+                };
+                Ok(Leaf::TxBiasHighWarningFlagLanes(
+                    openxcvr_unified_tx_bias_high_warning_flag_lanes {
+                        items: if items.is_empty() {
+                            core::ptr::null()
+                        } else {
+                            items.as_ptr()
+                        },
+                        count: items.len(),
+                    },
+                ))
+            }
+            (OPENXCVR_UNIFIED_CONCEPT_TX_BIAS_LOW_WARNING_FLAG, rows) => {
+                let items = rows
+                    .into_iter()
+                    .map(|row| {
+                        let (lane, Leaf::Flag(value)) = row? else {
+                            return Err(SetError);
+                        };
+                        Ok(openxcvr_unified_tx_bias_low_warning_flag_lane { lane, value })
+                    })
+                    .collect::<Result<Box<[_]>, SetError>>()?;
+                self.0.push(LaneAllocation::TxBiasLowWarningFlag(items));
+                let Some(LaneAllocation::TxBiasLowWarningFlag(items)) = self.0.last() else {
+                    return Err(SetError);
+                };
+                Ok(Leaf::TxBiasLowWarningFlagLanes(
+                    openxcvr_unified_tx_bias_low_warning_flag_lanes {
+                        items: if items.is_empty() {
+                            core::ptr::null()
+                        } else {
+                            items.as_ptr()
+                        },
+                        count: items.len(),
+                    },
+                ))
+            }
+            (OPENXCVR_UNIFIED_CONCEPT_TX_POWER_HIGH_ALARM_FLAG, rows) => {
+                let items = rows
+                    .into_iter()
+                    .map(|row| {
+                        let (lane, Leaf::Flag(value)) = row? else {
+                            return Err(SetError);
+                        };
+                        Ok(openxcvr_unified_tx_power_high_alarm_flag_lane { lane, value })
+                    })
+                    .collect::<Result<Box<[_]>, SetError>>()?;
+                self.0.push(LaneAllocation::TxPowerHighAlarmFlag(items));
+                let Some(LaneAllocation::TxPowerHighAlarmFlag(items)) = self.0.last() else {
+                    return Err(SetError);
+                };
+                Ok(Leaf::TxPowerHighAlarmFlagLanes(
+                    openxcvr_unified_tx_power_high_alarm_flag_lanes {
+                        items: if items.is_empty() {
+                            core::ptr::null()
+                        } else {
+                            items.as_ptr()
+                        },
+                        count: items.len(),
+                    },
+                ))
+            }
+            (OPENXCVR_UNIFIED_CONCEPT_TX_POWER_LOW_ALARM_FLAG, rows) => {
+                let items = rows
+                    .into_iter()
+                    .map(|row| {
+                        let (lane, Leaf::Flag(value)) = row? else {
+                            return Err(SetError);
+                        };
+                        Ok(openxcvr_unified_tx_power_low_alarm_flag_lane { lane, value })
+                    })
+                    .collect::<Result<Box<[_]>, SetError>>()?;
+                self.0.push(LaneAllocation::TxPowerLowAlarmFlag(items));
+                let Some(LaneAllocation::TxPowerLowAlarmFlag(items)) = self.0.last() else {
+                    return Err(SetError);
+                };
+                Ok(Leaf::TxPowerLowAlarmFlagLanes(
+                    openxcvr_unified_tx_power_low_alarm_flag_lanes {
+                        items: if items.is_empty() {
+                            core::ptr::null()
+                        } else {
+                            items.as_ptr()
+                        },
+                        count: items.len(),
+                    },
+                ))
+            }
+            (OPENXCVR_UNIFIED_CONCEPT_TX_POWER_HIGH_WARNING_FLAG, rows) => {
+                let items = rows
+                    .into_iter()
+                    .map(|row| {
+                        let (lane, Leaf::Flag(value)) = row? else {
+                            return Err(SetError);
+                        };
+                        Ok(openxcvr_unified_tx_power_high_warning_flag_lane { lane, value })
+                    })
+                    .collect::<Result<Box<[_]>, SetError>>()?;
+                self.0.push(LaneAllocation::TxPowerHighWarningFlag(items));
+                let Some(LaneAllocation::TxPowerHighWarningFlag(items)) = self.0.last() else {
+                    return Err(SetError);
+                };
+                Ok(Leaf::TxPowerHighWarningFlagLanes(
+                    openxcvr_unified_tx_power_high_warning_flag_lanes {
+                        items: if items.is_empty() {
+                            core::ptr::null()
+                        } else {
+                            items.as_ptr()
+                        },
+                        count: items.len(),
+                    },
+                ))
+            }
+            (OPENXCVR_UNIFIED_CONCEPT_TX_POWER_LOW_WARNING_FLAG, rows) => {
+                let items = rows
+                    .into_iter()
+                    .map(|row| {
+                        let (lane, Leaf::Flag(value)) = row? else {
+                            return Err(SetError);
+                        };
+                        Ok(openxcvr_unified_tx_power_low_warning_flag_lane { lane, value })
+                    })
+                    .collect::<Result<Box<[_]>, SetError>>()?;
+                self.0.push(LaneAllocation::TxPowerLowWarningFlag(items));
+                let Some(LaneAllocation::TxPowerLowWarningFlag(items)) = self.0.last() else {
+                    return Err(SetError);
+                };
+                Ok(Leaf::TxPowerLowWarningFlagLanes(
+                    openxcvr_unified_tx_power_low_warning_flag_lanes {
+                        items: if items.is_empty() {
+                            core::ptr::null()
+                        } else {
+                            items.as_ptr()
+                        },
+                        count: items.len(),
+                    },
+                ))
+            }
+            (OPENXCVR_UNIFIED_CONCEPT_LATCHED_RX_LOS, rows) => {
+                let items = rows
+                    .into_iter()
+                    .map(|row| {
+                        let (lane, Leaf::Flag(value)) = row? else {
+                            return Err(SetError);
+                        };
+                        Ok(openxcvr_unified_latched_rx_los_lane { lane, value })
+                    })
+                    .collect::<Result<Box<[_]>, SetError>>()?;
+                self.0.push(LaneAllocation::LatchedRxLos(items));
+                let Some(LaneAllocation::LatchedRxLos(items)) = self.0.last() else {
+                    return Err(SetError);
+                };
+                Ok(Leaf::LatchedRxLosLanes(
+                    openxcvr_unified_latched_rx_los_lanes {
+                        items: if items.is_empty() {
+                            core::ptr::null()
+                        } else {
+                            items.as_ptr()
+                        },
+                        count: items.len(),
+                    },
+                ))
+            }
+            (OPENXCVR_UNIFIED_CONCEPT_LATCHED_TX_LOS, rows) => {
+                let items = rows
+                    .into_iter()
+                    .map(|row| {
+                        let (lane, Leaf::Flag(value)) = row? else {
+                            return Err(SetError);
+                        };
+                        Ok(openxcvr_unified_latched_tx_los_lane { lane, value })
+                    })
+                    .collect::<Result<Box<[_]>, SetError>>()?;
+                self.0.push(LaneAllocation::LatchedTxLos(items));
+                let Some(LaneAllocation::LatchedTxLos(items)) = self.0.last() else {
+                    return Err(SetError);
+                };
+                Ok(Leaf::LatchedTxLosLanes(
+                    openxcvr_unified_latched_tx_los_lanes {
+                        items: if items.is_empty() {
+                            core::ptr::null()
+                        } else {
+                            items.as_ptr()
+                        },
+                        count: items.len(),
+                    },
+                ))
+            }
+            (OPENXCVR_UNIFIED_CONCEPT_LATCHED_TX_FAULT, rows) => {
+                let items = rows
+                    .into_iter()
+                    .map(|row| {
+                        let (lane, Leaf::Flag(value)) = row? else {
+                            return Err(SetError);
+                        };
+                        Ok(openxcvr_unified_latched_tx_fault_lane { lane, value })
+                    })
+                    .collect::<Result<Box<[_]>, SetError>>()?;
+                self.0.push(LaneAllocation::LatchedTxFault(items));
+                let Some(LaneAllocation::LatchedTxFault(items)) = self.0.last() else {
+                    return Err(SetError);
+                };
+                Ok(Leaf::LatchedTxFaultLanes(
+                    openxcvr_unified_latched_tx_fault_lanes {
+                        items: if items.is_empty() {
+                            core::ptr::null()
+                        } else {
+                            items.as_ptr()
+                        },
+                        count: items.len(),
+                    },
+                ))
+            }
+            (OPENXCVR_UNIFIED_CONCEPT_LATCHED_RX_CDR_LOL, rows) => {
+                let items = rows
+                    .into_iter()
+                    .map(|row| {
+                        let (lane, Leaf::Flag(value)) = row? else {
+                            return Err(SetError);
+                        };
+                        Ok(openxcvr_unified_latched_rx_cdr_lol_lane { lane, value })
+                    })
+                    .collect::<Result<Box<[_]>, SetError>>()?;
+                self.0.push(LaneAllocation::LatchedRxCdrLol(items));
+                let Some(LaneAllocation::LatchedRxCdrLol(items)) = self.0.last() else {
+                    return Err(SetError);
+                };
+                Ok(Leaf::LatchedRxCdrLolLanes(
+                    openxcvr_unified_latched_rx_cdr_lol_lanes {
+                        items: if items.is_empty() {
+                            core::ptr::null()
+                        } else {
+                            items.as_ptr()
+                        },
+                        count: items.len(),
+                    },
+                ))
+            }
+            (OPENXCVR_UNIFIED_CONCEPT_LATCHED_TX_CDR_LOL, rows) => {
+                let items = rows
+                    .into_iter()
+                    .map(|row| {
+                        let (lane, Leaf::Flag(value)) = row? else {
+                            return Err(SetError);
+                        };
+                        Ok(openxcvr_unified_latched_tx_cdr_lol_lane { lane, value })
+                    })
+                    .collect::<Result<Box<[_]>, SetError>>()?;
+                self.0.push(LaneAllocation::LatchedTxCdrLol(items));
+                let Some(LaneAllocation::LatchedTxCdrLol(items)) = self.0.last() else {
+                    return Err(SetError);
+                };
+                Ok(Leaf::LatchedTxCdrLolLanes(
+                    openxcvr_unified_latched_tx_cdr_lol_lanes {
+                        items: if items.is_empty() {
+                            core::ptr::null()
+                        } else {
+                            items.as_ptr()
+                        },
+                        count: items.len(),
+                    },
+                ))
             }
             _ => Err(SetError),
         }
@@ -1957,6 +3191,64 @@ impl openxcvr_unified_status {
     /// Store a caller-owned value. An error leaves every field unchanged.
     pub fn set(&mut self, concept: i32, leaf: Leaf) -> Result<(), SetError> {
         match (concept, leaf) {
+            (
+                104,
+                Leaf::Enumeration {
+                    name_data,
+                    name_len,
+                    code,
+                },
+            ) => {
+                self.module_state = openxcvr_unified_module_state_value {
+                    name: openxcvr_unified_text {
+                        data: name_data,
+                        len: name_len,
+                    },
+                    value: code,
+                };
+                self.has_module_state = true;
+                Ok(())
+            }
+            (105, Leaf::Flag(value)) => {
+                self.low_power = value;
+                self.has_low_power = true;
+                Ok(())
+            }
+            (106, Leaf::RxLosLanes(value)) => {
+                self.rx_los = value;
+                self.has_rx_los = true;
+                Ok(())
+            }
+            (107, Leaf::TxLosLanes(value)) => {
+                self.tx_los = value;
+                self.has_tx_los = true;
+                Ok(())
+            }
+            (108, Leaf::TxFaultLanes(value)) => {
+                self.tx_fault = value;
+                self.has_tx_fault = true;
+                Ok(())
+            }
+            (109, Leaf::RxCdrLolLanes(value)) => {
+                self.rx_cdr_lol = value;
+                self.has_rx_cdr_lol = true;
+                Ok(())
+            }
+            (110, Leaf::TxCdrLolLanes(value)) => {
+                self.tx_cdr_lol = value;
+                self.has_tx_cdr_lol = true;
+                Ok(())
+            }
+            (111, Leaf::TxDisabledLanes(value)) => {
+                self.tx_disabled = value;
+                self.has_tx_disabled = true;
+                Ok(())
+            }
+            (112, Leaf::DataPathStateLanes(value)) => {
+                self.data_path_state = value;
+                self.has_data_path_state = true;
+                Ok(())
+            }
             _ => Err(SetError),
         }
     }
@@ -2009,6 +3301,234 @@ impl openxcvr_unified_firmware {
 }
 
 impl Default for openxcvr_unified_firmware {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl openxcvr_unified_latched_flags {
+    /// Zero-initialized, absent members; pointers are never dereferenced.
+    pub fn new() -> Self {
+        // SAFETY: all fields are numbers, booleans, raw pointers or structs of them.
+        let mut value: Self = unsafe { core::mem::zeroed() };
+        value.size = core::mem::size_of::<Self>();
+        value.version = OPENXCVR_UNIFIED_LATCHED_FLAGS_VERSION;
+        value
+    }
+    /// Store a caller-owned value. An error leaves every field unchanged.
+    pub fn set(&mut self, concept: i32, leaf: Leaf) -> Result<(), SetError> {
+        match (concept, leaf) {
+            (113, Leaf::Flag(value)) => {
+                self.temperature_high_alarm_flag = value;
+                self.has_temperature_high_alarm_flag = true;
+                Ok(())
+            }
+            (114, Leaf::Flag(value)) => {
+                self.temperature_low_alarm_flag = value;
+                self.has_temperature_low_alarm_flag = true;
+                Ok(())
+            }
+            (115, Leaf::Flag(value)) => {
+                self.temperature_high_warning_flag = value;
+                self.has_temperature_high_warning_flag = true;
+                Ok(())
+            }
+            (116, Leaf::Flag(value)) => {
+                self.temperature_low_warning_flag = value;
+                self.has_temperature_low_warning_flag = true;
+                Ok(())
+            }
+            (117, Leaf::Flag(value)) => {
+                self.supply_voltage_high_alarm_flag = value;
+                self.has_supply_voltage_high_alarm_flag = true;
+                Ok(())
+            }
+            (118, Leaf::Flag(value)) => {
+                self.supply_voltage_low_alarm_flag = value;
+                self.has_supply_voltage_low_alarm_flag = true;
+                Ok(())
+            }
+            (119, Leaf::Flag(value)) => {
+                self.supply_voltage_high_warning_flag = value;
+                self.has_supply_voltage_high_warning_flag = true;
+                Ok(())
+            }
+            (120, Leaf::Flag(value)) => {
+                self.supply_voltage_low_warning_flag = value;
+                self.has_supply_voltage_low_warning_flag = true;
+                Ok(())
+            }
+            (121, Leaf::RxPowerHighAlarmFlagLanes(value)) => {
+                self.rx_power_high_alarm_flag = value;
+                self.has_rx_power_high_alarm_flag = true;
+                Ok(())
+            }
+            (122, Leaf::RxPowerLowAlarmFlagLanes(value)) => {
+                self.rx_power_low_alarm_flag = value;
+                self.has_rx_power_low_alarm_flag = true;
+                Ok(())
+            }
+            (123, Leaf::RxPowerHighWarningFlagLanes(value)) => {
+                self.rx_power_high_warning_flag = value;
+                self.has_rx_power_high_warning_flag = true;
+                Ok(())
+            }
+            (124, Leaf::RxPowerLowWarningFlagLanes(value)) => {
+                self.rx_power_low_warning_flag = value;
+                self.has_rx_power_low_warning_flag = true;
+                Ok(())
+            }
+            (125, Leaf::TxBiasHighAlarmFlagLanes(value)) => {
+                self.tx_bias_high_alarm_flag = value;
+                self.has_tx_bias_high_alarm_flag = true;
+                Ok(())
+            }
+            (126, Leaf::TxBiasLowAlarmFlagLanes(value)) => {
+                self.tx_bias_low_alarm_flag = value;
+                self.has_tx_bias_low_alarm_flag = true;
+                Ok(())
+            }
+            (127, Leaf::TxBiasHighWarningFlagLanes(value)) => {
+                self.tx_bias_high_warning_flag = value;
+                self.has_tx_bias_high_warning_flag = true;
+                Ok(())
+            }
+            (128, Leaf::TxBiasLowWarningFlagLanes(value)) => {
+                self.tx_bias_low_warning_flag = value;
+                self.has_tx_bias_low_warning_flag = true;
+                Ok(())
+            }
+            (129, Leaf::TxPowerHighAlarmFlagLanes(value)) => {
+                self.tx_power_high_alarm_flag = value;
+                self.has_tx_power_high_alarm_flag = true;
+                Ok(())
+            }
+            (130, Leaf::TxPowerLowAlarmFlagLanes(value)) => {
+                self.tx_power_low_alarm_flag = value;
+                self.has_tx_power_low_alarm_flag = true;
+                Ok(())
+            }
+            (131, Leaf::TxPowerHighWarningFlagLanes(value)) => {
+                self.tx_power_high_warning_flag = value;
+                self.has_tx_power_high_warning_flag = true;
+                Ok(())
+            }
+            (132, Leaf::TxPowerLowWarningFlagLanes(value)) => {
+                self.tx_power_low_warning_flag = value;
+                self.has_tx_power_low_warning_flag = true;
+                Ok(())
+            }
+            (133, Leaf::Flag(value)) => {
+                self.aux1_high_alarm_flag = value;
+                self.has_aux1_high_alarm_flag = true;
+                Ok(())
+            }
+            (134, Leaf::Flag(value)) => {
+                self.aux1_low_alarm_flag = value;
+                self.has_aux1_low_alarm_flag = true;
+                Ok(())
+            }
+            (135, Leaf::Flag(value)) => {
+                self.aux1_high_warning_flag = value;
+                self.has_aux1_high_warning_flag = true;
+                Ok(())
+            }
+            (136, Leaf::Flag(value)) => {
+                self.aux1_low_warning_flag = value;
+                self.has_aux1_low_warning_flag = true;
+                Ok(())
+            }
+            (137, Leaf::Flag(value)) => {
+                self.aux2_high_alarm_flag = value;
+                self.has_aux2_high_alarm_flag = true;
+                Ok(())
+            }
+            (138, Leaf::Flag(value)) => {
+                self.aux2_low_alarm_flag = value;
+                self.has_aux2_low_alarm_flag = true;
+                Ok(())
+            }
+            (139, Leaf::Flag(value)) => {
+                self.aux2_high_warning_flag = value;
+                self.has_aux2_high_warning_flag = true;
+                Ok(())
+            }
+            (140, Leaf::Flag(value)) => {
+                self.aux2_low_warning_flag = value;
+                self.has_aux2_low_warning_flag = true;
+                Ok(())
+            }
+            (141, Leaf::Flag(value)) => {
+                self.aux3_high_alarm_flag = value;
+                self.has_aux3_high_alarm_flag = true;
+                Ok(())
+            }
+            (142, Leaf::Flag(value)) => {
+                self.aux3_low_alarm_flag = value;
+                self.has_aux3_low_alarm_flag = true;
+                Ok(())
+            }
+            (143, Leaf::Flag(value)) => {
+                self.aux3_high_warning_flag = value;
+                self.has_aux3_high_warning_flag = true;
+                Ok(())
+            }
+            (144, Leaf::Flag(value)) => {
+                self.aux3_low_warning_flag = value;
+                self.has_aux3_low_warning_flag = true;
+                Ok(())
+            }
+            (145, Leaf::Flag(value)) => {
+                self.custom_high_alarm_flag = value;
+                self.has_custom_high_alarm_flag = true;
+                Ok(())
+            }
+            (146, Leaf::Flag(value)) => {
+                self.custom_low_alarm_flag = value;
+                self.has_custom_low_alarm_flag = true;
+                Ok(())
+            }
+            (147, Leaf::Flag(value)) => {
+                self.custom_high_warning_flag = value;
+                self.has_custom_high_warning_flag = true;
+                Ok(())
+            }
+            (148, Leaf::Flag(value)) => {
+                self.custom_low_warning_flag = value;
+                self.has_custom_low_warning_flag = true;
+                Ok(())
+            }
+            (149, Leaf::LatchedRxLosLanes(value)) => {
+                self.latched_rx_los = value;
+                self.has_latched_rx_los = true;
+                Ok(())
+            }
+            (150, Leaf::LatchedTxLosLanes(value)) => {
+                self.latched_tx_los = value;
+                self.has_latched_tx_los = true;
+                Ok(())
+            }
+            (151, Leaf::LatchedTxFaultLanes(value)) => {
+                self.latched_tx_fault = value;
+                self.has_latched_tx_fault = true;
+                Ok(())
+            }
+            (152, Leaf::LatchedRxCdrLolLanes(value)) => {
+                self.latched_rx_cdr_lol = value;
+                self.has_latched_rx_cdr_lol = true;
+                Ok(())
+            }
+            (153, Leaf::LatchedTxCdrLolLanes(value)) => {
+                self.latched_tx_cdr_lol = value;
+                self.has_latched_tx_cdr_lol = true;
+                Ok(())
+            }
+            _ => Err(SetError),
+        }
+    }
+}
+
+impl Default for openxcvr_unified_latched_flags {
     fn default() -> Self {
         Self::new()
     }
@@ -2133,6 +3653,56 @@ pub fn concept_code(name: &str) -> Option<i32> {
         "rx_power_dbm" => Some(52),
         "laser_temperature_c" => Some(53),
         "tec_current_ma" => Some(54),
+        "module_state" => Some(104),
+        "low_power" => Some(105),
+        "rx_los" => Some(106),
+        "tx_los" => Some(107),
+        "tx_fault" => Some(108),
+        "rx_cdr_lol" => Some(109),
+        "tx_cdr_lol" => Some(110),
+        "tx_disabled" => Some(111),
+        "data_path_state" => Some(112),
+        "temperature_high_alarm_flag" => Some(113),
+        "temperature_low_alarm_flag" => Some(114),
+        "temperature_high_warning_flag" => Some(115),
+        "temperature_low_warning_flag" => Some(116),
+        "supply_voltage_high_alarm_flag" => Some(117),
+        "supply_voltage_low_alarm_flag" => Some(118),
+        "supply_voltage_high_warning_flag" => Some(119),
+        "supply_voltage_low_warning_flag" => Some(120),
+        "rx_power_high_alarm_flag" => Some(121),
+        "rx_power_low_alarm_flag" => Some(122),
+        "rx_power_high_warning_flag" => Some(123),
+        "rx_power_low_warning_flag" => Some(124),
+        "tx_bias_high_alarm_flag" => Some(125),
+        "tx_bias_low_alarm_flag" => Some(126),
+        "tx_bias_high_warning_flag" => Some(127),
+        "tx_bias_low_warning_flag" => Some(128),
+        "tx_power_high_alarm_flag" => Some(129),
+        "tx_power_low_alarm_flag" => Some(130),
+        "tx_power_high_warning_flag" => Some(131),
+        "tx_power_low_warning_flag" => Some(132),
+        "aux1_high_alarm_flag" => Some(133),
+        "aux1_low_alarm_flag" => Some(134),
+        "aux1_high_warning_flag" => Some(135),
+        "aux1_low_warning_flag" => Some(136),
+        "aux2_high_alarm_flag" => Some(137),
+        "aux2_low_alarm_flag" => Some(138),
+        "aux2_high_warning_flag" => Some(139),
+        "aux2_low_warning_flag" => Some(140),
+        "aux3_high_alarm_flag" => Some(141),
+        "aux3_low_alarm_flag" => Some(142),
+        "aux3_high_warning_flag" => Some(143),
+        "aux3_low_warning_flag" => Some(144),
+        "custom_high_alarm_flag" => Some(145),
+        "custom_low_alarm_flag" => Some(146),
+        "custom_high_warning_flag" => Some(147),
+        "custom_low_warning_flag" => Some(148),
+        "latched_rx_los" => Some(149),
+        "latched_tx_los" => Some(150),
+        "latched_tx_fault" => Some(151),
+        "latched_rx_cdr_lol" => Some(152),
+        "latched_tx_cdr_lol" => Some(153),
         _ => None,
     }
 }
@@ -2146,6 +3716,7 @@ pub fn area_code(name: &str) -> Option<i32> {
         "status" => Some(5),
         "monitoring" => Some(6),
         "firmware" => Some(7),
+        "latched_flags" => Some(8),
         _ => None,
     }
 }
@@ -2247,6 +3818,32 @@ pub fn tripped_bound_code(name: &str) -> Option<i32> {
     }
 }
 
+pub fn module_state_code(name: &str) -> Option<i32> {
+    match name {
+        "none" => Some(0),
+        "low_power" => Some(1),
+        "powering_up" => Some(2),
+        "ready" => Some(3),
+        "powering_down" => Some(4),
+        "fault" => Some(5),
+        _ => None,
+    }
+}
+
+pub fn data_path_state_code(name: &str) -> Option<i32> {
+    match name {
+        "none" => Some(0),
+        "deactivated" => Some(1),
+        "initializing" => Some(2),
+        "deinitializing" => Some(3),
+        "activated" => Some(4),
+        "tx_turning_on" => Some(5),
+        "tx_turning_off" => Some(6),
+        "initialized" => Some(7),
+        _ => None,
+    }
+}
+
 /// Code of `value` in the named vocabulary enumeration.
 pub fn enumeration_code(enumeration: &str, value: &str) -> Option<i32> {
     match enumeration {
@@ -2255,6 +3852,8 @@ pub fn enumeration_code(enumeration: &str, value: &str) -> Option<i32> {
         "media_type" => media_type_code(value),
         "health_verdict" => health_verdict_code(value),
         "tripped_bound" => tripped_bound_code(value),
+        "module_state" => module_state_code(value),
+        "data_path_state" => data_path_state_code(value),
         _ => None,
     }
 }
@@ -2293,6 +3892,22 @@ macro_rules! bind_published_areas {
             health,
             openxcvr_unified_health,
             openxcvr::xcvr::Area::Health
+        );
+        $bind!(
+            openxcvr_unified_read_status,
+            openxcvr_unified_read_status_json,
+            openxcvr_unified_status_free,
+            status,
+            openxcvr_unified_status,
+            openxcvr::xcvr::Area::Status
+        );
+        $bind!(
+            openxcvr_unified_read_latched_flags,
+            openxcvr_unified_read_latched_flags_json,
+            openxcvr_unified_latched_flags_free,
+            latched_flags,
+            openxcvr_unified_latched_flags,
+            openxcvr::xcvr::Area::LatchedFlags
         );
     };
 }

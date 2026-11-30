@@ -294,12 +294,11 @@ final class UnifiedFixtureTransport implements Transport
     public function read(int $slaveAddr, int $page, int $bank, int $offset, int $length): string
     {
         if ($this->action !== null) { ($this->action)(); }
-        // CMIS 5.3 Page 01h: bank count, laser observable, RX type, and monitor support.
-        if ($this->page01 !== null && in_array([$slaveAddr, $bank, $page, $offset, $length], [
-            [0x50, 0, 1, 142, 1], [0x50, 0, 1, 145, 1], [0x50, 0, 1, 151, 1],
-            [0x50, 0, 1, 159, 1], [0x50, 0, 1, 160, 1],
-        ], true)) {
-            return substr($this->page01, $offset - 128, $this->short ? 0 : 1);
+        // CMIS 5.3 Page 01h: bank count, laser observable, RX type, status controls/flags, and monitor support.
+        if ($this->page01 !== null && [$slaveAddr, $bank, $page] === [0x50, 0, 1] &&
+            (($length === 1 && in_array($offset, [142, 145, 151, 155], true)) ||
+             ($offset >= 157 && $offset + $length <= 161))) {
+            return substr($this->page01, $offset - 128, $this->short ? $length - 1 : $length);
         }
         if ($page !== 0 || $bank !== 0 || !in_array($slaveAddr, [0x50, 0xa0], true)) { throw new \RuntimeException('Unexpected fixture read.'); }
         return substr($this->data, $offset, $this->short ? $length - 1 : $length);

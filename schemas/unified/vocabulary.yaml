@@ -195,6 +195,24 @@ enumerations:
       - { name: low_alarm, code: 2, description: "Low alarm bound reached." }
       - { name: high_warning, code: 3, description: "High warning bound reached." }
       - { name: low_warning, code: 4, description: "Low warning bound reached." }
+  - name: module_state
+    description: Unified module state values.
+    values:
+      - { name: low_power, code: 1, description: "Module is in low power mode." }
+      - { name: powering_up, code: 2, description: "Module is transitioning to high power." }
+      - { name: ready, code: 3, description: "Module is operational." }
+      - { name: powering_down, code: 4, description: "Module is transitioning to low power." }
+      - { name: fault, code: 5, description: "Module reports a fault." }
+  - name: data_path_state
+    description: Unified data path state values.
+    values:
+      - { name: deactivated, code: 1, description: "Data path is deactivated or the host lane is unused." }
+      - { name: initializing, code: 2, description: "Data path is initializing." }
+      - { name: deinitializing, code: 3, description: "Data path is deinitializing." }
+      - { name: activated, code: 4, description: "Data path is active." }
+      - { name: tx_turning_on, code: 5, description: "Transmitter is turning on." }
+      - { name: tx_turning_off, code: 6, description: "Transmitter is turning off." }
+      - { name: initialized, code: 7, description: "Data path is initialized but the transmitter is not enabled." }
 areas:
   - name: identity
     code: 1
@@ -224,3 +242,7 @@ areas:
     code: 7
     call: firmware
     description: Firmware is the running and stored image versions and what firmware management the module supports.
+  - name: latched_flags
+    code: 8
+    call: latched_flags
+    description: Read state-changing status and threshold flags; a live read clears the addressed flag bytes.

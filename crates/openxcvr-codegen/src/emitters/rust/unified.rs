@@ -910,7 +910,7 @@ pub struct Binding {
     /// Fixed result lane when the binding projects one scalar source.
     pub project_lane: Option<u16>,
     /// Exact index of a non-lane field dimension.
-    pub instance: Option<u16>,
+    pub instance: Option<(u16, u16)>,
     /// Passive advertisement of this interpretation, in addition to the row's admission.
     pub presence: &'static FieldPresence,
     /// Optional interpretation-specific LSB for a raw scalar quantity.
@@ -1322,9 +1322,13 @@ fn emit_binding(
         format!("Evidence {{ name: {:?}, when: &PRESENCE_{when}, unified: {:?}, group: {:?}, primary: {}, fallback_only: {}, activity: {activity} }}",
             rule.name, rule.unified, rule.group.as_ref().unwrap_or(&rule.unified), rule.primary, rule.fallback_only)
     }).collect::<Vec<_>>().join(", ");
+    let instance = binding.instance.map(|instance| match instance {
+        crate::ir::pages::BindingInstance::Index(index) => (index, 0),
+        crate::ir::pages::BindingInstance::LaneStride { first, step } => (first, step),
+    });
     Ok(format!(
         "Binding {{ concept: Concept::{concept}, role: {role}, page_id: {:?}, field: {:?}, project_lane: {:?}, instance: {:?}, presence: &PRESENCE_{condition}, lsb: {lsb}, alternative: {}, omit_raw: &{:?}, omit_storage_byte: {:?}, cmis_smf: {cmis_smf}, evidence: &[{evidence}], entries: {entries}, discriminator: {discriminator}, variants: {variants} }}",
-        binding.page_id, binding.field, binding.project_lane, binding.instance, binding.alternative, binding.omit_raw, binding.omit_storage_byte
+        binding.page_id, binding.field, binding.project_lane, instance, binding.alternative, binding.omit_raw, binding.omit_storage_byte
     ))
 }
 
@@ -1662,9 +1666,15 @@ fn render_from_values(
                 concept.cardinality.as_deref() == Some("lane"),
                 concept.list.unwrap_or(false),
             )?;
-            out.push_str(&format!(
-                "                Concept::{variant} => result.{field} = Some(({conversion})?),\n"
-            ));
+            if concept.kind == "enumeration" && concept.cardinality.as_deref() == Some("lane") {
+                // Keep the nested lane/enum conversion stable under both
+                // standalone generation rustfmt and workspace cargo fmt.
+                out.push_str(&format!("                Concept::{variant} => {{ let decoded = ({conversion})?; result.{field} = Some(decoded); }}\n"));
+            } else {
+                out.push_str(&format!(
+                    "                Concept::{variant} => result.{field} = Some(({conversion})?),\n"
+                ));
+            }
         }
     }
     out.push_str("                _ => return Err(mismatch(\"expected a leaf concept of this area\")),\n            }\n        }\n        Ok(result)\n    }\n");

@@ -84,6 +84,8 @@ def test_golden_parity(family, stem, library):
         assert error.kind == "unknown_revision"
         assert_golden(refusal, error_json(error))
         assert not os.path.lexists(identity) and not os.path.lexists(media)
+        for area in ("status", "latched_flags"):
+            assert not os.path.lexists(GOLDEN / family / f"{stem}.{area}.json")
         return
 
     with handle:
@@ -99,6 +101,15 @@ def test_golden_parity(family, stem, library):
             quantities.extend((typed.reach.om3, typed.reach.cable_additional))
         assert all(value is None or type(value) is float for value in quantities)
         assert_golden(media, typed.to_json())
+        for area, result_type in (("status", t.Status), ("latched_flags", t.LatchedFlags)):
+            try:
+                result = getattr(handle, area)()
+                assert isinstance(result, result_type)
+                value = result.to_json()
+            except u.XcvrError as error:
+                assert error.kind in {"unsupported", "not_supplied", "state_changing_read", "invalid_data"}
+                value = error_json(error)
+            assert_golden(GOLDEN / family / f"{stem}.{area}.json", value)
 
 
 def test_advertised_max_power(library):

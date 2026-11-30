@@ -41,7 +41,7 @@ fn golden_root() -> PathBuf {
 /// The canonical bytes this fixture contributes to the corpus.
 enum Outcome {
     /// One result per implemented area, from the same open.
-    Opened([(Area, String); 4]),
+    Opened([(Area, String); 6]),
     /// The typed error of the refused strict open.
     Rejected(String),
 }
@@ -78,6 +78,28 @@ fn opened(mut handle: Xcvr, context: &str) -> Outcome {
         }
         Err(e) => panic!("{context}: unexpected health error {e:?}"),
     };
+    let status = match handle.status() {
+        Ok(result) => encode(Area::Status, result.standard, &result.values()),
+        Err(e)
+            if matches!(
+                e.kind(),
+                ErrorKind::Unsupported
+                    | ErrorKind::NotSupplied
+                    | ErrorKind::StateChangingRead
+                    | ErrorKind::InvalidData
+            ) =>
+        {
+            json::error(&e)
+        }
+        Err(e) => panic!("{context}: unexpected status error {e:?}"),
+    };
+    let latched_flags = match handle.latched_flags() {
+        Ok(result) => encode(Area::LatchedFlags, result.standard, &result.values()),
+        Err(e) if matches!(e.kind(), ErrorKind::Unsupported | ErrorKind::NotSupplied) => {
+            json::error(&e)
+        }
+        Err(e) => panic!("{context}: unexpected latched flags error {e:?}"),
+    };
     Outcome::Opened([
         (
             Area::Identity,
@@ -89,6 +111,8 @@ fn opened(mut handle: Xcvr, context: &str) -> Outcome {
         ),
         (Area::Readings, readings),
         (Area::Health, health),
+        (Area::Status, status),
+        (Area::LatchedFlags, latched_flags),
     ])
 }
 
@@ -206,6 +230,8 @@ fn corpus_owned(name: &str) -> bool {
         || name.ends_with(".media.json")
         || name.ends_with(".readings.json")
         || name.ends_with(".health.json")
+        || name.ends_with(".status.json")
+        || name.ends_with(".latched_flags.json")
         || name.ends_with(".open-error.json")
 }
 
@@ -233,7 +259,7 @@ fn list_dir(dir: &Path) -> Vec<(String, fs::FileType)> {
 }
 
 /// Read-only mode rejects every unexpected name and deletes nothing. Write
-/// mode prunes only regular `.identity.json`, `.media.json`, `.readings.json`, `.health.json` and `.open-error.json`
+/// mode prunes only regular recognized area and strict-open goldens
 /// files in this directory, then refuses anything else without removing it.
 fn reconcile_dir(dir: &Path, expected: &[String], write: bool) -> Result<(), CorpusFault> {
     if write {
@@ -264,9 +290,7 @@ fn reconcile_dir(dir: &Path, expected: &[String], write: bool) -> Result<(), Cor
         let why = if corpus_owned(&name) {
             format!("{name} is not a regular file; left in place")
         } else {
-            format!(
-                "{name} is not a corpus golden (.identity.json, .media.json, .readings.json, .health.json or .open-error.json); left in place"
-            )
+            format!("{name} is not a corpus golden; left in place")
         };
         return Err(CorpusFault {
             kind: "unrelated",

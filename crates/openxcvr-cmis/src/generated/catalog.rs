@@ -17199,7 +17199,7 @@ pub static CATALOG: FamilyCatalog = FamilyCatalog {
             scaling: Scaling::None,
             discriminator: None,
             access: AccessKind::Rw,
-            read_effects: &[],
+            read_effects: &[ReadEffect::None],
             change_source: Some(ChangeSource::Dynamic),
             instances: Some(InstanceDimension {
                 index: "lane",
@@ -19229,7 +19229,7 @@ pub static CATALOG: FamilyCatalog = FamilyCatalog {
             scaling: Scaling::None,
             discriminator: None,
             access: AccessKind::Ro,
-            read_effects: &[],
+            read_effects: &[ReadEffect::None],
             change_source: Some(ChangeSource::Dynamic),
             instances: Some(InstanceDimension {
                 index: "lane",

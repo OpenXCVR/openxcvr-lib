@@ -14,11 +14,11 @@ hand-listed. For each capture stem, the Rust core opens it through
 
 | Fixture condition | Golden | Name |
 |---|---|---|
-| Strict open succeeds | one canonical JSON result for each area | `<family>/<stem>.identity.json`, `.media.json`, `.readings.json` and `.health.json` |
-| SFF compliance byte `0x00` (unspecified) | all area results from the opt-in open (`assume_nearest_revision`, `assumed: true`) | same four area files |
+| Strict open succeeds | one canonical JSON result for each area | `<family>/<stem>.identity.json`, `.media.json`, `.readings.json`, `.health.json`, `.status.json` and `.latched_flags.json` |
+| SFF compliance byte `0x00` (unspecified) | all area results from the opt-in open (`assume_nearest_revision`, `assumed: true`) | same six area files |
 | Refused strict open (e.g. the anomalous CMIS `0x05` byte) | canonical JSON of the typed error; no area result | `<family>/<stem>.open-error.json` |
 
-Today 44 captures yield 43 results for each of identity, media, readings and health, plus one refused
+Today 44 captures yield 43 outcomes for each of identity, media, readings, health, status and latched flags, plus one refused
 open, `cmis/fboss-cmis-anomalous-qsfpdd-400g-cr8`, whose typed error is
 `unknown_revision` with the core's message. Five successful captures (four
 SFF-8636 captures and the SFF-8472 passive DAC) require explicit opt-in.
@@ -55,12 +55,24 @@ for qualified SFF-8472 Rev 12.3, 12.4 and 12.5a captures. Exactly zero calibrate
 `{"no_power":true}` as the lane value, distinct from finite 0 dBm. A fixture
 without a supported or supplied reading has a typed area error in `.readings.json`,
 not a successful object with zero measurements. The Rust corpus check covers
-this area. The wrapper fixture loops compare identity, media and health.
+this area. The wrapper fixture loops compare identity, media, status and latched flags; the
+Go, PHP and C loops also compare health.
 
 `health` contains each admitted reading’s four physical bounds and computed
 verdict, with `tripped_bound` only when a bound trips. Unsupported or
 unsupplied monitors have no health record; a capture with no available health
 records has a typed area error in `.health.json`.
+
+The status and latched-flag goldens record their own outcomes. `status()`
+returns the passive status fields that can be read without changing module
+state and omits clear-on-read lane flags (absent, never `false`). When a
+capture advertises only clear-on-read status flags and no passive status
+fields, `status()` yields `state_changing_read` even on a capture; only
+`latched_flags()` returns those captured flag values. Latched reading outcomes
+omit flags not advertised or not supplied. The SFF-8472 diagnostic alarm flags
+are not guaranteed to clear on read and are not consumed by either call.
+SFF-8636 startup byte 2 is not a status source. An out-of-edition data-path
+encoding (e.g. CMIS 3.0 code 5) is `invalid_data`.
 
 The bytes are `openxcvr::xcvr::json::area` / `json::error` output: RFC 8785
 canonical JSON, keys sorted by UTF-16 code units, no whitespace. Absent fields
@@ -79,7 +91,8 @@ Both run `cargo test -p openxcvr --test unified_goldens`. The writer sets
 variable is already exported: it removes nothing. The check fails on a golden
 that matches no fixture (extra), a fixture with no golden (missing) and any
 byte difference (stale). The writer prunes only regular files whose names end
-in `.identity.json`, `.media.json`, `.readings.json`, `.health.json` or `.open-error.json` inside the per-family
+in `.identity.json`, `.media.json`, `.readings.json`, `.health.json`, `.status.json`,
+`.latched_flags.json` or `.open-error.json` inside the per-family
 directory; any other entry is refused and left in place. The equality gate
 `tools/check-regen-equality.sh` regenerates this corpus too, so a committed
 golden cannot drift from the core.
@@ -88,7 +101,7 @@ golden cannot drift from the core.
 
 Each wrapper discovers capture stems from `tests/fixtures`, not from the
 available goldens. It opens each capture (strict, or with the explicit opt-in
-for the SFF unspecified `0x00` stems), takes the **typed** identity, media and health
+for the SFF unspecified `0x00` stems), takes the **typed** area value
 (or the typed open error), and compares each independently serialized result
 byte for byte. A missing golden fails rather than skipping the fixture:
 
@@ -99,7 +112,8 @@ byte for byte. A missing golden fails rather than skipping the fixture:
 - PHP — `bindings/php/tests/UnifiedParityTest.php`
   (`CanonicalJson::encode($result->toJson())`)
 - C — `bindings/c/tests/unified_parity.c` serializes the typed
-  `openxcvr_unified_identity`, `openxcvr_unified_media` and
+  `openxcvr_unified_identity`, `openxcvr_unified_media`, `openxcvr_unified_health`,
+  `openxcvr_unified_status`, `openxcvr_unified_latched_flags` and
   `openxcvr_unified_error` structs. Media presence tags, enum discriminants
   (including `NONE`), names, nested reach, ordered applications and revision provenance all affect
   the compared bytes. The test formats media quantities from the returned

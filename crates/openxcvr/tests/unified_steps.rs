@@ -60,6 +60,7 @@ fn all_families_match_direct_and_steps_outlive_handle() {
             // The capture positively supplies all Health ranges. The step
             // needs only the matching advertisements, not these payloads.
             let page02 = fixture_part(stem, "page-02h");
+            let page10 = fixture_part(stem, "page-10h");
             let page11 = fixture_part(stem, "page-11h");
             xcvr::open_bytes(
                 xcvr::Bytes::Pages(&[
@@ -67,6 +68,7 @@ fn all_families_match_direct_and_steps_outlive_handle() {
                     ("page-00h", &bytes[128..]),
                     ("page-01h", page01),
                     ("page-02h", &page02),
+                    ("page-10h", &page10),
                     ("page-11h", &page11),
                 ]),
                 options,
@@ -277,10 +279,12 @@ impl Transport for AdvertisementOnly {
         out.copy_from_slice(match (offset, out.len()) {
             (0, 2) => &[0x11, 0x0a], // SFF-8636 2.12
             (1, 1) => &[0x0a],
+            (93, 1) => &[0x01], // Power Override qualifies the software low-power selection
             (129, 1) => &[0x10], // CLEI present
             (130, 1) => &[0x00], // Unknown connector: reach admission, not a length byte
             (147, 1) => &[0x00], // Optical device technology, not the wavelength payload
-            (195, 1) => &[0x80], // Page 02h present
+            (194, 1) => &[0x00], // CDR advertisements (gated on witnessed revision_compliance)
+            (195, 1) => &[0x80], // Page 02h and control advertisements
             (220, 1) => &[0x04], // TX power advertised; never serve a sample word
             _ => panic!("unexpected read at {offset}, length {}", out.len()),
         });
@@ -306,7 +310,16 @@ fn serve_advertisements(step: &mut Step, transport: &mut AdvertisementOnly) {
 #[test]
 fn caller_transports_and_steps_use_advertisements_without_probing_data() {
     const CLEI: &[(u8, usize)] = &[(1, 1), (129, 1), (195, 1)];
-    const ALL: &[(u8, usize)] = &[(1, 1), (129, 1), (130, 1), (147, 1), (195, 1), (220, 1)];
+    const ALL: &[(u8, usize)] = &[
+        (1, 1),
+        (93, 1),
+        (129, 1),
+        (130, 1),
+        (147, 1),
+        (194, 1),
+        (195, 1),
+        (220, 1),
+    ];
     let options = OpenOptions::default();
     let mut transport = AdvertisementOnly::default();
     let mut direct = xcvr::open_transport(transport.clone(), options).unwrap();

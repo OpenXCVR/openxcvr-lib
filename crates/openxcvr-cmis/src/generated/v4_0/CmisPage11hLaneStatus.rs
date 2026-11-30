@@ -654,9 +654,14 @@ impl CmisPage11hLaneStatus {
     pub fn read_classifications() -> [openxcvr_core::types::management::ByteClassification; 128] {
         use openxcvr_core::types::management::{ByteClassification, ChangeSource, ReadEffect};
         std::array::from_fn(|index| match index {
-            0..=3 => {
-                ByteClassification::from_masks(0x00, 0xff, 0x00, 0x00, &[], ChangeSource::Dynamic)
-            }
+            0..=3 => ByteClassification::from_masks(
+                0xff,
+                0x00,
+                0x00,
+                0x00,
+                &[ReadEffect::None],
+                ChangeSource::Dynamic,
+            ),
             4 => ByteClassification::from_masks(0x00, 0x00, 0xff, 0x00, &[], ChangeSource::Static),
             5 => ByteClassification::from_masks(0x00, 0x00, 0xff, 0x00, &[], ChangeSource::Static),
             6..=24 => ByteClassification::from_masks(

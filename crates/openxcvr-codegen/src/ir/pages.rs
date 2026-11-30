@@ -372,7 +372,7 @@ pub struct ProvidesMapping {
     pub project_lane: Option<u16>,
     /// Select an exact index of a non-lane field dimension.
     #[serde(default)]
-    pub instance: Option<u16>,
+    pub instance: Option<BindingInstance>,
     #[serde(default, deserialize_with = "present_value")]
     pub present_when: Option<serde_norway::Value>,
     #[serde(default, deserialize_with = "present_string")]
@@ -393,6 +393,14 @@ pub struct ProvidesMapping {
     pub enum_name_before: Option<EnumNameBefore>,
     #[serde(default)]
     pub evidence: Vec<EnumerationEvidence>,
+}
+
+/// Select one source index or a regular set of packed flag indices.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(untagged, deny_unknown_fields)]
+pub enum BindingInstance {
+    Index(u16),
+    LaneStride { first: u16, step: u16 },
 }
 
 /// Metre factors for the CMIS single-mode length byte. Selectors without a

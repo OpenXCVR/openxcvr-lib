@@ -164,6 +164,9 @@ lists `concepts`. `area` names a declared area. Each concept has:
 - `name` — snake_case, unique across every concept file. A record member's full name
   is `<record>.<member>` (`date_code.year`, `reach.om3`). A binding uses that full name.
 - `code` — the stable positive ABI identity described above.
+- `area` — optional on a top-level concept. Assigns it to a companion callable area
+  declared in the vocabulary and not given its own area file. `status.yaml` keeps
+  `status` and `latched_flags` together without granting passive callers clearing consent.
 - `cardinality` — `module` or `lane`. A record member does not repeat it; it inherits
   the record's cardinality.
 - `kind` — `text`, `quantity`, `flag`, `enumeration`, `count` or `record`.
@@ -203,11 +206,15 @@ raw row’s revision window or bypasses its page or field admission:
   `direct` on a role, a record, a list, a non-quantity, or a concept that is
   not composite.
   `project_lane: 1` explicitly projects a scalar field to lane 1 of a direct
-  lane quantity. A scalar cannot provide a lane without that declaration, and
+  lane quantity or flag. A scalar cannot provide a lane without that declaration, and
   an instanced field or a module concept cannot use the projection. The raw
   field is unchanged, including how it is read and addressed.
   `instance` selects one index of an existing non-lane dimension for a
-  direct quantity (for example, index 0 of a `severity` threshold row).
+  direct quantity or flag (for example, index 0 of a `severity` threshold row).
+  For a packed lane flag, `instance: { first: 0, step: 4 }` selects one
+  index from each complete group of four, in one-based lane order. The
+  generator checks that the stride covers a whole number of groups and
+  selects the same slot in each group.
   For a lane health record this selects a shared bound; that bound is
   emitted only for lanes admitted by the associated reading.
   Optional `present_when` adds to raw page/field admission. It accepts a passive
@@ -234,6 +241,27 @@ The verdict compares optical samples and bounds as linear power, represents
 zero power as `no_power` in dBm results, trips at equality and prefers alarms
 before warnings, high before low within one severity. This is a comparison to
 the reported thresholds, not a prediction of the module's latched flags.
+
+Status reports the advertised control or pin state, not measured laser output
+or actual low-power residency. SFF-8636 `low_power` is a software selection:
+without override on QSFP, the hardware pin determines the mode and the member
+is absent. CMIS paged lane status uses the catalog's advertised bank limit;
+lane numbers continue across banks. SFF status bindings use the editions with
+verified tables (SFF-8636 2.11/2.12 and SFF-8472 12.3–12.5a).
+
+`status` returns the passive status fields that can be read without changing
+module state and excludes bindings whose own source is clear-on-read (those
+members stay absent, never `false`, and their bytes are not read). When a
+module advertises only clear-on-read status flags and no passive status fields,
+`status` refuses with `state_changing_read` naming `latched_flags()`. `get` on
+an advertised clear-on-read status concept always refuses with
+`state_changing_read`. Both calls also reject acknowledgement-on-read, unsafe
+neighboring effects on a passive field, and (on live transports) unknown
+effects. `latched_flags` explicitly permits clearing for its catalogued status
+and threshold flags, not for advertisement reads, unknown live effects, or the
+SFF-8636 startup acknowledgement. The optional SFF-8472 A2h 112/113/116/117
+flags have vendor-defined latching (Rev 12.3 §9.8; Rev 12.4/12.5a §9.9), so
+they do not provide a known clearing binding.
 
 - a quantity binding of an unsigned scalar may supply or override ordinary fixed
   scaling with `lsb_units: "<number> <unit>"`, using the catalog LSB grammar.

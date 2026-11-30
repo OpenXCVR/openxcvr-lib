@@ -111,6 +111,56 @@ A unified concept is a family-independent transceiver property declared under `s
 | `tec_current_ma_health.low_warning` | — | — | — | — | — | — | — |
 | `tec_current_ma_health.verdict` | — | — | — | — | — | — | — |
 | `tec_current_ma_health.tripped_bound` | — | — | — | — | — | — | — |
+| `module_state` | yes | yes | yes | yes | yes | yes | yes |
+| `low_power` | yes | yes | yes | yes | yes | yes | yes |
+| `rx_los` | yes | yes | yes | yes | yes | yes | yes |
+| `tx_los` | yes | yes | yes | yes | yes | yes | yes |
+| `tx_fault` | yes | yes | yes | yes | yes | yes | yes |
+| `rx_cdr_lol` | yes | yes | yes | yes | yes | yes | yes |
+| `tx_cdr_lol` | yes | yes | yes | yes | yes | yes | yes |
+| `tx_disabled` | yes | yes | yes | yes | yes | yes | yes |
+| `data_path_state` | yes | yes | yes | yes | yes | yes | yes |
+| `temperature_high_alarm_flag` | yes | yes | yes | yes | yes | yes | yes |
+| `temperature_low_alarm_flag` | yes | yes | yes | yes | yes | yes | yes |
+| `temperature_high_warning_flag` | yes | yes | yes | yes | yes | yes | yes |
+| `temperature_low_warning_flag` | yes | yes | yes | yes | yes | yes | yes |
+| `supply_voltage_high_alarm_flag` | yes | yes | yes | yes | yes | yes | yes |
+| `supply_voltage_low_alarm_flag` | yes | yes | yes | yes | yes | yes | yes |
+| `supply_voltage_high_warning_flag` | yes | yes | yes | yes | yes | yes | yes |
+| `supply_voltage_low_warning_flag` | yes | yes | yes | yes | yes | yes | yes |
+| `rx_power_high_alarm_flag` | yes | yes | yes | yes | yes | yes | yes |
+| `rx_power_low_alarm_flag` | yes | yes | yes | yes | yes | yes | yes |
+| `rx_power_high_warning_flag` | yes | yes | yes | yes | yes | yes | yes |
+| `rx_power_low_warning_flag` | yes | yes | yes | yes | yes | yes | yes |
+| `tx_bias_high_alarm_flag` | yes | yes | yes | yes | yes | yes | yes |
+| `tx_bias_low_alarm_flag` | yes | yes | yes | yes | yes | yes | yes |
+| `tx_bias_high_warning_flag` | yes | yes | yes | yes | yes | yes | yes |
+| `tx_bias_low_warning_flag` | yes | yes | yes | yes | yes | yes | yes |
+| `tx_power_high_alarm_flag` | yes | yes | yes | yes | yes | yes | yes |
+| `tx_power_low_alarm_flag` | yes | yes | yes | yes | yes | yes | yes |
+| `tx_power_high_warning_flag` | yes | yes | yes | yes | yes | yes | yes |
+| `tx_power_low_warning_flag` | yes | yes | yes | yes | yes | yes | yes |
+| `aux1_high_alarm_flag` | yes | yes | yes | yes | yes | yes | yes |
+| `aux1_low_alarm_flag` | yes | yes | yes | yes | yes | yes | yes |
+| `aux1_high_warning_flag` | yes | yes | yes | yes | yes | yes | yes |
+| `aux1_low_warning_flag` | yes | yes | yes | yes | yes | yes | yes |
+| `aux2_high_alarm_flag` | yes | yes | yes | yes | yes | yes | yes |
+| `aux2_low_alarm_flag` | yes | yes | yes | yes | yes | yes | yes |
+| `aux2_high_warning_flag` | yes | yes | yes | yes | yes | yes | yes |
+| `aux2_low_warning_flag` | yes | yes | yes | yes | yes | yes | yes |
+| `aux3_high_alarm_flag` | yes | yes | yes | yes | yes | yes | yes |
+| `aux3_low_alarm_flag` | yes | yes | yes | yes | yes | yes | yes |
+| `aux3_high_warning_flag` | yes | yes | yes | yes | yes | yes | yes |
+| `aux3_low_warning_flag` | yes | yes | yes | yes | yes | yes | yes |
+| `custom_high_alarm_flag` | yes | yes | yes | yes | yes | yes | yes |
+| `custom_low_alarm_flag` | yes | yes | yes | yes | yes | yes | yes |
+| `custom_high_warning_flag` | yes | yes | yes | yes | yes | yes | yes |
+| `custom_low_warning_flag` | yes | yes | yes | yes | yes | yes | yes |
+| `latched_rx_los` | yes | yes | yes | yes | yes | yes | yes |
+| `latched_tx_los` | yes | yes | yes | yes | yes | yes | yes |
+| `latched_tx_fault` | yes | yes | yes | yes | yes | yes | yes |
+| `latched_rx_cdr_lol` | yes | yes | yes | yes | yes | yes | yes |
+| `latched_tx_cdr_lol` | yes | yes | yes | yes | yes | yes | yes |
 
 ### CMIS direct field bindings
 
@@ -131,8 +181,25 @@ A unified concept is a family-independent transceiver property declared under `s
 | `applications.media_lane_count` | — | `CmisLowerMemory` | `media_lane_count_app` | 3.0–5.4 |
 | `applications.media_lane_count` | — | `CmisPage01hAdvertising` | `media_lane_count_app` | 3.0–5.4 |
 | `applications.media_lane_count` | — | `CmisPage1ChNormalizedApplicationDescriptors` | `media_lane_count_nad` | 5.3–5.4 |
+| `aux1_high_alarm_flag` | — | `CmisLowerMemory` | `aux1_mon_high_alarm_flag` | 3.0–5.4 |
+| `aux1_high_warning_flag` | — | `CmisLowerMemory` | `aux1_mon_high_warning_flag` | 3.0–5.4 |
+| `aux1_low_alarm_flag` | — | `CmisLowerMemory` | `aux1_mon_low_alarm_flag` | 3.0–5.4 |
+| `aux1_low_warning_flag` | — | `CmisLowerMemory` | `aux1_mon_low_warning_flag` | 3.0–5.4 |
+| `aux2_high_alarm_flag` | — | `CmisLowerMemory` | `aux2_mon_high_alarm_flag` | 3.0–5.4 |
+| `aux2_high_warning_flag` | — | `CmisLowerMemory` | `aux2_mon_high_warning_flag` | 3.0–5.4 |
+| `aux2_low_alarm_flag` | — | `CmisLowerMemory` | `aux2_mon_low_alarm_flag` | 3.0–5.4 |
+| `aux2_low_warning_flag` | — | `CmisLowerMemory` | `aux2_mon_low_warning_flag` | 3.0–5.4 |
+| `aux3_high_alarm_flag` | — | `CmisLowerMemory` | `aux3_mon_high_alarm_flag` | 3.0–5.4 |
+| `aux3_high_warning_flag` | — | `CmisLowerMemory` | `aux3_mon_high_warning_flag` | 3.0–5.4 |
+| `aux3_low_alarm_flag` | — | `CmisLowerMemory` | `aux3_mon_low_alarm_flag` | 3.0–5.4 |
+| `aux3_low_warning_flag` | — | `CmisLowerMemory` | `aux3_mon_low_warning_flag` | 3.0–5.4 |
 | `clei` | — | `CmisPage00hAdministrative` | `clei_code` | 3.0–5.4 |
 | `connector` | — | `CmisPage00hAdministrative` | `connector_type` | 3.0–5.4 |
+| `custom_high_alarm_flag` | — | `CmisLowerMemory` | `custom_mon_high_alarm_flag` | 3.0–5.4 |
+| `custom_high_warning_flag` | — | `CmisLowerMemory` | `custom_mon_high_warning_flag` | 3.0–5.4 |
+| `custom_low_alarm_flag` | — | `CmisLowerMemory` | `custom_mon_low_alarm_flag` | 3.0–5.4 |
+| `custom_low_warning_flag` | — | `CmisLowerMemory` | `custom_mon_low_warning_flag` | 3.0–5.4 |
+| `data_path_state` | — | `CmisPage11hLaneStatus` | `dp_state_host_lane` | 3.0–5.4 |
 | `date_code.day` | — | `CmisPage00hAdministrative` | `date_code_day_of_month` | 3.0–5.4 |
 | `date_code.lot` | — | `CmisPage00hAdministrative` | `date_code_lot_code` | 3.0–5.4 |
 | `date_code.month` | — | `CmisPage00hAdministrative` | `date_code_month` | 3.0–5.4 |
@@ -149,6 +216,12 @@ A unified concept is a family-independent transceiver property declared under `s
 | `laser_temperature_c_health.low_alarm` | — | `CmisPage02hThresholds` | `aux3_mon_threshold` | 5.3 |
 | `laser_temperature_c_health.low_warning` | — | `CmisPage02hThresholds` | `aux2_mon_threshold` | 5.3 |
 | `laser_temperature_c_health.low_warning` | — | `CmisPage02hThresholds` | `aux3_mon_threshold` | 5.3 |
+| `latched_rx_cdr_lol` | — | `CmisPage11hLaneStatus` | `cdr_lol_flag_rx` | 3.0–5.4 |
+| `latched_rx_los` | — | `CmisPage11hLaneStatus` | `los_flag_rx` | 3.0–5.4 |
+| `latched_tx_cdr_lol` | — | `CmisPage11hLaneStatus` | `cdr_lol_flag_tx` | 3.0–5.4 |
+| `latched_tx_fault` | — | `CmisPage11hLaneStatus` | `failure_flag_tx` | 3.0–5.4 |
+| `latched_tx_los` | — | `CmisPage11hLaneStatus` | `los_flag_tx` | 3.0–5.4 |
+| `low_power` | — | `CmisLowerMemory` | `low_pwr_request_sw` | 3.0–5.4 |
 | `max_power_w` | — | `CmisPage00hAdministrative` | `max_power` | 3.0–5.4 |
 | `media_lane_count` | `flag_1` | `CmisPage00hAdministrative` | `media_lane_unsupported_lane_1` | 5.0–5.4 |
 | `media_lane_count` | `flag_2` | `CmisPage00hAdministrative` | `media_lane_unsupported_lane_2` | 5.0–5.4 |
@@ -159,6 +232,7 @@ A unified concept is a family-independent transceiver property declared under `s
 | `media_lane_count` | `flag_7` | `CmisPage00hAdministrative` | `media_lane_unsupported_lane_7` | 5.0–5.4 |
 | `media_lane_count` | `flag_8` | `CmisPage00hAdministrative` | `media_lane_unsupported_lane_8` | 5.0–5.4 |
 | `media_type` | — | `CmisLowerMemory` | `media_type` | 3.0–5.4 |
+| `module_state` | — | `CmisLowerMemory` | `module_state` | 3.0–5.4 |
 | `part_number` | — | `CmisPage00hAdministrative` | `vendor_pn` | 3.0–5.4 |
 | `reach.cable_actual` | `scale` | `CmisPage00hAdministrative` | `length_multiplier` | 3.0–5.4 |
 | `reach.cable_actual` | `value` | `CmisPage00hAdministrative` | `base_length` | 3.0–5.4 |
@@ -167,12 +241,22 @@ A unified concept is a family-independent transceiver property declared under `s
 | `reach.om4` | — | `CmisPage01hAdvertising` | `length_om4` | 3.0–5.4 |
 | `reach.om5` | — | `CmisPage01hAdvertising` | `length_om5` | 3.0–5.4 |
 | `reach.smf` | — | `CmisPage01hAdvertising` | `base_length_smf` | 3.0–5.4 |
+| `rx_cdr_lol` | — | `CmisPage11hLaneStatus` | `cdr_lol_flag_rx` | 3.0–5.4 |
+| `rx_los` | — | `CmisPage11hLaneStatus` | `los_flag_rx` | 3.0–5.4 |
 | `rx_power_dbm` | — | `CmisPage11hLaneStatus` | `optical_power_rx` | 5.3–5.4 |
 | `rx_power_dbm_health.high_alarm` | — | `CmisPage02hThresholds` | `optical_power_rx_threshold` | 5.3–5.4 |
 | `rx_power_dbm_health.high_warning` | — | `CmisPage02hThresholds` | `optical_power_rx_threshold` | 5.3–5.4 |
 | `rx_power_dbm_health.low_alarm` | — | `CmisPage02hThresholds` | `optical_power_rx_threshold` | 5.3–5.4 |
 | `rx_power_dbm_health.low_warning` | — | `CmisPage02hThresholds` | `optical_power_rx_threshold` | 5.3–5.4 |
+| `rx_power_high_alarm_flag` | — | `CmisPage11hLaneStatus` | `optical_power_high_alarm_flag_rx` | 3.0–5.4 |
+| `rx_power_high_warning_flag` | — | `CmisPage11hLaneStatus` | `optical_power_high_warning_flag_rx` | 3.0–5.4 |
+| `rx_power_low_alarm_flag` | — | `CmisPage11hLaneStatus` | `optical_power_low_alarm_flag_rx` | 3.0–5.4 |
+| `rx_power_low_warning_flag` | — | `CmisPage11hLaneStatus` | `optical_power_low_warning_flag_rx` | 3.0–5.4 |
 | `serial_number` | — | `CmisPage00hAdministrative` | `vendor_sn` | 3.0–5.4 |
+| `supply_voltage_high_alarm_flag` | — | `CmisLowerMemory` | `vcc_mon_high_alarm_flag` | 3.0–5.4 |
+| `supply_voltage_high_warning_flag` | — | `CmisLowerMemory` | `vcc_mon_high_warning_flag` | 3.0–5.4 |
+| `supply_voltage_low_alarm_flag` | — | `CmisLowerMemory` | `vcc_mon_low_alarm_flag` | 3.0–5.4 |
+| `supply_voltage_low_warning_flag` | — | `CmisLowerMemory` | `vcc_mon_low_warning_flag` | 3.0–5.4 |
 | `supply_voltage_v` | — | `CmisLowerMemory` | `vcc_mon_voltage` | 3.0–5.4 |
 | `supply_voltage_v_health.high_alarm` | — | `CmisPage02hThresholds` | `vcc_mon_threshold` | 3.0–5.4 |
 | `supply_voltage_v_health.high_warning` | — | `CmisPage02hThresholds` | `vcc_mon_threshold` | 3.0–5.4 |
@@ -183,16 +267,32 @@ A unified concept is a family-independent transceiver property declared under `s
 | `temperature_c_health.high_warning` | — | `CmisPage02hThresholds` | `temp_mon_threshold` | 3.0–5.4 |
 | `temperature_c_health.low_alarm` | — | `CmisPage02hThresholds` | `temp_mon_threshold` | 3.0–5.4 |
 | `temperature_c_health.low_warning` | — | `CmisPage02hThresholds` | `temp_mon_threshold` | 3.0–5.4 |
+| `temperature_high_alarm_flag` | — | `CmisLowerMemory` | `temp_mon_high_alarm_flag` | 3.0–5.4 |
+| `temperature_high_warning_flag` | — | `CmisLowerMemory` | `temp_mon_high_warning_flag` | 3.0–5.4 |
+| `temperature_low_alarm_flag` | — | `CmisLowerMemory` | `temp_mon_low_alarm_flag` | 3.0–5.4 |
+| `temperature_low_warning_flag` | — | `CmisLowerMemory` | `temp_mon_low_warning_flag` | 3.0–5.4 |
+| `tx_bias_high_alarm_flag` | — | `CmisPage11hLaneStatus` | `laser_bias_high_alarm_flag_tx` | 3.0–5.4 |
+| `tx_bias_high_warning_flag` | — | `CmisPage11hLaneStatus` | `laser_bias_high_warning_flag_tx` | 3.0–5.4 |
+| `tx_bias_low_alarm_flag` | — | `CmisPage11hLaneStatus` | `laser_bias_low_alarm_flag_tx` | 3.0–5.4 |
+| `tx_bias_low_warning_flag` | — | `CmisPage11hLaneStatus` | `laser_bias_low_warning_flag_tx` | 3.0–5.4 |
 | `tx_bias_ma` | — | `CmisPage11hLaneStatus` | `laser_bias_tx` | 5.3–5.4 |
 | `tx_bias_ma_health.high_alarm` | — | `CmisPage02hThresholds` | `laser_bias_current_threshold` | 5.3–5.4 |
 | `tx_bias_ma_health.high_warning` | — | `CmisPage02hThresholds` | `laser_bias_current_threshold` | 5.3–5.4 |
 | `tx_bias_ma_health.low_alarm` | — | `CmisPage02hThresholds` | `laser_bias_current_threshold` | 5.3–5.4 |
 | `tx_bias_ma_health.low_warning` | — | `CmisPage02hThresholds` | `laser_bias_current_threshold` | 5.3–5.4 |
+| `tx_cdr_lol` | — | `CmisPage11hLaneStatus` | `cdr_lol_flag_tx` | 3.0–5.4 |
+| `tx_disabled` | — | `CmisPage10hLaneControl` | `output_disable_tx` | 3.0–5.4 |
+| `tx_fault` | — | `CmisPage11hLaneStatus` | `failure_flag_tx` | 3.0–5.4 |
+| `tx_los` | — | `CmisPage11hLaneStatus` | `los_flag_tx` | 3.0–5.4 |
 | `tx_power_dbm` | — | `CmisPage11hLaneStatus` | `optical_power_tx` | 3.0–5.4 |
 | `tx_power_dbm_health.high_alarm` | — | `CmisPage02hThresholds` | `optical_power_tx_threshold` | 3.0–5.4 |
 | `tx_power_dbm_health.high_warning` | — | `CmisPage02hThresholds` | `optical_power_tx_threshold` | 3.0–5.4 |
 | `tx_power_dbm_health.low_alarm` | — | `CmisPage02hThresholds` | `optical_power_tx_threshold` | 3.0–5.4 |
 | `tx_power_dbm_health.low_warning` | — | `CmisPage02hThresholds` | `optical_power_tx_threshold` | 3.0–5.4 |
+| `tx_power_high_alarm_flag` | — | `CmisPage11hLaneStatus` | `optical_power_high_alarm_flag_tx` | 3.0–5.4 |
+| `tx_power_high_warning_flag` | — | `CmisPage11hLaneStatus` | `optical_power_high_warning_flag_tx` | 3.0–5.4 |
+| `tx_power_low_alarm_flag` | — | `CmisPage11hLaneStatus` | `optical_power_low_alarm_flag_tx` | 3.0–5.4 |
+| `tx_power_low_warning_flag` | — | `CmisPage11hLaneStatus` | `optical_power_low_warning_flag_tx` | 3.0–5.4 |
 | `vendor_name` | — | `CmisPage00hAdministrative` | `vendor_name` | 3.0–5.4 |
 | `vendor_oui` | — | `CmisPage00hAdministrative` | `vendor_oui` | 3.0–5.4 |
 | `wavelength_nm` | — | `CmisPage01hAdvertising` | `nominal_wavelength` | 3.0–5.4 |
@@ -304,6 +404,56 @@ A unified concept is a family-independent transceiver property declared under `s
 | `tec_current_ma_health.low_warning` | — | — | — | — | — | — | — | — |
 | `tec_current_ma_health.verdict` | — | — | — | — | — | — | — | — |
 | `tec_current_ma_health.tripped_bound` | — | — | — | — | — | — | — | — |
+| `module_state` | — | — | — | — | — | — | — | — |
+| `low_power` | — | — | — | — | — | — | yes | yes |
+| `rx_los` | — | — | — | — | — | — | yes | yes |
+| `tx_los` | — | — | — | — | — | — | yes | yes |
+| `tx_fault` | — | — | — | — | — | — | yes | yes |
+| `rx_cdr_lol` | — | — | — | — | — | — | yes | yes |
+| `tx_cdr_lol` | — | — | — | — | — | — | yes | yes |
+| `tx_disabled` | — | — | — | — | — | — | yes | yes |
+| `data_path_state` | — | — | — | — | — | — | — | — |
+| `temperature_high_alarm_flag` | — | — | — | — | — | — | yes | yes |
+| `temperature_low_alarm_flag` | — | — | — | — | — | — | yes | yes |
+| `temperature_high_warning_flag` | — | — | — | — | — | — | yes | yes |
+| `temperature_low_warning_flag` | — | — | — | — | — | — | yes | yes |
+| `supply_voltage_high_alarm_flag` | — | — | — | — | — | — | yes | yes |
+| `supply_voltage_low_alarm_flag` | — | — | — | — | — | — | yes | yes |
+| `supply_voltage_high_warning_flag` | — | — | — | — | — | — | yes | yes |
+| `supply_voltage_low_warning_flag` | — | — | — | — | — | — | yes | yes |
+| `rx_power_high_alarm_flag` | — | — | — | — | — | — | yes | yes |
+| `rx_power_low_alarm_flag` | — | — | — | — | — | — | yes | yes |
+| `rx_power_high_warning_flag` | — | — | — | — | — | — | yes | yes |
+| `rx_power_low_warning_flag` | — | — | — | — | — | — | yes | yes |
+| `tx_bias_high_alarm_flag` | — | — | — | — | — | — | yes | yes |
+| `tx_bias_low_alarm_flag` | — | — | — | — | — | — | yes | yes |
+| `tx_bias_high_warning_flag` | — | — | — | — | — | — | yes | yes |
+| `tx_bias_low_warning_flag` | — | — | — | — | — | — | yes | yes |
+| `tx_power_high_alarm_flag` | — | — | — | — | — | — | yes | yes |
+| `tx_power_low_alarm_flag` | — | — | — | — | — | — | yes | yes |
+| `tx_power_high_warning_flag` | — | — | — | — | — | — | yes | yes |
+| `tx_power_low_warning_flag` | — | — | — | — | — | — | yes | yes |
+| `aux1_high_alarm_flag` | — | — | — | — | — | — | — | — |
+| `aux1_low_alarm_flag` | — | — | — | — | — | — | — | — |
+| `aux1_high_warning_flag` | — | — | — | — | — | — | — | — |
+| `aux1_low_warning_flag` | — | — | — | — | — | — | — | — |
+| `aux2_high_alarm_flag` | — | — | — | — | — | — | — | — |
+| `aux2_low_alarm_flag` | — | — | — | — | — | — | — | — |
+| `aux2_high_warning_flag` | — | — | — | — | — | — | — | — |
+| `aux2_low_warning_flag` | — | — | — | — | — | — | — | — |
+| `aux3_high_alarm_flag` | — | — | — | — | — | — | — | — |
+| `aux3_low_alarm_flag` | — | — | — | — | — | — | — | — |
+| `aux3_high_warning_flag` | — | — | — | — | — | — | — | — |
+| `aux3_low_warning_flag` | — | — | — | — | — | — | — | — |
+| `custom_high_alarm_flag` | — | — | — | — | — | — | — | — |
+| `custom_low_alarm_flag` | — | — | — | — | — | — | — | — |
+| `custom_high_warning_flag` | — | — | — | — | — | — | — | — |
+| `custom_low_warning_flag` | — | — | — | — | — | — | — | — |
+| `latched_rx_los` | — | — | — | — | — | — | yes | yes |
+| `latched_tx_los` | — | — | — | — | — | — | yes | yes |
+| `latched_tx_fault` | — | — | — | — | — | — | yes | yes |
+| `latched_rx_cdr_lol` | — | — | — | — | — | — | yes | yes |
+| `latched_tx_cdr_lol` | — | — | — | — | — | — | yes | yes |
 
 ### SFF-8636 direct field bindings
 
@@ -317,6 +467,12 @@ A unified concept is a family-independent transceiver property declared under `s
 | `date_code.year` | — | `Sff8636Page00hUpperAdministrative` | `date_code_year` | 1.3–2.12 |
 | `form_factor` | — | `Sff8636LowerMemory` | `sff8024_identifier` | 1.3–2.12 |
 | `hardware_revision` | — | `Sff8636Page00hUpperAdministrative` | `vendor_rev` | 1.3–2.12 |
+| `latched_rx_cdr_lol` | — | `Sff8636LowerMemory` | `rx_cdr_lol_flag` | 2.11–2.12 |
+| `latched_rx_los` | — | `Sff8636LowerMemory` | `rx_los_flag` | 2.11–2.12 |
+| `latched_tx_cdr_lol` | — | `Sff8636LowerMemory` | `tx_cdr_lol_flag` | 2.11–2.12 |
+| `latched_tx_fault` | — | `Sff8636LowerMemory` | `tx_fault_flag` | 2.11–2.12 |
+| `latched_tx_los` | — | `Sff8636LowerMemory` | `tx_los_flag` | 2.11–2.12 |
+| `low_power` | — | `Sff8636LowerMemory` | `power_set` | 2.11–2.12 |
 | `max_power_w` | — | `Sff8636LowerMemory` | `max_power_consumption` | 2.11–2.12 |
 | `media_type` | — | `Sff8636Page00hUpperAdministrative` | `device_technology` | 2.11–2.12 |
 | `part_number` | — | `Sff8636Page00hUpperAdministrative` | `vendor_pn` | 1.3–2.12 |
@@ -326,12 +482,22 @@ A unified concept is a family-independent transceiver property declared under `s
 | `reach.om3` | — | `Sff8636Page00hUpperAdministrative` | `length_om3_2m` | 2.11–2.12 |
 | `reach.om4` | — | `Sff8636Page00hUpperAdministrative` | `length_cable_or_om4` | 2.11–2.12 |
 | `reach.smf` | — | `Sff8636Page00hUpperAdministrative` | `length_smf_km` | 2.11–2.12 |
+| `rx_cdr_lol` | — | `Sff8636LowerMemory` | `rx_cdr_lol_flag` | 2.11–2.12 |
+| `rx_los` | — | `Sff8636LowerMemory` | `rx_los_flag` | 2.11–2.12 |
 | `rx_power_dbm` | — | `Sff8636LowerMemory` | `rx_power_lane` | 2.11–2.12 |
 | `rx_power_dbm_health.high_alarm` | — | `Sff8636Page03hThresholdsAndControls` | `rx_power_threshold` | 2.11–2.12 |
 | `rx_power_dbm_health.high_warning` | — | `Sff8636Page03hThresholdsAndControls` | `rx_power_threshold` | 2.11–2.12 |
 | `rx_power_dbm_health.low_alarm` | — | `Sff8636Page03hThresholdsAndControls` | `rx_power_threshold` | 2.11–2.12 |
 | `rx_power_dbm_health.low_warning` | — | `Sff8636Page03hThresholdsAndControls` | `rx_power_threshold` | 2.11–2.12 |
+| `rx_power_high_alarm_flag` | — | `Sff8636LowerMemory` | `rx_power_alarm_warning_flag` | 2.11–2.12 |
+| `rx_power_high_warning_flag` | — | `Sff8636LowerMemory` | `rx_power_alarm_warning_flag` | 2.11–2.12 |
+| `rx_power_low_alarm_flag` | — | `Sff8636LowerMemory` | `rx_power_alarm_warning_flag` | 2.11–2.12 |
+| `rx_power_low_warning_flag` | — | `Sff8636LowerMemory` | `rx_power_alarm_warning_flag` | 2.11–2.12 |
 | `serial_number` | — | `Sff8636Page00hUpperAdministrative` | `vendor_sn` | 1.3–2.12 |
+| `supply_voltage_high_alarm_flag` | — | `Sff8636LowerMemory` | `vcc_mon_alarm_warning_flag` | 2.11–2.12 |
+| `supply_voltage_high_warning_flag` | — | `Sff8636LowerMemory` | `vcc_mon_alarm_warning_flag` | 2.11–2.12 |
+| `supply_voltage_low_alarm_flag` | — | `Sff8636LowerMemory` | `vcc_mon_alarm_warning_flag` | 2.11–2.12 |
+| `supply_voltage_low_warning_flag` | — | `Sff8636LowerMemory` | `vcc_mon_alarm_warning_flag` | 2.11–2.12 |
 | `supply_voltage_v` | — | `Sff8636LowerMemory` | `supply_voltage` | 2.11–2.12 |
 | `supply_voltage_v_health.high_alarm` | — | `Sff8636Page03hThresholdsAndControls` | `vcc_mon_threshold` | 2.11–2.12 |
 | `supply_voltage_v_health.high_warning` | — | `Sff8636Page03hThresholdsAndControls` | `vcc_mon_threshold` | 2.11–2.12 |
@@ -342,11 +508,27 @@ A unified concept is a family-independent transceiver property declared under `s
 | `temperature_c_health.high_warning` | — | `Sff8636Page03hThresholdsAndControls` | `temp_mon_threshold` | 2.11–2.12 |
 | `temperature_c_health.low_alarm` | — | `Sff8636Page03hThresholdsAndControls` | `temp_mon_threshold` | 2.11–2.12 |
 | `temperature_c_health.low_warning` | — | `Sff8636Page03hThresholdsAndControls` | `temp_mon_threshold` | 2.11–2.12 |
+| `temperature_high_alarm_flag` | — | `Sff8636LowerMemory` | `temp_mon_alarm_warning_flag` | 2.11–2.12 |
+| `temperature_high_warning_flag` | — | `Sff8636LowerMemory` | `temp_mon_alarm_warning_flag` | 2.11–2.12 |
+| `temperature_low_alarm_flag` | — | `Sff8636LowerMemory` | `temp_mon_alarm_warning_flag` | 2.11–2.12 |
+| `temperature_low_warning_flag` | — | `Sff8636LowerMemory` | `temp_mon_alarm_warning_flag` | 2.11–2.12 |
+| `tx_bias_high_alarm_flag` | — | `Sff8636LowerMemory` | `tx_bias_alarm_warning_flag` | 2.11–2.12 |
+| `tx_bias_high_warning_flag` | — | `Sff8636LowerMemory` | `tx_bias_alarm_warning_flag` | 2.11–2.12 |
+| `tx_bias_low_alarm_flag` | — | `Sff8636LowerMemory` | `tx_bias_alarm_warning_flag` | 2.11–2.12 |
+| `tx_bias_low_warning_flag` | — | `Sff8636LowerMemory` | `tx_bias_alarm_warning_flag` | 2.11–2.12 |
+| `tx_cdr_lol` | — | `Sff8636LowerMemory` | `tx_cdr_lol_flag` | 2.11–2.12 |
+| `tx_disabled` | — | `Sff8636LowerMemory` | `tx_disable_lane` | 2.11–2.12 |
+| `tx_fault` | — | `Sff8636LowerMemory` | `tx_fault_flag` | 2.11–2.12 |
+| `tx_los` | — | `Sff8636LowerMemory` | `tx_los_flag` | 2.11–2.12 |
 | `tx_power_dbm` | — | `Sff8636LowerMemory` | `tx_power_lane` | 2.11–2.12 |
 | `tx_power_dbm_health.high_alarm` | — | `Sff8636Page03hThresholdsAndControls` | `tx_power_threshold` | 2.11–2.12 |
 | `tx_power_dbm_health.high_warning` | — | `Sff8636Page03hThresholdsAndControls` | `tx_power_threshold` | 2.11–2.12 |
 | `tx_power_dbm_health.low_alarm` | — | `Sff8636Page03hThresholdsAndControls` | `tx_power_threshold` | 2.11–2.12 |
 | `tx_power_dbm_health.low_warning` | — | `Sff8636Page03hThresholdsAndControls` | `tx_power_threshold` | 2.11–2.12 |
+| `tx_power_high_alarm_flag` | — | `Sff8636LowerMemory` | `tx_power_alarm_warning_flag` | 2.11–2.12 |
+| `tx_power_high_warning_flag` | — | `Sff8636LowerMemory` | `tx_power_alarm_warning_flag` | 2.11–2.12 |
+| `tx_power_low_alarm_flag` | — | `Sff8636LowerMemory` | `tx_power_alarm_warning_flag` | 2.11–2.12 |
+| `tx_power_low_warning_flag` | — | `Sff8636LowerMemory` | `tx_power_alarm_warning_flag` | 2.11–2.12 |
 | `vendor_name` | — | `Sff8636Page00hUpperAdministrative` | `vendor_name` | 1.3–2.12 |
 | `vendor_oui` | — | `Sff8636Page00hUpperAdministrative` | `vendor_oui` | 1.3–2.12 |
 | `wavelength_nm` | — | `Sff8636Page00hUpperAdministrative` | `wavelength_or_copper_attenuation_2p5_5ghz` | 2.11–2.12 |
@@ -458,6 +640,56 @@ A unified concept is a family-independent transceiver property declared under `s
 | `tec_current_ma_health.low_warning` | — | — | — | — | — | — | — | — | — | — |
 | `tec_current_ma_health.verdict` | — | — | — | — | — | — | — | — | — | — |
 | `tec_current_ma_health.tripped_bound` | — | — | — | — | — | — | — | — | — | — |
+| `module_state` | — | — | — | — | — | — | — | — | — | — |
+| `low_power` | — | — | — | — | — | — | — | — | — | — |
+| `rx_los` | — | — | — | — | — | — | — | yes | yes | yes |
+| `tx_los` | — | — | — | — | — | — | — | — | — | — |
+| `tx_fault` | — | — | — | — | — | — | — | yes | yes | yes |
+| `rx_cdr_lol` | — | — | — | — | — | — | — | — | — | — |
+| `tx_cdr_lol` | — | — | — | — | — | — | — | — | — | — |
+| `tx_disabled` | — | — | — | — | — | — | — | yes | yes | yes |
+| `data_path_state` | — | — | — | — | — | — | — | — | — | — |
+| `temperature_high_alarm_flag` | — | — | — | — | — | — | — | — | — | — |
+| `temperature_low_alarm_flag` | — | — | — | — | — | — | — | — | — | — |
+| `temperature_high_warning_flag` | — | — | — | — | — | — | — | — | — | — |
+| `temperature_low_warning_flag` | — | — | — | — | — | — | — | — | — | — |
+| `supply_voltage_high_alarm_flag` | — | — | — | — | — | — | — | — | — | — |
+| `supply_voltage_low_alarm_flag` | — | — | — | — | — | — | — | — | — | — |
+| `supply_voltage_high_warning_flag` | — | — | — | — | — | — | — | — | — | — |
+| `supply_voltage_low_warning_flag` | — | — | — | — | — | — | — | — | — | — |
+| `rx_power_high_alarm_flag` | — | — | — | — | — | — | — | — | — | — |
+| `rx_power_low_alarm_flag` | — | — | — | — | — | — | — | — | — | — |
+| `rx_power_high_warning_flag` | — | — | — | — | — | — | — | — | — | — |
+| `rx_power_low_warning_flag` | — | — | — | — | — | — | — | — | — | — |
+| `tx_bias_high_alarm_flag` | — | — | — | — | — | — | — | — | — | — |
+| `tx_bias_low_alarm_flag` | — | — | — | — | — | — | — | — | — | — |
+| `tx_bias_high_warning_flag` | — | — | — | — | — | — | — | — | — | — |
+| `tx_bias_low_warning_flag` | — | — | — | — | — | — | — | — | — | — |
+| `tx_power_high_alarm_flag` | — | — | — | — | — | — | — | — | — | — |
+| `tx_power_low_alarm_flag` | — | — | — | — | — | — | — | — | — | — |
+| `tx_power_high_warning_flag` | — | — | — | — | — | — | — | — | — | — |
+| `tx_power_low_warning_flag` | — | — | — | — | — | — | — | — | — | — |
+| `aux1_high_alarm_flag` | — | — | — | — | — | — | — | — | — | — |
+| `aux1_low_alarm_flag` | — | — | — | — | — | — | — | — | — | — |
+| `aux1_high_warning_flag` | — | — | — | — | — | — | — | — | — | — |
+| `aux1_low_warning_flag` | — | — | — | — | — | — | — | — | — | — |
+| `aux2_high_alarm_flag` | — | — | — | — | — | — | — | — | — | — |
+| `aux2_low_alarm_flag` | — | — | — | — | — | — | — | — | — | — |
+| `aux2_high_warning_flag` | — | — | — | — | — | — | — | — | — | — |
+| `aux2_low_warning_flag` | — | — | — | — | — | — | — | — | — | — |
+| `aux3_high_alarm_flag` | — | — | — | — | — | — | — | — | — | — |
+| `aux3_low_alarm_flag` | — | — | — | — | — | — | — | — | — | — |
+| `aux3_high_warning_flag` | — | — | — | — | — | — | — | — | — | — |
+| `aux3_low_warning_flag` | — | — | — | — | — | — | — | — | — | — |
+| `custom_high_alarm_flag` | — | — | — | — | — | — | — | — | — | — |
+| `custom_low_alarm_flag` | — | — | — | — | — | — | — | — | — | — |
+| `custom_high_warning_flag` | — | — | — | — | — | — | — | — | — | — |
+| `custom_low_warning_flag` | — | — | — | — | — | — | — | — | — | — |
+| `latched_rx_los` | — | — | — | — | — | — | — | — | — | — |
+| `latched_tx_los` | — | — | — | — | — | — | — | — | — | — |
+| `latched_tx_fault` | — | — | — | — | — | — | — | — | — | — |
+| `latched_rx_cdr_lol` | — | — | — | — | — | — | — | — | — | — |
+| `latched_tx_cdr_lol` | — | — | — | — | — | — | — | — | — | — |
 
 ### SFF-8472 direct field bindings
 
@@ -483,6 +715,7 @@ A unified concept is a family-independent transceiver property declared under `s
 | `reach.om4` | — | `page_a0h_base_memory` | `length_om4_or_copper_1m` | 12.3–12.5 |
 | `reach.smf` | `coarse` | `page_a0h_base_memory` | `length_smf_km` | 12.3–12.5 |
 | `reach.smf` | `fine` | `page_a0h_base_memory` | `length_smf_100m` | 12.3–12.5 |
+| `rx_los` | — | `page_a2h_diagnostics_base` | `rx_los_state` | 12.3–12.5 |
 | `rx_power_dbm` | — | `page_a2h_diagnostics_base` | `rx_power` | 12.3–12.5 |
 | `rx_power_dbm_health.high_alarm` | — | `page_a2h_diagnostics_base` | `rx_power_threshold` | 12.3–12.5 |
 | `rx_power_dbm_health.high_warning` | — | `page_a2h_diagnostics_base` | `rx_power_threshold` | 12.3–12.5 |
@@ -504,6 +737,8 @@ A unified concept is a family-independent transceiver property declared under `s
 | `tx_bias_ma_health.high_warning` | — | `page_a2h_diagnostics_base` | `tx_bias_threshold` | 12.3–12.5 |
 | `tx_bias_ma_health.low_alarm` | — | `page_a2h_diagnostics_base` | `tx_bias_threshold` | 12.3–12.5 |
 | `tx_bias_ma_health.low_warning` | — | `page_a2h_diagnostics_base` | `tx_bias_threshold` | 12.3–12.5 |
+| `tx_disabled` | — | `page_a2h_diagnostics_base` | `tx_disable_state` | 12.3–12.5 |
+| `tx_fault` | — | `page_a2h_diagnostics_base` | `tx_fault_state` | 12.3–12.5 |
 | `tx_power_dbm` | — | `page_a2h_diagnostics_base` | `tx_power` | 12.3–12.5 |
 | `tx_power_dbm_health.high_alarm` | — | `page_a2h_diagnostics_base` | `tx_power_threshold` | 12.3–12.5 |
 | `tx_power_dbm_health.high_warning` | — | `page_a2h_diagnostics_base` | `tx_power_threshold` | 12.3–12.5 |

@@ -116,13 +116,15 @@ static void check(openxcvr_unified_xcvr *h, const struct fixture *f, bool suppli
         OPENXCVR_UNIFIED_CONCEPT_LASER_TEMPERATURE_C, OPENXCVR_UNIFIED_CONCEPT_TEC_CURRENT_MA,
     };
     const size_t previous_count = 19;
+    const size_t status_count = OPENXCVR_UNIFIED_CONCEPT_LATCHED_TX_CDR_LOL
+        - OPENXCVR_UNIFIED_CONCEPT_MODULE_STATE + 1;
     const size_t expected_count = previous_count + sizeof(new_reaches) / sizeof(*new_reaches)
         + 2 + 1 + sizeof(application_members) / sizeof(*application_members)
-        + sizeof(readings) / sizeof(*readings)
+        + sizeof(readings) / sizeof(*readings) + status_count
         + (OPENXCVR_UNIFIED_CONCEPT_TEC_CURRENT_MA_HEALTH_TRIPPED_BOUND
            - OPENXCVR_UNIFIED_CONCEPT_TEMPERATURE_C_HEALTH + 1);
     assert(caps && caps->size == sizeof(*caps) && caps->version == 1 && caps->count == expected_count);
-    bool seen[OPENXCVR_UNIFIED_CONCEPT_TEC_CURRENT_MA_HEALTH_TRIPPED_BOUND + 1] = {false};
+    bool seen[OPENXCVR_UNIFIED_CONCEPT_LATCHED_TX_CDR_LOL + 1] = {false};
     assert(expected_count == sizeof(seen) / sizeof(*seen) - 1);
     for (size_t i = 0; i < caps->count; ++i) {
         const openxcvr_unified_concept c = caps->items[i].concept;
@@ -285,10 +287,10 @@ static int32_t read_bytes(void *ctx, uint8_t addr, uint8_t page, uint8_t bank, u
     if ((addr != 0x50 && !(addr == 0xa0 && page == 0)) || bank) { return -5; }
     /* The CMIS 5.3 recorder supplies only the Page 01h reads exercised here,
      * including laser observable (145), RX measurement type (151),
-     * and scalar/optical advertisements (159/160). */
+     * status controls/flag advertisements (155, 157/158), and scalar/optical advertisements (159/160). */
     if (addr == 0x50 && page == 1 && t->page01 &&
-        ((len == 1 && (offset == 132 || offset == 137 || offset == 142 || offset == 145 || offset == 151 || offset == 159 || offset == 160 || offset == 175))
-         || (offset == 138 && len == 2))) {
+        ((len == 1 && (offset == 132 || offset == 137 || offset == 142 || offset == 145 || offset == 151 || offset == 155 || offset == 175))
+         || (offset == 138 && len == 2) || (offset >= 157 && offset <= 160 && len <= 161u - offset))) {
         memcpy(buf, t->page01 + (offset - 128), len); return 0;
     }
     if (page || (size_t)offset > t->len || len > t->len - offset) { return -5; }

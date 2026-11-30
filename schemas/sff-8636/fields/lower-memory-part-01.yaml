@@ -140,6 +140,11 @@ fields:
     provenance: { section: "SFF-8636 v2.11 § 6.2.2", pdf_page: 31, table: "Table 6-3", quote: "Data_Not_Ready" }
 
   - name: tx_los_flag
+    provides:
+      - { concept: tx_los, since: "2.11", until: "2.12", present_when: "revision_compliance == 0x09 && page_00h_upper_administrative.option_control_or_flag_support[14] == true" }
+      - { concept: tx_los, since: "2.12", present_when: "revision_compliance == 0x0a && page_00h_upper_administrative.option_control_or_flag_support[14] == true" }
+      - { concept: latched_tx_los, since: "2.11", until: "2.12", present_when: "revision_compliance == 0x09 && page_00h_upper_administrative.option_control_or_flag_support[14] == true" }
+      - { concept: latched_tx_los, since: "2.12", present_when: "revision_compliance == 0x0a && page_00h_upper_administrative.option_control_or_flag_support[14] == true" }
     display_name: LTx<lane>LOS
     instances: { index: lane, start: 1, end: 4 }
     offset: 3
@@ -152,6 +157,11 @@ fields:
     provenance: { section: "SFF-8636 v2.11 § 6.2.3", pdf_page: 32, table: "Table 6-5", quote: "Latched Tx LOS indicator" }
 
   - name: rx_los_flag
+    provides:
+      - { concept: rx_los, since: "2.11", until: "2.12", present_when: "revision_compliance == 0x09" }
+      - { concept: rx_los, since: "2.12", present_when: "revision_compliance == 0x0a" }
+      - { concept: latched_rx_los, since: "2.11", until: "2.12", present_when: "revision_compliance == 0x09" }
+      - { concept: latched_rx_los, since: "2.12", present_when: "revision_compliance == 0x0a" }
     display_name: LRx<lane>LOS
     instances: { index: lane, start: 1, end: 4 }
     offset: 3
@@ -177,6 +187,11 @@ fields:
     provenance: { section: "SFF-8636 v2.11 § 6.2.3", pdf_page: 32, table: "Table 6-5", quote: "Latched Tx input Adaptive EQ fault", lineage: "SFF-8636 Rev 2.12 change history, Rev 1.9: 'Added Tx Adaptive EQ Fault flag'; reserved in the Rev 1.7 map" }
 
   - name: tx_fault_flag
+    provides:
+      - { concept: tx_fault, since: "2.11", until: "2.12", present_when: "revision_compliance == 0x09 && page_00h_upper_administrative.option_control_or_flag_support[12] == true" }
+      - { concept: tx_fault, since: "2.12", present_when: "revision_compliance == 0x0a && page_00h_upper_administrative.option_control_or_flag_support[12] == true" }
+      - { concept: latched_tx_fault, since: "2.11", until: "2.12", present_when: "revision_compliance == 0x09 && page_00h_upper_administrative.option_control_or_flag_support[12] == true" }
+      - { concept: latched_tx_fault, since: "2.12", present_when: "revision_compliance == 0x0a && page_00h_upper_administrative.option_control_or_flag_support[12] == true" }
     display_name: LTx<lane>Fault
     instances: { index: lane, start: 1, end: 4 }
     offset: 4
@@ -189,6 +204,11 @@ fields:
     provenance: { section: "SFF-8636 v2.11 § 6.2.3", pdf_page: 32, table: "Table 6-5", quote: "Latched Tx transmitter fault" }
 
   - name: tx_cdr_lol_flag
+    provides:
+      - { concept: tx_cdr_lol, since: "2.11", until: "2.12", present_when: "revision_compliance == 0x09 && page_00h_upper_administrative.option_control_or_flag_support[2] == true" }
+      - { concept: tx_cdr_lol, since: "2.12", present_when: "revision_compliance == 0x0a && page_00h_upper_administrative.option_control_or_flag_support[2] == true" }
+      - { concept: latched_tx_cdr_lol, since: "2.11", until: "2.12", present_when: "revision_compliance == 0x09 && page_00h_upper_administrative.option_control_or_flag_support[2] == true" }
+      - { concept: latched_tx_cdr_lol, since: "2.12", present_when: "revision_compliance == 0x0a && page_00h_upper_administrative.option_control_or_flag_support[2] == true" }
     display_name: LTx<lane>LOL
     instances: { index: lane, start: 1, end: 4 }
     offset: 5
@@ -201,6 +221,11 @@ fields:
     provenance: { section: "SFF-8636 v2.11 § 6.2.3", pdf_page: 32, table: "Table 6-5", quote: "Latched Tx CDR loss-of-lock" }
 
   - name: rx_cdr_lol_flag
+    provides:
+      - { concept: rx_cdr_lol, since: "2.11", until: "2.12", present_when: "revision_compliance == 0x09 && page_00h_upper_administrative.option_control_or_flag_support[3] == true" }
+      - { concept: rx_cdr_lol, since: "2.12", present_when: "revision_compliance == 0x0a && page_00h_upper_administrative.option_control_or_flag_support[3] == true" }
+      - { concept: latched_rx_cdr_lol, since: "2.11", until: "2.12", present_when: "revision_compliance == 0x09 && page_00h_upper_administrative.option_control_or_flag_support[3] == true" }
+      - { concept: latched_rx_cdr_lol, since: "2.12", present_when: "revision_compliance == 0x0a && page_00h_upper_administrative.option_control_or_flag_support[3] == true" }
     display_name: LRx<lane>LOL
     instances: { index: lane, start: 1, end: 4 }
     offset: 5
@@ -213,6 +238,15 @@ fields:
     provenance: { section: "SFF-8636 v2.11 § 6.2.3", pdf_page: 32, table: "Table 6-5", quote: "Latched Rx CDR loss-of-lock" }
 
   - name: temp_mon_alarm_warning_flag
+    provides:
+      - { concept: temperature_high_alarm_flag, instance: 0, since: "2.11", until: "2.12", present_when: "revision_compliance == 0x09 && page_00h_upper_administrative.temperature_monitoring_implemented == true" }
+      - { concept: temperature_high_alarm_flag, instance: 0, since: "2.12", present_when: "revision_compliance == 0x0a && page_00h_upper_administrative.temperature_monitoring_implemented == true" }
+      - { concept: temperature_low_alarm_flag, instance: 1, since: "2.11", until: "2.12", present_when: "revision_compliance == 0x09 && page_00h_upper_administrative.temperature_monitoring_implemented == true" }
+      - { concept: temperature_low_alarm_flag, instance: 1, since: "2.12", present_when: "revision_compliance == 0x0a && page_00h_upper_administrative.temperature_monitoring_implemented == true" }
+      - { concept: temperature_high_warning_flag, instance: 2, since: "2.11", until: "2.12", present_when: "revision_compliance == 0x09 && page_00h_upper_administrative.temperature_monitoring_implemented == true" }
+      - { concept: temperature_high_warning_flag, instance: 2, since: "2.12", present_when: "revision_compliance == 0x0a && page_00h_upper_administrative.temperature_monitoring_implemented == true" }
+      - { concept: temperature_low_warning_flag, instance: 3, since: "2.11", until: "2.12", present_when: "revision_compliance == 0x09 && page_00h_upper_administrative.temperature_monitoring_implemented == true" }
+      - { concept: temperature_low_warning_flag, instance: 3, since: "2.12", present_when: "revision_compliance == 0x0a && page_00h_upper_administrative.temperature_monitoring_implemented == true" }
     display_name: TempMon<severity>Flag
     instances: { index: severity, start: 0, end: 3 }
     offset: 6
@@ -254,6 +288,15 @@ fields:
     provenance: { section: "SFF-8636 v2.11 § 6.2.3", pdf_page: 32, table: "Table 6-6", quote: "Init Complete Flag", lineage: "SFF-8636 Rev 2.12 change history, Rev 1.9: 'Added Initialization complete flag to Byte 6 bit 0'" }
 
   - name: vcc_mon_alarm_warning_flag
+    provides:
+      - { concept: supply_voltage_high_alarm_flag, instance: 0, since: "2.11", until: "2.12", present_when: "revision_compliance == 0x09 && page_00h_upper_administrative.voltage_monitoring_implemented == true" }
+      - { concept: supply_voltage_high_alarm_flag, instance: 0, since: "2.12", present_when: "revision_compliance == 0x0a && page_00h_upper_administrative.voltage_monitoring_implemented == true" }
+      - { concept: supply_voltage_low_alarm_flag, instance: 1, since: "2.11", until: "2.12", present_when: "revision_compliance == 0x09 && page_00h_upper_administrative.voltage_monitoring_implemented == true" }
+      - { concept: supply_voltage_low_alarm_flag, instance: 1, since: "2.12", present_when: "revision_compliance == 0x0a && page_00h_upper_administrative.voltage_monitoring_implemented == true" }
+      - { concept: supply_voltage_high_warning_flag, instance: 2, since: "2.11", until: "2.12", present_when: "revision_compliance == 0x09 && page_00h_upper_administrative.voltage_monitoring_implemented == true" }
+      - { concept: supply_voltage_high_warning_flag, instance: 2, since: "2.12", present_when: "revision_compliance == 0x0a && page_00h_upper_administrative.voltage_monitoring_implemented == true" }
+      - { concept: supply_voltage_low_warning_flag, instance: 3, since: "2.11", until: "2.12", present_when: "revision_compliance == 0x09 && page_00h_upper_administrative.voltage_monitoring_implemented == true" }
+      - { concept: supply_voltage_low_warning_flag, instance: 3, since: "2.12", present_when: "revision_compliance == 0x0a && page_00h_upper_administrative.voltage_monitoring_implemented == true" }
     display_name: VccMon<severity>Flag
     instances: { index: severity, start: 0, end: 3 }
     offset: 7
@@ -271,6 +314,15 @@ fields:
     provenance: { section: "SFF-8636 v2.11 § 6.2.3", pdf_page: 32, table: "Table 6-6", quote: "Free Side Monitor Interrupt Flags" }
 
   - name: rx_power_alarm_warning_flag
+    provides:
+      - { concept: rx_power_high_alarm_flag, instance: { first: 0, step: 4 }, since: "2.11", until: "2.12", present_when: "revision_compliance == 0x09" }
+      - { concept: rx_power_high_alarm_flag, instance: { first: 0, step: 4 }, since: "2.12", present_when: "revision_compliance == 0x0a" }
+      - { concept: rx_power_low_alarm_flag, instance: { first: 1, step: 4 }, since: "2.11", until: "2.12", present_when: "revision_compliance == 0x09" }
+      - { concept: rx_power_low_alarm_flag, instance: { first: 1, step: 4 }, since: "2.12", present_when: "revision_compliance == 0x0a" }
+      - { concept: rx_power_high_warning_flag, instance: { first: 2, step: 4 }, since: "2.11", until: "2.12", present_when: "revision_compliance == 0x09" }
+      - { concept: rx_power_high_warning_flag, instance: { first: 2, step: 4 }, since: "2.12", present_when: "revision_compliance == 0x0a" }
+      - { concept: rx_power_low_warning_flag, instance: { first: 3, step: 4 }, since: "2.11", until: "2.12", present_when: "revision_compliance == 0x09" }
+      - { concept: rx_power_low_warning_flag, instance: { first: 3, step: 4 }, since: "2.12", present_when: "revision_compliance == 0x0a" }
     display_name: LRx<lane>Power<severity>Flag
     instances: { index: bit, start: 0, end: 15 }
     offset_expr: "9 + bit / 8"
@@ -286,6 +338,15 @@ fields:
     provenance: { section: "SFF-8636 v2.11 § 6.2.3", pdf_page: 33, table: "Table 6-7", quote: "Channel Monitor Interrupt Flags" }
 
   - name: tx_bias_alarm_warning_flag
+    provides:
+      - { concept: tx_bias_high_alarm_flag, instance: { first: 0, step: 4 }, since: "2.11", until: "2.12", present_when: "revision_compliance == 0x09" }
+      - { concept: tx_bias_high_alarm_flag, instance: { first: 0, step: 4 }, since: "2.12", present_when: "revision_compliance == 0x0a" }
+      - { concept: tx_bias_low_alarm_flag, instance: { first: 1, step: 4 }, since: "2.11", until: "2.12", present_when: "revision_compliance == 0x09" }
+      - { concept: tx_bias_low_alarm_flag, instance: { first: 1, step: 4 }, since: "2.12", present_when: "revision_compliance == 0x0a" }
+      - { concept: tx_bias_high_warning_flag, instance: { first: 2, step: 4 }, since: "2.11", until: "2.12", present_when: "revision_compliance == 0x09" }
+      - { concept: tx_bias_high_warning_flag, instance: { first: 2, step: 4 }, since: "2.12", present_when: "revision_compliance == 0x0a" }
+      - { concept: tx_bias_low_warning_flag, instance: { first: 3, step: 4 }, since: "2.11", until: "2.12", present_when: "revision_compliance == 0x09" }
+      - { concept: tx_bias_low_warning_flag, instance: { first: 3, step: 4 }, since: "2.12", present_when: "revision_compliance == 0x0a" }
     display_name: LTx<lane>Bias<severity>Flag
     instances: { index: bit, start: 0, end: 15 }
     offset_expr: "11 + bit / 8"
@@ -301,6 +362,15 @@ fields:
     provenance: { section: "SFF-8636 v2.11 § 6.2.3", pdf_page: 33, table: "Table 6-7", quote: "Channel Monitor Interrupt Flags" }
 
   - name: tx_power_alarm_warning_flag
+    provides:
+      - { concept: tx_power_high_alarm_flag, instance: { first: 0, step: 4 }, since: "2.11", until: "2.12", present_when: "revision_compliance == 0x09 && page_00h_upper_administrative.tx_power_monitoring_implemented == true" }
+      - { concept: tx_power_high_alarm_flag, instance: { first: 0, step: 4 }, since: "2.12", present_when: "revision_compliance == 0x0a && page_00h_upper_administrative.tx_power_monitoring_implemented == true" }
+      - { concept: tx_power_low_alarm_flag, instance: { first: 1, step: 4 }, since: "2.11", until: "2.12", present_when: "revision_compliance == 0x09 && page_00h_upper_administrative.tx_power_monitoring_implemented == true" }
+      - { concept: tx_power_low_alarm_flag, instance: { first: 1, step: 4 }, since: "2.12", present_when: "revision_compliance == 0x0a && page_00h_upper_administrative.tx_power_monitoring_implemented == true" }
+      - { concept: tx_power_high_warning_flag, instance: { first: 2, step: 4 }, since: "2.11", until: "2.12", present_when: "revision_compliance == 0x09 && page_00h_upper_administrative.tx_power_monitoring_implemented == true" }
+      - { concept: tx_power_high_warning_flag, instance: { first: 2, step: 4 }, since: "2.12", present_when: "revision_compliance == 0x0a && page_00h_upper_administrative.tx_power_monitoring_implemented == true" }
+      - { concept: tx_power_low_warning_flag, instance: { first: 3, step: 4 }, since: "2.11", until: "2.12", present_when: "revision_compliance == 0x09 && page_00h_upper_administrative.tx_power_monitoring_implemented == true" }
+      - { concept: tx_power_low_warning_flag, instance: { first: 3, step: 4 }, since: "2.12", present_when: "revision_compliance == 0x0a && page_00h_upper_administrative.tx_power_monitoring_implemented == true" }
     display_name: LTx<lane>Power<severity>Flag
     instances: { index: bit, start: 0, end: 15 }
     offset_expr: "13 + bit / 8"

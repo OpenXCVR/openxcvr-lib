@@ -373,8 +373,10 @@ fn leaf<T>(owner: &mut Owned<T>, concept: Concept, value: Value) -> Result<Leaf>
                 .into_iter()
                 .map(|lane| {
                     let value = match lane.value {
-                        Value::Quantity(n) => Leaf::Quantity(n),
-                        Value::Dbm(dbm) => dbm_leaf(dbm),
+                        value @ (Value::Quantity(_)
+                        | Value::Dbm(_)
+                        | Value::Flag(_)
+                        | Value::Enumeration { .. }) => leaf(owner, concept, value)?,
                         Value::Record(members) => {
                             let members = members
                                 .into_iter()
@@ -770,6 +772,16 @@ pub unsafe extern "C" fn openxcvr_unified_begin_open(
     err: *mut *mut openxcvr_unified_error,
 ) -> i32 {
     typed(out, err, || Ok(own_step(xcvr::Step::open(options(opts)?))))
+}
+#[no_mangle]
+pub unsafe extern "C" fn openxcvr_unified_begin_latched_flags(
+    p: *const openxcvr_unified_xcvr,
+    out: *mut *mut openxcvr_unified_step,
+    err: *mut *mut openxcvr_unified_error,
+) -> i32 {
+    typed(out, err, || {
+        handle(p, |h| Ok(own_step(h.begin_latched_flags())))
+    })
 }
 #[no_mangle]
 pub unsafe extern "C" fn openxcvr_unified_begin_read_area(

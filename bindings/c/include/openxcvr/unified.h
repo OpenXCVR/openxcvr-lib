@@ -144,6 +144,56 @@ typedef int32_t openxcvr_unified_concept;
 #define OPENXCVR_UNIFIED_CONCEPT_RX_POWER_DBM 52
 #define OPENXCVR_UNIFIED_CONCEPT_LASER_TEMPERATURE_C 53
 #define OPENXCVR_UNIFIED_CONCEPT_TEC_CURRENT_MA 54
+#define OPENXCVR_UNIFIED_CONCEPT_MODULE_STATE 104
+#define OPENXCVR_UNIFIED_CONCEPT_LOW_POWER 105
+#define OPENXCVR_UNIFIED_CONCEPT_RX_LOS 106
+#define OPENXCVR_UNIFIED_CONCEPT_TX_LOS 107
+#define OPENXCVR_UNIFIED_CONCEPT_TX_FAULT 108
+#define OPENXCVR_UNIFIED_CONCEPT_RX_CDR_LOL 109
+#define OPENXCVR_UNIFIED_CONCEPT_TX_CDR_LOL 110
+#define OPENXCVR_UNIFIED_CONCEPT_TX_DISABLED 111
+#define OPENXCVR_UNIFIED_CONCEPT_DATA_PATH_STATE 112
+#define OPENXCVR_UNIFIED_CONCEPT_TEMPERATURE_HIGH_ALARM_FLAG 113
+#define OPENXCVR_UNIFIED_CONCEPT_TEMPERATURE_LOW_ALARM_FLAG 114
+#define OPENXCVR_UNIFIED_CONCEPT_TEMPERATURE_HIGH_WARNING_FLAG 115
+#define OPENXCVR_UNIFIED_CONCEPT_TEMPERATURE_LOW_WARNING_FLAG 116
+#define OPENXCVR_UNIFIED_CONCEPT_SUPPLY_VOLTAGE_HIGH_ALARM_FLAG 117
+#define OPENXCVR_UNIFIED_CONCEPT_SUPPLY_VOLTAGE_LOW_ALARM_FLAG 118
+#define OPENXCVR_UNIFIED_CONCEPT_SUPPLY_VOLTAGE_HIGH_WARNING_FLAG 119
+#define OPENXCVR_UNIFIED_CONCEPT_SUPPLY_VOLTAGE_LOW_WARNING_FLAG 120
+#define OPENXCVR_UNIFIED_CONCEPT_RX_POWER_HIGH_ALARM_FLAG 121
+#define OPENXCVR_UNIFIED_CONCEPT_RX_POWER_LOW_ALARM_FLAG 122
+#define OPENXCVR_UNIFIED_CONCEPT_RX_POWER_HIGH_WARNING_FLAG 123
+#define OPENXCVR_UNIFIED_CONCEPT_RX_POWER_LOW_WARNING_FLAG 124
+#define OPENXCVR_UNIFIED_CONCEPT_TX_BIAS_HIGH_ALARM_FLAG 125
+#define OPENXCVR_UNIFIED_CONCEPT_TX_BIAS_LOW_ALARM_FLAG 126
+#define OPENXCVR_UNIFIED_CONCEPT_TX_BIAS_HIGH_WARNING_FLAG 127
+#define OPENXCVR_UNIFIED_CONCEPT_TX_BIAS_LOW_WARNING_FLAG 128
+#define OPENXCVR_UNIFIED_CONCEPT_TX_POWER_HIGH_ALARM_FLAG 129
+#define OPENXCVR_UNIFIED_CONCEPT_TX_POWER_LOW_ALARM_FLAG 130
+#define OPENXCVR_UNIFIED_CONCEPT_TX_POWER_HIGH_WARNING_FLAG 131
+#define OPENXCVR_UNIFIED_CONCEPT_TX_POWER_LOW_WARNING_FLAG 132
+#define OPENXCVR_UNIFIED_CONCEPT_AUX1_HIGH_ALARM_FLAG 133
+#define OPENXCVR_UNIFIED_CONCEPT_AUX1_LOW_ALARM_FLAG 134
+#define OPENXCVR_UNIFIED_CONCEPT_AUX1_HIGH_WARNING_FLAG 135
+#define OPENXCVR_UNIFIED_CONCEPT_AUX1_LOW_WARNING_FLAG 136
+#define OPENXCVR_UNIFIED_CONCEPT_AUX2_HIGH_ALARM_FLAG 137
+#define OPENXCVR_UNIFIED_CONCEPT_AUX2_LOW_ALARM_FLAG 138
+#define OPENXCVR_UNIFIED_CONCEPT_AUX2_HIGH_WARNING_FLAG 139
+#define OPENXCVR_UNIFIED_CONCEPT_AUX2_LOW_WARNING_FLAG 140
+#define OPENXCVR_UNIFIED_CONCEPT_AUX3_HIGH_ALARM_FLAG 141
+#define OPENXCVR_UNIFIED_CONCEPT_AUX3_LOW_ALARM_FLAG 142
+#define OPENXCVR_UNIFIED_CONCEPT_AUX3_HIGH_WARNING_FLAG 143
+#define OPENXCVR_UNIFIED_CONCEPT_AUX3_LOW_WARNING_FLAG 144
+#define OPENXCVR_UNIFIED_CONCEPT_CUSTOM_HIGH_ALARM_FLAG 145
+#define OPENXCVR_UNIFIED_CONCEPT_CUSTOM_LOW_ALARM_FLAG 146
+#define OPENXCVR_UNIFIED_CONCEPT_CUSTOM_HIGH_WARNING_FLAG 147
+#define OPENXCVR_UNIFIED_CONCEPT_CUSTOM_LOW_WARNING_FLAG 148
+#define OPENXCVR_UNIFIED_CONCEPT_LATCHED_RX_LOS 149
+#define OPENXCVR_UNIFIED_CONCEPT_LATCHED_TX_LOS 150
+#define OPENXCVR_UNIFIED_CONCEPT_LATCHED_TX_FAULT 151
+#define OPENXCVR_UNIFIED_CONCEPT_LATCHED_RX_CDR_LOL 152
+#define OPENXCVR_UNIFIED_CONCEPT_LATCHED_TX_CDR_LOL 153
 
 typedef int32_t openxcvr_unified_area;
 #define OPENXCVR_UNIFIED_AREA_IDENTITY 1
@@ -153,6 +203,7 @@ typedef int32_t openxcvr_unified_area;
 #define OPENXCVR_UNIFIED_AREA_STATUS 5
 #define OPENXCVR_UNIFIED_AREA_MONITORING 6
 #define OPENXCVR_UNIFIED_AREA_FIRMWARE 7
+#define OPENXCVR_UNIFIED_AREA_LATCHED_FLAGS 8
 
 typedef struct openxcvr_unified_text {
     const char * data;
@@ -307,6 +358,34 @@ typedef struct openxcvr_unified_tripped_bound_value {
     openxcvr_unified_text name;
     openxcvr_unified_tripped_bound value;
 } openxcvr_unified_tripped_bound_value;
+
+typedef int32_t openxcvr_unified_module_state;
+#define OPENXCVR_UNIFIED_MODULE_STATE_NONE 0
+#define OPENXCVR_UNIFIED_MODULE_STATE_LOW_POWER 1
+#define OPENXCVR_UNIFIED_MODULE_STATE_POWERING_UP 2
+#define OPENXCVR_UNIFIED_MODULE_STATE_READY 3
+#define OPENXCVR_UNIFIED_MODULE_STATE_POWERING_DOWN 4
+#define OPENXCVR_UNIFIED_MODULE_STATE_FAULT 5
+
+typedef struct openxcvr_unified_module_state_value {
+    openxcvr_unified_text name;
+    openxcvr_unified_module_state value;
+} openxcvr_unified_module_state_value;
+
+typedef int32_t openxcvr_unified_data_path_state;
+#define OPENXCVR_UNIFIED_DATA_PATH_STATE_NONE 0
+#define OPENXCVR_UNIFIED_DATA_PATH_STATE_DEACTIVATED 1
+#define OPENXCVR_UNIFIED_DATA_PATH_STATE_INITIALIZING 2
+#define OPENXCVR_UNIFIED_DATA_PATH_STATE_DEINITIALIZING 3
+#define OPENXCVR_UNIFIED_DATA_PATH_STATE_ACTIVATED 4
+#define OPENXCVR_UNIFIED_DATA_PATH_STATE_TX_TURNING_ON 5
+#define OPENXCVR_UNIFIED_DATA_PATH_STATE_TX_TURNING_OFF 6
+#define OPENXCVR_UNIFIED_DATA_PATH_STATE_INITIALIZED 7
+
+typedef struct openxcvr_unified_data_path_state_value {
+    openxcvr_unified_text name;
+    openxcvr_unified_data_path_state value;
+} openxcvr_unified_data_path_state_value;
 
 typedef struct openxcvr_unified_date_code_record {
     bool has_year;
@@ -623,10 +702,98 @@ typedef struct openxcvr_unified_health {
 } openxcvr_unified_health;
 
 #define OPENXCVR_UNIFIED_HEALTH_VERSION 1
+typedef struct openxcvr_unified_rx_los_lane {
+    uint16_t lane;
+    bool value;
+} openxcvr_unified_rx_los_lane;
+
+typedef struct openxcvr_unified_rx_los_lanes {
+    const openxcvr_unified_rx_los_lane * items;
+    size_t count;
+} openxcvr_unified_rx_los_lanes;
+
+typedef struct openxcvr_unified_tx_los_lane {
+    uint16_t lane;
+    bool value;
+} openxcvr_unified_tx_los_lane;
+
+typedef struct openxcvr_unified_tx_los_lanes {
+    const openxcvr_unified_tx_los_lane * items;
+    size_t count;
+} openxcvr_unified_tx_los_lanes;
+
+typedef struct openxcvr_unified_tx_fault_lane {
+    uint16_t lane;
+    bool value;
+} openxcvr_unified_tx_fault_lane;
+
+typedef struct openxcvr_unified_tx_fault_lanes {
+    const openxcvr_unified_tx_fault_lane * items;
+    size_t count;
+} openxcvr_unified_tx_fault_lanes;
+
+typedef struct openxcvr_unified_rx_cdr_lol_lane {
+    uint16_t lane;
+    bool value;
+} openxcvr_unified_rx_cdr_lol_lane;
+
+typedef struct openxcvr_unified_rx_cdr_lol_lanes {
+    const openxcvr_unified_rx_cdr_lol_lane * items;
+    size_t count;
+} openxcvr_unified_rx_cdr_lol_lanes;
+
+typedef struct openxcvr_unified_tx_cdr_lol_lane {
+    uint16_t lane;
+    bool value;
+} openxcvr_unified_tx_cdr_lol_lane;
+
+typedef struct openxcvr_unified_tx_cdr_lol_lanes {
+    const openxcvr_unified_tx_cdr_lol_lane * items;
+    size_t count;
+} openxcvr_unified_tx_cdr_lol_lanes;
+
+typedef struct openxcvr_unified_tx_disabled_lane {
+    uint16_t lane;
+    bool value;
+} openxcvr_unified_tx_disabled_lane;
+
+typedef struct openxcvr_unified_tx_disabled_lanes {
+    const openxcvr_unified_tx_disabled_lane * items;
+    size_t count;
+} openxcvr_unified_tx_disabled_lanes;
+
+typedef struct openxcvr_unified_data_path_state_lane {
+    uint16_t lane;
+    openxcvr_unified_data_path_state_value value;
+} openxcvr_unified_data_path_state_lane;
+
+typedef struct openxcvr_unified_data_path_state_lanes {
+    const openxcvr_unified_data_path_state_lane * items;
+    size_t count;
+} openxcvr_unified_data_path_state_lanes;
+
 typedef struct openxcvr_unified_status {
     size_t size;
     uint32_t version;
     openxcvr_unified_standard standard;
+    bool has_module_state;
+    openxcvr_unified_module_state_value module_state;
+    bool has_low_power;
+    bool low_power;
+    bool has_rx_los;
+    openxcvr_unified_rx_los_lanes rx_los;
+    bool has_tx_los;
+    openxcvr_unified_tx_los_lanes tx_los;
+    bool has_tx_fault;
+    openxcvr_unified_tx_fault_lanes tx_fault;
+    bool has_rx_cdr_lol;
+    openxcvr_unified_rx_cdr_lol_lanes rx_cdr_lol;
+    bool has_tx_cdr_lol;
+    openxcvr_unified_tx_cdr_lol_lanes tx_cdr_lol;
+    bool has_tx_disabled;
+    openxcvr_unified_tx_disabled_lanes tx_disabled;
+    bool has_data_path_state;
+    openxcvr_unified_data_path_state_lanes data_path_state;
 } openxcvr_unified_status;
 
 #define OPENXCVR_UNIFIED_STATUS_VERSION 1
@@ -644,6 +811,265 @@ typedef struct openxcvr_unified_firmware {
 } openxcvr_unified_firmware;
 
 #define OPENXCVR_UNIFIED_FIRMWARE_VERSION 1
+typedef struct openxcvr_unified_rx_power_high_alarm_flag_lane {
+    uint16_t lane;
+    bool value;
+} openxcvr_unified_rx_power_high_alarm_flag_lane;
+
+typedef struct openxcvr_unified_rx_power_high_alarm_flag_lanes {
+    const openxcvr_unified_rx_power_high_alarm_flag_lane * items;
+    size_t count;
+} openxcvr_unified_rx_power_high_alarm_flag_lanes;
+
+typedef struct openxcvr_unified_rx_power_low_alarm_flag_lane {
+    uint16_t lane;
+    bool value;
+} openxcvr_unified_rx_power_low_alarm_flag_lane;
+
+typedef struct openxcvr_unified_rx_power_low_alarm_flag_lanes {
+    const openxcvr_unified_rx_power_low_alarm_flag_lane * items;
+    size_t count;
+} openxcvr_unified_rx_power_low_alarm_flag_lanes;
+
+typedef struct openxcvr_unified_rx_power_high_warning_flag_lane {
+    uint16_t lane;
+    bool value;
+} openxcvr_unified_rx_power_high_warning_flag_lane;
+
+typedef struct openxcvr_unified_rx_power_high_warning_flag_lanes {
+    const openxcvr_unified_rx_power_high_warning_flag_lane * items;
+    size_t count;
+} openxcvr_unified_rx_power_high_warning_flag_lanes;
+
+typedef struct openxcvr_unified_rx_power_low_warning_flag_lane {
+    uint16_t lane;
+    bool value;
+} openxcvr_unified_rx_power_low_warning_flag_lane;
+
+typedef struct openxcvr_unified_rx_power_low_warning_flag_lanes {
+    const openxcvr_unified_rx_power_low_warning_flag_lane * items;
+    size_t count;
+} openxcvr_unified_rx_power_low_warning_flag_lanes;
+
+typedef struct openxcvr_unified_tx_bias_high_alarm_flag_lane {
+    uint16_t lane;
+    bool value;
+} openxcvr_unified_tx_bias_high_alarm_flag_lane;
+
+typedef struct openxcvr_unified_tx_bias_high_alarm_flag_lanes {
+    const openxcvr_unified_tx_bias_high_alarm_flag_lane * items;
+    size_t count;
+} openxcvr_unified_tx_bias_high_alarm_flag_lanes;
+
+typedef struct openxcvr_unified_tx_bias_low_alarm_flag_lane {
+    uint16_t lane;
+    bool value;
+} openxcvr_unified_tx_bias_low_alarm_flag_lane;
+
+typedef struct openxcvr_unified_tx_bias_low_alarm_flag_lanes {
+    const openxcvr_unified_tx_bias_low_alarm_flag_lane * items;
+    size_t count;
+} openxcvr_unified_tx_bias_low_alarm_flag_lanes;
+
+typedef struct openxcvr_unified_tx_bias_high_warning_flag_lane {
+    uint16_t lane;
+    bool value;
+} openxcvr_unified_tx_bias_high_warning_flag_lane;
+
+typedef struct openxcvr_unified_tx_bias_high_warning_flag_lanes {
+    const openxcvr_unified_tx_bias_high_warning_flag_lane * items;
+    size_t count;
+} openxcvr_unified_tx_bias_high_warning_flag_lanes;
+
+typedef struct openxcvr_unified_tx_bias_low_warning_flag_lane {
+    uint16_t lane;
+    bool value;
+} openxcvr_unified_tx_bias_low_warning_flag_lane;
+
+typedef struct openxcvr_unified_tx_bias_low_warning_flag_lanes {
+    const openxcvr_unified_tx_bias_low_warning_flag_lane * items;
+    size_t count;
+} openxcvr_unified_tx_bias_low_warning_flag_lanes;
+
+typedef struct openxcvr_unified_tx_power_high_alarm_flag_lane {
+    uint16_t lane;
+    bool value;
+} openxcvr_unified_tx_power_high_alarm_flag_lane;
+
+typedef struct openxcvr_unified_tx_power_high_alarm_flag_lanes {
+    const openxcvr_unified_tx_power_high_alarm_flag_lane * items;
+    size_t count;
+} openxcvr_unified_tx_power_high_alarm_flag_lanes;
+
+typedef struct openxcvr_unified_tx_power_low_alarm_flag_lane {
+    uint16_t lane;
+    bool value;
+} openxcvr_unified_tx_power_low_alarm_flag_lane;
+
+typedef struct openxcvr_unified_tx_power_low_alarm_flag_lanes {
+    const openxcvr_unified_tx_power_low_alarm_flag_lane * items;
+    size_t count;
+} openxcvr_unified_tx_power_low_alarm_flag_lanes;
+
+typedef struct openxcvr_unified_tx_power_high_warning_flag_lane {
+    uint16_t lane;
+    bool value;
+} openxcvr_unified_tx_power_high_warning_flag_lane;
+
+typedef struct openxcvr_unified_tx_power_high_warning_flag_lanes {
+    const openxcvr_unified_tx_power_high_warning_flag_lane * items;
+    size_t count;
+} openxcvr_unified_tx_power_high_warning_flag_lanes;
+
+typedef struct openxcvr_unified_tx_power_low_warning_flag_lane {
+    uint16_t lane;
+    bool value;
+} openxcvr_unified_tx_power_low_warning_flag_lane;
+
+typedef struct openxcvr_unified_tx_power_low_warning_flag_lanes {
+    const openxcvr_unified_tx_power_low_warning_flag_lane * items;
+    size_t count;
+} openxcvr_unified_tx_power_low_warning_flag_lanes;
+
+typedef struct openxcvr_unified_latched_rx_los_lane {
+    uint16_t lane;
+    bool value;
+} openxcvr_unified_latched_rx_los_lane;
+
+typedef struct openxcvr_unified_latched_rx_los_lanes {
+    const openxcvr_unified_latched_rx_los_lane * items;
+    size_t count;
+} openxcvr_unified_latched_rx_los_lanes;
+
+typedef struct openxcvr_unified_latched_tx_los_lane {
+    uint16_t lane;
+    bool value;
+} openxcvr_unified_latched_tx_los_lane;
+
+typedef struct openxcvr_unified_latched_tx_los_lanes {
+    const openxcvr_unified_latched_tx_los_lane * items;
+    size_t count;
+} openxcvr_unified_latched_tx_los_lanes;
+
+typedef struct openxcvr_unified_latched_tx_fault_lane {
+    uint16_t lane;
+    bool value;
+} openxcvr_unified_latched_tx_fault_lane;
+
+typedef struct openxcvr_unified_latched_tx_fault_lanes {
+    const openxcvr_unified_latched_tx_fault_lane * items;
+    size_t count;
+} openxcvr_unified_latched_tx_fault_lanes;
+
+typedef struct openxcvr_unified_latched_rx_cdr_lol_lane {
+    uint16_t lane;
+    bool value;
+} openxcvr_unified_latched_rx_cdr_lol_lane;
+
+typedef struct openxcvr_unified_latched_rx_cdr_lol_lanes {
+    const openxcvr_unified_latched_rx_cdr_lol_lane * items;
+    size_t count;
+} openxcvr_unified_latched_rx_cdr_lol_lanes;
+
+typedef struct openxcvr_unified_latched_tx_cdr_lol_lane {
+    uint16_t lane;
+    bool value;
+} openxcvr_unified_latched_tx_cdr_lol_lane;
+
+typedef struct openxcvr_unified_latched_tx_cdr_lol_lanes {
+    const openxcvr_unified_latched_tx_cdr_lol_lane * items;
+    size_t count;
+} openxcvr_unified_latched_tx_cdr_lol_lanes;
+
+typedef struct openxcvr_unified_latched_flags {
+    size_t size;
+    uint32_t version;
+    openxcvr_unified_standard standard;
+    bool has_temperature_high_alarm_flag;
+    bool temperature_high_alarm_flag;
+    bool has_temperature_low_alarm_flag;
+    bool temperature_low_alarm_flag;
+    bool has_temperature_high_warning_flag;
+    bool temperature_high_warning_flag;
+    bool has_temperature_low_warning_flag;
+    bool temperature_low_warning_flag;
+    bool has_supply_voltage_high_alarm_flag;
+    bool supply_voltage_high_alarm_flag;
+    bool has_supply_voltage_low_alarm_flag;
+    bool supply_voltage_low_alarm_flag;
+    bool has_supply_voltage_high_warning_flag;
+    bool supply_voltage_high_warning_flag;
+    bool has_supply_voltage_low_warning_flag;
+    bool supply_voltage_low_warning_flag;
+    bool has_rx_power_high_alarm_flag;
+    openxcvr_unified_rx_power_high_alarm_flag_lanes rx_power_high_alarm_flag;
+    bool has_rx_power_low_alarm_flag;
+    openxcvr_unified_rx_power_low_alarm_flag_lanes rx_power_low_alarm_flag;
+    bool has_rx_power_high_warning_flag;
+    openxcvr_unified_rx_power_high_warning_flag_lanes rx_power_high_warning_flag;
+    bool has_rx_power_low_warning_flag;
+    openxcvr_unified_rx_power_low_warning_flag_lanes rx_power_low_warning_flag;
+    bool has_tx_bias_high_alarm_flag;
+    openxcvr_unified_tx_bias_high_alarm_flag_lanes tx_bias_high_alarm_flag;
+    bool has_tx_bias_low_alarm_flag;
+    openxcvr_unified_tx_bias_low_alarm_flag_lanes tx_bias_low_alarm_flag;
+    bool has_tx_bias_high_warning_flag;
+    openxcvr_unified_tx_bias_high_warning_flag_lanes tx_bias_high_warning_flag;
+    bool has_tx_bias_low_warning_flag;
+    openxcvr_unified_tx_bias_low_warning_flag_lanes tx_bias_low_warning_flag;
+    bool has_tx_power_high_alarm_flag;
+    openxcvr_unified_tx_power_high_alarm_flag_lanes tx_power_high_alarm_flag;
+    bool has_tx_power_low_alarm_flag;
+    openxcvr_unified_tx_power_low_alarm_flag_lanes tx_power_low_alarm_flag;
+    bool has_tx_power_high_warning_flag;
+    openxcvr_unified_tx_power_high_warning_flag_lanes tx_power_high_warning_flag;
+    bool has_tx_power_low_warning_flag;
+    openxcvr_unified_tx_power_low_warning_flag_lanes tx_power_low_warning_flag;
+    bool has_aux1_high_alarm_flag;
+    bool aux1_high_alarm_flag;
+    bool has_aux1_low_alarm_flag;
+    bool aux1_low_alarm_flag;
+    bool has_aux1_high_warning_flag;
+    bool aux1_high_warning_flag;
+    bool has_aux1_low_warning_flag;
+    bool aux1_low_warning_flag;
+    bool has_aux2_high_alarm_flag;
+    bool aux2_high_alarm_flag;
+    bool has_aux2_low_alarm_flag;
+    bool aux2_low_alarm_flag;
+    bool has_aux2_high_warning_flag;
+    bool aux2_high_warning_flag;
+    bool has_aux2_low_warning_flag;
+    bool aux2_low_warning_flag;
+    bool has_aux3_high_alarm_flag;
+    bool aux3_high_alarm_flag;
+    bool has_aux3_low_alarm_flag;
+    bool aux3_low_alarm_flag;
+    bool has_aux3_high_warning_flag;
+    bool aux3_high_warning_flag;
+    bool has_aux3_low_warning_flag;
+    bool aux3_low_warning_flag;
+    bool has_custom_high_alarm_flag;
+    bool custom_high_alarm_flag;
+    bool has_custom_low_alarm_flag;
+    bool custom_low_alarm_flag;
+    bool has_custom_high_warning_flag;
+    bool custom_high_warning_flag;
+    bool has_custom_low_warning_flag;
+    bool custom_low_warning_flag;
+    bool has_latched_rx_los;
+    openxcvr_unified_latched_rx_los_lanes latched_rx_los;
+    bool has_latched_tx_los;
+    openxcvr_unified_latched_tx_los_lanes latched_tx_los;
+    bool has_latched_tx_fault;
+    openxcvr_unified_latched_tx_fault_lanes latched_tx_fault;
+    bool has_latched_rx_cdr_lol;
+    openxcvr_unified_latched_rx_cdr_lol_lanes latched_rx_cdr_lol;
+    bool has_latched_tx_cdr_lol;
+    openxcvr_unified_latched_tx_cdr_lol_lanes latched_tx_cdr_lol;
+} openxcvr_unified_latched_flags;
+
+#define OPENXCVR_UNIFIED_LATCHED_FLAGS_VERSION 1
 /* All fallible calls return 0 or a fixed error-kind code. Optional err is set
  * to NULL on success, otherwise to an owned error. Every non-NULL output slot
  * is initialized before work; typed result pointers are NULL on failure.
@@ -696,6 +1122,7 @@ void openxcvr_unified_string_free(char *string);
  */
 typedef struct openxcvr_unified_step openxcvr_unified_step;
 int32_t openxcvr_unified_begin_open(const openxcvr_unified_options *options, openxcvr_unified_step **out, openxcvr_unified_error **err);
+int32_t openxcvr_unified_begin_latched_flags(const openxcvr_unified_xcvr *xcvr, openxcvr_unified_step **out, openxcvr_unified_error **err);
 int32_t openxcvr_unified_begin_read_area(const openxcvr_unified_xcvr *xcvr, openxcvr_unified_area area, openxcvr_unified_step **out, openxcvr_unified_error **err);
 int32_t openxcvr_unified_begin_get_value(const openxcvr_unified_xcvr *xcvr, openxcvr_unified_concept concept, openxcvr_unified_step **out, openxcvr_unified_error **err);
 int32_t openxcvr_unified_begin_check_support(const openxcvr_unified_xcvr *xcvr, openxcvr_unified_concept concept, openxcvr_unified_step **out, openxcvr_unified_error **err);
@@ -719,6 +1146,12 @@ void openxcvr_unified_readings_free(openxcvr_unified_readings *value);
 int32_t openxcvr_unified_read_health(openxcvr_unified_xcvr *xcvr, openxcvr_unified_health **out, openxcvr_unified_error **err);
 int32_t openxcvr_unified_read_health_json(openxcvr_unified_xcvr *xcvr, char **json, size_t *len);
 void openxcvr_unified_health_free(openxcvr_unified_health *value);
+int32_t openxcvr_unified_read_status(openxcvr_unified_xcvr *xcvr, openxcvr_unified_status **out, openxcvr_unified_error **err);
+int32_t openxcvr_unified_read_status_json(openxcvr_unified_xcvr *xcvr, char **json, size_t *len);
+void openxcvr_unified_status_free(openxcvr_unified_status *value);
+int32_t openxcvr_unified_read_latched_flags(openxcvr_unified_xcvr *xcvr, openxcvr_unified_latched_flags **out, openxcvr_unified_error **err);
+int32_t openxcvr_unified_read_latched_flags_json(openxcvr_unified_xcvr *xcvr, char **json, size_t *len);
+void openxcvr_unified_latched_flags_free(openxcvr_unified_latched_flags *value);
 #ifdef __cplusplus
 }
 #endif

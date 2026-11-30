@@ -499,6 +499,9 @@ fields:
       is_dynamic: false
 
   - name: module_state
+    provides:
+      - { concept: module_state, until: "5.0", enum_name_before: { entry: module_fault, until: "5.0", name: fault } }
+      - { concept: module_state, since: "5.0" }
     display_name: ModuleState
     offset: 3
     bit_offset: 1

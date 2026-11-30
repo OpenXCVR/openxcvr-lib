@@ -1,5 +1,6 @@
 fields:
   - name: temp_mon_low_warning_flag
+    provides: { concept: temperature_low_warning_flag, present_when: "lower_memory.memory_model == false && page_01h_advertising.temp_mon_supported == true" }
     display_name: TempMonLowWarningFlag
     offset: 9
     bit_offset: 3
@@ -22,6 +23,7 @@ fields:
       quote: "Latched Flag for low temperature warning."
 
   - name: vcc_mon_high_alarm_flag
+    provides: { concept: supply_voltage_high_alarm_flag, present_when: "lower_memory.memory_model == false && page_01h_advertising.vcc_mon_supported == true" }
     display_name: VccMonHighAlarmFlag
     offset: 9
     bit_offset: 4
@@ -44,6 +46,7 @@ fields:
       quote: "Latched Flag for high supply voltage alarm."
 
   - name: vcc_mon_low_alarm_flag
+    provides: { concept: supply_voltage_low_alarm_flag, present_when: "lower_memory.memory_model == false && page_01h_advertising.vcc_mon_supported == true" }
     display_name: VccMonLowAlarmFlag
     offset: 9
     bit_offset: 5
@@ -66,6 +69,7 @@ fields:
       quote: "Latched Flag for low supply voltage alarm."
 
   - name: vcc_mon_high_warning_flag
+    provides: { concept: supply_voltage_high_warning_flag, present_when: "lower_memory.memory_model == false && page_01h_advertising.vcc_mon_supported == true" }
     display_name: VccMonHighWarningFlag
     offset: 9
     bit_offset: 6
@@ -88,6 +92,7 @@ fields:
       quote: "Latched Flag for high supply voltage warning."
 
   - name: vcc_mon_low_warning_flag
+    provides: { concept: supply_voltage_low_warning_flag, present_when: "lower_memory.memory_model == false && page_01h_advertising.vcc_mon_supported == true" }
     display_name: VccMonLowWarningFlag
     offset: 9
     bit_offset: 7
@@ -117,6 +122,7 @@ fields:
   # spec semantics.
 
   - name: aux1_mon_high_alarm_flag
+    provides: { concept: aux1_high_alarm_flag, present_when: "lower_memory.memory_model == false && page_01h_advertising.aux1_mon_supported == true" }
     display_name: Aux1MonHighAlarmFlag
     offset: 10
     bit_offset: 0
@@ -139,6 +145,7 @@ fields:
       quote: "Latched Flag for high Aux 1 monitor alarm."
 
   - name: aux1_mon_low_alarm_flag
+    provides: { concept: aux1_low_alarm_flag, present_when: "lower_memory.memory_model == false && page_01h_advertising.aux1_mon_supported == true" }
     display_name: Aux1MonLowAlarmFlag
     offset: 10
     bit_offset: 1
@@ -161,6 +168,7 @@ fields:
       quote: "Latched Flag for low Aux 1 monitor alarm."
 
   - name: aux1_mon_high_warning_flag
+    provides: { concept: aux1_high_warning_flag, present_when: "lower_memory.memory_model == false && page_01h_advertising.aux1_mon_supported == true" }
     display_name: Aux1MonHighWarningFlag
     offset: 10
     bit_offset: 2
@@ -183,6 +191,7 @@ fields:
       quote: "Latched Flag for high Aux 1 monitor warning."
 
   - name: aux1_mon_low_warning_flag
+    provides: { concept: aux1_low_warning_flag, present_when: "lower_memory.memory_model == false && page_01h_advertising.aux1_mon_supported == true" }
     display_name: Aux1MonLowWarningFlag
     offset: 10
     bit_offset: 3
@@ -205,6 +214,7 @@ fields:
       quote: "Latched Flag for low Aux 1 monitor warning."
 
   - name: aux2_mon_high_alarm_flag
+    provides: { concept: aux2_high_alarm_flag, present_when: "lower_memory.memory_model == false && page_01h_advertising.aux2_mon_supported == true" }
     display_name: Aux2MonHighAlarmFlag
     offset: 10
     bit_offset: 4
@@ -227,6 +237,7 @@ fields:
       quote: "Latched Flag for high Aux 2 monitor alarm."
 
   - name: aux2_mon_low_alarm_flag
+    provides: { concept: aux2_low_alarm_flag, present_when: "lower_memory.memory_model == false && page_01h_advertising.aux2_mon_supported == true" }
     display_name: Aux2MonLowAlarmFlag
     offset: 10
     bit_offset: 5

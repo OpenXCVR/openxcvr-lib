@@ -3,7 +3,7 @@ declare(strict_types=1);
 namespace Openxcvr\Tests;
 
 use PHPUnit\Framework\TestCase;
-use Openxcvr\Unified\{CanonicalJson, Xcvr, XcvrError};
+use Openxcvr\Unified\{CanonicalJson, Transport, Xcvr, XcvrError};
 use Openxcvr\Unified\Generated\Value;
 
 /**
@@ -92,6 +92,8 @@ final class UnifiedParityTest extends TestCase
             self::assertNoGolden($prefix . '.identity.json');
             self::assertNoGolden($prefix . '.media.json');
             self::assertNoGolden($prefix . '.health.json');
+            self::assertNoGolden($prefix . '.status.json');
+            self::assertNoGolden($prefix . '.latched_flags.json');
             return;
         }
         try {
@@ -104,6 +106,59 @@ final class UnifiedParityTest extends TestCase
                 self::assertSame('unsupported', $e->kind);
                 self::assertGolden($prefix . '.health.json', ['kind' => $e->kind,
                     'message' => $e->getMessage(), 'subject' => $e->subject]);
+            }
+            foreach (['status' => 'status', 'latched_flags' => 'latchedFlags'] as $area => $call) {
+                try {
+                    $value = $h->$call()->toJson();
+                } catch (XcvrError $e) {
+                    self::assertContains($e->kind, ['unsupported', 'not_supplied', 'state_changing_read', 'invalid_data']);
+                    $value = ['kind' => $e->kind, 'message' => $e->getMessage()];
+                    if ($e->subject !== null) { $value['subject'] = $e->subject; }
+                }
+                self::assertGolden($prefix . '.' . $area . '.json', $value);
+            }
+        } finally {
+            $h->close();
+        }
+    }
+
+    public function testNamedLatchedFlagsThroughTheCallbackStepper(): void
+    {
+        $stem = self::root() . '/tests/fixtures/sff-8636/synthetic-sff8636-rev2-12';
+        $bytes = file_get_contents($stem . '.lower.bin') . file_get_contents($stem . '.page-00h.bin');
+        $transport = new class($bytes) implements Transport {
+            public array $reads = [];
+            public function __construct(private readonly string $bytes) {}
+            public function read(int $slaveAddr, int $page, int $bank, int $offset, int $length): string
+            {
+                $this->reads[] = [$slaveAddr, $page, $bank, $offset, $length];
+                return substr($this->bytes, $offset, $length);
+            }
+        };
+        $h = Xcvr::openTransport($transport);
+        try {
+            $transport->reads = [];
+            try {
+                $h->status();
+                self::fail('Passive status must refuse Rx LOS.');
+            } catch (XcvrError $e) {
+                self::assertSame('state_changing_read', $e->kind);
+            }
+            foreach ($transport->reads as [$address, $page, $bank, $offset, $length]) {
+                self::assertSame([0x50, 0, 0], [$address, $page, $bank]);
+                self::assertTrue($offset > 2 || $offset + $length <= 2, 'No startup acknowledgment.');
+                self::assertTrue(
+                    in_array($offset, [0, 1, 93], true) || $offset >= 194,
+                    'Passive refusal must only read passive advertisements (id, revision, override, options).'
+                );
+            }
+            $transport->reads = [];
+            self::assertGolden(self::root() . '/tests/golden/unified/sff-8636/synthetic-sff8636-rev2-12.latched_flags.json',
+                $h->latchedFlags()->toJson());
+            foreach ($transport->reads as [$address, $page, $bank, $offset, $length]) {
+                self::assertSame([0x50, 0, 0], [$address, $page, $bank]);
+                self::assertTrue($offset > 2 || $offset + $length <= 2, 'No startup acknowledgment.');
+                self::assertTrue($offset === 1 || ($offset >= 3 && $offset + $length <= 15) || $offset >= 194);
             }
         } finally {
             $h->close();

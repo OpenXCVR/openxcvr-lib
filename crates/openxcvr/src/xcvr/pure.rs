@@ -34,7 +34,7 @@ pub enum Request {
     /// Every leaf in an area.
     Area(Area),
 }
-/// The next passive acquisition round. Empty means the supplied view answers it.
+/// The next acquisition round. Empty means the supplied view answers it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReadPlan {
     /// Decided standard, absent only while establishing the standard itself.
@@ -234,13 +234,14 @@ pub(super) fn entries(
         binding.concept.cardinality(),
         binding.project_lane,
     ) {
-        (Some(index), _, _) => LaneSelection::One(index),
+        (Some((index, 0)), _, _) => LaneSelection::One(index),
+        (Some(_), _, _) => LaneSelection::All,
         // The output lane is not a selector on the underlying family field.
         (_, _, Some(_)) => LaneSelection::Unspecified,
         (_, Cardinality::Lane, None) => LaneSelection::All,
         _ => LaneSelection::Unspecified,
     };
-    let entries = catalog::resolve(
+    let mut entries = catalog::resolve(
         standard.decoded_revision,
         &FieldQuery {
             pattern: binding.field,
@@ -257,6 +258,18 @@ pub(super) fn entries(
             binding.concept,
             "projection requires one scalar source",
         ));
+    }
+    if let Some((first, step @ 1..)) = binding.instance {
+        entries.retain_mut(|entry| {
+            let Some(delta) = entry.lane.and_then(|index| index.checked_sub(first)) else {
+                return false;
+            };
+            if delta % step != 0 {
+                return false;
+            }
+            entry.lane = Some(1 + delta / step);
+            true
+        });
     }
     Ok(entries)
 }
@@ -374,6 +387,9 @@ pub(super) fn read_plan_with_layout(
         });
     }
     view.validate().map_err(input)?;
+    if super::status::handles(request) {
+        return super::status::plan(standard, request, view, flat_memory, capture, false);
+    }
     if matches!(request, Request::Area(Area::Health))
         || matches!(request, Request::Concept(c) if c.area() == Area::Health)
     {
@@ -815,8 +831,10 @@ fn sample_area(area: Area) -> bool {
 }
 
 fn instanced_reading(binding: &Binding) -> bool {
-    binding.concept.area() == Area::Readings
-        && binding.concept.cardinality() == Cardinality::Lane
+    matches!(
+        binding.concept.area(),
+        Area::Readings | Area::Status | Area::LatchedFlags
+    ) && binding.concept.cardinality() == Cardinality::Lane
         && binding.project_lane.is_none()
 }
 
@@ -1197,7 +1215,7 @@ pub(super) fn unbound_reason(standard: Standard, concept: Concept) -> Reason {
     }
 }
 
-fn presence_support(outcome: PresenceOutcome) -> Result<Support, XcvrError> {
+pub(super) fn presence_support(outcome: PresenceOutcome) -> Result<Support, XcvrError> {
     match outcome {
         PresenceOutcome::Advertised => Ok(Support::Supported),
         PresenceOutcome::NotAdvertised => Ok(Support::Unsupported(Reason::NotAdvertised)),
@@ -1287,6 +1305,9 @@ pub(crate) fn get_with_layout(
     view: &Snapshot,
     flat_memory: Option<bool>,
 ) -> Result<Value, XcvrError> {
+    if super::status::handles(Request::Concept(concept)) {
+        return super::status::get(standard, concept, view, flat_memory);
+    }
     if concept.area() == Area::Health {
         view.validate().map_err(input)?;
         return health::Query::new(standard, view, flat_memory).get(concept);
@@ -2011,7 +2032,7 @@ pub(super) fn trim(bytes: &[u8]) -> &[u8] {
         .map_or(0, |i| i + 1);
     &bytes[..len]
 }
-fn decode(
+pub(super) fn decode(
     standard: Standard,
     binding: &Binding,
     entry: &FieldEntry<'_>,
@@ -2147,6 +2168,28 @@ pub(crate) fn health_with_layout(
 ) -> Result<Health, XcvrError> {
     view.validate().map_err(input)?;
     health::Query::new(standard, view, flat_memory).area()
+}
+
+/// Decode status from a supplied snapshot with the same passive admission as the handle.
+pub fn status(standard: Standard, view: &Snapshot) -> Result<Status, XcvrError> {
+    super::status::status(standard, view, None)
+}
+
+/// Plan the explicitly requested latched flags. Prerequisites remain passive.
+pub fn latched_flags_plan(standard: Standard, view: &Snapshot) -> Result<ReadPlan, XcvrError> {
+    super::status::plan(
+        standard,
+        Request::Area(Area::LatchedFlags),
+        view,
+        None,
+        false,
+        true,
+    )
+}
+
+/// Decode latched flags from already supplied observations, without performing I/O.
+pub fn latched_flags(standard: Standard, view: &Snapshot) -> Result<LatchedFlags, XcvrError> {
+    super::status::latched_flags(standard, view, None)
 }
 
 fn area_values(
@@ -2930,18 +2973,27 @@ mod tests {
         // Rev 2.12: byte 195 advertises Page 02h, then byte 129 advertises CLEI.
         // Byte 130 is the connector advertisement for OM reach; byte 147 is
         // transmitter technology for wavelength and that reach. Byte 220
-        // advertises TX power and module monitors. No payload is requested.
+        // advertises TX power and module monitors. Bytes 194–195 advertise
+        // status controls and flags. Byte 93's Power Override qualifies the
+        // software power selection. Neither startup nor latched bytes are read.
         assert_eq!(planned(clei, &snapshot), [range(195, 1)]);
         assert_eq!(
             planned(None, &snapshot),
-            [range(130, 1), range(147, 1), range(195, 1), range(220, 1)]
+            [
+                range(93, 1),
+                range(130, 1),
+                range(147, 1),
+                range(194, 2),
+                range(220, 1)
+            ]
         );
         snapshot
             .ranges
-            .extend(view(&[(195, &[0x80]), (220, &[0x34])]).ranges);
+            .extend(view(&[(93, &[0x01]), (194, &[0x00, 0x80]), (220, &[0x34])]).ranges);
         assert_eq!(planned(clei, &snapshot), [range(129, 1)]);
         // Bytes 129 and 130 are adjacent advertisements, so the plan reads them together.
         assert_eq!(planned(None, &snapshot), [range(129, 2), range(147, 1)]);
+        let advertisements = snapshot.ranges.len();
         for outcome in [
             RangeOutcome::Bytes(vec![0]),
             RangeOutcome::Bytes(vec![0x10]),
@@ -2958,7 +3010,7 @@ mod tests {
                 .ranges
                 .extend(view(&[(130, &[0x07]), (147, &[0x00])]).ranges);
             assert!(planned(None, &snapshot).is_empty());
-            snapshot.ranges.truncate(3);
+            snapshot.ranges.truncate(advertisements);
         }
     }
 
@@ -3002,8 +3054,9 @@ mod tests {
         // type even before the memory model is known. Connector 203 is staged
         // only after an optical media code, and never widens onto byte 202
         // or Page 01h lengths. Paged modules need the banks advertisement
-        // for media_lane_count and the module monitor advertisement for
-        // readings. Capability must not acquire either area's payload.
+        // for media_lane_count, monitor advertisements for readings and
+        // thresholds, and the control/flag advertisements for status.
+        // Capability must not acquire any of those areas' payload.
         let covered = |parts: &[(u8, &[u8])]| {
             planned(parts)
                 .into_iter()
@@ -3017,7 +3070,7 @@ mod tests {
             let bytes = covered(parts);
             assert!(
                 bytes.iter().all(|&(page, offset)| {
-                    !((page == 0 && matches!(offset, 14..=17 | 202 | 210))
+                    !((page == 0 && matches!(offset, 3 | 8..=11 | 14..=17 | 26 | 202 | 210))
                         || (page == 1 && (132..=137).contains(&offset)))
                 }),
                 "{bytes:?}"
@@ -3035,13 +3088,17 @@ mod tests {
             page: 1,
             ..range(142, 1)
         };
-        let monitors = Range {
+        let controls = Range {
             page: 1,
-            ..range(159, 1)
+            ..range(155, 1)
+        };
+        let monitors_and_flags = Range {
+            page: 1,
+            ..range(157, 4)
         };
         assert_eq!(
             planned(&[(1, &[0x53, 0x00])]),
-            [range(85, 1), banks, monitors]
+            [range(85, 1), banks, controls, monitors_and_flags]
         );
         forbid(&[(1, &[0x53, 0x00])]);
         let connector = Range {
@@ -3053,12 +3110,12 @@ mod tests {
         };
         assert_eq!(
             planned(&[(1, &[0x53, 0x00]), (85, &[0x02])]),
-            [connector, banks, monitors]
+            [connector, banks, controls, monitors_and_flags]
         );
         forbid(&[(1, &[0x53, 0x00]), (85, &[0x02])]);
         assert_eq!(
             planned(&[(1, &[0x53, 0x00]), (85, &[0x01])]),
-            [connector, banks, monitors]
+            [connector, banks, controls, monitors_and_flags]
         );
     }
 

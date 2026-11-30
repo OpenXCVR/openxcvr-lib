@@ -75,6 +75,7 @@ int32_t openxcvr_unified_error_to_json(const openxcvr_unified_error *, char **, 
 void openxcvr_unified_error_free(openxcvr_unified_error *);
 void openxcvr_unified_string_free(char *);
 int32_t openxcvr_unified_begin_open(const openxcvr_unified_options *, openxcvr_unified_step **, openxcvr_unified_error **);
+int32_t openxcvr_unified_begin_latched_flags(const openxcvr_unified_xcvr *, openxcvr_unified_step **, openxcvr_unified_error **);
 int32_t openxcvr_unified_begin_read_area(const openxcvr_unified_xcvr *, int32_t, openxcvr_unified_step **, openxcvr_unified_error **);
 int32_t openxcvr_unified_begin_get_value(const openxcvr_unified_xcvr *, int32_t, openxcvr_unified_step **, openxcvr_unified_error **);
 int32_t openxcvr_unified_begin_check_support(const openxcvr_unified_xcvr *, int32_t, openxcvr_unified_step **, openxcvr_unified_error **);

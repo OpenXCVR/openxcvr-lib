@@ -6,6 +6,9 @@ fields:
   # ===========================================================================
 
   - name: dp_state_host_lane
+    provides: { concept: data_path_state, present_when: "lower_memory.memory_model == false" }
+    read_effect: none
+    read_effect_provenance: { source: "CMIS 3.0, 4.0, 5.0, 5.1; OIF-CMIS-05.2, 05.3, 05.4", section: "3.0 §1.7.7.1; 4.0 §8.8.1; 5.x §8.10.1", table: "3.0 Table 65; 4.0 Table 8-57; 5.0/5.1 Table 8-73; 5.2 Table 8-76; 5.3 Table 8-83; 5.4 Table 8-93", basis: "Each byte contains two plain RO current-state nibbles; state-change flags are separate registers." }
     display_name: DPStateHostLane<lane>
     instances: { index: lane, start: 1, end: 8 }
     offset_expr: "128 + (lane - 1) / 2"
@@ -118,6 +121,9 @@ fields:
       quote: "Latched Data Path State Changed Flag, host lane <i>."
 
   - name: failure_flag_tx
+    provides:
+      - { concept: tx_fault, present_when: "lower_memory.memory_model == false && page_01h_advertising.failure_flag_tx_supported == true" }
+      - { concept: latched_tx_fault, present_when: "lower_memory.memory_model == false && page_01h_advertising.failure_flag_tx_supported == true" }
     display_name: FailureFlagTx<lane>
     instances: { index: lane, start: 1, end: 8 }
     offset: 135
@@ -142,6 +148,9 @@ fields:
       quote: "Latched Tx Failure Flag, affecting media lane <i>. Indicates an internal failure causing unspecified malfunction in the Tx facility used by media lane <i>. Formerly named Tx Fault. Advertisement: 01h:157.0."
 
   - name: los_flag_tx
+    provides:
+      - { concept: tx_los, present_when: "lower_memory.memory_model == false && page_01h_advertising.los_flag_tx_supported == true" }
+      - { concept: latched_tx_los, present_when: "lower_memory.memory_model == false && page_01h_advertising.los_flag_tx_supported == true" }
     display_name: LOSFlagTx<lane>
     instances: { index: lane, start: 1, end: 8 }
     offset: 136
@@ -166,6 +175,9 @@ fields:
       quote: "Latched Tx LOS Flag, host lane <i>. Advertisement: 01h:157.1."
 
   - name: cdr_lol_flag_tx
+    provides:
+      - { concept: tx_cdr_lol, present_when: "lower_memory.memory_model == false && page_01h_advertising.cdr_lol_flag_tx_supported == true" }
+      - { concept: latched_tx_cdr_lol, present_when: "lower_memory.memory_model == false && page_01h_advertising.cdr_lol_flag_tx_supported == true" }
     display_name: CDRLOLFlagTx<lane>
     instances: { index: lane, start: 1, end: 8 }
     offset: 137
@@ -214,6 +226,7 @@ fields:
       quote: "Latched Tx Adaptive Input Eq Fail, host lane <i>. Advertisement: 01h:157.3."
 
   - name: optical_power_high_alarm_flag_tx
+    provides: { concept: tx_power_high_alarm_flag, present_when: "lower_memory.memory_model == false && page_01h_advertising.tx_optical_power_mon_supported == true" }
     display_name: OpticalPowerHighAlarmFlagTx<lane>
     instances: { index: lane, start: 1, end: 8 }
     offset: 139

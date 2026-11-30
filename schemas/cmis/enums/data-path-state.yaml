@@ -12,30 +12,39 @@ entries:
   - value: 0x0
     name: reserved_0
     description: Reserved
+    unified: none
   - value: 0x1
     name: dp_deactivated
     description: DPDeactivated (or unused lane) — no Data Path is initialized on that lane
+    unified: deactivated
   - value: 0x2
     name: dp_init
     description: DPInit — Data Path is initializing
+    unified: initializing
   - value: 0x3
     name: dp_deinit
     description: DPDeinit — Data Path is de-initializing
+    unified: deinitializing
   - value: 0x4
     name: dp_activated
     description: DPActivated — Data Path is active
+    unified: activated
   - value: 0x5
     name: dp_tx_turn_on
     description: DPTxTurnOn — Tx is being turned on
     since: "4.0"
+    unified: tx_turning_on
   - value: 0x6
     name: dp_tx_turn_off
     description: DPTxTurnOff — Tx is being turned off
     since: "4.0"
+    unified: tx_turning_off
   - value: 0x7
     name: dp_initialized
     description: DPInitialized — Data Path is initialized but Tx not yet enabled
     since: "4.0"
+    unified: initialized
   - value: 0x8..0xf
     name: reserved_8_f
     description: Reserved
+    unified: none

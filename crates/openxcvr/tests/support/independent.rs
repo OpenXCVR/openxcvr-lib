@@ -1114,3 +1114,244 @@ pub fn cmis_53_health(
     }
     results
 }
+
+// Status oracle, expressed in wire bytes rather than catalog fields or the
+// unified tables. CMIS 3.0 Tables 18–19 and 65–66, CMIS 4.0 Tables 8-2/3
+// and 8-57/58; CMIS 5.3 Tables 8-6/7 and 8-83/84.
+pub fn cmis_module_state(revision: u8, byte: u8) -> Value {
+    let code = (byte >> 1) & 7;
+    let (name, unified) = match code {
+        0 => ("reserved_0", None),
+        1 => ("module_low_pwr", Some("low_power")),
+        2 => ("module_pwr_up", Some("powering_up")),
+        3 => ("module_ready", Some("ready")),
+        4 => ("module_pwr_dn", Some("powering_down")),
+        5 if revision < 0x50 => ("fault", Some("fault")),
+        5 => ("module_fault", Some("fault")),
+        _ => ("reserved_6_7", None),
+    };
+    json!({"name": name, "unified": unified})
+}
+
+pub fn cmis_data_path_state(bytes: &[u8]) -> Value {
+    let states = [
+        ("reserved_0", None),
+        ("dp_deactivated", Some("deactivated")),
+        ("dp_init", Some("initializing")),
+        ("dp_deinit", Some("deinitializing")),
+        ("dp_activated", Some("activated")),
+        ("dp_tx_turn_on", Some("tx_turning_on")),
+        ("dp_tx_turn_off", Some("tx_turning_off")),
+        ("dp_initialized", Some("initialized")),
+    ];
+    json!((0..8)
+        .map(|i| {
+            let code = (bytes[128 + i / 2] >> (4 * (i % 2))) & 15;
+            let (name, unified) = states
+                .get(usize::from(code))
+                .copied()
+                .unwrap_or(("reserved_8_f", None));
+            json!({"lane": i + 1, "value": {"name": name, "unified": unified}})
+        })
+        .collect::<Vec<_>>())
+}
+
+pub fn bit(byte: u8, index: usize) -> bool {
+    byte & (1 << index) != 0
+}
+
+pub fn lane_bits(byte: u8, first: usize, count: usize) -> Value {
+    json!((0..count)
+        .map(|i| json!({"lane": i + 1, "value": bit(byte, first + i)}))
+        .collect::<Vec<_>>())
+}
+
+const ALARM_WARNING_NAMES: [&str; 4] = ["high_alarm", "low_alarm", "high_warning", "low_warning"];
+
+// CMIS lower flags (Table 8-9 in 5.3), Page 11h transmit and receive
+// flags (Tables 8-87/88). `lanes` uses flat 128..255 offsets in this oracle.
+pub fn cmis_flags(lower: &[u8], lanes: &[u8]) -> Facts {
+    let mut expected = Facts::new();
+    for (monitor, byte, first) in [
+        ("temperature", 9, 0),
+        ("supply_voltage", 9, 4),
+        ("aux1", 10, 0),
+        ("aux2", 10, 4),
+        ("aux3", 11, 0),
+        ("custom", 11, 4),
+    ] {
+        for (severity, bound) in ALARM_WARNING_NAMES.iter().enumerate() {
+            expected.insert(
+                format!("{monitor}_{bound}_flag"),
+                json!(bit(lower[byte], first + severity)),
+            );
+        }
+    }
+    for (monitor, start) in [("tx_power", 139), ("tx_bias", 143), ("rx_power", 149)] {
+        for (severity, bound) in ALARM_WARNING_NAMES.iter().enumerate() {
+            expected.insert(
+                format!("{monitor}_{bound}_flag"),
+                lane_bits(lanes[start + severity], 0, 8),
+            );
+        }
+    }
+    for (flag, byte) in [
+        ("latched_tx_fault", 135),
+        ("latched_tx_los", 136),
+        ("latched_tx_cdr_lol", 137),
+        ("latched_rx_los", 147),
+        ("latched_rx_cdr_lol", 148),
+    ] {
+        expected.insert(flag.into(), lane_bits(lanes[byte], 0, 8));
+    }
+    expected
+}
+
+// SFF-8636 2.11/2.12 Tables 6-5 to 6-7: module flags are MSB first;
+// lane 1 and 3 occupy the upper nibble, lane 2 and 4 the lower nibble.
+pub fn qsfp_flags(lower: &[u8]) -> Facts {
+    let mut expected = Facts::new();
+    for (monitor, byte) in [("temperature", 6), ("supply_voltage", 7)] {
+        for (severity, bound) in ALARM_WARNING_NAMES.iter().enumerate() {
+            expected.insert(
+                format!("{monitor}_{bound}_flag"),
+                json!(bit(lower[byte], 7 - severity)),
+            );
+        }
+    }
+    for (monitor, start) in [("rx_power", 9), ("tx_bias", 11), ("tx_power", 13)] {
+        for (severity, bound) in ALARM_WARNING_NAMES.iter().enumerate() {
+            let flags: Vec<_> = (0..4)
+                .map(|i| {
+                    let index = if i % 2 == 0 { 7 } else { 3 } - severity;
+                    json!({"lane": i + 1, "value": bit(lower[start + i / 2], index)})
+                })
+                .collect();
+            expected.insert(format!("{monitor}_{bound}_flag"), json!(flags));
+        }
+    }
+    for (flag, byte, start) in [
+        ("latched_rx_los", 3, 0),
+        ("latched_tx_los", 3, 4),
+        ("latched_tx_fault", 4, 0),
+        ("latched_rx_cdr_lol", 5, 0),
+        ("latched_tx_cdr_lol", 5, 4),
+    ] {
+        expected.insert(flag.into(), lane_bits(lower[byte], start, 4));
+    }
+    expected
+}
+
+/// Positive status evidence in a capture. Passive per-concept evidence is
+/// checked even when a separate advertised flag makes the area refuse.
+pub fn captured_status(fixture: &Fixture, edition: &str) -> (Facts, Facts, bool, bool) {
+    let (mut status, mut latched) = (Facts::new(), Facts::new());
+    let (mut cor, mut invalid_dp) = (false, false);
+    match fixture.family {
+        Family::Cmis => {
+            let lower = fixture.read("lower");
+            status.insert("module_state".into(), cmis_module_state(lower[1], lower[3]));
+            if !bit(lower[2], 7) {
+                status.insert("low_power".into(), json!(bit(lower[26], 4)));
+                let ad = read_optional(&fixture.part("page-01h")).unwrap_or_default();
+                let advertised =
+                    |byte: usize, index| ad.get(byte - 128).is_some_and(|&v| bit(v, index));
+                let page10 = read_optional(&fixture.part("page-10h"));
+                if let Some(page) = page10.filter(|_| advertised(155, 1)) {
+                    status.insert("tx_disabled".into(), lane_bits(page[2], 0, 8));
+                }
+                let page11 = read_optional(&fixture.part("page-11h"));
+                let mut page11_flat = vec![0; 128];
+                page11_flat.extend(page11.as_deref().unwrap_or(&[0; 128]));
+                if page11.is_some() {
+                    invalid_dp = lower[1] == 0x30
+                        && page11_flat[128..132]
+                            .iter()
+                            .flat_map(|&v| [v & 15, v >> 4])
+                            .any(|code| (5..=7).contains(&code));
+                    if !invalid_dp {
+                        status.insert("data_path_state".into(), cmis_data_path_state(&page11_flat));
+                    }
+                }
+                latched = cmis_flags(&lower, &page11_flat);
+                let module_flags = [
+                    "temperature",
+                    "supply_voltage",
+                    "aux1",
+                    "aux2",
+                    "aux3",
+                    "custom",
+                ];
+                for (index, monitor) in module_flags.into_iter().enumerate() {
+                    if !advertised(159, index) {
+                        latched.retain(|key, _| !key.starts_with(monitor));
+                    }
+                }
+                for (index, monitor) in ["tx_bias", "tx_power", "rx_power"].into_iter().enumerate()
+                {
+                    if page11.is_none() || !advertised(160, index) {
+                        latched.retain(|key, _| !key.starts_with(monitor));
+                    }
+                }
+                for (name, byte, index) in [
+                    ("latched_tx_fault", 157, 0),
+                    ("latched_tx_los", 157, 1),
+                    ("latched_tx_cdr_lol", 157, 2),
+                    ("latched_rx_los", 158, 1),
+                    ("latched_rx_cdr_lol", 158, 2),
+                ] {
+                    let has_flag = advertised(byte, index);
+                    cor |= has_flag;
+                    if !has_flag || page11.is_none() {
+                        latched.remove(name);
+                    }
+                }
+            }
+        }
+        Family::Sff8636
+            if (edition == "2.11" && fixture.revision_byte() == 0x09)
+                || (edition == "2.12" && fixture.revision_byte() == 0x0a) =>
+        {
+            let lower = fixture.read("lower");
+            let upper = fixture.read("page-00h");
+            let advertised = |byte: usize, index| bit(upper[byte - 128], index);
+            cor = true; // Lower byte 3 has the Rx LOS latch; no startup-byte dependency.
+            if bit(lower[93], 0) || lower[0] == 0x17 {
+                status.insert("low_power".into(), json!(bit(lower[93], 1)));
+            }
+            if advertised(195, 4) {
+                status.insert("tx_disabled".into(), lane_bits(lower[86], 0, 4));
+            }
+            latched = qsfp_flags(&lower);
+            for (name, byte, index) in [
+                ("temperature", 220, 5),
+                ("supply_voltage", 220, 4),
+                ("tx_power", 220, 2),
+                ("latched_tx_fault", 195, 3),
+                ("latched_tx_los", 195, 1),
+                ("latched_rx_cdr_lol", 194, 4),
+                ("latched_tx_cdr_lol", 194, 5),
+            ] {
+                if !advertised(byte, index) {
+                    latched.retain(|key, _| !key.starts_with(name));
+                }
+            }
+        }
+        Family::Sff8472 if matches!(edition, "12.3" | "12.4" | "12.5") => {
+            let a0 = fixture.read("a0h");
+            if !bit(a0[92], 2) {
+                if let Some(a2) = read_optional(&fixture.part("a2h")) {
+                    for (name, ad, state) in
+                        [("tx_disabled", 6, 7), ("tx_fault", 5, 2), ("rx_los", 4, 1)]
+                    {
+                        if bit(a0[93], ad) {
+                            status.insert(name.into(), lane_bits(a2[110], state, 1));
+                        }
+                    }
+                }
+            }
+        }
+        _ => {}
+    }
+    (status, latched, cor, invalid_dp)
+}

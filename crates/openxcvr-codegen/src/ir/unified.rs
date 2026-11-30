@@ -189,6 +189,8 @@ pub struct UnifiedConcept {
     #[serde(default)]
     pub reading: Option<String>,
     pub description: String,
+    /// A separate callable area in the same schema file.
+    pub area: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -247,7 +249,7 @@ pub struct ResolvedBinding {
     /// Fixed result lane when the binding projects one scalar source.
     pub project_lane: Option<u16>,
     /// Exact index of a non-lane source dimension, if selected.
-    pub instance: Option<u16>,
+    pub instance: Option<crate::ir::pages::BindingInstance>,
     /// Requires unique advertisement among this concept's sources.
     pub alternative: bool,
     /// Binding-only advertisement, independent of the raw catalog row.

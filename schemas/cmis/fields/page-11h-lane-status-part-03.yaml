@@ -1,5 +1,6 @@
 fields:
   - name: optical_power_low_alarm_flag_rx
+    provides: { concept: rx_power_low_alarm_flag, present_when: "lower_memory.memory_model == false && page_01h_advertising.rx_optical_power_mon_supported == true" }
     display_name: OpticalPowerLowAlarmFlagRx<lane>
     instances: { index: lane, start: 1, end: 8 }
     offset: 150
@@ -24,6 +25,7 @@ fields:
       quote: "Latched Rx input power Low alarm, media lane <i>. Advertisement: 01h:160.2."
 
   - name: optical_power_high_warning_flag_rx
+    provides: { concept: rx_power_high_warning_flag, present_when: "lower_memory.memory_model == false && page_01h_advertising.rx_optical_power_mon_supported == true" }
     display_name: OpticalPowerHighWarningFlagRx<lane>
     instances: { index: lane, start: 1, end: 8 }
     offset: 151
@@ -48,6 +50,7 @@ fields:
       quote: "Latched Rx input power High warning, media lane <i>. Advertisement: 01h:160.2."
 
   - name: optical_power_low_warning_flag_rx
+    provides: { concept: rx_power_low_warning_flag, present_when: "lower_memory.memory_model == false && page_01h_advertising.rx_optical_power_mon_supported == true" }
     display_name: OpticalPowerLowWarningFlagRx<lane>
     instances: { index: lane, start: 1, end: 8 }
     offset: 152

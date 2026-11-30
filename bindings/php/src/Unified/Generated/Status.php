@@ -8,8 +8,26 @@ final readonly class Status extends Record
 {
 public const AREA = 'status';
 public const FIELDS = [
+'module_state' => ['kind' => 'enumeration', 'enum' => 'module_state'],
+'low_power' => ['kind' => 'flag'],
+'rx_los' => ['kind' => 'flag', 'lane' => true],
+'tx_los' => ['kind' => 'flag', 'lane' => true],
+'tx_fault' => ['kind' => 'flag', 'lane' => true],
+'rx_cdr_lol' => ['kind' => 'flag', 'lane' => true],
+'tx_cdr_lol' => ['kind' => 'flag', 'lane' => true],
+'tx_disabled' => ['kind' => 'flag', 'lane' => true],
+'data_path_state' => ['kind' => 'enumeration', 'enum' => 'data_path_state', 'lane' => true],
 ];
 public function __construct(
 public Standard $standard,
+public ?Enumerated $module_state = null,
+public ?bool $low_power = null,
+public ?array $rx_los = null,
+public ?array $tx_los = null,
+public ?array $tx_fault = null,
+public ?array $rx_cdr_lol = null,
+public ?array $tx_cdr_lol = null,
+public ?array $tx_disabled = null,
+public ?array $data_path_state = null,
 ) {}
 }

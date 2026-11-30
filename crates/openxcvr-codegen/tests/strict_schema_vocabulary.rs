@@ -264,11 +264,11 @@ fn every_schema_yaml_file_is_in_a_covered_bucket() {
     );
     assert_eq!(
         files.len(),
-        428,
-        "census mismatch: expected 428 schema YAML files under {}",
+        429,
+        "census mismatch: expected 429 schema YAML files under {}",
         root.display()
     );
-    assert_eq!(docs.len(), 294, "expected 294 covered schema documents");
+    assert_eq!(docs.len(), 295, "expected 295 covered schema documents");
     assert_eq!(
         kinds,
         BTreeMap::from([
@@ -280,7 +280,7 @@ fn every_schema_yaml_file_is_in_a_covered_bucket() {
             ("openxcvr.state_machine.v1".to_string(), 2),
             ("openxcvr.state_machine.v2".to_string(), 1),
             ("openxcvr.tom_message.v1".to_string(), 4),
-            ("openxcvr.unified_area.v1".to_string(), 4),
+            ("openxcvr.unified_area.v1".to_string(), 5),
             ("openxcvr.unified_vocabulary.v1".to_string(), 1),
         ]),
         "strict-namespace category counts drifted"
@@ -1454,7 +1454,10 @@ fn rejects_misspelled_binding_instance_key() {
     else {
         panic!("expected indexed binding");
     };
-    assert_eq!(binding.instance, Some(1));
+    assert_eq!(
+        binding.instance,
+        Some(openxcvr_codegen::ir::pages::BindingInstance::Index(1))
+    );
     std::fs::write(&page, good.replace("instance:", "instnce:")).unwrap();
     let error = format!("{:#}", load_page_schema(&page).unwrap_err());
     assert!(error.contains("instnce"), "{error}");
