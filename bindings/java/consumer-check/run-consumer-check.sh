@@ -11,8 +11,8 @@ root="$(cd "$java_dir/../.." && pwd)"
 
 (cd "$java_dir" && gradle jar)
 
-# Gradle names the jar from the directory (no settings.gradle): java-0.2.0.jar.
-jar="$java_dir/build/libs/java-0.2.0.jar"
+# Gradle names the jar from the directory (no settings.gradle): java-0.3.0.jar.
+jar="$java_dir/build/libs/java-0.3.0.jar"
 if [ ! -f "$jar" ]; then
     echo "consumer check: built JAR not found at $jar" >&2
     exit 1

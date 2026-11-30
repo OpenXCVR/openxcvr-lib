@@ -12,7 +12,7 @@
   <ItemGroup>
     <!-- No project reference on purpose: this project consumes the packed
          nupkg from the local feed only (see nuget.config). -->
-    <PackageReference Include="OpenXcvr.Transceivers" Version="0.2.0" />
+    <PackageReference Include="OpenXcvr.Transceivers" Version="0.3.0" />
   </ItemGroup>
 
 </Project>

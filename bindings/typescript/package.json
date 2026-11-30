@@ -1,6 +1,6 @@
 {
   "name": "@openxcvr/transceivers",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Generated TypeScript bindings for openxcvr transceiver memory maps (CMIS, SFF-8636, SFF-8472).",
   "license": "MIT",
   "private": true,

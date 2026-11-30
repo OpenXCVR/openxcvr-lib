@@ -22,18 +22,18 @@ JUnit 5 and Jackson are test scope only.
 
 ```sh
 cd bindings/java
-gradle jar          # build/libs/java-0.2.0.jar  (directory name, not the Maven id)
+gradle jar          # build/libs/java-0.3.0.jar  (directory name, not the Maven id)
 # or
 mvn -B package
 ```
 
-Maven coordinates in `pom.xml` are `com.openxcvr:transceivers:0.2.0`. Gradle
-`group` / `version` match (`com.openxcvr` / `0.2.0`); the jar file name follows
+Maven coordinates in `pom.xml` are `com.openxcvr:transceivers:0.3.0`. Gradle
+`group` / `version` match (`com.openxcvr` / `0.3.0`); the jar file name follows
 the project directory. Consume the jar on the classpath:
 
 ```sh
-javac --release 11 -cp build/libs/java-0.2.0.jar Quickstart.java
-java -cp build/libs/java-0.2.0.jar:. Quickstart
+javac --release 11 -cp build/libs/java-0.3.0.jar Quickstart.java
+java -cp build/libs/java-0.3.0.jar:. Quickstart
 ```
 
 `bindings/java/consumer-check/run-consumer-check.sh` is the installed-artifact

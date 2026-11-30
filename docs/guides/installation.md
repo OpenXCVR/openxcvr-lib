@@ -8,7 +8,7 @@ Rust toolchain: [quickstart](quickstart.md).
 ## Rust
 
 The consumer crate is `openxcvr` (`crates/openxcvr`). Workspace version
-is `0.2.0`, edition 2021. MSRV is `rust-version = "1.82"` in the workspace
+is `0.3.0`, edition 2021. MSRV is `rust-version = "1.82"` in the workspace
 `Cargo.toml`: that is the version CI typechecks, not a suggestion.
 
 The workspace crates are `publish = false`. They are not on crates.io.

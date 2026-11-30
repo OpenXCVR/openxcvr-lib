@@ -12,7 +12,7 @@ members = [
 resolver = "2"
 
 [workspace.package]
-version = "0.2.0"
+version = "0.3.0"
 edition = "2021"
 # Effective floor is 1.82. thiserror 2.0.21 only requires 1.77, but
 # catalog_emit uses Option::is_none_or (stable in 1.82), and rustc 1.77

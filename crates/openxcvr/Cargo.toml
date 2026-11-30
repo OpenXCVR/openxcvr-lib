@@ -26,12 +26,12 @@ default = ["linux-i2c"]
 linux-i2c = ["openxcvr-transports/linux-i2c", "openxcvr-core/linux-i2c", "dep:libc"]
 
 [dependencies]
-openxcvr-transports = { path = "../openxcvr-transports", version = "0.2.0" }
-openxcvr-core = { path = "../openxcvr-core", version = "0.2.0" }
+openxcvr-transports = { path = "../openxcvr-transports", version = "0.3.0" }
+openxcvr-core = { path = "../openxcvr-core", version = "0.3.0" }
 thiserror = "2"
-openxcvr-cmis = { path = "../openxcvr-cmis", version = "0.2.0" }
-openxcvr-sff8636 = { path = "../openxcvr-sff8636", version = "0.2.0" }
-openxcvr-sff8472 = { path = "../openxcvr-sff8472", version = "0.2.0" }
+openxcvr-cmis = { path = "../openxcvr-cmis", version = "0.3.0" }
+openxcvr-sff8636 = { path = "../openxcvr-sff8636", version = "0.3.0" }
+openxcvr-sff8472 = { path = "../openxcvr-sff8472", version = "0.3.0" }
 
 # libc is optional and only activated by the linux-i2c feature, for the
 # kernel-module ioctl companion. open_eeprom does not need it.

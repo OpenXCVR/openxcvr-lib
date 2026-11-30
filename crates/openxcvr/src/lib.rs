@@ -1,4 +1,4 @@
-#![doc(html_root_url = "https://docs.rs/openxcvr/0.2.0")]
+#![doc(html_root_url = "https://docs.rs/openxcvr/0.3.0")]
 #![warn(missing_docs)]
 //! Unified Rust API for SFF-8636, SFF-8472, and CMIS pluggable optical and copper network
 //! transceivers.

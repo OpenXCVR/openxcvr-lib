@@ -82,7 +82,7 @@ install the toolchains in the five quickstarts first. See
 
 ## Status and boundaries
 
-Version 0.2.0, MIT licensed, minimum supported Rust 1.82. Workspace crates are
+Version 0.3.0, MIT licensed, minimum supported Rust 1.82. Workspace crates are
 `publish = false`; [versioning](docs/versioning.md) says how versions are
 named. Decoding a revision from the schemas does not qualify any particular
 hardware. The library reads only on request and does not execute control

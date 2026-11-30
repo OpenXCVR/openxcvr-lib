@@ -16,7 +16,7 @@ Do not edit `generated/`.
 ## Installation
 
 `OpenXcvr.Transceivers.csproj` targets `netstandard2.1` (C# 9, nullable).
-Package id `OpenXcvr.Transceivers`, version `0.2.0`. No NuGet runtime
+Package id `OpenXcvr.Transceivers`, version `0.3.0`. No NuGet runtime
 dependencies.
 
 Build or pack from the repository (this is not a nuget.org package):
@@ -30,7 +30,7 @@ A consumer then uses a local feed only, as
 `tests/consumer-check/nuget.config` does:
 
 ```xml
-<PackageReference Include="OpenXcvr.Transceivers" Version="0.2.0" />
+<PackageReference Include="OpenXcvr.Transceivers" Version="0.3.0" />
 ```
 
 `tests/consumer-check/run-consumer-check.sh` packs that nupkg and runs a

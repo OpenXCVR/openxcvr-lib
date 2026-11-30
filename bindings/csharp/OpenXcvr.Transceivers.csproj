@@ -10,7 +10,7 @@
     <RootNamespace>OpenXcvr</RootNamespace>
     <AssemblyName>OpenXcvr.Transceivers</AssemblyName>
     <PackageId>OpenXcvr.Transceivers</PackageId>
-    <Version>0.2.0</Version>
+    <Version>0.3.0</Version>
     <Description>Generated C# bindings for openxcvr transceiver memory maps (CMIS, SFF-8636, SFF-8472).</Description>
   </PropertyGroup>
 
