@@ -24,9 +24,9 @@ pub struct CmisLowerMemory {
     pub cmis_revision: u8,
     /// Description: not recorded.
     ///
-    /// Recorded specification quotation: Indicator of the memory model of the module: 0b: Paged memory (Pages 00h-02h, 10h-11h supported); 1b: Flat memory (Page 00h supported only).
+    /// Recorded specification quotation: Flat_mem: Upper memory flat or paged.
     ///
-    /// Schema provenance (as recorded): section: § 8.2.1 · pdf_page: 142
+    /// Schema provenance (as recorded): section: § 1.7.2.1 ID and Status · table: Table 18 · pdf_page: 49 · printed_page: 47
     pub memory_model: bool,
     /// Description: not recorded.
     ///

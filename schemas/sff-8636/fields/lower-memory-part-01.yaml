@@ -27,6 +27,66 @@ fields:
     since: "1.4"
     provenance: { section: "SFF-8636 v2.11 § 6.2.2", pdf_page: 31, table: "Table 6-4", quote: "Revision Compliance", lineage: "SFF-8636 Rev 2.12 change history, Rev 1.4: 'Added Revision Compliance Byte'" }
 
+  # Physical coverage only: the reserved bits are not decoded values.
+  - name: reserved_status_bits7_4
+    display_name: ReservedStatusBits7To4
+    offset: 2
+    bit_offset: 4
+    bit_width: 4
+    type: bitmap
+    emit_value: false
+    access: ro
+    field_type: Reserved
+    tags: [Reserved]
+    scope: { module: true }
+    flags: { is_required: false, is_readable: true, is_writable: false, is_ever_writable: false, is_dynamic: false }
+    provenance: { section: "SFF-8636 Rev 2.11 and 2.12 § 6.2.2", table: "Table 6-3", quote: "Module State Code - reserved for microQSFP MSA." }
+    read_effect: acknowledge_startup_interrupt
+    read_effect_scope: byte
+    read_effect_provenance: &startup_byte2_lineage
+      kind: interpretation
+      interpretation: sff8636_startup_byte2_lineage
+      applies_to: ["1.3", "1.4", "1.5", "2.0", "2.5", "2.8"]
+      source: "SFF-8636 Rev 2.12, Revision History and § 6.2.2, Table 6-3"
+      basis: >-
+        Rev 1.3: "Table 20 Identifier Values and Table 24 Encoding Values modified to point to SFF-8024";
+        Rev 1.4: "Added Revision Compliance Byte. Changed Bytes 1, 131, 138, 146, 164, 188, and 189";
+        Rev 1.5: "Added functionality for QSFP28";
+        Rev 2.0: "Changed the amplitude setting 0 from 200-400 to 100-400mv."
+        Rev 2.5: "Added text to third sentence of first paragraph to emphasize that both the IntL pin and bit are asserted upon completion of a power up reset."
+        The Revision History says "Table 6-2 Status Indicators: Byte 2, bits 7-4 now reserved for microQSFP MSA module state field. Improved descriptions for byte 2 bits 1-0."
+        Rev 2.10: "Improved description of byte 2, bit 2 in Table 6-2."
+        These entries record no change to the read effect. Infer the same single startup acknowledgment, not identical historical bit meanings or a direct comparison of those missing editions.
+    changed_in: &startup_byte2_direct_change
+      - rev: "2.11"
+        read_effect_provenance:
+          kind: interpretation
+          interpretation: sff8636_startup_byte2
+          applies_to: ["2.11", "2.12"]
+          source: "SFF-8636 Rev 2.11 and Rev 2.12, § 6.2.2, Table 6-3"
+          basis: >-
+            Both editions say "The IntL bit will remain asserted until a read is performed of the Data_Not_Ready bit (Byte 2)."
+            Two-wire reads are byte-granular; the only read-triggered action assigned to this status byte is acknowledging startup IntL.
+            This includes the reserved bits (7-4 and 3), not the interrupt flags in bytes 3-21 and not any other pending interrupt.
+
+  - name: reserved_status_bit3
+    display_name: ReservedStatusBit3
+    offset: 2
+    bit_offset: 3
+    bit_width: 1
+    type: bitmap
+    emit_value: false
+    access: ro
+    field_type: Reserved
+    tags: [Reserved]
+    scope: { module: true }
+    flags: { is_required: false, is_readable: true, is_writable: false, is_ever_writable: false, is_dynamic: false }
+    provenance: { section: "SFF-8636 Rev 2.11 and 2.12 § 6.2.2", table: "Table 6-3", quote: "Reserved" }
+    read_effect: acknowledge_startup_interrupt
+    read_effect_scope: byte
+    read_effect_provenance: *startup_byte2_lineage
+    changed_in: *startup_byte2_direct_change
+
   - name: flat_memory
     display_name: FlatMem
     offset: 2
@@ -36,6 +96,10 @@ fields:
     template: capability_flag
     scope: { module: true }
     flags: { is_required: true, is_readable: true, is_writable: false, is_ever_writable: false, is_dynamic: false }
+    read_effect: acknowledge_startup_interrupt
+    read_effect_scope: byte
+    read_effect_provenance: *startup_byte2_lineage
+    changed_in: *startup_byte2_direct_change
     enum_inline:
       - { value: 0, name: paged, description: "Paging supported; at least upper page 03h is implemented" }
       - { value: 1, name: flat, description: "Flat memory; lower memory and upper page 00h only" }
@@ -51,12 +115,8 @@ fields:
     scope: { module: true }
     read_effect: acknowledge_startup_interrupt
     read_effect_scope: byte
-    read_effect_provenance:
-      source: "SFF-8636 Rev 2.12 (SFF-8636-Rev2.12)"
-      section: "§ 6.2.2"
-      table: "Table 6-3"
-      pdf_page: 31
-      basis: "Table 6-3 note: 'The IntL bit will remain asserted until a read is performed of the Data_Not_Ready bit (Byte 2).' Reading the Data_Not_Ready bit is a read of Byte 2 (2-wire reads are byte-granular), so any read of Byte 2 acknowledges the power-up IntL assertion: the effect belongs to the whole byte, matching 'Upon completion of power-up reset, the free-side device shall assert the IntL output signal and bit (if supported) low while de-asserting the Data_Not_Ready bit low.'"
+    read_effect_provenance: *startup_byte2_lineage
+    changed_in: *startup_byte2_direct_change
     enum_inline:
       - { value: 0, name: asserted, description: "IntL asserted" }
       - { value: 1, name: not_asserted, description: "IntL not asserted" }
@@ -70,6 +130,10 @@ fields:
     type: bool
     template: status
     scope: { module: true }
+    read_effect: acknowledge_startup_interrupt
+    read_effect_scope: byte
+    read_effect_provenance: *startup_byte2_lineage
+    changed_in: *startup_byte2_direct_change
     enum_inline:
       - { value: 0, name: monitor_data_valid, description: "Valid monitor data can be read" }
       - { value: 1, name: monitor_data_not_ready, description: "Free-side device does not yet have valid monitor data" }

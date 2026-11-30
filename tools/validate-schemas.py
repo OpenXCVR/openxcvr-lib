@@ -377,6 +377,25 @@ def _has_provenance(value) -> bool:
     )
 
 
+def _validate_interpretation_provenance(path: Path, context: str, value, failures: list[str]) -> None:
+    if not isinstance(value, dict) or not (
+        value.get("kind") == "interpretation" or "interpretation" in value or "applies_to" in value
+    ):
+        return
+    context = f"{path}: {context}: read_effect_provenance"
+    if value.get("kind") != "interpretation":
+        failures.append(f"{context}: interpretation metadata requires kind: interpretation")
+    revisions = value.get("applies_to")
+    if not (isinstance(revisions, list) and revisions and all(
+        isinstance(rev, str) and re.fullmatch(r"[0-9]+(?:\.[0-9]+)+[a-z]?", rev)
+        for rev in revisions
+    ) and len(revisions) == len(set(revisions))):
+        failures.append(f"{context}: applies_to must be a nonempty list of distinct quoted revision strings")
+    for key in ("interpretation", "source", "basis"):
+        if not (isinstance(value.get(key), str) and value[key].strip()):
+            failures.append(f"{context}: interpretation requires a nonempty {key} string")
+
+
 def validate_read_effects(path: Path, doc, failures: list[str]) -> None:
     """Reject uncited side-effect-free assertions, including revision overrides.
 
@@ -391,11 +410,16 @@ def validate_read_effects(path: Path, doc, failures: list[str]) -> None:
         effect = doc.get("read_effect")
         provenance = doc.get("read_effect_provenance")
         name = doc.get("name", "?")
+        _validate_interpretation_provenance(path, f"field {name!r}", provenance, failures)
         if effect == "none" and not _has_provenance(provenance):
             failures.append(f"{path}: field {name!r}: read_effect none requires nonempty read_effect_provenance")
         for entry in sorted(doc.get("changed_in") or [], key=lambda e: str(e.get("rev", ""))):
             effect = entry.get("read_effect", effect)
             provenance = entry.get("read_effect_provenance", provenance)
+            if "read_effect_provenance" in entry:
+                _validate_interpretation_provenance(
+                    path, f"field {name!r} revision {entry.get('rev')}", provenance, failures,
+                )
             if effect == "none" and not _has_provenance(provenance):
                 failures.append(f"{path}: field {name!r} revision {entry.get('rev')}: read_effect none requires nonempty read_effect_provenance")
         for key, value in doc.items():

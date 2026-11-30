@@ -223,6 +223,51 @@ def check_cited_none_and_unmarked_ro_pass():
     assert not failures, failures
 
 
+def check_interpretation_provenance_requires_typed_nonempty_metadata():
+    valid = {"kind": "interpretation", "interpretation": "synthetic_byte2",
+             "source": "Table 18", "basis": "Synthetic inference", "applies_to": ["3.0"]}
+    for key, bad_values in {
+        "kind": [None, "primary"],
+        "applies_to": [None, [], "3.0", [3.0], ["3"], ["3.0..4.0"], [{}], ["3.0", "3.0"]],
+        "interpretation": [None, "", "   ", []],
+        "source": [None, "", {}],
+        "basis": [None, "", " ", False],
+    }.items():
+        for bad in bad_values:
+            for revision_override in (False, True):
+                provenance = dict(valid)
+                if bad is None:
+                    provenance.pop(key)
+                else:
+                    provenance[key] = bad
+                field = {"name": "interpreted", "read_effect": "none"}
+                if revision_override:
+                    field["read_effect_provenance"] = "primary table at preceding revision"
+                    field["changed_in"] = [{"rev": "3.0", "read_effect_provenance": provenance}]
+                else:
+                    field["read_effect_provenance"] = provenance
+                failures = []
+                vs.validate_read_effects(FAKE, {"fields": [field]}, failures)
+                assert any("read_effect_provenance" in f and key in f for f in failures), (field, failures)
+
+
+def check_interpretation_provenance_accepts_scoped_override():
+    failures = []
+    vs.validate_read_effects(FAKE, {"fields": [{
+        "name": "status", "read_effect": "acknowledge_startup_interrupt",
+        "read_effect_scope": "byte",
+        "read_effect_provenance": {"kind": "interpretation", "interpretation": "lineage",
+                                   "source": "Revision History", "basis": "No effect change",
+                                   "applies_to": ["1.3", "2.8"]},
+        "changed_in": [{"rev": "2.11", "read_effect_provenance": {
+            "kind": "interpretation", "interpretation": "direct",
+            "source": "Table 6-3", "basis": "Byte-granular read",
+            "applies_to": ["2.11", "2.12"],
+        }}],
+    }]}, failures)
+    assert not failures, failures
+
+
 def check_read_effect_text_fails_closed_without_yaml():
     original = vs._yaml
     vs._yaml = None

@@ -3861,5 +3861,233 @@ class TestRound5CompletenessHoles(ConformanceTestBase):
         )
 
 
+class TestLowerByte2Interpretations(ConformanceTestBase):
+    @staticmethod
+    def provenance(key: str, revisions: list[str]) -> dict:
+        return {"kind": "interpretation", "interpretation": key, "applies_to": revisions,
+                "source": "Synthetic primary passages", "basis": "Only the stated byte read effect"}
+
+    def edit_fields(self, family, edit):
+        path = self._fields_file(family)
+        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+        edit(data["fields"])
+        path.write_text(yaml.safe_dump(data, sort_keys=False), encoding="utf-8")
+
+    def cmis_byte2(self):
+        SyntheticFixtures.cmis_schema(self.root)
+        path = self.standards_dir / cvc.STANDARD_FILENAMES["cmis", "3.0"]
+        with path.open("a", encoding="utf-8") as out:
+            out.write("""
+## 1.7.2 Lower Page 00h
+
+This portion of the address space is always directly addressable.
+
+## 1.7.2.1 ID and Status
+
+The ID and Status fields described in Table 18 provide fundamental memory map characteristics.
+
+Table 18- Identifier and Status Summary (Lower Page)
+
+| Byte | Bits | Name | Description | Type |
+|---|---|---|---|---|
+| 2 | 7 | Flat_mem | Flat or paged memory | RO RQD |
+| 2 | 6 | CLEI present | CLEI in upper page 00h | RO RQD |
+| 2 | 5-4 | Reserved | | |
+| 2 | 3-2 | TWI Maximum speed | 400 kHz or 1 MHz | RO RQD |
+| 2 | 1-0 | Reserved | | |
+""")
+        p = self.provenance("cmis3_management_byte2", ["3.0"])
+
+        def add(fields):
+            for name, bit, width in (("memory_model", 7, 1), ("clei_present_cmis3", 6, 1),
+                                     ("reserved_bits5_4", 4, 2), ("mci_max_speed", 2, 4),
+                                     ("reserved_bits1_0", 0, 2)):
+                f = {"name": name, "offset": 2, "bit_offset": bit, "bit_width": width,
+                     "until": "4.0", "access": "ro", "flags": {"is_dynamic": False},
+                     "read_effect": "none", "read_effect_provenance": p}
+                if name == "mci_max_speed":
+                    f["changed_in"] = [{"rev": "3.0", "bit_width": 2}]
+                fields.append(f)
+
+        self.edit_fields("cmis", add)
+
+    def sff_byte2(self):
+        SyntheticFixtures.sff8636_schema(self.root, include_byte2_reserved=False)
+        self._restore_standard("sff-8636", "2.11")
+        path = self.standards_dir / cvc.STANDARD_FILENAMES["sff-8636", "2.12"]
+        with path.open("a", encoding="utf-8") as out:
+            out.write("""
+## Synthetic edition history
+
+Rev 1.3: Table 20 Identifier Values and Table 24 Encoding Values modified to point to SFF-8024.
+Rev 1.4: Added Revision Compliance Byte. Changed Bytes 1, 131, 138, 146, 164, 188, and 189.
+Rev 1.5: Added functionality for QSFP28.
+Rev 2.0: Changed the amplitude setting 0 from 200-400 to 100-400mv.
+Rev 2.5: Added text to third sentence of first paragraph to emphasize that both the IntL pin and bit are asserted upon completion of a power up reset.
+Rev 2.8: Byte 2, bits 7-4 now reserved for microQSFP MSA module state field. Improved descriptions for byte 2 bits 1-0.
+Rev 2.10: Improved description of byte 2, bit 2 in Table 6-2.
+""")
+        lineage = self.provenance("sff8636_startup_byte2_lineage", ["1.3", "1.4", "1.5", "2.0", "2.5", "2.8"])
+        direct = self.provenance("sff8636_startup_byte2", ["2.11", "2.12"])
+
+        def add(fields):
+            fields.extend({"name": name, "offset": 2, "bit_offset": bit, "bit_width": width,
+                           "access": "ro", "flags": {"is_dynamic": False}}
+                          for name, bit, width in (("reserved_bits7_4", 4, 4), ("reserved_bit3", 3, 1)))
+            for f in fields:
+                if f["offset"] == 2:
+                    f.update(read_effect="acknowledge_startup_interrupt", read_effect_scope="byte",
+                             read_effect_provenance=lineage,
+                             changed_in=[{"rev": "2.11", "read_effect_provenance": direct}])
+
+        self.edit_fields("sff-8636", add)
+
+    @staticmethod
+    def byte2_entries(receipt):
+        return {e["revision"]: e for e in receipt["compared_inventory"]
+                if e.get("kind") == "byte" and e.get("offset") == 2}
+
+    def assert_inferred_byte(self, entry, effect):
+        self.assertTrue(entry["whole_byte_qualified"], entry["qualification"])
+        self.assertEqual(entry["qualification"]["readiness"], "qualified_with_inference")
+        self.assertEqual(entry["compared_mask"], 0xFF)
+        self.assertEqual(entry["unknown_mask"], 0)
+        self.assertEqual(entry["uncovered_mask"], 0)
+        self.assertEqual(entry["unknown_constituents_required"], [])
+        self.assertEqual(entry["byte_scoped_effect"]["effect"], effect)
+        self.assertEqual(entry["byte_scoped_effect"]["scope"], "byte")
+        self.assertEqual({b["bit"] for b in entry["bits"]}, set(range(8)))
+        self.assertTrue(all(b["effect_established"] and b["inference"] and b["read_effect"] == effect
+                            for b in entry["bits"]))
+
+    def test_cmis3_interpretation_covers_only_byte2(self):
+        self.cmis_byte2()
+        self.assertEqual(self._cli_write("cmis"), 0)
+        receipt = self._receipt("cmis")
+        by_rev = self.byte2_entries(receipt)
+        self.assertEqual(set(by_rev), {"3.0"})
+        self.assert_inferred_byte(by_rev["3.0"], "none")
+        self.assertEqual([b["field_name"] for b in by_rev["3.0"]["bits"]],
+                         ["reserved_bits1_0"] * 2 + ["mci_max_speed"] * 2 + ["reserved_bits5_4"] * 2
+                         + ["clei_present_cmis3", "memory_model"])
+        for offset, reserved_bits in {3: [4, 5, 6, 7], 8: [3, 4, 5], 12: list(range(8))}.items():
+            e = next(e for e in receipt["compared_inventory"]
+                     if e.get("revision") == "3.0" and e.get("offset") == offset)
+            self.assertEqual(e["qualification"]["readiness"], "blocked")
+            for bit in reserved_bits:
+                self.assertEqual(e["bits"][bit]["read_effect"], "unknown")
+                self.assertIsNone(e["bits"][bit]["inference"])
+        self.assertEqual(self._cli_check("cmis"), 0)
+
+    def test_cmis3_interpretation_blocks_bad_source_or_missing_schema_bit(self):
+        for mode in ("missing_row", "changed_access", "missing_prose", "missing_schema_bit", "missing_provenance"):
+            with self.subTest(mode=mode):
+                self._restore_standard("cmis", "3.0")
+                self.cmis_byte2()
+                if mode == "missing_row":
+                    self._rewrite_standard("cmis", "3.0", "| 2 | 5-4 | Reserved | | |", "")
+                elif mode == "changed_access":
+                    self._rewrite_standard("cmis", "3.0", "Flat or paged memory | RO RQD", "Flat or paged memory | RW RQD")
+                elif mode == "missing_prose":
+                    self._rewrite_standard("cmis", "3.0", "This portion of the address space is always directly addressable.", "")
+                elif mode == "missing_schema_bit":
+                    self._drop_fields("cmis", {("clei_present_cmis3", 2)})
+                else:
+                    self.edit_fields("cmis", lambda fs: next(f for f in fs if f["name"] == "clei_present_cmis3").pop("read_effect_provenance"))
+                r = self._build("cmis")
+                self.assertEqual(r["status"], "fail")
+                self.assertEqual(self.byte2_entries(r)["3.0"]["qualification"]["readiness"], "blocked")
+
+    def test_interpretation_outside_declared_or_authorized_scope_is_borrowing(self):
+        for mode in ("later_revision", "other_byte", "wrong_applies_list"):
+            with self.subTest(mode=mode):
+                self._restore_standard("cmis", "3.0")
+                self.cmis_byte2()
+
+                def leak(fields):
+                    f = next(f for f in fields if f["name"] == "clei_present_cmis3")
+                    if mode == "later_revision":
+                        f.pop("until")
+                    elif mode == "other_byte":
+                        f["offset"] = 3
+                    else:
+                        f["read_effect_provenance"] = self.provenance("cmis3_management_byte2", ["3.0", "4.0"])
+
+                self.edit_fields("cmis", leak)
+                r = self._build("cmis")
+                self.assertTrue(any(m["kind"] == cvc.KIND_BORROWING
+                                    and m.get("field") == "clei_present_cmis3" for m in r["mismatches"]))
+
+    def test_sff8636_lineage_and_direct_revisions_have_distinct_authority(self):
+        self.sff_byte2()
+        self.assertEqual(self._cli_write("sff-8636"), 0)
+        r = self._receipt("sff-8636")
+        self.assertEqual(r["revisions_checked"], ["2.12"])
+        self.assertEqual(r["byte_only_revisions"], ["1.3", "1.4", "1.5", "2.0", "2.5", "2.8", "2.11"])
+        by_rev = self.byte2_entries(r)
+        self.assertEqual(set(by_rev), {*r["byte_only_revisions"], "2.12"})
+        self.assertEqual({s["revision"] for s in r["standard_files"]}, {"2.11", "2.12"})
+        for rev, e in by_rev.items():
+            with self.subTest(revision=rev):
+                self.assert_inferred_byte(e, "acknowledge_startup_interrupt")
+                effect = e["byte_scoped_effect"]
+                self.assertFalse(effect["asserts_other_pending_interrupts_cleared"])
+                direct = rev in ("2.11", "2.12")
+                auth = effect["authority"]
+                self.assertEqual(auth["source_file"], f"sff-8636__SFF-8636-Rev{rev if direct else '2.12'}.md")
+                self.assertEqual(auth["interpretation"], "sff8636_startup_byte2" if direct
+                                 else "sff8636_startup_byte2_lineage")
+                self.assertEqual(len(auth["passages"]), 1 if direct else 8)
+        self.assertEqual(self._cli_check("sff-8636"), 0)
+        r["standard_files"] = [s for s in r["standard_files"] if s["revision"] != "2.11"]
+        self.assertTrue(any(v["kind"] == cvc.KIND_MISSING_STANDARD and v.get("revision") == "2.11"
+                            for v in cvc.validate_conformance_inventory("sff-8636", r)))
+
+    def test_sff8636_never_substitutes_lineage_for_missing_direct_authority(self):
+        self.sff_byte2()
+        (self.standards_dir / cvc.STANDARD_FILENAMES["sff-8636", "2.11"]).unlink()
+        r = self._build("sff-8636")
+        self.assertNotIn("2.11", self.byte2_entries(r))
+        self.assertTrue(any(m["kind"] == cvc.KIND_MISSING_STANDARD and m.get("revision") == "2.11"
+                            for m in r["mismatches"]))
+        self.assert_inferred_byte(self.byte2_entries(r)["2.8"], "acknowledge_startup_interrupt")
+        self.assert_inferred_byte(self.byte2_entries(r)["2.12"], "acknowledge_startup_interrupt")
+
+    def test_sff8636_missing_lineage_or_hidden_unknown_refuses_qualification(self):
+        self.sff_byte2()
+        self._rewrite_standard("sff-8636", "2.12", "Added functionality for QSFP28.", "")
+        r = self._build("sff-8636")
+        self.assertEqual(self.byte2_entries(r)["2.8"]["qualification"]["readiness"], "blocked")
+        self.assert_inferred_byte(self.byte2_entries(r)["2.12"], "acknowledge_startup_interrupt")
+        self._restore_standard("sff-8636", "2.12")
+        self.sff_byte2()
+
+        def unknown(fields):
+            next(f for f in fields if f["name"] == "reserved_bit3")["read_effect"] = "unknown"
+
+        self.edit_fields("sff-8636", unknown)
+        r = self._build("sff-8636")
+        for e in self.byte2_entries(r).values():
+            self.assertEqual(e["qualification"]["readiness"], "blocked")
+            self.assertEqual(e["unknown_mask"], 0x08)
+        self.assertIn(cvc.KIND_HIDDEN_UNKNOWN, {m["kind"] for m in r["mismatches"]})
+
+    def test_receipt_refuses_plain_qualification_and_borrowed_interpretations(self):
+        self.cmis_byte2()
+        self.sff_byte2()
+        for family, rev, other_rev in (("cmis", "3.0", "4.0"), ("sff-8636", "2.8", "2.11"),
+                                       ("sff-8636", "2.11", "2.8")):
+            with self.subTest(family=family, revision=rev):
+                r = self._build(family)
+                e = self.byte2_entries(r)[rev]
+                e["qualification"]["readiness"] = "qualified"
+                self.assertIn(cvc.KIND_UNJUSTIFIED_QUALIFICATION,
+                              {m["kind"] for m in cvc.validate_conformance_inventory(family, r)})
+                e["qualification"]["readiness"] = "qualified_with_inference"
+                e["revision"] = other_rev
+                self.assertIn(cvc.KIND_BORROWING,
+                              {m["kind"] for m in cvc.validate_conformance_inventory(family, r)})
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -241,5 +241,5 @@ typedef struct openxcvr_family_catalog {
 #endif /* OPENXCVR_CATALOG_TYPES */
 
 extern const openxcvr_family_catalog_t openxcvr_cmis_catalog;
-/* 1022 field revision span row(s) for cmis. */
+/* 1025 field revision span row(s) for cmis. */
 #endif /* OPENXCVR_GENERATED_CATALOG_CMIS_H */

@@ -256,13 +256,16 @@ fn family_catalog_table_lookup() {
         family_catalog(Family::Cmis).map(|c| c.rows.len()),
         Some(openxcvr_cmis::generated::catalog::CATALOG.rows.len())
     );
-    assert!(family_catalog(Family::Cmis).unwrap().rows.len() > 500);
+    // Lower byte 2 adds three CMIS 3.0-only physical coverage rows: CLEI
+    // present at bit 6 and the two reserved slices at bits 5-4 and 1-0.
+    assert_eq!(family_catalog(Family::Cmis).unwrap().rows.len(), 1025);
     // Census from the regenerated per-rev span catalogs (see
     // crates/openxcvr-sff8636/src/generated/catalog.rs: one row per field
     // revision span, including the tier-2 legacy SFF-8079 rows and the 9
     // SFF-8636 2.11/2.12 monitor rows and five Page 03h threshold rows
-    // split at the first qualified edition.
-    assert_eq!(family_catalog(Family::Sff8636).unwrap().rows.len(), 266);
+    // split at the first qualified edition. Lower byte 2 adds a row for
+    // bits 7-4 (reserved for microQSFP MSA) and a row for reserved bit 3.
+    assert_eq!(family_catalog(Family::Sff8636).unwrap().rows.len(), 268);
     assert!(std::ptr::eq(
         family_catalog(Family::Sff8636).unwrap(),
         &openxcvr_sff8636::generated::catalog::CATALOG

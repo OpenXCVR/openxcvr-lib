@@ -26,7 +26,7 @@ jobs:
         env:
           PYTHONDONTWRITEBYTECODE: "1"
         run: |
-          python3 -m unittest -v tools.test_check_docs tools.test_check_provenance tools.test_check_parity_fixtures tools.test_check_publishable tools.test_digest_standards tools.test_standards_root
+          python3 -m unittest -v tools.test_check_docs tools.test_check_provenance tools.test_check_parity_fixtures tools.test_check_publishable tools.test_digest_standards tools.test_standards_root tools.test_check_volatility_conformance
           bash -n tools/extract-pdf-range.sh tools/watch-oif-ias.sh
       - name: Synthetic qualification and recovery tests
         working-directory: openxcvr-lib

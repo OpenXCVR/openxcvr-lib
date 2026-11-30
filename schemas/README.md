@@ -83,6 +83,30 @@ index and template is enforced by the Rust guard, run with
 `cargo test -p openxcvr-codegen --test strict_schema_vocabulary` (CI runs it via
 `cargo test --workspace`). A schema edit is complete only when both pass.
 
+## Read-effect interpretations
+
+Mark an inferred `read_effect` explicitly in `read_effect_provenance`:
+
+```yaml
+read_effect_provenance:
+  kind: interpretation
+  interpretation: cmis3_management_byte2
+  applies_to: ["3.0"]
+  source: "CMIS 3.0, §§ 1.7.2–1.7.2.1, Tables 17–18"
+  basis: "Table 18 assigns no read-triggered function to the lower-byte-2 constituents."
+```
+
+`interpretation` identifies the entry in `tools/check-volatility-conformance.py`;
+`applies_to` lists distinct, quoted revision strings (not ranges). `source` and
+`basis` are nonempty: name the primary passages and explain the inference,
+including any limits. Use `changed_in` to replace the provenance when a revision
+leaves that scope. The structural validator checks the metadata; the conformance
+tool checks applicability and source evidence. A qualified interpretation is
+reported as `qualified_with_inference`, not `qualified`. For SFF-8636 byte 2 this
+qualifies the recorded startup acknowledgment, not a side-effect-free read or any
+other interrupt clear. Lineage comparisons cover only lower byte 2, not the rest
+of a revision without primary text.
+
 ## Metadata-only fields
 
 `emit_value: false` is an optional field-level generation control. It omits a

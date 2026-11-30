@@ -82,7 +82,24 @@ fields:
       access: "RO Rqd."
       basis: "§ 8.1.3.6, Table 8-3 distinguishes plain RO from RO/COR side effects."
     changed_in:
+      - rev: "3.0"
+        provenance: { section: "§ 1.7.2.1 ID and Status", table: "Table 18", pdf_page: 49, printed_page: 47, quote: "Flat_mem: Upper memory flat or paged." }
+        read_effect: none
+        read_effect_provenance: &cmis3_byte2_effect
+          kind: interpretation
+          interpretation: cmis3_management_byte2
+          applies_to: ["3.0"]
+          source: "CMIS 3.0 (CMIS3p0_Third_Party_Spec), §§ 1.7.2–1.7.2.1, Tables 17–18"
+          basis: >-
+            The directly addressable lower-page status byte contains three RO RQD characteristics
+            (Flat_mem, CLEI present, TWI Maximum speed) and two reserved slices. Table 18 assigns
+            no read-triggered function to any of these constituents. Infer that reading this
+            particular byte changes no module state; this is not a rule for other reserved locations.
       - rev: "4.0"
+        provenance: &memory_model_base_provenance
+          section: "§ 8.2.1"
+          pdf_page: 142
+          quote: "Indicator of the memory model of the module: 0b: Paged memory (Pages 00h-02h, 10h-11h supported); 1b: Flat memory (Page 00h supported only)."
         read_effect: none
         read_effect_provenance:
           source: "CMIS 4.0 (CMIS4p0_Third_Party_Spec)"
@@ -113,10 +130,62 @@ fields:
     enum_inline:
       - { value: 0, name: paged, description: "Paged memory (Pages 00h-02h, 10h-11h supported)" }
       - { value: 1, name: flat, description: "Flat memory (Page 00h supported only)" }
-    provenance:
-      section: "§ 8.2.1"
-      pdf_page: 142
-      quote: "Indicator of the memory model of the module: 0b: Paged memory (Pages 00h-02h, 10h-11h supported); 1b: Flat memory (Page 00h supported only)."
+    provenance: *memory_model_base_provenance
+
+  # Table 18 constituents omitted from the legacy decoded struct.
+  - name: clei_present_cmis3
+    display_name: CleiPresentCmis3
+    offset: 2
+    bit_offset: 6
+    bit_width: 1
+    until: "4.0"
+    type: bool
+    emit_value: false
+    access: ro
+    read_effect: none
+    read_effect_scope: field
+    read_effect_provenance: *cmis3_byte2_effect
+    field_type: CapabilityFlag
+    tags: [CapabilityFlag]
+    scope: { module: true }
+    flags: { is_required: true, is_readable: true, is_writable: false, is_ever_writable: false, is_dynamic: false }
+    provenance: { section: "§ 1.7.2.1 ID and Status", table: "Table 18", pdf_page: 49, printed_page: 47, quote: "CLEI present: CLEI code present in upper page 00h" }
+
+  - name: reserved_management_bits5_4_cmis3
+    display_name: ReservedManagementBits5To4Cmis3
+    offset: 2
+    bit_offset: 4
+    bit_width: 2
+    until: "4.0"
+    type: bitmap
+    emit_value: false
+    access: ro
+    read_effect: none
+    read_effect_scope: field
+    read_effect_provenance: *cmis3_byte2_effect
+    field_type: Reserved
+    tags: [Reserved]
+    scope: { module: true }
+    flags: { is_required: false, is_readable: true, is_writable: false, is_ever_writable: false, is_dynamic: false }
+    provenance: { section: "§ 1.7.2.1 ID and Status", table: "Table 18", pdf_page: 49, printed_page: 47, quote: "2 bits 5-4 Reserved" }
+
+  - name: reserved_management_bits1_0_cmis3
+    display_name: ReservedManagementBits1To0Cmis3
+    offset: 2
+    bit_offset: 0
+    bit_width: 2
+    until: "4.0"
+    type: bitmap
+    emit_value: false
+    access: ro
+    read_effect: none
+    read_effect_scope: field
+    read_effect_provenance: *cmis3_byte2_effect
+    field_type: Reserved
+    tags: [Reserved]
+    scope: { module: true }
+    flags: { is_required: false, is_readable: true, is_writable: false, is_ever_writable: false, is_dynamic: false }
+    provenance: { section: "§ 1.7.2.1 ID and Status", table: "Table 18", pdf_page: 49, printed_page: 47, quote: "2 bits 1-0 Reserved" }
 
   - name: reserved_management_bit6_cmis4
     display_name: ReservedManagementBit6Cmis4
@@ -251,6 +320,8 @@ fields:
       - { rev: "5.0", new_name: mci_max_speed }
     changed_in:
       - rev: "3.0"
+        read_effect: none
+        read_effect_provenance: *cmis3_byte2_effect
         type: u2
         bit_width: 2
         enum_inline:

@@ -46,8 +46,9 @@ the receipt records where it was read.  Interpretations (e.g. the CMIS 4.0-5.3
 reserved-location reading - reserved locations are accessible,
 zero-initialized and carry no other module obligations, supporting a
 side-effect-free read) are recorded as inference, separately from primary
-authority, and are applied only to their own revision: never borrowed for
-CMIS 3.0, whose byte-scoped reserved statement leaves bits 4-7 Unknown.
+authority, and are applied only at their stated revisions and locations. The CMIS 3.0
+byte-2 interpretation does not extend to other reserved locations, including
+byte 3 bits 7-4. SFF-8636 lineage covers only byte 2, not the full older maps.
 
 An honestly Unknown marking can conform wherever the standard leaves the read
 effect undefined or the effect rests on interpretation, but it never
@@ -77,6 +78,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+from copy import copy
 import hashlib
 import json
 import os
@@ -179,6 +181,50 @@ KIND_CONFLICTING_AUTHORITY = "conflicting_authority"
 # A whole-byte qualification not backed by eight compared, established,
 # conformant constituents.
 KIND_UNJUSTIFIED_QUALIFICATION = "unjustified_whole_byte_qualification"
+
+
+# The only interpretation exceptions for these bytes. A lineage source is
+# evidence for the stated inference, not the applicable text of an older rev.
+_SFF8636_LINEAGE = ("1.3", "1.4", "1.5", "2.0", "2.5", "2.8")
+_STARTUP_READ = "The IntL bit will remain asserted until a read is performed of the Data_Not_Ready bit (Byte 2)."
+_SFF8636_STATUS_ROWS = ((0xF0, "Reserved"), (0x08, "Reserved"), (0x04, "Flat_mem"),
+                       (0x02, "IntL"), (0x01, "Data_Not_Ready"))
+INTERPRETATIONS = {
+    "cmis3_management_byte2": {
+        "family": "cmis", "applies": ("3.0",), "page": "lower-memory", "offset": 2, "mask": 0xFF,
+        "effect": "none", "table": "Table 18- Identifier and Status Summary (Lower Page)",
+        "rows": ((0x80, "Flat_mem"), (0x40, "CLEI present"), (0x30, "Reserved"),
+                 (0x0C, "TWI Maximum speed"), (0x03, "Reserved")),
+        "passages": (
+            "This portion of the address space is always directly addressable",
+            "The ID and Status fields described in Table 18 provide fundamental memory map characteristics",
+        ),
+        "inference": "CMIS 3.0 Table 18 assigns no read-triggered function to any constituent of lower byte 2; reading it changes no module state.",
+    },
+    "sff8636_startup_byte2": {
+        "family": "sff-8636", "applies": ("2.11", "2.12"), "page": "lower-memory", "offset": 2, "mask": 0xFF,
+        "effect": EFFECT_ACK_STARTUP, "table": "Table 6-3 Status Indicators (Page 00h Bytes 1-2)",
+        "rows": _SFF8636_STATUS_ROWS,
+        "passages": (_STARTUP_READ,),
+        "inference": "SFF-8636 lower byte 2 has no read effect beyond acknowledging startup IntL; reserved bits add no effect and other pending interrupts are not cleared by this acknowledgment.",
+    },
+    "sff8636_startup_byte2_lineage": {
+        "family": "sff-8636", "applies": _SFF8636_LINEAGE, "page": "lower-memory", "offset": 2, "mask": 0xFF,
+        "source_revision": "2.12", "effect": EFFECT_ACK_STARTUP,
+        "table": "Table 6-3 Status Indicators (Page 00h Bytes 1-2)", "rows": _SFF8636_STATUS_ROWS,
+        "passages": (
+            _STARTUP_READ,
+            "Table 20 Identifier Values and Table 24 Encoding Values modified to point to SFF-8024",
+            "Added Revision Compliance Byte. Changed Bytes 1, 131, 138, 146, 164, 188, and 189",
+            "Added functionality for QSFP28",
+            "Changed the amplitude setting 0 from 200-400 to 100-400mv.",
+            "Added text to third sentence of first paragraph to emphasize that both the IntL pin and bit are asserted upon completion of a power up reset.",
+            "Byte 2, bits 7-4 now reserved for microQSFP MSA module state field. Improved descriptions for byte 2 bits 1-0.",
+            "Improved description of byte 2, bit 2 in Table 6-2.",
+        ),
+        "inference": "Rev 2.12 change history supports the same single startup acknowledgment on lower byte 2, not historical bit meanings or a direct comparison of the cited older revision.",
+    },
+}
 
 
 class InputError(Exception):
@@ -483,7 +529,8 @@ class SchemaField:
         "marking_source", "template", "retired", "since", "until", "present_when",
         # decl: the declaring (file#index) entry; uid: this occurrence;
         # overrides: per-revision override keys this tool does not resolve.
-        "decl", "uid", "overrides",
+        "decl", "uid", "overrides", "changes", "read_effect", "read_effect_scope",
+        "read_effect_provenance",
     )
 
     def __init__(self, **kw: Any) -> None:
@@ -813,6 +860,9 @@ def load_family_fields(
                 # applies changed_in access/flags/behavior): not resolved here,
                 # so account_completeness fails them explicitly.
                 "overrides": [k for k in ("changed_in",) if raw.get(k)],
+                "changes": raw.get("changed_in") or [],
+                **{k: raw.get(k, (templates.get(template_name) or {}).get(k))
+                   for k in ("read_effect", "read_effect_scope", "read_effect_provenance")},
             }
 
             offset_expr = raw.get("offset_expr")
@@ -2231,6 +2281,81 @@ def _applies_at(field: SchemaField, rev: str) -> bool:
     return True
 
 
+def _is_lower_byte2(field: SchemaField) -> bool:
+    return _page_ctx_of(field) == "lower" and field.byte_lo == field.byte_hi == 2
+
+
+_BYTE2_CHANGE_KEYS = {
+    "rev", "type", "bit_width", "enum_inline", "provenance", "read_effect",
+    "read_effect_scope", "read_effect_provenance",
+}
+
+
+def _change_key(change: Any) -> tuple[int, ...] | None:
+    return _rev_key(change.get("rev")) if isinstance(change, dict) else None
+
+
+def _byte2_changes_supported(field: SchemaField) -> bool:
+    changes = field.changes
+    if not _is_lower_byte2(field) or not isinstance(changes, list):
+        return False
+    revs = [_change_key(c) for c in changes]
+    return (None not in revs and len(set(revs)) == len(revs) and all(
+        change.keys() <= _BYTE2_CHANGE_KEYS
+        and ("bit_width" not in change or (
+            field.bit_lo is not None and type(change["bit_width"]) is int
+            and 1 <= change["bit_width"] <= 8 - field.bit_lo
+        )) for change in changes
+    ))
+
+
+def _field_at(field: SchemaField, rev: str) -> SchemaField:
+    """Resolve effect provenance, and the supported byte-2 width overrides.
+
+    Other changed_in forms retain their existing unaccounted-input gate.
+    """
+    if not isinstance(field.changes, list) or not field.changes:
+        return field
+    rk = _rev_key(rev)
+    if rk is None:
+        return field
+    changes = [(key, c) for c in field.changes if (key := _change_key(c)) is not None and key <= rk]
+    if not changes:
+        return field
+    resolved = copy(field)
+    for _, change in sorted(changes, key=lambda item: item[0]):
+        for key in ("read_effect", "read_effect_scope", "read_effect_provenance"):
+            if key in change:
+                setattr(resolved, key, change[key])
+        if "bit_width" in change and _byte2_changes_supported(field):
+            resolved.bit_hi = resolved.bit_lo + change["bit_width"] - 1
+    return resolved
+
+
+def _interpretation_provenance(field: SchemaField) -> dict[str, Any] | None:
+    p = field.read_effect_provenance
+    return p if isinstance(p, dict) and (
+        p.get("kind") == "interpretation" or "interpretation" in p or "applies_to" in p
+    ) else None
+
+
+def _check_interpretation_use(family: str, rev: str, field: SchemaField,
+                              mismatches: list[dict[str, Any]]) -> None:
+    p = _interpretation_provenance(field)
+    if p is None:
+        return
+    key = p.get("interpretation")
+    rule = INTERPRETATIONS.get(key) if isinstance(key, str) else None
+    if not (rule and rule["family"] == family and rev in rule["applies"]
+            and p.get("kind") == "interpretation" and p.get("applies_to") == list(rule["applies"])
+            and _is_lower_byte2(field) and not field.bit_mask & ~rule["mask"]):
+        mismatches.append({
+            "kind": KIND_BORROWING, "revision": rev, "offset": field.byte_lo, "page": field.page_id,
+            "field": field.name,
+            "message": f"Interpretation {key!r} does not apply to {family}/{rev} at this field's location and revision scope",
+        })
+
+
 def _covering_fields(
     schema_fields: list[SchemaField], offset: int, bit: int, rev: str
 ) -> list[SchemaField]:
@@ -2389,8 +2514,10 @@ def _compare_field_entry(
     any_compared = False
     any_mismatch = not marking_ok
     matched_untyped = False
+    source_field = field
 
     for rev in revisions:
+        field = _field_at(source_field, rev)
         std = stds.get(rev)
         if not _applies_at(field, rev):
             # The schema's own revision applicability (since/until) excludes
@@ -2566,6 +2693,113 @@ def _std_for_revision(
     mismatches.extend(std.ingest_errors)
     standard_files.append({"revision": rev, "file": filename, "sha256": std.sha256})
     return std
+
+
+def _interpreted_byte2_entry(
+    key: str, std: ParsedStandard, rev: str, schema_fields: list[SchemaField],
+    mismatches: list[dict[str, Any]],
+) -> dict[str, Any] | None:
+    """Compare one lower byte against the interpretation's constituents and passages."""
+    rule = INTERPRETATIONS[key]
+    family = rule["family"]
+    where = {"revision": rev, "offset": 2}
+    source_rev = rule.get("source_revision", rev)
+    if rev not in rule["applies"] or std.filename != STANDARD_FILENAMES.get((family, source_rev)):
+        mismatches.append({"kind": KIND_BORROWING, **where, "source_file": std.filename,
+                           "message": f"{key} cannot use this source at revision {rev}"})
+        return None
+    source = {"source_file": std.filename, "interpretation": key}
+    passages = []
+    for fragment in rule["passages"]:
+        line = std.find_passage_line(fragment)
+        if line is None:
+            mismatches.append({"kind": KIND_PASSAGE_NOT_FOUND, **where, **source,
+                               "message": f"Required interpretation passage not found: {fragment!r}"})
+        else:
+            passages.append({"source_line": line, "passage": fragment})
+    rows = [r for r in _match_rows(std, "lower", 2, None) if r.bit_lo is not None]
+    # Match the exact bit slices and names, never a byte-level overview or
+    # a different revision's access convention. The SFF-8636 map separately
+    # specifies the entire status byte Read-Only, including its reservations.
+    table_matches = all(
+        r.byte_lo == r.byte_hi == 2 and norm_text(r.table_title) == rule["table"]
+        and norm_text(r.type_text) == ("RO RQD" if family == "cmis" and r.name != "Reserved" else "")
+        for r in rows
+    ) and sorted((r.bit_mask, r.name) for r in rows) == sorted(rule["rows"])
+    if family == "sff-8636":
+        table_matches = table_matches and any(
+            r.bit_lo is None and r.byte_lo <= 2 <= r.byte_hi and r.type_text == "Read-Only"
+            for r in _match_rows(std, "lower", 2, None)
+        ) and ("lower", 2) not in std.writable_bytes and ("lower", 2) not in std.writable_conflicts
+    if not table_matches:
+        mismatches.append({"kind": KIND_NO_STANDARD_AUTHORITY, **where, **source,
+                           "message": f"{rule['table']} does not establish the expected byte-2 constituents"})
+    established = table_matches and len(passages) == len(rule["passages"])
+    schema_fields = [_field_at(f, rev) for f in schema_fields if _applies_at(f, rev)]
+    bits = []
+    unknown_mask = uncovered_mask = 0
+    for bit in range(8):
+        mask = 1 << bit
+        if not rule["mask"] & mask:
+            continue
+        covering = _covering_fields(schema_fields, 2, bit, rev)
+        row = next((r for r in rows if r.bit_mask & mask), None) if table_matches else None
+        authority = {**source, "source_line": row.line} if row else None
+        effect = rule["effect"] if established else "unknown"
+        expected = {"access": "ro" if row else "unknown", "read_effect": effect,
+                    "inference": rule["inference"], "authority": authority}
+        if not covering:
+            uncovered_mask |= mask
+            mismatches.append({"kind": KIND_MISSING_RESERVED_BIT, **where, "bit": bit,
+                               "message": "Byte-2 constituent is uncovered by the schema"})
+            status = "mismatch"
+        else:
+            status = _compare_all_covering(covering, expected, {**where, "bit": bit}, mismatches, rev, 2, bit)
+            for f in covering:
+                p = _interpretation_provenance(f) or {}
+                scope = f.read_effect_scope or "field"
+                expected_scope = "byte" if family == "sff-8636" else "field"
+                if f.access == "unknown" or f.read_effect == "unknown":
+                    unknown_mask |= mask
+                if not ((not f.overrides or _byte2_changes_supported(f))
+                        and f.read_effect == rule["effect"] and scope == expected_scope
+                        and p.get("kind") == "interpretation" and p.get("interpretation") == key
+                        and p.get("applies_to") == list(rule["applies"])
+                        and all(isinstance(p.get(k), str) and p[k].strip() for k in ("source", "basis"))):
+                    status = "mismatch"
+                    mismatches.append({
+                        "kind": KIND_HIDDEN_UNKNOWN if family == "sff-8636" else KIND_UNESTABLISHED_AUTHORITY,
+                        **where, "bit": bit, "field": f.name,
+                        "message": f"Byte-2 constituent does not explicitly record {rule['effect']} with applicable {key} provenance",
+                    })
+        first = covering[0] if covering else None
+        bits.append({
+            "bit": bit, "field_name": first.name if first else None,
+            "covering_fields": [f.name for f in covering], "covering_field_ids": [f.uid for f in covering],
+            "schema_access": first.access if first else "uncovered",
+            "schema_change_source": None if not first or first.is_dynamic is None else
+                                    ("module" if first.is_dynamic else "host_or_neither"),
+            "standard_type": (row.type_text or None) if row and source_rev == rev else None,
+            "access_permission": expected["access"], "read_effect": effect, "authority": authority,
+            "inference": rule["inference"] if established else None,
+            "effect_established": established, "status": status,
+        })
+    byte_effect = None
+    if established:
+        byte_effect = {"effect": rule["effect"], "scope": "byte", "authority": {
+            **source, "clause": rule["table"], "passages": passages,
+        }}
+        if family == "sff-8636":
+            byte_effect["asserts_other_pending_interrupts_cleared"] = False
+    return {
+        "kind": "byte", "page": rule["page"], **where,
+        "standard_bit_mask": rule["mask"] if table_matches else 0,
+        "byte_scoped_effect": byte_effect,
+        "unknown_constituents_required": [] if established else [b["bit"] for b in bits],
+        "unknown_mask": unknown_mask, "uncovered_mask": uncovered_mask,
+        "compared_mask": rule["mask"] if table_matches else 0,
+        "whole_byte_qualified": None, "qualification": None, "bits": bits,
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -2813,6 +3047,17 @@ def compare_cmis(
     for field in fields:
         marking_ok[id(field)] = not _record_marking_errors(field, mismatches)
 
+    byte2_fields = [f for f in fields if _page_ctx_of(f) == "lower" and f.byte_lo <= 2 <= f.byte_hi]
+    cmis3 = stds.get("3.0")
+    if cmis3 is not None and (byte2_fields or any(
+        r.bit_lo is not None for r in _match_rows(cmis3, "lower", 2, None)
+    )):
+        entry = _interpreted_byte2_entry(
+            "cmis3_management_byte2", cmis3, "3.0", byte2_fields, mismatches,
+        )
+        if entry is not None:
+            inventory.append(entry)
+
     for rev in revisions:
         std = stds.get(rev)
         if std is None:
@@ -2825,8 +3070,14 @@ def compare_cmis(
                 inventory.append(entry)
 
     for field in general_fields:
+        field_revs = revisions
+        if _is_lower_byte2(field) and "3.0" in revisions:
+            field_revs = [rev for rev in revisions if rev != "3.0"]
+            # 3.0-only byte-2 fields are fully compared in the byte entry.
+            if _applies_at(field, "3.0") and not any(_applies_at(field, rev) for rev in field_revs):
+                continue
         inventory.append(_compare_field_entry(
-            field, "cmis", revisions, stds, authority_report,
+            field, "cmis", field_revs, stds, authority_report,
             _cmis_row_expectation, mismatches, marking_ok[id(field)],
         ))
 
@@ -3147,8 +3398,8 @@ def _sff8636_expanded_byte_entry(
             "status": bit_status,
         })
 
-    # Acknowledging the startup interrupt must not hide an Unknown constituent:
-    # byte 2 bits 3-7 have no read-effect authority and stay Unknown.
+    # Without a recorded byte-2 interpretation, acknowledging startup must
+    # not hide any of bits 3-7: their independent read effects stay Unknown.
     if byte_effect is not None and byte_effect.get("effect") == EFFECT_ACK_STARTUP:
         for bit in unknown_constituents:
             rec = next((b for b in bits if b["bit"] == bit), None)  # bit indices are unique
@@ -3184,6 +3435,16 @@ def _sff8636_expanded_byte_entry(
         "qualification": None,
         "bits": bits,
     }
+
+
+def _sff8636_byte_only_revisions(fields: list[SchemaField], declared_rev: str) -> list[str]:
+    supported = (*_SFF8636_LINEAGE, "2.11", "2.12")
+    if declared_rev in ("2.11", "2.12") and any(
+        _is_lower_byte2(f) and _interpretation_provenance(_field_at(f, rev)) is not None
+        for f in fields for rev in supported if _applies_at(f, rev)
+    ):
+        return [rev for rev in supported if rev != declared_rev]
+    return []
 
 
 def compare_sff8636(
@@ -3247,6 +3508,9 @@ def compare_sff8636(
                 ),
             })
 
+    byte2_fields = [f for f in fields if _page_ctx_of(f) == "lower" and f.byte_lo <= 2 <= f.byte_hi]
+    byte_only_revisions = _sff8636_byte_only_revisions(fields, declared_rev)
+
     inventory: list[dict[str, Any]] = []
     stds = {declared_rev: std}
 
@@ -3282,6 +3546,13 @@ def compare_sff8636(
             _record_marking_errors(field, mismatches)
 
         for offset in SFF8636_EXPANDED_BYTES:
+            if offset == 2 and byte_only_revisions and declared_rev in ("2.11", "2.12"):
+                entry = _interpreted_byte2_entry(
+                    "sff8636_startup_byte2", std, declared_rev, byte2_fields, mismatches,
+                )
+                if entry is not None:
+                    inventory.append(entry)
+                continue
             entry = _sff8636_expanded_byte_entry(
                 std, declared_rev, authority_report, offset, expanded_fields, mismatches
             )
@@ -3294,6 +3565,33 @@ def compare_sff8636(
                 _sff8636_row_expectation, mismatches, True,
             ))
 
+    supplemental_stds = {declared_rev: std}
+    for rev in byte_only_revisions:
+        lineage = rev in _SFF8636_LINEAGE
+        source_rev = "2.12" if lineage else rev
+        if source_rev not in supplemental_stds:
+            source_path = (standards_dir / STANDARD_FILENAMES["sff-8636", source_rev]
+                           if standards_dir is not None else None)
+            source_std = (parse_standard_file(source_path, "sff-8636")
+                          if source_path is not None and source_path.is_file() else None)
+            supplemental_stds[source_rev] = source_std
+            if source_std is not None:
+                # Do not claim a full comparison, or report parse errors for
+                # unrelated bytes of this supplemental primary source.
+                standard_files.append({"revision": source_rev, "file": source_std.filename,
+                                       "sha256": source_std.sha256, "scope": "lower byte 2"})
+        source_std = supplemental_stds[source_rev]
+        if source_std is None:
+            mismatches.append({"kind": KIND_MISSING_STANDARD, "revision": rev, "offset": 2,
+                               "message": f"SFF-8636 lower byte 2 requires Rev {source_rev} parsed text"})
+            continue
+        entry = _interpreted_byte2_entry(
+            "sff8636_startup_byte2_lineage" if lineage else "sff8636_startup_byte2",
+            source_std, rev, byte2_fields, mismatches,
+        )
+        if entry is not None:
+            inventory.append(entry)
+
     if not inventory and not any(m.get("kind") in (KIND_CLAIM_211, KIND_BORROWING) for m in mismatches):
         mismatches.append({
             "kind": KIND_EMPTY_COMPARISON,
@@ -3303,6 +3601,7 @@ def compare_sff8636(
     return _finalize_comparison("sff-8636", schemas_dir, fields, load_errors, {
         "family": "sff-8636",
         "revisions_checked": revisions,
+        **({"byte_only_revisions": byte_only_revisions} if byte_only_revisions else {}),
         "declared_revision": schema_declared or declared_rev,
         "revision_override": specific_revision if (specific_revision and specific_revision != schema_declared) else None,
         "standard_files": standard_files,
@@ -3703,8 +4002,9 @@ def byte_qualification_blockers(entry: dict[str, Any], mismatches: list[dict[str
     Invariant 5: all eight constituent bits present and compared, each with
     an established access permission and an established, compatible read
     effect (none Unknown), every constituent conformant, no Unknown schema
-    marking, no recorded mismatch on the byte, and a byte-scoped effect that
-    is not the startup acknowledgment.  An empty list means qualified.
+    marking, and no recorded mismatch on the byte. The startup acknowledgment
+    can qualify only with the recorded byte-2 interpretation and still changes
+    module state. An empty list means qualified for the recorded read effect.
     """
     reasons: list[str] = []
     bits = [b for b in entry.get("bits") or [] if isinstance(b, dict)]
@@ -3727,7 +4027,16 @@ def byte_qualification_blockers(entry: dict[str, Any], mismatches: list[dict[str
     effect = entry.get("byte_scoped_effect")
     if isinstance(effect, dict):
         if effect.get("effect") == EFFECT_ACK_STARTUP:
-            reasons.append("the byte carries the startup acknowledgment")
+            key = (effect.get("authority") or {}).get("interpretation")
+            rule = INTERPRETATIONS.get(key) if isinstance(key, str) else None
+            if not (rule and rule["family"] == "sff-8636"
+                    and entry.get("revision") in rule["applies"]
+                    and entry.get("offset") == rule["offset"] and entry.get("page") == rule["page"]
+                    and effect.get("scope") == "byte"
+                    and effect.get("asserts_other_pending_interrupts_cleared") is False
+                    and all(b.get("read_effect") == EFFECT_ACK_STARTUP
+                            and b.get("inference") == rule["inference"] for b in bits)):
+                reasons.append("the byte carries an unqualified startup acknowledgment")
         elif effect.get("effect") in (None, "unknown"):
             reasons.append("the byte-scoped read effect is unknown")
     if entry.get("uncovered_mask") or entry.get("unknown_mask"):
@@ -3792,6 +4101,17 @@ def account_completeness(
     mismatches = res.get("mismatches") or []
     inventory = res.get("compared_inventory") or []
     revisions = list(res.get("revisions_checked") or [])
+    byte_only_revisions = (
+        _sff8636_byte_only_revisions(fields, revisions[0])
+        if family == "sff-8636" and len(revisions) == 1 else []
+    )
+    for rev in byte_only_revisions:
+        if rev not in (res.get("byte_only_revisions") or []):
+            violations.append({"kind": KIND_MISSING_STANDARD, "revision": rev, "offset": 2,
+                               "message": "Missing SFF-8636 byte-only revision coverage"})
+
+    def field_revisions(field: SchemaField) -> list[str]:
+        return revisions + byte_only_revisions if _is_lower_byte2(field) else revisions
 
     # -- 1. input accounting ---------------------------------------------
     decls = schema_declarations(family, schemas_dir)
@@ -3834,7 +4154,7 @@ def account_completeness(
                 "is an unsupported schema form"
             ),
         })
-    for key in sorted({f.decl for f in fields if f.overrides}):
+    for key in sorted({f.decl for f in fields if f.overrides and not _byte2_changes_supported(f)}):
         f = next(x for x in fields if x.decl == key)
         violations.append({
             "kind": KIND_UNACCOUNTED_INPUT, "decl": key, "field": f.name,
@@ -3878,20 +4198,23 @@ def account_completeness(
 
     # -- 1/2. per-field, per-revision cell accounting -------------------------
     compared_fields = 0
-    for f in fields:
-        if f.decl in reported_decl:
+    for base_field in fields:
+        if base_field.decl in reported_decl:
             continue  # its own load error is the record
         field_compared = False
-        for rev in revisions:
+        for rev in field_revisions(base_field):
+            f = _field_at(base_field, rev)
             if not _applies_at(f, rev):
                 continue  # excluded by the field's own since/until
+            _check_interpretation_use(family, rev, f, violations)
             parts: list[str] = []
             e = field_entries.get(f.uid)
-            if e is not None:
+            byte2_cmis3 = family == "cmis" and rev == "3.0" and _is_lower_byte2(f)
+            if e is not None and not byte2_cmis3 and rev not in byte_only_revisions:
                 parts.append(((e.get("expected") or {}).get(rev) or {}).get("status") or "absent")
             if _page_ctx_of(f) == exp_page:
                 for off in range(f.byte_lo, f.byte_hi + 1):
-                    if off not in exp_offsets:
+                    if off not in exp_offsets and not (byte2_cmis3 and off == 2):
                         continue
                     be = bytes_by_key.get((rev, off))
                     for bit in range(8):
@@ -3945,8 +4268,9 @@ def account_completeness(
         for m in mismatches if m.get("kind") == KIND_OVERLAPPING_FIELDS
     }
     cover: dict[tuple[str, str, int, int], list[SchemaField]] = {}
-    for f in fields:
-        for rev in revisions:
+    for base_field in fields:
+        for rev in field_revisions(base_field):
+            f = _field_at(base_field, rev)
             if not _applies_at(f, rev):
                 continue
             for off in range(f.byte_lo, f.byte_hi + 1):
@@ -4040,6 +4364,7 @@ def validate_conformance_inventory(family: str, receipt: dict[str, Any]) -> list
     revisions = list(receipt.get("revisions_checked") or [])
     standard_files = list(receipt.get("standard_files") or [])
     std_revs = {sf.get("revision") for sf in standard_files}
+    std_sources = {(sf.get("revision"), sf.get("file")) for sf in standard_files}
 
     if not inv:
         violations.append({
@@ -4099,10 +4424,38 @@ def validate_conformance_inventory(family: str, receipt: dict[str, Any]) -> list
             ),
         })
 
+    byte_only_revisions = receipt.get("byte_only_revisions") or []
+    for rev in byte_only_revisions:
+        if not (family == "sff-8636" and rev in (*_SFF8636_LINEAGE, "2.11", "2.12")
+                and rev not in revisions):
+            violations.append({"kind": KIND_BORROWING, "revision": rev, "offset": 2,
+                               "message": "Revision is not eligible for this byte-only comparison"})
+        if not any(e.get("kind") == "byte" and e.get("revision") == rev
+                   and e.get("page") == "lower-memory" and e.get("offset") == 2 for e in inv):
+            violations.append({"kind": KIND_MISSING_STANDARD, "revision": rev, "offset": 2,
+                               "message": "Receipt omits the byte-only comparison"})
+
     def check_authority(
         rec_revision: str | None, auth: Any, where: dict[str, Any], effect: Any = None
     ) -> None:
         source_file = auth.get("source_file") if isinstance(auth, dict) else None
+        if isinstance(auth, dict) and "interpretation" in auth:
+            key = auth["interpretation"]
+            rule = INTERPRETATIONS.get(key) if isinstance(key, str) else None
+            bit = where.get("bit")
+            if not (rule and rule["family"] == family and rec_revision in rule["applies"]
+                    and where.get("offset") == rule["offset"] and where.get("page") == rule["page"]
+                    and (bit is None or type(bit) is int and 0 <= bit < 8 and rule["mask"] & (1 << bit))
+                    and source_file == STANDARD_FILENAMES.get((family, rule.get("source_revision", rec_revision)))):
+                violations.append({"kind": KIND_BORROWING, "revision": rec_revision, **where,
+                                   "message": f"Receipt uses {key!r} outside its interpretation authority"})
+            elif (rule.get("source_revision", rec_revision), source_file) not in std_sources:
+                violations.append({"kind": KIND_MISSING_STANDARD, "revision": rec_revision, **where,
+                                   "message": f"Receipt omits the parsed source identity for {key}"})
+            elif effect not in ("unknown", rule["effect"]):
+                violations.append({"kind": KIND_UNESTABLISHED_AUTHORITY, "revision": rec_revision, **where,
+                                   "message": f"Receipt effect {effect!r} does not match {key}"})
+            return
         if not source_file:
             # A known effect (anything but unknown/absent) must cite a parsed
             # standard file; an unknown effect asserts nothing, so a missing
@@ -4151,6 +4504,10 @@ def validate_conformance_inventory(family: str, receipt: dict[str, Any]) -> list
         rev = byte_entry.get("revision")
         offset = byte_entry.get("offset")
         bits = byte_entry.get("bits") or []
+        where = {"offset": offset, "page": byte_entry.get("page")}
+        if rev not in revisions and not (rev in byte_only_revisions and where == {"offset": 2, "page": "lower-memory"}):
+            violations.append({"kind": KIND_BORROWING, "revision": rev, **where,
+                               "message": "Receipt compares a byte outside the recorded revision scope"})
         seen_bits = {b.get("bit") for b in bits if isinstance(b, dict) and "bit" in b}
         standard_mask = byte_entry.get("standard_bit_mask")
         required = (
@@ -4174,7 +4531,7 @@ def validate_conformance_inventory(family: str, receipt: dict[str, Any]) -> list
             if isinstance(bit_rec, dict):
                 check_authority(
                     rev, bit_rec.get("authority") or {},
-                    {"offset": offset, "bit": bit_rec.get("bit")},
+                    {**where, "bit": bit_rec.get("bit")},
                     bit_rec.get("read_effect"),
                 )
 
@@ -4196,6 +4553,20 @@ def validate_conformance_inventory(family: str, receipt: dict[str, Any]) -> list
         # re-derived from the recorded bits, so an edited or stale receipt
         # cannot claim it.
         if byte_entry.get("whole_byte_qualified"):
+            interpretation = (byte_entry.get("byte_scoped_effect") or {}).get("authority") or {}
+            key = interpretation.get("interpretation")
+            rule = INTERPRETATIONS.get(key) if isinstance(key, str) else None
+            requires_interpretation = (
+                family == "cmis" and rev == "3.0" and where == {"offset": 2, "page": "lower-memory"}
+            ) or (family == "sff-8636" and offset == 2)
+            if requires_interpretation and not (
+                rule and (byte_entry.get("qualification") or {}).get("readiness") == "qualified_with_inference"
+                and all(b.get("inference") == rule["inference"]
+                        and (b.get("authority") or {}).get("interpretation") == key for b in bits)
+                and [p.get("passage") for p in interpretation.get("passages") or []] == list(rule["passages"])
+            ):
+                violations.append({"kind": KIND_UNJUSTIFIED_QUALIFICATION, "revision": rev, **where,
+                                   "message": "Byte 2 can only qualify with its complete recorded interpretation"})
             blockers = byte_qualification_blockers(
                 byte_entry,
                 [m for m in receipt.get("mismatches") or [] if isinstance(m, dict)],
@@ -4228,7 +4599,7 @@ def validate_conformance_inventory(family: str, receipt: dict[str, Any]) -> list
         effect = byte_entry.get("byte_scoped_effect") or {}
         if isinstance(effect, dict):
             check_authority(
-                rev, effect.get("authority") or {}, {"offset": offset}, effect.get("effect")
+                rev, effect.get("authority") or {}, where, effect.get("effect")
             )
             effect_name = effect.get("effect")
             if effect_name == EFFECT_ACK_STARTUP:
@@ -4305,6 +4676,8 @@ def compute_receipt_hash(receipt: dict[str, Any]) -> str:
     canonical = {
         "family": receipt.get("family"),
         "revisions_checked": sorted(list(receipt.get("revisions_checked") or [])),
+        **({"byte_only_revisions": sorted(receipt["byte_only_revisions"])}
+           if receipt.get("byte_only_revisions") else {}),
         "declared_revision": receipt.get("declared_revision"),
         "revision_override": receipt.get("revision_override"),
         "standard_files": sorted(
@@ -4388,6 +4761,7 @@ def build_receipt(
     receipt = {
         "family": family,
         "revisions_checked": res.get("revisions_checked") or [],
+        **({"byte_only_revisions": res["byte_only_revisions"]} if res.get("byte_only_revisions") else {}),
         "declared_revision": res.get("declared_revision"),
         "revision_override": res.get("revision_override"),
         "standard_files": res.get("standard_files") or [],
@@ -4483,6 +4857,7 @@ def recheck_accounting(family: str, schemas_dir: Path, receipt: dict[str, Any]) 
     fields, load_errors = load_family_fields(family, Path(schemas_dir))
     res = json.loads(_canonical({
         "revisions_checked": receipt.get("revisions_checked") or [],
+        "byte_only_revisions": receipt.get("byte_only_revisions") or [],
         "compared_inventory": receipt.get("compared_inventory") or [],
         "mismatches": [m for m in receipt.get("mismatches") or [] if isinstance(m, dict)],
     }))

@@ -10,7 +10,7 @@
 
 | Page | Title | Address | Size | Fields |
 |---|---|---|---|---|
-| [`CmisLowerMemory`](pages/cmis_lower_memory.md) | CMIS Lower Memory (00h:0..127) | `lower` | 128 | 116 |
+| [`CmisLowerMemory`](pages/cmis_lower_memory.md) | CMIS Lower Memory (00h:0..127) | `lower` | 128 | 119 |
 | [`CmisPage00hAdministrative`](pages/cmis_page00h_administrative.md) | CMIS Page 00h Administrative Information | `00h` | 128 | 45 |
 | [`CmisPage01hAdvertising`](pages/cmis_page01h_advertising.md) | CMIS Page 01h Advertising | `01h` | 128 | 140 |
 | [`CmisPage02hThresholds`](pages/cmis_page02h_thresholds.md) | CMIS Page 02h Module and Lane Thresholds | `02h` | 128 | 10 |
