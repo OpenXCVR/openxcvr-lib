@@ -230,10 +230,9 @@ pub struct openxcvr_unified_transport {
             "impl Default for {PREFIX}{} {{ fn default() -> Self {{ Self::new() }} }}\n\n",
             area.name
         ));
-        for concept in items
-            .iter()
-            .filter(|c| c.kind == "record" && c.list == Some(true))
-        {
+        for concept in items.iter().filter(|c| {
+            c.kind == "record" && (c.list == Some(true) || c.cardinality.as_deref() == Some("lane"))
+        }) {
             let name = &concept.name;
             setters.push_str(&format!("impl {PREFIX}{name}_record {{\n    pub fn set(&mut self, concept: i32, leaf: Leaf) -> Result<(), SetError> {{\n        match (concept, leaf) {{\n"));
             for child in concept.members.as_deref().unwrap_or(&[]) {
@@ -345,6 +344,7 @@ void openxcvr_unified_step_free(openxcvr_unified_step *step);
     }
     rust.push_str("}\n\n/// Unknown concept, wrong area or wrong value kind; nothing was changed.\n#[derive(Debug, Clone, Copy, PartialEq, Eq)]\npub struct SetError;\n\n");
     emit_lane_storage(&mut rust, &concepts);
+    emit_lane_record_projection(&mut rust, &concepts);
     rust.push_str(&setters);
     rust.push_str(abi.lookups.trim_end());
     rust.push_str("\n\n");
@@ -361,13 +361,14 @@ void openxcvr_unified_step_free(openxcvr_unified_step *step);
     ])
 }
 
-// Own only the shapes the bridge can project today. The mirror takes scalar
-// Leaf values so it still compiles without the runtime crate in the ABI probes.
+// The mirror takes typed Leaf values so it compiles without the runtime crate.
 fn emit_lane_storage(out: &mut String, concepts: &[(String, &UnifiedConcept)]) {
     let lanes: Vec<_> = concepts
         .iter()
         .filter(|(_, c)| {
-            c.cardinality.as_deref() == Some("lane") && c.kind == "quantity" && c.list != Some(true)
+            c.cardinality.as_deref() == Some("lane")
+                && matches!(c.kind.as_str(), "quantity" | "record")
+                && c.list != Some(true)
         })
         .collect();
     out.push_str("enum LaneAllocation {\n");
@@ -377,17 +378,19 @@ fn emit_lane_storage(out: &mut String, concepts: &[(String, &UnifiedConcept)]) {
         out.push_str(&format!("    {variant}(Box<[{PREFIX}{name}_lane]>),\n"));
     }
     out.push_str("}\n\n/// Finalized typed slices backing lane carriers in an owned C result.\n/// Moving the owner or growing its allocation list cannot move the items.\n#[derive(Default)]\npub(crate) struct LaneStorage(Vec<LaneAllocation>);\n\nimpl LaneStorage {\n    pub(crate) fn project(\n        &mut self,\n        concept: i32,\n        rows: impl IntoIterator<Item = Result<(u16, Leaf), SetError>>,\n    ) -> Result<Leaf, SetError> {\n        match (concept, rows) {\n");
-    for (full, c) in lanes {
+    for (full, c) in &lanes {
         let name = full.replace('.', "_");
         let variant = name.to_pascal_case();
         let code = format!("OPENXCVR_UNIFIED_CONCEPT_{}", name.to_uppercase());
-        let (pattern, value) = if c.unit.as_deref() == Some("dBm") {
+        let (pattern, value) = if c.kind == "record" {
+            (format!("Leaf::{variant}Record(value)"), "value".into())
+        } else if c.unit.as_deref() == Some("dBm") {
             (
-                "Leaf::Dbm { no_power, dbm }",
+                "Leaf::Dbm { no_power, dbm }".into(),
                 format!("value: {PREFIX}dbm {{ no_power, dbm }}"),
             )
         } else {
-            ("Leaf::Quantity(value)", "value".into())
+            ("Leaf::Quantity(value)".into(), "value".into())
         };
         out.push_str(&format!(r#"            ({code}, rows) => {{
                 let items = rows.into_iter().map(|row| {{
@@ -404,6 +407,26 @@ fn emit_lane_storage(out: &mut String, concepts: &[(String, &UnifiedConcept)]) {
 "#));
     }
     out.push_str("            _ => Err(SetError),\n        }\n    }\n}\n\n");
+}
+
+fn emit_lane_record_projection(out: &mut String, concepts: &[(String, &UnifiedConcept)]) {
+    let records: Vec<_> = concepts
+        .iter()
+        .filter(|(_, c)| {
+            c.cardinality.as_deref() == Some("lane") && c.kind == "record" && c.list != Some(true)
+        })
+        .collect();
+    if records.is_empty() {
+        return;
+    }
+    out.push_str("pub(crate) fn project_lane_record(concept: i32, members: impl IntoIterator<Item = (i32, Leaf)>) -> Result<Leaf, SetError> {\n    match concept {\n");
+    for (full, _) in records {
+        let name = full.replace('.', "_");
+        let variant = name.to_pascal_case();
+        let code = format!("OPENXCVR_UNIFIED_CONCEPT_{}", name.to_uppercase());
+        out.push_str(&format!("        {code} => {{\n            let mut record = {PREFIX}{name}_record::default();\n            for (code, leaf) in members {{ record.set(code, leaf)?; }}\n            Ok(Leaf::{variant}Record(record))\n        }},\n"));
+    }
+    out.push_str("        _ => Err(SetError),\n    }\n}\n\n");
 }
 
 fn code(code: Option<i32>, name: &str) -> anyhow::Result<i32> {

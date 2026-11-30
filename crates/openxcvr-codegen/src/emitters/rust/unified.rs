@@ -35,6 +35,7 @@ struct FlatConcept {
     description: String,
     composite: Option<String>,
     record: Option<String>,
+    reading: Option<String>,
     members: Vec<String>,
 }
 
@@ -253,6 +254,7 @@ fn flat(
             .as_ref()
             .map(|composite| composite.operation.clone()),
         record,
+        reading: concept.reading.clone(),
         members,
     })
 }
@@ -633,6 +635,19 @@ fn render_concept(out: &mut String, concepts: &[FlatConcept], names: &Names) -> 
         ));
     }
     close_partial_match(out, concepts, "None");
+    out.push_str("    /// Live readings concept evaluated by this health record.\n");
+    out.push_str(
+        "    pub const fn health_reading(self) -> Option<Concept> {\n        match self {\n",
+    );
+    for concept in concepts {
+        if let Some(reading) = &concept.reading {
+            out.push_str(&format!(
+                "            Concept::{} => Some(Concept::{}),\n",
+                names.concept[&concept.full_name], names.concept[reading]
+            ));
+        }
+    }
+    close_partial_match(out, concepts, "None");
     out.push_str("    /// Members of a record concept, in vocabulary order.\n");
     out.push_str("    pub const fn members(self) -> &'static [Concept] {\n        match self {\n");
     for concept in concepts {
@@ -894,6 +909,8 @@ pub struct Binding {
     pub field: &'static str,
     /// Fixed result lane when the binding projects one scalar source.
     pub project_lane: Option<u16>,
+    /// Exact index of a non-lane field dimension.
+    pub instance: Option<u16>,
     /// Passive advertisement of this interpretation, in addition to the row's admission.
     pub presence: &'static FieldPresence,
     /// Optional interpretation-specific LSB for a raw scalar quantity.
@@ -1306,8 +1323,8 @@ fn emit_binding(
             rule.name, rule.unified, rule.group.as_ref().unwrap_or(&rule.unified), rule.primary, rule.fallback_only)
     }).collect::<Vec<_>>().join(", ");
     Ok(format!(
-        "Binding {{ concept: Concept::{concept}, role: {role}, page_id: {:?}, field: {:?}, project_lane: {:?}, presence: &PRESENCE_{condition}, lsb: {lsb}, alternative: {}, omit_raw: &{:?}, omit_storage_byte: {:?}, cmis_smf: {cmis_smf}, evidence: &[{evidence}], entries: {entries}, discriminator: {discriminator}, variants: {variants} }}",
-        binding.page_id, binding.field, binding.project_lane, binding.alternative, binding.omit_raw, binding.omit_storage_byte
+        "Binding {{ concept: Concept::{concept}, role: {role}, page_id: {:?}, field: {:?}, project_lane: {:?}, instance: {:?}, presence: &PRESENCE_{condition}, lsb: {lsb}, alternative: {}, omit_raw: &{:?}, omit_storage_byte: {:?}, cmis_smf: {cmis_smf}, evidence: &[{evidence}], entries: {entries}, discriminator: {discriminator}, variants: {variants} }}",
+        binding.page_id, binding.field, binding.project_lane, binding.instance, binding.alternative, binding.omit_raw, binding.omit_storage_byte
     ))
 }
 
@@ -1595,12 +1612,11 @@ fn value_conversion(
     Ok(format!("match value {{ Value::{variant}(value) => Ok(value), _ => Err(mismatch(\"expected {variant}\")) }}"))
 }
 
-/// Module `list: true` records are `Option<Vec<T>>`: one list at the parent
-/// concept. Lane records are not this shape. Scalar records stay flattened.
-fn module_record_list(concept: &UnifiedConcept) -> bool {
+/// Lists and lanes walk the parent concept; each item is a record of
+/// scalar members. Module scalar records keep their existing flattened walk.
+fn record_collection(concept: &UnifiedConcept) -> bool {
     concept.kind == "record"
-        && concept.list == Some(true)
-        && concept.cardinality.as_deref() != Some("lane")
+        && (concept.list == Some(true) || concept.cardinality.as_deref() == Some("lane"))
 }
 
 fn render_from_values(
@@ -1621,8 +1637,8 @@ fn render_from_values(
     out.push_str("            let mismatch = |detail: &str| ValueMismatch { concept, detail: detail.to_string() };\n            match concept {\n");
     for concept in concepts {
         let field = field_ident(&concept.name)?;
-        if module_record_list(concept) {
-            render_module_record_list_arm(out, concept, names)?;
+        if record_collection(concept) {
+            render_record_collection_arm(out, concept, names)?;
         } else if concept.kind == "record" {
             let members = concept.members.as_deref().unwrap_or(&[]);
             let record = &names.concept[&concept.name];
@@ -1655,7 +1671,7 @@ fn render_from_values(
     Ok(())
 }
 
-fn render_module_record_list_arm(
+fn render_record_collection_arm(
     out: &mut String,
     concept: &UnifiedConcept,
     names: &Names,
@@ -1674,12 +1690,18 @@ fn render_module_record_list_arm(
         format!("let mut record = {parent} {{ {fields} }};")
     };
     out.push_str(&format!("                Concept::{parent} => {{\n"));
-    out.push_str("                    let items = match value {\n");
-    out.push_str("                        Value::List(values) => values,\n");
-    out.push_str("                        _ => return Err(mismatch(\"expected list\")),\n");
-    out.push_str("                    };\n");
+    let lane = concept.cardinality.as_deref() == Some("lane");
+    let (carrier, item, expected) = if lane {
+        ("Lanes", "lane", "Lanes")
+    } else {
+        ("List", "item", "list")
+    };
+    out.push_str(&format!("                    let items = match value {{\n                        Value::{carrier}(values) => values,\n                        _ => return Err(mismatch(\"expected {expected}\")),\n                    }};\n"));
     out.push_str("                    let mut records = Vec::with_capacity(items.len());\n");
-    out.push_str("                    for item in items {\n");
+    out.push_str(&format!("                    for {item} in items {{\n"));
+    if lane {
+        out.push_str("                        let item = lane.value;\n");
+    }
     out.push_str("                        let pairs = match item {\n");
     out.push_str("                            Value::Record(pairs) => pairs,\n");
     out.push_str("                            _ => return Err(mismatch(\"expected record\")),\n");
@@ -1711,7 +1733,13 @@ fn render_module_record_list_arm(
         out.push_str("                            }\n");
         out.push_str("                        }\n");
     }
-    out.push_str("                        records.push(record);\n");
+    if lane {
+        out.push_str(
+            "                        records.push(Lane { lane: lane.lane, value: record });\n",
+        );
+    } else {
+        out.push_str("                        records.push(record);\n");
+    }
     out.push_str("                    }\n");
     out.push_str(&format!(
         "                    result.{field} = Some(records);\n"
@@ -1754,8 +1782,8 @@ fn render_values(
     out.push_str("    pub fn values(&self) -> Vec<(Concept, Value)> {\n        let mut values = Vec::new();\n");
     for concept in concepts {
         let field = field_ident(&concept.name)?;
-        if module_record_list(concept) {
-            render_module_record_list_values(out, concept, names)?;
+        if record_collection(concept) {
+            render_record_collection_values(out, concept, names)?;
         } else if concept.kind == "record" {
             out.push_str(&format!("        if let Some(record) = &self.{field} {{\n"));
             for member in concept.members.as_deref().unwrap_or(&[]) {
@@ -1779,7 +1807,7 @@ fn render_values(
     Ok(())
 }
 
-fn render_module_record_list_values(
+fn render_record_collection_values(
     out: &mut String,
     concept: &UnifiedConcept,
     names: &Names,
@@ -1791,12 +1819,19 @@ fn render_module_record_list_values(
         "        if let Some(records) = &self.{field} {{\n"
     ));
     out.push_str("            let mut items = Vec::with_capacity(records.len());\n");
-    if members.is_empty() {
-        out.push_str("            for _ in records {\n");
-        out.push_str("                items.push(Value::Record(Vec::new()));\n");
-        out.push_str("            }\n");
+    let lane = concept.cardinality.as_deref() == Some("lane");
+    if lane {
+        out.push_str("            for lane in records {\n");
+        if !members.is_empty() {
+            out.push_str("                let record = &lane.value;\n");
+        }
     } else {
-        out.push_str("            for record in records {\n");
+        let item = if members.is_empty() { "_" } else { "record" };
+        out.push_str(&format!("            for {item} in records {{\n"));
+    }
+    if members.is_empty() {
+        out.push_str("                let members = Vec::new();\n");
+    } else {
         out.push_str("                let mut members = Vec::new();\n");
         for member in members {
             let variant = &names.concept[&format!("{}.{}", concept.name, member.name)];
@@ -1804,12 +1839,16 @@ fn render_module_record_list_values(
             let conversion = leaf_value(member, false, member.list.unwrap_or(false))?;
             out.push_str(&format!("                if let Some(value) = &record.{member_field} {{ members.push((Concept::{variant}, {conversion})); }}\n"));
         }
-        out.push_str("                items.push(Value::Record(members));\n");
-        out.push_str("            }\n");
     }
-    out.push_str(&format!(
-        "            values.push((Concept::{parent}, Value::List(items)));\n"
-    ));
+    let (carrier, value) = if lane {
+        (
+            "Lanes",
+            "Lane { lane: lane.lane, value: Value::Record(members) }",
+        )
+    } else {
+        ("List", "Value::Record(members)")
+    };
+    out.push_str(&format!("                items.push({value});\n            }}\n            values.push((Concept::{parent}, Value::{carrier}(items)));\n"));
     out.push_str("        }\n");
     Ok(())
 }

@@ -40,6 +40,55 @@ pub const ERROR_KINDS: &[&str] = &[
 ];
 #[allow(non_camel_case_types)]
 pub type openxcvr_unified_concept = i32;
+pub const OPENXCVR_UNIFIED_CONCEPT_TEMPERATURE_C_HEALTH: i32 = 55;
+pub const OPENXCVR_UNIFIED_CONCEPT_TEMPERATURE_C_HEALTH_HIGH_ALARM: i32 = 56;
+pub const OPENXCVR_UNIFIED_CONCEPT_TEMPERATURE_C_HEALTH_LOW_ALARM: i32 = 57;
+pub const OPENXCVR_UNIFIED_CONCEPT_TEMPERATURE_C_HEALTH_HIGH_WARNING: i32 = 58;
+pub const OPENXCVR_UNIFIED_CONCEPT_TEMPERATURE_C_HEALTH_LOW_WARNING: i32 = 59;
+pub const OPENXCVR_UNIFIED_CONCEPT_TEMPERATURE_C_HEALTH_VERDICT: i32 = 60;
+pub const OPENXCVR_UNIFIED_CONCEPT_TEMPERATURE_C_HEALTH_TRIPPED_BOUND: i32 = 61;
+pub const OPENXCVR_UNIFIED_CONCEPT_SUPPLY_VOLTAGE_V_HEALTH: i32 = 62;
+pub const OPENXCVR_UNIFIED_CONCEPT_SUPPLY_VOLTAGE_V_HEALTH_HIGH_ALARM: i32 = 63;
+pub const OPENXCVR_UNIFIED_CONCEPT_SUPPLY_VOLTAGE_V_HEALTH_LOW_ALARM: i32 = 64;
+pub const OPENXCVR_UNIFIED_CONCEPT_SUPPLY_VOLTAGE_V_HEALTH_HIGH_WARNING: i32 = 65;
+pub const OPENXCVR_UNIFIED_CONCEPT_SUPPLY_VOLTAGE_V_HEALTH_LOW_WARNING: i32 = 66;
+pub const OPENXCVR_UNIFIED_CONCEPT_SUPPLY_VOLTAGE_V_HEALTH_VERDICT: i32 = 67;
+pub const OPENXCVR_UNIFIED_CONCEPT_SUPPLY_VOLTAGE_V_HEALTH_TRIPPED_BOUND: i32 = 68;
+pub const OPENXCVR_UNIFIED_CONCEPT_TX_POWER_DBM_HEALTH: i32 = 69;
+pub const OPENXCVR_UNIFIED_CONCEPT_TX_POWER_DBM_HEALTH_HIGH_ALARM: i32 = 70;
+pub const OPENXCVR_UNIFIED_CONCEPT_TX_POWER_DBM_HEALTH_LOW_ALARM: i32 = 71;
+pub const OPENXCVR_UNIFIED_CONCEPT_TX_POWER_DBM_HEALTH_HIGH_WARNING: i32 = 72;
+pub const OPENXCVR_UNIFIED_CONCEPT_TX_POWER_DBM_HEALTH_LOW_WARNING: i32 = 73;
+pub const OPENXCVR_UNIFIED_CONCEPT_TX_POWER_DBM_HEALTH_VERDICT: i32 = 74;
+pub const OPENXCVR_UNIFIED_CONCEPT_TX_POWER_DBM_HEALTH_TRIPPED_BOUND: i32 = 75;
+pub const OPENXCVR_UNIFIED_CONCEPT_TX_BIAS_MA_HEALTH: i32 = 76;
+pub const OPENXCVR_UNIFIED_CONCEPT_TX_BIAS_MA_HEALTH_HIGH_ALARM: i32 = 77;
+pub const OPENXCVR_UNIFIED_CONCEPT_TX_BIAS_MA_HEALTH_LOW_ALARM: i32 = 78;
+pub const OPENXCVR_UNIFIED_CONCEPT_TX_BIAS_MA_HEALTH_HIGH_WARNING: i32 = 79;
+pub const OPENXCVR_UNIFIED_CONCEPT_TX_BIAS_MA_HEALTH_LOW_WARNING: i32 = 80;
+pub const OPENXCVR_UNIFIED_CONCEPT_TX_BIAS_MA_HEALTH_VERDICT: i32 = 81;
+pub const OPENXCVR_UNIFIED_CONCEPT_TX_BIAS_MA_HEALTH_TRIPPED_BOUND: i32 = 82;
+pub const OPENXCVR_UNIFIED_CONCEPT_RX_POWER_DBM_HEALTH: i32 = 83;
+pub const OPENXCVR_UNIFIED_CONCEPT_RX_POWER_DBM_HEALTH_HIGH_ALARM: i32 = 84;
+pub const OPENXCVR_UNIFIED_CONCEPT_RX_POWER_DBM_HEALTH_LOW_ALARM: i32 = 85;
+pub const OPENXCVR_UNIFIED_CONCEPT_RX_POWER_DBM_HEALTH_HIGH_WARNING: i32 = 86;
+pub const OPENXCVR_UNIFIED_CONCEPT_RX_POWER_DBM_HEALTH_LOW_WARNING: i32 = 87;
+pub const OPENXCVR_UNIFIED_CONCEPT_RX_POWER_DBM_HEALTH_VERDICT: i32 = 88;
+pub const OPENXCVR_UNIFIED_CONCEPT_RX_POWER_DBM_HEALTH_TRIPPED_BOUND: i32 = 89;
+pub const OPENXCVR_UNIFIED_CONCEPT_LASER_TEMPERATURE_C_HEALTH: i32 = 90;
+pub const OPENXCVR_UNIFIED_CONCEPT_LASER_TEMPERATURE_C_HEALTH_HIGH_ALARM: i32 = 91;
+pub const OPENXCVR_UNIFIED_CONCEPT_LASER_TEMPERATURE_C_HEALTH_LOW_ALARM: i32 = 92;
+pub const OPENXCVR_UNIFIED_CONCEPT_LASER_TEMPERATURE_C_HEALTH_HIGH_WARNING: i32 = 93;
+pub const OPENXCVR_UNIFIED_CONCEPT_LASER_TEMPERATURE_C_HEALTH_LOW_WARNING: i32 = 94;
+pub const OPENXCVR_UNIFIED_CONCEPT_LASER_TEMPERATURE_C_HEALTH_VERDICT: i32 = 95;
+pub const OPENXCVR_UNIFIED_CONCEPT_LASER_TEMPERATURE_C_HEALTH_TRIPPED_BOUND: i32 = 96;
+pub const OPENXCVR_UNIFIED_CONCEPT_TEC_CURRENT_MA_HEALTH: i32 = 97;
+pub const OPENXCVR_UNIFIED_CONCEPT_TEC_CURRENT_MA_HEALTH_HIGH_ALARM: i32 = 98;
+pub const OPENXCVR_UNIFIED_CONCEPT_TEC_CURRENT_MA_HEALTH_LOW_ALARM: i32 = 99;
+pub const OPENXCVR_UNIFIED_CONCEPT_TEC_CURRENT_MA_HEALTH_HIGH_WARNING: i32 = 100;
+pub const OPENXCVR_UNIFIED_CONCEPT_TEC_CURRENT_MA_HEALTH_LOW_WARNING: i32 = 101;
+pub const OPENXCVR_UNIFIED_CONCEPT_TEC_CURRENT_MA_HEALTH_VERDICT: i32 = 102;
+pub const OPENXCVR_UNIFIED_CONCEPT_TEC_CURRENT_MA_HEALTH_TRIPPED_BOUND: i32 = 103;
 pub const OPENXCVR_UNIFIED_CONCEPT_FORM_FACTOR: i32 = 1;
 pub const OPENXCVR_UNIFIED_CONCEPT_VENDOR_NAME: i32 = 2;
 pub const OPENXCVR_UNIFIED_CONCEPT_VENDOR_OUI: i32 = 3;
@@ -279,6 +328,37 @@ pub struct openxcvr_unified_media_type_value {
 }
 
 #[allow(non_camel_case_types)]
+pub type openxcvr_unified_health_verdict = i32;
+pub const OPENXCVR_UNIFIED_HEALTH_VERDICT_NONE: i32 = 0;
+pub const OPENXCVR_UNIFIED_HEALTH_VERDICT_OK: i32 = 1;
+pub const OPENXCVR_UNIFIED_HEALTH_VERDICT_WARNING: i32 = 2;
+pub const OPENXCVR_UNIFIED_HEALTH_VERDICT_ALARM: i32 = 3;
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_health_verdict_value {
+    pub r#name: openxcvr_unified_text,
+    pub r#value: openxcvr_unified_health_verdict,
+}
+
+#[allow(non_camel_case_types)]
+pub type openxcvr_unified_tripped_bound = i32;
+pub const OPENXCVR_UNIFIED_TRIPPED_BOUND_NONE: i32 = 0;
+pub const OPENXCVR_UNIFIED_TRIPPED_BOUND_HIGH_ALARM: i32 = 1;
+pub const OPENXCVR_UNIFIED_TRIPPED_BOUND_LOW_ALARM: i32 = 2;
+pub const OPENXCVR_UNIFIED_TRIPPED_BOUND_HIGH_WARNING: i32 = 3;
+pub const OPENXCVR_UNIFIED_TRIPPED_BOUND_LOW_WARNING: i32 = 4;
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_tripped_bound_value {
+    pub r#name: openxcvr_unified_text,
+    pub r#value: openxcvr_unified_tripped_bound,
+}
+
+#[allow(non_camel_case_types)]
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct openxcvr_unified_date_code_record {
@@ -479,10 +559,198 @@ pub const OPENXCVR_UNIFIED_READINGS_VERSION: u32 = 1;
 #[allow(non_camel_case_types)]
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_temperature_c_health_record {
+    pub r#has_high_alarm: bool,
+    pub r#high_alarm: f64,
+    pub r#has_low_alarm: bool,
+    pub r#low_alarm: f64,
+    pub r#has_high_warning: bool,
+    pub r#high_warning: f64,
+    pub r#has_low_warning: bool,
+    pub r#low_warning: f64,
+    pub r#has_verdict: bool,
+    pub r#verdict: openxcvr_unified_health_verdict_value,
+    pub r#has_tripped_bound: bool,
+    pub r#tripped_bound: openxcvr_unified_tripped_bound_value,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_supply_voltage_v_health_record {
+    pub r#has_high_alarm: bool,
+    pub r#high_alarm: f64,
+    pub r#has_low_alarm: bool,
+    pub r#low_alarm: f64,
+    pub r#has_high_warning: bool,
+    pub r#high_warning: f64,
+    pub r#has_low_warning: bool,
+    pub r#low_warning: f64,
+    pub r#has_verdict: bool,
+    pub r#verdict: openxcvr_unified_health_verdict_value,
+    pub r#has_tripped_bound: bool,
+    pub r#tripped_bound: openxcvr_unified_tripped_bound_value,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_tx_power_dbm_health_record {
+    pub r#has_high_alarm: bool,
+    pub r#high_alarm: openxcvr_unified_dbm,
+    pub r#has_low_alarm: bool,
+    pub r#low_alarm: openxcvr_unified_dbm,
+    pub r#has_high_warning: bool,
+    pub r#high_warning: openxcvr_unified_dbm,
+    pub r#has_low_warning: bool,
+    pub r#low_warning: openxcvr_unified_dbm,
+    pub r#has_verdict: bool,
+    pub r#verdict: openxcvr_unified_health_verdict_value,
+    pub r#has_tripped_bound: bool,
+    pub r#tripped_bound: openxcvr_unified_tripped_bound_value,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_tx_power_dbm_health_lane {
+    pub r#lane: u16,
+    pub r#value: openxcvr_unified_tx_power_dbm_health_record,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_tx_power_dbm_health_lanes {
+    pub r#items: *const openxcvr_unified_tx_power_dbm_health_lane,
+    pub r#count: usize,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_tx_bias_ma_health_record {
+    pub r#has_high_alarm: bool,
+    pub r#high_alarm: f64,
+    pub r#has_low_alarm: bool,
+    pub r#low_alarm: f64,
+    pub r#has_high_warning: bool,
+    pub r#high_warning: f64,
+    pub r#has_low_warning: bool,
+    pub r#low_warning: f64,
+    pub r#has_verdict: bool,
+    pub r#verdict: openxcvr_unified_health_verdict_value,
+    pub r#has_tripped_bound: bool,
+    pub r#tripped_bound: openxcvr_unified_tripped_bound_value,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_tx_bias_ma_health_lane {
+    pub r#lane: u16,
+    pub r#value: openxcvr_unified_tx_bias_ma_health_record,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_tx_bias_ma_health_lanes {
+    pub r#items: *const openxcvr_unified_tx_bias_ma_health_lane,
+    pub r#count: usize,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_rx_power_dbm_health_record {
+    pub r#has_high_alarm: bool,
+    pub r#high_alarm: openxcvr_unified_dbm,
+    pub r#has_low_alarm: bool,
+    pub r#low_alarm: openxcvr_unified_dbm,
+    pub r#has_high_warning: bool,
+    pub r#high_warning: openxcvr_unified_dbm,
+    pub r#has_low_warning: bool,
+    pub r#low_warning: openxcvr_unified_dbm,
+    pub r#has_verdict: bool,
+    pub r#verdict: openxcvr_unified_health_verdict_value,
+    pub r#has_tripped_bound: bool,
+    pub r#tripped_bound: openxcvr_unified_tripped_bound_value,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_rx_power_dbm_health_lane {
+    pub r#lane: u16,
+    pub r#value: openxcvr_unified_rx_power_dbm_health_record,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_rx_power_dbm_health_lanes {
+    pub r#items: *const openxcvr_unified_rx_power_dbm_health_lane,
+    pub r#count: usize,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_laser_temperature_c_health_record {
+    pub r#has_high_alarm: bool,
+    pub r#high_alarm: f64,
+    pub r#has_low_alarm: bool,
+    pub r#low_alarm: f64,
+    pub r#has_high_warning: bool,
+    pub r#high_warning: f64,
+    pub r#has_low_warning: bool,
+    pub r#low_warning: f64,
+    pub r#has_verdict: bool,
+    pub r#verdict: openxcvr_unified_health_verdict_value,
+    pub r#has_tripped_bound: bool,
+    pub r#tripped_bound: openxcvr_unified_tripped_bound_value,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_tec_current_ma_health_record {
+    pub r#has_high_alarm: bool,
+    pub r#high_alarm: f64,
+    pub r#has_low_alarm: bool,
+    pub r#low_alarm: f64,
+    pub r#has_high_warning: bool,
+    pub r#high_warning: f64,
+    pub r#has_low_warning: bool,
+    pub r#low_warning: f64,
+    pub r#has_verdict: bool,
+    pub r#verdict: openxcvr_unified_health_verdict_value,
+    pub r#has_tripped_bound: bool,
+    pub r#tripped_bound: openxcvr_unified_tripped_bound_value,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
 pub struct openxcvr_unified_health {
     pub r#size: usize,
     pub r#version: u32,
     pub r#standard: openxcvr_unified_standard,
+    pub r#has_temperature_c_health: bool,
+    pub r#temperature_c_health: openxcvr_unified_temperature_c_health_record,
+    pub r#has_supply_voltage_v_health: bool,
+    pub r#supply_voltage_v_health: openxcvr_unified_supply_voltage_v_health_record,
+    pub r#has_tx_power_dbm_health: bool,
+    pub r#tx_power_dbm_health: openxcvr_unified_tx_power_dbm_health_lanes,
+    pub r#has_tx_bias_ma_health: bool,
+    pub r#tx_bias_ma_health: openxcvr_unified_tx_bias_ma_health_lanes,
+    pub r#has_rx_power_dbm_health: bool,
+    pub r#rx_power_dbm_health: openxcvr_unified_rx_power_dbm_health_lanes,
+    pub r#has_laser_temperature_c_health: bool,
+    pub r#laser_temperature_c_health: openxcvr_unified_laser_temperature_c_health_record,
+    pub r#has_tec_current_ma_health: bool,
+    pub r#tec_current_ma_health: openxcvr_unified_tec_current_ma_health_record,
 }
 
 pub const OPENXCVR_UNIFIED_HEALTH_VERSION: u32 = 1;
@@ -542,6 +810,16 @@ pub enum Leaf {
     TxPowerDbmLanes(openxcvr_unified_tx_power_dbm_lanes),
     TxBiasMaLanes(openxcvr_unified_tx_bias_ma_lanes),
     RxPowerDbmLanes(openxcvr_unified_rx_power_dbm_lanes),
+    TemperatureCHealthRecord(openxcvr_unified_temperature_c_health_record),
+    SupplyVoltageVHealthRecord(openxcvr_unified_supply_voltage_v_health_record),
+    TxPowerDbmHealthRecord(openxcvr_unified_tx_power_dbm_health_record),
+    TxPowerDbmHealthLanes(openxcvr_unified_tx_power_dbm_health_lanes),
+    TxBiasMaHealthRecord(openxcvr_unified_tx_bias_ma_health_record),
+    TxBiasMaHealthLanes(openxcvr_unified_tx_bias_ma_health_lanes),
+    RxPowerDbmHealthRecord(openxcvr_unified_rx_power_dbm_health_record),
+    RxPowerDbmHealthLanes(openxcvr_unified_rx_power_dbm_health_lanes),
+    LaserTemperatureCHealthRecord(openxcvr_unified_laser_temperature_c_health_record),
+    TecCurrentMaHealthRecord(openxcvr_unified_tec_current_ma_health_record),
 }
 
 /// Unknown concept, wrong area or wrong value kind; nothing was changed.
@@ -549,6 +827,9 @@ pub enum Leaf {
 pub struct SetError;
 
 enum LaneAllocation {
+    TxPowerDbmHealth(Box<[openxcvr_unified_tx_power_dbm_health_lane]>),
+    TxBiasMaHealth(Box<[openxcvr_unified_tx_bias_ma_health_lane]>),
+    RxPowerDbmHealth(Box<[openxcvr_unified_rx_power_dbm_health_lane]>),
     TxPowerDbm(Box<[openxcvr_unified_tx_power_dbm_lane]>),
     TxBiasMa(Box<[openxcvr_unified_tx_bias_ma_lane]>),
     RxPowerDbm(Box<[openxcvr_unified_rx_power_dbm_lane]>),
@@ -566,6 +847,81 @@ impl LaneStorage {
         rows: impl IntoIterator<Item = Result<(u16, Leaf), SetError>>,
     ) -> Result<Leaf, SetError> {
         match (concept, rows) {
+            (OPENXCVR_UNIFIED_CONCEPT_TX_POWER_DBM_HEALTH, rows) => {
+                let items = rows
+                    .into_iter()
+                    .map(|row| {
+                        let (lane, Leaf::TxPowerDbmHealthRecord(value)) = row? else {
+                            return Err(SetError);
+                        };
+                        Ok(openxcvr_unified_tx_power_dbm_health_lane { lane, value })
+                    })
+                    .collect::<Result<Box<[_]>, SetError>>()?;
+                self.0.push(LaneAllocation::TxPowerDbmHealth(items));
+                let Some(LaneAllocation::TxPowerDbmHealth(items)) = self.0.last() else {
+                    return Err(SetError);
+                };
+                Ok(Leaf::TxPowerDbmHealthLanes(
+                    openxcvr_unified_tx_power_dbm_health_lanes {
+                        items: if items.is_empty() {
+                            core::ptr::null()
+                        } else {
+                            items.as_ptr()
+                        },
+                        count: items.len(),
+                    },
+                ))
+            }
+            (OPENXCVR_UNIFIED_CONCEPT_TX_BIAS_MA_HEALTH, rows) => {
+                let items = rows
+                    .into_iter()
+                    .map(|row| {
+                        let (lane, Leaf::TxBiasMaHealthRecord(value)) = row? else {
+                            return Err(SetError);
+                        };
+                        Ok(openxcvr_unified_tx_bias_ma_health_lane { lane, value })
+                    })
+                    .collect::<Result<Box<[_]>, SetError>>()?;
+                self.0.push(LaneAllocation::TxBiasMaHealth(items));
+                let Some(LaneAllocation::TxBiasMaHealth(items)) = self.0.last() else {
+                    return Err(SetError);
+                };
+                Ok(Leaf::TxBiasMaHealthLanes(
+                    openxcvr_unified_tx_bias_ma_health_lanes {
+                        items: if items.is_empty() {
+                            core::ptr::null()
+                        } else {
+                            items.as_ptr()
+                        },
+                        count: items.len(),
+                    },
+                ))
+            }
+            (OPENXCVR_UNIFIED_CONCEPT_RX_POWER_DBM_HEALTH, rows) => {
+                let items = rows
+                    .into_iter()
+                    .map(|row| {
+                        let (lane, Leaf::RxPowerDbmHealthRecord(value)) = row? else {
+                            return Err(SetError);
+                        };
+                        Ok(openxcvr_unified_rx_power_dbm_health_lane { lane, value })
+                    })
+                    .collect::<Result<Box<[_]>, SetError>>()?;
+                self.0.push(LaneAllocation::RxPowerDbmHealth(items));
+                let Some(LaneAllocation::RxPowerDbmHealth(items)) = self.0.last() else {
+                    return Err(SetError);
+                };
+                Ok(Leaf::RxPowerDbmHealthLanes(
+                    openxcvr_unified_rx_power_dbm_health_lanes {
+                        items: if items.is_empty() {
+                            core::ptr::null()
+                        } else {
+                            items.as_ptr()
+                        },
+                        count: items.len(),
+                    },
+                ))
+            }
             (OPENXCVR_UNIFIED_CONCEPT_TX_POWER_DBM, rows) => {
                 let items = rows
                     .into_iter()
@@ -643,6 +999,36 @@ impl LaneStorage {
             }
             _ => Err(SetError),
         }
+    }
+}
+
+pub(crate) fn project_lane_record(
+    concept: i32,
+    members: impl IntoIterator<Item = (i32, Leaf)>,
+) -> Result<Leaf, SetError> {
+    match concept {
+        OPENXCVR_UNIFIED_CONCEPT_TX_POWER_DBM_HEALTH => {
+            let mut record = openxcvr_unified_tx_power_dbm_health_record::default();
+            for (code, leaf) in members {
+                record.set(code, leaf)?;
+            }
+            Ok(Leaf::TxPowerDbmHealthRecord(record))
+        }
+        OPENXCVR_UNIFIED_CONCEPT_TX_BIAS_MA_HEALTH => {
+            let mut record = openxcvr_unified_tx_bias_ma_health_record::default();
+            for (code, leaf) in members {
+                record.set(code, leaf)?;
+            }
+            Ok(Leaf::TxBiasMaHealthRecord(record))
+        }
+        OPENXCVR_UNIFIED_CONCEPT_RX_POWER_DBM_HEALTH => {
+            let mut record = openxcvr_unified_rx_power_dbm_health_record::default();
+            for (code, leaf) in members {
+                record.set(code, leaf)?;
+            }
+            Ok(Leaf::RxPowerDbmHealthRecord(record))
+        }
+        _ => Err(SetError),
     }
 }
 
@@ -1050,6 +1436,291 @@ impl openxcvr_unified_health {
     /// Store a caller-owned value. An error leaves every field unchanged.
     pub fn set(&mut self, concept: i32, leaf: Leaf) -> Result<(), SetError> {
         match (concept, leaf) {
+            (55, Leaf::TemperatureCHealthRecord(value)) => {
+                self.temperature_c_health = value;
+                self.has_temperature_c_health = true;
+                Ok(())
+            }
+            (56, Leaf::Quantity(value)) => {
+                self.temperature_c_health.r#high_alarm = value;
+                self.temperature_c_health.has_high_alarm = true;
+                self.has_temperature_c_health = true;
+                Ok(())
+            }
+            (57, Leaf::Quantity(value)) => {
+                self.temperature_c_health.r#low_alarm = value;
+                self.temperature_c_health.has_low_alarm = true;
+                self.has_temperature_c_health = true;
+                Ok(())
+            }
+            (58, Leaf::Quantity(value)) => {
+                self.temperature_c_health.r#high_warning = value;
+                self.temperature_c_health.has_high_warning = true;
+                self.has_temperature_c_health = true;
+                Ok(())
+            }
+            (59, Leaf::Quantity(value)) => {
+                self.temperature_c_health.r#low_warning = value;
+                self.temperature_c_health.has_low_warning = true;
+                self.has_temperature_c_health = true;
+                Ok(())
+            }
+            (
+                60,
+                Leaf::Enumeration {
+                    name_data,
+                    name_len,
+                    code,
+                },
+            ) => {
+                self.temperature_c_health.r#verdict = openxcvr_unified_health_verdict_value {
+                    name: openxcvr_unified_text {
+                        data: name_data,
+                        len: name_len,
+                    },
+                    value: code,
+                };
+                self.temperature_c_health.has_verdict = true;
+                self.has_temperature_c_health = true;
+                Ok(())
+            }
+            (
+                61,
+                Leaf::Enumeration {
+                    name_data,
+                    name_len,
+                    code,
+                },
+            ) => {
+                self.temperature_c_health.r#tripped_bound = openxcvr_unified_tripped_bound_value {
+                    name: openxcvr_unified_text {
+                        data: name_data,
+                        len: name_len,
+                    },
+                    value: code,
+                };
+                self.temperature_c_health.has_tripped_bound = true;
+                self.has_temperature_c_health = true;
+                Ok(())
+            }
+            (62, Leaf::SupplyVoltageVHealthRecord(value)) => {
+                self.supply_voltage_v_health = value;
+                self.has_supply_voltage_v_health = true;
+                Ok(())
+            }
+            (63, Leaf::Quantity(value)) => {
+                self.supply_voltage_v_health.r#high_alarm = value;
+                self.supply_voltage_v_health.has_high_alarm = true;
+                self.has_supply_voltage_v_health = true;
+                Ok(())
+            }
+            (64, Leaf::Quantity(value)) => {
+                self.supply_voltage_v_health.r#low_alarm = value;
+                self.supply_voltage_v_health.has_low_alarm = true;
+                self.has_supply_voltage_v_health = true;
+                Ok(())
+            }
+            (65, Leaf::Quantity(value)) => {
+                self.supply_voltage_v_health.r#high_warning = value;
+                self.supply_voltage_v_health.has_high_warning = true;
+                self.has_supply_voltage_v_health = true;
+                Ok(())
+            }
+            (66, Leaf::Quantity(value)) => {
+                self.supply_voltage_v_health.r#low_warning = value;
+                self.supply_voltage_v_health.has_low_warning = true;
+                self.has_supply_voltage_v_health = true;
+                Ok(())
+            }
+            (
+                67,
+                Leaf::Enumeration {
+                    name_data,
+                    name_len,
+                    code,
+                },
+            ) => {
+                self.supply_voltage_v_health.r#verdict = openxcvr_unified_health_verdict_value {
+                    name: openxcvr_unified_text {
+                        data: name_data,
+                        len: name_len,
+                    },
+                    value: code,
+                };
+                self.supply_voltage_v_health.has_verdict = true;
+                self.has_supply_voltage_v_health = true;
+                Ok(())
+            }
+            (
+                68,
+                Leaf::Enumeration {
+                    name_data,
+                    name_len,
+                    code,
+                },
+            ) => {
+                self.supply_voltage_v_health.r#tripped_bound =
+                    openxcvr_unified_tripped_bound_value {
+                        name: openxcvr_unified_text {
+                            data: name_data,
+                            len: name_len,
+                        },
+                        value: code,
+                    };
+                self.supply_voltage_v_health.has_tripped_bound = true;
+                self.has_supply_voltage_v_health = true;
+                Ok(())
+            }
+            (69, Leaf::TxPowerDbmHealthLanes(value)) => {
+                self.tx_power_dbm_health = value;
+                self.has_tx_power_dbm_health = true;
+                Ok(())
+            }
+            (76, Leaf::TxBiasMaHealthLanes(value)) => {
+                self.tx_bias_ma_health = value;
+                self.has_tx_bias_ma_health = true;
+                Ok(())
+            }
+            (83, Leaf::RxPowerDbmHealthLanes(value)) => {
+                self.rx_power_dbm_health = value;
+                self.has_rx_power_dbm_health = true;
+                Ok(())
+            }
+            (90, Leaf::LaserTemperatureCHealthRecord(value)) => {
+                self.laser_temperature_c_health = value;
+                self.has_laser_temperature_c_health = true;
+                Ok(())
+            }
+            (91, Leaf::Quantity(value)) => {
+                self.laser_temperature_c_health.r#high_alarm = value;
+                self.laser_temperature_c_health.has_high_alarm = true;
+                self.has_laser_temperature_c_health = true;
+                Ok(())
+            }
+            (92, Leaf::Quantity(value)) => {
+                self.laser_temperature_c_health.r#low_alarm = value;
+                self.laser_temperature_c_health.has_low_alarm = true;
+                self.has_laser_temperature_c_health = true;
+                Ok(())
+            }
+            (93, Leaf::Quantity(value)) => {
+                self.laser_temperature_c_health.r#high_warning = value;
+                self.laser_temperature_c_health.has_high_warning = true;
+                self.has_laser_temperature_c_health = true;
+                Ok(())
+            }
+            (94, Leaf::Quantity(value)) => {
+                self.laser_temperature_c_health.r#low_warning = value;
+                self.laser_temperature_c_health.has_low_warning = true;
+                self.has_laser_temperature_c_health = true;
+                Ok(())
+            }
+            (
+                95,
+                Leaf::Enumeration {
+                    name_data,
+                    name_len,
+                    code,
+                },
+            ) => {
+                self.laser_temperature_c_health.r#verdict = openxcvr_unified_health_verdict_value {
+                    name: openxcvr_unified_text {
+                        data: name_data,
+                        len: name_len,
+                    },
+                    value: code,
+                };
+                self.laser_temperature_c_health.has_verdict = true;
+                self.has_laser_temperature_c_health = true;
+                Ok(())
+            }
+            (
+                96,
+                Leaf::Enumeration {
+                    name_data,
+                    name_len,
+                    code,
+                },
+            ) => {
+                self.laser_temperature_c_health.r#tripped_bound =
+                    openxcvr_unified_tripped_bound_value {
+                        name: openxcvr_unified_text {
+                            data: name_data,
+                            len: name_len,
+                        },
+                        value: code,
+                    };
+                self.laser_temperature_c_health.has_tripped_bound = true;
+                self.has_laser_temperature_c_health = true;
+                Ok(())
+            }
+            (97, Leaf::TecCurrentMaHealthRecord(value)) => {
+                self.tec_current_ma_health = value;
+                self.has_tec_current_ma_health = true;
+                Ok(())
+            }
+            (98, Leaf::Quantity(value)) => {
+                self.tec_current_ma_health.r#high_alarm = value;
+                self.tec_current_ma_health.has_high_alarm = true;
+                self.has_tec_current_ma_health = true;
+                Ok(())
+            }
+            (99, Leaf::Quantity(value)) => {
+                self.tec_current_ma_health.r#low_alarm = value;
+                self.tec_current_ma_health.has_low_alarm = true;
+                self.has_tec_current_ma_health = true;
+                Ok(())
+            }
+            (100, Leaf::Quantity(value)) => {
+                self.tec_current_ma_health.r#high_warning = value;
+                self.tec_current_ma_health.has_high_warning = true;
+                self.has_tec_current_ma_health = true;
+                Ok(())
+            }
+            (101, Leaf::Quantity(value)) => {
+                self.tec_current_ma_health.r#low_warning = value;
+                self.tec_current_ma_health.has_low_warning = true;
+                self.has_tec_current_ma_health = true;
+                Ok(())
+            }
+            (
+                102,
+                Leaf::Enumeration {
+                    name_data,
+                    name_len,
+                    code,
+                },
+            ) => {
+                self.tec_current_ma_health.r#verdict = openxcvr_unified_health_verdict_value {
+                    name: openxcvr_unified_text {
+                        data: name_data,
+                        len: name_len,
+                    },
+                    value: code,
+                };
+                self.tec_current_ma_health.has_verdict = true;
+                self.has_tec_current_ma_health = true;
+                Ok(())
+            }
+            (
+                103,
+                Leaf::Enumeration {
+                    name_data,
+                    name_len,
+                    code,
+                },
+            ) => {
+                self.tec_current_ma_health.r#tripped_bound = openxcvr_unified_tripped_bound_value {
+                    name: openxcvr_unified_text {
+                        data: name_data,
+                        len: name_len,
+                    },
+                    value: code,
+                };
+                self.tec_current_ma_health.has_tripped_bound = true;
+                self.has_tec_current_ma_health = true;
+                Ok(())
+            }
             _ => Err(SetError),
         }
     }
@@ -1058,6 +1729,219 @@ impl openxcvr_unified_health {
 impl Default for openxcvr_unified_health {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+impl openxcvr_unified_tx_power_dbm_health_record {
+    pub fn set(&mut self, concept: i32, leaf: Leaf) -> Result<(), SetError> {
+        match (concept, leaf) {
+            (70, Leaf::Dbm { no_power, dbm }) => {
+                self.high_alarm = openxcvr_unified_dbm { no_power, dbm };
+                self.has_high_alarm = true;
+                Ok(())
+            }
+            (71, Leaf::Dbm { no_power, dbm }) => {
+                self.low_alarm = openxcvr_unified_dbm { no_power, dbm };
+                self.has_low_alarm = true;
+                Ok(())
+            }
+            (72, Leaf::Dbm { no_power, dbm }) => {
+                self.high_warning = openxcvr_unified_dbm { no_power, dbm };
+                self.has_high_warning = true;
+                Ok(())
+            }
+            (73, Leaf::Dbm { no_power, dbm }) => {
+                self.low_warning = openxcvr_unified_dbm { no_power, dbm };
+                self.has_low_warning = true;
+                Ok(())
+            }
+            (
+                74,
+                Leaf::Enumeration {
+                    name_data,
+                    name_len,
+                    code,
+                },
+            ) => {
+                self.verdict = openxcvr_unified_health_verdict_value {
+                    name: openxcvr_unified_text {
+                        data: name_data,
+                        len: name_len,
+                    },
+                    value: code,
+                };
+                self.has_verdict = true;
+                Ok(())
+            }
+            (
+                75,
+                Leaf::Enumeration {
+                    name_data,
+                    name_len,
+                    code,
+                },
+            ) => {
+                self.tripped_bound = openxcvr_unified_tripped_bound_value {
+                    name: openxcvr_unified_text {
+                        data: name_data,
+                        len: name_len,
+                    },
+                    value: code,
+                };
+                self.has_tripped_bound = true;
+                Ok(())
+            }
+            _ => Err(SetError),
+        }
+    }
+}
+
+impl Default for openxcvr_unified_tx_power_dbm_health_record {
+    fn default() -> Self {
+        // SAFETY: all fields are numbers, booleans, raw pointers or structs of them.
+        unsafe { core::mem::zeroed() }
+    }
+}
+
+impl openxcvr_unified_tx_bias_ma_health_record {
+    pub fn set(&mut self, concept: i32, leaf: Leaf) -> Result<(), SetError> {
+        match (concept, leaf) {
+            (77, Leaf::Quantity(value)) => {
+                self.high_alarm = value;
+                self.has_high_alarm = true;
+                Ok(())
+            }
+            (78, Leaf::Quantity(value)) => {
+                self.low_alarm = value;
+                self.has_low_alarm = true;
+                Ok(())
+            }
+            (79, Leaf::Quantity(value)) => {
+                self.high_warning = value;
+                self.has_high_warning = true;
+                Ok(())
+            }
+            (80, Leaf::Quantity(value)) => {
+                self.low_warning = value;
+                self.has_low_warning = true;
+                Ok(())
+            }
+            (
+                81,
+                Leaf::Enumeration {
+                    name_data,
+                    name_len,
+                    code,
+                },
+            ) => {
+                self.verdict = openxcvr_unified_health_verdict_value {
+                    name: openxcvr_unified_text {
+                        data: name_data,
+                        len: name_len,
+                    },
+                    value: code,
+                };
+                self.has_verdict = true;
+                Ok(())
+            }
+            (
+                82,
+                Leaf::Enumeration {
+                    name_data,
+                    name_len,
+                    code,
+                },
+            ) => {
+                self.tripped_bound = openxcvr_unified_tripped_bound_value {
+                    name: openxcvr_unified_text {
+                        data: name_data,
+                        len: name_len,
+                    },
+                    value: code,
+                };
+                self.has_tripped_bound = true;
+                Ok(())
+            }
+            _ => Err(SetError),
+        }
+    }
+}
+
+impl Default for openxcvr_unified_tx_bias_ma_health_record {
+    fn default() -> Self {
+        // SAFETY: all fields are numbers, booleans, raw pointers or structs of them.
+        unsafe { core::mem::zeroed() }
+    }
+}
+
+impl openxcvr_unified_rx_power_dbm_health_record {
+    pub fn set(&mut self, concept: i32, leaf: Leaf) -> Result<(), SetError> {
+        match (concept, leaf) {
+            (84, Leaf::Dbm { no_power, dbm }) => {
+                self.high_alarm = openxcvr_unified_dbm { no_power, dbm };
+                self.has_high_alarm = true;
+                Ok(())
+            }
+            (85, Leaf::Dbm { no_power, dbm }) => {
+                self.low_alarm = openxcvr_unified_dbm { no_power, dbm };
+                self.has_low_alarm = true;
+                Ok(())
+            }
+            (86, Leaf::Dbm { no_power, dbm }) => {
+                self.high_warning = openxcvr_unified_dbm { no_power, dbm };
+                self.has_high_warning = true;
+                Ok(())
+            }
+            (87, Leaf::Dbm { no_power, dbm }) => {
+                self.low_warning = openxcvr_unified_dbm { no_power, dbm };
+                self.has_low_warning = true;
+                Ok(())
+            }
+            (
+                88,
+                Leaf::Enumeration {
+                    name_data,
+                    name_len,
+                    code,
+                },
+            ) => {
+                self.verdict = openxcvr_unified_health_verdict_value {
+                    name: openxcvr_unified_text {
+                        data: name_data,
+                        len: name_len,
+                    },
+                    value: code,
+                };
+                self.has_verdict = true;
+                Ok(())
+            }
+            (
+                89,
+                Leaf::Enumeration {
+                    name_data,
+                    name_len,
+                    code,
+                },
+            ) => {
+                self.tripped_bound = openxcvr_unified_tripped_bound_value {
+                    name: openxcvr_unified_text {
+                        data: name_data,
+                        len: name_len,
+                    },
+                    value: code,
+                };
+                self.has_tripped_bound = true;
+                Ok(())
+            }
+            _ => Err(SetError),
+        }
+    }
+}
+
+impl Default for openxcvr_unified_rx_power_dbm_health_record {
+    fn default() -> Self {
+        // SAFETY: all fields are numbers, booleans, raw pointers or structs of them.
+        unsafe { core::mem::zeroed() }
     }
 }
 
@@ -1146,6 +2030,55 @@ pub fn error_kind_code(name: &str) -> Option<i32> {
 
 pub fn concept_code(name: &str) -> Option<i32> {
     match name {
+        "temperature_c_health" => Some(55),
+        "temperature_c_health.high_alarm" => Some(56),
+        "temperature_c_health.low_alarm" => Some(57),
+        "temperature_c_health.high_warning" => Some(58),
+        "temperature_c_health.low_warning" => Some(59),
+        "temperature_c_health.verdict" => Some(60),
+        "temperature_c_health.tripped_bound" => Some(61),
+        "supply_voltage_v_health" => Some(62),
+        "supply_voltage_v_health.high_alarm" => Some(63),
+        "supply_voltage_v_health.low_alarm" => Some(64),
+        "supply_voltage_v_health.high_warning" => Some(65),
+        "supply_voltage_v_health.low_warning" => Some(66),
+        "supply_voltage_v_health.verdict" => Some(67),
+        "supply_voltage_v_health.tripped_bound" => Some(68),
+        "tx_power_dbm_health" => Some(69),
+        "tx_power_dbm_health.high_alarm" => Some(70),
+        "tx_power_dbm_health.low_alarm" => Some(71),
+        "tx_power_dbm_health.high_warning" => Some(72),
+        "tx_power_dbm_health.low_warning" => Some(73),
+        "tx_power_dbm_health.verdict" => Some(74),
+        "tx_power_dbm_health.tripped_bound" => Some(75),
+        "tx_bias_ma_health" => Some(76),
+        "tx_bias_ma_health.high_alarm" => Some(77),
+        "tx_bias_ma_health.low_alarm" => Some(78),
+        "tx_bias_ma_health.high_warning" => Some(79),
+        "tx_bias_ma_health.low_warning" => Some(80),
+        "tx_bias_ma_health.verdict" => Some(81),
+        "tx_bias_ma_health.tripped_bound" => Some(82),
+        "rx_power_dbm_health" => Some(83),
+        "rx_power_dbm_health.high_alarm" => Some(84),
+        "rx_power_dbm_health.low_alarm" => Some(85),
+        "rx_power_dbm_health.high_warning" => Some(86),
+        "rx_power_dbm_health.low_warning" => Some(87),
+        "rx_power_dbm_health.verdict" => Some(88),
+        "rx_power_dbm_health.tripped_bound" => Some(89),
+        "laser_temperature_c_health" => Some(90),
+        "laser_temperature_c_health.high_alarm" => Some(91),
+        "laser_temperature_c_health.low_alarm" => Some(92),
+        "laser_temperature_c_health.high_warning" => Some(93),
+        "laser_temperature_c_health.low_warning" => Some(94),
+        "laser_temperature_c_health.verdict" => Some(95),
+        "laser_temperature_c_health.tripped_bound" => Some(96),
+        "tec_current_ma_health" => Some(97),
+        "tec_current_ma_health.high_alarm" => Some(98),
+        "tec_current_ma_health.low_alarm" => Some(99),
+        "tec_current_ma_health.high_warning" => Some(100),
+        "tec_current_ma_health.low_warning" => Some(101),
+        "tec_current_ma_health.verdict" => Some(102),
+        "tec_current_ma_health.tripped_bound" => Some(103),
         "form_factor" => Some(1),
         "vendor_name" => Some(2),
         "vendor_oui" => Some(3),
@@ -1293,12 +2226,35 @@ pub fn media_type_code(name: &str) -> Option<i32> {
     }
 }
 
+pub fn health_verdict_code(name: &str) -> Option<i32> {
+    match name {
+        "none" => Some(0),
+        "ok" => Some(1),
+        "warning" => Some(2),
+        "alarm" => Some(3),
+        _ => None,
+    }
+}
+
+pub fn tripped_bound_code(name: &str) -> Option<i32> {
+    match name {
+        "none" => Some(0),
+        "high_alarm" => Some(1),
+        "low_alarm" => Some(2),
+        "high_warning" => Some(3),
+        "low_warning" => Some(4),
+        _ => None,
+    }
+}
+
 /// Code of `value` in the named vocabulary enumeration.
 pub fn enumeration_code(enumeration: &str, value: &str) -> Option<i32> {
     match enumeration {
         "form_factor" => form_factor_code(value),
         "connector" => connector_code(value),
         "media_type" => media_type_code(value),
+        "health_verdict" => health_verdict_code(value),
+        "tripped_bound" => tripped_bound_code(value),
         _ => None,
     }
 }
@@ -1329,6 +2285,14 @@ macro_rules! bind_published_areas {
             readings,
             openxcvr_unified_readings,
             openxcvr::xcvr::Area::Readings
+        );
+        $bind!(
+            openxcvr_unified_read_health,
+            openxcvr_unified_read_health_json,
+            openxcvr_unified_health_free,
+            health,
+            openxcvr_unified_health,
+            openxcvr::xcvr::Area::Health
         );
     };
 }

@@ -10,7 +10,7 @@ use Openxcvr\Unified\Generated\Value;
  * Unified golden parity against the Rust core's canonical-JSON corpus under
  * tests/golden/unified (written by tools/regen-unified-goldens.sh, never
  * edited). Each case opens the same capture through this wrapper and compares
- * the canonical serialization of typed identity and media - or of the typed open
+ * the canonical serialization of typed identity, media and health - or of the typed open
  * error - byte for byte. No core JSON is passed through: a wrapper that drops,
  * renames or reinterprets a member fails here.
  *
@@ -91,15 +91,37 @@ final class UnifiedParityTest extends TestCase
             self::assertGolden($prefix . '.open-error.json', $typed);
             self::assertNoGolden($prefix . '.identity.json');
             self::assertNoGolden($prefix . '.media.json');
+            self::assertNoGolden($prefix . '.health.json');
             return;
         }
         try {
             self::assertNoGolden($prefix . '.open-error.json');
             self::assertGolden($prefix . '.identity.json', $h->identity()->toJson());
             self::assertGolden($prefix . '.media.json', $h->media()->toJson());
+            try {
+                self::assertGolden($prefix . '.health.json', $h->health()->toJson());
+            } catch (XcvrError $e) {
+                self::assertSame('unsupported', $e->kind);
+                self::assertGolden($prefix . '.health.json', ['kind' => $e->kind,
+                    'message' => $e->getMessage(), 'subject' => $e->subject]);
+            }
         } finally {
             $h->close();
         }
+    }
+
+    public function testHealthNamedLaneRecordAndMember(): void
+    {
+        $h = self::open('cmis', 'fboss-cmis-5-3-osfp-800g-zr');
+        try {
+            $lanes = $h->health()->rx_power_dbm_health;
+            self::assertCount(1, $lanes);
+            self::assertEquals($lanes, $h->get('rx_power_dbm_health')->value);
+            $bounds = $h->get('rx_power_dbm_health.high_alarm')->value;
+            self::assertCount(1, $bounds);
+            self::assertSame($lanes[0]->lane, $bounds[0]->lane);
+            self::assertEquals($lanes[0]->value->high_alarm, $bounds[0]->value);
+        } finally { $h->close(); }
     }
 
     public function testClassicApplicationListFromRealCmis4(): void

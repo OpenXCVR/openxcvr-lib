@@ -10,7 +10,7 @@
 //! Legacy observation, detection, constructors and catalogs retain their gates.
 use super::{
     compose::{combine, Declaration, Operand},
-    media, readings, revision, ErrorKind, OpenOptions, XcvrError,
+    health, media, readings, revision, ErrorKind, OpenOptions, XcvrError,
 };
 use crate::catalog::{self, FieldEntry, FieldKind, FieldQuery, LaneSelection};
 use crate::generated::unified::{self as tables, *};
@@ -191,7 +191,7 @@ pub fn standard(view: &Snapshot, options: OpenOptions) -> Result<Standard, XcvrE
     let byte = bytes(view, revision_range(family))?[0];
     revision::decide(family, byte, options)
 }
-fn bound(standard: Standard) -> Result<&'static [Binding], XcvrError> {
+pub(super) fn bound(standard: Standard) -> Result<&'static [Binding], XcvrError> {
     if standard.family != standard.decoded_revision.family {
         return Err(XcvrError::new(
             ErrorKind::InvalidRequest,
@@ -229,10 +229,15 @@ pub(super) fn entries(
     standard: Standard,
     binding: &Binding,
 ) -> Result<Vec<FieldEntry<'static>>, XcvrError> {
-    let lane = match (binding.concept.cardinality(), binding.project_lane) {
+    let lane = match (
+        binding.instance,
+        binding.concept.cardinality(),
+        binding.project_lane,
+    ) {
+        (Some(index), _, _) => LaneSelection::One(index),
         // The output lane is not a selector on the underlying family field.
-        (_, Some(_)) => LaneSelection::Unspecified,
-        (Cardinality::Lane, None) => LaneSelection::All,
+        (_, _, Some(_)) => LaneSelection::Unspecified,
+        (_, Cardinality::Lane, None) => LaneSelection::All,
         _ => LaneSelection::Unspecified,
     };
     let entries = catalog::resolve(
@@ -369,6 +374,16 @@ pub(super) fn read_plan_with_layout(
         });
     }
     view.validate().map_err(input)?;
+    if matches!(request, Request::Area(Area::Health))
+        || matches!(request, Request::Concept(c) if c.area() == Area::Health)
+    {
+        let reads =
+            health::Query::new(standard, view, flat_memory).plan(Some(request), capture, false)?;
+        return Ok(ReadPlan {
+            standard: Some(standard),
+            reads,
+        });
+    }
     if let Request::Concept(concept) = request {
         if concept == Concept::Applications {
             let reads = if media::bound(standard, bindings) {
@@ -467,7 +482,9 @@ pub(crate) fn capability_plan_with_layout(
     let (monitors, requested) = split_cmis_lane_monitors(
         standard,
         bindings.iter().filter(|b| {
-            request.is_none_or(|r| matches(r, b.concept)) && !media::application_member(b.concept)
+            b.concept.area() != Area::Health
+                && request.is_none_or(|r| matches(r, b.concept))
+                && !media::application_member(b.concept)
         }),
     );
     let resolved = resolve_bindings(standard, &requested, flat_memory)?;
@@ -495,6 +512,14 @@ pub(crate) fn capability_plan_with_layout(
         }
     }
     check_passive(standard, &reads.iter().map(|r| r.range).collect::<Vec<_>>())?;
+    if reads.is_empty()
+        && request.is_none_or(|r| match r {
+            Request::Area(a) => a == Area::Health,
+            Request::Concept(c) => c.area() == Area::Health,
+        })
+    {
+        reads = health::Query::new(standard, view, flat_memory).plan(request, capture, true)?;
+    }
     Ok(ReadPlan {
         standard: Some(standard),
         reads,
@@ -576,12 +601,12 @@ fn cmis_lane_monitor_reads(
     Ok(reads)
 }
 
-struct Resolved<'a> {
+pub(super) struct Resolved<'a> {
     binding: &'a Binding,
     entries: Vec<FieldEntry<'static>>,
 }
 
-fn resolve_bindings<'a>(
+pub(super) fn resolve_bindings<'a>(
     standard: Standard,
     requested: &[&'a Binding],
     flat_memory: Option<bool>,
@@ -642,14 +667,14 @@ fn ambiguous_source(concept: Concept) -> XcvrError {
 // Caller steps and live transports must qualify each physical transfer for
 // module readings and flag counts, without tightening other binding policies.
 #[derive(Clone, Copy)]
-enum ReadMode {
+pub(super) enum ReadMode {
     Capture,
     Named,
     Aggregate,
 }
 
 impl ReadMode {
-    fn new(capture: bool, named: bool) -> Self {
+    pub(super) fn new(capture: bool, named: bool) -> Self {
         match (capture, named) {
             (true, _) => Self::Capture,
             (false, true) => Self::Named,
@@ -659,7 +684,7 @@ impl ReadMode {
 
     fn requires_qualified(self, binding: &Binding) -> bool {
         !matches!(self, Self::Capture)
-            && (binding.concept.area() == Area::Readings
+            && (sample_area(binding.concept.area())
                 || binding.concept.composite() == Some(Operation::CountClear))
     }
 
@@ -690,7 +715,7 @@ impl ReadMode {
     }
 }
 
-fn binding_advertisement_reads(
+pub(super) fn binding_advertisement_reads(
     standard: Standard,
     resolved: &[Resolved<'_>],
     view: &Snapshot,
@@ -731,7 +756,7 @@ fn binding_advertisement_reads(
     // The revision recheck is a physical transfer too. Report an unqualified
     // readings request before acquisition, without changing unrelated areas.
     if let (ReadMode::Named, Some(r)) = (read_mode, resolved.first()) {
-        if r.binding.concept.area() == Area::Readings {
+        if sample_area(r.binding.concept.area()) {
             let gate = revision_range(standard.family);
             if reads.iter().any(|r| r.range == gate) {
                 read_mode.permits(&r.entries[0], r.binding, gate)?;
@@ -785,6 +810,10 @@ pub(super) fn advertised(
     )
 }
 
+fn sample_area(area: Area) -> bool {
+    matches!(area, Area::Readings | Area::Health)
+}
+
 fn instanced_reading(binding: &Binding) -> bool {
     binding.concept.area() == Area::Readings
         && binding.concept.cardinality() == Cardinality::Lane
@@ -823,7 +852,7 @@ fn plan_bindings(
 ) -> Result<ReadPlan, XcvrError> {
     plan_bindings_with_layout(standard, requested, view, None, ReadMode::Named)
 }
-fn plan_bindings_with_layout(
+pub(super) fn plan_bindings_with_layout(
     standard: Standard,
     requested: &[&Binding],
     view: &Snapshot,
@@ -899,7 +928,7 @@ fn plan_bindings_with_layout(
                 planned.push((r.binding, Vec::new(), plan.reads));
                 continue;
             }
-            if r.binding.concept.area() == Area::Readings {
+            if sample_area(r.binding.concept.area()) {
                 let mut data = Vec::new();
                 for entry in admitted {
                     if instanced_reading(r.binding) || r.binding.alternative {
@@ -1007,7 +1036,7 @@ fn plan_bindings_with_layout(
         for (binding, discriminators, data) in decoded {
             if !refused_composites.contains(&binding.concept) {
                 discriminator_reads.extend(discriminators);
-                if binding.concept.area() == Area::Readings {
+                if sample_area(binding.concept.area()) {
                     // Do not merge neighbouring 16-bit monitor values: the
                     // coherency contract is one transfer per measurement.
                     scalar_reads.extend(data);
@@ -1066,6 +1095,27 @@ pub(crate) fn supports_with_layout(
             Ok(Support::Unsupported(unbound_reason(standard, concept)))
         };
     }
+    if concept.area() == Area::Health {
+        return health::Query::new(standard, view, flat_memory).support(concept, &known_absent);
+    }
+    binding_support(
+        standard,
+        bindings,
+        concept,
+        view,
+        flat_memory,
+        &known_absent,
+    )
+}
+
+pub(super) fn binding_support(
+    standard: Standard,
+    bindings: &[Binding],
+    concept: Concept,
+    view: &Snapshot,
+    flat_memory: Option<bool>,
+    known_absent: &dyn Fn(Range) -> bool,
+) -> Result<Support, XcvrError> {
     let relevant: Vec<_> = bindings
         .iter()
         .filter(|b| matches(Request::Concept(concept), b.concept))
@@ -1086,7 +1136,7 @@ pub(crate) fn supports_with_layout(
                     r.binding,
                     view,
                     &discriminators,
-                    &known_absent,
+                    known_absent,
                 )
             }
             UniqueSource::NotAdvertised => Ok(Support::Unsupported(Reason::NotAdvertised)),
@@ -1098,7 +1148,7 @@ pub(crate) fn supports_with_layout(
     for r in &resolved {
         let discriminators = discriminator_entries(standard, r.binding)?;
         for entry in &r.entries {
-            let support = entry_support(entry, r.binding, view, &discriminators, &known_absent)?;
+            let support = entry_support(entry, r.binding, view, &discriminators, known_absent)?;
             if let Some((_, prior)) = leaves.iter_mut().find(|(c, _)| *c == r.binding.concept) {
                 if instanced_reading(r.binding) {
                     // A lane list can report any available lane. It is not a
@@ -1130,7 +1180,7 @@ pub(crate) fn supports_with_layout(
         ))
     }
 }
-fn unbound_reason(standard: Standard, concept: Concept) -> Reason {
+pub(super) fn unbound_reason(standard: Standard, concept: Concept) -> Reason {
     if concept == Concept::Applications && media::compliance_family(standard) {
         return Reason::RevisionHasNone;
     }
@@ -1179,7 +1229,7 @@ fn entry_support(
     binding: &Binding,
     view: &Snapshot,
     discriminators: &[FieldEntry<'_>],
-    known_absent: &impl Fn(Range) -> bool,
+    known_absent: &dyn Fn(Range) -> bool,
 ) -> Result<Support, XcvrError> {
     let support = presence_support(advertised(entry, binding, view))?;
     if support != Support::Supported {
@@ -1198,7 +1248,7 @@ fn entry_support(
     {
         return Ok(Support::Unsupported(Reason::NotSupplied));
     }
-    if binding.concept.area() == Area::Readings
+    if sample_area(binding.concept.area())
         && readings::external_constants(entry, binding.concept, view)?
             .is_some_and(|ranges| ranges.into_iter().any(unavailable))
     {
@@ -1237,6 +1287,10 @@ pub(crate) fn get_with_layout(
     view: &Snapshot,
     flat_memory: Option<bool>,
 ) -> Result<Value, XcvrError> {
+    if concept.area() == Area::Health {
+        view.validate().map_err(input)?;
+        return health::Query::new(standard, view, flat_memory).get(concept);
+    }
     if readings::is_cmis_lane_monitor(standard, concept) {
         view.validate().map_err(input)?;
         let binding = bound(standard)?
@@ -1341,7 +1395,7 @@ pub(super) fn unavailable_value(concept: Concept, reason: Reason) -> XcvrError {
     }
 }
 
-fn get_leaf(
+pub(super) fn get_leaf(
     standard: Standard,
     concept: Concept,
     view: &Snapshot,
@@ -1431,7 +1485,10 @@ fn get_leaf(
             Ok(Value::Lanes(lanes))
         };
     }
-    if concept.cardinality() == Cardinality::Lane && r.binding.project_lane.is_none() {
+    if concept.cardinality() == Cardinality::Lane
+        && r.binding.project_lane.is_none()
+        && r.binding.instance.is_none()
+    {
         return Err(not_decoded(concept));
     }
     let entry = &r.entries[0];
@@ -1439,11 +1496,62 @@ fn get_leaf(
     if !r.binding.evidence.is_empty() {
         return evidence_value(r.binding, entry, view);
     }
-    let value = decode(standard, r.binding, entry, view)?.ok_or_else(|| missing(concept.name()))?;
+    let calibrated = sff8472_threshold_row(standard, concept, entry)?;
+    let entry = FieldEntry {
+        row: calibrated.as_ref().unwrap_or(entry.row),
+        ..*entry
+    };
+    let value =
+        decode(standard, r.binding, &entry, view)?.ok_or_else(|| missing(concept.name()))?;
     Ok(match r.binding.project_lane {
         Some(lane) => Value::Lanes(vec![Lane { lane, value }]),
         None => value,
     })
+}
+
+// SFF-8472 §9.4 applies the live calibration formula to the threshold
+// word too. Keep the raw threshold fields and their internal LSB intact on
+// the family APIs; reuse the live row's external coefficients and selector.
+fn sff8472_threshold_row(
+    standard: Standard,
+    concept: Concept,
+    threshold: &FieldEntry<'_>,
+) -> Result<Option<catalog::CatalogRow>, XcvrError> {
+    use catalog::Scaling;
+    let Some(reading) = concept
+        .record()
+        .and_then(Concept::health_reading)
+        .filter(|_| standard.family == Family::Sff8472)
+    else {
+        return Ok(None);
+    };
+    let binding = bound(standard)?
+        .iter()
+        .find(|b| b.concept == reading)
+        .ok_or_else(|| invalid(concept, "missing live calibration binding"))?;
+    let live = entries(standard, binding)?;
+    let [live] = live.as_slice() else {
+        return Err(invalid(
+            concept,
+            "expected one SFF-8472 live calibration source",
+        ));
+    };
+    let Scaling::Scaled(internal) = threshold.row.scaling else {
+        return Err(invalid(concept, "missing SFF-8472 threshold LSB"));
+    };
+    let mut row = threshold.row.clone();
+    row.discriminator = live.row.discriminator.clone();
+    row.scaling = match live.row.scaling {
+        Scaling::Linear { external, .. } => Scaling::Linear { internal, external },
+        Scaling::Polynomial { external, .. } => Scaling::Polynomial { internal, external },
+        _ => {
+            return Err(invalid(
+                concept,
+                "missing SFF-8472 external calibration formula",
+            ))
+        }
+    };
+    Ok(Some(row))
 }
 
 fn evidence_value(
@@ -1748,7 +1856,11 @@ fn quantity_source(
             return Ok(None);
         }
     }
-    let mut observed = if concept == Concept::TxBiasMa && entry.rev.family == Family::Cmis {
+    let reading = concept
+        .record()
+        .and_then(Concept::health_reading)
+        .unwrap_or(concept);
+    let mut observed = if reading == Concept::TxBiasMa && entry.rev.family == Family::Cmis {
         // The family observer applies the schema's bias-scale dependency;
         // the core numeric observer alone would return the base 2 µA LSB.
         crate::observation::observe_field_decoded(entry, view, view.generation, view.epoch, false)
@@ -2024,6 +2136,19 @@ pub(crate) fn readings_with_layout(
     )
 }
 
+/// Decode health from supplied observations, without acquiring bytes or flags.
+pub fn health(standard: Standard, view: &Snapshot) -> Result<Health, XcvrError> {
+    health_with_layout(standard, view, None)
+}
+pub(crate) fn health_with_layout(
+    standard: Standard,
+    view: &Snapshot,
+    flat_memory: Option<bool>,
+) -> Result<Health, XcvrError> {
+    view.validate().map_err(input)?;
+    health::Query::new(standard, view, flat_memory).area()
+}
+
 fn area_values(
     area: Area,
     standard: Standard,
@@ -2114,6 +2239,7 @@ mod tests {
         concept: Concept::FormFactor,
         role: None,
         project_lane: None,
+        instance: None,
         page_id: "CmisLowerMemory",
         field: "media_interface_id_app",
         presence: &UNCONDITIONAL,
@@ -2199,6 +2325,80 @@ mod tests {
                 ".lower.bin"
             ))
         };
+    }
+
+    #[test]
+    fn health_threshold_footprints_have_edition_scoped_passive_authority() {
+        for (family, revision, address, page, starts, adjacent) in [
+            (
+                Family::Cmis,
+                Rev::CMIS_5_3,
+                0x50,
+                2,
+                &[128, 136, 152, 160, 176, 184, 192][..],
+                144,
+            ),
+            (
+                Family::Sff8636,
+                Rev::SFF8636_2_11,
+                0x50,
+                3,
+                &[128, 144, 176, 184, 192][..],
+                136,
+            ),
+            (
+                Family::Sff8636,
+                Rev::SFF8636_2_12,
+                0x50,
+                3,
+                &[128, 144, 176, 184, 192][..],
+                136,
+            ),
+            (
+                Family::Sff8472,
+                Rev::SFF8472_12_3,
+                0x51,
+                0,
+                &[0, 8, 16, 24, 32][..],
+                40,
+            ),
+            (
+                Family::Sff8472,
+                Rev::SFF8472_12_4,
+                0x51,
+                0,
+                &[0, 8, 16, 24, 32][..],
+                40,
+            ),
+            (
+                Family::Sff8472,
+                Rev::SFF8472_12_5,
+                0x51,
+                0,
+                &[0, 8, 16, 24, 32][..],
+                40,
+            ),
+        ] {
+            let catalog = catalog::family_catalog(family).unwrap();
+            let word = |offset, len| Range {
+                address,
+                page,
+                bank: 0,
+                offset,
+                len,
+            };
+            for &offset in starts {
+                assert!(
+                    range_is_qualified_passive(catalog, revision, word(offset, 8)),
+                    "{revision:?} {page}:{offset}"
+                );
+            }
+            assert!(!range_is_qualified_passive(
+                catalog,
+                revision,
+                word(adjacent, 2)
+            ));
+        }
     }
 
     const CMIS_MONITOR_EDITIONS: [(u8, &[u8]); 7] = [
@@ -2871,6 +3071,7 @@ mod tests {
             concept: Concept::Clei,
             role: None,
             project_lane: None,
+            instance: None,
             page_id: "CmisPage2FhVdmAdvertisement",
             field: "power_saving_support",
             presence: &UNCONDITIONAL,

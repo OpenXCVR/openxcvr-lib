@@ -38,7 +38,7 @@ pub fn emit_unified(model: &UnifiedModel) -> anyhow::Result<Vec<UnifiedFile>> {
     out.push_str("}\nvar conceptTypes = map[string]reflect.Type{\n");
     for area in &model.areas {
         for concept in &area.concepts {
-            type_entry(&mut out, concept, "", false)?;
+            type_entry(&mut out, concept, "", false, false)?;
         }
     }
     out.push_str("}\nvar conceptEnums = map[string]string{\n");
@@ -122,15 +122,24 @@ fn type_entry(
     c: &UnifiedConcept,
     prefix: &str,
     member: bool,
+    inherited_lane: bool,
 ) -> anyhow::Result<()> {
     let name = format!("{prefix}{}", c.name);
-    writeln!(
-        out,
-        "{name:?}: reflect.TypeOf((*{})(nil)).Elem(),",
-        ty(c, member)?
-    )?;
+    let t = ty(c, member)?;
+    let t = if inherited_lane {
+        format!("[]Lane[{t}]")
+    } else {
+        t
+    };
+    writeln!(out, "{name:?}: reflect.TypeOf((*{t})(nil)).Elem(),")?;
     for m in c.members.iter().flatten() {
-        type_entry(out, m, &format!("{name}."), true)?;
+        type_entry(
+            out,
+            m,
+            &format!("{name}."),
+            true,
+            c.cardinality.as_deref() == Some("lane"),
+        )?;
     }
     Ok(())
 }

@@ -1,6 +1,6 @@
 /* Unified golden parity (spec §9): open every capture under tests/fixtures
  * through the C ABI and compare canonical JSON serialized from the returned
- * TYPED identity and media (or the typed open error) with the goldens written
+ * TYPED identity, media and health (or the typed open error) with the goldens written
  * by the Rust core (tools/regen-unified-goldens.sh; see tests/golden/unified/README.md).
  * The serializer below walks only the returned fields: no core JSON is passed
  * through, so a struct member dropped or renamed by the ABI fails here.
@@ -387,6 +387,103 @@ static void serialize_media(struct sbuf *out, const openxcvr_unified_media *medi
     sbuf_str(out, "}}");
 }
 
+static const char *health_verdict_name(openxcvr_unified_health_verdict code) {
+    switch (code) {
+    case OPENXCVR_UNIFIED_HEALTH_VERDICT_OK: return "ok";
+    case OPENXCVR_UNIFIED_HEALTH_VERDICT_WARNING: return "warning";
+    case OPENXCVR_UNIFIED_HEALTH_VERDICT_ALARM: return "alarm";
+    default: abort();
+    }
+}
+
+static const char *health_bound_name(openxcvr_unified_tripped_bound code) {
+    switch (code) {
+    case OPENXCVR_UNIFIED_TRIPPED_BOUND_HIGH_ALARM: return "high_alarm";
+    case OPENXCVR_UNIFIED_TRIPPED_BOUND_LOW_ALARM: return "low_alarm";
+    case OPENXCVR_UNIFIED_TRIPPED_BOUND_HIGH_WARNING: return "high_warning";
+    case OPENXCVR_UNIFIED_TRIPPED_BOUND_LOW_WARNING: return "low_warning";
+    default: abort();
+    }
+}
+
+static void sbuf_dbm(struct sbuf *out, openxcvr_unified_dbm value) {
+    if (value.no_power) { sbuf_str(out, "{\"no_power\":true}"); }
+    else {
+        sbuf_str(out, "{\"dbm\":");
+        sbuf_quantity(out, value.dbm);
+        sbuf_str(out, "}");
+    }
+}
+
+/* Standalone typed serializer: fields come from the public v1 result, not
+ * the core's JSON. A missing/wrong flag, lane or code fails the golden. */
+#define WRITE_HEALTH_BOUND(member, print) do { \
+    if (record->has_##member) { sbuf_member(out, &first, #member); print(out, record->member); } \
+} while (0)
+#define HEALTH_RECORD(field, print) \
+static void serialize_##field(struct sbuf *out, const openxcvr_unified_##field##_record *record) { \
+    int first = 1; \
+    sbuf_str(out, "{"); \
+    WRITE_HEALTH_BOUND(high_alarm, print); \
+    WRITE_HEALTH_BOUND(high_warning, print); \
+    WRITE_HEALTH_BOUND(low_alarm, print); \
+    WRITE_HEALTH_BOUND(low_warning, print); \
+    if (record->has_tripped_bound) { \
+        sbuf_member(out, &first, "tripped_bound"); \
+        serialize_enum(out, &record->tripped_bound.name, health_bound_name(record->tripped_bound.value)); \
+    } \
+    if (record->has_verdict) { \
+        sbuf_member(out, &first, "verdict"); \
+        serialize_enum(out, &record->verdict.name, health_verdict_name(record->verdict.value)); \
+    } \
+    sbuf_str(out, "}"); \
+}
+HEALTH_RECORD(laser_temperature_c_health, sbuf_quantity)
+HEALTH_RECORD(rx_power_dbm_health, sbuf_dbm)
+HEALTH_RECORD(supply_voltage_v_health, sbuf_quantity)
+HEALTH_RECORD(tec_current_ma_health, sbuf_quantity)
+HEALTH_RECORD(temperature_c_health, sbuf_quantity)
+HEALTH_RECORD(tx_bias_ma_health, sbuf_quantity)
+HEALTH_RECORD(tx_power_dbm_health, sbuf_dbm)
+#undef HEALTH_RECORD
+#undef WRITE_HEALTH_BOUND
+
+static void serialize_health(struct sbuf *out, const openxcvr_unified_health *health) {
+    int first = 1;
+    assert(health->size == sizeof(*health) && health->version == OPENXCVR_UNIFIED_HEALTH_VERSION);
+    sbuf_str(out, "{\"area\":\"health\",\"standard\":");
+    serialize_standard(out, &health->standard);
+    sbuf_str(out, ",\"values\":{");
+#define HEALTH_MODULE(name) do { \
+    if (health->has_##name) { sbuf_member(out, &first, #name); serialize_##name(out, &health->name); } \
+} while (0)
+#define HEALTH_LANES(name) do { \
+    if (health->has_##name) { \
+        sbuf_member(out, &first, #name); \
+        sbuf_str(out, "["); \
+        for (size_t i = 0; i < health->name.count; ++i) { \
+            if (i != 0) { sbuf_str(out, ","); } \
+            sbuf_str(out, "{\"lane\":"); \
+            sbuf_uint(out, health->name.items[i].lane); \
+            sbuf_str(out, ",\"value\":"); \
+            serialize_##name(out, &health->name.items[i].value); \
+            sbuf_str(out, "}"); \
+        } \
+        sbuf_str(out, "]"); \
+    } \
+} while (0)
+    HEALTH_MODULE(laser_temperature_c_health);
+    HEALTH_LANES(rx_power_dbm_health);
+    HEALTH_MODULE(supply_voltage_v_health);
+    HEALTH_MODULE(tec_current_ma_health);
+    HEALTH_MODULE(temperature_c_health);
+    HEALTH_LANES(tx_bias_ma_health);
+    HEALTH_LANES(tx_power_dbm_health);
+#undef HEALTH_MODULE
+#undef HEALTH_LANES
+    sbuf_str(out, "}}");
+}
+
 static void serialize_error(struct sbuf *out, const openxcvr_unified_error *error) {
     assert(error->size == sizeof(*error));
     sbuf_str(out, "{\"kind\":\"");
@@ -511,7 +608,7 @@ static uint8_t revision_byte(const char *root, const struct family_spec *family,
 
 static void check_fixture(const char *root, const struct family_spec *family, const char *stem,
                           unsigned long *opened, unsigned long *rejected) {
-    char fixture[4096], identity_golden[4096], media_golden[4096], error_golden[4096];
+    char fixture[4096], identity_golden[4096], media_golden[4096], health_golden[4096], error_golden[4096];
     struct sbuf out = {NULL, 0, 0};
     openxcvr_unified_options options;
     openxcvr_unified_xcvr *handle = NULL;
@@ -522,6 +619,8 @@ static void check_fixture(const char *root, const struct family_spec *family, co
     assert(snprintf(identity_golden, sizeof(identity_golden), "%s/tests/golden/unified/%s/%s.identity.json",
                     root, family->name, stem) > 0);
     assert(snprintf(media_golden, sizeof(media_golden), "%s/tests/golden/unified/%s/%s.media.json",
+                    root, family->name, stem) > 0);
+    assert(snprintf(health_golden, sizeof(health_golden), "%s/tests/golden/unified/%s/%s.health.json",
                     root, family->name, stem) > 0);
     assert(snprintf(error_golden, sizeof(error_golden), "%s/tests/golden/unified/%s/%s.open-error.json",
                     root, family->name, stem) > 0);
@@ -546,8 +645,21 @@ static void check_fixture(const char *root, const struct family_spec *family, co
         serialize_media(&out, media);
         compare_golden(&out, media_golden);
         openxcvr_unified_media_free(media);
+        openxcvr_unified_health *health = NULL;
+        status = openxcvr_unified_read_health(handle, &health, &error);
+        if (status == 0) {
+            assert(health && error == NULL);
+            serialize_health(&out, health);
+            openxcvr_unified_health_free(health);
+        } else {
+            assert(status == OPENXCVR_UNIFIED_ERROR_KIND_UNSUPPORTED);
+            assert(health == NULL && error != NULL && error->kind == status);
+            serialize_error(&out, error);
+            openxcvr_unified_error_free(error);
+        }
+        compare_golden(&out, health_golden);
         openxcvr_unified_close(handle);
-        printf("parity ok: %s/%s identity and media%s\n", family->name, stem,
+        printf("parity ok: %s/%s identity, media and health%s\n", family->name, stem,
                options.assume_nearest_revision ? " (assumed 0x00)" : "");
         (*opened)++;
     } else {
@@ -556,6 +668,7 @@ static void check_fixture(const char *root, const struct family_spec *family, co
         assert(error->kind == OPENXCVR_UNIFIED_ERROR_KIND_UNKNOWN_REVISION);
         require_no_golden(identity_golden);
         require_no_golden(media_golden);
+        require_no_golden(health_golden);
         serialize_error(&out, error);
         compare_golden(&out, error_golden);
         openxcvr_unified_error_free(error);
@@ -700,6 +813,6 @@ int main(int argc, char **argv) {
         free(stems);
         printf("unified parity %s: %zu fixtures\n", family->name, count);
     }
-    printf("unified parity: %lu identity results, %lu media results, %lu refused opens\n", opened, opened, rejected);
+    printf("unified parity: %lu identity results, %lu media results, %lu health outcomes, %lu refused opens\n", opened, opened, opened, rejected);
     return 0;
 }

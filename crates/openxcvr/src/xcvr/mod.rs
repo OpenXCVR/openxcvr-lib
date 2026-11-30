@@ -3,6 +3,7 @@ mod captures;
 pub mod compose;
 pub mod error;
 mod handle;
+mod health;
 pub mod json;
 #[cfg(target_os = "linux")]
 mod kmod;
@@ -13,8 +14,8 @@ mod readings;
 pub mod revision;
 pub mod underneath;
 pub use crate::generated::unified::{
-    Applications, Area, Concept, Connector, Dbm, Identity, Lane, Media, MediaType, NamedValue,
-    Readings, Standard, Value,
+    Applications, Area, Concept, Connector, Dbm, Health, HealthVerdict, Identity, Lane, Media,
+    MediaType, NamedValue, Readings, Standard, TrippedBound, Value,
 };
 pub use error::{ErrorKind, XcvrError};
 pub use handle::{ReadRequest, Step, Xcvr};

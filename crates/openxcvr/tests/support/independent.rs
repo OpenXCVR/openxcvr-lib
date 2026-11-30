@@ -863,3 +863,254 @@ pub fn qsfp_rx_dbm(lower: &[u8], upper_00h: &[u8]) -> Option<[Option<f64>; 4]> {
         (count != 0).then(|| 10.0 * (f64::from(count) / 10_000.0).log10())
     }))
 }
+
+/// Health oracle: the table bases here are transcribed from the standards,
+/// not the unified bindings, generated catalog, or unified goldens. Values
+/// are physical units with optical power in linear mW until presentation.
+pub struct HealthWitness {
+    pub name: &'static str,
+    pub thresholds: [f64; 4],
+    pub samples: Vec<(Option<u16>, f64)>,
+}
+
+impl HealthWitness {
+    pub fn expected(&self, sample: f64) -> Value {
+        let [ha, la, hw, lw] = self.thresholds;
+        let (severity, tripped) = if sample >= ha {
+            ("alarm", Some("high_alarm"))
+        } else if sample <= la {
+            ("alarm", Some("low_alarm"))
+        } else if sample >= hw {
+            ("warning", Some("high_warning"))
+        } else if sample <= lw {
+            ("warning", Some("low_warning"))
+        } else {
+            ("ok", None)
+        };
+        let mut expected = serde_json::json!({"verdict": {"name": severity, "unified": severity}});
+        if let Some(bound) = tripped {
+            expected["tripped_bound"] = serde_json::json!({"name": bound, "unified": bound});
+        }
+        for (name, bound) in ["high_alarm", "low_alarm", "high_warning", "low_warning"]
+            .into_iter()
+            .zip(self.thresholds)
+        {
+            expected[name] = if !self.name.ends_with("_dbm_health") {
+                serde_json::json!(bound)
+            } else if bound == 0.0 {
+                serde_json::json!({"no_power": true})
+            } else {
+                serde_json::json!({"dbm": 10.0 * bound.log10()})
+            };
+        }
+        expected
+    }
+}
+
+fn word(buf: &[u8], at: usize) -> u16 {
+    u16::from_be_bytes([buf[at], buf[at + 1]])
+}
+
+/// SFF-8472 Rev 12.3/12.4/12.5a §9.4 Table 9-5 and §§9.2–9.3.
+pub fn sfp_health(a0: &[u8], a2: &[u8]) -> Vec<HealthWitness> {
+    if !matches!(a0[94], 8..=10) || !matches!(a0[92] & 0x7c, 0x60 | 0x50) || a2.len() < 106 {
+        return Vec::new();
+    }
+    let ext = a0[92] & 0x10 != 0;
+    [
+        ("temperature_c_health", 0, 96, 1.0 / 256.0, Some(84), None),
+        (
+            "supply_voltage_v_health",
+            8,
+            98,
+            1.0 / 10_000.0,
+            Some(88),
+            None,
+        ),
+        ("tx_bias_ma_health", 16, 100, 1.0 / 500.0, Some(76), Some(1)),
+        (
+            "tx_power_dbm_health",
+            24,
+            102,
+            1.0 / 10_000.0,
+            Some(80),
+            Some(1),
+        ),
+        (
+            "rx_power_dbm_health",
+            32,
+            104,
+            1.0 / 10_000.0,
+            None,
+            Some(1),
+        ),
+    ]
+    .into_iter()
+    .map(|(name, first, live, lsb, calibration, lane)| {
+        let decode = |at| {
+            let raw = word(a2, at);
+            let mut count = if first == 0 {
+                f64::from(raw as i16)
+            } else {
+                f64::from(raw)
+            };
+            if ext {
+                count = if let Some(c) = calibration {
+                    count * f64::from(word(a2, c)) / 256.0 + f64::from(word(a2, c + 2) as i16)
+                } else {
+                    (0..=4)
+                        .map(|degree| {
+                            let at = 72 - 4 * degree as usize;
+                            f64::from(f32::from_be_bytes(a2[at..at + 4].try_into().unwrap()))
+                                * count.powi(degree)
+                        })
+                        .sum()
+                };
+            }
+            count * lsb
+        };
+        HealthWitness {
+            name,
+            thresholds: std::array::from_fn(|i| decode(first + 2 * i)),
+            samples: vec![(lane, decode(live))],
+        }
+    })
+    .collect()
+}
+
+/// SFF-8636 Rev 2.11 and 2.12 Tables 6-3, 6-8/9, 6-24 and 6-28.
+pub fn qsfp_health(lower: &[u8], upper: &[u8], page3: &[u8]) -> Vec<HealthWitness> {
+    if !matches!(lower[1], 9 | 10) || lower[2] & 4 != 0 || page3.len() < 72 {
+        return Vec::new();
+    }
+    [
+        ("temperature_c_health", 0x20, 0, 22, 1.0 / 256.0, 1),
+        ("supply_voltage_v_health", 0x10, 16, 26, 1.0 / 10_000.0, 1),
+        ("rx_power_dbm_health", 0x08, 48, 34, 1.0 / 10_000.0, 4),
+        ("tx_power_dbm_health", 0x04, 64, 50, 1.0 / 10_000.0, 4),
+    ]
+    .into_iter()
+    .filter(|&(_, flag, ..)| upper[92] & flag != 0)
+    .map(|(name, _, first, live, lsb, count)| {
+        let decode = |bytes, at| {
+            let raw = word(bytes, at);
+            if first == 0 {
+                f64::from(raw as i16) * lsb
+            } else {
+                f64::from(raw) * lsb
+            }
+        };
+        HealthWitness {
+            name,
+            thresholds: std::array::from_fn(|i| decode(page3, first + 2 * i)),
+            samples: (0..count)
+                .map(|i| {
+                    (
+                        (count > 1).then_some(i as u16 + 1),
+                        decode(lower, live + 2 * i),
+                    )
+                })
+                .collect(),
+        }
+    })
+    .collect()
+}
+
+/// CMIS 5.3 Tables 8-10, 8-35, 8-49, 8-52, 8-62/63 and 8-89.
+/// This oracle covers the OSFP/QSFP-DD single-bank fixture branch; the
+/// separate acquisition tests exercise the refusal and 5.4 NA branches.
+pub fn cmis_53_health(
+    lower: &[u8],
+    page0: &[u8],
+    page1: &[u8],
+    page2: &[u8],
+    page11: &[u8],
+) -> Vec<HealthWitness> {
+    assert_eq!(lower[1], 0x53);
+    if lower[2] & 0x80 != 0 || page2.len() < 72 {
+        return Vec::new();
+    }
+    let flags = page1[31];
+    let modes = page1[17];
+    let (temp, vcc) = cmis_module_readings(lower, page1);
+    let laser = cmis_53_laser_temperature(lower, page1);
+    let mut results = Vec::new();
+    for (name, bias, lsb, sample) in [
+        ("temperature_c_health", 0, 1.0 / 256.0, temp),
+        ("supply_voltage_v_health", 8, 1.0 / 10_000.0, vcc),
+        (
+            "laser_temperature_c_health",
+            if flags & 8 != 0 && modes & 2 == 0 {
+                24
+            } else {
+                32
+            },
+            1.0 / 256.0,
+            laser,
+        ),
+    ] {
+        if let Some(sample) = sample {
+            results.push(HealthWitness {
+                name,
+                thresholds: std::array::from_fn(|i| {
+                    let raw = word(page2, bias + 2 * i);
+                    if bias == 8 {
+                        f64::from(raw) * lsb
+                    } else {
+                        f64::from(raw as i16) * lsb
+                    }
+                }),
+                samples: vec![(None, sample)],
+            });
+        }
+    }
+    if !matches!(lower[0], 0x18 | 0x19) || page1[14] & 3 != 0 {
+        return results;
+    }
+    let lanes: Vec<_> = (0..8).filter(|i| page0[82] & (1 << i) == 0).collect();
+    if lanes.is_empty() {
+        return results;
+    }
+    let lane_flags = page1[32];
+    let factor = (lane_flags >> 3) & 3;
+    for (name, first, live, lsb, admitted) in [
+        (
+            "tx_power_dbm_health",
+            48,
+            26,
+            1.0 / 10_000.0,
+            lane_flags & 2 != 0,
+        ),
+        (
+            "tx_bias_ma_health",
+            56,
+            42,
+            f64::from(1 << factor) / 500.0,
+            lane_flags & 1 != 0 && factor != 3,
+        ),
+        (
+            "rx_power_dbm_health",
+            64,
+            58,
+            1.0 / 10_000.0,
+            lane_flags & 4 != 0 && page1[23] & 0x10 != 0,
+        ),
+    ] {
+        if admitted {
+            results.push(HealthWitness {
+                name,
+                thresholds: std::array::from_fn(|i| f64::from(word(page2, first + 2 * i)) * lsb),
+                samples: lanes
+                    .iter()
+                    .map(|&i| {
+                        (
+                            Some(i as u16 + 1),
+                            f64::from(word(page11, live + 2 * i)) * lsb,
+                        )
+                    })
+                    .collect(),
+            });
+        }
+    }
+    results
+}

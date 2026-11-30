@@ -2110,3 +2110,40 @@ fn scalar_lane_projection_is_explicit_and_cannot_relabel_a_lane() {
         assert!(msg.contains(error), "{msg}");
     }
 }
+
+#[test]
+fn a_numeric_instance_selects_the_dimension_not_an_enum_payload() {
+    let extra = "  - {name: bound, code: 55, cardinality: module, kind: quantity, unit: V, description: Bound.}\n";
+    let fields = r#"
+  - name: thresholds
+    instances: { index: severity, start: 0, end: 1 }
+    offset_expr: "2 * severity"
+    size_bytes: 2
+    type: u16be
+    encoding: { kind: scaled_unsigned, lsb_units: "100 uV" }
+    enum_inline:
+      - { value: 0, name: high_alarm, description: High. }
+      - { value: 1, name: low_alarm, description: Low. }
+    provides: { concept: bound, instance: 1 }
+"#;
+    let case = load_case(&[("mon.yaml", &page(fields))], &[], extra);
+    let family = UnifiedFamilyInput {
+        spec: "cmis",
+        pages: &case.pages,
+        enums: &case.enums,
+        catalog_info: &case.info,
+    };
+    let model = validate_unified_bindings(&case.unified, &[family]).unwrap();
+    for revision in &model.families[0].revisions {
+        let bound = revision
+            .bindings
+            .iter()
+            .find(|b| b.concept == "bound")
+            .unwrap();
+        assert_eq!(bound.instance, Some(1));
+        assert!(bound.entries.is_empty() && bound.variants.is_empty());
+    }
+    let invalid = fields.replace("instance: 1", "instance: 2");
+    let case = load_case(&[("mon.yaml", &page(&invalid))], &[], extra);
+    assert!(rejection(&case, "thresholds", "bound").contains("in-range index"));
+}

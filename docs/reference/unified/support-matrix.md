@@ -62,6 +62,55 @@ A unified concept is a family-independent transceiver property declared under `s
 | `rx_power_dbm` | — | — | — | — | — | yes | yes |
 | `laser_temperature_c` | — | — | — | — | — | yes | — |
 | `tec_current_ma` | — | — | — | — | — | — | — |
+| `temperature_c_health` | yes | yes | yes | yes | yes | yes | yes |
+| `temperature_c_health.high_alarm` | yes | yes | yes | yes | yes | yes | yes |
+| `temperature_c_health.low_alarm` | yes | yes | yes | yes | yes | yes | yes |
+| `temperature_c_health.high_warning` | yes | yes | yes | yes | yes | yes | yes |
+| `temperature_c_health.low_warning` | yes | yes | yes | yes | yes | yes | yes |
+| `temperature_c_health.verdict` | — | — | — | — | — | — | — |
+| `temperature_c_health.tripped_bound` | — | — | — | — | — | — | — |
+| `supply_voltage_v_health` | yes | yes | yes | yes | yes | yes | yes |
+| `supply_voltage_v_health.high_alarm` | yes | yes | yes | yes | yes | yes | yes |
+| `supply_voltage_v_health.low_alarm` | yes | yes | yes | yes | yes | yes | yes |
+| `supply_voltage_v_health.high_warning` | yes | yes | yes | yes | yes | yes | yes |
+| `supply_voltage_v_health.low_warning` | yes | yes | yes | yes | yes | yes | yes |
+| `supply_voltage_v_health.verdict` | — | — | — | — | — | — | — |
+| `supply_voltage_v_health.tripped_bound` | — | — | — | — | — | — | — |
+| `tx_power_dbm_health` | yes | yes | yes | yes | yes | yes | yes |
+| `tx_power_dbm_health.high_alarm` | yes | yes | yes | yes | yes | yes | yes |
+| `tx_power_dbm_health.low_alarm` | yes | yes | yes | yes | yes | yes | yes |
+| `tx_power_dbm_health.high_warning` | yes | yes | yes | yes | yes | yes | yes |
+| `tx_power_dbm_health.low_warning` | yes | yes | yes | yes | yes | yes | yes |
+| `tx_power_dbm_health.verdict` | — | — | — | — | — | — | — |
+| `tx_power_dbm_health.tripped_bound` | — | — | — | — | — | — | — |
+| `tx_bias_ma_health` | — | — | — | — | — | yes | yes |
+| `tx_bias_ma_health.high_alarm` | — | — | — | — | — | yes | yes |
+| `tx_bias_ma_health.low_alarm` | — | — | — | — | — | yes | yes |
+| `tx_bias_ma_health.high_warning` | — | — | — | — | — | yes | yes |
+| `tx_bias_ma_health.low_warning` | — | — | — | — | — | yes | yes |
+| `tx_bias_ma_health.verdict` | — | — | — | — | — | — | — |
+| `tx_bias_ma_health.tripped_bound` | — | — | — | — | — | — | — |
+| `rx_power_dbm_health` | — | — | — | — | — | yes | yes |
+| `rx_power_dbm_health.high_alarm` | — | — | — | — | — | yes | yes |
+| `rx_power_dbm_health.low_alarm` | — | — | — | — | — | yes | yes |
+| `rx_power_dbm_health.high_warning` | — | — | — | — | — | yes | yes |
+| `rx_power_dbm_health.low_warning` | — | — | — | — | — | yes | yes |
+| `rx_power_dbm_health.verdict` | — | — | — | — | — | — | — |
+| `rx_power_dbm_health.tripped_bound` | — | — | — | — | — | — | — |
+| `laser_temperature_c_health` | — | — | — | — | — | yes | — |
+| `laser_temperature_c_health.high_alarm` | — | — | — | — | — | yes | — |
+| `laser_temperature_c_health.low_alarm` | — | — | — | — | — | yes | — |
+| `laser_temperature_c_health.high_warning` | — | — | — | — | — | yes | — |
+| `laser_temperature_c_health.low_warning` | — | — | — | — | — | yes | — |
+| `laser_temperature_c_health.verdict` | — | — | — | — | — | — | — |
+| `laser_temperature_c_health.tripped_bound` | — | — | — | — | — | — | — |
+| `tec_current_ma_health` | — | — | — | — | — | — | — |
+| `tec_current_ma_health.high_alarm` | — | — | — | — | — | — | — |
+| `tec_current_ma_health.low_alarm` | — | — | — | — | — | — | — |
+| `tec_current_ma_health.high_warning` | — | — | — | — | — | — | — |
+| `tec_current_ma_health.low_warning` | — | — | — | — | — | — | — |
+| `tec_current_ma_health.verdict` | — | — | — | — | — | — | — |
+| `tec_current_ma_health.tripped_bound` | — | — | — | — | — | — | — |
 
 ### CMIS direct field bindings
 
@@ -92,6 +141,14 @@ A unified concept is a family-independent transceiver property declared under `s
 | `hardware_revision` | — | `CmisPage00hAdministrative` | `vendor_rev` | 3.0–5.4 |
 | `laser_temperature_c` | — | `CmisLowerMemory` | `aux2_mon_value` | 5.3 |
 | `laser_temperature_c` | — | `CmisLowerMemory` | `aux3_mon_value` | 5.3 |
+| `laser_temperature_c_health.high_alarm` | — | `CmisPage02hThresholds` | `aux2_mon_threshold` | 5.3 |
+| `laser_temperature_c_health.high_alarm` | — | `CmisPage02hThresholds` | `aux3_mon_threshold` | 5.3 |
+| `laser_temperature_c_health.high_warning` | — | `CmisPage02hThresholds` | `aux2_mon_threshold` | 5.3 |
+| `laser_temperature_c_health.high_warning` | — | `CmisPage02hThresholds` | `aux3_mon_threshold` | 5.3 |
+| `laser_temperature_c_health.low_alarm` | — | `CmisPage02hThresholds` | `aux2_mon_threshold` | 5.3 |
+| `laser_temperature_c_health.low_alarm` | — | `CmisPage02hThresholds` | `aux3_mon_threshold` | 5.3 |
+| `laser_temperature_c_health.low_warning` | — | `CmisPage02hThresholds` | `aux2_mon_threshold` | 5.3 |
+| `laser_temperature_c_health.low_warning` | — | `CmisPage02hThresholds` | `aux3_mon_threshold` | 5.3 |
 | `max_power_w` | — | `CmisPage00hAdministrative` | `max_power` | 3.0–5.4 |
 | `media_lane_count` | `flag_1` | `CmisPage00hAdministrative` | `media_lane_unsupported_lane_1` | 5.0–5.4 |
 | `media_lane_count` | `flag_2` | `CmisPage00hAdministrative` | `media_lane_unsupported_lane_2` | 5.0–5.4 |
@@ -111,11 +168,31 @@ A unified concept is a family-independent transceiver property declared under `s
 | `reach.om5` | — | `CmisPage01hAdvertising` | `length_om5` | 3.0–5.4 |
 | `reach.smf` | — | `CmisPage01hAdvertising` | `base_length_smf` | 3.0–5.4 |
 | `rx_power_dbm` | — | `CmisPage11hLaneStatus` | `optical_power_rx` | 5.3–5.4 |
+| `rx_power_dbm_health.high_alarm` | — | `CmisPage02hThresholds` | `optical_power_rx_threshold` | 5.3–5.4 |
+| `rx_power_dbm_health.high_warning` | — | `CmisPage02hThresholds` | `optical_power_rx_threshold` | 5.3–5.4 |
+| `rx_power_dbm_health.low_alarm` | — | `CmisPage02hThresholds` | `optical_power_rx_threshold` | 5.3–5.4 |
+| `rx_power_dbm_health.low_warning` | — | `CmisPage02hThresholds` | `optical_power_rx_threshold` | 5.3–5.4 |
 | `serial_number` | — | `CmisPage00hAdministrative` | `vendor_sn` | 3.0–5.4 |
 | `supply_voltage_v` | — | `CmisLowerMemory` | `vcc_mon_voltage` | 3.0–5.4 |
+| `supply_voltage_v_health.high_alarm` | — | `CmisPage02hThresholds` | `vcc_mon_threshold` | 3.0–5.4 |
+| `supply_voltage_v_health.high_warning` | — | `CmisPage02hThresholds` | `vcc_mon_threshold` | 3.0–5.4 |
+| `supply_voltage_v_health.low_alarm` | — | `CmisPage02hThresholds` | `vcc_mon_threshold` | 3.0–5.4 |
+| `supply_voltage_v_health.low_warning` | — | `CmisPage02hThresholds` | `vcc_mon_threshold` | 3.0–5.4 |
 | `temperature_c` | — | `CmisLowerMemory` | `temp_mon_value` | 3.0–5.4 |
+| `temperature_c_health.high_alarm` | — | `CmisPage02hThresholds` | `temp_mon_threshold` | 3.0–5.4 |
+| `temperature_c_health.high_warning` | — | `CmisPage02hThresholds` | `temp_mon_threshold` | 3.0–5.4 |
+| `temperature_c_health.low_alarm` | — | `CmisPage02hThresholds` | `temp_mon_threshold` | 3.0–5.4 |
+| `temperature_c_health.low_warning` | — | `CmisPage02hThresholds` | `temp_mon_threshold` | 3.0–5.4 |
 | `tx_bias_ma` | — | `CmisPage11hLaneStatus` | `laser_bias_tx` | 5.3–5.4 |
+| `tx_bias_ma_health.high_alarm` | — | `CmisPage02hThresholds` | `laser_bias_current_threshold` | 5.3–5.4 |
+| `tx_bias_ma_health.high_warning` | — | `CmisPage02hThresholds` | `laser_bias_current_threshold` | 5.3–5.4 |
+| `tx_bias_ma_health.low_alarm` | — | `CmisPage02hThresholds` | `laser_bias_current_threshold` | 5.3–5.4 |
+| `tx_bias_ma_health.low_warning` | — | `CmisPage02hThresholds` | `laser_bias_current_threshold` | 5.3–5.4 |
 | `tx_power_dbm` | — | `CmisPage11hLaneStatus` | `optical_power_tx` | 3.0–5.4 |
+| `tx_power_dbm_health.high_alarm` | — | `CmisPage02hThresholds` | `optical_power_tx_threshold` | 3.0–5.4 |
+| `tx_power_dbm_health.high_warning` | — | `CmisPage02hThresholds` | `optical_power_tx_threshold` | 3.0–5.4 |
+| `tx_power_dbm_health.low_alarm` | — | `CmisPage02hThresholds` | `optical_power_tx_threshold` | 3.0–5.4 |
+| `tx_power_dbm_health.low_warning` | — | `CmisPage02hThresholds` | `optical_power_tx_threshold` | 3.0–5.4 |
 | `vendor_name` | — | `CmisPage00hAdministrative` | `vendor_name` | 3.0–5.4 |
 | `vendor_oui` | — | `CmisPage00hAdministrative` | `vendor_oui` | 3.0–5.4 |
 | `wavelength_nm` | — | `CmisPage01hAdvertising` | `nominal_wavelength` | 3.0–5.4 |
@@ -178,6 +255,55 @@ A unified concept is a family-independent transceiver property declared under `s
 | `rx_power_dbm` | — | — | — | — | — | — | yes | yes |
 | `laser_temperature_c` | — | — | — | — | — | — | — | — |
 | `tec_current_ma` | — | — | — | — | — | — | — | — |
+| `temperature_c_health` | — | — | — | — | — | — | yes | yes |
+| `temperature_c_health.high_alarm` | — | — | — | — | — | — | yes | yes |
+| `temperature_c_health.low_alarm` | — | — | — | — | — | — | yes | yes |
+| `temperature_c_health.high_warning` | — | — | — | — | — | — | yes | yes |
+| `temperature_c_health.low_warning` | — | — | — | — | — | — | yes | yes |
+| `temperature_c_health.verdict` | — | — | — | — | — | — | — | — |
+| `temperature_c_health.tripped_bound` | — | — | — | — | — | — | — | — |
+| `supply_voltage_v_health` | — | — | — | — | — | — | yes | yes |
+| `supply_voltage_v_health.high_alarm` | — | — | — | — | — | — | yes | yes |
+| `supply_voltage_v_health.low_alarm` | — | — | — | — | — | — | yes | yes |
+| `supply_voltage_v_health.high_warning` | — | — | — | — | — | — | yes | yes |
+| `supply_voltage_v_health.low_warning` | — | — | — | — | — | — | yes | yes |
+| `supply_voltage_v_health.verdict` | — | — | — | — | — | — | — | — |
+| `supply_voltage_v_health.tripped_bound` | — | — | — | — | — | — | — | — |
+| `tx_power_dbm_health` | — | — | — | — | — | — | yes | yes |
+| `tx_power_dbm_health.high_alarm` | — | — | — | — | — | — | yes | yes |
+| `tx_power_dbm_health.low_alarm` | — | — | — | — | — | — | yes | yes |
+| `tx_power_dbm_health.high_warning` | — | — | — | — | — | — | yes | yes |
+| `tx_power_dbm_health.low_warning` | — | — | — | — | — | — | yes | yes |
+| `tx_power_dbm_health.verdict` | — | — | — | — | — | — | — | — |
+| `tx_power_dbm_health.tripped_bound` | — | — | — | — | — | — | — | — |
+| `tx_bias_ma_health` | — | — | — | — | — | — | — | — |
+| `tx_bias_ma_health.high_alarm` | — | — | — | — | — | — | — | — |
+| `tx_bias_ma_health.low_alarm` | — | — | — | — | — | — | — | — |
+| `tx_bias_ma_health.high_warning` | — | — | — | — | — | — | — | — |
+| `tx_bias_ma_health.low_warning` | — | — | — | — | — | — | — | — |
+| `tx_bias_ma_health.verdict` | — | — | — | — | — | — | — | — |
+| `tx_bias_ma_health.tripped_bound` | — | — | — | — | — | — | — | — |
+| `rx_power_dbm_health` | — | — | — | — | — | — | yes | yes |
+| `rx_power_dbm_health.high_alarm` | — | — | — | — | — | — | yes | yes |
+| `rx_power_dbm_health.low_alarm` | — | — | — | — | — | — | yes | yes |
+| `rx_power_dbm_health.high_warning` | — | — | — | — | — | — | yes | yes |
+| `rx_power_dbm_health.low_warning` | — | — | — | — | — | — | yes | yes |
+| `rx_power_dbm_health.verdict` | — | — | — | — | — | — | — | — |
+| `rx_power_dbm_health.tripped_bound` | — | — | — | — | — | — | — | — |
+| `laser_temperature_c_health` | — | — | — | — | — | — | — | — |
+| `laser_temperature_c_health.high_alarm` | — | — | — | — | — | — | — | — |
+| `laser_temperature_c_health.low_alarm` | — | — | — | — | — | — | — | — |
+| `laser_temperature_c_health.high_warning` | — | — | — | — | — | — | — | — |
+| `laser_temperature_c_health.low_warning` | — | — | — | — | — | — | — | — |
+| `laser_temperature_c_health.verdict` | — | — | — | — | — | — | — | — |
+| `laser_temperature_c_health.tripped_bound` | — | — | — | — | — | — | — | — |
+| `tec_current_ma_health` | — | — | — | — | — | — | — | — |
+| `tec_current_ma_health.high_alarm` | — | — | — | — | — | — | — | — |
+| `tec_current_ma_health.low_alarm` | — | — | — | — | — | — | — | — |
+| `tec_current_ma_health.high_warning` | — | — | — | — | — | — | — | — |
+| `tec_current_ma_health.low_warning` | — | — | — | — | — | — | — | — |
+| `tec_current_ma_health.verdict` | — | — | — | — | — | — | — | — |
+| `tec_current_ma_health.tripped_bound` | — | — | — | — | — | — | — | — |
 
 ### SFF-8636 direct field bindings
 
@@ -201,10 +327,26 @@ A unified concept is a family-independent transceiver property declared under `s
 | `reach.om4` | — | `Sff8636Page00hUpperAdministrative` | `length_cable_or_om4` | 2.11–2.12 |
 | `reach.smf` | — | `Sff8636Page00hUpperAdministrative` | `length_smf_km` | 2.11–2.12 |
 | `rx_power_dbm` | — | `Sff8636LowerMemory` | `rx_power_lane` | 2.11–2.12 |
+| `rx_power_dbm_health.high_alarm` | — | `Sff8636Page03hThresholdsAndControls` | `rx_power_threshold` | 2.11–2.12 |
+| `rx_power_dbm_health.high_warning` | — | `Sff8636Page03hThresholdsAndControls` | `rx_power_threshold` | 2.11–2.12 |
+| `rx_power_dbm_health.low_alarm` | — | `Sff8636Page03hThresholdsAndControls` | `rx_power_threshold` | 2.11–2.12 |
+| `rx_power_dbm_health.low_warning` | — | `Sff8636Page03hThresholdsAndControls` | `rx_power_threshold` | 2.11–2.12 |
 | `serial_number` | — | `Sff8636Page00hUpperAdministrative` | `vendor_sn` | 1.3–2.12 |
 | `supply_voltage_v` | — | `Sff8636LowerMemory` | `supply_voltage` | 2.11–2.12 |
+| `supply_voltage_v_health.high_alarm` | — | `Sff8636Page03hThresholdsAndControls` | `vcc_mon_threshold` | 2.11–2.12 |
+| `supply_voltage_v_health.high_warning` | — | `Sff8636Page03hThresholdsAndControls` | `vcc_mon_threshold` | 2.11–2.12 |
+| `supply_voltage_v_health.low_alarm` | — | `Sff8636Page03hThresholdsAndControls` | `vcc_mon_threshold` | 2.11–2.12 |
+| `supply_voltage_v_health.low_warning` | — | `Sff8636Page03hThresholdsAndControls` | `vcc_mon_threshold` | 2.11–2.12 |
 | `temperature_c` | — | `Sff8636LowerMemory` | `temperature` | 2.11–2.12 |
+| `temperature_c_health.high_alarm` | — | `Sff8636Page03hThresholdsAndControls` | `temp_mon_threshold` | 2.11–2.12 |
+| `temperature_c_health.high_warning` | — | `Sff8636Page03hThresholdsAndControls` | `temp_mon_threshold` | 2.11–2.12 |
+| `temperature_c_health.low_alarm` | — | `Sff8636Page03hThresholdsAndControls` | `temp_mon_threshold` | 2.11–2.12 |
+| `temperature_c_health.low_warning` | — | `Sff8636Page03hThresholdsAndControls` | `temp_mon_threshold` | 2.11–2.12 |
 | `tx_power_dbm` | — | `Sff8636LowerMemory` | `tx_power_lane` | 2.11–2.12 |
+| `tx_power_dbm_health.high_alarm` | — | `Sff8636Page03hThresholdsAndControls` | `tx_power_threshold` | 2.11–2.12 |
+| `tx_power_dbm_health.high_warning` | — | `Sff8636Page03hThresholdsAndControls` | `tx_power_threshold` | 2.11–2.12 |
+| `tx_power_dbm_health.low_alarm` | — | `Sff8636Page03hThresholdsAndControls` | `tx_power_threshold` | 2.11–2.12 |
+| `tx_power_dbm_health.low_warning` | — | `Sff8636Page03hThresholdsAndControls` | `tx_power_threshold` | 2.11–2.12 |
 | `vendor_name` | — | `Sff8636Page00hUpperAdministrative` | `vendor_name` | 1.3–2.12 |
 | `vendor_oui` | — | `Sff8636Page00hUpperAdministrative` | `vendor_oui` | 1.3–2.12 |
 | `wavelength_nm` | — | `Sff8636Page00hUpperAdministrative` | `wavelength_or_copper_attenuation_2p5_5ghz` | 2.11–2.12 |
@@ -267,6 +409,55 @@ A unified concept is a family-independent transceiver property declared under `s
 | `rx_power_dbm` | — | — | — | — | — | — | — | yes | yes | yes |
 | `laser_temperature_c` | — | — | — | — | — | — | — | — | — | — |
 | `tec_current_ma` | — | — | — | — | — | — | — | — | — | — |
+| `temperature_c_health` | — | — | — | — | — | — | — | yes | yes | yes |
+| `temperature_c_health.high_alarm` | — | — | — | — | — | — | — | yes | yes | yes |
+| `temperature_c_health.low_alarm` | — | — | — | — | — | — | — | yes | yes | yes |
+| `temperature_c_health.high_warning` | — | — | — | — | — | — | — | yes | yes | yes |
+| `temperature_c_health.low_warning` | — | — | — | — | — | — | — | yes | yes | yes |
+| `temperature_c_health.verdict` | — | — | — | — | — | — | — | — | — | — |
+| `temperature_c_health.tripped_bound` | — | — | — | — | — | — | — | — | — | — |
+| `supply_voltage_v_health` | — | — | — | — | — | — | — | yes | yes | yes |
+| `supply_voltage_v_health.high_alarm` | — | — | — | — | — | — | — | yes | yes | yes |
+| `supply_voltage_v_health.low_alarm` | — | — | — | — | — | — | — | yes | yes | yes |
+| `supply_voltage_v_health.high_warning` | — | — | — | — | — | — | — | yes | yes | yes |
+| `supply_voltage_v_health.low_warning` | — | — | — | — | — | — | — | yes | yes | yes |
+| `supply_voltage_v_health.verdict` | — | — | — | — | — | — | — | — | — | — |
+| `supply_voltage_v_health.tripped_bound` | — | — | — | — | — | — | — | — | — | — |
+| `tx_power_dbm_health` | — | — | — | — | — | — | — | yes | yes | yes |
+| `tx_power_dbm_health.high_alarm` | — | — | — | — | — | — | — | yes | yes | yes |
+| `tx_power_dbm_health.low_alarm` | — | — | — | — | — | — | — | yes | yes | yes |
+| `tx_power_dbm_health.high_warning` | — | — | — | — | — | — | — | yes | yes | yes |
+| `tx_power_dbm_health.low_warning` | — | — | — | — | — | — | — | yes | yes | yes |
+| `tx_power_dbm_health.verdict` | — | — | — | — | — | — | — | — | — | — |
+| `tx_power_dbm_health.tripped_bound` | — | — | — | — | — | — | — | — | — | — |
+| `tx_bias_ma_health` | — | — | — | — | — | — | — | yes | yes | yes |
+| `tx_bias_ma_health.high_alarm` | — | — | — | — | — | — | — | yes | yes | yes |
+| `tx_bias_ma_health.low_alarm` | — | — | — | — | — | — | — | yes | yes | yes |
+| `tx_bias_ma_health.high_warning` | — | — | — | — | — | — | — | yes | yes | yes |
+| `tx_bias_ma_health.low_warning` | — | — | — | — | — | — | — | yes | yes | yes |
+| `tx_bias_ma_health.verdict` | — | — | — | — | — | — | — | — | — | — |
+| `tx_bias_ma_health.tripped_bound` | — | — | — | — | — | — | — | — | — | — |
+| `rx_power_dbm_health` | — | — | — | — | — | — | — | yes | yes | yes |
+| `rx_power_dbm_health.high_alarm` | — | — | — | — | — | — | — | yes | yes | yes |
+| `rx_power_dbm_health.low_alarm` | — | — | — | — | — | — | — | yes | yes | yes |
+| `rx_power_dbm_health.high_warning` | — | — | — | — | — | — | — | yes | yes | yes |
+| `rx_power_dbm_health.low_warning` | — | — | — | — | — | — | — | yes | yes | yes |
+| `rx_power_dbm_health.verdict` | — | — | — | — | — | — | — | — | — | — |
+| `rx_power_dbm_health.tripped_bound` | — | — | — | — | — | — | — | — | — | — |
+| `laser_temperature_c_health` | — | — | — | — | — | — | — | — | — | — |
+| `laser_temperature_c_health.high_alarm` | — | — | — | — | — | — | — | — | — | — |
+| `laser_temperature_c_health.low_alarm` | — | — | — | — | — | — | — | — | — | — |
+| `laser_temperature_c_health.high_warning` | — | — | — | — | — | — | — | — | — | — |
+| `laser_temperature_c_health.low_warning` | — | — | — | — | — | — | — | — | — | — |
+| `laser_temperature_c_health.verdict` | — | — | — | — | — | — | — | — | — | — |
+| `laser_temperature_c_health.tripped_bound` | — | — | — | — | — | — | — | — | — | — |
+| `tec_current_ma_health` | — | — | — | — | — | — | — | — | — | — |
+| `tec_current_ma_health.high_alarm` | — | — | — | — | — | — | — | — | — | — |
+| `tec_current_ma_health.low_alarm` | — | — | — | — | — | — | — | — | — | — |
+| `tec_current_ma_health.high_warning` | — | — | — | — | — | — | — | — | — | — |
+| `tec_current_ma_health.low_warning` | — | — | — | — | — | — | — | — | — | — |
+| `tec_current_ma_health.verdict` | — | — | — | — | — | — | — | — | — | — |
+| `tec_current_ma_health.tripped_bound` | — | — | — | — | — | — | — | — | — | — |
 
 ### SFF-8472 direct field bindings
 
@@ -293,11 +484,31 @@ A unified concept is a family-independent transceiver property declared under `s
 | `reach.smf` | `coarse` | `page_a0h_base_memory` | `length_smf_km` | 12.3–12.5 |
 | `reach.smf` | `fine` | `page_a0h_base_memory` | `length_smf_100m` | 12.3–12.5 |
 | `rx_power_dbm` | — | `page_a2h_diagnostics_base` | `rx_power` | 12.3–12.5 |
+| `rx_power_dbm_health.high_alarm` | — | `page_a2h_diagnostics_base` | `rx_power_threshold` | 12.3–12.5 |
+| `rx_power_dbm_health.high_warning` | — | `page_a2h_diagnostics_base` | `rx_power_threshold` | 12.3–12.5 |
+| `rx_power_dbm_health.low_alarm` | — | `page_a2h_diagnostics_base` | `rx_power_threshold` | 12.3–12.5 |
+| `rx_power_dbm_health.low_warning` | — | `page_a2h_diagnostics_base` | `rx_power_threshold` | 12.3–12.5 |
 | `serial_number` | — | `page_a0h_base_memory` | `vendor_sn` | 9.3–12.5 |
 | `supply_voltage_v` | — | `page_a2h_diagnostics_base` | `supply_voltage` | 11.0, 12.3–12.5 |
+| `supply_voltage_v_health.high_alarm` | — | `page_a2h_diagnostics_base` | `supply_voltage_threshold` | 12.3–12.5 |
+| `supply_voltage_v_health.high_warning` | — | `page_a2h_diagnostics_base` | `supply_voltage_threshold` | 12.3–12.5 |
+| `supply_voltage_v_health.low_alarm` | — | `page_a2h_diagnostics_base` | `supply_voltage_threshold` | 12.3–12.5 |
+| `supply_voltage_v_health.low_warning` | — | `page_a2h_diagnostics_base` | `supply_voltage_threshold` | 12.3–12.5 |
 | `temperature_c` | — | `page_a2h_diagnostics_base` | `temperature` | 11.0, 12.3–12.5 |
+| `temperature_c_health.high_alarm` | — | `page_a2h_diagnostics_base` | `temperature_threshold` | 12.3–12.5 |
+| `temperature_c_health.high_warning` | — | `page_a2h_diagnostics_base` | `temperature_threshold` | 12.3–12.5 |
+| `temperature_c_health.low_alarm` | — | `page_a2h_diagnostics_base` | `temperature_threshold` | 12.3–12.5 |
+| `temperature_c_health.low_warning` | — | `page_a2h_diagnostics_base` | `temperature_threshold` | 12.3–12.5 |
 | `tx_bias_ma` | — | `page_a2h_diagnostics_base` | `tx_bias` | 12.3–12.5 |
+| `tx_bias_ma_health.high_alarm` | — | `page_a2h_diagnostics_base` | `tx_bias_threshold` | 12.3–12.5 |
+| `tx_bias_ma_health.high_warning` | — | `page_a2h_diagnostics_base` | `tx_bias_threshold` | 12.3–12.5 |
+| `tx_bias_ma_health.low_alarm` | — | `page_a2h_diagnostics_base` | `tx_bias_threshold` | 12.3–12.5 |
+| `tx_bias_ma_health.low_warning` | — | `page_a2h_diagnostics_base` | `tx_bias_threshold` | 12.3–12.5 |
 | `tx_power_dbm` | — | `page_a2h_diagnostics_base` | `tx_power` | 12.3–12.5 |
+| `tx_power_dbm_health.high_alarm` | — | `page_a2h_diagnostics_base` | `tx_power_threshold` | 12.3–12.5 |
+| `tx_power_dbm_health.high_warning` | — | `page_a2h_diagnostics_base` | `tx_power_threshold` | 12.3–12.5 |
+| `tx_power_dbm_health.low_alarm` | — | `page_a2h_diagnostics_base` | `tx_power_threshold` | 12.3–12.5 |
+| `tx_power_dbm_health.low_warning` | — | `page_a2h_diagnostics_base` | `tx_power_threshold` | 12.3–12.5 |
 | `vendor_name` | — | `page_a0h_base_memory` | `vendor_name` | 9.3–12.5 |
 | `vendor_oui` | — | `page_a0h_base_memory` | `vendor_oui` | 9.3–12.5 |
 | `wavelength_nm` | — | `page_a0h_base_memory` | `nominal_optical_wavelength` | 12.3–12.5 |

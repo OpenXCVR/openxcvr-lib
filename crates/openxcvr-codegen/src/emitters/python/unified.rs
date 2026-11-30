@@ -62,11 +62,17 @@ pub fn emit_unified(model: &UnifiedModel) -> anyhow::Result<Vec<UnifiedFile>> {
             )?;
             if let Some(members) = &concept.members {
                 for member in members {
+                    let ty = descriptor(member, true, model)?;
+                    let ty = if concept.cardinality.as_deref() == Some("lane") {
+                        format!("(\"lanes\", {ty})")
+                    } else {
+                        ty
+                    };
                     writeln!(
                         out,
                         "    {:?}: {},",
                         format!("{}.{}", concept.name, member.name),
-                        descriptor(member, true, model)?
+                        ty
                     )?;
                 }
             }

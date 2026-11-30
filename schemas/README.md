@@ -149,13 +149,17 @@ lists `concepts`. `area` names a declared area. Each concept has:
 - `members` — required on `record` and only on `record`. Members use the same keys
   except `cardinality`, and a member is never itself a record.
 - `list` — optional boolean. `true` when the value is a list of the kind. A
-  module record list carries its members inside each ordered record, not as
+  module record list or a lane-scoped record carries its members inside each ordered record, not as
   independent top-level values. An instanced source for a record-list member
   may repeat local instance indices on different pages; duplicate bindings to
   the same member and instance on a single page are still rejected.
 - `composite` — optional, and only on `quantity` or `count`: `{operation, roles}`.
   `operation` is a declared operation. `roles` equals that operation's roles, in the
   same order.
+- `reading` — only on a `health` record. Names the live `readings` quantity
+  with matching cardinality and units. The health record has four ordered
+  bounds (`high_alarm`, `low_alarm`, `high_warning`, `low_warning`), `verdict`
+  and optional `tripped_bound`; the last two are computed, not wire bindings.
 - `description` — one sentence. For `text` it states the format.
 
 Most bindings are carried by a family field row. A field binding never widens the
@@ -178,6 +182,10 @@ raw row’s revision window or bypasses its page or field admission:
   lane quantity. A scalar cannot provide a lane without that declaration, and
   an instanced field or a module concept cannot use the projection. The raw
   field is unchanged, including how it is read and addressed.
+  `instance` selects one index of an existing non-lane dimension for a
+  direct quantity (for example, index 0 of a `severity` threshold row).
+  For a lane health record this selects a shared bound; that bound is
+  emitted only for lanes admitted by the associated reading.
   Optional `present_when` adds to raw page/field admission. It accepts a passive
   scalar condition below, or a nonempty list of conditions all required (for
   example to reuse clauses via YAML aliases). Prerequisites must apply throughout
@@ -189,6 +197,20 @@ raw row’s revision window or bypasses its page or field admission:
   A source is selected only when it is advertised and every other candidate
   is known not to be advertised. Multiple advertised sources are invalid;
   missing prerequisites never count as a negative advertisement.
+  Each CMIS laser-temperature bound uses the same Aux2/Aux3 selection
+  as its reading; its passive predicate includes the selected observable.
+
+Health capabilities do not sample live readings or bounds. Missing captures,
+flat memory, and unavailable readings do not yield a health record. SFF-8636
+Page 03h requires a supplied or already established paged layout: a live
+passive query cannot discover it by reading the startup-acknowledging lower
+byte 2. SFF-8472 applies the reading's external calibration to both the live
+sample and the bound (Rev 12.3–12.5a §9.4); the threshold's own LSB is retained.
+The verdict compares optical samples and bounds as linear power, represents
+zero power as `no_power` in dBm results, trips at equality and prefers alarms
+before warnings, high before low within one severity. This is a comparison to
+the reported thresholds, not a prediction of the module's latched flags.
+
 - a quantity binding of an unsigned scalar may supply or override ordinary fixed
   scaling with `lsb_units: "<number> <unit>"`, using the catalog LSB grammar.
   An unscaled signed `i8`, `i16be`, or `i32be` quantity may also supply this

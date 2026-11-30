@@ -5,7 +5,7 @@ package unified
 // Golden parity against the Rust core's canonical-JSON corpus under
 // tests/golden/unified (written by tools/regen-unified-goldens.sh, never
 // edited). Each case opens the same capture through this wrapper and compares
-// the canonical serialization of typed identity and media — or of the typed open
+// the canonical serialization of typed identity, media and health — or of the typed open
 // error — byte for byte. No core JSON is passed through: a wrapper that drops,
 // renames or reinterprets a member fails here.
 //
@@ -100,6 +100,7 @@ func TestUnifiedGoldenParity(t *testing.T) {
 					requireParityGolden(t, prefix+".open-error.json", requireKind(t, err, "unknown_revision"))
 					requireNoParityGolden(t, prefix+".identity.json")
 					requireNoParityGolden(t, prefix+".media.json")
+					requireNoParityGolden(t, prefix+".health.json")
 					rejected++
 					return
 				}
@@ -111,11 +112,17 @@ func TestUnifiedGoldenParity(t *testing.T) {
 				media, err := x.Media()
 				requireNoError(t, err)
 				requireParityGolden(t, prefix+".media.json", media)
+				health, err := x.Health()
+				if err != nil {
+					requireParityGolden(t, prefix+".health.json", requireKind(t, err, "unsupported"))
+				} else {
+					requireParityGolden(t, prefix+".health.json", health)
+				}
 				opened++
 			})
 		}
 	}
-	t.Logf("unified parity: %d identity results, %d media results, %d refused opens", opened, opened, rejected)
+	t.Logf("unified parity: %d identity results, %d media results, %d health outcomes, %d refused opens", opened, opened, opened, rejected)
 }
 
 func TestUnifiedAdvertisedMaxPower(t *testing.T) {
@@ -229,4 +236,24 @@ func TestUnifiedClassicApplicationListFromRealCmis4(t *testing.T) {
 			}
 		}
 	}
+}
+
+func TestHealthNamedLaneRecordAndMember(t *testing.T) {
+	x, err := parityOpen(t, "cmis", "fboss-cmis-5-3-osfp-800g-zr")
+	requireNoError(t, err)
+	defer x.Close()
+	h, err := x.Health()
+	requireNoError(t, err)
+	named, err := x.Get("rx_power_dbm_health")
+	requireNoError(t, err)
+	lanes := named.Value.([]Lane[RxPowerDbmHealth])
+	bound, err := x.Get("rx_power_dbm_health.high_alarm")
+	requireNoError(t, err)
+	thresholds := bound.Value.([]Lane[Dbm])
+	if len(lanes) != 1 || len(thresholds) != 1 || len(h.RxPowerDbmHealth) != 1 ||
+		thresholds[0].Lane != lanes[0].Lane || *thresholds[0].Value.Dbm != *h.RxPowerDbmHealth[0].Value.HighAlarm.Dbm {
+		t.Fatal("named lane health shapes disagree with the typed area")
+	}
+	_, err = x.Get("tec_current_ma_health")
+	requireKind(t, err, "unsupported")
 }

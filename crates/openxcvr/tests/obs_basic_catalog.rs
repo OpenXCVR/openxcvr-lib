@@ -260,8 +260,9 @@ fn family_catalog_table_lookup() {
     // Census from the regenerated per-rev span catalogs (see
     // crates/openxcvr-sff8636/src/generated/catalog.rs: one row per field
     // revision span, including the tier-2 legacy SFF-8079 rows and the 9
-    // SFF-8636 2.11/2.12 read-effect qualification rows added in Task 22).
-    assert_eq!(family_catalog(Family::Sff8636).unwrap().rows.len(), 261);
+    // SFF-8636 2.11/2.12 monitor rows and five Page 03h threshold rows
+    // split at the first qualified edition.
+    assert_eq!(family_catalog(Family::Sff8636).unwrap().rows.len(), 266);
     assert!(std::ptr::eq(
         family_catalog(Family::Sff8636).unwrap(),
         &openxcvr_sff8636::generated::catalog::CATALOG

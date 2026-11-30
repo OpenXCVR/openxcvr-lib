@@ -1974,3 +1974,267 @@ fn cmis_rx_power_matches_independent_53_capture() {
     }
     eprintln!("Unmodified CMIS 5.3 FBOSS: lane 1 RX {named_dbm} dBm (expected {expected})");
 }
+
+fn compare_health_node(got: &Value, want: &Value, path: &str) {
+    if let (Some(g), Some(w)) = (got.as_f64(), want.as_f64()) {
+        assert!((g - w).abs() < 1e-10, "{path}: expected {w}, actual {g}");
+    } else if let (Some(g), Some(w)) = (got.as_object(), want.as_object()) {
+        assert_eq!(g.len(), w.len(), "{path}: member count");
+        for (member, value) in w {
+            compare_health_node(&got[member], value, &format!("{path}.{member}"));
+        }
+    } else if let (Some(g), Some(w)) = (got.as_array(), want.as_array()) {
+        assert_eq!(g.len(), w.len(), "{path}: lane count");
+        for (got, want) in g.iter().zip(w) {
+            compare_health_node(got, want, path);
+        }
+    } else {
+        assert_eq!(got, want, "{path}");
+    }
+}
+
+fn check_health(
+    mut handle: Xcvr,
+    witnesses: Vec<independent::HealthWitness>,
+    context: &str,
+    coverage: &mut BTreeSet<(Family, Concept)>,
+) {
+    use openxcvr::xcvr::{json as wire, pure::Support};
+    let health = handle
+        .health()
+        .unwrap_or_else(|e| panic!("{context}: {e:?}"));
+    assert_eq!(health.standard, handle.standard(), "{context}");
+    let typed: Value =
+        serde_json::from_str(&wire::area(Area::Health, health.standard, &health.values()).unwrap())
+            .unwrap();
+    assert_eq!(
+        typed["values"].as_object().unwrap().len(),
+        witnesses.len(),
+        "{context}: only independently admitted health records"
+    );
+    for witness in witnesses {
+        let concept = Concept::from_name(witness.name).expect("health record is declared");
+        let path = format!("{context}: health.{}", witness.name);
+        let expected = if witness.samples[0].0.is_some() {
+            Value::Array(
+                witness
+                    .samples
+                    .iter()
+                    .map(|&(lane, sample)| json!({"lane": lane, "value": witness.expected(sample)}))
+                    .collect(),
+            )
+        } else {
+            witness.expected(witness.samples[0].1)
+        };
+        compare_health_node(&typed["values"][witness.name], &expected, &path);
+        let named = handle.get(concept).unwrap();
+        let named: Value =
+            serde_json::from_str(&wire::concept(concept, named.standard, &named.value).unwrap())
+                .unwrap();
+        compare_health_node(&named["value"], &expected, &path);
+        for &member in concept.members() {
+            let key = member.name().split_once('.').unwrap().1;
+            let want = if let Some(lanes) = expected.as_array() {
+                Value::Array(
+                    lanes
+                        .iter()
+                        .filter_map(|row| {
+                            row["value"]
+                                .get(key)
+                                .map(|v| json!({"lane": row["lane"], "value": v}))
+                        })
+                        .collect(),
+                )
+            } else {
+                expected[key].clone()
+            };
+            let path = format!("{context}: health.{} by get", member.name());
+            assert_eq!(
+                handle.supports(member).unwrap(),
+                Support::Supported,
+                "{path}"
+            );
+            if want.is_null() || want.as_array().is_some_and(Vec::is_empty) {
+                assert_eq!(
+                    handle.get(member).unwrap_err().kind(),
+                    ErrorKind::Unsupported,
+                    "{path}"
+                );
+            } else {
+                let named = handle.get(member).unwrap();
+                let actual: Value = serde_json::from_str(
+                    &wire::concept(member, named.standard, &named.value).unwrap(),
+                )
+                .unwrap();
+                compare_health_node(&actual["value"], &want, &path);
+                coverage.insert((handle.standard().family, member));
+            }
+        }
+    }
+}
+
+#[test]
+fn health_thresholds_and_verdicts_match_independent_wire_tables() {
+    let mut coverage = BTreeSet::new();
+    let put = |buf: &mut [u8], at, words: [u16; 4]| {
+        for (dst, word) in buf[at..at + 8].chunks_exact_mut(2).zip(words) {
+            dst.copy_from_slice(&word.to_be_bytes());
+        }
+    };
+    let thresholds = [5000, 100, 4000, 500];
+    let temperature = [2560, (-2560i16) as u16, 1280, (-1280i16) as u16];
+    fn cmp(pages: &[(&str, &[u8])]) -> Xcvr {
+        open_bytes(Bytes::Pages(pages), OpenOptions::default()).unwrap()
+    }
+    // Real CMIS capture plus independent edits that expose every table row,
+    // both alternative selectors, x4 bias scaling and nonconsecutive lanes.
+    let cmis = independent::fixtures(Family::Cmis)
+        .into_iter()
+        .find(|f| f.stem.ends_with("fboss-cmis-5-3-osfp-800g-zr"))
+        .unwrap();
+    let mut lower = std::fs::read(cmis.part("lower")).unwrap();
+    let mut p0 = std::fs::read(cmis.part("page-00h")).unwrap();
+    let mut p1 = std::fs::read(cmis.part("page-01h")).unwrap();
+    let mut p2 = std::fs::read(cmis.part("page-02h")).unwrap();
+    let mut p11 = std::fs::read(cmis.part("page-11h")).unwrap();
+    check_health(
+        cmp(&[
+            ("lower", &lower),
+            ("page-00h", &p0),
+            ("page-01h", &p1),
+            ("page-02h", &p2),
+            ("page-11h", &p11),
+        ]),
+        independent::cmis_53_health(&lower, &p0, &p1, &p2, &p11),
+        "CMIS 5.3 capture, Tables 8-62/63",
+        &mut coverage,
+    );
+    p0[82] = 0xbd;
+    p1[17] = 0;
+    p1[23] |= 0x10;
+    p1[32] = 0x17;
+    for (base, words) in [
+        (0, temperature),
+        (8, thresholds),
+        (24, temperature),
+        (32, [5120, (-3840i16) as u16, 3840, (-1280i16) as u16]),
+        (48, thresholds),
+        (56, thresholds),
+        (64, thresholds),
+    ] {
+        put(&mut p2, base, words);
+    }
+    for aux in [0x08, 0x10] {
+        p1[31] = 3 | aux;
+        for (at, word) in [(14u8, 1280u16), (16, 500), (20, 0), (22, 3840)] {
+            lower[usize::from(at)..usize::from(at) + 2].copy_from_slice(&word.to_be_bytes());
+        }
+        for (at, words) in [
+            (26, [0, 5000, 0, 0]),
+            (42, [0, 4000, 0, 0]),
+            (58, [0, 100, 0, 0]),
+        ] {
+            put(&mut p11, at, words);
+        }
+        for at in [38, 54, 70] {
+            p11[at..at + 2].copy_from_slice(&2000u16.to_be_bytes());
+        }
+        check_health(
+            cmp(&[
+                ("lower", &lower),
+                ("page-00h", &p0),
+                ("page-01h", &p1),
+                ("page-02h", &p2),
+                ("page-11h", &p11),
+            ]),
+            independent::cmis_53_health(&lower, &p0, &p1, &p2, &p11),
+            &format!("CMIS 5.3 Tables 8-62/63 Aux bit {aux:#04x}"),
+            &mut coverage,
+        );
+    }
+    for edition in ["2-11", "2-12"] {
+        let fixture = independent::fixtures(Family::Sff8636)
+            .into_iter()
+            .find(|f| f.stem.ends_with(format!("synthetic-sff8636-rev{edition}")))
+            .unwrap();
+        let mut lower = std::fs::read(fixture.part("lower")).unwrap();
+        let mut upper = std::fs::read(fixture.part("page-00h")).unwrap();
+        let mut page3 = std::fs::read(fixture.part("page-03h")).unwrap();
+        lower[2] &= !4;
+        upper[92] |= 0x3c;
+        for (base, words) in [
+            (0, temperature),
+            (16, thresholds),
+            (48, [5000, 0, 4000, 500]),
+            (64, thresholds),
+        ] {
+            put(&mut page3, base, words);
+        }
+        lower[22..24].copy_from_slice(&(-2560_i16).to_be_bytes());
+        lower[26..28].copy_from_slice(&2000_u16.to_be_bytes());
+        put(&mut lower, 34, [0, 4000, 500, 2000]);
+        put(&mut lower, 50, [5000, 100, 500, 4000]);
+        check_health(
+            cmp(&[
+                ("lower", &lower),
+                ("page-00h", &upper),
+                ("page-03h", &page3),
+            ]),
+            independent::qsfp_health(&lower, &upper, &page3),
+            &format!("SFF-8636 {edition} Table 6-28"),
+            &mut coverage,
+        );
+    }
+    for edition in ["12-3", "12-4", "12-5"] {
+        let fixture = independent::fixtures(Family::Sff8472)
+            .into_iter()
+            .find(|f| f.stem.ends_with(format!("synthetic-sff8472-rev{edition}")))
+            .unwrap();
+        let mut a0 = std::fs::read(fixture.part("a0h")).unwrap();
+        let mut a2 = std::fs::read(fixture.part("a2h")).unwrap();
+        for (base, words) in [
+            (0, temperature),
+            (8, thresholds),
+            (16, thresholds),
+            (24, [5000, 0, 4000, 500]),
+            (32, [10, 0, 7, 3]),
+        ] {
+            put(&mut a2, base, words);
+        }
+        put(&mut a2, 96, [1280, 4000, 100, 0]);
+        a2[104..106].copy_from_slice(&3u16.to_be_bytes());
+        for (i, coeff) in [2.0_f32, 3.0, 5.0, 7.0, 110.0].into_iter().enumerate() {
+            a2[56 + i * 4..60 + i * 4].copy_from_slice(&coeff.to_be_bytes());
+        }
+        for (i, (slope, offset)) in [(384_u16, -24_i16), (320, 120), (512, -900), (128, 123)]
+            .into_iter()
+            .enumerate()
+        {
+            let start = 76 + i * 4;
+            a2[start..start + 2].copy_from_slice(&slope.to_be_bytes());
+            a2[start + 2..start + 4].copy_from_slice(&offset.to_be_bytes());
+        }
+        for flags in [0x60, 0x50] {
+            a0[92] = flags;
+            check_health(
+                cmp(&[("a0h", &a0), ("a2h", &a2)]),
+                independent::sfp_health(&a0, &a2),
+                &format!("SFF-8472 {edition} Table 9-5 and §9.4 calibration flags {flags:#04x}"),
+                &mut coverage,
+            );
+        }
+    }
+    for family in [Family::Cmis, Family::Sff8636, Family::Sff8472] {
+        for rev in Rev::known_for(family) {
+            for binding in openxcvr::generated::unified::bindings(family, *rev).unwrap() {
+                if binding.concept.area() == Area::Health {
+                    assert!(
+                        coverage.contains(&(family, binding.concept)),
+                        "no independent witness for {family:?} {}",
+                        binding.concept.name()
+                    );
+                }
+            }
+        }
+    }
+}

@@ -10,7 +10,7 @@ fn file(name: &str, body: String) -> UnifiedFile {
 fn quote(s: &str) -> String {
     format!("'{}'", s.replace('\\', "\\\\").replace('\'', "\\'"))
 }
-fn descriptor(c: &UnifiedConcept) -> anyhow::Result<String> {
+fn descriptor(c: &UnifiedConcept, inherited_lane: bool) -> anyhow::Result<String> {
     let mut out = format!(
         "['kind' => {}",
         quote(
@@ -30,7 +30,7 @@ fn descriptor(c: &UnifiedConcept) -> anyhow::Result<String> {
     if c.list == Some(true) {
         out.push_str(", 'list' => true");
     }
-    if c.cardinality.as_deref() == Some("lane") {
+    if inherited_lane || c.cardinality.as_deref() == Some("lane") {
         out.push_str(", 'lane' => true");
     }
     out.push(']');
@@ -49,11 +49,26 @@ fn codes(out: &mut String, c: &UnifiedConcept, prefix: &str) -> anyhow::Result<(
     }
     Ok(())
 }
-fn descriptors(out: &mut String, c: &UnifiedConcept, prefix: &str) -> anyhow::Result<()> {
+fn descriptors(
+    out: &mut String,
+    c: &UnifiedConcept,
+    prefix: &str,
+    inherited_lane: bool,
+) -> anyhow::Result<()> {
     let name = format!("{prefix}{}", c.name);
-    writeln!(out, "{} => {},", quote(&name), descriptor(c)?)?;
+    writeln!(
+        out,
+        "{} => {},",
+        quote(&name),
+        descriptor(c, inherited_lane)?
+    )?;
     for member in c.members.iter().flatten() {
-        descriptors(out, member, &format!("{name}."))?;
+        descriptors(
+            out,
+            member,
+            &format!("{name}."),
+            c.cardinality.as_deref() == Some("lane"),
+        )?;
     }
     Ok(())
 }
@@ -68,7 +83,7 @@ fn structure(
     }
     out.push_str("public const FIELDS = [\n");
     for c in concepts {
-        writeln!(out, "{} => {},", quote(&c.name), descriptor(c)?)?;
+        writeln!(out, "{} => {},", quote(&c.name), descriptor(c, false)?)?;
     }
     out.push_str("];\npublic function __construct(\n");
     if area.is_some() {
@@ -116,7 +131,7 @@ pub fn emit_unified(model: &UnifiedModel) -> anyhow::Result<Vec<UnifiedFile>> {
     types.push_str("];\npublic const CONCEPT_TYPES = [\n");
     for a in &model.areas {
         for c in &a.concepts {
-            descriptors(&mut types, c, "")?;
+            descriptors(&mut types, c, "", false)?;
             records(&mut files, c)?;
         }
     }

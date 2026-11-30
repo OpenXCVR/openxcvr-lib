@@ -8,8 +8,22 @@ final readonly class Health extends Record
 {
 public const AREA = 'health';
 public const FIELDS = [
+'temperature_c_health' => ['kind' => 'record', 'class' => TemperatureCHealth::class],
+'supply_voltage_v_health' => ['kind' => 'record', 'class' => SupplyVoltageVHealth::class],
+'tx_power_dbm_health' => ['kind' => 'record', 'class' => TxPowerDbmHealth::class, 'lane' => true],
+'tx_bias_ma_health' => ['kind' => 'record', 'class' => TxBiasMaHealth::class, 'lane' => true],
+'rx_power_dbm_health' => ['kind' => 'record', 'class' => RxPowerDbmHealth::class, 'lane' => true],
+'laser_temperature_c_health' => ['kind' => 'record', 'class' => LaserTemperatureCHealth::class],
+'tec_current_ma_health' => ['kind' => 'record', 'class' => TecCurrentMaHealth::class],
 ];
 public function __construct(
 public Standard $standard,
+public ?TemperatureCHealth $temperature_c_health = null,
+public ?SupplyVoltageVHealth $supply_voltage_v_health = null,
+public ?array $tx_power_dbm_health = null,
+public ?array $tx_bias_ma_health = null,
+public ?array $rx_power_dbm_health = null,
+public ?LaserTemperatureCHealth $laser_temperature_c_health = null,
+public ?TecCurrentMaHealth $tec_current_ma_health = null,
 ) {}
 }

@@ -1,5 +1,21 @@
 fields:
   - name: temp_mon_threshold
+    changed_in: &sff8636_threshold_read
+      - rev: "2.11"
+        read_effect: none
+        read_effect_provenance: { source: "SFF-8636 Rev 2.11", section: "§6.6.1", table: "Table 6-28", pdf_page: [59, 60], basis: "Factory-preset read-only thresholds on Upper Page 03h, not the Lower Memory latched flags." }
+      - rev: "2.12"
+        read_effect: none
+        read_effect_provenance: { source: "SFF-8636 Rev 2.12", section: "§6.6.1", table: "Table 6-28", pdf_page: [60, 61], basis: "Factory-preset read-only thresholds on Upper Page 03h, not the Lower Memory latched flags." }
+    provides:
+      - { concept: temperature_c_health.high_alarm, instance: 0, since: "2.11", until: "2.12", present_when: "lower_memory.revision_compliance == 0x09 && page_00h_upper_administrative.temperature_monitoring_implemented == true" }
+      - { concept: temperature_c_health.low_alarm, instance: 1, since: "2.11", until: "2.12", present_when: "lower_memory.revision_compliance == 0x09 && page_00h_upper_administrative.temperature_monitoring_implemented == true" }
+      - { concept: temperature_c_health.high_warning, instance: 2, since: "2.11", until: "2.12", present_when: "lower_memory.revision_compliance == 0x09 && page_00h_upper_administrative.temperature_monitoring_implemented == true" }
+      - { concept: temperature_c_health.low_warning, instance: 3, since: "2.11", until: "2.12", present_when: "lower_memory.revision_compliance == 0x09 && page_00h_upper_administrative.temperature_monitoring_implemented == true" }
+      - { concept: temperature_c_health.high_alarm, instance: 0, since: "2.12", present_when: "lower_memory.revision_compliance == 0x0a && page_00h_upper_administrative.temperature_monitoring_implemented == true" }
+      - { concept: temperature_c_health.low_alarm, instance: 1, since: "2.12", present_when: "lower_memory.revision_compliance == 0x0a && page_00h_upper_administrative.temperature_monitoring_implemented == true" }
+      - { concept: temperature_c_health.high_warning, instance: 2, since: "2.12", present_when: "lower_memory.revision_compliance == 0x0a && page_00h_upper_administrative.temperature_monitoring_implemented == true" }
+      - { concept: temperature_c_health.low_warning, instance: 3, since: "2.12", present_when: "lower_memory.revision_compliance == 0x0a && page_00h_upper_administrative.temperature_monitoring_implemented == true" }
     display_name: TempMon<severity>Threshold
     instances: { index: severity, start: 0, end: 3 }
     offset_expr: "128 + 2 * severity"
@@ -16,6 +32,16 @@ fields:
     provenance: { section: "SFF-8636 v2.11 § 6.6.1", pdf_page: 59, table: "Table 6-28", quote: "Temperature thresholds" }
 
   - name: vcc_mon_threshold
+    changed_in: *sff8636_threshold_read
+    provides:
+      - { concept: supply_voltage_v_health.high_alarm, instance: 0, since: "2.11", until: "2.12", present_when: "lower_memory.revision_compliance == 0x09 && page_00h_upper_administrative.voltage_monitoring_implemented == true" }
+      - { concept: supply_voltage_v_health.low_alarm, instance: 1, since: "2.11", until: "2.12", present_when: "lower_memory.revision_compliance == 0x09 && page_00h_upper_administrative.voltage_monitoring_implemented == true" }
+      - { concept: supply_voltage_v_health.high_warning, instance: 2, since: "2.11", until: "2.12", present_when: "lower_memory.revision_compliance == 0x09 && page_00h_upper_administrative.voltage_monitoring_implemented == true" }
+      - { concept: supply_voltage_v_health.low_warning, instance: 3, since: "2.11", until: "2.12", present_when: "lower_memory.revision_compliance == 0x09 && page_00h_upper_administrative.voltage_monitoring_implemented == true" }
+      - { concept: supply_voltage_v_health.high_alarm, instance: 0, since: "2.12", present_when: "lower_memory.revision_compliance == 0x0a && page_00h_upper_administrative.voltage_monitoring_implemented == true" }
+      - { concept: supply_voltage_v_health.low_alarm, instance: 1, since: "2.12", present_when: "lower_memory.revision_compliance == 0x0a && page_00h_upper_administrative.voltage_monitoring_implemented == true" }
+      - { concept: supply_voltage_v_health.high_warning, instance: 2, since: "2.12", present_when: "lower_memory.revision_compliance == 0x0a && page_00h_upper_administrative.voltage_monitoring_implemented == true" }
+      - { concept: supply_voltage_v_health.low_warning, instance: 3, since: "2.12", present_when: "lower_memory.revision_compliance == 0x0a && page_00h_upper_administrative.voltage_monitoring_implemented == true" }
     display_name: VccMon<severity>Threshold
     instances: { index: severity, start: 0, end: 3 }
     offset_expr: "144 + 2 * severity"
@@ -32,6 +58,16 @@ fields:
     provenance: { section: "SFF-8636 v2.11 § 6.6.1", pdf_page: 59, table: "Table 6-28", quote: "Supply voltage thresholds" }
 
   - name: rx_power_threshold
+    changed_in: *sff8636_threshold_read
+    provides:
+      - { concept: rx_power_dbm_health.high_alarm, instance: 0, since: "2.11", until: "2.12", present_when: "lower_memory.revision_compliance == 0x09 && page_00h_upper_administrative.rx_power_average == true" }
+      - { concept: rx_power_dbm_health.low_alarm, instance: 1, since: "2.11", until: "2.12", present_when: "lower_memory.revision_compliance == 0x09 && page_00h_upper_administrative.rx_power_average == true" }
+      - { concept: rx_power_dbm_health.high_warning, instance: 2, since: "2.11", until: "2.12", present_when: "lower_memory.revision_compliance == 0x09 && page_00h_upper_administrative.rx_power_average == true" }
+      - { concept: rx_power_dbm_health.low_warning, instance: 3, since: "2.11", until: "2.12", present_when: "lower_memory.revision_compliance == 0x09 && page_00h_upper_administrative.rx_power_average == true" }
+      - { concept: rx_power_dbm_health.high_alarm, instance: 0, since: "2.12", present_when: "lower_memory.revision_compliance == 0x0a && page_00h_upper_administrative.rx_power_average == true" }
+      - { concept: rx_power_dbm_health.low_alarm, instance: 1, since: "2.12", present_when: "lower_memory.revision_compliance == 0x0a && page_00h_upper_administrative.rx_power_average == true" }
+      - { concept: rx_power_dbm_health.high_warning, instance: 2, since: "2.12", present_when: "lower_memory.revision_compliance == 0x0a && page_00h_upper_administrative.rx_power_average == true" }
+      - { concept: rx_power_dbm_health.low_warning, instance: 3, since: "2.12", present_when: "lower_memory.revision_compliance == 0x0a && page_00h_upper_administrative.rx_power_average == true" }
     display_name: RxPower<severity>Threshold
     instances: { index: severity, start: 0, end: 3 }
     offset_expr: "176 + 2 * severity"
@@ -48,6 +84,7 @@ fields:
     provenance: { section: "SFF-8636 v2.11 § 6.6.1", pdf_page: 60, table: "Table 6-28", quote: "Rx Power thresholds" }
 
   - name: tx_bias_threshold
+    changed_in: *sff8636_threshold_read
     display_name: TxBias<severity>Threshold
     instances: { index: severity, start: 0, end: 3 }
     offset_expr: "184 + 2 * severity"
@@ -64,6 +101,16 @@ fields:
     provenance: { section: "SFF-8636 v2.11 § 6.6.1", pdf_page: 60, table: "Table 6-28", quote: "Tx Bias thresholds" }
 
   - name: tx_power_threshold
+    changed_in: *sff8636_threshold_read
+    provides:
+      - { concept: tx_power_dbm_health.high_alarm, instance: 0, since: "2.11", until: "2.12", present_when: "lower_memory.revision_compliance == 0x09 && page_00h_upper_administrative.tx_power_monitoring_implemented == true" }
+      - { concept: tx_power_dbm_health.low_alarm, instance: 1, since: "2.11", until: "2.12", present_when: "lower_memory.revision_compliance == 0x09 && page_00h_upper_administrative.tx_power_monitoring_implemented == true" }
+      - { concept: tx_power_dbm_health.high_warning, instance: 2, since: "2.11", until: "2.12", present_when: "lower_memory.revision_compliance == 0x09 && page_00h_upper_administrative.tx_power_monitoring_implemented == true" }
+      - { concept: tx_power_dbm_health.low_warning, instance: 3, since: "2.11", until: "2.12", present_when: "lower_memory.revision_compliance == 0x09 && page_00h_upper_administrative.tx_power_monitoring_implemented == true" }
+      - { concept: tx_power_dbm_health.high_alarm, instance: 0, since: "2.12", present_when: "lower_memory.revision_compliance == 0x0a && page_00h_upper_administrative.tx_power_monitoring_implemented == true" }
+      - { concept: tx_power_dbm_health.low_alarm, instance: 1, since: "2.12", present_when: "lower_memory.revision_compliance == 0x0a && page_00h_upper_administrative.tx_power_monitoring_implemented == true" }
+      - { concept: tx_power_dbm_health.high_warning, instance: 2, since: "2.12", present_when: "lower_memory.revision_compliance == 0x0a && page_00h_upper_administrative.tx_power_monitoring_implemented == true" }
+      - { concept: tx_power_dbm_health.low_warning, instance: 3, since: "2.12", present_when: "lower_memory.revision_compliance == 0x0a && page_00h_upper_administrative.tx_power_monitoring_implemented == true" }
     display_name: TxPower<severity>Threshold
     instances: { index: severity, start: 0, end: 3 }
     offset_expr: "192 + 2 * severity"

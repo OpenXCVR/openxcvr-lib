@@ -1,5 +1,14 @@
 fields:
   - name: temperature_threshold
+    changed_in: &sfp_threshold_read
+      - rev: "12.3"
+        read_effect: none
+        read_effect_provenance: { source: "SFF-8472 Rev 12.3, Rev 12.4 and Rev 12.5a", section: "§9.4", table: "Table 9-5", basis: "Factory-preset EEPROM alarm and warning thresholds at A2h bytes 0–39; the real-time flag bytes are separate." }
+    provides:
+      - { concept: temperature_c_health.high_alarm, instance: 0, since: "12.3", present_when: &direct_calibrated "page_a0h_base_memory.address_change_required == false && ((page_a0h_base_memory.internally_calibrated == true && page_a0h_base_memory.externally_calibrated == false) || (page_a0h_base_memory.internally_calibrated == false && page_a0h_base_memory.externally_calibrated == true))" }
+      - { concept: temperature_c_health.low_alarm, instance: 1, since: "12.3", present_when: *direct_calibrated }
+      - { concept: temperature_c_health.high_warning, instance: 2, since: "12.3", present_when: *direct_calibrated }
+      - { concept: temperature_c_health.low_warning, instance: 3, since: "12.3", present_when: *direct_calibrated }
     present_when: "page_a0h_base_memory.digital_diagnostics_implemented == true"
     display_name: Temperature<severity>Threshold
     instances: { index: severity, start: 0, end: 3 }
@@ -12,6 +21,12 @@ fields:
     provenance: { section: "SFF-8472 v12.5a § 9.4", pdf_page: 39, table: "Table 9-5", quote: "Temp High/Low Alarm and Warning" }
 
   - name: supply_voltage_threshold
+    changed_in: *sfp_threshold_read
+    provides:
+      - { concept: supply_voltage_v_health.high_alarm, instance: 0, since: "12.3", present_when: *direct_calibrated }
+      - { concept: supply_voltage_v_health.low_alarm, instance: 1, since: "12.3", present_when: *direct_calibrated }
+      - { concept: supply_voltage_v_health.high_warning, instance: 2, since: "12.3", present_when: *direct_calibrated }
+      - { concept: supply_voltage_v_health.low_warning, instance: 3, since: "12.3", present_when: *direct_calibrated }
     present_when: "page_a0h_base_memory.digital_diagnostics_implemented == true"
     display_name: Vcc<severity>Threshold
     instances: { index: severity, start: 0, end: 3 }
@@ -24,6 +39,12 @@ fields:
     provenance: { section: "SFF-8472 v12.5a § 9.4", pdf_page: 39, table: "Table 9-5", quote: "Voltage High/Low Alarm and Warning" }
 
   - name: tx_bias_threshold
+    changed_in: *sfp_threshold_read
+    provides:
+      - { concept: tx_bias_ma_health.high_alarm, instance: 0, since: "12.3", present_when: *direct_calibrated }
+      - { concept: tx_bias_ma_health.low_alarm, instance: 1, since: "12.3", present_when: *direct_calibrated }
+      - { concept: tx_bias_ma_health.high_warning, instance: 2, since: "12.3", present_when: *direct_calibrated }
+      - { concept: tx_bias_ma_health.low_warning, instance: 3, since: "12.3", present_when: *direct_calibrated }
     present_when: "page_a0h_base_memory.digital_diagnostics_implemented == true"
     display_name: TxBias<severity>Threshold
     instances: { index: severity, start: 0, end: 3 }
@@ -36,6 +57,12 @@ fields:
     provenance: { section: "SFF-8472 v12.5a § 9.4", pdf_page: 39, table: "Table 9-5", quote: "Bias High/Low Alarm and Warning" }
 
   - name: tx_power_threshold
+    changed_in: *sfp_threshold_read
+    provides:
+      - { concept: tx_power_dbm_health.high_alarm, instance: 0, since: "12.3", present_when: *direct_calibrated }
+      - { concept: tx_power_dbm_health.low_alarm, instance: 1, since: "12.3", present_when: *direct_calibrated }
+      - { concept: tx_power_dbm_health.high_warning, instance: 2, since: "12.3", present_when: *direct_calibrated }
+      - { concept: tx_power_dbm_health.low_warning, instance: 3, since: "12.3", present_when: *direct_calibrated }
     present_when: "page_a0h_base_memory.digital_diagnostics_implemented == true"
     display_name: TxPower<severity>Threshold
     instances: { index: severity, start: 0, end: 3 }
@@ -48,6 +75,12 @@ fields:
     provenance: { section: "SFF-8472 v12.5a § 9.4", pdf_page: 39, table: "Table 9-5", quote: "TX Power High/Low Alarm and Warning" }
 
   - name: rx_power_threshold
+    changed_in: *sfp_threshold_read
+    provides:
+      - { concept: rx_power_dbm_health.high_alarm, instance: 0, since: "12.3", present_when: *direct_calibrated }
+      - { concept: rx_power_dbm_health.low_alarm, instance: 1, since: "12.3", present_when: *direct_calibrated }
+      - { concept: rx_power_dbm_health.high_warning, instance: 2, since: "12.3", present_when: *direct_calibrated }
+      - { concept: rx_power_dbm_health.low_warning, instance: 3, since: "12.3", present_when: *direct_calibrated }
     present_when: "page_a0h_base_memory.digital_diagnostics_implemented == true"
     display_name: RxPower<severity>Threshold
     instances: { index: severity, start: 0, end: 3 }
@@ -249,7 +282,7 @@ fields:
       - concept: temperature_c
         since: "11.0"
         until: "11.3"
-        present_when: &direct_calibrated "page_a0h_base_memory.address_change_required == false && ((page_a0h_base_memory.internally_calibrated == true && page_a0h_base_memory.externally_calibrated == false) || (page_a0h_base_memory.internally_calibrated == false && page_a0h_base_memory.externally_calibrated == true))"
+        present_when: *direct_calibrated
       - concept: temperature_c
         since: "12.3"
         present_when: *direct_calibrated

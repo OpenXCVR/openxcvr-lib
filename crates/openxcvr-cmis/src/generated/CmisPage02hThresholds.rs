@@ -12,11 +12,15 @@ use super::*;
 pub struct CmisPage02hThresholds {
     /// Description: not recorded.
     ///
+    /// Recorded encoding/scaling metadata: lsb_units: 1/256 deg C.
+    ///
     /// Recorded specification quotation: S16 thresholds for internal temperature monitor in 1/256 degree Celsius increments
     ///
     /// Schema provenance (as recorded): section: CMIS 5.3 § 8.5.1 · pdf_page: 185 · table: Table 8-62
     pub temp_mon_threshold: [i16; 4],
     /// Description: not recorded.
+    ///
+    /// Recorded encoding/scaling metadata: lsb_units: 100 uV.
     ///
     /// Recorded specification quotation: U16 thresholds for internal 3.3 volt input supply voltage monitor in 100 uV increments
     ///
@@ -48,17 +52,23 @@ pub struct CmisPage02hThresholds {
     pub custom_mon_threshold: [u16; 4],
     /// Description: not recorded.
     ///
+    /// Recorded encoding/scaling metadata: lsb_units: 0.1 uW.
+    ///
     /// Recorded specification quotation: U16 thresholds for Tx optical power monitor in 0.1 uW increments
     ///
     /// Schema provenance (as recorded): section: CMIS 5.3 § 8.5.2 · pdf_page: 186 · table: Table 8-63
     pub optical_power_tx_threshold: [u16; 4],
     /// Description: not recorded.
     ///
+    /// Recorded encoding/scaling metadata: lsb_units: 2 uA times TxBiasCurrentScalingFactor (Page 01h:160).
+    ///
     /// Recorded specification quotation: U16 thresholds for Tx laser bias monitor in 2 uA increments before the 01h:160\[4..3\] scaling factor is applied
     ///
     /// Schema provenance (as recorded): section: CMIS 5.3 § 8.5.2 · pdf_page: 186 · table: Table 8-63
     pub laser_bias_current_threshold: [u16; 4],
     /// Description: not recorded.
+    ///
+    /// Recorded encoding/scaling metadata: lsb_units: 0.1 uW.
     ///
     /// Recorded specification quotation: U16 thresholds for Rx optical power monitor in 0.1 uW increments
     ///

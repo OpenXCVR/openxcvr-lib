@@ -545,6 +545,16 @@ assert!(result.has_history && result.history.items == history.as_ptr());
 let lanes = [openxcvr_unified_lanes_lane { lane: 3, value: openxcvr_unified_lanes_record { has_state: true, state: result.state } }];
 result.set(83, Leaf::LanesLanes(openxcvr_unified_lanes_lanes { items: lanes.as_ptr(), count: 1 })).unwrap();
 assert!(result.has_lanes && result.lanes.items == lanes.as_ptr());
+let typed = project_lane_record(83, [(89, Leaf::Enumeration { name_data: text, name_len: 3, code: 19 })]).unwrap();
+let mut storage = LaneStorage::default();
+let owned = storage.project(83, [Ok((7, typed))]).unwrap();
+result.set(83, owned).unwrap();
+assert_eq!(result.lanes.count, 1);
+// SAFETY: `storage` still owns the item and is not mutated during readback.
+let lane = unsafe { &*result.lanes.items };
+assert_eq!(lane.lane, 7);
+assert!(lane.value.has_state && lane.value.state.value == OPENXCVR_UNIFIED_STATE_READY);
+assert!(project_lane_record(83, [(29, Leaf::Count(0))]).is_err());
 let mut identity = openxcvr_unified_identity::default();
 identity.set(97, Leaf::Text { data: text, len: 3 }).unwrap();
 assert_eq!((identity.vendor.data, identity.vendor.len), (text, 3));

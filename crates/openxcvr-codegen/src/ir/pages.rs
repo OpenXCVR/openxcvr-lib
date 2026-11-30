@@ -370,6 +370,9 @@ pub struct ProvidesMapping {
     /// Explicit one-lane result for a scalar source; only lane 1 is supported.
     #[serde(default)]
     pub project_lane: Option<u16>,
+    /// Select an exact index of a non-lane field dimension.
+    #[serde(default)]
+    pub instance: Option<u16>,
     #[serde(default, deserialize_with = "present_value")]
     pub present_when: Option<serde_norway::Value>,
     #[serde(default, deserialize_with = "present_string")]

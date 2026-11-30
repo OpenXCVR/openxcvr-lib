@@ -51,6 +51,31 @@ fn real_unified_documents_load() {
         assert_eq!(concept.cardinality.as_deref(), Some("module"));
         assert_eq!(concept.unit.as_deref(), Some(unit));
     }
+    let health = area("health");
+    assert_eq!(health.concepts.len(), readings.concepts.len());
+    for record in &health.concepts {
+        let name = record
+            .reading
+            .as_deref()
+            .expect("health names the live reading");
+        let reading = readings.concepts.iter().find(|c| c.name == name).unwrap();
+        assert_eq!(record.cardinality, reading.cardinality);
+        let members = record.members.as_deref().unwrap();
+        assert_eq!(
+            members.iter().map(|m| m.name.as_str()).collect::<Vec<_>>(),
+            [
+                "high_alarm",
+                "low_alarm",
+                "high_warning",
+                "low_warning",
+                "verdict",
+                "tripped_bound"
+            ]
+        );
+        assert!(members[..4]
+            .iter()
+            .all(|m| m.unit == reading.unit && m.cardinality.is_none()));
+    }
     let identity = area("identity");
     let media = area("media");
     let media_concept = |name| {
@@ -249,6 +274,7 @@ fn provides_parses_both_forms_and_absent_stays_absent() {
                 since: None,
                 until: None,
                 project_lane: None,
+                instance: None,
                 present_when: None,
                 lsb_units: None,
                 alternative: false,
@@ -311,6 +337,7 @@ fn provides_survives_resolve_field_for_rev() {
                 since: None,
                 until: None,
                 project_lane: None,
+                instance: None,
                 present_when: None,
                 lsb_units: None,
                 alternative: false,

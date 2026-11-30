@@ -7,12 +7,12 @@
 //! loader and template assertions are floors and path pins, while bucket
 //! totality is an exact census):
 //!
-//! * the **293 strict-namespace documents** — 156 `openxcvr.page.v1` +
+//! * the **294 strict-namespace documents** — 156 `openxcvr.page.v1` +
 //!   6 `openxcvr.page.v2` + 86 `openxcvr.enum.v2` +
 //!   2 `openxcvr.state_machine.v1` + 1 `openxcvr.state_machine.v2` +
 //!   33 `openxcvr.cdb_command.v1` +
 //!   4 `openxcvr.tom_message.v1` + 1 `openxcvr.calibration.v1` +
-//!   1 `openxcvr.unified_vocabulary.v1` + 3 `openxcvr.unified_area.v1` — each
+//!   1 `openxcvr.unified_vocabulary.v1` + 4 `openxcvr.unified_area.v1` — each
 //!   loaded by its production loader;
 //! * the **16 strict index documents** — 15 `openxcvr.schema_index.v1` +
 //!   1 `openxcvr.cdb_command_index.v1` — each loaded strictly through
@@ -20,9 +20,9 @@
 //! * the **118 field/entry fragments**, deserialized transitively by the
 //!   strict documents that include them.
 //!
-//! All 427 schema files under `schemas/` are covered across these buckets:
-//! 293 strict documents + 16 strict index documents + 118 fragments = 427 schema
-//! files total. `schemas/unified/media.yaml` is the second strict unified area.
+//! All 428 schema files under `schemas/` are covered across these buckets:
+//! 294 strict documents + 16 strict index documents + 118 fragments = 428 schema
+//! files total. The unified areas are identity, media, readings and health.
 //!
 //! The vocabulary declaration made every key the tree already
 //! writes a declared field; these tests pin the second half of the change:
@@ -97,7 +97,7 @@ fn every_schema_document_loads_through_the_production_loaders() {
         // pages that begin with a `---` document marker (review B1).
         let kind = probe_schema_kind(path);
         // The strict namespaces are the ones a production loader exists
-        // for. All 293 schema documents in the tree are covered here.
+        // for. All 294 schema documents in the tree are covered here.
         // The rest of the tree is covered by the other guards in this file:
         // fragments are deserialized transitively by the strict documents
         // that include them, and `_index.yaml` templates by the
@@ -264,11 +264,11 @@ fn every_schema_yaml_file_is_in_a_covered_bucket() {
     );
     assert_eq!(
         files.len(),
-        427,
-        "census mismatch: expected 427 schema YAML files under {}",
+        428,
+        "census mismatch: expected 428 schema YAML files under {}",
         root.display()
     );
-    assert_eq!(docs.len(), 293, "expected 293 covered schema documents");
+    assert_eq!(docs.len(), 294, "expected 294 covered schema documents");
     assert_eq!(
         kinds,
         BTreeMap::from([
@@ -280,7 +280,7 @@ fn every_schema_yaml_file_is_in_a_covered_bucket() {
             ("openxcvr.state_machine.v1".to_string(), 2),
             ("openxcvr.state_machine.v2".to_string(), 1),
             ("openxcvr.tom_message.v1".to_string(), 4),
-            ("openxcvr.unified_area.v1".to_string(), 3),
+            ("openxcvr.unified_area.v1".to_string(), 4),
             ("openxcvr.unified_vocabulary.v1".to_string(), 1),
         ]),
         "strict-namespace category counts drifted"
@@ -1439,4 +1439,23 @@ fn bank_limits_nested_keys_are_strict() {
     ] {
         assert!(serde_norway::from_str::<openxcvr_codegen::ir::pages::PageSchema>(&bad).is_err());
     }
+}
+
+#[test]
+fn rejects_misspelled_binding_instance_key() {
+    let good = format!(
+        "{PAGE_HEADER}fields:\n  - name: threshold\n    type: u16be\n    offset_expr: '2 * severity'\n    instances: {{ index: severity, start: 0, end: 3 }}\n    provides: {{ concept: temperature_c_health.low_alarm, instance: 1 }}\n"
+    );
+    let dir = tempfile::tempdir().unwrap();
+    let page = dir.path().join("threshold.yaml");
+    std::fs::write(&page, &good).unwrap();
+    let schema = load_page_schema(&page).expect("instance loads");
+    let Some(openxcvr_codegen::ir::pages::Provides::Mapping(binding)) = &schema.fields[0].provides
+    else {
+        panic!("expected indexed binding");
+    };
+    assert_eq!(binding.instance, Some(1));
+    std::fs::write(&page, good.replace("instance:", "instnce:")).unwrap();
+    let error = format!("{:#}", load_page_schema(&page).unwrap_err());
+    assert!(error.contains("instnce"), "{error}");
 }

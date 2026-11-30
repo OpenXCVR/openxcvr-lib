@@ -299,6 +299,55 @@ class Value:
 
 
 CONCEPT_CODES = {
+    "temperature_c_health": 55,
+    "temperature_c_health.high_alarm": 56,
+    "temperature_c_health.low_alarm": 57,
+    "temperature_c_health.high_warning": 58,
+    "temperature_c_health.low_warning": 59,
+    "temperature_c_health.verdict": 60,
+    "temperature_c_health.tripped_bound": 61,
+    "supply_voltage_v_health": 62,
+    "supply_voltage_v_health.high_alarm": 63,
+    "supply_voltage_v_health.low_alarm": 64,
+    "supply_voltage_v_health.high_warning": 65,
+    "supply_voltage_v_health.low_warning": 66,
+    "supply_voltage_v_health.verdict": 67,
+    "supply_voltage_v_health.tripped_bound": 68,
+    "tx_power_dbm_health": 69,
+    "tx_power_dbm_health.high_alarm": 70,
+    "tx_power_dbm_health.low_alarm": 71,
+    "tx_power_dbm_health.high_warning": 72,
+    "tx_power_dbm_health.low_warning": 73,
+    "tx_power_dbm_health.verdict": 74,
+    "tx_power_dbm_health.tripped_bound": 75,
+    "tx_bias_ma_health": 76,
+    "tx_bias_ma_health.high_alarm": 77,
+    "tx_bias_ma_health.low_alarm": 78,
+    "tx_bias_ma_health.high_warning": 79,
+    "tx_bias_ma_health.low_warning": 80,
+    "tx_bias_ma_health.verdict": 81,
+    "tx_bias_ma_health.tripped_bound": 82,
+    "rx_power_dbm_health": 83,
+    "rx_power_dbm_health.high_alarm": 84,
+    "rx_power_dbm_health.low_alarm": 85,
+    "rx_power_dbm_health.high_warning": 86,
+    "rx_power_dbm_health.low_warning": 87,
+    "rx_power_dbm_health.verdict": 88,
+    "rx_power_dbm_health.tripped_bound": 89,
+    "laser_temperature_c_health": 90,
+    "laser_temperature_c_health.high_alarm": 91,
+    "laser_temperature_c_health.low_alarm": 92,
+    "laser_temperature_c_health.high_warning": 93,
+    "laser_temperature_c_health.low_warning": 94,
+    "laser_temperature_c_health.verdict": 95,
+    "laser_temperature_c_health.tripped_bound": 96,
+    "tec_current_ma_health": 97,
+    "tec_current_ma_health.high_alarm": 98,
+    "tec_current_ma_health.low_alarm": 99,
+    "tec_current_ma_health.high_warning": 100,
+    "tec_current_ma_health.low_warning": 101,
+    "tec_current_ma_health.verdict": 102,
+    "tec_current_ma_health.tripped_bound": 103,
     "form_factor": 1,
     "vendor_name": 2,
     "vendor_oui": 3,
@@ -362,6 +411,132 @@ AREA_CODES = {
     "status": 5,
     "monitoring": 6,
     "firmware": 7,
+}
+
+@dataclass(frozen=True, slots=True)
+class TemperatureCHealth(_Record):
+    high_alarm: float | None = None
+    low_alarm: float | None = None
+    high_warning: float | None = None
+    low_warning: float | None = None
+    verdict: Enumerated | None = None
+    tripped_bound: Enumerated | None = None
+
+TemperatureCHealth._fields = {
+    "high_alarm": float,
+    "low_alarm": float,
+    "high_warning": float,
+    "low_warning": float,
+    "verdict": ("enumeration", ("ok", "warning", "alarm",)),
+    "tripped_bound": ("enumeration", ("high_alarm", "low_alarm", "high_warning", "low_warning",)),
+}
+
+@dataclass(frozen=True, slots=True)
+class SupplyVoltageVHealth(_Record):
+    high_alarm: float | None = None
+    low_alarm: float | None = None
+    high_warning: float | None = None
+    low_warning: float | None = None
+    verdict: Enumerated | None = None
+    tripped_bound: Enumerated | None = None
+
+SupplyVoltageVHealth._fields = {
+    "high_alarm": float,
+    "low_alarm": float,
+    "high_warning": float,
+    "low_warning": float,
+    "verdict": ("enumeration", ("ok", "warning", "alarm",)),
+    "tripped_bound": ("enumeration", ("high_alarm", "low_alarm", "high_warning", "low_warning",)),
+}
+
+@dataclass(frozen=True, slots=True)
+class TxPowerDbmHealth(_Record):
+    high_alarm: Dbm | None = None
+    low_alarm: Dbm | None = None
+    high_warning: Dbm | None = None
+    low_warning: Dbm | None = None
+    verdict: Enumerated | None = None
+    tripped_bound: Enumerated | None = None
+
+TxPowerDbmHealth._fields = {
+    "high_alarm": Dbm,
+    "low_alarm": Dbm,
+    "high_warning": Dbm,
+    "low_warning": Dbm,
+    "verdict": ("enumeration", ("ok", "warning", "alarm",)),
+    "tripped_bound": ("enumeration", ("high_alarm", "low_alarm", "high_warning", "low_warning",)),
+}
+
+@dataclass(frozen=True, slots=True)
+class TxBiasMaHealth(_Record):
+    high_alarm: float | None = None
+    low_alarm: float | None = None
+    high_warning: float | None = None
+    low_warning: float | None = None
+    verdict: Enumerated | None = None
+    tripped_bound: Enumerated | None = None
+
+TxBiasMaHealth._fields = {
+    "high_alarm": float,
+    "low_alarm": float,
+    "high_warning": float,
+    "low_warning": float,
+    "verdict": ("enumeration", ("ok", "warning", "alarm",)),
+    "tripped_bound": ("enumeration", ("high_alarm", "low_alarm", "high_warning", "low_warning",)),
+}
+
+@dataclass(frozen=True, slots=True)
+class RxPowerDbmHealth(_Record):
+    high_alarm: Dbm | None = None
+    low_alarm: Dbm | None = None
+    high_warning: Dbm | None = None
+    low_warning: Dbm | None = None
+    verdict: Enumerated | None = None
+    tripped_bound: Enumerated | None = None
+
+RxPowerDbmHealth._fields = {
+    "high_alarm": Dbm,
+    "low_alarm": Dbm,
+    "high_warning": Dbm,
+    "low_warning": Dbm,
+    "verdict": ("enumeration", ("ok", "warning", "alarm",)),
+    "tripped_bound": ("enumeration", ("high_alarm", "low_alarm", "high_warning", "low_warning",)),
+}
+
+@dataclass(frozen=True, slots=True)
+class LaserTemperatureCHealth(_Record):
+    high_alarm: float | None = None
+    low_alarm: float | None = None
+    high_warning: float | None = None
+    low_warning: float | None = None
+    verdict: Enumerated | None = None
+    tripped_bound: Enumerated | None = None
+
+LaserTemperatureCHealth._fields = {
+    "high_alarm": float,
+    "low_alarm": float,
+    "high_warning": float,
+    "low_warning": float,
+    "verdict": ("enumeration", ("ok", "warning", "alarm",)),
+    "tripped_bound": ("enumeration", ("high_alarm", "low_alarm", "high_warning", "low_warning",)),
+}
+
+@dataclass(frozen=True, slots=True)
+class TecCurrentMaHealth(_Record):
+    high_alarm: float | None = None
+    low_alarm: float | None = None
+    high_warning: float | None = None
+    low_warning: float | None = None
+    verdict: Enumerated | None = None
+    tripped_bound: Enumerated | None = None
+
+TecCurrentMaHealth._fields = {
+    "high_alarm": float,
+    "low_alarm": float,
+    "high_warning": float,
+    "low_warning": float,
+    "verdict": ("enumeration", ("ok", "warning", "alarm",)),
+    "tripped_bound": ("enumeration", ("high_alarm", "low_alarm", "high_warning", "low_warning",)),
 }
 
 @dataclass(frozen=True, slots=True)
@@ -518,8 +693,22 @@ Readings._fields = {
 class Health(_Area):
     _area = "health"
     standard: Standard
+    temperature_c_health: TemperatureCHealth | None = None
+    supply_voltage_v_health: SupplyVoltageVHealth | None = None
+    tx_power_dbm_health: tuple[Lane[TxPowerDbmHealth], ...] | None = None
+    tx_bias_ma_health: tuple[Lane[TxBiasMaHealth], ...] | None = None
+    rx_power_dbm_health: tuple[Lane[RxPowerDbmHealth], ...] | None = None
+    laser_temperature_c_health: LaserTemperatureCHealth | None = None
+    tec_current_ma_health: TecCurrentMaHealth | None = None
 
 Health._fields = {
+    "temperature_c_health": TemperatureCHealth,
+    "supply_voltage_v_health": SupplyVoltageVHealth,
+    "tx_power_dbm_health": ("lanes", TxPowerDbmHealth),
+    "tx_bias_ma_health": ("lanes", TxBiasMaHealth),
+    "rx_power_dbm_health": ("lanes", RxPowerDbmHealth),
+    "laser_temperature_c_health": LaserTemperatureCHealth,
+    "tec_current_ma_health": TecCurrentMaHealth,
 }
 
 @dataclass(frozen=True, slots=True)
@@ -547,6 +736,55 @@ Firmware._fields = {
 }
 
 _CONCEPT_TYPES = {
+    "temperature_c_health": TemperatureCHealth,
+    "temperature_c_health.high_alarm": float,
+    "temperature_c_health.low_alarm": float,
+    "temperature_c_health.high_warning": float,
+    "temperature_c_health.low_warning": float,
+    "temperature_c_health.verdict": ("enumeration", ("ok", "warning", "alarm",)),
+    "temperature_c_health.tripped_bound": ("enumeration", ("high_alarm", "low_alarm", "high_warning", "low_warning",)),
+    "supply_voltage_v_health": SupplyVoltageVHealth,
+    "supply_voltage_v_health.high_alarm": float,
+    "supply_voltage_v_health.low_alarm": float,
+    "supply_voltage_v_health.high_warning": float,
+    "supply_voltage_v_health.low_warning": float,
+    "supply_voltage_v_health.verdict": ("enumeration", ("ok", "warning", "alarm",)),
+    "supply_voltage_v_health.tripped_bound": ("enumeration", ("high_alarm", "low_alarm", "high_warning", "low_warning",)),
+    "tx_power_dbm_health": ("lanes", TxPowerDbmHealth),
+    "tx_power_dbm_health.high_alarm": ("lanes", Dbm),
+    "tx_power_dbm_health.low_alarm": ("lanes", Dbm),
+    "tx_power_dbm_health.high_warning": ("lanes", Dbm),
+    "tx_power_dbm_health.low_warning": ("lanes", Dbm),
+    "tx_power_dbm_health.verdict": ("lanes", ("enumeration", ("ok", "warning", "alarm",))),
+    "tx_power_dbm_health.tripped_bound": ("lanes", ("enumeration", ("high_alarm", "low_alarm", "high_warning", "low_warning",))),
+    "tx_bias_ma_health": ("lanes", TxBiasMaHealth),
+    "tx_bias_ma_health.high_alarm": ("lanes", float),
+    "tx_bias_ma_health.low_alarm": ("lanes", float),
+    "tx_bias_ma_health.high_warning": ("lanes", float),
+    "tx_bias_ma_health.low_warning": ("lanes", float),
+    "tx_bias_ma_health.verdict": ("lanes", ("enumeration", ("ok", "warning", "alarm",))),
+    "tx_bias_ma_health.tripped_bound": ("lanes", ("enumeration", ("high_alarm", "low_alarm", "high_warning", "low_warning",))),
+    "rx_power_dbm_health": ("lanes", RxPowerDbmHealth),
+    "rx_power_dbm_health.high_alarm": ("lanes", Dbm),
+    "rx_power_dbm_health.low_alarm": ("lanes", Dbm),
+    "rx_power_dbm_health.high_warning": ("lanes", Dbm),
+    "rx_power_dbm_health.low_warning": ("lanes", Dbm),
+    "rx_power_dbm_health.verdict": ("lanes", ("enumeration", ("ok", "warning", "alarm",))),
+    "rx_power_dbm_health.tripped_bound": ("lanes", ("enumeration", ("high_alarm", "low_alarm", "high_warning", "low_warning",))),
+    "laser_temperature_c_health": LaserTemperatureCHealth,
+    "laser_temperature_c_health.high_alarm": float,
+    "laser_temperature_c_health.low_alarm": float,
+    "laser_temperature_c_health.high_warning": float,
+    "laser_temperature_c_health.low_warning": float,
+    "laser_temperature_c_health.verdict": ("enumeration", ("ok", "warning", "alarm",)),
+    "laser_temperature_c_health.tripped_bound": ("enumeration", ("high_alarm", "low_alarm", "high_warning", "low_warning",)),
+    "tec_current_ma_health": TecCurrentMaHealth,
+    "tec_current_ma_health.high_alarm": float,
+    "tec_current_ma_health.low_alarm": float,
+    "tec_current_ma_health.high_warning": float,
+    "tec_current_ma_health.low_warning": float,
+    "tec_current_ma_health.verdict": ("enumeration", ("ok", "warning", "alarm",)),
+    "tec_current_ma_health.tripped_bound": ("enumeration", ("high_alarm", "low_alarm", "high_warning", "low_warning",)),
     "form_factor": ("enumeration", ("soldered_module_sff8472", "sfp_sff8472", "qsfp_inf8438", "qsfp_plus_sff8636", "qsfp28_sff8636", "micro_qsfp", "qsfp_dd", "osfp", "dsfp", "qsfp_plus_cmis", "sfp_dd_cmis", "sfp_plus_cmis", "osfp_xd_cmis", "oif_elsfp_cmis", "cdfp_x4_pcie_cmis", "cdfp_x8_pcie_cmis", "cdfp_x16_pcie_cmis",)),
     "vendor_name": str,
     "vendor_oui": str,

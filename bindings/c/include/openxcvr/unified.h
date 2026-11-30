@@ -41,6 +41,55 @@ typedef int32_t openxcvr_unified_error_kind;
 #define OPENXCVR_UNIFIED_ERROR_KIND_INVALID_REQUEST 8
 
 typedef int32_t openxcvr_unified_concept;
+#define OPENXCVR_UNIFIED_CONCEPT_TEMPERATURE_C_HEALTH 55
+#define OPENXCVR_UNIFIED_CONCEPT_TEMPERATURE_C_HEALTH_HIGH_ALARM 56
+#define OPENXCVR_UNIFIED_CONCEPT_TEMPERATURE_C_HEALTH_LOW_ALARM 57
+#define OPENXCVR_UNIFIED_CONCEPT_TEMPERATURE_C_HEALTH_HIGH_WARNING 58
+#define OPENXCVR_UNIFIED_CONCEPT_TEMPERATURE_C_HEALTH_LOW_WARNING 59
+#define OPENXCVR_UNIFIED_CONCEPT_TEMPERATURE_C_HEALTH_VERDICT 60
+#define OPENXCVR_UNIFIED_CONCEPT_TEMPERATURE_C_HEALTH_TRIPPED_BOUND 61
+#define OPENXCVR_UNIFIED_CONCEPT_SUPPLY_VOLTAGE_V_HEALTH 62
+#define OPENXCVR_UNIFIED_CONCEPT_SUPPLY_VOLTAGE_V_HEALTH_HIGH_ALARM 63
+#define OPENXCVR_UNIFIED_CONCEPT_SUPPLY_VOLTAGE_V_HEALTH_LOW_ALARM 64
+#define OPENXCVR_UNIFIED_CONCEPT_SUPPLY_VOLTAGE_V_HEALTH_HIGH_WARNING 65
+#define OPENXCVR_UNIFIED_CONCEPT_SUPPLY_VOLTAGE_V_HEALTH_LOW_WARNING 66
+#define OPENXCVR_UNIFIED_CONCEPT_SUPPLY_VOLTAGE_V_HEALTH_VERDICT 67
+#define OPENXCVR_UNIFIED_CONCEPT_SUPPLY_VOLTAGE_V_HEALTH_TRIPPED_BOUND 68
+#define OPENXCVR_UNIFIED_CONCEPT_TX_POWER_DBM_HEALTH 69
+#define OPENXCVR_UNIFIED_CONCEPT_TX_POWER_DBM_HEALTH_HIGH_ALARM 70
+#define OPENXCVR_UNIFIED_CONCEPT_TX_POWER_DBM_HEALTH_LOW_ALARM 71
+#define OPENXCVR_UNIFIED_CONCEPT_TX_POWER_DBM_HEALTH_HIGH_WARNING 72
+#define OPENXCVR_UNIFIED_CONCEPT_TX_POWER_DBM_HEALTH_LOW_WARNING 73
+#define OPENXCVR_UNIFIED_CONCEPT_TX_POWER_DBM_HEALTH_VERDICT 74
+#define OPENXCVR_UNIFIED_CONCEPT_TX_POWER_DBM_HEALTH_TRIPPED_BOUND 75
+#define OPENXCVR_UNIFIED_CONCEPT_TX_BIAS_MA_HEALTH 76
+#define OPENXCVR_UNIFIED_CONCEPT_TX_BIAS_MA_HEALTH_HIGH_ALARM 77
+#define OPENXCVR_UNIFIED_CONCEPT_TX_BIAS_MA_HEALTH_LOW_ALARM 78
+#define OPENXCVR_UNIFIED_CONCEPT_TX_BIAS_MA_HEALTH_HIGH_WARNING 79
+#define OPENXCVR_UNIFIED_CONCEPT_TX_BIAS_MA_HEALTH_LOW_WARNING 80
+#define OPENXCVR_UNIFIED_CONCEPT_TX_BIAS_MA_HEALTH_VERDICT 81
+#define OPENXCVR_UNIFIED_CONCEPT_TX_BIAS_MA_HEALTH_TRIPPED_BOUND 82
+#define OPENXCVR_UNIFIED_CONCEPT_RX_POWER_DBM_HEALTH 83
+#define OPENXCVR_UNIFIED_CONCEPT_RX_POWER_DBM_HEALTH_HIGH_ALARM 84
+#define OPENXCVR_UNIFIED_CONCEPT_RX_POWER_DBM_HEALTH_LOW_ALARM 85
+#define OPENXCVR_UNIFIED_CONCEPT_RX_POWER_DBM_HEALTH_HIGH_WARNING 86
+#define OPENXCVR_UNIFIED_CONCEPT_RX_POWER_DBM_HEALTH_LOW_WARNING 87
+#define OPENXCVR_UNIFIED_CONCEPT_RX_POWER_DBM_HEALTH_VERDICT 88
+#define OPENXCVR_UNIFIED_CONCEPT_RX_POWER_DBM_HEALTH_TRIPPED_BOUND 89
+#define OPENXCVR_UNIFIED_CONCEPT_LASER_TEMPERATURE_C_HEALTH 90
+#define OPENXCVR_UNIFIED_CONCEPT_LASER_TEMPERATURE_C_HEALTH_HIGH_ALARM 91
+#define OPENXCVR_UNIFIED_CONCEPT_LASER_TEMPERATURE_C_HEALTH_LOW_ALARM 92
+#define OPENXCVR_UNIFIED_CONCEPT_LASER_TEMPERATURE_C_HEALTH_HIGH_WARNING 93
+#define OPENXCVR_UNIFIED_CONCEPT_LASER_TEMPERATURE_C_HEALTH_LOW_WARNING 94
+#define OPENXCVR_UNIFIED_CONCEPT_LASER_TEMPERATURE_C_HEALTH_VERDICT 95
+#define OPENXCVR_UNIFIED_CONCEPT_LASER_TEMPERATURE_C_HEALTH_TRIPPED_BOUND 96
+#define OPENXCVR_UNIFIED_CONCEPT_TEC_CURRENT_MA_HEALTH 97
+#define OPENXCVR_UNIFIED_CONCEPT_TEC_CURRENT_MA_HEALTH_HIGH_ALARM 98
+#define OPENXCVR_UNIFIED_CONCEPT_TEC_CURRENT_MA_HEALTH_LOW_ALARM 99
+#define OPENXCVR_UNIFIED_CONCEPT_TEC_CURRENT_MA_HEALTH_HIGH_WARNING 100
+#define OPENXCVR_UNIFIED_CONCEPT_TEC_CURRENT_MA_HEALTH_LOW_WARNING 101
+#define OPENXCVR_UNIFIED_CONCEPT_TEC_CURRENT_MA_HEALTH_VERDICT 102
+#define OPENXCVR_UNIFIED_CONCEPT_TEC_CURRENT_MA_HEALTH_TRIPPED_BOUND 103
 #define OPENXCVR_UNIFIED_CONCEPT_FORM_FACTOR 1
 #define OPENXCVR_UNIFIED_CONCEPT_VENDOR_NAME 2
 #define OPENXCVR_UNIFIED_CONCEPT_VENDOR_OUI 3
@@ -236,6 +285,29 @@ typedef struct openxcvr_unified_media_type_value {
     openxcvr_unified_media_type value;
 } openxcvr_unified_media_type_value;
 
+typedef int32_t openxcvr_unified_health_verdict;
+#define OPENXCVR_UNIFIED_HEALTH_VERDICT_NONE 0
+#define OPENXCVR_UNIFIED_HEALTH_VERDICT_OK 1
+#define OPENXCVR_UNIFIED_HEALTH_VERDICT_WARNING 2
+#define OPENXCVR_UNIFIED_HEALTH_VERDICT_ALARM 3
+
+typedef struct openxcvr_unified_health_verdict_value {
+    openxcvr_unified_text name;
+    openxcvr_unified_health_verdict value;
+} openxcvr_unified_health_verdict_value;
+
+typedef int32_t openxcvr_unified_tripped_bound;
+#define OPENXCVR_UNIFIED_TRIPPED_BOUND_NONE 0
+#define OPENXCVR_UNIFIED_TRIPPED_BOUND_HIGH_ALARM 1
+#define OPENXCVR_UNIFIED_TRIPPED_BOUND_LOW_ALARM 2
+#define OPENXCVR_UNIFIED_TRIPPED_BOUND_HIGH_WARNING 3
+#define OPENXCVR_UNIFIED_TRIPPED_BOUND_LOW_WARNING 4
+
+typedef struct openxcvr_unified_tripped_bound_value {
+    openxcvr_unified_text name;
+    openxcvr_unified_tripped_bound value;
+} openxcvr_unified_tripped_bound_value;
+
 typedef struct openxcvr_unified_date_code_record {
     bool has_year;
     uint64_t year;
@@ -395,10 +467,159 @@ typedef struct openxcvr_unified_readings {
 } openxcvr_unified_readings;
 
 #define OPENXCVR_UNIFIED_READINGS_VERSION 1
+typedef struct openxcvr_unified_temperature_c_health_record {
+    bool has_high_alarm;
+    double high_alarm;
+    bool has_low_alarm;
+    double low_alarm;
+    bool has_high_warning;
+    double high_warning;
+    bool has_low_warning;
+    double low_warning;
+    bool has_verdict;
+    openxcvr_unified_health_verdict_value verdict;
+    bool has_tripped_bound;
+    openxcvr_unified_tripped_bound_value tripped_bound;
+} openxcvr_unified_temperature_c_health_record;
+
+typedef struct openxcvr_unified_supply_voltage_v_health_record {
+    bool has_high_alarm;
+    double high_alarm;
+    bool has_low_alarm;
+    double low_alarm;
+    bool has_high_warning;
+    double high_warning;
+    bool has_low_warning;
+    double low_warning;
+    bool has_verdict;
+    openxcvr_unified_health_verdict_value verdict;
+    bool has_tripped_bound;
+    openxcvr_unified_tripped_bound_value tripped_bound;
+} openxcvr_unified_supply_voltage_v_health_record;
+
+typedef struct openxcvr_unified_tx_power_dbm_health_record {
+    bool has_high_alarm;
+    openxcvr_unified_dbm high_alarm;
+    bool has_low_alarm;
+    openxcvr_unified_dbm low_alarm;
+    bool has_high_warning;
+    openxcvr_unified_dbm high_warning;
+    bool has_low_warning;
+    openxcvr_unified_dbm low_warning;
+    bool has_verdict;
+    openxcvr_unified_health_verdict_value verdict;
+    bool has_tripped_bound;
+    openxcvr_unified_tripped_bound_value tripped_bound;
+} openxcvr_unified_tx_power_dbm_health_record;
+
+typedef struct openxcvr_unified_tx_power_dbm_health_lane {
+    uint16_t lane;
+    openxcvr_unified_tx_power_dbm_health_record value;
+} openxcvr_unified_tx_power_dbm_health_lane;
+
+typedef struct openxcvr_unified_tx_power_dbm_health_lanes {
+    const openxcvr_unified_tx_power_dbm_health_lane * items;
+    size_t count;
+} openxcvr_unified_tx_power_dbm_health_lanes;
+
+typedef struct openxcvr_unified_tx_bias_ma_health_record {
+    bool has_high_alarm;
+    double high_alarm;
+    bool has_low_alarm;
+    double low_alarm;
+    bool has_high_warning;
+    double high_warning;
+    bool has_low_warning;
+    double low_warning;
+    bool has_verdict;
+    openxcvr_unified_health_verdict_value verdict;
+    bool has_tripped_bound;
+    openxcvr_unified_tripped_bound_value tripped_bound;
+} openxcvr_unified_tx_bias_ma_health_record;
+
+typedef struct openxcvr_unified_tx_bias_ma_health_lane {
+    uint16_t lane;
+    openxcvr_unified_tx_bias_ma_health_record value;
+} openxcvr_unified_tx_bias_ma_health_lane;
+
+typedef struct openxcvr_unified_tx_bias_ma_health_lanes {
+    const openxcvr_unified_tx_bias_ma_health_lane * items;
+    size_t count;
+} openxcvr_unified_tx_bias_ma_health_lanes;
+
+typedef struct openxcvr_unified_rx_power_dbm_health_record {
+    bool has_high_alarm;
+    openxcvr_unified_dbm high_alarm;
+    bool has_low_alarm;
+    openxcvr_unified_dbm low_alarm;
+    bool has_high_warning;
+    openxcvr_unified_dbm high_warning;
+    bool has_low_warning;
+    openxcvr_unified_dbm low_warning;
+    bool has_verdict;
+    openxcvr_unified_health_verdict_value verdict;
+    bool has_tripped_bound;
+    openxcvr_unified_tripped_bound_value tripped_bound;
+} openxcvr_unified_rx_power_dbm_health_record;
+
+typedef struct openxcvr_unified_rx_power_dbm_health_lane {
+    uint16_t lane;
+    openxcvr_unified_rx_power_dbm_health_record value;
+} openxcvr_unified_rx_power_dbm_health_lane;
+
+typedef struct openxcvr_unified_rx_power_dbm_health_lanes {
+    const openxcvr_unified_rx_power_dbm_health_lane * items;
+    size_t count;
+} openxcvr_unified_rx_power_dbm_health_lanes;
+
+typedef struct openxcvr_unified_laser_temperature_c_health_record {
+    bool has_high_alarm;
+    double high_alarm;
+    bool has_low_alarm;
+    double low_alarm;
+    bool has_high_warning;
+    double high_warning;
+    bool has_low_warning;
+    double low_warning;
+    bool has_verdict;
+    openxcvr_unified_health_verdict_value verdict;
+    bool has_tripped_bound;
+    openxcvr_unified_tripped_bound_value tripped_bound;
+} openxcvr_unified_laser_temperature_c_health_record;
+
+typedef struct openxcvr_unified_tec_current_ma_health_record {
+    bool has_high_alarm;
+    double high_alarm;
+    bool has_low_alarm;
+    double low_alarm;
+    bool has_high_warning;
+    double high_warning;
+    bool has_low_warning;
+    double low_warning;
+    bool has_verdict;
+    openxcvr_unified_health_verdict_value verdict;
+    bool has_tripped_bound;
+    openxcvr_unified_tripped_bound_value tripped_bound;
+} openxcvr_unified_tec_current_ma_health_record;
+
 typedef struct openxcvr_unified_health {
     size_t size;
     uint32_t version;
     openxcvr_unified_standard standard;
+    bool has_temperature_c_health;
+    openxcvr_unified_temperature_c_health_record temperature_c_health;
+    bool has_supply_voltage_v_health;
+    openxcvr_unified_supply_voltage_v_health_record supply_voltage_v_health;
+    bool has_tx_power_dbm_health;
+    openxcvr_unified_tx_power_dbm_health_lanes tx_power_dbm_health;
+    bool has_tx_bias_ma_health;
+    openxcvr_unified_tx_bias_ma_health_lanes tx_bias_ma_health;
+    bool has_rx_power_dbm_health;
+    openxcvr_unified_rx_power_dbm_health_lanes rx_power_dbm_health;
+    bool has_laser_temperature_c_health;
+    openxcvr_unified_laser_temperature_c_health_record laser_temperature_c_health;
+    bool has_tec_current_ma_health;
+    openxcvr_unified_tec_current_ma_health_record tec_current_ma_health;
 } openxcvr_unified_health;
 
 #define OPENXCVR_UNIFIED_HEALTH_VERSION 1
@@ -495,6 +716,9 @@ void openxcvr_unified_media_free(openxcvr_unified_media *value);
 int32_t openxcvr_unified_read_readings(openxcvr_unified_xcvr *xcvr, openxcvr_unified_readings **out, openxcvr_unified_error **err);
 int32_t openxcvr_unified_read_readings_json(openxcvr_unified_xcvr *xcvr, char **json, size_t *len);
 void openxcvr_unified_readings_free(openxcvr_unified_readings *value);
+int32_t openxcvr_unified_read_health(openxcvr_unified_xcvr *xcvr, openxcvr_unified_health **out, openxcvr_unified_error **err);
+int32_t openxcvr_unified_read_health_json(openxcvr_unified_xcvr *xcvr, char **json, size_t *len);
+void openxcvr_unified_health_free(openxcvr_unified_health *value);
 #ifdef __cplusplus
 }
 #endif

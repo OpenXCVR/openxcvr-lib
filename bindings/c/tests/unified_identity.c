@@ -118,9 +118,11 @@ static void check(openxcvr_unified_xcvr *h, const struct fixture *f, bool suppli
     const size_t previous_count = 19;
     const size_t expected_count = previous_count + sizeof(new_reaches) / sizeof(*new_reaches)
         + 2 + 1 + sizeof(application_members) / sizeof(*application_members)
-        + sizeof(readings) / sizeof(*readings);
+        + sizeof(readings) / sizeof(*readings)
+        + (OPENXCVR_UNIFIED_CONCEPT_TEC_CURRENT_MA_HEALTH_TRIPPED_BOUND
+           - OPENXCVR_UNIFIED_CONCEPT_TEMPERATURE_C_HEALTH + 1);
     assert(caps && caps->size == sizeof(*caps) && caps->version == 1 && caps->count == expected_count);
-    bool seen[55] = {false}; /* This fixture expects each stable ID 1 through 54 once. */
+    bool seen[OPENXCVR_UNIFIED_CONCEPT_TEC_CURRENT_MA_HEALTH_TRIPPED_BOUND + 1] = {false};
     assert(expected_count == sizeof(seen) / sizeof(*seen) - 1);
     for (size_t i = 0; i < caps->count; ++i) {
         const openxcvr_unified_concept c = caps->items[i].concept;

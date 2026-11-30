@@ -75,6 +75,7 @@
       "maxItems": 4,
       "minItems": 4,
       "type": "array",
+      "x-openxcvr-lsb-units": "2 uA times TxBiasCurrentScalingFactor (Page 01h:160)",
       "x-openxcvr-provenance": {
         "pdf_page": 186,
         "quote": "U16 thresholds for Tx laser bias monitor in 2 uA increments before the 01h:160[4..3] scaling factor is applied",
@@ -91,6 +92,7 @@
       "maxItems": 4,
       "minItems": 4,
       "type": "array",
+      "x-openxcvr-lsb-units": "0.1 uW",
       "x-openxcvr-provenance": {
         "pdf_page": 186,
         "quote": "U16 thresholds for Rx optical power monitor in 0.1 uW increments",
@@ -107,6 +109,7 @@
       "maxItems": 4,
       "minItems": 4,
       "type": "array",
+      "x-openxcvr-lsb-units": "0.1 uW",
       "x-openxcvr-provenance": {
         "pdf_page": 186,
         "quote": "U16 thresholds for Tx optical power monitor in 0.1 uW increments",
@@ -133,6 +136,7 @@
       "maxItems": 4,
       "minItems": 4,
       "type": "array",
+      "x-openxcvr-lsb-units": "1/256 deg C",
       "x-openxcvr-provenance": {
         "pdf_page": 185,
         "quote": "S16 thresholds for internal temperature monitor in 1/256 degree Celsius increments",
@@ -149,6 +153,7 @@
       "maxItems": 4,
       "minItems": 4,
       "type": "array",
+      "x-openxcvr-lsb-units": "100 uV",
       "x-openxcvr-provenance": {
         "pdf_page": 185,
         "quote": "U16 thresholds for internal 3.3 volt input supply voltage monitor in 100 uV increments",

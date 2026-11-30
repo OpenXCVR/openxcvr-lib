@@ -20,6 +20,18 @@ size_bytes: 128
 fields:
 
   - name: temp_mon_threshold
+    read_effect: none
+    read_effect_provenance: &cmis_module_threshold_read
+      source: "CMIS 3.0, 4.0, 5.0, 5.1, OIF-CMIS-05.2, OIF-CMIS-05.3, OIF-CMIS-05.4"
+      section: "3.0 §1.7.5.1; 4.0–5.4 §8.5.1"
+      table: "3.0 Table 50 pp.76–78; 4.0 Table 8-41 pp.112–113; 5.0 Table 8-54 pp.139–140; 5.1 Table 8-54 pp.155–156; 5.2 Table 8-55 pp.160–161; 5.3 Table 8-62 pp.185–186; 5.4 Table 8-64 pp.211–212"
+      basis: "Read-only threshold words on Page 02h; distinct from the latched flags."
+    encoding: { kind: scaled_signed, lsb_units: "1/256 deg C" }
+    provides:
+      - { concept: temperature_c_health.high_alarm, instance: 0, since: "3.0", present_when: "lower_memory.memory_model == false && page_01h_advertising.temp_mon_supported == true" }
+      - { concept: temperature_c_health.low_alarm, instance: 1, since: "3.0", present_when: "lower_memory.memory_model == false && page_01h_advertising.temp_mon_supported == true" }
+      - { concept: temperature_c_health.high_warning, instance: 2, since: "3.0", present_when: "lower_memory.memory_model == false && page_01h_advertising.temp_mon_supported == true" }
+      - { concept: temperature_c_health.low_warning, instance: 3, since: "3.0", present_when: "lower_memory.memory_model == false && page_01h_advertising.temp_mon_supported == true" }
     display_name: TempMon<severity>Threshold
     instances: { index: severity, start: 0, end: 3 }
     offset_expr: "128 + 2 * severity"
@@ -47,6 +59,14 @@ fields:
       quote: "S16 thresholds for internal temperature monitor in 1/256 degree Celsius increments"
 
   - name: vcc_mon_threshold
+    read_effect: none
+    read_effect_provenance: *cmis_module_threshold_read
+    encoding: { kind: scaled_unsigned, lsb_units: "100 uV" }
+    provides:
+      - { concept: supply_voltage_v_health.high_alarm, instance: 0, since: "3.0", present_when: "lower_memory.memory_model == false && page_01h_advertising.vcc_mon_supported == true" }
+      - { concept: supply_voltage_v_health.low_alarm, instance: 1, since: "3.0", present_when: "lower_memory.memory_model == false && page_01h_advertising.vcc_mon_supported == true" }
+      - { concept: supply_voltage_v_health.high_warning, instance: 2, since: "3.0", present_when: "lower_memory.memory_model == false && page_01h_advertising.vcc_mon_supported == true" }
+      - { concept: supply_voltage_v_health.low_warning, instance: 3, since: "3.0", present_when: "lower_memory.memory_model == false && page_01h_advertising.vcc_mon_supported == true" }
     display_name: VccMon<severity>Threshold
     instances: { index: severity, start: 0, end: 3 }
     offset_expr: "136 + 2 * severity"
@@ -101,6 +121,13 @@ fields:
       quote: "S16 thresholds for TEC Current monitor or custom Aux 1 monitor"
 
   - name: aux2_mon_threshold
+    read_effect: none
+    read_effect_provenance: *cmis_module_threshold_read
+    provides:
+      - { concept: laser_temperature_c_health.high_alarm, instance: 0, since: "5.3", until: "5.4", alternative: true, lsb_units: "1/256 deg C", present_when: "lower_memory.memory_model == false && page_01h_advertising.aux2_mon_supported == true && page_01h_advertising.aux2_mon_observable == false" }
+      - { concept: laser_temperature_c_health.low_alarm, instance: 1, since: "5.3", until: "5.4", alternative: true, lsb_units: "1/256 deg C", present_when: "lower_memory.memory_model == false && page_01h_advertising.aux2_mon_supported == true && page_01h_advertising.aux2_mon_observable == false" }
+      - { concept: laser_temperature_c_health.high_warning, instance: 2, since: "5.3", until: "5.4", alternative: true, lsb_units: "1/256 deg C", present_when: "lower_memory.memory_model == false && page_01h_advertising.aux2_mon_supported == true && page_01h_advertising.aux2_mon_observable == false" }
+      - { concept: laser_temperature_c_health.low_warning, instance: 3, since: "5.3", until: "5.4", alternative: true, lsb_units: "1/256 deg C", present_when: "lower_memory.memory_model == false && page_01h_advertising.aux2_mon_supported == true && page_01h_advertising.aux2_mon_observable == false" }
     display_name: Aux2Mon<severity>Threshold
     instances: { index: severity, start: 0, end: 3 }
     offset_expr: "152 + 2 * severity"
@@ -128,6 +155,13 @@ fields:
       quote: "S16 thresholds for TEC Current or Laser Temperature monitor"
 
   - name: aux3_mon_threshold
+    read_effect: none
+    read_effect_provenance: *cmis_module_threshold_read
+    provides:
+      - { concept: laser_temperature_c_health.high_alarm, instance: 0, since: "5.3", until: "5.4", alternative: true, lsb_units: "1/256 deg C", present_when: "lower_memory.memory_model == false && page_01h_advertising.aux3_mon_supported == true && page_01h_advertising.aux3_mon_observable == false" }
+      - { concept: laser_temperature_c_health.low_alarm, instance: 1, since: "5.3", until: "5.4", alternative: true, lsb_units: "1/256 deg C", present_when: "lower_memory.memory_model == false && page_01h_advertising.aux3_mon_supported == true && page_01h_advertising.aux3_mon_observable == false" }
+      - { concept: laser_temperature_c_health.high_warning, instance: 2, since: "5.3", until: "5.4", alternative: true, lsb_units: "1/256 deg C", present_when: "lower_memory.memory_model == false && page_01h_advertising.aux3_mon_supported == true && page_01h_advertising.aux3_mon_observable == false" }
+      - { concept: laser_temperature_c_health.low_warning, instance: 3, since: "5.3", until: "5.4", alternative: true, lsb_units: "1/256 deg C", present_when: "lower_memory.memory_model == false && page_01h_advertising.aux3_mon_supported == true && page_01h_advertising.aux3_mon_observable == false" }
     display_name: Aux3Mon<severity>Threshold
     instances: { index: severity, start: 0, end: 3 }
     offset_expr: "160 + 2 * severity"
@@ -182,6 +216,18 @@ fields:
       quote: "S16 or U16 custom monitor thresholds. The wire field is authored as u16be; consumers interpret signedness according to vendor or firmware configuration."
 
   - name: optical_power_tx_threshold
+    read_effect: none
+    read_effect_provenance: &cmis_lane_threshold_read
+      source: "CMIS 3.0, 4.0, 5.0, 5.1, OIF-CMIS-05.2, OIF-CMIS-05.3, OIF-CMIS-05.4"
+      section: "3.0 §1.7.5.2; 4.0–5.4 §8.5.2"
+      table: "3.0 Table 51 pp.78–79; 4.0 Table 8-42 pp.114–115; 5.0 Table 8-55 pp.140–141; 5.1 Table 8-55 pp.156–157; 5.2 Table 8-56 pp.161–162; 5.3 Table 8-63 p.186; 5.4 Table 8-65 p.212"
+      basis: "Read-only threshold words on Page 02h; distinct from the latched flags."
+    encoding: { kind: scaled_unsigned, lsb_units: "0.1 uW" }
+    provides:
+      - { concept: tx_power_dbm_health.high_alarm, instance: 0, since: "3.0", present_when: "lower_memory.memory_model == false && page_01h_advertising.tx_optical_power_mon_supported == true" }
+      - { concept: tx_power_dbm_health.low_alarm, instance: 1, since: "3.0", present_when: "lower_memory.memory_model == false && page_01h_advertising.tx_optical_power_mon_supported == true" }
+      - { concept: tx_power_dbm_health.high_warning, instance: 2, since: "3.0", present_when: "lower_memory.memory_model == false && page_01h_advertising.tx_optical_power_mon_supported == true" }
+      - { concept: tx_power_dbm_health.low_warning, instance: 3, since: "3.0", present_when: "lower_memory.memory_model == false && page_01h_advertising.tx_optical_power_mon_supported == true" }
     display_name: OpticalPowerTx<severity>Threshold
     instances: { index: severity, start: 0, end: 3 }
     offset_expr: "176 + 2 * severity"
@@ -210,6 +256,14 @@ fields:
 
   # Adapter applies this scaling factor to laser bias thresholds at runtime; see CMIS 5.3 § 8.5.4 for the formula.
   - name: laser_bias_current_threshold
+    read_effect: none
+    read_effect_provenance: *cmis_lane_threshold_read
+    encoding: { kind: scaled_unsigned, lsb_units: "2 uA times TxBiasCurrentScalingFactor (Page 01h:160)" }
+    provides:
+      - { concept: tx_bias_ma_health.high_alarm, instance: 0, since: "5.3", present_when: "lower_memory.memory_model == false && page_01h_advertising.tx_bias_mon_supported == true && page_01h_advertising.tx_bias_current_scaling_factor <= 2" }
+      - { concept: tx_bias_ma_health.low_alarm, instance: 1, since: "5.3", present_when: "lower_memory.memory_model == false && page_01h_advertising.tx_bias_mon_supported == true && page_01h_advertising.tx_bias_current_scaling_factor <= 2" }
+      - { concept: tx_bias_ma_health.high_warning, instance: 2, since: "5.3", present_when: "lower_memory.memory_model == false && page_01h_advertising.tx_bias_mon_supported == true && page_01h_advertising.tx_bias_current_scaling_factor <= 2" }
+      - { concept: tx_bias_ma_health.low_warning, instance: 3, since: "5.3", present_when: "lower_memory.memory_model == false && page_01h_advertising.tx_bias_mon_supported == true && page_01h_advertising.tx_bias_current_scaling_factor <= 2" }
     display_name: LaserBiasCurrent<severity>Threshold
     instances: { index: severity, start: 0, end: 3 }
     offset_expr: "184 + 2 * severity"
@@ -237,6 +291,14 @@ fields:
       quote: "U16 thresholds for Tx laser bias monitor in 2 uA increments before the 01h:160[4..3] scaling factor is applied"
 
   - name: optical_power_rx_threshold
+    read_effect: none
+    read_effect_provenance: *cmis_lane_threshold_read
+    encoding: { kind: scaled_unsigned, lsb_units: "0.1 uW" }
+    provides:
+      - { concept: rx_power_dbm_health.high_alarm, instance: 0, since: "5.3", present_when: "lower_memory.memory_model == false && page_01h_advertising.rx_optical_power_mon_supported == true && page_01h_advertising.rx_power_measurement_type == true" }
+      - { concept: rx_power_dbm_health.low_alarm, instance: 1, since: "5.3", present_when: "lower_memory.memory_model == false && page_01h_advertising.rx_optical_power_mon_supported == true && page_01h_advertising.rx_power_measurement_type == true" }
+      - { concept: rx_power_dbm_health.high_warning, instance: 2, since: "5.3", present_when: "lower_memory.memory_model == false && page_01h_advertising.rx_optical_power_mon_supported == true && page_01h_advertising.rx_power_measurement_type == true" }
+      - { concept: rx_power_dbm_health.low_warning, instance: 3, since: "5.3", present_when: "lower_memory.memory_model == false && page_01h_advertising.rx_optical_power_mon_supported == true && page_01h_advertising.rx_power_measurement_type == true" }
     display_name: OpticalPowerRx<severity>Threshold
     instances: { index: severity, start: 0, end: 3 }
     offset_expr: "192 + 2 * severity"

@@ -1492,6 +1492,7 @@ pub fn validate_unified_bindings(
     let mut failures = Vec::new();
     validate_unified_codes(unified, &mut failures);
     let concepts = index_concepts(unified, &mut failures);
+    validate_health_records(unified, &mut failures);
     for area in unified
         .areas
         .iter()
@@ -1634,6 +1635,7 @@ struct BoundRow {
     presence: EmittedPresence,
     alternative: bool,
     project_lane: Option<u16>,
+    instance: Option<u16>,
     lsb: Option<EmittedBindingLsb>,
     omit_raw: Vec<u64>,
     omit_storage_byte: Option<u8>,
@@ -1680,6 +1682,76 @@ fn index_concepts<'a>(
         }
     }
     concepts
+}
+
+// Health result shape and the join to a single reading are validated once;
+// emitters and runtime need no independently maintained list of readings.
+fn validate_health_records(unified: &UnifiedSchemas, failures: &mut Vec<String>) {
+    let readings = unified.areas.iter().find(|a| a.area == "readings");
+    let mut seen = BTreeSet::new();
+    for area in &unified.areas {
+        for record in &area.concepts {
+            if record.members.iter().flatten().any(|m| m.reading.is_some()) {
+                failures.push(format!(
+                    "{}: reading is only valid on a health record",
+                    record.name
+                ));
+            }
+            if area.area != "health" && record.reading.is_none() {
+                continue;
+            }
+            let reading = readings.and_then(|a| {
+                a.concepts
+                    .iter()
+                    .find(|c| Some(&c.name) == record.reading.as_ref())
+            });
+            let expected = [
+                "high_alarm",
+                "low_alarm",
+                "high_warning",
+                "low_warning",
+                "verdict",
+                "tripped_bound",
+            ];
+            let valid = area.area == "health"
+                && record.kind == "record"
+                && record.list != Some(true)
+                && reading.is_some_and(|r| {
+                    r.kind == "quantity"
+                        && r.list != Some(true)
+                        && r.cardinality == record.cardinality
+                        && record.members.as_deref().is_some_and(|members| {
+                            members.len() == expected.len()
+                                && members
+                                    .iter()
+                                    .zip(expected)
+                                    .enumerate()
+                                    .all(|(i, (m, name))| {
+                                        m.name == name
+                                            && m.list != Some(true)
+                                            && m.composite.is_none()
+                                            && match i {
+                                                0..=3 => m.kind == "quantity" && m.unit == r.unit,
+                                                4 => {
+                                                    m.kind == "enumeration"
+                                                        && m.enumeration.as_deref()
+                                                            == Some("health_verdict")
+                                                }
+                                                _ => {
+                                                    m.kind == "enumeration"
+                                                        && m.enumeration.as_deref()
+                                                            == Some("tripped_bound")
+                                                }
+                                            }
+                                    })
+                        })
+                        && seen.insert(&r.name)
+                });
+            if !valid {
+                failures.push(format!("{}: expected a health record with four bounds, verdict and tripped_bound, matching a unique readings quantity", record.name));
+            }
+        }
+    }
 }
 
 fn insert_concept<'a>(
@@ -2048,7 +2120,30 @@ fn validate_family(
             let (parent, _) = accepted.full_name.split_once('.')?;
             ctx.concepts.get(parent)?.cardinality.as_deref()
         });
+        let health_bound = accepted
+            .full_name
+            .split_once('.')
+            .is_some_and(|(parent, _)| {
+                ctx.concepts
+                    .get(parent)
+                    .is_some_and(|c| c.reading.is_some())
+            });
+        let instance = mapping.and_then(|m| m.instance);
         let source_instances = row.instances.as_ref();
+        if let Some(index) = instance {
+            if !source_instances.is_some_and(|dim| {
+                dim.index != "lane" && (dim.first..=dim.last).contains(&i64::from(index))
+            }) || project_lane.is_some()
+                || accepted.concept.kind != "quantity"
+                || accepted.role.is_some()
+                || accepted.concept.list == Some(true)
+            {
+                failures.push(format!("{at}: provides.instance requires an in-range index of a non-lane dimension and a direct quantity"));
+            }
+        }
+        if health_bound && instance.is_none() {
+            failures.push(format!("{at}: a health bound requires provides.instance"));
+        }
         let lane_source = source_instances.is_some_and(|instances| instances.index == "lane");
         if let Some(lane) = project_lane {
             if cardinality != Some("lane")
@@ -2069,7 +2164,10 @@ fn validate_family(
             if lane != 1 {
                 failures.push(format!("{at}: provides.project_lane must be 1"));
             }
-        } else if cardinality == Some("lane") && !lane_source {
+        } else if cardinality == Some("lane")
+            && !lane_source
+            && !(health_bound && instance.is_some())
+        {
             failures.push(format!("{at}: a lane concept without a lane source requires explicit provides.project_lane"));
         }
         let alternative = mapping.is_some_and(|m| m.alternative);
@@ -2078,8 +2176,8 @@ fn validate_family(
                 || accepted.role.is_some()
                 || accepted.concept.composite.is_some()
                 || accepted.concept.list == Some(true)
-                || accepted.full_name.contains('.')
-                || source_instances.is_some()
+                || (accepted.full_name.contains('.') && !health_bound)
+                || (source_instances.is_some() && instance.is_none())
                 || !scalar_code_kind(row.kind, u32::from(row.bit_width))
                 || condition.is_none())
         {
@@ -2099,6 +2197,7 @@ fn validate_family(
             presence: condition.cloned().unwrap_or(EmittedPresence::Unconditional),
             alternative,
             project_lane,
+            instance,
             lsb,
             omit_raw: omit_raw.to_vec(),
             omit_storage_byte,
@@ -2372,23 +2471,27 @@ fn build_surface(
                 continue;
             };
             let resolved = resolve_field_for_rev(field, rev);
-            let (mut entries, discriminator, variants) = if binding.evidence.is_empty() {
-                match resolved_decode(&resolved, family.enums, rev) {
-                    Ok(decoded) => decoded,
-                    Err(error) => {
-                        failures.push(format!(
-                            "{} {}: concept {} at revision {}: {error}",
-                            family.spec,
-                            binding.field,
-                            binding.concept,
-                            rev.as_str()
-                        ));
-                        continue;
+            // On an indexed quantity the inline names label the source
+            // dimension (for example `severity`), not the selected word's
+            // numeric payload. Do not publish them as wire enum entries.
+            let (mut entries, discriminator, variants) =
+                if binding.evidence.is_empty() && binding.instance.is_none() {
+                    match resolved_decode(&resolved, family.enums, rev) {
+                        Ok(decoded) => decoded,
+                        Err(error) => {
+                            failures.push(format!(
+                                "{} {}: concept {} at revision {}: {error}",
+                                family.spec,
+                                binding.field,
+                                binding.concept,
+                                rev.as_str()
+                            ));
+                            continue;
+                        }
                     }
-                }
-            } else {
-                (Vec::new(), None, Vec::new())
-            };
+                } else {
+                    (Vec::new(), None, Vec::new())
+                };
             if let Some(alias) = &binding.enum_name_before {
                 if revisions
                     .iter()
@@ -2405,6 +2508,7 @@ fn build_surface(
                 page_id: binding.page_id.clone(),
                 field: binding.row_name.clone(),
                 project_lane: binding.project_lane,
+                instance: binding.instance,
                 presence: binding.presence.clone(),
                 alternative: binding.alternative,
                 lsb: binding.lsb,

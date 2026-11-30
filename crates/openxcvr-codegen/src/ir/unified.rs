@@ -185,6 +185,9 @@ pub struct UnifiedConcept {
     pub list: Option<bool>,
     #[serde(default)]
     pub composite: Option<UnifiedComposite>,
+    /// Live readings concept evaluated by a health record.
+    #[serde(default)]
+    pub reading: Option<String>,
     pub description: String,
 }
 
@@ -243,6 +246,8 @@ pub struct ResolvedBinding {
     pub field: String,
     /// Fixed result lane when the binding projects one scalar source.
     pub project_lane: Option<u16>,
+    /// Exact index of a non-lane source dimension, if selected.
+    pub instance: Option<u16>,
     /// Requires unique advertisement among this concept's sources.
     pub alternative: bool,
     /// Binding-only advertisement, independent of the raw catalog row.

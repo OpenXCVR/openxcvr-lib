@@ -57,11 +57,17 @@ fn all_families_match_direct_and_steps_outlive_handle() {
         let options = OpenOptions::default();
         // Give both paths the real Page 01h for the CMIS 5.3 wavelength.
         let mut direct = if let Some(page01) = &page01 {
+            // The capture positively supplies all Health ranges. The step
+            // needs only the matching advertisements, not these payloads.
+            let page02 = fixture_part(stem, "page-02h");
+            let page11 = fixture_part(stem, "page-11h");
             xcvr::open_bytes(
                 xcvr::Bytes::Pages(&[
                     ("lower", &bytes[..128]),
                     ("page-00h", &bytes[128..]),
                     ("page-01h", page01),
+                    ("page-02h", &page02),
+                    ("page-11h", &page11),
                 ]),
                 options,
             )
@@ -572,5 +578,59 @@ fn sfp_reach_capture_transport_and_step_share_admission() {
         let mut step = direct.begin_read_area(Area::Media);
         serve(&mut step, &bytes);
         assert_eq!(step.finish_json().unwrap().unwrap(), expected);
+    }
+}
+
+#[test]
+fn health_steps_match_direct_and_never_request_latched_bytes() {
+    let stem = STEMS[2];
+    let bytes = image(stem);
+    let p1 = fixture_part(stem, "page-01h");
+    let p2 = fixture_part(stem, "page-02h");
+    let p11 = fixture_part(stem, "page-11h");
+    let mut direct = xcvr::open_bytes(
+        xcvr::Bytes::Pages(&[
+            ("lower", &bytes[..128]),
+            ("page-00h", &bytes[128..]),
+            ("page-01h", &p1),
+            ("page-02h", &p2),
+            ("page-11h", &p11),
+        ]),
+        OpenOptions::default(),
+    )
+    .unwrap();
+    let h = direct.health().unwrap();
+    let concept = Concept::RxPowerDbmHealthHighAlarm;
+    let named = direct.get(concept).unwrap();
+    for (mut step, want) in [
+        (
+            direct.begin_read_area(Area::Health),
+            json::area(Area::Health, h.standard, &h.values()).unwrap(),
+        ),
+        (
+            direct.begin_get(concept),
+            json::concept(concept, named.standard, &named.value).unwrap(),
+        ),
+    ] {
+        while let Some(r) = step.next_read().unwrap() {
+            assert_eq!(r.bank, 0);
+            let start = usize::from(r.offset);
+            let end = start + r.len;
+            let bytes = match r.page {
+                0 => {
+                    assert!(end <= 8 || start >= 14, "{r:?}");
+                    &bytes[start..end]
+                }
+                1 => &p1[start - 128..end - 128],
+                2 => &p2[start - 128..end - 128],
+                0x11 => {
+                    assert!(end <= 134 || start >= 154, "{r:?}");
+                    &p11[start - 128..end - 128]
+                }
+                _ => panic!("unexpected Health read {r:?}"),
+            };
+            step.supply(bytes).unwrap();
+        }
+        assert_eq!(step.finish_json().unwrap().unwrap(), want);
     }
 }

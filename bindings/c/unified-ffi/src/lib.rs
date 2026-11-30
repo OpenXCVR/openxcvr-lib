@@ -369,15 +369,36 @@ fn leaf<T>(owner: &mut Owned<T>, concept: Concept, value: Value) -> Result<Leaf>
         Value::Dbm(dbm) => dbm_leaf(dbm),
         Value::Lanes(lanes) => {
             let code = concept_code(concept.name()).ok_or_else(internal)?;
-            let rows = lanes.into_iter().map(|lane| {
-                let value = match lane.value {
-                    Value::Quantity(n) => Leaf::Quantity(n),
-                    Value::Dbm(dbm) => dbm_leaf(dbm),
-                    _ => return Err(SetError),
-                };
-                Ok((lane.lane, value))
-            });
-            owner.lanes.project(code, rows).map_err(|_| internal())?
+            let rows = lanes
+                .into_iter()
+                .map(|lane| {
+                    let value = match lane.value {
+                        Value::Quantity(n) => Leaf::Quantity(n),
+                        Value::Dbm(dbm) => dbm_leaf(dbm),
+                        Value::Record(members) => {
+                            let members = members
+                                .into_iter()
+                                .map(|(member, value)| {
+                                    if member.record() != Some(concept) {
+                                        return Err(internal());
+                                    }
+                                    Ok((
+                                        concept_code(member.name()).ok_or_else(internal)?,
+                                        leaf(owner, member, value)?,
+                                    ))
+                                })
+                                .collect::<Result<Vec<_>>>()?;
+                            project_lane_record(code, members).map_err(|_| internal())?
+                        }
+                        _ => return Err(internal()),
+                    };
+                    Ok((lane.lane, value))
+                })
+                .collect::<Result<Vec<_>>>()?;
+            owner
+                .lanes
+                .project(code, rows.into_iter().map(Ok))
+                .map_err(|_| internal())?
         }
         Value::Enumeration { name, unified } => {
             // Enumeration lookup is generated. No concept field or enumeration

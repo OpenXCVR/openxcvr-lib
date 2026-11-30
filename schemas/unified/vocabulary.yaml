@@ -182,6 +182,19 @@ enumerations:
       - name: base_t
         code: 6
         description: BASE-T interface; not a synonym for twisted pair.
+  - name: health_verdict
+    description: Verdict computed from a live reading and its thresholds.
+    values:
+      - { name: ok, code: 1, description: No bound reached. }
+      - { name: warning, code: 2, description: Warning bound reached without an alarm. }
+      - { name: alarm, code: 3, description: Alarm bound reached. }
+  - name: tripped_bound
+    description: Selected threshold in precedence order.
+    values:
+      - { name: high_alarm, code: 1, description: "High alarm bound reached." }
+      - { name: low_alarm, code: 2, description: "Low alarm bound reached." }
+      - { name: high_warning, code: 3, description: "High warning bound reached." }
+      - { name: low_warning, code: 4, description: "Low warning bound reached." }
 areas:
   - name: identity
     code: 1

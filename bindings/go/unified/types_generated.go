@@ -407,60 +407,109 @@ func plainResult(v reflect.Value) (any, error) {
 }
 
 var ConceptCodes = map[string]int32{
-	"form_factor":                            1,
-	"vendor_name":                            2,
-	"vendor_oui":                             3,
-	"part_number":                            4,
-	"hardware_revision":                      5,
-	"serial_number":                          6,
-	"date_code":                              7,
-	"date_code.year":                         8,
-	"date_code.month":                        9,
-	"date_code.day":                          10,
-	"date_code.lot":                          11,
-	"clei":                                   12,
-	"connector":                              13,
-	"reach":                                  14,
-	"reach.om3":                              15,
-	"reach.cable_additional":                 16,
-	"reach.om1":                              20,
-	"reach.om2":                              21,
-	"reach.smf":                              22,
-	"reach.om4":                              23,
-	"reach.cable_supported":                  24,
-	"reach.cable_actual":                     25,
-	"reach.om5":                              26,
-	"max_power_w":                            17,
-	"wavelength_nm":                          18,
-	"media_type":                             19,
-	"host_lane_count":                        27,
-	"media_lane_count":                       28,
-	"applications":                           29,
-	"applications.declaration_kind":          30,
-	"applications.host_interface_namespace":  31,
-	"applications.host_interface_code":       32,
-	"applications.host_interface_name":       33,
-	"applications.media_interface_namespace": 34,
-	"applications.media_interface_code":      35,
-	"applications.media_interface_name":      36,
-	"applications.host_lane_count":           37,
-	"applications.media_lane_count":          38,
-	"applications.media_type_code":           39,
-	"applications.application_number":        40,
-	"applications.host_interface_group":      41,
-	"applications.media_interface_group":     42,
-	"applications.compliance_namespace":      43,
-	"applications.compliance_byte":           44,
-	"applications.compliance_bit":            45,
-	"applications.compliance_code":           46,
-	"applications.compliance_name":           47,
-	"temperature_c":                          48,
-	"supply_voltage_v":                       49,
-	"tx_power_dbm":                           50,
-	"tx_bias_ma":                             51,
-	"rx_power_dbm":                           52,
-	"laser_temperature_c":                    53,
-	"tec_current_ma":                         54,
+	"temperature_c_health":                     55,
+	"temperature_c_health.high_alarm":          56,
+	"temperature_c_health.low_alarm":           57,
+	"temperature_c_health.high_warning":        58,
+	"temperature_c_health.low_warning":         59,
+	"temperature_c_health.verdict":             60,
+	"temperature_c_health.tripped_bound":       61,
+	"supply_voltage_v_health":                  62,
+	"supply_voltage_v_health.high_alarm":       63,
+	"supply_voltage_v_health.low_alarm":        64,
+	"supply_voltage_v_health.high_warning":     65,
+	"supply_voltage_v_health.low_warning":      66,
+	"supply_voltage_v_health.verdict":          67,
+	"supply_voltage_v_health.tripped_bound":    68,
+	"tx_power_dbm_health":                      69,
+	"tx_power_dbm_health.high_alarm":           70,
+	"tx_power_dbm_health.low_alarm":            71,
+	"tx_power_dbm_health.high_warning":         72,
+	"tx_power_dbm_health.low_warning":          73,
+	"tx_power_dbm_health.verdict":              74,
+	"tx_power_dbm_health.tripped_bound":        75,
+	"tx_bias_ma_health":                        76,
+	"tx_bias_ma_health.high_alarm":             77,
+	"tx_bias_ma_health.low_alarm":              78,
+	"tx_bias_ma_health.high_warning":           79,
+	"tx_bias_ma_health.low_warning":            80,
+	"tx_bias_ma_health.verdict":                81,
+	"tx_bias_ma_health.tripped_bound":          82,
+	"rx_power_dbm_health":                      83,
+	"rx_power_dbm_health.high_alarm":           84,
+	"rx_power_dbm_health.low_alarm":            85,
+	"rx_power_dbm_health.high_warning":         86,
+	"rx_power_dbm_health.low_warning":          87,
+	"rx_power_dbm_health.verdict":              88,
+	"rx_power_dbm_health.tripped_bound":        89,
+	"laser_temperature_c_health":               90,
+	"laser_temperature_c_health.high_alarm":    91,
+	"laser_temperature_c_health.low_alarm":     92,
+	"laser_temperature_c_health.high_warning":  93,
+	"laser_temperature_c_health.low_warning":   94,
+	"laser_temperature_c_health.verdict":       95,
+	"laser_temperature_c_health.tripped_bound": 96,
+	"tec_current_ma_health":                    97,
+	"tec_current_ma_health.high_alarm":         98,
+	"tec_current_ma_health.low_alarm":          99,
+	"tec_current_ma_health.high_warning":       100,
+	"tec_current_ma_health.low_warning":        101,
+	"tec_current_ma_health.verdict":            102,
+	"tec_current_ma_health.tripped_bound":      103,
+	"form_factor":                              1,
+	"vendor_name":                              2,
+	"vendor_oui":                               3,
+	"part_number":                              4,
+	"hardware_revision":                        5,
+	"serial_number":                            6,
+	"date_code":                                7,
+	"date_code.year":                           8,
+	"date_code.month":                          9,
+	"date_code.day":                            10,
+	"date_code.lot":                            11,
+	"clei":                                     12,
+	"connector":                                13,
+	"reach":                                    14,
+	"reach.om3":                                15,
+	"reach.cable_additional":                   16,
+	"reach.om1":                                20,
+	"reach.om2":                                21,
+	"reach.smf":                                22,
+	"reach.om4":                                23,
+	"reach.cable_supported":                    24,
+	"reach.cable_actual":                       25,
+	"reach.om5":                                26,
+	"max_power_w":                              17,
+	"wavelength_nm":                            18,
+	"media_type":                               19,
+	"host_lane_count":                          27,
+	"media_lane_count":                         28,
+	"applications":                             29,
+	"applications.declaration_kind":            30,
+	"applications.host_interface_namespace":    31,
+	"applications.host_interface_code":         32,
+	"applications.host_interface_name":         33,
+	"applications.media_interface_namespace":   34,
+	"applications.media_interface_code":        35,
+	"applications.media_interface_name":        36,
+	"applications.host_lane_count":             37,
+	"applications.media_lane_count":            38,
+	"applications.media_type_code":             39,
+	"applications.application_number":          40,
+	"applications.host_interface_group":        41,
+	"applications.media_interface_group":       42,
+	"applications.compliance_namespace":        43,
+	"applications.compliance_byte":             44,
+	"applications.compliance_bit":              45,
+	"applications.compliance_code":             46,
+	"applications.compliance_name":             47,
+	"temperature_c":                            48,
+	"supply_voltage_v":                         49,
+	"tx_power_dbm":                             50,
+	"tx_bias_ma":                               51,
+	"rx_power_dbm":                             52,
+	"laser_temperature_c":                      53,
+	"tec_current_ma":                           54,
 }
 var AreaCodes = map[string]int32{
 	"identity":   1,
@@ -532,67 +581,141 @@ var enumValues = map[string][]string{
 		"active_cable",
 		"base_t",
 	},
+	"health_verdict": {
+		"ok",
+		"warning",
+		"alarm",
+	},
+	"tripped_bound": {
+		"high_alarm",
+		"low_alarm",
+		"high_warning",
+		"low_warning",
+	},
 }
 var conceptTypes = map[string]reflect.Type{
-	"form_factor":                            reflect.TypeOf((*Enumerated)(nil)).Elem(),
-	"vendor_name":                            reflect.TypeOf((*string)(nil)).Elem(),
-	"vendor_oui":                             reflect.TypeOf((*string)(nil)).Elem(),
-	"part_number":                            reflect.TypeOf((*string)(nil)).Elem(),
-	"hardware_revision":                      reflect.TypeOf((*string)(nil)).Elem(),
-	"serial_number":                          reflect.TypeOf((*string)(nil)).Elem(),
-	"date_code":                              reflect.TypeOf((*DateCode)(nil)).Elem(),
-	"date_code.year":                         reflect.TypeOf((*uint64)(nil)).Elem(),
-	"date_code.month":                        reflect.TypeOf((*uint64)(nil)).Elem(),
-	"date_code.day":                          reflect.TypeOf((*uint64)(nil)).Elem(),
-	"date_code.lot":                          reflect.TypeOf((*string)(nil)).Elem(),
-	"clei":                                   reflect.TypeOf((*string)(nil)).Elem(),
-	"connector":                              reflect.TypeOf((*Enumerated)(nil)).Elem(),
-	"reach":                                  reflect.TypeOf((*Reach)(nil)).Elem(),
-	"reach.om3":                              reflect.TypeOf((*float64)(nil)).Elem(),
-	"reach.cable_additional":                 reflect.TypeOf((*float64)(nil)).Elem(),
-	"reach.om1":                              reflect.TypeOf((*float64)(nil)).Elem(),
-	"reach.om2":                              reflect.TypeOf((*float64)(nil)).Elem(),
-	"reach.smf":                              reflect.TypeOf((*float64)(nil)).Elem(),
-	"reach.om4":                              reflect.TypeOf((*float64)(nil)).Elem(),
-	"reach.cable_supported":                  reflect.TypeOf((*float64)(nil)).Elem(),
-	"reach.cable_actual":                     reflect.TypeOf((*float64)(nil)).Elem(),
-	"reach.om5":                              reflect.TypeOf((*float64)(nil)).Elem(),
-	"max_power_w":                            reflect.TypeOf((*float64)(nil)).Elem(),
-	"wavelength_nm":                          reflect.TypeOf((*float64)(nil)).Elem(),
-	"media_type":                             reflect.TypeOf((*Enumerated)(nil)).Elem(),
-	"host_lane_count":                        reflect.TypeOf((*uint64)(nil)).Elem(),
-	"media_lane_count":                       reflect.TypeOf((*uint64)(nil)).Elem(),
-	"applications":                           reflect.TypeOf((*[]Applications)(nil)).Elem(),
-	"applications.declaration_kind":          reflect.TypeOf((*string)(nil)).Elem(),
-	"applications.host_interface_namespace":  reflect.TypeOf((*string)(nil)).Elem(),
-	"applications.host_interface_code":       reflect.TypeOf((*uint64)(nil)).Elem(),
-	"applications.host_interface_name":       reflect.TypeOf((*string)(nil)).Elem(),
-	"applications.media_interface_namespace": reflect.TypeOf((*string)(nil)).Elem(),
-	"applications.media_interface_code":      reflect.TypeOf((*uint64)(nil)).Elem(),
-	"applications.media_interface_name":      reflect.TypeOf((*string)(nil)).Elem(),
-	"applications.host_lane_count":           reflect.TypeOf((*uint64)(nil)).Elem(),
-	"applications.media_lane_count":          reflect.TypeOf((*uint64)(nil)).Elem(),
-	"applications.media_type_code":           reflect.TypeOf((*uint64)(nil)).Elem(),
-	"applications.application_number":        reflect.TypeOf((*uint64)(nil)).Elem(),
-	"applications.host_interface_group":      reflect.TypeOf((*uint64)(nil)).Elem(),
-	"applications.media_interface_group":     reflect.TypeOf((*uint64)(nil)).Elem(),
-	"applications.compliance_namespace":      reflect.TypeOf((*string)(nil)).Elem(),
-	"applications.compliance_byte":           reflect.TypeOf((*uint64)(nil)).Elem(),
-	"applications.compliance_bit":            reflect.TypeOf((*uint64)(nil)).Elem(),
-	"applications.compliance_code":           reflect.TypeOf((*uint64)(nil)).Elem(),
-	"applications.compliance_name":           reflect.TypeOf((*string)(nil)).Elem(),
-	"temperature_c":                          reflect.TypeOf((*float64)(nil)).Elem(),
-	"supply_voltage_v":                       reflect.TypeOf((*float64)(nil)).Elem(),
-	"tx_power_dbm":                           reflect.TypeOf((*[]Lane[Dbm])(nil)).Elem(),
-	"tx_bias_ma":                             reflect.TypeOf((*[]Lane[float64])(nil)).Elem(),
-	"rx_power_dbm":                           reflect.TypeOf((*[]Lane[Dbm])(nil)).Elem(),
-	"laser_temperature_c":                    reflect.TypeOf((*float64)(nil)).Elem(),
-	"tec_current_ma":                         reflect.TypeOf((*float64)(nil)).Elem(),
+	"temperature_c_health":                     reflect.TypeOf((*TemperatureCHealth)(nil)).Elem(),
+	"temperature_c_health.high_alarm":          reflect.TypeOf((*float64)(nil)).Elem(),
+	"temperature_c_health.low_alarm":           reflect.TypeOf((*float64)(nil)).Elem(),
+	"temperature_c_health.high_warning":        reflect.TypeOf((*float64)(nil)).Elem(),
+	"temperature_c_health.low_warning":         reflect.TypeOf((*float64)(nil)).Elem(),
+	"temperature_c_health.verdict":             reflect.TypeOf((*Enumerated)(nil)).Elem(),
+	"temperature_c_health.tripped_bound":       reflect.TypeOf((*Enumerated)(nil)).Elem(),
+	"supply_voltage_v_health":                  reflect.TypeOf((*SupplyVoltageVHealth)(nil)).Elem(),
+	"supply_voltage_v_health.high_alarm":       reflect.TypeOf((*float64)(nil)).Elem(),
+	"supply_voltage_v_health.low_alarm":        reflect.TypeOf((*float64)(nil)).Elem(),
+	"supply_voltage_v_health.high_warning":     reflect.TypeOf((*float64)(nil)).Elem(),
+	"supply_voltage_v_health.low_warning":      reflect.TypeOf((*float64)(nil)).Elem(),
+	"supply_voltage_v_health.verdict":          reflect.TypeOf((*Enumerated)(nil)).Elem(),
+	"supply_voltage_v_health.tripped_bound":    reflect.TypeOf((*Enumerated)(nil)).Elem(),
+	"tx_power_dbm_health":                      reflect.TypeOf((*[]Lane[TxPowerDbmHealth])(nil)).Elem(),
+	"tx_power_dbm_health.high_alarm":           reflect.TypeOf((*[]Lane[Dbm])(nil)).Elem(),
+	"tx_power_dbm_health.low_alarm":            reflect.TypeOf((*[]Lane[Dbm])(nil)).Elem(),
+	"tx_power_dbm_health.high_warning":         reflect.TypeOf((*[]Lane[Dbm])(nil)).Elem(),
+	"tx_power_dbm_health.low_warning":          reflect.TypeOf((*[]Lane[Dbm])(nil)).Elem(),
+	"tx_power_dbm_health.verdict":              reflect.TypeOf((*[]Lane[Enumerated])(nil)).Elem(),
+	"tx_power_dbm_health.tripped_bound":        reflect.TypeOf((*[]Lane[Enumerated])(nil)).Elem(),
+	"tx_bias_ma_health":                        reflect.TypeOf((*[]Lane[TxBiasMaHealth])(nil)).Elem(),
+	"tx_bias_ma_health.high_alarm":             reflect.TypeOf((*[]Lane[float64])(nil)).Elem(),
+	"tx_bias_ma_health.low_alarm":              reflect.TypeOf((*[]Lane[float64])(nil)).Elem(),
+	"tx_bias_ma_health.high_warning":           reflect.TypeOf((*[]Lane[float64])(nil)).Elem(),
+	"tx_bias_ma_health.low_warning":            reflect.TypeOf((*[]Lane[float64])(nil)).Elem(),
+	"tx_bias_ma_health.verdict":                reflect.TypeOf((*[]Lane[Enumerated])(nil)).Elem(),
+	"tx_bias_ma_health.tripped_bound":          reflect.TypeOf((*[]Lane[Enumerated])(nil)).Elem(),
+	"rx_power_dbm_health":                      reflect.TypeOf((*[]Lane[RxPowerDbmHealth])(nil)).Elem(),
+	"rx_power_dbm_health.high_alarm":           reflect.TypeOf((*[]Lane[Dbm])(nil)).Elem(),
+	"rx_power_dbm_health.low_alarm":            reflect.TypeOf((*[]Lane[Dbm])(nil)).Elem(),
+	"rx_power_dbm_health.high_warning":         reflect.TypeOf((*[]Lane[Dbm])(nil)).Elem(),
+	"rx_power_dbm_health.low_warning":          reflect.TypeOf((*[]Lane[Dbm])(nil)).Elem(),
+	"rx_power_dbm_health.verdict":              reflect.TypeOf((*[]Lane[Enumerated])(nil)).Elem(),
+	"rx_power_dbm_health.tripped_bound":        reflect.TypeOf((*[]Lane[Enumerated])(nil)).Elem(),
+	"laser_temperature_c_health":               reflect.TypeOf((*LaserTemperatureCHealth)(nil)).Elem(),
+	"laser_temperature_c_health.high_alarm":    reflect.TypeOf((*float64)(nil)).Elem(),
+	"laser_temperature_c_health.low_alarm":     reflect.TypeOf((*float64)(nil)).Elem(),
+	"laser_temperature_c_health.high_warning":  reflect.TypeOf((*float64)(nil)).Elem(),
+	"laser_temperature_c_health.low_warning":   reflect.TypeOf((*float64)(nil)).Elem(),
+	"laser_temperature_c_health.verdict":       reflect.TypeOf((*Enumerated)(nil)).Elem(),
+	"laser_temperature_c_health.tripped_bound": reflect.TypeOf((*Enumerated)(nil)).Elem(),
+	"tec_current_ma_health":                    reflect.TypeOf((*TecCurrentMaHealth)(nil)).Elem(),
+	"tec_current_ma_health.high_alarm":         reflect.TypeOf((*float64)(nil)).Elem(),
+	"tec_current_ma_health.low_alarm":          reflect.TypeOf((*float64)(nil)).Elem(),
+	"tec_current_ma_health.high_warning":       reflect.TypeOf((*float64)(nil)).Elem(),
+	"tec_current_ma_health.low_warning":        reflect.TypeOf((*float64)(nil)).Elem(),
+	"tec_current_ma_health.verdict":            reflect.TypeOf((*Enumerated)(nil)).Elem(),
+	"tec_current_ma_health.tripped_bound":      reflect.TypeOf((*Enumerated)(nil)).Elem(),
+	"form_factor":                              reflect.TypeOf((*Enumerated)(nil)).Elem(),
+	"vendor_name":                              reflect.TypeOf((*string)(nil)).Elem(),
+	"vendor_oui":                               reflect.TypeOf((*string)(nil)).Elem(),
+	"part_number":                              reflect.TypeOf((*string)(nil)).Elem(),
+	"hardware_revision":                        reflect.TypeOf((*string)(nil)).Elem(),
+	"serial_number":                            reflect.TypeOf((*string)(nil)).Elem(),
+	"date_code":                                reflect.TypeOf((*DateCode)(nil)).Elem(),
+	"date_code.year":                           reflect.TypeOf((*uint64)(nil)).Elem(),
+	"date_code.month":                          reflect.TypeOf((*uint64)(nil)).Elem(),
+	"date_code.day":                            reflect.TypeOf((*uint64)(nil)).Elem(),
+	"date_code.lot":                            reflect.TypeOf((*string)(nil)).Elem(),
+	"clei":                                     reflect.TypeOf((*string)(nil)).Elem(),
+	"connector":                                reflect.TypeOf((*Enumerated)(nil)).Elem(),
+	"reach":                                    reflect.TypeOf((*Reach)(nil)).Elem(),
+	"reach.om3":                                reflect.TypeOf((*float64)(nil)).Elem(),
+	"reach.cable_additional":                   reflect.TypeOf((*float64)(nil)).Elem(),
+	"reach.om1":                                reflect.TypeOf((*float64)(nil)).Elem(),
+	"reach.om2":                                reflect.TypeOf((*float64)(nil)).Elem(),
+	"reach.smf":                                reflect.TypeOf((*float64)(nil)).Elem(),
+	"reach.om4":                                reflect.TypeOf((*float64)(nil)).Elem(),
+	"reach.cable_supported":                    reflect.TypeOf((*float64)(nil)).Elem(),
+	"reach.cable_actual":                       reflect.TypeOf((*float64)(nil)).Elem(),
+	"reach.om5":                                reflect.TypeOf((*float64)(nil)).Elem(),
+	"max_power_w":                              reflect.TypeOf((*float64)(nil)).Elem(),
+	"wavelength_nm":                            reflect.TypeOf((*float64)(nil)).Elem(),
+	"media_type":                               reflect.TypeOf((*Enumerated)(nil)).Elem(),
+	"host_lane_count":                          reflect.TypeOf((*uint64)(nil)).Elem(),
+	"media_lane_count":                         reflect.TypeOf((*uint64)(nil)).Elem(),
+	"applications":                             reflect.TypeOf((*[]Applications)(nil)).Elem(),
+	"applications.declaration_kind":            reflect.TypeOf((*string)(nil)).Elem(),
+	"applications.host_interface_namespace":    reflect.TypeOf((*string)(nil)).Elem(),
+	"applications.host_interface_code":         reflect.TypeOf((*uint64)(nil)).Elem(),
+	"applications.host_interface_name":         reflect.TypeOf((*string)(nil)).Elem(),
+	"applications.media_interface_namespace":   reflect.TypeOf((*string)(nil)).Elem(),
+	"applications.media_interface_code":        reflect.TypeOf((*uint64)(nil)).Elem(),
+	"applications.media_interface_name":        reflect.TypeOf((*string)(nil)).Elem(),
+	"applications.host_lane_count":             reflect.TypeOf((*uint64)(nil)).Elem(),
+	"applications.media_lane_count":            reflect.TypeOf((*uint64)(nil)).Elem(),
+	"applications.media_type_code":             reflect.TypeOf((*uint64)(nil)).Elem(),
+	"applications.application_number":          reflect.TypeOf((*uint64)(nil)).Elem(),
+	"applications.host_interface_group":        reflect.TypeOf((*uint64)(nil)).Elem(),
+	"applications.media_interface_group":       reflect.TypeOf((*uint64)(nil)).Elem(),
+	"applications.compliance_namespace":        reflect.TypeOf((*string)(nil)).Elem(),
+	"applications.compliance_byte":             reflect.TypeOf((*uint64)(nil)).Elem(),
+	"applications.compliance_bit":              reflect.TypeOf((*uint64)(nil)).Elem(),
+	"applications.compliance_code":             reflect.TypeOf((*uint64)(nil)).Elem(),
+	"applications.compliance_name":             reflect.TypeOf((*string)(nil)).Elem(),
+	"temperature_c":                            reflect.TypeOf((*float64)(nil)).Elem(),
+	"supply_voltage_v":                         reflect.TypeOf((*float64)(nil)).Elem(),
+	"tx_power_dbm":                             reflect.TypeOf((*[]Lane[Dbm])(nil)).Elem(),
+	"tx_bias_ma":                               reflect.TypeOf((*[]Lane[float64])(nil)).Elem(),
+	"rx_power_dbm":                             reflect.TypeOf((*[]Lane[Dbm])(nil)).Elem(),
+	"laser_temperature_c":                      reflect.TypeOf((*float64)(nil)).Elem(),
+	"tec_current_ma":                           reflect.TypeOf((*float64)(nil)).Elem(),
 }
 var conceptEnums = map[string]string{
-	"form_factor": "form_factor",
-	"connector":   "connector",
-	"media_type":  "media_type",
+	"temperature_c_health.verdict":             "health_verdict",
+	"temperature_c_health.tripped_bound":       "tripped_bound",
+	"supply_voltage_v_health.verdict":          "health_verdict",
+	"supply_voltage_v_health.tripped_bound":    "tripped_bound",
+	"tx_power_dbm_health.verdict":              "health_verdict",
+	"tx_power_dbm_health.tripped_bound":        "tripped_bound",
+	"tx_bias_ma_health.verdict":                "health_verdict",
+	"tx_bias_ma_health.tripped_bound":          "tripped_bound",
+	"rx_power_dbm_health.verdict":              "health_verdict",
+	"rx_power_dbm_health.tripped_bound":        "tripped_bound",
+	"laser_temperature_c_health.verdict":       "health_verdict",
+	"laser_temperature_c_health.tripped_bound": "tripped_bound",
+	"tec_current_ma_health.verdict":            "health_verdict",
+	"tec_current_ma_health.tripped_bound":      "tripped_bound",
+	"form_factor":                              "form_factor",
+	"connector":                                "connector",
+	"media_type":                               "media_type",
 }
 var areaTypes = map[reflect.Type]string{
 	reflect.TypeOf(Identity{}):   "identity",
@@ -604,6 +727,62 @@ var areaTypes = map[reflect.Type]string{
 	reflect.TypeOf(Firmware{}):   "firmware",
 }
 
+type TemperatureCHealth struct {
+	HighAlarm    *float64    `json:"high_alarm,omitempty" enum:""`
+	LowAlarm     *float64    `json:"low_alarm,omitempty" enum:""`
+	HighWarning  *float64    `json:"high_warning,omitempty" enum:""`
+	LowWarning   *float64    `json:"low_warning,omitempty" enum:""`
+	Verdict      *Enumerated `json:"verdict,omitempty" enum:"health_verdict"`
+	TrippedBound *Enumerated `json:"tripped_bound,omitempty" enum:"tripped_bound"`
+}
+type SupplyVoltageVHealth struct {
+	HighAlarm    *float64    `json:"high_alarm,omitempty" enum:""`
+	LowAlarm     *float64    `json:"low_alarm,omitempty" enum:""`
+	HighWarning  *float64    `json:"high_warning,omitempty" enum:""`
+	LowWarning   *float64    `json:"low_warning,omitempty" enum:""`
+	Verdict      *Enumerated `json:"verdict,omitempty" enum:"health_verdict"`
+	TrippedBound *Enumerated `json:"tripped_bound,omitempty" enum:"tripped_bound"`
+}
+type TxPowerDbmHealth struct {
+	HighAlarm    *Dbm        `json:"high_alarm,omitempty" enum:""`
+	LowAlarm     *Dbm        `json:"low_alarm,omitempty" enum:""`
+	HighWarning  *Dbm        `json:"high_warning,omitempty" enum:""`
+	LowWarning   *Dbm        `json:"low_warning,omitempty" enum:""`
+	Verdict      *Enumerated `json:"verdict,omitempty" enum:"health_verdict"`
+	TrippedBound *Enumerated `json:"tripped_bound,omitempty" enum:"tripped_bound"`
+}
+type TxBiasMaHealth struct {
+	HighAlarm    *float64    `json:"high_alarm,omitempty" enum:""`
+	LowAlarm     *float64    `json:"low_alarm,omitempty" enum:""`
+	HighWarning  *float64    `json:"high_warning,omitempty" enum:""`
+	LowWarning   *float64    `json:"low_warning,omitempty" enum:""`
+	Verdict      *Enumerated `json:"verdict,omitempty" enum:"health_verdict"`
+	TrippedBound *Enumerated `json:"tripped_bound,omitempty" enum:"tripped_bound"`
+}
+type RxPowerDbmHealth struct {
+	HighAlarm    *Dbm        `json:"high_alarm,omitempty" enum:""`
+	LowAlarm     *Dbm        `json:"low_alarm,omitempty" enum:""`
+	HighWarning  *Dbm        `json:"high_warning,omitempty" enum:""`
+	LowWarning   *Dbm        `json:"low_warning,omitempty" enum:""`
+	Verdict      *Enumerated `json:"verdict,omitempty" enum:"health_verdict"`
+	TrippedBound *Enumerated `json:"tripped_bound,omitempty" enum:"tripped_bound"`
+}
+type LaserTemperatureCHealth struct {
+	HighAlarm    *float64    `json:"high_alarm,omitempty" enum:""`
+	LowAlarm     *float64    `json:"low_alarm,omitempty" enum:""`
+	HighWarning  *float64    `json:"high_warning,omitempty" enum:""`
+	LowWarning   *float64    `json:"low_warning,omitempty" enum:""`
+	Verdict      *Enumerated `json:"verdict,omitempty" enum:"health_verdict"`
+	TrippedBound *Enumerated `json:"tripped_bound,omitempty" enum:"tripped_bound"`
+}
+type TecCurrentMaHealth struct {
+	HighAlarm    *float64    `json:"high_alarm,omitempty" enum:""`
+	LowAlarm     *float64    `json:"low_alarm,omitempty" enum:""`
+	HighWarning  *float64    `json:"high_warning,omitempty" enum:""`
+	LowWarning   *float64    `json:"low_warning,omitempty" enum:""`
+	Verdict      *Enumerated `json:"verdict,omitempty" enum:"health_verdict"`
+	TrippedBound *Enumerated `json:"tripped_bound,omitempty" enum:"tripped_bound"`
+}
 type DateCode struct {
 	Year  *uint64 `json:"year,omitempty" enum:""`
 	Month *uint64 `json:"month,omitempty" enum:""`
@@ -695,7 +874,14 @@ func (x *Xcvr) Readings() (*Readings, error) {
 }
 
 type Health struct {
-	Standard Standard `json:"standard"`
+	Standard                Standard                 `json:"standard"`
+	TemperatureCHealth      *TemperatureCHealth      `json:"temperature_c_health,omitempty" enum:""`
+	SupplyVoltageVHealth    *SupplyVoltageVHealth    `json:"supply_voltage_v_health,omitempty" enum:""`
+	TxPowerDbmHealth        []Lane[TxPowerDbmHealth] `json:"tx_power_dbm_health,omitempty" enum:""`
+	TxBiasMaHealth          []Lane[TxBiasMaHealth]   `json:"tx_bias_ma_health,omitempty" enum:""`
+	RxPowerDbmHealth        []Lane[RxPowerDbmHealth] `json:"rx_power_dbm_health,omitempty" enum:""`
+	LaserTemperatureCHealth *LaserTemperatureCHealth `json:"laser_temperature_c_health,omitempty" enum:""`
+	TecCurrentMaHealth      *TecCurrentMaHealth      `json:"tec_current_ma_health,omitempty" enum:""`
 }
 
 func (x *Xcvr) Health() (*Health, error) {

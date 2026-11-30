@@ -408,3 +408,37 @@ def test_canonical_strings_and_key_order():
     for obj in (float("nan"), float("inf"), -float("inf"), "\ud800", {1: "not a string"}):
         with pytest.raises(ValueError):
             u.canonical_json(obj)
+
+
+@pytest.mark.parametrize("golden", sorted((ROOT / "tests/golden/unified").glob("*/*.health.json")),
+                         ids=lambda p: str(p.relative_to(ROOT / "tests/golden/unified")))
+def test_health_typed_canonical_golden(golden, library):
+    family = golden.parent.name
+    stem = golden.name.removesuffix(".health.json")
+    path = fixture_path(f"{family}/{stem}")
+    if family == "cmis":
+        assume = False
+    else:
+        sfp = family == "sff-8472"
+        assume = path.with_suffix(".a0h.bin" if sfp else ".lower.bin").read_bytes()[94 if sfp else 1] == 0
+    with u.open_path(path, assume_nearest_revision=assume) as handle:
+        try:
+            health = handle.health()
+        except u.XcvrError as error:
+            assert error.kind == "unsupported"
+            actual = {"kind": error.kind, "message": error.message, "subject": error.subject}
+        else:
+            assert isinstance(health, t.Health)
+            actual = health.to_json()
+    assert u.canonical_json(actual).encode() == golden.read_bytes()
+
+
+def test_health_named_lane_record_and_member(library):
+    with u.open_path(fixture_path(STEMS[2])) as handle:
+        (row,) = handle.health().rx_power_dbm_health
+        assert handle.get("rx_power_dbm_health").value == (row,)
+        (bound,) = handle.get("rx_power_dbm_health.high_alarm").value
+        assert bound.lane == row.lane and bound.value == row.value.high_alarm
+        with pytest.raises(u.XcvrError) as error:
+            handle.get("tec_current_ma_health")
+        assert error.value.kind == "unsupported"
