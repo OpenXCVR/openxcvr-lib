@@ -1,5 +1,6 @@
 //! Stable errors of the unified API.
-use std::fmt;
+use openxcvr_transports::{classify, Error as TransportError};
+use std::{error::Error, fmt, sync::Arc};
 
 /// Machine-readable error classification. Match this, not the message.
 #[non_exhaustive]
@@ -54,13 +55,30 @@ impl ErrorKind {
     }
 }
 
+/// Structured provenance of a failure reported by `openxcvr-transports`.
+/// Equality compares only the kind and write uncertainty, not the source.
+#[derive(Debug, Clone)]
+pub struct TransportErrorDetail {
+    /// The transport's classification, independent of the unified error kind.
+    pub kind: openxcvr_transports::ErrorKind,
+    /// A write (including a page or bank selection) may have reached the device.
+    pub write_may_have_applied: bool,
+    source: Option<Arc<dyn Error + Send + Sync>>,
+}
+impl PartialEq for TransportErrorDetail {
+    fn eq(&self, other: &Self) -> bool {
+        self.kind == other.kind && self.write_may_have_applied == other.write_may_have_applied
+    }
+}
+impl Eq for TransportErrorDetail {}
+
 /// One error shape for all unified calls.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct XcvrError {
     kind: ErrorKind,
     subject: Option<String>,
     message: String,
-    transport_source: Option<Box<openxcvr_transports::Error>>,
+    transport_detail: Option<TransportErrorDetail>,
 }
 impl XcvrError {
     /// Construct the unified error shape for language interfaces and transports.
@@ -69,17 +87,43 @@ impl XcvrError {
             kind,
             subject,
             message: message.into(),
-            transport_source: None,
+            transport_detail: None,
         }
     }
-    #[cfg(target_os = "linux")]
-    pub(super) fn with_transport_source(mut self, source: openxcvr_transports::Error) -> Self {
-        self.transport_source = Some(Box::new(source));
+    pub(super) fn with_transport_source(mut self, source: TransportError) -> Self {
+        self.transport_detail = Some(TransportErrorDetail {
+            kind: source.kind,
+            write_may_have_applied: source.write_may_have_applied,
+            source: Some(Arc::new(source)),
+        });
         self
     }
-    #[cfg(target_os = "linux")]
+    pub(super) fn with_transport_cause(
+        self,
+        error: &(dyn Error + 'static),
+        redacted_detail: Option<&str>,
+    ) -> Self {
+        let Some(source) = classify::transport_failure(error) else {
+            return self;
+        };
+        let source = match redacted_detail {
+            // Keep the typed cause classifiable without retaining raw text or
+            // any caller-supplied error in the redacted source chain.
+            Some(detail) => TransportError {
+                kind: source.kind,
+                write_may_have_applied: source.write_may_have_applied,
+                detail: detail.into(),
+            },
+            None => source.clone(),
+        };
+        self.with_transport_source(source)
+    }
     pub(super) fn append_message(mut self, suffix: &str) -> Self {
         self.message.push_str(suffix);
+        self
+    }
+    pub(super) fn with_subject(mut self, subject: &str) -> Self {
+        self.subject = Some(subject.into());
         self
     }
     /// Machine-readable classification.
@@ -94,21 +138,55 @@ impl XcvrError {
     pub fn message(&self) -> &str {
         &self.message
     }
+    /// Transport kind and write uncertainty, when a typed transport cause is known.
+    /// The source of a redacted error retains these facts but no raw transport text.
+    pub fn transport_detail(&self) -> Option<&TransportErrorDetail> {
+        self.transport_detail.as_ref()
+    }
 }
 impl fmt::Display for XcvrError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.message)
     }
 }
-impl std::error::Error for XcvrError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        self.transport_source.as_deref().map(|source| source as _)
+impl Error for XcvrError {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        self.transport_detail()?
+            .source
+            .as_deref()
+            .map(|source| source as _)
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::ErrorKind;
+    use super::*;
+    use openxcvr_transports::ErrorKind as TransportKind;
+
+    #[test]
+    fn equality_includes_transport_facts_but_not_the_source() {
+        fn require_traits<T: Clone + PartialEq + Eq>() {}
+        require_traits::<XcvrError>();
+
+        let unified = || XcvrError::new(ErrorKind::Transport, None, "same message");
+        let first = unified().with_transport_source(TransportError::new(TransportKind::Busy, "a"));
+        let second = unified().with_transport_source(TransportError::new(TransportKind::Busy, "b"));
+        let mut no_source = first.clone();
+        no_source.transport_detail.as_mut().unwrap().source = None;
+        assert_eq!(first, second);
+        assert_eq!(first, no_source);
+        assert_ne!(first, unified());
+        assert_ne!(
+            first,
+            unified().with_transport_source(TransportError::new(TransportKind::Timeout, "a"))
+        );
+        assert_ne!(
+            first,
+            unified()
+                .with_transport_source(TransportError::new(TransportKind::Busy, "a").uncertain())
+        );
+    }
+
     #[test]
     fn complete_kind_list() {
         for kind in ErrorKind::ALL {

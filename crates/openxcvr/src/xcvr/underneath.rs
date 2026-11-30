@@ -329,11 +329,8 @@ fn detect_error(e: DetectError) -> XcvrError {
     if e.is_unsupported_revision() {
         error(ErrorKind::UnknownRevision, "family", e.to_string())
     } else {
-        error(
-            ErrorKind::Transport,
-            "family",
-            "Native adapter revision read failed.",
-        )
+        const MESSAGE: &str = "Native adapter revision read failed.";
+        error(ErrorKind::Transport, "family", MESSAGE).with_transport_cause(&e, Some(MESSAGE))
     }
 }
 
@@ -1359,15 +1356,10 @@ pub(super) fn with_effect_uncertainty(
     if effects.is_empty() {
         return error;
     }
-    XcvrError::new(
-        error.kind(),
-        error.subject().map(str::to_owned),
-        format!(
-            "{} The read may have caused: {}.",
-            error.message(),
-            effects.join(", ")
-        ),
-    )
+    error.append_message(&format!(
+        " The read may have caused: {}.",
+        effects.join(", ")
+    ))
 }
 
 /// Stable token used in unified result encodings.

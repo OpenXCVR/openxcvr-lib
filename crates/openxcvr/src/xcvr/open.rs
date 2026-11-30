@@ -479,7 +479,7 @@ pub(super) fn open_eeprom_source(
     source: Result<openxcvr_transports::eeprom_file::EepromFile, ModuleError>,
     options: OpenOptions,
 ) -> Result<Xcvr, XcvrError> {
-    let source = source.map_err(|e| os_error(path, e))?;
+    let source = source.map_err(|e| os_error(path, &e).with_transport_cause(&e, None))?;
     super::handle::open_owned(Source::Device(Box::new(source)), options)
 }
 
@@ -999,12 +999,17 @@ mod live_tests {
             assert_eq!(error.kind(), expected);
             if let Some((kind, detail)) = cause {
                 use std::error::Error;
+                let provenance = error.transport_detail().unwrap();
+                assert_eq!(provenance.kind, kind);
+                assert!(!provenance.write_may_have_applied);
                 let source = error.source().unwrap().downcast_ref::<BusError>().unwrap();
+                assert_eq!(crate::classify::transport_failure(&error), Some(source));
                 assert_eq!(source.kind, kind);
                 assert_eq!(source.detail, detail);
                 assert!(error.message().contains(detail));
             } else {
                 assert_eq!(expected.as_str(), "not_ready");
+                assert!(error.transport_detail().is_none());
                 assert!(error.message().contains("Data_Not_Ready"));
             }
             if fail_at == Some(0) {

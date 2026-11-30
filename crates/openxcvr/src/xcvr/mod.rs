@@ -35,7 +35,7 @@ pub use controls::{ControlConfirmation, ControlLanes, ControlPlan, ControlReques
 pub use diagnostics::{
     plan_diagnostics, DiagnosticMeasurement, DiagnosticsOutcome, DiagnosticsStepper,
 };
-pub use error::{ErrorKind, XcvrError};
+pub use error::{ErrorKind, TransportErrorDetail, XcvrError};
 pub use firmware_update::{
     plan_firmware_update, FirmwareFailure, FirmwareUpdateOutcome, FirmwareUpdateStepper,
 };

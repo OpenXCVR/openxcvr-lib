@@ -125,8 +125,8 @@ pub use xcvr::{
     Bytes, Concept, Connector, DataPathState, Dbm, ErrorKind, FamilyAccess, FamilyModule,
     FieldData, FieldLocation, FieldReading, Health, HealthVerdict, I2cSource, Identity, Lane,
     LatchedFlags, LeftOut, Media, MediaType, NamedValue, OpenOptions, Page, PageSet, RawPage,
-    ReadRequest, Readings, Standard, Status, Step, Summary, TrippedBound, UnresolvedPage,
-    UnresolvedReason, Value, WriteOnlyBits, Xcvr, XcvrError,
+    ReadRequest, Readings, Standard, Status, Step, Summary, TransportErrorDetail, TrippedBound,
+    UnresolvedPage, UnresolvedReason, Value, WriteOnlyBits, Xcvr, XcvrError,
 };
 
 // Advanced layer: the unified any-version detection entry points and the
@@ -150,9 +150,8 @@ pub use openxcvr_cmis::{
 pub use openxcvr_sff8472::adapter::Sff8472Module;
 pub use openxcvr_sff8636::adapter::Sff8636Module;
 
-// Transport-caused ModuleError classification (timeout / retryable) lives
-// next to the transport layer that produces the causes; re-exported here so
-// consumers of the unified surface need no extra dependency.
+// Transport failure classification works on both XcvrError and ModuleError.
+// Re-export it so callers need no extra dependency.
 pub use openxcvr_transports::classify;
 
 // Power-user access to the full openxcvr-core surface.

@@ -10,6 +10,8 @@ use openxcvr_core::{
 };
 use std::collections::VecDeque;
 
+const REDACTED_READ_FAILURE: &str = "caller transport did not supply the requested read";
+
 pub(crate) enum Source {
     Capture(Capture),
     Transport(Box<dyn Transport>),
@@ -102,7 +104,7 @@ impl Xcvr {
         let entry = underneath::resolve_field(self.standard, name, lane)?;
         match self
             .run(Operation::Field(self.standard, entry, clearing))
-            .map_err(|e| field_subject(e, name))?
+            .map_err(|e| e.with_subject(name))?
         {
             Output::Field(v) => Ok(v),
             _ => unreachable!(),
@@ -651,7 +653,7 @@ impl Step {
             return Err(invalid("No outstanding read."));
         }
         let error = self.acquisition.failure(if self.operation.underneath() {
-            Some("caller transport did not supply the requested read")
+            Some(REDACTED_READ_FAILURE)
         } else {
             message
         })?;
@@ -691,7 +693,7 @@ impl Step {
         Ok(result.and_then(|v| self.operation.encode(v)).map_err(|e| {
             let e = self.operation.annotate(e, &self.acquisition);
             if let Some(name) = self.field_subject.as_deref() {
-                field_subject(e, name)
+                e.with_subject(name)
             } else {
                 e
             }
@@ -699,9 +701,6 @@ impl Step {
     }
 }
 
-fn field_subject(error: XcvrError, name: &str) -> XcvrError {
-    XcvrError::new(error.kind(), Some(name.into()), error.message())
-}
 fn invalid(message: &str) -> XcvrError {
     XcvrError::new(ErrorKind::InvalidRequest, None, message)
 }
@@ -945,11 +944,13 @@ fn drive<P: Fn(&Snapshot, &mut media::Progress) -> Result<pure::ReadPlan, XcvrEr
         let mut bytes = vec![0; r.len];
         if let Err(e) = transport.read(r.slave_addr, r.page, r.bank, r.offset, &mut bytes) {
             let message = if redact {
-                "caller transport did not supply the requested read".into()
+                REDACTED_READ_FAILURE.into()
             } else {
                 e.to_string()
             };
-            return Err(acquisition.failure(Some(&message))?);
+            return Err(acquisition
+                .failure(Some(&message))?
+                .with_transport_cause(&e, redact.then_some(REDACTED_READ_FAILURE)));
         }
         acquisition.supply(&bytes)?;
     }
