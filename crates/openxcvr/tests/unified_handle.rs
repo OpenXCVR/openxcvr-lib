@@ -90,13 +90,19 @@ struct Temp(PathBuf);
 impl Temp {
     fn new() -> Self {
         static NEXT: AtomicUsize = AtomicUsize::new(0);
-        let dir = PathBuf::from("/mnt/ai-scratch/unified-xcvr-api/w7-t9").join(format!(
-            "test-{}-{}",
-            std::process::id(),
-            NEXT.fetch_add(1, Ordering::Relaxed)
-        ));
-        std::fs::create_dir_all(&dir).unwrap();
-        Self(dir)
+        loop {
+            let dir = std::env::temp_dir().join(format!(
+                "openxcvr-unified-handle-{}-{}",
+                std::process::id(),
+                NEXT.fetch_add(1, Ordering::Relaxed)
+            ));
+            match std::fs::create_dir(&dir) {
+                Ok(()) => return Self(dir),
+                // Left behind by a killed run whose process ID was reused.
+                Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+                Err(error) => panic!("{}: {error}", dir.display()),
+            }
+        }
     }
     fn copy(&self, stem: &str, name: &str) {
         for (label, data) in pages(stem) {
@@ -109,6 +115,25 @@ impl Drop for Temp {
     fn drop(&mut self) {
         std::fs::remove_dir_all(&self.0).unwrap();
     }
+}
+
+#[test]
+fn temp_directories_are_unique_and_cleaned_up() {
+    let first_path;
+    let second_path;
+    {
+        let first = Temp::new();
+        let second = Temp::new();
+        assert_ne!(first.0, second.0);
+        for dir in [&first.0, &second.0] {
+            assert_eq!(dir.parent(), Some(std::env::temp_dir().as_path()));
+            assert!(dir.is_dir());
+        }
+        first_path = first.0.clone();
+        second_path = second.0.clone();
+    }
+    assert!(!first_path.exists());
+    assert!(!second_path.exists());
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

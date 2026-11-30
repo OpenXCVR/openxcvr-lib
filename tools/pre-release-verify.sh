@@ -4,7 +4,7 @@
 # The Go and Python suites use a native library built in the clone, as described
 # in docs/testing.md (Unified native backend), not any installed library.
 #
-# The Track A4 mode check reads real modes in the source checkout and clone for
+# The file mode check reads real modes in the source checkout and clone for
 # regular files tracked at <commit>. Git stores executability, not 0600 vs 0644:
 # a fresh checkout can mask bad source modes, or get them from a restrictive
 # umask. We check the clone again after regeneration, whose equality gate checks
@@ -120,7 +120,7 @@ cd -- "$dest"
 run 'Detach at candidate' git checkout --detach "$commit"
 export PYTHONDONTWRITEBYTECODE=1
 
-run 'Track A4 file modes (source and clone)' check_modes "$source_root" .
+run 'File modes (source and clone)' check_modes "$source_root" .
 run 'Rust formatting' cargo fmt --check
 run 'Rust workspace tests' cargo test --workspace
 run 'Rust workspace clippy' cargo clippy --workspace --all-targets -- -D warnings
@@ -128,7 +128,7 @@ run 'Schema structure' python3 tools/validate-schemas.py
 run 'Strict schema vocabulary' cargo test -p openxcvr-codegen --test strict_schema_vocabulary
 run 'Schema validator tests' python3 tools/test_validate_schemas.py
 run 'Regeneration equality' ./tools/check-regen-equality.sh --require-clean
-run 'Track A4 file modes (after regeneration)' check_modes .
+run 'File modes (after regeneration)' check_modes .
 
 run 'Canonical Git layout for synthetic tests' prepare_synthetic_git_layout
 run 'Documentation and standards-root tests' python3 -m unittest tools.test_check_docs tools.test_standards_root

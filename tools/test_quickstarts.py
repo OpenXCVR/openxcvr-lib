@@ -14,6 +14,7 @@ import re
 import subprocess
 import sys
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parent.parent
 REQUIRED = {"quickstart.md", *(f"quickstart-{lang}.md" for lang in ("python", "go", "php", "c"))}
@@ -95,8 +96,6 @@ def main() -> int:
         blocks.extend((f"{name}:{line}", body) for line, body in commands)
 
     env = os.environ.copy()
-    if Path("/mnt/ai-scratch").is_dir() and os.access("/mnt/ai-scratch", os.W_OK):
-        env.setdefault("QUICKSTART_SCRATCH", "/mnt/ai-scratch")
     try:
         env["OPENXCVR_UNIFIED_LIBRARY"] = str(release_library(env))
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
@@ -134,6 +133,24 @@ class ExtractionTests(unittest.TestCase):
         for text in ("```sh\ntrue\n```\n", "```bash quickstart\n```\n", "```bash quickstart\ntrue\n"):
             with self.subTest(text=text), self.assertRaises(ValueError):
                 extract(text)
+
+
+class RunnerTests(unittest.TestCase):
+    def test_scratch_is_only_set_by_the_caller(self):
+        for caller_env in ({}, {"QUICKSTART_SCRATCH": "caller-scratch"}):
+            with (self.subTest(caller_env=caller_env),
+                  patch.dict(os.environ, caller_env, clear=True),
+                  patch.object(Path, "is_dir", return_value=True),
+                  patch.object(os, "access", return_value=True),
+                  patch.object(sys, "platform", "linux"),
+                  patch(f"{__name__}.release_library", return_value=Path("library.so")),
+                  patch.object(subprocess, "run", return_value=subprocess.CompletedProcess([], 0))
+                  as run, patch("builtins.print")):
+                self.assertEqual(main(), 0)
+                self.assertTrue(run.called)
+                for call in run.call_args_list:
+                    self.assertEqual(call.kwargs["env"].get("QUICKSTART_SCRATCH"),
+                                     caller_env.get("QUICKSTART_SCRATCH"))
 
 
 if __name__ == "__main__":
