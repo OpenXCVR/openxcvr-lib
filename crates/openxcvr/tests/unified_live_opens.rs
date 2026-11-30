@@ -1,6 +1,8 @@
 #![cfg(target_os = "linux")]
 
-use openxcvr::xcvr::{open_eeprom, open_i2c, open_path, ErrorKind, OpenOptions};
+#[cfg(feature = "linux-i2c")]
+use openxcvr::xcvr::open_i2c;
+use openxcvr::xcvr::{open_eeprom, open_path, ErrorKind, OpenOptions};
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -105,6 +107,7 @@ fn live_eeprom_preserves_per_open_revision_opt_in() {
     assert!(live.identity().unwrap().standard.assumed);
 }
 
+#[cfg(feature = "linux-i2c")]
 #[test]
 fn missing_i2c_bus_number_and_device_path_are_transport_errors() {
     for path in ["/dev/i2c-4095", "/dev/openxcvr-no-such-i2c-device"] {

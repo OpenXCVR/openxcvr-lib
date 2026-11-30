@@ -25,7 +25,7 @@ pub struct Xcvr {
     pub(crate) source: Option<Source>,
     pub(crate) standard: Standard,
     pub(crate) flat_memory: Option<bool>,
-    #[cfg(target_os = "linux")]
+    #[cfg(all(target_os = "linux", feature = "linux-i2c"))]
     pub(super) kmod_revision: Option<super::kmod::RevisionCompanion>,
 }
 
@@ -51,9 +51,15 @@ impl Xcvr {
                 operation.plan_with_layout(v, flat, extent, captured, progress)
             },
         );
-        #[cfg(target_os = "linux")]
+        #[cfg(all(target_os = "linux", feature = "linux-i2c"))]
         let attempt = if operation.underneath() && matches!(source, Source::Device(_)) {
             qualified_kmod_field(operation, &mut self.kmod_revision, &mut acquisition)
+        } else {
+            drive(source, &mut acquisition, operation.underneath())
+        };
+        #[cfg(all(target_os = "linux", not(feature = "linux-i2c")))]
+        let attempt = if operation.underneath() && matches!(source, Source::Device(_)) {
+            Err(device_underneath_refused())
         } else {
             drive(source, &mut acquisition, operation.underneath())
         };
@@ -680,7 +686,7 @@ impl Step {
                 source: None,
                 flat_memory: None,
                 standard,
-                #[cfg(target_os = "linux")]
+                #[cfg(all(target_os = "linux", feature = "linux-i2c"))]
                 kmod_revision: None,
             },
             _ => unreachable!(),
@@ -876,6 +882,13 @@ pub(super) fn acquire(
 }
 
 #[cfg(target_os = "linux")]
+fn device_underneath_refused() -> XcvrError {
+    invalid(
+        "Underneath access requires caller-supplied bytes or transport, not a library-opened device.",
+    )
+}
+
+#[cfg(all(target_os = "linux", feature = "linux-i2c"))]
 fn qualified_kmod_field<
     P: Fn(&Snapshot, &mut media::Progress) -> Result<pure::ReadPlan, XcvrError>,
 >(
@@ -892,9 +905,7 @@ fn qualified_kmod_field<
         offset: 1,
         len: 1,
     };
-    let refuse = || {
-        invalid("Underneath access requires caller-supplied bytes or transport, not a library-opened device.")
-    };
+    let refuse = device_underneath_refused;
     let Operation::Field(standard, entry, false) = operation else {
         return Err(refuse());
     };
@@ -965,7 +976,7 @@ pub(crate) fn open_owned(mut source: Source, options: OpenOptions) -> Result<Xcv
             source: Some(source),
             flat_memory: None,
             standard,
-            #[cfg(target_os = "linux")]
+            #[cfg(all(target_os = "linux", feature = "linux-i2c"))]
             kmod_revision: None,
         }),
         _ => unreachable!(),

@@ -21,6 +21,10 @@ hid = ["dep:hidapi", "dep:libc"]
 linux-i2c = ["openxcvr-core/linux-i2c", "dep:libc"]
 
 [dependencies]
-libc = { version = "0.2", optional = true }
 openxcvr-core = { path = "../openxcvr-core" }
 hidapi = { version = "=2.6.7", optional = true, default-features = false, features = ["linux-static-hidraw", "windows-native"] }
+
+# Shared by `hid` (access(2)) and `linux-i2c`. Linux-only: every libc use is
+# `cfg(target_os = "linux")`, so other targets never build it.
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = { version = "0.2", optional = true }

@@ -10,7 +10,7 @@ mod firmware_update;
 mod handle;
 mod health;
 pub mod json;
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", feature = "linux-i2c"))]
 mod kmod;
 mod media;
 mod monitoring;
@@ -40,11 +40,13 @@ pub use firmware_update::{
     plan_firmware_update, FirmwareFailure, FirmwareUpdateOutcome, FirmwareUpdateStepper,
 };
 pub use handle::{ReadRequest, Step, Xcvr};
+#[cfg(target_os = "linux")]
+pub use open::open_eeprom_transport;
+#[cfg(all(target_os = "linux", feature = "linux-i2c"))]
+pub use open::open_i2c_transport;
 pub use open::{
     open_bytes, open_eeprom, open_i2c, open_kmod, open_path, open_transport, Bytes, I2cSource, Page,
 };
-#[cfg(target_os = "linux")]
-pub use open::{open_eeprom_transport, open_i2c_transport};
 pub use revision::OpenOptions;
 pub use stepper::{StepAction, StepFailure, StepOutcome};
 pub use summary::Summary;

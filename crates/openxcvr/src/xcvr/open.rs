@@ -1,7 +1,9 @@
 //! Detected capture layouts and caller-owned transports.
 use super::{handle::Source, ErrorKind, OpenOptions, ReadRequest, Xcvr, XcvrError};
+#[cfg(all(target_os = "linux", feature = "linux-i2c"))]
+use openxcvr_core::error::IoError;
 #[cfg(target_os = "linux")]
-use openxcvr_core::error::{IoError, ModuleError};
+use openxcvr_core::error::ModuleError;
 use openxcvr_core::{transport::Transport, Family};
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -401,20 +403,21 @@ impl From<String> for I2cSource {
 /// read that may acknowledge startup. If the module is still starting, opening
 /// returns [`ErrorKind::NotReady`] and no handle. Unknown revisions require
 /// `assume_nearest_revision` independently of the acknowledgment option.
-/// On non-Linux platforms this returns [`ErrorKind::Unsupported`].
+/// On non-Linux platforms, and on builds without the `linux-i2c` feature,
+/// this returns [`ErrorKind::Unsupported`].
 pub fn open_i2c(bus: impl Into<I2cSource>, options: OpenOptions) -> Result<Xcvr, XcvrError> {
-    #[cfg(target_os = "linux")]
+    #[cfg(all(target_os = "linux", feature = "linux-i2c"))]
     {
         open_i2c_bus(i2c_device(bus.into())?, options)
     }
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(not(all(target_os = "linux", feature = "linux-i2c")))]
     {
         let _ = (bus, options);
-        Err(linux_only("open_i2c"))
+        Err(unavailable("open_i2c"))
     }
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", feature = "linux-i2c"))]
 fn i2c_device(bus: I2cSource) -> Result<openxcvr_transports::i2cdev::I2cDevBus, XcvrError> {
     let path = match bus {
         I2cSource::Bus(number) => PathBuf::from(format!("/dev/i2c-{number}")),
@@ -427,7 +430,8 @@ fn i2c_device(bus: I2cSource) -> Result<openxcvr_transports::i2cdev::I2cDevBus, 
 /// Open a separately owned I2C transport for explicit caller reads and writes.
 /// Layout discovery has the same revision and startup interrupt rules as
 /// [`open_i2c`]. This is not a transport borrowed from a unified handle.
-#[cfg(target_os = "linux")]
+/// Available on Linux with the `linux-i2c` feature.
+#[cfg(all(target_os = "linux", feature = "linux-i2c"))]
 pub fn open_i2c_transport(
     bus: impl Into<I2cSource>,
     options: OpenOptions,
@@ -455,7 +459,8 @@ pub fn open_eeprom_transport(
 /// Open a live Linux kernel `eeprom` file. Its flat map exposes bank 0 only
 /// (32896 bytes for paged CMIS/QSFP, 512 bytes for SFP). Opening and handle
 /// queries never write the file. Revision options match [`open_transport`].
-/// On non-Linux platforms this returns [`ErrorKind::Unsupported`].
+/// This open does not use i2c-dev or libc. On non-Linux platforms it returns
+/// [`ErrorKind::Unsupported`].
 pub fn open_eeprom(path: impl AsRef<Path>, options: OpenOptions) -> Result<Xcvr, XcvrError> {
     #[cfg(target_os = "linux")]
     {
@@ -469,7 +474,7 @@ pub fn open_eeprom(path: impl AsRef<Path>, options: OpenOptions) -> Result<Xcvr,
     #[cfg(not(target_os = "linux"))]
     {
         let _ = (path, options);
-        Err(linux_only("open_eeprom"))
+        Err(unavailable("open_eeprom"))
     }
 }
 
@@ -485,25 +490,27 @@ pub(super) fn open_eeprom_source(
 
 /// Open OpenXCVR kernel-module port N via `/sys/class/xcvr/xcvr<N>/eeprom`.
 /// Like [`open_eeprom`], the kernel's flat map reaches bank 0 only; no file
-/// writes occur. An absent port is a transport error naming port and path.
+/// writes occur. With the `linux-i2c` feature, an absent port is a transport
+/// error naming port and path.
 /// On a supporting kernel, a validated read-only `/dev/xcvr<N>` companion
 /// permits only the passive `cmis_revision` field for an exact CMIS binding.
 /// Ordinary EEPROM queries do not require this companion.
-/// On non-Linux platforms this returns [`ErrorKind::Unsupported`].
+/// On non-Linux platforms, and on builds without the `linux-i2c` feature,
+/// this returns [`ErrorKind::Unsupported`].
 pub fn open_kmod(port: u32, options: OpenOptions) -> Result<Xcvr, XcvrError> {
-    #[cfg(target_os = "linux")]
+    #[cfg(all(target_os = "linux", feature = "linux-i2c"))]
     {
         super::kmod::open(port, options)
     }
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(not(all(target_os = "linux", feature = "linux-i2c")))]
     {
         let _ = (port, options);
-        Err(linux_only("open_kmod"))
+        Err(unavailable("open_kmod"))
     }
 }
 
 #[cfg(not(target_os = "linux"))]
-fn linux_only(call: &str) -> XcvrError {
+fn unavailable(call: &str) -> XcvrError {
     XcvrError::new(
         ErrorKind::Unsupported,
         Some(call.into()),
@@ -511,7 +518,16 @@ fn linux_only(call: &str) -> XcvrError {
     )
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", not(feature = "linux-i2c")))]
+fn unavailable(call: &str) -> XcvrError {
+    XcvrError::new(
+        ErrorKind::Unsupported,
+        Some(call.into()),
+        format!("{call} requires the linux-i2c feature."),
+    )
+}
+
+#[cfg(all(target_os = "linux", feature = "linux-i2c"))]
 fn live_error(subject: &str, error: openxcvr_transports::Error) -> XcvrError {
     XcvrError::new(
         match error.kind {
@@ -525,7 +541,7 @@ fn live_error(subject: &str, error: openxcvr_transports::Error) -> XcvrError {
     .with_transport_source(error)
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", feature = "linux-i2c"))]
 fn i2c_timing() -> openxcvr_transports::paged::Timing {
     use openxcvr_core::transports::linux_i2c::{PAGE_SELECT_HOLD, TBUF_STANDARD};
     use std::time::Duration;
@@ -547,7 +563,7 @@ fn i2c_timing() -> openxcvr_transports::paged::Timing {
     }
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", feature = "linux-i2c"))]
 fn open_i2c_bus(
     bus: impl openxcvr_transports::bus::I2cBus + 'static,
     options: OpenOptions,
@@ -568,7 +584,7 @@ fn open_i2c_bus(
     })
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", feature = "linux-i2c"))]
 fn discover_i2c_memory<B: openxcvr_transports::bus::I2cBus>(
     mut bus: B,
     options: OpenOptions,
@@ -610,9 +626,9 @@ fn discover_i2c_memory<B: openxcvr_transports::bus::I2cBus>(
     })
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", feature = "linux-i2c"))]
 struct I2cMemory<B>(openxcvr_transports::paged::Memory<B>);
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", feature = "linux-i2c"))]
 impl<B: openxcvr_transports::bus::I2cBus> Transport for I2cMemory<B> {
     fn read(
         &mut self,
@@ -652,7 +668,41 @@ mod platform_tests {
     }
 }
 
-#[cfg(all(test, target_os = "linux"))]
+/// Linux without `linux-i2c`: i2c-dev and the kernel ioctl companion are not
+/// linked, while a kernel eeprom file still opens.
+#[cfg(all(test, target_os = "linux", not(feature = "linux-i2c")))]
+mod linux_i2c_opt_out_tests {
+    use super::*;
+
+    #[test]
+    fn open_i2c_and_open_kmod_are_unsupported_without_linux_i2c() {
+        for (call, result) in [
+            ("open_i2c", open_i2c(0, OpenOptions::default())),
+            ("open_kmod", open_kmod(0, OpenOptions::default())),
+        ] {
+            let e = result.err().expect("feature-gated open");
+            assert_eq!(e.kind(), ErrorKind::Unsupported);
+            assert_eq!(e.subject(), Some(call));
+            assert!(e.message().contains(call), "{e}");
+            assert!(e.message().contains("linux-i2c"), "{e}");
+        }
+    }
+
+    #[test]
+    fn open_eeprom_is_not_stubbed_without_linux_i2c() {
+        let e = match open_eeprom(
+            "/tmp/openxcvr-task56-no-such-eeprom",
+            OpenOptions::default(),
+        ) {
+            Err(error) => error,
+            Ok(_) => panic!("missing eeprom opened"),
+        };
+        assert_eq!(e.kind(), ErrorKind::Transport);
+        assert!(!e.message().contains("linux-i2c"), "{e}");
+    }
+}
+
+#[cfg(all(test, target_os = "linux", feature = "linux-i2c"))]
 mod live_tests {
     use super::*;
     use openxcvr_transports::{

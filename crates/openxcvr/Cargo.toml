@@ -17,9 +17,13 @@ publish = false
 serde_json = "1"
 
 [features]
-# Forward the openxcvr-core `linux-i2c` feature so consumers can opt into
-# the Linux /dev/i2c-N transport via `--features linux-i2c` on this crate.
-linux-i2c = ["openxcvr-core/linux-i2c", "openxcvr-transports/linux-i2c"]
+# Default Linux builds keep i2c-dev (Task 27). `--no-default-features` drops
+# i2cdev and libc; `open_i2c` and `open_kmod` then return Unsupported.
+# `open_eeprom` does not use this feature. The core edge is explicit because
+# `xcvr::open` imports `openxcvr_core::transports::linux_i2c` directly
+# (transports' `linux-i2c` also enables it).
+default = ["linux-i2c"]
+linux-i2c = ["openxcvr-transports/linux-i2c", "openxcvr-core/linux-i2c", "dep:libc"]
 
 [dependencies]
 openxcvr-transports = { path = "../openxcvr-transports", version = "0.2.0" }
@@ -29,8 +33,7 @@ openxcvr-cmis = { path = "../openxcvr-cmis", version = "0.2.0" }
 openxcvr-sff8636 = { path = "../openxcvr-sff8636", version = "0.2.0" }
 openxcvr-sff8472 = { path = "../openxcvr-sff8472", version = "0.2.0" }
 
-# Live Linux opens work in the default build; other targets need no i2c-dev.
+# libc is optional and only activated by the linux-i2c feature, for the
+# kernel-module ioctl companion. open_eeprom does not need it.
 [target.'cfg(target_os = "linux")'.dependencies]
-# Already in the Linux i2c-dev dependency graph; _IOWR is available since 0.2.172.
-libc = "0.2.172"
-openxcvr-transports = { path = "../openxcvr-transports", version = "0.2.0", features = ["linux-i2c"] }
+libc = { version = "0.2.172", optional = true }

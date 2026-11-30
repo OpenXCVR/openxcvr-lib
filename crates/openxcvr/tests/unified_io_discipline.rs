@@ -761,7 +761,7 @@ fn clearing_calls_read_state_changing_bytes_and_passive_bytes_only() {
     }
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", feature = "linux-i2c"))]
 #[test]
 fn i2cdev_simulated_bus_writes_only_page_selects() {
     use openxcvr::{dispatch_identifier, live::discover_layout_with_options, SpecKind};
@@ -978,7 +978,7 @@ fn sff8636_startup_byte() -> ByteId {
     }
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", feature = "linux-i2c"))]
 mod open_sequences {
     use super::{sff8636_startup_byte, Image};
     use openxcvr::{core::Rev, live::discover_layout_with_options, ErrorKind, OpenOptions};
