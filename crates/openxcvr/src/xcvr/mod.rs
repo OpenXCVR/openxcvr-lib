@@ -4,6 +4,7 @@ pub mod compose;
 pub mod controls;
 pub mod error;
 mod firmware;
+mod firmware_update;
 mod handle;
 mod health;
 pub mod json;
@@ -16,6 +17,7 @@ pub mod pure;
 mod readings;
 pub mod revision;
 mod status;
+mod stepper;
 mod summary;
 pub mod underneath;
 pub use crate::generated::unified::{
@@ -25,6 +27,9 @@ pub use crate::generated::unified::{
 };
 pub use controls::{ControlConfirmation, ControlLanes, ControlPlan, ControlRequest, ControlWrite};
 pub use error::{ErrorKind, XcvrError};
+pub use firmware_update::{
+    plan_firmware_update, FirmwareFailure, FirmwareUpdateOutcome, FirmwareUpdateStepper,
+};
 pub use handle::{ReadRequest, Step, Xcvr};
 pub use open::{
     open_bytes, open_eeprom, open_i2c, open_kmod, open_path, open_transport, Bytes, I2cSource, Page,
@@ -32,6 +37,7 @@ pub use open::{
 #[cfg(target_os = "linux")]
 pub use open::{open_eeprom_transport, open_i2c_transport};
 pub use revision::OpenOptions;
+pub use stepper::{StepAction, StepFailure, StepOutcome};
 pub use summary::Summary;
 pub use underneath::{
     FamilyAccess, FamilyModule, FieldData, FieldLocation, FieldReading, LeftOut, PageSet, RawPage,
