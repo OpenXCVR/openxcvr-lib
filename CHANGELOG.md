@@ -10,10 +10,189 @@ tag, so this entry covers the full history since the library split from
 `openxcvr-meta` (`014d217`, 2026-06-10). Commit hashes are cited for every
 breaking item so each claim can be traced to its landed change.
 
-## [Unreleased]
+## [0.3.0] — 2026-11-30
+
+### Unified API
+
+- **Schema-driven unified surface.** The `schemas/unified/` vocabulary
+  declares areas and concepts, family field rows bind concepts with
+  `provides`, and the generator emits the Rust unified types, binding
+  tables and the concept-by-family-by-revision support matrix; invalid
+  bindings fail generation (`13522c5e`, `7e2ce534`, `94ffb9be`,
+  `f1e90544`, `ebd5ec9b`, `02a5cf8f`).
+- **`Xcvr` handle and front door.** `open_path`, `open_bytes` and
+  `open_transport` return the `Xcvr` handle (`26361b0f`); `open_path`
+  detects every capture layout and is never told which one it found
+  (`391742f1`); the Linux sources `open_i2c`, `open_eeprom` and
+  `open_kmod` open live modules (`67f3dd3a`); and the crate root and
+  prelude export the unified API first (`6fbeb40e`). Reaching underneath
+  stays available through `field` / `field_clearing`, `raw_page` /
+  `raw_page_clearing` and `family()` (`b9e87e3b`).
+- **Areas.** The handle answers `identity` (`4b6b9b78`, `f1e90544`),
+  `media` (`1b9d9da4`), `readings` (`d8bc07a0`), `health` — thresholds
+  evaluated against the live reading (`394dbd43`) — `status` and
+  `latched_flags` (`ea252250`), `summary`, which composes the areas and
+  leaves out unsupported ones (`9a71dc3c`), and `vdm` and `firmware`
+  (`600f0343`); `get`, `supports` and `capabilities` answer per concept
+  (`4b6b9b78`). Every result carries its family, reported and decoded
+  revision and assumed-revision record, and encodes as canonical
+  RFC 8785 JSON (`ed0047c2`).
+- **Pure basic observation.** `xcvr::pure::basic_observation_plan` stages
+  basic monitor reads over a caller-supplied snapshot, and
+  `xcvr::pure::basic_observation` returns the lossless per-field result without
+  performing I/O (`5c92d899`).
+- **Control plans.** `plan_tx_disable`, `plan_low_power`, `plan_reset`
+  and the single-exchange application-provision plan return an ordered
+  `ControlPlan` of writes and passive confirmations that the caller
+  executes; `ControlPlan::check` compares the readback against the
+  confirmations (`26930059`). The plans and `check` are also generated
+  for C, Python, Go and PHP, and no wrapper executes a plan
+  (`03c156db`).
+- **Caller-driven steppers.** Firmware update (`98a7bae4`),
+  application select (`plan_select_application`, `507a7359`) and
+  diagnostics (`plan_diagnostics`, `d7ec9c6c`) advance one caller-
+  performed write, read or bounded wait at a time and never perform
+  I/O themselves; `vdm()`, `firmware()` and the three steppers are
+  exposed in C, Python, Go and PHP with parity goldens (`458e3a8e`).
+- **Unified C library and language bindings.** The generated C result
+  structures and `openxcvr/unified.h` use the vocabulary's stable
+  codes (`ea99b0a5`); the one `openxcvr_unified` library (static and
+  shared, with `openxcvr-unified.pc`) carries the open calls,
+  capabilities, identity, canonical-JSON entry points and free
+  functions, and the artifacts workflow was updated for the renamed
+  crate (`db4f7cce`). Python (`052b75b3`), Go (`efe02afa`) and PHP
+  (`fcb6b766`) wrappers open modules through that library, and the
+  live opens, capture layouts, caller transport, `field`, `raw_page`
+  and `family()` equivalents are available in C, Python, Go and PHP
+  (`6294c0a4`). Canonical-JSON parity goldens (`c32d494d`) and an
+  inspect example in each language (`578f2283`) pin the surface.
+- **Transport error provenance.** `XcvrError` preserves structured
+  transport detail — the transport error kind, whether a write may
+  have applied, and the source error — through `transport_detail()`
+  and `Error::source`, while keeping `Clone`, `PartialEq` and `Eq`,
+  and `openxcvr::classify` reads through it (`979998b7`).
+- **C build and artifacts.** `-DOPENXCVR_C_UNIFIED=ON` builds the
+  portable unified C library independently of the Linux-only
+  `-DOPENXCVR_C_RICH=ON`, so the artifact legs can build and install
+  `libopenxcvr_unified`, `unified.h` and `openxcvr-unified.pc` on
+  Linux, macOS and Windows (`c64a14de`; the unified library and workflow
+  rename landed in `db4f7cce`).
+- **Pre-release ergonomics.** Python exports `unified` cleanly while
+  zero-native-library imports keep working, the PHP package metadata
+  names all three families and suggests `ext-ffi`, and the prelude
+  and guides distinguish the `Xcvr` handle from `UnifiedModule`
+  (`b049be5e`). The README, consumer guide and per-language quickstarts
+  lead with the unified API (`1494b197`).
+
+### Breaking changes
+
+- **BREAKING** The Python, Go and TypeScript facade decode functions
+  (`decode_cmis`, `decode_sff8636`, `decode_sff8472` and their Go and
+  TypeScript equivalents) now reject unspecified (`0x00`) and
+  unrecognized revision bytes exactly as the Rust `Rev` constructors
+  do, instead of accepting bytes such as `0x55` as a future revision;
+  explicit SFF union-view entry points cover unspecified captures
+  (`c9a9a6ce`).
+- **BREAKING** The C unified options structure gained the appended
+  `acknowledge_startup_interrupt` field; binaries built against an
+  earlier development header must be rebuilt and must zero-initialize
+  the options before setting their size and flags (`3d42c130`).
+- **BREAKING** The Rust interface crate at `bindings/c/rich-ffi` was
+  renamed to `bindings/c/unified-ffi` (package `openxcvr-unified`,
+  library `openxcvr_unified`); the `openxcvr_c_rich` symbols and
+  header are kept, but build rules that named the old crate path or
+  package must move (`db4f7cce`).
+- **BREAKING** QSFP-DD (`0x18`) and OSFP (`0x19`) modules route to
+  CMIS for every lower byte 1, so a module reporting byte 1
+  `0x03`..`0x0A` is no longer decoded as SFF-8636 (`7ea4a25b`).
+- **BREAKING** Building `openxcvr` with `--no-default-features` is
+  now the `linux-i2c` opt-out: it drops `i2cdev` and `libc`, and
+  `open_i2c` and `open_kmod` return `Unsupported` in that build
+  (the Linux default build is unchanged) (`e913653e`).
 
 ### Changed
 
+- `open_i2c` now opens CMIS 3.0 (including an assumed 3.0) and opens supported
+  SFF-8636 revisions when `acknowledge_startup_interrupt` is enabled. SFF-8636
+  startup reads only the status byte; `not_ready` (stable error code 9) means
+  the module is still starting and no handle was opened. Passive
+  `discover_layout` retains both refusals.
+- Zero-initialize C unified options before setting their size and flags.
+  Binaries built against an earlier development header must be rebuilt:
+  the appended `acknowledge_startup_interrupt` field can occupy former padding
+  without changing the options struct's size. The unified header is unreleased.
+
+- Caller-owned family page reads return proven windows, effect-withheld windows,
+  absences and a separate list of unresolved catalog candidates. Neither read
+  mode probes unresolved windows, and clearing advice is only supplied for
+  windows whose effects that call can consent to.
+
+- Plan and decode readable fields that share a byte with write-only bits (for
+  example CMIS `low_pwr_request_sw` alongside `software_reset`). CMIS 3.0/4.0
+  specify zero readback for WO and software reset; the CMIS 5.0–5.3 access
+  tables allow reads of WO elements with unpredictable values and specify zero
+  for WO/SC. SFF-8636 Rev 2.12 § 6.2.10 defines no read effect for its
+  write-only password bytes. A write-only field still has no readable value;
+  the managed raw confidentiality preflight is unchanged.
+
+- Correct SFF-8472 A2h page admission: page 00h is unconditional, page 01h
+  needs paging, page 02h needs paging plus tunable/RDT/RPM support, and page
+  03h needs paging plus additional-page advertisement and remains unresolved
+  without active discovery. Numeric instance selectors in `present_when` are
+  resolved and range-checked. DDM advertisement now qualifies diagnostic
+  monitoring fields rather than the A2h address or upper-page user EEPROM.
+  CMIS bank codes are revision-aware: BanksSupported 10b is reserved at 3.0
+  and advertises banks 0–3 only from 4.0.
+
+- Rust family catalogs now carry schema-derived page presence and bank limits,
+  composed with field presence. Passive field/concept/capability plans stage
+  recursive advertisements before selecting dependent pages or banks; false,
+  missing and unevaluable prerequisites stay distinct, including for captures.
+  C catalogs retain their existing field-only surface. CMIS CDB EPL conditions
+  now exclude reserved instance/page-count codes and enforce each EPL threshold.
+  Bank limits gate banks above 0 only; bank 0 remains readable whenever its
+  page is present, without a bank-limit advertisement prerequisite.
+- The shared condition language gains grouping `( )`, disjunction `||`
+  (lower precedence than `&&`) and a typed `unresolved("<reason>")` term for
+  evidence a passive page-read mechanism cannot obtain (parsed as a tree,
+  never by string splitting; malformed text still fails generation).
+  Conditions evaluate in three-valued logic: `&&` is false if any operand is
+  false, true if all are true, otherwise unknown; `||` is true if any operand
+  is true, false if all are false, otherwise unknown. An unknown result
+  reports not-supplied when any undetermined operand is missing and
+  unsupported otherwise, keeps the opaque reason in either case
+  (`FieldObservation::presence_reasons`, new and therefore **breaking** for
+  exhaustive struct literals), never triggers CDB traffic, and never selects
+  or decodes the target page. Staged planning evaluates held evidence first:
+  a decisive operand decides without waiting for siblings, and only
+  prerequisites that can still change the result are staged. The optional
+  pages the schemas left unconditional now carry cited conditions: CMIS
+  03h/04h/05h/12h/13h/14h/15h/16h (per-page advertisement bits, CMIS 5.3
+  § 8.6/§ 8.7/§ 8.8/§ 8.11/§ 8.12/§ 8.13/§ 8.14/§ 8.15), CMIS 18h/19h
+  (passive alternative `||` VCS-support conjunction with an unresolved
+  VCS-Descriptor term, CMIS 5.3 § 8.17/§ 8.18, CMIS-VCS 1.0 § 4.4/§ 6.3),
+  SFF-8636 page 22h (`unresolved`: no advertisement bit exists,
+  SFF-8636 Rev 2.12 § 7). SFF-8472 DDM advertisement (A0h byte 92 bit 6,
+  Rev 12.5a § 8.9 Table 8-5) qualifies diagnostic fields, not the A2h page.
+  Mandatory pages stay
+  unconditional only with a normative citation in a schema comment (CMIS
+  00h/01h/02h/10h/11h and lower memory, CMIS 5.3 § 8.1.2; SFF-8636 lower and
+  upper 00h, Rev 2.12 § 6.1; SFF-8636 page 03h, implemented whenever upper
+  memory is paged, Rev 2.12 § 6.1 and Table 6-3 Flat_mem; SFF-8472 A0h,
+  Rev 12.5a § 1, and A2h base/page 00h, Rev 12.5a §§ 4.1/11).
+- The public `ObservationState::NotAdvertised` variant is new (**breaking**
+  for exhaustive matches). A passive field-level presence mismatch now reports
+  `NotAdvertised` where it previously reported `Invalid`.
+
+- QSFP-DD (`0x18`) and OSFP (`0x19`) route to CMIS for every lower byte 1.
+  SFF-8024 Rev 4.14 Table 3-1 names CMIS as their only management interface
+  (QSFP+/QSFP28 say "SFF-8636 or CMIS"); CMIS 3.0 section 1.1 is not
+  backwards compatible with SFF-8636, and Table 18 defines byte 1 as the
+  CMIS revision; Linux ethtool (`netlink/module-eeprom.c`) and the OpenXCVR kernel module
+  (`plugins/cmis/probe.c`) treat `0x18`/`0x19` as CMIS whatever byte 1 says.
+  A QSFP-DD/OSFP reporting byte 1 `0x03`..`0x0A` is no longer decoded as
+  SFF-8636. An unknown CMIS revision byte is refused unless the caller opts
+  in with `assume_nearest_revision`.
 - OpenAPI `info.version` is `0.4.0`. `CmisLaneStatus` requires `rx_los` and
   `tx_fault`; a required-key addition is breaking, and the v0.2/v0.3 scope
   narrative had not recorded it.
@@ -27,6 +206,13 @@ breaking item so each claim can be traced to its landed change.
   not a non-blocking 1.75 job. See `docs/versioning.md`.
 
 ### Added
+
+- Unified handle Linux sources: `open_i2c` (bus number or device path),
+  `open_eeprom` and `open_kmod` (bank 0 kernel EEPROM map). All three
+  return `Unsupported` on other platforms.
+- `live::discover_layout_with_options` applies the per-open
+  `assume_nearest_revision` policy without relaxing SFF-8636 or CMIS 3.0
+  passive-layout refusals.
 
 - **Consumer guide** (`docs/consumer-guide.md`, registered as a required
   documentation entry point): architecture walkthrough (detect → decode →
@@ -50,6 +236,13 @@ breaking item so each claim can be traced to its landed change.
   workflow documented in the tool docstring and `tests/fixtures/README.md`.
 
 ### Fixed
+
+- Banked CMIS selections write BankSelect and PageSelect in one WRITE,
+  including page-only changes (CMIS 5.3 § 8.2.15).
+- Linux I2C bank/page hold and bus-free constants match CMIS 5.3
+  Table 10-4 tBPC (10 ms) and Table B-4 tBUF (20 µs).
+- SFP `EepromFile` accepts the 7-bit `0x50`/`0x51` aliases as well as
+  `0xA0`/`0xA2`, including the unified handle's identifier probe.
 
 - C-CMIS 64-bit PM/FEC counters were decoded little-endian; they now decode
   MSB-first as the specification states.
