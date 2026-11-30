@@ -149,6 +149,13 @@ fn codes_are_vocabulary_identities_not_positions() {
         ("HEALTH_VERSION", 1),
         ("STATUS_VERSION", 1),
         ("SUMMARY_VERSION", 1),
+        ("FIELD_VERSION", 1),
+        ("RAW_PAGE_VERSION", 1),
+        ("PAGE_SET_VERSION", 1),
+        ("FIELD_KIND_SCALED", 1),
+        ("FIELD_KIND_RAW", 2),
+        ("FIELD_KIND_TEXT", 3),
+        ("FIELD_KIND_BYTES", 4),
         ("STATE_NONE", 0),
         ("STATE_READY", 19),
         ("STATE_FAULT", 7),
@@ -343,6 +350,35 @@ return 0;
 // Each tuple is (C type, member name). List wraps the kind; lane wraps that
 // element (including its list, if any). Neither wrapper adds per-element has_.
 const EXPECTED_STRUCTS: &[(&str, &[(&str, &str)])] = &[
+    ("openxcvr_unified_bytes", &[("const uint8_t *", "data"), ("size_t", "len")]),
+    ("openxcvr_unified_page_input", &[("const char *", "label"), ("openxcvr_unified_bytes", "bytes")]),
+    ("openxcvr_unified_field", &[
+        ("size_t", "size"), ("uint32_t", "version"), ("openxcvr_unified_standard", "standard"),
+        ("openxcvr_unified_text", "name"), ("uint16_t", "lane"), ("openxcvr_unified_text", "unit"),
+        ("openxcvr_unified_field_kind", "kind"), ("double", "scaled"), ("uint64_t", "raw_code"),
+        ("openxcvr_unified_text", "text"), ("openxcvr_unified_bytes", "bytes"),
+        ("openxcvr_unified_text", "page_id"), ("openxcvr_unified_text", "page"),
+        ("uint8_t", "bank"), ("uint8_t", "offset"), ("uint16_t", "len"),
+        ("uint8_t", "bit_offset"), ("uint16_t", "bit_width"), ("openxcvr_unified_bytes", "raw"),
+    ]),
+    ("openxcvr_unified_write_only_bits", &[("uint8_t", "offset"), ("uint8_t", "mask")]),
+    ("openxcvr_unified_raw_page", &[
+        ("size_t", "size"), ("uint32_t", "version"), ("openxcvr_unified_standard", "standard"),
+        ("uint8_t", "bank"), ("openxcvr_unified_text", "page"), ("uint8_t", "offset"),
+        ("openxcvr_unified_bytes", "bytes"), ("const openxcvr_unified_write_only_bits *", "write_only"),
+        ("size_t", "write_only_count"), ("const openxcvr_unified_text *", "effects"), ("size_t", "effect_count"),
+    ]),
+    ("openxcvr_unified_omitted_page", &[
+        ("uint8_t", "bank"), ("openxcvr_unified_text", "page"), ("const openxcvr_unified_text *", "effects"),
+        ("size_t", "effect_count"), ("openxcvr_unified_text", "use_instead"), ("openxcvr_unified_text", "reason"),
+    ]),
+    ("openxcvr_unified_page_set", &[
+        ("size_t", "size"), ("uint32_t", "version"), ("openxcvr_unified_standard", "standard"),
+        ("const openxcvr_unified_raw_page *", "pages"), ("size_t", "pages_count"),
+        ("const openxcvr_unified_omitted_page *", "left_out"), ("size_t", "left_out_count"),
+        ("const openxcvr_unified_omitted_page *", "absent"), ("size_t", "absent_count"),
+        ("const openxcvr_unified_omitted_page *", "unresolved"), ("size_t", "unresolved_count"),
+    ]),
     (
         "openxcvr_unified_media",
         &[

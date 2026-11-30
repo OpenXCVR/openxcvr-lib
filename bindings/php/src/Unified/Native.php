@@ -46,11 +46,52 @@ final class Native
             throw self::error(self::string($ffi, $json, $len));
         } finally { $ffi->openxcvr_unified_error_free($error); }
     }
-    public static function options(\FFI $ffi, bool $assume): \FFI\CData
+    public static function options(\FFI $ffi, bool $assume, bool $acknowledge): \FFI\CData
     {
         $opts = $ffi->new('openxcvr_unified_options');
         $opts->size = \FFI::sizeof($opts); $opts->assume_nearest_revision = $assume;
+        $opts->acknowledge_startup_interrupt = $acknowledge;
         return $opts;
+    }
+    public static function textArgument(string $value): string
+    {
+        if (str_contains($value, "\0")) { throw XcvrError::invalidRequest('Text contains NUL.'); }
+        return $value;
+    }
+    public static function unsigned(int $value, int $max, int $min = 0): int
+    {
+        if ($value < $min || $value > $max) { throw XcvrError::invalidRequest("Integer must be in $min..$max."); }
+        return $value;
+    }
+    public static function openDirect(\FFI $ffi, string $call, array $args, bool $assume, bool $acknowledge, string $type = 'xcvr'): \FFI\CData
+    {
+        $options = self::options($ffi, $assume, $acknowledge);
+        $out = $ffi->new('openxcvr_unified_' . $type . ' *');
+        $error = $ffi->new('openxcvr_unified_error *');
+        $symbol = 'openxcvr_unified_open_' . $call;
+        $status = $ffi->$symbol(...[...$args, \FFI::addr($options), \FFI::addr($out), \FFI::addr($error)]);
+        self::check($ffi, $status, $error);
+        return $out;
+    }
+    /** @return array holding the input array and its borrowed byte/label buffers */
+    public static function pages(\FFI $ffi, array $pages): array
+    {
+        $count = self::unsigned(count($pages), 257, 1);
+        $parts = $ffi->new("openxcvr_unified_page_input[$count]");
+        $buffers = [];
+        $i = 0;
+        foreach ($pages as $label => $data) {
+            if (!is_string($label) || !is_string($data)) { throw XcvrError::invalidRequest('Expected page labels and byte strings.'); }
+            $label = self::bytes($ffi, self::textArgument($label) . "\0");
+            $bytes = self::bytes($ffi, $data);
+            $buffers[] = $label;
+            $buffers[] = $bytes;
+            $parts[$i]->label = $ffi->cast('char *', \FFI::addr($label[0]));
+            $parts[$i]->bytes->data = \FFI::addr($bytes[0]);
+            $parts[$i]->bytes->len = strlen($data);
+            ++$i;
+        }
+        return [$parts, $buffers];
     }
     public static function bytes(\FFI $ffi, string $data): \FFI\CData
     {
@@ -62,10 +103,36 @@ final class Native
 typedef struct openxcvr_unified_xcvr openxcvr_unified_xcvr;
 typedef struct openxcvr_unified_step openxcvr_unified_step;
 typedef struct openxcvr_unified_error openxcvr_unified_error;
-typedef struct { size_t size; bool assume_nearest_revision; } openxcvr_unified_options;
+typedef struct { size_t size; bool assume_nearest_revision; bool acknowledge_startup_interrupt; } openxcvr_unified_options;
+typedef struct openxcvr_unified_live_transport openxcvr_unified_live_transport;
+typedef struct { const uint8_t *data; size_t len; } openxcvr_unified_bytes;
+typedef struct { const char *label; openxcvr_unified_bytes bytes; } openxcvr_unified_page_input;
 typedef struct { size_t size; uint8_t slave_addr; uint8_t page; uint8_t bank; uint8_t offset; size_t len; } openxcvr_unified_read_request;
 int32_t openxcvr_unified_open_path(const char *, const openxcvr_unified_options *, openxcvr_unified_xcvr **, openxcvr_unified_error **);
 int32_t openxcvr_unified_open_bytes(const uint8_t *, size_t, const openxcvr_unified_options *, openxcvr_unified_xcvr **, openxcvr_unified_error **);
+int32_t openxcvr_unified_open_pages(const openxcvr_unified_page_input *, size_t, const openxcvr_unified_options *, openxcvr_unified_xcvr **, openxcvr_unified_error **);
+int32_t openxcvr_unified_open_eeprom(const char *, const openxcvr_unified_options *, openxcvr_unified_xcvr **, openxcvr_unified_error **);
+int32_t openxcvr_unified_open_i2c(uint32_t, const openxcvr_unified_options *, openxcvr_unified_xcvr **, openxcvr_unified_error **);
+int32_t openxcvr_unified_open_i2c_path(const char *, const openxcvr_unified_options *, openxcvr_unified_xcvr **, openxcvr_unified_error **);
+int32_t openxcvr_unified_open_kmod(uint32_t, const openxcvr_unified_options *, openxcvr_unified_xcvr **, openxcvr_unified_error **);
+int32_t openxcvr_unified_open_eeprom_transport(const char *, const openxcvr_unified_options *, openxcvr_unified_live_transport **, openxcvr_unified_error **);
+int32_t openxcvr_unified_open_i2c_transport(uint32_t, const openxcvr_unified_options *, openxcvr_unified_live_transport **, openxcvr_unified_error **);
+int32_t openxcvr_unified_open_i2c_path_transport(const char *, const openxcvr_unified_options *, openxcvr_unified_live_transport **, openxcvr_unified_error **);
+int32_t openxcvr_unified_read_field_json(openxcvr_unified_xcvr *, const char *, uint16_t, char **, size_t *);
+int32_t openxcvr_unified_begin_field(const openxcvr_unified_xcvr *, const char *, uint16_t, openxcvr_unified_step **, openxcvr_unified_error **);
+int32_t openxcvr_unified_read_field_clearing_json(openxcvr_unified_xcvr *, const char *, uint16_t, char **, size_t *);
+int32_t openxcvr_unified_begin_field_clearing(const openxcvr_unified_xcvr *, const char *, uint16_t, openxcvr_unified_step **, openxcvr_unified_error **);
+int32_t openxcvr_unified_read_raw_page_json(openxcvr_unified_xcvr *, uint8_t, const char *, char **, size_t *);
+int32_t openxcvr_unified_begin_raw_page(const openxcvr_unified_xcvr *, uint8_t, const char *, openxcvr_unified_step **, openxcvr_unified_error **);
+int32_t openxcvr_unified_read_raw_page_clearing_json(openxcvr_unified_xcvr *, uint8_t, const char *, char **, size_t *);
+int32_t openxcvr_unified_begin_raw_page_clearing(const openxcvr_unified_xcvr *, uint8_t, const char *, openxcvr_unified_step **, openxcvr_unified_error **);
+int32_t openxcvr_unified_read_family_json(openxcvr_unified_xcvr *, char **, size_t *);
+int32_t openxcvr_unified_begin_family(const openxcvr_unified_xcvr *, openxcvr_unified_step **, openxcvr_unified_error **);
+int32_t openxcvr_unified_read_family_clearing_json(openxcvr_unified_xcvr *, char **, size_t *);
+int32_t openxcvr_unified_begin_family_clearing(const openxcvr_unified_xcvr *, openxcvr_unified_step **, openxcvr_unified_error **);
+int32_t openxcvr_unified_transport_read(openxcvr_unified_live_transport *, uint8_t, uint8_t, uint8_t, uint8_t, uint8_t *, size_t, openxcvr_unified_error **);
+int32_t openxcvr_unified_transport_write(openxcvr_unified_live_transport *, uint8_t, uint8_t, uint8_t, uint8_t, const uint8_t *, size_t, openxcvr_unified_error **);
+void openxcvr_unified_transport_close(openxcvr_unified_live_transport *);
 void openxcvr_unified_close(openxcvr_unified_xcvr *);
 int32_t openxcvr_unified_get_standard_json(const openxcvr_unified_xcvr *, char **, size_t *);
 int32_t openxcvr_unified_read_summary_json(openxcvr_unified_xcvr *, char **, size_t *);

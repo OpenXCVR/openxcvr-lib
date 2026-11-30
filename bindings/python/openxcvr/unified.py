@@ -5,13 +5,14 @@ CMake binding, then set OPENXCVR_UNIFIED_LIBRARY to the shared library path.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 import ctypes as C
 import json
 import math
 import os
 import threading
 import weakref
+from collections.abc import Mapping
 
 from ._generated.unified_types import (
     AREA_CALLS, AREA_TYPES, CONCEPT_CODES, Capabilities, Health, Identity, Media,
@@ -56,6 +57,90 @@ class Summary:
         return result
 
 
+@dataclass(frozen=True, slots=True)
+class FieldReading:
+    standard: Standard
+    name: str
+    lane: int | None
+    value: dict
+    unit: str | None
+    location: dict
+    raw: bytes
+
+    @classmethod
+    def from_json(cls, obj):
+        obj = dict(_object(_node(obj), ("standard", "name", "lane", "value", "unit", "location", "raw")))
+        obj["standard"] = Standard.from_value(obj["standard"])
+        obj["raw"] = bytes.fromhex(obj["raw"])
+        if obj["value"]["kind"] == "bytes":
+            obj["value"] = {"kind": "bytes", "value": bytes.fromhex(obj["value"]["value"])}
+        return cls(**obj)
+
+    def to_json(self):
+        obj = asdict(self)
+        obj["raw"] = self.raw.hex()
+        if self.value["kind"] == "bytes":
+            obj["value"]["value"] = self.value["value"].hex()
+        return obj
+
+
+@dataclass(frozen=True, slots=True)
+class RawPage:
+    standard: Standard
+    bank: int
+    page: str
+    offset: int
+    bytes: bytes
+    write_only: list[dict]
+    effects: list[str]
+
+    @classmethod
+    def from_json(cls, obj):
+        obj = dict(_object(_node(obj), ("standard", "bank", "page", "offset", "bytes", "write_only", "effects")))
+        obj["standard"] = Standard.from_value(obj["standard"])
+        obj["bytes"] = bytes.fromhex(obj["bytes"])
+        return cls(**obj)
+
+    def to_json(self):
+        return {**asdict(self), "bytes": self.bytes.hex()}
+
+
+@dataclass(frozen=True, slots=True)
+class PageSet:
+    standard: Standard
+    pages: list[RawPage]
+    left_out: list[dict]
+    absent: list[dict]
+    unresolved: list[dict]
+
+    @classmethod
+    def from_json(cls, obj):
+        obj = dict(_object(_node(obj), ("standard", "pages", "left_out", "absent", "unresolved")))
+        obj["standard"] = Standard.from_value(obj["standard"])
+        obj["pages"] = [RawPage.from_json(page) for page in obj["pages"]]
+        return cls(**obj)
+
+    def to_json(self):
+        return {"standard": self.standard.to_json(), "pages": [page.to_json() for page in self.pages],
+                "left_out": self.left_out, "absent": self.absent, "unresolved": self.unresolved}
+
+    def decoder_pages(self):
+        """Labels and bytes accepted by the existing family decoder, without padding.
+
+        Existing decoders use bank zero. A decoder requiring a withheld page
+        still cannot run.
+        """
+        from ._common import _CmisKeySet, _SFF8636_KEY_SET, _SFF8472_KEY_SET
+        accepted = {"cmis": _CmisKeySet, "sff-8636": _SFF8636_KEY_SET,
+                    "sff-8472": _SFF8472_KEY_SET}[self.standard.family]
+        pages = {}
+        for page in self.pages:
+            label = page.page.removeprefix("page-")
+            if page.bank == 0 and label in accepted:
+                pages[label] = page.bytes
+        return pages
+
+
 class LibraryNotFoundError(OSError):
     """The optional unified native library is unavailable."""
 
@@ -71,7 +156,8 @@ def _invalid(message):
 
 
 class _Options(C.Structure):
-    _fields_ = [("size", C.c_size_t), ("assume_nearest_revision", C.c_bool)]
+    _fields_ = [("size", C.c_size_t), ("assume_nearest_revision", C.c_bool),
+                ("acknowledge_startup_interrupt", C.c_bool)]
 
 
 _Callback = C.CFUNCTYPE(C.c_int32, C.c_void_p, C.c_uint8, C.c_uint8,
@@ -81,6 +167,14 @@ _Callback = C.CFUNCTYPE(C.c_int32, C.c_void_p, C.c_uint8, C.c_uint8,
 class _Transport(C.Structure):
     _fields_ = [("size", C.c_size_t), ("ctx", C.c_void_p),
                ("read", _Callback), ("write", _Callback)]
+
+
+class _Bytes(C.Structure):
+    _fields_ = [("data", C.c_void_p), ("len", C.c_size_t)]
+
+
+class _PageInput(C.Structure):
+    _fields_ = [("label", C.c_char_p), ("bytes", _Bytes)]
 
 
 def _load():
@@ -101,6 +195,7 @@ def _load():
         ) from error
     ptr, size, integer = C.c_void_p, C.c_size_t, C.c_int32
     output = [C.POINTER(ptr), C.POINTER(size)]
+    opened = [C.POINTER(_Options), C.POINTER(ptr), C.POINTER(ptr)]
     signatures = {
         "open_path": [C.c_char_p, C.POINTER(_Options), C.POINTER(ptr), C.POINTER(ptr)],
         "open_bytes": [ptr, size, C.POINTER(_Options), C.POINTER(ptr), C.POINTER(ptr)],
@@ -112,6 +207,20 @@ def _load():
         "get_value_json": [ptr, integer, *output],
         "error_to_json": [ptr, *output],
     }
+    for name, args in {
+        "open_pages": [C.POINTER(_PageInput), size],
+        "open_eeprom": [C.c_char_p], "open_i2c": [C.c_uint32],
+        "open_i2c_path": [C.c_char_p], "open_kmod": [C.c_uint32],
+        "open_eeprom_transport": [C.c_char_p], "open_i2c_transport": [C.c_uint32],
+        "open_i2c_path_transport": [C.c_char_p],
+    }.items():
+        signatures[name] = [*args, *opened]
+    for mode in ("", "_clearing"):
+        signatures[f"read_field{mode}_json"] = [ptr, C.c_char_p, C.c_uint16, *output]
+        signatures[f"read_raw_page{mode}_json"] = [ptr, C.c_uint8, C.c_char_p, *output]
+        signatures[f"read_family{mode}_json"] = [ptr, *output]
+    for operation in ("read", "write"):
+        signatures[f"transport_{operation}"] = [ptr, *([C.c_uint8] * 4), ptr, size, C.POINTER(ptr)]
     # Area functions are vocabulary-driven; empty future areas need no native
     # entry point until their first concept is added to the core.
     for call in AREA_CALLS:
@@ -121,7 +230,7 @@ def _load():
     for name, args in signatures.items():
         fn = getattr(lib, "openxcvr_unified_" + name)
         fn.argtypes, fn.restype = args, integer
-    for name in ("close", "string_free", "error_free"):
+    for name in ("close", "transport_close", "string_free", "error_free"):
         fn = getattr(lib, "openxcvr_unified_" + name)
         fn.argtypes, fn.restype = [ptr], None
     return lib
@@ -173,7 +282,7 @@ class _Callbacks:
             self.error = error
             return -1
 
-    def raise_pending(self):
+    def raise_pending(self, native_error=None):
         if self.error is not None:
             error, self.error = self.error, None
             # Interrupts (KeyboardInterrupt, SystemExit) cross the native call
@@ -181,7 +290,7 @@ class _Callbacks:
             # never turned into a library error a caller might catch.
             if not isinstance(error, Exception):
                 raise error
-            raise XcvrError("transport", None, str(error)) from error
+            raise (native_error or XcvrError("transport", None, str(error))) from error
 
 
 def _release(lib, handle, callbacks):
@@ -205,10 +314,11 @@ class Xcvr:
             self._active += 1
             try:
                 status, data = _json_bytes(self._lib, name, self._handle, *args)
+                error = _error(json.loads(data)) if status else None
                 if self._callbacks is not None:
-                    self._callbacks.raise_pending()
-                if status:
-                    raise _error(json.loads(data))
+                    self._callbacks.raise_pending(error)
+                if error is not None:
+                    raise error
                 return data
             finally:
                 self._active -= 1
@@ -238,6 +348,28 @@ class Xcvr:
 
     def capabilities(self):
         return self._call("list_capabilities_json", Capabilities)
+
+    def field(self, name, lane=None):
+        return self._field("read_field_json", name, lane)
+
+    def field_clearing(self, name, lane=None):
+        return self._field("read_field_clearing_json", name, lane)
+
+    def _field(self, call, name, lane):
+        return self._call(call, FieldReading, _text_arg(name),
+                          0 if lane is None else _unsigned(lane, 65535, "lane", minimum=1))
+
+    def raw_page(self, bank, page):
+        return self._call("read_raw_page_json", RawPage, _unsigned(bank, 255, "bank"), _text_arg(page))
+
+    def raw_page_clearing(self, bank, page):
+        return self._call("read_raw_page_clearing_json", RawPage, _unsigned(bank, 255, "bank"), _text_arg(page))
+
+    def family(self):
+        return self._call("read_family_json", PageSet)
+
+    def family_clearing(self):
+        return self._call("read_family_clearing_json", PageSet)
 
     def close(self):
         with self._lock:
@@ -272,43 +404,145 @@ def _concept_code(name):
     return CONCEPT_CODES[name]
 
 
-def _open(name, args, assume, callbacks=None):
-    lib = _load()
-    opts = _Options(C.sizeof(_Options), assume)
-    handle, error = C.c_void_p(), C.c_void_p()
-    status = getattr(lib, "openxcvr_unified_open_" + name)(
-        *args, C.byref(opts), C.byref(handle), C.byref(error))
+def _check(lib, status, error, callbacks=None):
     try:
-        if callbacks is not None:
-            callbacks.raise_pending()
+        failure = None
         if status:
             _, data = _json_bytes(lib, "error_to_json", error)
-            raise _error(json.loads(data))
-        return Xcvr(lib, handle, callbacks)
-    except BaseException:
-        if handle.value:
-            lib.openxcvr_unified_close(handle)
-        raise
+            failure = _error(json.loads(data))
+        if callbacks is not None:
+            callbacks.raise_pending(failure)
+        if failure is not None:
+            raise failure
     finally:
         lib.openxcvr_unified_error_free(error)
 
 
-def open_path(path, *, assume_nearest_revision=False):
+def _options(assume_nearest_revision, acknowledge_startup_interrupt):
+    return _Options(C.sizeof(_Options), assume_nearest_revision, acknowledge_startup_interrupt)
+
+
+def _open(name, args, assume, acknowledge, callbacks=None, *, transport=False):
+    lib = _load()
+    opts = _options(assume, acknowledge)
+    handle, error = C.c_void_p(), C.c_void_p()
+    status = getattr(lib, "openxcvr_unified_open_" + name)(
+        *args, C.byref(opts), C.byref(handle), C.byref(error))
+    try:
+        _check(lib, status, error, callbacks)
+        return LiveTransport(lib, handle) if transport else Xcvr(lib, handle, callbacks)
+    except BaseException:
+        (lib.openxcvr_unified_transport_close if transport else lib.openxcvr_unified_close)(handle)
+        raise
+
+
+def _text_arg(text):
+    if not isinstance(text, str) or "\0" in text:
+        raise _invalid("Expected text without a NUL byte")
+    return text.encode("utf-8")
+
+
+def _path_arg(path):
     path = os.fsencode(path)
     if b"\0" in path:
         raise _invalid("Path contains a NUL byte")
-    return _open("path", (path,), assume_nearest_revision)
+    return path
 
 
-def open_bytes(data, *, assume_nearest_revision=False):
+def _unsigned(value, maximum, name, *, minimum=0):
+    if type(value) is not int or not minimum <= value <= maximum:
+        raise _invalid(f"{name} must be an integer in {minimum}..{maximum}")
+    return value
+
+
+def open_path(path, *, assume_nearest_revision=False, acknowledge_startup_interrupt=False):
+    return _open("path", (_path_arg(path),), assume_nearest_revision, acknowledge_startup_interrupt)
+
+
+def open_bytes(data, *, assume_nearest_revision=False, acknowledge_startup_interrupt=False):
+    if isinstance(data, Mapping):
+        buffers = [(label, bytes(value)) for label, value in data.items()]
+        parts = (_PageInput * len(buffers))(*(
+            _PageInput(_text_arg(label), _Bytes(C.cast(C.c_char_p(value), C.c_void_p), len(value)))
+            for label, value in buffers
+        ))
+        return _open("pages", (parts, len(parts)), assume_nearest_revision, acknowledge_startup_interrupt)
     data = bytes(data)
-    buf = C.create_string_buffer(data)
-    return _open("bytes", (C.cast(buf, C.c_void_p), len(data)), assume_nearest_revision)
+    return _open("bytes", (C.c_char_p(data), len(data)), assume_nearest_revision, acknowledge_startup_interrupt)
 
 
-def open_transport(transport, *, assume_nearest_revision=False):
+def open_transport(transport, *, assume_nearest_revision=False, acknowledge_startup_interrupt=False):
     callbacks = _Callbacks(transport)
-    return _open("transport", (C.byref(callbacks.native),), assume_nearest_revision, callbacks)
+    return _open("transport", (C.byref(callbacks.native),), assume_nearest_revision,
+                 acknowledge_startup_interrupt, callbacks)
+
+
+def _i2c(bus, assume, acknowledge, transport=False):
+    name, arg = ("i2c", _unsigned(bus, 0xffffffff, "bus")) if isinstance(bus, int) else ("i2c_path", _path_arg(bus))
+    return _open(name + ("_transport" if transport else ""), (arg,), assume, acknowledge, transport=transport)
+
+
+def open_i2c(bus, *, assume_nearest_revision=False, acknowledge_startup_interrupt=False):
+    return _i2c(bus, assume_nearest_revision, acknowledge_startup_interrupt)
+
+
+def open_eeprom(path, *, assume_nearest_revision=False, acknowledge_startup_interrupt=False):
+    return _open("eeprom", (_path_arg(path),), assume_nearest_revision, acknowledge_startup_interrupt)
+
+
+def open_kmod(port, *, assume_nearest_revision=False, acknowledge_startup_interrupt=False):
+    return _open("kmod", (_unsigned(port, 0xffffffff, "port"),), assume_nearest_revision, acknowledge_startup_interrupt)
+
+
+def open_i2c_transport(bus, *, assume_nearest_revision=False, acknowledge_startup_interrupt=False):
+    return _i2c(bus, assume_nearest_revision, acknowledge_startup_interrupt, transport=True)
+
+
+def open_eeprom_transport(path, *, assume_nearest_revision=False, acknowledge_startup_interrupt=False):
+    return _open("eeprom_transport", (_path_arg(path),), assume_nearest_revision,
+                 acknowledge_startup_interrupt, transport=True)
+
+
+class LiveTransport:
+    """Independently owned raw transport; only explicit calls send data writes."""
+
+    def __init__(self, lib, handle):
+        self._lib, self._handle = lib, handle
+        self._lock = threading.Lock()
+        self._close = weakref.finalize(self, lib.openxcvr_unified_transport_close, handle)
+
+    def _io(self, operation, address, page, bank, offset, data, length):
+        coords = [_unsigned(v, 255, name) for name, v in
+                  zip(("address", "page", "bank", "offset"), (address, page, bank, offset))]
+        with self._lock:
+            if not self._close.alive:
+                raise _invalid("Transport is closed")
+            error = C.c_void_p()
+            status = getattr(self._lib, "openxcvr_unified_transport_" + operation)(
+                self._handle, *coords, data, length, C.byref(error))
+            _check(self._lib, status, error)
+
+    def read(self, address, page, bank, offset, length):
+        length = _unsigned(length, 256, "length", minimum=1)
+        buf = C.create_string_buffer(length)
+        self._io("read", address, page, bank, offset, buf, length)
+        return buf.raw
+
+    def write(self, address, page, bank, offset, data):
+        if not isinstance(data, (bytes, bytearray, memoryview)):
+            raise TypeError("LiveTransport.write requires bytes, bytearray or memoryview")
+        data = memoryview(data).tobytes()
+        self._io("write", address, page, bank, offset, C.c_char_p(data), len(data))
+
+    def close(self):
+        with self._lock:
+            self._close()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.close()
 
 
 def _number(value):

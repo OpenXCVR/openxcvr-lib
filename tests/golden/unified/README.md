@@ -1,15 +1,14 @@
 # Unified canonical-JSON goldens
 
 Canonical reference output of the Rust unified core, one file per fixture and
-per area plus a summary (spec §9, [Parity]). Every wrapper — Python, Go, PHP and C — opens the
+per area plus a summary and representative low-level results (spec §9, [Parity]). Every wrapper — Python, Go, PHP and C — opens the
 same fixture and must reproduce these exact bytes from its **typed** result
 (see [Correctness](#correctness-vs-parity) below). These files are generated
 output: they are never edited to make a test pass.
 
 ## Corpus rule
 
-The corpus follows [`tests/fixtures/`](../../fixtures/) as it grows; nothing is
-hand-listed. For each capture stem, the Rust core opens it through
+The corpus follows [`tests/fixtures/`](../../fixtures/) as it grows. For each capture stem, the Rust core opens it through
 `open_path` and emits:
 
 | Fixture condition | Golden | Name |
@@ -83,6 +82,17 @@ copper cable has no readings or health child, all-latched status produces
 `unified_no_zero` walks capabilities and the committed area and summary goldens,
 including nested record members, to make sure unsupported concepts are absent.
 
+The low-level parity cases add six outcomes (`.field.json`, `.field_clearing.json`,
+`.raw_page.json`, `.raw_page_clearing.json`, `.family.json`, `.family_clearing.json`)
+for one capture in each family. CMIS 5.3 (`fboss-cmis-5-3-osfp-800g-zr-bias-reserved`)
+uses `module_state_changed_flag` and `lower`; SFF-8636 2.12
+(`synthetic-sff8636-rev2-12`) uses `data_not_ready` and `lower`; SFF-8472 12.5
+(`synthetic-sff8472-rev12-5`) uses `vendor_name` and `a2h`. The outcomes include
+passive refusals, clearing reads, wire bytes, write-only masks, page omission
+metadata, and `not_supplied` for an incomplete window, not zero-filled bytes.
+Page sets keep the full catalog result; decoder adapters supply only the present
+bank-zero windows their existing family decoder accepts.
+
 The bytes are `openxcvr::xcvr::json::area` / `json::summary` / `json::error` output: RFC 8785
 canonical JSON, keys sorted by UTF-16 code units, no whitespace. Absent fields
 are omitted. A supplied enum with a source name but no unified classification
@@ -101,7 +111,8 @@ variable is already exported: it removes nothing. The check fails on a golden
 that matches no fixture (extra), a fixture with no golden (missing) and any
 byte difference (stale). The writer prunes only regular files whose names end
 in `.identity.json`, `.media.json`, `.readings.json`, `.health.json`, `.status.json`,
-`.latched_flags.json`, `.summary.json` or `.open-error.json` inside the per-family
+`.latched_flags.json`, `.summary.json`, `.open-error.json`, or one of the six
+low-level suffixes above inside the per-family
 directory; any other entry is refused and left in place. The equality gate
 `tools/check-regen-equality.sh` regenerates this corpus too, so a committed
 golden cannot drift from the core.

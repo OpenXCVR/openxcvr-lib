@@ -1,0 +1,1 @@
+{"lane":null,"location":{"bank":0,"bit_offset":0,"bit_width":128,"len":16,"offset":20,"page":"a0h","page_id":"page_a0h_base_memory"},"name":"vendor_name","raw":"53594e37322d562d3132303520202020","standard":{"assumed":false,"decoded_revision":"12.5","family":"sff-8472","reported_revision":10},"unit":null,"value":{"kind":"text","value":"SYN72-V-1205"}}

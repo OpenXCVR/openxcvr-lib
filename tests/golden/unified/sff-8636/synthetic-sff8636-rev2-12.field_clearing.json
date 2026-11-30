@@ -1,0 +1,1 @@
+{"lane":null,"location":{"bank":0,"bit_offset":0,"bit_width":1,"len":1,"offset":2,"page":"lower","page_id":"Sff8636LowerMemory"},"name":"data_not_ready","raw":"00","standard":{"assumed":false,"decoded_revision":"2.12","family":"sff-8636","reported_revision":10},"unit":null,"value":{"kind":"raw","value":0}}

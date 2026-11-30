@@ -192,7 +192,12 @@ pub fn page_set(set: &super::PageSet) -> Result<String, XcvrError> {
                             ("bank", Node::Number(window.bank.into())),
                             ("page", text(window.page.label())),
                             ("effects", effects(&window.effects)),
-                            ("use_instead", window.use_instead.map_or(Node::Null, text)),
+                            (
+                                "use_instead",
+                                window
+                                    .use_instead
+                                    .map_or(Node::Null, |_| text("family_clearing()")),
+                            ),
                         ])
                     })
                     .collect(),

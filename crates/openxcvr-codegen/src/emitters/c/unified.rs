@@ -251,6 +251,111 @@ pub struct openxcvr_unified_transport {
             setters.push_str(&format!("impl Default for {PREFIX}{name}_record {{\n    fn default() -> Self {{\n        // SAFETY: all fields are numbers, booleans, raw pointers or structs of them.\n        unsafe {{ core::mem::zeroed() }}\n    }}\n}}\n\n"));
         }
     }
+    // Structural results below the concept vocabulary still share one C/Rust ABI.
+    let named = Ty::named;
+    let pointer = |ty| Ty::Pointer(Box::new(ty));
+    let layout = |name: &str, ty| (name.to_owned(), ty);
+    let header = || {
+        vec![
+            layout("size", Ty::Size),
+            layout("version", Ty::U32),
+            layout("standard", named("standard")),
+        ]
+    };
+    let text = || named("text");
+    abi.structure(
+        "bytes",
+        vec![layout("data", pointer(Ty::U8)), layout("len", Ty::Size)],
+    )?;
+    abi.structure(
+        "page_input",
+        vec![
+            layout("label", pointer(Ty::Char)),
+            layout("bytes", named("bytes")),
+        ],
+    )?;
+    abi.codes(
+        "field_kind",
+        &[("scaled", 1), ("raw", 2), ("text", 3), ("bytes", 4)],
+    );
+    abi.c.push_str("/* lane == 0 means no instance; NULL unit means no unit. Only the member named by kind is populated. */\n");
+    abi.structure(
+        "field",
+        [
+            header(),
+            vec![
+                layout("name", text()),
+                layout("lane", Ty::U16),
+                layout("unit", text()),
+                layout("kind", named("field_kind")),
+                layout("scaled", Ty::Double),
+                layout("raw_code", Ty::U64),
+                layout("text", text()),
+                layout("bytes", named("bytes")),
+                layout("page_id", text()),
+                layout("page", text()),
+                layout("bank", Ty::U8),
+                layout("offset", Ty::U8),
+                layout("len", Ty::U16),
+                layout("bit_offset", Ty::U8),
+                layout("bit_width", Ty::U16),
+                layout("raw", named("bytes")),
+            ],
+        ]
+        .concat(),
+    )?;
+    abi.structure(
+        "write_only_bits",
+        vec![layout("offset", Ty::U8), layout("mask", Ty::U8)],
+    )?;
+    abi.structure(
+        "raw_page",
+        [
+            header(),
+            vec![
+                layout("bank", Ty::U8),
+                layout("page", text()),
+                layout("offset", Ty::U8),
+                layout("bytes", named("bytes")),
+                layout("write_only", pointer(named("write_only_bits"))),
+                layout("write_only_count", Ty::Size),
+                layout("effects", pointer(text())),
+                layout("effect_count", Ty::Size),
+            ],
+        ]
+        .concat(),
+    )?;
+    abi.c.push_str(
+        "/* effects/use_instead are only for left_out; reason is only for unresolved. */\n",
+    );
+    abi.structure(
+        "omitted_page",
+        vec![
+            layout("bank", Ty::U8),
+            layout("page", text()),
+            layout("effects", pointer(text())),
+            layout("effect_count", Ty::Size),
+            layout("use_instead", text()),
+            layout("reason", text()),
+        ],
+    )?;
+    abi.c.push_str(
+        "/* openxcvr_unified_raw_page is frozen within ABI version 1 because page_set.pages is an array of it. */\n",
+    );
+    let mut page_set = header();
+    for (name, ty) in [
+        ("pages", "raw_page"),
+        ("left_out", "omitted_page"),
+        ("absent", "omitted_page"),
+        ("unresolved", "omitted_page"),
+    ] {
+        page_set.push(layout(name, pointer(named(ty))));
+        page_set.push(layout(&format!("{name}_count"), Ty::Size));
+    }
+    abi.structure("page_set", page_set)?;
+    for name in ["FIELD", "RAW_PAGE", "PAGE_SET"] {
+        abi.constant(&format!("{name}_VERSION"), 1, true);
+    }
     let summary_areas = ["identity", "media", "readings", "health", "status"];
     let has_summary = summary_areas
         .iter()
@@ -295,6 +400,24 @@ pub struct openxcvr_unified_transport {
 int32_t openxcvr_unified_open_path(const char *path, const openxcvr_unified_options *options, openxcvr_unified_xcvr **out, openxcvr_unified_error **err);
 int32_t openxcvr_unified_open_bytes(const uint8_t *data, size_t len, const openxcvr_unified_options *options, openxcvr_unified_xcvr **out, openxcvr_unified_error **err);
 int32_t openxcvr_unified_open_transport(const openxcvr_unified_transport *transport, const openxcvr_unified_options *options, openxcvr_unified_xcvr **out, openxcvr_unified_error **err);
+int32_t openxcvr_unified_open_pages(const openxcvr_unified_page_input *pages, size_t count, const openxcvr_unified_options *options, openxcvr_unified_xcvr **out, openxcvr_unified_error **err);
+/* The I2C number and path spellings open the same source. All live opens are Linux-only. */
+int32_t openxcvr_unified_open_i2c(uint32_t bus, const openxcvr_unified_options *options, openxcvr_unified_xcvr **out, openxcvr_unified_error **err);
+int32_t openxcvr_unified_open_i2c_path(const char *device, const openxcvr_unified_options *options, openxcvr_unified_xcvr **out, openxcvr_unified_error **err);
+int32_t openxcvr_unified_open_eeprom(const char *path, const openxcvr_unified_options *options, openxcvr_unified_xcvr **out, openxcvr_unified_error **err);
+int32_t openxcvr_unified_open_kmod(uint32_t port, const openxcvr_unified_options *options, openxcvr_unified_xcvr **out, openxcvr_unified_error **err);
+/* Raw caller-operated transports are independent owners, never borrowed from an xcvr.
+ * I2C transport open discovers layout with the same options and effects as open_i2c.
+ * Data writes happen only on explicit transport_write. Buffers must cover len bytes.
+ */
+typedef struct openxcvr_unified_live_transport openxcvr_unified_live_transport;
+int32_t openxcvr_unified_open_i2c_transport(uint32_t bus, const openxcvr_unified_options *options, openxcvr_unified_live_transport **out, openxcvr_unified_error **err);
+int32_t openxcvr_unified_open_i2c_path_transport(const char *device, const openxcvr_unified_options *options, openxcvr_unified_live_transport **out, openxcvr_unified_error **err);
+int32_t openxcvr_unified_open_eeprom_transport(const char *path, const openxcvr_unified_options *options, openxcvr_unified_live_transport **out, openxcvr_unified_error **err);
+/* The read buffer need not be initialized and is written only on success. */
+int32_t openxcvr_unified_transport_read(openxcvr_unified_live_transport *transport, uint8_t slave_addr, uint8_t page, uint8_t bank, uint8_t offset, uint8_t *data, size_t len, openxcvr_unified_error **err);
+int32_t openxcvr_unified_transport_write(openxcvr_unified_live_transport *transport, uint8_t slave_addr, uint8_t page, uint8_t bank, uint8_t offset, const uint8_t *data, size_t len, openxcvr_unified_error **err);
+void openxcvr_unified_transport_close(openxcvr_unified_live_transport *transport);
 void openxcvr_unified_close(openxcvr_unified_xcvr *xcvr);
 int32_t openxcvr_unified_get_standard(const openxcvr_unified_xcvr *xcvr, openxcvr_unified_standard *out);
 int32_t openxcvr_unified_get_standard_json(const openxcvr_unified_xcvr *xcvr, char **json, size_t *len);
@@ -335,6 +458,17 @@ int32_t openxcvr_unified_finish_json(openxcvr_unified_step *step, char **json, s
 void openxcvr_unified_step_free(openxcvr_unified_step *step);
 
 "#);
+    c.push_str("/* Page labels match captures: lower, page-00h through page-ffh, a0h, a2h.\n * A field lane of zero denotes no lane; instanced fields require a 1-based lane.\n * Results own their arrays; only free the outer result. *_clearing may consume latched state.\n */\n");
+    for (name, ty, args) in [
+        ("field", "field", "const char *name, uint16_t lane, "),
+        ("raw_page", "raw_page", "uint8_t bank, const char *page, "),
+        ("family", "page_set", ""),
+    ] {
+        for suffix in ["", "_clearing"] {
+            c.push_str(&format!("int32_t {PREFIX}read_{name}{suffix}({PREFIX}xcvr *xcvr, {args}{PREFIX}{ty} **out, {PREFIX}error **err);\nint32_t {PREFIX}read_{name}{suffix}_json({PREFIX}xcvr *xcvr, {args}char **json, size_t *len);\nint32_t {PREFIX}begin_{name}{suffix}(const {PREFIX}xcvr *xcvr, {args}{PREFIX}step **out, {PREFIX}error **err);\n"));
+        }
+        c.push_str(&format!("void {PREFIX}{ty}_free({PREFIX}{ty} *value);\n"));
+    }
     if has_summary {
         c.push_str(r#"int32_t openxcvr_unified_read_summary(openxcvr_unified_xcvr *xcvr, openxcvr_unified_summary **out, openxcvr_unified_error **err);
 int32_t openxcvr_unified_read_summary_json(openxcvr_unified_xcvr *xcvr, char **json, size_t *len);

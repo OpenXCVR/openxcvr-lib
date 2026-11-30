@@ -264,6 +264,7 @@ func jsonNode(d *json.Decoder) (any,error) {
 func decodeNode(obj any, dst reflect.Value, enumeration string) error {
     if obj==nil { return fmt.Errorf("unexpected null") }
     if dst.Kind()==reflect.Pointer { dst.Set(reflect.New(dst.Type().Elem()));return decodeNode(obj,dst.Elem(),enumeration) }
+    if leaf,ok:=dst.Addr().Interface().(interface{decodeUnifiedLeaf(any) error});ok {return leaf.decodeUnifiedLeaf(obj)}
     bad:=func()error{return fmt.Errorf("invalid %s",dst.Type())}
     switch dst.Kind() {
     case reflect.String: v,ok:=obj.(string);if !ok{return bad()};dst.SetString(v)
@@ -320,7 +321,7 @@ func decodeFields(m map[string]any,dst reflect.Value,area bool) error {
         f:=dst.Type().Field(i);if f.PkgPath!="" || (area && f.Name=="Standard"){continue}
         tag:=strings.Split(f.Tag.Get("json"),",");name:=tag[0];known[name]=true
         obj,ok:=m[name];if !ok{if len(tag)>1{continue};return fmt.Errorf("missing member %s",name)}
-        if dst.Type()==reflect.TypeOf(Enumerated{}) && name=="unified" && obj==nil{continue}
+        if obj==nil && ((dst.Type()==reflect.TypeOf(Enumerated{}) && name=="unified") || f.Tag.Get("nullable")=="true"){continue}
         if e:=decodeNode(obj,dst.Field(i),f.Tag.Get("enum"));e!=nil{return fmt.Errorf("%s: %w",name,e)}
     }
     for k:=range m{if !known[k]{return fmt.Errorf("unknown member %s",k)}};return nil
@@ -332,6 +333,7 @@ func plainResult(v reflect.Value) (any,error) {
     if v.Kind()==reflect.Interface || v.Kind()==reflect.Pointer {
         if v.IsNil(){return nil,nil};return plainResult(v.Elem())
     }
+    if leaf,ok:=v.Interface().(interface{plainUnifiedLeaf() (any,error)});ok {return leaf.plainUnifiedLeaf()}
     if v.Kind()==reflect.Struct {
         if v.Type()==reflect.TypeOf(Dbm{}) {
             if v.FieldByName("NoPower").Bool(){return map[string]any{"no_power":true},nil}

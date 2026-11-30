@@ -10,7 +10,7 @@ package unified
 #include <stdlib.h>
 #include <dlfcn.h>
 // Self-contained ABI declarations: no sibling checkout or link-time library.
-typedef struct { size_t size; bool assume_nearest_revision; } options;
+typedef struct { size_t size; bool assume_nearest_revision; bool acknowledge_startup_interrupt; } options;
 typedef int32_t (*callback)(void*,uint8_t,uint8_t,uint8_t,uint8_t,uint8_t*,size_t);
 typedef struct { size_t size; void *ctx; callback read; callback write; } transport;
 extern int32_t goUnifiedRead(void*,uint8_t,uint8_t,uint8_t,uint8_t,uint8_t*,size_t);
@@ -18,6 +18,20 @@ extern int32_t goUnifiedWrite(void*,uint8_t,uint8_t,uint8_t,uint8_t,uint8_t*,siz
 static transport make_transport(void *ctx, bool write) {
  transport t = {sizeof(transport),ctx,goUnifiedRead,write ? goUnifiedWrite : NULL}; return t;
 }
+typedef struct { const uint8_t *data; size_t len; } byte_span;
+typedef struct { const char *label; byte_span bytes; } page_input;
+typedef int32_t (*open_pages_fn)(const page_input*,size_t,const options*,void**,void**);
+typedef int32_t (*open_number_fn)(uint32_t,const options*,void**,void**);
+typedef int32_t (*io_fn)(void*,uint8_t,uint8_t,uint8_t,uint8_t,uint8_t*,size_t,void**);
+typedef int32_t (*write_fn)(void*,uint8_t,uint8_t,uint8_t,uint8_t,const uint8_t*,size_t,void**);
+typedef int32_t (*field_fn)(void*,const char*,uint16_t,char**,size_t*);
+typedef int32_t (*page_fn)(void*,uint8_t,const char*,char**,size_t*);
+static int32_t call_pages(void *fn,page_input *v,size_t n,options *o,void **h,void **e){return ((open_pages_fn)fn)(v,n,o,h,e);}
+static int32_t call_number(void *fn,uint32_t v,options *o,void **h,void **e){return ((open_number_fn)fn)(v,o,h,e);}
+static int32_t call_read(void *fn,void *h,uint8_t a,uint8_t p,uint8_t b,uint8_t o,uint8_t *d,size_t l,void **e){return ((io_fn)fn)(h,a,p,b,o,d,l,e);}
+static int32_t call_write(void *fn,void *h,uint8_t a,uint8_t p,uint8_t b,uint8_t o,const uint8_t *d,size_t l,void **e){return ((write_fn)fn)(h,a,p,b,o,d,l,e);}
+static int32_t call_field(void *fn,void *h,const char *name,uint16_t lane,char **out,size_t *len){return ((field_fn)fn)(h,name,lane,out,len);}
+static int32_t call_page(void *fn,void *h,uint8_t bank,const char *page,char **out,size_t *len){return ((page_fn)fn)(h,bank,page,out,len);}
 typedef int32_t (*open_path_fn)(const char*,const options*,void**,void**);
 typedef int32_t (*open_bytes_fn)(const uint8_t*,size_t,const options*,void**,void**);
 typedef int32_t (*open_transport_fn)(const transport*,const options*,void**,void**);
@@ -75,7 +89,12 @@ func loadLibrary() error {
 			return
 		}
 		functions := map[string]unsafe.Pointer{}
-		names := []string{"open_path", "open_bytes", "open_transport", "close", "get_standard_json", "read_summary_json", "list_capabilities_json", "check_support_json", "get_value_json", "error_to_json", "error_free", "string_free"}
+		names := []string{"open_path", "open_bytes", "open_transport", "close", "get_standard_json", "read_summary_json", "list_capabilities_json", "check_support_json", "get_value_json", "error_to_json", "error_free", "string_free",
+			"open_pages", "open_eeprom", "open_i2c", "open_i2c_path", "open_kmod",
+			"open_eeprom_transport", "open_i2c_transport", "open_i2c_path_transport",
+			"transport_read", "transport_write", "transport_close", "read_field_json",
+			"read_field_clearing_json", "read_raw_page_json", "read_raw_page_clearing_json",
+			"read_family_json", "read_family_clearing_json"}
 		// Only concept-bearing areas have an ABI entry point. A missing required
 		// area symbol is a load failure, not an optional NULL call.
 		for t, area := range areaTypes {
@@ -111,6 +130,7 @@ type transportAdapter struct {
 }
 type nativeBackend struct {
 	handle  unsafe.Pointer
+	live    bool
 	adapter *transportAdapter
 	slot    unsafe.Pointer
 	token   cgo.Handle
@@ -127,15 +147,24 @@ func (n *nativeBackend) releaseTransport() {
 }
 func (n *nativeBackend) close() {
 	if n.handle != nil {
-		C.call_free(library.functions["close"], n.handle)
+		name := "close"
+		if n.live {
+			name = "transport_close"
+		}
+		C.call_free(library.functions[name], n.handle)
 		n.handle = nil
 	}
 	n.releaseTransport()
 }
-func (n *nativeBackend) pending() error {
+func (n *nativeBackend) pending(native error) error {
 	if n.adapter != nil && n.adapter.pending != nil {
 		e := n.adapter.pending
 		n.adapter.pending = nil
+		if reported, ok := native.(*Error); ok {
+			reported.cause = e
+			reported.Message += " " + e.Error()
+			return reported
+		}
 		return &Error{Kind: "transport", Message: e.Error(), cause: e}
 	}
 	return nil
@@ -155,7 +184,7 @@ func copiedJSON(status C.int32_t, out *C.char, length C.size_t) ([]byte, error) 
 	}
 	return data, nil
 }
-func (n *nativeBackend) raw(name string, concept int32) ([]byte, error) {
+func (n *nativeBackend) raw(name string, concept int32, args ...queryArgs) ([]byte, error) {
 	fn := library.functions[name+"_json"]
 	if fn == nil {
 		return nil, &Error{Kind: "unsupported", Message: "Area is not implemented by this library"}
@@ -166,47 +195,120 @@ func (n *nativeBackend) raw(name string, concept int32) ([]byte, error) {
 	var out *C.char
 	var length C.size_t
 	var status C.int32_t
-	if name == "check_support" || name == "get_value" {
+	if len(args) != 0 {
+		in := args[0]
+		if !validText(in.text) {
+			return nil, invalid("Expected UTF-8 without NUL")
+		}
+		text := C.CString(in.text)
+		defer C.free(unsafe.Pointer(text))
+		if strings.HasPrefix(name, "read_field") {
+			status = C.call_field(fn, n.handle, text, C.uint16_t(in.lane), &out, &length)
+		} else {
+			status = C.call_page(fn, n.handle, C.uint8_t(in.bank), text, &out, &length)
+		}
+	} else if name == "check_support" || name == "get_value" {
 		status = C.call_concept(fn, n.handle, C.int32_t(concept), &out, &length)
 	} else {
 		status = C.call_json(fn, n.handle, &out, &length)
 	}
 	data, err := copiedJSON(status, out, length)
-	if e := n.pending(); e != nil {
+	if e := n.pending(err); e != nil {
 		return nil, e
 	}
 	return data, err
 }
-func openNative(source, path string, data []byte, t Transport, opts openOptions) (result backend, err error) {
+func validText(s string) bool { return !strings.ContainsRune(s, 0) && utf8.ValidString(s) }
+
+func ownedError(status C.int32_t, nativeErr unsafe.Pointer) error {
+	if nativeErr != nil {
+		defer C.call_free(library.functions["error_free"], nativeErr)
+	}
+	if status == 0 {
+		return nil
+	}
+	if nativeErr == nil {
+		return &Error{Kind: "invalid_data", Message: fmt.Sprintf("Native call failed without error: %d", status)}
+	}
+	var out *C.char
+	var length C.size_t
+	s := C.call_json(library.functions["error_to_json"], nativeErr, &out, &length)
+	data, err := copiedJSON(s, out, length)
+	if err != nil {
+		return err
+	}
+	return nativeError(data)
+}
+
+func (n *nativeBackend) transfer(operation string, address, page, bank, offset uint8, data []byte) error {
+	if len(data) == 0 || len(data) > 256-int(offset) {
+		return invalid("Invalid transport buffer length")
+	}
+	ptr := (*C.uint8_t)(unsafe.Pointer(&data[0]))
+	fn := library.functions["transport_"+operation]
+	var e unsafe.Pointer
+	var status C.int32_t
+	if operation == "read" {
+		status = C.call_read(fn, n.handle, C.uint8_t(address), C.uint8_t(page), C.uint8_t(bank), C.uint8_t(offset), ptr, C.size_t(len(data)), &e)
+	} else {
+		status = C.call_write(fn, n.handle, C.uint8_t(address), C.uint8_t(page), C.uint8_t(bank), C.uint8_t(offset), ptr, C.size_t(len(data)), &e)
+	}
+	return ownedError(status, e)
+}
+
+func nativeOptions(opts openOptions) C.options {
+	return C.options{size: C.size_t(C.sizeof_options), assume_nearest_revision: C.bool(opts.assume), acknowledge_startup_interrupt: C.bool(opts.acknowledge)}
+}
+
+func openNative(source string, input openInput, opts openOptions) (result backend, err error) {
 	if err = loadLibrary(); err != nil {
 		return nil, err
 	}
-	if source == "path" && (strings.ContainsRune(path, 0) || !utf8.ValidString(path)) {
-		return nil, invalid("Path must be UTF-8 without NUL")
-	}
-	if source == "transport" && t == nil {
+	if source == "transport" && input.transport == nil {
 		return nil, invalid("Transport is nil")
 	}
-	n := &nativeBackend{}
+	n := &nativeBackend{live: source != "transport" && strings.HasSuffix(source, "_transport")}
 	success := false
 	defer func() {
 		if !success {
 			n.close()
 		}
 	}()
-	options := C.options{size: C.size_t(C.sizeof_options), assume_nearest_revision: C.bool(opts.assume)}
+	options := nativeOptions(opts)
 	var nativeErr unsafe.Pointer
 	var status C.int32_t
+	fn := library.functions["open_"+source]
 	switch source {
-	case "path":
-		p := C.CString(path)
+	case "path", "eeprom", "eeprom_transport", "i2c_path", "i2c_path_transport":
+		if !validText(input.path) {
+			return nil, invalid("Path must be UTF-8 without NUL")
+		}
+		p := C.CString(input.path)
 		defer C.free(unsafe.Pointer(p))
-		status = C.call_path(library.functions["open_path"], p, &options, &n.handle, &nativeErr)
+		status = C.call_path(fn, p, &options, &n.handle, &nativeErr)
+	case "i2c", "kmod", "i2c_transport":
+		status = C.call_number(fn, C.uint32_t(input.number), &options, &n.handle, &nativeErr)
 	case "bytes":
-		p := C.CBytes(data)
+		p := C.CBytes(input.bytes)
 		defer C.free(p)
-		status = C.call_bytes(library.functions["open_bytes"], (*C.uint8_t)(p), C.size_t(len(data)), &options, &n.handle, &nativeErr)
+		status = C.call_bytes(fn, (*C.uint8_t)(p), C.size_t(len(input.bytes)), &options, &n.handle, &nativeErr)
+	case "pages":
+		if len(input.pages) == 0 || len(input.pages) > 257 {
+			return nil, invalid("Expected 1 to 257 labelled pages")
+		}
+		parts := make([]C.page_input, 0, len(input.pages))
+		for label, bytes := range input.pages {
+			if !validText(label) {
+				return nil, invalid("Page label must be UTF-8 without NUL")
+			}
+			cLabel, data := C.CString(label), C.CBytes(bytes)
+			defer C.free(unsafe.Pointer(cLabel))
+			defer C.free(data)
+			parts = append(parts, C.page_input{label: cLabel, bytes: C.byte_span{data: (*C.uint8_t)(data), len: C.size_t(len(bytes))}})
+		}
+		status = C.call_pages(fn, &parts[0], C.size_t(len(parts)), &options, &n.handle, &nativeErr)
 	case "transport":
+		t := input.transport
 		n.adapter = &transportAdapter{transport: t}
 		n.token = cgo.NewHandle(n.adapter)
 		n.slot = C.malloc(C.size_t(unsafe.Sizeof(C.uintptr_t(0))))
@@ -214,28 +316,16 @@ func openNative(source, path string, data []byte, t Transport, opts openOptions)
 		liveCallbackHandles.Add(1)
 		_, write := t.(writableTransport)
 		transport := C.make_transport(n.slot, C.bool(write))
-		status = C.call_transport(library.functions["open_transport"], &transport, &options, &n.handle, &nativeErr)
+		status = C.call_transport(fn, &transport, &options, &n.handle, &nativeErr)
 	default:
 		return nil, invalid("Unknown source")
 	}
-	if nativeErr != nil {
-		defer C.call_free(library.functions["error_free"], nativeErr)
-	}
-	if e := n.pending(); e != nil {
+	err = ownedError(status, nativeErr)
+	if e := n.pending(err); e != nil {
 		return nil, e
 	}
-	if status != 0 {
-		if nativeErr == nil {
-			return nil, &Error{Kind: "invalid_data", Message: fmt.Sprintf("Open failed without error: %d", status)}
-		}
-		var out *C.char
-		var length C.size_t
-		s := C.call_json(library.functions["error_to_json"], nativeErr, &out, &length)
-		b, e := copiedJSON(s, out, length)
-		if e != nil {
-			return nil, e
-		}
-		return nil, nativeError(b)
+	if err != nil {
+		return nil, err
 	}
 	if n.handle == nil {
 		return nil, &Error{Kind: "invalid_data", Message: "Open returned no handle"}

@@ -24,7 +24,7 @@ mod independent;
 use independent::{family_name, fixtures, Fixture};
 use openxcvr::{
     core::rev::{Family, Rev},
-    xcvr::{json, open_path, Area, Concept, ErrorKind, OpenOptions, Standard, Value, Xcvr},
+    xcvr::{json, open_path, Area, Concept, ErrorKind, OpenOptions, Page, Standard, Value, Xcvr},
 };
 use std::{
     fs,
@@ -182,6 +182,58 @@ fn outcome(fixture: &Fixture) -> Outcome {
     }
 }
 
+// The area corpus still walks every fixture. These three explicit cases add
+// low-level output shapes, refusals, and whole-window truncation behavior.
+fn low_level_goldens(fixture: &Fixture, stem: &str) -> Vec<(&'static str, String)> {
+    let (name, page) = match stem {
+        "fboss-cmis-5-3-osfp-800g-zr-bias-reserved" => ("module_state_changed_flag", Page::Lower),
+        "synthetic-sff8636-rev2-12" => ("data_not_ready", Page::Lower),
+        "synthetic-sff8472-rev12-5" => ("vendor_name", Page::A2),
+        _ => return vec![],
+    };
+    let mut handle =
+        open_path(&fixture.stem, OpenOptions::default()).expect("strict low-level fixture open");
+    let canonical = |value: Result<String, _>| value.unwrap_or_else(|error| json::error(&error));
+    vec![
+        (
+            "field",
+            canonical(handle.field(name, None).and_then(|v| json::field(&v))),
+        ),
+        (
+            "field_clearing",
+            canonical(
+                handle
+                    .field_clearing(name, None)
+                    .and_then(|v| json::field(&v)),
+            ),
+        ),
+        (
+            "raw_page",
+            canonical(handle.raw_page(0, page).and_then(|v| json::raw_page(&v))),
+        ),
+        (
+            "raw_page_clearing",
+            canonical(
+                handle
+                    .raw_page_clearing(0, page)
+                    .and_then(|v| json::raw_page(&v)),
+            ),
+        ),
+        (
+            "family",
+            canonical(handle.family_pages().and_then(|v| json::page_set(&v))),
+        ),
+        (
+            "family_clearing",
+            canonical(
+                handle
+                    .family_pages_clearing()
+                    .and_then(|v| json::page_set(&v)),
+            ),
+        ),
+    ]
+}
+
 fn writing_requested() -> bool {
     std::env::var(WRITE_MODE).ok().as_deref() == Some("write")
 }
@@ -257,6 +309,16 @@ fn corpus_owned(name: &str) -> bool {
         || name.ends_with(".latched_flags.json")
         || name.ends_with(".summary.json")
         || name.ends_with(".open-error.json")
+        || [
+            ".field.json",
+            ".field_clearing.json",
+            ".raw_page.json",
+            ".raw_page_clearing.json",
+            ".family.json",
+            ".family_clearing.json",
+        ]
+        .iter()
+        .any(|suffix| name.ends_with(suffix))
 }
 
 fn list_dir(dir: &Path) -> Vec<(String, fs::FileType)> {
@@ -347,6 +409,7 @@ fn check_family(family: Family) {
     let mut expected = Vec::new();
     let mut areas = 0usize;
     let mut summaries = 0usize;
+    let mut low_level = 0usize;
     let mut rejected = 0usize;
     for fixture in &corpus {
         let stem = fixture
@@ -359,6 +422,10 @@ fn check_family(family: Family) {
             require_golden(commit_golden(&dir.join(&name), bytes, write));
             expected.push(name);
         };
+        for (suffix, value) in low_level_goldens(fixture, stem) {
+            check(suffix, &value);
+            low_level += 1;
+        }
         match outcome(fixture) {
             Outcome::Opened {
                 areas: results,
@@ -379,11 +446,12 @@ fn check_family(family: Family) {
     }
     require_golden(reconcile_dir(&dir, &expected, write));
     eprintln!(
-        "unified goldens {}: {} fixtures, {} area results, {} summaries, {} refused opens",
+        "unified goldens {}: {} fixtures, {} area results, {} summaries, {} low-level outcomes, {} refused opens",
         family_name(family),
         corpus.len(),
         areas,
         summaries,
+        low_level,
         rejected
     );
 }

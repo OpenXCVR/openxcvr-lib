@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"math"
 	"reflect"
+	"runtime"
 	"sort"
 	"strconv"
 	"strings"
@@ -39,9 +40,10 @@ func (e *LibraryNotFoundError) Error() string {
 }
 
 type Option func(*openOptions)
-type openOptions struct{ assume bool }
+type openOptions struct{ assume, acknowledge bool }
 
-func AssumeNearestRevision() Option { return func(o *openOptions) { o.assume = true } }
+func AssumeNearestRevision() Option       { return func(o *openOptions) { o.assume = true } }
+func AcknowledgeStartupInterrupt() Option { return func(o *openOptions) { o.acknowledge = true } }
 
 // Transport must fill the whole buffer on success. Buffers are borrowed only
 // during the callback and must not be retained. Optional Write has the same
@@ -53,8 +55,21 @@ type Transport interface {
 type writableTransport interface {
 	Write(slaveAddr, page, bank, offset uint8, data []byte) error
 }
+type openInput struct {
+	path      string
+	number    uint32
+	bytes     []byte
+	pages     map[string][]byte
+	transport Transport
+}
+type queryArgs struct {
+	text string
+	lane uint16
+	bank uint8
+}
 type backend interface {
-	raw(string, int32) ([]byte, error)
+	raw(string, int32, ...queryArgs) ([]byte, error)
+	transfer(string, uint8, uint8, uint8, uint8, []byte) error
 	close()
 }
 type Xcvr struct {
@@ -62,43 +77,119 @@ type Xcvr struct {
 	native backend
 }
 
-func OpenPath(path string, opts ...Option) (*Xcvr, error)  { return open("path", path, nil, nil, opts) }
-func OpenBytes(data []byte, opts ...Option) (*Xcvr, error) { return open("bytes", "", data, nil, opts) }
-func OpenTransport(t Transport, opts ...Option) (*Xcvr, error) {
-	return open("transport", "", nil, t, opts)
+func OpenPath(path string, opts ...Option) (*Xcvr, error) {
+	return open("path", openInput{path: path}, opts)
 }
-func open(source, path string, data []byte, t Transport, opts []Option) (*Xcvr, error) {
+func OpenBytes(data []byte, opts ...Option) (*Xcvr, error) {
+	return open("bytes", openInput{bytes: data}, opts)
+}
+
+// OpenPages opens a map with capture labels (lower, page-XXh, a0h, a2h).
+func OpenPages(pages map[string][]byte, opts ...Option) (*Xcvr, error) {
+	return open("pages", openInput{pages: pages}, opts)
+}
+func OpenTransport(t Transport, opts ...Option) (*Xcvr, error) {
+	return open("transport", openInput{transport: t}, opts)
+}
+func OpenEEPROM(path string, opts ...Option) (*Xcvr, error) {
+	return open("eeprom", openInput{path: path}, opts)
+}
+func OpenI2C(bus uint32, opts ...Option) (*Xcvr, error) {
+	return open("i2c", openInput{number: bus}, opts)
+}
+func OpenI2CPath(path string, opts ...Option) (*Xcvr, error) {
+	return open("i2c_path", openInput{path: path}, opts)
+}
+func OpenKmod(port uint32, opts ...Option) (*Xcvr, error) {
+	return open("kmod", openInput{number: port}, opts)
+}
+
+func open(source string, input openInput, opts []Option) (*Xcvr, error) {
+	b, err := openBackend(source, input, opts)
+	if err != nil {
+		return nil, err
+	}
+	return &Xcvr{native: b}, nil
+}
+func openBackend(source string, input openInput, opts []Option) (backend, error) {
+	if runtime.GOOS != "linux" && source != "path" && source != "bytes" && source != "pages" && source != "transport" {
+		return nil, &Error{Kind: "unsupported", Message: "Live opens are Linux-only"}
+	}
 	o := openOptions{}
 	for _, opt := range opts {
 		if opt != nil {
 			opt(&o)
 		}
 	}
-	b, e := openNative(source, path, data, t, o)
-	if e != nil {
-		return nil, e
-	}
-	return &Xcvr{native: b}, nil
+	return openNative(source, input, o)
 }
-func (x *Xcvr) raw(name string, concept int32) ([]byte, error) {
+
+// LiveTransport owns a raw Linux transport, independently of any Xcvr. The
+// caller alone invokes Write; no query uses it implicitly. Close it after use.
+type LiveTransport struct {
+	mu     sync.Mutex
+	native backend
+}
+
+func openRawTransport(source string, input openInput, opts []Option) (*LiveTransport, error) {
+	b, err := openBackend(source, input, opts)
+	if err != nil {
+		return nil, err
+	}
+	return &LiveTransport{native: b}, nil
+}
+func OpenEEPROMTransport(path string, opts ...Option) (*LiveTransport, error) {
+	return openRawTransport("eeprom_transport", openInput{path: path}, opts)
+}
+func OpenI2CTransport(bus uint32, opts ...Option) (*LiveTransport, error) {
+	return openRawTransport("i2c_transport", openInput{number: bus}, opts)
+}
+func OpenI2CPathTransport(path string, opts ...Option) (*LiveTransport, error) {
+	return openRawTransport("i2c_path_transport", openInput{path: path}, opts)
+}
+func (t *LiveTransport) io(operation string, address, page, bank, offset uint8, data []byte) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.native == nil {
+		return invalid("Transport is closed")
+	}
+	return t.native.transfer(operation, address, page, bank, offset, data)
+}
+func (t *LiveTransport) Read(address, page, bank, offset uint8, buf []byte) error {
+	return t.io("read", address, page, bank, offset, buf)
+}
+func (t *LiveTransport) Write(address, page, bank, offset uint8, data []byte) error {
+	return t.io("write", address, page, bank, offset, data)
+}
+func (t *LiveTransport) Close() error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.native != nil {
+		t.native.close()
+		t.native = nil
+	}
+	return nil
+}
+
+func (x *Xcvr) raw(name string, concept int32, args ...queryArgs) ([]byte, error) {
 	if !x.mu.TryLock() {
 		return nil, invalid("overlapping call or callback re-entry")
 	}
 	defer x.mu.Unlock()
-	return x.rawLocked(name, concept)
+	return x.rawLocked(name, concept, args...)
 }
-func (x *Xcvr) rawLocked(name string, concept int32) ([]byte, error) {
+func (x *Xcvr) rawLocked(name string, concept int32, args ...queryArgs) ([]byte, error) {
 	if x.native == nil {
 		return nil, invalid("Module is closed")
 	}
-	return x.native.raw(name, concept)
+	return x.native.raw(name, concept, args...)
 }
-func (x *Xcvr) call(name string, concept int32, out any) error {
+func (x *Xcvr) call(name string, concept int32, out any, args ...queryArgs) error {
 	if !x.mu.TryLock() {
 		return invalid("overlapping call or callback re-entry")
 	}
 	defer x.mu.Unlock()
-	data, e := x.rawLocked(name, concept)
+	data, e := x.rawLocked(name, concept, args...)
 	if e != nil {
 		return e
 	}

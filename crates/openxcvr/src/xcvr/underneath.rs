@@ -1370,7 +1370,8 @@ pub(super) fn with_effect_uncertainty(
     )
 }
 
-pub(super) fn effect_name(effect: ReadEffect) -> &'static str {
+/// Stable token used in unified result encodings.
+pub fn effect_name(effect: ReadEffect) -> &'static str {
     match effect {
         ReadEffect::None => "none",
         ReadEffect::Unknown => "unknown",

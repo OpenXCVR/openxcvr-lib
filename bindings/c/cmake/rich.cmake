@@ -191,11 +191,11 @@ set(rich_exports
     openxcvr_rich_application_records_footprint_impl openxcvr_rich_application_records_footprint_free_impl
     openxcvr_rich_application_records_from_ranges_impl)
 file(READ "${CMAKE_CURRENT_SOURCE_DIR}/include/openxcvr/unified.h" unified_header)
-string(REGEX MATCHALL "(int32_t|void) openxcvr_unified_[a-z_]+\\(" unified_declarations "${unified_header}")
+string(REGEX MATCHALL "(int32_t|void) openxcvr_unified_[a-z0-9_]+\\(" unified_declarations "${unified_header}")
 set(unified_exports "")
 set(unified_link_source "#include <openxcvr/unified.h>\nint main(void) {\n")
 foreach(declaration IN LISTS unified_declarations)
-    string(REGEX REPLACE "^(int32_t|void) ([a-z_]+)\\(" "\\2" symbol "${declaration}")
+    string(REGEX REPLACE "^(int32_t|void) ([a-z0-9_]+)\\(" "\\2" symbol "${declaration}")
     list(APPEND unified_exports "${symbol}")
     string(APPEND unified_link_source "{ void (*volatile ref)(void) = (void (*)(void))${symbol}; (void)ref; }\n")
 endforeach()

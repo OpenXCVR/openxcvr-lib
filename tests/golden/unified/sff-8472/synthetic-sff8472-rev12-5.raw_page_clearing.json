@@ -1,0 +1,1 @@
+{"kind":"state_changing_read","message":"The catalog declares an unknown read effect; no clearing call can consent to it.","subject":"a2h"}

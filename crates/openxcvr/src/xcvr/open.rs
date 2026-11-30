@@ -93,6 +93,11 @@ pub enum Page {
 }
 
 impl Page {
+    /// Parse a canonical capture page label.
+    pub fn from_label(label: &str) -> Option<Self> {
+        page_key(label)
+    }
+
     /// Canonical capture label (for example `page-11h`).
     pub fn label(self) -> String {
         match self {
@@ -400,19 +405,51 @@ impl From<String> for I2cSource {
 pub fn open_i2c(bus: impl Into<I2cSource>, options: OpenOptions) -> Result<Xcvr, XcvrError> {
     #[cfg(target_os = "linux")]
     {
-        let path = match bus.into() {
-            I2cSource::Bus(number) => PathBuf::from(format!("/dev/i2c-{number}")),
-            I2cSource::Device(path) => path,
-        };
-        let source = openxcvr_transports::i2cdev::I2cDevBus::open(&path)
-            .map_err(|e| live_error(&path.display().to_string(), e))?;
-        open_i2c_bus(source, options)
+        open_i2c_bus(i2c_device(bus.into())?, options)
     }
     #[cfg(not(target_os = "linux"))]
     {
         let _ = (bus, options);
         Err(linux_only("open_i2c"))
     }
+}
+
+#[cfg(target_os = "linux")]
+fn i2c_device(bus: I2cSource) -> Result<openxcvr_transports::i2cdev::I2cDevBus, XcvrError> {
+    let path = match bus {
+        I2cSource::Bus(number) => PathBuf::from(format!("/dev/i2c-{number}")),
+        I2cSource::Device(path) => path,
+    };
+    openxcvr_transports::i2cdev::I2cDevBus::open(&path)
+        .map_err(|e| live_error(&path.display().to_string(), e))
+}
+
+/// Open a separately owned I2C transport for explicit caller reads and writes.
+/// Layout discovery has the same revision and startup interrupt rules as
+/// [`open_i2c`]. This is not a transport borrowed from a unified handle.
+#[cfg(target_os = "linux")]
+pub fn open_i2c_transport(
+    bus: impl Into<I2cSource>,
+    options: OpenOptions,
+) -> Result<impl Transport, XcvrError> {
+    let mut timing = i2c_timing();
+    // Keep the single-byte write granularity. Budget one transfer and settle
+    // per byte in the largest address space; the normal handle and discovery
+    // retain their original single-window deadline.
+    timing.timeout *= u32::from(u8::MAX) + 1;
+    discover_i2c_memory(i2c_device(bus.into())?, options, timing).map(|(memory, _)| memory)
+}
+
+/// Open a separately owned kernel EEPROM transport for explicit caller reads
+/// and writes. Writes still require the kernel's permission on the same file.
+/// No module revision is detected and no startup status read is performed.
+#[cfg(target_os = "linux")]
+pub fn open_eeprom_transport(
+    path: impl AsRef<Path>,
+    _options: OpenOptions,
+) -> Result<impl Transport, XcvrError> {
+    let path = path.as_ref();
+    openxcvr_transports::eeprom_file::EepromFile::open(path).map_err(|e| os_error(path, e))
 }
 
 /// Open a live Linux kernel `eeprom` file. Its flat map exposes bank 0 only
@@ -495,9 +532,8 @@ fn i2c_timing() -> openxcvr_transports::paged::Timing {
     // CMIS 5.3 § 10.2.2 Table 10-4: tBPC = 10 ms. SFF-8472 Rev 12.5a
     // §§ 4.3, 10.3 specify A2h page selection and a momentary wait, but no
     // numeric page-change time (§ 4.1 delegates hardware timing); use tBPC for A2h too,
-    // not a claimed SFF-8472 limit. No data writes are possible through
-    // this adapter: write_block is the minimal byte unit and write_settle
-    // is unused. Still supply CMIS 5.3 Table B-4's max tWR = 80 ms.
+    // not a claimed SFF-8472 limit. Explicit caller writes use the minimal
+    // byte unit and the CMIS 5.3 Table B-4 max tWR of 80 ms.
     // Deadline budget = tBPC + tWR + tBUF: selection hold plus a full NV
     // write-cycle allowance for transfer/host overhead and bus-free time.
     // This is a conservative host budget, not a spec-mandated READ maximum;
@@ -513,17 +549,44 @@ fn i2c_timing() -> openxcvr_transports::paged::Timing {
 
 #[cfg(target_os = "linux")]
 fn open_i2c_bus(
-    mut bus: impl openxcvr_transports::bus::I2cBus + 'static,
+    bus: impl openxcvr_transports::bus::I2cBus + 'static,
     options: OpenOptions,
 ) -> Result<Xcvr, XcvrError> {
+    use openxcvr_transports::paged::Layout;
+
+    let (memory, discovered) = discover_i2c_memory(bus, options, i2c_timing())?;
+    // Discovery established the standard. Do not probe again or retain
+    // acknowledgment permission on this handle.
+    Ok(Xcvr {
+        source: Some(Source::Device(Box::new(I2cMemory(memory)))),
+        standard: discovered.standard,
+        flat_memory: match discovered.layout {
+            Layout::Cmis { flat } | Layout::Sff8636 { flat } => Some(flat),
+            Layout::Sff8472 { .. } => None,
+        },
+        kmod_revision: None,
+    })
+}
+
+#[cfg(target_os = "linux")]
+fn discover_i2c_memory<B: openxcvr_transports::bus::I2cBus>(
+    mut bus: B,
+    options: OpenOptions,
+    timing: openxcvr_transports::paged::Timing,
+) -> Result<
+    (
+        openxcvr_transports::paged::Memory<B>,
+        crate::live::Discovered,
+    ),
+    XcvrError,
+> {
     use crate::live::{discover_layout_with_options, DiscoveryCause, DiscoveryError};
-    use openxcvr_transports::paged::{Layout, Memory};
+    use openxcvr_transports::paged::Memory;
     use std::time::Instant;
 
-    let timing = i2c_timing();
     let open = || {
         let discovered =
-            discover_layout_with_options(&mut bus, Instant::now() + timing.timeout, options)?;
+            discover_layout_with_options(&mut bus, Instant::now() + i2c_timing().timeout, options)?;
         let memory =
             Memory::new(bus, discovered.layout, timing).map_err(|source| DiscoveryError {
                 cause: DiscoveryCause::Bus {
@@ -532,17 +595,7 @@ fn open_i2c_bus(
                 },
                 ack_read_issued: discovered.ack_read_issued,
             })?;
-        // The discovery's observation established the standard; don't probe
-        // through the transport again, or retain acknowledgment permission.
-        Ok(Xcvr {
-            source: Some(Source::Device(Box::new(I2cMemory(memory)))),
-            standard: discovered.standard,
-            flat_memory: match discovered.layout {
-                Layout::Cmis { flat } | Layout::Sff8636 { flat } => Some(flat),
-                Layout::Sff8472 { .. } => None,
-            },
-            kmod_revision: None,
-        })
+        Ok((memory, discovered))
     };
     open().map_err(|error: DiscoveryError| {
         let mapped = match error.cause {

@@ -142,6 +142,7 @@ static const char *kind_name(int32_t kind) {
     case OPENXCVR_UNIFIED_ERROR_KIND_TRANSPORT: return "transport";
     case OPENXCVR_UNIFIED_ERROR_KIND_STATE_CHANGING_READ: return "state_changing_read";
     case OPENXCVR_UNIFIED_ERROR_KIND_INVALID_REQUEST: return "invalid_request";
+    case OPENXCVR_UNIFIED_ERROR_KIND_NOT_READY: return "not_ready";
     default: assert(!"unknown error kind"); return NULL;
     }
 }
@@ -1005,12 +1006,155 @@ static void check_cmis_om5_reach(void) {
     puts("CMIS 5.3 synthetic typed reach parity: OM4 22 m, OM5 26 m");
 }
 
+static void serialize_hex(struct sbuf *out, openxcvr_unified_bytes bytes) {
+    static const char digits[] = "0123456789abcdef";
+    sbuf_str(out, "\"");
+    for (size_t i = 0; i < bytes.len; i++) {
+        char hex[2] = {digits[bytes.data[i] >> 4], digits[bytes.data[i] & 15]};
+        sbuf_add(out, hex, 2);
+    }
+    sbuf_str(out, "\"");
+}
+
+static void serialize_optional_text(struct sbuf *out, openxcvr_unified_text text) {
+    if (text.data) sbuf_text(out, &text);
+    else sbuf_str(out, "null");
+}
+
+static void serialize_field(struct sbuf *out, const openxcvr_unified_field *v) {
+    assert(v->size == sizeof(*v) && v->version == OPENXCVR_UNIFIED_FIELD_VERSION);
+    sbuf_str(out, "{\"lane\":");
+    if (v->lane) sbuf_uint(out, v->lane); else sbuf_str(out, "null");
+    sbuf_str(out, ",\"location\":{\"bank\":"); sbuf_uint(out, v->bank);
+    sbuf_str(out, ",\"bit_offset\":"); sbuf_uint(out, v->bit_offset);
+    sbuf_str(out, ",\"bit_width\":"); sbuf_uint(out, v->bit_width);
+    sbuf_str(out, ",\"len\":"); sbuf_uint(out, v->len);
+    sbuf_str(out, ",\"offset\":"); sbuf_uint(out, v->offset);
+    sbuf_str(out, ",\"page\":"); sbuf_text(out, &v->page);
+    sbuf_str(out, ",\"page_id\":"); sbuf_text(out, &v->page_id);
+    sbuf_str(out, "},\"name\":"); sbuf_text(out, &v->name);
+    sbuf_str(out, ",\"raw\":"); serialize_hex(out, v->raw);
+    sbuf_str(out, ",\"standard\":"); serialize_standard(out, &v->standard);
+    sbuf_str(out, ",\"unit\":"); serialize_optional_text(out, v->unit);
+    sbuf_str(out, ",\"value\":{\"kind\":");
+    switch (v->kind) {
+    case OPENXCVR_UNIFIED_FIELD_KIND_RAW:
+        sbuf_str(out, "\"raw\",\"value\":"); sbuf_uint(out, v->raw_code); break;
+    case OPENXCVR_UNIFIED_FIELD_KIND_SCALED:
+        sbuf_str(out, "\"scaled\",\"value\":"); sbuf_quantity(out, v->scaled); break;
+    case OPENXCVR_UNIFIED_FIELD_KIND_TEXT:
+        sbuf_str(out, "\"text\",\"value\":"); sbuf_text(out, &v->text); break;
+    case OPENXCVR_UNIFIED_FIELD_KIND_BYTES:
+        sbuf_str(out, "\"bytes\",\"value\":"); serialize_hex(out, v->bytes); break;
+    default: assert(!"unknown field kind");
+    }
+    sbuf_str(out, "}}");
+}
+
+static void serialize_effects(struct sbuf *out, const openxcvr_unified_text *effects, size_t count) {
+    sbuf_str(out, "[");
+    for (size_t i = 0; i < count; i++) {
+        if (i) sbuf_str(out, ",");
+        sbuf_text(out, &effects[i]);
+    }
+    sbuf_str(out, "]");
+}
+
+static void serialize_raw_page(struct sbuf *out, const openxcvr_unified_raw_page *v) {
+    assert(v->size == sizeof(*v) && v->version == OPENXCVR_UNIFIED_RAW_PAGE_VERSION);
+    sbuf_str(out, "{\"bank\":"); sbuf_uint(out, v->bank);
+    sbuf_str(out, ",\"bytes\":"); serialize_hex(out, v->bytes);
+    sbuf_str(out, ",\"effects\":"); serialize_effects(out, v->effects, v->effect_count);
+    sbuf_str(out, ",\"offset\":"); sbuf_uint(out, v->offset);
+    sbuf_str(out, ",\"page\":"); sbuf_text(out, &v->page);
+    sbuf_str(out, ",\"standard\":"); serialize_standard(out, &v->standard);
+    sbuf_str(out, ",\"write_only\":[");
+    for (size_t i = 0; i < v->write_only_count; i++) {
+        if (i) sbuf_str(out, ",");
+        sbuf_str(out, "{\"mask\":"); sbuf_uint(out, v->write_only[i].mask);
+        sbuf_str(out, ",\"offset\":"); sbuf_uint(out, v->write_only[i].offset);
+        sbuf_str(out, "}");
+    }
+    sbuf_str(out, "]}");
+}
+
+enum omission { ABSENT, WITHHELD, UNRESOLVED };
+static void serialize_omissions(struct sbuf *out, const openxcvr_unified_omitted_page *v, size_t count, enum omission reason) {
+    sbuf_str(out, "[");
+    for (size_t i = 0; i < count; i++) {
+        if (i) sbuf_str(out, ",");
+        sbuf_str(out, "{\"bank\":"); sbuf_uint(out, v[i].bank);
+        if (reason == WITHHELD) {
+            sbuf_str(out, ",\"effects\":"); serialize_effects(out, v[i].effects, v[i].effect_count);
+        }
+        sbuf_str(out, ",\"page\":"); sbuf_text(out, &v[i].page);
+        if (reason == WITHHELD) {
+            sbuf_str(out, ",\"use_instead\":"); serialize_optional_text(out, v[i].use_instead);
+        } else if (reason == UNRESOLVED) {
+            sbuf_str(out, ",\"reason\":"); sbuf_text(out, &v[i].reason);
+        }
+        sbuf_str(out, "}");
+    }
+    sbuf_str(out, "]");
+}
+
+static void serialize_page_set(struct sbuf *out, const openxcvr_unified_page_set *v) {
+    assert(v->size == sizeof(*v) && v->version == OPENXCVR_UNIFIED_PAGE_SET_VERSION);
+    sbuf_str(out, "{\"absent\":"); serialize_omissions(out, v->absent, v->absent_count, ABSENT);
+    sbuf_str(out, ",\"left_out\":"); serialize_omissions(out, v->left_out, v->left_out_count, WITHHELD);
+    sbuf_str(out, ",\"pages\":[");
+    for (size_t i = 0; i < v->pages_count; i++) {
+        if (i) sbuf_str(out, ",");
+        serialize_raw_page(out, &v->pages[i]);
+    }
+    sbuf_str(out, "],\"standard\":"); serialize_standard(out, &v->standard);
+    sbuf_str(out, ",\"unresolved\":"); serialize_omissions(out, v->unresolved, v->unresolved_count, UNRESOLVED);
+    sbuf_str(out, "}");
+}
+
+static void check_low_level(const char *root) {
+    const struct { const char *fixture, *field, *page; } cases[] = {
+        {"cmis/fboss-cmis-5-3-osfp-800g-zr-bias-reserved", "module_state_changed_flag", "lower"},
+        {"sff-8636/synthetic-sff8636-rev2-12", "data_not_ready", "lower"},
+        {"sff-8472/synthetic-sff8472-rev12-5", "vendor_name", "a2h"},
+    };
+    for (size_t i = 0; i < sizeof(cases) / sizeof(*cases); i++) {
+        char path[4096];
+        struct sbuf out = {0};
+        openxcvr_unified_xcvr *h = NULL;
+        const openxcvr_unified_options opts = {sizeof(opts), false, true};
+        assert(snprintf(path, sizeof(path), "%s/tests/fixtures/%s", root, cases[i].fixture) > 0);
+        assert(openxcvr_unified_open_path(path, &opts, &h, NULL) == 0);
+#define CHECK_TYPED(op, ty, ...) do { \
+    openxcvr_unified_##ty *v = NULL; \
+    openxcvr_unified_error *error = NULL; \
+    int32_t status = openxcvr_unified_read_##op(__VA_ARGS__, &v, &error); \
+    assert(snprintf(path, sizeof(path), "%s/tests/golden/unified/%s." #op ".json", root, cases[i].fixture) > 0); \
+    if (status == 0) { assert(v && !error); serialize_##ty(&out, v); } \
+    else { assert(!v && error && error->kind == status); serialize_error(&out, error); } \
+    openxcvr_unified_##ty##_free(v); \
+    openxcvr_unified_error_free(error); \
+    compare_golden(&out, path); \
+} while (0)
+        CHECK_TYPED(field, field, h, cases[i].field, 0);
+        CHECK_TYPED(field_clearing, field, h, cases[i].field, 0);
+        CHECK_TYPED(raw_page, raw_page, h, 0, cases[i].page);
+        CHECK_TYPED(raw_page_clearing, raw_page, h, 0, cases[i].page);
+        CHECK_TYPED(family, page_set, h);
+        CHECK_TYPED(family_clearing, page_set, h);
+#undef CHECK_TYPED
+        openxcvr_unified_close(h);
+    }
+    puts("low-level C typed parity: 18 outcomes across CMIS, SFF-8636 and SFF-8472");
+}
+
 int main(int argc, char **argv) {
     unsigned long opened = 0, rejected = 0;
     size_t f, i;
     assert(argc == 2);
     openxcvr_unified_summary_free(NULL);
     check_public_count_member_width();
+    check_low_level(argv[1]);
     check_sfp_reaches();
     check_cmis_om5_reach();
     check_advertised_max_power(argv[1]);

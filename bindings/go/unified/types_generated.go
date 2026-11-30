@@ -159,6 +159,9 @@ func decodeNode(obj any, dst reflect.Value, enumeration string) error {
 		dst.Set(reflect.New(dst.Type().Elem()))
 		return decodeNode(obj, dst.Elem(), enumeration)
 	}
+	if leaf, ok := dst.Addr().Interface().(interface{ decodeUnifiedLeaf(any) error }); ok {
+		return leaf.decodeUnifiedLeaf(obj)
+	}
 	bad := func() error { return fmt.Errorf("invalid %s", dst.Type()) }
 	switch dst.Kind() {
 	case reflect.String:
@@ -328,7 +331,7 @@ func decodeFields(m map[string]any, dst reflect.Value, area bool) error {
 			}
 			return fmt.Errorf("missing member %s", name)
 		}
-		if dst.Type() == reflect.TypeOf(Enumerated{}) && name == "unified" && obj == nil {
+		if obj == nil && ((dst.Type() == reflect.TypeOf(Enumerated{}) && name == "unified") || f.Tag.Get("nullable") == "true") {
 			continue
 		}
 		if e := decodeNode(obj, dst.Field(i), f.Tag.Get("enum")); e != nil {
@@ -353,6 +356,9 @@ func plainResult(v reflect.Value) (any, error) {
 			return nil, nil
 		}
 		return plainResult(v.Elem())
+	}
+	if leaf, ok := v.Interface().(interface{ plainUnifiedLeaf() (any, error) }); ok {
+		return leaf.plainUnifiedLeaf()
 	}
 	if v.Kind() == reflect.Struct {
 		if v.Type() == reflect.TypeOf(Dbm{}) {

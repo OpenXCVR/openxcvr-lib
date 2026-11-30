@@ -1,0 +1,1 @@
+{"lane":null,"location":{"bank":0,"bit_offset":0,"bit_width":1,"len":1,"offset":8,"page":"lower","page_id":"CmisLowerMemory"},"name":"module_state_changed_flag","raw":"00","standard":{"assumed":false,"decoded_revision":"5.3","family":"cmis","reported_revision":83},"unit":null,"value":{"kind":"raw","value":0}}

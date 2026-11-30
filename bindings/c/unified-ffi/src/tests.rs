@@ -879,3 +879,74 @@ fn sff_media_projects_bitmap_and_enum_records_without_cmis_members() {
         openxcvr_unified_close(handle);
     }
 }
+
+#[cfg(target_os = "linux")]
+#[test]
+fn transport_read_uses_uninitialized_buffer_only_on_success() {
+    use std::{ffi::CString, mem::MaybeUninit};
+    unsafe {
+        let path = std::env::temp_dir().join(format!(
+            "openxcvr-unified-transport-read-{}-{}.bin",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let contents: Vec<u8> = (0..512).map(|index| index as u8).collect();
+        std::fs::write(&path, &contents).unwrap();
+        let c_path = CString::new(path.to_str().unwrap()).unwrap();
+        let mut transport = ptr::null_mut();
+        let mut err = ptr::null_mut();
+        assert_eq!(
+            openxcvr_unified_open_eeprom_transport(
+                c_path.as_ptr(),
+                ptr::null(),
+                &mut transport,
+                &mut err
+            ),
+            0
+        );
+        assert!(err.is_null());
+        // 0xAA is a sentinel, not a zeroed buffer: success must replace
+        // every requested byte, and failure must replace none of them.
+        let mut buffer = [MaybeUninit::new(0xAAu8); 4];
+        let mut err = ptr::null_mut();
+        assert_eq!(
+            openxcvr_unified_transport_read(
+                transport,
+                0xa0,
+                0,
+                0,
+                10,
+                buffer.as_mut_ptr().cast(),
+                buffer.len(),
+                &mut err
+            ),
+            0
+        );
+        assert!(err.is_null());
+        assert_eq!(buffer.map(|byte| byte.assume_init()), [10, 11, 12, 13]);
+        // Truncating the file makes the underlying read fill only a
+        // prefix before failing. The caller buffer must stay untouched.
+        std::fs::write(&path, &contents[..12]).unwrap();
+        let mut buffer = [MaybeUninit::new(0xAAu8); 4];
+        let mut err = ptr::dangling_mut();
+        let status = openxcvr_unified_transport_read(
+            transport,
+            0xa0,
+            0,
+            0,
+            10,
+            buffer.as_mut_ptr().cast(),
+            buffer.len(),
+            &mut err,
+        );
+        assert_ne!(status, 0);
+        assert!(!err.is_null());
+        assert_eq!(buffer.map(|byte| byte.assume_init()), [0xAA; 4]);
+        openxcvr_unified_error_free(err);
+        openxcvr_unified_transport_close(transport);
+        let _ = std::fs::remove_file(&path);
+    }
+}

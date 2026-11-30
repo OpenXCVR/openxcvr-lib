@@ -5,7 +5,9 @@
 #[allow(dead_code, unused_variables, clippy::match_single_binding)]
 mod generated;
 mod rich;
+mod underneath;
 pub use generated::*;
+pub use underneath::*;
 
 use openxcvr::{
     core::{error::ModuleError, transport::Transport, Family},
@@ -461,26 +463,200 @@ fn leaf<T>(owner: &mut Owned<T>, concept: Concept, value: Value) -> Result<Leaf>
     })
 }
 
+unsafe fn string_arg<'a>(arg: *const c_char, name: &str) -> Result<&'a CStr> {
+    if arg.is_null() {
+        return Err(invalid(&format!("NULL {name}")));
+    }
+    Ok(CStr::from_ptr(arg))
+}
+unsafe fn path_arg<'a>(arg: *const c_char) -> Result<&'a OsStr> {
+    let arg = string_arg(arg, "path")?;
+    #[cfg(unix)]
+    let path = OsStr::from_bytes(arg.to_bytes());
+    #[cfg(not(unix))]
+    let path = OsStr::new(arg.to_str().map_err(|_| invalid("path is not UTF-8"))?);
+    Ok(path)
+}
+unsafe fn text_arg<'a>(arg: *const c_char, name: &str) -> Result<&'a str> {
+    string_arg(arg, name)?
+        .to_str()
+        .map_err(|_| invalid(&format!("{name} is not UTF-8")))
+}
+macro_rules! export_open {
+    ($name:ident, $arg:ident: $ty:ty => $body:expr) => {
+        #[no_mangle]
+        pub unsafe extern "C" fn $name(
+            $arg: $ty,
+            opts: *const openxcvr_unified_options,
+            out: *mut *mut openxcvr_unified_xcvr,
+            err: *mut *mut openxcvr_unified_error,
+        ) -> i32 {
+            typed(out, err, || ($body)($arg, options(opts)?).map(own_handle))
+        }
+    };
+}
+export_open!(openxcvr_unified_open_path, path: *const c_char => |p, o| xcvr::open_path(path_arg(p)?, o));
+export_open!(openxcvr_unified_open_eeprom, path: *const c_char => |p, o| xcvr::open_eeprom(path_arg(p)?, o));
+export_open!(openxcvr_unified_open_i2c, bus: u32 => xcvr::open_i2c);
+export_open!(openxcvr_unified_open_i2c_path, device: *const c_char => |p, o| xcvr::open_i2c(std::path::Path::new(path_arg(p)?), o));
+export_open!(openxcvr_unified_open_kmod, port: u32 => xcvr::open_kmod);
+
 #[no_mangle]
-pub unsafe extern "C" fn openxcvr_unified_open_path(
-    path: *const c_char,
+pub unsafe extern "C" fn openxcvr_unified_open_pages(
+    pages: *const openxcvr_unified_page_input,
+    count: usize,
     opts: *const openxcvr_unified_options,
     out: *mut *mut openxcvr_unified_xcvr,
     err: *mut *mut openxcvr_unified_error,
 ) -> i32 {
     typed(out, err, || {
-        if path.is_null() {
-            return Err(invalid("NULL path"));
+        if count == 0 || count > 257 || pages.is_null() {
+            return Err(invalid("expected 1 to 257 labelled pages"));
         }
-        let bytes = CStr::from_ptr(path).to_bytes();
-        #[cfg(unix)]
-        let path = OsStr::from_bytes(bytes);
-        #[cfg(not(unix))]
-        let path =
-            OsStr::new(std::str::from_utf8(bytes).map_err(|_| invalid("path is not UTF-8"))?);
-        xcvr::open_path(path, options(opts)?).map(own_handle)
+        let opts = options(opts)?;
+        let parts = slice::from_raw_parts(pages, count)
+            .iter()
+            .map(|part| {
+                if part.bytes.data.is_null() || part.bytes.len > isize::MAX as usize {
+                    return Err(invalid("NULL page bytes or length exceeds pointer range"));
+                }
+                Ok((
+                    text_arg(part.label, "page label")?,
+                    slice::from_raw_parts(part.bytes.data, part.bytes.len),
+                ))
+            })
+            .collect::<Result<Vec<_>>>()?;
+        xcvr::open_bytes(xcvr::Bytes::Pages(&parts), opts).map(own_handle)
     })
 }
+
+/// An independent raw transport, never returned by a handle.
+pub struct openxcvr_unified_live_transport(Box<dyn Transport>);
+
+unsafe fn open_live_transport(
+    source: impl FnOnce() -> Result<xcvr::I2cSource>,
+    eeprom: bool,
+    opts: *const openxcvr_unified_options,
+    out: *mut *mut openxcvr_unified_live_transport,
+    err: *mut *mut openxcvr_unified_error,
+) -> i32 {
+    typed(out, err, || {
+        let options = options(opts)?;
+        let source = source()?;
+        #[cfg(target_os = "linux")]
+        {
+            let transport: Box<dyn Transport> = if eeprom {
+                let xcvr::I2cSource::Device(path) = source else {
+                    return Err(internal());
+                };
+                Box::new(xcvr::open_eeprom_transport(path, options)?)
+            } else {
+                Box::new(xcvr::open_i2c_transport(source, options)?)
+            };
+            Ok(Box::into_raw(Box::new(openxcvr_unified_live_transport(
+                transport,
+            ))))
+        }
+        #[cfg(not(target_os = "linux"))]
+        {
+            let _ = (source, options);
+            let subject = if eeprom {
+                "open_eeprom_transport"
+            } else {
+                "open_i2c_transport"
+            };
+            Err(XcvrError::new(
+                ErrorKind::Unsupported,
+                Some(subject.into()),
+                format!("{subject} is Linux-only."),
+            ))
+        }
+    })
+}
+
+macro_rules! export_open_live_transport {
+    ($name:ident, $arg:ident: $ty:ty => $source:expr, $eeprom:expr) => {
+        #[no_mangle]
+        pub unsafe extern "C" fn $name(
+            $arg: $ty,
+            opts: *const openxcvr_unified_options,
+            out: *mut *mut openxcvr_unified_live_transport,
+            err: *mut *mut openxcvr_unified_error,
+        ) -> i32 {
+            open_live_transport(|| $source, $eeprom, opts, out, err)
+        }
+    };
+}
+export_open_live_transport!(openxcvr_unified_open_i2c_transport, bus: u32 => Ok(bus.into()), false);
+export_open_live_transport!(openxcvr_unified_open_i2c_path_transport, path: *const c_char => Ok(std::path::Path::new(path_arg(path)?).into()), false);
+export_open_live_transport!(openxcvr_unified_open_eeprom_transport, path: *const c_char => Ok(std::path::Path::new(path_arg(path)?).into()), true);
+
+#[no_mangle]
+pub unsafe extern "C" fn openxcvr_unified_transport_read(
+    p: *mut openxcvr_unified_live_transport,
+    slave: u8,
+    page: u8,
+    bank: u8,
+    offset: u8,
+    data: *mut u8,
+    len: usize,
+    err: *mut *mut openxcvr_unified_error,
+) -> i32 {
+    typed(&mut (), err, || {
+        let t = p.as_mut().ok_or_else(|| invalid("NULL live transport"))?;
+        if data.is_null() || len == 0 || len > 256 - usize::from(offset) {
+            return Err(invalid(
+                "expected a nonempty transport buffer within one address space",
+            ));
+        }
+        // The caller buffer may be uninitialized, so it must not be turned
+        // into a Rust slice. Read into an initialized local buffer and copy
+        // into the caller buffer only after the transport succeeds; a failed
+        // read therefore leaves the caller buffer untouched.
+        let mut buffer = [0u8; 256];
+        t.0.read(slave, page, bank, offset, &mut buffer[..len])
+            .map_err(|e| {
+                XcvrError::new(ErrorKind::Transport, Some("read".into()), e.to_string())
+            })?;
+        ptr::copy_nonoverlapping(buffer.as_ptr(), data, len);
+        Ok(())
+    })
+}
+
+macro_rules! export_transport_io {
+    ($name:ident, $method:ident, $mutability:tt, $slice:ident) => {
+        #[no_mangle]
+        pub unsafe extern "C" fn $name(
+            p: *mut openxcvr_unified_live_transport, slave: u8, page: u8, bank: u8, offset: u8,
+            data: *$mutability u8, len: usize, err: *mut *mut openxcvr_unified_error,
+        ) -> i32 {
+            typed(&mut (), err, || {
+                let t = p.as_mut().ok_or_else(|| invalid("NULL live transport"))?;
+                if data.is_null() || len == 0 || len > 256 - usize::from(offset) {
+                    return Err(invalid("expected a nonempty transport buffer within one address space"));
+                }
+                t.0.$method(slave, page, bank, offset, slice::$slice(data, len)).map_err(|e|
+                    XcvrError::new(ErrorKind::Transport, Some(stringify!($method).into()), e.to_string()))
+            })
+        }
+    };
+}
+export_transport_io!(
+    openxcvr_unified_transport_write,
+    write,
+    const,
+    from_raw_parts
+);
+
+#[no_mangle]
+pub unsafe extern "C" fn openxcvr_unified_transport_close(p: *mut openxcvr_unified_live_transport) {
+    swallow(|| {
+        if !p.is_null() {
+            drop(Box::from_raw(p));
+        }
+    });
+}
+
 #[no_mangle]
 pub unsafe extern "C" fn openxcvr_unified_open_bytes(
     data: *const u8,

@@ -1075,6 +1075,92 @@ typedef struct openxcvr_unified_latched_flags {
 } openxcvr_unified_latched_flags;
 
 #define OPENXCVR_UNIFIED_LATCHED_FLAGS_VERSION 1
+typedef struct openxcvr_unified_bytes {
+    const uint8_t * data;
+    size_t len;
+} openxcvr_unified_bytes;
+
+typedef struct openxcvr_unified_page_input {
+    const char * label;
+    openxcvr_unified_bytes bytes;
+} openxcvr_unified_page_input;
+
+typedef int32_t openxcvr_unified_field_kind;
+#define OPENXCVR_UNIFIED_FIELD_KIND_SCALED 1
+#define OPENXCVR_UNIFIED_FIELD_KIND_RAW 2
+#define OPENXCVR_UNIFIED_FIELD_KIND_TEXT 3
+#define OPENXCVR_UNIFIED_FIELD_KIND_BYTES 4
+
+/* lane == 0 means no instance; NULL unit means no unit. Only the member named by kind is populated. */
+typedef struct openxcvr_unified_field {
+    size_t size;
+    uint32_t version;
+    openxcvr_unified_standard standard;
+    openxcvr_unified_text name;
+    uint16_t lane;
+    openxcvr_unified_text unit;
+    openxcvr_unified_field_kind kind;
+    double scaled;
+    uint64_t raw_code;
+    openxcvr_unified_text text;
+    openxcvr_unified_bytes bytes;
+    openxcvr_unified_text page_id;
+    openxcvr_unified_text page;
+    uint8_t bank;
+    uint8_t offset;
+    uint16_t len;
+    uint8_t bit_offset;
+    uint16_t bit_width;
+    openxcvr_unified_bytes raw;
+} openxcvr_unified_field;
+
+typedef struct openxcvr_unified_write_only_bits {
+    uint8_t offset;
+    uint8_t mask;
+} openxcvr_unified_write_only_bits;
+
+typedef struct openxcvr_unified_raw_page {
+    size_t size;
+    uint32_t version;
+    openxcvr_unified_standard standard;
+    uint8_t bank;
+    openxcvr_unified_text page;
+    uint8_t offset;
+    openxcvr_unified_bytes bytes;
+    const openxcvr_unified_write_only_bits * write_only;
+    size_t write_only_count;
+    const openxcvr_unified_text * effects;
+    size_t effect_count;
+} openxcvr_unified_raw_page;
+
+/* effects/use_instead are only for left_out; reason is only for unresolved. */
+typedef struct openxcvr_unified_omitted_page {
+    uint8_t bank;
+    openxcvr_unified_text page;
+    const openxcvr_unified_text * effects;
+    size_t effect_count;
+    openxcvr_unified_text use_instead;
+    openxcvr_unified_text reason;
+} openxcvr_unified_omitted_page;
+
+/* openxcvr_unified_raw_page is frozen within ABI version 1 because page_set.pages is an array of it. */
+typedef struct openxcvr_unified_page_set {
+    size_t size;
+    uint32_t version;
+    openxcvr_unified_standard standard;
+    const openxcvr_unified_raw_page * pages;
+    size_t pages_count;
+    const openxcvr_unified_omitted_page * left_out;
+    size_t left_out_count;
+    const openxcvr_unified_omitted_page * absent;
+    size_t absent_count;
+    const openxcvr_unified_omitted_page * unresolved;
+    size_t unresolved_count;
+} openxcvr_unified_page_set;
+
+#define OPENXCVR_UNIFIED_FIELD_VERSION 1
+#define OPENXCVR_UNIFIED_RAW_PAGE_VERSION 1
+#define OPENXCVR_UNIFIED_PAGE_SET_VERSION 1
 /* NULL area pointers are omitted. The summary owns its areas; free only the summary. */
 typedef struct openxcvr_unified_summary {
     size_t size;
@@ -1113,6 +1199,24 @@ typedef struct openxcvr_unified_summary {
 int32_t openxcvr_unified_open_path(const char *path, const openxcvr_unified_options *options, openxcvr_unified_xcvr **out, openxcvr_unified_error **err);
 int32_t openxcvr_unified_open_bytes(const uint8_t *data, size_t len, const openxcvr_unified_options *options, openxcvr_unified_xcvr **out, openxcvr_unified_error **err);
 int32_t openxcvr_unified_open_transport(const openxcvr_unified_transport *transport, const openxcvr_unified_options *options, openxcvr_unified_xcvr **out, openxcvr_unified_error **err);
+int32_t openxcvr_unified_open_pages(const openxcvr_unified_page_input *pages, size_t count, const openxcvr_unified_options *options, openxcvr_unified_xcvr **out, openxcvr_unified_error **err);
+/* The I2C number and path spellings open the same source. All live opens are Linux-only. */
+int32_t openxcvr_unified_open_i2c(uint32_t bus, const openxcvr_unified_options *options, openxcvr_unified_xcvr **out, openxcvr_unified_error **err);
+int32_t openxcvr_unified_open_i2c_path(const char *device, const openxcvr_unified_options *options, openxcvr_unified_xcvr **out, openxcvr_unified_error **err);
+int32_t openxcvr_unified_open_eeprom(const char *path, const openxcvr_unified_options *options, openxcvr_unified_xcvr **out, openxcvr_unified_error **err);
+int32_t openxcvr_unified_open_kmod(uint32_t port, const openxcvr_unified_options *options, openxcvr_unified_xcvr **out, openxcvr_unified_error **err);
+/* Raw caller-operated transports are independent owners, never borrowed from an xcvr.
+ * I2C transport open discovers layout with the same options and effects as open_i2c.
+ * Data writes happen only on explicit transport_write. Buffers must cover len bytes.
+ */
+typedef struct openxcvr_unified_live_transport openxcvr_unified_live_transport;
+int32_t openxcvr_unified_open_i2c_transport(uint32_t bus, const openxcvr_unified_options *options, openxcvr_unified_live_transport **out, openxcvr_unified_error **err);
+int32_t openxcvr_unified_open_i2c_path_transport(const char *device, const openxcvr_unified_options *options, openxcvr_unified_live_transport **out, openxcvr_unified_error **err);
+int32_t openxcvr_unified_open_eeprom_transport(const char *path, const openxcvr_unified_options *options, openxcvr_unified_live_transport **out, openxcvr_unified_error **err);
+/* The read buffer need not be initialized and is written only on success. */
+int32_t openxcvr_unified_transport_read(openxcvr_unified_live_transport *transport, uint8_t slave_addr, uint8_t page, uint8_t bank, uint8_t offset, uint8_t *data, size_t len, openxcvr_unified_error **err);
+int32_t openxcvr_unified_transport_write(openxcvr_unified_live_transport *transport, uint8_t slave_addr, uint8_t page, uint8_t bank, uint8_t offset, const uint8_t *data, size_t len, openxcvr_unified_error **err);
+void openxcvr_unified_transport_close(openxcvr_unified_live_transport *transport);
 void openxcvr_unified_close(openxcvr_unified_xcvr *xcvr);
 int32_t openxcvr_unified_get_standard(const openxcvr_unified_xcvr *xcvr, openxcvr_unified_standard *out);
 int32_t openxcvr_unified_get_standard_json(const openxcvr_unified_xcvr *xcvr, char **json, size_t *len);
@@ -1152,6 +1256,31 @@ int32_t openxcvr_unified_finish_open(openxcvr_unified_step *step, openxcvr_unifi
 int32_t openxcvr_unified_finish_json(openxcvr_unified_step *step, char **json, size_t *len, openxcvr_unified_error **err);
 void openxcvr_unified_step_free(openxcvr_unified_step *step);
 
+/* Page labels match captures: lower, page-00h through page-ffh, a0h, a2h.
+ * A field lane of zero denotes no lane; instanced fields require a 1-based lane.
+ * Results own their arrays; only free the outer result. *_clearing may consume latched state.
+ */
+int32_t openxcvr_unified_read_field(openxcvr_unified_xcvr *xcvr, const char *name, uint16_t lane, openxcvr_unified_field **out, openxcvr_unified_error **err);
+int32_t openxcvr_unified_read_field_json(openxcvr_unified_xcvr *xcvr, const char *name, uint16_t lane, char **json, size_t *len);
+int32_t openxcvr_unified_begin_field(const openxcvr_unified_xcvr *xcvr, const char *name, uint16_t lane, openxcvr_unified_step **out, openxcvr_unified_error **err);
+int32_t openxcvr_unified_read_field_clearing(openxcvr_unified_xcvr *xcvr, const char *name, uint16_t lane, openxcvr_unified_field **out, openxcvr_unified_error **err);
+int32_t openxcvr_unified_read_field_clearing_json(openxcvr_unified_xcvr *xcvr, const char *name, uint16_t lane, char **json, size_t *len);
+int32_t openxcvr_unified_begin_field_clearing(const openxcvr_unified_xcvr *xcvr, const char *name, uint16_t lane, openxcvr_unified_step **out, openxcvr_unified_error **err);
+void openxcvr_unified_field_free(openxcvr_unified_field *value);
+int32_t openxcvr_unified_read_raw_page(openxcvr_unified_xcvr *xcvr, uint8_t bank, const char *page, openxcvr_unified_raw_page **out, openxcvr_unified_error **err);
+int32_t openxcvr_unified_read_raw_page_json(openxcvr_unified_xcvr *xcvr, uint8_t bank, const char *page, char **json, size_t *len);
+int32_t openxcvr_unified_begin_raw_page(const openxcvr_unified_xcvr *xcvr, uint8_t bank, const char *page, openxcvr_unified_step **out, openxcvr_unified_error **err);
+int32_t openxcvr_unified_read_raw_page_clearing(openxcvr_unified_xcvr *xcvr, uint8_t bank, const char *page, openxcvr_unified_raw_page **out, openxcvr_unified_error **err);
+int32_t openxcvr_unified_read_raw_page_clearing_json(openxcvr_unified_xcvr *xcvr, uint8_t bank, const char *page, char **json, size_t *len);
+int32_t openxcvr_unified_begin_raw_page_clearing(const openxcvr_unified_xcvr *xcvr, uint8_t bank, const char *page, openxcvr_unified_step **out, openxcvr_unified_error **err);
+void openxcvr_unified_raw_page_free(openxcvr_unified_raw_page *value);
+int32_t openxcvr_unified_read_family(openxcvr_unified_xcvr *xcvr, openxcvr_unified_page_set **out, openxcvr_unified_error **err);
+int32_t openxcvr_unified_read_family_json(openxcvr_unified_xcvr *xcvr, char **json, size_t *len);
+int32_t openxcvr_unified_begin_family(const openxcvr_unified_xcvr *xcvr, openxcvr_unified_step **out, openxcvr_unified_error **err);
+int32_t openxcvr_unified_read_family_clearing(openxcvr_unified_xcvr *xcvr, openxcvr_unified_page_set **out, openxcvr_unified_error **err);
+int32_t openxcvr_unified_read_family_clearing_json(openxcvr_unified_xcvr *xcvr, char **json, size_t *len);
+int32_t openxcvr_unified_begin_family_clearing(const openxcvr_unified_xcvr *xcvr, openxcvr_unified_step **out, openxcvr_unified_error **err);
+void openxcvr_unified_page_set_free(openxcvr_unified_page_set *value);
 int32_t openxcvr_unified_read_summary(openxcvr_unified_xcvr *xcvr, openxcvr_unified_summary **out, openxcvr_unified_error **err);
 int32_t openxcvr_unified_read_summary_json(openxcvr_unified_xcvr *xcvr, char **json, size_t *len);
 void openxcvr_unified_summary_free(openxcvr_unified_summary *value);

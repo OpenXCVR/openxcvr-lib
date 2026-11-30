@@ -1371,6 +1371,111 @@ pub const OPENXCVR_UNIFIED_LATCHED_FLAGS_VERSION: u32 = 1;
 #[allow(non_camel_case_types)]
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_bytes {
+    pub r#data: *const u8,
+    pub r#len: usize,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_page_input {
+    pub r#label: *const c_char,
+    pub r#bytes: openxcvr_unified_bytes,
+}
+
+#[allow(non_camel_case_types)]
+pub type openxcvr_unified_field_kind = i32;
+pub const OPENXCVR_UNIFIED_FIELD_KIND_SCALED: i32 = 1;
+pub const OPENXCVR_UNIFIED_FIELD_KIND_RAW: i32 = 2;
+pub const OPENXCVR_UNIFIED_FIELD_KIND_TEXT: i32 = 3;
+pub const OPENXCVR_UNIFIED_FIELD_KIND_BYTES: i32 = 4;
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_field {
+    pub r#size: usize,
+    pub r#version: u32,
+    pub r#standard: openxcvr_unified_standard,
+    pub r#name: openxcvr_unified_text,
+    pub r#lane: u16,
+    pub r#unit: openxcvr_unified_text,
+    pub r#kind: openxcvr_unified_field_kind,
+    pub r#scaled: f64,
+    pub r#raw_code: u64,
+    pub r#text: openxcvr_unified_text,
+    pub r#bytes: openxcvr_unified_bytes,
+    pub r#page_id: openxcvr_unified_text,
+    pub r#page: openxcvr_unified_text,
+    pub r#bank: u8,
+    pub r#offset: u8,
+    pub r#len: u16,
+    pub r#bit_offset: u8,
+    pub r#bit_width: u16,
+    pub r#raw: openxcvr_unified_bytes,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_write_only_bits {
+    pub r#offset: u8,
+    pub r#mask: u8,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_raw_page {
+    pub r#size: usize,
+    pub r#version: u32,
+    pub r#standard: openxcvr_unified_standard,
+    pub r#bank: u8,
+    pub r#page: openxcvr_unified_text,
+    pub r#offset: u8,
+    pub r#bytes: openxcvr_unified_bytes,
+    pub r#write_only: *const openxcvr_unified_write_only_bits,
+    pub r#write_only_count: usize,
+    pub r#effects: *const openxcvr_unified_text,
+    pub r#effect_count: usize,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_omitted_page {
+    pub r#bank: u8,
+    pub r#page: openxcvr_unified_text,
+    pub r#effects: *const openxcvr_unified_text,
+    pub r#effect_count: usize,
+    pub r#use_instead: openxcvr_unified_text,
+    pub r#reason: openxcvr_unified_text,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_page_set {
+    pub r#size: usize,
+    pub r#version: u32,
+    pub r#standard: openxcvr_unified_standard,
+    pub r#pages: *const openxcvr_unified_raw_page,
+    pub r#pages_count: usize,
+    pub r#left_out: *const openxcvr_unified_omitted_page,
+    pub r#left_out_count: usize,
+    pub r#absent: *const openxcvr_unified_omitted_page,
+    pub r#absent_count: usize,
+    pub r#unresolved: *const openxcvr_unified_omitted_page,
+    pub r#unresolved_count: usize,
+}
+
+pub const OPENXCVR_UNIFIED_FIELD_VERSION: u32 = 1;
+pub const OPENXCVR_UNIFIED_RAW_PAGE_VERSION: u32 = 1;
+pub const OPENXCVR_UNIFIED_PAGE_SET_VERSION: u32 = 1;
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
 pub struct openxcvr_unified_summary {
     pub r#size: usize,
     pub r#version: u32,

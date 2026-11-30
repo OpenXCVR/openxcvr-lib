@@ -1,0 +1,1 @@
+{"kind":"state_changing_read","message":"Passive read refused (ClearOnRead). Use field_clearing(name, lane) instead.","subject":"module_state_changed_flag"}

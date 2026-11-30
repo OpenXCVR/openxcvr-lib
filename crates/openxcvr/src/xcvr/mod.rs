@@ -25,6 +25,8 @@ pub use handle::{ReadRequest, Step, Xcvr};
 pub use open::{
     open_bytes, open_eeprom, open_i2c, open_kmod, open_path, open_transport, Bytes, I2cSource, Page,
 };
+#[cfg(target_os = "linux")]
+pub use open::{open_eeprom_transport, open_i2c_transport};
 pub use revision::OpenOptions;
 pub use summary::Summary;
 pub use underneath::{

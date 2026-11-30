@@ -11,29 +11,43 @@ final class Xcvr
     private bool $busy = false;
     private function __construct(private \FFI $ffi, private ?\FFI\CData $handle, private ?Transport $transport = null) {}
 
-    public static function openPath(string $path, bool $assumeNearestRevision = false): self
+    public static function openPath(string $path, bool $assumeNearestRevision = false, bool $acknowledgeStartupInterrupt = false): self
     {
-        if (str_contains($path, "\0")) { throw XcvrError::invalidRequest('Path contains NUL.'); }
-        return self::openDirect($path, false, $assumeNearestRevision);
+        return self::openDirect('path', [Native::textArgument($path)], $assumeNearestRevision, $acknowledgeStartupInterrupt);
     }
-    public static function openBytes(string $data, bool $assumeNearestRevision = false): self
+    /** Accept a flat byte string or a map keyed by capture labels. */
+    public static function openBytes(string|array $data, bool $assumeNearestRevision = false, bool $acknowledgeStartupInterrupt = false): self
     {
-        return self::openDirect($data, true, $assumeNearestRevision);
-    }
-    private static function openDirect(string $data, bool $bytes, bool $assume): self
-    {
-        $ffi = Native::library(); $opts = Native::options($ffi, $assume);
-        $out = $ffi->new('openxcvr_unified_xcvr *'); $err = $ffi->new('openxcvr_unified_error *');
-        if ($bytes) {
-            $buf = Native::bytes($ffi, $data);
-            $status = $ffi->openxcvr_unified_open_bytes($buf, strlen($data), \FFI::addr($opts), \FFI::addr($out), \FFI::addr($err));
-        } else { $status = $ffi->openxcvr_unified_open_path($data, \FFI::addr($opts), \FFI::addr($out), \FFI::addr($err)); }
-        Native::check($ffi, $status, $err);
+        $ffi = Native::library();
+        if (is_array($data)) {
+            [$parts, $buffers] = Native::pages($ffi, $data);
+            $out = Native::openDirect($ffi, 'pages', [$parts, count($data)], $assumeNearestRevision, $acknowledgeStartupInterrupt);
+        } else {
+            $out = Native::openDirect($ffi, 'bytes', [Native::bytes($ffi, $data), strlen($data)], $assumeNearestRevision, $acknowledgeStartupInterrupt);
+        }
         return new self($ffi, $out);
     }
-    public static function openTransport(Transport $t, bool $assumeNearestRevision = false): self
+    public static function openI2c(int|string $bus, bool $assumeNearestRevision = false, bool $acknowledgeStartupInterrupt = false): self
     {
-        $ffi = Native::library(); $opts = Native::options($ffi, $assumeNearestRevision);
+        return self::openDirect(is_int($bus) ? 'i2c' : 'i2c_path',
+            [is_int($bus) ? Native::unsigned($bus, 0xffffffff) : Native::textArgument($bus)], $assumeNearestRevision, $acknowledgeStartupInterrupt);
+    }
+    public static function openEeprom(string $path, bool $assumeNearestRevision = false, bool $acknowledgeStartupInterrupt = false): self
+    {
+        return self::openDirect('eeprom', [Native::textArgument($path)], $assumeNearestRevision, $acknowledgeStartupInterrupt);
+    }
+    public static function openKmod(int $port, bool $assumeNearestRevision = false, bool $acknowledgeStartupInterrupt = false): self
+    {
+        return self::openDirect('kmod', [Native::unsigned($port, 0xffffffff)], $assumeNearestRevision, $acknowledgeStartupInterrupt);
+    }
+    private static function openDirect(string $call, array $args, bool $assume, bool $acknowledge): self
+    {
+        $ffi = Native::library();
+        return new self($ffi, Native::openDirect($ffi, $call, $args, $assume, $acknowledge));
+    }
+    public static function openTransport(Transport $t, bool $assumeNearestRevision = false, bool $acknowledgeStartupInterrupt = false): self
+    {
+        $ffi = Native::library(); $opts = Native::options($ffi, $assumeNearestRevision, $acknowledgeStartupInterrupt);
         $step = $ffi->new('openxcvr_unified_step *'); $err = $ffi->new('openxcvr_unified_error *');
         Native::check($ffi, $ffi->openxcvr_unified_begin_open(\FFI::addr($opts), \FFI::addr($step), \FFI::addr($err)), $err);
         try {
@@ -86,12 +100,26 @@ final class Xcvr
     public function get(string $concept): Value { return Value::fromJson($this->query('get_value', $concept)); }
     public function supports(string $concept): Capability { return Capabilities::fromJson($this->query('check_support', $concept))->capabilities[0]; }
     public function capabilities(): Capabilities { return Capabilities::fromJson($this->query('list_capabilities')); }
+    public function field(string $name, ?int $lane = null): FieldReading { return $this->readField('read_field', $name, $lane); }
+    public function fieldClearing(string $name, ?int $lane = null): FieldReading { return $this->readField('read_field_clearing', $name, $lane); }
+    private function readField(string $call, string $name, ?int $lane): FieldReading
+    {
+        return FieldReading::fromJson($this->query($call, arguments: [Native::textArgument($name), $lane === null ? 0 : Native::unsigned($lane, 65535, 1)]));
+    }
+    public function rawPage(int $bank, string $page): RawPage { return $this->readRawPage('read_raw_page', $bank, $page); }
+    public function rawPageClearing(int $bank, string $page): RawPage { return $this->readRawPage('read_raw_page_clearing', $bank, $page); }
+    private function readRawPage(string $call, int $bank, string $page): RawPage
+    {
+        return RawPage::fromJson($this->query($call, arguments: [Native::unsigned($bank, 255), Native::textArgument($page)]));
+    }
+    public function family(): PageSet { return PageSet::fromJson($this->query('read_family')); }
+    public function familyClearing(): PageSet { return PageSet::fromJson($this->query('read_family_clearing')); }
     private function readArea(string $area): string { return $this->query('read_area', null, $area); }
 
     /** Internal raw bytes also used to prove typed round trips, not a second encoder. */
-    private function query(string $operation, ?string $concept = null, ?string $area = null): string
+    private function query(string $operation, ?string $concept = null, ?string $area = null, array $arguments = []): string
     {
-        return $this->guarded(function () use ($operation, $concept, $area) {
+        return $this->guarded(function () use ($operation, $concept, $area, $arguments) {
             $code = $concept === null ? null : (Types::CONCEPT_CODES[$concept] ?? throw XcvrError::invalidRequest('Unknown concept: ' . $concept));
             $ffi = $this->ffi; $json = $ffi->new('char *'); $len = $ffi->new('size_t');
             if ($this->transport === null || $operation === 'get_standard') {
@@ -99,24 +127,24 @@ final class Xcvr
                     $call = 'openxcvr_unified_read_' . Types::AREA_CALLS[$area] . '_json';
                     // A vocabulary-declared but not implemented area has no direct
                     // C symbol yet. Use the same Rust operation through steps.
-                    if (!array_key_exists($area, Types::DIRECT_AREA_CALLS)) { return $this->stepQuery($operation, $code, $area); }
+                    if (!array_key_exists($area, Types::DIRECT_AREA_CALLS)) { return $this->stepQuery($operation, $code, $area, $arguments); }
                 } else { $call = 'openxcvr_unified_' . $operation . '_json'; }
-                $args = [$this->handle];
+                $args = [$this->handle, ...$arguments];
                 if ($code !== null) { $args[] = $code; }
                 $status = $ffi->$call(...[...$args, \FFI::addr($json), \FFI::addr($len)]);
                 $text = Native::string($ffi, $json, $len);
                 if ($status !== 0) { throw Native::error($text); }
                 return $text;
             }
-            return $this->stepQuery($operation, $code, $area);
+            return $this->stepQuery($operation, $code, $area, $arguments);
         });
     }
-    private function stepQuery(string $operation, ?int $code, ?string $area): string
+    private function stepQuery(string $operation, ?int $code, ?string $area, array $arguments): string
     {
         $ffi = $this->ffi; $step = $ffi->new('openxcvr_unified_step *'); $err = $ffi->new('openxcvr_unified_error *');
-        $args = [$this->handle];
-        if ($operation === 'read_summary') { $operation = 'summary'; }
+        $args = [$this->handle, ...$arguments];
         if ($operation === 'read_area' && $area === 'latched_flags') { $operation = 'latched_flags'; }
+        if ($operation !== 'read_area' && str_starts_with($operation, 'read_')) { $operation = substr($operation, 5); }
         if ($operation === 'read_area') { $args[] = Types::AREA_CODES[$area]; }
         elseif ($code !== null) { $args[] = $code; }
         $call = 'openxcvr_unified_begin_' . $operation;
@@ -139,6 +167,7 @@ final class Xcvr
             return $text;
         } finally { $ffi->openxcvr_unified_step_free($step); }
     }
+    private function __clone() {}
     public function close(): void
     {
         if ($this->busy) { throw XcvrError::invalidRequest('Handle is busy; close is forbidden.'); }
