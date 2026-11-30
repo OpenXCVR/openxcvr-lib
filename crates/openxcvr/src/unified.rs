@@ -27,7 +27,11 @@ pub enum UnifiedModule {
     /// over a custom [`Transport`](openxcvr_core::transport::Transport). Unified
     /// reads dispatch through the trait object; capabilities beyond the
     /// [`Module`] surface stay reachable only through the caller's own handle,
-    /// which remains the owner of the transport.
+    /// which remains the owner of the transport. A revision the boxed module
+    /// has already proven (for example a family adapter opened through its
+    /// detect-once constructor) is retained through
+    /// [`Module::detected_rev`]; an arbitrary custom module may instead
+    /// return `None`, and no revision is guessed or re-detected here.
     Custom(Box<dyn Module>),
 }
 
@@ -160,17 +164,22 @@ impl UnifiedModule {
         }
     }
 
-    /// The detected spec revision when this handle was opened through
-    /// [`Self::open_auto_mmap`] (CMIS/SFF-8636/SFF-8472 all expose their
-    /// detect-once revision); `None` for the per-family constructors that
-    /// do not detect, and for [`Self::Custom`] — a custom module's revision
-    /// context is its caller's, never guessed here.
+    /// The revision already proven for this handle, when one was detected
+    /// at construction: through [`Self::open_auto_mmap`] (CMIS/SFF-8636/
+    /// SFF-8472 all expose their detect-once revision), through a
+    /// detect-once per-family adapter, or through [`Self::Custom`] when the
+    /// boxed module has already proven its revision (for example an
+    /// adapter opened through its detect-once constructor, whose proven
+    /// revision is retained). `None` for the rev-agnostic per-family
+    /// constructors that do not detect, and for a [`Self::Custom`] whose
+    /// module returns `None` — an arbitrary custom module's revision is
+    /// never guessed or re-detected here.
     pub fn detected_rev(&self) -> Option<openxcvr_core::Rev> {
         match self {
             Self::Sff8472(m) => m.detected_rev(),
             Self::Sff8636(m) => m.detected_rev(),
             Self::Cmis(m) => Some(m.detected_rev()),
-            Self::Custom(_) => None,
+            Self::Custom(m) => Module::detected_rev(m.as_ref()),
         }
     }
 
@@ -182,8 +191,9 @@ impl UnifiedModule {
     /// method does not keep a hand-written field list and does not read the
     /// module again. A field gated out of this revision stays in the report.
     ///
-    /// Fails closed. Rev-agnostic constructors and [`Self::Custom`] have no
-    /// detected revision and return
+    /// Fails closed. Rev-agnostic constructors, and a [`Self::Custom`]
+    /// whose module has not already proven a revision, have no detected
+    /// revision and return
     /// [`RevisionReportError::RevisionNotDetected`] rather than an assumed
     /// one. A family or revision the schemas do not catalog is refused the
     /// same way. Callers who already hold a [`Rev`](openxcvr_core::Rev) and
@@ -253,6 +263,13 @@ impl UnifiedModule {
     /// the caller's own transport code, or any other module type) — so its
     /// reads dispatch through the unified [`Module`] surface. The boxed
     /// module owns its transport; this handle adds no I/O of its own.
+    ///
+    /// A revision the module has already proven is retained: a family
+    /// adapter opened through its detect-once constructor keeps that
+    /// revision available through [`Self::detected_rev`] and
+    /// [`Self::revision_report`]. An arbitrary custom module may return
+    /// `None` from [`Module::detected_rev`]; no revision is guessed or
+    /// re-detected here.
     ///
     /// Family detection over a custom transport is available separately
     /// through [`detect`], which is pure and leaves the transport with the
@@ -357,6 +374,9 @@ impl Module for UnifiedModule {
             Self::Cmis(m) => m.module_state(),
             Self::Custom(m) => m.module_state(),
         }
+    }
+    fn detected_rev(&self) -> Option<openxcvr_core::Rev> {
+        Self::detected_rev(self)
     }
 }
 
@@ -815,7 +835,9 @@ mod tests {
 #[cfg(test)]
 mod custom_tests {
     use super::*;
+    use openxcvr_core::transport::BufTransport;
     use openxcvr_core::types::{ChecksumStatus, LaneStatus, ModuleFlags, VendorInfo};
+    use openxcvr_core::Rev;
 
     /// Minimal Module over a custom (here: no) transport: proves the boxed
     /// `dyn Module` route dispatches the unified surface without any mmap
@@ -879,6 +901,86 @@ mod custom_tests {
         };
         assert!(matches!(page, ModuleError::Unsupported));
         assert!(page.to_string().contains("detected_rev()"));
+    }
+
+    /// Family adapters opened through their detect-once constructors keep
+    /// the revision they proved when boxed through `open_custom`: the
+    /// inherent getter, the revision report and the `&dyn Module` view all
+    /// agree, with no guessing or re-detection. A rev-agnostic adapter
+    /// keeps returning `None`.
+    #[test]
+    fn adapter_backed_custom_retains_the_proven_revision() {
+        // SFF-8636 2.11: Lower:1 compliance code 0x09.
+        let mut bytes = [0u8; 128];
+        bytes[0] = 0x0D;
+        bytes[1] = 0x09;
+        let adapter = Sff8636Module::open(BufTransport::from_slice(&bytes))
+            .expect("SFF-8636 detect-once construction");
+        assert_eq!(Module::detected_rev(&adapter), Some(Rev::SFF8636_2_11));
+        let unified = UnifiedModule::open_custom(adapter);
+        assert_eq!(unified.detected_rev(), Some(Rev::SFF8636_2_11));
+        assert_eq!(
+            unified.revision_report().expect("proven revision").rev,
+            Rev::SFF8636_2_11
+        );
+        let view: &dyn Module = &unified;
+        assert_eq!(view.detected_rev(), Some(Rev::SFF8636_2_11));
+
+        // SFF-8472 10.4: A0h byte 94 compliance code 0x04.
+        let mut bytes = [0u8; 256];
+        bytes[0] = 0x03;
+        bytes[94] = 0x04;
+        let adapter = Sff8472Module::open(BufTransport::from_slice(&bytes))
+            .expect("SFF-8472 detect-once construction");
+        assert_eq!(Module::detected_rev(&adapter), Some(Rev::SFF8472_10_4));
+        let unified = UnifiedModule::open_custom(adapter);
+        assert_eq!(unified.detected_rev(), Some(Rev::SFF8472_10_4));
+        assert_eq!(
+            unified.revision_report().expect("proven revision").rev,
+            Rev::SFF8472_10_4
+        );
+        let view: &dyn Module = &unified;
+        assert_eq!(view.detected_rev(), Some(Rev::SFF8472_10_4));
+
+        // CMIS 5.3: Lower:1 packed-BCD byte 0x53; the inherent getter
+        // returns the bare `Rev`, the trait view wraps it in `Some`.
+        let mut bytes = [0u8; 128];
+        bytes[0] = 0x18;
+        bytes[1] = 0x53;
+        let adapter = CmisModule::new(BufTransport::from_slice(&bytes))
+            .expect("CMIS detect-once construction");
+        assert_eq!(adapter.detected_rev(), Rev::CMIS_5_3);
+        assert_eq!(Module::detected_rev(&adapter), Some(Rev::CMIS_5_3));
+        let unified = UnifiedModule::open_custom(adapter);
+        assert_eq!(unified.detected_rev(), Some(Rev::CMIS_5_3));
+        assert_eq!(
+            unified.revision_report().expect("proven revision").rev,
+            Rev::CMIS_5_3
+        );
+        let view: &dyn Module = &unified;
+        assert_eq!(view.detected_rev(), Some(Rev::CMIS_5_3));
+
+        // Rev-agnostic adapters have proven nothing: `None`, never guessed.
+        let mut bytes = [0u8; 128];
+        bytes[0] = 0x0D;
+        bytes[1] = 0x09;
+        let agnostic =
+            UnifiedModule::open_custom(Sff8636Module::new(BufTransport::from_slice(&bytes)));
+        assert_eq!(agnostic.detected_rev(), None);
+        assert!(matches!(
+            agnostic.revision_report(),
+            Err(RevisionReportError::RevisionNotDetected)
+        ));
+        let mut bytes = [0u8; 256];
+        bytes[0] = 0x03;
+        bytes[94] = 0x04;
+        let agnostic =
+            UnifiedModule::open_custom(Sff8472Module::new(BufTransport::from_slice(&bytes)));
+        assert_eq!(agnostic.detected_rev(), None);
+        assert!(matches!(
+            agnostic.revision_report(),
+            Err(RevisionReportError::RevisionNotDetected)
+        ));
     }
 }
 

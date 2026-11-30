@@ -740,6 +740,10 @@ impl<T: CmisTransport> Module for CmisModule<T> {
         // CMIS has no identity-byte checksum (unlike SFF-8472/SFF-8636).
         Ok(ChecksumStatus::default())
     }
+
+    fn detected_rev(&self) -> Option<Rev> {
+        Some(CmisModule::detected_rev(self))
+    }
 }
 
 /// Round `x` to `places` decimal digits (matches the reference decoder's

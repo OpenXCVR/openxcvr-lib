@@ -194,6 +194,10 @@ impl<T: Transport> Module for Sff8636Module<T> {
     fn module_state(&self) -> Result<ModuleState, ModuleError> {
         Ok(state::module_state(&self.read_lower()?))
     }
+
+    fn detected_rev(&self) -> Option<Rev> {
+        Sff8636Module::detected_rev(self)
+    }
 }
 
 // cfg(test) observers for the dispatch tests: record the compiler-derived

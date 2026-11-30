@@ -1,9 +1,47 @@
 //! Consumer front door.
 //!
-//! `use openxcvr::prelude::*;` is the single import for the unified module,
-//! detection, the error types, the identity and lane values, revisions, and
-//! threshold evaluation. Everything here is a re-export; the module adds no
-//! behaviour.
+//! `use openxcvr::prelude::*;` is the single import for the unified `xcvr`
+//! API — the open functions ([`open_path`], [`open_bytes`],
+//! [`open_transport`], [`open_i2c`], [`open_eeprom`], [`open_kmod`]) and
+//! the [`Xcvr`] handle's unified vocabulary ([`Identity`], [`Media`],
+//! [`Readings`], [`Health`], [`Status`]) — together with the unified
+//! module, detection, the error types, the identity and lane values,
+//! revisions, and threshold evaluation. Everything here is a re-export;
+//! the module adds no behaviour. The unified module-state type is
+//! [`UnifiedModuleState`]; [`ModuleState`] remains the core trait's
+//! vocabulary type.
+//!
+//! ```no_run
+//! use openxcvr::prelude::*;
+//!
+//! # fn main() -> Result<(), XcvrError> {
+//! let mut module = open_path("capture.lower.bin", OpenOptions::default())?;
+//! let identity = module.identity()?;
+//! println!("identity: {identity:?}");
+//! # Ok(()) }
+//! ```
+//!
+//! [`open_bytes`] needs no file: the bytes themselves prove the family and
+//! revision at open.
+//!
+//! ```
+//! use openxcvr::prelude::*;
+//!
+//! # fn main() -> Result<(), XcvrError> {
+//! let mut lower = [0u8; 128];
+//! lower[0] = 0x18;
+//! lower[1] = 0x53;
+//! let module = open_bytes(Bytes::Flat(&lower), OpenOptions::default())?;
+//! assert_eq!(module.standard().decoded_revision, Rev::CMIS_5_3);
+//! # Ok(()) }
+//! ```
+//!
+//! # Advanced layer
+//!
+//! [`UnifiedModule`] and the [`Module`] trait remain available here for
+//! positional mmap constructors and custom transports; the per-spec
+//! family adapters remain at the crate root. The unified `xcvr` API
+//! above is the front door for ordinary consumers.
 //!
 //! [`evaluate`] is the alarm/warning threshold decision
 //! ([`openxcvr_core::threshold::evaluate`]), not access, thermal, or
@@ -28,6 +66,16 @@
 //! ```
 
 pub use crate::unified::{detect, dispatch_identifier, Detected, SpecKind, UnifiedModule};
+pub use crate::xcvr::pure::{Capability, Reason, Support};
+pub use crate::xcvr::ModuleState as UnifiedModuleState;
+pub use crate::xcvr::{
+    open_bytes, open_eeprom, open_i2c, open_kmod, open_path, open_transport, Applications, Area,
+    Bytes, Concept, Connector, DataPathState, Dbm, ErrorKind, FamilyAccess, FamilyModule,
+    FieldData, FieldLocation, FieldReading, Health, HealthVerdict, I2cSource, Identity, Lane,
+    LatchedFlags, LeftOut, Media, MediaType, NamedValue, OpenOptions, Page, PageSet, RawPage,
+    ReadRequest, Readings, Standard, Status, Step, Summary, TrippedBound, UnresolvedPage,
+    UnresolvedReason, Value, WriteOnlyBits, Xcvr, XcvrError,
+};
 pub use openxcvr_core::error::{DecodeError, FieldSite, IoError, ModuleError};
 pub use openxcvr_core::module::Module;
 pub use openxcvr_core::rev::Family;

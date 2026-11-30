@@ -1,4 +1,5 @@
 use crate::error::ModuleError;
+use crate::rev::Rev;
 use crate::types::{Application, ChecksumStatus, LaneStatus, ModuleFlags, ModuleState, VendorInfo};
 
 /// The canonical L2 module surface: one transceiver, read through the
@@ -43,5 +44,13 @@ pub trait Module {
     /// [`ModuleError::Unsupported`] for families without status bytes.
     fn module_state(&self) -> Result<ModuleState, ModuleError> {
         Err(ModuleError::Unsupported)
+    }
+    /// The revision already detected for this module, if one was proven
+    /// when the module was constructed. This returns only that
+    /// already-detected revision: it performs no I/O and infers no
+    /// revision from other data. The default is `None`; implementors
+    /// override it only when they hold a revision proven at construction.
+    fn detected_rev(&self) -> Option<Rev> {
+        None
     }
 }

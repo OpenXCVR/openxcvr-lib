@@ -14,15 +14,56 @@
 //! - **SFF-8472 v12.5a** — SFP, SFP+, SFP28. Two-address (A0h + A2h) map with paged regions.
 //!
 //! All three families share a large fragment of vocabulary (vendor identity strings, telemetry
-//! encodings, threshold ordering, SFF-8024 enum tables) but diverge in others. The [`Module`]
-//! trait is the canonical L2 surface; per-spec adapters translate from this CMIS-named vocabulary
-//! down to each spec's native L1 location.
+//! encodings, threshold ordering, SFF-8024 enum tables) but diverge in others.
 //!
 //! # Quick start
 //!
-//! [`prelude`] is the single import for the types a consumer touches:
-//! `use openxcvr::prelude::*;`. The example below uses the crate-root
-//! re-exports, which remain available.
+//! The unified `xcvr` API is the front door. [`open_path`] opens a capture
+//! on disk, [`open_bytes`] opens supplied bytes, and [`open_transport`],
+//! [`open_i2c`], [`open_eeprom`] and [`open_kmod`] open caller-owned or
+//! live sources; each returns an [`Xcvr`] handle whose queries answer in
+//! the unified vocabulary ([`Identity`], [`Media`], [`Readings`],
+//! [`Health`], [`Status`]). [`prelude`] is the single import for the types
+//! a consumer touches: `use openxcvr::prelude::*;`. The same curated
+//! front-door names are also re-exported at the crate root.
+//!
+//! ```no_run
+//! use openxcvr::prelude::*;
+//!
+//! # fn main() -> Result<(), XcvrError> {
+//! let mut module = open_path("capture.lower.bin", OpenOptions::default())?;
+//! let identity = module.identity()?;
+//! println!("identity: {identity:?}");
+//! # Ok(()) }
+//! ```
+//!
+//! [`open_bytes`] needs no file: the bytes themselves prove the family and
+//! revision at open.
+//!
+//! ```
+//! use openxcvr::prelude::*;
+//!
+//! # fn main() -> Result<(), XcvrError> {
+//! let mut lower = [0u8; 128];
+//! lower[0] = 0x18;
+//! lower[1] = 0x53;
+//! let module = open_bytes(Bytes::Flat(&lower), OpenOptions::default())?;
+//! assert_eq!(module.standard().decoded_revision, Rev::CMIS_5_3);
+//! # Ok(()) }
+//! ```
+//!
+//! See the repository quickstart (`docs/guides/quickstart.md`) for the CMIS and
+//! SFF-8472 paths, and `crates/openxcvr/examples/` for runnable examples.
+//!
+//! # Advanced layer
+//!
+//! The [`Module`] trait is the canonical L2 surface; per-spec adapters
+//! translate from this CMIS-named vocabulary down to each spec's native
+//! L1 location. Construct a [`UnifiedModule`] via the spec-specific
+//! positional `open_*_mmap` constructors —
+//! [`UnifiedModule::open_sff8472_mmap`], [`UnifiedModule::open_sff8636_mmap`], or
+//! [`UnifiedModule::open_cmis_mmap`]. Power users can downcast to the spec-native
+//! module type via the [`UnifiedModule`] enum's variants.
 //!
 //! ```no_run
 //! use openxcvr::{Module, UnifiedModule};
@@ -40,15 +81,7 @@
 //! # Ok(()) }
 //! ```
 //!
-//! See the repository quickstart (`docs/guides/quickstart.md`) for the CMIS and
-//! SFF-8472 paths, and `crates/openxcvr/examples/` for runnable examples.
-//!
 //! # Dispatch
-//!
-//! Construct a [`UnifiedModule`] via the spec-specific `open_*_mmap` constructors —
-//! [`UnifiedModule::open_sff8472_mmap`], [`UnifiedModule::open_sff8636_mmap`], or
-//! [`UnifiedModule::open_cmis_mmap`]. Power users can downcast to the spec-native
-//! module type via the [`UnifiedModule`] enum's variants.
 //!
 //! [`dispatch_identifier`] takes byte 0 (the SFF-8024 Identifier) plus byte 1 and
 //! returns a [`SpecKind`] for callers who need to inspect the spec-family decision
@@ -81,7 +114,23 @@ pub mod xcvr;
 #[cfg(doctest)]
 mod doc_snippets;
 
-// Top-level entry points for the unified API.
+// Unified front door: the curated `xcvr` API at the crate root. The same
+// names are available through `prelude`; `xcvr::ModuleState` is renamed
+// here (and in the prelude) so it does not collide with the core
+// `ModuleState` vocabulary type.
+pub use xcvr::pure::{Capability, Reason, Support};
+pub use xcvr::ModuleState as UnifiedModuleState;
+pub use xcvr::{
+    open_bytes, open_eeprom, open_i2c, open_kmod, open_path, open_transport, Applications, Area,
+    Bytes, Concept, Connector, DataPathState, Dbm, ErrorKind, FamilyAccess, FamilyModule,
+    FieldData, FieldLocation, FieldReading, Health, HealthVerdict, I2cSource, Identity, Lane,
+    LatchedFlags, LeftOut, Media, MediaType, NamedValue, OpenOptions, Page, PageSet, RawPage,
+    ReadRequest, Readings, Standard, Status, Step, Summary, TrippedBound, UnresolvedPage,
+    UnresolvedReason, Value, WriteOnlyBits, Xcvr, XcvrError,
+};
+
+// Advanced layer: the unified any-version detection entry points and the
+// positional `UnifiedModule` constructors.
 pub use unified::{dispatch_identifier, SpecKind, UnifiedModule};
 
 // Curated re-exports: the most consumer-facing types from openxcvr-core promoted to crate root.

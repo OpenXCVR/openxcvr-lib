@@ -201,7 +201,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 Build the family adapter over your `Transport`, then box it.
 `Sff8472Module::open` detects A0h byte 94. `open_custom` dispatches
-`Module` reads and drops the revision context:
+`Module` reads and retains the revision the adapter already proved:
 
 ```rust
 use openxcvr::core::transport::BufTransport;
@@ -213,10 +213,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let adapter = openxcvr::Sff8472Module::open(BufTransport::from_slice(&image))?;
     assert_eq!(adapter.detected_rev(), Some(Rev::SFF8472_10_4));
     let unified = UnifiedModule::open_custom(adapter);
-    assert!(matches!(
-        unified.revision_report(),
-        Err(RevisionReportError::RevisionNotDetected)
-    ));
+    assert_eq!(unified.detected_rev(), Some(Rev::SFF8472_10_4));
+    assert_eq!(unified.revision_report()?.rev, Rev::SFF8472_10_4);
     Ok(())
 }
 ```

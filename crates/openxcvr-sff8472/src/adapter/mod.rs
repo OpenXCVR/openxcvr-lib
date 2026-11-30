@@ -146,6 +146,9 @@ impl<T: Transport> Module for Sff8472Module<T> {
     fn module_state(&self) -> Result<ModuleState, ModuleError> {
         state::module_state(&mut *self.transport.borrow_mut(), self.ctx)
     }
+    fn detected_rev(&self) -> Option<Rev> {
+        Sff8472Module::detected_rev(self)
+    }
 }
 
 // cfg(test) observers for the dispatch tests: record the compiler-derived
