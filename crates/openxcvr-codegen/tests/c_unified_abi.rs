@@ -29,6 +29,9 @@ enumerations:
 areas:
   - {name: readings, code: 41, call: readings, description: Readings.}
   - {name: identity, code: 2, call: identity, description: Identity.}
+  - {name: media, code: 101, call: media, description: Media.}
+  - {name: health, code: 103, call: health, description: Health.}
+  - {name: status, code: 107, call: status, description: Status.}
 "#,
     )
     .unwrap();
@@ -138,6 +141,13 @@ fn codes_are_vocabulary_identities_not_positions() {
         ("CONCEPT_VENDOR", 97),
         ("AREA_READINGS", 41),
         ("AREA_IDENTITY", 2),
+        ("AREA_MEDIA", 101),
+        ("AREA_HEALTH", 103),
+        ("AREA_STATUS", 107),
+        ("MEDIA_VERSION", 1),
+        ("HEALTH_VERSION", 1),
+        ("STATUS_VERSION", 1),
+        ("SUMMARY_VERSION", 1),
         ("STATE_NONE", 0),
         ("STATE_READY", 19),
         ("STATE_FAULT", 7),
@@ -326,6 +336,43 @@ fn c_and_rust_layouts_and_typed_setters_agree() {
 // Each tuple is (C type, member name). List wraps the kind; lane wraps that
 // element (including its list, if any). Neither wrapper adds per-element has_.
 const EXPECTED_STRUCTS: &[(&str, &[(&str, &str)])] = &[
+    (
+        "openxcvr_unified_media",
+        &[
+            ("size_t", "size"),
+            ("uint32_t", "version"),
+            ("openxcvr_unified_standard", "standard"),
+        ],
+    ),
+    (
+        "openxcvr_unified_health",
+        &[
+            ("size_t", "size"),
+            ("uint32_t", "version"),
+            ("openxcvr_unified_standard", "standard"),
+        ],
+    ),
+    (
+        "openxcvr_unified_status",
+        &[
+            ("size_t", "size"),
+            ("uint32_t", "version"),
+            ("openxcvr_unified_standard", "standard"),
+        ],
+    ),
+    (
+        "openxcvr_unified_summary",
+        &[
+            ("size_t", "size"),
+            ("uint32_t", "version"),
+            ("openxcvr_unified_standard", "standard"),
+            ("openxcvr_unified_identity *", "identity"),
+            ("openxcvr_unified_media *", "media"),
+            ("openxcvr_unified_readings *", "readings"),
+            ("openxcvr_unified_health *", "health"),
+            ("openxcvr_unified_status *", "status"),
+        ],
+    ),
     ("openxcvr_unified_options", &[("size_t", "size"), ("bool", "assume_nearest_revision")]),
     ("openxcvr_unified_error", &[("size_t", "size"), ("uint32_t", "version"), ("openxcvr_unified_error_kind", "kind"), ("openxcvr_unified_text", "subject"), ("openxcvr_unified_text", "message")]),
     ("openxcvr_unified_capability_list", &[("size_t", "size"), ("uint32_t", "version"), ("openxcvr_unified_standard", "standard"), ("const openxcvr_unified_capability *", "items"), ("size_t", "count")]),

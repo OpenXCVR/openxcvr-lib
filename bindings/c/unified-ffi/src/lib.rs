@@ -550,20 +550,29 @@ where
     typed(out, err, || {
         handle(p, |h| {
             let (provenance, values) = read(h)?;
-            let mut owner = Owned::new(fresh());
-            stamp(&mut owner.public, standard(provenance)?);
-            for (concept, value) in values {
-                let value = leaf(&mut owner, concept, value)?;
-                apply(
-                    &mut owner.public,
-                    concept_code(concept.name()).ok_or_else(internal)?,
-                    value,
-                )
-                .map_err(|_| internal())?;
-            }
-            Ok(owner.into_raw())
+            Ok(project_area(fresh(), stamp, apply, provenance, values)?.into_raw())
         })
     })
+}
+fn project_area<T>(
+    fresh: T,
+    stamp: impl FnOnce(&mut T, openxcvr_unified_standard),
+    apply: fn(&mut T, i32, Leaf) -> std::result::Result<(), SetError>,
+    provenance: Standard,
+    values: Vec<(Concept, Value)>,
+) -> Result<Owned<T>> {
+    let mut owner = Owned::new(fresh);
+    stamp(&mut owner.public, standard(provenance)?);
+    for (concept, value) in values {
+        let value = leaf(&mut owner, concept, value)?;
+        apply(
+            &mut owner.public,
+            concept_code(concept.name()).ok_or_else(internal)?,
+            value,
+        )
+        .map_err(|_| internal())?;
+    }
+    Ok(owner)
 }
 unsafe fn read_published_area_json<R>(
     p: *mut openxcvr_unified_xcvr,
@@ -628,6 +637,76 @@ macro_rules! export_published_area {
     };
 }
 bind_published_areas!(export_published_area);
+#[no_mangle]
+pub unsafe extern "C" fn openxcvr_unified_read_summary(
+    p: *mut openxcvr_unified_xcvr,
+    out: *mut *mut openxcvr_unified_summary,
+    err: *mut *mut openxcvr_unified_error,
+) -> i32 {
+    typed(out, err, || {
+        handle(p, |h| {
+            let summary = h.summary()?;
+            let provenance = standard(summary.standard)?;
+            macro_rules! child {
+                ($field:ident, $ty:ident) => {
+                    summary
+                        .$field
+                        .as_ref()
+                        .map(|value| {
+                            project_area(
+                                $ty::new(),
+                                |area, s| area.standard = s,
+                                $ty::set,
+                                value.standard,
+                                value.values(),
+                            )
+                        })
+                        .transpose()?
+                };
+            }
+            // Keep ownership in Rust until all fallible projections succeed.
+            let identity = child!(identity, openxcvr_unified_identity);
+            let media = child!(media, openxcvr_unified_media);
+            let readings = child!(readings, openxcvr_unified_readings);
+            let health = child!(health, openxcvr_unified_health);
+            let status = child!(status, openxcvr_unified_status);
+            Ok(Box::into_raw(Box::new(openxcvr_unified_summary {
+                size: size_of::<openxcvr_unified_summary>(),
+                version: OPENXCVR_UNIFIED_SUMMARY_VERSION,
+                standard: provenance,
+                identity: area_pointer(identity),
+                media: area_pointer(media),
+                readings: area_pointer(readings),
+                health: area_pointer(health),
+                status: area_pointer(status),
+            })))
+        })
+    })
+}
+fn area_pointer<T>(owner: Option<Owned<T>>) -> *mut T {
+    owner.map_or(ptr::null_mut(), Owned::into_raw)
+}
+#[no_mangle]
+pub unsafe extern "C" fn openxcvr_unified_read_summary_json(
+    p: *mut openxcvr_unified_xcvr,
+    out: *mut *mut c_char,
+    len: *mut usize,
+) -> i32 {
+    json_output(out, len, || handle(p, |h| json::summary(&h.summary()?)))
+}
+#[no_mangle]
+pub unsafe extern "C" fn openxcvr_unified_summary_free(p: *mut openxcvr_unified_summary) {
+    swallow(|| {
+        if !p.is_null() {
+            let summary = Box::from_raw(p);
+            free_published_area(summary.identity);
+            free_published_area(summary.media);
+            free_published_area(summary.readings);
+            free_published_area(summary.health);
+            free_published_area(summary.status);
+        }
+    });
+}
 #[no_mangle]
 pub unsafe extern "C" fn openxcvr_unified_list_capabilities(
     p: *mut openxcvr_unified_xcvr,
@@ -772,6 +851,14 @@ pub unsafe extern "C" fn openxcvr_unified_begin_open(
     err: *mut *mut openxcvr_unified_error,
 ) -> i32 {
     typed(out, err, || Ok(own_step(xcvr::Step::open(options(opts)?))))
+}
+#[no_mangle]
+pub unsafe extern "C" fn openxcvr_unified_begin_summary(
+    p: *const openxcvr_unified_xcvr,
+    out: *mut *mut openxcvr_unified_step,
+    err: *mut *mut openxcvr_unified_error,
+) -> i32 {
+    typed(out, err, || handle(p, |h| Ok(own_step(h.begin_summary()))))
 }
 #[no_mangle]
 pub unsafe extern "C" fn openxcvr_unified_begin_latched_flags(

@@ -1986,7 +1986,7 @@ def check_unified_real_vocabulary_declares_settled_entries():
     assert [(area["name"], area["call"]) for area in vocab["areas"]] == [
         ("identity", "identity"), ("media", "media"), ("readings", "readings"),
         ("health", "health"), ("status", "status"), ("monitoring", "vdm"),
-        ("firmware", "firmware"),
+        ("firmware", "firmware"), ("latched_flags", "latched_flags"),
     ]
 
 

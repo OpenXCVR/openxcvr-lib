@@ -766,3 +766,22 @@ fn standard_object_matches_area_provenance() {
         assert!(text.contains(&format!("\"standard\":{encoded}")));
     }
 }
+
+#[test]
+fn summary_children_use_the_standalone_shape_and_must_share_provenance() {
+    let mut handle = handle(SFP);
+    let mut summary = handle.summary().unwrap();
+    let text = json::summary(&summary).unwrap();
+    canonical_shape(&text, "summary");
+    let node: Json = serde_json::from_str(&text).unwrap();
+    let identity = handle.identity().unwrap();
+    let standalone = json::area(Area::Identity, identity.standard, &identity.values()).unwrap();
+    assert_eq!(
+        node["identity"],
+        serde_json::from_str::<Json>(&standalone).unwrap()
+    );
+    summary.identity.as_mut().unwrap().standard.assumed = !summary.standard.assumed;
+    let error = json::summary(&summary).unwrap_err();
+    assert_eq!(error.kind(), openxcvr::xcvr::ErrorKind::InvalidData);
+    assert_eq!(error.subject(), Some("identity"));
+}

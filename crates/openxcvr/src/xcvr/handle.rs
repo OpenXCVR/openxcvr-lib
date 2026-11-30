@@ -1,8 +1,8 @@
 //! Caller-directed acquisition, shared by transport handles and supplied-byte steps.
 use super::{
-    json, media, open::Capture, pure, status, underneath, Area, Concept, ErrorKind, FieldReading,
-    Health, Identity, LatchedFlags, Media, NamedValue, OpenOptions, Page, PageSet, RawPage,
-    Readings, Standard, Status, XcvrError,
+    json, media, open::Capture, pure, status, summary, underneath, Area, Concept, ErrorKind,
+    FieldReading, Health, Identity, LatchedFlags, Media, NamedValue, OpenOptions, Page, PageSet,
+    RawPage, Readings, Standard, Status, Summary, XcvrError,
 };
 use openxcvr_core::{
     field_catalog::FieldEntry, transport::Transport, types::management::*, Family,
@@ -217,6 +217,17 @@ impl Xcvr {
             _ => unreachable!(),
         }
     }
+    /// Read the available passive areas using a single set of observations.
+    pub fn summary(&mut self) -> Result<Summary, XcvrError> {
+        match self.run(Operation::Summary(self.standard))? {
+            Output::Summary(value) => Ok(*value),
+            _ => unreachable!(),
+        }
+    }
+    /// Begin an independent passive summary with caller-supplied reads.
+    pub fn begin_summary(&self) -> Step {
+        Step::with_layout(Operation::Summary(self.standard), self.flat_memory)
+    }
     /// Read latched status and alarm/warning flags. On a live module the
     /// addressed flag bytes may clear; no startup acknowledgement is requested.
     pub fn latched_flags(&mut self) -> Result<LatchedFlags, XcvrError> {
@@ -278,6 +289,7 @@ impl Xcvr {
 enum Operation {
     Open(OpenOptions),
     Area(Standard, Area),
+    Summary(Standard),
     LatchedFlags(Standard),
     Get(Standard, Concept),
     Supports(Standard, Concept),
@@ -293,6 +305,7 @@ enum Output {
     Readings(Box<Readings>),
     Health(Box<Health>),
     Status(Box<Status>),
+    Summary(Box<Summary>),
     LatchedFlags(Box<LatchedFlags>),
     Value(NamedValue),
     Support(pure::Support),
@@ -331,6 +344,7 @@ impl Operation {
         match self {
             Self::Open(_) => None,
             Self::Area(s, _)
+            | Self::Summary(s)
             | Self::LatchedFlags(s)
             | Self::Get(s, _)
             | Self::Supports(s, _)
@@ -361,6 +375,7 @@ impl Operation {
                 captured,
                 (a == Area::Media && media::later(s)).then_some(progress),
             ),
+            Self::Summary(s) => summary::plan(s, view, flat, captured, progress),
             Self::LatchedFlags(s) => status::plan(
                 s,
                 pure::Request::Area(Area::LatchedFlags),
@@ -425,6 +440,9 @@ impl Operation {
             Self::Area(s, Area::Status) => {
                 status::status(s, view, flat).map(|v| Output::Status(Box::new(v)))
             }
+            Self::Summary(s) => {
+                summary::decode(s, view, flat).map(|v| Output::Summary(Box::new(v)))
+            }
             Self::LatchedFlags(s) => {
                 status::latched_flags(s, view, flat).map(|v| Output::LatchedFlags(Box::new(v)))
             }
@@ -465,6 +483,7 @@ impl Operation {
             (Self::Area(_, a), Output::Readings(v)) => json::area(a, v.standard, &v.values()),
             (Self::Area(_, a), Output::Health(v)) => json::area(a, v.standard, &v.values()),
             (Self::Area(_, a), Output::Status(v)) => json::area(a, v.standard, &v.values()),
+            (Self::Summary(_), Output::Summary(v)) => json::summary(&v),
             (Self::LatchedFlags(_), Output::LatchedFlags(v)) => {
                 json::area(Area::LatchedFlags, v.standard, &v.values())
             }

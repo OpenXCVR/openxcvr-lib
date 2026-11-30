@@ -165,7 +165,16 @@ static void check(openxcvr_unified_xcvr *h, const struct fixture *f, bool suppli
     check_capability(caps, OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS, cmis,
                      cmis ? 0 : OPENXCVR_UNIFIED_REASON_REVISION_HAS_NONE);
     for (size_t i = 0; i < sizeof(application_members) / sizeof(*application_members); ++i) {
-        check_capability(caps, application_members[i], false, OPENXCVR_UNIFIED_REASON_FAMILY_HAS_NONE);
+        const openxcvr_unified_concept c = application_members[i];
+        const bool compliance = c >= OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_COMPLIANCE_NAMESPACE &&
+                                c <= OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_COMPLIANCE_NAME;
+        const bool group = c == OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_HOST_INTERFACE_GROUP ||
+                           c == OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_MEDIA_INTERFACE_GROUP;
+        const bool declaration = c == OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_DECLARATION_KIND;
+        const bool supported = cmis && !compliance && !group;
+        check_capability(caps, c, supported, supported ? 0 :
+                         (cmis && group) || (!cmis && (compliance || declaration))
+                         ? OPENXCVR_UNIFIED_REASON_REVISION_HAS_NONE : OPENXCVR_UNIFIED_REASON_FAMILY_HAS_NONE);
     }
     assert(OPENXCVR_UNIFIED_CONCEPT_HOST_LANE_COUNT == 27);
     assert(OPENXCVR_UNIFIED_CONCEPT_MEDIA_LANE_COUNT == 28);
@@ -331,7 +340,7 @@ static void check_steps(struct transport_ctx *ctx, const struct fixture *f) {
     /* Compare the two caller-supplied transports, not an incomplete flat capture. */
     openxcvr_unified_transport transport = { .size = sizeof(transport), .ctx = ctx, .read = read_bytes };
     assert(openxcvr_unified_open_transport(&transport, NULL, &direct, &error) == 0 && !error);
-    for (operation = 0; operation < 4; ++operation) {
+    for (operation = 0; operation < (f->family == OPENXCVR_UNIFIED_FAMILY_CMIS ? 4 : 5); ++operation) {
         switch (operation) {
         case 0:
             assert(openxcvr_unified_begin_read_area(h, OPENXCVR_UNIFIED_AREA_IDENTITY, &step, &error) == 0 && !error);
@@ -344,9 +353,12 @@ static void check_steps(struct transport_ctx *ctx, const struct fixture *f) {
         case 2:
             assert(openxcvr_unified_begin_check_support(h, OPENXCVR_UNIFIED_CONCEPT_VENDOR_NAME, &step, &error) == 0 && !error);
             assert(openxcvr_unified_check_support_json(direct, OPENXCVR_UNIFIED_CONCEPT_VENDOR_NAME, &expected, &expected_len) == 0); break;
-        default:
+        case 3:
             assert(openxcvr_unified_begin_list_capabilities(h, &step, &error) == 0 && !error);
             assert(openxcvr_unified_list_capabilities_json(direct, &expected, &expected_len) == 0); break;
+        default:
+            assert(openxcvr_unified_begin_summary(h, &step, &error) == 0 && !error);
+            assert(openxcvr_unified_read_summary_json(direct, &expected, &expected_len) == 0); break;
         }
         drive_step(step, ctx);
         assert(openxcvr_unified_finish_json(step, &json, &len, &error) == 0 && !error);

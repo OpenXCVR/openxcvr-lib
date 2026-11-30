@@ -94,6 +94,7 @@ final class UnifiedParityTest extends TestCase
             self::assertNoGolden($prefix . '.health.json');
             self::assertNoGolden($prefix . '.status.json');
             self::assertNoGolden($prefix . '.latched_flags.json');
+            self::assertNoGolden($prefix . '.summary.json');
             return;
         }
         try {
@@ -107,7 +108,7 @@ final class UnifiedParityTest extends TestCase
                 self::assertGolden($prefix . '.health.json', ['kind' => $e->kind,
                     'message' => $e->getMessage(), 'subject' => $e->subject]);
             }
-            foreach (['status' => 'status', 'latched_flags' => 'latchedFlags'] as $area => $call) {
+            foreach (['status' => 'status', 'latched_flags' => 'latchedFlags', 'summary' => 'summary'] as $area => $call) {
                 try {
                     $value = $h->$call()->toJson();
                 } catch (XcvrError $e) {
@@ -160,6 +161,36 @@ final class UnifiedParityTest extends TestCase
                 self::assertTrue($offset > 2 || $offset + $length <= 2, 'No startup acknowledgment.');
                 self::assertTrue($offset === 1 || ($offset >= 3 && $offset + $length <= 15) || $offset >= 194);
             }
+        } finally {
+            $h->close();
+        }
+    }
+
+    public function testSummaryThroughTheCallbackStepper(): void
+    {
+        $stem = 'sff-8636/finisar-ftlc9551repm-100g-sr4';
+        $path = self::root() . '/tests/fixtures/' . $stem;
+        $bytes = file_get_contents($path . '.lower.bin') . file_get_contents($path . '.page-00h.bin');
+        $page02 = str_repeat("\0", 128) . file_get_contents($path . '.page-02h.bin');
+        $transport = new class([0 => $bytes, 2 => $page02]) implements Transport {
+            public array $counts = [];
+            public function __construct(private readonly array $pages) {}
+            public function read(int $slaveAddr, int $page, int $bank, int $offset, int $length): string
+            {
+                TestCase::assertSame([0x50, 0], [$slaveAddr, $bank]);
+                foreach (range($offset, $offset + $length - 1) as $byte) {
+                    $key = "$page:$byte";
+                    $this->counts[$key] = ($this->counts[$key] ?? 0) + 1;
+                }
+                return substr($this->pages[$page], $offset, $length);
+            }
+        };
+        $h = Xcvr::openTransport($transport);
+        try {
+            $transport->counts = [];
+            self::assertGolden(self::root() . '/tests/golden/unified/' . $stem . '.summary.json', $h->summary()->toJson());
+            self::assertSame([1], array_values(array_unique($transport->counts)));
+            foreach (range(2, 21) as $byte) { self::assertArrayNotHasKey("0:$byte", $transport->counts); }
         } finally {
             $h->close();
         }

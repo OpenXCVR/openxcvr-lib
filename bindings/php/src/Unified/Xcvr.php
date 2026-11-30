@@ -82,6 +82,7 @@ final class Xcvr
         try { return $operation(); } finally { $this->busy = false; }
     }
     public function standard(): Standard { return Standard::fromJson($this->query('get_standard')); }
+    public function summary(): Summary { return Summary::fromJson($this->query('read_summary')); }
     public function get(string $concept): Value { return Value::fromJson($this->query('get_value', $concept)); }
     public function supports(string $concept): Capability { return Capabilities::fromJson($this->query('check_support', $concept))->capabilities[0]; }
     public function capabilities(): Capabilities { return Capabilities::fromJson($this->query('list_capabilities')); }
@@ -114,6 +115,7 @@ final class Xcvr
     {
         $ffi = $this->ffi; $step = $ffi->new('openxcvr_unified_step *'); $err = $ffi->new('openxcvr_unified_error *');
         $args = [$this->handle];
+        if ($operation === 'read_summary') { $operation = 'summary'; }
         if ($operation === 'read_area' && $area === 'latched_flags') { $operation = 'latched_flags'; }
         if ($operation === 'read_area') { $args[] = Types::AREA_CODES[$area]; }
         elseif ($code !== null) { $args[] = $code; }

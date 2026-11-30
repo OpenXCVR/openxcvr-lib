@@ -68,6 +68,7 @@ int32_t openxcvr_unified_open_path(const char *, const openxcvr_unified_options 
 int32_t openxcvr_unified_open_bytes(const uint8_t *, size_t, const openxcvr_unified_options *, openxcvr_unified_xcvr **, openxcvr_unified_error **);
 void openxcvr_unified_close(openxcvr_unified_xcvr *);
 int32_t openxcvr_unified_get_standard_json(const openxcvr_unified_xcvr *, char **, size_t *);
+int32_t openxcvr_unified_read_summary_json(openxcvr_unified_xcvr *, char **, size_t *);
 int32_t openxcvr_unified_get_value_json(openxcvr_unified_xcvr *, int32_t, char **, size_t *);
 int32_t openxcvr_unified_check_support_json(openxcvr_unified_xcvr *, int32_t, char **, size_t *);
 int32_t openxcvr_unified_list_capabilities_json(openxcvr_unified_xcvr *, char **, size_t *);
@@ -75,6 +76,7 @@ int32_t openxcvr_unified_error_to_json(const openxcvr_unified_error *, char **, 
 void openxcvr_unified_error_free(openxcvr_unified_error *);
 void openxcvr_unified_string_free(char *);
 int32_t openxcvr_unified_begin_open(const openxcvr_unified_options *, openxcvr_unified_step **, openxcvr_unified_error **);
+int32_t openxcvr_unified_begin_summary(const openxcvr_unified_xcvr *, openxcvr_unified_step **, openxcvr_unified_error **);
 int32_t openxcvr_unified_begin_latched_flags(const openxcvr_unified_xcvr *, openxcvr_unified_step **, openxcvr_unified_error **);
 int32_t openxcvr_unified_begin_read_area(const openxcvr_unified_xcvr *, int32_t, openxcvr_unified_step **, openxcvr_unified_error **);
 int32_t openxcvr_unified_begin_get_value(const openxcvr_unified_xcvr *, int32_t, openxcvr_unified_step **, openxcvr_unified_error **);

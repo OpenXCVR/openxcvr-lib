@@ -506,8 +506,11 @@ pub(crate) fn capability_plan_with_layout(
     let resolved = resolve_bindings(standard, &requested, flat_memory)?;
     let read_mode = ReadMode::new(capture, matches!(request, Some(Request::Concept(_))));
     let mut reads = if resolved.is_empty() {
-        if request.is_none_or(|r| matches(r, Concept::Applications))
-            && media::bound(standard, bindings)
+        if request.is_none_or(|r| {
+            matches(r, Concept::Applications)
+                || matches!(r, Request::Concept(c) if media::application_member(c)
+                    && application_member_unavailable(standard, c).is_none())
+        }) && media::bound(standard, bindings)
         {
             media::capability_reads(standard, view)
         } else {
@@ -1102,15 +1105,20 @@ pub(crate) fn supports_with_layout(
 ) -> Result<Support, XcvrError> {
     view.validate().map_err(input)?;
     let bindings = bound(standard)?;
-    if media::application_member(concept) {
-        // A member is meaningful only in its containing application slot.
-        return Ok(Support::Unsupported(Reason::FamilyHasNone));
-    }
-    if concept == Concept::Applications {
+    if concept == Concept::Applications || media::application_member(concept) {
+        if let Some(reason) = application_member_unavailable(standard, concept) {
+            return Ok(Support::Unsupported(reason));
+        }
+        // Report support in the record, not the ability to address a value
+        // independently of its slot. No descriptor is read for a capability.
+
         return if media::bound(standard, bindings) {
             media::supports(standard, bindings, view, known_absent)
         } else {
-            Ok(Support::Unsupported(unbound_reason(standard, concept)))
+            Ok(Support::Unsupported(unbound_reason(
+                standard,
+                Concept::Applications,
+            )))
         };
     }
     if concept.area() == Area::Health {
@@ -1124,6 +1132,35 @@ pub(crate) fn supports_with_layout(
         flat_memory,
         &known_absent,
     )
+}
+
+// Application members describe either a CMIS descriptor or an SFF compliance
+// declaration. Some members can be emitted only by the later CMIS editions.
+fn application_member_unavailable(standard: Standard, concept: Concept) -> Option<Reason> {
+    use Concept::*;
+    match concept {
+        Applications | ApplicationsDeclarationKind => None,
+        ApplicationsComplianceNamespace
+        | ApplicationsComplianceByte
+        | ApplicationsComplianceBit
+        | ApplicationsComplianceCode
+        | ApplicationsComplianceName => {
+            (!media::compliance_family(standard)).then_some(Reason::FamilyHasNone)
+        }
+        _ if standard.family != Family::Cmis => Some(Reason::FamilyHasNone),
+        ApplicationsHostInterfaceName | ApplicationsMediaInterfaceName => {
+            (standard.decoded_revision < openxcvr_core::Rev::CMIS_4_0)
+                .then_some(Reason::RevisionHasNone)
+        }
+        ApplicationsApplicationNumber => {
+            (!media::later(standard)).then_some(Reason::RevisionHasNone)
+        }
+        ApplicationsHostInterfaceGroup | ApplicationsMediaInterfaceGroup => {
+            (standard.decoded_revision < openxcvr_core::Rev::CMIS_5_4)
+                .then_some(Reason::RevisionHasNone)
+        }
+        _ => None,
+    }
 }
 
 pub(super) fn binding_support(

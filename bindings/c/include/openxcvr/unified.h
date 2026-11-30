@@ -1070,6 +1070,19 @@ typedef struct openxcvr_unified_latched_flags {
 } openxcvr_unified_latched_flags;
 
 #define OPENXCVR_UNIFIED_LATCHED_FLAGS_VERSION 1
+/* NULL area pointers are omitted. The summary owns its areas; free only the summary. */
+typedef struct openxcvr_unified_summary {
+    size_t size;
+    uint32_t version;
+    openxcvr_unified_standard standard;
+    openxcvr_unified_identity * identity;
+    openxcvr_unified_media * media;
+    openxcvr_unified_readings * readings;
+    openxcvr_unified_health * health;
+    openxcvr_unified_status * status;
+} openxcvr_unified_summary;
+
+#define OPENXCVR_UNIFIED_SUMMARY_VERSION 1
 /* All fallible calls return 0 or a fixed error-kind code. Optional err is set
  * to NULL on success, otherwise to an owned error. Every non-NULL output slot
  * is initialized before work; typed result pointers are NULL on failure.
@@ -1134,6 +1147,10 @@ int32_t openxcvr_unified_finish_open(openxcvr_unified_step *step, openxcvr_unifi
 int32_t openxcvr_unified_finish_json(openxcvr_unified_step *step, char **json, size_t *len, openxcvr_unified_error **err);
 void openxcvr_unified_step_free(openxcvr_unified_step *step);
 
+int32_t openxcvr_unified_read_summary(openxcvr_unified_xcvr *xcvr, openxcvr_unified_summary **out, openxcvr_unified_error **err);
+int32_t openxcvr_unified_read_summary_json(openxcvr_unified_xcvr *xcvr, char **json, size_t *len);
+void openxcvr_unified_summary_free(openxcvr_unified_summary *value);
+int32_t openxcvr_unified_begin_summary(const openxcvr_unified_xcvr *xcvr, openxcvr_unified_step **out, openxcvr_unified_error **err);
 int32_t openxcvr_unified_read_identity(openxcvr_unified_xcvr *xcvr, openxcvr_unified_identity **out, openxcvr_unified_error **err);
 int32_t openxcvr_unified_read_identity_json(openxcvr_unified_xcvr *xcvr, char **json, size_t *len);
 void openxcvr_unified_identity_free(openxcvr_unified_identity *value);

@@ -89,7 +89,7 @@ func requireNoParityGolden(t *testing.T, path string) {
 	}
 }
 
-func requireStatusGolden(t *testing.T, path string, value any, err error) {
+func requireQueryGolden(t *testing.T, path string, value any, err error) {
 	t.Helper()
 	if err != nil {
 		e, ok := err.(*Error)
@@ -115,6 +115,7 @@ func TestUnifiedGoldenParity(t *testing.T) {
 					requireNoParityGolden(t, prefix+".health.json")
 					requireNoParityGolden(t, prefix+".status.json")
 					requireNoParityGolden(t, prefix+".latched_flags.json")
+					requireNoParityGolden(t, prefix+".summary.json")
 					rejected++
 					return
 				}
@@ -133,14 +134,16 @@ func TestUnifiedGoldenParity(t *testing.T) {
 					requireParityGolden(t, prefix+".health.json", health)
 				}
 				status, err := x.Status()
-				requireStatusGolden(t, prefix+".status.json", status, err)
+				requireQueryGolden(t, prefix+".status.json", status, err)
 				latched, err := x.LatchedFlags()
-				requireStatusGolden(t, prefix+".latched_flags.json", latched, err)
+				requireQueryGolden(t, prefix+".latched_flags.json", latched, err)
+				summary, err := x.Summary()
+				requireQueryGolden(t, prefix+".summary.json", summary, err)
 				opened++
 			})
 		}
 	}
-	t.Logf("unified parity: %d identity results, %d media results, %d health outcomes, %d refused opens", opened, opened, opened, rejected)
+	t.Logf("unified parity: %d identity results, %d media results, %d health outcomes, %d summary outcomes, %d refused opens", opened, opened, opened, opened, rejected)
 }
 
 func TestUnifiedAdvertisedMaxPower(t *testing.T) {

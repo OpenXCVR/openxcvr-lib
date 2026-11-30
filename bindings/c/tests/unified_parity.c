@@ -415,6 +415,42 @@ static void sbuf_dbm(struct sbuf *out, openxcvr_unified_dbm value) {
     }
 }
 
+static void serialize_readings(struct sbuf *out, const openxcvr_unified_readings *readings) {
+    int first = 1;
+    assert(readings->size == sizeof(*readings) && readings->version == OPENXCVR_UNIFIED_READINGS_VERSION);
+    sbuf_str(out, "{\"area\":\"readings\",\"standard\":");
+    serialize_standard(out, &readings->standard);
+    sbuf_str(out, ",\"values\":{");
+#define READING_MODULE(name) do { \
+    if (readings->has_##name) { sbuf_member(out, &first, #name); sbuf_quantity(out, readings->name); } \
+} while (0)
+#define READING_LANES(name, print) do { \
+    if (readings->has_##name) { \
+        sbuf_member(out, &first, #name); \
+        sbuf_str(out, "["); \
+        for (size_t i = 0; i < readings->name.count; ++i) { \
+            if (i != 0) { sbuf_str(out, ","); } \
+            sbuf_str(out, "{\"lane\":"); \
+            sbuf_uint(out, readings->name.items[i].lane); \
+            sbuf_str(out, ",\"value\":"); \
+            print(out, readings->name.items[i].value); \
+            sbuf_str(out, "}"); \
+        } \
+        sbuf_str(out, "]"); \
+    } \
+} while (0)
+    READING_MODULE(laser_temperature_c);
+    READING_LANES(rx_power_dbm, sbuf_dbm);
+    READING_MODULE(supply_voltage_v);
+    READING_MODULE(tec_current_ma);
+    READING_MODULE(temperature_c);
+    READING_LANES(tx_bias_ma, sbuf_quantity);
+    READING_LANES(tx_power_dbm, sbuf_dbm);
+#undef READING_MODULE
+#undef READING_LANES
+    sbuf_str(out, "}}");
+}
+
 /* Standalone typed serializer: fields come from the public v1 result, not
  * the core's JSON. A missing/wrong flag, lane or code fails the golden. */
 #define WRITE_HEALTH_BOUND(member, print) do { \
@@ -599,6 +635,24 @@ static void serialize_latched_flags(struct sbuf *out, const openxcvr_unified_lat
 #undef STATUS_LANES
 #undef STATUS_FLAG
 
+static void serialize_summary(struct sbuf *out, const openxcvr_unified_summary *value) {
+    int first = 1;
+    assert(value->size == sizeof(*value) && value->version == OPENXCVR_UNIFIED_SUMMARY_VERSION);
+    sbuf_str(out, "{");
+#define SUMMARY_AREA(name) do { \
+    if (value->name != NULL) { sbuf_member(out, &first, #name); serialize_##name(out, value->name); } \
+} while (0)
+    SUMMARY_AREA(health);
+    SUMMARY_AREA(identity);
+    SUMMARY_AREA(media);
+    SUMMARY_AREA(readings);
+    sbuf_member(out, &first, "standard");
+    serialize_standard(out, &value->standard);
+    SUMMARY_AREA(status);
+#undef SUMMARY_AREA
+    sbuf_str(out, "}");
+}
+
 static void serialize_error(struct sbuf *out, const openxcvr_unified_error *error) {
     assert(error->size == sizeof(*error));
     sbuf_str(out, "{\"kind\":\"");
@@ -724,7 +778,7 @@ static uint8_t revision_byte(const char *root, const struct family_spec *family,
 static void check_fixture(const char *root, const struct family_spec *family, const char *stem,
                           unsigned long *opened, unsigned long *rejected) {
     char fixture[4096], identity_golden[4096], media_golden[4096], health_golden[4096], error_golden[4096];
-    char status_golden[4096], latched_flags_golden[4096];
+    char status_golden[4096], latched_flags_golden[4096], summary_golden[4096];
     struct sbuf out = {NULL, 0, 0};
     openxcvr_unified_options options;
     openxcvr_unified_xcvr *handle = NULL;
@@ -744,6 +798,9 @@ static void check_fixture(const char *root, const struct family_spec *family, co
     assert(snprintf(status_golden, sizeof(status_golden), "%s/tests/golden/unified/%s/%s.status.json",
                     root, family->name, stem) > 0);
     assert(snprintf(latched_flags_golden, sizeof(latched_flags_golden), "%s/tests/golden/unified/%s/%s.latched_flags.json",
+                    root, family->name, stem) > 0);
+
+    assert(snprintf(summary_golden, sizeof(summary_golden), "%s/tests/golden/unified/%s/%s.summary.json",
                     root, family->name, stem) > 0);
 
     /* 0x00 is a defined "unspecified compliance" code in both SFF families:
@@ -800,9 +857,17 @@ static void check_fixture(const char *root, const struct family_spec *family, co
 } while (0)
         COMPARE_STATUS_AREA(status);
         COMPARE_STATUS_AREA(latched_flags);
+        COMPARE_STATUS_AREA(summary);
+        char *json = NULL;
+        size_t len = 0;
+        int32_t json_status = openxcvr_unified_read_summary_json(handle, &json, &len);
+        assert(json && json_status == status);
+        sbuf_add(&out, json, len);
+        openxcvr_unified_string_free(json);
+        compare_golden(&out, summary_golden);
 #undef COMPARE_STATUS_AREA
         openxcvr_unified_close(handle);
-        printf("parity ok: %s/%s identity, media, health, status and latched flags%s\n", family->name, stem,
+        printf("parity ok: %s/%s identity, media, health, status, latched flags and summary%s\n", family->name, stem,
                options.assume_nearest_revision ? " (assumed 0x00)" : "");
         (*opened)++;
     } else {
@@ -814,6 +879,7 @@ static void check_fixture(const char *root, const struct family_spec *family, co
         require_no_golden(health_golden);
         require_no_golden(status_golden);
         require_no_golden(latched_flags_golden);
+        require_no_golden(summary_golden);
         serialize_error(&out, error);
         compare_golden(&out, error_golden);
         openxcvr_unified_error_free(error);
@@ -943,6 +1009,7 @@ int main(int argc, char **argv) {
     unsigned long opened = 0, rejected = 0;
     size_t f, i;
     assert(argc == 2);
+    openxcvr_unified_summary_free(NULL);
     check_public_count_member_width();
     check_sfp_reaches();
     check_cmis_om5_reach();
@@ -958,6 +1025,6 @@ int main(int argc, char **argv) {
         free(stems);
         printf("unified parity %s: %zu fixtures\n", family->name, count);
     }
-    printf("unified parity: %lu identity results, %lu media results, %lu health outcomes, %lu refused opens\n", opened, opened, opened, rejected);
+    printf("unified parity: %lu identity results, %lu media results, %lu health outcomes, %lu summary outcomes, %lu refused opens\n", opened, opened, opened, opened, rejected);
     return 0;
 }

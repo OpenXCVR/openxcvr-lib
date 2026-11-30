@@ -27,7 +27,8 @@
 //! For an area result, pass its generated walk, e.g.
 //! `json::area(Area::Identity, identity.standard, &identity.values())`.
 use super::{
-    pure::Capability, pure::Support, Area, Concept, ErrorKind, Standard, Value, XcvrError,
+    pure::Capability, pure::Support, summary::check_standard, Area, Concept, ErrorKind, Standard,
+    Summary, Value, XcvrError,
 };
 use crate::generated::unified::Dbm;
 use openxcvr_core::Family;
@@ -242,6 +243,14 @@ pub fn area(
     provenance: Standard,
     values: &[(Concept, Value)],
 ) -> Result<String, XcvrError> {
+    encode(area_node(area, provenance, values)?)
+}
+
+fn area_node(
+    area: Area,
+    provenance: Standard,
+    values: &[(Concept, Value)],
+) -> Result<Node, XcvrError> {
     let mut members = Node::Object(Vec::new());
     for (concept, value) in values {
         if concept.area() != area {
@@ -249,11 +258,34 @@ pub fn area(
         }
         insert(&mut members, concept.name(), node(*concept, value)?)?;
     }
-    encode(object([
+    Ok(object([
         ("area", text(area.name())),
         ("standard", standard_node(provenance)?),
         ("values", members),
     ]))
+}
+
+/// Encode a summary with complete standalone objects for each present area.
+pub fn summary(summary: &Summary) -> Result<String, XcvrError> {
+    let mut members = vec![("standard".into(), standard_node(summary.standard)?)];
+    macro_rules! child {
+        ($member:ident, $area:ident) => {
+            if let Some(value) = &summary.$member {
+                let area = Area::$area;
+                check_standard(summary.standard, value.standard, area)?;
+                members.push((
+                    area.name().into(),
+                    area_node(area, value.standard, &value.values())?,
+                ));
+            }
+        };
+    }
+    child!(identity, Identity);
+    child!(media, Media);
+    child!(readings, Readings);
+    child!(health, Health);
+    child!(status, Status);
+    encode(Node::Object(members))
 }
 
 fn insert(target: &mut Node, path: &str, value: Node) -> Result<(), XcvrError> {

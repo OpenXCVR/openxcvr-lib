@@ -107,6 +107,25 @@ func (x *Xcvr) call(name string, concept int32, out any) error {
 	}
 	return nil
 }
+
+// Summary contains the available passive areas, acquired as one operation.
+type Summary struct {
+	Standard Standard  `json:"standard"`
+	Identity *Identity `json:"identity,omitempty"`
+	Media    *Media    `json:"media,omitempty"`
+	Readings *Readings `json:"readings,omitempty"`
+	Health   *Health   `json:"health,omitempty"`
+	Status   *Status   `json:"status,omitempty"`
+}
+
+func (x *Xcvr) Summary() (*Summary, error) {
+	var result Summary
+	if err := x.call("read_summary", 0, &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
 func (x *Xcvr) Standard() (*Standard, error) {
 	var r Standard
 	e := x.call("get_standard", 0, &r)

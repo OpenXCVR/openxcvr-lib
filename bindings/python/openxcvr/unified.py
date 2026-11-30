@@ -5,6 +5,7 @@ CMake binding, then set OPENXCVR_UNIFIED_LIBRARY to the shared library path.
 """
 from __future__ import annotations
 
+from dataclasses import dataclass
 import ctypes as C
 import json
 import math
@@ -13,8 +14,46 @@ import threading
 import weakref
 
 from ._generated.unified_types import (
-    AREA_CALLS, AREA_TYPES, CONCEPT_CODES, Capabilities, Standard, Value,
+    AREA_CALLS, AREA_TYPES, CONCEPT_CODES, Capabilities, Health, Identity, Media,
+    Readings, Standard, Status, Value, _node, _object,
 )
+
+
+_SUMMARY_AREAS = ("identity", "media", "readings", "health", "status")
+
+
+@dataclass(frozen=True, slots=True)
+class Summary:
+    """Available passive areas, with the same provenance as the open."""
+
+    standard: Standard
+    identity: Identity | None = None
+    media: Media | None = None
+    readings: Readings | None = None
+    health: Health | None = None
+    status: Status | None = None
+
+    @classmethod
+    def from_json(cls, obj):
+        obj = _object(_node(obj), ("standard",), _SUMMARY_AREAS)
+        return cls(Standard.from_value(obj["standard"]), **{
+            name: AREA_TYPES[name].from_value(obj[name])
+            for name in _SUMMARY_AREAS if name in obj
+        })
+
+    def __post_init__(self):
+        for name in _SUMMARY_AREAS:
+            area = getattr(self, name)
+            if area is not None and area.standard != self.standard:
+                raise ValueError(f"Summary {name} uses a different standard")
+
+    def to_json(self):
+        result = {"standard": self.standard.to_json()}
+        for name in _SUMMARY_AREAS:
+            area = getattr(self, name)
+            if area is not None:
+                result[name] = area.to_json()
+        return result
 
 
 class LibraryNotFoundError(OSError):
@@ -67,6 +106,7 @@ def _load():
         "open_bytes": [ptr, size, C.POINTER(_Options), C.POINTER(ptr), C.POINTER(ptr)],
         "open_transport": [C.POINTER(_Transport), C.POINTER(_Options), C.POINTER(ptr), C.POINTER(ptr)],
         "get_standard_json": [ptr, *output],
+        "read_summary_json": [ptr, *output],
         "list_capabilities_json": [ptr, *output],
         "check_support_json": [ptr, integer, *output],
         "get_value_json": [ptr, integer, *output],
@@ -185,6 +225,9 @@ class Xcvr:
         if not hasattr(self._lib, "openxcvr_unified_" + name):
             raise XcvrError("unsupported", area, "Area is not implemented by this library")
         return self._call(name, AREA_TYPES[area])
+
+    def summary(self) -> Summary:
+        return self._call("read_summary_json", Summary)
 
     def get(self, concept_name):
         return self._call("get_value_json", Value, _concept_code(concept_name))

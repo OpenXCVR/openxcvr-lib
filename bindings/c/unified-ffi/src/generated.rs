@@ -1365,6 +1365,21 @@ pub struct openxcvr_unified_latched_flags {
 }
 
 pub const OPENXCVR_UNIFIED_LATCHED_FLAGS_VERSION: u32 = 1;
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_summary {
+    pub r#size: usize,
+    pub r#version: u32,
+    pub r#standard: openxcvr_unified_standard,
+    pub r#identity: *mut openxcvr_unified_identity,
+    pub r#media: *mut openxcvr_unified_media,
+    pub r#readings: *mut openxcvr_unified_readings,
+    pub r#health: *mut openxcvr_unified_health,
+    pub r#status: *mut openxcvr_unified_status,
+}
+
+pub const OPENXCVR_UNIFIED_SUMMARY_VERSION: u32 = 1;
 /// Typed values backed by caller-owned storage; no allocation or dereference.
 #[derive(Clone, Copy, Debug)]
 pub enum Leaf {

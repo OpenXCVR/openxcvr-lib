@@ -75,7 +75,7 @@ func loadLibrary() error {
 			return
 		}
 		functions := map[string]unsafe.Pointer{}
-		names := []string{"open_path", "open_bytes", "open_transport", "close", "get_standard_json", "list_capabilities_json", "check_support_json", "get_value_json", "error_to_json", "error_free", "string_free"}
+		names := []string{"open_path", "open_bytes", "open_transport", "close", "get_standard_json", "read_summary_json", "list_capabilities_json", "check_support_json", "get_value_json", "error_to_json", "error_free", "string_free"}
 		// Only concept-bearing areas have an ABI entry point. A missing required
 		// area symbol is a load failure, not an optional NULL call.
 		for t, area := range areaTypes {

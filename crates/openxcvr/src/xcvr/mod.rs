@@ -13,6 +13,7 @@ pub mod pure;
 mod readings;
 pub mod revision;
 mod status;
+mod summary;
 pub mod underneath;
 pub use crate::generated::unified::{
     Applications, Area, Concept, Connector, DataPathState, Dbm, Health, HealthVerdict, Identity,
@@ -25,6 +26,7 @@ pub use open::{
     open_bytes, open_eeprom, open_i2c, open_kmod, open_path, open_transport, Bytes, I2cSource, Page,
 };
 pub use revision::OpenOptions;
+pub use summary::Summary;
 pub use underneath::{
     FamilyAccess, FamilyModule, FieldData, FieldLocation, FieldReading, LeftOut, PageSet, RawPage,
     UnresolvedPage, UnresolvedReason, WriteOnlyBits,

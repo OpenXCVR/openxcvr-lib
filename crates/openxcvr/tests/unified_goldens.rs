@@ -41,7 +41,10 @@ fn golden_root() -> PathBuf {
 /// The canonical bytes this fixture contributes to the corpus.
 enum Outcome {
     /// One result per implemented area, from the same open.
-    Opened([(Area, String); 6]),
+    Opened {
+        areas: [(Area, String); 6],
+        summary: String,
+    },
     /// The typed error of the refused strict open.
     Rejected(String),
 }
@@ -100,20 +103,40 @@ fn opened(mut handle: Xcvr, context: &str) -> Outcome {
         }
         Err(e) => panic!("{context}: unexpected latched flags error {e:?}"),
     };
-    Outcome::Opened([
-        (
-            Area::Identity,
-            encode(Area::Identity, identity.standard, &identity.values()),
-        ),
-        (
-            Area::Media,
-            encode(Area::Media, media.standard, &media.values()),
-        ),
-        (Area::Readings, readings),
-        (Area::Health, health),
-        (Area::Status, status),
-        (Area::LatchedFlags, latched_flags),
-    ])
+    let summary = match handle.summary() {
+        Ok(value) => {
+            json::summary(&value).unwrap_or_else(|e| panic!("{context}: summary encoding: {e:?}"))
+        }
+        Err(e)
+            if matches!(
+                e.kind(),
+                ErrorKind::Unsupported
+                    | ErrorKind::NotSupplied
+                    | ErrorKind::StateChangingRead
+                    | ErrorKind::InvalidData
+            ) =>
+        {
+            json::error(&e)
+        }
+        Err(e) => panic!("{context}: unexpected summary error {e:?}"),
+    };
+    Outcome::Opened {
+        summary,
+        areas: [
+            (
+                Area::Identity,
+                encode(Area::Identity, identity.standard, &identity.values()),
+            ),
+            (
+                Area::Media,
+                encode(Area::Media, media.standard, &media.values()),
+            ),
+            (Area::Readings, readings),
+            (Area::Health, health),
+            (Area::Status, status),
+            (Area::LatchedFlags, latched_flags),
+        ],
+    }
 }
 
 fn outcome(fixture: &Fixture) -> Outcome {
@@ -232,6 +255,7 @@ fn corpus_owned(name: &str) -> bool {
         || name.ends_with(".health.json")
         || name.ends_with(".status.json")
         || name.ends_with(".latched_flags.json")
+        || name.ends_with(".summary.json")
         || name.ends_with(".open-error.json")
 }
 
@@ -322,6 +346,7 @@ fn check_family(family: Family) {
     let write = writing_requested();
     let mut expected = Vec::new();
     let mut areas = 0usize;
+    let mut summaries = 0usize;
     let mut rejected = 0usize;
     for fixture in &corpus {
         let stem = fixture
@@ -335,7 +360,12 @@ fn check_family(family: Family) {
             expected.push(name);
         };
         match outcome(fixture) {
-            Outcome::Opened(results) => {
+            Outcome::Opened {
+                areas: results,
+                summary,
+            } => {
+                check("summary", &summary);
+                summaries += 1;
                 for (area, bytes) in results {
                     check(area.name(), &bytes);
                     areas += 1;
@@ -349,10 +379,11 @@ fn check_family(family: Family) {
     }
     require_golden(reconcile_dir(&dir, &expected, write));
     eprintln!(
-        "unified goldens {}: {} fixtures, {} area results, {} refused opens",
+        "unified goldens {}: {} fixtures, {} area results, {} summaries, {} refused opens",
         family_name(family),
         corpus.len(),
         areas,
+        summaries,
         rejected
     );
 }

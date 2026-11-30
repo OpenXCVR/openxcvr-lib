@@ -231,6 +231,10 @@ raw row’s revision window or bypasses its page or field admission:
   Each CMIS laser-temperature bound uses the same Aux2/Aux3 selection
   as its reading; its passive predicate includes the selected observable.
 
+Application member capabilities describe support inside the `applications`
+list, not an independently addressable slot. They reuse the list's capability
+evidence and do not sample descriptor payloads.
+
 Health capabilities do not sample live readings or bounds. Missing captures,
 flat memory, and unavailable readings do not yield a health record. SFF-8636
 Page 03h requires a supplied or already established paged layout: a live

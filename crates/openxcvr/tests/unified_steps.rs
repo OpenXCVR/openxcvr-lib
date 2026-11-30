@@ -647,3 +647,42 @@ fn health_steps_match_direct_and_never_request_latched_bytes() {
         assert_eq!(step.finish_json().unwrap().unwrap(), want);
     }
 }
+
+#[test]
+fn summary_step_matches_direct_and_never_requests_sff8636_latched_bytes() {
+    for mixed in [true, false] {
+        let mut bytes = image("sff-8636/synthetic-sff8636-rev2-12");
+        bytes[129] &= !0x10; // Do not advertise the absent Page 02h CLEI.
+        if mixed {
+            bytes[86] = 5;
+            bytes[93] = 3;
+            bytes[195] |= 0x10;
+        }
+        let mut direct =
+            xcvr::open_bytes(xcvr::Bytes::Flat(&bytes), OpenOptions::default()).unwrap();
+        let expected = direct.summary().and_then(|v| json::summary(&v));
+        let mut step = direct.begin_summary();
+        drop(direct); // An operation owns its observations, not the handle.
+        let mut seen = [false; 256];
+        while let Some(read) = step.next_read().unwrap() {
+            assert_eq!(Some(read), step.next_read().unwrap());
+            assert_eq!((read.slave_addr, read.page, read.bank), (0x50, 0, 0));
+            let start = usize::from(read.offset);
+            let end = start + read.len;
+            assert!(end <= 2 || start >= 22, "{read:?}");
+            for byte in &mut seen[start..end] {
+                assert!(!*byte, "repeat in {read:?}");
+                *byte = true;
+            }
+            step.supply(&bytes[start..end]).unwrap();
+        }
+        let actual = step.finish_json().unwrap();
+        if mixed {
+            assert_eq!(actual.unwrap(), expected.unwrap());
+        } else {
+            let error = actual.unwrap_err();
+            assert_eq!(error.kind(), ErrorKind::StateChangingRead);
+            assert_eq!(json::error(&error), json::error(&expected.unwrap_err()));
+        }
+    }
+}
