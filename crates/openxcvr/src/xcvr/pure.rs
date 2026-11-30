@@ -26,6 +26,11 @@ use openxcvr_core::observation::{
 use openxcvr_core::types::management::{supplied_bytes, ByteView, InputError, Range, Snapshot};
 use openxcvr_core::Family;
 
+pub use super::controls::{
+    control_plan, control_read_plan, plan_application_provision, plan_low_power, plan_reset,
+    plan_tx_disable,
+};
+
 /// A request for one concept (including a record), or a complete area.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Request {
@@ -219,6 +224,16 @@ pub(super) fn bound(standard: Standard) -> Result<&'static [Binding], XcvrError>
         )
     })
 }
+fn refuse_plan_only(area: Area) -> Result<(), XcvrError> {
+    if area.is_plan_only() {
+        return Err(XcvrError::new(
+            ErrorKind::InvalidRequest,
+            Some(area.name().into()),
+            "Controls are not a read area; use a control plan call.",
+        ));
+    }
+    Ok(())
+}
 fn matches(request: Request, concept: Concept) -> bool {
     match request {
         Request::Area(area) => concept.area() == area,
@@ -369,6 +384,10 @@ pub(super) fn read_plan_with_layout(
     capture: bool,
     mut progress: Option<&mut media::Progress>,
 ) -> Result<ReadPlan, XcvrError> {
+    refuse_plan_only(match request {
+        Request::Area(area) => area,
+        Request::Concept(concept) => concept.area(),
+    })?;
     let bindings = bound(standard)?;
     // Only the internal acquisition driver has a cursor. Its snapshot is
     // append-only and every added range has already been validated there.
@@ -1342,6 +1361,7 @@ pub(crate) fn get_with_layout(
     view: &Snapshot,
     flat_memory: Option<bool>,
 ) -> Result<Value, XcvrError> {
+    refuse_plan_only(concept.area())?;
     if super::status::handles(Request::Concept(concept)) {
         return super::status::get(standard, concept, view, flat_memory);
     }
@@ -3010,9 +3030,10 @@ mod tests {
         // Rev 2.12: byte 195 advertises Page 02h, then byte 129 advertises CLEI.
         // Byte 130 is the connector advertisement for OM reach; byte 147 is
         // transmitter technology for wavelength and that reach. Byte 220
-        // advertises TX power and module monitors. Bytes 194–195 advertise
-        // status controls and flags. Byte 93's Power Override qualifies the
-        // software power selection. Neither startup nor latched bytes are read.
+        // advertises TX power and module monitors; byte 221 advertises SW
+        // Reset. Bytes 194–195 advertise status controls and flags. Byte 93's
+        // Power Override qualifies the software power status. Neither startup
+        // nor latched bytes are read.
         assert_eq!(planned(clei, &snapshot), [range(195, 1)]);
         assert_eq!(
             planned(None, &snapshot),
@@ -3021,12 +3042,12 @@ mod tests {
                 range(130, 1),
                 range(147, 1),
                 range(194, 2),
-                range(220, 1)
+                range(220, 2)
             ]
         );
         snapshot
             .ranges
-            .extend(view(&[(93, &[0x01]), (194, &[0x00, 0x80]), (220, &[0x34])]).ranges);
+            .extend(view(&[(93, &[0x01]), (194, &[0x00, 0x80]), (220, &[0x34, 0x01])]).ranges);
         assert_eq!(planned(clei, &snapshot), [range(129, 1)]);
         // Bytes 129 and 130 are adjacent advertisements, so the plan reads them together.
         assert_eq!(planned(None, &snapshot), [range(129, 2), range(147, 1)]);

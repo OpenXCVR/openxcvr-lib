@@ -488,47 +488,49 @@ static const char *const openxcvr_cmis_tags_457[1] = { "CapabilityAdvertisement"
 static const uint16_t openxcvr_cmis_offsets_458[7] = { 226, 230, 234, 238, 242, 246, 250 };
 static const uint8_t openxcvr_cmis_bit_offsets_458[7] = { 0, 0, 0, 0, 0, 0, 0 };
 static const char *const openxcvr_cmis_tags_459[1] = { "CapabilityAdvertisement" };
-static const char *const openxcvr_cmis_tags_460[1] = { "CapabilityAdvertisement" };
+static const uint16_t openxcvr_cmis_offsets_460[7] = { 226, 230, 234, 238, 242, 246, 250 };
+static const uint8_t openxcvr_cmis_bit_offsets_460[7] = { 0, 0, 0, 0, 0, 0, 0 };
 static const char *const openxcvr_cmis_tags_461[1] = { "CapabilityAdvertisement" };
-static const char *const openxcvr_cmis_tags_462[1] = { "CapabilityAdvertisement" };
+static const uint16_t openxcvr_cmis_offsets_462[7] = { 226, 230, 234, 238, 242, 246, 250 };
+static const uint8_t openxcvr_cmis_bit_offsets_462[7] = { 0, 0, 0, 0, 0, 0, 0 };
 static const char *const openxcvr_cmis_tags_463[1] = { "CapabilityAdvertisement" };
-static const char *const openxcvr_cmis_tags_464[1] = { "CapabilityFlag" };
-static const char *const openxcvr_cmis_tags_465[1] = { "CapabilityFlag" };
-static const char *const openxcvr_cmis_tags_466[1] = { "CapabilityFlag" };
-static const char *const openxcvr_cmis_tags_467[1] = { "Information" };
-static const uint16_t openxcvr_cmis_offsets_468[4] = { 128, 130, 132, 134 };
-static const uint8_t openxcvr_cmis_bit_offsets_468[4] = { 0, 0, 0, 0 };
-static const char *const openxcvr_cmis_tags_469[3] = { "AlarmThreshold", "AlarmThresholdValue", "Monitor::Temperature" };
-static const uint16_t openxcvr_cmis_offsets_470[4] = { 136, 138, 140, 142 };
-static const uint8_t openxcvr_cmis_bit_offsets_470[4] = { 0, 0, 0, 0 };
-static const char *const openxcvr_cmis_tags_471[3] = { "AlarmThreshold", "AlarmThresholdValue", "Monitor::Voltage" };
-static const uint16_t openxcvr_cmis_offsets_472[4] = { 144, 146, 148, 150 };
+static const char *const openxcvr_cmis_tags_464[1] = { "CapabilityAdvertisement" };
+static const char *const openxcvr_cmis_tags_465[1] = { "CapabilityAdvertisement" };
+static const char *const openxcvr_cmis_tags_466[1] = { "CapabilityAdvertisement" };
+static const char *const openxcvr_cmis_tags_467[1] = { "CapabilityAdvertisement" };
+static const char *const openxcvr_cmis_tags_468[1] = { "CapabilityFlag" };
+static const char *const openxcvr_cmis_tags_469[1] = { "CapabilityFlag" };
+static const char *const openxcvr_cmis_tags_470[1] = { "CapabilityFlag" };
+static const char *const openxcvr_cmis_tags_471[1] = { "Information" };
+static const uint16_t openxcvr_cmis_offsets_472[4] = { 128, 130, 132, 134 };
 static const uint8_t openxcvr_cmis_bit_offsets_472[4] = { 0, 0, 0, 0 };
-static const char *const openxcvr_cmis_tags_473[3] = { "AlarmThreshold", "AlarmThresholdValue", "Monitor" };
-static const uint16_t openxcvr_cmis_offsets_474[4] = { 152, 154, 156, 158 };
+static const char *const openxcvr_cmis_tags_473[3] = { "AlarmThreshold", "AlarmThresholdValue", "Monitor::Temperature" };
+static const uint16_t openxcvr_cmis_offsets_474[4] = { 136, 138, 140, 142 };
 static const uint8_t openxcvr_cmis_bit_offsets_474[4] = { 0, 0, 0, 0 };
-static const char *const openxcvr_cmis_tags_475[3] = { "AlarmThreshold", "AlarmThresholdValue", "Monitor" };
-static const uint16_t openxcvr_cmis_offsets_476[4] = { 160, 162, 164, 166 };
+static const char *const openxcvr_cmis_tags_475[3] = { "AlarmThreshold", "AlarmThresholdValue", "Monitor::Voltage" };
+static const uint16_t openxcvr_cmis_offsets_476[4] = { 144, 146, 148, 150 };
 static const uint8_t openxcvr_cmis_bit_offsets_476[4] = { 0, 0, 0, 0 };
 static const char *const openxcvr_cmis_tags_477[3] = { "AlarmThreshold", "AlarmThresholdValue", "Monitor" };
-static const uint16_t openxcvr_cmis_offsets_478[4] = { 168, 170, 172, 174 };
+static const uint16_t openxcvr_cmis_offsets_478[4] = { 152, 154, 156, 158 };
 static const uint8_t openxcvr_cmis_bit_offsets_478[4] = { 0, 0, 0, 0 };
 static const char *const openxcvr_cmis_tags_479[3] = { "AlarmThreshold", "AlarmThresholdValue", "Monitor" };
-static const uint16_t openxcvr_cmis_offsets_480[4] = { 176, 178, 180, 182 };
+static const uint16_t openxcvr_cmis_offsets_480[4] = { 160, 162, 164, 166 };
 static const uint8_t openxcvr_cmis_bit_offsets_480[4] = { 0, 0, 0, 0 };
-static const char *const openxcvr_cmis_tags_481[3] = { "AlarmThreshold", "AlarmThresholdValue", "Monitor::OpticalPower" };
-static const uint16_t openxcvr_cmis_offsets_482[4] = { 184, 186, 188, 190 };
+static const char *const openxcvr_cmis_tags_481[3] = { "AlarmThreshold", "AlarmThresholdValue", "Monitor" };
+static const uint16_t openxcvr_cmis_offsets_482[4] = { 168, 170, 172, 174 };
 static const uint8_t openxcvr_cmis_bit_offsets_482[4] = { 0, 0, 0, 0 };
-static const char *const openxcvr_cmis_tags_483[3] = { "AlarmThreshold", "AlarmThresholdValue", "Monitor::BiasCurrent" };
-static const uint16_t openxcvr_cmis_offsets_484[4] = { 192, 194, 196, 198 };
+static const char *const openxcvr_cmis_tags_483[3] = { "AlarmThreshold", "AlarmThresholdValue", "Monitor" };
+static const uint16_t openxcvr_cmis_offsets_484[4] = { 176, 178, 180, 182 };
 static const uint8_t openxcvr_cmis_bit_offsets_484[4] = { 0, 0, 0, 0 };
 static const char *const openxcvr_cmis_tags_485[3] = { "AlarmThreshold", "AlarmThresholdValue", "Monitor::OpticalPower" };
-static const char *const openxcvr_cmis_tags_486[1] = { "Information" };
-static const char *const openxcvr_cmis_tags_487[1] = { "Storage" };
-static const char *const openxcvr_cmis_tags_488[1] = { "CapabilityFlag" };
-static const char *const openxcvr_cmis_tags_489[1] = { "CapabilityFlag" };
-static const char *const openxcvr_cmis_tags_490[1] = { "CapabilityFlag" };
-static const char *const openxcvr_cmis_tags_491[1] = { "CapabilityFlag" };
+static const uint16_t openxcvr_cmis_offsets_486[4] = { 184, 186, 188, 190 };
+static const uint8_t openxcvr_cmis_bit_offsets_486[4] = { 0, 0, 0, 0 };
+static const char *const openxcvr_cmis_tags_487[3] = { "AlarmThreshold", "AlarmThresholdValue", "Monitor::BiasCurrent" };
+static const uint16_t openxcvr_cmis_offsets_488[4] = { 192, 194, 196, 198 };
+static const uint8_t openxcvr_cmis_bit_offsets_488[4] = { 0, 0, 0, 0 };
+static const char *const openxcvr_cmis_tags_489[3] = { "AlarmThreshold", "AlarmThresholdValue", "Monitor::OpticalPower" };
+static const char *const openxcvr_cmis_tags_490[1] = { "Information" };
+static const char *const openxcvr_cmis_tags_491[1] = { "Storage" };
 static const char *const openxcvr_cmis_tags_492[1] = { "CapabilityFlag" };
 static const char *const openxcvr_cmis_tags_493[1] = { "CapabilityFlag" };
 static const char *const openxcvr_cmis_tags_494[1] = { "CapabilityFlag" };
@@ -536,26 +538,26 @@ static const char *const openxcvr_cmis_tags_495[1] = { "CapabilityFlag" };
 static const char *const openxcvr_cmis_tags_496[1] = { "CapabilityFlag" };
 static const char *const openxcvr_cmis_tags_497[1] = { "CapabilityFlag" };
 static const char *const openxcvr_cmis_tags_498[1] = { "CapabilityFlag" };
-static const uint16_t openxcvr_cmis_offsets_499[9] = { 130, 134, 138, 142, 146, 150, 154, 158, 162 };
-static const uint8_t openxcvr_cmis_bit_offsets_499[9] = { 0, 0, 0, 0, 0, 0, 0, 0, 0 };
-static const char *const openxcvr_cmis_tags_500[1] = { "CapabilityAdvertisement" };
-static const char *const openxcvr_cmis_tags_501[1] = { "CapabilityAdvertisement" };
-static const char *const openxcvr_cmis_tags_502[1] = { "CapabilityAdvertisement" };
-static const uint16_t openxcvr_cmis_offsets_503[9] = { 132, 136, 140, 144, 148, 152, 156, 160, 164 };
+static const char *const openxcvr_cmis_tags_499[1] = { "CapabilityFlag" };
+static const char *const openxcvr_cmis_tags_500[1] = { "CapabilityFlag" };
+static const char *const openxcvr_cmis_tags_501[1] = { "CapabilityFlag" };
+static const char *const openxcvr_cmis_tags_502[1] = { "CapabilityFlag" };
+static const uint16_t openxcvr_cmis_offsets_503[9] = { 130, 134, 138, 142, 146, 150, 154, 158, 162 };
 static const uint8_t openxcvr_cmis_bit_offsets_503[9] = { 0, 0, 0, 0, 0, 0, 0, 0, 0 };
 static const char *const openxcvr_cmis_tags_504[1] = { "CapabilityAdvertisement" };
 static const char *const openxcvr_cmis_tags_505[1] = { "CapabilityAdvertisement" };
 static const char *const openxcvr_cmis_tags_506[1] = { "CapabilityAdvertisement" };
-static const char *const openxcvr_cmis_tags_507[1] = { "CapabilityAdvertisement" };
-static const char *const openxcvr_cmis_tags_508[1] = { "CapabilityFlag" };
-static const char *const openxcvr_cmis_tags_509[1] = { "CapabilityFlag" };
+static const uint16_t openxcvr_cmis_offsets_507[9] = { 132, 136, 140, 144, 148, 152, 156, 160, 164 };
+static const uint8_t openxcvr_cmis_bit_offsets_507[9] = { 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+static const char *const openxcvr_cmis_tags_508[1] = { "CapabilityAdvertisement" };
+static const char *const openxcvr_cmis_tags_509[1] = { "CapabilityAdvertisement" };
 static const char *const openxcvr_cmis_tags_510[1] = { "CapabilityAdvertisement" };
 static const char *const openxcvr_cmis_tags_511[1] = { "CapabilityAdvertisement" };
-static const char *const openxcvr_cmis_tags_512[1] = { "Information" };
-static const char *const openxcvr_cmis_tags_513[1] = { "SupplementDefined" };
-static const char *const openxcvr_cmis_tags_514[1] = { "SupplementDefined" };
-static const char *const openxcvr_cmis_tags_515[1] = { "SupplementDefined" };
-static const char *const openxcvr_cmis_tags_516[1] = { "SupplementDefined" };
+static const char *const openxcvr_cmis_tags_512[1] = { "CapabilityFlag" };
+static const char *const openxcvr_cmis_tags_513[1] = { "CapabilityFlag" };
+static const char *const openxcvr_cmis_tags_514[1] = { "CapabilityAdvertisement" };
+static const char *const openxcvr_cmis_tags_515[1] = { "CapabilityAdvertisement" };
+static const char *const openxcvr_cmis_tags_516[1] = { "Information" };
 static const char *const openxcvr_cmis_tags_517[1] = { "SupplementDefined" };
 static const char *const openxcvr_cmis_tags_518[1] = { "SupplementDefined" };
 static const char *const openxcvr_cmis_tags_519[1] = { "SupplementDefined" };
@@ -592,57 +594,57 @@ static const char *const openxcvr_cmis_tags_549[1] = { "SupplementDefined" };
 static const char *const openxcvr_cmis_tags_550[1] = { "SupplementDefined" };
 static const char *const openxcvr_cmis_tags_551[1] = { "SupplementDefined" };
 static const char *const openxcvr_cmis_tags_552[1] = { "SupplementDefined" };
-static const uint16_t openxcvr_cmis_offsets_553[256] = { 128, 128, 128, 128, 128, 128, 128, 128, 129, 129, 129, 129, 129, 129, 129, 129, 130, 130, 130, 130, 130, 130, 130, 130, 131, 131, 131, 131, 131, 131, 131, 131, 132, 132, 132, 132, 132, 132, 132, 132, 133, 133, 133, 133, 133, 133, 133, 133, 134, 134, 134, 134, 134, 134, 134, 134, 135, 135, 135, 135, 135, 135, 135, 135, 136, 136, 136, 136, 136, 136, 136, 136, 137, 137, 137, 137, 137, 137, 137, 137, 138, 138, 138, 138, 138, 138, 138, 138, 139, 139, 139, 139, 139, 139, 139, 139, 140, 140, 140, 140, 140, 140, 140, 140, 141, 141, 141, 141, 141, 141, 141, 141, 142, 142, 142, 142, 142, 142, 142, 142, 143, 143, 143, 143, 143, 143, 143, 143, 144, 144, 144, 144, 144, 144, 144, 144, 145, 145, 145, 145, 145, 145, 145, 145, 146, 146, 146, 146, 146, 146, 146, 146, 147, 147, 147, 147, 147, 147, 147, 147, 148, 148, 148, 148, 148, 148, 148, 148, 149, 149, 149, 149, 149, 149, 149, 149, 150, 150, 150, 150, 150, 150, 150, 150, 151, 151, 151, 151, 151, 151, 151, 151, 152, 152, 152, 152, 152, 152, 152, 152, 153, 153, 153, 153, 153, 153, 153, 153, 154, 154, 154, 154, 154, 154, 154, 154, 155, 155, 155, 155, 155, 155, 155, 155, 156, 156, 156, 156, 156, 156, 156, 156, 157, 157, 157, 157, 157, 157, 157, 157, 158, 158, 158, 158, 158, 158, 158, 158, 159, 159, 159, 159, 159, 159, 159, 159 };
-static const uint8_t openxcvr_cmis_bit_offsets_553[256] = { 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7 };
-static const char *const openxcvr_cmis_tags_554[1] = { "CapabilityFlag" };
-static const char *const openxcvr_cmis_tags_555[1] = { "CapabilityAdvertisement" };
-static const char *const openxcvr_cmis_tags_556[1] = { "CapabilityAdvertisement" };
-static const char *const openxcvr_cmis_tags_557[1] = { "CapabilityAdvertisement" };
-static const char *const openxcvr_cmis_tags_558[1] = { "CapabilityAdvertisement" };
+static const char *const openxcvr_cmis_tags_553[1] = { "SupplementDefined" };
+static const char *const openxcvr_cmis_tags_554[1] = { "SupplementDefined" };
+static const char *const openxcvr_cmis_tags_555[1] = { "SupplementDefined" };
+static const char *const openxcvr_cmis_tags_556[1] = { "SupplementDefined" };
+static const uint16_t openxcvr_cmis_offsets_557[256] = { 128, 128, 128, 128, 128, 128, 128, 128, 129, 129, 129, 129, 129, 129, 129, 129, 130, 130, 130, 130, 130, 130, 130, 130, 131, 131, 131, 131, 131, 131, 131, 131, 132, 132, 132, 132, 132, 132, 132, 132, 133, 133, 133, 133, 133, 133, 133, 133, 134, 134, 134, 134, 134, 134, 134, 134, 135, 135, 135, 135, 135, 135, 135, 135, 136, 136, 136, 136, 136, 136, 136, 136, 137, 137, 137, 137, 137, 137, 137, 137, 138, 138, 138, 138, 138, 138, 138, 138, 139, 139, 139, 139, 139, 139, 139, 139, 140, 140, 140, 140, 140, 140, 140, 140, 141, 141, 141, 141, 141, 141, 141, 141, 142, 142, 142, 142, 142, 142, 142, 142, 143, 143, 143, 143, 143, 143, 143, 143, 144, 144, 144, 144, 144, 144, 144, 144, 145, 145, 145, 145, 145, 145, 145, 145, 146, 146, 146, 146, 146, 146, 146, 146, 147, 147, 147, 147, 147, 147, 147, 147, 148, 148, 148, 148, 148, 148, 148, 148, 149, 149, 149, 149, 149, 149, 149, 149, 150, 150, 150, 150, 150, 150, 150, 150, 151, 151, 151, 151, 151, 151, 151, 151, 152, 152, 152, 152, 152, 152, 152, 152, 153, 153, 153, 153, 153, 153, 153, 153, 154, 154, 154, 154, 154, 154, 154, 154, 155, 155, 155, 155, 155, 155, 155, 155, 156, 156, 156, 156, 156, 156, 156, 156, 157, 157, 157, 157, 157, 157, 157, 157, 158, 158, 158, 158, 158, 158, 158, 158, 159, 159, 159, 159, 159, 159, 159, 159 };
+static const uint8_t openxcvr_cmis_bit_offsets_557[256] = { 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7 };
+static const char *const openxcvr_cmis_tags_558[1] = { "CapabilityFlag" };
 static const char *const openxcvr_cmis_tags_559[1] = { "CapabilityAdvertisement" };
 static const char *const openxcvr_cmis_tags_560[1] = { "CapabilityAdvertisement" };
-static const char *const openxcvr_cmis_tags_561[1] = { "Reserved" };
-static const char *const openxcvr_cmis_tags_562[1] = { "CapabilityFlag" };
-static const char *const openxcvr_cmis_tags_563[1] = { "CapabilityFlag" };
-static const char *const openxcvr_cmis_tags_564[1] = { "CapabilityFlag" };
-static const char *const openxcvr_cmis_tags_565[1] = { "CapabilityFlag" };
+static const char *const openxcvr_cmis_tags_561[1] = { "CapabilityAdvertisement" };
+static const char *const openxcvr_cmis_tags_562[1] = { "CapabilityAdvertisement" };
+static const char *const openxcvr_cmis_tags_563[1] = { "CapabilityAdvertisement" };
+static const char *const openxcvr_cmis_tags_564[1] = { "CapabilityAdvertisement" };
+static const char *const openxcvr_cmis_tags_565[1] = { "Reserved" };
 static const char *const openxcvr_cmis_tags_566[1] = { "CapabilityFlag" };
 static const char *const openxcvr_cmis_tags_567[1] = { "CapabilityFlag" };
 static const char *const openxcvr_cmis_tags_568[1] = { "CapabilityFlag" };
-static const char *const openxcvr_cmis_tags_569[1] = { "Reserved" };
-static const char *const openxcvr_cmis_tags_570[1] = { "Reserved" };
+static const char *const openxcvr_cmis_tags_569[1] = { "CapabilityFlag" };
+static const char *const openxcvr_cmis_tags_570[1] = { "CapabilityFlag" };
 static const char *const openxcvr_cmis_tags_571[1] = { "CapabilityFlag" };
 static const char *const openxcvr_cmis_tags_572[1] = { "CapabilityFlag" };
-static const char *const openxcvr_cmis_tags_573[1] = { "CapabilityFlag" };
-static const char *const openxcvr_cmis_tags_574[1] = { "CapabilityFlag" };
+static const char *const openxcvr_cmis_tags_573[1] = { "Reserved" };
+static const char *const openxcvr_cmis_tags_574[1] = { "Reserved" };
 static const char *const openxcvr_cmis_tags_575[1] = { "CapabilityFlag" };
 static const char *const openxcvr_cmis_tags_576[1] = { "CapabilityFlag" };
-static const char *const openxcvr_cmis_tags_577[1] = { "Reserved" };
+static const char *const openxcvr_cmis_tags_577[1] = { "CapabilityFlag" };
 static const char *const openxcvr_cmis_tags_578[1] = { "CapabilityFlag" };
-static const char *const openxcvr_cmis_tags_579[1] = { "Reserved" };
-static const char *const openxcvr_cmis_tags_580[1] = { "Reserved" };
+static const char *const openxcvr_cmis_tags_579[1] = { "CapabilityFlag" };
+static const char *const openxcvr_cmis_tags_580[1] = { "CapabilityFlag" };
 static const char *const openxcvr_cmis_tags_581[1] = { "Reserved" };
 static const char *const openxcvr_cmis_tags_582[1] = { "CapabilityFlag" };
 static const char *const openxcvr_cmis_tags_583[1] = { "Reserved" };
-static const char *const openxcvr_cmis_tags_584[1] = { "CapabilityFlag" };
-static const char *const openxcvr_cmis_tags_585[1] = { "CapabilityFlag" };
+static const char *const openxcvr_cmis_tags_584[1] = { "Reserved" };
+static const char *const openxcvr_cmis_tags_585[1] = { "Reserved" };
 static const char *const openxcvr_cmis_tags_586[1] = { "CapabilityFlag" };
-static const char *const openxcvr_cmis_tags_587[1] = { "CapabilityFlag" };
-static const char *const openxcvr_cmis_tags_588[1] = { "Reserved" };
-static const char *const openxcvr_cmis_tags_589[1] = { "Reserved" };
-static const char *const openxcvr_cmis_tags_590[1] = { "Reserved" };
-static const char *const openxcvr_cmis_tags_591[1] = { "Status" };
-static const char *const openxcvr_cmis_tags_592[1] = { "Status" };
-static const char *const openxcvr_cmis_tags_593[1] = { "Status" };
+static const char *const openxcvr_cmis_tags_587[1] = { "Reserved" };
+static const char *const openxcvr_cmis_tags_588[1] = { "CapabilityFlag" };
+static const char *const openxcvr_cmis_tags_589[1] = { "CapabilityFlag" };
+static const char *const openxcvr_cmis_tags_590[1] = { "CapabilityFlag" };
+static const char *const openxcvr_cmis_tags_591[1] = { "CapabilityFlag" };
+static const char *const openxcvr_cmis_tags_592[1] = { "Reserved" };
+static const char *const openxcvr_cmis_tags_593[1] = { "Reserved" };
 static const char *const openxcvr_cmis_tags_594[1] = { "Reserved" };
 static const char *const openxcvr_cmis_tags_595[1] = { "Status" };
 static const char *const openxcvr_cmis_tags_596[1] = { "Status" };
 static const char *const openxcvr_cmis_tags_597[1] = { "Status" };
 static const char *const openxcvr_cmis_tags_598[1] = { "Reserved" };
-static const char *const openxcvr_cmis_tags_599[1] = { "Information" };
-static const char *const openxcvr_cmis_tags_600[1] = { "Information" };
-static const char *const openxcvr_cmis_tags_601[1] = { "Information" };
-static const char *const openxcvr_cmis_tags_602[1] = { "Information" };
+static const char *const openxcvr_cmis_tags_599[1] = { "Status" };
+static const char *const openxcvr_cmis_tags_600[1] = { "Status" };
+static const char *const openxcvr_cmis_tags_601[1] = { "Status" };
+static const char *const openxcvr_cmis_tags_602[1] = { "Reserved" };
 static const char *const openxcvr_cmis_tags_603[1] = { "Information" };
 static const char *const openxcvr_cmis_tags_604[1] = { "Information" };
 static const char *const openxcvr_cmis_tags_605[1] = { "Information" };
@@ -651,1118 +653,1137 @@ static const char *const openxcvr_cmis_tags_607[1] = { "Information" };
 static const char *const openxcvr_cmis_tags_608[1] = { "Information" };
 static const char *const openxcvr_cmis_tags_609[1] = { "Information" };
 static const char *const openxcvr_cmis_tags_610[1] = { "Information" };
-static const uint16_t openxcvr_cmis_offsets_611[8] = { 128, 128, 128, 128, 128, 128, 128, 128 };
-static const uint8_t openxcvr_cmis_bit_offsets_611[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
-static const char *const openxcvr_cmis_tags_612[2] = { "Control", "Control::Configuration" };
-static const uint16_t openxcvr_cmis_offsets_613[8] = { 129, 129, 129, 129, 129, 129, 129, 129 };
-static const uint8_t openxcvr_cmis_bit_offsets_613[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
-static const char *const openxcvr_cmis_tags_614[2] = { "Control", "Control::Configuration" };
-static const uint16_t openxcvr_cmis_offsets_615[8] = { 130, 130, 130, 130, 130, 130, 130, 130 };
+static const char *const openxcvr_cmis_tags_611[1] = { "Information" };
+static const char *const openxcvr_cmis_tags_612[1] = { "Information" };
+static const char *const openxcvr_cmis_tags_613[1] = { "Information" };
+static const char *const openxcvr_cmis_tags_614[1] = { "Information" };
+static const uint16_t openxcvr_cmis_offsets_615[8] = { 128, 128, 128, 128, 128, 128, 128, 128 };
 static const uint8_t openxcvr_cmis_bit_offsets_615[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
-static const char *const openxcvr_cmis_tags_616[1] = { "Control" };
-static const uint16_t openxcvr_cmis_offsets_617[8] = { 131, 131, 131, 131, 131, 131, 131, 131 };
+static const char *const openxcvr_cmis_tags_616[2] = { "Control", "Control::Configuration" };
+static const uint16_t openxcvr_cmis_offsets_617[8] = { 129, 129, 129, 129, 129, 129, 129, 129 };
 static const uint8_t openxcvr_cmis_bit_offsets_617[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
-static const char *const openxcvr_cmis_tags_618[1] = { "Control" };
-static const uint16_t openxcvr_cmis_offsets_619[8] = { 132, 132, 132, 132, 132, 132, 132, 132 };
+static const char *const openxcvr_cmis_tags_618[2] = { "Control", "Control::Configuration" };
+static const uint16_t openxcvr_cmis_offsets_619[8] = { 130, 130, 130, 130, 130, 130, 130, 130 };
 static const uint8_t openxcvr_cmis_bit_offsets_619[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
 static const char *const openxcvr_cmis_tags_620[1] = { "Control" };
-static const uint16_t openxcvr_cmis_offsets_621[8] = { 134, 134, 134, 134, 134, 134, 134, 134 };
+static const uint16_t openxcvr_cmis_offsets_621[8] = { 131, 131, 131, 131, 131, 131, 131, 131 };
 static const uint8_t openxcvr_cmis_bit_offsets_621[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
-static const char *const openxcvr_cmis_tags_622[2] = { "Control", "Control::Configuration" };
-static const uint16_t openxcvr_cmis_offsets_623[8] = { 135, 135, 135, 135, 136, 136, 136, 136 };
-static const uint8_t openxcvr_cmis_bit_offsets_623[8] = { 0, 2, 4, 6, 0, 2, 4, 6 };
-static const char *const openxcvr_cmis_tags_624[3] = { "Control", "WriteTrigger", "Control::Configuration" };
-static const uint16_t openxcvr_cmis_offsets_625[8] = { 137, 137, 137, 137, 137, 137, 137, 137 };
+static const char *const openxcvr_cmis_tags_622[1] = { "Control" };
+static const uint16_t openxcvr_cmis_offsets_623[8] = { 132, 132, 132, 132, 132, 132, 132, 132 };
+static const uint8_t openxcvr_cmis_bit_offsets_623[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
+static const char *const openxcvr_cmis_tags_624[1] = { "Control" };
+static const uint16_t openxcvr_cmis_offsets_625[8] = { 134, 134, 134, 134, 134, 134, 134, 134 };
 static const uint8_t openxcvr_cmis_bit_offsets_625[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
 static const char *const openxcvr_cmis_tags_626[2] = { "Control", "Control::Configuration" };
-static const uint16_t openxcvr_cmis_offsets_627[8] = { 138, 138, 138, 138, 138, 138, 138, 138 };
-static const uint8_t openxcvr_cmis_bit_offsets_627[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
-static const char *const openxcvr_cmis_tags_628[1] = { "Control" };
-static const uint16_t openxcvr_cmis_offsets_629[8] = { 139, 139, 139, 139, 139, 139, 139, 139 };
+static const uint16_t openxcvr_cmis_offsets_627[8] = { 135, 135, 135, 135, 136, 136, 136, 136 };
+static const uint8_t openxcvr_cmis_bit_offsets_627[8] = { 0, 2, 4, 6, 0, 2, 4, 6 };
+static const char *const openxcvr_cmis_tags_628[3] = { "Control", "WriteTrigger", "Control::Configuration" };
+static const uint16_t openxcvr_cmis_offsets_629[8] = { 137, 137, 137, 137, 137, 137, 137, 137 };
 static const uint8_t openxcvr_cmis_bit_offsets_629[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
-static const char *const openxcvr_cmis_tags_630[1] = { "Control" };
-static const uint16_t openxcvr_cmis_offsets_631[8] = { 143, 143, 143, 143, 143, 143, 143, 143 };
+static const char *const openxcvr_cmis_tags_630[2] = { "Control", "Control::Configuration" };
+static const uint16_t openxcvr_cmis_offsets_631[8] = { 138, 138, 138, 138, 138, 138, 138, 138 };
 static const uint8_t openxcvr_cmis_bit_offsets_631[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
-static const char *const openxcvr_cmis_tags_632[2] = { "Control", "WriteTrigger" };
-static const uint16_t openxcvr_cmis_offsets_633[8] = { 144, 144, 144, 144, 144, 144, 144, 144 };
+static const char *const openxcvr_cmis_tags_632[1] = { "Control" };
+static const uint16_t openxcvr_cmis_offsets_633[8] = { 139, 139, 139, 139, 139, 139, 139, 139 };
 static const uint8_t openxcvr_cmis_bit_offsets_633[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
-static const char *const openxcvr_cmis_tags_634[2] = { "Control", "WriteTrigger" };
-static const uint16_t openxcvr_cmis_offsets_635[8] = { 145, 146, 147, 148, 149, 150, 151, 152 };
-static const uint8_t openxcvr_cmis_bit_offsets_635[8] = { 4, 4, 4, 4, 4, 4, 4, 4 };
-static const char *const openxcvr_cmis_tags_636[2] = { "Control", "Control::Configuration" };
-static const uint16_t openxcvr_cmis_offsets_637[8] = { 145, 146, 147, 148, 149, 150, 151, 152 };
-static const uint8_t openxcvr_cmis_bit_offsets_637[8] = { 1, 1, 1, 1, 1, 1, 1, 1 };
-static const char *const openxcvr_cmis_tags_638[2] = { "Control", "Control::Configuration" };
+static const char *const openxcvr_cmis_tags_634[1] = { "Control" };
+static const uint16_t openxcvr_cmis_offsets_635[8] = { 143, 143, 143, 143, 143, 143, 143, 143 };
+static const uint8_t openxcvr_cmis_bit_offsets_635[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
+static const char *const openxcvr_cmis_tags_636[2] = { "Control", "WriteTrigger" };
+static const uint16_t openxcvr_cmis_offsets_637[8] = { 144, 144, 144, 144, 144, 144, 144, 144 };
+static const uint8_t openxcvr_cmis_bit_offsets_637[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
+static const char *const openxcvr_cmis_tags_638[2] = { "Control", "WriteTrigger" };
 static const uint16_t openxcvr_cmis_offsets_639[8] = { 145, 146, 147, 148, 149, 150, 151, 152 };
-static const uint8_t openxcvr_cmis_bit_offsets_639[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
+static const uint8_t openxcvr_cmis_bit_offsets_639[8] = { 4, 4, 4, 4, 4, 4, 4, 4 };
 static const char *const openxcvr_cmis_tags_640[2] = { "Control", "Control::Configuration" };
-static const uint16_t openxcvr_cmis_offsets_641[8] = { 153, 153, 153, 153, 153, 153, 153, 153 };
-static const uint8_t openxcvr_cmis_bit_offsets_641[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
+static const uint16_t openxcvr_cmis_offsets_641[8] = { 145, 146, 147, 148, 149, 150, 151, 152 };
+static const uint8_t openxcvr_cmis_bit_offsets_641[8] = { 1, 1, 1, 1, 1, 1, 1, 1 };
 static const char *const openxcvr_cmis_tags_642[2] = { "Control", "Control::Configuration" };
-static const uint16_t openxcvr_cmis_offsets_643[8] = { 154, 154, 154, 154, 155, 155, 155, 155 };
-static const uint8_t openxcvr_cmis_bit_offsets_643[8] = { 0, 2, 4, 6, 0, 2, 4, 6 };
+static const uint16_t openxcvr_cmis_offsets_643[8] = { 145, 146, 147, 148, 149, 150, 151, 152 };
+static const uint8_t openxcvr_cmis_bit_offsets_643[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
 static const char *const openxcvr_cmis_tags_644[2] = { "Control", "Control::Configuration" };
-static const uint16_t openxcvr_cmis_offsets_645[8] = { 156, 156, 157, 157, 158, 158, 159, 159 };
-static const uint8_t openxcvr_cmis_bit_offsets_645[8] = { 0, 4, 0, 4, 0, 4, 0, 4 };
+static const uint16_t openxcvr_cmis_offsets_645[8] = { 153, 153, 153, 153, 153, 153, 153, 153 };
+static const uint8_t openxcvr_cmis_bit_offsets_645[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
 static const char *const openxcvr_cmis_tags_646[2] = { "Control", "Control::Configuration" };
-static const uint16_t openxcvr_cmis_offsets_647[8] = { 160, 160, 160, 160, 160, 160, 160, 160 };
-static const uint8_t openxcvr_cmis_bit_offsets_647[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
+static const uint16_t openxcvr_cmis_offsets_647[8] = { 154, 154, 154, 154, 155, 155, 155, 155 };
+static const uint8_t openxcvr_cmis_bit_offsets_647[8] = { 0, 2, 4, 6, 0, 2, 4, 6 };
 static const char *const openxcvr_cmis_tags_648[2] = { "Control", "Control::Configuration" };
-static const uint16_t openxcvr_cmis_offsets_649[8] = { 161, 161, 161, 161, 161, 161, 161, 161 };
-static const uint8_t openxcvr_cmis_bit_offsets_649[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
+static const uint16_t openxcvr_cmis_offsets_649[8] = { 156, 156, 157, 157, 158, 158, 159, 159 };
+static const uint8_t openxcvr_cmis_bit_offsets_649[8] = { 0, 4, 0, 4, 0, 4, 0, 4 };
 static const char *const openxcvr_cmis_tags_650[2] = { "Control", "Control::Configuration" };
-static const uint16_t openxcvr_cmis_offsets_651[8] = { 162, 162, 163, 163, 164, 164, 165, 165 };
-static const uint8_t openxcvr_cmis_bit_offsets_651[8] = { 0, 4, 0, 4, 0, 4, 0, 4 };
+static const uint16_t openxcvr_cmis_offsets_651[8] = { 160, 160, 160, 160, 160, 160, 160, 160 };
+static const uint8_t openxcvr_cmis_bit_offsets_651[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
 static const char *const openxcvr_cmis_tags_652[2] = { "Control", "Control::Configuration" };
-static const uint16_t openxcvr_cmis_offsets_653[8] = { 166, 166, 167, 167, 168, 168, 169, 169 };
-static const uint8_t openxcvr_cmis_bit_offsets_653[8] = { 0, 4, 0, 4, 0, 4, 0, 4 };
+static const uint16_t openxcvr_cmis_offsets_653[8] = { 161, 161, 161, 161, 161, 161, 161, 161 };
+static const uint8_t openxcvr_cmis_bit_offsets_653[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
 static const char *const openxcvr_cmis_tags_654[2] = { "Control", "Control::Configuration" };
-static const uint16_t openxcvr_cmis_offsets_655[8] = { 170, 170, 171, 171, 172, 172, 173, 173 };
+static const uint16_t openxcvr_cmis_offsets_655[8] = { 162, 162, 163, 163, 164, 164, 165, 165 };
 static const uint8_t openxcvr_cmis_bit_offsets_655[8] = { 0, 4, 0, 4, 0, 4, 0, 4 };
 static const char *const openxcvr_cmis_tags_656[2] = { "Control", "Control::Configuration" };
-static const uint16_t openxcvr_cmis_offsets_657[8] = { 176, 176, 176, 176, 176, 176, 176, 176 };
-static const uint8_t openxcvr_cmis_bit_offsets_657[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
-static const char *const openxcvr_cmis_tags_658[2] = { "Control", "WriteTrigger" };
-static const uint16_t openxcvr_cmis_offsets_659[8] = { 177, 177, 177, 177, 177, 177, 177, 177 };
-static const uint8_t openxcvr_cmis_bit_offsets_659[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
-static const char *const openxcvr_cmis_tags_660[2] = { "Control", "WriteTrigger" };
-static const uint16_t openxcvr_cmis_offsets_661[8] = { 178, 178, 178, 178, 178, 178, 178, 178 };
+static const uint16_t openxcvr_cmis_offsets_657[8] = { 166, 166, 167, 167, 168, 168, 169, 169 };
+static const uint8_t openxcvr_cmis_bit_offsets_657[8] = { 0, 4, 0, 4, 0, 4, 0, 4 };
+static const char *const openxcvr_cmis_tags_658[2] = { "Control", "Control::Configuration" };
+static const uint16_t openxcvr_cmis_offsets_659[8] = { 170, 170, 171, 171, 172, 172, 173, 173 };
+static const uint8_t openxcvr_cmis_bit_offsets_659[8] = { 0, 4, 0, 4, 0, 4, 0, 4 };
+static const char *const openxcvr_cmis_tags_660[2] = { "Control", "Control::Configuration" };
+static const uint16_t openxcvr_cmis_offsets_661[8] = { 176, 176, 176, 176, 176, 176, 176, 176 };
 static const uint8_t openxcvr_cmis_bit_offsets_661[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
 static const char *const openxcvr_cmis_tags_662[2] = { "Control", "WriteTrigger" };
-static const uint16_t openxcvr_cmis_offsets_663[8] = { 179, 179, 179, 179, 179, 179, 179, 179 };
+static const uint16_t openxcvr_cmis_offsets_663[8] = { 177, 177, 177, 177, 177, 177, 177, 177 };
 static const uint8_t openxcvr_cmis_bit_offsets_663[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
 static const char *const openxcvr_cmis_tags_664[2] = { "Control", "WriteTrigger" };
-static const uint16_t openxcvr_cmis_offsets_665[8] = { 180, 181, 182, 183, 184, 185, 186, 187 };
-static const uint8_t openxcvr_cmis_bit_offsets_665[8] = { 4, 4, 4, 4, 4, 4, 4, 4 };
-static const char *const openxcvr_cmis_tags_666[2] = { "Control", "Control::Configuration" };
-static const uint16_t openxcvr_cmis_offsets_667[8] = { 180, 181, 182, 183, 184, 185, 186, 187 };
-static const uint8_t openxcvr_cmis_bit_offsets_667[8] = { 1, 1, 1, 1, 1, 1, 1, 1 };
-static const char *const openxcvr_cmis_tags_668[2] = { "Control", "Control::Configuration" };
+static const uint16_t openxcvr_cmis_offsets_665[8] = { 178, 178, 178, 178, 178, 178, 178, 178 };
+static const uint8_t openxcvr_cmis_bit_offsets_665[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
+static const char *const openxcvr_cmis_tags_666[2] = { "Control", "WriteTrigger" };
+static const uint16_t openxcvr_cmis_offsets_667[8] = { 179, 179, 179, 179, 179, 179, 179, 179 };
+static const uint8_t openxcvr_cmis_bit_offsets_667[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
+static const char *const openxcvr_cmis_tags_668[2] = { "Control", "WriteTrigger" };
 static const uint16_t openxcvr_cmis_offsets_669[8] = { 180, 181, 182, 183, 184, 185, 186, 187 };
-static const uint8_t openxcvr_cmis_bit_offsets_669[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
+static const uint8_t openxcvr_cmis_bit_offsets_669[8] = { 4, 4, 4, 4, 4, 4, 4, 4 };
 static const char *const openxcvr_cmis_tags_670[2] = { "Control", "Control::Configuration" };
-static const uint16_t openxcvr_cmis_offsets_671[8] = { 188, 188, 188, 188, 188, 188, 188, 188 };
-static const uint8_t openxcvr_cmis_bit_offsets_671[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
+static const uint16_t openxcvr_cmis_offsets_671[8] = { 180, 181, 182, 183, 184, 185, 186, 187 };
+static const uint8_t openxcvr_cmis_bit_offsets_671[8] = { 1, 1, 1, 1, 1, 1, 1, 1 };
 static const char *const openxcvr_cmis_tags_672[2] = { "Control", "Control::Configuration" };
-static const uint16_t openxcvr_cmis_offsets_673[8] = { 189, 189, 189, 189, 190, 190, 190, 190 };
-static const uint8_t openxcvr_cmis_bit_offsets_673[8] = { 0, 2, 4, 6, 0, 2, 4, 6 };
+static const uint16_t openxcvr_cmis_offsets_673[8] = { 180, 181, 182, 183, 184, 185, 186, 187 };
+static const uint8_t openxcvr_cmis_bit_offsets_673[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
 static const char *const openxcvr_cmis_tags_674[2] = { "Control", "Control::Configuration" };
-static const uint16_t openxcvr_cmis_offsets_675[8] = { 191, 191, 192, 192, 193, 193, 194, 194 };
-static const uint8_t openxcvr_cmis_bit_offsets_675[8] = { 0, 4, 0, 4, 0, 4, 0, 4 };
+static const uint16_t openxcvr_cmis_offsets_675[8] = { 188, 188, 188, 188, 188, 188, 188, 188 };
+static const uint8_t openxcvr_cmis_bit_offsets_675[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
 static const char *const openxcvr_cmis_tags_676[2] = { "Control", "Control::Configuration" };
-static const uint16_t openxcvr_cmis_offsets_677[8] = { 195, 195, 195, 195, 195, 195, 195, 195 };
-static const uint8_t openxcvr_cmis_bit_offsets_677[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
+static const uint16_t openxcvr_cmis_offsets_677[8] = { 189, 189, 189, 189, 190, 190, 190, 190 };
+static const uint8_t openxcvr_cmis_bit_offsets_677[8] = { 0, 2, 4, 6, 0, 2, 4, 6 };
 static const char *const openxcvr_cmis_tags_678[2] = { "Control", "Control::Configuration" };
-static const uint16_t openxcvr_cmis_offsets_679[8] = { 196, 196, 196, 196, 196, 196, 196, 196 };
-static const uint8_t openxcvr_cmis_bit_offsets_679[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
+static const uint16_t openxcvr_cmis_offsets_679[8] = { 191, 191, 192, 192, 193, 193, 194, 194 };
+static const uint8_t openxcvr_cmis_bit_offsets_679[8] = { 0, 4, 0, 4, 0, 4, 0, 4 };
 static const char *const openxcvr_cmis_tags_680[2] = { "Control", "Control::Configuration" };
-static const uint16_t openxcvr_cmis_offsets_681[8] = { 197, 197, 198, 198, 199, 199, 200, 200 };
-static const uint8_t openxcvr_cmis_bit_offsets_681[8] = { 0, 4, 0, 4, 0, 4, 0, 4 };
+static const uint16_t openxcvr_cmis_offsets_681[8] = { 195, 195, 195, 195, 195, 195, 195, 195 };
+static const uint8_t openxcvr_cmis_bit_offsets_681[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
 static const char *const openxcvr_cmis_tags_682[2] = { "Control", "Control::Configuration" };
-static const uint16_t openxcvr_cmis_offsets_683[8] = { 201, 201, 202, 202, 203, 203, 204, 204 };
-static const uint8_t openxcvr_cmis_bit_offsets_683[8] = { 0, 4, 0, 4, 0, 4, 0, 4 };
+static const uint16_t openxcvr_cmis_offsets_683[8] = { 196, 196, 196, 196, 196, 196, 196, 196 };
+static const uint8_t openxcvr_cmis_bit_offsets_683[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
 static const char *const openxcvr_cmis_tags_684[2] = { "Control", "Control::Configuration" };
-static const uint16_t openxcvr_cmis_offsets_685[8] = { 205, 205, 206, 206, 207, 207, 208, 208 };
+static const uint16_t openxcvr_cmis_offsets_685[8] = { 197, 197, 198, 198, 199, 199, 200, 200 };
 static const uint8_t openxcvr_cmis_bit_offsets_685[8] = { 0, 4, 0, 4, 0, 4, 0, 4 };
 static const char *const openxcvr_cmis_tags_686[2] = { "Control", "Control::Configuration" };
-static const uint16_t openxcvr_cmis_offsets_687[8] = { 211, 211, 211, 211, 211, 211, 211, 211 };
-static const uint8_t openxcvr_cmis_bit_offsets_687[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
-static const char *const openxcvr_cmis_tags_688[2] = { "Control", "WriteTrigger" };
-static const uint16_t openxcvr_cmis_offsets_689[8] = { 212, 212, 212, 212, 212, 212, 212, 212 };
-static const uint8_t openxcvr_cmis_bit_offsets_689[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
-static const char *const openxcvr_cmis_tags_690[2] = { "Control", "WriteTrigger" };
-static const uint16_t openxcvr_cmis_offsets_691[8] = { 213, 213, 213, 213, 213, 213, 213, 213 };
+static const uint16_t openxcvr_cmis_offsets_687[8] = { 201, 201, 202, 202, 203, 203, 204, 204 };
+static const uint8_t openxcvr_cmis_bit_offsets_687[8] = { 0, 4, 0, 4, 0, 4, 0, 4 };
+static const char *const openxcvr_cmis_tags_688[2] = { "Control", "Control::Configuration" };
+static const uint16_t openxcvr_cmis_offsets_689[8] = { 205, 205, 206, 206, 207, 207, 208, 208 };
+static const uint8_t openxcvr_cmis_bit_offsets_689[8] = { 0, 4, 0, 4, 0, 4, 0, 4 };
+static const char *const openxcvr_cmis_tags_690[2] = { "Control", "Control::Configuration" };
+static const uint16_t openxcvr_cmis_offsets_691[8] = { 211, 211, 211, 211, 211, 211, 211, 211 };
 static const uint8_t openxcvr_cmis_bit_offsets_691[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
-static const char *const openxcvr_cmis_tags_692[2] = { "Mask", "Control::Mask" };
-static const uint16_t openxcvr_cmis_offsets_693[8] = { 214, 214, 214, 214, 214, 214, 214, 214 };
+static const char *const openxcvr_cmis_tags_692[2] = { "Control", "WriteTrigger" };
+static const uint16_t openxcvr_cmis_offsets_693[8] = { 212, 212, 212, 212, 212, 212, 212, 212 };
 static const uint8_t openxcvr_cmis_bit_offsets_693[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
-static const char *const openxcvr_cmis_tags_694[2] = { "Mask", "Control::Mask" };
-static const uint16_t openxcvr_cmis_offsets_695[8] = { 215, 215, 215, 215, 215, 215, 215, 215 };
+static const char *const openxcvr_cmis_tags_694[2] = { "Control", "WriteTrigger" };
+static const uint16_t openxcvr_cmis_offsets_695[8] = { 213, 213, 213, 213, 213, 213, 213, 213 };
 static const uint8_t openxcvr_cmis_bit_offsets_695[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
 static const char *const openxcvr_cmis_tags_696[2] = { "Mask", "Control::Mask" };
-static const uint16_t openxcvr_cmis_offsets_697[8] = { 216, 216, 216, 216, 216, 216, 216, 216 };
+static const uint16_t openxcvr_cmis_offsets_697[8] = { 214, 214, 214, 214, 214, 214, 214, 214 };
 static const uint8_t openxcvr_cmis_bit_offsets_697[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
 static const char *const openxcvr_cmis_tags_698[2] = { "Mask", "Control::Mask" };
-static const uint16_t openxcvr_cmis_offsets_699[8] = { 217, 217, 217, 217, 217, 217, 217, 217 };
+static const uint16_t openxcvr_cmis_offsets_699[8] = { 215, 215, 215, 215, 215, 215, 215, 215 };
 static const uint8_t openxcvr_cmis_bit_offsets_699[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
 static const char *const openxcvr_cmis_tags_700[2] = { "Mask", "Control::Mask" };
-static const uint16_t openxcvr_cmis_offsets_701[8] = { 218, 218, 218, 218, 218, 218, 218, 218 };
+static const uint16_t openxcvr_cmis_offsets_701[8] = { 216, 216, 216, 216, 216, 216, 216, 216 };
 static const uint8_t openxcvr_cmis_bit_offsets_701[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
-static const char *const openxcvr_cmis_tags_702[3] = { "Mask", "Control::Mask", "Monitor::OpticalPower" };
-static const uint16_t openxcvr_cmis_offsets_703[8] = { 219, 219, 219, 219, 219, 219, 219, 219 };
+static const char *const openxcvr_cmis_tags_702[2] = { "Mask", "Control::Mask" };
+static const uint16_t openxcvr_cmis_offsets_703[8] = { 217, 217, 217, 217, 217, 217, 217, 217 };
 static const uint8_t openxcvr_cmis_bit_offsets_703[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
-static const char *const openxcvr_cmis_tags_704[3] = { "Mask", "Control::Mask", "Monitor::OpticalPower" };
-static const uint16_t openxcvr_cmis_offsets_705[8] = { 220, 220, 220, 220, 220, 220, 220, 220 };
+static const char *const openxcvr_cmis_tags_704[2] = { "Mask", "Control::Mask" };
+static const uint16_t openxcvr_cmis_offsets_705[8] = { 218, 218, 218, 218, 218, 218, 218, 218 };
 static const uint8_t openxcvr_cmis_bit_offsets_705[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
 static const char *const openxcvr_cmis_tags_706[3] = { "Mask", "Control::Mask", "Monitor::OpticalPower" };
-static const uint16_t openxcvr_cmis_offsets_707[8] = { 221, 221, 221, 221, 221, 221, 221, 221 };
+static const uint16_t openxcvr_cmis_offsets_707[8] = { 219, 219, 219, 219, 219, 219, 219, 219 };
 static const uint8_t openxcvr_cmis_bit_offsets_707[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
 static const char *const openxcvr_cmis_tags_708[3] = { "Mask", "Control::Mask", "Monitor::OpticalPower" };
-static const uint16_t openxcvr_cmis_offsets_709[8] = { 222, 222, 222, 222, 222, 222, 222, 222 };
+static const uint16_t openxcvr_cmis_offsets_709[8] = { 220, 220, 220, 220, 220, 220, 220, 220 };
 static const uint8_t openxcvr_cmis_bit_offsets_709[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
-static const char *const openxcvr_cmis_tags_710[3] = { "Mask", "Control::Mask", "Monitor::BiasCurrent" };
-static const uint16_t openxcvr_cmis_offsets_711[8] = { 223, 223, 223, 223, 223, 223, 223, 223 };
+static const char *const openxcvr_cmis_tags_710[3] = { "Mask", "Control::Mask", "Monitor::OpticalPower" };
+static const uint16_t openxcvr_cmis_offsets_711[8] = { 221, 221, 221, 221, 221, 221, 221, 221 };
 static const uint8_t openxcvr_cmis_bit_offsets_711[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
-static const char *const openxcvr_cmis_tags_712[3] = { "Mask", "Control::Mask", "Monitor::BiasCurrent" };
-static const uint16_t openxcvr_cmis_offsets_713[8] = { 224, 224, 224, 224, 224, 224, 224, 224 };
+static const char *const openxcvr_cmis_tags_712[3] = { "Mask", "Control::Mask", "Monitor::OpticalPower" };
+static const uint16_t openxcvr_cmis_offsets_713[8] = { 222, 222, 222, 222, 222, 222, 222, 222 };
 static const uint8_t openxcvr_cmis_bit_offsets_713[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
 static const char *const openxcvr_cmis_tags_714[3] = { "Mask", "Control::Mask", "Monitor::BiasCurrent" };
-static const uint16_t openxcvr_cmis_offsets_715[8] = { 225, 225, 225, 225, 225, 225, 225, 225 };
+static const uint16_t openxcvr_cmis_offsets_715[8] = { 223, 223, 223, 223, 223, 223, 223, 223 };
 static const uint8_t openxcvr_cmis_bit_offsets_715[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
 static const char *const openxcvr_cmis_tags_716[3] = { "Mask", "Control::Mask", "Monitor::BiasCurrent" };
-static const uint16_t openxcvr_cmis_offsets_717[8] = { 226, 226, 226, 226, 226, 226, 226, 226 };
+static const uint16_t openxcvr_cmis_offsets_717[8] = { 224, 224, 224, 224, 224, 224, 224, 224 };
 static const uint8_t openxcvr_cmis_bit_offsets_717[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
-static const char *const openxcvr_cmis_tags_718[2] = { "Mask", "Control::Mask" };
-static const uint16_t openxcvr_cmis_offsets_719[8] = { 227, 227, 227, 227, 227, 227, 227, 227 };
+static const char *const openxcvr_cmis_tags_718[3] = { "Mask", "Control::Mask", "Monitor::BiasCurrent" };
+static const uint16_t openxcvr_cmis_offsets_719[8] = { 225, 225, 225, 225, 225, 225, 225, 225 };
 static const uint8_t openxcvr_cmis_bit_offsets_719[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
-static const char *const openxcvr_cmis_tags_720[2] = { "Mask", "Control::Mask" };
-static const uint16_t openxcvr_cmis_offsets_721[8] = { 228, 228, 228, 228, 228, 228, 228, 228 };
+static const char *const openxcvr_cmis_tags_720[3] = { "Mask", "Control::Mask", "Monitor::BiasCurrent" };
+static const uint16_t openxcvr_cmis_offsets_721[8] = { 226, 226, 226, 226, 226, 226, 226, 226 };
 static const uint8_t openxcvr_cmis_bit_offsets_721[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
-static const char *const openxcvr_cmis_tags_722[3] = { "Mask", "Control::Mask", "Monitor::OpticalPower" };
-static const uint16_t openxcvr_cmis_offsets_723[8] = { 229, 229, 229, 229, 229, 229, 229, 229 };
+static const char *const openxcvr_cmis_tags_722[2] = { "Mask", "Control::Mask" };
+static const uint16_t openxcvr_cmis_offsets_723[8] = { 227, 227, 227, 227, 227, 227, 227, 227 };
 static const uint8_t openxcvr_cmis_bit_offsets_723[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
-static const char *const openxcvr_cmis_tags_724[3] = { "Mask", "Control::Mask", "Monitor::OpticalPower" };
-static const uint16_t openxcvr_cmis_offsets_725[8] = { 230, 230, 230, 230, 230, 230, 230, 230 };
+static const char *const openxcvr_cmis_tags_724[2] = { "Mask", "Control::Mask" };
+static const uint16_t openxcvr_cmis_offsets_725[8] = { 228, 228, 228, 228, 228, 228, 228, 228 };
 static const uint8_t openxcvr_cmis_bit_offsets_725[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
 static const char *const openxcvr_cmis_tags_726[3] = { "Mask", "Control::Mask", "Monitor::OpticalPower" };
-static const uint16_t openxcvr_cmis_offsets_727[8] = { 231, 231, 231, 231, 231, 231, 231, 231 };
+static const uint16_t openxcvr_cmis_offsets_727[8] = { 229, 229, 229, 229, 229, 229, 229, 229 };
 static const uint8_t openxcvr_cmis_bit_offsets_727[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
 static const char *const openxcvr_cmis_tags_728[3] = { "Mask", "Control::Mask", "Monitor::OpticalPower" };
-static const uint16_t openxcvr_cmis_offsets_729[8] = { 232, 232, 232, 232, 232, 232, 232, 232 };
+static const uint16_t openxcvr_cmis_offsets_729[8] = { 230, 230, 230, 230, 230, 230, 230, 230 };
 static const uint8_t openxcvr_cmis_bit_offsets_729[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
-static const char *const openxcvr_cmis_tags_730[3] = { "Mask", "Control::Mask", "Status" };
-static const uint16_t openxcvr_cmis_offsets_731[8] = { 128, 128, 129, 129, 130, 130, 131, 131 };
-static const uint8_t openxcvr_cmis_bit_offsets_731[8] = { 0, 4, 0, 4, 0, 4, 0, 4 };
-static const char *const openxcvr_cmis_tags_732[1] = { "Status" };
-static const uint16_t openxcvr_cmis_offsets_733[8] = { 132, 132, 132, 132, 132, 132, 132, 132 };
+static const char *const openxcvr_cmis_tags_730[3] = { "Mask", "Control::Mask", "Monitor::OpticalPower" };
+static const uint16_t openxcvr_cmis_offsets_731[8] = { 231, 231, 231, 231, 231, 231, 231, 231 };
+static const uint8_t openxcvr_cmis_bit_offsets_731[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
+static const char *const openxcvr_cmis_tags_732[3] = { "Mask", "Control::Mask", "Monitor::OpticalPower" };
+static const uint16_t openxcvr_cmis_offsets_733[8] = { 232, 232, 232, 232, 232, 232, 232, 232 };
 static const uint8_t openxcvr_cmis_bit_offsets_733[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
-static const char *const openxcvr_cmis_tags_734[1] = { "Status" };
-static const uint16_t openxcvr_cmis_offsets_735[8] = { 133, 133, 133, 133, 133, 133, 133, 133 };
-static const uint8_t openxcvr_cmis_bit_offsets_735[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
+static const char *const openxcvr_cmis_tags_734[3] = { "Mask", "Control::Mask", "Status" };
+static const uint16_t openxcvr_cmis_offsets_735[8] = { 128, 128, 129, 129, 130, 130, 131, 131 };
+static const uint8_t openxcvr_cmis_bit_offsets_735[8] = { 0, 4, 0, 4, 0, 4, 0, 4 };
 static const char *const openxcvr_cmis_tags_736[1] = { "Status" };
-static const uint16_t openxcvr_cmis_offsets_737[8] = { 134, 134, 134, 134, 134, 134, 134, 134 };
+static const uint16_t openxcvr_cmis_offsets_737[8] = { 132, 132, 132, 132, 132, 132, 132, 132 };
 static const uint8_t openxcvr_cmis_bit_offsets_737[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
-static const char *const openxcvr_cmis_tags_738[2] = { "Flag", "Status" };
-static const uint16_t openxcvr_cmis_offsets_739[8] = { 135, 135, 135, 135, 135, 135, 135, 135 };
+static const char *const openxcvr_cmis_tags_738[1] = { "Status" };
+static const uint16_t openxcvr_cmis_offsets_739[8] = { 133, 133, 133, 133, 133, 133, 133, 133 };
 static const uint8_t openxcvr_cmis_bit_offsets_739[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
-static const char *const openxcvr_cmis_tags_740[1] = { "Flag" };
-static const uint16_t openxcvr_cmis_offsets_741[8] = { 136, 136, 136, 136, 136, 136, 136, 136 };
+static const char *const openxcvr_cmis_tags_740[1] = { "Status" };
+static const uint16_t openxcvr_cmis_offsets_741[8] = { 134, 134, 134, 134, 134, 134, 134, 134 };
 static const uint8_t openxcvr_cmis_bit_offsets_741[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
-static const char *const openxcvr_cmis_tags_742[1] = { "Flag" };
-static const uint16_t openxcvr_cmis_offsets_743[8] = { 137, 137, 137, 137, 137, 137, 137, 137 };
+static const char *const openxcvr_cmis_tags_742[2] = { "Flag", "Status" };
+static const uint16_t openxcvr_cmis_offsets_743[8] = { 135, 135, 135, 135, 135, 135, 135, 135 };
 static const uint8_t openxcvr_cmis_bit_offsets_743[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
 static const char *const openxcvr_cmis_tags_744[1] = { "Flag" };
-static const uint16_t openxcvr_cmis_offsets_745[8] = { 138, 138, 138, 138, 138, 138, 138, 138 };
+static const uint16_t openxcvr_cmis_offsets_745[8] = { 136, 136, 136, 136, 136, 136, 136, 136 };
 static const uint8_t openxcvr_cmis_bit_offsets_745[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
 static const char *const openxcvr_cmis_tags_746[1] = { "Flag" };
-static const uint16_t openxcvr_cmis_offsets_747[8] = { 139, 139, 139, 139, 139, 139, 139, 139 };
+static const uint16_t openxcvr_cmis_offsets_747[8] = { 137, 137, 137, 137, 137, 137, 137, 137 };
 static const uint8_t openxcvr_cmis_bit_offsets_747[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
-static const char *const openxcvr_cmis_tags_748[3] = { "Flag", "AlarmFlag", "Monitor::OpticalPower" };
-static const uint16_t openxcvr_cmis_offsets_749[8] = { 140, 140, 140, 140, 140, 140, 140, 140 };
+static const char *const openxcvr_cmis_tags_748[1] = { "Flag" };
+static const uint16_t openxcvr_cmis_offsets_749[8] = { 138, 138, 138, 138, 138, 138, 138, 138 };
 static const uint8_t openxcvr_cmis_bit_offsets_749[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
-static const char *const openxcvr_cmis_tags_750[3] = { "Flag", "AlarmFlag", "Monitor::OpticalPower" };
-static const uint16_t openxcvr_cmis_offsets_751[8] = { 141, 141, 141, 141, 141, 141, 141, 141 };
+static const char *const openxcvr_cmis_tags_750[1] = { "Flag" };
+static const uint16_t openxcvr_cmis_offsets_751[8] = { 139, 139, 139, 139, 139, 139, 139, 139 };
 static const uint8_t openxcvr_cmis_bit_offsets_751[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
 static const char *const openxcvr_cmis_tags_752[3] = { "Flag", "AlarmFlag", "Monitor::OpticalPower" };
-static const uint16_t openxcvr_cmis_offsets_753[8] = { 142, 142, 142, 142, 142, 142, 142, 142 };
+static const uint16_t openxcvr_cmis_offsets_753[8] = { 140, 140, 140, 140, 140, 140, 140, 140 };
 static const uint8_t openxcvr_cmis_bit_offsets_753[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
 static const char *const openxcvr_cmis_tags_754[3] = { "Flag", "AlarmFlag", "Monitor::OpticalPower" };
-static const uint16_t openxcvr_cmis_offsets_755[8] = { 143, 143, 143, 143, 143, 143, 143, 143 };
+static const uint16_t openxcvr_cmis_offsets_755[8] = { 141, 141, 141, 141, 141, 141, 141, 141 };
 static const uint8_t openxcvr_cmis_bit_offsets_755[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
-static const char *const openxcvr_cmis_tags_756[3] = { "Flag", "AlarmFlag", "Monitor::BiasCurrent" };
-static const uint16_t openxcvr_cmis_offsets_757[8] = { 144, 144, 144, 144, 144, 144, 144, 144 };
+static const char *const openxcvr_cmis_tags_756[3] = { "Flag", "AlarmFlag", "Monitor::OpticalPower" };
+static const uint16_t openxcvr_cmis_offsets_757[8] = { 142, 142, 142, 142, 142, 142, 142, 142 };
 static const uint8_t openxcvr_cmis_bit_offsets_757[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
-static const char *const openxcvr_cmis_tags_758[3] = { "Flag", "AlarmFlag", "Monitor::BiasCurrent" };
-static const uint16_t openxcvr_cmis_offsets_759[8] = { 145, 145, 145, 145, 145, 145, 145, 145 };
+static const char *const openxcvr_cmis_tags_758[3] = { "Flag", "AlarmFlag", "Monitor::OpticalPower" };
+static const uint16_t openxcvr_cmis_offsets_759[8] = { 143, 143, 143, 143, 143, 143, 143, 143 };
 static const uint8_t openxcvr_cmis_bit_offsets_759[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
 static const char *const openxcvr_cmis_tags_760[3] = { "Flag", "AlarmFlag", "Monitor::BiasCurrent" };
-static const uint16_t openxcvr_cmis_offsets_761[8] = { 146, 146, 146, 146, 146, 146, 146, 146 };
+static const uint16_t openxcvr_cmis_offsets_761[8] = { 144, 144, 144, 144, 144, 144, 144, 144 };
 static const uint8_t openxcvr_cmis_bit_offsets_761[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
 static const char *const openxcvr_cmis_tags_762[3] = { "Flag", "AlarmFlag", "Monitor::BiasCurrent" };
-static const uint16_t openxcvr_cmis_offsets_763[8] = { 147, 147, 147, 147, 147, 147, 147, 147 };
+static const uint16_t openxcvr_cmis_offsets_763[8] = { 145, 145, 145, 145, 145, 145, 145, 145 };
 static const uint8_t openxcvr_cmis_bit_offsets_763[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
-static const char *const openxcvr_cmis_tags_764[1] = { "Flag" };
-static const uint16_t openxcvr_cmis_offsets_765[8] = { 148, 148, 148, 148, 148, 148, 148, 148 };
+static const char *const openxcvr_cmis_tags_764[3] = { "Flag", "AlarmFlag", "Monitor::BiasCurrent" };
+static const uint16_t openxcvr_cmis_offsets_765[8] = { 146, 146, 146, 146, 146, 146, 146, 146 };
 static const uint8_t openxcvr_cmis_bit_offsets_765[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
-static const char *const openxcvr_cmis_tags_766[1] = { "Flag" };
-static const uint16_t openxcvr_cmis_offsets_767[8] = { 149, 149, 149, 149, 149, 149, 149, 149 };
+static const char *const openxcvr_cmis_tags_766[3] = { "Flag", "AlarmFlag", "Monitor::BiasCurrent" };
+static const uint16_t openxcvr_cmis_offsets_767[8] = { 147, 147, 147, 147, 147, 147, 147, 147 };
 static const uint8_t openxcvr_cmis_bit_offsets_767[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
-static const char *const openxcvr_cmis_tags_768[3] = { "Flag", "AlarmFlag", "Monitor::OpticalPower" };
-static const uint16_t openxcvr_cmis_offsets_769[8] = { 150, 150, 150, 150, 150, 150, 150, 150 };
+static const char *const openxcvr_cmis_tags_768[1] = { "Flag" };
+static const uint16_t openxcvr_cmis_offsets_769[8] = { 148, 148, 148, 148, 148, 148, 148, 148 };
 static const uint8_t openxcvr_cmis_bit_offsets_769[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
-static const char *const openxcvr_cmis_tags_770[3] = { "Flag", "AlarmFlag", "Monitor::OpticalPower" };
-static const uint16_t openxcvr_cmis_offsets_771[8] = { 151, 151, 151, 151, 151, 151, 151, 151 };
+static const char *const openxcvr_cmis_tags_770[1] = { "Flag" };
+static const uint16_t openxcvr_cmis_offsets_771[8] = { 149, 149, 149, 149, 149, 149, 149, 149 };
 static const uint8_t openxcvr_cmis_bit_offsets_771[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
 static const char *const openxcvr_cmis_tags_772[3] = { "Flag", "AlarmFlag", "Monitor::OpticalPower" };
-static const uint16_t openxcvr_cmis_offsets_773[8] = { 152, 152, 152, 152, 152, 152, 152, 152 };
+static const uint16_t openxcvr_cmis_offsets_773[8] = { 150, 150, 150, 150, 150, 150, 150, 150 };
 static const uint8_t openxcvr_cmis_bit_offsets_773[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
 static const char *const openxcvr_cmis_tags_774[3] = { "Flag", "AlarmFlag", "Monitor::OpticalPower" };
-static const uint16_t openxcvr_cmis_offsets_775[8] = { 153, 153, 153, 153, 153, 153, 153, 153 };
+static const uint16_t openxcvr_cmis_offsets_775[8] = { 151, 151, 151, 151, 151, 151, 151, 151 };
 static const uint8_t openxcvr_cmis_bit_offsets_775[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
-static const char *const openxcvr_cmis_tags_776[2] = { "Flag", "Status" };
-static const uint16_t openxcvr_cmis_offsets_777[8] = { 154, 156, 158, 160, 162, 164, 166, 168 };
-static const uint8_t openxcvr_cmis_bit_offsets_777[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
-static const char *const openxcvr_cmis_tags_778[2] = { "Monitor", "Monitor::OpticalPower" };
-static const uint16_t openxcvr_cmis_offsets_779[8] = { 170, 172, 174, 176, 178, 180, 182, 184 };
-static const uint8_t openxcvr_cmis_bit_offsets_779[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
-static const char *const openxcvr_cmis_tags_780[2] = { "Monitor", "Monitor::BiasCurrent" };
-static const uint16_t openxcvr_cmis_offsets_781[8] = { 170, 172, 174, 176, 178, 180, 182, 184 };
+static const char *const openxcvr_cmis_tags_776[3] = { "Flag", "AlarmFlag", "Monitor::OpticalPower" };
+static const uint16_t openxcvr_cmis_offsets_777[8] = { 152, 152, 152, 152, 152, 152, 152, 152 };
+static const uint8_t openxcvr_cmis_bit_offsets_777[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
+static const char *const openxcvr_cmis_tags_778[3] = { "Flag", "AlarmFlag", "Monitor::OpticalPower" };
+static const uint16_t openxcvr_cmis_offsets_779[8] = { 153, 153, 153, 153, 153, 153, 153, 153 };
+static const uint8_t openxcvr_cmis_bit_offsets_779[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
+static const char *const openxcvr_cmis_tags_780[2] = { "Flag", "Status" };
+static const uint16_t openxcvr_cmis_offsets_781[8] = { 154, 156, 158, 160, 162, 164, 166, 168 };
 static const uint8_t openxcvr_cmis_bit_offsets_781[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
-static const char *const openxcvr_cmis_tags_782[2] = { "Monitor", "Monitor::BiasCurrent" };
-static const uint16_t openxcvr_cmis_offsets_783[8] = { 186, 188, 190, 192, 194, 196, 198, 200 };
+static const char *const openxcvr_cmis_tags_782[2] = { "Monitor", "Monitor::OpticalPower" };
+static const uint16_t openxcvr_cmis_offsets_783[8] = { 170, 172, 174, 176, 178, 180, 182, 184 };
 static const uint8_t openxcvr_cmis_bit_offsets_783[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
-static const char *const openxcvr_cmis_tags_784[2] = { "Monitor", "Monitor::OpticalPower" };
-static const uint16_t openxcvr_cmis_offsets_785[8] = { 186, 188, 190, 192, 194, 196, 198, 200 };
+static const char *const openxcvr_cmis_tags_784[2] = { "Monitor", "Monitor::BiasCurrent" };
+static const uint16_t openxcvr_cmis_offsets_785[8] = { 170, 172, 174, 176, 178, 180, 182, 184 };
 static const uint8_t openxcvr_cmis_bit_offsets_785[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
-static const char *const openxcvr_cmis_tags_786[2] = { "Monitor", "Monitor::OpticalPower" };
-static const uint16_t openxcvr_cmis_offsets_787[8] = { 202, 202, 203, 203, 204, 204, 205, 205 };
-static const uint8_t openxcvr_cmis_bit_offsets_787[8] = { 0, 4, 0, 4, 0, 4, 0, 4 };
-static const char *const openxcvr_cmis_tags_788[1] = { "Status" };
-static const uint16_t openxcvr_cmis_offsets_789[8] = { 202, 202, 203, 203, 204, 204, 205, 205 };
-static const uint8_t openxcvr_cmis_bit_offsets_789[8] = { 0, 4, 0, 4, 0, 4, 0, 4 };
-static const char *const openxcvr_cmis_tags_790[1] = { "Status" };
-static const uint16_t openxcvr_cmis_offsets_791[8] = { 206, 207, 208, 209, 210, 211, 212, 213 };
-static const uint8_t openxcvr_cmis_bit_offsets_791[8] = { 4, 4, 4, 4, 4, 4, 4, 4 };
-static const char *const openxcvr_cmis_tags_792[1] = { "CapabilityAdvertisement" };
-static const uint16_t openxcvr_cmis_offsets_793[8] = { 206, 207, 208, 209, 210, 211, 212, 213 };
-static const uint8_t openxcvr_cmis_bit_offsets_793[8] = { 1, 1, 1, 1, 1, 1, 1, 1 };
-static const char *const openxcvr_cmis_tags_794[1] = { "CapabilityAdvertisement" };
-static const uint16_t openxcvr_cmis_offsets_795[8] = { 206, 207, 208, 209, 210, 211, 212, 213 };
-static const uint8_t openxcvr_cmis_bit_offsets_795[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
-static const char *const openxcvr_cmis_tags_796[1] = { "CapabilityAdvertisement" };
-static const uint16_t openxcvr_cmis_offsets_797[8] = { 214, 214, 214, 214, 214, 214, 214, 214 };
-static const uint8_t openxcvr_cmis_bit_offsets_797[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
+static const char *const openxcvr_cmis_tags_786[2] = { "Monitor", "Monitor::BiasCurrent" };
+static const uint16_t openxcvr_cmis_offsets_787[8] = { 186, 188, 190, 192, 194, 196, 198, 200 };
+static const uint8_t openxcvr_cmis_bit_offsets_787[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
+static const char *const openxcvr_cmis_tags_788[2] = { "Monitor", "Monitor::OpticalPower" };
+static const uint16_t openxcvr_cmis_offsets_789[8] = { 186, 188, 190, 192, 194, 196, 198, 200 };
+static const uint8_t openxcvr_cmis_bit_offsets_789[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
+static const char *const openxcvr_cmis_tags_790[2] = { "Monitor", "Monitor::OpticalPower" };
+static const uint16_t openxcvr_cmis_offsets_791[8] = { 202, 202, 203, 203, 204, 204, 205, 205 };
+static const uint8_t openxcvr_cmis_bit_offsets_791[8] = { 0, 4, 0, 4, 0, 4, 0, 4 };
+static const char *const openxcvr_cmis_tags_792[1] = { "Status" };
+static const uint16_t openxcvr_cmis_offsets_793[8] = { 202, 202, 203, 203, 204, 204, 205, 205 };
+static const uint8_t openxcvr_cmis_bit_offsets_793[8] = { 0, 4, 0, 4, 0, 4, 0, 4 };
+static const char *const openxcvr_cmis_tags_794[1] = { "Status" };
+static const uint16_t openxcvr_cmis_offsets_795[8] = { 202, 202, 203, 203, 204, 204, 205, 205 };
+static const uint8_t openxcvr_cmis_bit_offsets_795[8] = { 0, 4, 0, 4, 0, 4, 0, 4 };
+static const char *const openxcvr_cmis_tags_796[1] = { "Status" };
+static const uint16_t openxcvr_cmis_offsets_797[8] = { 206, 207, 208, 209, 210, 211, 212, 213 };
+static const uint8_t openxcvr_cmis_bit_offsets_797[8] = { 4, 4, 4, 4, 4, 4, 4, 4 };
 static const char *const openxcvr_cmis_tags_798[1] = { "CapabilityAdvertisement" };
-static const uint16_t openxcvr_cmis_offsets_799[8] = { 215, 215, 215, 215, 216, 216, 216, 216 };
-static const uint8_t openxcvr_cmis_bit_offsets_799[8] = { 0, 2, 4, 6, 0, 2, 4, 6 };
+static const uint16_t openxcvr_cmis_offsets_799[8] = { 206, 207, 208, 209, 210, 211, 212, 213 };
+static const uint8_t openxcvr_cmis_bit_offsets_799[8] = { 4, 4, 4, 4, 4, 4, 4, 4 };
 static const char *const openxcvr_cmis_tags_800[1] = { "CapabilityAdvertisement" };
-static const uint16_t openxcvr_cmis_offsets_801[8] = { 217, 217, 218, 218, 219, 219, 220, 220 };
-static const uint8_t openxcvr_cmis_bit_offsets_801[8] = { 0, 4, 0, 4, 0, 4, 0, 4 };
+static const uint16_t openxcvr_cmis_offsets_801[8] = { 206, 207, 208, 209, 210, 211, 212, 213 };
+static const uint8_t openxcvr_cmis_bit_offsets_801[8] = { 4, 4, 4, 4, 4, 4, 4, 4 };
 static const char *const openxcvr_cmis_tags_802[1] = { "CapabilityAdvertisement" };
-static const uint16_t openxcvr_cmis_offsets_803[8] = { 221, 221, 221, 221, 221, 221, 221, 221 };
-static const uint8_t openxcvr_cmis_bit_offsets_803[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
+static const uint16_t openxcvr_cmis_offsets_803[8] = { 206, 207, 208, 209, 210, 211, 212, 213 };
+static const uint8_t openxcvr_cmis_bit_offsets_803[8] = { 1, 1, 1, 1, 1, 1, 1, 1 };
 static const char *const openxcvr_cmis_tags_804[1] = { "CapabilityAdvertisement" };
-static const uint16_t openxcvr_cmis_offsets_805[8] = { 222, 222, 222, 222, 222, 222, 222, 222 };
-static const uint8_t openxcvr_cmis_bit_offsets_805[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
+static const uint16_t openxcvr_cmis_offsets_805[8] = { 206, 207, 208, 209, 210, 211, 212, 213 };
+static const uint8_t openxcvr_cmis_bit_offsets_805[8] = { 1, 1, 1, 1, 1, 1, 1, 1 };
 static const char *const openxcvr_cmis_tags_806[1] = { "CapabilityAdvertisement" };
-static const uint16_t openxcvr_cmis_offsets_807[8] = { 223, 223, 224, 224, 225, 225, 226, 226 };
-static const uint8_t openxcvr_cmis_bit_offsets_807[8] = { 0, 4, 0, 4, 0, 4, 0, 4 };
+static const uint16_t openxcvr_cmis_offsets_807[8] = { 206, 207, 208, 209, 210, 211, 212, 213 };
+static const uint8_t openxcvr_cmis_bit_offsets_807[8] = { 1, 1, 1, 1, 1, 1, 1, 1 };
 static const char *const openxcvr_cmis_tags_808[1] = { "CapabilityAdvertisement" };
-static const uint16_t openxcvr_cmis_offsets_809[8] = { 227, 227, 228, 228, 229, 229, 230, 230 };
-static const uint8_t openxcvr_cmis_bit_offsets_809[8] = { 0, 4, 0, 4, 0, 4, 0, 4 };
+static const uint16_t openxcvr_cmis_offsets_809[8] = { 206, 207, 208, 209, 210, 211, 212, 213 };
+static const uint8_t openxcvr_cmis_bit_offsets_809[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
 static const char *const openxcvr_cmis_tags_810[1] = { "CapabilityAdvertisement" };
-static const uint16_t openxcvr_cmis_offsets_811[8] = { 231, 231, 232, 232, 233, 233, 234, 234 };
-static const uint8_t openxcvr_cmis_bit_offsets_811[8] = { 0, 4, 0, 4, 0, 4, 0, 4 };
+static const uint16_t openxcvr_cmis_offsets_811[8] = { 214, 214, 214, 214, 214, 214, 214, 214 };
+static const uint8_t openxcvr_cmis_bit_offsets_811[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
 static const char *const openxcvr_cmis_tags_812[1] = { "CapabilityAdvertisement" };
-static const uint16_t openxcvr_cmis_offsets_813[8] = { 235, 235, 235, 235, 235, 235, 235, 235 };
-static const uint8_t openxcvr_cmis_bit_offsets_813[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
-static const char *const openxcvr_cmis_tags_814[1] = { "Status" };
-static const uint16_t openxcvr_cmis_offsets_815[8] = { 240, 241, 242, 243, 244, 245, 246, 247 };
-static const uint8_t openxcvr_cmis_bit_offsets_815[8] = { 4, 4, 4, 4, 4, 4, 4, 4 };
+static const uint16_t openxcvr_cmis_offsets_813[8] = { 215, 215, 215, 215, 216, 216, 216, 216 };
+static const uint8_t openxcvr_cmis_bit_offsets_813[8] = { 0, 2, 4, 6, 0, 2, 4, 6 };
+static const char *const openxcvr_cmis_tags_814[1] = { "CapabilityAdvertisement" };
+static const uint16_t openxcvr_cmis_offsets_815[8] = { 217, 217, 218, 218, 219, 219, 220, 220 };
+static const uint8_t openxcvr_cmis_bit_offsets_815[8] = { 0, 4, 0, 4, 0, 4, 0, 4 };
 static const char *const openxcvr_cmis_tags_816[1] = { "CapabilityAdvertisement" };
-static const uint16_t openxcvr_cmis_offsets_817[8] = { 240, 241, 242, 243, 244, 245, 246, 247 };
-static const uint8_t openxcvr_cmis_bit_offsets_817[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
+static const uint16_t openxcvr_cmis_offsets_817[8] = { 221, 221, 221, 221, 221, 221, 221, 221 };
+static const uint8_t openxcvr_cmis_bit_offsets_817[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
 static const char *const openxcvr_cmis_tags_818[1] = { "CapabilityAdvertisement" };
-static const uint16_t openxcvr_cmis_offsets_819[8] = { 248, 249, 250, 251, 252, 253, 254, 255 };
-static const uint8_t openxcvr_cmis_bit_offsets_819[8] = { 4, 4, 4, 4, 4, 4, 4, 4 };
+static const uint16_t openxcvr_cmis_offsets_819[8] = { 222, 222, 222, 222, 222, 222, 222, 222 };
+static const uint8_t openxcvr_cmis_bit_offsets_819[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
 static const char *const openxcvr_cmis_tags_820[1] = { "CapabilityAdvertisement" };
-static const uint16_t openxcvr_cmis_offsets_821[8] = { 248, 249, 250, 251, 252, 253, 254, 255 };
-static const uint8_t openxcvr_cmis_bit_offsets_821[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
+static const uint16_t openxcvr_cmis_offsets_821[8] = { 223, 223, 224, 224, 225, 225, 226, 226 };
+static const uint8_t openxcvr_cmis_bit_offsets_821[8] = { 0, 4, 0, 4, 0, 4, 0, 4 };
 static const char *const openxcvr_cmis_tags_822[1] = { "CapabilityAdvertisement" };
-static const uint16_t openxcvr_cmis_offsets_823[8] = { 128, 129, 130, 131, 132, 133, 134, 135 };
-static const uint8_t openxcvr_cmis_bit_offsets_823[8] = { 4, 4, 4, 4, 4, 4, 4, 4 };
-static const char *const openxcvr_cmis_tags_824[2] = { "Control", "Control::Configuration" };
-static const uint16_t openxcvr_cmis_offsets_825[8] = { 128, 129, 130, 131, 132, 133, 134, 135 };
-static const uint8_t openxcvr_cmis_bit_offsets_825[8] = { 1, 1, 1, 1, 1, 1, 1, 1 };
-static const char *const openxcvr_cmis_tags_826[2] = { "Control", "Control::Configuration" };
-static const uint16_t openxcvr_cmis_offsets_827[8] = { 128, 129, 130, 131, 132, 133, 134, 135 };
-static const uint8_t openxcvr_cmis_bit_offsets_827[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
-static const char *const openxcvr_cmis_tags_828[2] = { "Control", "Control::Configuration" };
-static const uint16_t openxcvr_cmis_offsets_829[8] = { 136, 138, 140, 142, 144, 146, 148, 150 };
-static const uint8_t openxcvr_cmis_bit_offsets_829[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
-static const char *const openxcvr_cmis_tags_830[2] = { "Control", "Control::Configuration" };
-static const uint16_t openxcvr_cmis_offsets_831[8] = { 152, 154, 156, 158, 160, 162, 164, 166 };
+static const uint16_t openxcvr_cmis_offsets_823[8] = { 227, 227, 228, 228, 229, 229, 230, 230 };
+static const uint8_t openxcvr_cmis_bit_offsets_823[8] = { 0, 4, 0, 4, 0, 4, 0, 4 };
+static const char *const openxcvr_cmis_tags_824[1] = { "CapabilityAdvertisement" };
+static const uint16_t openxcvr_cmis_offsets_825[8] = { 231, 231, 232, 232, 233, 233, 234, 234 };
+static const uint8_t openxcvr_cmis_bit_offsets_825[8] = { 0, 4, 0, 4, 0, 4, 0, 4 };
+static const char *const openxcvr_cmis_tags_826[1] = { "CapabilityAdvertisement" };
+static const uint16_t openxcvr_cmis_offsets_827[8] = { 235, 235, 235, 235, 235, 235, 235, 235 };
+static const uint8_t openxcvr_cmis_bit_offsets_827[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
+static const char *const openxcvr_cmis_tags_828[1] = { "Status" };
+static const uint16_t openxcvr_cmis_offsets_829[8] = { 240, 241, 242, 243, 244, 245, 246, 247 };
+static const uint8_t openxcvr_cmis_bit_offsets_829[8] = { 4, 4, 4, 4, 4, 4, 4, 4 };
+static const char *const openxcvr_cmis_tags_830[1] = { "CapabilityAdvertisement" };
+static const uint16_t openxcvr_cmis_offsets_831[8] = { 240, 241, 242, 243, 244, 245, 246, 247 };
 static const uint8_t openxcvr_cmis_bit_offsets_831[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
-static const char *const openxcvr_cmis_tags_832[2] = { "Control", "Control::FrequencyOffset" };
-static const uint16_t openxcvr_cmis_offsets_833[8] = { 168, 172, 176, 180, 184, 188, 192, 196 };
-static const uint8_t openxcvr_cmis_bit_offsets_833[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
-static const char *const openxcvr_cmis_tags_834[2] = { "Monitor", "Monitor::Frequency" };
-static const uint16_t openxcvr_cmis_offsets_835[8] = { 200, 202, 204, 206, 208, 210, 212, 214 };
+static const char *const openxcvr_cmis_tags_832[1] = { "CapabilityAdvertisement" };
+static const uint16_t openxcvr_cmis_offsets_833[8] = { 248, 249, 250, 251, 252, 253, 254, 255 };
+static const uint8_t openxcvr_cmis_bit_offsets_833[8] = { 4, 4, 4, 4, 4, 4, 4, 4 };
+static const char *const openxcvr_cmis_tags_834[1] = { "CapabilityAdvertisement" };
+static const uint16_t openxcvr_cmis_offsets_835[8] = { 248, 249, 250, 251, 252, 253, 254, 255 };
 static const uint8_t openxcvr_cmis_bit_offsets_835[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
-static const char *const openxcvr_cmis_tags_836[2] = { "Control", "Control::Configuration" };
-static const char *const openxcvr_cmis_tags_837[2] = { "AlarmThreshold", "Control::Configuration" };
-static const char *const openxcvr_cmis_tags_838[2] = { "AlarmThreshold", "Control::Configuration" };
-static const char *const openxcvr_cmis_tags_839[2] = { "AlarmThreshold", "Control::Configuration" };
-static const char *const openxcvr_cmis_tags_840[2] = { "AlarmThreshold", "Control::Configuration" };
-static const uint16_t openxcvr_cmis_offsets_841[8] = { 222, 223, 224, 225, 226, 227, 228, 229 };
-static const uint8_t openxcvr_cmis_bit_offsets_841[8] = { 1, 1, 1, 1, 1, 1, 1, 1 };
-static const char *const openxcvr_cmis_tags_842[1] = { "Status" };
-static const uint16_t openxcvr_cmis_offsets_843[8] = { 222, 223, 224, 225, 226, 227, 228, 229 };
+static const char *const openxcvr_cmis_tags_836[1] = { "CapabilityAdvertisement" };
+static const uint16_t openxcvr_cmis_offsets_837[8] = { 128, 129, 130, 131, 132, 133, 134, 135 };
+static const uint8_t openxcvr_cmis_bit_offsets_837[8] = { 4, 4, 4, 4, 4, 4, 4, 4 };
+static const char *const openxcvr_cmis_tags_838[2] = { "Control", "Control::Configuration" };
+static const uint16_t openxcvr_cmis_offsets_839[8] = { 128, 129, 130, 131, 132, 133, 134, 135 };
+static const uint8_t openxcvr_cmis_bit_offsets_839[8] = { 1, 1, 1, 1, 1, 1, 1, 1 };
+static const char *const openxcvr_cmis_tags_840[2] = { "Control", "Control::Configuration" };
+static const uint16_t openxcvr_cmis_offsets_841[8] = { 128, 129, 130, 131, 132, 133, 134, 135 };
+static const uint8_t openxcvr_cmis_bit_offsets_841[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
+static const char *const openxcvr_cmis_tags_842[2] = { "Control", "Control::Configuration" };
+static const uint16_t openxcvr_cmis_offsets_843[8] = { 136, 138, 140, 142, 144, 146, 148, 150 };
 static const uint8_t openxcvr_cmis_bit_offsets_843[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
-static const char *const openxcvr_cmis_tags_844[1] = { "Status" };
-static const uint16_t openxcvr_cmis_offsets_845[8] = { 230, 230, 230, 230, 230, 230, 230, 230 };
-static const uint8_t openxcvr_cmis_bit_offsets_845[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
-static const char *const openxcvr_cmis_tags_846[2] = { "Status", "Flag" };
-static const uint16_t openxcvr_cmis_offsets_847[8] = { 231, 232, 233, 234, 235, 236, 237, 238 };
-static const uint8_t openxcvr_cmis_bit_offsets_847[8] = { 5, 5, 5, 5, 5, 5, 5, 5 };
-static const char *const openxcvr_cmis_tags_848[2] = { "Flag", "AlarmFlag" };
-static const uint16_t openxcvr_cmis_offsets_849[8] = { 231, 232, 233, 234, 235, 236, 237, 238 };
-static const uint8_t openxcvr_cmis_bit_offsets_849[8] = { 4, 4, 4, 4, 4, 4, 4, 4 };
-static const char *const openxcvr_cmis_tags_850[2] = { "Flag", "AlarmFlag" };
-static const uint16_t openxcvr_cmis_offsets_851[8] = { 231, 232, 233, 234, 235, 236, 237, 238 };
-static const uint8_t openxcvr_cmis_bit_offsets_851[8] = { 3, 3, 3, 3, 3, 3, 3, 3 };
-static const char *const openxcvr_cmis_tags_852[1] = { "Flag" };
-static const uint16_t openxcvr_cmis_offsets_853[8] = { 231, 232, 233, 234, 235, 236, 237, 238 };
-static const uint8_t openxcvr_cmis_bit_offsets_853[8] = { 2, 2, 2, 2, 2, 2, 2, 2 };
-static const char *const openxcvr_cmis_tags_854[2] = { "Flag", "AlarmFlag" };
-static const uint16_t openxcvr_cmis_offsets_855[8] = { 231, 232, 233, 234, 235, 236, 237, 238 };
+static const char *const openxcvr_cmis_tags_844[2] = { "Control", "Control::Configuration" };
+static const uint16_t openxcvr_cmis_offsets_845[8] = { 152, 154, 156, 158, 160, 162, 164, 166 };
+static const uint8_t openxcvr_cmis_bit_offsets_845[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
+static const char *const openxcvr_cmis_tags_846[2] = { "Control", "Control::FrequencyOffset" };
+static const uint16_t openxcvr_cmis_offsets_847[8] = { 168, 172, 176, 180, 184, 188, 192, 196 };
+static const uint8_t openxcvr_cmis_bit_offsets_847[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
+static const char *const openxcvr_cmis_tags_848[2] = { "Monitor", "Monitor::Frequency" };
+static const uint16_t openxcvr_cmis_offsets_849[8] = { 200, 202, 204, 206, 208, 210, 212, 214 };
+static const uint8_t openxcvr_cmis_bit_offsets_849[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
+static const char *const openxcvr_cmis_tags_850[2] = { "Control", "Control::Configuration" };
+static const char *const openxcvr_cmis_tags_851[2] = { "AlarmThreshold", "Control::Configuration" };
+static const char *const openxcvr_cmis_tags_852[2] = { "AlarmThreshold", "Control::Configuration" };
+static const char *const openxcvr_cmis_tags_853[2] = { "AlarmThreshold", "Control::Configuration" };
+static const char *const openxcvr_cmis_tags_854[2] = { "AlarmThreshold", "Control::Configuration" };
+static const uint16_t openxcvr_cmis_offsets_855[8] = { 222, 223, 224, 225, 226, 227, 228, 229 };
 static const uint8_t openxcvr_cmis_bit_offsets_855[8] = { 1, 1, 1, 1, 1, 1, 1, 1 };
-static const char *const openxcvr_cmis_tags_856[1] = { "Flag" };
-static const uint16_t openxcvr_cmis_offsets_857[8] = { 231, 232, 233, 234, 235, 236, 237, 238 };
+static const char *const openxcvr_cmis_tags_856[1] = { "Status" };
+static const uint16_t openxcvr_cmis_offsets_857[8] = { 222, 223, 224, 225, 226, 227, 228, 229 };
 static const uint8_t openxcvr_cmis_bit_offsets_857[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
-static const char *const openxcvr_cmis_tags_858[1] = { "Flag" };
-static const uint16_t openxcvr_cmis_offsets_859[8] = { 239, 240, 241, 242, 243, 244, 245, 246 };
-static const uint8_t openxcvr_cmis_bit_offsets_859[8] = { 5, 5, 5, 5, 5, 5, 5, 5 };
-static const char *const openxcvr_cmis_tags_860[2] = { "Mask", "Control::Mask" };
-static const uint16_t openxcvr_cmis_offsets_861[8] = { 239, 240, 241, 242, 243, 244, 245, 246 };
-static const uint8_t openxcvr_cmis_bit_offsets_861[8] = { 4, 4, 4, 4, 4, 4, 4, 4 };
-static const char *const openxcvr_cmis_tags_862[2] = { "Mask", "Control::Mask" };
-static const uint16_t openxcvr_cmis_offsets_863[8] = { 239, 240, 241, 242, 243, 244, 245, 246 };
-static const uint8_t openxcvr_cmis_bit_offsets_863[8] = { 3, 3, 3, 3, 3, 3, 3, 3 };
-static const char *const openxcvr_cmis_tags_864[2] = { "Mask", "Control::Mask" };
-static const uint16_t openxcvr_cmis_offsets_865[8] = { 239, 240, 241, 242, 243, 244, 245, 246 };
-static const uint8_t openxcvr_cmis_bit_offsets_865[8] = { 2, 2, 2, 2, 2, 2, 2, 2 };
-static const char *const openxcvr_cmis_tags_866[2] = { "Mask", "Control::Mask" };
-static const uint16_t openxcvr_cmis_offsets_867[8] = { 239, 240, 241, 242, 243, 244, 245, 246 };
-static const uint8_t openxcvr_cmis_bit_offsets_867[8] = { 1, 1, 1, 1, 1, 1, 1, 1 };
-static const char *const openxcvr_cmis_tags_868[2] = { "Mask", "Control::Mask" };
-static const uint16_t openxcvr_cmis_offsets_869[8] = { 239, 240, 241, 242, 243, 244, 245, 246 };
-static const uint8_t openxcvr_cmis_bit_offsets_869[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
-static const char *const openxcvr_cmis_tags_870[2] = { "Mask", "Control::Mask" };
-static const char *const openxcvr_cmis_tags_871[1] = { "CapabilityFlag" };
-static const char *const openxcvr_cmis_tags_872[1] = { "CapabilityFlag" };
-static const char *const openxcvr_cmis_tags_873[1] = { "CapabilityFlag" };
-static const char *const openxcvr_cmis_tags_874[1] = { "CapabilityFlag" };
-static const char *const openxcvr_cmis_tags_875[1] = { "CapabilityFlag" };
-static const char *const openxcvr_cmis_tags_876[1] = { "CapabilityFlag" };
-static const char *const openxcvr_cmis_tags_877[1] = { "CapabilityFlag" };
-static const char *const openxcvr_cmis_tags_878[1] = { "CapabilityAdvertisement" };
-static const char *const openxcvr_cmis_tags_879[2] = { "CapabilityFlag", "Monitor::BER" };
-static const char *const openxcvr_cmis_tags_880[2] = { "CapabilityFlag", "Monitor::BER" };
-static const char *const openxcvr_cmis_tags_881[2] = { "CapabilityFlag", "Monitor::BER" };
-static const char *const openxcvr_cmis_tags_882[2] = { "CapabilityFlag", "Monitor::BER" };
-static const char *const openxcvr_cmis_tags_883[2] = { "CapabilityFlag", "Monitor::BER" };
-static const char *const openxcvr_cmis_tags_884[2] = { "CapabilityFlag", "Monitor::BER" };
-static const char *const openxcvr_cmis_tags_885[2] = { "CapabilityFlag", "Monitor::SNR" };
-static const char *const openxcvr_cmis_tags_886[2] = { "CapabilityFlag", "Monitor::SNR" };
-static const char *const openxcvr_cmis_tags_887[3] = { "CapabilityFlag", "Monitor::BitsCount", "Monitor::ErrorCount" };
-static const char *const openxcvr_cmis_tags_888[2] = { "CapabilityFlag", "Monitor::BER" };
+static const char *const openxcvr_cmis_tags_858[1] = { "Status" };
+static const uint16_t openxcvr_cmis_offsets_859[8] = { 230, 230, 230, 230, 230, 230, 230, 230 };
+static const uint8_t openxcvr_cmis_bit_offsets_859[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
+static const char *const openxcvr_cmis_tags_860[2] = { "Status", "Flag" };
+static const uint16_t openxcvr_cmis_offsets_861[8] = { 231, 232, 233, 234, 235, 236, 237, 238 };
+static const uint8_t openxcvr_cmis_bit_offsets_861[8] = { 5, 5, 5, 5, 5, 5, 5, 5 };
+static const char *const openxcvr_cmis_tags_862[2] = { "Flag", "AlarmFlag" };
+static const uint16_t openxcvr_cmis_offsets_863[8] = { 231, 232, 233, 234, 235, 236, 237, 238 };
+static const uint8_t openxcvr_cmis_bit_offsets_863[8] = { 4, 4, 4, 4, 4, 4, 4, 4 };
+static const char *const openxcvr_cmis_tags_864[2] = { "Flag", "AlarmFlag" };
+static const uint16_t openxcvr_cmis_offsets_865[8] = { 231, 232, 233, 234, 235, 236, 237, 238 };
+static const uint8_t openxcvr_cmis_bit_offsets_865[8] = { 3, 3, 3, 3, 3, 3, 3, 3 };
+static const char *const openxcvr_cmis_tags_866[1] = { "Flag" };
+static const uint16_t openxcvr_cmis_offsets_867[8] = { 231, 232, 233, 234, 235, 236, 237, 238 };
+static const uint8_t openxcvr_cmis_bit_offsets_867[8] = { 2, 2, 2, 2, 2, 2, 2, 2 };
+static const char *const openxcvr_cmis_tags_868[2] = { "Flag", "AlarmFlag" };
+static const uint16_t openxcvr_cmis_offsets_869[8] = { 231, 232, 233, 234, 235, 236, 237, 238 };
+static const uint8_t openxcvr_cmis_bit_offsets_869[8] = { 1, 1, 1, 1, 1, 1, 1, 1 };
+static const char *const openxcvr_cmis_tags_870[1] = { "Flag" };
+static const uint16_t openxcvr_cmis_offsets_871[8] = { 231, 232, 233, 234, 235, 236, 237, 238 };
+static const uint8_t openxcvr_cmis_bit_offsets_871[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
+static const char *const openxcvr_cmis_tags_872[1] = { "Flag" };
+static const uint16_t openxcvr_cmis_offsets_873[8] = { 239, 240, 241, 242, 243, 244, 245, 246 };
+static const uint8_t openxcvr_cmis_bit_offsets_873[8] = { 5, 5, 5, 5, 5, 5, 5, 5 };
+static const char *const openxcvr_cmis_tags_874[2] = { "Mask", "Control::Mask" };
+static const uint16_t openxcvr_cmis_offsets_875[8] = { 239, 240, 241, 242, 243, 244, 245, 246 };
+static const uint8_t openxcvr_cmis_bit_offsets_875[8] = { 4, 4, 4, 4, 4, 4, 4, 4 };
+static const char *const openxcvr_cmis_tags_876[2] = { "Mask", "Control::Mask" };
+static const uint16_t openxcvr_cmis_offsets_877[8] = { 239, 240, 241, 242, 243, 244, 245, 246 };
+static const uint8_t openxcvr_cmis_bit_offsets_877[8] = { 3, 3, 3, 3, 3, 3, 3, 3 };
+static const char *const openxcvr_cmis_tags_878[2] = { "Mask", "Control::Mask" };
+static const uint16_t openxcvr_cmis_offsets_879[8] = { 239, 240, 241, 242, 243, 244, 245, 246 };
+static const uint8_t openxcvr_cmis_bit_offsets_879[8] = { 2, 2, 2, 2, 2, 2, 2, 2 };
+static const char *const openxcvr_cmis_tags_880[2] = { "Mask", "Control::Mask" };
+static const uint16_t openxcvr_cmis_offsets_881[8] = { 239, 240, 241, 242, 243, 244, 245, 246 };
+static const uint8_t openxcvr_cmis_bit_offsets_881[8] = { 1, 1, 1, 1, 1, 1, 1, 1 };
+static const char *const openxcvr_cmis_tags_882[2] = { "Mask", "Control::Mask" };
+static const uint16_t openxcvr_cmis_offsets_883[8] = { 239, 240, 241, 242, 243, 244, 245, 246 };
+static const uint8_t openxcvr_cmis_bit_offsets_883[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
+static const char *const openxcvr_cmis_tags_884[2] = { "Mask", "Control::Mask" };
+static const char *const openxcvr_cmis_tags_885[1] = { "CapabilityFlag" };
+static const char *const openxcvr_cmis_tags_886[1] = { "CapabilityFlag" };
+static const char *const openxcvr_cmis_tags_887[1] = { "CapabilityFlag" };
+static const char *const openxcvr_cmis_tags_888[1] = { "CapabilityFlag" };
 static const char *const openxcvr_cmis_tags_889[1] = { "CapabilityFlag" };
 static const char *const openxcvr_cmis_tags_890[1] = { "CapabilityFlag" };
 static const char *const openxcvr_cmis_tags_891[1] = { "CapabilityFlag" };
-static const char *const openxcvr_cmis_tags_892[1] = { "CapabilityFlag" };
-static const char *const openxcvr_cmis_tags_893[1] = { "CapabilityFlag" };
-static const char *const openxcvr_cmis_tags_894[1] = { "CapabilityFlag" };
-static const char *const openxcvr_cmis_tags_895[1] = { "CapabilityFlag" };
-static const char *const openxcvr_cmis_tags_896[1] = { "CapabilityFlag" };
-static const uint16_t openxcvr_cmis_offsets_897[16] = { 132, 132, 132, 132, 132, 132, 132, 132, 133, 133, 133, 133, 133, 133, 133, 133 };
-static const uint8_t openxcvr_cmis_bit_offsets_897[16] = { 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7 };
-static const char *const openxcvr_cmis_tags_898[1] = { "CapabilityFlag" };
-static const uint16_t openxcvr_cmis_offsets_899[16] = { 134, 134, 134, 134, 134, 134, 134, 134, 135, 135, 135, 135, 135, 135, 135, 135 };
-static const uint8_t openxcvr_cmis_bit_offsets_899[16] = { 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7 };
-static const char *const openxcvr_cmis_tags_900[1] = { "CapabilityFlag" };
-static const uint16_t openxcvr_cmis_offsets_901[16] = { 136, 136, 136, 136, 136, 136, 136, 136, 137, 137, 137, 137, 137, 137, 137, 137 };
-static const uint8_t openxcvr_cmis_bit_offsets_901[16] = { 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7 };
-static const char *const openxcvr_cmis_tags_902[1] = { "CapabilityFlag" };
-static const uint16_t openxcvr_cmis_offsets_903[16] = { 138, 138, 138, 138, 138, 138, 138, 138, 139, 139, 139, 139, 139, 139, 139, 139 };
-static const uint8_t openxcvr_cmis_bit_offsets_903[16] = { 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7 };
+static const char *const openxcvr_cmis_tags_892[1] = { "CapabilityAdvertisement" };
+static const char *const openxcvr_cmis_tags_893[2] = { "CapabilityFlag", "Monitor::BER" };
+static const char *const openxcvr_cmis_tags_894[2] = { "CapabilityFlag", "Monitor::BER" };
+static const char *const openxcvr_cmis_tags_895[2] = { "CapabilityFlag", "Monitor::BER" };
+static const char *const openxcvr_cmis_tags_896[2] = { "CapabilityFlag", "Monitor::BER" };
+static const char *const openxcvr_cmis_tags_897[2] = { "CapabilityFlag", "Monitor::BER" };
+static const char *const openxcvr_cmis_tags_898[2] = { "CapabilityFlag", "Monitor::BER" };
+static const char *const openxcvr_cmis_tags_899[2] = { "CapabilityFlag", "Monitor::SNR" };
+static const char *const openxcvr_cmis_tags_900[2] = { "CapabilityFlag", "Monitor::SNR" };
+static const char *const openxcvr_cmis_tags_901[3] = { "CapabilityFlag", "Monitor::BitsCount", "Monitor::ErrorCount" };
+static const char *const openxcvr_cmis_tags_902[2] = { "CapabilityFlag", "Monitor::BER" };
+static const char *const openxcvr_cmis_tags_903[1] = { "CapabilityFlag" };
 static const char *const openxcvr_cmis_tags_904[1] = { "CapabilityFlag" };
-static const char *const openxcvr_cmis_tags_905[1] = { "CapabilityAdvertisement" };
+static const char *const openxcvr_cmis_tags_905[1] = { "CapabilityFlag" };
 static const char *const openxcvr_cmis_tags_906[1] = { "CapabilityFlag" };
-static const char *const openxcvr_cmis_tags_907[1] = { "CapabilityAdvertisement" };
+static const char *const openxcvr_cmis_tags_907[1] = { "CapabilityFlag" };
 static const char *const openxcvr_cmis_tags_908[1] = { "CapabilityFlag" };
 static const char *const openxcvr_cmis_tags_909[1] = { "CapabilityFlag" };
 static const char *const openxcvr_cmis_tags_910[1] = { "CapabilityFlag" };
-static const char *const openxcvr_cmis_tags_911[1] = { "CapabilityFlag" };
+static const uint16_t openxcvr_cmis_offsets_911[16] = { 132, 132, 132, 132, 132, 132, 132, 132, 133, 133, 133, 133, 133, 133, 133, 133 };
+static const uint8_t openxcvr_cmis_bit_offsets_911[16] = { 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7 };
 static const char *const openxcvr_cmis_tags_912[1] = { "CapabilityFlag" };
-static const char *const openxcvr_cmis_tags_913[1] = { "CapabilityFlag" };
+static const uint16_t openxcvr_cmis_offsets_913[16] = { 134, 134, 134, 134, 134, 134, 134, 134, 135, 135, 135, 135, 135, 135, 135, 135 };
+static const uint8_t openxcvr_cmis_bit_offsets_913[16] = { 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7 };
 static const char *const openxcvr_cmis_tags_914[1] = { "CapabilityFlag" };
-static const char *const openxcvr_cmis_tags_915[1] = { "CapabilityFlag" };
+static const uint16_t openxcvr_cmis_offsets_915[16] = { 136, 136, 136, 136, 136, 136, 136, 136, 137, 137, 137, 137, 137, 137, 137, 137 };
+static const uint8_t openxcvr_cmis_bit_offsets_915[16] = { 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7 };
 static const char *const openxcvr_cmis_tags_916[1] = { "CapabilityFlag" };
-static const char *const openxcvr_cmis_tags_917[1] = { "CapabilityFlag" };
+static const uint16_t openxcvr_cmis_offsets_917[16] = { 138, 138, 138, 138, 138, 138, 138, 138, 139, 139, 139, 139, 139, 139, 139, 139 };
+static const uint8_t openxcvr_cmis_bit_offsets_917[16] = { 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7 };
 static const char *const openxcvr_cmis_tags_918[1] = { "CapabilityFlag" };
-static const char *const openxcvr_cmis_tags_919[1] = { "CapabilityFlag" };
+static const char *const openxcvr_cmis_tags_919[1] = { "CapabilityAdvertisement" };
 static const char *const openxcvr_cmis_tags_920[1] = { "CapabilityFlag" };
-static const char *const openxcvr_cmis_tags_921[1] = { "CapabilityFlag" };
+static const char *const openxcvr_cmis_tags_921[1] = { "CapabilityAdvertisement" };
 static const char *const openxcvr_cmis_tags_922[1] = { "CapabilityFlag" };
 static const char *const openxcvr_cmis_tags_923[1] = { "CapabilityFlag" };
-static const uint16_t openxcvr_cmis_offsets_924[8] = { 144, 144, 144, 144, 144, 144, 144, 144 };
-static const uint8_t openxcvr_cmis_bit_offsets_924[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
-static const char *const openxcvr_cmis_tags_925[2] = { "Control", "Control::Configuration" };
-static const uint16_t openxcvr_cmis_offsets_926[8] = { 145, 145, 145, 145, 145, 145, 145, 145 };
-static const uint8_t openxcvr_cmis_bit_offsets_926[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
-static const char *const openxcvr_cmis_tags_927[2] = { "Control", "Control::Configuration" };
-static const uint16_t openxcvr_cmis_offsets_928[8] = { 146, 146, 146, 146, 146, 146, 146, 146 };
-static const uint8_t openxcvr_cmis_bit_offsets_928[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
-static const char *const openxcvr_cmis_tags_929[2] = { "Control", "Control::Configuration" };
-static const uint16_t openxcvr_cmis_offsets_930[8] = { 147, 147, 147, 147, 147, 147, 147, 147 };
-static const uint8_t openxcvr_cmis_bit_offsets_930[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
-static const char *const openxcvr_cmis_tags_931[2] = { "Control", "Control::Configuration" };
-static const uint16_t openxcvr_cmis_offsets_932[8] = { 148, 148, 149, 149, 150, 150, 151, 151 };
-static const uint8_t openxcvr_cmis_bit_offsets_932[8] = { 0, 4, 0, 4, 0, 4, 0, 4 };
-static const char *const openxcvr_cmis_tags_933[2] = { "Control", "Control::Configuration" };
-static const uint16_t openxcvr_cmis_offsets_934[8] = { 152, 152, 152, 152, 152, 152, 152, 152 };
-static const uint8_t openxcvr_cmis_bit_offsets_934[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
-static const char *const openxcvr_cmis_tags_935[2] = { "Control", "Control::Configuration" };
-static const uint16_t openxcvr_cmis_offsets_936[8] = { 153, 153, 153, 153, 153, 153, 153, 153 };
-static const uint8_t openxcvr_cmis_bit_offsets_936[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
-static const char *const openxcvr_cmis_tags_937[2] = { "Control", "Control::Configuration" };
-static const uint16_t openxcvr_cmis_offsets_938[8] = { 154, 154, 154, 154, 154, 154, 154, 154 };
+static const char *const openxcvr_cmis_tags_924[1] = { "CapabilityFlag" };
+static const char *const openxcvr_cmis_tags_925[1] = { "CapabilityFlag" };
+static const char *const openxcvr_cmis_tags_926[1] = { "CapabilityFlag" };
+static const char *const openxcvr_cmis_tags_927[1] = { "CapabilityFlag" };
+static const char *const openxcvr_cmis_tags_928[1] = { "CapabilityFlag" };
+static const char *const openxcvr_cmis_tags_929[1] = { "CapabilityFlag" };
+static const char *const openxcvr_cmis_tags_930[1] = { "CapabilityFlag" };
+static const char *const openxcvr_cmis_tags_931[1] = { "CapabilityFlag" };
+static const char *const openxcvr_cmis_tags_932[1] = { "CapabilityFlag" };
+static const char *const openxcvr_cmis_tags_933[1] = { "CapabilityFlag" };
+static const char *const openxcvr_cmis_tags_934[1] = { "CapabilityFlag" };
+static const char *const openxcvr_cmis_tags_935[1] = { "CapabilityFlag" };
+static const char *const openxcvr_cmis_tags_936[1] = { "CapabilityFlag" };
+static const char *const openxcvr_cmis_tags_937[1] = { "CapabilityFlag" };
+static const uint16_t openxcvr_cmis_offsets_938[8] = { 144, 144, 144, 144, 144, 144, 144, 144 };
 static const uint8_t openxcvr_cmis_bit_offsets_938[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
 static const char *const openxcvr_cmis_tags_939[2] = { "Control", "Control::Configuration" };
-static const uint16_t openxcvr_cmis_offsets_940[8] = { 155, 155, 155, 155, 155, 155, 155, 155 };
+static const uint16_t openxcvr_cmis_offsets_940[8] = { 145, 145, 145, 145, 145, 145, 145, 145 };
 static const uint8_t openxcvr_cmis_bit_offsets_940[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
 static const char *const openxcvr_cmis_tags_941[2] = { "Control", "Control::Configuration" };
-static const uint16_t openxcvr_cmis_offsets_942[8] = { 156, 156, 157, 157, 158, 158, 159, 159 };
-static const uint8_t openxcvr_cmis_bit_offsets_942[8] = { 0, 4, 0, 4, 0, 4, 0, 4 };
+static const uint16_t openxcvr_cmis_offsets_942[8] = { 146, 146, 146, 146, 146, 146, 146, 146 };
+static const uint8_t openxcvr_cmis_bit_offsets_942[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
 static const char *const openxcvr_cmis_tags_943[2] = { "Control", "Control::Configuration" };
-static const uint16_t openxcvr_cmis_offsets_944[8] = { 160, 160, 160, 160, 160, 160, 160, 160 };
+static const uint16_t openxcvr_cmis_offsets_944[8] = { 147, 147, 147, 147, 147, 147, 147, 147 };
 static const uint8_t openxcvr_cmis_bit_offsets_944[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
 static const char *const openxcvr_cmis_tags_945[2] = { "Control", "Control::Configuration" };
-static const uint16_t openxcvr_cmis_offsets_946[8] = { 161, 161, 161, 161, 161, 161, 161, 161 };
-static const uint8_t openxcvr_cmis_bit_offsets_946[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
+static const uint16_t openxcvr_cmis_offsets_946[8] = { 148, 148, 149, 149, 150, 150, 151, 151 };
+static const uint8_t openxcvr_cmis_bit_offsets_946[8] = { 0, 4, 0, 4, 0, 4, 0, 4 };
 static const char *const openxcvr_cmis_tags_947[2] = { "Control", "Control::Configuration" };
-static const uint16_t openxcvr_cmis_offsets_948[8] = { 162, 162, 162, 162, 162, 162, 162, 162 };
+static const uint16_t openxcvr_cmis_offsets_948[8] = { 152, 152, 152, 152, 152, 152, 152, 152 };
 static const uint8_t openxcvr_cmis_bit_offsets_948[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
 static const char *const openxcvr_cmis_tags_949[2] = { "Control", "Control::Configuration" };
-static const uint16_t openxcvr_cmis_offsets_950[8] = { 163, 163, 163, 163, 163, 163, 163, 163 };
+static const uint16_t openxcvr_cmis_offsets_950[8] = { 153, 153, 153, 153, 153, 153, 153, 153 };
 static const uint8_t openxcvr_cmis_bit_offsets_950[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
 static const char *const openxcvr_cmis_tags_951[2] = { "Control", "Control::Configuration" };
-static const uint16_t openxcvr_cmis_offsets_952[8] = { 164, 164, 165, 165, 166, 166, 167, 167 };
-static const uint8_t openxcvr_cmis_bit_offsets_952[8] = { 0, 4, 0, 4, 0, 4, 0, 4 };
+static const uint16_t openxcvr_cmis_offsets_952[8] = { 154, 154, 154, 154, 154, 154, 154, 154 };
+static const uint8_t openxcvr_cmis_bit_offsets_952[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
 static const char *const openxcvr_cmis_tags_953[2] = { "Control", "Control::Configuration" };
-static const uint16_t openxcvr_cmis_offsets_954[8] = { 168, 168, 168, 168, 168, 168, 168, 168 };
+static const uint16_t openxcvr_cmis_offsets_954[8] = { 155, 155, 155, 155, 155, 155, 155, 155 };
 static const uint8_t openxcvr_cmis_bit_offsets_954[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
 static const char *const openxcvr_cmis_tags_955[2] = { "Control", "Control::Configuration" };
-static const uint16_t openxcvr_cmis_offsets_956[8] = { 169, 169, 169, 169, 169, 169, 169, 169 };
-static const uint8_t openxcvr_cmis_bit_offsets_956[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
+static const uint16_t openxcvr_cmis_offsets_956[8] = { 156, 156, 157, 157, 158, 158, 159, 159 };
+static const uint8_t openxcvr_cmis_bit_offsets_956[8] = { 0, 4, 0, 4, 0, 4, 0, 4 };
 static const char *const openxcvr_cmis_tags_957[2] = { "Control", "Control::Configuration" };
-static const uint16_t openxcvr_cmis_offsets_958[8] = { 170, 170, 170, 170, 170, 170, 170, 170 };
+static const uint16_t openxcvr_cmis_offsets_958[8] = { 160, 160, 160, 160, 160, 160, 160, 160 };
 static const uint8_t openxcvr_cmis_bit_offsets_958[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
 static const char *const openxcvr_cmis_tags_959[2] = { "Control", "Control::Configuration" };
-static const uint16_t openxcvr_cmis_offsets_960[8] = { 171, 171, 171, 171, 171, 171, 171, 171 };
+static const uint16_t openxcvr_cmis_offsets_960[8] = { 161, 161, 161, 161, 161, 161, 161, 161 };
 static const uint8_t openxcvr_cmis_bit_offsets_960[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
 static const char *const openxcvr_cmis_tags_961[2] = { "Control", "Control::Configuration" };
-static const uint16_t openxcvr_cmis_offsets_962[8] = { 172, 172, 173, 173, 174, 174, 175, 175 };
-static const uint8_t openxcvr_cmis_bit_offsets_962[8] = { 0, 4, 0, 4, 0, 4, 0, 4 };
+static const uint16_t openxcvr_cmis_offsets_962[8] = { 162, 162, 162, 162, 162, 162, 162, 162 };
+static const uint8_t openxcvr_cmis_bit_offsets_962[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
 static const char *const openxcvr_cmis_tags_963[2] = { "Control", "Control::Configuration" };
-static const char *const openxcvr_cmis_tags_964[2] = { "Control", "Control::Configuration" };
+static const uint16_t openxcvr_cmis_offsets_964[8] = { 163, 163, 163, 163, 163, 163, 163, 163 };
+static const uint8_t openxcvr_cmis_bit_offsets_964[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
 static const char *const openxcvr_cmis_tags_965[2] = { "Control", "Control::Configuration" };
-static const char *const openxcvr_cmis_tags_966[1] = { "Control" };
-static const char *const openxcvr_cmis_tags_967[2] = { "Control", "Control::WriteTrigger" };
-static const char *const openxcvr_cmis_tags_968[1] = { "Control" };
+static const uint16_t openxcvr_cmis_offsets_966[8] = { 164, 164, 165, 165, 166, 166, 167, 167 };
+static const uint8_t openxcvr_cmis_bit_offsets_966[8] = { 0, 4, 0, 4, 0, 4, 0, 4 };
+static const char *const openxcvr_cmis_tags_967[2] = { "Control", "Control::Configuration" };
+static const uint16_t openxcvr_cmis_offsets_968[8] = { 168, 168, 168, 168, 168, 168, 168, 168 };
+static const uint8_t openxcvr_cmis_bit_offsets_968[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
 static const char *const openxcvr_cmis_tags_969[2] = { "Control", "Control::Configuration" };
-static const char *const openxcvr_cmis_tags_970[2] = { "Control", "Control::Configuration" };
+static const uint16_t openxcvr_cmis_offsets_970[8] = { 169, 169, 169, 169, 169, 169, 169, 169 };
+static const uint8_t openxcvr_cmis_bit_offsets_970[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
 static const char *const openxcvr_cmis_tags_971[2] = { "Control", "Control::Configuration" };
-static const char *const openxcvr_cmis_tags_972[2] = { "Control", "Control::Configuration" };
-static const uint16_t openxcvr_cmis_offsets_973[8] = { 180, 180, 180, 180, 180, 180, 180, 180 };
-static const uint8_t openxcvr_cmis_bit_offsets_973[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
-static const char *const openxcvr_cmis_tags_974[2] = { "Control", "Control::Configuration" };
-static const uint16_t openxcvr_cmis_offsets_975[8] = { 181, 181, 181, 181, 181, 181, 181, 181 };
-static const uint8_t openxcvr_cmis_bit_offsets_975[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
-static const char *const openxcvr_cmis_tags_976[2] = { "Control", "Control::Configuration" };
-static const uint16_t openxcvr_cmis_offsets_977[8] = { 182, 182, 182, 182, 182, 182, 182, 182 };
-static const uint8_t openxcvr_cmis_bit_offsets_977[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
+static const uint16_t openxcvr_cmis_offsets_972[8] = { 170, 170, 170, 170, 170, 170, 170, 170 };
+static const uint8_t openxcvr_cmis_bit_offsets_972[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
+static const char *const openxcvr_cmis_tags_973[2] = { "Control", "Control::Configuration" };
+static const uint16_t openxcvr_cmis_offsets_974[8] = { 171, 171, 171, 171, 171, 171, 171, 171 };
+static const uint8_t openxcvr_cmis_bit_offsets_974[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
+static const char *const openxcvr_cmis_tags_975[2] = { "Control", "Control::Configuration" };
+static const uint16_t openxcvr_cmis_offsets_976[8] = { 172, 172, 173, 173, 174, 174, 175, 175 };
+static const uint8_t openxcvr_cmis_bit_offsets_976[8] = { 0, 4, 0, 4, 0, 4, 0, 4 };
+static const char *const openxcvr_cmis_tags_977[2] = { "Control", "Control::Configuration" };
 static const char *const openxcvr_cmis_tags_978[2] = { "Control", "Control::Configuration" };
-static const uint16_t openxcvr_cmis_offsets_979[8] = { 183, 183, 183, 183, 183, 183, 183, 183 };
-static const uint8_t openxcvr_cmis_bit_offsets_979[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
-static const char *const openxcvr_cmis_tags_980[2] = { "Control", "Control::Configuration" };
-static const uint16_t openxcvr_cmis_offsets_981[8] = { 184, 185, 186, 187, 188, 189, 190, 191 };
-static const uint8_t openxcvr_cmis_bit_offsets_981[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
-static const char *const openxcvr_cmis_tags_982[1] = { "Storage" };
-static const char *const openxcvr_cmis_tags_983[1] = { "VendorSpecific" };
-static const char *const openxcvr_cmis_tags_984[2] = { "Mask", "Control::Mask" };
-static const uint16_t openxcvr_cmis_offsets_985[8] = { 208, 208, 208, 208, 208, 208, 208, 208 };
-static const uint8_t openxcvr_cmis_bit_offsets_985[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
-static const char *const openxcvr_cmis_tags_986[2] = { "Mask", "Control::Mask" };
-static const uint16_t openxcvr_cmis_offsets_987[8] = { 209, 209, 209, 209, 209, 209, 209, 209 };
+static const char *const openxcvr_cmis_tags_979[2] = { "Control", "Control::Configuration" };
+static const char *const openxcvr_cmis_tags_980[1] = { "Control" };
+static const char *const openxcvr_cmis_tags_981[2] = { "Control", "Control::WriteTrigger" };
+static const char *const openxcvr_cmis_tags_982[1] = { "Control" };
+static const char *const openxcvr_cmis_tags_983[2] = { "Control", "Control::Configuration" };
+static const char *const openxcvr_cmis_tags_984[2] = { "Control", "Control::Configuration" };
+static const char *const openxcvr_cmis_tags_985[2] = { "Control", "Control::Configuration" };
+static const char *const openxcvr_cmis_tags_986[2] = { "Control", "Control::Configuration" };
+static const uint16_t openxcvr_cmis_offsets_987[8] = { 180, 180, 180, 180, 180, 180, 180, 180 };
 static const uint8_t openxcvr_cmis_bit_offsets_987[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
-static const char *const openxcvr_cmis_tags_988[2] = { "Mask", "Control::Mask" };
-static const uint16_t openxcvr_cmis_offsets_989[8] = { 210, 210, 210, 210, 210, 210, 210, 210 };
+static const char *const openxcvr_cmis_tags_988[2] = { "Control", "Control::Configuration" };
+static const uint16_t openxcvr_cmis_offsets_989[8] = { 181, 181, 181, 181, 181, 181, 181, 181 };
 static const uint8_t openxcvr_cmis_bit_offsets_989[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
-static const char *const openxcvr_cmis_tags_990[2] = { "Mask", "Control::Mask" };
-static const uint16_t openxcvr_cmis_offsets_991[8] = { 211, 211, 211, 211, 211, 211, 211, 211 };
+static const char *const openxcvr_cmis_tags_990[2] = { "Control", "Control::Configuration" };
+static const uint16_t openxcvr_cmis_offsets_991[8] = { 182, 182, 182, 182, 182, 182, 182, 182 };
 static const uint8_t openxcvr_cmis_bit_offsets_991[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
-static const char *const openxcvr_cmis_tags_992[2] = { "Mask", "Control::Mask" };
-static const uint16_t openxcvr_cmis_offsets_993[8] = { 212, 212, 212, 212, 212, 212, 212, 212 };
+static const char *const openxcvr_cmis_tags_992[2] = { "Control", "Control::Configuration" };
+static const uint16_t openxcvr_cmis_offsets_993[8] = { 183, 183, 183, 183, 183, 183, 183, 183 };
 static const uint8_t openxcvr_cmis_bit_offsets_993[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
-static const char *const openxcvr_cmis_tags_994[2] = { "Mask", "Control::Mask" };
-static const uint16_t openxcvr_cmis_offsets_995[8] = { 213, 213, 213, 213, 213, 213, 213, 213 };
-static const uint8_t openxcvr_cmis_bit_offsets_995[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
-static const char *const openxcvr_cmis_tags_996[2] = { "Mask", "Control::Mask" };
-static const char *const openxcvr_cmis_tags_997[2] = { "Control", "Control::Configuration" };
-static const char *const openxcvr_cmis_tags_998[2] = { "Control", "Control::Configuration" };
-static const char *const openxcvr_cmis_tags_999[1] = { "VendorSpecific" };
-static const char *const openxcvr_cmis_tags_1000[1] = { "Flag" };
-static const uint16_t openxcvr_cmis_offsets_1001[8] = { 134, 134, 134, 134, 134, 134, 134, 134 };
+static const char *const openxcvr_cmis_tags_994[2] = { "Control", "Control::Configuration" };
+static const uint16_t openxcvr_cmis_offsets_995[8] = { 184, 185, 186, 187, 188, 189, 190, 191 };
+static const uint8_t openxcvr_cmis_bit_offsets_995[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
+static const char *const openxcvr_cmis_tags_996[1] = { "Storage" };
+static const char *const openxcvr_cmis_tags_997[1] = { "VendorSpecific" };
+static const char *const openxcvr_cmis_tags_998[2] = { "Mask", "Control::Mask" };
+static const uint16_t openxcvr_cmis_offsets_999[8] = { 208, 208, 208, 208, 208, 208, 208, 208 };
+static const uint8_t openxcvr_cmis_bit_offsets_999[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
+static const char *const openxcvr_cmis_tags_1000[2] = { "Mask", "Control::Mask" };
+static const uint16_t openxcvr_cmis_offsets_1001[8] = { 209, 209, 209, 209, 209, 209, 209, 209 };
 static const uint8_t openxcvr_cmis_bit_offsets_1001[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
-static const char *const openxcvr_cmis_tags_1002[2] = { "Flag", "Monitor::BER" };
-static const uint16_t openxcvr_cmis_offsets_1003[8] = { 135, 135, 135, 135, 135, 135, 135, 135 };
+static const char *const openxcvr_cmis_tags_1002[2] = { "Mask", "Control::Mask" };
+static const uint16_t openxcvr_cmis_offsets_1003[8] = { 210, 210, 210, 210, 210, 210, 210, 210 };
 static const uint8_t openxcvr_cmis_bit_offsets_1003[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
-static const char *const openxcvr_cmis_tags_1004[2] = { "Flag", "Monitor::BER" };
-static const uint16_t openxcvr_cmis_offsets_1005[8] = { 136, 136, 136, 136, 136, 136, 136, 136 };
+static const char *const openxcvr_cmis_tags_1004[2] = { "Mask", "Control::Mask" };
+static const uint16_t openxcvr_cmis_offsets_1005[8] = { 211, 211, 211, 211, 211, 211, 211, 211 };
 static const uint8_t openxcvr_cmis_bit_offsets_1005[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
-static const char *const openxcvr_cmis_tags_1006[1] = { "Flag" };
-static const uint16_t openxcvr_cmis_offsets_1007[8] = { 137, 137, 137, 137, 137, 137, 137, 137 };
+static const char *const openxcvr_cmis_tags_1006[2] = { "Mask", "Control::Mask" };
+static const uint16_t openxcvr_cmis_offsets_1007[8] = { 212, 212, 212, 212, 212, 212, 212, 212 };
 static const uint8_t openxcvr_cmis_bit_offsets_1007[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
-static const char *const openxcvr_cmis_tags_1008[1] = { "Flag" };
-static const uint16_t openxcvr_cmis_offsets_1009[8] = { 138, 138, 138, 138, 138, 138, 138, 138 };
+static const char *const openxcvr_cmis_tags_1008[2] = { "Mask", "Control::Mask" };
+static const uint16_t openxcvr_cmis_offsets_1009[8] = { 213, 213, 213, 213, 213, 213, 213, 213 };
 static const uint8_t openxcvr_cmis_bit_offsets_1009[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
-static const char *const openxcvr_cmis_tags_1010[1] = { "Flag" };
-static const uint16_t openxcvr_cmis_offsets_1011[8] = { 139, 139, 139, 139, 139, 139, 139, 139 };
-static const uint8_t openxcvr_cmis_bit_offsets_1011[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
-static const char *const openxcvr_cmis_tags_1012[1] = { "Flag" };
-static const uint16_t openxcvr_cmis_offsets_1013[8] = { 192, 194, 196, 198, 200, 202, 204, 206 };
-static const uint8_t openxcvr_cmis_bit_offsets_1013[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
-static const char *const openxcvr_cmis_tags_1014[2] = { "Monitor", "Monitor::BER" };
-static const openxcvr_switch_bound_t openxcvr_cmis_bounds_1015[2] = {
+static const char *const openxcvr_cmis_tags_1010[2] = { "Mask", "Control::Mask" };
+static const char *const openxcvr_cmis_tags_1011[2] = { "Control", "Control::Configuration" };
+static const char *const openxcvr_cmis_tags_1012[2] = { "Control", "Control::Configuration" };
+static const char *const openxcvr_cmis_tags_1013[1] = { "VendorSpecific" };
+static const char *const openxcvr_cmis_tags_1014[1] = { "Flag" };
+static const uint16_t openxcvr_cmis_offsets_1015[8] = { 134, 134, 134, 134, 134, 134, 134, 134 };
+static const uint8_t openxcvr_cmis_bit_offsets_1015[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
+static const char *const openxcvr_cmis_tags_1016[2] = { "Flag", "Monitor::BER" };
+static const uint16_t openxcvr_cmis_offsets_1017[8] = { 135, 135, 135, 135, 135, 135, 135, 135 };
+static const uint8_t openxcvr_cmis_bit_offsets_1017[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
+static const char *const openxcvr_cmis_tags_1018[2] = { "Flag", "Monitor::BER" };
+static const uint16_t openxcvr_cmis_offsets_1019[8] = { 136, 136, 136, 136, 136, 136, 136, 136 };
+static const uint8_t openxcvr_cmis_bit_offsets_1019[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
+static const char *const openxcvr_cmis_tags_1020[1] = { "Flag" };
+static const uint16_t openxcvr_cmis_offsets_1021[8] = { 137, 137, 137, 137, 137, 137, 137, 137 };
+static const uint8_t openxcvr_cmis_bit_offsets_1021[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
+static const char *const openxcvr_cmis_tags_1022[1] = { "Flag" };
+static const uint16_t openxcvr_cmis_offsets_1023[8] = { 138, 138, 138, 138, 138, 138, 138, 138 };
+static const uint8_t openxcvr_cmis_bit_offsets_1023[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
+static const char *const openxcvr_cmis_tags_1024[1] = { "Flag" };
+static const uint16_t openxcvr_cmis_offsets_1025[8] = { 139, 139, 139, 139, 139, 139, 139, 139 };
+static const uint8_t openxcvr_cmis_bit_offsets_1025[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
+static const char *const openxcvr_cmis_tags_1026[1] = { "Flag" };
+static const uint16_t openxcvr_cmis_offsets_1027[8] = { 192, 194, 196, 198, 200, 202, 204, 206 };
+static const uint8_t openxcvr_cmis_bit_offsets_1027[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
+static const char *const openxcvr_cmis_tags_1028[2] = { "Monitor", "Monitor::BER" };
+static const openxcvr_switch_bound_t openxcvr_cmis_bounds_1029[2] = {
             { .has_since = 1, .since_major = 4, .since_minor = 0, .settling = OPENXCVR_SETTLING_TNACK_ADVERTISED },
             { .has_since = 1, .since_major = 5, .since_minor = 0, .settling = OPENXCVR_SETTLING_TDDCS },
 };
-static const uint16_t openxcvr_cmis_offsets_1016[8] = { 208, 210, 212, 214, 216, 218, 220, 222 };
-static const uint8_t openxcvr_cmis_bit_offsets_1016[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
-static const char *const openxcvr_cmis_tags_1017[2] = { "Monitor", "Monitor::BER" };
-static const openxcvr_switch_bound_t openxcvr_cmis_bounds_1018[2] = {
+static const uint16_t openxcvr_cmis_offsets_1030[8] = { 208, 210, 212, 214, 216, 218, 220, 222 };
+static const uint8_t openxcvr_cmis_bit_offsets_1030[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
+static const char *const openxcvr_cmis_tags_1031[2] = { "Monitor", "Monitor::BER" };
+static const openxcvr_switch_bound_t openxcvr_cmis_bounds_1032[2] = {
             { .has_since = 1, .since_major = 4, .since_minor = 0, .settling = OPENXCVR_SETTLING_TNACK_ADVERTISED },
             { .has_since = 1, .since_major = 5, .since_minor = 0, .settling = OPENXCVR_SETTLING_TDDCS },
 };
-static const uint16_t openxcvr_cmis_offsets_1019[4] = { 192, 208, 224, 240 };
-static const uint8_t openxcvr_cmis_bit_offsets_1019[4] = { 0, 0, 0, 0 };
-static const char *const openxcvr_cmis_tags_1020[2] = { "Monitor", "Monitor::ErrorCount" };
-static const openxcvr_switch_bound_t openxcvr_cmis_bounds_1021[2] = {
+static const uint16_t openxcvr_cmis_offsets_1033[4] = { 192, 208, 224, 240 };
+static const uint8_t openxcvr_cmis_bit_offsets_1033[4] = { 0, 0, 0, 0 };
+static const char *const openxcvr_cmis_tags_1034[2] = { "Monitor", "Monitor::ErrorCount" };
+static const openxcvr_switch_bound_t openxcvr_cmis_bounds_1035[2] = {
             { .has_since = 1, .since_major = 4, .since_minor = 0, .settling = OPENXCVR_SETTLING_TNACK_ADVERTISED },
             { .has_since = 1, .since_major = 5, .since_minor = 0, .settling = OPENXCVR_SETTLING_TDDCS },
 };
-static const uint16_t openxcvr_cmis_offsets_1022[4] = { 200, 216, 232, 248 };
-static const uint8_t openxcvr_cmis_bit_offsets_1022[4] = { 0, 0, 0, 0 };
-static const char *const openxcvr_cmis_tags_1023[2] = { "Monitor", "Monitor::BitsCount" };
-static const openxcvr_switch_bound_t openxcvr_cmis_bounds_1024[2] = {
+static const uint16_t openxcvr_cmis_offsets_1036[4] = { 200, 216, 232, 248 };
+static const uint8_t openxcvr_cmis_bit_offsets_1036[4] = { 0, 0, 0, 0 };
+static const char *const openxcvr_cmis_tags_1037[2] = { "Monitor", "Monitor::BitsCount" };
+static const openxcvr_switch_bound_t openxcvr_cmis_bounds_1038[2] = {
             { .has_since = 1, .since_major = 4, .since_minor = 0, .settling = OPENXCVR_SETTLING_TNACK_ADVERTISED },
             { .has_since = 1, .since_major = 5, .since_minor = 0, .settling = OPENXCVR_SETTLING_TDDCS },
 };
-static const uint16_t openxcvr_cmis_offsets_1025[4] = { 192, 208, 224, 240 };
-static const uint8_t openxcvr_cmis_bit_offsets_1025[4] = { 0, 0, 0, 0 };
-static const char *const openxcvr_cmis_tags_1026[2] = { "Monitor", "Monitor::ErrorCount" };
-static const openxcvr_switch_bound_t openxcvr_cmis_bounds_1027[2] = {
+static const uint16_t openxcvr_cmis_offsets_1039[4] = { 192, 208, 224, 240 };
+static const uint8_t openxcvr_cmis_bit_offsets_1039[4] = { 0, 0, 0, 0 };
+static const char *const openxcvr_cmis_tags_1040[2] = { "Monitor", "Monitor::ErrorCount" };
+static const openxcvr_switch_bound_t openxcvr_cmis_bounds_1041[2] = {
             { .has_since = 1, .since_major = 4, .since_minor = 0, .settling = OPENXCVR_SETTLING_TNACK_ADVERTISED },
             { .has_since = 1, .since_major = 5, .since_minor = 0, .settling = OPENXCVR_SETTLING_TDDCS },
 };
-static const uint16_t openxcvr_cmis_offsets_1028[4] = { 200, 216, 232, 248 };
-static const uint8_t openxcvr_cmis_bit_offsets_1028[4] = { 0, 0, 0, 0 };
-static const char *const openxcvr_cmis_tags_1029[2] = { "Monitor", "Monitor::BitsCount" };
-static const openxcvr_switch_bound_t openxcvr_cmis_bounds_1030[2] = {
+static const uint16_t openxcvr_cmis_offsets_1042[4] = { 200, 216, 232, 248 };
+static const uint8_t openxcvr_cmis_bit_offsets_1042[4] = { 0, 0, 0, 0 };
+static const char *const openxcvr_cmis_tags_1043[2] = { "Monitor", "Monitor::BitsCount" };
+static const openxcvr_switch_bound_t openxcvr_cmis_bounds_1044[2] = {
             { .has_since = 1, .since_major = 4, .since_minor = 0, .settling = OPENXCVR_SETTLING_TNACK_ADVERTISED },
             { .has_since = 1, .since_major = 5, .since_minor = 0, .settling = OPENXCVR_SETTLING_TDDCS },
 };
-static const uint16_t openxcvr_cmis_offsets_1031[4] = { 192, 208, 224, 240 };
-static const uint8_t openxcvr_cmis_bit_offsets_1031[4] = { 0, 0, 0, 0 };
-static const char *const openxcvr_cmis_tags_1032[2] = { "Monitor", "Monitor::ErrorCount" };
-static const openxcvr_switch_bound_t openxcvr_cmis_bounds_1033[2] = {
+static const uint16_t openxcvr_cmis_offsets_1045[4] = { 192, 208, 224, 240 };
+static const uint8_t openxcvr_cmis_bit_offsets_1045[4] = { 0, 0, 0, 0 };
+static const char *const openxcvr_cmis_tags_1046[2] = { "Monitor", "Monitor::ErrorCount" };
+static const openxcvr_switch_bound_t openxcvr_cmis_bounds_1047[2] = {
             { .has_since = 1, .since_major = 4, .since_minor = 0, .settling = OPENXCVR_SETTLING_TNACK_ADVERTISED },
             { .has_since = 1, .since_major = 5, .since_minor = 0, .settling = OPENXCVR_SETTLING_TDDCS },
 };
-static const uint16_t openxcvr_cmis_offsets_1034[4] = { 200, 216, 232, 248 };
-static const uint8_t openxcvr_cmis_bit_offsets_1034[4] = { 0, 0, 0, 0 };
-static const char *const openxcvr_cmis_tags_1035[2] = { "Monitor", "Monitor::BitsCount" };
-static const openxcvr_switch_bound_t openxcvr_cmis_bounds_1036[2] = {
+static const uint16_t openxcvr_cmis_offsets_1048[4] = { 200, 216, 232, 248 };
+static const uint8_t openxcvr_cmis_bit_offsets_1048[4] = { 0, 0, 0, 0 };
+static const char *const openxcvr_cmis_tags_1049[2] = { "Monitor", "Monitor::BitsCount" };
+static const openxcvr_switch_bound_t openxcvr_cmis_bounds_1050[2] = {
             { .has_since = 1, .since_major = 4, .since_minor = 0, .settling = OPENXCVR_SETTLING_TNACK_ADVERTISED },
             { .has_since = 1, .since_major = 5, .since_minor = 0, .settling = OPENXCVR_SETTLING_TDDCS },
 };
-static const uint16_t openxcvr_cmis_offsets_1037[4] = { 192, 208, 224, 240 };
-static const uint8_t openxcvr_cmis_bit_offsets_1037[4] = { 0, 0, 0, 0 };
-static const char *const openxcvr_cmis_tags_1038[2] = { "Monitor", "Monitor::ErrorCount" };
-static const openxcvr_switch_bound_t openxcvr_cmis_bounds_1039[2] = {
+static const uint16_t openxcvr_cmis_offsets_1051[4] = { 192, 208, 224, 240 };
+static const uint8_t openxcvr_cmis_bit_offsets_1051[4] = { 0, 0, 0, 0 };
+static const char *const openxcvr_cmis_tags_1052[2] = { "Monitor", "Monitor::ErrorCount" };
+static const openxcvr_switch_bound_t openxcvr_cmis_bounds_1053[2] = {
             { .has_since = 1, .since_major = 4, .since_minor = 0, .settling = OPENXCVR_SETTLING_TNACK_ADVERTISED },
             { .has_since = 1, .since_major = 5, .since_minor = 0, .settling = OPENXCVR_SETTLING_TDDCS },
 };
-static const uint16_t openxcvr_cmis_offsets_1040[4] = { 200, 216, 232, 248 };
-static const uint8_t openxcvr_cmis_bit_offsets_1040[4] = { 0, 0, 0, 0 };
-static const char *const openxcvr_cmis_tags_1041[2] = { "Monitor", "Monitor::BitsCount" };
-static const openxcvr_switch_bound_t openxcvr_cmis_bounds_1042[2] = {
+static const uint16_t openxcvr_cmis_offsets_1054[4] = { 200, 216, 232, 248 };
+static const uint8_t openxcvr_cmis_bit_offsets_1054[4] = { 0, 0, 0, 0 };
+static const char *const openxcvr_cmis_tags_1055[2] = { "Monitor", "Monitor::BitsCount" };
+static const openxcvr_switch_bound_t openxcvr_cmis_bounds_1056[2] = {
             { .has_since = 1, .since_major = 4, .since_minor = 0, .settling = OPENXCVR_SETTLING_TNACK_ADVERTISED },
             { .has_since = 1, .since_major = 5, .since_minor = 0, .settling = OPENXCVR_SETTLING_TDDCS },
 };
-static const uint16_t openxcvr_cmis_offsets_1043[8] = { 208, 210, 212, 214, 216, 218, 220, 222 };
-static const uint8_t openxcvr_cmis_bit_offsets_1043[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
-static const char *const openxcvr_cmis_tags_1044[2] = { "Monitor", "Monitor::SNR" };
-static const openxcvr_switch_bound_t openxcvr_cmis_bounds_1045[2] = {
+static const uint16_t openxcvr_cmis_offsets_1057[8] = { 208, 210, 212, 214, 216, 218, 220, 222 };
+static const uint8_t openxcvr_cmis_bit_offsets_1057[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
+static const char *const openxcvr_cmis_tags_1058[2] = { "Monitor", "Monitor::SNR" };
+static const openxcvr_switch_bound_t openxcvr_cmis_bounds_1059[2] = {
             { .has_since = 1, .since_major = 4, .since_minor = 0, .settling = OPENXCVR_SETTLING_TNACK_ADVERTISED },
             { .has_since = 1, .since_major = 5, .since_minor = 0, .settling = OPENXCVR_SETTLING_TDDCS },
 };
-static const uint16_t openxcvr_cmis_offsets_1046[8] = { 240, 242, 244, 246, 248, 250, 252, 254 };
-static const uint8_t openxcvr_cmis_bit_offsets_1046[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
-static const char *const openxcvr_cmis_tags_1047[2] = { "Monitor", "Monitor::SNR" };
-static const openxcvr_switch_bound_t openxcvr_cmis_bounds_1048[2] = {
+static const uint16_t openxcvr_cmis_offsets_1060[8] = { 240, 242, 244, 246, 248, 250, 252, 254 };
+static const uint8_t openxcvr_cmis_bit_offsets_1060[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
+static const char *const openxcvr_cmis_tags_1061[2] = { "Monitor", "Monitor::SNR" };
+static const openxcvr_switch_bound_t openxcvr_cmis_bounds_1062[2] = {
             { .has_since = 1, .since_major = 4, .since_minor = 0, .settling = OPENXCVR_SETTLING_TNACK_ADVERTISED },
             { .has_since = 1, .since_major = 5, .since_minor = 0, .settling = OPENXCVR_SETTLING_TDDCS },
 };
-static const uint16_t openxcvr_cmis_offsets_1049[8] = { 192, 194, 196, 198, 200, 202, 204, 206 };
-static const uint8_t openxcvr_cmis_bit_offsets_1049[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
-static const char *const openxcvr_cmis_tags_1050[2] = { "Monitor", "Monitor::BER" };
-static const openxcvr_switch_bound_t openxcvr_cmis_bounds_1051[2] = {
+static const uint16_t openxcvr_cmis_offsets_1063[8] = { 192, 194, 196, 198, 200, 202, 204, 206 };
+static const uint8_t openxcvr_cmis_bit_offsets_1063[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
+static const char *const openxcvr_cmis_tags_1064[2] = { "Monitor", "Monitor::BER" };
+static const openxcvr_switch_bound_t openxcvr_cmis_bounds_1065[2] = {
             { .has_since = 1, .since_major = 4, .since_minor = 0, .settling = OPENXCVR_SETTLING_TNACK_ADVERTISED },
             { .has_since = 1, .since_major = 5, .since_minor = 0, .settling = OPENXCVR_SETTLING_TDDCS },
 };
-static const uint16_t openxcvr_cmis_offsets_1052[8] = { 208, 210, 212, 214, 216, 218, 220, 222 };
-static const uint8_t openxcvr_cmis_bit_offsets_1052[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
-static const char *const openxcvr_cmis_tags_1053[2] = { "Monitor", "Monitor::BER" };
-static const openxcvr_switch_bound_t openxcvr_cmis_bounds_1054[2] = {
+static const uint16_t openxcvr_cmis_offsets_1066[8] = { 208, 210, 212, 214, 216, 218, 220, 222 };
+static const uint8_t openxcvr_cmis_bit_offsets_1066[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
+static const char *const openxcvr_cmis_tags_1067[2] = { "Monitor", "Monitor::BER" };
+static const openxcvr_switch_bound_t openxcvr_cmis_bounds_1068[2] = {
             { .has_since = 1, .since_major = 4, .since_minor = 0, .settling = OPENXCVR_SETTLING_TNACK_ADVERTISED },
             { .has_since = 1, .since_major = 5, .since_minor = 0, .settling = OPENXCVR_SETTLING_TDDCS },
 };
-static const uint16_t openxcvr_cmis_offsets_1055[4] = { 192, 208, 224, 240 };
-static const uint8_t openxcvr_cmis_bit_offsets_1055[4] = { 0, 0, 0, 0 };
-static const char *const openxcvr_cmis_tags_1056[2] = { "Monitor", "Monitor::ErrorCount" };
-static const openxcvr_switch_bound_t openxcvr_cmis_bounds_1057[2] = {
+static const uint16_t openxcvr_cmis_offsets_1069[4] = { 192, 208, 224, 240 };
+static const uint8_t openxcvr_cmis_bit_offsets_1069[4] = { 0, 0, 0, 0 };
+static const char *const openxcvr_cmis_tags_1070[2] = { "Monitor", "Monitor::ErrorCount" };
+static const openxcvr_switch_bound_t openxcvr_cmis_bounds_1071[2] = {
             { .has_since = 1, .since_major = 4, .since_minor = 0, .settling = OPENXCVR_SETTLING_TNACK_ADVERTISED },
             { .has_since = 1, .since_major = 5, .since_minor = 0, .settling = OPENXCVR_SETTLING_TDDCS },
 };
-static const uint16_t openxcvr_cmis_offsets_1058[4] = { 200, 216, 232, 248 };
-static const uint8_t openxcvr_cmis_bit_offsets_1058[4] = { 0, 0, 0, 0 };
-static const char *const openxcvr_cmis_tags_1059[2] = { "Monitor", "Monitor::BitsCount" };
-static const openxcvr_switch_bound_t openxcvr_cmis_bounds_1060[2] = {
+static const uint16_t openxcvr_cmis_offsets_1072[4] = { 200, 216, 232, 248 };
+static const uint8_t openxcvr_cmis_bit_offsets_1072[4] = { 0, 0, 0, 0 };
+static const char *const openxcvr_cmis_tags_1073[2] = { "Monitor", "Monitor::BitsCount" };
+static const openxcvr_switch_bound_t openxcvr_cmis_bounds_1074[2] = {
             { .has_since = 1, .since_major = 4, .since_minor = 0, .settling = OPENXCVR_SETTLING_TNACK_ADVERTISED },
             { .has_since = 1, .since_major = 5, .since_minor = 0, .settling = OPENXCVR_SETTLING_TDDCS },
 };
-static const uint16_t openxcvr_cmis_offsets_1061[4] = { 192, 208, 224, 240 };
-static const uint8_t openxcvr_cmis_bit_offsets_1061[4] = { 0, 0, 0, 0 };
-static const char *const openxcvr_cmis_tags_1062[2] = { "Monitor", "Monitor::ErrorCount" };
-static const openxcvr_switch_bound_t openxcvr_cmis_bounds_1063[2] = {
+static const uint16_t openxcvr_cmis_offsets_1075[4] = { 192, 208, 224, 240 };
+static const uint8_t openxcvr_cmis_bit_offsets_1075[4] = { 0, 0, 0, 0 };
+static const char *const openxcvr_cmis_tags_1076[2] = { "Monitor", "Monitor::ErrorCount" };
+static const openxcvr_switch_bound_t openxcvr_cmis_bounds_1077[2] = {
             { .has_since = 1, .since_major = 4, .since_minor = 0, .settling = OPENXCVR_SETTLING_TNACK_ADVERTISED },
             { .has_since = 1, .since_major = 5, .since_minor = 0, .settling = OPENXCVR_SETTLING_TDDCS },
 };
-static const uint16_t openxcvr_cmis_offsets_1064[4] = { 200, 216, 232, 248 };
-static const uint8_t openxcvr_cmis_bit_offsets_1064[4] = { 0, 0, 0, 0 };
-static const char *const openxcvr_cmis_tags_1065[2] = { "Monitor", "Monitor::BitsCount" };
-static const openxcvr_switch_bound_t openxcvr_cmis_bounds_1066[2] = {
+static const uint16_t openxcvr_cmis_offsets_1078[4] = { 200, 216, 232, 248 };
+static const uint8_t openxcvr_cmis_bit_offsets_1078[4] = { 0, 0, 0, 0 };
+static const char *const openxcvr_cmis_tags_1079[2] = { "Monitor", "Monitor::BitsCount" };
+static const openxcvr_switch_bound_t openxcvr_cmis_bounds_1080[2] = {
             { .has_since = 1, .since_major = 4, .since_minor = 0, .settling = OPENXCVR_SETTLING_TNACK_ADVERTISED },
             { .has_since = 1, .since_major = 5, .since_minor = 0, .settling = OPENXCVR_SETTLING_TDDCS },
 };
-static const uint16_t openxcvr_cmis_offsets_1067[4] = { 192, 208, 224, 240 };
-static const uint8_t openxcvr_cmis_bit_offsets_1067[4] = { 0, 0, 0, 0 };
-static const char *const openxcvr_cmis_tags_1068[2] = { "Monitor", "Monitor::ErrorCount" };
-static const openxcvr_switch_bound_t openxcvr_cmis_bounds_1069[2] = {
+static const uint16_t openxcvr_cmis_offsets_1081[4] = { 192, 208, 224, 240 };
+static const uint8_t openxcvr_cmis_bit_offsets_1081[4] = { 0, 0, 0, 0 };
+static const char *const openxcvr_cmis_tags_1082[2] = { "Monitor", "Monitor::ErrorCount" };
+static const openxcvr_switch_bound_t openxcvr_cmis_bounds_1083[2] = {
             { .has_since = 1, .since_major = 4, .since_minor = 0, .settling = OPENXCVR_SETTLING_TNACK_ADVERTISED },
             { .has_since = 1, .since_major = 5, .since_minor = 0, .settling = OPENXCVR_SETTLING_TDDCS },
 };
-static const uint16_t openxcvr_cmis_offsets_1070[4] = { 200, 216, 232, 248 };
-static const uint8_t openxcvr_cmis_bit_offsets_1070[4] = { 0, 0, 0, 0 };
-static const char *const openxcvr_cmis_tags_1071[2] = { "Monitor", "Monitor::BitsCount" };
-static const openxcvr_switch_bound_t openxcvr_cmis_bounds_1072[2] = {
+static const uint16_t openxcvr_cmis_offsets_1084[4] = { 200, 216, 232, 248 };
+static const uint8_t openxcvr_cmis_bit_offsets_1084[4] = { 0, 0, 0, 0 };
+static const char *const openxcvr_cmis_tags_1085[2] = { "Monitor", "Monitor::BitsCount" };
+static const openxcvr_switch_bound_t openxcvr_cmis_bounds_1086[2] = {
             { .has_since = 1, .since_major = 4, .since_minor = 0, .settling = OPENXCVR_SETTLING_TNACK_ADVERTISED },
             { .has_since = 1, .since_major = 5, .since_minor = 0, .settling = OPENXCVR_SETTLING_TDDCS },
 };
-static const uint16_t openxcvr_cmis_offsets_1073[4] = { 192, 208, 224, 240 };
-static const uint8_t openxcvr_cmis_bit_offsets_1073[4] = { 0, 0, 0, 0 };
-static const char *const openxcvr_cmis_tags_1074[2] = { "Monitor", "Monitor::ErrorCount" };
-static const openxcvr_switch_bound_t openxcvr_cmis_bounds_1075[2] = {
+static const uint16_t openxcvr_cmis_offsets_1087[4] = { 192, 208, 224, 240 };
+static const uint8_t openxcvr_cmis_bit_offsets_1087[4] = { 0, 0, 0, 0 };
+static const char *const openxcvr_cmis_tags_1088[2] = { "Monitor", "Monitor::ErrorCount" };
+static const openxcvr_switch_bound_t openxcvr_cmis_bounds_1089[2] = {
             { .has_since = 1, .since_major = 4, .since_minor = 0, .settling = OPENXCVR_SETTLING_TNACK_ADVERTISED },
             { .has_since = 1, .since_major = 5, .since_minor = 0, .settling = OPENXCVR_SETTLING_TDDCS },
 };
-static const uint16_t openxcvr_cmis_offsets_1076[4] = { 200, 216, 232, 248 };
-static const uint8_t openxcvr_cmis_bit_offsets_1076[4] = { 0, 0, 0, 0 };
-static const char *const openxcvr_cmis_tags_1077[2] = { "Monitor", "Monitor::BitsCount" };
-static const openxcvr_switch_bound_t openxcvr_cmis_bounds_1078[2] = {
+static const uint16_t openxcvr_cmis_offsets_1090[4] = { 200, 216, 232, 248 };
+static const uint8_t openxcvr_cmis_bit_offsets_1090[4] = { 0, 0, 0, 0 };
+static const char *const openxcvr_cmis_tags_1091[2] = { "Monitor", "Monitor::BitsCount" };
+static const openxcvr_switch_bound_t openxcvr_cmis_bounds_1092[2] = {
             { .has_since = 1, .since_major = 4, .since_minor = 0, .settling = OPENXCVR_SETTLING_TNACK_ADVERTISED },
             { .has_since = 1, .since_major = 5, .since_minor = 0, .settling = OPENXCVR_SETTLING_TDDCS },
 };
-static const uint16_t openxcvr_cmis_offsets_1079[8] = { 224, 226, 228, 230, 232, 234, 236, 238 };
-static const uint8_t openxcvr_cmis_bit_offsets_1079[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
-static const char *const openxcvr_cmis_tags_1080[1] = { "Monitor" };
-static const uint16_t openxcvr_cmis_offsets_1081[8] = { 240, 242, 244, 246, 248, 250, 252, 254 };
-static const uint8_t openxcvr_cmis_bit_offsets_1081[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
-static const char *const openxcvr_cmis_tags_1082[1] = { "Monitor" };
-static const uint16_t openxcvr_cmis_offsets_1083[8] = { 128, 129, 130, 131, 132, 133, 134, 135 };
-static const uint8_t openxcvr_cmis_bit_offsets_1083[8] = { 1, 1, 1, 1, 1, 1, 1, 1 };
-static const char *const openxcvr_cmis_tags_1084[2] = { "Control", "Control::Configuration" };
-static const uint16_t openxcvr_cmis_offsets_1085[8] = { 128, 129, 130, 131, 132, 133, 134, 135 };
-static const uint8_t openxcvr_cmis_bit_offsets_1085[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
-static const char *const openxcvr_cmis_tags_1086[2] = { "Control", "Control::Configuration" };
-static const uint16_t openxcvr_cmis_offsets_1087[8] = { 136, 137, 138, 139, 140, 141, 142, 143 };
-static const uint8_t openxcvr_cmis_bit_offsets_1087[8] = { 1, 1, 1, 1, 1, 1, 1, 1 };
-static const char *const openxcvr_cmis_tags_1088[2] = { "Control", "Control::Configuration" };
-static const uint16_t openxcvr_cmis_offsets_1089[8] = { 136, 137, 138, 139, 140, 141, 142, 143 };
-static const uint8_t openxcvr_cmis_bit_offsets_1089[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
-static const char *const openxcvr_cmis_tags_1090[2] = { "Control", "Control::Configuration" };
-static const uint16_t openxcvr_cmis_offsets_1091[8] = { 160, 160, 160, 160, 160, 160, 160, 160 };
-static const uint8_t openxcvr_cmis_bit_offsets_1091[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
-static const char *const openxcvr_cmis_tags_1092[2] = { "Control", "Control::Configuration" };
-static const uint16_t openxcvr_cmis_offsets_1093[8] = { 162, 162, 162, 162, 162, 162, 162, 162 };
-static const uint8_t openxcvr_cmis_bit_offsets_1093[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
-static const char *const openxcvr_cmis_tags_1094[2] = { "Control", "Control::Configuration" };
-static const uint16_t openxcvr_cmis_offsets_1095[8] = { 163, 163, 163, 163, 163, 163, 163, 163 };
-static const uint8_t openxcvr_cmis_bit_offsets_1095[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
-static const char *const openxcvr_cmis_tags_1096[2] = { "Control", "Control::Configuration" };
-static const uint16_t openxcvr_cmis_offsets_1097[8] = { 176, 176, 176, 176, 176, 176, 176, 176 };
-static const uint8_t openxcvr_cmis_bit_offsets_1097[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
-static const char *const openxcvr_cmis_tags_1098[2] = { "Control", "WriteTrigger" };
-static const uint16_t openxcvr_cmis_offsets_1099[8] = { 177, 177, 177, 177, 177, 177, 177, 177 };
-static const uint8_t openxcvr_cmis_bit_offsets_1099[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
-static const char *const openxcvr_cmis_tags_1100[2] = { "Control", "WriteTrigger" };
-static const uint16_t openxcvr_cmis_offsets_1101[8] = { 178, 178, 179, 179, 180, 180, 181, 181 };
-static const uint8_t openxcvr_cmis_bit_offsets_1101[8] = { 0, 4, 0, 4, 0, 4, 0, 4 };
-static const char *const openxcvr_cmis_tags_1102[1] = { "Status" };
-static const uint16_t openxcvr_cmis_offsets_1103[8] = { 192, 193, 194, 195, 196, 197, 198, 199 };
-static const uint8_t openxcvr_cmis_bit_offsets_1103[8] = { 1, 1, 1, 1, 1, 1, 1, 1 };
-static const char *const openxcvr_cmis_tags_1104[1] = { "Status" };
-static const uint16_t openxcvr_cmis_offsets_1105[8] = { 192, 193, 194, 195, 196, 197, 198, 199 };
-static const uint8_t openxcvr_cmis_bit_offsets_1105[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
-static const char *const openxcvr_cmis_tags_1106[1] = { "Status" };
-static const uint16_t openxcvr_cmis_offsets_1107[8] = { 200, 200, 201, 201, 202, 202, 203, 203 };
-static const uint8_t openxcvr_cmis_bit_offsets_1107[8] = { 0, 4, 0, 4, 0, 4, 0, 4 };
-static const char *const openxcvr_cmis_tags_1108[1] = { "Status" };
-static const uint16_t openxcvr_cmis_offsets_1109[8] = { 204, 204, 204, 204, 204, 204, 204, 204 };
+static const uint16_t openxcvr_cmis_offsets_1093[8] = { 224, 226, 228, 230, 232, 234, 236, 238 };
+static const uint8_t openxcvr_cmis_bit_offsets_1093[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
+static const char *const openxcvr_cmis_tags_1094[1] = { "Monitor" };
+static const uint16_t openxcvr_cmis_offsets_1095[8] = { 240, 242, 244, 246, 248, 250, 252, 254 };
+static const uint8_t openxcvr_cmis_bit_offsets_1095[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
+static const char *const openxcvr_cmis_tags_1096[1] = { "Monitor" };
+static const uint16_t openxcvr_cmis_offsets_1097[8] = { 128, 129, 130, 131, 132, 133, 134, 135 };
+static const uint8_t openxcvr_cmis_bit_offsets_1097[8] = { 1, 1, 1, 1, 1, 1, 1, 1 };
+static const char *const openxcvr_cmis_tags_1098[2] = { "Control", "Control::Configuration" };
+static const uint16_t openxcvr_cmis_offsets_1099[8] = { 128, 129, 130, 131, 132, 133, 134, 135 };
+static const uint8_t openxcvr_cmis_bit_offsets_1099[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
+static const char *const openxcvr_cmis_tags_1100[2] = { "Control", "Control::Configuration" };
+static const uint16_t openxcvr_cmis_offsets_1101[8] = { 136, 137, 138, 139, 140, 141, 142, 143 };
+static const uint8_t openxcvr_cmis_bit_offsets_1101[8] = { 1, 1, 1, 1, 1, 1, 1, 1 };
+static const char *const openxcvr_cmis_tags_1102[2] = { "Control", "Control::Configuration" };
+static const uint16_t openxcvr_cmis_offsets_1103[8] = { 136, 137, 138, 139, 140, 141, 142, 143 };
+static const uint8_t openxcvr_cmis_bit_offsets_1103[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
+static const char *const openxcvr_cmis_tags_1104[2] = { "Control", "Control::Configuration" };
+static const uint16_t openxcvr_cmis_offsets_1105[8] = { 160, 160, 160, 160, 160, 160, 160, 160 };
+static const uint8_t openxcvr_cmis_bit_offsets_1105[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
+static const char *const openxcvr_cmis_tags_1106[2] = { "Control", "Control::Configuration" };
+static const uint16_t openxcvr_cmis_offsets_1107[8] = { 162, 162, 162, 162, 162, 162, 162, 162 };
+static const uint8_t openxcvr_cmis_bit_offsets_1107[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
+static const char *const openxcvr_cmis_tags_1108[2] = { "Control", "Control::Configuration" };
+static const uint16_t openxcvr_cmis_offsets_1109[8] = { 163, 163, 163, 163, 163, 163, 163, 163 };
 static const uint8_t openxcvr_cmis_bit_offsets_1109[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
-static const char *const openxcvr_cmis_tags_1110[1] = { "Status" };
-static const char *const openxcvr_cmis_tags_1111[1] = { "CapabilityAdvertisement" };
-static const char *const openxcvr_cmis_tags_1112[1] = { "CapabilityAdvertisement" };
-static const char *const openxcvr_cmis_tags_1113[1] = { "CapabilityAdvertisement" };
-static const char *const openxcvr_cmis_tags_1114[1] = { "CapabilityAdvertisement" };
-static const char *const openxcvr_cmis_tags_1115[2] = { "CapabilityFlag", "CapabilityAdvertisement" };
-static const char *const openxcvr_cmis_tags_1116[2] = { "CapabilityFlag", "CapabilityAdvertisement" };
-static const uint16_t openxcvr_cmis_offsets_1117[4] = { 228, 229, 230, 231 };
-static const uint8_t openxcvr_cmis_bit_offsets_1117[4] = { 0, 0, 0, 0 };
-static const char *const openxcvr_cmis_tags_1118[1] = { "CapabilityAdvertisement" };
-static const uint16_t openxcvr_cmis_offsets_1119[4] = { 232, 236, 240, 244 };
-static const uint8_t openxcvr_cmis_bit_offsets_1119[4] = { 0, 0, 0, 0 };
-static const char *const openxcvr_cmis_tags_1120[1] = { "CapabilityAdvertisement" };
-static const uint16_t openxcvr_cmis_offsets_1121[15] = { 249, 249, 249, 249, 249, 249, 249, 248, 248, 248, 248, 248, 248, 248, 248 };
-static const uint8_t openxcvr_cmis_bit_offsets_1121[15] = { 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7 };
-static const char *const openxcvr_cmis_tags_1122[1] = { "CapabilityAdvertisement" };
-static const uint16_t openxcvr_cmis_offsets_1123[8] = { 128, 129, 130, 131, 132, 133, 134, 135 };
-static const uint8_t openxcvr_cmis_bit_offsets_1123[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
-static const char *const openxcvr_cmis_tags_1124[1] = { "OperationalParameter" };
-static const uint16_t openxcvr_cmis_offsets_1125[8] = { 128, 129, 130, 131, 132, 133, 134, 135 };
-static const uint8_t openxcvr_cmis_bit_offsets_1125[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
-static const char *const openxcvr_cmis_tags_1126[1] = { "OperationalParameter" };
-static const uint16_t openxcvr_cmis_offsets_1127[8] = { 136, 137, 138, 139, 140, 141, 142, 143 };
-static const uint8_t openxcvr_cmis_bit_offsets_1127[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
-static const char *const openxcvr_cmis_tags_1128[1] = { "OperationalParameter" };
-static const uint16_t openxcvr_cmis_offsets_1129[8] = { 136, 137, 138, 139, 140, 141, 142, 143 };
-static const uint8_t openxcvr_cmis_bit_offsets_1129[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
-static const char *const openxcvr_cmis_tags_1130[1] = { "OperationalParameter" };
-static const char *const openxcvr_cmis_tags_1131[1] = { "SupplementDefined" };
-static const char *const openxcvr_cmis_tags_1132[1] = { "SupplementDefined" };
-static const uint16_t openxcvr_cmis_offsets_1133[8] = { 128, 129, 130, 131, 132, 133, 134, 135 };
-static const uint8_t openxcvr_cmis_bit_offsets_1133[8] = { 4, 4, 4, 4, 4, 4, 4, 4 };
-static const char *const openxcvr_cmis_tags_1134[1] = { "Status" };
-static const uint16_t openxcvr_cmis_offsets_1135[8] = { 128, 129, 130, 131, 132, 133, 134, 135 };
-static const uint8_t openxcvr_cmis_bit_offsets_1135[8] = { 1, 1, 1, 1, 1, 1, 1, 1 };
-static const char *const openxcvr_cmis_tags_1136[1] = { "Status" };
+static const char *const openxcvr_cmis_tags_1110[2] = { "Control", "Control::Configuration" };
+static const uint16_t openxcvr_cmis_offsets_1111[8] = { 176, 176, 176, 176, 176, 176, 176, 176 };
+static const uint8_t openxcvr_cmis_bit_offsets_1111[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
+static const char *const openxcvr_cmis_tags_1112[2] = { "Control", "WriteTrigger" };
+static const uint16_t openxcvr_cmis_offsets_1113[8] = { 177, 177, 177, 177, 177, 177, 177, 177 };
+static const uint8_t openxcvr_cmis_bit_offsets_1113[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
+static const char *const openxcvr_cmis_tags_1114[2] = { "Control", "WriteTrigger" };
+static const uint16_t openxcvr_cmis_offsets_1115[8] = { 178, 178, 179, 179, 180, 180, 181, 181 };
+static const uint8_t openxcvr_cmis_bit_offsets_1115[8] = { 0, 4, 0, 4, 0, 4, 0, 4 };
+static const char *const openxcvr_cmis_tags_1116[1] = { "Status" };
+static const uint16_t openxcvr_cmis_offsets_1117[8] = { 192, 193, 194, 195, 196, 197, 198, 199 };
+static const uint8_t openxcvr_cmis_bit_offsets_1117[8] = { 1, 1, 1, 1, 1, 1, 1, 1 };
+static const char *const openxcvr_cmis_tags_1118[1] = { "Status" };
+static const uint16_t openxcvr_cmis_offsets_1119[8] = { 192, 193, 194, 195, 196, 197, 198, 199 };
+static const uint8_t openxcvr_cmis_bit_offsets_1119[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
+static const char *const openxcvr_cmis_tags_1120[1] = { "Status" };
+static const uint16_t openxcvr_cmis_offsets_1121[8] = { 200, 200, 201, 201, 202, 202, 203, 203 };
+static const uint8_t openxcvr_cmis_bit_offsets_1121[8] = { 0, 4, 0, 4, 0, 4, 0, 4 };
+static const char *const openxcvr_cmis_tags_1122[1] = { "Status" };
+static const uint16_t openxcvr_cmis_offsets_1123[8] = { 204, 204, 204, 204, 204, 204, 204, 204 };
+static const uint8_t openxcvr_cmis_bit_offsets_1123[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
+static const char *const openxcvr_cmis_tags_1124[1] = { "Status" };
+static const char *const openxcvr_cmis_tags_1125[1] = { "CapabilityAdvertisement" };
+static const char *const openxcvr_cmis_tags_1126[1] = { "CapabilityAdvertisement" };
+static const char *const openxcvr_cmis_tags_1127[1] = { "CapabilityAdvertisement" };
+static const char *const openxcvr_cmis_tags_1128[1] = { "CapabilityAdvertisement" };
+static const char *const openxcvr_cmis_tags_1129[2] = { "CapabilityFlag", "CapabilityAdvertisement" };
+static const char *const openxcvr_cmis_tags_1130[2] = { "CapabilityFlag", "CapabilityAdvertisement" };
+static const uint16_t openxcvr_cmis_offsets_1131[4] = { 228, 229, 230, 231 };
+static const uint8_t openxcvr_cmis_bit_offsets_1131[4] = { 0, 0, 0, 0 };
+static const char *const openxcvr_cmis_tags_1132[1] = { "CapabilityAdvertisement" };
+static const uint16_t openxcvr_cmis_offsets_1133[4] = { 232, 236, 240, 244 };
+static const uint8_t openxcvr_cmis_bit_offsets_1133[4] = { 0, 0, 0, 0 };
+static const char *const openxcvr_cmis_tags_1134[1] = { "CapabilityAdvertisement" };
+static const uint16_t openxcvr_cmis_offsets_1135[15] = { 249, 249, 249, 249, 249, 249, 249, 248, 248, 248, 248, 248, 248, 248, 248 };
+static const uint8_t openxcvr_cmis_bit_offsets_1135[15] = { 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7 };
+static const char *const openxcvr_cmis_tags_1136[1] = { "CapabilityAdvertisement" };
 static const uint16_t openxcvr_cmis_offsets_1137[8] = { 128, 129, 130, 131, 132, 133, 134, 135 };
 static const uint8_t openxcvr_cmis_bit_offsets_1137[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
-static const char *const openxcvr_cmis_tags_1138[1] = { "Status" };
-static const uint16_t openxcvr_cmis_offsets_1139[8] = { 136, 137, 138, 139, 140, 141, 142, 143 };
-static const uint8_t openxcvr_cmis_bit_offsets_1139[8] = { 4, 4, 4, 4, 4, 4, 4, 4 };
-static const char *const openxcvr_cmis_tags_1140[1] = { "Status" };
+static const char *const openxcvr_cmis_tags_1138[1] = { "OperationalParameter" };
+static const uint16_t openxcvr_cmis_offsets_1139[8] = { 128, 129, 130, 131, 132, 133, 134, 135 };
+static const uint8_t openxcvr_cmis_bit_offsets_1139[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
+static const char *const openxcvr_cmis_tags_1140[1] = { "OperationalParameter" };
 static const uint16_t openxcvr_cmis_offsets_1141[8] = { 136, 137, 138, 139, 140, 141, 142, 143 };
-static const uint8_t openxcvr_cmis_bit_offsets_1141[8] = { 1, 1, 1, 1, 1, 1, 1, 1 };
-static const char *const openxcvr_cmis_tags_1142[1] = { "Status" };
+static const uint8_t openxcvr_cmis_bit_offsets_1141[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
+static const char *const openxcvr_cmis_tags_1142[1] = { "OperationalParameter" };
 static const uint16_t openxcvr_cmis_offsets_1143[8] = { 136, 137, 138, 139, 140, 141, 142, 143 };
 static const uint8_t openxcvr_cmis_bit_offsets_1143[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
-static const char *const openxcvr_cmis_tags_1144[1] = { "Status" };
-static const uint16_t openxcvr_cmis_offsets_1145[8] = { 144, 145, 146, 147, 148, 149, 150, 151 };
-static const uint8_t openxcvr_cmis_bit_offsets_1145[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
-static const char *const openxcvr_cmis_tags_1146[1] = { "Status" };
-static const uint16_t openxcvr_cmis_offsets_1147[8] = { 144, 145, 146, 147, 148, 149, 150, 151 };
-static const uint8_t openxcvr_cmis_bit_offsets_1147[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
+static const char *const openxcvr_cmis_tags_1144[1] = { "OperationalParameter" };
+static const char *const openxcvr_cmis_tags_1145[1] = { "SupplementDefined" };
+static const char *const openxcvr_cmis_tags_1146[1] = { "SupplementDefined" };
+static const uint16_t openxcvr_cmis_offsets_1147[8] = { 128, 129, 130, 131, 132, 133, 134, 135 };
+static const uint8_t openxcvr_cmis_bit_offsets_1147[8] = { 4, 4, 4, 4, 4, 4, 4, 4 };
 static const char *const openxcvr_cmis_tags_1148[1] = { "Status" };
-static const char *const openxcvr_cmis_tags_1149[1] = { "SupplementDefined" };
-static const char *const openxcvr_cmis_tags_1150[1] = { "Reserved" };
-static const uint16_t openxcvr_cmis_offsets_1151[15] = { 128, 136, 144, 152, 160, 168, 176, 184, 192, 200, 208, 216, 224, 232, 240 };
-static const uint8_t openxcvr_cmis_bit_offsets_1151[15] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
-static const char *const openxcvr_cmis_tags_1152[1] = { "Information" };
-static const uint16_t openxcvr_cmis_offsets_1153[15] = { 128, 136, 144, 152, 160, 168, 176, 184, 192, 200, 208, 216, 224, 232, 240 };
-static const uint8_t openxcvr_cmis_bit_offsets_1153[15] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
-static const char *const openxcvr_cmis_tags_1154[1] = { "Information" };
-static const uint16_t openxcvr_cmis_offsets_1155[15] = { 129, 137, 145, 153, 161, 169, 177, 185, 193, 201, 209, 217, 225, 233, 241 };
-static const uint8_t openxcvr_cmis_bit_offsets_1155[15] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
-static const char *const openxcvr_cmis_tags_1156[1] = { "Information" };
-static const uint16_t openxcvr_cmis_offsets_1157[15] = { 129, 137, 145, 153, 161, 169, 177, 185, 193, 201, 209, 217, 225, 233, 241 };
-static const uint8_t openxcvr_cmis_bit_offsets_1157[15] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
-static const char *const openxcvr_cmis_tags_1158[1] = { "Information" };
-static const uint16_t openxcvr_cmis_offsets_1159[15] = { 130, 138, 146, 154, 162, 170, 178, 186, 194, 202, 210, 218, 226, 234, 242 };
-static const uint8_t openxcvr_cmis_bit_offsets_1159[15] = { 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4 };
-static const char *const openxcvr_cmis_tags_1160[1] = { "Information" };
-static const uint16_t openxcvr_cmis_offsets_1161[15] = { 130, 138, 146, 154, 162, 170, 178, 186, 194, 202, 210, 218, 226, 234, 242 };
-static const uint8_t openxcvr_cmis_bit_offsets_1161[15] = { 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4 };
-static const char *const openxcvr_cmis_tags_1162[1] = { "Information" };
-static const uint16_t openxcvr_cmis_offsets_1163[15] = { 130, 138, 146, 154, 162, 170, 178, 186, 194, 202, 210, 218, 226, 234, 242 };
-static const uint8_t openxcvr_cmis_bit_offsets_1163[15] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
-static const char *const openxcvr_cmis_tags_1164[1] = { "Information" };
-static const uint16_t openxcvr_cmis_offsets_1165[15] = { 130, 138, 146, 154, 162, 170, 178, 186, 194, 202, 210, 218, 226, 234, 242 };
+static const uint16_t openxcvr_cmis_offsets_1149[8] = { 128, 129, 130, 131, 132, 133, 134, 135 };
+static const uint8_t openxcvr_cmis_bit_offsets_1149[8] = { 1, 1, 1, 1, 1, 1, 1, 1 };
+static const char *const openxcvr_cmis_tags_1150[1] = { "Status" };
+static const uint16_t openxcvr_cmis_offsets_1151[8] = { 128, 129, 130, 131, 132, 133, 134, 135 };
+static const uint8_t openxcvr_cmis_bit_offsets_1151[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
+static const char *const openxcvr_cmis_tags_1152[1] = { "Status" };
+static const uint16_t openxcvr_cmis_offsets_1153[8] = { 136, 137, 138, 139, 140, 141, 142, 143 };
+static const uint8_t openxcvr_cmis_bit_offsets_1153[8] = { 4, 4, 4, 4, 4, 4, 4, 4 };
+static const char *const openxcvr_cmis_tags_1154[1] = { "Status" };
+static const uint16_t openxcvr_cmis_offsets_1155[8] = { 136, 137, 138, 139, 140, 141, 142, 143 };
+static const uint8_t openxcvr_cmis_bit_offsets_1155[8] = { 1, 1, 1, 1, 1, 1, 1, 1 };
+static const char *const openxcvr_cmis_tags_1156[1] = { "Status" };
+static const uint16_t openxcvr_cmis_offsets_1157[8] = { 136, 137, 138, 139, 140, 141, 142, 143 };
+static const uint8_t openxcvr_cmis_bit_offsets_1157[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
+static const char *const openxcvr_cmis_tags_1158[1] = { "Status" };
+static const uint16_t openxcvr_cmis_offsets_1159[8] = { 144, 145, 146, 147, 148, 149, 150, 151 };
+static const uint8_t openxcvr_cmis_bit_offsets_1159[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
+static const char *const openxcvr_cmis_tags_1160[1] = { "Status" };
+static const uint16_t openxcvr_cmis_offsets_1161[8] = { 144, 145, 146, 147, 148, 149, 150, 151 };
+static const uint8_t openxcvr_cmis_bit_offsets_1161[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
+static const char *const openxcvr_cmis_tags_1162[1] = { "Status" };
+static const char *const openxcvr_cmis_tags_1163[1] = { "SupplementDefined" };
+static const char *const openxcvr_cmis_tags_1164[1] = { "Reserved" };
+static const uint16_t openxcvr_cmis_offsets_1165[15] = { 128, 136, 144, 152, 160, 168, 176, 184, 192, 200, 208, 216, 224, 232, 240 };
 static const uint8_t openxcvr_cmis_bit_offsets_1165[15] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
 static const char *const openxcvr_cmis_tags_1166[1] = { "Information" };
-static const uint16_t openxcvr_cmis_offsets_1167[15] = { 131, 139, 147, 155, 163, 171, 179, 187, 195, 203, 211, 219, 227, 235, 243 };
+static const uint16_t openxcvr_cmis_offsets_1167[15] = { 128, 136, 144, 152, 160, 168, 176, 184, 192, 200, 208, 216, 224, 232, 240 };
 static const uint8_t openxcvr_cmis_bit_offsets_1167[15] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
 static const char *const openxcvr_cmis_tags_1168[1] = { "Information" };
-static const uint16_t openxcvr_cmis_offsets_1169[15] = { 132, 140, 148, 156, 164, 172, 180, 188, 196, 204, 212, 220, 228, 236, 244 };
+static const uint16_t openxcvr_cmis_offsets_1169[15] = { 129, 137, 145, 153, 161, 169, 177, 185, 193, 201, 209, 217, 225, 233, 241 };
 static const uint8_t openxcvr_cmis_bit_offsets_1169[15] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
 static const char *const openxcvr_cmis_tags_1170[1] = { "Information" };
-static const uint16_t openxcvr_cmis_offsets_1171[15] = { 133, 141, 149, 157, 165, 173, 181, 189, 197, 205, 213, 221, 229, 237, 245 };
-static const uint8_t openxcvr_cmis_bit_offsets_1171[15] = { 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7 };
+static const uint16_t openxcvr_cmis_offsets_1171[15] = { 129, 137, 145, 153, 161, 169, 177, 185, 193, 201, 209, 217, 225, 233, 241 };
+static const uint8_t openxcvr_cmis_bit_offsets_1171[15] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
 static const char *const openxcvr_cmis_tags_1172[1] = { "Information" };
-static const uint16_t openxcvr_cmis_offsets_1173[15] = { 133, 141, 149, 157, 165, 173, 181, 189, 197, 205, 213, 221, 229, 237, 245 };
-static const uint8_t openxcvr_cmis_bit_offsets_1173[15] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
-static const char *const openxcvr_cmis_tags_1174[1] = { "Reserved" };
-static const uint16_t openxcvr_cmis_offsets_1175[15] = { 134, 142, 150, 158, 166, 174, 182, 190, 198, 206, 214, 222, 230, 238, 246 };
-static const uint8_t openxcvr_cmis_bit_offsets_1175[15] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
-static const char *const openxcvr_cmis_tags_1176[1] = { "Reserved" };
-static const uint16_t openxcvr_cmis_offsets_1177[15] = { 134, 142, 150, 158, 166, 174, 182, 190, 198, 206, 214, 222, 230, 238, 246 };
-static const uint8_t openxcvr_cmis_bit_offsets_1177[15] = { 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4 };
+static const uint16_t openxcvr_cmis_offsets_1173[15] = { 130, 138, 146, 154, 162, 170, 178, 186, 194, 202, 210, 218, 226, 234, 242 };
+static const uint8_t openxcvr_cmis_bit_offsets_1173[15] = { 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4 };
+static const char *const openxcvr_cmis_tags_1174[1] = { "Information" };
+static const uint16_t openxcvr_cmis_offsets_1175[15] = { 130, 138, 146, 154, 162, 170, 178, 186, 194, 202, 210, 218, 226, 234, 242 };
+static const uint8_t openxcvr_cmis_bit_offsets_1175[15] = { 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4 };
+static const char *const openxcvr_cmis_tags_1176[1] = { "Information" };
+static const uint16_t openxcvr_cmis_offsets_1177[15] = { 130, 138, 146, 154, 162, 170, 178, 186, 194, 202, 210, 218, 226, 234, 242 };
+static const uint8_t openxcvr_cmis_bit_offsets_1177[15] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
 static const char *const openxcvr_cmis_tags_1178[1] = { "Information" };
-static const uint16_t openxcvr_cmis_offsets_1179[15] = { 134, 142, 150, 158, 166, 174, 182, 190, 198, 206, 214, 222, 230, 238, 246 };
+static const uint16_t openxcvr_cmis_offsets_1179[15] = { 130, 138, 146, 154, 162, 170, 178, 186, 194, 202, 210, 218, 226, 234, 242 };
 static const uint8_t openxcvr_cmis_bit_offsets_1179[15] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
 static const char *const openxcvr_cmis_tags_1180[1] = { "Information" };
-static const uint16_t openxcvr_cmis_offsets_1181[15] = { 135, 143, 151, 159, 167, 175, 183, 191, 199, 207, 215, 223, 231, 239, 247 };
+static const uint16_t openxcvr_cmis_offsets_1181[15] = { 131, 139, 147, 155, 163, 171, 179, 187, 195, 203, 211, 219, 227, 235, 243 };
 static const uint8_t openxcvr_cmis_bit_offsets_1181[15] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
-static const char *const openxcvr_cmis_tags_1182[1] = { "Reserved" };
-static const char *const openxcvr_cmis_tags_1183[1] = { "Reserved" };
-static const char *const openxcvr_cmis_tags_1184[1] = { "CapabilityAdvertisement" };
-static const char *const openxcvr_cmis_tags_1185[1] = { "Reserved" };
-static const char *const openxcvr_cmis_tags_1186[1] = { "Reserved" };
-static const uint16_t openxcvr_cmis_offsets_1187[8] = { 136, 137, 138, 139, 140, 141, 142, 143 };
-static const uint8_t openxcvr_cmis_bit_offsets_1187[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
-static const char *const openxcvr_cmis_tags_1188[1] = { "OperationalParameter" };
-static const char *const openxcvr_cmis_tags_1189[1] = { "Reserved" };
-static const char *const openxcvr_cmis_tags_1190[2] = { "Control", "Control::Configuration" };
-static const char *const openxcvr_cmis_tags_1191[1] = { "Reserved" };
-static const char *const openxcvr_cmis_tags_1192[1] = { "Reserved" };
-static const char *const openxcvr_cmis_tags_1193[2] = { "Control", "WriteTrigger" };
-static const char *const openxcvr_cmis_tags_1194[1] = { "Reserved" };
-static const char *const openxcvr_cmis_tags_1195[1] = { "Reserved" };
-static const char *const openxcvr_cmis_tags_1196[1] = { "Status" };
+static const char *const openxcvr_cmis_tags_1182[1] = { "Information" };
+static const uint16_t openxcvr_cmis_offsets_1183[15] = { 132, 140, 148, 156, 164, 172, 180, 188, 196, 204, 212, 220, 228, 236, 244 };
+static const uint8_t openxcvr_cmis_bit_offsets_1183[15] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+static const char *const openxcvr_cmis_tags_1184[1] = { "Information" };
+static const uint16_t openxcvr_cmis_offsets_1185[15] = { 133, 141, 149, 157, 165, 173, 181, 189, 197, 205, 213, 221, 229, 237, 245 };
+static const uint8_t openxcvr_cmis_bit_offsets_1185[15] = { 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7 };
+static const char *const openxcvr_cmis_tags_1186[1] = { "Information" };
+static const uint16_t openxcvr_cmis_offsets_1187[15] = { 133, 141, 149, 157, 165, 173, 181, 189, 197, 205, 213, 221, 229, 237, 245 };
+static const uint8_t openxcvr_cmis_bit_offsets_1187[15] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+static const char *const openxcvr_cmis_tags_1188[1] = { "Reserved" };
+static const uint16_t openxcvr_cmis_offsets_1189[15] = { 134, 142, 150, 158, 166, 174, 182, 190, 198, 206, 214, 222, 230, 238, 246 };
+static const uint8_t openxcvr_cmis_bit_offsets_1189[15] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+static const char *const openxcvr_cmis_tags_1190[1] = { "Reserved" };
+static const uint16_t openxcvr_cmis_offsets_1191[15] = { 134, 142, 150, 158, 166, 174, 182, 190, 198, 206, 214, 222, 230, 238, 246 };
+static const uint8_t openxcvr_cmis_bit_offsets_1191[15] = { 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4 };
+static const char *const openxcvr_cmis_tags_1192[1] = { "Information" };
+static const uint16_t openxcvr_cmis_offsets_1193[15] = { 134, 142, 150, 158, 166, 174, 182, 190, 198, 206, 214, 222, 230, 238, 246 };
+static const uint8_t openxcvr_cmis_bit_offsets_1193[15] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+static const char *const openxcvr_cmis_tags_1194[1] = { "Information" };
+static const uint16_t openxcvr_cmis_offsets_1195[15] = { 135, 143, 151, 159, 167, 175, 183, 191, 199, 207, 215, 223, 231, 239, 247 };
+static const uint8_t openxcvr_cmis_bit_offsets_1195[15] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+static const char *const openxcvr_cmis_tags_1196[1] = { "Reserved" };
 static const char *const openxcvr_cmis_tags_1197[1] = { "Reserved" };
-static const uint16_t openxcvr_cmis_offsets_1198[8] = { 168, 169, 170, 171, 172, 173, 174, 175 };
-static const uint8_t openxcvr_cmis_bit_offsets_1198[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
-static const char *const openxcvr_cmis_tags_1199[1] = { "Status" };
+static const char *const openxcvr_cmis_tags_1198[1] = { "CapabilityAdvertisement" };
+static const char *const openxcvr_cmis_tags_1199[1] = { "Reserved" };
 static const char *const openxcvr_cmis_tags_1200[1] = { "Reserved" };
-static const uint16_t openxcvr_cmis_offsets_1201[8] = { 184, 185, 186, 187, 188, 189, 190, 191 };
+static const uint16_t openxcvr_cmis_offsets_1201[8] = { 136, 137, 138, 139, 140, 141, 142, 143 };
 static const uint8_t openxcvr_cmis_bit_offsets_1201[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
-static const char *const openxcvr_cmis_tags_1202[1] = { "Status" };
+static const char *const openxcvr_cmis_tags_1202[1] = { "OperationalParameter" };
 static const char *const openxcvr_cmis_tags_1203[1] = { "Reserved" };
-static const char *const openxcvr_cmis_tags_1204[1] = { "Reserved" };
-static const uint16_t openxcvr_cmis_offsets_1205[64] = { 128, 130, 132, 134, 136, 138, 140, 142, 144, 146, 148, 150, 152, 154, 156, 158, 160, 162, 164, 166, 168, 170, 172, 174, 176, 178, 180, 182, 184, 186, 188, 190, 192, 194, 196, 198, 200, 202, 204, 206, 208, 210, 212, 214, 216, 218, 220, 222, 224, 226, 228, 230, 232, 234, 236, 238, 240, 242, 244, 246, 248, 250, 252, 254 };
-static const uint8_t openxcvr_cmis_bit_offsets_1205[64] = { 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4 };
-static const uint16_t openxcvr_cmis_offsets_1206[64] = { 128, 130, 132, 134, 136, 138, 140, 142, 144, 146, 148, 150, 152, 154, 156, 158, 160, 162, 164, 166, 168, 170, 172, 174, 176, 178, 180, 182, 184, 186, 188, 190, 192, 194, 196, 198, 200, 202, 204, 206, 208, 210, 212, 214, 216, 218, 220, 222, 224, 226, 228, 230, 232, 234, 236, 238, 240, 242, 244, 246, 248, 250, 252, 254 };
-static const uint8_t openxcvr_cmis_bit_offsets_1206[64] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
-static const uint16_t openxcvr_cmis_offsets_1207[64] = { 129, 131, 133, 135, 137, 139, 141, 143, 145, 147, 149, 151, 153, 155, 157, 159, 161, 163, 165, 167, 169, 171, 173, 175, 177, 179, 181, 183, 185, 187, 189, 191, 193, 195, 197, 199, 201, 203, 205, 207, 209, 211, 213, 215, 217, 219, 221, 223, 225, 227, 229, 231, 233, 235, 237, 239, 241, 243, 245, 247, 249, 251, 253, 255 };
-static const uint8_t openxcvr_cmis_bit_offsets_1207[64] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
-static const uint16_t openxcvr_cmis_offsets_1208[64] = { 129, 131, 133, 135, 137, 139, 141, 143, 145, 147, 149, 151, 153, 155, 157, 159, 161, 163, 165, 167, 169, 171, 173, 175, 177, 179, 181, 183, 185, 187, 189, 191, 193, 195, 197, 199, 201, 203, 205, 207, 209, 211, 213, 215, 217, 219, 221, 223, 225, 227, 229, 231, 233, 235, 237, 239, 241, 243, 245, 247, 249, 251, 253, 255 };
-static const uint8_t openxcvr_cmis_bit_offsets_1208[64] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
-static const uint16_t openxcvr_cmis_offsets_1209[64] = { 128, 130, 132, 134, 136, 138, 140, 142, 144, 146, 148, 150, 152, 154, 156, 158, 160, 162, 164, 166, 168, 170, 172, 174, 176, 178, 180, 182, 184, 186, 188, 190, 192, 194, 196, 198, 200, 202, 204, 206, 208, 210, 212, 214, 216, 218, 220, 222, 224, 226, 228, 230, 232, 234, 236, 238, 240, 242, 244, 246, 248, 250, 252, 254 };
-static const uint8_t openxcvr_cmis_bit_offsets_1209[64] = { 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4 };
-static const uint16_t openxcvr_cmis_offsets_1210[64] = { 128, 130, 132, 134, 136, 138, 140, 142, 144, 146, 148, 150, 152, 154, 156, 158, 160, 162, 164, 166, 168, 170, 172, 174, 176, 178, 180, 182, 184, 186, 188, 190, 192, 194, 196, 198, 200, 202, 204, 206, 208, 210, 212, 214, 216, 218, 220, 222, 224, 226, 228, 230, 232, 234, 236, 238, 240, 242, 244, 246, 248, 250, 252, 254 };
-static const uint8_t openxcvr_cmis_bit_offsets_1210[64] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
-static const uint16_t openxcvr_cmis_offsets_1211[64] = { 129, 131, 133, 135, 137, 139, 141, 143, 145, 147, 149, 151, 153, 155, 157, 159, 161, 163, 165, 167, 169, 171, 173, 175, 177, 179, 181, 183, 185, 187, 189, 191, 193, 195, 197, 199, 201, 203, 205, 207, 209, 211, 213, 215, 217, 219, 221, 223, 225, 227, 229, 231, 233, 235, 237, 239, 241, 243, 245, 247, 249, 251, 253, 255 };
-static const uint8_t openxcvr_cmis_bit_offsets_1211[64] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
-static const uint16_t openxcvr_cmis_offsets_1212[64] = { 129, 131, 133, 135, 137, 139, 141, 143, 145, 147, 149, 151, 153, 155, 157, 159, 161, 163, 165, 167, 169, 171, 173, 175, 177, 179, 181, 183, 185, 187, 189, 191, 193, 195, 197, 199, 201, 203, 205, 207, 209, 211, 213, 215, 217, 219, 221, 223, 225, 227, 229, 231, 233, 235, 237, 239, 241, 243, 245, 247, 249, 251, 253, 255 };
-static const uint8_t openxcvr_cmis_bit_offsets_1212[64] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
-static const uint16_t openxcvr_cmis_offsets_1213[64] = { 128, 130, 132, 134, 136, 138, 140, 142, 144, 146, 148, 150, 152, 154, 156, 158, 160, 162, 164, 166, 168, 170, 172, 174, 176, 178, 180, 182, 184, 186, 188, 190, 192, 194, 196, 198, 200, 202, 204, 206, 208, 210, 212, 214, 216, 218, 220, 222, 224, 226, 228, 230, 232, 234, 236, 238, 240, 242, 244, 246, 248, 250, 252, 254 };
-static const uint8_t openxcvr_cmis_bit_offsets_1213[64] = { 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4 };
-static const uint16_t openxcvr_cmis_offsets_1214[64] = { 128, 130, 132, 134, 136, 138, 140, 142, 144, 146, 148, 150, 152, 154, 156, 158, 160, 162, 164, 166, 168, 170, 172, 174, 176, 178, 180, 182, 184, 186, 188, 190, 192, 194, 196, 198, 200, 202, 204, 206, 208, 210, 212, 214, 216, 218, 220, 222, 224, 226, 228, 230, 232, 234, 236, 238, 240, 242, 244, 246, 248, 250, 252, 254 };
-static const uint8_t openxcvr_cmis_bit_offsets_1214[64] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
-static const uint16_t openxcvr_cmis_offsets_1215[64] = { 129, 131, 133, 135, 137, 139, 141, 143, 145, 147, 149, 151, 153, 155, 157, 159, 161, 163, 165, 167, 169, 171, 173, 175, 177, 179, 181, 183, 185, 187, 189, 191, 193, 195, 197, 199, 201, 203, 205, 207, 209, 211, 213, 215, 217, 219, 221, 223, 225, 227, 229, 231, 233, 235, 237, 239, 241, 243, 245, 247, 249, 251, 253, 255 };
-static const uint8_t openxcvr_cmis_bit_offsets_1215[64] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
-static const uint16_t openxcvr_cmis_offsets_1216[64] = { 129, 131, 133, 135, 137, 139, 141, 143, 145, 147, 149, 151, 153, 155, 157, 159, 161, 163, 165, 167, 169, 171, 173, 175, 177, 179, 181, 183, 185, 187, 189, 191, 193, 195, 197, 199, 201, 203, 205, 207, 209, 211, 213, 215, 217, 219, 221, 223, 225, 227, 229, 231, 233, 235, 237, 239, 241, 243, 245, 247, 249, 251, 253, 255 };
-static const uint8_t openxcvr_cmis_bit_offsets_1216[64] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
-static const uint16_t openxcvr_cmis_offsets_1217[64] = { 128, 130, 132, 134, 136, 138, 140, 142, 144, 146, 148, 150, 152, 154, 156, 158, 160, 162, 164, 166, 168, 170, 172, 174, 176, 178, 180, 182, 184, 186, 188, 190, 192, 194, 196, 198, 200, 202, 204, 206, 208, 210, 212, 214, 216, 218, 220, 222, 224, 226, 228, 230, 232, 234, 236, 238, 240, 242, 244, 246, 248, 250, 252, 254 };
-static const uint8_t openxcvr_cmis_bit_offsets_1217[64] = { 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4 };
-static const uint16_t openxcvr_cmis_offsets_1218[64] = { 128, 130, 132, 134, 136, 138, 140, 142, 144, 146, 148, 150, 152, 154, 156, 158, 160, 162, 164, 166, 168, 170, 172, 174, 176, 178, 180, 182, 184, 186, 188, 190, 192, 194, 196, 198, 200, 202, 204, 206, 208, 210, 212, 214, 216, 218, 220, 222, 224, 226, 228, 230, 232, 234, 236, 238, 240, 242, 244, 246, 248, 250, 252, 254 };
-static const uint8_t openxcvr_cmis_bit_offsets_1218[64] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
-static const uint16_t openxcvr_cmis_offsets_1219[64] = { 129, 131, 133, 135, 137, 139, 141, 143, 145, 147, 149, 151, 153, 155, 157, 159, 161, 163, 165, 167, 169, 171, 173, 175, 177, 179, 181, 183, 185, 187, 189, 191, 193, 195, 197, 199, 201, 203, 205, 207, 209, 211, 213, 215, 217, 219, 221, 223, 225, 227, 229, 231, 233, 235, 237, 239, 241, 243, 245, 247, 249, 251, 253, 255 };
-static const uint8_t openxcvr_cmis_bit_offsets_1219[64] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
-static const uint16_t openxcvr_cmis_offsets_1220[64] = { 129, 131, 133, 135, 137, 139, 141, 143, 145, 147, 149, 151, 153, 155, 157, 159, 161, 163, 165, 167, 169, 171, 173, 175, 177, 179, 181, 183, 185, 187, 189, 191, 193, 195, 197, 199, 201, 203, 205, 207, 209, 211, 213, 215, 217, 219, 221, 223, 225, 227, 229, 231, 233, 235, 237, 239, 241, 243, 245, 247, 249, 251, 253, 255 };
+static const char *const openxcvr_cmis_tags_1204[2] = { "Control", "Control::Configuration" };
+static const char *const openxcvr_cmis_tags_1205[1] = { "Reserved" };
+static const char *const openxcvr_cmis_tags_1206[1] = { "Reserved" };
+static const char *const openxcvr_cmis_tags_1207[2] = { "Control", "WriteTrigger" };
+static const char *const openxcvr_cmis_tags_1208[1] = { "Reserved" };
+static const char *const openxcvr_cmis_tags_1209[1] = { "Reserved" };
+static const char *const openxcvr_cmis_tags_1210[1] = { "Status" };
+static const char *const openxcvr_cmis_tags_1211[1] = { "Reserved" };
+static const uint16_t openxcvr_cmis_offsets_1212[8] = { 168, 169, 170, 171, 172, 173, 174, 175 };
+static const uint8_t openxcvr_cmis_bit_offsets_1212[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
+static const char *const openxcvr_cmis_tags_1213[1] = { "Status" };
+static const char *const openxcvr_cmis_tags_1214[1] = { "Reserved" };
+static const uint16_t openxcvr_cmis_offsets_1215[8] = { 184, 185, 186, 187, 188, 189, 190, 191 };
+static const uint8_t openxcvr_cmis_bit_offsets_1215[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
+static const char *const openxcvr_cmis_tags_1216[1] = { "Status" };
+static const char *const openxcvr_cmis_tags_1217[1] = { "Reserved" };
+static const char *const openxcvr_cmis_tags_1218[1] = { "Reserved" };
+static const uint16_t openxcvr_cmis_offsets_1219[64] = { 128, 130, 132, 134, 136, 138, 140, 142, 144, 146, 148, 150, 152, 154, 156, 158, 160, 162, 164, 166, 168, 170, 172, 174, 176, 178, 180, 182, 184, 186, 188, 190, 192, 194, 196, 198, 200, 202, 204, 206, 208, 210, 212, 214, 216, 218, 220, 222, 224, 226, 228, 230, 232, 234, 236, 238, 240, 242, 244, 246, 248, 250, 252, 254 };
+static const uint8_t openxcvr_cmis_bit_offsets_1219[64] = { 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4 };
+static const uint16_t openxcvr_cmis_offsets_1220[64] = { 128, 130, 132, 134, 136, 138, 140, 142, 144, 146, 148, 150, 152, 154, 156, 158, 160, 162, 164, 166, 168, 170, 172, 174, 176, 178, 180, 182, 184, 186, 188, 190, 192, 194, 196, 198, 200, 202, 204, 206, 208, 210, 212, 214, 216, 218, 220, 222, 224, 226, 228, 230, 232, 234, 236, 238, 240, 242, 244, 246, 248, 250, 252, 254 };
 static const uint8_t openxcvr_cmis_bit_offsets_1220[64] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
-static const uint16_t openxcvr_cmis_offsets_1221[64] = { 128, 130, 132, 134, 136, 138, 140, 142, 144, 146, 148, 150, 152, 154, 156, 158, 160, 162, 164, 166, 168, 170, 172, 174, 176, 178, 180, 182, 184, 186, 188, 190, 192, 194, 196, 198, 200, 202, 204, 206, 208, 210, 212, 214, 216, 218, 220, 222, 224, 226, 228, 230, 232, 234, 236, 238, 240, 242, 244, 246, 248, 250, 252, 254 };
+static const uint16_t openxcvr_cmis_offsets_1221[64] = { 129, 131, 133, 135, 137, 139, 141, 143, 145, 147, 149, 151, 153, 155, 157, 159, 161, 163, 165, 167, 169, 171, 173, 175, 177, 179, 181, 183, 185, 187, 189, 191, 193, 195, 197, 199, 201, 203, 205, 207, 209, 211, 213, 215, 217, 219, 221, 223, 225, 227, 229, 231, 233, 235, 237, 239, 241, 243, 245, 247, 249, 251, 253, 255 };
 static const uint8_t openxcvr_cmis_bit_offsets_1221[64] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
-static const uint16_t openxcvr_cmis_offsets_1222[64] = { 128, 130, 132, 134, 136, 138, 140, 142, 144, 146, 148, 150, 152, 154, 156, 158, 160, 162, 164, 166, 168, 170, 172, 174, 176, 178, 180, 182, 184, 186, 188, 190, 192, 194, 196, 198, 200, 202, 204, 206, 208, 210, 212, 214, 216, 218, 220, 222, 224, 226, 228, 230, 232, 234, 236, 238, 240, 242, 244, 246, 248, 250, 252, 254 };
+static const uint16_t openxcvr_cmis_offsets_1222[64] = { 129, 131, 133, 135, 137, 139, 141, 143, 145, 147, 149, 151, 153, 155, 157, 159, 161, 163, 165, 167, 169, 171, 173, 175, 177, 179, 181, 183, 185, 187, 189, 191, 193, 195, 197, 199, 201, 203, 205, 207, 209, 211, 213, 215, 217, 219, 221, 223, 225, 227, 229, 231, 233, 235, 237, 239, 241, 243, 245, 247, 249, 251, 253, 255 };
 static const uint8_t openxcvr_cmis_bit_offsets_1222[64] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
 static const uint16_t openxcvr_cmis_offsets_1223[64] = { 128, 130, 132, 134, 136, 138, 140, 142, 144, 146, 148, 150, 152, 154, 156, 158, 160, 162, 164, 166, 168, 170, 172, 174, 176, 178, 180, 182, 184, 186, 188, 190, 192, 194, 196, 198, 200, 202, 204, 206, 208, 210, 212, 214, 216, 218, 220, 222, 224, 226, 228, 230, 232, 234, 236, 238, 240, 242, 244, 246, 248, 250, 252, 254 };
-static const uint8_t openxcvr_cmis_bit_offsets_1223[64] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+static const uint8_t openxcvr_cmis_bit_offsets_1223[64] = { 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4 };
 static const uint16_t openxcvr_cmis_offsets_1224[64] = { 128, 130, 132, 134, 136, 138, 140, 142, 144, 146, 148, 150, 152, 154, 156, 158, 160, 162, 164, 166, 168, 170, 172, 174, 176, 178, 180, 182, 184, 186, 188, 190, 192, 194, 196, 198, 200, 202, 204, 206, 208, 210, 212, 214, 216, 218, 220, 222, 224, 226, 228, 230, 232, 234, 236, 238, 240, 242, 244, 246, 248, 250, 252, 254 };
 static const uint8_t openxcvr_cmis_bit_offsets_1224[64] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
-static const uint16_t openxcvr_cmis_offsets_1225[16] = { 128, 136, 144, 152, 160, 168, 176, 184, 192, 200, 208, 216, 224, 232, 240, 248 };
-static const uint8_t openxcvr_cmis_bit_offsets_1225[16] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
-static const uint16_t openxcvr_cmis_offsets_1226[16] = { 130, 138, 146, 154, 162, 170, 178, 186, 194, 202, 210, 218, 226, 234, 242, 250 };
-static const uint8_t openxcvr_cmis_bit_offsets_1226[16] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
-static const uint16_t openxcvr_cmis_offsets_1227[16] = { 132, 140, 148, 156, 164, 172, 180, 188, 196, 204, 212, 220, 228, 236, 244, 252 };
-static const uint8_t openxcvr_cmis_bit_offsets_1227[16] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
-static const uint16_t openxcvr_cmis_offsets_1228[16] = { 134, 142, 150, 158, 166, 174, 182, 190, 198, 206, 214, 222, 230, 238, 246, 254 };
-static const uint8_t openxcvr_cmis_bit_offsets_1228[16] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
-static const uint16_t openxcvr_cmis_offsets_1229[16] = { 128, 136, 144, 152, 160, 168, 176, 184, 192, 200, 208, 216, 224, 232, 240, 248 };
-static const uint8_t openxcvr_cmis_bit_offsets_1229[16] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
-static const uint16_t openxcvr_cmis_offsets_1230[16] = { 130, 138, 146, 154, 162, 170, 178, 186, 194, 202, 210, 218, 226, 234, 242, 250 };
-static const uint8_t openxcvr_cmis_bit_offsets_1230[16] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
-static const uint16_t openxcvr_cmis_offsets_1231[16] = { 132, 140, 148, 156, 164, 172, 180, 188, 196, 204, 212, 220, 228, 236, 244, 252 };
-static const uint8_t openxcvr_cmis_bit_offsets_1231[16] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
-static const uint16_t openxcvr_cmis_offsets_1232[16] = { 134, 142, 150, 158, 166, 174, 182, 190, 198, 206, 214, 222, 230, 238, 246, 254 };
-static const uint8_t openxcvr_cmis_bit_offsets_1232[16] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
-static const uint16_t openxcvr_cmis_offsets_1233[16] = { 128, 136, 144, 152, 160, 168, 176, 184, 192, 200, 208, 216, 224, 232, 240, 248 };
-static const uint8_t openxcvr_cmis_bit_offsets_1233[16] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
-static const uint16_t openxcvr_cmis_offsets_1234[16] = { 130, 138, 146, 154, 162, 170, 178, 186, 194, 202, 210, 218, 226, 234, 242, 250 };
-static const uint8_t openxcvr_cmis_bit_offsets_1234[16] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
-static const uint16_t openxcvr_cmis_offsets_1235[16] = { 132, 140, 148, 156, 164, 172, 180, 188, 196, 204, 212, 220, 228, 236, 244, 252 };
-static const uint8_t openxcvr_cmis_bit_offsets_1235[16] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
-static const uint16_t openxcvr_cmis_offsets_1236[16] = { 134, 142, 150, 158, 166, 174, 182, 190, 198, 206, 214, 222, 230, 238, 246, 254 };
-static const uint8_t openxcvr_cmis_bit_offsets_1236[16] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
-static const uint16_t openxcvr_cmis_offsets_1237[16] = { 128, 136, 144, 152, 160, 168, 176, 184, 192, 200, 208, 216, 224, 232, 240, 248 };
-static const uint8_t openxcvr_cmis_bit_offsets_1237[16] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
-static const uint16_t openxcvr_cmis_offsets_1238[16] = { 130, 138, 146, 154, 162, 170, 178, 186, 194, 202, 210, 218, 226, 234, 242, 250 };
-static const uint8_t openxcvr_cmis_bit_offsets_1238[16] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
-static const uint16_t openxcvr_cmis_offsets_1239[16] = { 132, 140, 148, 156, 164, 172, 180, 188, 196, 204, 212, 220, 228, 236, 244, 252 };
+static const uint16_t openxcvr_cmis_offsets_1225[64] = { 129, 131, 133, 135, 137, 139, 141, 143, 145, 147, 149, 151, 153, 155, 157, 159, 161, 163, 165, 167, 169, 171, 173, 175, 177, 179, 181, 183, 185, 187, 189, 191, 193, 195, 197, 199, 201, 203, 205, 207, 209, 211, 213, 215, 217, 219, 221, 223, 225, 227, 229, 231, 233, 235, 237, 239, 241, 243, 245, 247, 249, 251, 253, 255 };
+static const uint8_t openxcvr_cmis_bit_offsets_1225[64] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+static const uint16_t openxcvr_cmis_offsets_1226[64] = { 129, 131, 133, 135, 137, 139, 141, 143, 145, 147, 149, 151, 153, 155, 157, 159, 161, 163, 165, 167, 169, 171, 173, 175, 177, 179, 181, 183, 185, 187, 189, 191, 193, 195, 197, 199, 201, 203, 205, 207, 209, 211, 213, 215, 217, 219, 221, 223, 225, 227, 229, 231, 233, 235, 237, 239, 241, 243, 245, 247, 249, 251, 253, 255 };
+static const uint8_t openxcvr_cmis_bit_offsets_1226[64] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+static const uint16_t openxcvr_cmis_offsets_1227[64] = { 128, 130, 132, 134, 136, 138, 140, 142, 144, 146, 148, 150, 152, 154, 156, 158, 160, 162, 164, 166, 168, 170, 172, 174, 176, 178, 180, 182, 184, 186, 188, 190, 192, 194, 196, 198, 200, 202, 204, 206, 208, 210, 212, 214, 216, 218, 220, 222, 224, 226, 228, 230, 232, 234, 236, 238, 240, 242, 244, 246, 248, 250, 252, 254 };
+static const uint8_t openxcvr_cmis_bit_offsets_1227[64] = { 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4 };
+static const uint16_t openxcvr_cmis_offsets_1228[64] = { 128, 130, 132, 134, 136, 138, 140, 142, 144, 146, 148, 150, 152, 154, 156, 158, 160, 162, 164, 166, 168, 170, 172, 174, 176, 178, 180, 182, 184, 186, 188, 190, 192, 194, 196, 198, 200, 202, 204, 206, 208, 210, 212, 214, 216, 218, 220, 222, 224, 226, 228, 230, 232, 234, 236, 238, 240, 242, 244, 246, 248, 250, 252, 254 };
+static const uint8_t openxcvr_cmis_bit_offsets_1228[64] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+static const uint16_t openxcvr_cmis_offsets_1229[64] = { 129, 131, 133, 135, 137, 139, 141, 143, 145, 147, 149, 151, 153, 155, 157, 159, 161, 163, 165, 167, 169, 171, 173, 175, 177, 179, 181, 183, 185, 187, 189, 191, 193, 195, 197, 199, 201, 203, 205, 207, 209, 211, 213, 215, 217, 219, 221, 223, 225, 227, 229, 231, 233, 235, 237, 239, 241, 243, 245, 247, 249, 251, 253, 255 };
+static const uint8_t openxcvr_cmis_bit_offsets_1229[64] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+static const uint16_t openxcvr_cmis_offsets_1230[64] = { 129, 131, 133, 135, 137, 139, 141, 143, 145, 147, 149, 151, 153, 155, 157, 159, 161, 163, 165, 167, 169, 171, 173, 175, 177, 179, 181, 183, 185, 187, 189, 191, 193, 195, 197, 199, 201, 203, 205, 207, 209, 211, 213, 215, 217, 219, 221, 223, 225, 227, 229, 231, 233, 235, 237, 239, 241, 243, 245, 247, 249, 251, 253, 255 };
+static const uint8_t openxcvr_cmis_bit_offsets_1230[64] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+static const uint16_t openxcvr_cmis_offsets_1231[64] = { 128, 130, 132, 134, 136, 138, 140, 142, 144, 146, 148, 150, 152, 154, 156, 158, 160, 162, 164, 166, 168, 170, 172, 174, 176, 178, 180, 182, 184, 186, 188, 190, 192, 194, 196, 198, 200, 202, 204, 206, 208, 210, 212, 214, 216, 218, 220, 222, 224, 226, 228, 230, 232, 234, 236, 238, 240, 242, 244, 246, 248, 250, 252, 254 };
+static const uint8_t openxcvr_cmis_bit_offsets_1231[64] = { 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4 };
+static const uint16_t openxcvr_cmis_offsets_1232[64] = { 128, 130, 132, 134, 136, 138, 140, 142, 144, 146, 148, 150, 152, 154, 156, 158, 160, 162, 164, 166, 168, 170, 172, 174, 176, 178, 180, 182, 184, 186, 188, 190, 192, 194, 196, 198, 200, 202, 204, 206, 208, 210, 212, 214, 216, 218, 220, 222, 224, 226, 228, 230, 232, 234, 236, 238, 240, 242, 244, 246, 248, 250, 252, 254 };
+static const uint8_t openxcvr_cmis_bit_offsets_1232[64] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+static const uint16_t openxcvr_cmis_offsets_1233[64] = { 129, 131, 133, 135, 137, 139, 141, 143, 145, 147, 149, 151, 153, 155, 157, 159, 161, 163, 165, 167, 169, 171, 173, 175, 177, 179, 181, 183, 185, 187, 189, 191, 193, 195, 197, 199, 201, 203, 205, 207, 209, 211, 213, 215, 217, 219, 221, 223, 225, 227, 229, 231, 233, 235, 237, 239, 241, 243, 245, 247, 249, 251, 253, 255 };
+static const uint8_t openxcvr_cmis_bit_offsets_1233[64] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+static const uint16_t openxcvr_cmis_offsets_1234[64] = { 129, 131, 133, 135, 137, 139, 141, 143, 145, 147, 149, 151, 153, 155, 157, 159, 161, 163, 165, 167, 169, 171, 173, 175, 177, 179, 181, 183, 185, 187, 189, 191, 193, 195, 197, 199, 201, 203, 205, 207, 209, 211, 213, 215, 217, 219, 221, 223, 225, 227, 229, 231, 233, 235, 237, 239, 241, 243, 245, 247, 249, 251, 253, 255 };
+static const uint8_t openxcvr_cmis_bit_offsets_1234[64] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+static const uint16_t openxcvr_cmis_offsets_1235[64] = { 128, 130, 132, 134, 136, 138, 140, 142, 144, 146, 148, 150, 152, 154, 156, 158, 160, 162, 164, 166, 168, 170, 172, 174, 176, 178, 180, 182, 184, 186, 188, 190, 192, 194, 196, 198, 200, 202, 204, 206, 208, 210, 212, 214, 216, 218, 220, 222, 224, 226, 228, 230, 232, 234, 236, 238, 240, 242, 244, 246, 248, 250, 252, 254 };
+static const uint8_t openxcvr_cmis_bit_offsets_1235[64] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+static const uint16_t openxcvr_cmis_offsets_1236[64] = { 128, 130, 132, 134, 136, 138, 140, 142, 144, 146, 148, 150, 152, 154, 156, 158, 160, 162, 164, 166, 168, 170, 172, 174, 176, 178, 180, 182, 184, 186, 188, 190, 192, 194, 196, 198, 200, 202, 204, 206, 208, 210, 212, 214, 216, 218, 220, 222, 224, 226, 228, 230, 232, 234, 236, 238, 240, 242, 244, 246, 248, 250, 252, 254 };
+static const uint8_t openxcvr_cmis_bit_offsets_1236[64] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+static const uint16_t openxcvr_cmis_offsets_1237[64] = { 128, 130, 132, 134, 136, 138, 140, 142, 144, 146, 148, 150, 152, 154, 156, 158, 160, 162, 164, 166, 168, 170, 172, 174, 176, 178, 180, 182, 184, 186, 188, 190, 192, 194, 196, 198, 200, 202, 204, 206, 208, 210, 212, 214, 216, 218, 220, 222, 224, 226, 228, 230, 232, 234, 236, 238, 240, 242, 244, 246, 248, 250, 252, 254 };
+static const uint8_t openxcvr_cmis_bit_offsets_1237[64] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+static const uint16_t openxcvr_cmis_offsets_1238[64] = { 128, 130, 132, 134, 136, 138, 140, 142, 144, 146, 148, 150, 152, 154, 156, 158, 160, 162, 164, 166, 168, 170, 172, 174, 176, 178, 180, 182, 184, 186, 188, 190, 192, 194, 196, 198, 200, 202, 204, 206, 208, 210, 212, 214, 216, 218, 220, 222, 224, 226, 228, 230, 232, 234, 236, 238, 240, 242, 244, 246, 248, 250, 252, 254 };
+static const uint8_t openxcvr_cmis_bit_offsets_1238[64] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+static const uint16_t openxcvr_cmis_offsets_1239[16] = { 128, 136, 144, 152, 160, 168, 176, 184, 192, 200, 208, 216, 224, 232, 240, 248 };
 static const uint8_t openxcvr_cmis_bit_offsets_1239[16] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
-static const uint16_t openxcvr_cmis_offsets_1240[16] = { 134, 142, 150, 158, 166, 174, 182, 190, 198, 206, 214, 222, 230, 238, 246, 254 };
+static const uint16_t openxcvr_cmis_offsets_1240[16] = { 130, 138, 146, 154, 162, 170, 178, 186, 194, 202, 210, 218, 226, 234, 242, 250 };
 static const uint8_t openxcvr_cmis_bit_offsets_1240[16] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
-static const uint16_t openxcvr_cmis_offsets_1241[256] = { 128, 128, 129, 129, 130, 130, 131, 131, 132, 132, 133, 133, 134, 134, 135, 135, 136, 136, 137, 137, 138, 138, 139, 139, 140, 140, 141, 141, 142, 142, 143, 143, 144, 144, 145, 145, 146, 146, 147, 147, 148, 148, 149, 149, 150, 150, 151, 151, 152, 152, 153, 153, 154, 154, 155, 155, 156, 156, 157, 157, 158, 158, 159, 159, 160, 160, 161, 161, 162, 162, 163, 163, 164, 164, 165, 165, 166, 166, 167, 167, 168, 168, 169, 169, 170, 170, 171, 171, 172, 172, 173, 173, 174, 174, 175, 175, 176, 176, 177, 177, 178, 178, 179, 179, 180, 180, 181, 181, 182, 182, 183, 183, 184, 184, 185, 185, 186, 186, 187, 187, 188, 188, 189, 189, 190, 190, 191, 191, 192, 192, 193, 193, 194, 194, 195, 195, 196, 196, 197, 197, 198, 198, 199, 199, 200, 200, 201, 201, 202, 202, 203, 203, 204, 204, 205, 205, 206, 206, 207, 207, 208, 208, 209, 209, 210, 210, 211, 211, 212, 212, 213, 213, 214, 214, 215, 215, 216, 216, 217, 217, 218, 218, 219, 219, 220, 220, 221, 221, 222, 222, 223, 223, 224, 224, 225, 225, 226, 226, 227, 227, 228, 228, 229, 229, 230, 230, 231, 231, 232, 232, 233, 233, 234, 234, 235, 235, 236, 236, 237, 237, 238, 238, 239, 239, 240, 240, 241, 241, 242, 242, 243, 243, 244, 244, 245, 245, 246, 246, 247, 247, 248, 248, 249, 249, 250, 250, 251, 251, 252, 252, 253, 253, 254, 254, 255, 255 };
-static const uint8_t openxcvr_cmis_bit_offsets_1241[256] = { 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4 };
-static const char *const openxcvr_cmis_tags_1242[2] = { "VDM", "ThresholdCrossing" };
-static const uint16_t openxcvr_cmis_offsets_1243[256] = { 128, 128, 129, 129, 130, 130, 131, 131, 132, 132, 133, 133, 134, 134, 135, 135, 136, 136, 137, 137, 138, 138, 139, 139, 140, 140, 141, 141, 142, 142, 143, 143, 144, 144, 145, 145, 146, 146, 147, 147, 148, 148, 149, 149, 150, 150, 151, 151, 152, 152, 153, 153, 154, 154, 155, 155, 156, 156, 157, 157, 158, 158, 159, 159, 160, 160, 161, 161, 162, 162, 163, 163, 164, 164, 165, 165, 166, 166, 167, 167, 168, 168, 169, 169, 170, 170, 171, 171, 172, 172, 173, 173, 174, 174, 175, 175, 176, 176, 177, 177, 178, 178, 179, 179, 180, 180, 181, 181, 182, 182, 183, 183, 184, 184, 185, 185, 186, 186, 187, 187, 188, 188, 189, 189, 190, 190, 191, 191, 192, 192, 193, 193, 194, 194, 195, 195, 196, 196, 197, 197, 198, 198, 199, 199, 200, 200, 201, 201, 202, 202, 203, 203, 204, 204, 205, 205, 206, 206, 207, 207, 208, 208, 209, 209, 210, 210, 211, 211, 212, 212, 213, 213, 214, 214, 215, 215, 216, 216, 217, 217, 218, 218, 219, 219, 220, 220, 221, 221, 222, 222, 223, 223, 224, 224, 225, 225, 226, 226, 227, 227, 228, 228, 229, 229, 230, 230, 231, 231, 232, 232, 233, 233, 234, 234, 235, 235, 236, 236, 237, 237, 238, 238, 239, 239, 240, 240, 241, 241, 242, 242, 243, 243, 244, 244, 245, 245, 246, 246, 247, 247, 248, 248, 249, 249, 250, 250, 251, 251, 252, 252, 253, 253, 254, 254, 255, 255 };
-static const uint8_t openxcvr_cmis_bit_offsets_1243[256] = { 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5 };
-static const char *const openxcvr_cmis_tags_1244[2] = { "VDM", "ThresholdCrossing" };
-static const uint16_t openxcvr_cmis_offsets_1245[256] = { 128, 128, 129, 129, 130, 130, 131, 131, 132, 132, 133, 133, 134, 134, 135, 135, 136, 136, 137, 137, 138, 138, 139, 139, 140, 140, 141, 141, 142, 142, 143, 143, 144, 144, 145, 145, 146, 146, 147, 147, 148, 148, 149, 149, 150, 150, 151, 151, 152, 152, 153, 153, 154, 154, 155, 155, 156, 156, 157, 157, 158, 158, 159, 159, 160, 160, 161, 161, 162, 162, 163, 163, 164, 164, 165, 165, 166, 166, 167, 167, 168, 168, 169, 169, 170, 170, 171, 171, 172, 172, 173, 173, 174, 174, 175, 175, 176, 176, 177, 177, 178, 178, 179, 179, 180, 180, 181, 181, 182, 182, 183, 183, 184, 184, 185, 185, 186, 186, 187, 187, 188, 188, 189, 189, 190, 190, 191, 191, 192, 192, 193, 193, 194, 194, 195, 195, 196, 196, 197, 197, 198, 198, 199, 199, 200, 200, 201, 201, 202, 202, 203, 203, 204, 204, 205, 205, 206, 206, 207, 207, 208, 208, 209, 209, 210, 210, 211, 211, 212, 212, 213, 213, 214, 214, 215, 215, 216, 216, 217, 217, 218, 218, 219, 219, 220, 220, 221, 221, 222, 222, 223, 223, 224, 224, 225, 225, 226, 226, 227, 227, 228, 228, 229, 229, 230, 230, 231, 231, 232, 232, 233, 233, 234, 234, 235, 235, 236, 236, 237, 237, 238, 238, 239, 239, 240, 240, 241, 241, 242, 242, 243, 243, 244, 244, 245, 245, 246, 246, 247, 247, 248, 248, 249, 249, 250, 250, 251, 251, 252, 252, 253, 253, 254, 254, 255, 255 };
-static const uint8_t openxcvr_cmis_bit_offsets_1245[256] = { 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6 };
-static const char *const openxcvr_cmis_tags_1246[2] = { "VDM", "ThresholdCrossing" };
-static const uint16_t openxcvr_cmis_offsets_1247[256] = { 128, 128, 129, 129, 130, 130, 131, 131, 132, 132, 133, 133, 134, 134, 135, 135, 136, 136, 137, 137, 138, 138, 139, 139, 140, 140, 141, 141, 142, 142, 143, 143, 144, 144, 145, 145, 146, 146, 147, 147, 148, 148, 149, 149, 150, 150, 151, 151, 152, 152, 153, 153, 154, 154, 155, 155, 156, 156, 157, 157, 158, 158, 159, 159, 160, 160, 161, 161, 162, 162, 163, 163, 164, 164, 165, 165, 166, 166, 167, 167, 168, 168, 169, 169, 170, 170, 171, 171, 172, 172, 173, 173, 174, 174, 175, 175, 176, 176, 177, 177, 178, 178, 179, 179, 180, 180, 181, 181, 182, 182, 183, 183, 184, 184, 185, 185, 186, 186, 187, 187, 188, 188, 189, 189, 190, 190, 191, 191, 192, 192, 193, 193, 194, 194, 195, 195, 196, 196, 197, 197, 198, 198, 199, 199, 200, 200, 201, 201, 202, 202, 203, 203, 204, 204, 205, 205, 206, 206, 207, 207, 208, 208, 209, 209, 210, 210, 211, 211, 212, 212, 213, 213, 214, 214, 215, 215, 216, 216, 217, 217, 218, 218, 219, 219, 220, 220, 221, 221, 222, 222, 223, 223, 224, 224, 225, 225, 226, 226, 227, 227, 228, 228, 229, 229, 230, 230, 231, 231, 232, 232, 233, 233, 234, 234, 235, 235, 236, 236, 237, 237, 238, 238, 239, 239, 240, 240, 241, 241, 242, 242, 243, 243, 244, 244, 245, 245, 246, 246, 247, 247, 248, 248, 249, 249, 250, 250, 251, 251, 252, 252, 253, 253, 254, 254, 255, 255 };
-static const uint8_t openxcvr_cmis_bit_offsets_1247[256] = { 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7 };
-static const char *const openxcvr_cmis_tags_1248[2] = { "VDM", "ThresholdCrossing" };
-static const uint16_t openxcvr_cmis_offsets_1249[256] = { 128, 128, 129, 129, 130, 130, 131, 131, 132, 132, 133, 133, 134, 134, 135, 135, 136, 136, 137, 137, 138, 138, 139, 139, 140, 140, 141, 141, 142, 142, 143, 143, 144, 144, 145, 145, 146, 146, 147, 147, 148, 148, 149, 149, 150, 150, 151, 151, 152, 152, 153, 153, 154, 154, 155, 155, 156, 156, 157, 157, 158, 158, 159, 159, 160, 160, 161, 161, 162, 162, 163, 163, 164, 164, 165, 165, 166, 166, 167, 167, 168, 168, 169, 169, 170, 170, 171, 171, 172, 172, 173, 173, 174, 174, 175, 175, 176, 176, 177, 177, 178, 178, 179, 179, 180, 180, 181, 181, 182, 182, 183, 183, 184, 184, 185, 185, 186, 186, 187, 187, 188, 188, 189, 189, 190, 190, 191, 191, 192, 192, 193, 193, 194, 194, 195, 195, 196, 196, 197, 197, 198, 198, 199, 199, 200, 200, 201, 201, 202, 202, 203, 203, 204, 204, 205, 205, 206, 206, 207, 207, 208, 208, 209, 209, 210, 210, 211, 211, 212, 212, 213, 213, 214, 214, 215, 215, 216, 216, 217, 217, 218, 218, 219, 219, 220, 220, 221, 221, 222, 222, 223, 223, 224, 224, 225, 225, 226, 226, 227, 227, 228, 228, 229, 229, 230, 230, 231, 231, 232, 232, 233, 233, 234, 234, 235, 235, 236, 236, 237, 237, 238, 238, 239, 239, 240, 240, 241, 241, 242, 242, 243, 243, 244, 244, 245, 245, 246, 246, 247, 247, 248, 248, 249, 249, 250, 250, 251, 251, 252, 252, 253, 253, 254, 254, 255, 255 };
-static const uint8_t openxcvr_cmis_bit_offsets_1249[256] = { 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4 };
-static const char *const openxcvr_cmis_tags_1250[2] = { "VDM", "ThresholdCrossing" };
-static const uint16_t openxcvr_cmis_offsets_1251[256] = { 128, 128, 129, 129, 130, 130, 131, 131, 132, 132, 133, 133, 134, 134, 135, 135, 136, 136, 137, 137, 138, 138, 139, 139, 140, 140, 141, 141, 142, 142, 143, 143, 144, 144, 145, 145, 146, 146, 147, 147, 148, 148, 149, 149, 150, 150, 151, 151, 152, 152, 153, 153, 154, 154, 155, 155, 156, 156, 157, 157, 158, 158, 159, 159, 160, 160, 161, 161, 162, 162, 163, 163, 164, 164, 165, 165, 166, 166, 167, 167, 168, 168, 169, 169, 170, 170, 171, 171, 172, 172, 173, 173, 174, 174, 175, 175, 176, 176, 177, 177, 178, 178, 179, 179, 180, 180, 181, 181, 182, 182, 183, 183, 184, 184, 185, 185, 186, 186, 187, 187, 188, 188, 189, 189, 190, 190, 191, 191, 192, 192, 193, 193, 194, 194, 195, 195, 196, 196, 197, 197, 198, 198, 199, 199, 200, 200, 201, 201, 202, 202, 203, 203, 204, 204, 205, 205, 206, 206, 207, 207, 208, 208, 209, 209, 210, 210, 211, 211, 212, 212, 213, 213, 214, 214, 215, 215, 216, 216, 217, 217, 218, 218, 219, 219, 220, 220, 221, 221, 222, 222, 223, 223, 224, 224, 225, 225, 226, 226, 227, 227, 228, 228, 229, 229, 230, 230, 231, 231, 232, 232, 233, 233, 234, 234, 235, 235, 236, 236, 237, 237, 238, 238, 239, 239, 240, 240, 241, 241, 242, 242, 243, 243, 244, 244, 245, 245, 246, 246, 247, 247, 248, 248, 249, 249, 250, 250, 251, 251, 252, 252, 253, 253, 254, 254, 255, 255 };
-static const uint8_t openxcvr_cmis_bit_offsets_1251[256] = { 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5 };
-static const char *const openxcvr_cmis_tags_1252[2] = { "VDM", "ThresholdCrossing" };
-static const uint16_t openxcvr_cmis_offsets_1253[256] = { 128, 128, 129, 129, 130, 130, 131, 131, 132, 132, 133, 133, 134, 134, 135, 135, 136, 136, 137, 137, 138, 138, 139, 139, 140, 140, 141, 141, 142, 142, 143, 143, 144, 144, 145, 145, 146, 146, 147, 147, 148, 148, 149, 149, 150, 150, 151, 151, 152, 152, 153, 153, 154, 154, 155, 155, 156, 156, 157, 157, 158, 158, 159, 159, 160, 160, 161, 161, 162, 162, 163, 163, 164, 164, 165, 165, 166, 166, 167, 167, 168, 168, 169, 169, 170, 170, 171, 171, 172, 172, 173, 173, 174, 174, 175, 175, 176, 176, 177, 177, 178, 178, 179, 179, 180, 180, 181, 181, 182, 182, 183, 183, 184, 184, 185, 185, 186, 186, 187, 187, 188, 188, 189, 189, 190, 190, 191, 191, 192, 192, 193, 193, 194, 194, 195, 195, 196, 196, 197, 197, 198, 198, 199, 199, 200, 200, 201, 201, 202, 202, 203, 203, 204, 204, 205, 205, 206, 206, 207, 207, 208, 208, 209, 209, 210, 210, 211, 211, 212, 212, 213, 213, 214, 214, 215, 215, 216, 216, 217, 217, 218, 218, 219, 219, 220, 220, 221, 221, 222, 222, 223, 223, 224, 224, 225, 225, 226, 226, 227, 227, 228, 228, 229, 229, 230, 230, 231, 231, 232, 232, 233, 233, 234, 234, 235, 235, 236, 236, 237, 237, 238, 238, 239, 239, 240, 240, 241, 241, 242, 242, 243, 243, 244, 244, 245, 245, 246, 246, 247, 247, 248, 248, 249, 249, 250, 250, 251, 251, 252, 252, 253, 253, 254, 254, 255, 255 };
-static const uint8_t openxcvr_cmis_bit_offsets_1253[256] = { 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6 };
-static const char *const openxcvr_cmis_tags_1254[2] = { "VDM", "ThresholdCrossing" };
+static const uint16_t openxcvr_cmis_offsets_1241[16] = { 132, 140, 148, 156, 164, 172, 180, 188, 196, 204, 212, 220, 228, 236, 244, 252 };
+static const uint8_t openxcvr_cmis_bit_offsets_1241[16] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+static const uint16_t openxcvr_cmis_offsets_1242[16] = { 134, 142, 150, 158, 166, 174, 182, 190, 198, 206, 214, 222, 230, 238, 246, 254 };
+static const uint8_t openxcvr_cmis_bit_offsets_1242[16] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+static const uint16_t openxcvr_cmis_offsets_1243[16] = { 128, 136, 144, 152, 160, 168, 176, 184, 192, 200, 208, 216, 224, 232, 240, 248 };
+static const uint8_t openxcvr_cmis_bit_offsets_1243[16] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+static const uint16_t openxcvr_cmis_offsets_1244[16] = { 130, 138, 146, 154, 162, 170, 178, 186, 194, 202, 210, 218, 226, 234, 242, 250 };
+static const uint8_t openxcvr_cmis_bit_offsets_1244[16] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+static const uint16_t openxcvr_cmis_offsets_1245[16] = { 132, 140, 148, 156, 164, 172, 180, 188, 196, 204, 212, 220, 228, 236, 244, 252 };
+static const uint8_t openxcvr_cmis_bit_offsets_1245[16] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+static const uint16_t openxcvr_cmis_offsets_1246[16] = { 134, 142, 150, 158, 166, 174, 182, 190, 198, 206, 214, 222, 230, 238, 246, 254 };
+static const uint8_t openxcvr_cmis_bit_offsets_1246[16] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+static const uint16_t openxcvr_cmis_offsets_1247[16] = { 128, 136, 144, 152, 160, 168, 176, 184, 192, 200, 208, 216, 224, 232, 240, 248 };
+static const uint8_t openxcvr_cmis_bit_offsets_1247[16] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+static const uint16_t openxcvr_cmis_offsets_1248[16] = { 130, 138, 146, 154, 162, 170, 178, 186, 194, 202, 210, 218, 226, 234, 242, 250 };
+static const uint8_t openxcvr_cmis_bit_offsets_1248[16] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+static const uint16_t openxcvr_cmis_offsets_1249[16] = { 132, 140, 148, 156, 164, 172, 180, 188, 196, 204, 212, 220, 228, 236, 244, 252 };
+static const uint8_t openxcvr_cmis_bit_offsets_1249[16] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+static const uint16_t openxcvr_cmis_offsets_1250[16] = { 134, 142, 150, 158, 166, 174, 182, 190, 198, 206, 214, 222, 230, 238, 246, 254 };
+static const uint8_t openxcvr_cmis_bit_offsets_1250[16] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+static const uint16_t openxcvr_cmis_offsets_1251[16] = { 128, 136, 144, 152, 160, 168, 176, 184, 192, 200, 208, 216, 224, 232, 240, 248 };
+static const uint8_t openxcvr_cmis_bit_offsets_1251[16] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+static const uint16_t openxcvr_cmis_offsets_1252[16] = { 130, 138, 146, 154, 162, 170, 178, 186, 194, 202, 210, 218, 226, 234, 242, 250 };
+static const uint8_t openxcvr_cmis_bit_offsets_1252[16] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+static const uint16_t openxcvr_cmis_offsets_1253[16] = { 132, 140, 148, 156, 164, 172, 180, 188, 196, 204, 212, 220, 228, 236, 244, 252 };
+static const uint8_t openxcvr_cmis_bit_offsets_1253[16] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+static const uint16_t openxcvr_cmis_offsets_1254[16] = { 134, 142, 150, 158, 166, 174, 182, 190, 198, 206, 214, 222, 230, 238, 246, 254 };
+static const uint8_t openxcvr_cmis_bit_offsets_1254[16] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
 static const uint16_t openxcvr_cmis_offsets_1255[256] = { 128, 128, 129, 129, 130, 130, 131, 131, 132, 132, 133, 133, 134, 134, 135, 135, 136, 136, 137, 137, 138, 138, 139, 139, 140, 140, 141, 141, 142, 142, 143, 143, 144, 144, 145, 145, 146, 146, 147, 147, 148, 148, 149, 149, 150, 150, 151, 151, 152, 152, 153, 153, 154, 154, 155, 155, 156, 156, 157, 157, 158, 158, 159, 159, 160, 160, 161, 161, 162, 162, 163, 163, 164, 164, 165, 165, 166, 166, 167, 167, 168, 168, 169, 169, 170, 170, 171, 171, 172, 172, 173, 173, 174, 174, 175, 175, 176, 176, 177, 177, 178, 178, 179, 179, 180, 180, 181, 181, 182, 182, 183, 183, 184, 184, 185, 185, 186, 186, 187, 187, 188, 188, 189, 189, 190, 190, 191, 191, 192, 192, 193, 193, 194, 194, 195, 195, 196, 196, 197, 197, 198, 198, 199, 199, 200, 200, 201, 201, 202, 202, 203, 203, 204, 204, 205, 205, 206, 206, 207, 207, 208, 208, 209, 209, 210, 210, 211, 211, 212, 212, 213, 213, 214, 214, 215, 215, 216, 216, 217, 217, 218, 218, 219, 219, 220, 220, 221, 221, 222, 222, 223, 223, 224, 224, 225, 225, 226, 226, 227, 227, 228, 228, 229, 229, 230, 230, 231, 231, 232, 232, 233, 233, 234, 234, 235, 235, 236, 236, 237, 237, 238, 238, 239, 239, 240, 240, 241, 241, 242, 242, 243, 243, 244, 244, 245, 245, 246, 246, 247, 247, 248, 248, 249, 249, 250, 250, 251, 251, 252, 252, 253, 253, 254, 254, 255, 255 };
-static const uint8_t openxcvr_cmis_bit_offsets_1255[256] = { 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7 };
+static const uint8_t openxcvr_cmis_bit_offsets_1255[256] = { 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4 };
 static const char *const openxcvr_cmis_tags_1256[2] = { "VDM", "ThresholdCrossing" };
-static const char *const openxcvr_cmis_tags_1257[2] = { "Reserved", "VDM" };
-static const char *const openxcvr_cmis_tags_1258[2] = { "CapabilityFlag", "VDM" };
-static const char *const openxcvr_cmis_tags_1259[2] = { "Reserved", "VDM" };
-static const char *const openxcvr_cmis_tags_1260[2] = { "CapabilityFlag", "VDM" };
-static const char *const openxcvr_cmis_tags_1261[2] = { "CapabilityAdvertisement", "VDM" };
-static const char *const openxcvr_cmis_tags_1262[2] = { "OperationalParameter", "VDM" };
-static const char *const openxcvr_cmis_tags_1263[2] = { "Reserved", "VDM" };
-static const char *const openxcvr_cmis_tags_1264[2] = { "Control", "VDM" };
-static const char *const openxcvr_cmis_tags_1265[2] = { "Control", "VDM" };
-static const char *const openxcvr_cmis_tags_1266[2] = { "Reserved", "VDM" };
-static const char *const openxcvr_cmis_tags_1267[2] = { "Control", "VDM" };
-static const char *const openxcvr_cmis_tags_1268[2] = { "Reserved", "VDM" };
-static const char *const openxcvr_cmis_tags_1269[2] = { "Status", "VDM" };
-static const char *const openxcvr_cmis_tags_1270[2] = { "Status", "VDM" };
+static const uint16_t openxcvr_cmis_offsets_1257[256] = { 128, 128, 129, 129, 130, 130, 131, 131, 132, 132, 133, 133, 134, 134, 135, 135, 136, 136, 137, 137, 138, 138, 139, 139, 140, 140, 141, 141, 142, 142, 143, 143, 144, 144, 145, 145, 146, 146, 147, 147, 148, 148, 149, 149, 150, 150, 151, 151, 152, 152, 153, 153, 154, 154, 155, 155, 156, 156, 157, 157, 158, 158, 159, 159, 160, 160, 161, 161, 162, 162, 163, 163, 164, 164, 165, 165, 166, 166, 167, 167, 168, 168, 169, 169, 170, 170, 171, 171, 172, 172, 173, 173, 174, 174, 175, 175, 176, 176, 177, 177, 178, 178, 179, 179, 180, 180, 181, 181, 182, 182, 183, 183, 184, 184, 185, 185, 186, 186, 187, 187, 188, 188, 189, 189, 190, 190, 191, 191, 192, 192, 193, 193, 194, 194, 195, 195, 196, 196, 197, 197, 198, 198, 199, 199, 200, 200, 201, 201, 202, 202, 203, 203, 204, 204, 205, 205, 206, 206, 207, 207, 208, 208, 209, 209, 210, 210, 211, 211, 212, 212, 213, 213, 214, 214, 215, 215, 216, 216, 217, 217, 218, 218, 219, 219, 220, 220, 221, 221, 222, 222, 223, 223, 224, 224, 225, 225, 226, 226, 227, 227, 228, 228, 229, 229, 230, 230, 231, 231, 232, 232, 233, 233, 234, 234, 235, 235, 236, 236, 237, 237, 238, 238, 239, 239, 240, 240, 241, 241, 242, 242, 243, 243, 244, 244, 245, 245, 246, 246, 247, 247, 248, 248, 249, 249, 250, 250, 251, 251, 252, 252, 253, 253, 254, 254, 255, 255 };
+static const uint8_t openxcvr_cmis_bit_offsets_1257[256] = { 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5 };
+static const char *const openxcvr_cmis_tags_1258[2] = { "VDM", "ThresholdCrossing" };
+static const uint16_t openxcvr_cmis_offsets_1259[256] = { 128, 128, 129, 129, 130, 130, 131, 131, 132, 132, 133, 133, 134, 134, 135, 135, 136, 136, 137, 137, 138, 138, 139, 139, 140, 140, 141, 141, 142, 142, 143, 143, 144, 144, 145, 145, 146, 146, 147, 147, 148, 148, 149, 149, 150, 150, 151, 151, 152, 152, 153, 153, 154, 154, 155, 155, 156, 156, 157, 157, 158, 158, 159, 159, 160, 160, 161, 161, 162, 162, 163, 163, 164, 164, 165, 165, 166, 166, 167, 167, 168, 168, 169, 169, 170, 170, 171, 171, 172, 172, 173, 173, 174, 174, 175, 175, 176, 176, 177, 177, 178, 178, 179, 179, 180, 180, 181, 181, 182, 182, 183, 183, 184, 184, 185, 185, 186, 186, 187, 187, 188, 188, 189, 189, 190, 190, 191, 191, 192, 192, 193, 193, 194, 194, 195, 195, 196, 196, 197, 197, 198, 198, 199, 199, 200, 200, 201, 201, 202, 202, 203, 203, 204, 204, 205, 205, 206, 206, 207, 207, 208, 208, 209, 209, 210, 210, 211, 211, 212, 212, 213, 213, 214, 214, 215, 215, 216, 216, 217, 217, 218, 218, 219, 219, 220, 220, 221, 221, 222, 222, 223, 223, 224, 224, 225, 225, 226, 226, 227, 227, 228, 228, 229, 229, 230, 230, 231, 231, 232, 232, 233, 233, 234, 234, 235, 235, 236, 236, 237, 237, 238, 238, 239, 239, 240, 240, 241, 241, 242, 242, 243, 243, 244, 244, 245, 245, 246, 246, 247, 247, 248, 248, 249, 249, 250, 250, 251, 251, 252, 252, 253, 253, 254, 254, 255, 255 };
+static const uint8_t openxcvr_cmis_bit_offsets_1259[256] = { 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6 };
+static const char *const openxcvr_cmis_tags_1260[2] = { "VDM", "ThresholdCrossing" };
+static const uint16_t openxcvr_cmis_offsets_1261[256] = { 128, 128, 129, 129, 130, 130, 131, 131, 132, 132, 133, 133, 134, 134, 135, 135, 136, 136, 137, 137, 138, 138, 139, 139, 140, 140, 141, 141, 142, 142, 143, 143, 144, 144, 145, 145, 146, 146, 147, 147, 148, 148, 149, 149, 150, 150, 151, 151, 152, 152, 153, 153, 154, 154, 155, 155, 156, 156, 157, 157, 158, 158, 159, 159, 160, 160, 161, 161, 162, 162, 163, 163, 164, 164, 165, 165, 166, 166, 167, 167, 168, 168, 169, 169, 170, 170, 171, 171, 172, 172, 173, 173, 174, 174, 175, 175, 176, 176, 177, 177, 178, 178, 179, 179, 180, 180, 181, 181, 182, 182, 183, 183, 184, 184, 185, 185, 186, 186, 187, 187, 188, 188, 189, 189, 190, 190, 191, 191, 192, 192, 193, 193, 194, 194, 195, 195, 196, 196, 197, 197, 198, 198, 199, 199, 200, 200, 201, 201, 202, 202, 203, 203, 204, 204, 205, 205, 206, 206, 207, 207, 208, 208, 209, 209, 210, 210, 211, 211, 212, 212, 213, 213, 214, 214, 215, 215, 216, 216, 217, 217, 218, 218, 219, 219, 220, 220, 221, 221, 222, 222, 223, 223, 224, 224, 225, 225, 226, 226, 227, 227, 228, 228, 229, 229, 230, 230, 231, 231, 232, 232, 233, 233, 234, 234, 235, 235, 236, 236, 237, 237, 238, 238, 239, 239, 240, 240, 241, 241, 242, 242, 243, 243, 244, 244, 245, 245, 246, 246, 247, 247, 248, 248, 249, 249, 250, 250, 251, 251, 252, 252, 253, 253, 254, 254, 255, 255 };
+static const uint8_t openxcvr_cmis_bit_offsets_1261[256] = { 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7 };
+static const char *const openxcvr_cmis_tags_1262[2] = { "VDM", "ThresholdCrossing" };
+static const uint16_t openxcvr_cmis_offsets_1263[256] = { 128, 128, 129, 129, 130, 130, 131, 131, 132, 132, 133, 133, 134, 134, 135, 135, 136, 136, 137, 137, 138, 138, 139, 139, 140, 140, 141, 141, 142, 142, 143, 143, 144, 144, 145, 145, 146, 146, 147, 147, 148, 148, 149, 149, 150, 150, 151, 151, 152, 152, 153, 153, 154, 154, 155, 155, 156, 156, 157, 157, 158, 158, 159, 159, 160, 160, 161, 161, 162, 162, 163, 163, 164, 164, 165, 165, 166, 166, 167, 167, 168, 168, 169, 169, 170, 170, 171, 171, 172, 172, 173, 173, 174, 174, 175, 175, 176, 176, 177, 177, 178, 178, 179, 179, 180, 180, 181, 181, 182, 182, 183, 183, 184, 184, 185, 185, 186, 186, 187, 187, 188, 188, 189, 189, 190, 190, 191, 191, 192, 192, 193, 193, 194, 194, 195, 195, 196, 196, 197, 197, 198, 198, 199, 199, 200, 200, 201, 201, 202, 202, 203, 203, 204, 204, 205, 205, 206, 206, 207, 207, 208, 208, 209, 209, 210, 210, 211, 211, 212, 212, 213, 213, 214, 214, 215, 215, 216, 216, 217, 217, 218, 218, 219, 219, 220, 220, 221, 221, 222, 222, 223, 223, 224, 224, 225, 225, 226, 226, 227, 227, 228, 228, 229, 229, 230, 230, 231, 231, 232, 232, 233, 233, 234, 234, 235, 235, 236, 236, 237, 237, 238, 238, 239, 239, 240, 240, 241, 241, 242, 242, 243, 243, 244, 244, 245, 245, 246, 246, 247, 247, 248, 248, 249, 249, 250, 250, 251, 251, 252, 252, 253, 253, 254, 254, 255, 255 };
+static const uint8_t openxcvr_cmis_bit_offsets_1263[256] = { 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4 };
+static const char *const openxcvr_cmis_tags_1264[2] = { "VDM", "ThresholdCrossing" };
+static const uint16_t openxcvr_cmis_offsets_1265[256] = { 128, 128, 129, 129, 130, 130, 131, 131, 132, 132, 133, 133, 134, 134, 135, 135, 136, 136, 137, 137, 138, 138, 139, 139, 140, 140, 141, 141, 142, 142, 143, 143, 144, 144, 145, 145, 146, 146, 147, 147, 148, 148, 149, 149, 150, 150, 151, 151, 152, 152, 153, 153, 154, 154, 155, 155, 156, 156, 157, 157, 158, 158, 159, 159, 160, 160, 161, 161, 162, 162, 163, 163, 164, 164, 165, 165, 166, 166, 167, 167, 168, 168, 169, 169, 170, 170, 171, 171, 172, 172, 173, 173, 174, 174, 175, 175, 176, 176, 177, 177, 178, 178, 179, 179, 180, 180, 181, 181, 182, 182, 183, 183, 184, 184, 185, 185, 186, 186, 187, 187, 188, 188, 189, 189, 190, 190, 191, 191, 192, 192, 193, 193, 194, 194, 195, 195, 196, 196, 197, 197, 198, 198, 199, 199, 200, 200, 201, 201, 202, 202, 203, 203, 204, 204, 205, 205, 206, 206, 207, 207, 208, 208, 209, 209, 210, 210, 211, 211, 212, 212, 213, 213, 214, 214, 215, 215, 216, 216, 217, 217, 218, 218, 219, 219, 220, 220, 221, 221, 222, 222, 223, 223, 224, 224, 225, 225, 226, 226, 227, 227, 228, 228, 229, 229, 230, 230, 231, 231, 232, 232, 233, 233, 234, 234, 235, 235, 236, 236, 237, 237, 238, 238, 239, 239, 240, 240, 241, 241, 242, 242, 243, 243, 244, 244, 245, 245, 246, 246, 247, 247, 248, 248, 249, 249, 250, 250, 251, 251, 252, 252, 253, 253, 254, 254, 255, 255 };
+static const uint8_t openxcvr_cmis_bit_offsets_1265[256] = { 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5 };
+static const char *const openxcvr_cmis_tags_1266[2] = { "VDM", "ThresholdCrossing" };
+static const uint16_t openxcvr_cmis_offsets_1267[256] = { 128, 128, 129, 129, 130, 130, 131, 131, 132, 132, 133, 133, 134, 134, 135, 135, 136, 136, 137, 137, 138, 138, 139, 139, 140, 140, 141, 141, 142, 142, 143, 143, 144, 144, 145, 145, 146, 146, 147, 147, 148, 148, 149, 149, 150, 150, 151, 151, 152, 152, 153, 153, 154, 154, 155, 155, 156, 156, 157, 157, 158, 158, 159, 159, 160, 160, 161, 161, 162, 162, 163, 163, 164, 164, 165, 165, 166, 166, 167, 167, 168, 168, 169, 169, 170, 170, 171, 171, 172, 172, 173, 173, 174, 174, 175, 175, 176, 176, 177, 177, 178, 178, 179, 179, 180, 180, 181, 181, 182, 182, 183, 183, 184, 184, 185, 185, 186, 186, 187, 187, 188, 188, 189, 189, 190, 190, 191, 191, 192, 192, 193, 193, 194, 194, 195, 195, 196, 196, 197, 197, 198, 198, 199, 199, 200, 200, 201, 201, 202, 202, 203, 203, 204, 204, 205, 205, 206, 206, 207, 207, 208, 208, 209, 209, 210, 210, 211, 211, 212, 212, 213, 213, 214, 214, 215, 215, 216, 216, 217, 217, 218, 218, 219, 219, 220, 220, 221, 221, 222, 222, 223, 223, 224, 224, 225, 225, 226, 226, 227, 227, 228, 228, 229, 229, 230, 230, 231, 231, 232, 232, 233, 233, 234, 234, 235, 235, 236, 236, 237, 237, 238, 238, 239, 239, 240, 240, 241, 241, 242, 242, 243, 243, 244, 244, 245, 245, 246, 246, 247, 247, 248, 248, 249, 249, 250, 250, 251, 251, 252, 252, 253, 253, 254, 254, 255, 255 };
+static const uint8_t openxcvr_cmis_bit_offsets_1267[256] = { 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6, 2, 6 };
+static const char *const openxcvr_cmis_tags_1268[2] = { "VDM", "ThresholdCrossing" };
+static const uint16_t openxcvr_cmis_offsets_1269[256] = { 128, 128, 129, 129, 130, 130, 131, 131, 132, 132, 133, 133, 134, 134, 135, 135, 136, 136, 137, 137, 138, 138, 139, 139, 140, 140, 141, 141, 142, 142, 143, 143, 144, 144, 145, 145, 146, 146, 147, 147, 148, 148, 149, 149, 150, 150, 151, 151, 152, 152, 153, 153, 154, 154, 155, 155, 156, 156, 157, 157, 158, 158, 159, 159, 160, 160, 161, 161, 162, 162, 163, 163, 164, 164, 165, 165, 166, 166, 167, 167, 168, 168, 169, 169, 170, 170, 171, 171, 172, 172, 173, 173, 174, 174, 175, 175, 176, 176, 177, 177, 178, 178, 179, 179, 180, 180, 181, 181, 182, 182, 183, 183, 184, 184, 185, 185, 186, 186, 187, 187, 188, 188, 189, 189, 190, 190, 191, 191, 192, 192, 193, 193, 194, 194, 195, 195, 196, 196, 197, 197, 198, 198, 199, 199, 200, 200, 201, 201, 202, 202, 203, 203, 204, 204, 205, 205, 206, 206, 207, 207, 208, 208, 209, 209, 210, 210, 211, 211, 212, 212, 213, 213, 214, 214, 215, 215, 216, 216, 217, 217, 218, 218, 219, 219, 220, 220, 221, 221, 222, 222, 223, 223, 224, 224, 225, 225, 226, 226, 227, 227, 228, 228, 229, 229, 230, 230, 231, 231, 232, 232, 233, 233, 234, 234, 235, 235, 236, 236, 237, 237, 238, 238, 239, 239, 240, 240, 241, 241, 242, 242, 243, 243, 244, 244, 245, 245, 246, 246, 247, 247, 248, 248, 249, 249, 250, 250, 251, 251, 252, 252, 253, 253, 254, 254, 255, 255 };
+static const uint8_t openxcvr_cmis_bit_offsets_1269[256] = { 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7, 3, 7 };
+static const char *const openxcvr_cmis_tags_1270[2] = { "VDM", "ThresholdCrossing" };
 static const char *const openxcvr_cmis_tags_1271[2] = { "Reserved", "VDM" };
-static const char *const openxcvr_cmis_tags_1272[2] = { "Reserved", "VDM" };
-static const uint16_t openxcvr_cmis_offsets_1273[8] = { 128, 128, 128, 128, 128, 128, 128, 128 };
-static const uint8_t openxcvr_cmis_bit_offsets_1273[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
-static const char *const openxcvr_cmis_tags_1274[1] = { "CapabilityAdvertisement" };
-static const uint16_t openxcvr_cmis_offsets_1275[8] = { 129, 129, 129, 129, 129, 129, 129, 129 };
-static const uint8_t openxcvr_cmis_bit_offsets_1275[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
-static const char *const openxcvr_cmis_tags_1276[1] = { "CapabilityAdvertisement" };
-static const char *const openxcvr_cmis_tags_1277[1] = { "CapabilityFlag" };
-static const char *const openxcvr_cmis_tags_1278[1] = { "CapabilityFlag" };
-static const char *const openxcvr_cmis_tags_1279[1] = { "CapabilityFlag" };
-static const char *const openxcvr_cmis_tags_1280[1] = { "CapabilityFlag" };
-static const char *const openxcvr_cmis_tags_1281[1] = { "Reserved" };
-static const char *const openxcvr_cmis_tags_1282[1] = { "Reserved" };
-static const char *const openxcvr_cmis_tags_1283[2] = { "Control", "WriteTrigger" };
-static const char *const openxcvr_cmis_tags_1284[2] = { "Control", "WriteTrigger" };
-static const char *const openxcvr_cmis_tags_1285[2] = { "Control", "WriteTrigger" };
-static const char *const openxcvr_cmis_tags_1286[2] = { "Control", "WriteTrigger" };
-static const char *const openxcvr_cmis_tags_1287[1] = { "Reserved" };
-static const uint16_t openxcvr_cmis_offsets_1288[8] = { 128, 130, 132, 134, 136, 138, 140, 142 };
-static const uint8_t openxcvr_cmis_bit_offsets_1288[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
-static const char *const openxcvr_cmis_tags_1289[1] = { "Monitor" };
-static const uint16_t openxcvr_cmis_offsets_1290[8] = { 144, 146, 148, 150, 152, 154, 156, 158 };
-static const uint8_t openxcvr_cmis_bit_offsets_1290[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
-static const char *const openxcvr_cmis_tags_1291[1] = { "Monitor" };
-static const uint16_t openxcvr_cmis_offsets_1292[8] = { 160, 162, 164, 166, 168, 170, 172, 174 };
-static const uint8_t openxcvr_cmis_bit_offsets_1292[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
-static const char *const openxcvr_cmis_tags_1293[1] = { "Monitor" };
-static const uint16_t openxcvr_cmis_offsets_1294[8] = { 176, 178, 180, 182, 184, 186, 188, 190 };
-static const uint8_t openxcvr_cmis_bit_offsets_1294[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
-static const char *const openxcvr_cmis_tags_1295[1] = { "Monitor" };
+static const char *const openxcvr_cmis_tags_1272[2] = { "CapabilityFlag", "VDM" };
+static const char *const openxcvr_cmis_tags_1273[2] = { "Reserved", "VDM" };
+static const char *const openxcvr_cmis_tags_1274[2] = { "CapabilityFlag", "VDM" };
+static const char *const openxcvr_cmis_tags_1275[2] = { "CapabilityAdvertisement", "VDM" };
+static const char *const openxcvr_cmis_tags_1276[2] = { "OperationalParameter", "VDM" };
+static const char *const openxcvr_cmis_tags_1277[2] = { "Reserved", "VDM" };
+static const char *const openxcvr_cmis_tags_1278[2] = { "Control", "VDM" };
+static const char *const openxcvr_cmis_tags_1279[2] = { "Control", "VDM" };
+static const char *const openxcvr_cmis_tags_1280[2] = { "Reserved", "VDM" };
+static const char *const openxcvr_cmis_tags_1281[2] = { "Control", "VDM" };
+static const char *const openxcvr_cmis_tags_1282[2] = { "Reserved", "VDM" };
+static const char *const openxcvr_cmis_tags_1283[2] = { "Status", "VDM" };
+static const char *const openxcvr_cmis_tags_1284[2] = { "Status", "VDM" };
+static const char *const openxcvr_cmis_tags_1285[2] = { "Reserved", "VDM" };
+static const char *const openxcvr_cmis_tags_1286[2] = { "Reserved", "VDM" };
+static const uint16_t openxcvr_cmis_offsets_1287[8] = { 128, 128, 128, 128, 128, 128, 128, 128 };
+static const uint8_t openxcvr_cmis_bit_offsets_1287[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
+static const char *const openxcvr_cmis_tags_1288[1] = { "CapabilityAdvertisement" };
+static const uint16_t openxcvr_cmis_offsets_1289[8] = { 129, 129, 129, 129, 129, 129, 129, 129 };
+static const uint8_t openxcvr_cmis_bit_offsets_1289[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
+static const char *const openxcvr_cmis_tags_1290[1] = { "CapabilityAdvertisement" };
+static const char *const openxcvr_cmis_tags_1291[1] = { "CapabilityFlag" };
+static const char *const openxcvr_cmis_tags_1292[1] = { "CapabilityFlag" };
+static const char *const openxcvr_cmis_tags_1293[1] = { "CapabilityFlag" };
+static const char *const openxcvr_cmis_tags_1294[1] = { "CapabilityFlag" };
+static const char *const openxcvr_cmis_tags_1295[1] = { "Reserved" };
 static const char *const openxcvr_cmis_tags_1296[1] = { "Reserved" };
-static const uint16_t openxcvr_cmis_offsets_1297[8] = { 128, 136, 144, 152, 160, 168, 176, 184 };
-static const uint8_t openxcvr_cmis_bit_offsets_1297[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
-static const char *const openxcvr_cmis_tags_1298[3] = { "AlarmThreshold", "AlarmThresholdValue", "Monitor::OpticalPower" };
-static const uint16_t openxcvr_cmis_offsets_1299[8] = { 130, 138, 146, 154, 162, 170, 178, 186 };
-static const uint8_t openxcvr_cmis_bit_offsets_1299[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
-static const char *const openxcvr_cmis_tags_1300[3] = { "AlarmThreshold", "AlarmThresholdValue", "Monitor::OpticalPower" };
-static const uint16_t openxcvr_cmis_offsets_1301[8] = { 132, 140, 148, 156, 164, 172, 180, 188 };
-static const uint8_t openxcvr_cmis_bit_offsets_1301[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
-static const char *const openxcvr_cmis_tags_1302[3] = { "AlarmThreshold", "AlarmThresholdValue", "Monitor::OpticalPower" };
-static const uint16_t openxcvr_cmis_offsets_1303[8] = { 134, 142, 150, 158, 166, 174, 182, 190 };
-static const uint8_t openxcvr_cmis_bit_offsets_1303[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
-static const char *const openxcvr_cmis_tags_1304[3] = { "AlarmThreshold", "AlarmThresholdValue", "Monitor::OpticalPower" };
-static const char *const openxcvr_cmis_tags_1305[1] = { "Reserved" };
-static const char *const openxcvr_cmis_tags_1306[1] = { "CapabilityAdvertisement" };
-static const char *const openxcvr_cmis_tags_1307[1] = { "Reserved" };
-static const char *const openxcvr_cmis_tags_1308[1] = { "Reserved" };
-static const uint16_t openxcvr_cmis_offsets_1309[8] = { 136, 137, 138, 139, 140, 141, 142, 143 };
-static const uint8_t openxcvr_cmis_bit_offsets_1309[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
-static const char *const openxcvr_cmis_tags_1310[1] = { "OperationalParameter" };
-static const char *const openxcvr_cmis_tags_1311[1] = { "Reserved" };
-static const char *const openxcvr_cmis_tags_1312[1] = { "Reserved" };
-static const char *const openxcvr_cmis_tags_1313[2] = { "Control", "Control::Configuration" };
-static const char *const openxcvr_cmis_tags_1314[1] = { "Reserved" };
-static const char *const openxcvr_cmis_tags_1315[1] = { "Reserved" };
-static const char *const openxcvr_cmis_tags_1316[2] = { "Control", "WriteTrigger" };
-static const char *const openxcvr_cmis_tags_1317[1] = { "Reserved" };
-static const uint16_t openxcvr_cmis_offsets_1318[8] = { 168, 169, 170, 171, 172, 173, 174, 175 };
-static const uint8_t openxcvr_cmis_bit_offsets_1318[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
-static const char *const openxcvr_cmis_tags_1319[1] = { "Status" };
-static const char *const openxcvr_cmis_tags_1320[1] = { "Reserved" };
-static const uint16_t openxcvr_cmis_offsets_1321[8] = { 184, 185, 186, 187, 188, 189, 190, 191 };
-static const uint8_t openxcvr_cmis_bit_offsets_1321[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
-static const char *const openxcvr_cmis_tags_1322[1] = { "Status" };
-static const char *const openxcvr_cmis_tags_1323[1] = { "Reserved" };
-static const char *const openxcvr_cmis_tags_1324[1] = { "Reserved" };
-static const char *const openxcvr_cmis_tags_1325[2] = { "CDB", "Control" };
-static const char *const openxcvr_cmis_tags_1326[2] = { "CDB", "Control" };
-static const char *const openxcvr_cmis_tags_1327[3] = { "CDB", "EPL", "Control" };
-static const char *const openxcvr_cmis_tags_1328[3] = { "CDB", "EPL", "Control" };
-static const char *const openxcvr_cmis_tags_1329[3] = { "CDB", "LPL", "Control" };
-static const char *const openxcvr_cmis_tags_1330[3] = { "CDB", "LPL", "Control" };
-static const char *const openxcvr_cmis_tags_1331[2] = { "CDB", "Control" };
-static const char *const openxcvr_cmis_tags_1332[2] = { "CDB", "Control" };
-static const char *const openxcvr_cmis_tags_1333[4] = { "CDB", "LPL", "EPL", "Status" };
-static const char *const openxcvr_cmis_tags_1334[4] = { "CDB", "LPL", "EPL", "Status" };
-static const char *const openxcvr_cmis_tags_1335[2] = { "CDB", "Status" };
-static const char *const openxcvr_cmis_tags_1336[2] = { "CDB", "Status" };
-static const char *const openxcvr_cmis_tags_1337[2] = { "CDB", "LPL" };
-static const char *const openxcvr_cmis_tags_1338[2] = { "CDB", "LPL" };
-static const char *const openxcvr_cmis_tags_1339[2] = { "CDB", "EPL" };
-static const char *const openxcvr_cmis_tags_1340[2] = { "CDB", "EPL" };
-static const char *const openxcvr_cmis_tags_1341[2] = { "CDB", "EPL" };
-static const char *const openxcvr_cmis_tags_1342[2] = { "CDB", "EPL" };
-static const char *const openxcvr_cmis_tags_1343[2] = { "CDB", "EPL" };
-static const char *const openxcvr_cmis_tags_1344[2] = { "CDB", "EPL" };
-static const char *const openxcvr_cmis_tags_1345[2] = { "CDB", "EPL" };
-static const char *const openxcvr_cmis_tags_1346[2] = { "CDB", "EPL" };
-static const char *const openxcvr_cmis_tags_1347[2] = { "CDB", "EPL" };
-static const char *const openxcvr_cmis_tags_1348[2] = { "CDB", "EPL" };
-static const char *const openxcvr_cmis_tags_1349[2] = { "CDB", "EPL" };
-static const char *const openxcvr_cmis_tags_1350[2] = { "CDB", "EPL" };
-static const char *const openxcvr_cmis_tags_1351[2] = { "CDB", "EPL" };
-static const char *const openxcvr_cmis_tags_1352[2] = { "CDB", "EPL" };
+static const char *const openxcvr_cmis_tags_1297[2] = { "Control", "WriteTrigger" };
+static const char *const openxcvr_cmis_tags_1298[2] = { "Control", "WriteTrigger" };
+static const char *const openxcvr_cmis_tags_1299[2] = { "Control", "WriteTrigger" };
+static const char *const openxcvr_cmis_tags_1300[2] = { "Control", "WriteTrigger" };
+static const char *const openxcvr_cmis_tags_1301[1] = { "Reserved" };
+static const uint16_t openxcvr_cmis_offsets_1302[8] = { 128, 130, 132, 134, 136, 138, 140, 142 };
+static const uint8_t openxcvr_cmis_bit_offsets_1302[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
+static const char *const openxcvr_cmis_tags_1303[1] = { "Monitor" };
+static const uint16_t openxcvr_cmis_offsets_1304[8] = { 144, 146, 148, 150, 152, 154, 156, 158 };
+static const uint8_t openxcvr_cmis_bit_offsets_1304[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
+static const char *const openxcvr_cmis_tags_1305[1] = { "Monitor" };
+static const uint16_t openxcvr_cmis_offsets_1306[8] = { 160, 162, 164, 166, 168, 170, 172, 174 };
+static const uint8_t openxcvr_cmis_bit_offsets_1306[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
+static const char *const openxcvr_cmis_tags_1307[1] = { "Monitor" };
+static const uint16_t openxcvr_cmis_offsets_1308[8] = { 176, 178, 180, 182, 184, 186, 188, 190 };
+static const uint8_t openxcvr_cmis_bit_offsets_1308[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
+static const char *const openxcvr_cmis_tags_1309[1] = { "Monitor" };
+static const char *const openxcvr_cmis_tags_1310[1] = { "Reserved" };
+static const uint16_t openxcvr_cmis_offsets_1311[8] = { 128, 136, 144, 152, 160, 168, 176, 184 };
+static const uint8_t openxcvr_cmis_bit_offsets_1311[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
+static const char *const openxcvr_cmis_tags_1312[3] = { "AlarmThreshold", "AlarmThresholdValue", "Monitor::OpticalPower" };
+static const uint16_t openxcvr_cmis_offsets_1313[8] = { 130, 138, 146, 154, 162, 170, 178, 186 };
+static const uint8_t openxcvr_cmis_bit_offsets_1313[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
+static const char *const openxcvr_cmis_tags_1314[3] = { "AlarmThreshold", "AlarmThresholdValue", "Monitor::OpticalPower" };
+static const uint16_t openxcvr_cmis_offsets_1315[8] = { 132, 140, 148, 156, 164, 172, 180, 188 };
+static const uint8_t openxcvr_cmis_bit_offsets_1315[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
+static const char *const openxcvr_cmis_tags_1316[3] = { "AlarmThreshold", "AlarmThresholdValue", "Monitor::OpticalPower" };
+static const uint16_t openxcvr_cmis_offsets_1317[8] = { 134, 142, 150, 158, 166, 174, 182, 190 };
+static const uint8_t openxcvr_cmis_bit_offsets_1317[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
+static const char *const openxcvr_cmis_tags_1318[3] = { "AlarmThreshold", "AlarmThresholdValue", "Monitor::OpticalPower" };
+static const char *const openxcvr_cmis_tags_1319[1] = { "Reserved" };
+static const char *const openxcvr_cmis_tags_1320[1] = { "CapabilityAdvertisement" };
+static const char *const openxcvr_cmis_tags_1321[1] = { "Reserved" };
+static const char *const openxcvr_cmis_tags_1322[1] = { "Reserved" };
+static const uint16_t openxcvr_cmis_offsets_1323[8] = { 136, 137, 138, 139, 140, 141, 142, 143 };
+static const uint8_t openxcvr_cmis_bit_offsets_1323[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
+static const char *const openxcvr_cmis_tags_1324[1] = { "OperationalParameter" };
+static const char *const openxcvr_cmis_tags_1325[1] = { "Reserved" };
+static const char *const openxcvr_cmis_tags_1326[1] = { "Reserved" };
+static const char *const openxcvr_cmis_tags_1327[2] = { "Control", "Control::Configuration" };
+static const char *const openxcvr_cmis_tags_1328[1] = { "Reserved" };
+static const char *const openxcvr_cmis_tags_1329[1] = { "Reserved" };
+static const char *const openxcvr_cmis_tags_1330[2] = { "Control", "WriteTrigger" };
+static const char *const openxcvr_cmis_tags_1331[1] = { "Reserved" };
+static const uint16_t openxcvr_cmis_offsets_1332[8] = { 168, 169, 170, 171, 172, 173, 174, 175 };
+static const uint8_t openxcvr_cmis_bit_offsets_1332[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
+static const char *const openxcvr_cmis_tags_1333[1] = { "Status" };
+static const char *const openxcvr_cmis_tags_1334[1] = { "Reserved" };
+static const uint16_t openxcvr_cmis_offsets_1335[8] = { 184, 185, 186, 187, 188, 189, 190, 191 };
+static const uint8_t openxcvr_cmis_bit_offsets_1335[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
+static const char *const openxcvr_cmis_tags_1336[1] = { "Status" };
+static const char *const openxcvr_cmis_tags_1337[1] = { "Reserved" };
+static const char *const openxcvr_cmis_tags_1338[1] = { "Reserved" };
+static const char *const openxcvr_cmis_tags_1339[2] = { "CDB", "Control" };
+static const char *const openxcvr_cmis_tags_1340[2] = { "CDB", "Control" };
+static const char *const openxcvr_cmis_tags_1341[3] = { "CDB", "EPL", "Control" };
+static const char *const openxcvr_cmis_tags_1342[3] = { "CDB", "EPL", "Control" };
+static const char *const openxcvr_cmis_tags_1343[3] = { "CDB", "LPL", "Control" };
+static const char *const openxcvr_cmis_tags_1344[3] = { "CDB", "LPL", "Control" };
+static const char *const openxcvr_cmis_tags_1345[2] = { "CDB", "Control" };
+static const char *const openxcvr_cmis_tags_1346[2] = { "CDB", "Control" };
+static const char *const openxcvr_cmis_tags_1347[4] = { "CDB", "LPL", "EPL", "Status" };
+static const char *const openxcvr_cmis_tags_1348[4] = { "CDB", "LPL", "EPL", "Status" };
+static const char *const openxcvr_cmis_tags_1349[2] = { "CDB", "Status" };
+static const char *const openxcvr_cmis_tags_1350[2] = { "CDB", "Status" };
+static const char *const openxcvr_cmis_tags_1351[2] = { "CDB", "LPL" };
+static const char *const openxcvr_cmis_tags_1352[2] = { "CDB", "LPL" };
 static const char *const openxcvr_cmis_tags_1353[2] = { "CDB", "EPL" };
 static const char *const openxcvr_cmis_tags_1354[2] = { "CDB", "EPL" };
+static const char *const openxcvr_cmis_tags_1355[2] = { "CDB", "EPL" };
+static const char *const openxcvr_cmis_tags_1356[2] = { "CDB", "EPL" };
+static const char *const openxcvr_cmis_tags_1357[2] = { "CDB", "EPL" };
+static const char *const openxcvr_cmis_tags_1358[2] = { "CDB", "EPL" };
+static const char *const openxcvr_cmis_tags_1359[2] = { "CDB", "EPL" };
+static const char *const openxcvr_cmis_tags_1360[2] = { "CDB", "EPL" };
+static const char *const openxcvr_cmis_tags_1361[2] = { "CDB", "EPL" };
+static const char *const openxcvr_cmis_tags_1362[2] = { "CDB", "EPL" };
+static const char *const openxcvr_cmis_tags_1363[2] = { "CDB", "EPL" };
+static const char *const openxcvr_cmis_tags_1364[2] = { "CDB", "EPL" };
+static const char *const openxcvr_cmis_tags_1365[2] = { "CDB", "EPL" };
+static const char *const openxcvr_cmis_tags_1366[2] = { "CDB", "EPL" };
+static const char *const openxcvr_cmis_tags_1367[2] = { "CDB", "EPL" };
+static const char *const openxcvr_cmis_tags_1368[2] = { "CDB", "EPL" };
 
 static const openxcvr_rev_t openxcvr_cmis_supported_revs[7] = { { .major = 3, .minor = 0 }, { .major = 4, .minor = 0 }, { .major = 5, .minor = 0 }, { .major = 5, .minor = 1 }, { .major = 5, .minor = 2 }, { .major = 5, .minor = 3 }, { .major = 5, .minor = 4 } };
 
-const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
+const openxcvr_catalog_row_t openxcvr_cmis_rows[1032] = {
     {
         .name = "sff8024_identifier",
         .display_name = "SFF8024Identifier",
@@ -12407,10 +12428,60 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
         .has_instances = 1, .instances = { .index = "app", .first = 1, .last = 7, .offsets = openxcvr_cmis_offsets_458, .bit_offsets = openxcvr_cmis_bit_offsets_458, .count = 7 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
-        .until_major = 0, .until_minor = 0, .has_until = 0,
+        .until_major = 5, .until_minor = 3, .has_until = 1,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
         .tags = openxcvr_cmis_tags_459, .tags_len = 1,
+        .category = "CapabilityAdvertisement",
+        .unit = NULL,
+        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
+    },
+    {
+        .name = "host_lane_assignment_options_app",
+        .display_name = "HostLaneAssignmentOptionsApp<app>",
+        .page_id = "CmisPage01hAdvertising",
+        .page_label = "01h",
+        .address = 80, .page = 1, .banked = 0,
+        .offset = 226, .len = 1,
+        .bit_offset = 0, .bit_width = 8,
+        .kind = OPENXCVR_FIELD_BITMAP,
+        .enum_ref = NULL,
+        .scaling = { OPENXCVR_SCALING_NONE, { 0, 0, 0, OPENXCVR_UNIT_COUNT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
+        .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
+        .access = OPENXCVR_ACCESS_RO,
+        .read_effect_mask = 1,
+        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
+        .has_instances = 1, .instances = { .index = "app", .first = 1, .last = 7, .offsets = openxcvr_cmis_offsets_460, .bit_offsets = openxcvr_cmis_bit_offsets_460, .count = 7 },
+        .since_major = 5, .since_minor = 3, .has_since = 1,
+        .until_major = 5, .until_minor = 4, .has_until = 1,
+        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
+        .aliased_to = NULL, .aliased_to_len = 0,
+        .tags = openxcvr_cmis_tags_461, .tags_len = 1,
+        .category = "CapabilityAdvertisement",
+        .unit = NULL,
+        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
+    },
+    {
+        .name = "host_lane_assignment_options_app",
+        .display_name = "HostLaneAssignmentOptionsApp<app>",
+        .page_id = "CmisPage01hAdvertising",
+        .page_label = "01h",
+        .address = 80, .page = 1, .banked = 0,
+        .offset = 226, .len = 1,
+        .bit_offset = 0, .bit_width = 8,
+        .kind = OPENXCVR_FIELD_BITMAP,
+        .enum_ref = NULL,
+        .scaling = { OPENXCVR_SCALING_NONE, { 0, 0, 0, OPENXCVR_UNIT_COUNT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
+        .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
+        .access = OPENXCVR_ACCESS_RO,
+        .read_effect_mask = 8,
+        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
+        .has_instances = 1, .instances = { .index = "app", .first = 1, .last = 7, .offsets = openxcvr_cmis_offsets_462, .bit_offsets = openxcvr_cmis_bit_offsets_462, .count = 7 },
+        .since_major = 5, .since_minor = 4, .has_since = 1,
+        .until_major = 0, .until_minor = 0, .has_until = 0,
+        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
+        .aliased_to = NULL, .aliased_to_len = 0,
+        .tags = openxcvr_cmis_tags_463, .tags_len = 1,
         .category = "CapabilityAdvertisement",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -12435,7 +12506,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_460, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_464, .tags_len = 1,
         .category = "CapabilityAdvertisement",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -12460,7 +12531,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_461, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_465, .tags_len = 1,
         .category = "CapabilityAdvertisement",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -12485,7 +12556,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_462, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_466, .tags_len = 1,
         .category = "CapabilityAdvertisement",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -12510,7 +12581,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_463, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_467, .tags_len = 1,
         .category = "CapabilityAdvertisement",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -12535,7 +12606,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_464, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_468, .tags_len = 1,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -12560,7 +12631,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_465, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_469, .tags_len = 1,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -12585,7 +12656,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_466, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_470, .tags_len = 1,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -12610,7 +12681,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_467, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_471, .tags_len = 1,
         .category = "Informational",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -12630,12 +12701,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 1,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "severity", .first = 0, .last = 3, .offsets = openxcvr_cmis_offsets_468, .bit_offsets = openxcvr_cmis_bit_offsets_468, .count = 4 },
+        .has_instances = 1, .instances = { .index = "severity", .first = 0, .last = 3, .offsets = openxcvr_cmis_offsets_472, .bit_offsets = openxcvr_cmis_bit_offsets_472, .count = 4 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_469, .tags_len = 3,
+        .tags = openxcvr_cmis_tags_473, .tags_len = 3,
         .category = "Threshold",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -12655,12 +12726,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 1,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "severity", .first = 0, .last = 3, .offsets = openxcvr_cmis_offsets_470, .bit_offsets = openxcvr_cmis_bit_offsets_470, .count = 4 },
+        .has_instances = 1, .instances = { .index = "severity", .first = 0, .last = 3, .offsets = openxcvr_cmis_offsets_474, .bit_offsets = openxcvr_cmis_bit_offsets_474, .count = 4 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_471, .tags_len = 3,
+        .tags = openxcvr_cmis_tags_475, .tags_len = 3,
         .category = "Threshold",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -12680,12 +12751,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "severity", .first = 0, .last = 3, .offsets = openxcvr_cmis_offsets_472, .bit_offsets = openxcvr_cmis_bit_offsets_472, .count = 4 },
+        .has_instances = 1, .instances = { .index = "severity", .first = 0, .last = 3, .offsets = openxcvr_cmis_offsets_476, .bit_offsets = openxcvr_cmis_bit_offsets_476, .count = 4 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_473, .tags_len = 3,
+        .tags = openxcvr_cmis_tags_477, .tags_len = 3,
         .category = "Threshold",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -12705,12 +12776,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 1,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "severity", .first = 0, .last = 3, .offsets = openxcvr_cmis_offsets_474, .bit_offsets = openxcvr_cmis_bit_offsets_474, .count = 4 },
+        .has_instances = 1, .instances = { .index = "severity", .first = 0, .last = 3, .offsets = openxcvr_cmis_offsets_478, .bit_offsets = openxcvr_cmis_bit_offsets_478, .count = 4 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_475, .tags_len = 3,
+        .tags = openxcvr_cmis_tags_479, .tags_len = 3,
         .category = "Threshold",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -12730,12 +12801,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 1,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "severity", .first = 0, .last = 3, .offsets = openxcvr_cmis_offsets_476, .bit_offsets = openxcvr_cmis_bit_offsets_476, .count = 4 },
+        .has_instances = 1, .instances = { .index = "severity", .first = 0, .last = 3, .offsets = openxcvr_cmis_offsets_480, .bit_offsets = openxcvr_cmis_bit_offsets_480, .count = 4 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_477, .tags_len = 3,
+        .tags = openxcvr_cmis_tags_481, .tags_len = 3,
         .category = "Threshold",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -12755,12 +12826,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "severity", .first = 0, .last = 3, .offsets = openxcvr_cmis_offsets_478, .bit_offsets = openxcvr_cmis_bit_offsets_478, .count = 4 },
+        .has_instances = 1, .instances = { .index = "severity", .first = 0, .last = 3, .offsets = openxcvr_cmis_offsets_482, .bit_offsets = openxcvr_cmis_bit_offsets_482, .count = 4 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_479, .tags_len = 3,
+        .tags = openxcvr_cmis_tags_483, .tags_len = 3,
         .category = "Threshold",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -12780,12 +12851,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 1,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "severity", .first = 0, .last = 3, .offsets = openxcvr_cmis_offsets_480, .bit_offsets = openxcvr_cmis_bit_offsets_480, .count = 4 },
+        .has_instances = 1, .instances = { .index = "severity", .first = 0, .last = 3, .offsets = openxcvr_cmis_offsets_484, .bit_offsets = openxcvr_cmis_bit_offsets_484, .count = 4 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_481, .tags_len = 3,
+        .tags = openxcvr_cmis_tags_485, .tags_len = 3,
         .category = "Threshold",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -12805,12 +12876,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 1,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "severity", .first = 0, .last = 3, .offsets = openxcvr_cmis_offsets_482, .bit_offsets = openxcvr_cmis_bit_offsets_482, .count = 4 },
+        .has_instances = 1, .instances = { .index = "severity", .first = 0, .last = 3, .offsets = openxcvr_cmis_offsets_486, .bit_offsets = openxcvr_cmis_bit_offsets_486, .count = 4 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_483, .tags_len = 3,
+        .tags = openxcvr_cmis_tags_487, .tags_len = 3,
         .category = "Threshold",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -12830,12 +12901,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 1,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "severity", .first = 0, .last = 3, .offsets = openxcvr_cmis_offsets_484, .bit_offsets = openxcvr_cmis_bit_offsets_484, .count = 4 },
+        .has_instances = 1, .instances = { .index = "severity", .first = 0, .last = 3, .offsets = openxcvr_cmis_offsets_488, .bit_offsets = openxcvr_cmis_bit_offsets_488, .count = 4 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_485, .tags_len = 3,
+        .tags = openxcvr_cmis_tags_489, .tags_len = 3,
         .category = "Threshold",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -12860,7 +12931,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_486, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_490, .tags_len = 1,
         .category = "Informational",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -12885,7 +12956,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_487, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_491, .tags_len = 1,
         .category = "Storage",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -12910,7 +12981,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_488, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_492, .tags_len = 1,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -12935,7 +13006,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_489, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_493, .tags_len = 1,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -12960,7 +13031,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_490, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_494, .tags_len = 1,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -12985,7 +13056,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_491, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_495, .tags_len = 1,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -13010,7 +13081,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_492, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_496, .tags_len = 1,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -13035,7 +13106,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_493, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_497, .tags_len = 1,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -13060,7 +13131,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_494, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_498, .tags_len = 1,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -13085,7 +13156,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_495, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_499, .tags_len = 1,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -13110,7 +13181,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_496, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_500, .tags_len = 1,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -13135,7 +13206,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_497, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_501, .tags_len = 1,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -13160,7 +13231,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_498, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_502, .tags_len = 1,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -13180,12 +13251,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "grid", .first = 0, .last = 8, .offsets = openxcvr_cmis_offsets_499, .bit_offsets = openxcvr_cmis_bit_offsets_499, .count = 9 },
+        .has_instances = 1, .instances = { .index = "grid", .first = 0, .last = 8, .offsets = openxcvr_cmis_offsets_503, .bit_offsets = openxcvr_cmis_bit_offsets_503, .count = 9 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_500, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_504, .tags_len = 1,
         .category = "CapabilityAdvertisement",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -13210,7 +13281,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_501, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_505, .tags_len = 1,
         .category = "CapabilityAdvertisement",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -13235,7 +13306,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_502, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_506, .tags_len = 1,
         .category = "CapabilityAdvertisement",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -13255,12 +13326,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "grid", .first = 0, .last = 8, .offsets = openxcvr_cmis_offsets_503, .bit_offsets = openxcvr_cmis_bit_offsets_503, .count = 9 },
+        .has_instances = 1, .instances = { .index = "grid", .first = 0, .last = 8, .offsets = openxcvr_cmis_offsets_507, .bit_offsets = openxcvr_cmis_bit_offsets_507, .count = 9 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_504, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_508, .tags_len = 1,
         .category = "CapabilityAdvertisement",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -13285,7 +13356,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_505, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_509, .tags_len = 1,
         .category = "CapabilityAdvertisement",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -13310,7 +13381,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_506, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_510, .tags_len = 1,
         .category = "CapabilityAdvertisement",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -13335,7 +13406,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_507, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_511, .tags_len = 1,
         .category = "CapabilityAdvertisement",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -13360,7 +13431,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_508, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_512, .tags_len = 1,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -13385,7 +13456,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_509, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_513, .tags_len = 1,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -13410,7 +13481,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_510, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_514, .tags_len = 1,
         .category = "CapabilityAdvertisement",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_EQUALS,
@@ -13437,7 +13508,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_511, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_515, .tags_len = 1,
         .category = "CapabilityAdvertisement",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_EQUALS,
@@ -13464,7 +13535,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_512, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_516, .tags_len = 1,
         .category = "Informational",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -13489,7 +13560,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_513, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_517, .tags_len = 1,
         .category = "SupplementDefined",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -13514,7 +13585,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_514, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_518, .tags_len = 1,
         .category = "SupplementDefined",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -13539,7 +13610,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_515, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_519, .tags_len = 1,
         .category = "SupplementDefined",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -13564,7 +13635,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_516, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_520, .tags_len = 1,
         .category = "SupplementDefined",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -13589,7 +13660,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_517, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_521, .tags_len = 1,
         .category = "SupplementDefined",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -13614,7 +13685,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_518, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_522, .tags_len = 1,
         .category = "SupplementDefined",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -13639,7 +13710,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_519, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_523, .tags_len = 1,
         .category = "SupplementDefined",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -13664,7 +13735,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_520, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_524, .tags_len = 1,
         .category = "SupplementDefined",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -13689,7 +13760,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_521, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_525, .tags_len = 1,
         .category = "SupplementDefined",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -13714,7 +13785,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_522, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_526, .tags_len = 1,
         .category = "SupplementDefined",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -13739,7 +13810,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_523, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_527, .tags_len = 1,
         .category = "SupplementDefined",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -13764,7 +13835,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_524, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_528, .tags_len = 1,
         .category = "SupplementDefined",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -13789,7 +13860,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_525, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_529, .tags_len = 1,
         .category = "SupplementDefined",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -13814,7 +13885,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_526, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_530, .tags_len = 1,
         .category = "SupplementDefined",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -13839,7 +13910,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_527, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_531, .tags_len = 1,
         .category = "SupplementDefined",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -13864,7 +13935,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_528, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_532, .tags_len = 1,
         .category = "SupplementDefined",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -13889,7 +13960,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_529, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_533, .tags_len = 1,
         .category = "SupplementDefined",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -13914,7 +13985,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_530, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_534, .tags_len = 1,
         .category = "SupplementDefined",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -13939,7 +14010,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_531, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_535, .tags_len = 1,
         .category = "SupplementDefined",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -13964,7 +14035,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_532, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_536, .tags_len = 1,
         .category = "SupplementDefined",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -13989,7 +14060,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_533, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_537, .tags_len = 1,
         .category = "SupplementDefined",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -14014,7 +14085,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_534, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_538, .tags_len = 1,
         .category = "SupplementDefined",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -14039,7 +14110,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_535, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_539, .tags_len = 1,
         .category = "SupplementDefined",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -14064,7 +14135,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_536, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_540, .tags_len = 1,
         .category = "SupplementDefined",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -14089,7 +14160,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_537, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_541, .tags_len = 1,
         .category = "SupplementDefined",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -14114,7 +14185,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_538, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_542, .tags_len = 1,
         .category = "SupplementDefined",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -14139,7 +14210,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_539, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_543, .tags_len = 1,
         .category = "SupplementDefined",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -14164,7 +14235,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_540, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_544, .tags_len = 1,
         .category = "SupplementDefined",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -14189,7 +14260,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_541, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_545, .tags_len = 1,
         .category = "SupplementDefined",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -14214,7 +14285,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_542, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_546, .tags_len = 1,
         .category = "SupplementDefined",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -14239,7 +14310,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_543, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_547, .tags_len = 1,
         .category = "SupplementDefined",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -14264,7 +14335,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_544, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_548, .tags_len = 1,
         .category = "SupplementDefined",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -14289,7 +14360,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_545, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_549, .tags_len = 1,
         .category = "SupplementDefined",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -14314,7 +14385,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_546, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_550, .tags_len = 1,
         .category = "SupplementDefined",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -14339,7 +14410,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_547, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_551, .tags_len = 1,
         .category = "SupplementDefined",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -14364,7 +14435,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_548, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_552, .tags_len = 1,
         .category = "SupplementDefined",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -14389,7 +14460,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_549, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_553, .tags_len = 1,
         .category = "SupplementDefined",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -14414,7 +14485,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_550, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_554, .tags_len = 1,
         .category = "SupplementDefined",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -14439,7 +14510,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_551, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_555, .tags_len = 1,
         .category = "SupplementDefined",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -14464,7 +14535,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_552, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_556, .tags_len = 1,
         .category = "SupplementDefined",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -14484,12 +14555,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "page_index", .first = 0, .last = 255, .offsets = openxcvr_cmis_offsets_553, .bit_offsets = openxcvr_cmis_bit_offsets_553, .count = 256 },
+        .has_instances = 1, .instances = { .index = "page_index", .first = 0, .last = 255, .offsets = openxcvr_cmis_offsets_557, .bit_offsets = openxcvr_cmis_bit_offsets_557, .count = 256 },
         .since_major = 5, .since_minor = 4, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_554, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_558, .tags_len = 1,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -14514,7 +14585,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_555, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_559, .tags_len = 1,
         .category = "CapabilityAdvertisement",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -14539,7 +14610,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_556, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_560, .tags_len = 1,
         .category = "CapabilityAdvertisement",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -14564,7 +14635,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_557, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_561, .tags_len = 1,
         .category = "CapabilityAdvertisement",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -14589,7 +14660,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_558, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_562, .tags_len = 1,
         .category = "CapabilityAdvertisement",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -14614,7 +14685,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_559, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_563, .tags_len = 1,
         .category = "CapabilityAdvertisement",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -14639,7 +14710,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_560, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_564, .tags_len = 1,
         .category = "CapabilityAdvertisement",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -14664,7 +14735,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_561, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_565, .tags_len = 1,
         .category = "Reserved",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -14689,7 +14760,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_562, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_566, .tags_len = 1,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -14714,7 +14785,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_563, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_567, .tags_len = 1,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -14739,7 +14810,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_564, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_568, .tags_len = 1,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -14764,7 +14835,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_565, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_569, .tags_len = 1,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -14789,7 +14860,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_566, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_570, .tags_len = 1,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -14814,7 +14885,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_567, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_571, .tags_len = 1,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -14839,7 +14910,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_568, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_572, .tags_len = 1,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -14864,7 +14935,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_569, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_573, .tags_len = 1,
         .category = "Reserved",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -14889,7 +14960,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_570, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_574, .tags_len = 1,
         .category = "Reserved",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -14914,7 +14985,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_571, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_575, .tags_len = 1,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -14939,7 +15010,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_572, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_576, .tags_len = 1,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -14964,7 +15035,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_573, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_577, .tags_len = 1,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -14989,7 +15060,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_574, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_578, .tags_len = 1,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -15014,7 +15085,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_575, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_579, .tags_len = 1,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -15039,7 +15110,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_576, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_580, .tags_len = 1,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -15064,7 +15135,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_577, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_581, .tags_len = 1,
         .category = "Reserved",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -15089,7 +15160,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_578, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_582, .tags_len = 1,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -15114,7 +15185,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_579, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_583, .tags_len = 1,
         .category = "Reserved",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -15139,7 +15210,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_580, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_584, .tags_len = 1,
         .category = "Reserved",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -15164,7 +15235,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_581, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_585, .tags_len = 1,
         .category = "Reserved",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -15189,7 +15260,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_582, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_586, .tags_len = 1,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -15214,7 +15285,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_583, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_587, .tags_len = 1,
         .category = "Reserved",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -15239,7 +15310,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_584, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_588, .tags_len = 1,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -15264,7 +15335,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_585, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_589, .tags_len = 1,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -15289,7 +15360,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_586, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_590, .tags_len = 1,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -15314,7 +15385,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_587, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_591, .tags_len = 1,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -15339,7 +15410,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_588, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_592, .tags_len = 1,
         .category = "Reserved",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -15364,7 +15435,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_589, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_593, .tags_len = 1,
         .category = "Reserved",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -15389,7 +15460,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_590, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_594, .tags_len = 1,
         .category = "Reserved",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -15414,7 +15485,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_591, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_595, .tags_len = 1,
         .category = "Status",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -15439,7 +15510,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_592, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_596, .tags_len = 1,
         .category = "Status",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -15464,7 +15535,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_593, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_597, .tags_len = 1,
         .category = "Status",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -15489,7 +15560,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_594, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_598, .tags_len = 1,
         .category = "Reserved",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -15514,7 +15585,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_595, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_599, .tags_len = 1,
         .category = "Status",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -15539,7 +15610,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_596, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_600, .tags_len = 1,
         .category = "Status",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -15564,7 +15635,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_597, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_601, .tags_len = 1,
         .category = "Status",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -15589,7 +15660,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_598, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_602, .tags_len = 1,
         .category = "Reserved",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -15614,7 +15685,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_599, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_603, .tags_len = 1,
         .category = "Informational",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -15639,7 +15710,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_600, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_604, .tags_len = 1,
         .category = "Informational",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -15664,7 +15735,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_601, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_605, .tags_len = 1,
         .category = "Informational",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -15689,7 +15760,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_602, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_606, .tags_len = 1,
         .category = "Informational",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -15714,7 +15785,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_603, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_607, .tags_len = 1,
         .category = "Informational",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -15739,7 +15810,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_604, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_608, .tags_len = 1,
         .category = "Informational",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -15764,7 +15835,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_605, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_609, .tags_len = 1,
         .category = "Informational",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -15789,7 +15860,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_606, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_610, .tags_len = 1,
         .category = "Informational",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -15814,7 +15885,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_607, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_611, .tags_len = 1,
         .category = "Informational",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -15839,7 +15910,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_608, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_612, .tags_len = 1,
         .category = "Informational",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -15864,7 +15935,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_609, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_613, .tags_len = 1,
         .category = "Informational",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -15889,7 +15960,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_610, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_614, .tags_len = 1,
         .category = "Informational",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -15909,12 +15980,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_611, .bit_offsets = openxcvr_cmis_bit_offsets_611, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_615, .bit_offsets = openxcvr_cmis_bit_offsets_615, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_612, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_616, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -15934,12 +16005,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_613, .bit_offsets = openxcvr_cmis_bit_offsets_613, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_617, .bit_offsets = openxcvr_cmis_bit_offsets_617, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_614, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_618, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -15959,12 +16030,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 1,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_615, .bit_offsets = openxcvr_cmis_bit_offsets_615, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_619, .bit_offsets = openxcvr_cmis_bit_offsets_619, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_616, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_620, .tags_len = 1,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -15984,12 +16055,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_617, .bit_offsets = openxcvr_cmis_bit_offsets_617, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_621, .bit_offsets = openxcvr_cmis_bit_offsets_621, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_618, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_622, .tags_len = 1,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -16009,12 +16080,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_619, .bit_offsets = openxcvr_cmis_bit_offsets_619, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_623, .bit_offsets = openxcvr_cmis_bit_offsets_623, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_620, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_624, .tags_len = 1,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -16034,12 +16105,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_621, .bit_offsets = openxcvr_cmis_bit_offsets_621, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_625, .bit_offsets = openxcvr_cmis_bit_offsets_625, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_622, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_626, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -16059,12 +16130,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_WO,
         .read_effect_mask = 16,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_623, .bit_offsets = openxcvr_cmis_bit_offsets_623, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_627, .bit_offsets = openxcvr_cmis_bit_offsets_627, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_624, .tags_len = 3,
+        .tags = openxcvr_cmis_tags_628, .tags_len = 3,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -16084,12 +16155,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_625, .bit_offsets = openxcvr_cmis_bit_offsets_625, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_629, .bit_offsets = openxcvr_cmis_bit_offsets_629, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_626, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_630, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -16109,12 +16180,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_627, .bit_offsets = openxcvr_cmis_bit_offsets_627, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_631, .bit_offsets = openxcvr_cmis_bit_offsets_631, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_628, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_632, .tags_len = 1,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -16134,12 +16205,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_629, .bit_offsets = openxcvr_cmis_bit_offsets_629, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_633, .bit_offsets = openxcvr_cmis_bit_offsets_633, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_630, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_634, .tags_len = 1,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -16159,12 +16230,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_WO,
         .read_effect_mask = 16,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_631, .bit_offsets = openxcvr_cmis_bit_offsets_631, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_635, .bit_offsets = openxcvr_cmis_bit_offsets_635, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_632, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_636, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -16184,12 +16255,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_WO,
         .read_effect_mask = 16,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_633, .bit_offsets = openxcvr_cmis_bit_offsets_633, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_637, .bit_offsets = openxcvr_cmis_bit_offsets_637, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_634, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_638, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -16209,12 +16280,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_635, .bit_offsets = openxcvr_cmis_bit_offsets_635, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_639, .bit_offsets = openxcvr_cmis_bit_offsets_639, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_636, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_640, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -16234,12 +16305,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_637, .bit_offsets = openxcvr_cmis_bit_offsets_637, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_641, .bit_offsets = openxcvr_cmis_bit_offsets_641, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_638, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_642, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -16259,12 +16330,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_639, .bit_offsets = openxcvr_cmis_bit_offsets_639, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_643, .bit_offsets = openxcvr_cmis_bit_offsets_643, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_640, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_644, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -16284,12 +16355,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_641, .bit_offsets = openxcvr_cmis_bit_offsets_641, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_645, .bit_offsets = openxcvr_cmis_bit_offsets_645, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_642, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_646, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -16309,12 +16380,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_643, .bit_offsets = openxcvr_cmis_bit_offsets_643, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_647, .bit_offsets = openxcvr_cmis_bit_offsets_647, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_644, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_648, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -16334,12 +16405,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_645, .bit_offsets = openxcvr_cmis_bit_offsets_645, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_649, .bit_offsets = openxcvr_cmis_bit_offsets_649, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_646, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_650, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -16359,12 +16430,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_647, .bit_offsets = openxcvr_cmis_bit_offsets_647, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_651, .bit_offsets = openxcvr_cmis_bit_offsets_651, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_648, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_652, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -16384,12 +16455,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_649, .bit_offsets = openxcvr_cmis_bit_offsets_649, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_653, .bit_offsets = openxcvr_cmis_bit_offsets_653, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_650, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_654, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -16409,12 +16480,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_651, .bit_offsets = openxcvr_cmis_bit_offsets_651, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_655, .bit_offsets = openxcvr_cmis_bit_offsets_655, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_652, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_656, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -16434,12 +16505,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_653, .bit_offsets = openxcvr_cmis_bit_offsets_653, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_657, .bit_offsets = openxcvr_cmis_bit_offsets_657, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_654, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_658, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -16459,12 +16530,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_655, .bit_offsets = openxcvr_cmis_bit_offsets_655, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_659, .bit_offsets = openxcvr_cmis_bit_offsets_659, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_656, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_660, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -16484,12 +16555,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_WO,
         .read_effect_mask = 16,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_657, .bit_offsets = openxcvr_cmis_bit_offsets_657, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_661, .bit_offsets = openxcvr_cmis_bit_offsets_661, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_658, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_662, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -16509,12 +16580,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_WO,
         .read_effect_mask = 16,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_659, .bit_offsets = openxcvr_cmis_bit_offsets_659, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_663, .bit_offsets = openxcvr_cmis_bit_offsets_663, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_660, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_664, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -16534,12 +16605,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_WO,
         .read_effect_mask = 16,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_661, .bit_offsets = openxcvr_cmis_bit_offsets_661, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_665, .bit_offsets = openxcvr_cmis_bit_offsets_665, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_662, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_666, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -16559,12 +16630,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_WO,
         .read_effect_mask = 16,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_663, .bit_offsets = openxcvr_cmis_bit_offsets_663, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_667, .bit_offsets = openxcvr_cmis_bit_offsets_667, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_664, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_668, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -16584,12 +16655,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_665, .bit_offsets = openxcvr_cmis_bit_offsets_665, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_669, .bit_offsets = openxcvr_cmis_bit_offsets_669, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_666, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_670, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -16609,12 +16680,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_667, .bit_offsets = openxcvr_cmis_bit_offsets_667, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_671, .bit_offsets = openxcvr_cmis_bit_offsets_671, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_668, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_672, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -16634,12 +16705,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_669, .bit_offsets = openxcvr_cmis_bit_offsets_669, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_673, .bit_offsets = openxcvr_cmis_bit_offsets_673, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_670, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_674, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -16659,12 +16730,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_671, .bit_offsets = openxcvr_cmis_bit_offsets_671, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_675, .bit_offsets = openxcvr_cmis_bit_offsets_675, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_672, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_676, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -16684,12 +16755,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_673, .bit_offsets = openxcvr_cmis_bit_offsets_673, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_677, .bit_offsets = openxcvr_cmis_bit_offsets_677, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_674, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_678, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -16709,12 +16780,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_675, .bit_offsets = openxcvr_cmis_bit_offsets_675, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_679, .bit_offsets = openxcvr_cmis_bit_offsets_679, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_676, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_680, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -16734,12 +16805,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_677, .bit_offsets = openxcvr_cmis_bit_offsets_677, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_681, .bit_offsets = openxcvr_cmis_bit_offsets_681, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_678, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_682, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -16759,12 +16830,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_679, .bit_offsets = openxcvr_cmis_bit_offsets_679, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_683, .bit_offsets = openxcvr_cmis_bit_offsets_683, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_680, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_684, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -16784,12 +16855,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_681, .bit_offsets = openxcvr_cmis_bit_offsets_681, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_685, .bit_offsets = openxcvr_cmis_bit_offsets_685, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_682, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_686, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -16809,12 +16880,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_683, .bit_offsets = openxcvr_cmis_bit_offsets_683, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_687, .bit_offsets = openxcvr_cmis_bit_offsets_687, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_684, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_688, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -16834,12 +16905,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_685, .bit_offsets = openxcvr_cmis_bit_offsets_685, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_689, .bit_offsets = openxcvr_cmis_bit_offsets_689, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_686, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_690, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -16859,12 +16930,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_WO,
         .read_effect_mask = 16,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_687, .bit_offsets = openxcvr_cmis_bit_offsets_687, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_691, .bit_offsets = openxcvr_cmis_bit_offsets_691, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_688, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_692, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -16884,12 +16955,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_WO,
         .read_effect_mask = 16,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_689, .bit_offsets = openxcvr_cmis_bit_offsets_689, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_693, .bit_offsets = openxcvr_cmis_bit_offsets_693, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_690, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_694, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -16909,12 +16980,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_691, .bit_offsets = openxcvr_cmis_bit_offsets_691, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_695, .bit_offsets = openxcvr_cmis_bit_offsets_695, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_692, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_696, .tags_len = 2,
         .category = "Mask",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -16934,12 +17005,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_693, .bit_offsets = openxcvr_cmis_bit_offsets_693, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_697, .bit_offsets = openxcvr_cmis_bit_offsets_697, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_694, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_698, .tags_len = 2,
         .category = "Mask",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -16959,12 +17030,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_695, .bit_offsets = openxcvr_cmis_bit_offsets_695, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_699, .bit_offsets = openxcvr_cmis_bit_offsets_699, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_696, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_700, .tags_len = 2,
         .category = "Mask",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -16984,12 +17055,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_697, .bit_offsets = openxcvr_cmis_bit_offsets_697, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_701, .bit_offsets = openxcvr_cmis_bit_offsets_701, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_698, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_702, .tags_len = 2,
         .category = "Mask",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -17009,12 +17080,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_699, .bit_offsets = openxcvr_cmis_bit_offsets_699, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_703, .bit_offsets = openxcvr_cmis_bit_offsets_703, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_700, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_704, .tags_len = 2,
         .category = "Mask",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -17034,12 +17105,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_701, .bit_offsets = openxcvr_cmis_bit_offsets_701, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_705, .bit_offsets = openxcvr_cmis_bit_offsets_705, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_702, .tags_len = 3,
+        .tags = openxcvr_cmis_tags_706, .tags_len = 3,
         .category = "Mask",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -17059,12 +17130,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_703, .bit_offsets = openxcvr_cmis_bit_offsets_703, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_707, .bit_offsets = openxcvr_cmis_bit_offsets_707, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_704, .tags_len = 3,
+        .tags = openxcvr_cmis_tags_708, .tags_len = 3,
         .category = "Mask",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -17084,12 +17155,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_705, .bit_offsets = openxcvr_cmis_bit_offsets_705, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_709, .bit_offsets = openxcvr_cmis_bit_offsets_709, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_706, .tags_len = 3,
+        .tags = openxcvr_cmis_tags_710, .tags_len = 3,
         .category = "Mask",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -17109,12 +17180,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_707, .bit_offsets = openxcvr_cmis_bit_offsets_707, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_711, .bit_offsets = openxcvr_cmis_bit_offsets_711, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_708, .tags_len = 3,
+        .tags = openxcvr_cmis_tags_712, .tags_len = 3,
         .category = "Mask",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -17134,12 +17205,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_709, .bit_offsets = openxcvr_cmis_bit_offsets_709, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_713, .bit_offsets = openxcvr_cmis_bit_offsets_713, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_710, .tags_len = 3,
+        .tags = openxcvr_cmis_tags_714, .tags_len = 3,
         .category = "Mask",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -17159,12 +17230,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_711, .bit_offsets = openxcvr_cmis_bit_offsets_711, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_715, .bit_offsets = openxcvr_cmis_bit_offsets_715, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_712, .tags_len = 3,
+        .tags = openxcvr_cmis_tags_716, .tags_len = 3,
         .category = "Mask",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -17184,12 +17255,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_713, .bit_offsets = openxcvr_cmis_bit_offsets_713, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_717, .bit_offsets = openxcvr_cmis_bit_offsets_717, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_714, .tags_len = 3,
+        .tags = openxcvr_cmis_tags_718, .tags_len = 3,
         .category = "Mask",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -17209,12 +17280,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_715, .bit_offsets = openxcvr_cmis_bit_offsets_715, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_719, .bit_offsets = openxcvr_cmis_bit_offsets_719, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_716, .tags_len = 3,
+        .tags = openxcvr_cmis_tags_720, .tags_len = 3,
         .category = "Mask",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -17234,12 +17305,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_717, .bit_offsets = openxcvr_cmis_bit_offsets_717, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_721, .bit_offsets = openxcvr_cmis_bit_offsets_721, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_718, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_722, .tags_len = 2,
         .category = "Mask",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -17259,12 +17330,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_719, .bit_offsets = openxcvr_cmis_bit_offsets_719, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_723, .bit_offsets = openxcvr_cmis_bit_offsets_723, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_720, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_724, .tags_len = 2,
         .category = "Mask",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -17284,12 +17355,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_721, .bit_offsets = openxcvr_cmis_bit_offsets_721, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_725, .bit_offsets = openxcvr_cmis_bit_offsets_725, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_722, .tags_len = 3,
+        .tags = openxcvr_cmis_tags_726, .tags_len = 3,
         .category = "Mask",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -17309,12 +17380,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_723, .bit_offsets = openxcvr_cmis_bit_offsets_723, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_727, .bit_offsets = openxcvr_cmis_bit_offsets_727, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_724, .tags_len = 3,
+        .tags = openxcvr_cmis_tags_728, .tags_len = 3,
         .category = "Mask",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -17334,12 +17405,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_725, .bit_offsets = openxcvr_cmis_bit_offsets_725, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_729, .bit_offsets = openxcvr_cmis_bit_offsets_729, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_726, .tags_len = 3,
+        .tags = openxcvr_cmis_tags_730, .tags_len = 3,
         .category = "Mask",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -17359,12 +17430,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_727, .bit_offsets = openxcvr_cmis_bit_offsets_727, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_731, .bit_offsets = openxcvr_cmis_bit_offsets_731, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_728, .tags_len = 3,
+        .tags = openxcvr_cmis_tags_732, .tags_len = 3,
         .category = "Mask",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -17384,12 +17455,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_729, .bit_offsets = openxcvr_cmis_bit_offsets_729, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_733, .bit_offsets = openxcvr_cmis_bit_offsets_733, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_730, .tags_len = 3,
+        .tags = openxcvr_cmis_tags_734, .tags_len = 3,
         .category = "Mask",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -17409,12 +17480,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 1,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_731, .bit_offsets = openxcvr_cmis_bit_offsets_731, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_735, .bit_offsets = openxcvr_cmis_bit_offsets_735, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_732, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_736, .tags_len = 1,
         .category = "Status",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -17434,12 +17505,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_733, .bit_offsets = openxcvr_cmis_bit_offsets_733, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_737, .bit_offsets = openxcvr_cmis_bit_offsets_737, .count = 8 },
         .since_major = 5, .since_minor = 0, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_734, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_738, .tags_len = 1,
         .category = "Status",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -17459,12 +17530,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_735, .bit_offsets = openxcvr_cmis_bit_offsets_735, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_739, .bit_offsets = openxcvr_cmis_bit_offsets_739, .count = 8 },
         .since_major = 5, .since_minor = 0, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_736, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_740, .tags_len = 1,
         .category = "Status",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -17484,12 +17555,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO_COR,
         .read_effect_mask = 2,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_737, .bit_offsets = openxcvr_cmis_bit_offsets_737, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_741, .bit_offsets = openxcvr_cmis_bit_offsets_741, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_738, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_742, .tags_len = 2,
         .category = "Flag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -17509,12 +17580,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO_COR,
         .read_effect_mask = 2,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_739, .bit_offsets = openxcvr_cmis_bit_offsets_739, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_743, .bit_offsets = openxcvr_cmis_bit_offsets_743, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_740, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_744, .tags_len = 1,
         .category = "Flag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -17534,12 +17605,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO_COR,
         .read_effect_mask = 2,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_741, .bit_offsets = openxcvr_cmis_bit_offsets_741, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_745, .bit_offsets = openxcvr_cmis_bit_offsets_745, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_742, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_746, .tags_len = 1,
         .category = "Flag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -17559,12 +17630,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO_COR,
         .read_effect_mask = 2,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_743, .bit_offsets = openxcvr_cmis_bit_offsets_743, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_747, .bit_offsets = openxcvr_cmis_bit_offsets_747, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_744, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_748, .tags_len = 1,
         .category = "Flag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -17584,12 +17655,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO_COR,
         .read_effect_mask = 2,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_745, .bit_offsets = openxcvr_cmis_bit_offsets_745, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_749, .bit_offsets = openxcvr_cmis_bit_offsets_749, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_746, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_750, .tags_len = 1,
         .category = "Flag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -17609,12 +17680,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO_COR,
         .read_effect_mask = 2,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_747, .bit_offsets = openxcvr_cmis_bit_offsets_747, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_751, .bit_offsets = openxcvr_cmis_bit_offsets_751, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_748, .tags_len = 3,
+        .tags = openxcvr_cmis_tags_752, .tags_len = 3,
         .category = "Flag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -17634,12 +17705,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO_COR,
         .read_effect_mask = 2,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_749, .bit_offsets = openxcvr_cmis_bit_offsets_749, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_753, .bit_offsets = openxcvr_cmis_bit_offsets_753, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_750, .tags_len = 3,
+        .tags = openxcvr_cmis_tags_754, .tags_len = 3,
         .category = "Flag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -17659,12 +17730,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO_COR,
         .read_effect_mask = 2,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_751, .bit_offsets = openxcvr_cmis_bit_offsets_751, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_755, .bit_offsets = openxcvr_cmis_bit_offsets_755, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_752, .tags_len = 3,
+        .tags = openxcvr_cmis_tags_756, .tags_len = 3,
         .category = "Flag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -17684,12 +17755,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO_COR,
         .read_effect_mask = 2,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_753, .bit_offsets = openxcvr_cmis_bit_offsets_753, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_757, .bit_offsets = openxcvr_cmis_bit_offsets_757, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_754, .tags_len = 3,
+        .tags = openxcvr_cmis_tags_758, .tags_len = 3,
         .category = "Flag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -17709,12 +17780,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO_COR,
         .read_effect_mask = 2,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_755, .bit_offsets = openxcvr_cmis_bit_offsets_755, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_759, .bit_offsets = openxcvr_cmis_bit_offsets_759, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_756, .tags_len = 3,
+        .tags = openxcvr_cmis_tags_760, .tags_len = 3,
         .category = "Flag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -17734,12 +17805,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO_COR,
         .read_effect_mask = 2,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_757, .bit_offsets = openxcvr_cmis_bit_offsets_757, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_761, .bit_offsets = openxcvr_cmis_bit_offsets_761, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_758, .tags_len = 3,
+        .tags = openxcvr_cmis_tags_762, .tags_len = 3,
         .category = "Flag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -17759,12 +17830,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO_COR,
         .read_effect_mask = 2,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_759, .bit_offsets = openxcvr_cmis_bit_offsets_759, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_763, .bit_offsets = openxcvr_cmis_bit_offsets_763, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_760, .tags_len = 3,
+        .tags = openxcvr_cmis_tags_764, .tags_len = 3,
         .category = "Flag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -17784,12 +17855,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO_COR,
         .read_effect_mask = 2,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_761, .bit_offsets = openxcvr_cmis_bit_offsets_761, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_765, .bit_offsets = openxcvr_cmis_bit_offsets_765, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_762, .tags_len = 3,
+        .tags = openxcvr_cmis_tags_766, .tags_len = 3,
         .category = "Flag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -17809,12 +17880,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO_COR,
         .read_effect_mask = 2,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_763, .bit_offsets = openxcvr_cmis_bit_offsets_763, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_767, .bit_offsets = openxcvr_cmis_bit_offsets_767, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_764, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_768, .tags_len = 1,
         .category = "Flag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -17834,12 +17905,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO_COR,
         .read_effect_mask = 2,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_765, .bit_offsets = openxcvr_cmis_bit_offsets_765, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_769, .bit_offsets = openxcvr_cmis_bit_offsets_769, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_766, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_770, .tags_len = 1,
         .category = "Flag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -17859,12 +17930,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO_COR,
         .read_effect_mask = 2,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_767, .bit_offsets = openxcvr_cmis_bit_offsets_767, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_771, .bit_offsets = openxcvr_cmis_bit_offsets_771, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_768, .tags_len = 3,
+        .tags = openxcvr_cmis_tags_772, .tags_len = 3,
         .category = "Flag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -17884,12 +17955,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO_COR,
         .read_effect_mask = 2,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_769, .bit_offsets = openxcvr_cmis_bit_offsets_769, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_773, .bit_offsets = openxcvr_cmis_bit_offsets_773, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_770, .tags_len = 3,
+        .tags = openxcvr_cmis_tags_774, .tags_len = 3,
         .category = "Flag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -17909,12 +17980,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO_COR,
         .read_effect_mask = 2,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_771, .bit_offsets = openxcvr_cmis_bit_offsets_771, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_775, .bit_offsets = openxcvr_cmis_bit_offsets_775, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_772, .tags_len = 3,
+        .tags = openxcvr_cmis_tags_776, .tags_len = 3,
         .category = "Flag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -17934,12 +18005,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO_COR,
         .read_effect_mask = 2,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_773, .bit_offsets = openxcvr_cmis_bit_offsets_773, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_777, .bit_offsets = openxcvr_cmis_bit_offsets_777, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_774, .tags_len = 3,
+        .tags = openxcvr_cmis_tags_778, .tags_len = 3,
         .category = "Flag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -17959,12 +18030,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO_COR,
         .read_effect_mask = 2,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_775, .bit_offsets = openxcvr_cmis_bit_offsets_775, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_779, .bit_offsets = openxcvr_cmis_bit_offsets_779, .count = 8 },
         .since_major = 5, .since_minor = 0, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_776, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_780, .tags_len = 2,
         .category = "Flag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -17984,58 +18055,8 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 1,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_777, .bit_offsets = openxcvr_cmis_bit_offsets_777, .count = 8 },
-        .since_major = 0, .since_minor = 0, .has_since = 0,
-        .until_major = 0, .until_minor = 0, .has_until = 0,
-        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
-        .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_778, .tags_len = 2,
-        .category = "Telemetry",
-        .unit = NULL,
-        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
-    },
-    {
-        .name = "laser_bias_tx",
-        .display_name = "LaserBiasTx<lane>",
-        .page_id = "CmisPage11hLaneStatus",
-        .page_label = "11h",
-        .address = 80, .page = 17, .banked = 1,
-        .offset = 170, .len = 2,
-        .bit_offset = 0, .bit_width = 16,
-        .kind = OPENXCVR_FIELD_U16BE,
-        .enum_ref = NULL,
-        .scaling = { OPENXCVR_SCALING_SCALED, { 0, 1, 500000, OPENXCVR_UNIT_AMPERE, "times TxBiasCurrentScalingFactor (Page 01h:160)" }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
-        .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
-        .access = OPENXCVR_ACCESS_RO,
-        .read_effect_mask = 0,
-        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_779, .bit_offsets = openxcvr_cmis_bit_offsets_779, .count = 8 },
-        .since_major = 0, .since_minor = 0, .has_since = 0,
-        .until_major = 5, .until_minor = 3, .has_until = 1,
-        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
-        .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_780, .tags_len = 2,
-        .category = "Telemetry",
-        .unit = NULL,
-        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
-    },
-    {
-        .name = "laser_bias_tx",
-        .display_name = "LaserBiasTx<lane>",
-        .page_id = "CmisPage11hLaneStatus",
-        .page_label = "11h",
-        .address = 80, .page = 17, .banked = 1,
-        .offset = 170, .len = 2,
-        .bit_offset = 0, .bit_width = 16,
-        .kind = OPENXCVR_FIELD_U16BE,
-        .enum_ref = NULL,
-        .scaling = { OPENXCVR_SCALING_SCALED, { 0, 1, 500000, OPENXCVR_UNIT_AMPERE, "times TxBiasCurrentScalingFactor (Page 01h:160)" }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
-        .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
-        .access = OPENXCVR_ACCESS_RO,
-        .read_effect_mask = 1,
-        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
         .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_781, .bit_offsets = openxcvr_cmis_bit_offsets_781, .count = 8 },
-        .since_major = 5, .since_minor = 3, .has_since = 1,
+        .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
@@ -18045,16 +18066,16 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
     },
     {
-        .name = "optical_power_rx",
-        .display_name = "OpticalPowerRx<lane>",
+        .name = "laser_bias_tx",
+        .display_name = "LaserBiasTx<lane>",
         .page_id = "CmisPage11hLaneStatus",
         .page_label = "11h",
         .address = 80, .page = 17, .banked = 1,
-        .offset = 186, .len = 2,
+        .offset = 170, .len = 2,
         .bit_offset = 0, .bit_width = 16,
         .kind = OPENXCVR_FIELD_U16BE,
         .enum_ref = NULL,
-        .scaling = { OPENXCVR_SCALING_SCALED, { 0, 1, 10000000, OPENXCVR_UNIT_WATT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
+        .scaling = { OPENXCVR_SCALING_SCALED, { 0, 1, 500000, OPENXCVR_UNIT_AMPERE, "times TxBiasCurrentScalingFactor (Page 01h:160)" }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
         .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
@@ -18070,6 +18091,56 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
     },
     {
+        .name = "laser_bias_tx",
+        .display_name = "LaserBiasTx<lane>",
+        .page_id = "CmisPage11hLaneStatus",
+        .page_label = "11h",
+        .address = 80, .page = 17, .banked = 1,
+        .offset = 170, .len = 2,
+        .bit_offset = 0, .bit_width = 16,
+        .kind = OPENXCVR_FIELD_U16BE,
+        .enum_ref = NULL,
+        .scaling = { OPENXCVR_SCALING_SCALED, { 0, 1, 500000, OPENXCVR_UNIT_AMPERE, "times TxBiasCurrentScalingFactor (Page 01h:160)" }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
+        .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
+        .access = OPENXCVR_ACCESS_RO,
+        .read_effect_mask = 1,
+        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_785, .bit_offsets = openxcvr_cmis_bit_offsets_785, .count = 8 },
+        .since_major = 5, .since_minor = 3, .has_since = 1,
+        .until_major = 0, .until_minor = 0, .has_until = 0,
+        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
+        .aliased_to = NULL, .aliased_to_len = 0,
+        .tags = openxcvr_cmis_tags_786, .tags_len = 2,
+        .category = "Telemetry",
+        .unit = NULL,
+        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
+    },
+    {
+        .name = "optical_power_rx",
+        .display_name = "OpticalPowerRx<lane>",
+        .page_id = "CmisPage11hLaneStatus",
+        .page_label = "11h",
+        .address = 80, .page = 17, .banked = 1,
+        .offset = 186, .len = 2,
+        .bit_offset = 0, .bit_width = 16,
+        .kind = OPENXCVR_FIELD_U16BE,
+        .enum_ref = NULL,
+        .scaling = { OPENXCVR_SCALING_SCALED, { 0, 1, 10000000, OPENXCVR_UNIT_WATT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
+        .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
+        .access = OPENXCVR_ACCESS_RO,
+        .read_effect_mask = 0,
+        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_787, .bit_offsets = openxcvr_cmis_bit_offsets_787, .count = 8 },
+        .since_major = 0, .since_minor = 0, .has_since = 0,
+        .until_major = 5, .until_minor = 3, .has_until = 1,
+        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
+        .aliased_to = NULL, .aliased_to_len = 0,
+        .tags = openxcvr_cmis_tags_788, .tags_len = 2,
+        .category = "Telemetry",
+        .unit = NULL,
+        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
+    },
+    {
         .name = "optical_power_rx",
         .display_name = "OpticalPowerRx<lane>",
         .page_id = "CmisPage11hLaneStatus",
@@ -18084,12 +18155,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 1,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_785, .bit_offsets = openxcvr_cmis_bit_offsets_785, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_789, .bit_offsets = openxcvr_cmis_bit_offsets_789, .count = 8 },
         .since_major = 5, .since_minor = 3, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_786, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_790, .tags_len = 2,
         .category = "Telemetry",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -18109,12 +18180,37 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_787, .bit_offsets = openxcvr_cmis_bit_offsets_787, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_791, .bit_offsets = openxcvr_cmis_bit_offsets_791, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
+        .until_major = 5, .until_minor = 3, .has_until = 1,
+        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
+        .aliased_to = NULL, .aliased_to_len = 0,
+        .tags = openxcvr_cmis_tags_792, .tags_len = 1,
+        .category = "Status",
+        .unit = NULL,
+        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
+    },
+    {
+        .name = "config_status_lane",
+        .display_name = "ConfigStatusLane<lane>",
+        .page_id = "CmisPage11hLaneStatus",
+        .page_label = "11h",
+        .address = 80, .page = 17, .banked = 1,
+        .offset = 202, .len = 1,
+        .bit_offset = 0, .bit_width = 4,
+        .kind = OPENXCVR_FIELD_U4,
+        .enum_ref = "CmisConfigStatus",
+        .scaling = { OPENXCVR_SCALING_NONE, { 0, 0, 0, OPENXCVR_UNIT_COUNT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
+        .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
+        .access = OPENXCVR_ACCESS_RO,
+        .read_effect_mask = 1,
+        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_793, .bit_offsets = openxcvr_cmis_bit_offsets_793, .count = 8 },
+        .since_major = 5, .since_minor = 3, .has_since = 1,
         .until_major = 5, .until_minor = 4, .has_until = 1,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_788, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_794, .tags_len = 1,
         .category = "Status",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -18132,14 +18228,14 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .scaling = { OPENXCVR_SCALING_NONE, { 0, 0, 0, OPENXCVR_UNIT_COUNT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
         .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
         .access = OPENXCVR_ACCESS_RO,
-        .read_effect_mask = 0,
+        .read_effect_mask = 8,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_789, .bit_offsets = openxcvr_cmis_bit_offsets_789, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_795, .bit_offsets = openxcvr_cmis_bit_offsets_795, .count = 8 },
         .since_major = 5, .since_minor = 4, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_790, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_796, .tags_len = 1,
         .category = "Status",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -18159,12 +18255,62 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_791, .bit_offsets = openxcvr_cmis_bit_offsets_791, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_797, .bit_offsets = openxcvr_cmis_bit_offsets_797, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
+        .until_major = 5, .until_minor = 3, .has_until = 1,
+        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
+        .aliased_to = NULL, .aliased_to_len = 0,
+        .tags = openxcvr_cmis_tags_798, .tags_len = 1,
+        .category = "CapabilityAdvertisement",
+        .unit = NULL,
+        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
+    },
+    {
+        .name = "app_sel_code_lane",
+        .display_name = "AppSelCodeLane<lane>",
+        .page_id = "CmisPage11hLaneStatus",
+        .page_label = "11h",
+        .address = 80, .page = 17, .banked = 1,
+        .offset = 206, .len = 1,
+        .bit_offset = 4, .bit_width = 4,
+        .kind = OPENXCVR_FIELD_U4,
+        .enum_ref = NULL,
+        .scaling = { OPENXCVR_SCALING_NONE, { 0, 0, 0, OPENXCVR_UNIT_COUNT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
+        .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
+        .access = OPENXCVR_ACCESS_RO,
+        .read_effect_mask = 1,
+        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_799, .bit_offsets = openxcvr_cmis_bit_offsets_799, .count = 8 },
+        .since_major = 5, .since_minor = 3, .has_since = 1,
+        .until_major = 5, .until_minor = 4, .has_until = 1,
+        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
+        .aliased_to = NULL, .aliased_to_len = 0,
+        .tags = openxcvr_cmis_tags_800, .tags_len = 1,
+        .category = "CapabilityAdvertisement",
+        .unit = NULL,
+        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
+    },
+    {
+        .name = "app_sel_code_lane",
+        .display_name = "AppSelCodeLane<lane>",
+        .page_id = "CmisPage11hLaneStatus",
+        .page_label = "11h",
+        .address = 80, .page = 17, .banked = 1,
+        .offset = 206, .len = 1,
+        .bit_offset = 4, .bit_width = 4,
+        .kind = OPENXCVR_FIELD_U4,
+        .enum_ref = NULL,
+        .scaling = { OPENXCVR_SCALING_NONE, { 0, 0, 0, OPENXCVR_UNIT_COUNT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
+        .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
+        .access = OPENXCVR_ACCESS_RO,
+        .read_effect_mask = 8,
+        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_801, .bit_offsets = openxcvr_cmis_bit_offsets_801, .count = 8 },
+        .since_major = 5, .since_minor = 4, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_792, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_802, .tags_len = 1,
         .category = "CapabilityAdvertisement",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -18184,12 +18330,62 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_793, .bit_offsets = openxcvr_cmis_bit_offsets_793, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_803, .bit_offsets = openxcvr_cmis_bit_offsets_803, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
+        .until_major = 5, .until_minor = 3, .has_until = 1,
+        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
+        .aliased_to = NULL, .aliased_to_len = 0,
+        .tags = openxcvr_cmis_tags_804, .tags_len = 1,
+        .category = "CapabilityAdvertisement",
+        .unit = NULL,
+        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
+    },
+    {
+        .name = "data_path_id_lane",
+        .display_name = "DataPathIDLane<lane>",
+        .page_id = "CmisPage11hLaneStatus",
+        .page_label = "11h",
+        .address = 80, .page = 17, .banked = 1,
+        .offset = 206, .len = 1,
+        .bit_offset = 1, .bit_width = 3,
+        .kind = OPENXCVR_FIELD_U3,
+        .enum_ref = NULL,
+        .scaling = { OPENXCVR_SCALING_NONE, { 0, 0, 0, OPENXCVR_UNIT_COUNT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
+        .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
+        .access = OPENXCVR_ACCESS_RO,
+        .read_effect_mask = 1,
+        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_805, .bit_offsets = openxcvr_cmis_bit_offsets_805, .count = 8 },
+        .since_major = 5, .since_minor = 3, .has_since = 1,
+        .until_major = 5, .until_minor = 4, .has_until = 1,
+        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
+        .aliased_to = NULL, .aliased_to_len = 0,
+        .tags = openxcvr_cmis_tags_806, .tags_len = 1,
+        .category = "CapabilityAdvertisement",
+        .unit = NULL,
+        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
+    },
+    {
+        .name = "data_path_id_lane",
+        .display_name = "DataPathIDLane<lane>",
+        .page_id = "CmisPage11hLaneStatus",
+        .page_label = "11h",
+        .address = 80, .page = 17, .banked = 1,
+        .offset = 206, .len = 1,
+        .bit_offset = 1, .bit_width = 3,
+        .kind = OPENXCVR_FIELD_U3,
+        .enum_ref = NULL,
+        .scaling = { OPENXCVR_SCALING_NONE, { 0, 0, 0, OPENXCVR_UNIT_COUNT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
+        .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
+        .access = OPENXCVR_ACCESS_RO,
+        .read_effect_mask = 8,
+        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_807, .bit_offsets = openxcvr_cmis_bit_offsets_807, .count = 8 },
+        .since_major = 5, .since_minor = 4, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_794, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_808, .tags_len = 1,
         .category = "CapabilityAdvertisement",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -18209,12 +18405,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_795, .bit_offsets = openxcvr_cmis_bit_offsets_795, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_809, .bit_offsets = openxcvr_cmis_bit_offsets_809, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_796, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_810, .tags_len = 1,
         .category = "CapabilityAdvertisement",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -18234,12 +18430,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_797, .bit_offsets = openxcvr_cmis_bit_offsets_797, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_811, .bit_offsets = openxcvr_cmis_bit_offsets_811, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_798, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_812, .tags_len = 1,
         .category = "CapabilityAdvertisement",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -18259,12 +18455,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_799, .bit_offsets = openxcvr_cmis_bit_offsets_799, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_813, .bit_offsets = openxcvr_cmis_bit_offsets_813, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_800, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_814, .tags_len = 1,
         .category = "CapabilityAdvertisement",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -18284,12 +18480,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_801, .bit_offsets = openxcvr_cmis_bit_offsets_801, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_815, .bit_offsets = openxcvr_cmis_bit_offsets_815, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_802, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_816, .tags_len = 1,
         .category = "CapabilityAdvertisement",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -18309,12 +18505,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_803, .bit_offsets = openxcvr_cmis_bit_offsets_803, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_817, .bit_offsets = openxcvr_cmis_bit_offsets_817, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_804, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_818, .tags_len = 1,
         .category = "CapabilityAdvertisement",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -18334,12 +18530,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_805, .bit_offsets = openxcvr_cmis_bit_offsets_805, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_819, .bit_offsets = openxcvr_cmis_bit_offsets_819, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_806, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_820, .tags_len = 1,
         .category = "CapabilityAdvertisement",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -18359,12 +18555,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_807, .bit_offsets = openxcvr_cmis_bit_offsets_807, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_821, .bit_offsets = openxcvr_cmis_bit_offsets_821, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_808, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_822, .tags_len = 1,
         .category = "CapabilityAdvertisement",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -18384,12 +18580,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_809, .bit_offsets = openxcvr_cmis_bit_offsets_809, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_823, .bit_offsets = openxcvr_cmis_bit_offsets_823, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_810, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_824, .tags_len = 1,
         .category = "CapabilityAdvertisement",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -18409,12 +18605,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_811, .bit_offsets = openxcvr_cmis_bit_offsets_811, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_825, .bit_offsets = openxcvr_cmis_bit_offsets_825, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_812, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_826, .tags_len = 1,
         .category = "CapabilityAdvertisement",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -18434,12 +18630,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_813, .bit_offsets = openxcvr_cmis_bit_offsets_813, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_827, .bit_offsets = openxcvr_cmis_bit_offsets_827, .count = 8 },
         .since_major = 5, .since_minor = 0, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_814, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_828, .tags_len = 1,
         .category = "Status",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -18459,12 +18655,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_815, .bit_offsets = openxcvr_cmis_bit_offsets_815, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_829, .bit_offsets = openxcvr_cmis_bit_offsets_829, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_816, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_830, .tags_len = 1,
         .category = "CapabilityAdvertisement",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -18484,12 +18680,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_817, .bit_offsets = openxcvr_cmis_bit_offsets_817, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_831, .bit_offsets = openxcvr_cmis_bit_offsets_831, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_818, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_832, .tags_len = 1,
         .category = "CapabilityAdvertisement",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -18509,12 +18705,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_819, .bit_offsets = openxcvr_cmis_bit_offsets_819, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_833, .bit_offsets = openxcvr_cmis_bit_offsets_833, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_820, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_834, .tags_len = 1,
         .category = "CapabilityAdvertisement",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -18534,12 +18730,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_821, .bit_offsets = openxcvr_cmis_bit_offsets_821, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_835, .bit_offsets = openxcvr_cmis_bit_offsets_835, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_822, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_836, .tags_len = 1,
         .category = "CapabilityAdvertisement",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -18559,12 +18755,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_823, .bit_offsets = openxcvr_cmis_bit_offsets_823, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_837, .bit_offsets = openxcvr_cmis_bit_offsets_837, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_824, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_838, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -18584,12 +18780,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_825, .bit_offsets = openxcvr_cmis_bit_offsets_825, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_839, .bit_offsets = openxcvr_cmis_bit_offsets_839, .count = 8 },
         .since_major = 5, .since_minor = 4, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_826, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_840, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -18609,12 +18805,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_827, .bit_offsets = openxcvr_cmis_bit_offsets_827, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_841, .bit_offsets = openxcvr_cmis_bit_offsets_841, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_828, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_842, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -18634,12 +18830,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_829, .bit_offsets = openxcvr_cmis_bit_offsets_829, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_843, .bit_offsets = openxcvr_cmis_bit_offsets_843, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_830, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_844, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -18659,12 +18855,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_831, .bit_offsets = openxcvr_cmis_bit_offsets_831, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_845, .bit_offsets = openxcvr_cmis_bit_offsets_845, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_832, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_846, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -18684,12 +18880,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_833, .bit_offsets = openxcvr_cmis_bit_offsets_833, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_847, .bit_offsets = openxcvr_cmis_bit_offsets_847, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_834, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_848, .tags_len = 2,
         .category = "Telemetry",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -18709,12 +18905,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_835, .bit_offsets = openxcvr_cmis_bit_offsets_835, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_849, .bit_offsets = openxcvr_cmis_bit_offsets_849, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_836, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_850, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -18739,7 +18935,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_837, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_851, .tags_len = 2,
         .category = "Threshold",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -18764,7 +18960,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_838, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_852, .tags_len = 2,
         .category = "Threshold",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -18789,7 +18985,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_839, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_853, .tags_len = 2,
         .category = "Threshold",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -18814,7 +19010,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_840, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_854, .tags_len = 2,
         .category = "Threshold",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -18834,12 +19030,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_841, .bit_offsets = openxcvr_cmis_bit_offsets_841, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_855, .bit_offsets = openxcvr_cmis_bit_offsets_855, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_842, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_856, .tags_len = 1,
         .category = "Status",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -18859,12 +19055,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_843, .bit_offsets = openxcvr_cmis_bit_offsets_843, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_857, .bit_offsets = openxcvr_cmis_bit_offsets_857, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_844, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_858, .tags_len = 1,
         .category = "Status",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -18884,12 +19080,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_845, .bit_offsets = openxcvr_cmis_bit_offsets_845, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_859, .bit_offsets = openxcvr_cmis_bit_offsets_859, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_846, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_860, .tags_len = 2,
         .category = "Status",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -18909,12 +19105,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO_COR,
         .read_effect_mask = 2,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_847, .bit_offsets = openxcvr_cmis_bit_offsets_847, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_861, .bit_offsets = openxcvr_cmis_bit_offsets_861, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_848, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_862, .tags_len = 2,
         .category = "Flag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -18934,12 +19130,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO_COR,
         .read_effect_mask = 2,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_849, .bit_offsets = openxcvr_cmis_bit_offsets_849, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_863, .bit_offsets = openxcvr_cmis_bit_offsets_863, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_850, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_864, .tags_len = 2,
         .category = "Flag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -18959,12 +19155,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO_COR,
         .read_effect_mask = 2,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_851, .bit_offsets = openxcvr_cmis_bit_offsets_851, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_865, .bit_offsets = openxcvr_cmis_bit_offsets_865, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_852, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_866, .tags_len = 1,
         .category = "Flag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -18984,12 +19180,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO_COR,
         .read_effect_mask = 2,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_853, .bit_offsets = openxcvr_cmis_bit_offsets_853, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_867, .bit_offsets = openxcvr_cmis_bit_offsets_867, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_854, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_868, .tags_len = 2,
         .category = "Flag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -19009,12 +19205,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO_COR,
         .read_effect_mask = 2,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_855, .bit_offsets = openxcvr_cmis_bit_offsets_855, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_869, .bit_offsets = openxcvr_cmis_bit_offsets_869, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_856, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_870, .tags_len = 1,
         .category = "Flag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -19034,12 +19230,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO_COR,
         .read_effect_mask = 2,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_857, .bit_offsets = openxcvr_cmis_bit_offsets_857, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_871, .bit_offsets = openxcvr_cmis_bit_offsets_871, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_858, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_872, .tags_len = 1,
         .category = "Flag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -19059,12 +19255,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_859, .bit_offsets = openxcvr_cmis_bit_offsets_859, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_873, .bit_offsets = openxcvr_cmis_bit_offsets_873, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_860, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_874, .tags_len = 2,
         .category = "Mask",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -19084,12 +19280,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_861, .bit_offsets = openxcvr_cmis_bit_offsets_861, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_875, .bit_offsets = openxcvr_cmis_bit_offsets_875, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_862, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_876, .tags_len = 2,
         .category = "Mask",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -19109,12 +19305,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_863, .bit_offsets = openxcvr_cmis_bit_offsets_863, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_877, .bit_offsets = openxcvr_cmis_bit_offsets_877, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_864, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_878, .tags_len = 2,
         .category = "Mask",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -19134,12 +19330,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_865, .bit_offsets = openxcvr_cmis_bit_offsets_865, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_879, .bit_offsets = openxcvr_cmis_bit_offsets_879, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_866, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_880, .tags_len = 2,
         .category = "Mask",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -19159,12 +19355,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_867, .bit_offsets = openxcvr_cmis_bit_offsets_867, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_881, .bit_offsets = openxcvr_cmis_bit_offsets_881, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_868, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_882, .tags_len = 2,
         .category = "Mask",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -19184,12 +19380,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_869, .bit_offsets = openxcvr_cmis_bit_offsets_869, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_883, .bit_offsets = openxcvr_cmis_bit_offsets_883, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_870, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_884, .tags_len = 2,
         .category = "Mask",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -19214,7 +19410,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_871, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_885, .tags_len = 1,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -19239,7 +19435,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_872, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_886, .tags_len = 1,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -19264,7 +19460,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_873, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_887, .tags_len = 1,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -19289,7 +19485,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_874, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_888, .tags_len = 1,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -19314,7 +19510,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_875, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_889, .tags_len = 1,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -19339,7 +19535,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_876, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_890, .tags_len = 1,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -19364,7 +19560,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_877, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_891, .tags_len = 1,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -19389,7 +19585,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_878, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_892, .tags_len = 1,
         .category = "CapabilityAdvertisement",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -19414,7 +19610,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_879, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_893, .tags_len = 2,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -19439,7 +19635,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_880, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_894, .tags_len = 2,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -19464,7 +19660,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_881, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_895, .tags_len = 2,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -19489,7 +19685,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_882, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_896, .tags_len = 2,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -19514,7 +19710,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_883, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_897, .tags_len = 2,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -19539,7 +19735,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_884, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_898, .tags_len = 2,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -19564,7 +19760,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_885, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_899, .tags_len = 2,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -19589,7 +19785,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_886, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_900, .tags_len = 2,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -19614,7 +19810,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_887, .tags_len = 3,
+        .tags = openxcvr_cmis_tags_901, .tags_len = 3,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -19639,7 +19835,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_888, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_902, .tags_len = 2,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -19664,7 +19860,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_889, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_903, .tags_len = 1,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -19689,7 +19885,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_890, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_904, .tags_len = 1,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -19714,7 +19910,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_891, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_905, .tags_len = 1,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -19739,7 +19935,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_892, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_906, .tags_len = 1,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -19764,7 +19960,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_893, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_907, .tags_len = 1,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -19789,7 +19985,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_894, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_908, .tags_len = 1,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -19814,7 +20010,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_895, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_909, .tags_len = 1,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -19839,7 +20035,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_896, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_910, .tags_len = 1,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -19859,12 +20055,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "pattern", .first = 0, .last = 15, .offsets = openxcvr_cmis_offsets_897, .bit_offsets = openxcvr_cmis_bit_offsets_897, .count = 16 },
+        .has_instances = 1, .instances = { .index = "pattern", .first = 0, .last = 15, .offsets = openxcvr_cmis_offsets_911, .bit_offsets = openxcvr_cmis_bit_offsets_911, .count = 16 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_898, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_912, .tags_len = 1,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -19884,12 +20080,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "pattern", .first = 0, .last = 15, .offsets = openxcvr_cmis_offsets_899, .bit_offsets = openxcvr_cmis_bit_offsets_899, .count = 16 },
+        .has_instances = 1, .instances = { .index = "pattern", .first = 0, .last = 15, .offsets = openxcvr_cmis_offsets_913, .bit_offsets = openxcvr_cmis_bit_offsets_913, .count = 16 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_900, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_914, .tags_len = 1,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -19909,12 +20105,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "pattern", .first = 0, .last = 15, .offsets = openxcvr_cmis_offsets_901, .bit_offsets = openxcvr_cmis_bit_offsets_901, .count = 16 },
+        .has_instances = 1, .instances = { .index = "pattern", .first = 0, .last = 15, .offsets = openxcvr_cmis_offsets_915, .bit_offsets = openxcvr_cmis_bit_offsets_915, .count = 16 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_902, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_916, .tags_len = 1,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -19934,12 +20130,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "pattern", .first = 0, .last = 15, .offsets = openxcvr_cmis_offsets_903, .bit_offsets = openxcvr_cmis_bit_offsets_903, .count = 16 },
+        .has_instances = 1, .instances = { .index = "pattern", .first = 0, .last = 15, .offsets = openxcvr_cmis_offsets_917, .bit_offsets = openxcvr_cmis_bit_offsets_917, .count = 16 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_904, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_918, .tags_len = 1,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -19964,7 +20160,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_905, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_919, .tags_len = 1,
         .category = "CapabilityAdvertisement",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -19989,7 +20185,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_906, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_920, .tags_len = 1,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -20014,7 +20210,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_907, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_921, .tags_len = 1,
         .category = "CapabilityAdvertisement",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -20039,7 +20235,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_908, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_922, .tags_len = 1,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -20064,7 +20260,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_909, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_923, .tags_len = 1,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -20089,7 +20285,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_910, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_924, .tags_len = 1,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -20114,7 +20310,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_911, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_925, .tags_len = 1,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -20139,7 +20335,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_912, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_926, .tags_len = 1,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -20164,7 +20360,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_913, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_927, .tags_len = 1,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -20189,7 +20385,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_914, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_928, .tags_len = 1,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -20214,7 +20410,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_915, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_929, .tags_len = 1,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -20239,7 +20435,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_916, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_930, .tags_len = 1,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -20264,7 +20460,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_917, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_931, .tags_len = 1,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -20289,7 +20485,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_918, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_932, .tags_len = 1,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -20314,7 +20510,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_919, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_933, .tags_len = 1,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -20339,7 +20535,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_920, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_934, .tags_len = 1,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -20364,7 +20560,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_921, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_935, .tags_len = 1,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -20389,7 +20585,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_922, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_936, .tags_len = 1,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -20414,7 +20610,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_923, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_937, .tags_len = 1,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -20434,12 +20630,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_924, .bit_offsets = openxcvr_cmis_bit_offsets_924, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_938, .bit_offsets = openxcvr_cmis_bit_offsets_938, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_925, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_939, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -20459,12 +20655,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_926, .bit_offsets = openxcvr_cmis_bit_offsets_926, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_940, .bit_offsets = openxcvr_cmis_bit_offsets_940, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_927, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_941, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -20484,12 +20680,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_928, .bit_offsets = openxcvr_cmis_bit_offsets_928, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_942, .bit_offsets = openxcvr_cmis_bit_offsets_942, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_929, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_943, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -20509,12 +20705,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_930, .bit_offsets = openxcvr_cmis_bit_offsets_930, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_944, .bit_offsets = openxcvr_cmis_bit_offsets_944, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_931, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_945, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -20534,12 +20730,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_932, .bit_offsets = openxcvr_cmis_bit_offsets_932, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_946, .bit_offsets = openxcvr_cmis_bit_offsets_946, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_933, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_947, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -20559,12 +20755,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_934, .bit_offsets = openxcvr_cmis_bit_offsets_934, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_948, .bit_offsets = openxcvr_cmis_bit_offsets_948, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_935, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_949, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -20584,12 +20780,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_936, .bit_offsets = openxcvr_cmis_bit_offsets_936, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_950, .bit_offsets = openxcvr_cmis_bit_offsets_950, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_937, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_951, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -20609,12 +20805,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_938, .bit_offsets = openxcvr_cmis_bit_offsets_938, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_952, .bit_offsets = openxcvr_cmis_bit_offsets_952, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_939, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_953, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -20634,12 +20830,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_940, .bit_offsets = openxcvr_cmis_bit_offsets_940, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_954, .bit_offsets = openxcvr_cmis_bit_offsets_954, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_941, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_955, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -20659,12 +20855,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_942, .bit_offsets = openxcvr_cmis_bit_offsets_942, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_956, .bit_offsets = openxcvr_cmis_bit_offsets_956, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_943, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_957, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -20684,12 +20880,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_944, .bit_offsets = openxcvr_cmis_bit_offsets_944, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_958, .bit_offsets = openxcvr_cmis_bit_offsets_958, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_945, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_959, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -20709,12 +20905,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_946, .bit_offsets = openxcvr_cmis_bit_offsets_946, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_960, .bit_offsets = openxcvr_cmis_bit_offsets_960, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_947, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_961, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -20734,12 +20930,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_948, .bit_offsets = openxcvr_cmis_bit_offsets_948, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_962, .bit_offsets = openxcvr_cmis_bit_offsets_962, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_949, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_963, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -20759,12 +20955,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_950, .bit_offsets = openxcvr_cmis_bit_offsets_950, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_964, .bit_offsets = openxcvr_cmis_bit_offsets_964, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_951, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_965, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -20784,12 +20980,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_952, .bit_offsets = openxcvr_cmis_bit_offsets_952, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_966, .bit_offsets = openxcvr_cmis_bit_offsets_966, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_953, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_967, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -20809,12 +21005,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_954, .bit_offsets = openxcvr_cmis_bit_offsets_954, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_968, .bit_offsets = openxcvr_cmis_bit_offsets_968, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_955, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_969, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -20834,12 +21030,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_956, .bit_offsets = openxcvr_cmis_bit_offsets_956, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_970, .bit_offsets = openxcvr_cmis_bit_offsets_970, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_957, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_971, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -20859,12 +21055,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_958, .bit_offsets = openxcvr_cmis_bit_offsets_958, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_972, .bit_offsets = openxcvr_cmis_bit_offsets_972, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_959, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_973, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -20884,12 +21080,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_960, .bit_offsets = openxcvr_cmis_bit_offsets_960, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_974, .bit_offsets = openxcvr_cmis_bit_offsets_974, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_961, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_975, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -20909,12 +21105,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_962, .bit_offsets = openxcvr_cmis_bit_offsets_962, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_976, .bit_offsets = openxcvr_cmis_bit_offsets_976, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_963, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_977, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -20939,7 +21135,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_964, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_978, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -20964,7 +21160,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_965, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_979, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -20989,7 +21185,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_966, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_980, .tags_len = 1,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -21014,7 +21210,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_967, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_981, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -21039,7 +21235,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_968, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_982, .tags_len = 1,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -21064,7 +21260,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_969, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_983, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -21089,7 +21285,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_970, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_984, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -21114,7 +21310,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_971, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_985, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -21139,7 +21335,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_972, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_986, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -21159,12 +21355,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_973, .bit_offsets = openxcvr_cmis_bit_offsets_973, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_987, .bit_offsets = openxcvr_cmis_bit_offsets_987, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_974, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_988, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -21184,12 +21380,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_975, .bit_offsets = openxcvr_cmis_bit_offsets_975, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_989, .bit_offsets = openxcvr_cmis_bit_offsets_989, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_976, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_990, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -21209,12 +21405,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_977, .bit_offsets = openxcvr_cmis_bit_offsets_977, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_991, .bit_offsets = openxcvr_cmis_bit_offsets_991, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_978, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_992, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -21234,12 +21430,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_979, .bit_offsets = openxcvr_cmis_bit_offsets_979, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_993, .bit_offsets = openxcvr_cmis_bit_offsets_993, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_980, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_994, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -21259,12 +21455,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "scratchpad", .first = 0, .last = 7, .offsets = openxcvr_cmis_offsets_981, .bit_offsets = openxcvr_cmis_bit_offsets_981, .count = 8 },
+        .has_instances = 1, .instances = { .index = "scratchpad", .first = 0, .last = 7, .offsets = openxcvr_cmis_offsets_995, .bit_offsets = openxcvr_cmis_bit_offsets_995, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_982, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_996, .tags_len = 1,
         .category = "Storage",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -21289,7 +21485,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_983, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_997, .tags_len = 1,
         .category = "VendorSpecific",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -21314,7 +21510,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_984, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_998, .tags_len = 2,
         .category = "Mask",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -21334,12 +21530,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_985, .bit_offsets = openxcvr_cmis_bit_offsets_985, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_999, .bit_offsets = openxcvr_cmis_bit_offsets_999, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_986, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1000, .tags_len = 2,
         .category = "Mask",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -21359,12 +21555,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_987, .bit_offsets = openxcvr_cmis_bit_offsets_987, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1001, .bit_offsets = openxcvr_cmis_bit_offsets_1001, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_988, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1002, .tags_len = 2,
         .category = "Mask",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -21384,12 +21580,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_989, .bit_offsets = openxcvr_cmis_bit_offsets_989, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1003, .bit_offsets = openxcvr_cmis_bit_offsets_1003, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_990, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1004, .tags_len = 2,
         .category = "Mask",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -21409,12 +21605,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_991, .bit_offsets = openxcvr_cmis_bit_offsets_991, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1005, .bit_offsets = openxcvr_cmis_bit_offsets_1005, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_992, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1006, .tags_len = 2,
         .category = "Mask",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -21434,12 +21630,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_993, .bit_offsets = openxcvr_cmis_bit_offsets_993, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1007, .bit_offsets = openxcvr_cmis_bit_offsets_1007, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_994, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1008, .tags_len = 2,
         .category = "Mask",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -21459,12 +21655,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_995, .bit_offsets = openxcvr_cmis_bit_offsets_995, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1009, .bit_offsets = openxcvr_cmis_bit_offsets_1009, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_996, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1010, .tags_len = 2,
         .category = "Mask",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -21489,7 +21685,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_997, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1011, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -21514,7 +21710,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_998, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1012, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -21539,7 +21735,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_999, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1013, .tags_len = 1,
         .category = "VendorSpecific",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -21564,7 +21760,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1000, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1014, .tags_len = 1,
         .category = "Flag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -21584,12 +21780,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO_COR,
         .read_effect_mask = 2,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1001, .bit_offsets = openxcvr_cmis_bit_offsets_1001, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1015, .bit_offsets = openxcvr_cmis_bit_offsets_1015, .count = 8 },
         .since_major = 4, .since_minor = 0, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1002, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1016, .tags_len = 2,
         .category = "Flag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -21609,12 +21805,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO_COR,
         .read_effect_mask = 2,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1003, .bit_offsets = openxcvr_cmis_bit_offsets_1003, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1017, .bit_offsets = openxcvr_cmis_bit_offsets_1017, .count = 8 },
         .since_major = 4, .since_minor = 0, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1004, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1018, .tags_len = 2,
         .category = "Flag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -21634,12 +21830,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO_COR,
         .read_effect_mask = 2,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1005, .bit_offsets = openxcvr_cmis_bit_offsets_1005, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1019, .bit_offsets = openxcvr_cmis_bit_offsets_1019, .count = 8 },
         .since_major = 4, .since_minor = 0, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1006, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1020, .tags_len = 1,
         .category = "Flag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -21659,12 +21855,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO_COR,
         .read_effect_mask = 2,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1007, .bit_offsets = openxcvr_cmis_bit_offsets_1007, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1021, .bit_offsets = openxcvr_cmis_bit_offsets_1021, .count = 8 },
         .since_major = 4, .since_minor = 0, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1008, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1022, .tags_len = 1,
         .category = "Flag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -21684,12 +21880,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO_COR,
         .read_effect_mask = 2,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1009, .bit_offsets = openxcvr_cmis_bit_offsets_1009, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1023, .bit_offsets = openxcvr_cmis_bit_offsets_1023, .count = 8 },
         .since_major = 4, .since_minor = 0, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1010, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1024, .tags_len = 1,
         .category = "Flag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -21709,12 +21905,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO_COR,
         .read_effect_mask = 2,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1011, .bit_offsets = openxcvr_cmis_bit_offsets_1011, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1025, .bit_offsets = openxcvr_cmis_bit_offsets_1025, .count = 8 },
         .since_major = 4, .since_minor = 0, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1012, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1026, .tags_len = 1,
         .category = "Flag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -21734,17 +21930,17 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1013, .bit_offsets = openxcvr_cmis_bit_offsets_1013, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1027, .bit_offsets = openxcvr_cmis_bit_offsets_1027, .count = 8 },
         .since_major = 4, .since_minor = 0, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1014, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1028, .tags_len = 2,
         .category = "Telemetry",
         .unit = "ratio",
         .presence_kind = OPENXCVR_PRESENCE_EQUALS,
         .presence_equals = { .field = "diagnostics_selector", .loc = { 80, 20, 128, 1 }, .banked = 1, .kind = OPENXCVR_FIELD_ENUM_REF, .bit_offset = 0, .bit_width = 8, .expected = 1, .has_content_switch = 1 },
-        .presence_equals.content_switch = { .data = { 80, 20, 192, 64 }, .bounds = openxcvr_cmis_bounds_1015, .bounds_len = 2 },
+        .presence_equals.content_switch = { .data = { 80, 20, 192, 64 }, .bounds = openxcvr_cmis_bounds_1029, .bounds_len = 2 },
 
     },
     {
@@ -21762,17 +21958,17 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1016, .bit_offsets = openxcvr_cmis_bit_offsets_1016, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1030, .bit_offsets = openxcvr_cmis_bit_offsets_1030, .count = 8 },
         .since_major = 4, .since_minor = 0, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1017, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1031, .tags_len = 2,
         .category = "Telemetry",
         .unit = "ratio",
         .presence_kind = OPENXCVR_PRESENCE_EQUALS,
         .presence_equals = { .field = "diagnostics_selector", .loc = { 80, 20, 128, 1 }, .banked = 1, .kind = OPENXCVR_FIELD_ENUM_REF, .bit_offset = 0, .bit_width = 8, .expected = 1, .has_content_switch = 1 },
-        .presence_equals.content_switch = { .data = { 80, 20, 192, 64 }, .bounds = openxcvr_cmis_bounds_1018, .bounds_len = 2 },
+        .presence_equals.content_switch = { .data = { 80, 20, 192, 64 }, .bounds = openxcvr_cmis_bounds_1032, .bounds_len = 2 },
 
     },
     {
@@ -21790,17 +21986,17 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 4, .offsets = openxcvr_cmis_offsets_1019, .bit_offsets = openxcvr_cmis_bit_offsets_1019, .count = 4 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 4, .offsets = openxcvr_cmis_offsets_1033, .bit_offsets = openxcvr_cmis_bit_offsets_1033, .count = 4 },
         .since_major = 4, .since_minor = 0, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1020, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1034, .tags_len = 2,
         .category = "Telemetry",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_EQUALS,
         .presence_equals = { .field = "diagnostics_selector", .loc = { 80, 20, 128, 1 }, .banked = 1, .kind = OPENXCVR_FIELD_ENUM_REF, .bit_offset = 0, .bit_width = 8, .expected = 2, .has_content_switch = 1 },
-        .presence_equals.content_switch = { .data = { 80, 20, 192, 64 }, .bounds = openxcvr_cmis_bounds_1021, .bounds_len = 2 },
+        .presence_equals.content_switch = { .data = { 80, 20, 192, 64 }, .bounds = openxcvr_cmis_bounds_1035, .bounds_len = 2 },
 
     },
     {
@@ -21818,17 +22014,17 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 4, .offsets = openxcvr_cmis_offsets_1022, .bit_offsets = openxcvr_cmis_bit_offsets_1022, .count = 4 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 4, .offsets = openxcvr_cmis_offsets_1036, .bit_offsets = openxcvr_cmis_bit_offsets_1036, .count = 4 },
         .since_major = 4, .since_minor = 0, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1023, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1037, .tags_len = 2,
         .category = "Telemetry",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_EQUALS,
         .presence_equals = { .field = "diagnostics_selector", .loc = { 80, 20, 128, 1 }, .banked = 1, .kind = OPENXCVR_FIELD_ENUM_REF, .bit_offset = 0, .bit_width = 8, .expected = 2, .has_content_switch = 1 },
-        .presence_equals.content_switch = { .data = { 80, 20, 192, 64 }, .bounds = openxcvr_cmis_bounds_1024, .bounds_len = 2 },
+        .presence_equals.content_switch = { .data = { 80, 20, 192, 64 }, .bounds = openxcvr_cmis_bounds_1038, .bounds_len = 2 },
 
     },
     {
@@ -21846,17 +22042,17 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 5, .last = 8, .offsets = openxcvr_cmis_offsets_1025, .bit_offsets = openxcvr_cmis_bit_offsets_1025, .count = 4 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 5, .last = 8, .offsets = openxcvr_cmis_offsets_1039, .bit_offsets = openxcvr_cmis_bit_offsets_1039, .count = 4 },
         .since_major = 4, .since_minor = 0, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1026, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1040, .tags_len = 2,
         .category = "Telemetry",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_EQUALS,
         .presence_equals = { .field = "diagnostics_selector", .loc = { 80, 20, 128, 1 }, .banked = 1, .kind = OPENXCVR_FIELD_ENUM_REF, .bit_offset = 0, .bit_width = 8, .expected = 3, .has_content_switch = 1 },
-        .presence_equals.content_switch = { .data = { 80, 20, 192, 64 }, .bounds = openxcvr_cmis_bounds_1027, .bounds_len = 2 },
+        .presence_equals.content_switch = { .data = { 80, 20, 192, 64 }, .bounds = openxcvr_cmis_bounds_1041, .bounds_len = 2 },
 
     },
     {
@@ -21874,17 +22070,17 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 5, .last = 8, .offsets = openxcvr_cmis_offsets_1028, .bit_offsets = openxcvr_cmis_bit_offsets_1028, .count = 4 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 5, .last = 8, .offsets = openxcvr_cmis_offsets_1042, .bit_offsets = openxcvr_cmis_bit_offsets_1042, .count = 4 },
         .since_major = 4, .since_minor = 0, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1029, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1043, .tags_len = 2,
         .category = "Telemetry",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_EQUALS,
         .presence_equals = { .field = "diagnostics_selector", .loc = { 80, 20, 128, 1 }, .banked = 1, .kind = OPENXCVR_FIELD_ENUM_REF, .bit_offset = 0, .bit_width = 8, .expected = 3, .has_content_switch = 1 },
-        .presence_equals.content_switch = { .data = { 80, 20, 192, 64 }, .bounds = openxcvr_cmis_bounds_1030, .bounds_len = 2 },
+        .presence_equals.content_switch = { .data = { 80, 20, 192, 64 }, .bounds = openxcvr_cmis_bounds_1044, .bounds_len = 2 },
 
     },
     {
@@ -21902,17 +22098,17 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 4, .offsets = openxcvr_cmis_offsets_1031, .bit_offsets = openxcvr_cmis_bit_offsets_1031, .count = 4 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 4, .offsets = openxcvr_cmis_offsets_1045, .bit_offsets = openxcvr_cmis_bit_offsets_1045, .count = 4 },
         .since_major = 4, .since_minor = 0, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1032, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1046, .tags_len = 2,
         .category = "Telemetry",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_EQUALS,
         .presence_equals = { .field = "diagnostics_selector", .loc = { 80, 20, 128, 1 }, .banked = 1, .kind = OPENXCVR_FIELD_ENUM_REF, .bit_offset = 0, .bit_width = 8, .expected = 4, .has_content_switch = 1 },
-        .presence_equals.content_switch = { .data = { 80, 20, 192, 64 }, .bounds = openxcvr_cmis_bounds_1033, .bounds_len = 2 },
+        .presence_equals.content_switch = { .data = { 80, 20, 192, 64 }, .bounds = openxcvr_cmis_bounds_1047, .bounds_len = 2 },
 
     },
     {
@@ -21930,17 +22126,17 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 4, .offsets = openxcvr_cmis_offsets_1034, .bit_offsets = openxcvr_cmis_bit_offsets_1034, .count = 4 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 4, .offsets = openxcvr_cmis_offsets_1048, .bit_offsets = openxcvr_cmis_bit_offsets_1048, .count = 4 },
         .since_major = 4, .since_minor = 0, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1035, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1049, .tags_len = 2,
         .category = "Telemetry",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_EQUALS,
         .presence_equals = { .field = "diagnostics_selector", .loc = { 80, 20, 128, 1 }, .banked = 1, .kind = OPENXCVR_FIELD_ENUM_REF, .bit_offset = 0, .bit_width = 8, .expected = 4, .has_content_switch = 1 },
-        .presence_equals.content_switch = { .data = { 80, 20, 192, 64 }, .bounds = openxcvr_cmis_bounds_1036, .bounds_len = 2 },
+        .presence_equals.content_switch = { .data = { 80, 20, 192, 64 }, .bounds = openxcvr_cmis_bounds_1050, .bounds_len = 2 },
 
     },
     {
@@ -21958,17 +22154,17 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 5, .last = 8, .offsets = openxcvr_cmis_offsets_1037, .bit_offsets = openxcvr_cmis_bit_offsets_1037, .count = 4 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 5, .last = 8, .offsets = openxcvr_cmis_offsets_1051, .bit_offsets = openxcvr_cmis_bit_offsets_1051, .count = 4 },
         .since_major = 4, .since_minor = 0, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1038, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1052, .tags_len = 2,
         .category = "Telemetry",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_EQUALS,
         .presence_equals = { .field = "diagnostics_selector", .loc = { 80, 20, 128, 1 }, .banked = 1, .kind = OPENXCVR_FIELD_ENUM_REF, .bit_offset = 0, .bit_width = 8, .expected = 5, .has_content_switch = 1 },
-        .presence_equals.content_switch = { .data = { 80, 20, 192, 64 }, .bounds = openxcvr_cmis_bounds_1039, .bounds_len = 2 },
+        .presence_equals.content_switch = { .data = { 80, 20, 192, 64 }, .bounds = openxcvr_cmis_bounds_1053, .bounds_len = 2 },
 
     },
     {
@@ -21986,17 +22182,17 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 5, .last = 8, .offsets = openxcvr_cmis_offsets_1040, .bit_offsets = openxcvr_cmis_bit_offsets_1040, .count = 4 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 5, .last = 8, .offsets = openxcvr_cmis_offsets_1054, .bit_offsets = openxcvr_cmis_bit_offsets_1054, .count = 4 },
         .since_major = 4, .since_minor = 0, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1041, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1055, .tags_len = 2,
         .category = "Telemetry",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_EQUALS,
         .presence_equals = { .field = "diagnostics_selector", .loc = { 80, 20, 128, 1 }, .banked = 1, .kind = OPENXCVR_FIELD_ENUM_REF, .bit_offset = 0, .bit_width = 8, .expected = 5, .has_content_switch = 1 },
-        .presence_equals.content_switch = { .data = { 80, 20, 192, 64 }, .bounds = openxcvr_cmis_bounds_1042, .bounds_len = 2 },
+        .presence_equals.content_switch = { .data = { 80, 20, 192, 64 }, .bounds = openxcvr_cmis_bounds_1056, .bounds_len = 2 },
 
     },
     {
@@ -22014,17 +22210,17 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1043, .bit_offsets = openxcvr_cmis_bit_offsets_1043, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1057, .bit_offsets = openxcvr_cmis_bit_offsets_1057, .count = 8 },
         .since_major = 4, .since_minor = 0, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1044, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1058, .tags_len = 2,
         .category = "Telemetry",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_EQUALS,
         .presence_equals = { .field = "diagnostics_selector", .loc = { 80, 20, 128, 1 }, .banked = 1, .kind = OPENXCVR_FIELD_ENUM_REF, .bit_offset = 0, .bit_width = 8, .expected = 6, .has_content_switch = 1 },
-        .presence_equals.content_switch = { .data = { 80, 20, 192, 64 }, .bounds = openxcvr_cmis_bounds_1045, .bounds_len = 2 },
+        .presence_equals.content_switch = { .data = { 80, 20, 192, 64 }, .bounds = openxcvr_cmis_bounds_1059, .bounds_len = 2 },
 
     },
     {
@@ -22042,17 +22238,17 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1046, .bit_offsets = openxcvr_cmis_bit_offsets_1046, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1060, .bit_offsets = openxcvr_cmis_bit_offsets_1060, .count = 8 },
         .since_major = 4, .since_minor = 0, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1047, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1061, .tags_len = 2,
         .category = "Telemetry",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_EQUALS,
         .presence_equals = { .field = "diagnostics_selector", .loc = { 80, 20, 128, 1 }, .banked = 1, .kind = OPENXCVR_FIELD_ENUM_REF, .bit_offset = 0, .bit_width = 8, .expected = 6, .has_content_switch = 1 },
-        .presence_equals.content_switch = { .data = { 80, 20, 192, 64 }, .bounds = openxcvr_cmis_bounds_1048, .bounds_len = 2 },
+        .presence_equals.content_switch = { .data = { 80, 20, 192, 64 }, .bounds = openxcvr_cmis_bounds_1062, .bounds_len = 2 },
 
     },
     {
@@ -22070,17 +22266,17 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1049, .bit_offsets = openxcvr_cmis_bit_offsets_1049, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1063, .bit_offsets = openxcvr_cmis_bit_offsets_1063, .count = 8 },
         .since_major = 4, .since_minor = 0, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1050, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1064, .tags_len = 2,
         .category = "Telemetry",
         .unit = "ratio",
         .presence_kind = OPENXCVR_PRESENCE_EQUALS,
         .presence_equals = { .field = "diagnostics_selector", .loc = { 80, 20, 128, 1 }, .banked = 1, .kind = OPENXCVR_FIELD_ENUM_REF, .bit_offset = 0, .bit_width = 8, .expected = 17, .has_content_switch = 1 },
-        .presence_equals.content_switch = { .data = { 80, 20, 192, 64 }, .bounds = openxcvr_cmis_bounds_1051, .bounds_len = 2 },
+        .presence_equals.content_switch = { .data = { 80, 20, 192, 64 }, .bounds = openxcvr_cmis_bounds_1065, .bounds_len = 2 },
 
     },
     {
@@ -22098,17 +22294,17 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1052, .bit_offsets = openxcvr_cmis_bit_offsets_1052, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1066, .bit_offsets = openxcvr_cmis_bit_offsets_1066, .count = 8 },
         .since_major = 4, .since_minor = 0, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1053, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1067, .tags_len = 2,
         .category = "Telemetry",
         .unit = "ratio",
         .presence_kind = OPENXCVR_PRESENCE_EQUALS,
         .presence_equals = { .field = "diagnostics_selector", .loc = { 80, 20, 128, 1 }, .banked = 1, .kind = OPENXCVR_FIELD_ENUM_REF, .bit_offset = 0, .bit_width = 8, .expected = 17, .has_content_switch = 1 },
-        .presence_equals.content_switch = { .data = { 80, 20, 192, 64 }, .bounds = openxcvr_cmis_bounds_1054, .bounds_len = 2 },
+        .presence_equals.content_switch = { .data = { 80, 20, 192, 64 }, .bounds = openxcvr_cmis_bounds_1068, .bounds_len = 2 },
 
     },
     {
@@ -22126,17 +22322,17 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 4, .offsets = openxcvr_cmis_offsets_1055, .bit_offsets = openxcvr_cmis_bit_offsets_1055, .count = 4 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 4, .offsets = openxcvr_cmis_offsets_1069, .bit_offsets = openxcvr_cmis_bit_offsets_1069, .count = 4 },
         .since_major = 4, .since_minor = 0, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1056, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1070, .tags_len = 2,
         .category = "Telemetry",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_EQUALS,
         .presence_equals = { .field = "diagnostics_selector", .loc = { 80, 20, 128, 1 }, .banked = 1, .kind = OPENXCVR_FIELD_ENUM_REF, .bit_offset = 0, .bit_width = 8, .expected = 18, .has_content_switch = 1 },
-        .presence_equals.content_switch = { .data = { 80, 20, 192, 64 }, .bounds = openxcvr_cmis_bounds_1057, .bounds_len = 2 },
+        .presence_equals.content_switch = { .data = { 80, 20, 192, 64 }, .bounds = openxcvr_cmis_bounds_1071, .bounds_len = 2 },
 
     },
     {
@@ -22154,17 +22350,17 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 4, .offsets = openxcvr_cmis_offsets_1058, .bit_offsets = openxcvr_cmis_bit_offsets_1058, .count = 4 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 4, .offsets = openxcvr_cmis_offsets_1072, .bit_offsets = openxcvr_cmis_bit_offsets_1072, .count = 4 },
         .since_major = 4, .since_minor = 0, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1059, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1073, .tags_len = 2,
         .category = "Telemetry",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_EQUALS,
         .presence_equals = { .field = "diagnostics_selector", .loc = { 80, 20, 128, 1 }, .banked = 1, .kind = OPENXCVR_FIELD_ENUM_REF, .bit_offset = 0, .bit_width = 8, .expected = 18, .has_content_switch = 1 },
-        .presence_equals.content_switch = { .data = { 80, 20, 192, 64 }, .bounds = openxcvr_cmis_bounds_1060, .bounds_len = 2 },
+        .presence_equals.content_switch = { .data = { 80, 20, 192, 64 }, .bounds = openxcvr_cmis_bounds_1074, .bounds_len = 2 },
 
     },
     {
@@ -22182,17 +22378,17 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 5, .last = 8, .offsets = openxcvr_cmis_offsets_1061, .bit_offsets = openxcvr_cmis_bit_offsets_1061, .count = 4 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 5, .last = 8, .offsets = openxcvr_cmis_offsets_1075, .bit_offsets = openxcvr_cmis_bit_offsets_1075, .count = 4 },
         .since_major = 4, .since_minor = 0, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1062, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1076, .tags_len = 2,
         .category = "Telemetry",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_EQUALS,
         .presence_equals = { .field = "diagnostics_selector", .loc = { 80, 20, 128, 1 }, .banked = 1, .kind = OPENXCVR_FIELD_ENUM_REF, .bit_offset = 0, .bit_width = 8, .expected = 19, .has_content_switch = 1 },
-        .presence_equals.content_switch = { .data = { 80, 20, 192, 64 }, .bounds = openxcvr_cmis_bounds_1063, .bounds_len = 2 },
+        .presence_equals.content_switch = { .data = { 80, 20, 192, 64 }, .bounds = openxcvr_cmis_bounds_1077, .bounds_len = 2 },
 
     },
     {
@@ -22210,17 +22406,17 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 5, .last = 8, .offsets = openxcvr_cmis_offsets_1064, .bit_offsets = openxcvr_cmis_bit_offsets_1064, .count = 4 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 5, .last = 8, .offsets = openxcvr_cmis_offsets_1078, .bit_offsets = openxcvr_cmis_bit_offsets_1078, .count = 4 },
         .since_major = 4, .since_minor = 0, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1065, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1079, .tags_len = 2,
         .category = "Telemetry",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_EQUALS,
         .presence_equals = { .field = "diagnostics_selector", .loc = { 80, 20, 128, 1 }, .banked = 1, .kind = OPENXCVR_FIELD_ENUM_REF, .bit_offset = 0, .bit_width = 8, .expected = 19, .has_content_switch = 1 },
-        .presence_equals.content_switch = { .data = { 80, 20, 192, 64 }, .bounds = openxcvr_cmis_bounds_1066, .bounds_len = 2 },
+        .presence_equals.content_switch = { .data = { 80, 20, 192, 64 }, .bounds = openxcvr_cmis_bounds_1080, .bounds_len = 2 },
 
     },
     {
@@ -22238,17 +22434,17 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 4, .offsets = openxcvr_cmis_offsets_1067, .bit_offsets = openxcvr_cmis_bit_offsets_1067, .count = 4 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 4, .offsets = openxcvr_cmis_offsets_1081, .bit_offsets = openxcvr_cmis_bit_offsets_1081, .count = 4 },
         .since_major = 4, .since_minor = 0, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1068, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1082, .tags_len = 2,
         .category = "Telemetry",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_EQUALS,
         .presence_equals = { .field = "diagnostics_selector", .loc = { 80, 20, 128, 1 }, .banked = 1, .kind = OPENXCVR_FIELD_ENUM_REF, .bit_offset = 0, .bit_width = 8, .expected = 20, .has_content_switch = 1 },
-        .presence_equals.content_switch = { .data = { 80, 20, 192, 64 }, .bounds = openxcvr_cmis_bounds_1069, .bounds_len = 2 },
+        .presence_equals.content_switch = { .data = { 80, 20, 192, 64 }, .bounds = openxcvr_cmis_bounds_1083, .bounds_len = 2 },
 
     },
     {
@@ -22266,17 +22462,17 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 4, .offsets = openxcvr_cmis_offsets_1070, .bit_offsets = openxcvr_cmis_bit_offsets_1070, .count = 4 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 4, .offsets = openxcvr_cmis_offsets_1084, .bit_offsets = openxcvr_cmis_bit_offsets_1084, .count = 4 },
         .since_major = 4, .since_minor = 0, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1071, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1085, .tags_len = 2,
         .category = "Telemetry",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_EQUALS,
         .presence_equals = { .field = "diagnostics_selector", .loc = { 80, 20, 128, 1 }, .banked = 1, .kind = OPENXCVR_FIELD_ENUM_REF, .bit_offset = 0, .bit_width = 8, .expected = 20, .has_content_switch = 1 },
-        .presence_equals.content_switch = { .data = { 80, 20, 192, 64 }, .bounds = openxcvr_cmis_bounds_1072, .bounds_len = 2 },
+        .presence_equals.content_switch = { .data = { 80, 20, 192, 64 }, .bounds = openxcvr_cmis_bounds_1086, .bounds_len = 2 },
 
     },
     {
@@ -22294,17 +22490,17 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 5, .last = 8, .offsets = openxcvr_cmis_offsets_1073, .bit_offsets = openxcvr_cmis_bit_offsets_1073, .count = 4 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 5, .last = 8, .offsets = openxcvr_cmis_offsets_1087, .bit_offsets = openxcvr_cmis_bit_offsets_1087, .count = 4 },
         .since_major = 4, .since_minor = 0, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1074, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1088, .tags_len = 2,
         .category = "Telemetry",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_EQUALS,
         .presence_equals = { .field = "diagnostics_selector", .loc = { 80, 20, 128, 1 }, .banked = 1, .kind = OPENXCVR_FIELD_ENUM_REF, .bit_offset = 0, .bit_width = 8, .expected = 21, .has_content_switch = 1 },
-        .presence_equals.content_switch = { .data = { 80, 20, 192, 64 }, .bounds = openxcvr_cmis_bounds_1075, .bounds_len = 2 },
+        .presence_equals.content_switch = { .data = { 80, 20, 192, 64 }, .bounds = openxcvr_cmis_bounds_1089, .bounds_len = 2 },
 
     },
     {
@@ -22322,17 +22518,17 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 5, .last = 8, .offsets = openxcvr_cmis_offsets_1076, .bit_offsets = openxcvr_cmis_bit_offsets_1076, .count = 4 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 5, .last = 8, .offsets = openxcvr_cmis_offsets_1090, .bit_offsets = openxcvr_cmis_bit_offsets_1090, .count = 4 },
         .since_major = 4, .since_minor = 0, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1077, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1091, .tags_len = 2,
         .category = "Telemetry",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_EQUALS,
         .presence_equals = { .field = "diagnostics_selector", .loc = { 80, 20, 128, 1 }, .banked = 1, .kind = OPENXCVR_FIELD_ENUM_REF, .bit_offset = 0, .bit_width = 8, .expected = 21, .has_content_switch = 1 },
-        .presence_equals.content_switch = { .data = { 80, 20, 192, 64 }, .bounds = openxcvr_cmis_bounds_1078, .bounds_len = 2 },
+        .presence_equals.content_switch = { .data = { 80, 20, 192, 64 }, .bounds = openxcvr_cmis_bounds_1092, .bounds_len = 2 },
 
     },
     {
@@ -22350,12 +22546,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1079, .bit_offsets = openxcvr_cmis_bit_offsets_1079, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1093, .bit_offsets = openxcvr_cmis_bit_offsets_1093, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1080, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1094, .tags_len = 1,
         .category = "Telemetry",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -22375,12 +22571,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1081, .bit_offsets = openxcvr_cmis_bit_offsets_1081, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1095, .bit_offsets = openxcvr_cmis_bit_offsets_1095, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1082, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1096, .tags_len = 1,
         .category = "Telemetry",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -22400,12 +22596,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1083, .bit_offsets = openxcvr_cmis_bit_offsets_1083, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1097, .bit_offsets = openxcvr_cmis_bit_offsets_1097, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1084, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1098, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -22425,12 +22621,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1085, .bit_offsets = openxcvr_cmis_bit_offsets_1085, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1099, .bit_offsets = openxcvr_cmis_bit_offsets_1099, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1086, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1100, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -22450,12 +22646,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1087, .bit_offsets = openxcvr_cmis_bit_offsets_1087, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1101, .bit_offsets = openxcvr_cmis_bit_offsets_1101, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1088, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1102, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -22475,12 +22671,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1089, .bit_offsets = openxcvr_cmis_bit_offsets_1089, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1103, .bit_offsets = openxcvr_cmis_bit_offsets_1103, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1090, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1104, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -22500,12 +22696,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1091, .bit_offsets = openxcvr_cmis_bit_offsets_1091, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1105, .bit_offsets = openxcvr_cmis_bit_offsets_1105, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1092, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1106, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -22525,12 +22721,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1093, .bit_offsets = openxcvr_cmis_bit_offsets_1093, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1107, .bit_offsets = openxcvr_cmis_bit_offsets_1107, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1094, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1108, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -22550,12 +22746,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1095, .bit_offsets = openxcvr_cmis_bit_offsets_1095, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1109, .bit_offsets = openxcvr_cmis_bit_offsets_1109, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1096, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1110, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -22575,12 +22771,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_WO,
         .read_effect_mask = 16,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1097, .bit_offsets = openxcvr_cmis_bit_offsets_1097, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1111, .bit_offsets = openxcvr_cmis_bit_offsets_1111, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1098, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1112, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -22600,12 +22796,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_WO,
         .read_effect_mask = 16,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1099, .bit_offsets = openxcvr_cmis_bit_offsets_1099, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1113, .bit_offsets = openxcvr_cmis_bit_offsets_1113, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1100, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1114, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -22625,12 +22821,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1101, .bit_offsets = openxcvr_cmis_bit_offsets_1101, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1115, .bit_offsets = openxcvr_cmis_bit_offsets_1115, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1102, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1116, .tags_len = 1,
         .category = "Status",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -22650,12 +22846,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1103, .bit_offsets = openxcvr_cmis_bit_offsets_1103, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1117, .bit_offsets = openxcvr_cmis_bit_offsets_1117, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1104, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1118, .tags_len = 1,
         .category = "Status",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -22675,12 +22871,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1105, .bit_offsets = openxcvr_cmis_bit_offsets_1105, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1119, .bit_offsets = openxcvr_cmis_bit_offsets_1119, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1106, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1120, .tags_len = 1,
         .category = "Status",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -22700,12 +22896,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1107, .bit_offsets = openxcvr_cmis_bit_offsets_1107, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1121, .bit_offsets = openxcvr_cmis_bit_offsets_1121, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1108, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1122, .tags_len = 1,
         .category = "Status",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -22725,12 +22921,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1109, .bit_offsets = openxcvr_cmis_bit_offsets_1109, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1123, .bit_offsets = openxcvr_cmis_bit_offsets_1123, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1110, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1124, .tags_len = 1,
         .category = "Status",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -22755,7 +22951,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1111, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1125, .tags_len = 1,
         .category = "CapabilityAdvertisement",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -22780,7 +22976,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1112, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1126, .tags_len = 1,
         .category = "CapabilityAdvertisement",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -22805,7 +23001,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1113, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1127, .tags_len = 1,
         .category = "CapabilityAdvertisement",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -22830,7 +23026,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1114, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1128, .tags_len = 1,
         .category = "CapabilityAdvertisement",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -22855,7 +23051,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1115, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1129, .tags_len = 2,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -22880,7 +23076,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1116, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1130, .tags_len = 2,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -22900,12 +23096,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "mux", .first = 1, .last = 4, .offsets = openxcvr_cmis_offsets_1117, .bit_offsets = openxcvr_cmis_bit_offsets_1117, .count = 4 },
+        .has_instances = 1, .instances = { .index = "mux", .first = 1, .last = 4, .offsets = openxcvr_cmis_offsets_1131, .bit_offsets = openxcvr_cmis_bit_offsets_1131, .count = 4 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1118, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1132, .tags_len = 1,
         .category = "CapabilityAdvertisement",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -22925,12 +23121,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "mux", .first = 1, .last = 4, .offsets = openxcvr_cmis_offsets_1119, .bit_offsets = openxcvr_cmis_bit_offsets_1119, .count = 4 },
+        .has_instances = 1, .instances = { .index = "mux", .first = 1, .last = 4, .offsets = openxcvr_cmis_offsets_1133, .bit_offsets = openxcvr_cmis_bit_offsets_1133, .count = 4 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1120, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1134, .tags_len = 1,
         .category = "CapabilityAdvertisement",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -22950,12 +23146,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "app", .first = 1, .last = 15, .offsets = openxcvr_cmis_offsets_1121, .bit_offsets = openxcvr_cmis_bit_offsets_1121, .count = 15 },
+        .has_instances = 1, .instances = { .index = "app", .first = 1, .last = 15, .offsets = openxcvr_cmis_offsets_1135, .bit_offsets = openxcvr_cmis_bit_offsets_1135, .count = 15 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1122, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1136, .tags_len = 1,
         .category = "CapabilityAdvertisement",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -22975,12 +23171,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1123, .bit_offsets = openxcvr_cmis_bit_offsets_1123, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1137, .bit_offsets = openxcvr_cmis_bit_offsets_1137, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 5, .until_minor = 4, .has_until = 1,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1124, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1138, .tags_len = 1,
         .category = "OperationalParameter",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -23000,12 +23196,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1125, .bit_offsets = openxcvr_cmis_bit_offsets_1125, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1139, .bit_offsets = openxcvr_cmis_bit_offsets_1139, .count = 8 },
         .since_major = 5, .since_minor = 4, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1126, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1140, .tags_len = 1,
         .category = "OperationalParameter",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -23025,12 +23221,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1127, .bit_offsets = openxcvr_cmis_bit_offsets_1127, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1141, .bit_offsets = openxcvr_cmis_bit_offsets_1141, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 5, .until_minor = 4, .has_until = 1,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1128, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1142, .tags_len = 1,
         .category = "OperationalParameter",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -23050,12 +23246,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1129, .bit_offsets = openxcvr_cmis_bit_offsets_1129, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1143, .bit_offsets = openxcvr_cmis_bit_offsets_1143, .count = 8 },
         .since_major = 5, .since_minor = 4, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1130, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1144, .tags_len = 1,
         .category = "OperationalParameter",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -23080,7 +23276,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1131, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1145, .tags_len = 1,
         .category = "SupplementDefined",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -23105,7 +23301,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1132, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1146, .tags_len = 1,
         .category = "SupplementDefined",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -23125,12 +23321,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1133, .bit_offsets = openxcvr_cmis_bit_offsets_1133, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1147, .bit_offsets = openxcvr_cmis_bit_offsets_1147, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1134, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1148, .tags_len = 1,
         .category = "Status",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -23150,12 +23346,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1135, .bit_offsets = openxcvr_cmis_bit_offsets_1135, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1149, .bit_offsets = openxcvr_cmis_bit_offsets_1149, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1136, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1150, .tags_len = 1,
         .category = "Status",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -23175,12 +23371,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1137, .bit_offsets = openxcvr_cmis_bit_offsets_1137, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1151, .bit_offsets = openxcvr_cmis_bit_offsets_1151, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1138, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1152, .tags_len = 1,
         .category = "Status",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -23200,12 +23396,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1139, .bit_offsets = openxcvr_cmis_bit_offsets_1139, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1153, .bit_offsets = openxcvr_cmis_bit_offsets_1153, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1140, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1154, .tags_len = 1,
         .category = "Status",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -23225,12 +23421,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1141, .bit_offsets = openxcvr_cmis_bit_offsets_1141, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1155, .bit_offsets = openxcvr_cmis_bit_offsets_1155, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1142, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1156, .tags_len = 1,
         .category = "Status",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -23250,12 +23446,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1143, .bit_offsets = openxcvr_cmis_bit_offsets_1143, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1157, .bit_offsets = openxcvr_cmis_bit_offsets_1157, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1144, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1158, .tags_len = 1,
         .category = "Status",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -23275,12 +23471,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1145, .bit_offsets = openxcvr_cmis_bit_offsets_1145, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1159, .bit_offsets = openxcvr_cmis_bit_offsets_1159, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 5, .until_minor = 4, .has_until = 1,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1146, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1160, .tags_len = 1,
         .category = "Status",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -23300,12 +23496,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1147, .bit_offsets = openxcvr_cmis_bit_offsets_1147, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1161, .bit_offsets = openxcvr_cmis_bit_offsets_1161, .count = 8 },
         .since_major = 5, .since_minor = 4, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1148, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1162, .tags_len = 1,
         .category = "Status",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -23330,7 +23526,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1149, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1163, .tags_len = 1,
         .category = "SupplementDefined",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -23355,7 +23551,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1150, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1164, .tags_len = 1,
         .category = "Reserved",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -23375,12 +23571,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "nad_block_index", .first = 1, .last = 15, .offsets = openxcvr_cmis_offsets_1151, .bit_offsets = openxcvr_cmis_bit_offsets_1151, .count = 15 },
+        .has_instances = 1, .instances = { .index = "nad_block_index", .first = 1, .last = 15, .offsets = openxcvr_cmis_offsets_1165, .bit_offsets = openxcvr_cmis_bit_offsets_1165, .count = 15 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 5, .until_minor = 3, .has_until = 1,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1152, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1166, .tags_len = 1,
         .category = "Informational",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -23400,12 +23596,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 1,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "nad_block_index", .first = 1, .last = 15, .offsets = openxcvr_cmis_offsets_1153, .bit_offsets = openxcvr_cmis_bit_offsets_1153, .count = 15 },
+        .has_instances = 1, .instances = { .index = "nad_block_index", .first = 1, .last = 15, .offsets = openxcvr_cmis_offsets_1167, .bit_offsets = openxcvr_cmis_bit_offsets_1167, .count = 15 },
         .since_major = 5, .since_minor = 3, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1154, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1168, .tags_len = 1,
         .category = "Informational",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -23425,12 +23621,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "nad_block_index", .first = 1, .last = 15, .offsets = openxcvr_cmis_offsets_1155, .bit_offsets = openxcvr_cmis_bit_offsets_1155, .count = 15 },
+        .has_instances = 1, .instances = { .index = "nad_block_index", .first = 1, .last = 15, .offsets = openxcvr_cmis_offsets_1169, .bit_offsets = openxcvr_cmis_bit_offsets_1169, .count = 15 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 5, .until_minor = 3, .has_until = 1,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1156, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1170, .tags_len = 1,
         .category = "Informational",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -23450,12 +23646,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 1,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "nad_block_index", .first = 1, .last = 15, .offsets = openxcvr_cmis_offsets_1157, .bit_offsets = openxcvr_cmis_bit_offsets_1157, .count = 15 },
+        .has_instances = 1, .instances = { .index = "nad_block_index", .first = 1, .last = 15, .offsets = openxcvr_cmis_offsets_1171, .bit_offsets = openxcvr_cmis_bit_offsets_1171, .count = 15 },
         .since_major = 5, .since_minor = 3, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1158, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1172, .tags_len = 1,
         .category = "Informational",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -23475,12 +23671,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "nad_block_index", .first = 1, .last = 15, .offsets = openxcvr_cmis_offsets_1159, .bit_offsets = openxcvr_cmis_bit_offsets_1159, .count = 15 },
+        .has_instances = 1, .instances = { .index = "nad_block_index", .first = 1, .last = 15, .offsets = openxcvr_cmis_offsets_1173, .bit_offsets = openxcvr_cmis_bit_offsets_1173, .count = 15 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 5, .until_minor = 3, .has_until = 1,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1160, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1174, .tags_len = 1,
         .category = "Informational",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -23500,12 +23696,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 1,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "nad_block_index", .first = 1, .last = 15, .offsets = openxcvr_cmis_offsets_1161, .bit_offsets = openxcvr_cmis_bit_offsets_1161, .count = 15 },
+        .has_instances = 1, .instances = { .index = "nad_block_index", .first = 1, .last = 15, .offsets = openxcvr_cmis_offsets_1175, .bit_offsets = openxcvr_cmis_bit_offsets_1175, .count = 15 },
         .since_major = 5, .since_minor = 3, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1162, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1176, .tags_len = 1,
         .category = "Informational",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -23525,12 +23721,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "nad_block_index", .first = 1, .last = 15, .offsets = openxcvr_cmis_offsets_1163, .bit_offsets = openxcvr_cmis_bit_offsets_1163, .count = 15 },
+        .has_instances = 1, .instances = { .index = "nad_block_index", .first = 1, .last = 15, .offsets = openxcvr_cmis_offsets_1177, .bit_offsets = openxcvr_cmis_bit_offsets_1177, .count = 15 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 5, .until_minor = 3, .has_until = 1,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1164, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1178, .tags_len = 1,
         .category = "Informational",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -23550,12 +23746,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 1,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "nad_block_index", .first = 1, .last = 15, .offsets = openxcvr_cmis_offsets_1165, .bit_offsets = openxcvr_cmis_bit_offsets_1165, .count = 15 },
+        .has_instances = 1, .instances = { .index = "nad_block_index", .first = 1, .last = 15, .offsets = openxcvr_cmis_offsets_1179, .bit_offsets = openxcvr_cmis_bit_offsets_1179, .count = 15 },
         .since_major = 5, .since_minor = 3, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1166, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1180, .tags_len = 1,
         .category = "Informational",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -23575,12 +23771,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "nad_block_index", .first = 1, .last = 15, .offsets = openxcvr_cmis_offsets_1167, .bit_offsets = openxcvr_cmis_bit_offsets_1167, .count = 15 },
+        .has_instances = 1, .instances = { .index = "nad_block_index", .first = 1, .last = 15, .offsets = openxcvr_cmis_offsets_1181, .bit_offsets = openxcvr_cmis_bit_offsets_1181, .count = 15 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1168, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1182, .tags_len = 1,
         .category = "Informational",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -23600,12 +23796,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "nad_block_index", .first = 1, .last = 15, .offsets = openxcvr_cmis_offsets_1169, .bit_offsets = openxcvr_cmis_bit_offsets_1169, .count = 15 },
+        .has_instances = 1, .instances = { .index = "nad_block_index", .first = 1, .last = 15, .offsets = openxcvr_cmis_offsets_1183, .bit_offsets = openxcvr_cmis_bit_offsets_1183, .count = 15 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1170, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1184, .tags_len = 1,
         .category = "Informational",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -23625,12 +23821,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "nad_block_index", .first = 1, .last = 15, .offsets = openxcvr_cmis_offsets_1171, .bit_offsets = openxcvr_cmis_bit_offsets_1171, .count = 15 },
+        .has_instances = 1, .instances = { .index = "nad_block_index", .first = 1, .last = 15, .offsets = openxcvr_cmis_offsets_1185, .bit_offsets = openxcvr_cmis_bit_offsets_1185, .count = 15 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1172, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1186, .tags_len = 1,
         .category = "Informational",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -23650,12 +23846,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "nad_block_index", .first = 1, .last = 15, .offsets = openxcvr_cmis_offsets_1173, .bit_offsets = openxcvr_cmis_bit_offsets_1173, .count = 15 },
+        .has_instances = 1, .instances = { .index = "nad_block_index", .first = 1, .last = 15, .offsets = openxcvr_cmis_offsets_1187, .bit_offsets = openxcvr_cmis_bit_offsets_1187, .count = 15 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1174, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1188, .tags_len = 1,
         .category = "Reserved",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -23675,12 +23871,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "nad_block_index", .first = 1, .last = 15, .offsets = openxcvr_cmis_offsets_1175, .bit_offsets = openxcvr_cmis_bit_offsets_1175, .count = 15 },
+        .has_instances = 1, .instances = { .index = "nad_block_index", .first = 1, .last = 15, .offsets = openxcvr_cmis_offsets_1189, .bit_offsets = openxcvr_cmis_bit_offsets_1189, .count = 15 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 5, .until_minor = 4, .has_until = 1,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1176, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1190, .tags_len = 1,
         .category = "Reserved",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -23700,12 +23896,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 1,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "nad_block_index", .first = 1, .last = 15, .offsets = openxcvr_cmis_offsets_1177, .bit_offsets = openxcvr_cmis_bit_offsets_1177, .count = 15 },
+        .has_instances = 1, .instances = { .index = "nad_block_index", .first = 1, .last = 15, .offsets = openxcvr_cmis_offsets_1191, .bit_offsets = openxcvr_cmis_bit_offsets_1191, .count = 15 },
         .since_major = 5, .since_minor = 4, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1178, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1192, .tags_len = 1,
         .category = "Informational",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -23725,12 +23921,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 1,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "nad_block_index", .first = 1, .last = 15, .offsets = openxcvr_cmis_offsets_1179, .bit_offsets = openxcvr_cmis_bit_offsets_1179, .count = 15 },
+        .has_instances = 1, .instances = { .index = "nad_block_index", .first = 1, .last = 15, .offsets = openxcvr_cmis_offsets_1193, .bit_offsets = openxcvr_cmis_bit_offsets_1193, .count = 15 },
         .since_major = 5, .since_minor = 4, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1180, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1194, .tags_len = 1,
         .category = "Informational",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -23750,12 +23946,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "nad_block_index", .first = 1, .last = 15, .offsets = openxcvr_cmis_offsets_1181, .bit_offsets = openxcvr_cmis_bit_offsets_1181, .count = 15 },
+        .has_instances = 1, .instances = { .index = "nad_block_index", .first = 1, .last = 15, .offsets = openxcvr_cmis_offsets_1195, .bit_offsets = openxcvr_cmis_bit_offsets_1195, .count = 15 },
         .since_major = 5, .since_minor = 4, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1182, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1196, .tags_len = 1,
         .category = "Reserved",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -23780,7 +23976,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1183, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1197, .tags_len = 1,
         .category = "Reserved",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -23805,7 +24001,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1184, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1198, .tags_len = 1,
         .category = "CapabilityAdvertisement",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -23830,7 +24026,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1185, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1199, .tags_len = 1,
         .category = "Reserved",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -23855,7 +24051,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1186, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1200, .tags_len = 1,
         .category = "Reserved",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -23875,12 +24071,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1187, .bit_offsets = openxcvr_cmis_bit_offsets_1187, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1201, .bit_offsets = openxcvr_cmis_bit_offsets_1201, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1188, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1202, .tags_len = 1,
         .category = "OperationalParameter",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -23905,7 +24101,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1189, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1203, .tags_len = 1,
         .category = "Reserved",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -23930,7 +24126,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1190, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1204, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -23955,7 +24151,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1191, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1205, .tags_len = 1,
         .category = "Reserved",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -23980,7 +24176,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1192, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1206, .tags_len = 1,
         .category = "Reserved",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -24005,7 +24201,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1193, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1207, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -24030,7 +24226,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1194, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1208, .tags_len = 1,
         .category = "Reserved",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -24055,7 +24251,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1195, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1209, .tags_len = 1,
         .category = "Reserved",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -24080,7 +24276,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 5, .until_minor = 4, .has_until = 1,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1196, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1210, .tags_len = 1,
         .category = "Status",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -24105,7 +24301,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 5, .until_minor = 4, .has_until = 1,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1197, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1211, .tags_len = 1,
         .category = "Reserved",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -24125,12 +24321,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1198, .bit_offsets = openxcvr_cmis_bit_offsets_1198, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1212, .bit_offsets = openxcvr_cmis_bit_offsets_1212, .count = 8 },
         .since_major = 5, .since_minor = 4, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1199, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1213, .tags_len = 1,
         .category = "Status",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -24155,7 +24351,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1200, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1214, .tags_len = 1,
         .category = "Reserved",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -24175,12 +24371,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1201, .bit_offsets = openxcvr_cmis_bit_offsets_1201, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1215, .bit_offsets = openxcvr_cmis_bit_offsets_1215, .count = 8 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1202, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1216, .tags_len = 1,
         .category = "Status",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -24205,7 +24401,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1203, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1217, .tags_len = 1,
         .category = "Reserved",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -24230,7 +24426,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1204, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1218, .tags_len = 1,
         .category = "Reserved",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -24250,359 +24446,9 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "vdm_instance", .first = 1, .last = 64, .offsets = openxcvr_cmis_offsets_1205, .bit_offsets = openxcvr_cmis_bit_offsets_1205, .count = 64 },
-        .since_major = 4, .since_minor = 0, .has_since = 1,
-        .until_major = 0, .until_minor = 0, .has_until = 0,
-        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
-        .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = NULL, .tags_len = 0,
-        .category = NULL,
-        .unit = NULL,
-        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
-    },
-    {
-        .name = "monitored_resource",
-        .display_name = "MonitoredResourceVDM<vdm_instance>",
-        .page_id = "CmisPage20hVdmDescriptors1To64",
-        .page_label = "20h",
-        .address = 80, .page = 32, .banked = 0,
-        .offset = 128, .len = 1,
-        .bit_offset = 0, .bit_width = 4,
-        .kind = OPENXCVR_FIELD_U4,
-        .enum_ref = NULL,
-        .scaling = { OPENXCVR_SCALING_NONE, { 0, 0, 0, OPENXCVR_UNIT_COUNT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
-        .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
-        .access = OPENXCVR_ACCESS_RO,
-        .read_effect_mask = 0,
-        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "vdm_instance", .first = 1, .last = 64, .offsets = openxcvr_cmis_offsets_1206, .bit_offsets = openxcvr_cmis_bit_offsets_1206, .count = 64 },
-        .since_major = 4, .since_minor = 0, .has_since = 1,
-        .until_major = 0, .until_minor = 0, .has_until = 0,
-        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
-        .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = NULL, .tags_len = 0,
-        .category = NULL,
-        .unit = NULL,
-        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
-    },
-    {
-        .name = "observable_type",
-        .display_name = "ObservableTypeVDM<vdm_instance>",
-        .page_id = "CmisPage20hVdmDescriptors1To64",
-        .page_label = "20h",
-        .address = 80, .page = 32, .banked = 0,
-        .offset = 129, .len = 1,
-        .bit_offset = 0, .bit_width = 8,
-        .kind = OPENXCVR_FIELD_U8,
-        .enum_ref = "CmisVdmObservableType",
-        .scaling = { OPENXCVR_SCALING_NONE, { 0, 0, 0, OPENXCVR_UNIT_COUNT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
-        .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
-        .access = OPENXCVR_ACCESS_RO,
-        .read_effect_mask = 0,
-        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "vdm_instance", .first = 1, .last = 64, .offsets = openxcvr_cmis_offsets_1207, .bit_offsets = openxcvr_cmis_bit_offsets_1207, .count = 64 },
-        .since_major = 4, .since_minor = 0, .has_since = 1,
-        .until_major = 5, .until_minor = 4, .has_until = 1,
-        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
-        .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = NULL, .tags_len = 0,
-        .category = NULL,
-        .unit = NULL,
-        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
-    },
-    {
-        .name = "observable_type",
-        .display_name = "ObservableTypeVDM<vdm_instance>",
-        .page_id = "CmisPage20hVdmDescriptors1To64",
-        .page_label = "20h",
-        .address = 80, .page = 32, .banked = 0,
-        .offset = 129, .len = 1,
-        .bit_offset = 0, .bit_width = 8,
-        .kind = OPENXCVR_FIELD_U8,
-        .enum_ref = "CmisVdmObservableType5p4",
-        .scaling = { OPENXCVR_SCALING_NONE, { 0, 0, 0, OPENXCVR_UNIT_COUNT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
-        .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
-        .access = OPENXCVR_ACCESS_RO,
-        .read_effect_mask = 0,
-        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "vdm_instance", .first = 1, .last = 64, .offsets = openxcvr_cmis_offsets_1208, .bit_offsets = openxcvr_cmis_bit_offsets_1208, .count = 64 },
-        .since_major = 5, .since_minor = 4, .has_since = 1,
-        .until_major = 0, .until_minor = 0, .has_until = 0,
-        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
-        .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = NULL, .tags_len = 0,
-        .category = NULL,
-        .unit = NULL,
-        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
-    },
-    {
-        .name = "local_threshold_set_id",
-        .display_name = "LocalThresholdSetIDVDM<vdm_instance>",
-        .page_id = "CmisPage21hVdmDescriptors65To128",
-        .page_label = "21h",
-        .address = 80, .page = 33, .banked = 0,
-        .offset = 128, .len = 1,
-        .bit_offset = 4, .bit_width = 4,
-        .kind = OPENXCVR_FIELD_U4,
-        .enum_ref = NULL,
-        .scaling = { OPENXCVR_SCALING_NONE, { 0, 0, 0, OPENXCVR_UNIT_COUNT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
-        .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
-        .access = OPENXCVR_ACCESS_RO,
-        .read_effect_mask = 0,
-        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "vdm_instance", .first = 1, .last = 64, .offsets = openxcvr_cmis_offsets_1209, .bit_offsets = openxcvr_cmis_bit_offsets_1209, .count = 64 },
-        .since_major = 4, .since_minor = 0, .has_since = 1,
-        .until_major = 0, .until_minor = 0, .has_until = 0,
-        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
-        .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = NULL, .tags_len = 0,
-        .category = NULL,
-        .unit = NULL,
-        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
-    },
-    {
-        .name = "monitored_resource",
-        .display_name = "MonitoredResourceVDM<vdm_instance>",
-        .page_id = "CmisPage21hVdmDescriptors65To128",
-        .page_label = "21h",
-        .address = 80, .page = 33, .banked = 0,
-        .offset = 128, .len = 1,
-        .bit_offset = 0, .bit_width = 4,
-        .kind = OPENXCVR_FIELD_U4,
-        .enum_ref = NULL,
-        .scaling = { OPENXCVR_SCALING_NONE, { 0, 0, 0, OPENXCVR_UNIT_COUNT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
-        .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
-        .access = OPENXCVR_ACCESS_RO,
-        .read_effect_mask = 0,
-        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "vdm_instance", .first = 1, .last = 64, .offsets = openxcvr_cmis_offsets_1210, .bit_offsets = openxcvr_cmis_bit_offsets_1210, .count = 64 },
-        .since_major = 4, .since_minor = 0, .has_since = 1,
-        .until_major = 0, .until_minor = 0, .has_until = 0,
-        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
-        .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = NULL, .tags_len = 0,
-        .category = NULL,
-        .unit = NULL,
-        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
-    },
-    {
-        .name = "observable_type",
-        .display_name = "ObservableTypeVDM<vdm_instance>",
-        .page_id = "CmisPage21hVdmDescriptors65To128",
-        .page_label = "21h",
-        .address = 80, .page = 33, .banked = 0,
-        .offset = 129, .len = 1,
-        .bit_offset = 0, .bit_width = 8,
-        .kind = OPENXCVR_FIELD_U8,
-        .enum_ref = "CmisVdmObservableType",
-        .scaling = { OPENXCVR_SCALING_NONE, { 0, 0, 0, OPENXCVR_UNIT_COUNT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
-        .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
-        .access = OPENXCVR_ACCESS_RO,
-        .read_effect_mask = 0,
-        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "vdm_instance", .first = 1, .last = 64, .offsets = openxcvr_cmis_offsets_1211, .bit_offsets = openxcvr_cmis_bit_offsets_1211, .count = 64 },
-        .since_major = 4, .since_minor = 0, .has_since = 1,
-        .until_major = 5, .until_minor = 4, .has_until = 1,
-        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
-        .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = NULL, .tags_len = 0,
-        .category = NULL,
-        .unit = NULL,
-        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
-    },
-    {
-        .name = "observable_type",
-        .display_name = "ObservableTypeVDM<vdm_instance>",
-        .page_id = "CmisPage21hVdmDescriptors65To128",
-        .page_label = "21h",
-        .address = 80, .page = 33, .banked = 0,
-        .offset = 129, .len = 1,
-        .bit_offset = 0, .bit_width = 8,
-        .kind = OPENXCVR_FIELD_U8,
-        .enum_ref = "CmisVdmObservableType5p4",
-        .scaling = { OPENXCVR_SCALING_NONE, { 0, 0, 0, OPENXCVR_UNIT_COUNT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
-        .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
-        .access = OPENXCVR_ACCESS_RO,
-        .read_effect_mask = 0,
-        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "vdm_instance", .first = 1, .last = 64, .offsets = openxcvr_cmis_offsets_1212, .bit_offsets = openxcvr_cmis_bit_offsets_1212, .count = 64 },
-        .since_major = 5, .since_minor = 4, .has_since = 1,
-        .until_major = 0, .until_minor = 0, .has_until = 0,
-        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
-        .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = NULL, .tags_len = 0,
-        .category = NULL,
-        .unit = NULL,
-        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
-    },
-    {
-        .name = "local_threshold_set_id",
-        .display_name = "LocalThresholdSetIDVDM<vdm_instance>",
-        .page_id = "CmisPage22hVdmDescriptors129To192",
-        .page_label = "22h",
-        .address = 80, .page = 34, .banked = 0,
-        .offset = 128, .len = 1,
-        .bit_offset = 4, .bit_width = 4,
-        .kind = OPENXCVR_FIELD_U4,
-        .enum_ref = NULL,
-        .scaling = { OPENXCVR_SCALING_NONE, { 0, 0, 0, OPENXCVR_UNIT_COUNT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
-        .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
-        .access = OPENXCVR_ACCESS_RO,
-        .read_effect_mask = 0,
-        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "vdm_instance", .first = 1, .last = 64, .offsets = openxcvr_cmis_offsets_1213, .bit_offsets = openxcvr_cmis_bit_offsets_1213, .count = 64 },
-        .since_major = 4, .since_minor = 0, .has_since = 1,
-        .until_major = 0, .until_minor = 0, .has_until = 0,
-        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
-        .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = NULL, .tags_len = 0,
-        .category = NULL,
-        .unit = NULL,
-        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
-    },
-    {
-        .name = "monitored_resource",
-        .display_name = "MonitoredResourceVDM<vdm_instance>",
-        .page_id = "CmisPage22hVdmDescriptors129To192",
-        .page_label = "22h",
-        .address = 80, .page = 34, .banked = 0,
-        .offset = 128, .len = 1,
-        .bit_offset = 0, .bit_width = 4,
-        .kind = OPENXCVR_FIELD_U4,
-        .enum_ref = NULL,
-        .scaling = { OPENXCVR_SCALING_NONE, { 0, 0, 0, OPENXCVR_UNIT_COUNT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
-        .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
-        .access = OPENXCVR_ACCESS_RO,
-        .read_effect_mask = 0,
-        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "vdm_instance", .first = 1, .last = 64, .offsets = openxcvr_cmis_offsets_1214, .bit_offsets = openxcvr_cmis_bit_offsets_1214, .count = 64 },
-        .since_major = 4, .since_minor = 0, .has_since = 1,
-        .until_major = 0, .until_minor = 0, .has_until = 0,
-        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
-        .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = NULL, .tags_len = 0,
-        .category = NULL,
-        .unit = NULL,
-        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
-    },
-    {
-        .name = "observable_type",
-        .display_name = "ObservableTypeVDM<vdm_instance>",
-        .page_id = "CmisPage22hVdmDescriptors129To192",
-        .page_label = "22h",
-        .address = 80, .page = 34, .banked = 0,
-        .offset = 129, .len = 1,
-        .bit_offset = 0, .bit_width = 8,
-        .kind = OPENXCVR_FIELD_U8,
-        .enum_ref = "CmisVdmObservableType",
-        .scaling = { OPENXCVR_SCALING_NONE, { 0, 0, 0, OPENXCVR_UNIT_COUNT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
-        .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
-        .access = OPENXCVR_ACCESS_RO,
-        .read_effect_mask = 0,
-        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "vdm_instance", .first = 1, .last = 64, .offsets = openxcvr_cmis_offsets_1215, .bit_offsets = openxcvr_cmis_bit_offsets_1215, .count = 64 },
-        .since_major = 4, .since_minor = 0, .has_since = 1,
-        .until_major = 5, .until_minor = 4, .has_until = 1,
-        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
-        .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = NULL, .tags_len = 0,
-        .category = NULL,
-        .unit = NULL,
-        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
-    },
-    {
-        .name = "observable_type",
-        .display_name = "ObservableTypeVDM<vdm_instance>",
-        .page_id = "CmisPage22hVdmDescriptors129To192",
-        .page_label = "22h",
-        .address = 80, .page = 34, .banked = 0,
-        .offset = 129, .len = 1,
-        .bit_offset = 0, .bit_width = 8,
-        .kind = OPENXCVR_FIELD_U8,
-        .enum_ref = "CmisVdmObservableType5p4",
-        .scaling = { OPENXCVR_SCALING_NONE, { 0, 0, 0, OPENXCVR_UNIT_COUNT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
-        .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
-        .access = OPENXCVR_ACCESS_RO,
-        .read_effect_mask = 0,
-        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "vdm_instance", .first = 1, .last = 64, .offsets = openxcvr_cmis_offsets_1216, .bit_offsets = openxcvr_cmis_bit_offsets_1216, .count = 64 },
-        .since_major = 5, .since_minor = 4, .has_since = 1,
-        .until_major = 0, .until_minor = 0, .has_until = 0,
-        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
-        .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = NULL, .tags_len = 0,
-        .category = NULL,
-        .unit = NULL,
-        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
-    },
-    {
-        .name = "local_threshold_set_id",
-        .display_name = "LocalThresholdSetIDVDM<vdm_instance>",
-        .page_id = "CmisPage23hVdmDescriptors193To256",
-        .page_label = "23h",
-        .address = 80, .page = 35, .banked = 0,
-        .offset = 128, .len = 1,
-        .bit_offset = 4, .bit_width = 4,
-        .kind = OPENXCVR_FIELD_U4,
-        .enum_ref = NULL,
-        .scaling = { OPENXCVR_SCALING_NONE, { 0, 0, 0, OPENXCVR_UNIT_COUNT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
-        .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
-        .access = OPENXCVR_ACCESS_RO,
-        .read_effect_mask = 0,
-        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "vdm_instance", .first = 1, .last = 64, .offsets = openxcvr_cmis_offsets_1217, .bit_offsets = openxcvr_cmis_bit_offsets_1217, .count = 64 },
-        .since_major = 4, .since_minor = 0, .has_since = 1,
-        .until_major = 0, .until_minor = 0, .has_until = 0,
-        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
-        .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = NULL, .tags_len = 0,
-        .category = NULL,
-        .unit = NULL,
-        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
-    },
-    {
-        .name = "monitored_resource",
-        .display_name = "MonitoredResourceVDM<vdm_instance>",
-        .page_id = "CmisPage23hVdmDescriptors193To256",
-        .page_label = "23h",
-        .address = 80, .page = 35, .banked = 0,
-        .offset = 128, .len = 1,
-        .bit_offset = 0, .bit_width = 4,
-        .kind = OPENXCVR_FIELD_U4,
-        .enum_ref = NULL,
-        .scaling = { OPENXCVR_SCALING_NONE, { 0, 0, 0, OPENXCVR_UNIT_COUNT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
-        .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
-        .access = OPENXCVR_ACCESS_RO,
-        .read_effect_mask = 0,
-        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "vdm_instance", .first = 1, .last = 64, .offsets = openxcvr_cmis_offsets_1218, .bit_offsets = openxcvr_cmis_bit_offsets_1218, .count = 64 },
-        .since_major = 4, .since_minor = 0, .has_since = 1,
-        .until_major = 0, .until_minor = 0, .has_until = 0,
-        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
-        .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = NULL, .tags_len = 0,
-        .category = NULL,
-        .unit = NULL,
-        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
-    },
-    {
-        .name = "observable_type",
-        .display_name = "ObservableTypeVDM<vdm_instance>",
-        .page_id = "CmisPage23hVdmDescriptors193To256",
-        .page_label = "23h",
-        .address = 80, .page = 35, .banked = 0,
-        .offset = 129, .len = 1,
-        .bit_offset = 0, .bit_width = 8,
-        .kind = OPENXCVR_FIELD_U8,
-        .enum_ref = "CmisVdmObservableType",
-        .scaling = { OPENXCVR_SCALING_NONE, { 0, 0, 0, OPENXCVR_UNIT_COUNT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
-        .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
-        .access = OPENXCVR_ACCESS_RO,
-        .read_effect_mask = 0,
-        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
         .has_instances = 1, .instances = { .index = "vdm_instance", .first = 1, .last = 64, .offsets = openxcvr_cmis_offsets_1219, .bit_offsets = openxcvr_cmis_bit_offsets_1219, .count = 64 },
         .since_major = 4, .since_minor = 0, .has_since = 1,
-        .until_major = 5, .until_minor = 4, .has_until = 1,
+        .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
         .tags = NULL, .tags_len = 0,
@@ -24611,21 +24457,371 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
     },
     {
-        .name = "observable_type",
-        .display_name = "ObservableTypeVDM<vdm_instance>",
-        .page_id = "CmisPage23hVdmDescriptors193To256",
-        .page_label = "23h",
-        .address = 80, .page = 35, .banked = 0,
-        .offset = 129, .len = 1,
-        .bit_offset = 0, .bit_width = 8,
-        .kind = OPENXCVR_FIELD_U8,
-        .enum_ref = "CmisVdmObservableType5p4",
+        .name = "monitored_resource",
+        .display_name = "MonitoredResourceVDM<vdm_instance>",
+        .page_id = "CmisPage20hVdmDescriptors1To64",
+        .page_label = "20h",
+        .address = 80, .page = 32, .banked = 0,
+        .offset = 128, .len = 1,
+        .bit_offset = 0, .bit_width = 4,
+        .kind = OPENXCVR_FIELD_U4,
+        .enum_ref = NULL,
         .scaling = { OPENXCVR_SCALING_NONE, { 0, 0, 0, OPENXCVR_UNIT_COUNT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
         .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
         .has_instances = 1, .instances = { .index = "vdm_instance", .first = 1, .last = 64, .offsets = openxcvr_cmis_offsets_1220, .bit_offsets = openxcvr_cmis_bit_offsets_1220, .count = 64 },
+        .since_major = 4, .since_minor = 0, .has_since = 1,
+        .until_major = 0, .until_minor = 0, .has_until = 0,
+        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
+        .aliased_to = NULL, .aliased_to_len = 0,
+        .tags = NULL, .tags_len = 0,
+        .category = NULL,
+        .unit = NULL,
+        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
+    },
+    {
+        .name = "observable_type",
+        .display_name = "ObservableTypeVDM<vdm_instance>",
+        .page_id = "CmisPage20hVdmDescriptors1To64",
+        .page_label = "20h",
+        .address = 80, .page = 32, .banked = 0,
+        .offset = 129, .len = 1,
+        .bit_offset = 0, .bit_width = 8,
+        .kind = OPENXCVR_FIELD_U8,
+        .enum_ref = "CmisVdmObservableType",
+        .scaling = { OPENXCVR_SCALING_NONE, { 0, 0, 0, OPENXCVR_UNIT_COUNT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
+        .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
+        .access = OPENXCVR_ACCESS_RO,
+        .read_effect_mask = 0,
+        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
+        .has_instances = 1, .instances = { .index = "vdm_instance", .first = 1, .last = 64, .offsets = openxcvr_cmis_offsets_1221, .bit_offsets = openxcvr_cmis_bit_offsets_1221, .count = 64 },
+        .since_major = 4, .since_minor = 0, .has_since = 1,
+        .until_major = 5, .until_minor = 4, .has_until = 1,
+        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
+        .aliased_to = NULL, .aliased_to_len = 0,
+        .tags = NULL, .tags_len = 0,
+        .category = NULL,
+        .unit = NULL,
+        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
+    },
+    {
+        .name = "observable_type",
+        .display_name = "ObservableTypeVDM<vdm_instance>",
+        .page_id = "CmisPage20hVdmDescriptors1To64",
+        .page_label = "20h",
+        .address = 80, .page = 32, .banked = 0,
+        .offset = 129, .len = 1,
+        .bit_offset = 0, .bit_width = 8,
+        .kind = OPENXCVR_FIELD_U8,
+        .enum_ref = "CmisVdmObservableType5p4",
+        .scaling = { OPENXCVR_SCALING_NONE, { 0, 0, 0, OPENXCVR_UNIT_COUNT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
+        .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
+        .access = OPENXCVR_ACCESS_RO,
+        .read_effect_mask = 0,
+        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
+        .has_instances = 1, .instances = { .index = "vdm_instance", .first = 1, .last = 64, .offsets = openxcvr_cmis_offsets_1222, .bit_offsets = openxcvr_cmis_bit_offsets_1222, .count = 64 },
+        .since_major = 5, .since_minor = 4, .has_since = 1,
+        .until_major = 0, .until_minor = 0, .has_until = 0,
+        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
+        .aliased_to = NULL, .aliased_to_len = 0,
+        .tags = NULL, .tags_len = 0,
+        .category = NULL,
+        .unit = NULL,
+        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
+    },
+    {
+        .name = "local_threshold_set_id",
+        .display_name = "LocalThresholdSetIDVDM<vdm_instance>",
+        .page_id = "CmisPage21hVdmDescriptors65To128",
+        .page_label = "21h",
+        .address = 80, .page = 33, .banked = 0,
+        .offset = 128, .len = 1,
+        .bit_offset = 4, .bit_width = 4,
+        .kind = OPENXCVR_FIELD_U4,
+        .enum_ref = NULL,
+        .scaling = { OPENXCVR_SCALING_NONE, { 0, 0, 0, OPENXCVR_UNIT_COUNT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
+        .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
+        .access = OPENXCVR_ACCESS_RO,
+        .read_effect_mask = 0,
+        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
+        .has_instances = 1, .instances = { .index = "vdm_instance", .first = 1, .last = 64, .offsets = openxcvr_cmis_offsets_1223, .bit_offsets = openxcvr_cmis_bit_offsets_1223, .count = 64 },
+        .since_major = 4, .since_minor = 0, .has_since = 1,
+        .until_major = 0, .until_minor = 0, .has_until = 0,
+        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
+        .aliased_to = NULL, .aliased_to_len = 0,
+        .tags = NULL, .tags_len = 0,
+        .category = NULL,
+        .unit = NULL,
+        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
+    },
+    {
+        .name = "monitored_resource",
+        .display_name = "MonitoredResourceVDM<vdm_instance>",
+        .page_id = "CmisPage21hVdmDescriptors65To128",
+        .page_label = "21h",
+        .address = 80, .page = 33, .banked = 0,
+        .offset = 128, .len = 1,
+        .bit_offset = 0, .bit_width = 4,
+        .kind = OPENXCVR_FIELD_U4,
+        .enum_ref = NULL,
+        .scaling = { OPENXCVR_SCALING_NONE, { 0, 0, 0, OPENXCVR_UNIT_COUNT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
+        .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
+        .access = OPENXCVR_ACCESS_RO,
+        .read_effect_mask = 0,
+        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
+        .has_instances = 1, .instances = { .index = "vdm_instance", .first = 1, .last = 64, .offsets = openxcvr_cmis_offsets_1224, .bit_offsets = openxcvr_cmis_bit_offsets_1224, .count = 64 },
+        .since_major = 4, .since_minor = 0, .has_since = 1,
+        .until_major = 0, .until_minor = 0, .has_until = 0,
+        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
+        .aliased_to = NULL, .aliased_to_len = 0,
+        .tags = NULL, .tags_len = 0,
+        .category = NULL,
+        .unit = NULL,
+        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
+    },
+    {
+        .name = "observable_type",
+        .display_name = "ObservableTypeVDM<vdm_instance>",
+        .page_id = "CmisPage21hVdmDescriptors65To128",
+        .page_label = "21h",
+        .address = 80, .page = 33, .banked = 0,
+        .offset = 129, .len = 1,
+        .bit_offset = 0, .bit_width = 8,
+        .kind = OPENXCVR_FIELD_U8,
+        .enum_ref = "CmisVdmObservableType",
+        .scaling = { OPENXCVR_SCALING_NONE, { 0, 0, 0, OPENXCVR_UNIT_COUNT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
+        .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
+        .access = OPENXCVR_ACCESS_RO,
+        .read_effect_mask = 0,
+        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
+        .has_instances = 1, .instances = { .index = "vdm_instance", .first = 1, .last = 64, .offsets = openxcvr_cmis_offsets_1225, .bit_offsets = openxcvr_cmis_bit_offsets_1225, .count = 64 },
+        .since_major = 4, .since_minor = 0, .has_since = 1,
+        .until_major = 5, .until_minor = 4, .has_until = 1,
+        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
+        .aliased_to = NULL, .aliased_to_len = 0,
+        .tags = NULL, .tags_len = 0,
+        .category = NULL,
+        .unit = NULL,
+        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
+    },
+    {
+        .name = "observable_type",
+        .display_name = "ObservableTypeVDM<vdm_instance>",
+        .page_id = "CmisPage21hVdmDescriptors65To128",
+        .page_label = "21h",
+        .address = 80, .page = 33, .banked = 0,
+        .offset = 129, .len = 1,
+        .bit_offset = 0, .bit_width = 8,
+        .kind = OPENXCVR_FIELD_U8,
+        .enum_ref = "CmisVdmObservableType5p4",
+        .scaling = { OPENXCVR_SCALING_NONE, { 0, 0, 0, OPENXCVR_UNIT_COUNT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
+        .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
+        .access = OPENXCVR_ACCESS_RO,
+        .read_effect_mask = 0,
+        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
+        .has_instances = 1, .instances = { .index = "vdm_instance", .first = 1, .last = 64, .offsets = openxcvr_cmis_offsets_1226, .bit_offsets = openxcvr_cmis_bit_offsets_1226, .count = 64 },
+        .since_major = 5, .since_minor = 4, .has_since = 1,
+        .until_major = 0, .until_minor = 0, .has_until = 0,
+        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
+        .aliased_to = NULL, .aliased_to_len = 0,
+        .tags = NULL, .tags_len = 0,
+        .category = NULL,
+        .unit = NULL,
+        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
+    },
+    {
+        .name = "local_threshold_set_id",
+        .display_name = "LocalThresholdSetIDVDM<vdm_instance>",
+        .page_id = "CmisPage22hVdmDescriptors129To192",
+        .page_label = "22h",
+        .address = 80, .page = 34, .banked = 0,
+        .offset = 128, .len = 1,
+        .bit_offset = 4, .bit_width = 4,
+        .kind = OPENXCVR_FIELD_U4,
+        .enum_ref = NULL,
+        .scaling = { OPENXCVR_SCALING_NONE, { 0, 0, 0, OPENXCVR_UNIT_COUNT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
+        .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
+        .access = OPENXCVR_ACCESS_RO,
+        .read_effect_mask = 0,
+        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
+        .has_instances = 1, .instances = { .index = "vdm_instance", .first = 1, .last = 64, .offsets = openxcvr_cmis_offsets_1227, .bit_offsets = openxcvr_cmis_bit_offsets_1227, .count = 64 },
+        .since_major = 4, .since_minor = 0, .has_since = 1,
+        .until_major = 0, .until_minor = 0, .has_until = 0,
+        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
+        .aliased_to = NULL, .aliased_to_len = 0,
+        .tags = NULL, .tags_len = 0,
+        .category = NULL,
+        .unit = NULL,
+        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
+    },
+    {
+        .name = "monitored_resource",
+        .display_name = "MonitoredResourceVDM<vdm_instance>",
+        .page_id = "CmisPage22hVdmDescriptors129To192",
+        .page_label = "22h",
+        .address = 80, .page = 34, .banked = 0,
+        .offset = 128, .len = 1,
+        .bit_offset = 0, .bit_width = 4,
+        .kind = OPENXCVR_FIELD_U4,
+        .enum_ref = NULL,
+        .scaling = { OPENXCVR_SCALING_NONE, { 0, 0, 0, OPENXCVR_UNIT_COUNT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
+        .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
+        .access = OPENXCVR_ACCESS_RO,
+        .read_effect_mask = 0,
+        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
+        .has_instances = 1, .instances = { .index = "vdm_instance", .first = 1, .last = 64, .offsets = openxcvr_cmis_offsets_1228, .bit_offsets = openxcvr_cmis_bit_offsets_1228, .count = 64 },
+        .since_major = 4, .since_minor = 0, .has_since = 1,
+        .until_major = 0, .until_minor = 0, .has_until = 0,
+        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
+        .aliased_to = NULL, .aliased_to_len = 0,
+        .tags = NULL, .tags_len = 0,
+        .category = NULL,
+        .unit = NULL,
+        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
+    },
+    {
+        .name = "observable_type",
+        .display_name = "ObservableTypeVDM<vdm_instance>",
+        .page_id = "CmisPage22hVdmDescriptors129To192",
+        .page_label = "22h",
+        .address = 80, .page = 34, .banked = 0,
+        .offset = 129, .len = 1,
+        .bit_offset = 0, .bit_width = 8,
+        .kind = OPENXCVR_FIELD_U8,
+        .enum_ref = "CmisVdmObservableType",
+        .scaling = { OPENXCVR_SCALING_NONE, { 0, 0, 0, OPENXCVR_UNIT_COUNT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
+        .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
+        .access = OPENXCVR_ACCESS_RO,
+        .read_effect_mask = 0,
+        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
+        .has_instances = 1, .instances = { .index = "vdm_instance", .first = 1, .last = 64, .offsets = openxcvr_cmis_offsets_1229, .bit_offsets = openxcvr_cmis_bit_offsets_1229, .count = 64 },
+        .since_major = 4, .since_minor = 0, .has_since = 1,
+        .until_major = 5, .until_minor = 4, .has_until = 1,
+        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
+        .aliased_to = NULL, .aliased_to_len = 0,
+        .tags = NULL, .tags_len = 0,
+        .category = NULL,
+        .unit = NULL,
+        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
+    },
+    {
+        .name = "observable_type",
+        .display_name = "ObservableTypeVDM<vdm_instance>",
+        .page_id = "CmisPage22hVdmDescriptors129To192",
+        .page_label = "22h",
+        .address = 80, .page = 34, .banked = 0,
+        .offset = 129, .len = 1,
+        .bit_offset = 0, .bit_width = 8,
+        .kind = OPENXCVR_FIELD_U8,
+        .enum_ref = "CmisVdmObservableType5p4",
+        .scaling = { OPENXCVR_SCALING_NONE, { 0, 0, 0, OPENXCVR_UNIT_COUNT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
+        .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
+        .access = OPENXCVR_ACCESS_RO,
+        .read_effect_mask = 0,
+        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
+        .has_instances = 1, .instances = { .index = "vdm_instance", .first = 1, .last = 64, .offsets = openxcvr_cmis_offsets_1230, .bit_offsets = openxcvr_cmis_bit_offsets_1230, .count = 64 },
+        .since_major = 5, .since_minor = 4, .has_since = 1,
+        .until_major = 0, .until_minor = 0, .has_until = 0,
+        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
+        .aliased_to = NULL, .aliased_to_len = 0,
+        .tags = NULL, .tags_len = 0,
+        .category = NULL,
+        .unit = NULL,
+        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
+    },
+    {
+        .name = "local_threshold_set_id",
+        .display_name = "LocalThresholdSetIDVDM<vdm_instance>",
+        .page_id = "CmisPage23hVdmDescriptors193To256",
+        .page_label = "23h",
+        .address = 80, .page = 35, .banked = 0,
+        .offset = 128, .len = 1,
+        .bit_offset = 4, .bit_width = 4,
+        .kind = OPENXCVR_FIELD_U4,
+        .enum_ref = NULL,
+        .scaling = { OPENXCVR_SCALING_NONE, { 0, 0, 0, OPENXCVR_UNIT_COUNT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
+        .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
+        .access = OPENXCVR_ACCESS_RO,
+        .read_effect_mask = 0,
+        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
+        .has_instances = 1, .instances = { .index = "vdm_instance", .first = 1, .last = 64, .offsets = openxcvr_cmis_offsets_1231, .bit_offsets = openxcvr_cmis_bit_offsets_1231, .count = 64 },
+        .since_major = 4, .since_minor = 0, .has_since = 1,
+        .until_major = 0, .until_minor = 0, .has_until = 0,
+        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
+        .aliased_to = NULL, .aliased_to_len = 0,
+        .tags = NULL, .tags_len = 0,
+        .category = NULL,
+        .unit = NULL,
+        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
+    },
+    {
+        .name = "monitored_resource",
+        .display_name = "MonitoredResourceVDM<vdm_instance>",
+        .page_id = "CmisPage23hVdmDescriptors193To256",
+        .page_label = "23h",
+        .address = 80, .page = 35, .banked = 0,
+        .offset = 128, .len = 1,
+        .bit_offset = 0, .bit_width = 4,
+        .kind = OPENXCVR_FIELD_U4,
+        .enum_ref = NULL,
+        .scaling = { OPENXCVR_SCALING_NONE, { 0, 0, 0, OPENXCVR_UNIT_COUNT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
+        .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
+        .access = OPENXCVR_ACCESS_RO,
+        .read_effect_mask = 0,
+        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
+        .has_instances = 1, .instances = { .index = "vdm_instance", .first = 1, .last = 64, .offsets = openxcvr_cmis_offsets_1232, .bit_offsets = openxcvr_cmis_bit_offsets_1232, .count = 64 },
+        .since_major = 4, .since_minor = 0, .has_since = 1,
+        .until_major = 0, .until_minor = 0, .has_until = 0,
+        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
+        .aliased_to = NULL, .aliased_to_len = 0,
+        .tags = NULL, .tags_len = 0,
+        .category = NULL,
+        .unit = NULL,
+        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
+    },
+    {
+        .name = "observable_type",
+        .display_name = "ObservableTypeVDM<vdm_instance>",
+        .page_id = "CmisPage23hVdmDescriptors193To256",
+        .page_label = "23h",
+        .address = 80, .page = 35, .banked = 0,
+        .offset = 129, .len = 1,
+        .bit_offset = 0, .bit_width = 8,
+        .kind = OPENXCVR_FIELD_U8,
+        .enum_ref = "CmisVdmObservableType",
+        .scaling = { OPENXCVR_SCALING_NONE, { 0, 0, 0, OPENXCVR_UNIT_COUNT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
+        .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
+        .access = OPENXCVR_ACCESS_RO,
+        .read_effect_mask = 0,
+        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
+        .has_instances = 1, .instances = { .index = "vdm_instance", .first = 1, .last = 64, .offsets = openxcvr_cmis_offsets_1233, .bit_offsets = openxcvr_cmis_bit_offsets_1233, .count = 64 },
+        .since_major = 4, .since_minor = 0, .has_since = 1,
+        .until_major = 5, .until_minor = 4, .has_until = 1,
+        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
+        .aliased_to = NULL, .aliased_to_len = 0,
+        .tags = NULL, .tags_len = 0,
+        .category = NULL,
+        .unit = NULL,
+        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
+    },
+    {
+        .name = "observable_type",
+        .display_name = "ObservableTypeVDM<vdm_instance>",
+        .page_id = "CmisPage23hVdmDescriptors193To256",
+        .page_label = "23h",
+        .address = 80, .page = 35, .banked = 0,
+        .offset = 129, .len = 1,
+        .bit_offset = 0, .bit_width = 8,
+        .kind = OPENXCVR_FIELD_U8,
+        .enum_ref = "CmisVdmObservableType5p4",
+        .scaling = { OPENXCVR_SCALING_NONE, { 0, 0, 0, OPENXCVR_UNIT_COUNT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
+        .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
+        .access = OPENXCVR_ACCESS_RO,
+        .read_effect_mask = 0,
+        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
+        .has_instances = 1, .instances = { .index = "vdm_instance", .first = 1, .last = 64, .offsets = openxcvr_cmis_offsets_1234, .bit_offsets = openxcvr_cmis_bit_offsets_1234, .count = 64 },
         .since_major = 5, .since_minor = 4, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
@@ -24650,7 +24846,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "vdm_instance", .first = 1, .last = 64, .offsets = openxcvr_cmis_offsets_1221, .bit_offsets = openxcvr_cmis_bit_offsets_1221, .count = 64 },
+        .has_instances = 1, .instances = { .index = "vdm_instance", .first = 1, .last = 64, .offsets = openxcvr_cmis_offsets_1235, .bit_offsets = openxcvr_cmis_bit_offsets_1235, .count = 64 },
         .since_major = 4, .since_minor = 0, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
@@ -24675,7 +24871,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "vdm_instance", .first = 1, .last = 64, .offsets = openxcvr_cmis_offsets_1222, .bit_offsets = openxcvr_cmis_bit_offsets_1222, .count = 64 },
+        .has_instances = 1, .instances = { .index = "vdm_instance", .first = 1, .last = 64, .offsets = openxcvr_cmis_offsets_1236, .bit_offsets = openxcvr_cmis_bit_offsets_1236, .count = 64 },
         .since_major = 4, .since_minor = 0, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
@@ -24700,7 +24896,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "vdm_instance", .first = 1, .last = 64, .offsets = openxcvr_cmis_offsets_1223, .bit_offsets = openxcvr_cmis_bit_offsets_1223, .count = 64 },
+        .has_instances = 1, .instances = { .index = "vdm_instance", .first = 1, .last = 64, .offsets = openxcvr_cmis_offsets_1237, .bit_offsets = openxcvr_cmis_bit_offsets_1237, .count = 64 },
         .since_major = 4, .since_minor = 0, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
@@ -24725,7 +24921,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "vdm_instance", .first = 1, .last = 64, .offsets = openxcvr_cmis_offsets_1224, .bit_offsets = openxcvr_cmis_bit_offsets_1224, .count = 64 },
+        .has_instances = 1, .instances = { .index = "vdm_instance", .first = 1, .last = 64, .offsets = openxcvr_cmis_offsets_1238, .bit_offsets = openxcvr_cmis_bit_offsets_1238, .count = 64 },
         .since_major = 4, .since_minor = 0, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
@@ -24742,356 +24938,6 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .page_label = "28h",
         .address = 80, .page = 40, .banked = 0,
         .offset = 128, .len = 2,
-        .bit_offset = 0, .bit_width = 16,
-        .kind = OPENXCVR_FIELD_U16BE,
-        .enum_ref = NULL,
-        .scaling = { OPENXCVR_SCALING_NONE, { 0, 0, 0, OPENXCVR_UNIT_COUNT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
-        .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
-        .access = OPENXCVR_ACCESS_RO,
-        .read_effect_mask = 0,
-        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "threshold_set", .first = 1, .last = 16, .offsets = openxcvr_cmis_offsets_1225, .bit_offsets = openxcvr_cmis_bit_offsets_1225, .count = 16 },
-        .since_major = 4, .since_minor = 0, .has_since = 1,
-        .until_major = 0, .until_minor = 0, .has_until = 0,
-        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
-        .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = NULL, .tags_len = 0,
-        .category = NULL,
-        .unit = NULL,
-        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
-    },
-    {
-        .name = "low_alarm_threshold",
-        .display_name = "LowAlarmThreshold<threshold_set>",
-        .page_id = "CmisPage28hVdmThresholds1To16",
-        .page_label = "28h",
-        .address = 80, .page = 40, .banked = 0,
-        .offset = 130, .len = 2,
-        .bit_offset = 0, .bit_width = 16,
-        .kind = OPENXCVR_FIELD_U16BE,
-        .enum_ref = NULL,
-        .scaling = { OPENXCVR_SCALING_NONE, { 0, 0, 0, OPENXCVR_UNIT_COUNT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
-        .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
-        .access = OPENXCVR_ACCESS_RO,
-        .read_effect_mask = 0,
-        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "threshold_set", .first = 1, .last = 16, .offsets = openxcvr_cmis_offsets_1226, .bit_offsets = openxcvr_cmis_bit_offsets_1226, .count = 16 },
-        .since_major = 4, .since_minor = 0, .has_since = 1,
-        .until_major = 0, .until_minor = 0, .has_until = 0,
-        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
-        .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = NULL, .tags_len = 0,
-        .category = NULL,
-        .unit = NULL,
-        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
-    },
-    {
-        .name = "high_warning_threshold",
-        .display_name = "HighWarningThreshold<threshold_set>",
-        .page_id = "CmisPage28hVdmThresholds1To16",
-        .page_label = "28h",
-        .address = 80, .page = 40, .banked = 0,
-        .offset = 132, .len = 2,
-        .bit_offset = 0, .bit_width = 16,
-        .kind = OPENXCVR_FIELD_U16BE,
-        .enum_ref = NULL,
-        .scaling = { OPENXCVR_SCALING_NONE, { 0, 0, 0, OPENXCVR_UNIT_COUNT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
-        .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
-        .access = OPENXCVR_ACCESS_RO,
-        .read_effect_mask = 0,
-        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "threshold_set", .first = 1, .last = 16, .offsets = openxcvr_cmis_offsets_1227, .bit_offsets = openxcvr_cmis_bit_offsets_1227, .count = 16 },
-        .since_major = 4, .since_minor = 0, .has_since = 1,
-        .until_major = 0, .until_minor = 0, .has_until = 0,
-        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
-        .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = NULL, .tags_len = 0,
-        .category = NULL,
-        .unit = NULL,
-        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
-    },
-    {
-        .name = "low_warning_threshold",
-        .display_name = "LowWarningThreshold<threshold_set>",
-        .page_id = "CmisPage28hVdmThresholds1To16",
-        .page_label = "28h",
-        .address = 80, .page = 40, .banked = 0,
-        .offset = 134, .len = 2,
-        .bit_offset = 0, .bit_width = 16,
-        .kind = OPENXCVR_FIELD_U16BE,
-        .enum_ref = NULL,
-        .scaling = { OPENXCVR_SCALING_NONE, { 0, 0, 0, OPENXCVR_UNIT_COUNT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
-        .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
-        .access = OPENXCVR_ACCESS_RO,
-        .read_effect_mask = 0,
-        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "threshold_set", .first = 1, .last = 16, .offsets = openxcvr_cmis_offsets_1228, .bit_offsets = openxcvr_cmis_bit_offsets_1228, .count = 16 },
-        .since_major = 4, .since_minor = 0, .has_since = 1,
-        .until_major = 0, .until_minor = 0, .has_until = 0,
-        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
-        .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = NULL, .tags_len = 0,
-        .category = NULL,
-        .unit = NULL,
-        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
-    },
-    {
-        .name = "high_alarm_threshold",
-        .display_name = "HighAlarmThreshold<threshold_set>",
-        .page_id = "CmisPage29hVdmThresholds17To32",
-        .page_label = "29h",
-        .address = 80, .page = 41, .banked = 0,
-        .offset = 128, .len = 2,
-        .bit_offset = 0, .bit_width = 16,
-        .kind = OPENXCVR_FIELD_U16BE,
-        .enum_ref = NULL,
-        .scaling = { OPENXCVR_SCALING_NONE, { 0, 0, 0, OPENXCVR_UNIT_COUNT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
-        .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
-        .access = OPENXCVR_ACCESS_RO,
-        .read_effect_mask = 0,
-        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "threshold_set", .first = 1, .last = 16, .offsets = openxcvr_cmis_offsets_1229, .bit_offsets = openxcvr_cmis_bit_offsets_1229, .count = 16 },
-        .since_major = 4, .since_minor = 0, .has_since = 1,
-        .until_major = 0, .until_minor = 0, .has_until = 0,
-        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
-        .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = NULL, .tags_len = 0,
-        .category = NULL,
-        .unit = NULL,
-        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
-    },
-    {
-        .name = "low_alarm_threshold",
-        .display_name = "LowAlarmThreshold<threshold_set>",
-        .page_id = "CmisPage29hVdmThresholds17To32",
-        .page_label = "29h",
-        .address = 80, .page = 41, .banked = 0,
-        .offset = 130, .len = 2,
-        .bit_offset = 0, .bit_width = 16,
-        .kind = OPENXCVR_FIELD_U16BE,
-        .enum_ref = NULL,
-        .scaling = { OPENXCVR_SCALING_NONE, { 0, 0, 0, OPENXCVR_UNIT_COUNT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
-        .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
-        .access = OPENXCVR_ACCESS_RO,
-        .read_effect_mask = 0,
-        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "threshold_set", .first = 1, .last = 16, .offsets = openxcvr_cmis_offsets_1230, .bit_offsets = openxcvr_cmis_bit_offsets_1230, .count = 16 },
-        .since_major = 4, .since_minor = 0, .has_since = 1,
-        .until_major = 0, .until_minor = 0, .has_until = 0,
-        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
-        .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = NULL, .tags_len = 0,
-        .category = NULL,
-        .unit = NULL,
-        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
-    },
-    {
-        .name = "high_warning_threshold",
-        .display_name = "HighWarningThreshold<threshold_set>",
-        .page_id = "CmisPage29hVdmThresholds17To32",
-        .page_label = "29h",
-        .address = 80, .page = 41, .banked = 0,
-        .offset = 132, .len = 2,
-        .bit_offset = 0, .bit_width = 16,
-        .kind = OPENXCVR_FIELD_U16BE,
-        .enum_ref = NULL,
-        .scaling = { OPENXCVR_SCALING_NONE, { 0, 0, 0, OPENXCVR_UNIT_COUNT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
-        .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
-        .access = OPENXCVR_ACCESS_RO,
-        .read_effect_mask = 0,
-        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "threshold_set", .first = 1, .last = 16, .offsets = openxcvr_cmis_offsets_1231, .bit_offsets = openxcvr_cmis_bit_offsets_1231, .count = 16 },
-        .since_major = 4, .since_minor = 0, .has_since = 1,
-        .until_major = 0, .until_minor = 0, .has_until = 0,
-        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
-        .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = NULL, .tags_len = 0,
-        .category = NULL,
-        .unit = NULL,
-        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
-    },
-    {
-        .name = "low_warning_threshold",
-        .display_name = "LowWarningThreshold<threshold_set>",
-        .page_id = "CmisPage29hVdmThresholds17To32",
-        .page_label = "29h",
-        .address = 80, .page = 41, .banked = 0,
-        .offset = 134, .len = 2,
-        .bit_offset = 0, .bit_width = 16,
-        .kind = OPENXCVR_FIELD_U16BE,
-        .enum_ref = NULL,
-        .scaling = { OPENXCVR_SCALING_NONE, { 0, 0, 0, OPENXCVR_UNIT_COUNT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
-        .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
-        .access = OPENXCVR_ACCESS_RO,
-        .read_effect_mask = 0,
-        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "threshold_set", .first = 1, .last = 16, .offsets = openxcvr_cmis_offsets_1232, .bit_offsets = openxcvr_cmis_bit_offsets_1232, .count = 16 },
-        .since_major = 4, .since_minor = 0, .has_since = 1,
-        .until_major = 0, .until_minor = 0, .has_until = 0,
-        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
-        .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = NULL, .tags_len = 0,
-        .category = NULL,
-        .unit = NULL,
-        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
-    },
-    {
-        .name = "high_alarm_threshold",
-        .display_name = "HighAlarmThreshold<threshold_set>",
-        .page_id = "CmisPage2AhVdmThresholds33To48",
-        .page_label = "2Ah",
-        .address = 80, .page = 42, .banked = 0,
-        .offset = 128, .len = 2,
-        .bit_offset = 0, .bit_width = 16,
-        .kind = OPENXCVR_FIELD_U16BE,
-        .enum_ref = NULL,
-        .scaling = { OPENXCVR_SCALING_NONE, { 0, 0, 0, OPENXCVR_UNIT_COUNT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
-        .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
-        .access = OPENXCVR_ACCESS_RO,
-        .read_effect_mask = 0,
-        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "threshold_set", .first = 1, .last = 16, .offsets = openxcvr_cmis_offsets_1233, .bit_offsets = openxcvr_cmis_bit_offsets_1233, .count = 16 },
-        .since_major = 4, .since_minor = 0, .has_since = 1,
-        .until_major = 0, .until_minor = 0, .has_until = 0,
-        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
-        .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = NULL, .tags_len = 0,
-        .category = NULL,
-        .unit = NULL,
-        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
-    },
-    {
-        .name = "low_alarm_threshold",
-        .display_name = "LowAlarmThreshold<threshold_set>",
-        .page_id = "CmisPage2AhVdmThresholds33To48",
-        .page_label = "2Ah",
-        .address = 80, .page = 42, .banked = 0,
-        .offset = 130, .len = 2,
-        .bit_offset = 0, .bit_width = 16,
-        .kind = OPENXCVR_FIELD_U16BE,
-        .enum_ref = NULL,
-        .scaling = { OPENXCVR_SCALING_NONE, { 0, 0, 0, OPENXCVR_UNIT_COUNT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
-        .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
-        .access = OPENXCVR_ACCESS_RO,
-        .read_effect_mask = 0,
-        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "threshold_set", .first = 1, .last = 16, .offsets = openxcvr_cmis_offsets_1234, .bit_offsets = openxcvr_cmis_bit_offsets_1234, .count = 16 },
-        .since_major = 4, .since_minor = 0, .has_since = 1,
-        .until_major = 0, .until_minor = 0, .has_until = 0,
-        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
-        .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = NULL, .tags_len = 0,
-        .category = NULL,
-        .unit = NULL,
-        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
-    },
-    {
-        .name = "high_warning_threshold",
-        .display_name = "HighWarningThreshold<threshold_set>",
-        .page_id = "CmisPage2AhVdmThresholds33To48",
-        .page_label = "2Ah",
-        .address = 80, .page = 42, .banked = 0,
-        .offset = 132, .len = 2,
-        .bit_offset = 0, .bit_width = 16,
-        .kind = OPENXCVR_FIELD_U16BE,
-        .enum_ref = NULL,
-        .scaling = { OPENXCVR_SCALING_NONE, { 0, 0, 0, OPENXCVR_UNIT_COUNT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
-        .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
-        .access = OPENXCVR_ACCESS_RO,
-        .read_effect_mask = 0,
-        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "threshold_set", .first = 1, .last = 16, .offsets = openxcvr_cmis_offsets_1235, .bit_offsets = openxcvr_cmis_bit_offsets_1235, .count = 16 },
-        .since_major = 4, .since_minor = 0, .has_since = 1,
-        .until_major = 0, .until_minor = 0, .has_until = 0,
-        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
-        .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = NULL, .tags_len = 0,
-        .category = NULL,
-        .unit = NULL,
-        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
-    },
-    {
-        .name = "low_warning_threshold",
-        .display_name = "LowWarningThreshold<threshold_set>",
-        .page_id = "CmisPage2AhVdmThresholds33To48",
-        .page_label = "2Ah",
-        .address = 80, .page = 42, .banked = 0,
-        .offset = 134, .len = 2,
-        .bit_offset = 0, .bit_width = 16,
-        .kind = OPENXCVR_FIELD_U16BE,
-        .enum_ref = NULL,
-        .scaling = { OPENXCVR_SCALING_NONE, { 0, 0, 0, OPENXCVR_UNIT_COUNT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
-        .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
-        .access = OPENXCVR_ACCESS_RO,
-        .read_effect_mask = 0,
-        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "threshold_set", .first = 1, .last = 16, .offsets = openxcvr_cmis_offsets_1236, .bit_offsets = openxcvr_cmis_bit_offsets_1236, .count = 16 },
-        .since_major = 4, .since_minor = 0, .has_since = 1,
-        .until_major = 0, .until_minor = 0, .has_until = 0,
-        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
-        .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = NULL, .tags_len = 0,
-        .category = NULL,
-        .unit = NULL,
-        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
-    },
-    {
-        .name = "high_alarm_threshold",
-        .display_name = "HighAlarmThreshold<threshold_set>",
-        .page_id = "CmisPage2BhVdmThresholds49To64",
-        .page_label = "2Bh",
-        .address = 80, .page = 43, .banked = 0,
-        .offset = 128, .len = 2,
-        .bit_offset = 0, .bit_width = 16,
-        .kind = OPENXCVR_FIELD_U16BE,
-        .enum_ref = NULL,
-        .scaling = { OPENXCVR_SCALING_NONE, { 0, 0, 0, OPENXCVR_UNIT_COUNT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
-        .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
-        .access = OPENXCVR_ACCESS_RO,
-        .read_effect_mask = 0,
-        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "threshold_set", .first = 1, .last = 16, .offsets = openxcvr_cmis_offsets_1237, .bit_offsets = openxcvr_cmis_bit_offsets_1237, .count = 16 },
-        .since_major = 4, .since_minor = 0, .has_since = 1,
-        .until_major = 0, .until_minor = 0, .has_until = 0,
-        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
-        .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = NULL, .tags_len = 0,
-        .category = NULL,
-        .unit = NULL,
-        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
-    },
-    {
-        .name = "low_alarm_threshold",
-        .display_name = "LowAlarmThreshold<threshold_set>",
-        .page_id = "CmisPage2BhVdmThresholds49To64",
-        .page_label = "2Bh",
-        .address = 80, .page = 43, .banked = 0,
-        .offset = 130, .len = 2,
-        .bit_offset = 0, .bit_width = 16,
-        .kind = OPENXCVR_FIELD_U16BE,
-        .enum_ref = NULL,
-        .scaling = { OPENXCVR_SCALING_NONE, { 0, 0, 0, OPENXCVR_UNIT_COUNT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
-        .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
-        .access = OPENXCVR_ACCESS_RO,
-        .read_effect_mask = 0,
-        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "threshold_set", .first = 1, .last = 16, .offsets = openxcvr_cmis_offsets_1238, .bit_offsets = openxcvr_cmis_bit_offsets_1238, .count = 16 },
-        .since_major = 4, .since_minor = 0, .has_since = 1,
-        .until_major = 0, .until_minor = 0, .has_until = 0,
-        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
-        .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = NULL, .tags_len = 0,
-        .category = NULL,
-        .unit = NULL,
-        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
-    },
-    {
-        .name = "high_warning_threshold",
-        .display_name = "HighWarningThreshold<threshold_set>",
-        .page_id = "CmisPage2BhVdmThresholds49To64",
-        .page_label = "2Bh",
-        .address = 80, .page = 43, .banked = 0,
-        .offset = 132, .len = 2,
         .bit_offset = 0, .bit_width = 16,
         .kind = OPENXCVR_FIELD_U16BE,
         .enum_ref = NULL,
@@ -25111,6 +24957,356 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
     },
     {
+        .name = "low_alarm_threshold",
+        .display_name = "LowAlarmThreshold<threshold_set>",
+        .page_id = "CmisPage28hVdmThresholds1To16",
+        .page_label = "28h",
+        .address = 80, .page = 40, .banked = 0,
+        .offset = 130, .len = 2,
+        .bit_offset = 0, .bit_width = 16,
+        .kind = OPENXCVR_FIELD_U16BE,
+        .enum_ref = NULL,
+        .scaling = { OPENXCVR_SCALING_NONE, { 0, 0, 0, OPENXCVR_UNIT_COUNT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
+        .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
+        .access = OPENXCVR_ACCESS_RO,
+        .read_effect_mask = 0,
+        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
+        .has_instances = 1, .instances = { .index = "threshold_set", .first = 1, .last = 16, .offsets = openxcvr_cmis_offsets_1240, .bit_offsets = openxcvr_cmis_bit_offsets_1240, .count = 16 },
+        .since_major = 4, .since_minor = 0, .has_since = 1,
+        .until_major = 0, .until_minor = 0, .has_until = 0,
+        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
+        .aliased_to = NULL, .aliased_to_len = 0,
+        .tags = NULL, .tags_len = 0,
+        .category = NULL,
+        .unit = NULL,
+        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
+    },
+    {
+        .name = "high_warning_threshold",
+        .display_name = "HighWarningThreshold<threshold_set>",
+        .page_id = "CmisPage28hVdmThresholds1To16",
+        .page_label = "28h",
+        .address = 80, .page = 40, .banked = 0,
+        .offset = 132, .len = 2,
+        .bit_offset = 0, .bit_width = 16,
+        .kind = OPENXCVR_FIELD_U16BE,
+        .enum_ref = NULL,
+        .scaling = { OPENXCVR_SCALING_NONE, { 0, 0, 0, OPENXCVR_UNIT_COUNT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
+        .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
+        .access = OPENXCVR_ACCESS_RO,
+        .read_effect_mask = 0,
+        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
+        .has_instances = 1, .instances = { .index = "threshold_set", .first = 1, .last = 16, .offsets = openxcvr_cmis_offsets_1241, .bit_offsets = openxcvr_cmis_bit_offsets_1241, .count = 16 },
+        .since_major = 4, .since_minor = 0, .has_since = 1,
+        .until_major = 0, .until_minor = 0, .has_until = 0,
+        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
+        .aliased_to = NULL, .aliased_to_len = 0,
+        .tags = NULL, .tags_len = 0,
+        .category = NULL,
+        .unit = NULL,
+        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
+    },
+    {
+        .name = "low_warning_threshold",
+        .display_name = "LowWarningThreshold<threshold_set>",
+        .page_id = "CmisPage28hVdmThresholds1To16",
+        .page_label = "28h",
+        .address = 80, .page = 40, .banked = 0,
+        .offset = 134, .len = 2,
+        .bit_offset = 0, .bit_width = 16,
+        .kind = OPENXCVR_FIELD_U16BE,
+        .enum_ref = NULL,
+        .scaling = { OPENXCVR_SCALING_NONE, { 0, 0, 0, OPENXCVR_UNIT_COUNT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
+        .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
+        .access = OPENXCVR_ACCESS_RO,
+        .read_effect_mask = 0,
+        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
+        .has_instances = 1, .instances = { .index = "threshold_set", .first = 1, .last = 16, .offsets = openxcvr_cmis_offsets_1242, .bit_offsets = openxcvr_cmis_bit_offsets_1242, .count = 16 },
+        .since_major = 4, .since_minor = 0, .has_since = 1,
+        .until_major = 0, .until_minor = 0, .has_until = 0,
+        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
+        .aliased_to = NULL, .aliased_to_len = 0,
+        .tags = NULL, .tags_len = 0,
+        .category = NULL,
+        .unit = NULL,
+        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
+    },
+    {
+        .name = "high_alarm_threshold",
+        .display_name = "HighAlarmThreshold<threshold_set>",
+        .page_id = "CmisPage29hVdmThresholds17To32",
+        .page_label = "29h",
+        .address = 80, .page = 41, .banked = 0,
+        .offset = 128, .len = 2,
+        .bit_offset = 0, .bit_width = 16,
+        .kind = OPENXCVR_FIELD_U16BE,
+        .enum_ref = NULL,
+        .scaling = { OPENXCVR_SCALING_NONE, { 0, 0, 0, OPENXCVR_UNIT_COUNT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
+        .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
+        .access = OPENXCVR_ACCESS_RO,
+        .read_effect_mask = 0,
+        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
+        .has_instances = 1, .instances = { .index = "threshold_set", .first = 1, .last = 16, .offsets = openxcvr_cmis_offsets_1243, .bit_offsets = openxcvr_cmis_bit_offsets_1243, .count = 16 },
+        .since_major = 4, .since_minor = 0, .has_since = 1,
+        .until_major = 0, .until_minor = 0, .has_until = 0,
+        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
+        .aliased_to = NULL, .aliased_to_len = 0,
+        .tags = NULL, .tags_len = 0,
+        .category = NULL,
+        .unit = NULL,
+        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
+    },
+    {
+        .name = "low_alarm_threshold",
+        .display_name = "LowAlarmThreshold<threshold_set>",
+        .page_id = "CmisPage29hVdmThresholds17To32",
+        .page_label = "29h",
+        .address = 80, .page = 41, .banked = 0,
+        .offset = 130, .len = 2,
+        .bit_offset = 0, .bit_width = 16,
+        .kind = OPENXCVR_FIELD_U16BE,
+        .enum_ref = NULL,
+        .scaling = { OPENXCVR_SCALING_NONE, { 0, 0, 0, OPENXCVR_UNIT_COUNT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
+        .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
+        .access = OPENXCVR_ACCESS_RO,
+        .read_effect_mask = 0,
+        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
+        .has_instances = 1, .instances = { .index = "threshold_set", .first = 1, .last = 16, .offsets = openxcvr_cmis_offsets_1244, .bit_offsets = openxcvr_cmis_bit_offsets_1244, .count = 16 },
+        .since_major = 4, .since_minor = 0, .has_since = 1,
+        .until_major = 0, .until_minor = 0, .has_until = 0,
+        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
+        .aliased_to = NULL, .aliased_to_len = 0,
+        .tags = NULL, .tags_len = 0,
+        .category = NULL,
+        .unit = NULL,
+        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
+    },
+    {
+        .name = "high_warning_threshold",
+        .display_name = "HighWarningThreshold<threshold_set>",
+        .page_id = "CmisPage29hVdmThresholds17To32",
+        .page_label = "29h",
+        .address = 80, .page = 41, .banked = 0,
+        .offset = 132, .len = 2,
+        .bit_offset = 0, .bit_width = 16,
+        .kind = OPENXCVR_FIELD_U16BE,
+        .enum_ref = NULL,
+        .scaling = { OPENXCVR_SCALING_NONE, { 0, 0, 0, OPENXCVR_UNIT_COUNT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
+        .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
+        .access = OPENXCVR_ACCESS_RO,
+        .read_effect_mask = 0,
+        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
+        .has_instances = 1, .instances = { .index = "threshold_set", .first = 1, .last = 16, .offsets = openxcvr_cmis_offsets_1245, .bit_offsets = openxcvr_cmis_bit_offsets_1245, .count = 16 },
+        .since_major = 4, .since_minor = 0, .has_since = 1,
+        .until_major = 0, .until_minor = 0, .has_until = 0,
+        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
+        .aliased_to = NULL, .aliased_to_len = 0,
+        .tags = NULL, .tags_len = 0,
+        .category = NULL,
+        .unit = NULL,
+        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
+    },
+    {
+        .name = "low_warning_threshold",
+        .display_name = "LowWarningThreshold<threshold_set>",
+        .page_id = "CmisPage29hVdmThresholds17To32",
+        .page_label = "29h",
+        .address = 80, .page = 41, .banked = 0,
+        .offset = 134, .len = 2,
+        .bit_offset = 0, .bit_width = 16,
+        .kind = OPENXCVR_FIELD_U16BE,
+        .enum_ref = NULL,
+        .scaling = { OPENXCVR_SCALING_NONE, { 0, 0, 0, OPENXCVR_UNIT_COUNT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
+        .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
+        .access = OPENXCVR_ACCESS_RO,
+        .read_effect_mask = 0,
+        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
+        .has_instances = 1, .instances = { .index = "threshold_set", .first = 1, .last = 16, .offsets = openxcvr_cmis_offsets_1246, .bit_offsets = openxcvr_cmis_bit_offsets_1246, .count = 16 },
+        .since_major = 4, .since_minor = 0, .has_since = 1,
+        .until_major = 0, .until_minor = 0, .has_until = 0,
+        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
+        .aliased_to = NULL, .aliased_to_len = 0,
+        .tags = NULL, .tags_len = 0,
+        .category = NULL,
+        .unit = NULL,
+        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
+    },
+    {
+        .name = "high_alarm_threshold",
+        .display_name = "HighAlarmThreshold<threshold_set>",
+        .page_id = "CmisPage2AhVdmThresholds33To48",
+        .page_label = "2Ah",
+        .address = 80, .page = 42, .banked = 0,
+        .offset = 128, .len = 2,
+        .bit_offset = 0, .bit_width = 16,
+        .kind = OPENXCVR_FIELD_U16BE,
+        .enum_ref = NULL,
+        .scaling = { OPENXCVR_SCALING_NONE, { 0, 0, 0, OPENXCVR_UNIT_COUNT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
+        .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
+        .access = OPENXCVR_ACCESS_RO,
+        .read_effect_mask = 0,
+        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
+        .has_instances = 1, .instances = { .index = "threshold_set", .first = 1, .last = 16, .offsets = openxcvr_cmis_offsets_1247, .bit_offsets = openxcvr_cmis_bit_offsets_1247, .count = 16 },
+        .since_major = 4, .since_minor = 0, .has_since = 1,
+        .until_major = 0, .until_minor = 0, .has_until = 0,
+        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
+        .aliased_to = NULL, .aliased_to_len = 0,
+        .tags = NULL, .tags_len = 0,
+        .category = NULL,
+        .unit = NULL,
+        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
+    },
+    {
+        .name = "low_alarm_threshold",
+        .display_name = "LowAlarmThreshold<threshold_set>",
+        .page_id = "CmisPage2AhVdmThresholds33To48",
+        .page_label = "2Ah",
+        .address = 80, .page = 42, .banked = 0,
+        .offset = 130, .len = 2,
+        .bit_offset = 0, .bit_width = 16,
+        .kind = OPENXCVR_FIELD_U16BE,
+        .enum_ref = NULL,
+        .scaling = { OPENXCVR_SCALING_NONE, { 0, 0, 0, OPENXCVR_UNIT_COUNT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
+        .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
+        .access = OPENXCVR_ACCESS_RO,
+        .read_effect_mask = 0,
+        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
+        .has_instances = 1, .instances = { .index = "threshold_set", .first = 1, .last = 16, .offsets = openxcvr_cmis_offsets_1248, .bit_offsets = openxcvr_cmis_bit_offsets_1248, .count = 16 },
+        .since_major = 4, .since_minor = 0, .has_since = 1,
+        .until_major = 0, .until_minor = 0, .has_until = 0,
+        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
+        .aliased_to = NULL, .aliased_to_len = 0,
+        .tags = NULL, .tags_len = 0,
+        .category = NULL,
+        .unit = NULL,
+        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
+    },
+    {
+        .name = "high_warning_threshold",
+        .display_name = "HighWarningThreshold<threshold_set>",
+        .page_id = "CmisPage2AhVdmThresholds33To48",
+        .page_label = "2Ah",
+        .address = 80, .page = 42, .banked = 0,
+        .offset = 132, .len = 2,
+        .bit_offset = 0, .bit_width = 16,
+        .kind = OPENXCVR_FIELD_U16BE,
+        .enum_ref = NULL,
+        .scaling = { OPENXCVR_SCALING_NONE, { 0, 0, 0, OPENXCVR_UNIT_COUNT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
+        .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
+        .access = OPENXCVR_ACCESS_RO,
+        .read_effect_mask = 0,
+        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
+        .has_instances = 1, .instances = { .index = "threshold_set", .first = 1, .last = 16, .offsets = openxcvr_cmis_offsets_1249, .bit_offsets = openxcvr_cmis_bit_offsets_1249, .count = 16 },
+        .since_major = 4, .since_minor = 0, .has_since = 1,
+        .until_major = 0, .until_minor = 0, .has_until = 0,
+        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
+        .aliased_to = NULL, .aliased_to_len = 0,
+        .tags = NULL, .tags_len = 0,
+        .category = NULL,
+        .unit = NULL,
+        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
+    },
+    {
+        .name = "low_warning_threshold",
+        .display_name = "LowWarningThreshold<threshold_set>",
+        .page_id = "CmisPage2AhVdmThresholds33To48",
+        .page_label = "2Ah",
+        .address = 80, .page = 42, .banked = 0,
+        .offset = 134, .len = 2,
+        .bit_offset = 0, .bit_width = 16,
+        .kind = OPENXCVR_FIELD_U16BE,
+        .enum_ref = NULL,
+        .scaling = { OPENXCVR_SCALING_NONE, { 0, 0, 0, OPENXCVR_UNIT_COUNT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
+        .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
+        .access = OPENXCVR_ACCESS_RO,
+        .read_effect_mask = 0,
+        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
+        .has_instances = 1, .instances = { .index = "threshold_set", .first = 1, .last = 16, .offsets = openxcvr_cmis_offsets_1250, .bit_offsets = openxcvr_cmis_bit_offsets_1250, .count = 16 },
+        .since_major = 4, .since_minor = 0, .has_since = 1,
+        .until_major = 0, .until_minor = 0, .has_until = 0,
+        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
+        .aliased_to = NULL, .aliased_to_len = 0,
+        .tags = NULL, .tags_len = 0,
+        .category = NULL,
+        .unit = NULL,
+        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
+    },
+    {
+        .name = "high_alarm_threshold",
+        .display_name = "HighAlarmThreshold<threshold_set>",
+        .page_id = "CmisPage2BhVdmThresholds49To64",
+        .page_label = "2Bh",
+        .address = 80, .page = 43, .banked = 0,
+        .offset = 128, .len = 2,
+        .bit_offset = 0, .bit_width = 16,
+        .kind = OPENXCVR_FIELD_U16BE,
+        .enum_ref = NULL,
+        .scaling = { OPENXCVR_SCALING_NONE, { 0, 0, 0, OPENXCVR_UNIT_COUNT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
+        .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
+        .access = OPENXCVR_ACCESS_RO,
+        .read_effect_mask = 0,
+        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
+        .has_instances = 1, .instances = { .index = "threshold_set", .first = 1, .last = 16, .offsets = openxcvr_cmis_offsets_1251, .bit_offsets = openxcvr_cmis_bit_offsets_1251, .count = 16 },
+        .since_major = 4, .since_minor = 0, .has_since = 1,
+        .until_major = 0, .until_minor = 0, .has_until = 0,
+        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
+        .aliased_to = NULL, .aliased_to_len = 0,
+        .tags = NULL, .tags_len = 0,
+        .category = NULL,
+        .unit = NULL,
+        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
+    },
+    {
+        .name = "low_alarm_threshold",
+        .display_name = "LowAlarmThreshold<threshold_set>",
+        .page_id = "CmisPage2BhVdmThresholds49To64",
+        .page_label = "2Bh",
+        .address = 80, .page = 43, .banked = 0,
+        .offset = 130, .len = 2,
+        .bit_offset = 0, .bit_width = 16,
+        .kind = OPENXCVR_FIELD_U16BE,
+        .enum_ref = NULL,
+        .scaling = { OPENXCVR_SCALING_NONE, { 0, 0, 0, OPENXCVR_UNIT_COUNT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
+        .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
+        .access = OPENXCVR_ACCESS_RO,
+        .read_effect_mask = 0,
+        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
+        .has_instances = 1, .instances = { .index = "threshold_set", .first = 1, .last = 16, .offsets = openxcvr_cmis_offsets_1252, .bit_offsets = openxcvr_cmis_bit_offsets_1252, .count = 16 },
+        .since_major = 4, .since_minor = 0, .has_since = 1,
+        .until_major = 0, .until_minor = 0, .has_until = 0,
+        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
+        .aliased_to = NULL, .aliased_to_len = 0,
+        .tags = NULL, .tags_len = 0,
+        .category = NULL,
+        .unit = NULL,
+        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
+    },
+    {
+        .name = "high_warning_threshold",
+        .display_name = "HighWarningThreshold<threshold_set>",
+        .page_id = "CmisPage2BhVdmThresholds49To64",
+        .page_label = "2Bh",
+        .address = 80, .page = 43, .banked = 0,
+        .offset = 132, .len = 2,
+        .bit_offset = 0, .bit_width = 16,
+        .kind = OPENXCVR_FIELD_U16BE,
+        .enum_ref = NULL,
+        .scaling = { OPENXCVR_SCALING_NONE, { 0, 0, 0, OPENXCVR_UNIT_COUNT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
+        .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
+        .access = OPENXCVR_ACCESS_RO,
+        .read_effect_mask = 0,
+        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
+        .has_instances = 1, .instances = { .index = "threshold_set", .first = 1, .last = 16, .offsets = openxcvr_cmis_offsets_1253, .bit_offsets = openxcvr_cmis_bit_offsets_1253, .count = 16 },
+        .since_major = 4, .since_minor = 0, .has_since = 1,
+        .until_major = 0, .until_minor = 0, .has_until = 0,
+        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
+        .aliased_to = NULL, .aliased_to_len = 0,
+        .tags = NULL, .tags_len = 0,
+        .category = NULL,
+        .unit = NULL,
+        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
+    },
+    {
         .name = "low_warning_threshold",
         .display_name = "LowWarningThreshold<threshold_set>",
         .page_id = "CmisPage2BhVdmThresholds49To64",
@@ -25125,7 +25321,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "threshold_set", .first = 1, .last = 16, .offsets = openxcvr_cmis_offsets_1240, .bit_offsets = openxcvr_cmis_bit_offsets_1240, .count = 16 },
+        .has_instances = 1, .instances = { .index = "threshold_set", .first = 1, .last = 16, .offsets = openxcvr_cmis_offsets_1254, .bit_offsets = openxcvr_cmis_bit_offsets_1254, .count = 16 },
         .since_major = 4, .since_minor = 0, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
@@ -25150,12 +25346,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO_COR,
         .read_effect_mask = 2,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "vdm_instance", .first = 1, .last = 256, .offsets = openxcvr_cmis_offsets_1241, .bit_offsets = openxcvr_cmis_bit_offsets_1241, .count = 256 },
+        .has_instances = 1, .instances = { .index = "vdm_instance", .first = 1, .last = 256, .offsets = openxcvr_cmis_offsets_1255, .bit_offsets = openxcvr_cmis_bit_offsets_1255, .count = 256 },
         .since_major = 4, .since_minor = 0, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1242, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1256, .tags_len = 2,
         .category = "Flag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -25175,12 +25371,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO_COR,
         .read_effect_mask = 2,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "vdm_instance", .first = 1, .last = 256, .offsets = openxcvr_cmis_offsets_1243, .bit_offsets = openxcvr_cmis_bit_offsets_1243, .count = 256 },
+        .has_instances = 1, .instances = { .index = "vdm_instance", .first = 1, .last = 256, .offsets = openxcvr_cmis_offsets_1257, .bit_offsets = openxcvr_cmis_bit_offsets_1257, .count = 256 },
         .since_major = 4, .since_minor = 0, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1244, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1258, .tags_len = 2,
         .category = "Flag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -25200,12 +25396,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO_COR,
         .read_effect_mask = 2,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "vdm_instance", .first = 1, .last = 256, .offsets = openxcvr_cmis_offsets_1245, .bit_offsets = openxcvr_cmis_bit_offsets_1245, .count = 256 },
+        .has_instances = 1, .instances = { .index = "vdm_instance", .first = 1, .last = 256, .offsets = openxcvr_cmis_offsets_1259, .bit_offsets = openxcvr_cmis_bit_offsets_1259, .count = 256 },
         .since_major = 4, .since_minor = 0, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1246, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1260, .tags_len = 2,
         .category = "Flag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -25225,12 +25421,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO_COR,
         .read_effect_mask = 2,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "vdm_instance", .first = 1, .last = 256, .offsets = openxcvr_cmis_offsets_1247, .bit_offsets = openxcvr_cmis_bit_offsets_1247, .count = 256 },
+        .has_instances = 1, .instances = { .index = "vdm_instance", .first = 1, .last = 256, .offsets = openxcvr_cmis_offsets_1261, .bit_offsets = openxcvr_cmis_bit_offsets_1261, .count = 256 },
         .since_major = 4, .since_minor = 0, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1248, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1262, .tags_len = 2,
         .category = "Flag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -25250,12 +25446,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "vdm_instance", .first = 1, .last = 256, .offsets = openxcvr_cmis_offsets_1249, .bit_offsets = openxcvr_cmis_bit_offsets_1249, .count = 256 },
+        .has_instances = 1, .instances = { .index = "vdm_instance", .first = 1, .last = 256, .offsets = openxcvr_cmis_offsets_1263, .bit_offsets = openxcvr_cmis_bit_offsets_1263, .count = 256 },
         .since_major = 4, .since_minor = 0, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1250, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1264, .tags_len = 2,
         .category = "Mask",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -25275,12 +25471,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "vdm_instance", .first = 1, .last = 256, .offsets = openxcvr_cmis_offsets_1251, .bit_offsets = openxcvr_cmis_bit_offsets_1251, .count = 256 },
+        .has_instances = 1, .instances = { .index = "vdm_instance", .first = 1, .last = 256, .offsets = openxcvr_cmis_offsets_1265, .bit_offsets = openxcvr_cmis_bit_offsets_1265, .count = 256 },
         .since_major = 4, .since_minor = 0, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1252, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1266, .tags_len = 2,
         .category = "Mask",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -25300,12 +25496,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "vdm_instance", .first = 1, .last = 256, .offsets = openxcvr_cmis_offsets_1253, .bit_offsets = openxcvr_cmis_bit_offsets_1253, .count = 256 },
+        .has_instances = 1, .instances = { .index = "vdm_instance", .first = 1, .last = 256, .offsets = openxcvr_cmis_offsets_1267, .bit_offsets = openxcvr_cmis_bit_offsets_1267, .count = 256 },
         .since_major = 4, .since_minor = 0, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1254, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1268, .tags_len = 2,
         .category = "Mask",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -25325,12 +25521,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "vdm_instance", .first = 1, .last = 256, .offsets = openxcvr_cmis_offsets_1255, .bit_offsets = openxcvr_cmis_bit_offsets_1255, .count = 256 },
+        .has_instances = 1, .instances = { .index = "vdm_instance", .first = 1, .last = 256, .offsets = openxcvr_cmis_offsets_1269, .bit_offsets = openxcvr_cmis_bit_offsets_1269, .count = 256 },
         .since_major = 4, .since_minor = 0, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1256, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1270, .tags_len = 2,
         .category = "Mask",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -25355,7 +25551,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 5, .until_minor = 3, .has_until = 1,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1257, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1271, .tags_len = 2,
         .category = "Reserved",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -25380,7 +25576,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1258, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1272, .tags_len = 2,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -25405,7 +25601,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1259, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1273, .tags_len = 2,
         .category = "Reserved",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -25430,7 +25626,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1260, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1274, .tags_len = 2,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -25455,7 +25651,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1261, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1275, .tags_len = 2,
         .category = "CapabilityAdvertisement",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -25480,7 +25676,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1262, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1276, .tags_len = 2,
         .category = "OperationalParameter",
         .unit = "0.1 ms",
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -25505,7 +25701,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1263, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1277, .tags_len = 2,
         .category = "Reserved",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -25530,7 +25726,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1264, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1278, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -25555,7 +25751,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1265, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1279, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_EQUALS,
@@ -25582,7 +25778,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 5, .until_minor = 3, .has_until = 1,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1266, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1280, .tags_len = 2,
         .category = "Reserved",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -25607,7 +25803,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1267, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1281, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_EQUALS,
@@ -25634,7 +25830,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1268, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1282, .tags_len = 2,
         .category = "Reserved",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -25659,7 +25855,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1269, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1283, .tags_len = 2,
         .category = "Status",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -25684,7 +25880,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1270, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1284, .tags_len = 2,
         .category = "Status",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -25709,7 +25905,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1271, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1285, .tags_len = 2,
         .category = "Reserved",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -25734,7 +25930,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1272, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1286, .tags_len = 2,
         .category = "Reserved",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -25754,12 +25950,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1273, .bit_offsets = openxcvr_cmis_bit_offsets_1273, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1287, .bit_offsets = openxcvr_cmis_bit_offsets_1287, .count = 8 },
         .since_major = 5, .since_minor = 4, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1274, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1288, .tags_len = 1,
         .category = "CapabilityAdvertisement",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -25779,12 +25975,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1275, .bit_offsets = openxcvr_cmis_bit_offsets_1275, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1289, .bit_offsets = openxcvr_cmis_bit_offsets_1289, .count = 8 },
         .since_major = 5, .since_minor = 4, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1276, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1290, .tags_len = 1,
         .category = "CapabilityAdvertisement",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -25809,7 +26005,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1277, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1291, .tags_len = 1,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -25834,7 +26030,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1278, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1292, .tags_len = 1,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -25859,7 +26055,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1279, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1293, .tags_len = 1,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -25884,7 +26080,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1280, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1294, .tags_len = 1,
         .category = "CapabilityFlag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -25909,7 +26105,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1281, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1295, .tags_len = 1,
         .category = "Reserved",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -25934,7 +26130,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1282, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1296, .tags_len = 1,
         .category = "Reserved",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -25959,7 +26155,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1283, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1297, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -25984,7 +26180,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1284, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1298, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -26009,7 +26205,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1285, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1299, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -26034,7 +26230,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1286, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1300, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -26059,7 +26255,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1287, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1301, .tags_len = 1,
         .category = "Reserved",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -26079,12 +26275,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1288, .bit_offsets = openxcvr_cmis_bit_offsets_1288, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1302, .bit_offsets = openxcvr_cmis_bit_offsets_1302, .count = 8 },
         .since_major = 5, .since_minor = 4, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1289, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1303, .tags_len = 1,
         .category = "Telemetry",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -26104,12 +26300,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1290, .bit_offsets = openxcvr_cmis_bit_offsets_1290, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1304, .bit_offsets = openxcvr_cmis_bit_offsets_1304, .count = 8 },
         .since_major = 5, .since_minor = 4, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1291, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1305, .tags_len = 1,
         .category = "Telemetry",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -26129,12 +26325,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "dp_index", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1292, .bit_offsets = openxcvr_cmis_bit_offsets_1292, .count = 8 },
+        .has_instances = 1, .instances = { .index = "dp_index", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1306, .bit_offsets = openxcvr_cmis_bit_offsets_1306, .count = 8 },
         .since_major = 5, .since_minor = 4, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1293, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1307, .tags_len = 1,
         .category = "Telemetry",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -26154,12 +26350,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "dp_index", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1294, .bit_offsets = openxcvr_cmis_bit_offsets_1294, .count = 8 },
+        .has_instances = 1, .instances = { .index = "dp_index", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1308, .bit_offsets = openxcvr_cmis_bit_offsets_1308, .count = 8 },
         .since_major = 5, .since_minor = 4, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1295, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1309, .tags_len = 1,
         .category = "Telemetry",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -26184,7 +26380,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1296, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1310, .tags_len = 1,
         .category = "Reserved",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -26204,12 +26400,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1297, .bit_offsets = openxcvr_cmis_bit_offsets_1297, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1311, .bit_offsets = openxcvr_cmis_bit_offsets_1311, .count = 8 },
         .since_major = 5, .since_minor = 4, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1298, .tags_len = 3,
+        .tags = openxcvr_cmis_tags_1312, .tags_len = 3,
         .category = "Threshold",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -26229,12 +26425,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1299, .bit_offsets = openxcvr_cmis_bit_offsets_1299, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1313, .bit_offsets = openxcvr_cmis_bit_offsets_1313, .count = 8 },
         .since_major = 5, .since_minor = 4, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1300, .tags_len = 3,
+        .tags = openxcvr_cmis_tags_1314, .tags_len = 3,
         .category = "Threshold",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -26254,12 +26450,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1301, .bit_offsets = openxcvr_cmis_bit_offsets_1301, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1315, .bit_offsets = openxcvr_cmis_bit_offsets_1315, .count = 8 },
         .since_major = 5, .since_minor = 4, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1302, .tags_len = 3,
+        .tags = openxcvr_cmis_tags_1316, .tags_len = 3,
         .category = "Threshold",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -26279,12 +26475,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1303, .bit_offsets = openxcvr_cmis_bit_offsets_1303, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1317, .bit_offsets = openxcvr_cmis_bit_offsets_1317, .count = 8 },
         .since_major = 5, .since_minor = 4, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1304, .tags_len = 3,
+        .tags = openxcvr_cmis_tags_1318, .tags_len = 3,
         .category = "Threshold",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -26309,7 +26505,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1305, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1319, .tags_len = 1,
         .category = "Reserved",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -26334,7 +26530,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1306, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1320, .tags_len = 1,
         .category = "CapabilityAdvertisement",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -26359,7 +26555,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1307, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1321, .tags_len = 1,
         .category = "Reserved",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -26384,7 +26580,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1308, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1322, .tags_len = 1,
         .category = "Reserved",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -26404,12 +26600,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RW,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1309, .bit_offsets = openxcvr_cmis_bit_offsets_1309, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1323, .bit_offsets = openxcvr_cmis_bit_offsets_1323, .count = 8 },
         .since_major = 5, .since_minor = 4, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1310, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1324, .tags_len = 1,
         .category = "OperationalParameter",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -26434,7 +26630,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1311, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1325, .tags_len = 1,
         .category = "Reserved",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -26459,7 +26655,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1312, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1326, .tags_len = 1,
         .category = "Reserved",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -26484,7 +26680,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1313, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1327, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -26509,7 +26705,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1314, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1328, .tags_len = 1,
         .category = "Reserved",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -26534,7 +26730,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1315, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1329, .tags_len = 1,
         .category = "Reserved",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -26559,7 +26755,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1316, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1330, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -26584,7 +26780,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1317, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1331, .tags_len = 1,
         .category = "Reserved",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -26604,12 +26800,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1318, .bit_offsets = openxcvr_cmis_bit_offsets_1318, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1332, .bit_offsets = openxcvr_cmis_bit_offsets_1332, .count = 8 },
         .since_major = 5, .since_minor = 4, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1319, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1333, .tags_len = 1,
         .category = "Status",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -26634,7 +26830,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1320, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1334, .tags_len = 1,
         .category = "Reserved",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -26654,12 +26850,12 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1321, .bit_offsets = openxcvr_cmis_bit_offsets_1321, .count = 8 },
+        .has_instances = 1, .instances = { .index = "lane", .first = 1, .last = 8, .offsets = openxcvr_cmis_offsets_1335, .bit_offsets = openxcvr_cmis_bit_offsets_1335, .count = 8 },
         .since_major = 5, .since_minor = 4, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1322, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1336, .tags_len = 1,
         .category = "Status",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -26684,7 +26880,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1323, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1337, .tags_len = 1,
         .category = "Reserved",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -26709,7 +26905,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1324, .tags_len = 1,
+        .tags = openxcvr_cmis_tags_1338, .tags_len = 1,
         .category = "Reserved",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -26734,7 +26930,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 5, .until_minor = 3, .has_until = 1,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1325, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1339, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -26759,7 +26955,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1326, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1340, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -26784,7 +26980,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 5, .until_minor = 3, .has_until = 1,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1327, .tags_len = 3,
+        .tags = openxcvr_cmis_tags_1341, .tags_len = 3,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -26809,7 +27005,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1328, .tags_len = 3,
+        .tags = openxcvr_cmis_tags_1342, .tags_len = 3,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -26834,7 +27030,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 5, .until_minor = 3, .has_until = 1,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1329, .tags_len = 3,
+        .tags = openxcvr_cmis_tags_1343, .tags_len = 3,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -26859,7 +27055,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1330, .tags_len = 3,
+        .tags = openxcvr_cmis_tags_1344, .tags_len = 3,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -26884,7 +27080,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 5, .until_minor = 3, .has_until = 1,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1331, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1345, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -26909,7 +27105,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1332, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1346, .tags_len = 2,
         .category = "Control",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -26934,7 +27130,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 5, .until_minor = 3, .has_until = 1,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1333, .tags_len = 4,
+        .tags = openxcvr_cmis_tags_1347, .tags_len = 4,
         .category = "Status",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -26959,7 +27155,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1334, .tags_len = 4,
+        .tags = openxcvr_cmis_tags_1348, .tags_len = 4,
         .category = "Status",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -26984,7 +27180,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 5, .until_minor = 3, .has_until = 1,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1335, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1349, .tags_len = 2,
         .category = "Status",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -27009,7 +27205,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1336, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1350, .tags_len = 2,
         .category = "Status",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -27034,7 +27230,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 5, .until_minor = 3, .has_until = 1,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1337, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1351, .tags_len = 2,
         .category = "Storage",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -27059,7 +27255,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1338, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1352, .tags_len = 2,
         .category = "Storage",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -27084,7 +27280,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1339, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1353, .tags_len = 2,
         .category = "Storage",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -27109,7 +27305,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1340, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1354, .tags_len = 2,
         .category = "Storage",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -27134,7 +27330,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1341, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1355, .tags_len = 2,
         .category = "Storage",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -27159,7 +27355,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1342, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1356, .tags_len = 2,
         .category = "Storage",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -27184,7 +27380,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1343, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1357, .tags_len = 2,
         .category = "Storage",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -27209,7 +27405,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1344, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1358, .tags_len = 2,
         .category = "Storage",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -27234,7 +27430,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1345, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1359, .tags_len = 2,
         .category = "Storage",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -27259,7 +27455,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1346, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1360, .tags_len = 2,
         .category = "Storage",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -27284,7 +27480,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1347, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1361, .tags_len = 2,
         .category = "Storage",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -27309,7 +27505,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1348, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1362, .tags_len = 2,
         .category = "Storage",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -27334,7 +27530,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1349, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1363, .tags_len = 2,
         .category = "Storage",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -27359,7 +27555,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1350, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1364, .tags_len = 2,
         .category = "Storage",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -27384,7 +27580,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1351, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1365, .tags_len = 2,
         .category = "Storage",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -27409,7 +27605,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1352, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1366, .tags_len = 2,
         .category = "Storage",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -27434,7 +27630,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1353, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1367, .tags_len = 2,
         .category = "Storage",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -27459,7 +27655,7 @@ const openxcvr_catalog_row_t openxcvr_cmis_rows[1025] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_cmis_tags_1354, .tags_len = 2,
+        .tags = openxcvr_cmis_tags_1368, .tags_len = 2,
         .category = "Storage",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -27475,5 +27671,5 @@ const openxcvr_family_catalog_t openxcvr_cmis_catalog = {
     .supported_rev_count = 7,
     \
 .rows = openxcvr_cmis_rows,
-    .row_count = 1025,
+    .row_count = 1032,
 };

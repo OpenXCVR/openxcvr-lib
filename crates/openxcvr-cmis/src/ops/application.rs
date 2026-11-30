@@ -174,6 +174,29 @@ pub fn list_advertised<T: CmisTransport>(
         .collect())
 }
 
+/// Whether an unused host lane can be provisioned without a preceding
+/// deinitialization, an in-flight configuration command or explicit SI setup.
+/// This is only the lane precondition for the CMIS 5.3 SCS0 ApplyDPInit
+/// provision command (§6.3.2.1, §8.9.3.1). The caller still validates the
+/// complete data path against the advertised descriptor.
+pub fn can_provision_unused_lane(
+    state: crate::generated::CmisDataPathState,
+    deinit_held: bool,
+    active_app_sel: u8,
+    status: crate::generated::CmisConfigStatus,
+    explicit_control: bool,
+) -> bool {
+    use crate::generated::{CmisConfigStatus, CmisDataPathState};
+    state == CmisDataPathState::DpDeactivated
+        && deinit_held
+        && active_app_sel == 0
+        && matches!(
+            status,
+            CmisConfigStatus::ConfigUndefined | CmisConfigStatus::ConfigSuccess
+        )
+        && !explicit_control
+}
+
 /// Activate the application identified by `app_sel_code` (a Page 01h
 /// Application Descriptor number, 1-based) on the data path whose first host
 /// lane is `dp_id` (0-based).

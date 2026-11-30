@@ -238,6 +238,18 @@ fn verify_read_step(range: Range) -> ReadStep {
     }
 }
 
+/// Construct the exact write effect shared by already-admitted raw and
+/// schema control plans. Admission and verification are owned by the caller.
+pub(crate) fn exact_write(
+    range: Range,
+    bytes: WriteBytes<'_>,
+) -> Result<RawWriteStep<'_>, RawWritePlanRefusal> {
+    if bytes.len() != usize::from(range.len) {
+        return Err(RawWritePlanRefusal::PayloadLength);
+    }
+    Ok(RawWriteStep::Write { range, bytes })
+}
+
 /// Plan a raw write from a validated `Purpose::Write` description plus the
 /// payloads supplied again beside it (descriptions never retain payload bytes).
 ///
@@ -283,10 +295,7 @@ pub fn plan_raw_write<'a>(
         expected: [0, 0],
     }];
     for (target, payload) in targets.iter().zip(payloads) {
-        steps.push(RawWriteStep::Write {
-            range: target.target().range,
-            bytes: *payload,
-        });
+        steps.push(exact_write(target.target().range, *payload)?);
     }
     for (target, payload) in targets.iter().zip(payloads) {
         steps.push(RawWriteStep::VerifyRead {

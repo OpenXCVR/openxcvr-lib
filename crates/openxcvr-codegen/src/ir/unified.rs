@@ -76,6 +76,9 @@ pub struct UnifiedArea {
     #[serde(default, deserialize_with = "deserialize_code")]
     pub code: Option<i32>,
     pub call: String,
+    /// The concepts describe writes, not a callable area of read results.
+    #[serde(default)]
+    pub plan_only: bool,
     pub description: String,
 }
 

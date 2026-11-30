@@ -31,6 +31,7 @@ fields:
   # ===========================================================================
 
   - name: scs0_apply_dp_init_lane
+    provides: { concept: apply_staged_application, since: "5.3", until: "5.4", present_when: "lower_memory.memory_model == false" }
     display_name: SCS0ApplyDPInitLane<lane>
     instances: { index: lane, start: 1, end: 8 }
     offset: 143
@@ -79,6 +80,7 @@ fields:
       quote: "SCS0::ApplyImmediate<i>: 1b triggers the Provision-and-Commission procedure using Staged Control Set 0 settings. Condition: SteppedConfigOnly (00h:2.6) = 0b."
 
   - name: scs0_app_sel_code_lane
+    provides: { concept: staged_application_code, since: "5.3", until: "5.4", present_when: "lower_memory.memory_model == false" }
     display_name: SCS0AppSelCodeLane<lane>
     instances: { index: lane, start: 1, end: 8 }
     offset_expr: "145 + (lane - 1)"
@@ -102,6 +104,7 @@ fields:
       quote: "SCS0::DPConfigLane<i> AppSelCodeLane<i>: AppSel code of the Descriptor of the Application; 0000b means unused."
 
   - name: scs0_data_path_id_lane
+    provides: { concept: staged_data_path_id, since: "5.3", until: "5.4", present_when: "lower_memory.memory_model == false" }
     display_name: SCS0DataPathIDLane<lane>
     instances: { index: lane, start: 1, end: 8 }
     offset_expr: "145 + (lane - 1)"

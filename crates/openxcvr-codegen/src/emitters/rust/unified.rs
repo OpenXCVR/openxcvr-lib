@@ -356,7 +356,18 @@ fn render_area_enum(
         ));
     }
     out.push_str("        }\n    }\n\n");
-    out.push_str("    /// Handle method that returns this area.\n");
+    out.push_str(
+        "    /// Whether the area declares planning inputs rather than readable results.\n",
+    );
+    out.push_str("    pub const fn is_plan_only(self) -> bool {\n        match self {\n");
+    for area in &model.vocabulary.areas {
+        out.push_str(&format!(
+            "            Area::{} => {},\n",
+            names.area[&area.name], area.plan_only
+        ));
+    }
+    out.push_str("        }\n    }\n\n");
+    out.push_str("    /// Read method or planning entry point for the area.\n");
     out.push_str("    pub const fn call(self) -> &'static str {\n        match self {\n");
     for area in &model.vocabulary.areas {
         out.push_str(&format!(
@@ -1550,6 +1561,9 @@ fn render_area_structs(
             .iter()
             .find(|area| area.name == document.area)
             .with_context(|| format!("area document {} is not in the vocabulary", document.area))?;
+        if area.plan_only {
+            continue;
+        }
         let ident = &names.area[&area.name];
         let eq = document.concepts.iter().all(concept_is_eq);
         push_doc(out, &area.description, 0);

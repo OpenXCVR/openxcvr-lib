@@ -1987,6 +1987,7 @@ def check_unified_real_vocabulary_declares_settled_entries():
         ("identity", "identity"), ("media", "media"), ("readings", "readings"),
         ("health", "health"), ("status", "status"), ("monitoring", "vdm"),
         ("firmware", "firmware"), ("latched_flags", "latched_flags"),
+        ("controls", "control_plan"),
     ]
 
 

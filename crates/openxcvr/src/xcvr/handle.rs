@@ -521,7 +521,7 @@ pub struct ReadRequest {
 }
 
 impl ReadRequest {
-    fn for_range(range: Range, family: Option<Family>) -> Self {
+    pub(super) fn for_range(range: Range, family: Option<Family>) -> Self {
         Self {
             slave_addr: if family == Some(Family::Sff8472) {
                 range.address << 1
@@ -838,7 +838,7 @@ impl<P: Fn(&Snapshot, &mut media::Progress) -> Result<pure::ReadPlan, XcvrError>
         ))
     }
 }
-fn acquire(
+pub(super) fn acquire(
     source: &mut Source,
     family: Option<Family>,
     plan: impl Fn(&Snapshot) -> Result<pure::ReadPlan, XcvrError>,

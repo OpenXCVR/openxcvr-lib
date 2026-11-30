@@ -257,7 +257,7 @@ static const char *const openxcvr_sff8636_tags_164[2] = { "OperationalParameter"
 
 static const openxcvr_rev_t openxcvr_sff8636_supported_revs[8] = { { .major = 1, .minor = 3 }, { .major = 1, .minor = 4 }, { .major = 1, .minor = 5 }, { .major = 2, .minor = 0 }, { .major = 2, .minor = 5 }, { .major = 2, .minor = 8 }, { .major = 2, .minor = 11 }, { .major = 2, .minor = 12 } };
 
-const openxcvr_catalog_row_t openxcvr_sff8636_rows[271] = {
+const openxcvr_catalog_row_t openxcvr_sff8636_rows[272] = {
     {
         .name = "sff8024_identifier",
         .display_name = "SFF8024Identifier",
@@ -1071,7 +1071,7 @@ const openxcvr_catalog_row_t openxcvr_sff8636_rows[271] = {
         .scaling = { OPENXCVR_SCALING_NONE, { 0, 0, 0, OPENXCVR_UNIT_COUNT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
         .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
         .access = OPENXCVR_ACCESS_RW,
-        .read_effect_mask = 0,
+        .read_effect_mask = 1,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
         .has_instances = 0, .instances = { .index = NULL, .first = 0, .last = 0, .offsets = NULL, .bit_offsets = NULL, .count = 0 },
         .since_major = 2, .since_minor = 11, .has_since = 1,
@@ -4244,6 +4244,31 @@ const openxcvr_catalog_row_t openxcvr_sff8636_rows[271] = {
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
     },
     {
+        .name = "software_reset_implemented",
+        .display_name = "SoftwareResetImplemented",
+        .page_id = "Sff8636Page00hUpperAdministrative",
+        .page_label = "00h",
+        .address = 80, .page = 0, .banked = 0,
+        .offset = 221, .len = 1,
+        .bit_offset = 0, .bit_width = 1,
+        .kind = OPENXCVR_FIELD_BOOL,
+        .enum_ref = NULL,
+        .scaling = { OPENXCVR_SCALING_NONE, { 0, 0, 0, OPENXCVR_UNIT_COUNT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
+        .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
+        .access = OPENXCVR_ACCESS_RO,
+        .read_effect_mask = 1,
+        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
+        .has_instances = 0, .instances = { .index = NULL, .first = 0, .last = 0, .offsets = NULL, .bit_offsets = NULL, .count = 0 },
+        .since_major = 2, .since_minor = 11, .has_since = 1,
+        .until_major = 0, .until_minor = 0, .has_until = 0,
+        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
+        .aliased_to = NULL, .aliased_to_len = 0,
+        .tags = NULL, .tags_len = 0,
+        .category = NULL,
+        .unit = NULL,
+        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
+    },
+    {
         .name = "ext_baud_rate",
         .display_name = "ExtBaudRate",
         .page_id = "Sff8636Page00hUpperAdministrative",
@@ -7122,5 +7147,5 @@ const openxcvr_family_catalog_t openxcvr_sff8636_catalog = {
     .supported_rev_count = 8,
     \
 .rows = openxcvr_sff8636_rows,
-    .row_count = 271,
+    .row_count = 272,
 };

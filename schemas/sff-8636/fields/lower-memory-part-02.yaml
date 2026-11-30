@@ -59,6 +59,7 @@ fields:
     provides:
       - { concept: tx_disabled, since: "2.11", until: "2.12", present_when: "revision_compliance == 0x09 && page_00h_upper_administrative.option_control_or_flag_support[11] == true" }
       - { concept: tx_disabled, since: "2.12", present_when: "revision_compliance == 0x0a && page_00h_upper_administrative.option_control_or_flag_support[11] == true" }
+      - { concept: tx_disable_control, since: "2.11", present_when: "page_00h_upper_administrative.option_control_or_flag_support[11] == true" }
     changed_in:
       - rev: "2.11"
         read_effect: none
@@ -98,6 +99,9 @@ fields:
     provenance: { section: "SFF-8636 v2.11 § 6.2.6", pdf_page: 37, table: "Table 6-10", quote: "Software rate select" }
 
   - name: software_reset
+    provides: { concept: software_reset_control, present_when: "page_00h_upper_administrative.software_reset_implemented == true" }
+    read_effect: none
+    read_effect_provenance: { source: "SFF-8636 Rev 2.11 and 2.12", section: "§6.2.6", table: "Table 6-10", basis: "The reset bit self-clears after a write; a read does not cause reset." }
     display_name: SwReset
     offset: 93
     bit_offset: 7
@@ -136,6 +140,8 @@ fields:
     provides:
       - { concept: low_power, since: "2.11", until: "2.12", present_when: "revision_compliance == 0x09 && (power_override == true || sff8024_identifier == 0x17)" }
       - { concept: low_power, since: "2.12", present_when: "revision_compliance == 0x0a && (power_override == true || sff8024_identifier == 0x17)" }
+      # The control can establish software override; only the status needs it in advance.
+      - { concept: low_power_control, since: "2.11" }
     changed_in:
       - rev: "2.11"
         read_effect: none

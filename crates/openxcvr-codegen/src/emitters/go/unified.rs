@@ -24,7 +24,7 @@ pub fn emit_unified(model: &UnifiedModel) -> anyhow::Result<Vec<UnifiedFile>> {
         )?;
     }
     out.push_str("}\nvar AreaCalls = map[string]string{\n");
-    for area in &model.vocabulary.areas {
+    for area in model.vocabulary.areas.iter().filter(|area| !area.plan_only) {
         writeln!(out, "{:?}: {:?},", area.name, area.call)?;
     }
     out.push_str("}\nvar enumValues = map[string][]string{\n");
@@ -55,7 +55,7 @@ pub fn emit_unified(model: &UnifiedModel) -> anyhow::Result<Vec<UnifiedFile>> {
         }
     }
     out.push_str("}\nvar areaTypes = map[reflect.Type]string{\n");
-    for area in &model.vocabulary.areas {
+    for area in model.vocabulary.areas.iter().filter(|area| !area.plan_only) {
         writeln!(
             out,
             "reflect.TypeOf({}{{}}): {:?},",
@@ -71,7 +71,7 @@ pub fn emit_unified(model: &UnifiedModel) -> anyhow::Result<Vec<UnifiedFile>> {
             }
         }
     }
-    for area in &model.vocabulary.areas {
+    for area in model.vocabulary.areas.iter().filter(|area| !area.plan_only) {
         let concepts = model
             .areas
             .iter()

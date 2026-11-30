@@ -42,6 +42,12 @@ pub const ERROR_KINDS: &[&str] = &[
 ];
 #[allow(non_camel_case_types)]
 pub type openxcvr_unified_concept = i32;
+pub const OPENXCVR_UNIFIED_CONCEPT_TX_DISABLE_CONTROL: i32 = 200;
+pub const OPENXCVR_UNIFIED_CONCEPT_LOW_POWER_CONTROL: i32 = 201;
+pub const OPENXCVR_UNIFIED_CONCEPT_SOFTWARE_RESET_CONTROL: i32 = 202;
+pub const OPENXCVR_UNIFIED_CONCEPT_STAGED_APPLICATION_CODE: i32 = 203;
+pub const OPENXCVR_UNIFIED_CONCEPT_STAGED_DATA_PATH_ID: i32 = 204;
+pub const OPENXCVR_UNIFIED_CONCEPT_APPLY_STAGED_APPLICATION: i32 = 205;
 pub const OPENXCVR_UNIFIED_CONCEPT_TEMPERATURE_C_HEALTH: i32 = 55;
 pub const OPENXCVR_UNIFIED_CONCEPT_TEMPERATURE_C_HEALTH_HIGH_ALARM: i32 = 56;
 pub const OPENXCVR_UNIFIED_CONCEPT_TEMPERATURE_C_HEALTH_LOW_ALARM: i32 = 57;
@@ -206,6 +212,7 @@ pub const OPENXCVR_UNIFIED_AREA_STATUS: i32 = 5;
 pub const OPENXCVR_UNIFIED_AREA_MONITORING: i32 = 6;
 pub const OPENXCVR_UNIFIED_AREA_FIRMWARE: i32 = 7;
 pub const OPENXCVR_UNIFIED_AREA_LATCHED_FLAGS: i32 = 8;
+pub const OPENXCVR_UNIFIED_AREA_CONTROLS: i32 = 9;
 
 #[allow(non_camel_case_types)]
 #[repr(C)]
@@ -3674,6 +3681,12 @@ pub fn error_kind_code(name: &str) -> Option<i32> {
 
 pub fn concept_code(name: &str) -> Option<i32> {
     match name {
+        "tx_disable_control" => Some(200),
+        "low_power_control" => Some(201),
+        "software_reset_control" => Some(202),
+        "staged_application_code" => Some(203),
+        "staged_data_path_id" => Some(204),
+        "apply_staged_application" => Some(205),
         "temperature_c_health" => Some(55),
         "temperature_c_health.high_alarm" => Some(56),
         "temperature_c_health.low_alarm" => Some(57),
@@ -3841,6 +3854,7 @@ pub fn area_code(name: &str) -> Option<i32> {
         "monitoring" => Some(6),
         "firmware" => Some(7),
         "latched_flags" => Some(8),
+        "controls" => Some(9),
         _ => None,
     }
 }

@@ -6,6 +6,12 @@ use Openxcvr\Unified\{Decode, Record, XcvrError};
 
 final class Types {
 public const CONCEPT_CODES = [
+'tx_disable_control' => 200,
+'low_power_control' => 201,
+'software_reset_control' => 202,
+'staged_application_code' => 203,
+'staged_data_path_id' => 204,
+'apply_staged_application' => 205,
 'temperature_c_health' => 55,
 'temperature_c_health.high_alarm' => 56,
 'temperature_c_health.low_alarm' => 57,
@@ -161,6 +167,12 @@ public const CONCEPT_CODES = [
 'latched_tx_cdr_lol' => 153,
 ];
 public const CONCEPT_TYPES = [
+'tx_disable_control' => ['kind' => 'flag', 'lane' => true],
+'low_power_control' => ['kind' => 'flag'],
+'software_reset_control' => ['kind' => 'flag'],
+'staged_application_code' => ['kind' => 'count', 'lane' => true],
+'staged_data_path_id' => ['kind' => 'count', 'lane' => true],
+'apply_staged_application' => ['kind' => 'flag', 'lane' => true],
 'temperature_c_health' => ['kind' => 'record', 'class' => TemperatureCHealth::class],
 'temperature_c_health.high_alarm' => ['kind' => 'quantity'],
 'temperature_c_health.low_alarm' => ['kind' => 'quantity'],
@@ -324,6 +336,7 @@ public const AREA_CODES = [
 'monitoring' => 6,
 'firmware' => 7,
 'latched_flags' => 8,
+'controls' => 9,
 ];
 public const AREA_CALLS = [
 'identity' => 'identity',

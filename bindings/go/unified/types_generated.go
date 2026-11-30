@@ -413,6 +413,12 @@ func plainResult(v reflect.Value) (any, error) {
 }
 
 var ConceptCodes = map[string]int32{
+	"tx_disable_control":                       200,
+	"low_power_control":                        201,
+	"software_reset_control":                   202,
+	"staged_application_code":                  203,
+	"staged_data_path_id":                      204,
+	"apply_staged_application":                 205,
 	"temperature_c_health":                     55,
 	"temperature_c_health.high_alarm":          56,
 	"temperature_c_health.low_alarm":           57,
@@ -576,6 +582,7 @@ var AreaCodes = map[string]int32{
 	"monitoring":    6,
 	"firmware":      7,
 	"latched_flags": 8,
+	"controls":      9,
 }
 var AreaCalls = map[string]string{
 	"identity":      "identity",
@@ -668,6 +675,12 @@ var enumValues = map[string][]string{
 	},
 }
 var conceptTypes = map[string]reflect.Type{
+	"tx_disable_control":                       reflect.TypeOf((*[]Lane[bool])(nil)).Elem(),
+	"low_power_control":                        reflect.TypeOf((*bool)(nil)).Elem(),
+	"software_reset_control":                   reflect.TypeOf((*bool)(nil)).Elem(),
+	"staged_application_code":                  reflect.TypeOf((*[]Lane[uint64])(nil)).Elem(),
+	"staged_data_path_id":                      reflect.TypeOf((*[]Lane[uint64])(nil)).Elem(),
+	"apply_staged_application":                 reflect.TypeOf((*[]Lane[bool])(nil)).Elem(),
 	"temperature_c_health":                     reflect.TypeOf((*TemperatureCHealth)(nil)).Elem(),
 	"temperature_c_health.high_alarm":          reflect.TypeOf((*float64)(nil)).Elem(),
 	"temperature_c_health.low_alarm":           reflect.TypeOf((*float64)(nil)).Elem(),

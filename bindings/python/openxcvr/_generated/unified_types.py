@@ -299,6 +299,12 @@ class Value:
 
 
 CONCEPT_CODES = {
+    "tx_disable_control": 200,
+    "low_power_control": 201,
+    "software_reset_control": 202,
+    "staged_application_code": 203,
+    "staged_data_path_id": 204,
+    "apply_staged_application": 205,
     "temperature_c_health": 55,
     "temperature_c_health.high_alarm": 56,
     "temperature_c_health.low_alarm": 57,
@@ -462,6 +468,7 @@ AREA_CODES = {
     "monitoring": 6,
     "firmware": 7,
     "latched_flags": 8,
+    "controls": 9,
 }
 
 @dataclass(frozen=True, slots=True)
@@ -895,6 +902,12 @@ LatchedFlags._fields = {
 }
 
 _CONCEPT_TYPES = {
+    "tx_disable_control": ("lanes", bool),
+    "low_power_control": bool,
+    "software_reset_control": bool,
+    "staged_application_code": ("lanes", int),
+    "staged_data_path_id": ("lanes", int),
+    "apply_staged_application": ("lanes", bool),
     "temperature_c_health": TemperatureCHealth,
     "temperature_c_health.high_alarm": float,
     "temperature_c_health.low_alarm": float,

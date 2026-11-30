@@ -77,6 +77,22 @@ fields:
       - { value: 3, name: software_reset, description: "Software reset implemented" }
     provenance: { section: "SFF-8636 v2.11 § 6.3.28", pdf_page: 56, table: "Table 6-25", quote: "Enhanced Options" }
 
+  # Catalog evidence for controls, not an additional decoded value.
+  - name: software_reset_implemented
+    display_name: SoftwareResetImplemented
+    offset: 221
+    bit_offset: 0
+    bit_width: 1
+    type: bool
+    template: capability_flag
+    scope: { module: true }
+    since: "2.11"
+    emit_value: false
+    read_effect: none
+    read_effect_scope: byte
+    read_effect_provenance: { source: "SFF-8636 Rev 2.11 and Rev 2.12", section: "§§ 6.3, 6.3.28", table: "Tables 6-15 and 6-25", basis: "Byte 221 in the read-only Extended ID advertises enhanced options; reading it does not act on the advertised functions." }
+    provenance: { section: "SFF-8636 v2.11 § 6.3.28", pdf_page: 57, table: "Table 6-25", quote: "Software reset is implemented. Use byte 93, bit 7." }
+
   - name: ext_baud_rate
     display_name: ExtBaudRate
     offset: 222

@@ -161,6 +161,12 @@ A unified concept is a family-independent transceiver property declared under `s
 | `latched_tx_fault` | yes | yes | yes | yes | yes | yes | yes |
 | `latched_rx_cdr_lol` | yes | yes | yes | yes | yes | yes | yes |
 | `latched_tx_cdr_lol` | yes | yes | yes | yes | yes | yes | yes |
+| `tx_disable_control` | yes | yes | yes | yes | yes | yes | yes |
+| `low_power_control` | yes | yes | yes | yes | yes | yes | yes |
+| `software_reset_control` | yes | yes | yes | yes | yes | yes | yes |
+| `staged_application_code` | — | — | — | — | — | yes | — |
+| `staged_data_path_id` | — | — | — | — | — | yes | — |
+| `apply_staged_application` | — | — | — | — | — | yes | — |
 
 ### CMIS direct field bindings
 
@@ -181,6 +187,7 @@ A unified concept is a family-independent transceiver property declared under `s
 | `applications.media_lane_count` | — | `CmisLowerMemory` | `media_lane_count_app` | 3.0–5.4 |
 | `applications.media_lane_count` | — | `CmisPage01hAdvertising` | `media_lane_count_app` | 3.0–5.4 |
 | `applications.media_lane_count` | — | `CmisPage1ChNormalizedApplicationDescriptors` | `media_lane_count_nad` | 5.3–5.4 |
+| `apply_staged_application` | — | `CmisPage10hLaneControl` | `scs0_apply_dp_init_lane` | 5.3 |
 | `aux1_high_alarm_flag` | — | `CmisLowerMemory` | `aux1_mon_high_alarm_flag` | 3.0–5.4 |
 | `aux1_high_warning_flag` | — | `CmisLowerMemory` | `aux1_mon_high_warning_flag` | 3.0–5.4 |
 | `aux1_low_alarm_flag` | — | `CmisLowerMemory` | `aux1_mon_low_alarm_flag` | 3.0–5.4 |
@@ -222,6 +229,7 @@ A unified concept is a family-independent transceiver property declared under `s
 | `latched_tx_fault` | — | `CmisPage11hLaneStatus` | `failure_flag_tx` | 3.0–5.4 |
 | `latched_tx_los` | — | `CmisPage11hLaneStatus` | `los_flag_tx` | 3.0–5.4 |
 | `low_power` | — | `CmisLowerMemory` | `low_pwr_request_sw` | 3.0–5.4 |
+| `low_power_control` | — | `CmisLowerMemory` | `low_pwr_request_sw` | 3.0–5.4 |
 | `max_power_w` | — | `CmisPage00hAdministrative` | `max_power` | 3.0–5.4 |
 | `media_lane_count` | `flag_1` | `CmisPage00hAdministrative` | `media_lane_unsupported_lane_1` | 5.0–5.4 |
 | `media_lane_count` | `flag_2` | `CmisPage00hAdministrative` | `media_lane_unsupported_lane_2` | 5.0–5.4 |
@@ -253,6 +261,9 @@ A unified concept is a family-independent transceiver property declared under `s
 | `rx_power_low_alarm_flag` | — | `CmisPage11hLaneStatus` | `optical_power_low_alarm_flag_rx` | 3.0–5.4 |
 | `rx_power_low_warning_flag` | — | `CmisPage11hLaneStatus` | `optical_power_low_warning_flag_rx` | 3.0–5.4 |
 | `serial_number` | — | `CmisPage00hAdministrative` | `vendor_sn` | 3.0–5.4 |
+| `software_reset_control` | — | `CmisLowerMemory` | `software_reset` | 3.0–5.4 |
+| `staged_application_code` | — | `CmisPage10hLaneControl` | `scs0_app_sel_code_lane` | 5.3 |
+| `staged_data_path_id` | — | `CmisPage10hLaneControl` | `scs0_data_path_id_lane` | 5.3 |
 | `supply_voltage_high_alarm_flag` | — | `CmisLowerMemory` | `vcc_mon_high_alarm_flag` | 3.0–5.4 |
 | `supply_voltage_high_warning_flag` | — | `CmisLowerMemory` | `vcc_mon_high_warning_flag` | 3.0–5.4 |
 | `supply_voltage_low_alarm_flag` | — | `CmisLowerMemory` | `vcc_mon_low_alarm_flag` | 3.0–5.4 |
@@ -281,6 +292,7 @@ A unified concept is a family-independent transceiver property declared under `s
 | `tx_bias_ma_health.low_alarm` | — | `CmisPage02hThresholds` | `laser_bias_current_threshold` | 5.3–5.4 |
 | `tx_bias_ma_health.low_warning` | — | `CmisPage02hThresholds` | `laser_bias_current_threshold` | 5.3–5.4 |
 | `tx_cdr_lol` | — | `CmisPage11hLaneStatus` | `cdr_lol_flag_tx` | 3.0–5.4 |
+| `tx_disable_control` | — | `CmisPage10hLaneControl` | `output_disable_tx` | 3.0–5.4 |
 | `tx_disabled` | — | `CmisPage10hLaneControl` | `output_disable_tx` | 3.0–5.4 |
 | `tx_fault` | — | `CmisPage11hLaneStatus` | `failure_flag_tx` | 3.0–5.4 |
 | `tx_los` | — | `CmisPage11hLaneStatus` | `los_flag_tx` | 3.0–5.4 |
@@ -454,6 +466,12 @@ A unified concept is a family-independent transceiver property declared under `s
 | `latched_tx_fault` | — | — | — | — | — | — | yes | yes |
 | `latched_rx_cdr_lol` | — | — | — | — | — | — | yes | yes |
 | `latched_tx_cdr_lol` | — | — | — | — | — | — | yes | yes |
+| `tx_disable_control` | — | — | — | — | — | — | yes | yes |
+| `low_power_control` | — | — | — | — | — | — | yes | yes |
+| `software_reset_control` | — | — | — | — | — | — | yes | yes |
+| `staged_application_code` | — | — | — | — | — | — | — | — |
+| `staged_data_path_id` | — | — | — | — | — | — | — | — |
+| `apply_staged_application` | — | — | — | — | — | — | — | — |
 
 ### SFF-8636 direct field bindings
 
@@ -473,6 +491,7 @@ A unified concept is a family-independent transceiver property declared under `s
 | `latched_tx_fault` | — | `Sff8636LowerMemory` | `tx_fault_flag` | 2.11–2.12 |
 | `latched_tx_los` | — | `Sff8636LowerMemory` | `tx_los_flag` | 2.11–2.12 |
 | `low_power` | — | `Sff8636LowerMemory` | `power_set` | 2.11–2.12 |
+| `low_power_control` | — | `Sff8636LowerMemory` | `power_set` | 2.11–2.12 |
 | `max_power_w` | — | `Sff8636LowerMemory` | `max_power_consumption` | 2.11–2.12 |
 | `media_type` | — | `Sff8636Page00hUpperAdministrative` | `device_technology` | 2.11–2.12 |
 | `part_number` | — | `Sff8636Page00hUpperAdministrative` | `vendor_pn` | 1.3–2.12 |
@@ -494,6 +513,7 @@ A unified concept is a family-independent transceiver property declared under `s
 | `rx_power_low_alarm_flag` | — | `Sff8636LowerMemory` | `rx_power_alarm_warning_flag` | 2.11–2.12 |
 | `rx_power_low_warning_flag` | — | `Sff8636LowerMemory` | `rx_power_alarm_warning_flag` | 2.11–2.12 |
 | `serial_number` | — | `Sff8636Page00hUpperAdministrative` | `vendor_sn` | 1.3–2.12 |
+| `software_reset_control` | — | `Sff8636LowerMemory` | `software_reset` | 2.11–2.12 |
 | `supply_voltage_high_alarm_flag` | — | `Sff8636LowerMemory` | `vcc_mon_alarm_warning_flag` | 2.11–2.12 |
 | `supply_voltage_high_warning_flag` | — | `Sff8636LowerMemory` | `vcc_mon_alarm_warning_flag` | 2.11–2.12 |
 | `supply_voltage_low_alarm_flag` | — | `Sff8636LowerMemory` | `vcc_mon_alarm_warning_flag` | 2.11–2.12 |
@@ -517,6 +537,7 @@ A unified concept is a family-independent transceiver property declared under `s
 | `tx_bias_low_alarm_flag` | — | `Sff8636LowerMemory` | `tx_bias_alarm_warning_flag` | 2.11–2.12 |
 | `tx_bias_low_warning_flag` | — | `Sff8636LowerMemory` | `tx_bias_alarm_warning_flag` | 2.11–2.12 |
 | `tx_cdr_lol` | — | `Sff8636LowerMemory` | `tx_cdr_lol_flag` | 2.11–2.12 |
+| `tx_disable_control` | — | `Sff8636LowerMemory` | `tx_disable_lane` | 2.11–2.12 |
 | `tx_disabled` | — | `Sff8636LowerMemory` | `tx_disable_lane` | 2.11–2.12 |
 | `tx_fault` | — | `Sff8636LowerMemory` | `tx_fault_flag` | 2.11–2.12 |
 | `tx_los` | — | `Sff8636LowerMemory` | `tx_los_flag` | 2.11–2.12 |
@@ -690,6 +711,12 @@ A unified concept is a family-independent transceiver property declared under `s
 | `latched_tx_fault` | — | — | — | — | — | — | — | — | — | — |
 | `latched_rx_cdr_lol` | — | — | — | — | — | — | — | — | — | — |
 | `latched_tx_cdr_lol` | — | — | — | — | — | — | — | — | — | — |
+| `tx_disable_control` | — | — | — | — | — | — | — | yes | yes | yes |
+| `low_power_control` | — | — | — | — | — | — | — | — | — | — |
+| `software_reset_control` | — | — | — | — | — | — | — | — | — | — |
+| `staged_application_code` | — | — | — | — | — | — | — | — | — | — |
+| `staged_data_path_id` | — | — | — | — | — | — | — | — | — | — |
+| `apply_staged_application` | — | — | — | — | — | — | — | — | — | — |
 
 ### SFF-8472 direct field bindings
 
@@ -737,6 +764,7 @@ A unified concept is a family-independent transceiver property declared under `s
 | `tx_bias_ma_health.high_warning` | — | `page_a2h_diagnostics_base` | `tx_bias_threshold` | 12.3–12.5 |
 | `tx_bias_ma_health.low_alarm` | — | `page_a2h_diagnostics_base` | `tx_bias_threshold` | 12.3–12.5 |
 | `tx_bias_ma_health.low_warning` | — | `page_a2h_diagnostics_base` | `tx_bias_threshold` | 12.3–12.5 |
+| `tx_disable_control` | — | `page_a2h_diagnostics_base` | `soft_tx_disable_select` | 12.3–12.5 |
 | `tx_disabled` | — | `page_a2h_diagnostics_base` | `tx_disable_state` | 12.3–12.5 |
 | `tx_fault` | — | `page_a2h_diagnostics_base` | `tx_fault_state` | 12.3–12.5 |
 | `tx_power_dbm` | — | `page_a2h_diagnostics_base` | `tx_power` | 12.3–12.5 |

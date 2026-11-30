@@ -45,9 +45,18 @@ pub fn emit_unified(model: &UnifiedModel) -> anyhow::Result<Vec<UnifiedFile>> {
         error_kinds.map(|(n, _)| n)
     ));
     let mut concepts = Vec::new();
+    let mut readable_concepts = Vec::new();
     for area in &model.areas {
+        let plan_only = model
+            .vocabulary
+            .areas
+            .iter()
+            .any(|a| a.name == area.area && a.plan_only);
         for concept in &area.concepts {
             flatten(concept, "", &mut concepts);
+            if !plan_only {
+                flatten(concept, "", &mut readable_concepts);
+            }
         }
     }
     let concept_codes = concepts
@@ -210,7 +219,7 @@ pub struct openxcvr_unified_transport {
         "Dbm { no_power: bool, dbm: f64 }".to_string(),
         "Enumeration { name_data: *const c_char, name_len: usize, code: i32 }".to_string(),
     ];
-    for area in &model.vocabulary.areas {
+    for area in model.vocabulary.areas.iter().filter(|area| !area.plan_only) {
         let document = model.areas.iter().find(|doc| doc.area == area.name);
         let items = document.map_or(&[][..], |doc| doc.concepts.as_slice());
         let mut fields = vec![
@@ -481,7 +490,7 @@ int32_t openxcvr_unified_begin_summary(const openxcvr_unified_xcvr *xcvr, openxc
     let mut area_exports = String::from(
         "#[allow(unused_macros)]\nmacro_rules! bind_published_areas {\n    ($bind:ident) => {\n",
     );
-    for area in &model.vocabulary.areas {
+    for area in model.vocabulary.areas.iter().filter(|area| !area.plan_only) {
         if model
             .areas
             .iter()
@@ -505,8 +514,8 @@ int32_t openxcvr_unified_begin_summary(const openxcvr_unified_xcvr *xcvr, openxc
         rust.push_str(&format!("    {carrier},\n"));
     }
     rust.push_str("}\n\n/// Unknown concept, wrong area or wrong value kind; nothing was changed.\n#[derive(Debug, Clone, Copy, PartialEq, Eq)]\npub struct SetError;\n\n");
-    emit_lane_storage(&mut rust, &concepts);
-    emit_lane_record_projection(&mut rust, &concepts);
+    emit_lane_storage(&mut rust, &readable_concepts);
+    emit_lane_record_projection(&mut rust, &readable_concepts);
     rust.push_str(&setters);
     rust.push_str(abi.lookups.trim_end());
     rust.push_str("\n\n");

@@ -118,17 +118,34 @@ static void check(openxcvr_unified_xcvr *h, const struct fixture *f, bool suppli
     const size_t previous_count = 19;
     const size_t status_count = OPENXCVR_UNIFIED_CONCEPT_LATCHED_TX_CDR_LOL
         - OPENXCVR_UNIFIED_CONCEPT_MODULE_STATE + 1;
-    const size_t expected_count = previous_count + sizeof(new_reaches) / sizeof(*new_reaches)
+    const size_t read_count = previous_count + sizeof(new_reaches) / sizeof(*new_reaches)
         + 2 + 1 + sizeof(application_members) / sizeof(*application_members)
         + sizeof(readings) / sizeof(*readings) + status_count
         + (OPENXCVR_UNIFIED_CONCEPT_TEC_CURRENT_MA_HEALTH_TRIPPED_BOUND
            - OPENXCVR_UNIFIED_CONCEPT_TEMPERATURE_C_HEALTH + 1);
+    /* Control concepts (codes 200+) are plan-only but still answer what the
+     * module supports, so the capability list reports them too. */
+    const openxcvr_unified_concept controls[] = {
+        OPENXCVR_UNIFIED_CONCEPT_TX_DISABLE_CONTROL, OPENXCVR_UNIFIED_CONCEPT_LOW_POWER_CONTROL,
+        OPENXCVR_UNIFIED_CONCEPT_SOFTWARE_RESET_CONTROL, OPENXCVR_UNIFIED_CONCEPT_STAGED_APPLICATION_CODE,
+        OPENXCVR_UNIFIED_CONCEPT_STAGED_DATA_PATH_ID, OPENXCVR_UNIFIED_CONCEPT_APPLY_STAGED_APPLICATION,
+    };
+    const size_t control_count = sizeof(controls) / sizeof(*controls);
+    const size_t expected_count = read_count + control_count;
     assert(caps && caps->size == sizeof(*caps) && caps->version == 1 && caps->count == expected_count);
     bool seen[OPENXCVR_UNIFIED_CONCEPT_LATCHED_TX_CDR_LOL + 1] = {false};
-    assert(expected_count == sizeof(seen) / sizeof(*seen) - 1);
+    bool seen_control[sizeof(controls) / sizeof(*controls)] = {false};
+    assert(read_count == sizeof(seen) / sizeof(*seen) - 1);
     for (size_t i = 0; i < caps->count; ++i) {
         const openxcvr_unified_concept c = caps->items[i].concept;
-        assert(c > 0 && (size_t)c <= expected_count && !seen[c]);
+        if ((size_t)c > read_count) {
+            size_t k = 0;
+            while (k < control_count && controls[k] != c) ++k;
+            assert(k < control_count && !seen_control[k]);
+            seen_control[k] = true;
+            continue;
+        }
+        assert(c > 0 && !seen[c]);
         seen[c] = true;
     }
     for (size_t i = 0; i < sizeof(readings) / sizeof(*readings); ++i) {

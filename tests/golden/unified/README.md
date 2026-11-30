@@ -187,3 +187,9 @@ right. Core values are checked against independent sources by
 `crates/openxcvr/tests/unified_correctness.rs`, and the family goldens under
 [`tests/golden/`](../README.md) remain the independent cross-binding contracts
 for the family decoders. Neither is rebased against this corpus.
+
+Control plans are not read areas. Task 32 validates their wire coordinates,
+write order, passive acquisition and confirmation masks against synthetic
+memory in `crates/openxcvr/tests/unified_controls.rs`, independently of the
+schema tables. The generated support matrix records control bindings, not
+whether a current module state permits a single-exchange procedure.

@@ -246,3 +246,8 @@ areas:
     code: 8
     call: latched_flags
     description: Read state-changing status and threshold flags; a live read clears the addressed flag bytes.
+  - name: controls
+    code: 9
+    call: control_plan
+    plan_only: true
+    description: Writable controls used to construct caller-executed plans, not a read area.

@@ -59,7 +59,9 @@ fields:
       quote: "InputPolarityFlipTx<i>: 0b: No Tx input polarity flip for lane <i>; 1b: Tx input polarity flip for lane <i>. Advertisement: 01h:155.0."
 
   - name: output_disable_tx
-    provides: { concept: tx_disabled, present_when: "lower_memory.memory_model == false && page_01h_advertising.output_disable_tx_supported == true" }
+    provides:
+      - { concept: tx_disabled, present_when: &tx_disable "lower_memory.memory_model == false && page_01h_advertising.output_disable_tx_supported == true" }
+      - { concept: tx_disable_control, present_when: *tx_disable }
     read_effect: none
     read_effect_provenance: { source: "CMIS 3.0, 4.0, 5.0, 5.1; OIF-CMIS-05.2, 05.3, 05.4", section: "3.0 §1.7.6.2; 4.0 §8.7.2; 5.x §8.9.2", table: "3.0 Table 54; 4.0 Table 8-46; 5.x Page 10h Lane-Specific Direct Effect Control Fields", basis: "All eight bits are RW transmitter-disable controls; reading them does not command the module." }
     display_name: OutputDisableTx<lane>

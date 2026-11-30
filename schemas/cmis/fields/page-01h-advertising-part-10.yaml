@@ -588,6 +588,13 @@ fields:
       quote: "Media lane count for additional Application Descriptor slot app"
 
   - name: host_lane_assignment_options_app
+    changed_in:
+      - rev: "5.3"
+        read_effect: none
+        read_effect_provenance: { source: "OIF-CMIS-05.3", section: "§8.4.15", table: "Table 8-59", basis: "Read-only additional application descriptors; no trigger or latched bits." }
+      - rev: "5.4"
+        read_effect: unknown
+        read_effect_provenance: null
     display_name: HostLaneAssignmentOptionsApp<app>
     instances: { index: app, start: 1, end: 7 }
     offset_expr: "226 + 4 * (app - 1)"

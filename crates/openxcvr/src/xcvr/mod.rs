@@ -1,6 +1,7 @@
 //! Unified, schema-driven transceiver API. The pure layer performs no I/O.
 mod captures;
 pub mod compose;
+pub mod controls;
 pub mod error;
 mod handle;
 mod health;
@@ -20,6 +21,7 @@ pub use crate::generated::unified::{
     Lane, LatchedFlags, Media, MediaType, ModuleState, NamedValue, Readings, Standard, Status,
     TrippedBound, Value,
 };
+pub use controls::{ControlConfirmation, ControlLanes, ControlPlan, ControlRequest, ControlWrite};
 pub use error::{ErrorKind, XcvrError};
 pub use handle::{ReadRequest, Step, Xcvr};
 pub use open::{

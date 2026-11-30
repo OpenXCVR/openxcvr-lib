@@ -307,12 +307,17 @@ fields:
     type: u4
     enum_ref: CmisConfigStatus
     changed_in:
+      - rev: "5.3"
+        read_effect: none
+        read_effect_provenance: { source: "OIF-CMIS-05.3", section: "§8.10.5", table: "Tables 8-90 and 8-91", basis: "Configuration command status is plain RO; reading does not clear events or trigger commands." }
       # CMIS 5.4 Table 8-101 allocates code 8h to ConfigRejectedNoEmulation
       # (DP Emulation rejection, Network Path errata incorporation M1/M2);
       # the since-5.4 code set lives in CmisConfigStatus5p4 (the in-place
       # enum keeps the pre-5.4 window, where 8h is Reserved).
       - rev: "5.4"
         enum_ref: CmisConfigStatus5p4
+        read_effect: unknown
+        read_effect_provenance: null
         provenance:
           section: "CMIS 5.4 § 8.14.5"
           pdf_page: 244
@@ -340,6 +345,13 @@ fields:
   # ===========================================================================
 
   - name: app_sel_code_lane
+    changed_in:
+      - rev: "5.3"
+        read_effect: none
+        read_effect_provenance: { source: "OIF-CMIS-05.3", section: "§8.10.6.1", table: "Tables 8-92 and 8-93", basis: "Read-only active control set (not latched status)." }
+      - rev: "5.4"
+        read_effect: unknown
+        read_effect_provenance: null
     display_name: AppSelCodeLane<lane>
     instances: { index: lane, start: 1, end: 8 }
     offset_expr: "206 + (lane - 1)"
@@ -363,6 +375,13 @@ fields:
       quote: "ACS::AppSelCodeLane<i>: Defines the Application assigned to the Data Path containing lane <i>. 0000b: lane <i> is unused and unassigned (not part of a Data Path). 0001b..1111b: lane <i> is part of a Data Path for the Application described in Application Descriptor with this AppSel code."
 
   - name: data_path_id_lane
+    changed_in:
+      - rev: "5.3"
+        read_effect: none
+        read_effect_provenance: { source: "OIF-CMIS-05.3", section: "§8.10.6.1", table: "Tables 8-92 and 8-93", basis: "Read-only active control set (not latched status)." }
+      - rev: "5.4"
+        read_effect: unknown
+        read_effect_provenance: null
     display_name: DataPathIDLane<lane>
     instances: { index: lane, start: 1, end: 8 }
     offset_expr: "206 + (lane - 1)"

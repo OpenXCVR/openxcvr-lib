@@ -145,12 +145,12 @@ pub fn emit_unified(model: &UnifiedModel) -> anyhow::Result<Vec<UnifiedFile>> {
         )?;
     }
     types.push_str("];\npublic const AREA_CALLS = [\n");
-    for a in &model.vocabulary.areas {
+    for a in model.vocabulary.areas.iter().filter(|a| !a.plan_only) {
         writeln!(types, "{} => {},", quote(&a.name), quote(&a.call))?;
     }
     types.push_str("];\npublic const DIRECT_AREA_CALLS = [\n");
     let mut declarations = String::new();
-    for a in &model.vocabulary.areas {
+    for a in model.vocabulary.areas.iter().filter(|a| !a.plan_only) {
         if model
             .areas
             .iter()
@@ -176,7 +176,7 @@ pub fn emit_unified(model: &UnifiedModel) -> anyhow::Result<Vec<UnifiedFile>> {
     types.push_str("];\n}\n");
     files.push(file("Types", types));
     let mut calls = "trait AreaMethods {\n".to_owned();
-    for a in &model.vocabulary.areas {
+    for a in model.vocabulary.areas.iter().filter(|a| !a.plan_only) {
         let concepts = model
             .areas
             .iter()

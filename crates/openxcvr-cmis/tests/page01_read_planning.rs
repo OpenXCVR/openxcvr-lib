@@ -83,10 +83,10 @@ fn only_source_qualified_bytes_and_addressing_become_passive() {
                 }),
                 "fibre-length byte {offset}"
             );
-        } else if offset == 175 || ((223..=249).contains(&offset) && (offset - 223) % 4 < 3) {
-            // CMIS 5.3 Tables 8-57/59: bank count (including reserved bits)
-            // and the three used octets per additional descriptor, not the
-            // assignment bytes at 226, 230, ..., 250.
+        } else if offset == 175 || (223..=250).contains(&offset) {
+            // CMIS 5.3 Tables 8-57/59 and §8.4.15: bank count and all
+            // four octets per additional descriptor, including the host lane
+            // assignment used to plan classic AppSel on a complete path.
             assert_eq!(
                 footprint.classify_range(range(offset, 1)),
                 Ok(RangeClassified::Passive {

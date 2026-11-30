@@ -37,7 +37,7 @@ pub fn emit_unified(model: &UnifiedModel) -> anyhow::Result<Vec<UnifiedFile>> {
             }
         }
     }
-    for area in &model.vocabulary.areas {
+    for area in model.vocabulary.areas.iter().filter(|area| !area.plan_only) {
         let concepts = model
             .areas
             .iter()
@@ -79,11 +79,11 @@ pub fn emit_unified(model: &UnifiedModel) -> anyhow::Result<Vec<UnifiedFile>> {
         }
     }
     out.push_str("}\nAREA_TYPES = {\n");
-    for area in &model.vocabulary.areas {
+    for area in model.vocabulary.areas.iter().filter(|area| !area.plan_only) {
         writeln!(out, "    {:?}: {},", area.name, area.name.to_pascal_case())?;
     }
     out.push_str("}\nAREA_CALLS = {\n");
-    for area in &model.vocabulary.areas {
+    for area in model.vocabulary.areas.iter().filter(|area| !area.plan_only) {
         writeln!(out, "    {:?}: {:?},", area.call, area.name)?;
     }
     out.push_str("}\n");

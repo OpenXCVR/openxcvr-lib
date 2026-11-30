@@ -119,6 +119,7 @@ fields:
     provenance: { section: "SFF-8472 v12.5a § 9.8", pdf_page: 46, table: "Table 9-16", quote: "TX Disable State - Digital state of the TX Disable Input Pin. Updated within 100 ms of change on pin" }
 
   - name: soft_tx_disable_select
+    provides: { concept: tx_disable_control, project_lane: 1, since: "12.3", present_when: "page_a0h_base_memory.address_change_required == false" }
     # SFF-8472 Rev 12.5a § 8.10, Table 8-6: A0h:93.6 advertises this optional function.
     present_when: "page_a0h_base_memory.enhanced_options[1] == true"
     display_name: SoftTxDisableSelect

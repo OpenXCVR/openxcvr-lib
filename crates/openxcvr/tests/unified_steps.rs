@@ -286,6 +286,7 @@ impl Transport for AdvertisementOnly {
             (194, 1) => &[0x00], // CDR advertisements (gated on witnessed revision_compliance)
             (195, 1) => &[0x80], // Page 02h and control advertisements
             (220, 1) => &[0x04], // TX power advertised; never serve a sample word
+            (221, 1) => &[0x01], // SW Reset advertised; no reset trigger read
             _ => panic!("unexpected read at {offset}, length {}", out.len()),
         });
         self.0.borrow_mut().push((offset, out.len()));
@@ -319,6 +320,7 @@ fn caller_transports_and_steps_use_advertisements_without_probing_data() {
         (194, 1),
         (195, 1),
         (220, 1),
+        (221, 1),
     ];
     let options = OpenOptions::default();
     let mut transport = AdvertisementOnly::default();

@@ -298,15 +298,23 @@ fn family_catalog_table_lookup() {
     );
     // Lower byte 2 adds three CMIS 3.0-only physical coverage rows: CLEI
     // present at bit 6 and the two reserved slices at bits 5-4 and 1-0.
-    assert_eq!(family_catalog(Family::Cmis).unwrap().rows.len(), 1025);
+    // Control confirmation adds seven revision spans: two each for the
+    // additional-descriptor assignment and two active control-set rows,
+    // and one for the configuration status already split at 5.4.
+    assert_eq!(family_catalog(Family::Cmis).unwrap().rows.len(), 1032);
     // Census from the regenerated per-rev span catalogs (see
     // crates/openxcvr-sff8636/src/generated/catalog.rs: one row per field
     // revision span, including the tier-2 legacy SFF-8079 rows and the 9
     // SFF-8636 2.11/2.12 monitor rows and five Page 03h threshold rows
     // split at the first qualified edition. Lower byte 2 adds a row for
     // bits 7-4 (reserved for microQSFP MSA) and a row for reserved bit 3.
-    // The three passive status/control rows split again at Rev 2.11.
-    assert_eq!(family_catalog(Family::Sff8636).unwrap().rows.len(), 271);
+    // The three passive status/control rows split again at Rev 2.11, when
+    // the Page 00h byte 221 software reset advertisement is also cataloged.
+    assert_eq!(family_catalog(Family::Sff8636).unwrap().rows.len(), 272);
+    for rev in [Rev::SFF8636_2_11, Rev::SFF8636_2_12] {
+        let entry = resolve(rev, &query("software_reset_implemented")).unwrap()[0];
+        assert_eq!((entry.range().offset, entry.bit_offset), (221, 0));
+    }
     assert!(std::ptr::eq(
         family_catalog(Family::Sff8636).unwrap(),
         &openxcvr_sff8636::generated::catalog::CATALOG
