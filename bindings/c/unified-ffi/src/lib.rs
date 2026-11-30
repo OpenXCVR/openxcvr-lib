@@ -224,10 +224,18 @@ unsafe fn options(p: *const openxcvr_unified_options) -> Result<OpenOptions> {
         offset_of!(openxcvr_unified_options, assume_nearest_revision),
     )
     .unwrap_or(0);
-    if assume > 1 {
+    let acknowledge = field::<u8>(
+        p.cast(),
+        size,
+        offset_of!(openxcvr_unified_options, acknowledge_startup_interrupt),
+    )
+    .unwrap_or(0);
+    if assume > 1 || acknowledge > 1 {
         return Err(invalid("invalid options boolean"));
     }
-    Ok(OpenOptions::default().with_assume_nearest_revision(assume != 0))
+    Ok(OpenOptions::default()
+        .with_assume_nearest_revision(assume != 0)
+        .with_acknowledge_startup_interrupt(acknowledge != 0))
 }
 struct CallbackTransport {
     ctx: *mut c_void,
@@ -1071,6 +1079,34 @@ pub unsafe extern "C" fn openxcvr_unified_step_free(p: *mut openxcvr_unified_ste
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod option_tests {
+    use super::*;
+
+    #[test]
+    fn startup_option_requires_a_complete_valid_bool() {
+        let mut raw = [0u8; size_of::<openxcvr_unified_options>()];
+        let offset = offset_of!(openxcvr_unified_options, acknowledge_startup_interrupt);
+        let base = raw.as_mut_ptr();
+        let header = base.cast::<usize>();
+        let p = base.cast::<openxcvr_unified_options>();
+        unsafe {
+            assert!(!options(ptr::null()).unwrap().acknowledge_startup_interrupt);
+            header.write_unaligned(raw.len());
+            assert!(!options(p).unwrap().acknowledge_startup_interrupt);
+            base.add(offset).write(1);
+            let enabled = options(p).unwrap();
+            assert!(enabled.acknowledge_startup_interrupt);
+            assert!(!enabled.assume_nearest_revision);
+            header.write_unaligned(offset);
+            assert!(!options(p).unwrap().acknowledge_startup_interrupt);
+            header.write_unaligned(offset + 1);
+            base.add(offset).write(2);
+            assert_eq!(options(p).unwrap_err().kind(), ErrorKind::InvalidRequest);
+        }
+    }
+}
 
 #[cfg(test)]
 mod lane_tests {

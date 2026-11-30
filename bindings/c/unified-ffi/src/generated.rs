@@ -27,6 +27,7 @@ pub const OPENXCVR_UNIFIED_ERROR_KIND_INVALID_DATA: i32 = 5;
 pub const OPENXCVR_UNIFIED_ERROR_KIND_TRANSPORT: i32 = 6;
 pub const OPENXCVR_UNIFIED_ERROR_KIND_STATE_CHANGING_READ: i32 = 7;
 pub const OPENXCVR_UNIFIED_ERROR_KIND_INVALID_REQUEST: i32 = 8;
+pub const OPENXCVR_UNIFIED_ERROR_KIND_NOT_READY: i32 = 9;
 
 pub const ERROR_KINDS: &[&str] = &[
     "unsupported",
@@ -37,6 +38,7 @@ pub const ERROR_KINDS: &[&str] = &[
     "transport",
     "state_changing_read",
     "invalid_request",
+    "not_ready",
 ];
 #[allow(non_camel_case_types)]
 pub type openxcvr_unified_concept = i32;
@@ -247,6 +249,7 @@ pub struct openxcvr_unified_capability {
 pub struct openxcvr_unified_options {
     pub r#size: usize,
     pub r#assume_nearest_revision: bool,
+    pub r#acknowledge_startup_interrupt: bool,
 }
 
 #[allow(non_camel_case_types)]
@@ -3559,6 +3562,7 @@ pub fn error_kind_code(name: &str) -> Option<i32> {
         "transport" => Some(6),
         "state_changing_read" => Some(7),
         "invalid_request" => Some(8),
+        "not_ready" => Some(9),
         _ => None,
     }
 }

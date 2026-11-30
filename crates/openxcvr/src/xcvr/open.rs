@@ -392,9 +392,10 @@ impl From<String> for I2cSource {
 /// Open a Linux i2c-dev bus by number or device path, using paged memory
 /// over `I2cDevBus`. Opening and queries read only, except for the bank/page
 /// selections needed to reach an upper page. No data writes are exposed.
-/// SFF-8636 is refused because its passive layout footprint is not fully
-/// qualified; CMIS 3.0 (also when assumed) is refused because its reserved-bit
-/// authority is unresolved. Unknown CMIS revisions require the per-open opt-in.
+/// For SFF-8636, set `acknowledge_startup_interrupt` to allow the single status
+/// read that may acknowledge startup. If the module is still starting, opening
+/// returns [`ErrorKind::NotReady`] and no handle. Unknown revisions require
+/// `assume_nearest_revision` independently of the acknowledgment option.
 /// On non-Linux platforms this returns [`ErrorKind::Unsupported`].
 pub fn open_i2c(bus: impl Into<I2cSource>, options: OpenOptions) -> Result<Xcvr, XcvrError> {
     #[cfg(target_os = "linux")]
@@ -484,6 +485,7 @@ fn live_error(subject: &str, error: openxcvr_transports::Error) -> XcvrError {
         Some(subject.into()),
         format!("{subject}: {error}"),
     )
+    .with_transport_source(error)
 }
 
 #[cfg(target_os = "linux")]
@@ -514,39 +516,45 @@ fn open_i2c_bus(
     mut bus: impl openxcvr_transports::bus::I2cBus + 'static,
     options: OpenOptions,
 ) -> Result<Xcvr, XcvrError> {
-    use openxcvr_transports::{bus::Address7, paged::Memory};
+    use crate::live::{discover_layout_with_options, DiscoveryCause, DiscoveryError};
+    use openxcvr_transports::paged::{Layout, Memory};
     use std::time::Instant;
+
     let timing = i2c_timing();
-    // Establish the unified revision error shape before layout discovery's
-    // deliberately narrower Unsupported error domain. open_transport still
-    // establishes the handle's standard from its own fresh observations.
-    let mut prefix = [0; 2];
-    bus.write_read(
-        Address7::new(0x50).expect("module address"),
-        &[0],
-        &mut prefix,
-        Instant::now() + timing.timeout,
-    )
-    .map_err(|e| live_error("open_i2c identifier", e))?;
-    let family = super::revision::family(prefix[0], prefix[1])?;
-    if family == Family::Cmis {
-        super::revision::decide(family, prefix[1], options)?;
-    }
-    let layout = crate::live::discover_layout_with_options(
-        &mut bus,
-        Instant::now() + timing.timeout,
-        options,
-    )
-    .map_err(|e| live_error("open_i2c layout", e))?;
-    let memory = Memory::new(bus, layout, timing).map_err(|e| live_error("open_i2c", e))?;
-    let mut handle =
-        super::handle::open_owned(Source::Device(Box::new(I2cMemory(memory))), options)?;
-    handle.flat_memory = match layout {
-        openxcvr_transports::paged::Layout::Cmis { flat }
-        | openxcvr_transports::paged::Layout::Sff8636 { flat } => Some(flat),
-        _ => None,
+    let open = || {
+        let discovered =
+            discover_layout_with_options(&mut bus, Instant::now() + timing.timeout, options)?;
+        let memory =
+            Memory::new(bus, discovered.layout, timing).map_err(|source| DiscoveryError {
+                cause: DiscoveryCause::Bus {
+                    subject: "open_i2c",
+                    source,
+                },
+                ack_read_issued: discovered.ack_read_issued,
+            })?;
+        // The discovery's observation established the standard; don't probe
+        // through the transport again, or retain acknowledgment permission.
+        Ok(Xcvr {
+            source: Some(Source::Device(Box::new(I2cMemory(memory)))),
+            standard: discovered.standard,
+            flat_memory: match discovered.layout {
+                Layout::Cmis { flat } | Layout::Sff8636 { flat } => Some(flat),
+                Layout::Sff8472 { .. } => None,
+            },
+            kmod_revision: None,
+        })
     };
-    Ok(handle)
+    open().map_err(|error: DiscoveryError| {
+        let mapped = match error.cause {
+            DiscoveryCause::Bus { subject, source } => live_error(subject, source),
+            DiscoveryCause::Rejected(error) => error,
+        };
+        if error.ack_read_issued {
+            mapped.append_message(" The startup interrupt acknowledgment may have occurred.")
+        } else {
+            mapped
+        }
+    })
 }
 
 #[cfg(target_os = "linux")]
@@ -620,57 +628,94 @@ mod live_tests {
         }
         image
     }
-    type Writes = Rc<RefCell<Vec<Vec<u8>>>>;
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    enum Transfer {
+        Read(ReadRequest),
+        Write(ReadRequest),
+    }
+    type Transfers = Rc<RefCell<Vec<Transfer>>>;
     struct Script {
         image: Vec<u8>,
         page: u8,
-        writes: Writes,
-        reads: Rc<RefCell<Vec<(u8, u8, usize)>>>, // (page, offset, length)
+        bank: u8,
+        transfers: Transfers,
+        fail_at: Option<u8>,
+        max_write: usize,
     }
     impl Script {
-        fn new(image: Vec<u8>) -> (Self, Writes) {
-            let writes = Rc::new(RefCell::new(vec![]));
+        fn new(image: Vec<u8>) -> (Self, Transfers) {
+            let transfers = Rc::default();
             (
                 Self {
                     image,
                     page: 0,
-                    writes: writes.clone(),
-                    reads: Rc::default(),
+                    bank: 0,
+                    transfers: Rc::clone(&transfers),
+                    fail_at: None,
+                    max_write: 256,
                 },
-                writes,
+                transfers,
             )
         }
     }
     impl I2cBus for Script {
         fn limits(&self) -> Limits {
             Limits {
-                write: 256,
+                write: self.max_write,
                 read: 256,
                 prefix: 1,
             }
         }
-        fn write(&mut self, a: Address7, bytes: &[u8], _: Instant) -> BusResult<()> {
-            assert_eq!(a.get(), 0x50);
-            assert_eq!(bytes.len(), 3, "one WRITE must carry both selectors");
-            assert_eq!(bytes[0], 126);
-            assert_eq!(bytes[1], 0, "fixture exposes bank zero");
-            self.page = bytes[2];
-            self.writes.borrow_mut().push(bytes.into());
+        fn write(&mut self, addr: Address7, bytes: &[u8], _: Instant) -> BusResult<()> {
+            let (bank, page) = match *bytes {
+                [126, bank, page] => (bank, page),
+                [127, page] => (0, page),
+                _ => (self.bank, self.page),
+            };
+            self.transfers
+                .borrow_mut()
+                .push(Transfer::Write(ReadRequest {
+                    slave_addr: addr.get(),
+                    page,
+                    bank,
+                    offset: bytes[0],
+                    len: bytes.len() - 1,
+                }));
+            assert_eq!(addr.get(), 0x50);
+            assert!(
+                matches!(bytes, [126, 0, _] | [127, _]),
+                "unexpected data write: {bytes:?}"
+            );
+            self.page = page;
+            self.bank = bank;
             Ok(())
         }
         fn write_read(
             &mut self,
-            a: Address7,
+            addr: Address7,
             prefix: &[u8],
             out: &mut [u8],
             _: Instant,
         ) -> BusResult<()> {
-            assert_eq!(a.get(), 0x50);
-            assert_eq!(prefix.len(), 1);
-            self.reads
+            let offset = prefix[0];
+            self.transfers
                 .borrow_mut()
-                .push((self.page, prefix[0], out.len()));
-            let at = usize::from(prefix[0]);
+                .push(Transfer::Read(ReadRequest {
+                    slave_addr: addr.get(),
+                    page: self.page,
+                    bank: self.bank,
+                    offset,
+                    len: out.len(),
+                }));
+            assert_eq!(addr.get(), 0x50);
+            assert_eq!(prefix.len(), 1);
+            if self.fail_at == Some(offset) {
+                return Err(openxcvr_transports::Error::new(
+                    openxcvr_transports::ErrorKind::Io,
+                    "scripted transfer failure",
+                ));
+            }
+            let at = usize::from(offset);
             let start = if at < 128 {
                 at
             } else {
@@ -681,28 +726,69 @@ mod live_tests {
         }
     }
 
+    fn at(page: u8, offset: u8, len: usize) -> ReadRequest {
+        ReadRequest {
+            slave_addr: 0x50,
+            page,
+            bank: 0,
+            offset,
+            len,
+        }
+    }
+
+    fn read(offset: u8, len: usize) -> Transfer {
+        Transfer::Read(at(0, offset, len))
+    }
+
+    // Exact transfer lists also reject widened reads that cover byte 2 or
+    // SFF-8636 bytes 3–21, duplicate identifier probes, retries and writes.
+    fn assert_prefix_only(transfers: &Transfers) {
+        assert_eq!(*transfers.borrow(), [read(0, 2)]);
+    }
+
+    fn assert_status_once(transfers: &Transfers) {
+        assert_eq!(*transfers.borrow(), [read(0, 2), read(2, 1)]);
+    }
+
+    fn sff8636(compliance: u8, status: u8) -> Vec<u8> {
+        let mut image = paged(&fixture("sff-8636/finisar-ftlc9551repm-100g-sr4"));
+        image[1] = compliance;
+        image[2] = status;
+        image
+    }
+
+    const MAY_HAVE_ACKNOWLEDGED: &str = "startup interrupt acknowledgment may have occurred";
+
     #[test]
     fn scripted_i2c_identity_matches_capture_and_only_selects_once() {
-        let (bus, writes) = Script::new(paged(&cmis()));
+        let (bus, transfers) = Script::new(paged(&cmis()));
         let mut h = open_i2c_bus(bus, OpenOptions::default()).unwrap();
-        assert!(writes.borrow().is_empty(), "opening selects no pages");
+        assert_status_once(&transfers);
+        transfers.borrow_mut().clear();
         let mut saved = open_path(cmis(), OpenOptions::default()).unwrap();
         assert_eq!(h.standard(), saved.standard());
         assert_eq!(h.identity().unwrap(), saved.identity().unwrap());
         h.identity().unwrap();
-        assert_eq!(*writes.borrow(), vec![vec![126, 0, 0]]);
+        let writes = transfers
+            .borrow()
+            .iter()
+            .filter_map(|transfer| match transfer {
+                Transfer::Write(request) => Some(*request),
+                Transfer::Read(_) => None,
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(writes, [at(0, 126, 2)]);
     }
 
     #[test]
     fn unbound_device_refuses_underneath_before_any_bus_transfer() {
         use openxcvr_transports::paged::{Layout, Memory};
         let image = paged(&cmis());
-        let (bus, writes) = Script::new(image.clone());
-        let reads = bus.reads.clone();
+        let (bus, transfers) = Script::new(image.clone());
         let mut dev = open_i2c_bus(bus, OpenOptions::default()).unwrap();
         assert_eq!(dev.standard().reported_revision, 0x40);
-        reads.borrow_mut().clear();
-        assert!(writes.borrow().is_empty());
+        assert_status_once(&transfers);
+        transfers.borrow_mut().clear();
         let denied = ErrorKind::InvalidRequest;
         for name in ["cmis_revision", "temp_mon_value", "module_temp_max"] {
             assert_eq!(dev.field(name, None).unwrap_err().kind(), denied);
@@ -721,74 +807,241 @@ mod live_tests {
         assert_eq!(dev.family_pages().unwrap_err().kind(), denied);
         assert_eq!(dev.family_pages_clearing().unwrap_err().kind(), denied);
         assert_eq!(dev.family().err().unwrap().kind(), denied);
-        assert!(reads.borrow().is_empty(), "no reads or probes after open");
-        assert!(writes.borrow().is_empty(), "no selector or data writes");
+        assert!(transfers.borrow().is_empty(), "no transfers after open");
 
         // Same bytes and bus, but now the caller supplied the transport. This
         // distinguishes the owner refusal from a nonexistent field or bad data.
-        let (bus, writes) = Script::new(image.clone());
-        let reads = bus.reads.clone();
+        let (bus, transfers) = Script::new(image.clone());
         let mem = Memory::new(bus, Layout::Cmis { flat: false }, i2c_timing()).unwrap();
         let mut caller = open_transport(I2cMemory(mem), OpenOptions::default()).unwrap();
-        reads.borrow_mut().clear();
+        transfers.borrow_mut().clear();
         let temp = caller.field("temp_mon_value", None).unwrap();
         assert_eq!(temp.raw, [0x31, 0x09]);
         assert_eq!(
             temp.value,
             super::super::underneath::FieldData::Scaled(49.03515625)
         );
-        assert_eq!(*reads.borrow(), [(0, 1, 1), (0, 14, 2)]);
-        assert!(writes.borrow().is_empty());
+        assert_eq!(*transfers.borrow(), [read(1, 1), read(14, 2)]);
         let limit = caller.field("module_temp_max", None).unwrap();
         assert_eq!(limit.raw, [image[256 + 146 - 128]]);
-        assert!(writes.borrow().contains(&vec![126, 0, 1]));
+        assert!(transfers.borrow().contains(&Transfer::Write(at(1, 126, 2))));
     }
 
     #[test]
-    fn scripted_i2c_refusals_and_assumed_revisions() {
+    fn scripted_i2c_cmis_reported_and_assumed_revisions() {
+        use openxcvr_core::Rev;
         let strict = OpenOptions::default();
         let opted = strict.with_assume_nearest_revision(true);
-        for revision in [0x55, 0x60, 0x00] {
+        for revision in [0x30, 0x31, 0x55, 0x60, 0x00] {
             let mut image = paged(&cmis());
             image[1] = revision;
-            let (bus, writes) = Script::new(image.clone());
-            let e = open_i2c_bus(bus, strict).err().unwrap();
-            assert_eq!(e.kind(), ErrorKind::UnknownRevision);
-            assert!(e.message().contains("assume_nearest_revision"));
-            assert!(writes.borrow().is_empty());
-            let (bus, _) = Script::new(image.clone());
-            let mut h = open_i2c_bus(bus, opted).unwrap();
-            let mut saved = open_bytes(Bytes::Flat(&image), opted).unwrap();
-            assert_eq!(h.standard(), saved.standard());
-            assert!(h.standard().assumed);
-            assert_eq!(h.identity().unwrap(), saved.identity().unwrap());
+            let options = if revision == 0x30 { strict } else { opted };
+            if options.assume_nearest_revision {
+                let (bus, transfers) = Script::new(image.clone());
+                let error = open_i2c_bus(bus, strict).err().unwrap();
+                assert_eq!(error.kind(), ErrorKind::UnknownRevision);
+                assert!(error.message().contains("assume_nearest_revision"));
+                assert!(!error.message().contains(MAY_HAVE_ACKNOWLEDGED));
+                assert_prefix_only(&transfers);
+            }
+            let (bus, transfers) = Script::new(image.clone());
+            let mut handle = open_i2c_bus(bus, options).unwrap();
+            assert_status_once(&transfers);
+            let mut saved = open_bytes(Bytes::Flat(&image), options).unwrap();
+            assert_eq!(handle.standard(), saved.standard());
+            assert_eq!(handle.standard().reported_revision, revision);
+            assert_eq!(handle.standard().assumed, revision != 0x30);
+            if matches!(revision, 0x30 | 0x31) {
+                assert_eq!(handle.standard().decoded_revision, Rev::CMIS_3_0);
+            }
+            assert_eq!(handle.identity().unwrap(), saved.identity().unwrap());
         }
-        for revision in [0x30, 0x31] {
-            for options in [strict, opted] {
-                let mut image = paged(&cmis());
-                image[1] = revision;
-                let (bus, writes) = Script::new(image);
-                let e = open_i2c_bus(bus, options).err().unwrap();
-                if revision == 0x31 && !options.assume_nearest_revision {
-                    assert_eq!(e.kind(), ErrorKind::UnknownRevision);
-                } else {
-                    assert_eq!(e.kind(), ErrorKind::Unsupported);
-                    assert!(e
-                        .message()
-                        .contains("CMIS 3.0 reserved-bit authority is unresolved"));
-                }
-                assert!(writes.borrow().is_empty());
+    }
+
+    #[test]
+    fn sff8636_refusal_precedes_revision_decision_until_acknowledgment_is_enabled() {
+        let strict = OpenOptions::default();
+        let acknowledge = strict.with_acknowledge_startup_interrupt(true);
+        let assume = strict.with_assume_nearest_revision(true);
+        for (compliance, options, expected) in [
+            (0x0a, strict, ErrorKind::StateChangingRead),
+            (0xff, strict, ErrorKind::StateChangingRead),
+            (0xff, assume, ErrorKind::StateChangingRead),
+            (0xff, acknowledge, ErrorKind::UnknownRevision),
+        ] {
+            let (bus, transfers) = Script::new(sff8636(compliance, 0));
+            let error = open_i2c_bus(bus, options).err().unwrap();
+            assert_eq!(error.kind(), expected);
+            let option_name = if expected == ErrorKind::StateChangingRead {
+                "acknowledge_startup_interrupt"
+            } else {
+                "assume_nearest_revision"
+            };
+            assert!(error.message().contains(option_name), "{error}");
+            assert!(!error.message().contains(MAY_HAVE_ACKNOWLEDGED), "{error}");
+            assert_prefix_only(&transfers);
+        }
+        let (bus, transfers) = Script::new(sff8636(0xff, 0));
+        let handle = open_i2c_bus(bus, assume.with_acknowledge_startup_interrupt(true)).unwrap();
+        assert_status_once(&transfers);
+        assert_eq!(handle.standard().reported_revision, 0xff);
+        assert_eq!(
+            handle.standard().decoded_revision,
+            openxcvr_core::Rev::SFF8636_2_12
+        );
+        assert!(handle.standard().assumed);
+    }
+
+    #[test]
+    fn sff8636_reads_the_status_byte_once_for_every_supported_compliance_code() {
+        use openxcvr_core::Rev;
+        let codes = [0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a];
+        let revisions = Rev::known_for(Family::Sff8636);
+        assert_eq!(codes.len(), revisions.len());
+        let options = OpenOptions::default().with_acknowledge_startup_interrupt(true);
+        for (code, &revision) in codes.into_iter().zip(revisions) {
+            let (bus, transfers) = Script::new(sff8636(code, 0));
+            let handle = open_i2c_bus(bus, options).unwrap();
+            assert_eq!(handle.standard().decoded_revision, revision);
+            assert_eq!(handle.standard().reported_revision, code);
+            assert!(!handle.standard().assumed);
+            assert_status_once(&transfers);
+        }
+    }
+
+    #[test]
+    fn sff8636_open_errors_distinguish_when_acknowledgment_may_have_occurred() {
+        use openxcvr_transports::{Error as BusError, ErrorKind as BusErrorKind};
+        let options = OpenOptions::default().with_acknowledge_startup_interrupt(true);
+        for (fail_at, max_write, status, expected, cause) in [
+            (
+                Some(0),
+                256,
+                0,
+                ErrorKind::Transport,
+                Some((BusErrorKind::Io, "scripted transfer failure")),
+            ),
+            (
+                Some(2),
+                256,
+                0,
+                ErrorKind::Transport,
+                Some((BusErrorKind::Io, "scripted transfer failure")),
+            ),
+            (
+                None,
+                1,
+                0,
+                ErrorKind::InvalidRequest,
+                Some((BusErrorKind::Invalid, "invalid memory timing or bus limits")),
+            ),
+            (None, 256, 1, ErrorKind::NotReady, None),
+        ] {
+            let (mut bus, transfers) = Script::new(sff8636(0x0a, status));
+            bus.fail_at = fail_at;
+            bus.max_write = max_write;
+            let error = open_i2c_bus(bus, options)
+                .err()
+                .expect("failed open must not return a handle");
+            assert_eq!(error.kind(), expected);
+            if let Some((kind, detail)) = cause {
+                use std::error::Error;
+                let source = error.source().unwrap().downcast_ref::<BusError>().unwrap();
+                assert_eq!(source.kind, kind);
+                assert_eq!(source.detail, detail);
+                assert!(error.message().contains(detail));
+            } else {
+                assert_eq!(expected.as_str(), "not_ready");
+                assert!(error.message().contains("Data_Not_Ready"));
+            }
+            if fail_at == Some(0) {
+                assert_prefix_only(&transfers);
+                assert!(!error.message().contains(MAY_HAVE_ACKNOWLEDGED));
+            } else {
+                assert_status_once(&transfers);
+                assert!(error.message().contains(MAY_HAVE_ACKNOWLEDGED), "{error}");
             }
         }
-        let stem = fixture("sff-8636/finisar-ftlc9551repm-100g-sr4");
-        for options in [strict, opted] {
-            let (bus, writes) = Script::new(paged(&stem));
-            let e = open_i2c_bus(bus, options).err().unwrap();
-            assert_eq!(e.kind(), ErrorKind::Unsupported);
-            assert!(e
-                .message()
-                .contains("passive layout footprint is not fully qualified"));
-            assert!(writes.borrow().is_empty());
+    }
+
+    #[test]
+    fn sff8636_flat_mem_controls_paging_and_acknowledgment_does_not_outlive_open() {
+        let options = OpenOptions::default().with_acknowledge_startup_interrupt(true);
+        for flat in [false, true] {
+            let (bus, transfers) = Script::new(sff8636(0x0a, if flat { 4 } else { 0 }));
+            let mut handle = open_i2c_bus(bus, options).unwrap();
+            assert_status_once(&transfers);
+            transfers.borrow_mut().clear();
+            assert_eq!(handle.flat_memory, Some(flat));
+            handle.identity().unwrap();
+            // The health path needs page-03h thresholds on a paged SFF-8636
+            // module and must use the layout fact rather than reread byte 2.
+            let health = handle.health();
+            if flat {
+                assert!(health.is_err());
+                assert!(!health
+                    .unwrap_err()
+                    .message()
+                    .contains(MAY_HAVE_ACKNOWLEDGED));
+            } else {
+                health.unwrap();
+            }
+            let transfer_count = transfers.borrow().len();
+            let refusal = handle.field_clearing("data_not_ready", None).unwrap_err();
+            assert_eq!(refusal.kind(), ErrorKind::InvalidRequest);
+            assert!(!refusal.message().contains(MAY_HAVE_ACKNOWLEDGED));
+            let observed = transfers.borrow();
+            assert_eq!(observed.len(), transfer_count);
+            assert!(
+                observed.iter().all(|t| match t {
+                    Transfer::Read(r) =>
+                        !(usize::from(r.offset)..usize::from(r.offset) + r.len).contains(&2),
+                    Transfer::Write(_) => true,
+                }),
+                "{observed:?}"
+            );
+            if flat {
+                assert!(
+                    observed.iter().all(|t| match t {
+                        Transfer::Read(r) | Transfer::Write(r) => r.page == 0,
+                    }),
+                    "{observed:?}"
+                );
+            } else {
+                assert!(
+                    observed.contains(&Transfer::Write(at(3, 127, 1))),
+                    "{observed:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn acknowledgment_option_does_not_change_newer_cmis_or_sff8472_opens() {
+        let strict = OpenOptions::default();
+        for (report, byte64, expected) in [
+            (0x40, None, vec![read(0, 2), read(2, 1)]),
+            (0x53, None, vec![read(0, 2), read(2, 1)]),
+            (0x54, None, vec![read(0, 2), read(2, 1)]),
+            (0x0a, Some(0x20), vec![read(0, 2), read(64, 1), read(94, 1)]),
+        ] {
+            let mut standards = vec![];
+            for options in [strict, strict.with_acknowledge_startup_interrupt(true)] {
+                let mut image = paged(&cmis());
+                if let Some(byte64) = byte64 {
+                    image[0] = 0x03;
+                    image[64] = byte64;
+                    image[94] = report;
+                } else {
+                    image[1] = report;
+                }
+                let (bus, transfers) = Script::new(image);
+                let handle = open_i2c_bus(bus, options).unwrap();
+                assert_eq!(*transfers.borrow(), expected);
+                assert_eq!(handle.standard().reported_revision, report);
+                standards.push(handle.standard());
+            }
+            assert_eq!(standards[0], standards[1]);
         }
     }
 }

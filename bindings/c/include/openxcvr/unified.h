@@ -39,6 +39,7 @@ typedef int32_t openxcvr_unified_error_kind;
 #define OPENXCVR_UNIFIED_ERROR_KIND_TRANSPORT 6
 #define OPENXCVR_UNIFIED_ERROR_KIND_STATE_CHANGING_READ 7
 #define OPENXCVR_UNIFIED_ERROR_KIND_INVALID_REQUEST 8
+#define OPENXCVR_UNIFIED_ERROR_KIND_NOT_READY 9
 
 typedef int32_t openxcvr_unified_concept;
 #define OPENXCVR_UNIFIED_CONCEPT_TEMPERATURE_C_HEALTH 55
@@ -229,9 +230,13 @@ typedef struct openxcvr_unified_capability {
     openxcvr_unified_reason reason;
 } openxcvr_unified_capability;
 
+/* Zero-initialize options before setting size and any enabled fields.
+ * acknowledge_startup_interrupt permits only the SFF-8636 startup acknowledgment at I2C open.
+ */
 typedef struct openxcvr_unified_options {
     size_t size;
     bool assume_nearest_revision;
+    bool acknowledge_startup_interrupt;
 } openxcvr_unified_options;
 
 typedef struct openxcvr_unified_read_request {

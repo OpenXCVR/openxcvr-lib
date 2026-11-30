@@ -9,11 +9,19 @@ use openxcvr_core::rev::{Family, Rev};
 pub struct OpenOptions {
     /// Decode unknown revision bytes using the documented nearest-revision rule.
     pub assume_nearest_revision: bool,
+    /// Allow `open_i2c` to acknowledge the SFF-8636 startup interrupt once.
+    pub acknowledge_startup_interrupt: bool,
 }
 impl OpenOptions {
     /// Enable or disable explicitly assumed revisions.
     pub fn with_assume_nearest_revision(mut self, enabled: bool) -> Self {
         self.assume_nearest_revision = enabled;
+        self
+    }
+
+    /// Enable or disable the one-time SFF-8636 startup acknowledgment at I2C open.
+    pub fn with_acknowledge_startup_interrupt(mut self, enabled: bool) -> Self {
+        self.acknowledge_startup_interrupt = enabled;
         self
     }
 }

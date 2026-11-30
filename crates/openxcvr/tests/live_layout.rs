@@ -488,43 +488,73 @@ fn generated_cmis_fields_decode_only_the_supplied_span() {
 }
 
 #[test]
-fn layout_opt_in_reuses_nearest_revision_without_relaxing_refusals() {
+fn live_layout_establishes_reported_and_assumed_cmis_standards() {
     use openxcvr::{live::discover_layout_with_options, xcvr::OpenOptions};
-    for opted in [false, true] {
-        for (id, revision) in [
-            (0x19, 0x55),
-            (0x19, 0x60),
-            (0x19, 0),
-            (0x19, 0x30),
-            (0x19, 0x31),
-            (0x11, 8),
-        ] {
-            let mut bus = Identity {
-                prefix: [id, revision, 0x80],
-                options: 0,
-                reads: vec![],
-            };
-            let result = discover_layout_with_options(
-                &mut bus,
-                Instant::now() + Duration::from_secs(1),
-                OpenOptions::default().with_assume_nearest_revision(opted),
-            );
-            if opted && id == 0x19 && [0x55, 0x60, 0].contains(&revision) {
-                assert!(matches!(result, Ok(Layout::Cmis { flat: true })));
-                assert_eq!(bus.reads, vec![(0x50, 0, 2), (0x50, 2, 1)]);
-            } else {
-                let e = result.unwrap_err();
-                if id == 0x11 {
-                    assert!(e
-                        .detail
-                        .contains("passive layout footprint is not fully qualified"));
-                } else if revision == 0x30 || (opted && revision == 0x31) {
-                    assert!(e
-                        .detail
-                        .contains("CMIS 3.0 reserved-bit authority is unresolved"));
-                }
-                assert_eq!(bus.reads, vec![(0x50, 0, 2)]);
-            }
+    for (reported, decoded, assumed) in [
+        (0x30, Rev::CMIS_3_0, false),
+        (0x31, Rev::CMIS_3_0, true),
+        (0x55, Rev::CMIS_5_4, true),
+        (0x60, Rev::CMIS_5_4, true),
+        (0x00, Rev::CMIS_5_4, true),
+    ] {
+        let mut bus = Identity {
+            prefix: [0x19, reported, 0x80],
+            options: 0,
+            reads: vec![],
+        };
+        let deadline = Instant::now() + Duration::from_secs(1);
+        if assumed {
+            let error = discover_layout_with_options(&mut bus, deadline, OpenOptions::default())
+                .unwrap_err();
+            assert!(error.to_string().contains("assume_nearest_revision"));
+            assert!(!error.ack_read_issued);
+            assert_eq!(bus.reads, [(0x50, 0, 2)]);
+            bus.reads.clear();
         }
+        let result = discover_layout_with_options(
+            &mut bus,
+            deadline,
+            OpenOptions::default().with_assume_nearest_revision(assumed),
+        )
+        .unwrap();
+        assert!(matches!(result.layout, Layout::Cmis { flat: true }));
+        assert_eq!(result.standard.reported_revision, reported);
+        assert_eq!(result.standard.decoded_revision, decoded);
+        assert_eq!(result.standard.assumed, assumed);
+        assert!(!result.ack_read_issued);
+        assert_eq!(bus.reads, [(0x50, 0, 2), (0x50, 2, 1)]);
+    }
+}
+
+#[test]
+fn live_sff8636_layout_reports_acknowledgment_issuance_on_success_and_failure() {
+    use openxcvr::{live::discover_layout_with_options, xcvr::OpenOptions};
+    let strict = OpenOptions::default();
+    let acknowledge = strict.with_acknowledge_startup_interrupt(true);
+    for status in [0x04, 0x05] {
+        let mut bus = Identity {
+            prefix: [0x11, 0x0a, status],
+            options: 0,
+            reads: vec![],
+        };
+        let deadline = Instant::now() + Duration::from_secs(1);
+        let refusal = discover_layout_with_options(&mut bus, deadline, strict).unwrap_err();
+        assert!(!refusal.ack_read_issued);
+        assert!(refusal
+            .to_string()
+            .contains("acknowledge_startup_interrupt"));
+        assert_eq!(bus.reads, [(0x50, 0, 2)]);
+        bus.reads.clear();
+        let result = discover_layout_with_options(&mut bus, deadline, acknowledge);
+        if status == 0x04 {
+            let result = result.unwrap();
+            assert!(result.ack_read_issued);
+            assert!(matches!(result.layout, Layout::Sff8636 { flat: true }));
+        } else {
+            let error = result.unwrap_err();
+            assert!(error.ack_read_issued);
+            assert!(error.to_string().contains("Data_Not_Ready"));
+        }
+        assert_eq!(bus.reads, [(0x50, 0, 2), (0x50, 2, 1)]);
     }
 }

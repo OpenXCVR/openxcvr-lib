@@ -21,6 +21,7 @@ const NUMBER: (u32, u32) = (10, 127);
 const PORT: u32 = 27;
 const OPTIONS: OpenOptions = OpenOptions {
     assume_nearest_revision: false,
+    acknowledge_startup_interrupt: false,
 };
 
 fn image() -> Vec<u8> {

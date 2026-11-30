@@ -30,6 +30,7 @@ pub fn emit_unified(model: &UnifiedModel) -> anyhow::Result<Vec<UnifiedFile>> {
         ("transport", 6),
         ("state_changing_read", 7),
         ("invalid_request", 8),
+        ("not_ready", 9),
     ];
     abi.codes("error_kind", &error_kinds);
     abi.lookup(
@@ -107,11 +108,13 @@ pub fn emit_unified(model: &UnifiedModel) -> anyhow::Result<Vec<UnifiedFile>> {
             ("reason".into(), Ty::named("reason")),
         ],
     )?;
+    abi.c.push_str("/* Zero-initialize options before setting size and any enabled fields.\n * acknowledge_startup_interrupt permits only the SFF-8636 startup acknowledgment at I2C open.\n */\n");
     abi.structure(
         "options",
         vec![
             ("size".into(), Ty::Size),
             ("assume_nearest_revision".into(), Ty::Bool),
+            ("acknowledge_startup_interrupt".into(), Ty::Bool),
         ],
     )?;
     abi.structure(

@@ -114,6 +114,7 @@ fn codes_are_vocabulary_identities_not_positions() {
         ("ERROR_KIND_TRANSPORT", 6),
         ("ERROR_KIND_STATE_CHANGING_READ", 7),
         ("ERROR_KIND_INVALID_REQUEST", 8),
+        ("ERROR_KIND_NOT_READY", 9),
         ("FAMILY_CMIS", 1),
         ("FAMILY_SFF_8636", 2),
         ("FAMILY_SFF_8472", 3),
@@ -286,7 +287,13 @@ fn c_and_rust_layouts_and_typed_setters_agree() {
         fields, expected,
         "C struct inventory differs from vocabulary"
     );
-    c.push_str("return 0;\n}\n");
+    c.push_str(r#"
+if (offsetof(openxcvr_unified_options, assume_nearest_revision) != sizeof(size_t) ||
+    offsetof(openxcvr_unified_options, acknowledge_startup_interrupt) != sizeof(size_t) + sizeof(bool) ||
+    sizeof(((openxcvr_unified_options *)0)->acknowledge_startup_interrupt) != sizeof(bool)) return 1;
+return 0;
+}
+"#);
     rust.push_str(SETTER_TESTS);
     // Compare every logical field after rejected operations; reading struct
     // padding as bytes would be UB, even after starting from a zeroed value.
@@ -373,7 +380,10 @@ const EXPECTED_STRUCTS: &[(&str, &[(&str, &str)])] = &[
             ("openxcvr_unified_status *", "status"),
         ],
     ),
-    ("openxcvr_unified_options", &[("size_t", "size"), ("bool", "assume_nearest_revision")]),
+    ("openxcvr_unified_options", &[
+        ("size_t", "size"), ("bool", "assume_nearest_revision"),
+        ("bool", "acknowledge_startup_interrupt"),
+    ]),
     ("openxcvr_unified_error", &[("size_t", "size"), ("uint32_t", "version"), ("openxcvr_unified_error_kind", "kind"), ("openxcvr_unified_text", "subject"), ("openxcvr_unified_text", "message")]),
     ("openxcvr_unified_capability_list", &[("size_t", "size"), ("uint32_t", "version"), ("openxcvr_unified_standard", "standard"), ("const openxcvr_unified_capability *", "items"), ("size_t", "count")]),
     ("openxcvr_unified_transport", &[

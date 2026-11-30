@@ -21,10 +21,12 @@ pub enum ErrorKind {
     StateChangingRead,
     /// The request cannot be performed by this call.
     InvalidRequest,
+    /// The module has not finished startup and cannot supply valid monitor data.
+    NotReady,
 }
 impl ErrorKind {
     /// Complete list of error kinds, in stable interface code order.
-    pub const ALL: [ErrorKind; 8] = [
+    pub const ALL: [ErrorKind; 9] = [
         Self::Unsupported,
         Self::UnknownRevision,
         Self::UnknownIdentifier,
@@ -33,6 +35,7 @@ impl ErrorKind {
         Self::Transport,
         Self::StateChangingRead,
         Self::InvalidRequest,
+        Self::NotReady,
     ];
 
     /// Stable spelling shared by the language surfaces.
@@ -46,6 +49,7 @@ impl ErrorKind {
             Self::Transport => "transport",
             Self::StateChangingRead => "state_changing_read",
             Self::InvalidRequest => "invalid_request",
+            Self::NotReady => "not_ready",
         }
     }
 }
@@ -56,6 +60,7 @@ pub struct XcvrError {
     kind: ErrorKind,
     subject: Option<String>,
     message: String,
+    transport_source: Option<Box<openxcvr_transports::Error>>,
 }
 impl XcvrError {
     /// Construct the unified error shape for language interfaces and transports.
@@ -64,7 +69,18 @@ impl XcvrError {
             kind,
             subject,
             message: message.into(),
+            transport_source: None,
         }
+    }
+    #[cfg(target_os = "linux")]
+    pub(super) fn with_transport_source(mut self, source: openxcvr_transports::Error) -> Self {
+        self.transport_source = Some(Box::new(source));
+        self
+    }
+    #[cfg(target_os = "linux")]
+    pub(super) fn append_message(mut self, suffix: &str) -> Self {
+        self.message.push_str(suffix);
+        self
     }
     /// Machine-readable classification.
     pub fn kind(&self) -> ErrorKind {
@@ -84,7 +100,11 @@ impl fmt::Display for XcvrError {
         f.write_str(&self.message)
     }
 }
-impl std::error::Error for XcvrError {}
+impl std::error::Error for XcvrError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        self.transport_source.as_deref().map(|source| source as _)
+    }
+}
 
 #[cfg(test)]
 mod tests {
@@ -102,6 +122,7 @@ mod tests {
                 ErrorKind::Transport => 5,
                 ErrorKind::StateChangingRead => 6,
                 ErrorKind::InvalidRequest => 7,
+                ErrorKind::NotReady => 8,
             };
             assert_eq!(ErrorKind::ALL[index], kind);
         }
