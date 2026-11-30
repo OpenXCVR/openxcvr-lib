@@ -7,7 +7,8 @@
 //! dependency/effect engine is reused without its legacy revision gate: that gate
 //! intentionally refuses assumptions (and ambiguous SFF compliance codes). Numeric
 //! observation likewise receives an entry without a second CMIS revision probe.
-//! Legacy observation, detection, constructors and catalogs retain their gates.
+//! Basic observation, legacy detection, constructors and catalogs retain
+//! their respective revision gates.
 use super::{
     compose::{combine, Declaration, Operand},
     diagnostics, firmware, health, media, monitoring, readings, revision, ErrorKind, OpenOptions,
@@ -16,9 +17,10 @@ use super::{
 use crate::catalog::{self, FieldEntry, FieldKind, FieldQuery, LaneSelection};
 use crate::generated::unified::{self as tables, *};
 use crate::observation::{
-    coalesce_field_reads, field_effect_refusal, field_read_prerequisites_with,
+    self, coalesce_field_reads, field_effect_refusal, field_read_prerequisites_with,
     field_read_remaining_decoded, range_is_qualified_passive, restrictive_effect,
-    FieldAdmissionReason, FieldPlanRefusalReason, PlannedRead,
+    BasicObservations, BasicPlanError, FieldAdmissionReason, FieldPlanRefusalReason,
+    ObservationError, PlannedRead,
 };
 use openxcvr_core::observation::{
     evaluate_presence_strict, evaluate_presence_with, field_raw_code, observe_field,
@@ -225,6 +227,119 @@ pub(super) fn bound(standard: Standard) -> Result<&'static [Binding], XcvrError>
         )
     })
 }
+fn basic_error(standard: Standard, kind: ErrorKind, detail: impl std::fmt::Display) -> XcvrError {
+    XcvrError::new(
+        kind,
+        None,
+        format!("Basic observation for {standard:?}: {detail}."),
+    )
+}
+
+fn check_basic_standard(standard: Standard) -> Result<(), XcvrError> {
+    // Check the engine's revision domain before unified validation so a
+    // Standard outside that domain is Unsupported, not UnknownRevision.
+    if !catalog::family_catalog(standard.family)
+        .is_some_and(|catalog| catalog.supported_revs.contains(&standard.decoded_revision))
+    {
+        return Err(basic_error(
+            standard,
+            ErrorKind::Unsupported,
+            "no basic observation engine for this family and revision",
+        ));
+    }
+    bound(standard)?;
+    if standard.assumed {
+        return Err(basic_error(
+            standard,
+            ErrorKind::Unsupported,
+            "basic observation requires a non-assumed revision",
+        ));
+    }
+    Ok(())
+}
+
+/// Plan the next acquisition round for the lossless per-field view returned by
+/// [`basic_observation`], not the normalized view returned by [`readings`].
+///
+/// Request unanswered ranges from [`observation::basic_read_prelude`] first.
+/// Once the prelude is answered, use [`observation::basic_read_remaining`]
+/// to plan the unanswered monitor ranges. Already answered ranges (including
+/// unavailable bytes) are not retried. This function does not perform I/O.
+///
+/// As with other pure calls, the supplied standard must be a consistent
+/// revision decision. Unlike [`readings`], this call preserves the observation
+/// engine's revision gate and returns `Unsupported` for assumed standards.
+pub fn basic_observation_plan(standard: Standard, view: &Snapshot) -> Result<ReadPlan, XcvrError> {
+    check_basic_standard(standard)?;
+    view.validate().map_err(input)?;
+    let map_error = |error| {
+        let kind = match error {
+            BasicPlanError::UnsupportedFamily(_)
+            | BasicPlanError::UnsupportedRevision { .. }
+            | BasicPlanError::ComplianceRefused { .. } => ErrorKind::Unsupported,
+            BasicPlanError::PreludeMissing { .. } => ErrorKind::NotSupplied,
+            _ => ErrorKind::InvalidData,
+        };
+        basic_error(standard, kind, error)
+    };
+    let mut reads = unanswered(
+        observation::basic_read_prelude(standard.family, standard.decoded_revision)
+            .map_err(map_error)?,
+        view,
+    );
+    if reads.is_empty() {
+        reads = unanswered(
+            observation::basic_read_remaining(
+                standard.family,
+                standard.decoded_revision,
+                view,
+                view.generation,
+                view.epoch,
+            )
+            .map_err(map_error)?,
+            view,
+        );
+    }
+    Ok(ReadPlan {
+        standard: Some(standard),
+        reads,
+    })
+}
+
+/// Decode supplied bytes with [`observation::observe_basic`] and passive
+/// defaults. The lossless per-field view retains the engine's states, values,
+/// units and reported compliance, unlike the normalized [`readings`] view.
+///
+/// As with other pure calls, the supplied standard must be a consistent
+/// revision decision. Unlike [`readings`], this call preserves the observation
+/// engine's revision gate and returns `Unsupported` for assumed standards.
+pub fn basic_observation(
+    standard: Standard,
+    view: &Snapshot,
+) -> Result<BasicObservations, XcvrError> {
+    check_basic_standard(standard)?;
+    // Refuse an invalid view for every family, as basic_observation_plan does;
+    // the SFF decode paths would otherwise report each field Invalid instead.
+    view.validate().map_err(input)?;
+    observation::observe_basic(
+        standard.family,
+        standard.decoded_revision,
+        view,
+        view.generation,
+        view.epoch,
+        ObserveOptions::default(),
+    )
+    .map_err(|error| {
+        let kind = match error {
+            ObservationError::UnsupportedFamily(_)
+            | ObservationError::UnsupportedRevision { .. } => ErrorKind::Unsupported,
+            ObservationError::MissingRevisionByte => ErrorKind::NotSupplied,
+            _ => ErrorKind::InvalidData,
+        };
+        basic_error(standard, kind, error)
+    })
+}
+
 fn refuse_plan_only(area: Area) -> Result<(), XcvrError> {
     if area.is_plan_only() {
         return Err(XcvrError::new(

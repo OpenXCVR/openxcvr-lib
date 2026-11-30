@@ -1,16 +1,17 @@
 //! Library-owned read plan for the basic observation set: which exact byte
 //! ranges a caller must acquire so `observe_basic` decodes everything a
-//! full snapshot would. Synthetic snapshots only; no captures, no I/O.
-//! The C parity test (bindings/c/tests/catalog_observation.c) mirrors the
+//! full snapshot would. The pure API also replays repository fixtures with
+//! no hardware I/O. The C parity test (bindings/c/tests/catalog_observation.c) mirrors the
 //! same plans and expectations.
 use std::cell::RefCell;
 use std::collections::BTreeSet;
 
 use openxcvr::catalog::{family_catalog, FieldQuery, LaneSelection};
 use openxcvr::observation::{
-    basic_read_prelude, basic_read_remaining, observe_basic, BasicPlanError, ObservationState,
-    ObserveOptions, PlannedRead,
+    basic_read_prelude, basic_read_remaining, observe_basic, BasicPlanError, FieldValue,
+    ObservationState, ObserveOptions, PlannedRead,
 };
+use openxcvr::xcvr::{pure, ErrorKind, OpenOptions, Standard};
 use openxcvr_core::rev::{Family, Rev};
 use openxcvr_core::types::management::ReadEffect;
 use openxcvr_core::types::management::{
@@ -163,6 +164,7 @@ fn sff8636_full_snapshot(compliance: u8) -> Snapshot {
 /// `with_constants` — the external-calibration constants.
 fn sff8472_full_snapshot(dmt_byte: u8, compliance: u8, with_constants: bool) -> Snapshot {
     let mut a0 = vec![0u8; 96];
+    a0[0] = 0x03;
     a0[92] = dmt_byte;
     a0[94] = compliance;
     let mut a2 = vec![0u8; 120];
@@ -758,6 +760,316 @@ fn planned_bytes_suffice_and_cover_every_supported_family() {
         &sff8472_full_snapshot(0x10, 0x0a, true),
         true,
     );
+}
+
+fn fixture(stem: &str, part: &str) -> Vec<u8> {
+    std::fs::read(format!(
+        "{}/../../tests/fixtures/{stem}.{part}.bin",
+        env!("CARGO_MANIFEST_DIR")
+    ))
+    .unwrap()
+}
+
+#[test]
+fn pure_basic_observation_matches_both_engine_stages_and_decode() {
+    let cmis = |stem| {
+        snapshot(&[
+            (0x50, 0, 0, 0, fixture(stem, "lower")),
+            (0x50, 0, 1, 128, fixture(stem, "page-01h")),
+            (0x50, 0, 0x11, 128, fixture(stem, "page-11h")),
+        ])
+    };
+    let flat = "cmis/fboss-cmis-4-0-qsfpdd-flatmem";
+    let qsfp = "sff-8636/synthetic-sff8636-rev2-11";
+    let sfp = "sff-8472/synthetic-sff8472-rev12-5";
+    let cases = [
+        (Rev::CMIS_4_0, cmis("cmis/fboss-cmis-4-0-qsfpdd-400g-dr4")),
+        (
+            Rev::CMIS_4_0,
+            snapshot(&[(0x50, 0, 0, 0, fixture(flat, "lower"))]),
+        ),
+        (Rev::CMIS_5_3, cmis("cmis/fboss-cmis-5-3-osfp-800g-zr")),
+        (
+            Rev::SFF8636_2_11,
+            snapshot(&[(0x50, 0, 0, 0, fixture(qsfp, "lower"))]),
+        ),
+        (
+            Rev::SFF8472_12_5,
+            snapshot(&[
+                (0x50, 0, 0, 0, fixture(sfp, "a0h")),
+                (0x51, 0, 0, 0, fixture(sfp, "a2h")),
+            ]),
+        ),
+        (Rev::SFF8472_12_5, sff8472_full_snapshot(0x40, 0x0a, false)),
+        (Rev::SFF8472_12_5, sff8472_full_snapshot(0x10, 0x0a, true)),
+        // Diagnostics implemented and externally calibrated.
+        (Rev::SFF8472_12_5, sff8472_full_snapshot(0x50, 0x0a, true)),
+    ];
+    let mut saw_absence = false;
+    let mut saw_raw_compliance = false;
+    let mut saw_optical_power = false;
+    let mut saw_answered_filtered = false;
+    let mut saw_partial_prelude = false;
+    let mut saw_unavailable = false;
+    for (revision, full) in cases {
+        let standard = pure::standard(&full, OpenOptions::default()).unwrap();
+        assert_eq!(standard.decoded_revision, revision);
+        let family = revision.family;
+        let prelude = pure::basic_observation_plan(standard, &snapshot(&[])).unwrap();
+        assert_eq!(prelude.standard, Some(standard));
+        assert_eq!(prelude.reads, basic_read_prelude(family, revision).unwrap());
+        let only_prelude = snapshot(
+            &prelude
+                .reads
+                .iter()
+                .map(|read| {
+                    let range = read.range;
+                    (
+                        range.address,
+                        range.bank,
+                        range.page,
+                        range.offset,
+                        supplied_bytes(&full, range, GENERATION, EPOCH).unwrap(),
+                    )
+                })
+                .collect::<Vec<_>>(),
+        );
+        // A partly answered prelude plans only its unanswered prelude reads.
+        if let [first, rest @ ..] = prelude.reads.as_slice() {
+            if !rest.is_empty() {
+                let range = first.range;
+                let partial = snapshot(&[(
+                    range.address,
+                    range.bank,
+                    range.page,
+                    range.offset,
+                    supplied_bytes(&full, range, GENERATION, EPOCH).unwrap(),
+                )]);
+                let plan = pure::basic_observation_plan(standard, &partial).unwrap();
+                assert_eq!(plan.reads, rest, "{standard:?}");
+                saw_partial_prelude = true;
+            }
+        }
+        let remaining = pure::basic_observation_plan(standard, &only_prelude).unwrap();
+        assert_eq!(remaining.standard, Some(standard));
+        assert_eq!(
+            remaining.reads,
+            basic_read_remaining(family, revision, &only_prelude, GENERATION, EPOCH).unwrap(),
+            "{standard:?}"
+        );
+        // The full fixture can resolve presence gates and produce a second
+        // set of monitor ranges; check those too, even if already answered.
+        let full_plan = basic_read_remaining(family, revision, &full, GENERATION, EPOCH).unwrap();
+        // An answered byte is never planned again, so a caller looping on the
+        // plan stops: the full view answers what the engine would re-plan.
+        let again = pure::basic_observation_plan(standard, &full).unwrap();
+        assert_only_unanswered(&again.reads, &full, standard);
+        saw_answered_filtered |= !full_plan.is_empty() && again.reads.len() < full_plan.len();
+        // Unavailable bytes count as answered: they are not retried.
+        if !remaining.reads.is_empty() {
+            let mut unavailable = only_prelude.clone();
+            for read in &remaining.reads {
+                unavailable.ranges.push(RangeObservation {
+                    range: read.range,
+                    outcome: RangeOutcome::Absent,
+                    stamp: stamp(),
+                    requester: ReadRequester::PassiveInspection,
+                });
+            }
+            let plan = pure::basic_observation_plan(standard, &unavailable).unwrap();
+            assert_only_unanswered(&plan.reads, &unavailable, standard);
+            for read in &plan.reads {
+                assert!(
+                    !remaining.reads.iter().any(|r| r.range == read.range),
+                    "{standard:?} retried unavailable {read:?}"
+                );
+            }
+            saw_unavailable = true;
+        }
+        for read in prelude
+            .reads
+            .iter()
+            .chain(&remaining.reads)
+            .chain(&full_plan)
+        {
+            pure::check_passive(standard, &[read.range])
+                .unwrap_or_else(|error| panic!("{standard:?} planned {read:?}: {error}"));
+        }
+
+        let actual = pure::basic_observation(standard, &full).unwrap();
+        assert_eq!(
+            actual,
+            observe_basic(
+                family,
+                revision,
+                &full,
+                GENERATION,
+                EPOCH,
+                ObserveOptions::default()
+            )
+            .unwrap(),
+            "{standard:?}"
+        );
+        saw_absence |= std::iter::once(&actual.temperature)
+            .chain(actual.lanes.iter().map(|lane| &lane.rx_power))
+            .any(|field| {
+                matches!(
+                    field.state,
+                    ObservationState::NotAdvertised | ObservationState::NotSupplied
+                )
+            });
+        saw_optical_power |= actual.lanes.iter().any(|lane| {
+            matches!(lane.rx_power.value, Some(FieldValue::Scaled {
+                value, unit: openxcvr::catalog::Unit::Watt
+            }) if value > 0.0)
+        });
+        if family != Family::Cmis {
+            assert_eq!(
+                actual.reported_compliance.unwrap().code,
+                standard.reported_revision
+            );
+            saw_raw_compliance = true;
+        }
+    }
+    assert!(saw_absence);
+    assert!(saw_raw_compliance);
+    assert!(saw_optical_power);
+    assert!(saw_answered_filtered);
+    assert!(saw_partial_prelude);
+    assert!(saw_unavailable);
+}
+
+/// Every byte a plan requests is one the view does not answer (an answered
+/// byte has an observation of any outcome, as in `pure::unanswered`).
+fn assert_only_unanswered(reads: &[PlannedRead], view: &Snapshot, standard: Standard) {
+    for read in reads {
+        let range = read.range;
+        for offset in range.offset..=(range.end() - 1) as u8 {
+            assert!(
+                view.get(Range {
+                    offset,
+                    len: 1,
+                    ..range
+                })
+                .is_none(),
+                "{standard:?} re-planned answered byte {offset} of {read:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn pure_basic_observation_refuses_an_invalid_snapshot_for_every_family() {
+    let cmis = "cmis/fboss-cmis-4-0-qsfpdd-flatmem";
+    let qsfp = "sff-8636/synthetic-sff8636-rev2-11";
+    for valid in [
+        snapshot(&[(0x50, 0, 0, 0, fixture(cmis, "lower"))]),
+        snapshot(&[(0x50, 0, 0, 0, fixture(qsfp, "lower"))]),
+        sff8472_full_snapshot(0x50, 0x0a, true),
+    ] {
+        let standard = pure::standard(&valid, OpenOptions::default()).unwrap();
+        assert!(pure::basic_observation(standard, &valid).is_ok());
+        let mut reversed = valid.clone();
+        reversed.validity_interval = (MonoTime(4), MonoTime(3));
+        let mut stale = valid.clone();
+        stale.ranges[0].stamp.freshness = Freshness::Historical;
+        for invalid in [reversed, stale] {
+            assert!(invalid.validate().is_err());
+            for error in [
+                pure::basic_observation_plan(standard, &invalid).unwrap_err(),
+                pure::basic_observation(standard, &invalid).unwrap_err(),
+            ] {
+                assert_eq!(
+                    error.kind(),
+                    ErrorKind::InvalidData,
+                    "{standard:?}: {error}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn pure_basic_observation_refuses_unsupported_and_assumed_standards() {
+    let cmis = snapshot(&[(0x50, 0, 0, 0, vec![0x18, 0x5f])]);
+    let assumed = pure::standard(
+        &cmis,
+        OpenOptions::default().with_assume_nearest_revision(true),
+    )
+    .unwrap();
+    assert!(assumed.assumed);
+    for (standard, named) in [
+        (
+            Standard {
+                family: Family::Elsfp,
+                decoded_revision: Rev {
+                    family: Family::Elsfp,
+                    major: 1,
+                    minor: 0,
+                },
+                reported_revision: 0x10,
+                assumed: false,
+            },
+            "Elsfp",
+        ),
+        (
+            Standard {
+                decoded_revision: Rev {
+                    minor: 15,
+                    ..Rev::CMIS_5_3
+                },
+                assumed: false,
+                ..assumed
+            },
+            "minor: 15",
+        ),
+        (assumed, "non-assumed revision"),
+    ] {
+        for error in [
+            pure::basic_observation_plan(standard, &cmis).unwrap_err(),
+            pure::basic_observation(standard, &cmis).unwrap_err(),
+        ] {
+            assert_eq!(error.kind(), ErrorKind::Unsupported);
+            assert!(error.message().contains(named), "{error}");
+        }
+    }
+}
+
+#[test]
+fn check_passive_catches_later_consuming_bytes_but_also_refuses_write_only_bytes() {
+    let range = |offset, len| Range {
+        address: 0x50,
+        bank: 0,
+        page: 0,
+        offset,
+        len,
+    };
+    let cmis = pure::standard(
+        &snapshot(&[(0x50, 0, 0, 0, vec![0x18, 0x53])]),
+        OpenOptions::default(),
+    )
+    .unwrap();
+    // Byte 7 has unresolved/uncovered metadata; byte 8 clears flags.
+    assert!(pure::check_passive(cmis, &[range(7, 1)]).is_ok());
+    for flags in [range(8, 1), range(7, 2)] {
+        let error = pure::check_passive(cmis, &[flags]).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::StateChangingRead);
+        assert!(error.message().contains("ClearOnRead"), "{error}");
+    }
+    // Byte 26 includes the write-only software-reset bit, but reading
+    // that byte does not consume or complete a read effect.
+    let error = pure::check_passive(cmis, &[range(26, 1)]).unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::InvalidRequest);
+    assert!(error.message().contains("WriteOnly"), "{error}");
+
+    let qsfp = pure::standard(
+        &snapshot(&[(0x50, 0, 0, 0, vec![0x0d, 0x09])]),
+        OpenOptions::default(),
+    )
+    .unwrap();
+    let error = pure::check_passive(qsfp, &[range(2, 1)]).unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::StateChangingRead);
+    assert!(error.message().contains("AcknowledgeOnRead"), "{error}");
 }
 
 // ─── Refusals ──────────────────────────────────────────────────────────
