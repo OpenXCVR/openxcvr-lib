@@ -1,0 +1,1 @@
+[{"kind":"read","range":{"bank":0,"len":1,"offset":2,"page":0,"slave_addr":80}},{"kind":"read","range":{"bank":0,"len":1,"offset":163,"page":1,"slave_addr":80}},{"kind":"read","range":{"bank":0,"len":1,"offset":37,"page":0,"slave_addr":80}},{"kind":"failure","reason":{"kind":"mailbox_busy","message":"CDB instance 1 is already busy."}}]

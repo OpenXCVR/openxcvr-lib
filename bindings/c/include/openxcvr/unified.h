@@ -1566,6 +1566,12 @@ typedef struct openxcvr_unified_summary {
 } openxcvr_unified_summary;
 
 #define OPENXCVR_UNIFIED_SUMMARY_VERSION 1
+typedef int32_t openxcvr_unified_procedure_report_kind;
+#define OPENXCVR_UNIFIED_PROCEDURE_REPORT_KIND_WRITTEN 1
+#define OPENXCVR_UNIFIED_PROCEDURE_REPORT_KIND_READ 2
+#define OPENXCVR_UNIFIED_PROCEDURE_REPORT_KIND_WAITED 3
+#define OPENXCVR_UNIFIED_PROCEDURE_REPORT_KIND_FAILED 4
+
 /* All fallible calls return 0 or a fixed error-kind code. Optional err is set
  * to NULL on success, otherwise to an owned error. Every non-NULL output slot
  * is initialized before work; typed result pointers are NULL on failure.
@@ -1669,6 +1675,37 @@ int32_t openxcvr_unified_finish_control(openxcvr_unified_step *step, openxcvr_un
 int32_t openxcvr_unified_control_plan_to_json(const openxcvr_unified_control_plan *plan, char **json, size_t *len);
 int32_t openxcvr_unified_control_plan_check(const openxcvr_unified_control_plan *plan, const openxcvr_unified_bytes *readback, size_t count, bool *confirmed, openxcvr_unified_error **err);
 void openxcvr_unified_control_plan_free(openxcvr_unified_control_plan *plan);
+
+/* Multi-exchange procedures never access transport or a clock and don't retain
+ * the handle. Begin copies anything needed from its inputs. Do not share one
+ * procedure across concurrent calls. Maintain exclusive custody of the module
+ * and affected controls; failure is not a rollback. Before performing a firmware
+ * Commit write the caller must independently accept the new firmware's operation.
+ *
+ * next_json is idempotent until a report. The kind is write, read, wait, finished
+ * or failure. I/O actions include range {slave_addr, page, bank, offset, len};
+ * writes include lowercase hex bytes. Waits have min_ns and optional max_ns
+ * (absent means unbounded). A finished action contains outcome, with standard
+ * and either image_bytes, application and lane_mask, or measurements. Diagnostic
+ * measurements have concept, lane, quantity or exact decimal-string count, and
+ * pattern_sync_lost where applicable. A failure action contains reason.kind
+ * and any details; it is a successful ABI call, not a nonzero status.
+ *
+ * Report actual elapsed nanoseconds. READ passes bytes, FAILED passes UTF-8
+ * bytes, including any embedded NUL. WRITTEN and WAITED require len=0. A NULL
+ * input is permitted when len=0. An inapplicable report or wrong read length forms
+ * a terminal failure under the Rust stepper rules. A malformed ABI report is
+ * rejected without advancing. After a terminal action, only next_json (to
+ * retrieve the same result again) and free are valid. Free also cancels local
+ * planning at any time without sending anything to the module.
+ */
+typedef struct openxcvr_unified_procedure openxcvr_unified_procedure;
+int32_t openxcvr_unified_begin_firmware_update(const openxcvr_unified_xcvr *xcvr, const uint8_t *image, size_t len, openxcvr_unified_procedure **out, openxcvr_unified_error **err);
+int32_t openxcvr_unified_begin_select_application(const openxcvr_unified_xcvr *xcvr, uint8_t application, const uint16_t *lanes, size_t count, openxcvr_unified_procedure **out, openxcvr_unified_error **err);
+int32_t openxcvr_unified_begin_diagnostics(const openxcvr_unified_xcvr *xcvr, const uint16_t *lanes, size_t count, openxcvr_unified_procedure **out, openxcvr_unified_error **err);
+int32_t openxcvr_unified_procedure_next_json(const openxcvr_unified_procedure *step, char **json, size_t *len);
+int32_t openxcvr_unified_procedure_report(openxcvr_unified_procedure *step, openxcvr_unified_procedure_report_kind kind, const uint8_t *data, size_t len, uint64_t elapsed_ns, openxcvr_unified_error **err);
+void openxcvr_unified_procedure_free(openxcvr_unified_procedure *step);
 
 
 /* Page labels match captures: lower, page-00h through page-ffh, a0h, a2h.

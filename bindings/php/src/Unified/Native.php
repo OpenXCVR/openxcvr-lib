@@ -102,6 +102,7 @@ final class Native
     private const DECLARATIONS = <<<'C'
 typedef struct openxcvr_unified_xcvr openxcvr_unified_xcvr;
 typedef struct openxcvr_unified_step openxcvr_unified_step;
+typedef struct openxcvr_unified_procedure openxcvr_unified_procedure;
 typedef struct openxcvr_unified_error openxcvr_unified_error;
 typedef struct openxcvr_unified_control_plan openxcvr_unified_control_plan;
 typedef struct { size_t size; bool assume_nearest_revision; bool acknowledge_startup_interrupt; } openxcvr_unified_options;
@@ -149,6 +150,12 @@ int32_t openxcvr_unified_finish_control(openxcvr_unified_step *, openxcvr_unifie
 int32_t openxcvr_unified_control_plan_to_json(const openxcvr_unified_control_plan *, char **, size_t *);
 int32_t openxcvr_unified_control_plan_check(const openxcvr_unified_control_plan *, const openxcvr_unified_bytes *, size_t, bool *, openxcvr_unified_error **);
 void openxcvr_unified_control_plan_free(openxcvr_unified_control_plan *);
+int32_t openxcvr_unified_begin_firmware_update(const openxcvr_unified_xcvr *, const uint8_t *, size_t, openxcvr_unified_procedure **, openxcvr_unified_error **);
+int32_t openxcvr_unified_begin_select_application(const openxcvr_unified_xcvr *, uint8_t, const uint16_t *, size_t, openxcvr_unified_procedure **, openxcvr_unified_error **);
+int32_t openxcvr_unified_begin_diagnostics(const openxcvr_unified_xcvr *, const uint16_t *, size_t, openxcvr_unified_procedure **, openxcvr_unified_error **);
+int32_t openxcvr_unified_procedure_next_json(const openxcvr_unified_procedure *, char **, size_t *);
+int32_t openxcvr_unified_procedure_report(openxcvr_unified_procedure *, int32_t, const uint8_t *, size_t, uint64_t, openxcvr_unified_error **);
+void openxcvr_unified_procedure_free(openxcvr_unified_procedure *);
 int32_t openxcvr_unified_begin_open(const openxcvr_unified_options *, openxcvr_unified_step **, openxcvr_unified_error **);
 int32_t openxcvr_unified_begin_summary(const openxcvr_unified_xcvr *, openxcvr_unified_step **, openxcvr_unified_error **);
 int32_t openxcvr_unified_begin_latched_flags(const openxcvr_unified_xcvr *, openxcvr_unified_step **, openxcvr_unified_error **);

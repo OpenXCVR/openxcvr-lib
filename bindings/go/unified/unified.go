@@ -68,6 +68,7 @@ type queryArgs struct {
 	bank uint8
 }
 type backend interface {
+	beginProcedure(string, []byte, uint8, []uint16) (procedureBackend, error)
 	planControl(concept int32, lane uint16, on bool) (*ControlPlan, error)
 	raw(string, int32, ...queryArgs) ([]byte, error)
 	transfer(string, uint8, uint8, uint8, uint8, []byte) error

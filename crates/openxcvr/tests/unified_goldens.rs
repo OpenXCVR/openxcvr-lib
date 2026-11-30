@@ -24,6 +24,9 @@ mod independent;
 #[path = "../src/xcvr/json/control_plan.rs"]
 mod control_wire;
 
+#[path = "support/procedure_goldens.rs"]
+mod procedure_goldens;
+
 use independent::{family_name, fixtures, Fixture};
 use openxcvr::{
     core::{
@@ -464,7 +467,8 @@ fn corpus_owned(name: &str) -> bool {
     matches!(
         name,
         "control.tx_disable.json" | "control.low_power.json" | "control.reset.json"
-    ) || name.ends_with(".identity.json")
+    ) || (name.starts_with("stepper.") && name.ends_with(".json"))
+        || name.ends_with(".identity.json")
         || name.ends_with(".media.json")
         || name.ends_with(".readings.json")
         || name.ends_with(".health.json")
@@ -613,6 +617,12 @@ fn check_family(family: Family) {
         let name = format!("control.{name}.json");
         require_golden(commit_golden(&dir.join(&name), &bytes, write));
         expected.push(name);
+    }
+    if family == Family::Cmis {
+        for (name, bytes) in procedure_goldens::sequences() {
+            require_golden(commit_golden(&dir.join(&name), &bytes, write));
+            expected.push(name);
+        }
     }
     require_golden(reconcile_dir(&dir, &expected, write));
     eprintln!(

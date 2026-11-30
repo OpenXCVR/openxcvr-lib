@@ -134,6 +134,45 @@ final class Xcvr
             return ControlPlan::fromNative($ffi, $out);
         });
     }
+    /** Plan an external update; accepting new firmware before Commit belongs to the caller. */
+    public function planFirmwareUpdate(string $image): Procedure
+    {
+        return $this->beginProcedure('firmware_update', [Native::bytes($this->ffi, $image), strlen($image)]);
+    }
+
+    /** @param list<int> $lanes Contiguous one-based lanes. */
+    public function planSelectApplication(int $application, array $lanes): Procedure
+    {
+        return $this->beginProcedure('select_application', [Native::unsigned($application, 255), ...$this->procedureLanes($lanes)]);
+    }
+
+    /** @param list<int> $lanes Distinct one-based lanes. */
+    public function planDiagnostics(array $lanes): Procedure
+    {
+        return $this->beginProcedure('diagnostics', $this->procedureLanes($lanes));
+    }
+
+    private function procedureLanes(array $lanes): array
+    {
+        $lanes = array_values($lanes);
+        $data = $this->ffi->new('uint16_t[' . max(1, count($lanes)) . ']');
+        foreach ($lanes as $i => $lane) { $data[$i] = Native::unsigned($lane, 65535); }
+        return [$data, count($lanes)];
+    }
+
+    private function beginProcedure(string $name, array $args): Procedure
+    {
+        return $this->guarded(function () use ($name, $args) {
+            $ffi = $this->ffi;
+            $out = $ffi->new('openxcvr_unified_procedure *');
+            $error = $ffi->new('openxcvr_unified_error *');
+            $call = 'openxcvr_unified_begin_' . $name;
+            $status = $ffi->$call($this->handle, ...[...$args, \FFI::addr($out), \FFI::addr($error)]);
+            Native::check($ffi, $status, $error);
+            return new Procedure($ffi, $out);
+        });
+    }
+
     private function readArea(string $area): string { return $this->query('read_area', null, $area); }
 
     /** Internal raw bytes also used to prove typed round trips, not a second encoder. */

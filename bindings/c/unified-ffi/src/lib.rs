@@ -5,10 +5,12 @@
 #[allow(dead_code, unused_variables, clippy::match_single_binding)]
 mod generated;
 mod controls;
+mod procedures;
 mod rich;
 mod underneath;
 pub use controls::*;
 pub use generated::*;
+pub use procedures::*;
 pub use underneath::*;
 
 use openxcvr::{
@@ -79,7 +81,7 @@ fn own_handle(value: Xcvr) -> *mut openxcvr_unified_xcvr {
 struct Owned<T> {
     public: T,
     strings: Vec<Box<[u8]>>,
-    application_records: Option<Box<[openxcvr_unified_applications_record]>>,
+    records: RecordListStorage,
     lanes: LaneStorage,
 }
 impl<T> Owned<T> {
@@ -87,7 +89,7 @@ impl<T> Owned<T> {
         Self {
             public,
             strings: Vec::new(),
-            application_records: None,
+            records: RecordListStorage::default(),
             lanes: LaneStorage::default(),
         }
     }
@@ -366,6 +368,25 @@ fn dbm_leaf(value: Dbm) -> Leaf {
         },
     }
 }
+fn record_members<T>(
+    owner: &mut Owned<T>,
+    record: Concept,
+    members: Vec<(Concept, Value)>,
+) -> Result<Vec<(i32, Leaf)>> {
+    members
+        .into_iter()
+        .map(|(member, value)| {
+            if member.record() != Some(record) {
+                return Err(internal());
+            }
+            Ok((
+                concept_code(member.name()).ok_or_else(internal)?,
+                leaf(owner, member, value)?,
+            ))
+        })
+        .collect()
+}
+
 fn leaf<T>(owner: &mut Owned<T>, concept: Concept, value: Value) -> Result<Leaf> {
     Ok(match value {
         Value::Text(text) => {
@@ -390,18 +411,7 @@ fn leaf<T>(owner: &mut Owned<T>, concept: Concept, value: Value) -> Result<Leaf>
                         | Value::Flag(_)
                         | Value::Enumeration { .. }) => leaf(owner, concept, value)?,
                         Value::Record(members) => {
-                            let members = members
-                                .into_iter()
-                                .map(|(member, value)| {
-                                    if member.record() != Some(concept) {
-                                        return Err(internal());
-                                    }
-                                    Ok((
-                                        concept_code(member.name()).ok_or_else(internal)?,
-                                        leaf(owner, member, value)?,
-                                    ))
-                                })
-                                .collect::<Result<Vec<_>>>()?;
+                            let members = record_members(owner, concept, members)?;
                             project_lane_record(code, members).map_err(|_| internal())?
                         }
                         _ => return Err(internal()),
@@ -427,39 +437,16 @@ fn leaf<T>(owner: &mut Owned<T>, concept: Concept, value: Value) -> Result<Leaf>
                 code,
             }
         }
-        Value::List(values) if concept == Concept::Applications => {
-            // Like the strings, boxed records stay at a stable address until
-            // the owning media result is freed. Only projection happens here.
-            if owner.application_records.is_some() {
-                return Err(internal());
-            }
-            let mut records = Vec::with_capacity(values.len());
-            for value in values {
-                let Value::Record(members) = value else {
-                    return Err(internal());
-                };
-                let mut record = openxcvr_unified_applications_record::default();
-                for (member, value) in members {
-                    record
-                        .set(
-                            concept_code(member.name()).ok_or_else(internal)?,
-                            leaf(owner, member, value)?,
-                        )
-                        .map_err(|_| internal())?;
-                }
-                records.push(record);
-            }
-            let records = records.into_boxed_slice();
-            let list = openxcvr_unified_applications_list {
-                count: records.len(),
-                items: if records.is_empty() {
-                    ptr::null()
-                } else {
-                    records.as_ptr()
-                },
-            };
-            owner.application_records = Some(records);
-            Leaf::ApplicationsList(list)
+        Value::List(values) => {
+            let code = concept_code(concept.name()).ok_or_else(internal)?;
+            let rows = values
+                .into_iter()
+                .map(|value| match value {
+                    Value::Record(members) => record_members(owner, concept, members),
+                    _ => Err(internal()),
+                })
+                .collect::<Result<Vec<_>>>()?;
+            owner.records.project(code, rows).map_err(|_| internal())?
         }
         _ => return Err(internal()),
     })

@@ -263,6 +263,10 @@ if(BUILD_TESTING)
     target_link_libraries(openxcvr_unified_controls PRIVATE openxcvr_unified_shared)
     target_compile_options(openxcvr_unified_controls PRIVATE -Wall -Wextra -Werror -pedantic -UNDEBUG)
     add_test(NAME openxcvr_unified_controls COMMAND openxcvr_unified_controls "${CMAKE_CURRENT_SOURCE_DIR}/../..")
+    add_executable(openxcvr_unified_steppers tests/unified_steppers.c)
+    target_link_libraries(openxcvr_unified_steppers PRIVATE openxcvr_unified_shared)
+    target_compile_options(openxcvr_unified_steppers PRIVATE -Wall -Wextra -Werror -pedantic -UNDEBUG)
+    add_test(NAME openxcvr_unified_steppers COMMAND openxcvr_unified_steppers "${CMAKE_CURRENT_SOURCE_DIR}/../..")
     add_test(NAME openxcvr_unified_exports
         COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/unified_exports.py
             "${CMAKE_CURRENT_SOURCE_DIR}/include/openxcvr/unified.h"

@@ -1,7 +1,8 @@
 # Unified canonical-JSON goldens
 
 Canonical reference output of the Rust unified core, one file per fixture and
-per area plus a summary and representative low-level and control results (spec §9, [Parity]). Every wrapper — Python, Go, PHP and C — opens the
+per area plus a summary, representative low-level and control results, and
+caller-driven procedure action sequences (spec §9, [Parity]). Every wrapper — Python, Go, PHP and C — opens the
 same fixture and must reproduce these exact bytes from its **typed** result
 (see [Correctness](#correctness-vs-parity) below). These files are generated
 output: they are never edited to make a test pass.
@@ -54,7 +55,7 @@ for qualified SFF-8472 Rev 12.3, 12.4 and 12.5a captures. Exactly zero calibrate
 `{"no_power":true}` as the lane value, distinct from finite 0 dBm. A fixture
 without a supported or supplied reading has a typed area error in `.readings.json`,
 not a successful object with zero measurements. The Rust corpus check covers
-this area. The wrapper fixture loops compare identity, media, status and latched flags; the
+this area. The wrapper fixture loops compare identity, media, status, latched flags, monitoring and firmware; the
 Go, PHP and C loops also compare health.
 
 `health` contains each admitted reading’s four physical bounds and computed
@@ -95,9 +96,9 @@ bank-zero windows their existing family decoder accepts.
 
 Page 14h diagnostics do not add capture goldens. A capture can contain a selector
 byte and its window, but does not establish that the caller performed the selector
-write and waited for the window to settle. `unified_diagnostics` instead drives
-`plan_diagnostics` with scripted, selector-specific results and checks that early
-or mismatched reports never yield a value.
+write and waited for the window to settle. The independent Rust tests and the
+scripted procedure parity cases drive `plan_diagnostics` with selector-specific
+responses.
 
 The bytes are `openxcvr::xcvr::json::area` / `json::summary` / `json::error` output: RFC 8785
 canonical JSON, keys sorted by UTF-16 code units, no whitespace. Absent fields
@@ -108,8 +109,27 @@ is present as `{"name":"…","unified":null}`.
 thresholds; it does not contain latched flags. An incomplete active set is
 `not_supplied`, not a partial observable list. `firmware` contains the passive
 register results, including CMIS 5.4 bank versions when the management page
-and banks are advertised. The goldens do not run CDB commands; independently
-constructed completed CMIS 5.3 replies are tested by `unified_correctness`.
+and banks are advertised. The capture goldens do not run CDB commands;
+independently constructed completed CMIS 5.3 replies are tested by `unified_correctness`.
+
+### Caller-driven procedures
+
+`cmis/stepper.<procedure>.<scenario>.json` is a canonical JSON array of actions,
+including the final outcome or failure. Firmware update, application selection,
+and diagnostics each have a success and a named failure; diagnostics also has a
+caller-reported I/O fault. The four binding suites drive an in-memory CMIS image
+using the same [script inputs](../../fixtures/unified-steppers/). In each script,
+`set <page> <offset> <hex>` initializes bytes before the first `on`; the `set`
+rows after `on <page> <offset> <hex>` apply only when that exact, ordered write
+occurs. Addresses are decimal and data is hexadecimal. The tests supply elapsed
+time, simulate reset after the firmware reboot wait, and inject failures without
+hardware, a clock or a retry loop. These scripts are inputs, not action transcripts.
+
+The procedure carrier uses nanosecond wait bounds (`max_ns` is absent when
+unbounded), lowercase hexadecimal write bytes and decimal-string diagnostics
+counts so arbitrary `u64` counter values survive JSON without rounding. C
+compares the ABI's canonical action strings, while Python, Go and PHP re-encode
+the decoded actions. None of the bindings executes an action.
 
 ## Regenerate and check
 
@@ -124,8 +144,9 @@ variable is already exported: it removes nothing. The check fails on a golden
 that matches no fixture (extra), a fixture with no golden (missing) and any
 byte difference (stale). The writer prunes only regular files whose names end
 in `.identity.json`, `.media.json`, `.readings.json`, `.health.json`, `.status.json`,
-`.latched_flags.json`, `.summary.json`, `.open-error.json`, one of the six
-low-level suffixes above, or an exact control filename below inside the per-family
+`.latched_flags.json`, `.monitoring.json`, `.firmware.json`, `.summary.json`,
+`.open-error.json`, one of the six low-level suffixes above, an exact control
+filename below, or a `stepper.*.json` filename inside the per-family
 directory; any other entry is refused and left in place. The equality gate
 `tools/check-regen-equality.sh` regenerates this corpus too, so a committed
 golden cannot drift from the core.
@@ -146,17 +167,18 @@ byte for byte. A missing golden fails rather than skipping the fixture:
   (`CanonicalJson::encode($result->toJson())`)
 - C — `bindings/c/tests/unified_parity.c` serializes the typed
   `openxcvr_unified_identity`, `openxcvr_unified_media`, `openxcvr_unified_health`,
-  `openxcvr_unified_status`, `openxcvr_unified_latched_flags`, `openxcvr_unified_summary` (including nested readings) and
-  `openxcvr_unified_error` structs. Media presence tags, enum discriminants
+  `openxcvr_unified_status`, `openxcvr_unified_latched_flags`, `openxcvr_unified_monitoring`,
+  `openxcvr_unified_firmware`, `openxcvr_unified_summary` (including nested readings)
+  and `openxcvr_unified_error` structs. Media presence tags, enum discriminants
   (including `NONE`), names, nested reach, ordered applications and revision provenance all affect
   the compared bytes. The test formats media quantities from the returned
-  `double` at the first fixed-point precision that round-trips exactly, not
-  with a lossy fixed precision or with numeric text copied from the golden.
-  This covers the corpus, including `1301.0000000000002` nm; it is not a general
-  JCS number formatter and fails on values needing exponent notation.
+  `double` at the shortest tested precision that round-trips exactly, with
+  exponential notation for the small VDM thresholds. It uses neither a lossy
+  fixed precision nor numeric text copied from the golden.
 
-For read areas, no wrapper compares a pass-through of the core's JSON: a wrapper that drops,
-renames or reinterprets a member fails here.
+For read areas, all wrappers compare typed results, not only a pass-through of
+the core's JSON. C also checks the `read_vdm_json` and `read_firmware_json`
+entry points.
 
 ## Counts above 2^53
 

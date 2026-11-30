@@ -1996,6 +1996,13 @@ pub struct openxcvr_unified_summary {
 }
 
 pub const OPENXCVR_UNIFIED_SUMMARY_VERSION: u32 = 1;
+#[allow(non_camel_case_types)]
+pub type openxcvr_unified_procedure_report_kind = i32;
+pub const OPENXCVR_UNIFIED_PROCEDURE_REPORT_KIND_WRITTEN: i32 = 1;
+pub const OPENXCVR_UNIFIED_PROCEDURE_REPORT_KIND_READ: i32 = 2;
+pub const OPENXCVR_UNIFIED_PROCEDURE_REPORT_KIND_WAITED: i32 = 3;
+pub const OPENXCVR_UNIFIED_PROCEDURE_REPORT_KIND_FAILED: i32 = 4;
+
 #[derive(Clone, Copy)]
 pub(crate) enum ControlPlanCall {
     TxDisable,
@@ -3261,6 +3268,69 @@ impl LaneStorage {
                         count: items.len(),
                     },
                 ))
+            }
+            _ => Err(SetError),
+        }
+    }
+}
+
+/// Frozen record slices backing published C lists.
+#[derive(Default)]
+pub(crate) struct RecordListStorage {
+    applications: Option<Box<[openxcvr_unified_applications_record]>>,
+    vdm_observables: Option<Box<[openxcvr_unified_vdm_observables_record]>>,
+}
+
+impl RecordListStorage {
+    pub(crate) fn project(
+        &mut self,
+        concept: i32,
+        rows: Vec<Vec<(i32, Leaf)>>,
+    ) -> Result<Leaf, SetError> {
+        match concept {
+            OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS if self.applications.is_none() => {
+                let items = rows
+                    .into_iter()
+                    .map(|members| {
+                        let mut record = openxcvr_unified_applications_record::default();
+                        for (code, leaf) in members {
+                            record.set(code, leaf)?;
+                        }
+                        Ok(record)
+                    })
+                    .collect::<Result<Box<[_]>, SetError>>()?;
+                let value = openxcvr_unified_applications_list {
+                    items: if items.is_empty() {
+                        core::ptr::null()
+                    } else {
+                        items.as_ptr()
+                    },
+                    count: items.len(),
+                };
+                self.applications = Some(items);
+                Ok(Leaf::ApplicationsList(value))
+            }
+            OPENXCVR_UNIFIED_CONCEPT_VDM_OBSERVABLES if self.vdm_observables.is_none() => {
+                let items = rows
+                    .into_iter()
+                    .map(|members| {
+                        let mut record = openxcvr_unified_vdm_observables_record::default();
+                        for (code, leaf) in members {
+                            record.set(code, leaf)?;
+                        }
+                        Ok(record)
+                    })
+                    .collect::<Result<Box<[_]>, SetError>>()?;
+                let value = openxcvr_unified_vdm_observables_list {
+                    items: if items.is_empty() {
+                        core::ptr::null()
+                    } else {
+                        items.as_ptr()
+                    },
+                    count: items.len(),
+                };
+                self.vdm_observables = Some(items);
+                Ok(Leaf::VdmObservablesList(value))
             }
             _ => Err(SetError),
         }

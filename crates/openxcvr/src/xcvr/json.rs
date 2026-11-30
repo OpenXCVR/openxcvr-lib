@@ -34,6 +34,7 @@ use crate::generated::unified::Dbm;
 use openxcvr_core::Family;
 
 mod canonical;
+pub mod procedure;
 use canonical::{encode, hex, invalid, object, standard_node, text, Node};
 
 fn exact_u64(value: u64, label: &str) -> Result<Node, XcvrError> {
@@ -314,6 +315,10 @@ pub fn capabilities(provenance: Standard, decisions: &[Capability]) -> Result<St
 
 /// Encode the stable error shape. This has no numeric data and cannot fail.
 pub fn error(error: &XcvrError) -> String {
+    encode(error_node(error)).expect("error objects contain only valid UTF-8 strings")
+}
+
+fn error_node(error: &XcvrError) -> Node {
     let mut members = vec![
         ("kind".into(), text(error.kind().as_str())),
         ("message".into(), text(error.message())),
@@ -321,7 +326,7 @@ pub fn error(error: &XcvrError) -> String {
     if let Some(subject) = error.subject() {
         members.push(("subject".into(), text(subject)));
     }
-    encode(Node::Object(members)).expect("error objects contain only valid UTF-8 strings")
+    Node::Object(members)
 }
 
 fn node(concept: Concept, value: &Value) -> Result<Node, XcvrError> {

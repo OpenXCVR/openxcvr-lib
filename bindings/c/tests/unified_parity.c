@@ -98,17 +98,29 @@ static void sbuf_uint(struct sbuf *b, uint64_t value) {
     sbuf_str(b, digits);
 }
 
-/* The fixture quantities use JCS's fixed-point range (or zero). Use the
- * shortest decimal precision that recovers the actual binary64 value;
- * fixed significant digits can append noise or lose e.g. 1301.0000000000002.
- * This is not a general JCS number formatter: fail if the corpus needs
- * exponent notation, rather than round values or echo golden tokens. */
+/* Re-encode the fixture's actual binary64 value at the shortest precision
+ * that round trips through strtod. The fixture VDM thresholds also exercise
+ * JCS's exponential range. This is a fixture serializer, not a JCS library. */
 static void sbuf_quantity(struct sbuf *b, double value) {
     char text[64];
     int places;
     double magnitude = value < 0 ? -value : value;
     if (value == 0) { sbuf_str(b, "0"); return; }
-    assert(magnitude >= 1e-6 && magnitude < 1e21);
+    if (magnitude < 1e-6 || magnitude >= 1e21) {
+        for (places = 0; places <= 16; ++places) {
+            char *end;
+            int len = snprintf(text, sizeof(text), "%.*e", places, value);
+            assert(len > 0 && (size_t)len < sizeof(text));
+            if (strtod(text, &end) == value && *end == '\0') {
+                char *exponent = strchr(text, 'e');
+                int power = (int)strtol(exponent + 1, NULL, 10);
+                assert(snprintf(exponent, sizeof(text) - (size_t)(exponent - text), "e%+d", power) > 0);
+                sbuf_str(b, text);
+                return;
+            }
+        }
+        assert(!"no exact exponential round trip for fixture quantity");
+    }
     /* Binary64 needs at most 17 significant digits; this fixed-point
      * range can put up to five leading zeros after the decimal point. */
     for (places = 0; places <= 22; ++places) {
@@ -636,6 +648,126 @@ static void serialize_latched_flags(struct sbuf *out, const openxcvr_unified_lat
 #undef STATUS_LANES
 #undef STATUS_FLAG
 
+#define RECORD_MEMBER(member, encode) do { \
+    if (record->has_##member) { sbuf_member(out, &first, #member); encode(out, record->member); } \
+} while (0)
+
+static void serialize_vdm_observable(struct sbuf *out, const openxcvr_unified_vdm_observables_record *record) {
+    int first = 1;
+    sbuf_str(out, "{");
+    RECORD_MEMBER(high_alarm, sbuf_quantity);
+    RECORD_MEMBER(high_warning, sbuf_quantity);
+    RECORD_MEMBER(instance, sbuf_uint);
+    RECORD_MEMBER(low_alarm, sbuf_quantity);
+    RECORD_MEMBER(low_warning, sbuf_quantity);
+    RECORD_MEMBER(monitored_resource, sbuf_uint);
+    RECORD_MEMBER(observable_type, sbuf_uint);
+    RECORD_MEMBER(sample, sbuf_quantity);
+    if (record->sample_encoding.data) {
+        sbuf_member(out, &first, "sample_encoding");
+        sbuf_text(out, &record->sample_encoding);
+    }
+    RECORD_MEMBER(sample_raw, sbuf_uint);
+    RECORD_MEMBER(threshold_set, sbuf_uint);
+    sbuf_str(out, "}");
+}
+
+static void serialize_monitoring(struct sbuf *out, const openxcvr_unified_monitoring *value) {
+    assert(value->size == sizeof(*value) && value->version == OPENXCVR_UNIFIED_MONITORING_VERSION);
+    /* Selector-only diagnostics must never leak into the passive result. */
+    assert(!value->has_host_side_ber && !value->has_media_side_ber &&
+           !value->has_host_side_error_count && !value->has_host_side_bit_count &&
+           !value->has_media_side_error_count && !value->has_media_side_bit_count &&
+           !value->has_host_side_snr_db && !value->has_media_side_snr_db &&
+           !value->has_gated_host_side_ber && !value->has_gated_media_side_ber &&
+           !value->has_gated_host_side_error_count && !value->has_gated_host_side_bit_count &&
+           !value->has_gated_media_side_error_count && !value->has_gated_media_side_bit_count);
+    sbuf_str(out, "{\"area\":\"monitoring\",\"standard\":");
+    serialize_standard(out, &value->standard);
+    sbuf_str(out, ",\"values\":{");
+    if (value->has_vdm_observables) {
+        assert(value->vdm_observables.items || !value->vdm_observables.count);
+        sbuf_str(out, "\"vdm_observables\":[");
+        for (size_t i = 0; i < value->vdm_observables.count; i++) {
+            if (i) { sbuf_str(out, ","); }
+            serialize_vdm_observable(out, &value->vdm_observables.items[i]);
+        }
+        sbuf_str(out, "]");
+    }
+    sbuf_str(out, "}}");
+}
+
+static void sbuf_flag(struct sbuf *out, bool value) { sbuf_str(out, value ? "true" : "false"); }
+
+static void serialize_firmware_mechanism(struct sbuf *out, openxcvr_unified_firmware_transfer_mechanism_value value) {
+    static const char *const names[] = {NULL, "not_supported", "lpl", "epl", "lpl_and_epl"};
+    serialize_enum(out, &value.name, state_name(value.value, names, sizeof(names) / sizeof(*names)));
+}
+
+static void serialize_firmware_restart(struct sbuf *out, openxcvr_unified_firmware_restart_behavior_value value) {
+    static const char *const names[] = {NULL, "reset", "best_effort"};
+    serialize_enum(out, &value.name, state_name(value.value, names, sizeof(names) / sizeof(*names)));
+}
+
+static void serialize_firmware_management(struct sbuf *out, const openxcvr_unified_firmware_management_record *record) {
+    int first = 1;
+    sbuf_str(out, "{");
+    RECORD_MEMBER(abort_cmd, sbuf_flag);
+    RECORD_MEMBER(bank_a_supported, sbuf_flag);
+    RECORD_MEMBER(bank_b_supported, sbuf_flag);
+    RECORD_MEMBER(cdb_download_supported, sbuf_flag);
+    RECORD_MEMBER(copy_cmd, sbuf_flag);
+    RECORD_MEMBER(erased_byte, sbuf_uint);
+    RECORD_MEMBER(fixed_bank_supported, sbuf_flag);
+    RECORD_MEMBER(fixed_load_provides_service, sbuf_flag);
+    RECORD_MEMBER(hitless_restart, serialize_firmware_restart);
+    RECORD_MEMBER(image_readback, sbuf_flag);
+    RECORD_MEMBER(max_duration_abort_ms, sbuf_quantity);
+    RECORD_MEMBER(max_duration_complete_ms, sbuf_quantity);
+    RECORD_MEMBER(max_duration_copy_ms, sbuf_quantity);
+    RECORD_MEMBER(max_duration_start_ms, sbuf_quantity);
+    RECORD_MEMBER(max_duration_write_ms, sbuf_quantity);
+    RECORD_MEMBER(read_mechanism, serialize_firmware_mechanism);
+    RECORD_MEMBER(read_write_length_extension, sbuf_uint);
+    RECORD_MEMBER(skipping_erased_blocks, sbuf_flag);
+    RECORD_MEMBER(start_cmd_payload_size, sbuf_uint);
+    RECORD_MEMBER(write_mechanism, serialize_firmware_mechanism);
+    sbuf_str(out, "}");
+}
+
+static void serialize_firmware(struct sbuf *out, const openxcvr_unified_firmware *value) {
+    int first = 1;
+    assert(value->size == sizeof(*value) && value->version == OPENXCVR_UNIFIED_FIRMWARE_VERSION);
+    sbuf_str(out, "{\"area\":\"firmware\",\"standard\":");
+    serialize_standard(out, &value->standard);
+    sbuf_str(out, ",\"values\":{");
+#define FIRMWARE_VERSION(member, build) do { \
+    if (value->has_##member) { \
+        sbuf_member(out, &first, #member); \
+        const openxcvr_unified_##member##_record *record = &value->member; \
+        int first = 1; \
+        sbuf_str(out, "{"); \
+        build; \
+        RECORD_MEMBER(major, sbuf_uint); \
+        RECORD_MEMBER(minor, sbuf_uint); \
+        sbuf_str(out, "}"); \
+    } \
+} while (0)
+    /* Canonical (RFC 8785) key order: firmware_fixed_image < firmware_image_a. */
+    FIRMWARE_VERSION(firmware_fixed_image, RECORD_MEMBER(build, sbuf_uint));
+    FIRMWARE_VERSION(firmware_image_a, RECORD_MEMBER(build, sbuf_uint));
+    FIRMWARE_VERSION(firmware_image_b, RECORD_MEMBER(build, sbuf_uint));
+    if (value->has_firmware_management) {
+        sbuf_member(out, &first, "firmware_management");
+        serialize_firmware_management(out, &value->firmware_management);
+    }
+    FIRMWARE_VERSION(inactive_firmware, (void)0);
+    FIRMWARE_VERSION(running_firmware, RECORD_MEMBER(build, sbuf_uint));
+#undef FIRMWARE_VERSION
+    sbuf_str(out, "}}");
+}
+#undef RECORD_MEMBER
+
 static void serialize_summary(struct sbuf *out, const openxcvr_unified_summary *value) {
     int first = 1;
     assert(value->size == sizeof(*value) && value->version == OPENXCVR_UNIFIED_SUMMARY_VERSION);
@@ -780,6 +912,7 @@ static void check_fixture(const char *root, const struct family_spec *family, co
                           unsigned long *opened, unsigned long *rejected) {
     char fixture[4096], identity_golden[4096], media_golden[4096], health_golden[4096], error_golden[4096];
     char status_golden[4096], latched_flags_golden[4096], summary_golden[4096];
+    char monitoring_golden[4096], firmware_golden[4096];
     struct sbuf out = {NULL, 0, 0};
     openxcvr_unified_options options;
     openxcvr_unified_xcvr *handle = NULL;
@@ -802,6 +935,11 @@ static void check_fixture(const char *root, const struct family_spec *family, co
                     root, family->name, stem) > 0);
 
     assert(snprintf(summary_golden, sizeof(summary_golden), "%s/tests/golden/unified/%s/%s.summary.json",
+                    root, family->name, stem) > 0);
+
+    assert(snprintf(monitoring_golden, sizeof(monitoring_golden), "%s/tests/golden/unified/%s/%s.monitoring.json",
+                    root, family->name, stem) > 0);
+    assert(snprintf(firmware_golden, sizeof(firmware_golden), "%s/tests/golden/unified/%s/%s.firmware.json",
                     root, family->name, stem) > 0);
 
     /* 0x00 is a defined "unspecified compliance" code in both SFF families:
@@ -837,10 +975,10 @@ static void check_fixture(const char *root, const struct family_spec *family, co
             openxcvr_unified_error_free(error);
         }
         compare_golden(&out, health_golden);
-#define COMPARE_STATUS_AREA(area) do { \
+#define COMPARE_AREA(area, call) do { \
     openxcvr_unified_##area *value = NULL; \
     error = NULL; \
-    status = openxcvr_unified_read_##area(handle, &value, &error); \
+    status = openxcvr_unified_read_##call(handle, &value, &error); \
     if (status == 0) { \
         assert(value && !error); \
         serialize_##area(&out, value); \
@@ -856,19 +994,29 @@ static void check_fixture(const char *root, const struct family_spec *family, co
     } \
     compare_golden(&out, area##_golden); \
 } while (0)
-        COMPARE_STATUS_AREA(status);
-        COMPARE_STATUS_AREA(latched_flags);
-        COMPARE_STATUS_AREA(summary);
+        COMPARE_AREA(status, status);
+        COMPARE_AREA(latched_flags, latched_flags);
         char *json = NULL;
         size_t len = 0;
-        int32_t json_status = openxcvr_unified_read_summary_json(handle, &json, &len);
-        assert(json && json_status == status);
-        sbuf_add(&out, json, len);
-        openxcvr_unified_string_free(json);
-        compare_golden(&out, summary_golden);
-#undef COMPARE_STATUS_AREA
+#define COMPARE_JSON_AREA(area, call) do { \
+    json = NULL; \
+    len = 0; \
+    int32_t json_status = openxcvr_unified_read_##call##_json(handle, &json, &len); \
+    assert(json != NULL && json_status == status); \
+    sbuf_add(&out, json, len); \
+    openxcvr_unified_string_free(json); \
+    compare_golden(&out, area##_golden); \
+} while (0)
+        COMPARE_AREA(monitoring, vdm);
+        COMPARE_JSON_AREA(monitoring, vdm);
+        COMPARE_AREA(firmware, firmware);
+        COMPARE_JSON_AREA(firmware, firmware);
+        COMPARE_AREA(summary, summary);
+        COMPARE_JSON_AREA(summary, summary);
+#undef COMPARE_JSON_AREA
+#undef COMPARE_AREA
         openxcvr_unified_close(handle);
-        printf("parity ok: %s/%s identity, media, health, status, latched flags and summary%s\n", family->name, stem,
+        printf("parity ok: %s/%s identity, media, health, status, latched flags, monitoring, firmware and summary%s\n", family->name, stem,
                options.assume_nearest_revision ? " (assumed 0x00)" : "");
         (*opened)++;
     } else {
@@ -881,6 +1029,8 @@ static void check_fixture(const char *root, const struct family_spec *family, co
         require_no_golden(status_golden);
         require_no_golden(latched_flags_golden);
         require_no_golden(summary_golden);
+        require_no_golden(monitoring_golden);
+        require_no_golden(firmware_golden);
         serialize_error(&out, error);
         compare_golden(&out, error_golden);
         openxcvr_unified_error_free(error);

@@ -103,7 +103,8 @@ fn codes_are_vocabulary_identities_not_positions() {
     let files = outputs();
     let header = &files[0].contents;
     let rust = &files[1].contents;
-    // Literal ABI identities from the synthetic YAML above and c12.md B.
+    // Literal vocabulary identities from the synthetic YAML above and fixed
+    // carrier ABI identities, including the procedure report discriminants.
     // Do not derive this oracle from the model, emitter, or emitted header.
     let expected = BTreeMap::from([
         ("ERROR_KIND_UNSUPPORTED", 1),
@@ -156,6 +157,10 @@ fn codes_are_vocabulary_identities_not_positions() {
         ("FIELD_KIND_RAW", 2),
         ("FIELD_KIND_TEXT", 3),
         ("FIELD_KIND_BYTES", 4),
+        ("PROCEDURE_REPORT_KIND_WRITTEN", 1),
+        ("PROCEDURE_REPORT_KIND_READ", 2),
+        ("PROCEDURE_REPORT_KIND_WAITED", 3),
+        ("PROCEDURE_REPORT_KIND_FAILED", 4),
         ("STATE_NONE", 0),
         ("STATE_READY", 19),
         ("STATE_FAULT", 7),
@@ -179,7 +184,7 @@ fn codes_are_vocabulary_identities_not_positions() {
     }
     assert_eq!(
         constants, expected,
-        "C constant inventory differs from vocabulary"
+        "C constant inventory differs from the vocabulary and carrier ABI"
     );
     for (name, value) in &expected {
         let name = format!("OPENXCVR_UNIFIED_{name}");
@@ -635,6 +640,18 @@ assert!(result.has_counters && result.counters.items == counters.as_ptr() && res
 let history = [openxcvr_unified_history_record { has_value: true, value: 5 }];
 result.set(73, Leaf::HistoryList(openxcvr_unified_history_list { items: history.as_ptr(), count: 1 })).unwrap();
 assert!(result.has_history && result.history.items == history.as_ptr());
+let mut records = RecordListStorage::default();
+assert!(records.project(73, vec![vec![(29, Leaf::Count(1))]]).is_err());
+let owned = records.project(73, vec![vec![(79, Leaf::Count(7))], vec![(79, Leaf::Count(9))]]).unwrap();
+result.set(73, owned).unwrap();
+assert_eq!(result.history.count, 2);
+// SAFETY: the frozen list remains owned by `records` during readback.
+let rows = unsafe { core::slice::from_raw_parts(result.history.items, result.history.count) };
+assert!(rows[0].has_value && rows[0].value == 7 && rows[1].has_value && rows[1].value == 9);
+assert!(records.project(73, vec![]).is_err());
+let mut empty_records = RecordListStorage::default();
+result.set(73, empty_records.project(73, vec![]).unwrap()).unwrap();
+assert!(result.has_history && result.history.items.is_null() && result.history.count == 0);
 let lanes = [openxcvr_unified_lanes_lane { lane: 3, value: openxcvr_unified_lanes_record { has_state: true, state: result.state } }];
 result.set(83, Leaf::LanesLanes(openxcvr_unified_lanes_lanes { items: lanes.as_ptr(), count: 1 })).unwrap();
 assert!(result.has_lanes && result.lanes.items == lanes.as_ptr());

@@ -265,6 +265,11 @@ def _load():
         "error_to_json": [ptr, *output],
         "plan_control": [ptr, integer, C.c_uint16, C.c_bool, C.POINTER(ptr), C.POINTER(ptr)],
         "control_plan_to_json": [ptr, *output],
+        "begin_firmware_update": [ptr, ptr, size, C.POINTER(ptr), C.POINTER(ptr)],
+        "begin_select_application": [ptr, C.c_uint8, C.POINTER(C.c_uint16), size, C.POINTER(ptr), C.POINTER(ptr)],
+        "begin_diagnostics": [ptr, C.POINTER(C.c_uint16), size, C.POINTER(ptr), C.POINTER(ptr)],
+        "procedure_next_json": [ptr, *output],
+        "procedure_report": [ptr, integer, ptr, size, C.c_uint64, C.POINTER(ptr)],
         "control_plan_check": [ptr, C.POINTER(_Bytes), size, C.POINTER(C.c_bool), C.POINTER(ptr)],
     }
     for name, args in {
@@ -290,7 +295,7 @@ def _load():
     for name, args in signatures.items():
         fn = getattr(lib, "openxcvr_unified_" + name)
         fn.argtypes, fn.restype = args, integer
-    for name in ("close", "transport_close", "string_free", "error_free", "control_plan_free"):
+    for name in ("close", "transport_close", "string_free", "error_free", "control_plan_free", "procedure_free"):
         fn = getattr(lib, "openxcvr_unified_" + name)
         fn.argtypes, fn.restype = [ptr], None
     return lib
@@ -358,6 +363,88 @@ def _release(lib, handle, callbacks):
     lib.openxcvr_unified_close(handle)
 
 
+class Procedure:
+    """An independent caller-driven stepper. Close it or use a with block.
+
+    Actions are decoded canonical JSON: read, write (hex bytes), wait (inclusive
+    nanosecond bounds, max_ns absent when unbounded), finished, or failure.
+    Only the caller executes actions, measures elapsed time and decides recovery.
+    """
+
+    _WRITTEN, _READ, _WAITED, _FAILED = 1, 2, 3, 4
+
+    def __init__(self, lib, pointer):
+        self._lib, self._pointer = lib, pointer
+        self._lock = threading.Lock()
+        self._finalizer = weakref.finalize(self, lib.openxcvr_unified_procedure_free, pointer)
+
+    def __copy__(self):
+        raise TypeError("Procedure owners cannot be copied")
+
+    def __deepcopy__(self, memo):
+        raise TypeError("Procedure owners cannot be copied")
+
+    def _require_open(self):
+        if not self._finalizer.alive:
+            raise _invalid("Procedure is closed")
+
+    def next_action(self) -> dict:
+        """Inspect the current action without advancing; terminal actions remain readable."""
+        with self._lock:
+            self._require_open()
+            status, data = _json_bytes(self._lib, "procedure_next_json", self._pointer)
+            if status:
+                raise _error(json.loads(data))
+            return _load_native_json(data)
+
+    def _report(self, kind, data, elapsed_ns):
+        elapsed_ns = _unsigned(elapsed_ns, (1 << 64) - 1, "elapsed_ns")
+        with self._lock:
+            self._require_open()
+            err = C.c_void_p()
+            status = self._lib.openxcvr_unified_procedure_report(
+                self._pointer, kind, data, len(data) if data is not None else 0, elapsed_ns, C.byref(err))
+            _check(self._lib, status, err)
+
+    def report_write(self, elapsed_ns: int):
+        self._report(self._WRITTEN, None, elapsed_ns)
+
+    def report_read(self, data: bytes, elapsed_ns: int):
+        self._report(self._READ, _procedure_bytes(data), elapsed_ns)
+
+    def report_wait(self, elapsed_ns: int):
+        self._report(self._WAITED, None, elapsed_ns)
+
+    def report_failure(self, message: str, elapsed_ns: int):
+        if not isinstance(message, str):
+            raise _invalid("Expected a failure message")
+        self._report(self._FAILED, message.encode("utf-8"), elapsed_ns)
+
+    def close(self):
+        with self._lock:
+            self._finalizer()
+
+    def __enter__(self):
+        with self._lock:
+            self._require_open()
+        return self
+
+    def __exit__(self, *exc):
+        self.close()
+
+
+def _procedure_bytes(data):
+    try:
+        return memoryview(data).tobytes() if not isinstance(data, bytes) else data
+    except TypeError as error:
+        raise _invalid("Expected a bytes-like buffer") from error
+
+
+def _procedure_lanes(lanes):
+    values = [_unsigned(lane, 65535, "lane") for lane in lanes]
+    return (C.c_uint16 * len(values))(*values)
+
+
 class Xcvr(ControlMethods):
     def __init__(self, lib, handle, callbacks=None):
         self._lib, self._handle, self._callbacks = lib, handle, callbacks
@@ -416,6 +503,34 @@ class Xcvr(ControlMethods):
             finally:
                 self._lib.openxcvr_unified_control_plan_free(plan)
                 self._active -= 1
+
+    def _begin_procedure(self, name, *args) -> Procedure:
+        with self._lock:
+            if not self._finalizer.alive or self._active:
+                raise _invalid("Module is closed or busy")
+            fn = getattr(self._lib, "openxcvr_unified_begin_" + name)
+            pointer, error = C.c_void_p(), C.c_void_p()
+            _check(self._lib, fn(self._handle, *args, C.byref(pointer), C.byref(error)), error)
+            try:
+                return Procedure(self._lib, pointer)
+            except BaseException:
+                self._lib.openxcvr_unified_procedure_free(pointer)
+                raise
+
+    def plan_firmware_update(self, image: bytes) -> Procedure:
+        """Plan an external firmware update; accepting the new firmware before Commit is the caller's responsibility."""
+        data = _procedure_bytes(image)
+        return self._begin_procedure("firmware_update", data, len(data))
+
+    def plan_select_application(self, application: int, lanes) -> Procedure:
+        """Plan a classic AppSel for the supplied contiguous one-based lanes."""
+        data = _procedure_lanes(lanes)
+        return self._begin_procedure("select_application", _unsigned(application, 255, "application"), data, len(data))
+
+    def plan_diagnostics(self, lanes) -> Procedure:
+        """Plan acquisition for distinct one-based lanes; the caller owns the selectors."""
+        data = _procedure_lanes(lanes)
+        return self._begin_procedure("diagnostics", data, len(data))
 
     def standard(self):
         return self._call("get_standard_json", Standard)

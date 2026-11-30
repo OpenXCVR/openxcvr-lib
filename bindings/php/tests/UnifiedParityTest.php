@@ -95,6 +95,8 @@ final class UnifiedParityTest extends TestCase
             self::assertNoGolden($prefix . '.status.json');
             self::assertNoGolden($prefix . '.latched_flags.json');
             self::assertNoGolden($prefix . '.summary.json');
+            self::assertNoGolden($prefix . '.monitoring.json');
+            self::assertNoGolden($prefix . '.firmware.json');
             return;
         }
         try {
@@ -108,7 +110,7 @@ final class UnifiedParityTest extends TestCase
                 self::assertGolden($prefix . '.health.json', ['kind' => $e->kind,
                     'message' => $e->getMessage(), 'subject' => $e->subject]);
             }
-            foreach (['status' => 'status', 'latched_flags' => 'latchedFlags', 'summary' => 'summary'] as $area => $call) {
+            foreach (['status' => 'status', 'latched_flags' => 'latchedFlags', 'monitoring' => 'vdm', 'firmware' => 'firmware', 'summary' => 'summary'] as $area => $call) {
                 try {
                     $value = $h->$call()->toJson();
                 } catch (XcvrError $e) {

@@ -116,6 +116,8 @@ func TestUnifiedGoldenParity(t *testing.T) {
 					requireNoParityGolden(t, prefix+".status.json")
 					requireNoParityGolden(t, prefix+".latched_flags.json")
 					requireNoParityGolden(t, prefix+".summary.json")
+					requireNoParityGolden(t, prefix+".monitoring.json")
+					requireNoParityGolden(t, prefix+".firmware.json")
 					rejected++
 					return
 				}
@@ -137,6 +139,10 @@ func TestUnifiedGoldenParity(t *testing.T) {
 				requireQueryGolden(t, prefix+".status.json", status, err)
 				latched, err := x.LatchedFlags()
 				requireQueryGolden(t, prefix+".latched_flags.json", latched, err)
+				monitoring, err := x.Vdm()
+				requireQueryGolden(t, prefix+".monitoring.json", monitoring, err)
+				firmware, err := x.Firmware()
+				requireQueryGolden(t, prefix+".firmware.json", firmware, err)
 				summary, err := x.Summary()
 				requireQueryGolden(t, prefix+".summary.json", summary, err)
 				opened++

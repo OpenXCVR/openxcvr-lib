@@ -40,6 +40,15 @@ typedef int32_t (*concept_fn)(void*,int32_t,char**,size_t*);
 typedef void (*free_fn)(void*);
 typedef int32_t (*plan_fn)(void*,int32_t,uint16_t,bool,void**,void**);
 typedef int32_t (*check_fn)(const void*,const byte_span*,size_t,bool*,void**);
+typedef int32_t (*begin_firmware_fn)(const void*,const uint8_t*,size_t,void**,void**);
+typedef int32_t (*begin_application_fn)(const void*,uint8_t,const uint16_t*,size_t,void**,void**);
+typedef int32_t (*begin_diagnostics_fn)(const void*,const uint16_t*,size_t,void**,void**);
+typedef int32_t (*report_fn)(void*,int32_t,const uint8_t*,size_t,uint64_t,void**);
+static int32_t call_begin_firmware(void *fn,void *h,const uint8_t *image,size_t n,void **out,void **err){return ((begin_firmware_fn)fn)(h,image,n,out,err);}
+static int32_t call_begin_application(void *fn,void *h,uint8_t application,const uint16_t *lanes,size_t n,void **out,void **err){return ((begin_application_fn)fn)(h,application,lanes,n,out,err);}
+static int32_t call_begin_diagnostics(void *fn,void *h,const uint16_t *lanes,size_t n,void **out,void **err){return ((begin_diagnostics_fn)fn)(h,lanes,n,out,err);}
+static int32_t call_report(void *fn,void *p,int32_t kind,const uint8_t *data,size_t n,uint64_t elapsed,void **err){return ((report_fn)fn)(p,kind,data,n,elapsed,err);}
+
 static int32_t call_plan(void *fn,void *h,int32_t c,uint16_t lane,bool on,void **out,void **err){return ((plan_fn)fn)(h,c,lane,on,out,err);}
 static int32_t call_plan_check(void *fn,void *plan,const byte_span *spans,size_t count,bool *ok,void **err){return ((check_fn)fn)(plan,spans,count,ok,err);}
 
@@ -60,6 +69,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"time"
 	"unicode/utf8"
 	"unsafe"
 )
@@ -100,7 +110,9 @@ func loadLibrary() error {
 			"transport_read", "transport_write", "transport_close", "read_field_json",
 			"read_field_clearing_json", "read_raw_page_json", "read_raw_page_clearing_json",
 			"read_family_json", "read_family_clearing_json", "plan_control",
-			"control_plan_to_json", "control_plan_check", "control_plan_free"}
+			"control_plan_to_json", "control_plan_check", "control_plan_free",
+			"begin_firmware_update", "begin_select_application", "begin_diagnostics",
+			"procedure_next_json", "procedure_report", "procedure_free"}
 		// Only callable, concept-bearing areas have an ABI entry point. A
 		// missing required symbol is a load failure, not an optional NULL call.
 		for t, area := range areaTypes {
@@ -281,6 +293,51 @@ func (n *nativeBackend) planControl(concept int32, lane uint16, on bool) (*Contr
 	result.check = owner.check
 	return &result, nil
 }
+
+type nativeProcedure struct{ pointer unsafe.Pointer }
+
+func (n *nativeBackend) beginProcedure(name string, image []byte, application uint8, lanes []uint16) (procedureBackend, error) {
+	var pointer, nativeErr unsafe.Pointer
+	var status C.int32_t
+	fn := library.functions["begin_"+name]
+	data := (*C.uint16_t)(unsafe.Pointer(unsafe.SliceData(lanes)))
+	switch name {
+	case "firmware_update":
+		status = C.call_begin_firmware(fn, n.handle, (*C.uint8_t)(unsafe.Pointer(unsafe.SliceData(image))), C.size_t(len(image)), &pointer, &nativeErr)
+	case "select_application":
+		status = C.call_begin_application(fn, n.handle, C.uint8_t(application), data, C.size_t(len(lanes)), &pointer, &nativeErr)
+	case "diagnostics":
+		status = C.call_begin_diagnostics(fn, n.handle, data, C.size_t(len(lanes)), &pointer, &nativeErr)
+	default:
+		return nil, invalid("Unknown procedure")
+	}
+	if err := ownedError(status, nativeErr); err != nil {
+		return nil, err
+	}
+	return &nativeProcedure{pointer: pointer}, nil
+}
+
+func (p *nativeProcedure) next() (action ProcedureAction, err error) {
+	var out *C.char
+	var length C.size_t
+	status := C.call_json(library.functions["procedure_next_json"], p.pointer, &out, &length)
+	data, err := copiedJSON(status, out, length)
+	if err == nil {
+		if e := decodeJSON(data, &action); e != nil {
+			err = &Error{Kind: "invalid_data", Message: e.Error()}
+		}
+	}
+	return
+}
+
+func (p *nativeProcedure) report(kind int32, data []byte, elapsed time.Duration) error {
+	var nativeErr unsafe.Pointer
+	status := C.call_report(library.functions["procedure_report"], p.pointer, C.int32_t(kind),
+		(*C.uint8_t)(unsafe.Pointer(unsafe.SliceData(data))), C.size_t(len(data)), C.uint64_t(elapsed), &nativeErr)
+	return ownedError(status, nativeErr)
+}
+
+func (p *nativeProcedure) close() { C.call_free(library.functions["procedure_free"], p.pointer) }
 
 func validText(s string) bool { return !strings.ContainsRune(s, 0) && utf8.ValidString(s) }
 

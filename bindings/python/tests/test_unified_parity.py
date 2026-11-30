@@ -84,7 +84,7 @@ def test_golden_parity(family, stem, library):
         assert error.kind == "unknown_revision"
         assert_golden(refusal, error_json(error))
         assert not os.path.lexists(identity) and not os.path.lexists(media)
-        for area in ("status", "latched_flags", "summary"):
+        for area in ("status", "latched_flags", "monitoring", "firmware", "summary"):
             assert not os.path.lexists(GOLDEN / family / f"{stem}.{area}.json")
         return
 
@@ -101,10 +101,13 @@ def test_golden_parity(family, stem, library):
             quantities.extend((typed.reach.om3, typed.reach.cable_additional))
         assert all(value is None or type(value) is float for value in quantities)
         assert_golden(media, typed.to_json())
-        for area, result_type in (("status", t.Status), ("latched_flags", t.LatchedFlags),
-                                  ("summary", u.Summary)):
+        for area, call, result_type in (
+            ("status", "status", t.Status), ("latched_flags", "latched_flags", t.LatchedFlags),
+            ("monitoring", "vdm", t.Monitoring), ("firmware", "firmware", t.Firmware),
+            ("summary", "summary", u.Summary),
+        ):
             try:
-                result = getattr(handle, area)()
+                result = getattr(handle, call)()
                 assert isinstance(result, result_type)
                 value = result.to_json()
             except u.XcvrError as error:
