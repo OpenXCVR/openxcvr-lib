@@ -1326,7 +1326,7 @@ mod lane_tests {
             include_bytes!("../../../../tests/fixtures/sff-8472/synthetic-sff8472-rev12-5.a0h.bin");
         let h =
             own_handle(xcvr::open_bytes(xcvr::Bytes::Flat(bytes), OpenOptions::default()).unwrap());
-        let mut result = ptr::dangling_mut();
+        let mut result = ptr::NonNull::dangling().as_ptr();
         let mut error = ptr::null_mut();
         // One concept is already boxed, and the next has one valid row before
         // a numeric leaf of the wrong kind. Both allocations must be dropped.

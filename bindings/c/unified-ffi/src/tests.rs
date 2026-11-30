@@ -47,22 +47,22 @@ fn error_kind_codes_are_complete() {
 #[test]
 fn null_required_pointers_and_failure_initialization() {
     unsafe {
-        let mut h = ptr::dangling_mut();
-        let mut err = ptr::dangling_mut();
+        let mut h = ptr::NonNull::dangling().as_ptr();
+        let mut err = ptr::NonNull::dangling().as_ptr();
         let status = openxcvr_unified_open_path(ptr::null(), ptr::null(), &mut h, &mut err);
         assert!(h.is_null());
         error_status(status, err, 8);
-        h = ptr::dangling_mut();
-        err = ptr::dangling_mut();
+        h = ptr::NonNull::dangling().as_ptr();
+        err = ptr::NonNull::dangling().as_ptr();
         let status = openxcvr_unified_open_bytes(ptr::null(), 0, ptr::null(), &mut h, &mut err);
         assert!(h.is_null());
         error_status(status, err, 8);
-        h = ptr::dangling_mut();
-        err = ptr::dangling_mut();
+        h = ptr::NonNull::dangling().as_ptr();
+        err = ptr::NonNull::dangling().as_ptr();
         let status = openxcvr_unified_open_transport(ptr::null(), ptr::null(), &mut h, &mut err);
         assert!(h.is_null());
         error_status(status, err, 8);
-        err = ptr::dangling_mut();
+        err = ptr::NonNull::dangling().as_ptr();
         error_status(
             openxcvr_unified_open_bytes(
                 image().as_ptr(),
@@ -74,13 +74,13 @@ fn null_required_pointers_and_failure_initialization() {
             err,
             8,
         );
-        let mut identity = ptr::dangling_mut();
-        err = ptr::dangling_mut();
+        let mut identity = ptr::NonNull::dangling().as_ptr();
+        err = ptr::NonNull::dangling().as_ptr();
         let status = openxcvr_unified_read_identity(ptr::null_mut(), &mut identity, &mut err);
         assert!(identity.is_null());
         error_status(status, err, 8);
-        let mut caps = ptr::dangling_mut();
-        err = ptr::dangling_mut();
+        let mut caps = ptr::NonNull::dangling().as_ptr();
+        err = ptr::NonNull::dangling().as_ptr();
         let status = openxcvr_unified_list_capabilities(ptr::null_mut(), &mut caps, &mut err);
         assert!(caps.is_null());
         error_status(status, err, 8);
@@ -89,7 +89,7 @@ fn null_required_pointers_and_failure_initialization() {
             supported: true,
             reason: -1,
         };
-        err = ptr::dangling_mut();
+        err = ptr::NonNull::dangling().as_ptr();
         let status = openxcvr_unified_check_support(ptr::null_mut(), 1, &mut cap, &mut err);
         assert_eq!((cap.concept, cap.supported, cap.reason), (0, false, 0));
         error_status(status, err, 8);
@@ -113,25 +113,25 @@ fn null_required_pointers_and_failure_initialization() {
         );
         let h = opened();
         assert_eq!(openxcvr_unified_get_standard(h, ptr::null_mut()), 8);
-        err = ptr::dangling_mut();
+        err = ptr::NonNull::dangling().as_ptr();
         error_status(
             openxcvr_unified_read_identity(h, ptr::null_mut(), &mut err),
             err,
             8,
         );
-        err = ptr::dangling_mut();
+        err = ptr::NonNull::dangling().as_ptr();
         error_status(
             openxcvr_unified_list_capabilities(h, ptr::null_mut(), &mut err),
             err,
             8,
         );
-        err = ptr::dangling_mut();
+        err = ptr::NonNull::dangling().as_ptr();
         error_status(
             openxcvr_unified_check_support(h, 1, ptr::null_mut(), &mut err),
             err,
             8,
         );
-        err = ptr::dangling_mut();
+        err = ptr::NonNull::dangling().as_ptr();
         error_status(
             openxcvr_unified_check_support(h, -99, &mut cap, &mut err),
             err,
@@ -148,8 +148,8 @@ fn null_required_pointers_and_failure_initialization() {
 #[test]
 fn panic_is_invalid_data_with_owned_error_and_json() {
     unsafe {
-        let mut out: *mut u8 = ptr::dangling_mut();
-        let mut error = ptr::dangling_mut();
+        let mut out: *mut u8 = ptr::NonNull::dangling().as_ptr();
+        let mut error = ptr::NonNull::dangling().as_ptr();
         assert_eq!(typed(&mut out, &mut error, || panic!("test panic")), 5);
         assert!(out.is_null());
         assert_eq!(
@@ -157,7 +157,7 @@ fn panic_is_invalid_data_with_owned_error_and_json() {
             "internal error"
         );
         error_status(5, error, 5);
-        let mut json = ptr::dangling_mut();
+        let mut json = ptr::NonNull::dangling().as_ptr();
         let mut len = usize::MAX;
         assert_eq!(
             json_output(&mut json, &mut len, || panic!("test JSON panic")),
@@ -178,7 +178,7 @@ fn json_failures_return_one_owned_error_and_initialize_slots() {
             openxcvr_unified_read_identity_json,
             openxcvr_unified_list_capabilities_json,
         ] {
-            let mut json = ptr::dangling_mut();
+            let mut json = ptr::NonNull::dangling().as_ptr();
             let mut len = usize::MAX;
             assert_eq!(call(ptr::null_mut(), &mut json, &mut len), 8);
             assert!(CStr::from_ptr(json)
@@ -187,7 +187,7 @@ fn json_failures_return_one_owned_error_and_initialize_slots() {
                 .contains("\"kind\":\"invalid_request\""));
             assert_eq!(CStr::from_ptr(json).to_bytes().len(), len);
             openxcvr_unified_string_free(json);
-            json = ptr::dangling_mut();
+            json = ptr::NonNull::dangling().as_ptr();
             assert_eq!(call(ptr::null_mut(), &mut json, ptr::null_mut()), 8);
             assert!(json.is_null());
             len = usize::MAX;
@@ -199,7 +199,7 @@ fn json_failures_return_one_owned_error_and_initialize_slots() {
             openxcvr_unified_check_support_json,
             openxcvr_unified_get_value_json,
         ] {
-            let mut json = ptr::dangling_mut();
+            let mut json = ptr::NonNull::dangling().as_ptr();
             let mut len = usize::MAX;
             assert_eq!(call(h, -1, &mut json, &mut len), 8);
             assert!(CStr::from_ptr(json)
@@ -207,13 +207,13 @@ fn json_failures_return_one_owned_error_and_initialize_slots() {
                 .unwrap()
                 .contains("\"kind\":\"invalid_request\""));
             openxcvr_unified_string_free(json);
-            json = ptr::dangling_mut();
+            json = ptr::NonNull::dangling().as_ptr();
             assert_eq!(call(h, 1, &mut json, ptr::null_mut()), 8);
             assert!(json.is_null());
             assert_eq!(call(h, 1, ptr::null_mut(), &mut len), 8);
             assert_eq!(len, 0);
         }
-        let mut json = ptr::dangling_mut();
+        let mut json = ptr::NonNull::dangling().as_ptr();
         let mut len = usize::MAX;
         assert_eq!(
             openxcvr_unified_error_to_json(ptr::null(), &mut json, &mut len),
@@ -255,8 +255,8 @@ unsafe extern "C" fn read(
         return -71;
     }
     if !ctx.handle.is_null() {
-        let mut out = ptr::dangling_mut();
-        let mut err = ptr::dangling_mut();
+        let mut out = ptr::NonNull::dangling().as_ptr();
+        let mut err = ptr::NonNull::dangling().as_ptr();
         let status = openxcvr_unified_read_identity(ctx.handle, &mut out, &mut err);
         assert!(out.is_null());
         error_status(status, err, 8);
@@ -274,7 +274,7 @@ fn truncated_prefixes_callback_failure_and_reentry() {
         // A physically header-only object: forming &options would be out of bounds.
         let prefix = size_of::<usize>();
         let opts = (&prefix as *const usize).cast();
-        let mut h = ptr::dangling_mut();
+        let mut h = ptr::NonNull::dangling().as_ptr();
         let bytes = image();
         assert_eq!(
             openxcvr_unified_open_bytes(bytes.as_ptr(), bytes.len(), opts, &mut h, ptr::null_mut()),
@@ -302,8 +302,8 @@ fn truncated_prefixes_callback_failure_and_reentry() {
             offset_of!(openxcvr_unified_transport, read) + size_of::<ReadCallback>() - 1,
         ] {
             t.size = size;
-            h = ptr::dangling_mut();
-            let mut err = ptr::dangling_mut();
+            h = ptr::NonNull::dangling().as_ptr();
+            let mut err = ptr::NonNull::dangling().as_ptr();
             let status = openxcvr_unified_open_transport(&t, ptr::null(), &mut h, &mut err);
             assert!(h.is_null());
             error_status(status, err, 8);
@@ -328,7 +328,7 @@ fn truncated_prefixes_callback_failure_and_reentry() {
         );
         ctx.handle = h;
         let mut identity = ptr::null_mut();
-        let mut err = ptr::dangling_mut();
+        let mut err = ptr::NonNull::dangling().as_ptr();
         assert_eq!(
             openxcvr_unified_read_identity(h, &mut identity, &mut err),
             0
@@ -338,8 +338,8 @@ fn truncated_prefixes_callback_failure_and_reentry() {
         openxcvr_unified_identity_free(identity);
         ctx.handle = ptr::null_mut();
         ctx.fail = true;
-        identity = ptr::dangling_mut();
-        err = ptr::dangling_mut();
+        identity = ptr::NonNull::dangling().as_ptr();
+        err = ptr::NonNull::dangling().as_ptr();
         let status = openxcvr_unified_read_identity(h, &mut identity, &mut err);
         assert!(identity.is_null());
         assert!(CStr::from_ptr((*err).message.data)
@@ -348,8 +348,8 @@ fn truncated_prefixes_callback_failure_and_reentry() {
             .contains("-71"));
         error_status(status, err, 6);
         openxcvr_unified_close(h);
-        err = ptr::dangling_mut();
-        h = ptr::dangling_mut();
+        err = ptr::NonNull::dangling().as_ptr();
+        h = ptr::NonNull::dangling().as_ptr();
         let status = openxcvr_unified_open_transport(&t, ptr::null(), &mut h, &mut err);
         assert!(h.is_null());
         error_status(status, err, 6);
@@ -384,7 +384,7 @@ fn standard_json_owned_output_and_errors() {
             8
         );
         assert_eq!(len, 0);
-        text = ptr::dangling_mut();
+        text = ptr::NonNull::dangling().as_ptr();
         assert_eq!(
             openxcvr_unified_get_standard_json(h, &mut text, ptr::null_mut()),
             8
@@ -403,8 +403,8 @@ fn step_state_errors_are_diagnosable_and_do_not_consume() {
             openxcvr_unified_begin_open(ptr::null(), &mut s, &mut err),
             0
         );
-        let mut h = ptr::dangling_mut();
-        let mut text = ptr::dangling_mut();
+        let mut h = ptr::NonNull::dangling().as_ptr();
+        let mut text = ptr::NonNull::dangling().as_ptr();
         let mut len = usize::MAX;
         let status = openxcvr_unified_finish_open(s, &mut h, &mut text, &mut len, &mut err);
         assert!(h.is_null() && text.is_null());
@@ -500,7 +500,7 @@ fn step_state_errors_are_diagnosable_and_do_not_consume() {
 #[test]
 fn step_nulls_sizes_and_independence() {
     unsafe {
-        let mut s = ptr::dangling_mut();
+        let mut s = ptr::NonNull::dangling().as_ptr();
         let mut err = ptr::null_mut();
         for begin in [
             openxcvr_unified_begin_get_value,
@@ -628,12 +628,12 @@ fn step_nulls_sizes_and_independence() {
 fn media_reads_known_sfp_connector_and_frees() {
     unsafe {
         let h = opened();
-        let mut media = ptr::dangling_mut();
-        let mut err = ptr::dangling_mut();
+        let mut media = ptr::NonNull::dangling().as_ptr();
+        let mut err = ptr::NonNull::dangling().as_ptr();
         let status = openxcvr_unified_read_media(ptr::null_mut(), &mut media, &mut err);
         assert!(media.is_null());
         error_status(status, err, OPENXCVR_UNIFIED_ERROR_KIND_INVALID_REQUEST);
-        err = ptr::dangling_mut();
+        err = ptr::NonNull::dangling().as_ptr();
         error_status(
             openxcvr_unified_read_media(h, ptr::null_mut(), &mut err),
             err,
@@ -646,7 +646,7 @@ fn media_reads_known_sfp_connector_and_frees() {
         );
         assert_eq!(len, 0);
         media = ptr::null_mut();
-        err = ptr::dangling_mut();
+        err = ptr::NonNull::dangling().as_ptr();
         assert_eq!(openxcvr_unified_read_media(h, &mut media, &mut err), 0);
         assert!(err.is_null());
         let value = &*media;
@@ -931,7 +931,7 @@ fn transport_read_uses_uninitialized_buffer_only_on_success() {
         // prefix before failing. The caller buffer must stay untouched.
         std::fs::write(&path, &contents[..12]).unwrap();
         let mut buffer = [MaybeUninit::new(0xAAu8); 4];
-        let mut err = ptr::dangling_mut();
+        let mut err = ptr::NonNull::dangling().as_ptr();
         let status = openxcvr_unified_transport_read(
             transport,
             0xa0,
