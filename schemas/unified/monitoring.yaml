@@ -20,3 +20,79 @@ concepts:
       - { name: low_alarm, code: 309, kind: quantity, unit: X16, description: "Decoded X16 low alarm threshold, in the sample encoding." }
       - { name: high_warning, code: 310, kind: quantity, unit: X16, description: "Decoded X16 high warning threshold, in the sample encoding." }
       - { name: low_warning, code: 311, kind: quantity, unit: X16, description: "Decoded X16 low warning threshold, in the sample encoding." }
+  - name: host_side_ber
+    code: 154
+    cardinality: lane
+    kind: quantity
+    unit: ratio
+    description: Host-side bit error ratio per lane in the real-time diagnostics view; requires settled Page 14h selector acquisition.
+  - name: media_side_ber
+    code: 155
+    cardinality: lane
+    kind: quantity
+    unit: ratio
+    description: Media-side bit error ratio per lane in the real-time diagnostics view; requires settled Page 14h selector acquisition.
+  - name: host_side_error_count
+    code: 156
+    cardinality: lane
+    kind: count
+    description: Host-side error count per lane in the real-time diagnostics view; requires settled Page 14h selector acquisition.
+  - name: host_side_bit_count
+    code: 157
+    cardinality: lane
+    kind: count
+    description: Host-side bit count (the embedded pattern synchronization loss flag is reported separately) per lane in the real-time diagnostics view; requires settled Page 14h selector acquisition.
+  - name: media_side_error_count
+    code: 158
+    cardinality: lane
+    kind: count
+    description: Media-side error count per lane in the real-time diagnostics view; requires settled Page 14h selector acquisition.
+  - name: media_side_bit_count
+    code: 159
+    cardinality: lane
+    kind: count
+    description: Media-side bit count (the embedded pattern synchronization loss flag is reported separately) per lane in the real-time diagnostics view; requires settled Page 14h selector acquisition.
+  - name: host_side_snr_db
+    code: 160
+    cardinality: lane
+    kind: quantity
+    unit: dB
+    description: Host-side signal-to-noise ratio in decibels per lane in the real-time diagnostics view; requires settled Page 14h selector acquisition.
+  - name: media_side_snr_db
+    code: 161
+    cardinality: lane
+    kind: quantity
+    unit: dB
+    description: Media-side signal-to-noise ratio in decibels per lane in the real-time diagnostics view; requires settled Page 14h selector acquisition.
+  - name: gated_host_side_ber
+    code: 162
+    cardinality: lane
+    kind: quantity
+    unit: ratio
+    description: Host-side bit error ratio per lane from the most recently completed gating period; requires settled Page 14h selector acquisition.
+  - name: gated_media_side_ber
+    code: 163
+    cardinality: lane
+    kind: quantity
+    unit: ratio
+    description: Media-side bit error ratio per lane from the most recently completed gating period; requires settled Page 14h selector acquisition.
+  - name: gated_host_side_error_count
+    code: 164
+    cardinality: lane
+    kind: count
+    description: Host-side error count per lane from the most recently completed gating period; requires settled Page 14h selector acquisition.
+  - name: gated_host_side_bit_count
+    code: 165
+    cardinality: lane
+    kind: count
+    description: Host-side bit count (the embedded pattern synchronization loss flag is reported separately) per lane from the most recently completed gating period; requires settled Page 14h selector acquisition.
+  - name: gated_media_side_error_count
+    code: 166
+    cardinality: lane
+    kind: count
+    description: Media-side error count per lane from the most recently completed gating period; requires settled Page 14h selector acquisition.
+  - name: gated_media_side_bit_count
+    code: 167
+    cardinality: lane
+    kind: count
+    description: Media-side bit count (the embedded pattern synchronization loss flag is reported separately) per lane from the most recently completed gating period; requires settled Page 14h selector acquisition.

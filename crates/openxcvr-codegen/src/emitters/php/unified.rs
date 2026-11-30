@@ -144,18 +144,15 @@ pub fn emit_unified(model: &UnifiedModel) -> anyhow::Result<Vec<UnifiedFile>> {
             a.code.context("missing area code")?
         )?;
     }
+    let area_calls: Vec<_> = model.area_calls().collect();
     types.push_str("];\npublic const AREA_CALLS = [\n");
-    for a in model.vocabulary.areas.iter().filter(|a| !a.plan_only) {
+    for (a, _) in &area_calls {
         writeln!(types, "{} => {},", quote(&a.name), quote(&a.call))?;
     }
     types.push_str("];\npublic const DIRECT_AREA_CALLS = [\n");
     let mut declarations = String::new();
-    for a in model.vocabulary.areas.iter().filter(|a| !a.plan_only) {
-        if model
-            .areas
-            .iter()
-            .any(|d| d.area == a.name && !d.concepts.is_empty())
-        {
+    for (a, direct) in &area_calls {
+        if *direct {
             writeln!(types, "{} => {},", quote(&a.name), quote(&a.call))?;
             writeln!(declarations, "int32_t openxcvr_unified_read_{}_json(openxcvr_unified_xcvr *, char **, size_t *);", a.call)?;
         }
@@ -184,12 +181,17 @@ pub fn emit_unified(model: &UnifiedModel) -> anyhow::Result<Vec<UnifiedFile>> {
             .map_or(&[][..], |d| d.concepts.as_slice());
         let name = a.name.to_pascal_case();
         files.push(structure(&name, concepts, Some(&a.name))?);
-        writeln!(
-            calls,
-            "public function {}(): {name} {{ return {name}::fromJson($this->readArea({})); }}",
-            a.call.to_lower_camel_case(),
-            quote(&a.name)
-        )?;
+        if area_calls
+            .iter()
+            .any(|(callable, _)| callable.name == a.name)
+        {
+            writeln!(
+                calls,
+                "public function {}(): {name} {{ return {name}::fromJson($this->readArea({})); }}",
+                a.call.to_lower_camel_case(),
+                quote(&a.name)
+            )?;
+        }
     }
     for (concept, call) in model.control_plans() {
         let (args, values, doc) = match call {

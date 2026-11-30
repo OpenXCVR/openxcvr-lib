@@ -9,9 +9,37 @@ final readonly class Monitoring extends Record
 public const AREA = 'monitoring';
 public const FIELDS = [
 'vdm_observables' => ['kind' => 'record', 'class' => VdmObservables::class, 'list' => true],
+'host_side_ber' => ['kind' => 'quantity', 'lane' => true],
+'media_side_ber' => ['kind' => 'quantity', 'lane' => true],
+'host_side_error_count' => ['kind' => 'count', 'lane' => true],
+'host_side_bit_count' => ['kind' => 'count', 'lane' => true],
+'media_side_error_count' => ['kind' => 'count', 'lane' => true],
+'media_side_bit_count' => ['kind' => 'count', 'lane' => true],
+'host_side_snr_db' => ['kind' => 'quantity', 'lane' => true],
+'media_side_snr_db' => ['kind' => 'quantity', 'lane' => true],
+'gated_host_side_ber' => ['kind' => 'quantity', 'lane' => true],
+'gated_media_side_ber' => ['kind' => 'quantity', 'lane' => true],
+'gated_host_side_error_count' => ['kind' => 'count', 'lane' => true],
+'gated_host_side_bit_count' => ['kind' => 'count', 'lane' => true],
+'gated_media_side_error_count' => ['kind' => 'count', 'lane' => true],
+'gated_media_side_bit_count' => ['kind' => 'count', 'lane' => true],
 ];
 public function __construct(
 public Standard $standard,
 public ?array $vdm_observables = null,
+public ?array $host_side_ber = null,
+public ?array $media_side_ber = null,
+public ?array $host_side_error_count = null,
+public ?array $host_side_bit_count = null,
+public ?array $media_side_error_count = null,
+public ?array $media_side_bit_count = null,
+public ?array $host_side_snr_db = null,
+public ?array $media_side_snr_db = null,
+public ?array $gated_host_side_ber = null,
+public ?array $gated_media_side_ber = null,
+public ?array $gated_host_side_error_count = null,
+public ?array $gated_host_side_bit_count = null,
+public ?array $gated_media_side_error_count = null,
+public ?array $gated_media_side_bit_count = null,
 ) {}
 }

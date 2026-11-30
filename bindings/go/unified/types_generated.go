@@ -567,6 +567,20 @@ var ConceptCodes = map[string]int32{
 	"vdm_observables.low_alarm":                       309,
 	"vdm_observables.high_warning":                    310,
 	"vdm_observables.low_warning":                     311,
+	"host_side_ber":                                   154,
+	"media_side_ber":                                  155,
+	"host_side_error_count":                           156,
+	"host_side_bit_count":                             157,
+	"media_side_error_count":                          158,
+	"media_side_bit_count":                            159,
+	"host_side_snr_db":                                160,
+	"media_side_snr_db":                               161,
+	"gated_host_side_ber":                             162,
+	"gated_media_side_ber":                            163,
+	"gated_host_side_error_count":                     164,
+	"gated_host_side_bit_count":                       165,
+	"gated_media_side_error_count":                    166,
+	"gated_media_side_bit_count":                      167,
 	"temperature_c":                                   48,
 	"supply_voltage_v":                                49,
 	"tx_power_dbm":                                    50,
@@ -891,6 +905,20 @@ var conceptTypes = map[string]reflect.Type{
 	"vdm_observables.low_alarm":                       reflect.TypeOf((*float64)(nil)).Elem(),
 	"vdm_observables.high_warning":                    reflect.TypeOf((*float64)(nil)).Elem(),
 	"vdm_observables.low_warning":                     reflect.TypeOf((*float64)(nil)).Elem(),
+	"host_side_ber":                                   reflect.TypeOf((*[]Lane[float64])(nil)).Elem(),
+	"media_side_ber":                                  reflect.TypeOf((*[]Lane[float64])(nil)).Elem(),
+	"host_side_error_count":                           reflect.TypeOf((*[]Lane[uint64])(nil)).Elem(),
+	"host_side_bit_count":                             reflect.TypeOf((*[]Lane[uint64])(nil)).Elem(),
+	"media_side_error_count":                          reflect.TypeOf((*[]Lane[uint64])(nil)).Elem(),
+	"media_side_bit_count":                            reflect.TypeOf((*[]Lane[uint64])(nil)).Elem(),
+	"host_side_snr_db":                                reflect.TypeOf((*[]Lane[float64])(nil)).Elem(),
+	"media_side_snr_db":                               reflect.TypeOf((*[]Lane[float64])(nil)).Elem(),
+	"gated_host_side_ber":                             reflect.TypeOf((*[]Lane[float64])(nil)).Elem(),
+	"gated_media_side_ber":                            reflect.TypeOf((*[]Lane[float64])(nil)).Elem(),
+	"gated_host_side_error_count":                     reflect.TypeOf((*[]Lane[uint64])(nil)).Elem(),
+	"gated_host_side_bit_count":                       reflect.TypeOf((*[]Lane[uint64])(nil)).Elem(),
+	"gated_media_side_error_count":                    reflect.TypeOf((*[]Lane[uint64])(nil)).Elem(),
+	"gated_media_side_bit_count":                      reflect.TypeOf((*[]Lane[uint64])(nil)).Elem(),
 	"temperature_c":                                   reflect.TypeOf((*float64)(nil)).Elem(),
 	"supply_voltage_v":                                reflect.TypeOf((*float64)(nil)).Elem(),
 	"tx_power_dbm":                                    reflect.TypeOf((*[]Lane[Dbm])(nil)).Elem(),
@@ -1226,8 +1254,22 @@ func (x *Xcvr) Status() (*Status, error) {
 }
 
 type Monitoring struct {
-	Standard       Standard         `json:"standard"`
-	VdmObservables []VdmObservables `json:"vdm_observables,omitempty" enum:""`
+	Standard                 Standard         `json:"standard"`
+	VdmObservables           []VdmObservables `json:"vdm_observables,omitempty" enum:""`
+	HostSideBer              []Lane[float64]  `json:"host_side_ber,omitempty" enum:""`
+	MediaSideBer             []Lane[float64]  `json:"media_side_ber,omitempty" enum:""`
+	HostSideErrorCount       []Lane[uint64]   `json:"host_side_error_count,omitempty" enum:""`
+	HostSideBitCount         []Lane[uint64]   `json:"host_side_bit_count,omitempty" enum:""`
+	MediaSideErrorCount      []Lane[uint64]   `json:"media_side_error_count,omitempty" enum:""`
+	MediaSideBitCount        []Lane[uint64]   `json:"media_side_bit_count,omitempty" enum:""`
+	HostSideSnrDb            []Lane[float64]  `json:"host_side_snr_db,omitempty" enum:""`
+	MediaSideSnrDb           []Lane[float64]  `json:"media_side_snr_db,omitempty" enum:""`
+	GatedHostSideBer         []Lane[float64]  `json:"gated_host_side_ber,omitempty" enum:""`
+	GatedMediaSideBer        []Lane[float64]  `json:"gated_media_side_ber,omitempty" enum:""`
+	GatedHostSideErrorCount  []Lane[uint64]   `json:"gated_host_side_error_count,omitempty" enum:""`
+	GatedHostSideBitCount    []Lane[uint64]   `json:"gated_host_side_bit_count,omitempty" enum:""`
+	GatedMediaSideErrorCount []Lane[uint64]   `json:"gated_media_side_error_count,omitempty" enum:""`
+	GatedMediaSideBitCount   []Lane[uint64]   `json:"gated_media_side_bit_count,omitempty" enum:""`
 }
 
 func (x *Xcvr) Vdm() (*Monitoring, error) {

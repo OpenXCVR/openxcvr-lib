@@ -10,7 +10,8 @@
 //! Legacy observation, detection, constructors and catalogs retain their gates.
 use super::{
     compose::{combine, Declaration, Operand},
-    firmware, health, media, monitoring, readings, revision, ErrorKind, OpenOptions, XcvrError,
+    diagnostics, firmware, health, media, monitoring, readings, revision, ErrorKind, OpenOptions,
+    XcvrError,
 };
 use crate::catalog::{self, FieldEntry, FieldKind, FieldQuery, LaneSelection};
 use crate::generated::unified::{self as tables, *};
@@ -442,6 +443,11 @@ pub(super) fn read_plan_with_layout(
         });
     }
     view.validate().map_err(input)?;
+    if let Request::Concept(concept) = request {
+        if diagnostics::is_concept(concept) {
+            return Err(diagnostics::named_read_error(standard, concept));
+        }
+    }
     if request_area(request) == Area::Monitoring {
         if let Request::Concept(c) = request {
             if c != Concept::VdmObservables {
@@ -498,6 +504,7 @@ pub(super) fn read_plan_with_layout(
         standard,
         bindings.iter().filter(|b| {
             !media::application_member(b.concept)
+                && !diagnostics::is_binding(b)
                 && (matches(request, b.concept)
                     || version_pair.is_some_and(|pair| pair.contains(&b.concept)))
         }),
@@ -575,6 +582,7 @@ pub(crate) fn capability_plan_with_layout(
             b.concept.area() != Area::Health
                 && request.is_none_or(|r| matches(r, b.concept))
                 && !media::application_member(b.concept)
+                && !diagnostics::is_binding(b)
         }),
     );
     let mut resolved = resolve_bindings(standard, &requested, flat_memory)?;
@@ -615,6 +623,12 @@ pub(crate) fn capability_plan_with_layout(
             Err(e) => return Err(e),
         }
     }
+    if reads.is_empty() {
+        let requested = bindings
+            .iter()
+            .filter(|b| request.is_none_or(|r| matches(r, b.concept)));
+        reads = diagnostics::capability_reads(standard, requested, view, flat_memory)?;
+    }
     check_passive(standard, &reads.iter().map(|r| r.range).collect::<Vec<_>>())?;
     if reads.is_empty()
         && request.is_none_or(|r| match r {
@@ -624,7 +638,12 @@ pub(crate) fn capability_plan_with_layout(
     {
         reads = health::Query::new(standard, view, flat_memory).plan(request, capture, true)?;
     }
-    if reads.is_empty() && request.is_none_or(|r| request_area(r) == Area::Monitoring) {
+    if reads.is_empty()
+        && request.is_none_or(|r| match r {
+            Request::Area(a) => a == Area::Monitoring,
+            Request::Concept(c) => c.area() == Area::Monitoring && !diagnostics::is_concept(c),
+        })
+    {
         reads = monitoring::Query::new(standard, view, flat_memory)
             .plan(true, capture)?
             .reads;
@@ -1252,6 +1271,9 @@ pub(crate) fn supports_with_layout(
 ) -> Result<Support, XcvrError> {
     view.validate().map_err(input)?;
     let bindings = bound(standard)?;
+    if diagnostics::is_concept(concept) {
+        return diagnostics::support(standard, bindings, concept, view, flat_memory, known_absent);
+    }
     if concept == Concept::Applications || media::application_member(concept) {
         if let Some(reason) = application_member_unavailable(standard, concept) {
             return Ok(Support::Unsupported(reason));
@@ -1534,6 +1556,9 @@ pub(crate) fn get_with_layout(
     flat_memory: Option<bool>,
 ) -> Result<Value, XcvrError> {
     refuse_plan_only(concept.area())?;
+    if diagnostics::is_concept(concept) {
+        return Err(diagnostics::named_read_error(standard, concept));
+    }
     if concept.area() == Area::Monitoring {
         bound(standard)?;
         view.validate().map_err(input)?;

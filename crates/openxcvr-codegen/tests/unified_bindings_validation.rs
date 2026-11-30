@@ -7,8 +7,10 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use openxcvr_codegen::emitters::rust::catalog::{page_catalog_info, CatalogPageInfo};
+use openxcvr_codegen::emitters::{c, go, markdown, php, python};
 use openxcvr_codegen::ir::enums::EnumSchema;
 use openxcvr_codegen::ir::pages::PageSchema;
+use openxcvr_codegen::ir::unified::{UnifiedFile, UnifiedModel};
 use openxcvr_codegen::parser::enums::load_enum_schema;
 use openxcvr_codegen::parser::index::IndexLoader;
 use openxcvr_codegen::parser::pages::load_page_schema;
@@ -868,7 +870,7 @@ fn scale_entry_without_factor_is_rejected() {
 }
 
 #[test]
-fn real_families_have_no_bindings_yet() {
+fn real_families_validate_and_selector_only_areas_do_not_get_passive_calls() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../schemas");
     let unified = load_unified_schemas(&root.join("unified")).expect("schemas/unified");
     let specs = ["cmis", "sff-8636", "sff-8472"];
@@ -909,8 +911,192 @@ fn real_families_have_no_bindings_yet() {
             catalog_info: &infos[index],
         })
         .collect();
-    validate_unified_bindings(&unified, &families)
+    let mut model = validate_unified_bindings(&unified, &families)
         .unwrap_or_else(|err| panic!("real families must validate: {err:#}"));
+    assert_area_call(&model, "monitoring", "vdm", "Vdm", true);
+    assert_area_call(&model, "controls", "control_plan", "ControlPlan", false);
+    let monitoring = model
+        .areas
+        .iter_mut()
+        .find(|a| a.area == "monitoring")
+        .unwrap();
+    // Keep one real selector-multiplexed count binding. It must retain its
+    // typed integer lane carrier, but must not publish the passive VDM call.
+    monitoring
+        .concepts
+        .retain(|c| c.name == "host_side_error_count");
+    assert_eq!(monitoring.concepts.len(), 1);
+    assert_area_call(&model, "monitoring", "vdm", "Vdm", false);
+    let files = c::unified::emit_unified(&model).unwrap();
+    assert!(files[0]
+        .contents
+        .contains("OPENXCVR_UNIFIED_CONCEPT_HOST_SIDE_ERROR_COUNT"));
+    assert!(files[1]
+        .contents
+        .contains("let (lane, Leaf::Count(value)) = row?"));
+    let matrix = &markdown::unified::emit_unified(&model).unwrap()[0].contents;
+    assert!(matrix.lines().any(|line| {
+        line.starts_with("| `host_side_error_count` |") && line.contains("selector-acquired")
+    }));
+}
+
+fn has_text(files: &[UnifiedFile], needle: &str) -> bool {
+    files.iter().any(|file| file.contents.contains(needle))
+}
+
+fn assert_area_call(model: &UnifiedModel, area: &str, call: &str, pascal: &str, expected: bool) {
+    let php = php::unified::emit_unified(model).unwrap();
+    let direct = php
+        .iter()
+        .find(|f| f.path.ends_with("Types.php"))
+        .unwrap()
+        .contents
+        .split_once("public const DIRECT_AREA_CALLS = [\n")
+        .unwrap()
+        .1
+        .split_once("];\n")
+        .unwrap()
+        .0;
+    assert_eq!(
+        direct.contains(&format!("'{area}' => '{call}',")),
+        expected,
+        "PHP DIRECT_AREA_CALLS for {call}"
+    );
+    assert_eq!(
+        has_text(&php, &format!("int32_t openxcvr_unified_read_{call}_json(")),
+        expected,
+        "PHP FFI declaration for {call}"
+    );
+    assert_eq!(
+        has_text(&php, &format!("public function {call}(")),
+        expected,
+        "PHP method {call}"
+    );
+
+    let c = c::unified::emit_unified(model).unwrap();
+    assert_eq!(
+        has_text(&c, &format!("int32_t openxcvr_unified_read_{call}(")),
+        expected,
+        "C declaration for {call}"
+    );
+    assert_eq!(
+        has_text(
+            &c,
+            &format!("$bind!(openxcvr_unified_read_{call}, openxcvr_unified_read_{call}_json,")
+        ),
+        expected,
+        "C export for {call}"
+    );
+
+    let python = python::unified::emit_unified(model).unwrap();
+    assert_eq!(
+        has_text(&python, &format!("\"{call}\": \"{area}\",")),
+        expected,
+        "Python AREA_CALLS for {call}"
+    );
+
+    let go = go::unified::emit_unified(model).unwrap();
+    let go_calls = go[0]
+        .contents
+        .split_once("var AreaCalls = map[string]string{")
+        .unwrap()
+        .1
+        .split_once("}\n")
+        .unwrap()
+        .0;
+    assert_eq!(
+        go_calls
+            .split_whitespace()
+            .collect::<String>()
+            .contains(&format!("\"{area}\":\"{call}\",")),
+        expected,
+        "Go AreaCalls for {call}"
+    );
+    assert_eq!(
+        has_text(&go, &format!("func (x *Xcvr) {pascal}(")),
+        expected,
+        "Go method {pascal}"
+    );
+}
+
+#[test]
+fn passive_areas_use_full_member_paths_and_all_bindings() {
+    let selector = r#"
+  - name: selector
+    offset: 0
+    size_bytes: 1
+    type: u8
+    content_switch:
+      data_range: [16, 16]
+      bound:
+        - { since: "3.0", settling: tddcs, provenance: Synthetic }
+  - name: selected_year
+    offset: 16
+    size_bytes: 1
+    type: u8
+    until: "5.3"
+    present_when: { field: selector, equals: 1 }
+    provides: date_code.year
+"#;
+    let expiry = r#"  - name: expiry
+    code: 9
+    cardinality: module
+    kind: record
+    description: Expiry date.
+    members:
+      - { name: year, code: 10, kind: count, description: Expiry year. }
+"#;
+    for (extra, field, expected) in [
+        ("", "", false),
+        (
+            expiry,
+            r#"
+  - name: expiry_year
+    offset: 1
+    size_bytes: 1
+    type: u8
+    provides: expiry.year
+"#,
+            true,
+        ),
+        (
+            "",
+            r#"
+  - name: passive_year
+    offset: 1
+    size_bytes: 1
+    type: u8
+    since: "5.3"
+    provides: date_code.year
+"#,
+            true,
+        ),
+    ] {
+        let mut case = load_case(
+            &[("mon.yaml", &page(&format!("{selector}{field}")))],
+            &[],
+            extra,
+        );
+        case.unified.areas[0]
+            .concepts
+            .retain(|c| matches!(c.name.as_str(), "date_code" | "expiry"));
+        let model = validate_unified_bindings(
+            &case.unified,
+            &[UnifiedFamilyInput {
+                spec: "cmis",
+                pages: &case.pages,
+                enums: &case.enums,
+                catalog_info: &case.info,
+            }],
+        )
+        .unwrap();
+        assert!(model.families[0]
+            .revisions
+            .iter()
+            .flat_map(|rev| &rev.bindings)
+            .any(|b| b.concept == "date_code.year" && b.selector_acquisition));
+        assert_area_call(&model, "readings", "readings", "Readings", expected);
+    }
 }
 
 #[test]

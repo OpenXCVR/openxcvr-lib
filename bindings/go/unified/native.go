@@ -101,11 +101,11 @@ func loadLibrary() error {
 			"read_field_clearing_json", "read_raw_page_json", "read_raw_page_clearing_json",
 			"read_family_json", "read_family_clearing_json", "plan_control",
 			"control_plan_to_json", "control_plan_check", "control_plan_free"}
-		// Only concept-bearing areas have an ABI entry point. A missing required
-		// area symbol is a load failure, not an optional NULL call.
+		// Only callable, concept-bearing areas have an ABI entry point. A
+		// missing required symbol is a load failure, not an optional NULL call.
 		for t, area := range areaTypes {
-			if t.NumField() > 1 {
-				names = append(names, "read_"+AreaCalls[area]+"_json")
+			if call, ok := AreaCalls[area]; ok && t.NumField() > 1 {
+				names = append(names, "read_"+call+"_json")
 			}
 		}
 		for _, name := range names {

@@ -83,7 +83,7 @@ pub fn emit_unified(model: &UnifiedModel) -> anyhow::Result<Vec<UnifiedFile>> {
         writeln!(out, "    {:?}: {},", area.name, area.name.to_pascal_case())?;
     }
     out.push_str("}\nAREA_CALLS = {\n");
-    for area in model.vocabulary.areas.iter().filter(|area| !area.plan_only) {
+    for (area, _) in model.area_calls() {
         writeln!(out, "    {:?}: {:?},", area.call, area.name)?;
     }
     out.push_str("}\n");

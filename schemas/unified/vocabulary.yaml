@@ -33,6 +33,12 @@ units:
   - name: ms
     dimension: time
     description: Milliseconds.
+  - name: ratio
+    dimension: ratio
+    description: Dimensionless ratio.
+  - name: dB
+    dimension: signal_to_noise
+    description: Signal-to-noise ratio in decibels.
 operations:
   - name: scale
     roles: [value, scale]

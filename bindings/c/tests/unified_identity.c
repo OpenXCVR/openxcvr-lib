@@ -123,29 +123,28 @@ static void check(openxcvr_unified_xcvr *h, const struct fixture *f, bool suppli
         + sizeof(readings) / sizeof(*readings) + status_count
         + (OPENXCVR_UNIFIED_CONCEPT_TEC_CURRENT_MA_HEALTH_TRIPPED_BOUND
            - OPENXCVR_UNIFIED_CONCEPT_TEMPERATURE_C_HEALTH + 1);
-    /* Control concepts (codes 200+) are plan-only but still answer what the
-     * module supports, so the capability list reports them too. */
-    const openxcvr_unified_concept controls[] = {
-        OPENXCVR_UNIFIED_CONCEPT_TX_DISABLE_CONTROL, OPENXCVR_UNIFIED_CONCEPT_LOW_POWER_CONTROL,
-        OPENXCVR_UNIFIED_CONCEPT_SOFTWARE_RESET_CONTROL, OPENXCVR_UNIFIED_CONCEPT_STAGED_APPLICATION_CODE,
-        OPENXCVR_UNIFIED_CONCEPT_STAGED_DATA_PATH_ID, OPENXCVR_UNIFIED_CONCEPT_APPLY_STAGED_APPLICATION,
+    /* Selector-acquired and plan-only concepts still report capabilities.
+     * Check the full schema census, including the gaps between code ranges. */
+    const openxcvr_unified_concept ranges[][2] = {
+        {1, OPENXCVR_UNIFIED_CONCEPT_LATCHED_TX_CDR_LOL},
+        {OPENXCVR_UNIFIED_CONCEPT_HOST_SIDE_BER, OPENXCVR_UNIFIED_CONCEPT_GATED_MEDIA_SIDE_BIT_COUNT},
+        {OPENXCVR_UNIFIED_CONCEPT_TX_DISABLE_CONTROL, OPENXCVR_UNIFIED_CONCEPT_APPLY_STAGED_APPLICATION},
+        {OPENXCVR_UNIFIED_CONCEPT_RUNNING_FIRMWARE, OPENXCVR_UNIFIED_CONCEPT_FIRMWARE_MANAGEMENT_MAX_DURATION_COPY_MS},
+        {OPENXCVR_UNIFIED_CONCEPT_VDM_OBSERVABLES, OPENXCVR_UNIFIED_CONCEPT_VDM_OBSERVABLES_LOW_WARNING},
     };
-    const size_t control_count = sizeof(controls) / sizeof(*controls);
-    const size_t expected_count = read_count + control_count;
+    const size_t range_count = sizeof(ranges) / sizeof(*ranges);
+    size_t expected_count = 0;
+    assert(read_count == (size_t)ranges[0][1]);
+    for (size_t i = 0; i < range_count; ++i) {
+        expected_count += (size_t)(ranges[i][1] - ranges[i][0] + 1);
+    }
     assert(caps && caps->size == sizeof(*caps) && caps->version == 1 && caps->count == expected_count);
-    bool seen[OPENXCVR_UNIFIED_CONCEPT_LATCHED_TX_CDR_LOL + 1] = {false};
-    bool seen_control[sizeof(controls) / sizeof(*controls)] = {false};
-    assert(read_count == sizeof(seen) / sizeof(*seen) - 1);
+    bool seen[OPENXCVR_UNIFIED_CONCEPT_VDM_OBSERVABLES_LOW_WARNING + 1] = {false};
     for (size_t i = 0; i < caps->count; ++i) {
         const openxcvr_unified_concept c = caps->items[i].concept;
-        if ((size_t)c > read_count) {
-            size_t k = 0;
-            while (k < control_count && controls[k] != c) ++k;
-            assert(k < control_count && !seen_control[k]);
-            seen_control[k] = true;
-            continue;
-        }
-        assert(c > 0 && !seen[c]);
+        size_t k = 0;
+        while (k < range_count && (c < ranges[k][0] || c > ranges[k][1])) ++k;
+        assert(k < range_count && !seen[c]);
         seen[c] = true;
     }
     for (size_t i = 0; i < sizeof(readings) / sizeof(*readings); ++i) {
@@ -306,7 +305,7 @@ static size_t load(const char *path, uint8_t *out, size_t limit) {
     assert(file); len = fread(out, 1, limit, file); assert(!ferror(file));
     assert(feof(file)); assert(fclose(file) == 0); return len;
 }
-struct transport_ctx { uint8_t *data; size_t len; const uint8_t *page01; };
+struct transport_ctx { uint8_t *data; size_t len; const uint8_t *page01, *page13, *page2f; };
 static int32_t read_bytes(void *ctx, uint8_t addr, uint8_t page, uint8_t bank, uint8_t offset, uint8_t *buf, size_t len) {
     struct transport_ctx *t = (struct transport_ctx *)ctx;
     /* Identifier probes use 0x50; SFF-8472 A0h requests use 0xa0. */
@@ -318,6 +317,13 @@ static int32_t read_bytes(void *ctx, uint8_t addr, uint8_t page, uint8_t bank, u
         ((len == 1 && (offset == 132 || offset == 137 || offset == 142 || offset == 145 || offset == 151 || offset == 155 || offset == 175))
          || (offset == 138 && len == 2) || (offset >= 157 && offset <= 160 && len <= 161u - offset))) {
         memcpy(buf, t->page01 + (offset - 128), len); return 0;
+    }
+    /* Capability acquisition reads advertisements, never measurements. */
+    if (page == 0x13 && t->page13 && len == 1 && (offset == 129 || offset == 130)) {
+        buf[0] = t->page13[offset - 128]; return 0;
+    }
+    if (page == 0x2f && t->page2f && len == 1 && offset == 128) {
+        buf[0] = t->page2f[0]; return 0;
     }
     if (page || (size_t)offset > t->len || len > t->len - offset) { return -5; }
     memcpy(buf, t->data + offset, len); return 0;
@@ -401,7 +407,7 @@ static void check_steps(struct transport_ctx *ctx, const struct fixture *f) {
     openxcvr_unified_step_free(step); openxcvr_unified_step_free(NULL);
 }
 int main(int argc, char **argv) {
-    char path[4096]; uint8_t bytes[1024], page01[129]; size_t i, len;
+    char path[4096]; uint8_t bytes[1024], page01[129], page13[129], page2f[129]; size_t i, len;
     openxcvr_unified_xcvr *h = NULL; openxcvr_unified_error *error = NULL;
     char *json = NULL; size_t json_len = 0;
     openxcvr_unified_transport t;
@@ -424,11 +430,15 @@ int main(int argc, char **argv) {
         }
         assert(openxcvr_unified_open_bytes(bytes, len, NULL, &h, &error) == 0 && !error);
         check(h, f, false, false); openxcvr_unified_close(h);
-        ctx.data = bytes; ctx.len = len; ctx.page01 = NULL;
+        ctx = (struct transport_ctx){.data = bytes, .len = len};
         if (cmis) {
             snprintf(path, sizeof(path), "%s/tests/fixtures/%s.page-01h.bin", argv[1], f->stem);
             assert(load(path, page01, sizeof(page01)) == 128);
-            ctx.page01 = page01;
+            snprintf(path, sizeof(path), "%s/tests/fixtures/%s.page-13h.bin", argv[1], f->stem);
+            assert(load(path, page13, sizeof(page13)) == 128);
+            snprintf(path, sizeof(path), "%s/tests/fixtures/%s.page-2fh.bin", argv[1], f->stem);
+            assert(load(path, page2f, sizeof(page2f)) == 128);
+            ctx.page01 = page01; ctx.page13 = page13; ctx.page2f = page2f;
         }
         check_steps(&ctx, f);
         t.size = sizeof(t); t.ctx = &ctx; t.read = read_bytes; t.write = NULL;

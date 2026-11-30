@@ -3,6 +3,7 @@ mod application_select;
 mod captures;
 pub mod compose;
 pub mod controls;
+mod diagnostics;
 pub mod error;
 mod firmware;
 mod firmware_update;
@@ -31,6 +32,9 @@ pub use application_select::{
     ApplicationSelectStepper,
 };
 pub use controls::{ControlConfirmation, ControlLanes, ControlPlan, ControlRequest, ControlWrite};
+pub use diagnostics::{
+    plan_diagnostics, DiagnosticMeasurement, DiagnosticsOutcome, DiagnosticsStepper,
+};
 pub use error::{ErrorKind, XcvrError};
 pub use firmware_update::{
     plan_firmware_update, FirmwareFailure, FirmwareUpdateOutcome, FirmwareUpdateStepper,

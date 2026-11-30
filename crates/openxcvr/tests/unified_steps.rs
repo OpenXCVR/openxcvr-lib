@@ -29,9 +29,9 @@ fn image(stem: &str) -> Vec<u8> {
     }
 }
 fn serve(s: &mut Step, bytes: &[u8]) {
-    serve_pages(s, bytes, None);
+    serve_pages(s, bytes, None, None);
 }
-fn serve_pages(s: &mut Step, bytes: &[u8], page01: Option<&[u8]>) {
+fn serve_pages(s: &mut Step, bytes: &[u8], page01: Option<&[u8]>, page13: Option<&[u8]>) {
     while let Some(r) = s.next_read().unwrap() {
         assert_eq!(Some(r), s.next_read().unwrap());
         assert_eq!(r.bank, 0);
@@ -41,6 +41,10 @@ fn serve_pages(s: &mut Step, bytes: &[u8], page01: Option<&[u8]>) {
             1 => (
                 page01.expect("supplied page 01h"),
                 offset.checked_sub(128).unwrap(),
+            ),
+            0x13 if matches!((r.offset, r.len), (129 | 130, 1)) => (
+                page13.expect("supplied Page 13h diagnostics advertisement"),
+                offset - 128,
             ),
             _ => panic!("unexpected page in {r:?}"),
         };
@@ -58,14 +62,17 @@ fn all_families_match_direct_and_steps_outlive_handle() {
             page[142 - 128] &= !0x40;
             page
         });
+        let page13 = page01.as_ref().map(|_| fixture_part(stem, "page-13h"));
         let options = OpenOptions::default();
-        // Give both paths the real Page 01h for the CMIS 5.3 wavelength.
+        // Give both paths the real Page 01h for wavelength and Page 13h for
+        // diagnostics capability. Only the capture needs Page 14h extent.
         let mut direct = if let Some(page01) = &page01 {
             // The capture positively supplies all Health ranges. The step
             // needs only the matching advertisements, not these payloads.
             let page02 = fixture_part(stem, "page-02h");
             let page10 = fixture_part(stem, "page-10h");
             let page11 = fixture_part(stem, "page-11h");
+            let page14 = fixture_part(stem, "page-14h");
             xcvr::open_bytes(
                 xcvr::Bytes::Pages(&[
                     ("lower", &bytes[..128]),
@@ -74,6 +81,8 @@ fn all_families_match_direct_and_steps_outlive_handle() {
                     ("page-02h", &page02),
                     ("page-10h", &page10),
                     ("page-11h", &page11),
+                    ("page-13h", page13.as_ref().unwrap()),
+                    ("page-14h", &page14),
                 ]),
                 options,
             )
@@ -82,7 +91,7 @@ fn all_families_match_direct_and_steps_outlive_handle() {
             xcvr::open_bytes(xcvr::Bytes::Flat(&bytes), options).unwrap()
         };
         let mut s = Step::open(options);
-        serve_pages(&mut s, &bytes, page01.as_deref());
+        serve_pages(&mut s, &bytes, page01.as_deref(), page13.as_deref());
         let mut stepped = s.finish_open().unwrap().unwrap();
         assert_eq!(stepped.standard(), direct.standard());
         assert_eq!(
@@ -127,7 +136,7 @@ fn all_families_match_direct_and_steps_outlive_handle() {
         drop(stepped);
         drop(direct);
         for (mut step, expected) in cases {
-            serve_pages(&mut step, &bytes, page01.as_deref());
+            serve_pages(&mut step, &bytes, page01.as_deref(), page13.as_deref());
             assert_eq!(step.finish_json().unwrap().unwrap(), expected, "{stem}");
         }
     }

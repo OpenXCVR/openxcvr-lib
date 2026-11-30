@@ -196,6 +196,20 @@ pub const OPENXCVR_UNIFIED_CONCEPT_VDM_OBSERVABLES_HIGH_ALARM: i32 = 308;
 pub const OPENXCVR_UNIFIED_CONCEPT_VDM_OBSERVABLES_LOW_ALARM: i32 = 309;
 pub const OPENXCVR_UNIFIED_CONCEPT_VDM_OBSERVABLES_HIGH_WARNING: i32 = 310;
 pub const OPENXCVR_UNIFIED_CONCEPT_VDM_OBSERVABLES_LOW_WARNING: i32 = 311;
+pub const OPENXCVR_UNIFIED_CONCEPT_HOST_SIDE_BER: i32 = 154;
+pub const OPENXCVR_UNIFIED_CONCEPT_MEDIA_SIDE_BER: i32 = 155;
+pub const OPENXCVR_UNIFIED_CONCEPT_HOST_SIDE_ERROR_COUNT: i32 = 156;
+pub const OPENXCVR_UNIFIED_CONCEPT_HOST_SIDE_BIT_COUNT: i32 = 157;
+pub const OPENXCVR_UNIFIED_CONCEPT_MEDIA_SIDE_ERROR_COUNT: i32 = 158;
+pub const OPENXCVR_UNIFIED_CONCEPT_MEDIA_SIDE_BIT_COUNT: i32 = 159;
+pub const OPENXCVR_UNIFIED_CONCEPT_HOST_SIDE_SNR_DB: i32 = 160;
+pub const OPENXCVR_UNIFIED_CONCEPT_MEDIA_SIDE_SNR_DB: i32 = 161;
+pub const OPENXCVR_UNIFIED_CONCEPT_GATED_HOST_SIDE_BER: i32 = 162;
+pub const OPENXCVR_UNIFIED_CONCEPT_GATED_MEDIA_SIDE_BER: i32 = 163;
+pub const OPENXCVR_UNIFIED_CONCEPT_GATED_HOST_SIDE_ERROR_COUNT: i32 = 164;
+pub const OPENXCVR_UNIFIED_CONCEPT_GATED_HOST_SIDE_BIT_COUNT: i32 = 165;
+pub const OPENXCVR_UNIFIED_CONCEPT_GATED_MEDIA_SIDE_ERROR_COUNT: i32 = 166;
+pub const OPENXCVR_UNIFIED_CONCEPT_GATED_MEDIA_SIDE_BIT_COUNT: i32 = 167;
 pub const OPENXCVR_UNIFIED_CONCEPT_TEMPERATURE_C: i32 = 48;
 pub const OPENXCVR_UNIFIED_CONCEPT_SUPPLY_VOLTAGE_V: i32 = 49;
 pub const OPENXCVR_UNIFIED_CONCEPT_TX_POWER_DBM: i32 = 50;
@@ -1111,12 +1125,264 @@ pub struct openxcvr_unified_vdm_observables_list {
 #[allow(non_camel_case_types)]
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_host_side_ber_lane {
+    pub r#lane: u16,
+    pub r#value: f64,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_host_side_ber_lanes {
+    pub r#items: *const openxcvr_unified_host_side_ber_lane,
+    pub r#count: usize,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_media_side_ber_lane {
+    pub r#lane: u16,
+    pub r#value: f64,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_media_side_ber_lanes {
+    pub r#items: *const openxcvr_unified_media_side_ber_lane,
+    pub r#count: usize,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_host_side_error_count_lane {
+    pub r#lane: u16,
+    pub r#value: u64,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_host_side_error_count_lanes {
+    pub r#items: *const openxcvr_unified_host_side_error_count_lane,
+    pub r#count: usize,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_host_side_bit_count_lane {
+    pub r#lane: u16,
+    pub r#value: u64,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_host_side_bit_count_lanes {
+    pub r#items: *const openxcvr_unified_host_side_bit_count_lane,
+    pub r#count: usize,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_media_side_error_count_lane {
+    pub r#lane: u16,
+    pub r#value: u64,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_media_side_error_count_lanes {
+    pub r#items: *const openxcvr_unified_media_side_error_count_lane,
+    pub r#count: usize,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_media_side_bit_count_lane {
+    pub r#lane: u16,
+    pub r#value: u64,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_media_side_bit_count_lanes {
+    pub r#items: *const openxcvr_unified_media_side_bit_count_lane,
+    pub r#count: usize,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_host_side_snr_db_lane {
+    pub r#lane: u16,
+    pub r#value: f64,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_host_side_snr_db_lanes {
+    pub r#items: *const openxcvr_unified_host_side_snr_db_lane,
+    pub r#count: usize,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_media_side_snr_db_lane {
+    pub r#lane: u16,
+    pub r#value: f64,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_media_side_snr_db_lanes {
+    pub r#items: *const openxcvr_unified_media_side_snr_db_lane,
+    pub r#count: usize,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_gated_host_side_ber_lane {
+    pub r#lane: u16,
+    pub r#value: f64,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_gated_host_side_ber_lanes {
+    pub r#items: *const openxcvr_unified_gated_host_side_ber_lane,
+    pub r#count: usize,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_gated_media_side_ber_lane {
+    pub r#lane: u16,
+    pub r#value: f64,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_gated_media_side_ber_lanes {
+    pub r#items: *const openxcvr_unified_gated_media_side_ber_lane,
+    pub r#count: usize,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_gated_host_side_error_count_lane {
+    pub r#lane: u16,
+    pub r#value: u64,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_gated_host_side_error_count_lanes {
+    pub r#items: *const openxcvr_unified_gated_host_side_error_count_lane,
+    pub r#count: usize,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_gated_host_side_bit_count_lane {
+    pub r#lane: u16,
+    pub r#value: u64,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_gated_host_side_bit_count_lanes {
+    pub r#items: *const openxcvr_unified_gated_host_side_bit_count_lane,
+    pub r#count: usize,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_gated_media_side_error_count_lane {
+    pub r#lane: u16,
+    pub r#value: u64,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_gated_media_side_error_count_lanes {
+    pub r#items: *const openxcvr_unified_gated_media_side_error_count_lane,
+    pub r#count: usize,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_gated_media_side_bit_count_lane {
+    pub r#lane: u16,
+    pub r#value: u64,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_gated_media_side_bit_count_lanes {
+    pub r#items: *const openxcvr_unified_gated_media_side_bit_count_lane,
+    pub r#count: usize,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
 pub struct openxcvr_unified_monitoring {
     pub r#size: usize,
     pub r#version: u32,
     pub r#standard: openxcvr_unified_standard,
     pub r#has_vdm_observables: bool,
     pub r#vdm_observables: openxcvr_unified_vdm_observables_list,
+    pub r#has_host_side_ber: bool,
+    pub r#host_side_ber: openxcvr_unified_host_side_ber_lanes,
+    pub r#has_media_side_ber: bool,
+    pub r#media_side_ber: openxcvr_unified_media_side_ber_lanes,
+    pub r#has_host_side_error_count: bool,
+    pub r#host_side_error_count: openxcvr_unified_host_side_error_count_lanes,
+    pub r#has_host_side_bit_count: bool,
+    pub r#host_side_bit_count: openxcvr_unified_host_side_bit_count_lanes,
+    pub r#has_media_side_error_count: bool,
+    pub r#media_side_error_count: openxcvr_unified_media_side_error_count_lanes,
+    pub r#has_media_side_bit_count: bool,
+    pub r#media_side_bit_count: openxcvr_unified_media_side_bit_count_lanes,
+    pub r#has_host_side_snr_db: bool,
+    pub r#host_side_snr_db: openxcvr_unified_host_side_snr_db_lanes,
+    pub r#has_media_side_snr_db: bool,
+    pub r#media_side_snr_db: openxcvr_unified_media_side_snr_db_lanes,
+    pub r#has_gated_host_side_ber: bool,
+    pub r#gated_host_side_ber: openxcvr_unified_gated_host_side_ber_lanes,
+    pub r#has_gated_media_side_ber: bool,
+    pub r#gated_media_side_ber: openxcvr_unified_gated_media_side_ber_lanes,
+    pub r#has_gated_host_side_error_count: bool,
+    pub r#gated_host_side_error_count: openxcvr_unified_gated_host_side_error_count_lanes,
+    pub r#has_gated_host_side_bit_count: bool,
+    pub r#gated_host_side_bit_count: openxcvr_unified_gated_host_side_bit_count_lanes,
+    pub r#has_gated_media_side_error_count: bool,
+    pub r#gated_media_side_error_count: openxcvr_unified_gated_media_side_error_count_lanes,
+    pub r#has_gated_media_side_bit_count: bool,
+    pub r#gated_media_side_bit_count: openxcvr_unified_gated_media_side_bit_count_lanes,
 }
 
 pub const OPENXCVR_UNIFIED_MONITORING_VERSION: u32 = 1;
@@ -1789,6 +2055,20 @@ pub enum Leaf {
     DataPathStateLanes(openxcvr_unified_data_path_state_lanes),
     VdmObservablesRecord(openxcvr_unified_vdm_observables_record),
     VdmObservablesList(openxcvr_unified_vdm_observables_list),
+    HostSideBerLanes(openxcvr_unified_host_side_ber_lanes),
+    MediaSideBerLanes(openxcvr_unified_media_side_ber_lanes),
+    HostSideErrorCountLanes(openxcvr_unified_host_side_error_count_lanes),
+    HostSideBitCountLanes(openxcvr_unified_host_side_bit_count_lanes),
+    MediaSideErrorCountLanes(openxcvr_unified_media_side_error_count_lanes),
+    MediaSideBitCountLanes(openxcvr_unified_media_side_bit_count_lanes),
+    HostSideSnrDbLanes(openxcvr_unified_host_side_snr_db_lanes),
+    MediaSideSnrDbLanes(openxcvr_unified_media_side_snr_db_lanes),
+    GatedHostSideBerLanes(openxcvr_unified_gated_host_side_ber_lanes),
+    GatedMediaSideBerLanes(openxcvr_unified_gated_media_side_ber_lanes),
+    GatedHostSideErrorCountLanes(openxcvr_unified_gated_host_side_error_count_lanes),
+    GatedHostSideBitCountLanes(openxcvr_unified_gated_host_side_bit_count_lanes),
+    GatedMediaSideErrorCountLanes(openxcvr_unified_gated_media_side_error_count_lanes),
+    GatedMediaSideBitCountLanes(openxcvr_unified_gated_media_side_bit_count_lanes),
     RunningFirmwareRecord(openxcvr_unified_running_firmware_record),
     InactiveFirmwareRecord(openxcvr_unified_inactive_firmware_record),
     FirmwareImageARecord(openxcvr_unified_firmware_image_a_record),
@@ -1822,6 +2102,20 @@ enum LaneAllocation {
     TxPowerDbmHealth(Box<[openxcvr_unified_tx_power_dbm_health_lane]>),
     TxBiasMaHealth(Box<[openxcvr_unified_tx_bias_ma_health_lane]>),
     RxPowerDbmHealth(Box<[openxcvr_unified_rx_power_dbm_health_lane]>),
+    HostSideBer(Box<[openxcvr_unified_host_side_ber_lane]>),
+    MediaSideBer(Box<[openxcvr_unified_media_side_ber_lane]>),
+    HostSideErrorCount(Box<[openxcvr_unified_host_side_error_count_lane]>),
+    HostSideBitCount(Box<[openxcvr_unified_host_side_bit_count_lane]>),
+    MediaSideErrorCount(Box<[openxcvr_unified_media_side_error_count_lane]>),
+    MediaSideBitCount(Box<[openxcvr_unified_media_side_bit_count_lane]>),
+    HostSideSnrDb(Box<[openxcvr_unified_host_side_snr_db_lane]>),
+    MediaSideSnrDb(Box<[openxcvr_unified_media_side_snr_db_lane]>),
+    GatedHostSideBer(Box<[openxcvr_unified_gated_host_side_ber_lane]>),
+    GatedMediaSideBer(Box<[openxcvr_unified_gated_media_side_ber_lane]>),
+    GatedHostSideErrorCount(Box<[openxcvr_unified_gated_host_side_error_count_lane]>),
+    GatedHostSideBitCount(Box<[openxcvr_unified_gated_host_side_bit_count_lane]>),
+    GatedMediaSideErrorCount(Box<[openxcvr_unified_gated_media_side_error_count_lane]>),
+    GatedMediaSideBitCount(Box<[openxcvr_unified_gated_media_side_bit_count_lane]>),
     TxPowerDbm(Box<[openxcvr_unified_tx_power_dbm_lane]>),
     TxBiasMa(Box<[openxcvr_unified_tx_bias_ma_lane]>),
     RxPowerDbm(Box<[openxcvr_unified_rx_power_dbm_lane]>),
@@ -1929,6 +2223,356 @@ impl LaneStorage {
                 };
                 Ok(Leaf::RxPowerDbmHealthLanes(
                     openxcvr_unified_rx_power_dbm_health_lanes {
+                        items: if items.is_empty() {
+                            core::ptr::null()
+                        } else {
+                            items.as_ptr()
+                        },
+                        count: items.len(),
+                    },
+                ))
+            }
+            (OPENXCVR_UNIFIED_CONCEPT_HOST_SIDE_BER, rows) => {
+                let items = rows
+                    .into_iter()
+                    .map(|row| {
+                        let (lane, Leaf::Quantity(value)) = row? else {
+                            return Err(SetError);
+                        };
+                        Ok(openxcvr_unified_host_side_ber_lane { lane, value })
+                    })
+                    .collect::<Result<Box<[_]>, SetError>>()?;
+                self.0.push(LaneAllocation::HostSideBer(items));
+                let Some(LaneAllocation::HostSideBer(items)) = self.0.last() else {
+                    return Err(SetError);
+                };
+                Ok(Leaf::HostSideBerLanes(
+                    openxcvr_unified_host_side_ber_lanes {
+                        items: if items.is_empty() {
+                            core::ptr::null()
+                        } else {
+                            items.as_ptr()
+                        },
+                        count: items.len(),
+                    },
+                ))
+            }
+            (OPENXCVR_UNIFIED_CONCEPT_MEDIA_SIDE_BER, rows) => {
+                let items = rows
+                    .into_iter()
+                    .map(|row| {
+                        let (lane, Leaf::Quantity(value)) = row? else {
+                            return Err(SetError);
+                        };
+                        Ok(openxcvr_unified_media_side_ber_lane { lane, value })
+                    })
+                    .collect::<Result<Box<[_]>, SetError>>()?;
+                self.0.push(LaneAllocation::MediaSideBer(items));
+                let Some(LaneAllocation::MediaSideBer(items)) = self.0.last() else {
+                    return Err(SetError);
+                };
+                Ok(Leaf::MediaSideBerLanes(
+                    openxcvr_unified_media_side_ber_lanes {
+                        items: if items.is_empty() {
+                            core::ptr::null()
+                        } else {
+                            items.as_ptr()
+                        },
+                        count: items.len(),
+                    },
+                ))
+            }
+            (OPENXCVR_UNIFIED_CONCEPT_HOST_SIDE_ERROR_COUNT, rows) => {
+                let items = rows
+                    .into_iter()
+                    .map(|row| {
+                        let (lane, Leaf::Count(value)) = row? else {
+                            return Err(SetError);
+                        };
+                        Ok(openxcvr_unified_host_side_error_count_lane { lane, value })
+                    })
+                    .collect::<Result<Box<[_]>, SetError>>()?;
+                self.0.push(LaneAllocation::HostSideErrorCount(items));
+                let Some(LaneAllocation::HostSideErrorCount(items)) = self.0.last() else {
+                    return Err(SetError);
+                };
+                Ok(Leaf::HostSideErrorCountLanes(
+                    openxcvr_unified_host_side_error_count_lanes {
+                        items: if items.is_empty() {
+                            core::ptr::null()
+                        } else {
+                            items.as_ptr()
+                        },
+                        count: items.len(),
+                    },
+                ))
+            }
+            (OPENXCVR_UNIFIED_CONCEPT_HOST_SIDE_BIT_COUNT, rows) => {
+                let items = rows
+                    .into_iter()
+                    .map(|row| {
+                        let (lane, Leaf::Count(value)) = row? else {
+                            return Err(SetError);
+                        };
+                        Ok(openxcvr_unified_host_side_bit_count_lane { lane, value })
+                    })
+                    .collect::<Result<Box<[_]>, SetError>>()?;
+                self.0.push(LaneAllocation::HostSideBitCount(items));
+                let Some(LaneAllocation::HostSideBitCount(items)) = self.0.last() else {
+                    return Err(SetError);
+                };
+                Ok(Leaf::HostSideBitCountLanes(
+                    openxcvr_unified_host_side_bit_count_lanes {
+                        items: if items.is_empty() {
+                            core::ptr::null()
+                        } else {
+                            items.as_ptr()
+                        },
+                        count: items.len(),
+                    },
+                ))
+            }
+            (OPENXCVR_UNIFIED_CONCEPT_MEDIA_SIDE_ERROR_COUNT, rows) => {
+                let items = rows
+                    .into_iter()
+                    .map(|row| {
+                        let (lane, Leaf::Count(value)) = row? else {
+                            return Err(SetError);
+                        };
+                        Ok(openxcvr_unified_media_side_error_count_lane { lane, value })
+                    })
+                    .collect::<Result<Box<[_]>, SetError>>()?;
+                self.0.push(LaneAllocation::MediaSideErrorCount(items));
+                let Some(LaneAllocation::MediaSideErrorCount(items)) = self.0.last() else {
+                    return Err(SetError);
+                };
+                Ok(Leaf::MediaSideErrorCountLanes(
+                    openxcvr_unified_media_side_error_count_lanes {
+                        items: if items.is_empty() {
+                            core::ptr::null()
+                        } else {
+                            items.as_ptr()
+                        },
+                        count: items.len(),
+                    },
+                ))
+            }
+            (OPENXCVR_UNIFIED_CONCEPT_MEDIA_SIDE_BIT_COUNT, rows) => {
+                let items = rows
+                    .into_iter()
+                    .map(|row| {
+                        let (lane, Leaf::Count(value)) = row? else {
+                            return Err(SetError);
+                        };
+                        Ok(openxcvr_unified_media_side_bit_count_lane { lane, value })
+                    })
+                    .collect::<Result<Box<[_]>, SetError>>()?;
+                self.0.push(LaneAllocation::MediaSideBitCount(items));
+                let Some(LaneAllocation::MediaSideBitCount(items)) = self.0.last() else {
+                    return Err(SetError);
+                };
+                Ok(Leaf::MediaSideBitCountLanes(
+                    openxcvr_unified_media_side_bit_count_lanes {
+                        items: if items.is_empty() {
+                            core::ptr::null()
+                        } else {
+                            items.as_ptr()
+                        },
+                        count: items.len(),
+                    },
+                ))
+            }
+            (OPENXCVR_UNIFIED_CONCEPT_HOST_SIDE_SNR_DB, rows) => {
+                let items = rows
+                    .into_iter()
+                    .map(|row| {
+                        let (lane, Leaf::Quantity(value)) = row? else {
+                            return Err(SetError);
+                        };
+                        Ok(openxcvr_unified_host_side_snr_db_lane { lane, value })
+                    })
+                    .collect::<Result<Box<[_]>, SetError>>()?;
+                self.0.push(LaneAllocation::HostSideSnrDb(items));
+                let Some(LaneAllocation::HostSideSnrDb(items)) = self.0.last() else {
+                    return Err(SetError);
+                };
+                Ok(Leaf::HostSideSnrDbLanes(
+                    openxcvr_unified_host_side_snr_db_lanes {
+                        items: if items.is_empty() {
+                            core::ptr::null()
+                        } else {
+                            items.as_ptr()
+                        },
+                        count: items.len(),
+                    },
+                ))
+            }
+            (OPENXCVR_UNIFIED_CONCEPT_MEDIA_SIDE_SNR_DB, rows) => {
+                let items = rows
+                    .into_iter()
+                    .map(|row| {
+                        let (lane, Leaf::Quantity(value)) = row? else {
+                            return Err(SetError);
+                        };
+                        Ok(openxcvr_unified_media_side_snr_db_lane { lane, value })
+                    })
+                    .collect::<Result<Box<[_]>, SetError>>()?;
+                self.0.push(LaneAllocation::MediaSideSnrDb(items));
+                let Some(LaneAllocation::MediaSideSnrDb(items)) = self.0.last() else {
+                    return Err(SetError);
+                };
+                Ok(Leaf::MediaSideSnrDbLanes(
+                    openxcvr_unified_media_side_snr_db_lanes {
+                        items: if items.is_empty() {
+                            core::ptr::null()
+                        } else {
+                            items.as_ptr()
+                        },
+                        count: items.len(),
+                    },
+                ))
+            }
+            (OPENXCVR_UNIFIED_CONCEPT_GATED_HOST_SIDE_BER, rows) => {
+                let items = rows
+                    .into_iter()
+                    .map(|row| {
+                        let (lane, Leaf::Quantity(value)) = row? else {
+                            return Err(SetError);
+                        };
+                        Ok(openxcvr_unified_gated_host_side_ber_lane { lane, value })
+                    })
+                    .collect::<Result<Box<[_]>, SetError>>()?;
+                self.0.push(LaneAllocation::GatedHostSideBer(items));
+                let Some(LaneAllocation::GatedHostSideBer(items)) = self.0.last() else {
+                    return Err(SetError);
+                };
+                Ok(Leaf::GatedHostSideBerLanes(
+                    openxcvr_unified_gated_host_side_ber_lanes {
+                        items: if items.is_empty() {
+                            core::ptr::null()
+                        } else {
+                            items.as_ptr()
+                        },
+                        count: items.len(),
+                    },
+                ))
+            }
+            (OPENXCVR_UNIFIED_CONCEPT_GATED_MEDIA_SIDE_BER, rows) => {
+                let items = rows
+                    .into_iter()
+                    .map(|row| {
+                        let (lane, Leaf::Quantity(value)) = row? else {
+                            return Err(SetError);
+                        };
+                        Ok(openxcvr_unified_gated_media_side_ber_lane { lane, value })
+                    })
+                    .collect::<Result<Box<[_]>, SetError>>()?;
+                self.0.push(LaneAllocation::GatedMediaSideBer(items));
+                let Some(LaneAllocation::GatedMediaSideBer(items)) = self.0.last() else {
+                    return Err(SetError);
+                };
+                Ok(Leaf::GatedMediaSideBerLanes(
+                    openxcvr_unified_gated_media_side_ber_lanes {
+                        items: if items.is_empty() {
+                            core::ptr::null()
+                        } else {
+                            items.as_ptr()
+                        },
+                        count: items.len(),
+                    },
+                ))
+            }
+            (OPENXCVR_UNIFIED_CONCEPT_GATED_HOST_SIDE_ERROR_COUNT, rows) => {
+                let items = rows
+                    .into_iter()
+                    .map(|row| {
+                        let (lane, Leaf::Count(value)) = row? else {
+                            return Err(SetError);
+                        };
+                        Ok(openxcvr_unified_gated_host_side_error_count_lane { lane, value })
+                    })
+                    .collect::<Result<Box<[_]>, SetError>>()?;
+                self.0.push(LaneAllocation::GatedHostSideErrorCount(items));
+                let Some(LaneAllocation::GatedHostSideErrorCount(items)) = self.0.last() else {
+                    return Err(SetError);
+                };
+                Ok(Leaf::GatedHostSideErrorCountLanes(
+                    openxcvr_unified_gated_host_side_error_count_lanes {
+                        items: if items.is_empty() {
+                            core::ptr::null()
+                        } else {
+                            items.as_ptr()
+                        },
+                        count: items.len(),
+                    },
+                ))
+            }
+            (OPENXCVR_UNIFIED_CONCEPT_GATED_HOST_SIDE_BIT_COUNT, rows) => {
+                let items = rows
+                    .into_iter()
+                    .map(|row| {
+                        let (lane, Leaf::Count(value)) = row? else {
+                            return Err(SetError);
+                        };
+                        Ok(openxcvr_unified_gated_host_side_bit_count_lane { lane, value })
+                    })
+                    .collect::<Result<Box<[_]>, SetError>>()?;
+                self.0.push(LaneAllocation::GatedHostSideBitCount(items));
+                let Some(LaneAllocation::GatedHostSideBitCount(items)) = self.0.last() else {
+                    return Err(SetError);
+                };
+                Ok(Leaf::GatedHostSideBitCountLanes(
+                    openxcvr_unified_gated_host_side_bit_count_lanes {
+                        items: if items.is_empty() {
+                            core::ptr::null()
+                        } else {
+                            items.as_ptr()
+                        },
+                        count: items.len(),
+                    },
+                ))
+            }
+            (OPENXCVR_UNIFIED_CONCEPT_GATED_MEDIA_SIDE_ERROR_COUNT, rows) => {
+                let items = rows
+                    .into_iter()
+                    .map(|row| {
+                        let (lane, Leaf::Count(value)) = row? else {
+                            return Err(SetError);
+                        };
+                        Ok(openxcvr_unified_gated_media_side_error_count_lane { lane, value })
+                    })
+                    .collect::<Result<Box<[_]>, SetError>>()?;
+                self.0.push(LaneAllocation::GatedMediaSideErrorCount(items));
+                let Some(LaneAllocation::GatedMediaSideErrorCount(items)) = self.0.last() else {
+                    return Err(SetError);
+                };
+                Ok(Leaf::GatedMediaSideErrorCountLanes(
+                    openxcvr_unified_gated_media_side_error_count_lanes {
+                        items: if items.is_empty() {
+                            core::ptr::null()
+                        } else {
+                            items.as_ptr()
+                        },
+                        count: items.len(),
+                    },
+                ))
+            }
+            (OPENXCVR_UNIFIED_CONCEPT_GATED_MEDIA_SIDE_BIT_COUNT, rows) => {
+                let items = rows
+                    .into_iter()
+                    .map(|row| {
+                        let (lane, Leaf::Count(value)) = row? else {
+                            return Err(SetError);
+                        };
+                        Ok(openxcvr_unified_gated_media_side_bit_count_lane { lane, value })
+                    })
+                    .collect::<Result<Box<[_]>, SetError>>()?;
+                self.0.push(LaneAllocation::GatedMediaSideBitCount(items));
+                let Some(LaneAllocation::GatedMediaSideBitCount(items)) = self.0.last() else {
+                    return Err(SetError);
+                };
+                Ok(Leaf::GatedMediaSideBitCountLanes(
+                    openxcvr_unified_gated_media_side_bit_count_lanes {
                         items: if items.is_empty() {
                             core::ptr::null()
                         } else {
@@ -3664,6 +4308,76 @@ impl openxcvr_unified_monitoring {
                 self.has_vdm_observables = true;
                 Ok(())
             }
+            (154, Leaf::HostSideBerLanes(value)) => {
+                self.host_side_ber = value;
+                self.has_host_side_ber = true;
+                Ok(())
+            }
+            (155, Leaf::MediaSideBerLanes(value)) => {
+                self.media_side_ber = value;
+                self.has_media_side_ber = true;
+                Ok(())
+            }
+            (156, Leaf::HostSideErrorCountLanes(value)) => {
+                self.host_side_error_count = value;
+                self.has_host_side_error_count = true;
+                Ok(())
+            }
+            (157, Leaf::HostSideBitCountLanes(value)) => {
+                self.host_side_bit_count = value;
+                self.has_host_side_bit_count = true;
+                Ok(())
+            }
+            (158, Leaf::MediaSideErrorCountLanes(value)) => {
+                self.media_side_error_count = value;
+                self.has_media_side_error_count = true;
+                Ok(())
+            }
+            (159, Leaf::MediaSideBitCountLanes(value)) => {
+                self.media_side_bit_count = value;
+                self.has_media_side_bit_count = true;
+                Ok(())
+            }
+            (160, Leaf::HostSideSnrDbLanes(value)) => {
+                self.host_side_snr_db = value;
+                self.has_host_side_snr_db = true;
+                Ok(())
+            }
+            (161, Leaf::MediaSideSnrDbLanes(value)) => {
+                self.media_side_snr_db = value;
+                self.has_media_side_snr_db = true;
+                Ok(())
+            }
+            (162, Leaf::GatedHostSideBerLanes(value)) => {
+                self.gated_host_side_ber = value;
+                self.has_gated_host_side_ber = true;
+                Ok(())
+            }
+            (163, Leaf::GatedMediaSideBerLanes(value)) => {
+                self.gated_media_side_ber = value;
+                self.has_gated_media_side_ber = true;
+                Ok(())
+            }
+            (164, Leaf::GatedHostSideErrorCountLanes(value)) => {
+                self.gated_host_side_error_count = value;
+                self.has_gated_host_side_error_count = true;
+                Ok(())
+            }
+            (165, Leaf::GatedHostSideBitCountLanes(value)) => {
+                self.gated_host_side_bit_count = value;
+                self.has_gated_host_side_bit_count = true;
+                Ok(())
+            }
+            (166, Leaf::GatedMediaSideErrorCountLanes(value)) => {
+                self.gated_media_side_error_count = value;
+                self.has_gated_media_side_error_count = true;
+                Ok(())
+            }
+            (167, Leaf::GatedMediaSideBitCountLanes(value)) => {
+                self.gated_media_side_bit_count = value;
+                self.has_gated_media_side_bit_count = true;
+                Ok(())
+            }
             _ => Err(SetError),
         }
     }
@@ -4442,6 +5156,20 @@ pub fn concept_code(name: &str) -> Option<i32> {
         "vdm_observables.low_alarm" => Some(309),
         "vdm_observables.high_warning" => Some(310),
         "vdm_observables.low_warning" => Some(311),
+        "host_side_ber" => Some(154),
+        "media_side_ber" => Some(155),
+        "host_side_error_count" => Some(156),
+        "host_side_bit_count" => Some(157),
+        "media_side_error_count" => Some(158),
+        "media_side_bit_count" => Some(159),
+        "host_side_snr_db" => Some(160),
+        "media_side_snr_db" => Some(161),
+        "gated_host_side_ber" => Some(162),
+        "gated_media_side_ber" => Some(163),
+        "gated_host_side_error_count" => Some(164),
+        "gated_host_side_bit_count" => Some(165),
+        "gated_media_side_error_count" => Some(166),
+        "gated_media_side_bit_count" => Some(167),
         "temperature_c" => Some(48),
         "supply_voltage_v" => Some(49),
         "tx_power_dbm" => Some(50),

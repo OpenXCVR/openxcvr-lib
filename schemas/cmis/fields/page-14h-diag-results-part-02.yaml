@@ -1,5 +1,6 @@
 fields:
   - name: media_side_ber
+    provides: { concept: media_side_ber, since: "5.0", present_when: "CmisPage13hDiagnosticsControl.bit_error_ratio_results_supported == true" }
     display_name: MediaSideBERLane<lane>
     instances: { index: lane, start: 1, end: 8 }
     offset_expr: "208 + 2 * (lane - 1)"
@@ -16,6 +17,7 @@ fields:
     provenance: { section: "CMIS 5.3 § 8.13.3", pdf_page: 246, table: "Table 8-129", quote: "MediaSideBERLane<i>: F16 BER values, periodically updated while gating." }
 
   - name: host_side_error_count_lane_1_4
+    provides: { concept: host_side_error_count, since: "5.0", present_when: "CmisPage13hDiagnosticsControl.bits_and_errors_counting_supported == true" }
     display_name: HostSideErrorCountLane<lane>
     instances: { index: lane, start: 1, end: 4 }
     offset_expr: "192 + 16 * (lane - 1)"
@@ -31,6 +33,7 @@ fields:
     provenance: { section: "CMIS 5.3 § 8.13.3", pdf_page: 246, table: "Table 8-129", quote: "HostSideErrorCountLane<i>: U64 little-endian error counter for host lanes 1-4." }
 
   - name: host_side_total_bits_count_lane_1_4
+    provides: { concept: host_side_bit_count, since: "5.0", present_when: "CmisPage13hDiagnosticsControl.bits_and_errors_counting_supported == true" }
     display_name: HostSideTotalBitsCountLane<lane>
     instances: { index: lane, start: 1, end: 4 }
     offset_expr: "200 + 16 * (lane - 1)"
@@ -47,6 +50,7 @@ fields:
     provenance: { section: "CMIS 5.3 § 8.13.3", pdf_page: 246, table: "Table 8-129", quote: "HostSideTotalBitsCountLane<i>: U64 little-endian total bits counter; odd values indicate pattern sync loss." }
 
   - name: host_side_error_count_lane_5_8
+    provides: { concept: host_side_error_count, since: "5.0", present_when: "CmisPage13hDiagnosticsControl.bits_and_errors_counting_supported == true" }
     display_name: HostSideErrorCountLane<lane>
     instances: { index: lane, start: 5, end: 8 }
     offset_expr: "192 + 16 * (lane - 5)"
@@ -62,6 +66,7 @@ fields:
     provenance: { section: "CMIS 5.3 § 8.13.3", pdf_page: 247, table: "Table 8-129", quote: "HostSideErrorCountLane<i>: U64 little-endian error counter for host lanes 5-8." }
 
   - name: host_side_total_bits_count_lane_5_8
+    provides: { concept: host_side_bit_count, since: "5.0", present_when: "CmisPage13hDiagnosticsControl.bits_and_errors_counting_supported == true" }
     display_name: HostSideTotalBitsCountLane<lane>
     instances: { index: lane, start: 5, end: 8 }
     offset_expr: "200 + 16 * (lane - 5)"
@@ -78,6 +83,7 @@ fields:
     provenance: { section: "CMIS 5.3 § 8.13.3", pdf_page: 247, table: "Table 8-129", quote: "HostSideTotalBitsCountLane<i>: U64 little-endian total bits counter; odd values indicate pattern sync loss." }
 
   - name: media_side_error_count_lane_1_4
+    provides: { concept: media_side_error_count, since: "5.0", present_when: "CmisPage13hDiagnosticsControl.bits_and_errors_counting_supported == true" }
     display_name: MediaSideErrorCountLane<lane>
     instances: { index: lane, start: 1, end: 4 }
     offset_expr: "192 + 16 * (lane - 1)"
@@ -93,6 +99,7 @@ fields:
     provenance: { section: "CMIS 5.3 § 8.13.3", pdf_page: 247, table: "Table 8-129", quote: "MediaSideErrorCountLane<i>: U64 little-endian error counter for media lanes 1-4." }
 
   - name: media_side_total_bits_count_lane_1_4
+    provides: { concept: media_side_bit_count, since: "5.0", present_when: "CmisPage13hDiagnosticsControl.bits_and_errors_counting_supported == true" }
     display_name: MediaSideTotalBitsCountLane<lane>
     instances: { index: lane, start: 1, end: 4 }
     offset_expr: "200 + 16 * (lane - 1)"
@@ -109,6 +116,7 @@ fields:
     provenance: { section: "CMIS 5.3 § 8.13.3", pdf_page: 247, table: "Table 8-129", quote: "MediaSideTotalBitsCountLane<i>: U64 little-endian total bits counter; odd values indicate pattern sync loss." }
 
   - name: media_side_error_count_lane_5_8
+    provides: { concept: media_side_error_count, since: "5.0", present_when: "CmisPage13hDiagnosticsControl.bits_and_errors_counting_supported == true" }
     display_name: MediaSideErrorCountLane<lane>
     instances: { index: lane, start: 5, end: 8 }
     offset_expr: "192 + 16 * (lane - 5)"
@@ -124,6 +132,7 @@ fields:
     provenance: { section: "CMIS 5.3 § 8.13.3", pdf_page: 247, table: "Table 8-129", quote: "MediaSideErrorCountLane<i>: U64 little-endian error counter for media lanes 5-8." }
 
   - name: media_side_total_bits_count_lane_5_8
+    provides: { concept: media_side_bit_count, since: "5.0", present_when: "CmisPage13hDiagnosticsControl.bits_and_errors_counting_supported == true" }
     display_name: MediaSideTotalBitsCountLane<lane>
     instances: { index: lane, start: 5, end: 8 }
     offset_expr: "200 + 16 * (lane - 5)"
@@ -140,6 +149,7 @@ fields:
     provenance: { section: "CMIS 5.3 § 8.13.3", pdf_page: 247, table: "Table 8-129", quote: "MediaSideTotalBitsCountLane<i>: U64 little-endian total bits counter; odd values indicate pattern sync loss." }
 
   - name: host_side_snr
+    provides: { concept: host_side_snr_db, since: "5.0", present_when: "CmisPage13hDiagnosticsControl.host_side_input_snr_measurement_supported == true" }
     display_name: HostSideSNRLane<lane>
     instances: { index: lane, start: 1, end: 8 }
     offset_expr: "208 + 2 * (lane - 1)"
@@ -156,6 +166,7 @@ fields:
     provenance: { section: "CMIS 5.3 § 8.13.3", pdf_page: 247, table: "Table 8-129", quote: "HostSideSNRLane<i>: U16 little-endian in units of 1/256 dB." }
 
   - name: media_side_snr
+    provides: { concept: media_side_snr_db, since: "5.0", present_when: "CmisPage13hDiagnosticsControl.media_side_input_snr_measurement_supported == true" }
     display_name: MediaSideSNRLane<lane>
     instances: { index: lane, start: 1, end: 8 }
     offset_expr: "240 + 2 * (lane - 1)"
@@ -172,6 +183,7 @@ fields:
     provenance: { section: "CMIS 5.3 § 8.13.3", pdf_page: 247, table: "Table 8-129", quote: "MediaSideSNRLane<i>: U16 little-endian in units of 1/256 dB." }
 
   - name: gated_host_side_ber
+    provides: { concept: gated_host_side_ber, since: "5.0", present_when: "CmisPage13hDiagnosticsControl.gating_results_supported == true" }
     display_name: GatedHostSideBERLane<lane>
     instances: { index: lane, start: 1, end: 8 }
     offset_expr: "192 + 2 * (lane - 1)"
@@ -188,6 +200,7 @@ fields:
     provenance: { section: "CMIS 5.3 § 8.13.3", pdf_page: 248, table: "Table 8-129", quote: "GatedHostSideBERLane<i>: F16 BER values, stable gating results." }
 
   - name: gated_media_side_ber
+    provides: { concept: gated_media_side_ber, since: "5.0", present_when: "CmisPage13hDiagnosticsControl.gating_results_supported == true" }
     display_name: GatedMediaSideBERLane<lane>
     instances: { index: lane, start: 1, end: 8 }
     offset_expr: "208 + 2 * (lane - 1)"
@@ -204,6 +217,7 @@ fields:
     provenance: { section: "CMIS 5.3 § 8.13.3", pdf_page: 248, table: "Table 8-129", quote: "GatedMediaSideBERLane<i>: F16 BER values, stable gating results." }
 
   - name: gated_host_side_error_count_lane_1_4
+    provides: { concept: gated_host_side_error_count, since: "5.0", present_when: "CmisPage13hDiagnosticsControl.gating_results_supported == true" }
     display_name: GatedHostSideErrorCountLane<lane>
     instances: { index: lane, start: 1, end: 4 }
     offset_expr: "192 + 16 * (lane - 1)"
@@ -219,6 +233,7 @@ fields:
     provenance: { section: "CMIS 5.3 § 8.13.3", pdf_page: 248, table: "Table 8-129", quote: "GatedHostSideErrorCountLane<i>: U64 little-endian error counter for host lanes 1-4." }
 
   - name: gated_host_side_total_bits_count_lane_1_4
+    provides: { concept: gated_host_side_bit_count, since: "5.0", present_when: "CmisPage13hDiagnosticsControl.gating_results_supported == true" }
     display_name: GatedHostSideTotalBitsCountLane<lane>
     instances: { index: lane, start: 1, end: 4 }
     offset_expr: "200 + 16 * (lane - 1)"
@@ -235,6 +250,7 @@ fields:
     provenance: { section: "CMIS 5.3 § 8.13.3", pdf_page: 248, table: "Table 8-129", quote: "GatedHostSideTotalBitsCountLane<i>: U64 little-endian total bits counter for host lanes 1-4." }
 
   - name: gated_host_side_error_count_lane_5_8
+    provides: { concept: gated_host_side_error_count, since: "5.0", present_when: "CmisPage13hDiagnosticsControl.gating_results_supported == true" }
     display_name: GatedHostSideErrorCountLane<lane>
     instances: { index: lane, start: 5, end: 8 }
     offset_expr: "192 + 16 * (lane - 5)"
@@ -250,6 +266,7 @@ fields:
     provenance: { section: "CMIS 5.3 § 8.13.3", pdf_page: 248, table: "Table 8-129", quote: "GatedHostSideErrorCountLane<i>: U64 little-endian error counter for host lanes 5-8." }
 
   - name: gated_host_side_total_bits_count_lane_5_8
+    provides: { concept: gated_host_side_bit_count, since: "5.0", present_when: "CmisPage13hDiagnosticsControl.gating_results_supported == true" }
     display_name: GatedHostSideTotalBitsCountLane<lane>
     instances: { index: lane, start: 5, end: 8 }
     offset_expr: "200 + 16 * (lane - 5)"

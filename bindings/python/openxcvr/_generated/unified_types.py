@@ -453,6 +453,20 @@ CONCEPT_CODES = {
     "vdm_observables.low_alarm": 309,
     "vdm_observables.high_warning": 310,
     "vdm_observables.low_warning": 311,
+    "host_side_ber": 154,
+    "media_side_ber": 155,
+    "host_side_error_count": 156,
+    "host_side_bit_count": 157,
+    "media_side_error_count": 158,
+    "media_side_bit_count": 159,
+    "host_side_snr_db": 160,
+    "media_side_snr_db": 161,
+    "gated_host_side_ber": 162,
+    "gated_media_side_ber": 163,
+    "gated_host_side_error_count": 164,
+    "gated_host_side_bit_count": 165,
+    "gated_media_side_error_count": 166,
+    "gated_media_side_bit_count": 167,
     "temperature_c": 48,
     "supply_voltage_v": 49,
     "tx_power_dbm": 50,
@@ -984,9 +998,37 @@ class Monitoring(_Area):
     _area = "monitoring"
     standard: Standard
     vdm_observables: tuple[VdmObservables, ...] | None = None
+    host_side_ber: tuple[Lane[float], ...] | None = None
+    media_side_ber: tuple[Lane[float], ...] | None = None
+    host_side_error_count: tuple[Lane[int], ...] | None = None
+    host_side_bit_count: tuple[Lane[int], ...] | None = None
+    media_side_error_count: tuple[Lane[int], ...] | None = None
+    media_side_bit_count: tuple[Lane[int], ...] | None = None
+    host_side_snr_db: tuple[Lane[float], ...] | None = None
+    media_side_snr_db: tuple[Lane[float], ...] | None = None
+    gated_host_side_ber: tuple[Lane[float], ...] | None = None
+    gated_media_side_ber: tuple[Lane[float], ...] | None = None
+    gated_host_side_error_count: tuple[Lane[int], ...] | None = None
+    gated_host_side_bit_count: tuple[Lane[int], ...] | None = None
+    gated_media_side_error_count: tuple[Lane[int], ...] | None = None
+    gated_media_side_bit_count: tuple[Lane[int], ...] | None = None
 
 Monitoring._fields = {
     "vdm_observables": ("list", VdmObservables),
+    "host_side_ber": ("lanes", float),
+    "media_side_ber": ("lanes", float),
+    "host_side_error_count": ("lanes", int),
+    "host_side_bit_count": ("lanes", int),
+    "media_side_error_count": ("lanes", int),
+    "media_side_bit_count": ("lanes", int),
+    "host_side_snr_db": ("lanes", float),
+    "media_side_snr_db": ("lanes", float),
+    "gated_host_side_ber": ("lanes", float),
+    "gated_media_side_ber": ("lanes", float),
+    "gated_host_side_error_count": ("lanes", int),
+    "gated_host_side_bit_count": ("lanes", int),
+    "gated_media_side_error_count": ("lanes", int),
+    "gated_media_side_bit_count": ("lanes", int),
 }
 
 @dataclass(frozen=True, slots=True)
@@ -1254,6 +1296,20 @@ _CONCEPT_TYPES = {
     "vdm_observables.low_alarm": float,
     "vdm_observables.high_warning": float,
     "vdm_observables.low_warning": float,
+    "host_side_ber": ("lanes", float),
+    "media_side_ber": ("lanes", float),
+    "host_side_error_count": ("lanes", int),
+    "host_side_bit_count": ("lanes", int),
+    "media_side_error_count": ("lanes", int),
+    "media_side_bit_count": ("lanes", int),
+    "host_side_snr_db": ("lanes", float),
+    "media_side_snr_db": ("lanes", float),
+    "gated_host_side_ber": ("lanes", float),
+    "gated_media_side_ber": ("lanes", float),
+    "gated_host_side_error_count": ("lanes", int),
+    "gated_host_side_bit_count": ("lanes", int),
+    "gated_media_side_error_count": ("lanes", int),
+    "gated_media_side_bit_count": ("lanes", int),
     "temperature_c": float,
     "supply_voltage_v": float,
     "tx_power_dbm": ("lanes", Dbm),

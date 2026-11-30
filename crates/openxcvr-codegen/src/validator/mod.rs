@@ -1455,6 +1455,8 @@ const CATALOG_UNIT_DIMENSIONS: &[(&str, &[&str])] = &[
     ("Watt", &["optical_power", "electrical_power"]),
     ("DecibelMilliwatt", &["optical_power"]),
     ("Meter", &["length"]),
+    ("Ratio", &["ratio"]),
+    ("Decibel", &["signal_to_noise"]),
 ];
 
 /// One family's pages, enumerations and catalog facts for
@@ -1673,6 +1675,7 @@ struct BoundRow {
     since: Option<(u8, u8)>,
     until: Option<(u8, u8)>,
     presence: EmittedPresence,
+    selector_acquisition: bool,
     alternative: bool,
     project_lane: Option<u16>,
     instance: Option<crate::ir::pages::BindingInstance>,
@@ -2267,6 +2270,7 @@ fn validate_family(
             since,
             until,
             presence: condition.cloned().unwrap_or(EmittedPresence::Unconditional),
+            selector_acquisition: selector_acquisition(&row.presence),
             alternative,
             project_lane,
             instance,
@@ -2584,6 +2588,7 @@ fn build_surface(
                 project_lane: binding.project_lane,
                 instance: binding.instance,
                 presence: binding.presence.clone(),
+                selector_acquisition: binding.selector_acquisition,
                 alternative: binding.alternative,
                 lsb: binding.lsb,
                 omit_raw: binding.omit_raw.clone(),
@@ -2927,6 +2932,18 @@ fn accept_binding<'a>(
         concept,
         role,
     })
+}
+
+fn selector_acquisition(presence: &EmittedPresence) -> bool {
+    match presence {
+        EmittedPresence::Equals(prerequisite) | EmittedPresence::Compare { prerequisite, .. } => {
+            prerequisite.content_switch.is_some()
+        }
+        EmittedPresence::All(parts) | EmittedPresence::Any(parts) => {
+            parts.iter().any(selector_acquisition)
+        }
+        _ => false,
+    }
 }
 
 fn needs_unit(kind: &str, role: Option<&str>) -> bool {

@@ -508,8 +508,6 @@ void openxcvr_unified_summary_free(openxcvr_unified_summary *value);
 int32_t openxcvr_unified_begin_summary(const openxcvr_unified_xcvr *xcvr, openxcvr_unified_step **out, openxcvr_unified_error **err);
 "#);
     }
-    // Same published-area inventory as the header prototypes below: an area
-    // with at least one concept gets typed read, JSON read, and free.
     abi.rust
         .push_str("#[derive(Clone, Copy)]\npub(crate) enum ControlPlanCall {\n");
     for (_, call) in model.control_plans() {
@@ -527,12 +525,8 @@ int32_t openxcvr_unified_begin_summary(const openxcvr_unified_xcvr *xcvr, openxc
     let mut area_exports = String::from(
         "#[allow(unused_macros)]\nmacro_rules! bind_published_areas {\n    ($bind:ident) => {\n",
     );
-    for area in model.vocabulary.areas.iter().filter(|area| !area.plan_only) {
-        if model
-            .areas
-            .iter()
-            .any(|a| a.area == area.name && !a.concepts.is_empty())
-        {
+    for (area, direct) in model.area_calls() {
+        if direct {
             let name = &area.name;
             let call = &area.call;
             c.push_str(&format!("int32_t {PREFIX}read_{call}({PREFIX}xcvr *xcvr, {PREFIX}{name} **out, {PREFIX}error **err);\nint32_t {PREFIX}read_{call}_json({PREFIX}xcvr *xcvr, char **json, size_t *len);\nvoid {PREFIX}{name}_free({PREFIX}{name} *value);\n"));
@@ -577,7 +571,7 @@ fn emit_lane_storage(out: &mut String, concepts: &[(String, &UnifiedConcept)]) {
             c.cardinality.as_deref() == Some("lane")
                 && matches!(
                     c.kind.as_str(),
-                    "quantity" | "record" | "flag" | "enumeration"
+                    "quantity" | "count" | "record" | "flag" | "enumeration"
                 )
                 && c.list != Some(true)
         })
@@ -595,6 +589,8 @@ fn emit_lane_storage(out: &mut String, concepts: &[(String, &UnifiedConcept)]) {
         let code = format!("OPENXCVR_UNIFIED_CONCEPT_{}", name.to_uppercase());
         let (pattern, value) = if c.kind == "record" {
             (format!("Leaf::{variant}Record(value)"), "value".into())
+        } else if c.kind == "count" {
+            ("Leaf::Count(value)".into(), "value".into())
         } else if c.kind == "flag" {
             ("Leaf::Flag(value)".into(), "value".into())
         } else if c.kind == "enumeration" {

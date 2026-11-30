@@ -2587,8 +2587,8 @@ fn compare_area(actual: &Value, expected: &Value, at: &str) {
     }
 }
 
-fn assert_concept_witnesses(area: Area, witnesses: &[&Value]) {
-    for &concept in area.concepts() {
+fn assert_concept_witnesses(concepts: impl IntoIterator<Item = Concept>, witnesses: &[&Value]) {
+    for concept in concepts {
         let found = witnesses
             .iter()
             .any(|root| match concept.name().split_once('.') {
@@ -2601,7 +2601,7 @@ fn assert_concept_witnesses(area: Area, witnesses: &[&Value]) {
         assert!(
             found,
             "{}: no independent witness for {}",
-            area.name(),
+            concept.area().name(),
             concept.name()
         );
     }
@@ -2611,7 +2611,14 @@ fn assert_concept_witnesses(area: Area, witnesses: &[&Value]) {
 fn vdm_matches_cmis_54_fixture_construction() {
     let fixture = fixtures_for_vdm();
     let expected = json!({ "vdm_observables": independent::vdm_observables(&fixture, &read_record(&fixture.golden).unwrap()) });
-    assert_concept_witnesses(Area::Monitoring, &[&expected]);
+    // Page 14h diagnostics share the area but have their own acquisition
+    // witnesses in unified_diagnostics, not in the passive VDM result.
+    let vdm_concepts = Area::Monitoring
+        .concepts()
+        .iter()
+        .copied()
+        .filter(|c| *c == Concept::VdmObservables || c.name().starts_with("vdm_observables."));
+    assert_concept_witnesses(vdm_concepts, &[&expected]);
     let mut h = open_path(&fixture.stem, OpenOptions::default()).unwrap();
     let result = h.vdm().expect("CMIS 5.4 fixture supplies VDM");
     assert_eq!(result.standard, h.standard());
@@ -2745,7 +2752,7 @@ fn firmware_matches_cmis_registers_and_completed_reply_construction() {
             },
         });
         assert_concept_witnesses(
-            Area::Firmware,
+            Area::Firmware.concepts().iter().copied(),
             &[register_witness.as_ref().unwrap(), &expected],
         );
         let result =

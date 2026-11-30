@@ -243,6 +243,53 @@ impl UnifiedModel {
             .flat_map(|area| &area.concepts)
             .filter_map(|concept| concept.plan.map(|call| (concept, call)))
     }
+
+    /// Callable areas, paired with whether they have a direct C export.
+    /// Plan-only areas never publish a passive call. Empty vocabulary areas retain their wrapper placeholders. An area
+    /// populated exclusively by selector-acquired concepts has no passive call.
+    pub(crate) fn area_calls(&self) -> impl Iterator<Item = (&UnifiedArea, bool)> {
+        let mut passive = BTreeMap::new();
+        for binding in self
+            .families
+            .iter()
+            .flat_map(|family| &family.revisions)
+            .flat_map(|revision| &revision.bindings)
+        {
+            *passive.entry(binding.concept.as_str()).or_insert(false) |=
+                !binding.selector_acquisition;
+        }
+        self.vocabulary.areas.iter().filter_map(move |area| {
+            if area.plan_only {
+                return None;
+            }
+            let mut concepts = self
+                .areas
+                .iter()
+                .filter(|doc| doc.area == area.name)
+                .flat_map(|doc| &doc.concepts)
+                .peekable();
+            if concepts.peek().is_none() {
+                return Some((area, false));
+            }
+            concepts
+                .any(|c| !selector_only(c, &c.name, &passive))
+                .then_some((area, true))
+        })
+    }
+}
+
+fn selector_only(concept: &UnifiedConcept, path: &str, passive: &BTreeMap<&str, bool>) -> bool {
+    match passive.get(path) {
+        Some(has_passive_binding) => !has_passive_binding,
+        // Record members have independent bindings. Unbound leaves may be
+        // supplied by a special decoder (e.g. passive VDM) or derived.
+        None => concept.members.as_ref().is_some_and(|members| {
+            !members.is_empty()
+                && members.iter().all(|member| {
+                    selector_only(member, &format!("{path}.{}", member.name), passive)
+                })
+        }),
+    }
 }
 
 /// Bindings in force for one family, one revision table per known revision.
@@ -285,6 +332,8 @@ pub struct ResolvedBinding {
     pub instance: Option<crate::ir::pages::BindingInstance>,
     /// Requires unique advertisement among this concept's sources.
     pub alternative: bool,
+    /// The catalog row requires a settled selector acquisition, not a direct read.
+    pub selector_acquisition: bool,
     /// Binding-only advertisement, independent of the raw catalog row.
     pub presence: crate::presence::EmittedPresence,
     /// Optional LSB of an interpretation of a raw scalar, exact in its base

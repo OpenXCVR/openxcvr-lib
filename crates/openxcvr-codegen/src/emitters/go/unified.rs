@@ -23,8 +23,9 @@ pub fn emit_unified(model: &UnifiedModel) -> anyhow::Result<Vec<UnifiedFile>> {
             area.code.context("area code missing")?
         )?;
     }
+    let area_calls: Vec<_> = model.area_calls().collect();
     out.push_str("}\nvar AreaCalls = map[string]string{\n");
-    for area in model.vocabulary.areas.iter().filter(|area| !area.plan_only) {
+    for (area, _) in &area_calls {
         writeln!(out, "{:?}: {:?},", area.name, area.call)?;
     }
     out.push_str("}\nvar enumValues = map[string][]string{\n");
@@ -79,7 +80,12 @@ pub fn emit_unified(model: &UnifiedModel) -> anyhow::Result<Vec<UnifiedFile>> {
             .map_or(&[][..], |a| a.concepts.as_slice());
         let name = area.name.to_pascal_case();
         structure(&mut out, &name, concepts, true)?;
-        writeln!(out, "func (x *Xcvr) {}() (*{name}, error) {{\nvar result {name}\nerr := x.call(\"read_{}\", 0, &result)\nreturn &result, err\n}}", area.call.to_pascal_case(), area.call)?;
+        if area_calls
+            .iter()
+            .any(|(callable, _)| callable.name == area.name)
+        {
+            writeln!(out, "func (x *Xcvr) {}() (*{name}, error) {{\nvar result {name}\nerr := x.call(\"read_{}\", 0, &result)\nreturn &result, err\n}}", area.call.to_pascal_case(), area.call)?;
+        }
     }
     for (concept, call) in model.control_plans() {
         let (args, values, documentation) = match call {

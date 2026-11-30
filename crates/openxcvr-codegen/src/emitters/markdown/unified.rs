@@ -19,6 +19,7 @@ struct BindingKey {
     role: Option<String>,
     page_id: String,
     field: String,
+    selector_acquisition: bool,
 }
 
 fn family_display_name(spec: &str) -> &str {
@@ -113,8 +114,9 @@ fn render_support_matrix(model: &UnifiedModel) -> String {
          bindings, and the compiled compliance tables; `yes` means modeled family-edition \
          support (a direct field binding, at least one bound record member, or compiled \
          compliance-table support for the `applications` record list), not guaranteed \
-         advertisement by every physical module, and `—` means no modeled direct binding \
-         (or compliance-table support) for that row at that edition. Nested \
+         advertisement by every physical module. `selector-acquired` identifies bindings \
+         whose data requires a settled selector acquisition, not a direct read. `—` \
+         means no modeled binding (or compliance-table support) for that row at that edition. Nested \
          `applications.*` rows reflect direct field bindings only: a `—` on a nested \
          `applications.*` row is not proof that a derived member is absent at runtime, and \
          nested `applications.*` rows are not separate runtime requests (`applications` is \
@@ -139,14 +141,14 @@ fn render_support_matrix(model: &UnifiedModel) -> String {
         out.push_str(&format!("| {} |\n", header.join(" | ")));
         out.push_str(&format!("|{}|\n", vec!["---"; header.len()].join("|")));
 
-        let bound_per_rev: Vec<BTreeSet<&str>> = family
+        let bound_per_rev: Vec<BTreeSet<(&str, bool)>> = family
             .revisions
             .iter()
             .map(|rev| {
                 rev.bindings
                     .iter()
-                    .map(|b| b.concept.as_str())
-                    .collect::<BTreeSet<&str>>()
+                    .map(|b| (b.concept.as_str(), b.selector_acquisition))
+                    .collect()
             })
             .collect();
 
@@ -154,13 +156,24 @@ fn render_support_matrix(model: &UnifiedModel) -> String {
             let mut cells = Vec::with_capacity(1 + family.revisions.len());
             cells.push(format!("`{}`", md_code(&row.name)));
             for (rev, bound) in family.revisions.iter().zip(&bound_per_rev) {
-                let covered = if row.members.is_empty() {
-                    bound.contains(row.name.as_str())
-                } else {
-                    row.members.iter().any(|m| bound.contains(m.as_str()))
-                        || (row.is_applications_list && !rev.compliance.is_empty())
+                let covered = |selector| {
+                    bound.contains(&(row.name.as_str(), selector))
+                        || row
+                            .members
+                            .iter()
+                            .any(|m| bound.contains(&(m.as_str(), selector)))
                 };
-                cells.push(if covered { "yes" } else { "—" }.to_string());
+                let direct =
+                    covered(false) || (row.is_applications_list && !rev.compliance.is_empty());
+                cells.push(
+                    match (direct, covered(true)) {
+                        (true, true) => "yes + selector-acquired",
+                        (true, false) => "yes",
+                        (false, true) => "selector-acquired",
+                        (false, false) => "—",
+                    }
+                    .to_string(),
+                );
             }
             out.push_str(&format!("| {} |\n", cells.join(" | ")));
         }
@@ -177,6 +190,7 @@ fn render_support_matrix(model: &UnifiedModel) -> String {
                     role: binding.role.clone(),
                     page_id: binding.page_id.clone(),
                     field: binding.field.clone(),
+                    selector_acquisition: binding.selector_acquisition,
                 };
                 let indices = binding_revs.entry(key).or_default();
                 if indices.last().copied() != Some(rev_idx) {
@@ -195,7 +209,10 @@ fn render_support_matrix(model: &UnifiedModel) -> String {
                     Some(role) => format!("`{}`", md_code(role)),
                     None => "—".to_string(),
                 };
-                let revs = format_revision_runs(indices, &rev_labels);
+                let mut revs = format_revision_runs(indices, &rev_labels);
+                if key.selector_acquisition {
+                    revs.push_str(" (selector-acquired)");
+                }
                 out.push_str(&format!(
                     "| `{}` | {} | `{}` | `{}` | {} |\n",
                     md_code(&key.concept),

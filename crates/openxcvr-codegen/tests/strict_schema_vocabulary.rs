@@ -7,12 +7,12 @@
 //! loader and template assertions are floors and path pins, while bucket
 //! totality is an exact census):
 //!
-//! * the **294 strict-namespace documents** — 156 `openxcvr.page.v1` +
+//! * the **298 strict-namespace documents** — 156 `openxcvr.page.v1` +
 //!   6 `openxcvr.page.v2` + 86 `openxcvr.enum.v2` +
 //!   2 `openxcvr.state_machine.v1` + 1 `openxcvr.state_machine.v2` +
 //!   33 `openxcvr.cdb_command.v1` +
 //!   4 `openxcvr.tom_message.v1` + 1 `openxcvr.calibration.v1` +
-//!   1 `openxcvr.unified_vocabulary.v1` + 4 `openxcvr.unified_area.v1` — each
+//!   1 `openxcvr.unified_vocabulary.v1` + 8 `openxcvr.unified_area.v1` — each
 //!   loaded by its production loader;
 //! * the **16 strict index documents** — 15 `openxcvr.schema_index.v1` +
 //!   1 `openxcvr.cdb_command_index.v1` — each loaded strictly through
@@ -20,9 +20,10 @@
 //! * the **118 field/entry fragments**, deserialized transitively by the
 //!   strict documents that include them.
 //!
-//! All 428 schema files under `schemas/` are covered across these buckets:
-//! 294 strict documents + 16 strict index documents + 118 fragments = 428 schema
-//! files total. The unified areas are identity, media, readings and health.
+//! All 432 schema files under `schemas/` are covered across these buckets:
+//! 298 strict documents + 16 strict index documents + 118 fragments = 432 schema
+//! files total. The unified area documents are controls, firmware, health,
+//! identity, media, monitoring, readings and status.
 //!
 //! The vocabulary declaration made every key the tree already
 //! writes a declared field; these tests pin the second half of the change:

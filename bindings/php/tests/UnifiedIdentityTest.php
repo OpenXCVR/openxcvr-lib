@@ -36,7 +36,11 @@ final class UnifiedIdentityTest extends TestCase
             $golden = json_decode(file_get_contents(self::root() . '/tests/golden/' . $stem . '.json'), true, 512, JSON_THROW_ON_ERROR);
             $page01 = str_starts_with($stem, 'cmis/')
                 ? file_get_contents(self::root() . '/tests/fixtures/' . $stem . '.page-01h.bin') : null;
-            $t = new UnifiedFixtureTransport(self::image($stem), $page01);
+            $page13 = $page01 === null ? null
+                : file_get_contents(self::root() . '/tests/fixtures/' . $stem . '.page-13h.bin');
+            $page2f = $page01 === null ? null
+                : file_get_contents(self::root() . '/tests/fixtures/' . $stem . '.page-2fh.bin');
+            $t = new UnifiedFixtureTransport(self::image($stem), $page01, $page13, $page2f);
             $handles = [Xcvr::openPath(self::root() . '/tests/fixtures/' . $stem), Xcvr::openBytes(self::image($stem)), Xcvr::openTransport($t)];
             $expected = null;
             foreach ($handles as $h) {
@@ -290,7 +294,7 @@ final class UnifiedFixtureTransport implements Transport
 {
     public ?\Closure $action = null;
     public bool $short = false;
-    public function __construct(private string $data, private ?string $page01 = null) {}
+    public function __construct(private string $data, private ?string $page01 = null, private ?string $page13 = null, private ?string $page2f = null) {}
     public function read(int $slaveAddr, int $page, int $bank, int $offset, int $length): string
     {
         if ($this->action !== null) { ($this->action)(); }
@@ -299,6 +303,15 @@ final class UnifiedFixtureTransport implements Transport
             (($length === 1 && in_array($offset, [142, 145, 151, 155], true)) ||
              ($offset >= 157 && $offset + $length <= 161))) {
             return substr($this->page01, $offset - 128, $this->short ? $length - 1 : $length);
+        }
+        // Diagnostics capabilities read only these Page 13h advertisement bytes.
+        if ($this->page13 !== null && [$slaveAddr, $bank, $page] === [0x50, 0, 0x13] &&
+            $length === 1 && in_array($offset, [129, 130], true)) {
+            return substr($this->page13, $offset - 128, $this->short ? $length - 1 : $length);
+        }
+        // A live capability query uses the VDM advertisement, not descriptor or sample reads.
+        if ($this->page2f !== null && [$slaveAddr, $bank, $page, $offset, $length] === [0x50, 0, 0x2f, 128, 1]) {
+            return substr($this->page2f, 0, $this->short ? 0 : 1);
         }
         if ($page !== 0 || $bank !== 0 || !in_array($slaveAddr, [0x50, 0xa0], true)) { throw new \RuntimeException('Unexpected fixture read.'); }
         return substr($this->data, $offset, $this->short ? $length - 1 : $length);

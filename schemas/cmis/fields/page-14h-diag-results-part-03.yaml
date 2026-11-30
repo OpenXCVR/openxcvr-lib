@@ -1,5 +1,6 @@
 fields:
   - name: gated_media_side_error_count_lane_1_4
+    provides: { concept: gated_media_side_error_count, since: "5.0", present_when: "CmisPage13hDiagnosticsControl.gating_results_supported == true" }
     display_name: GatedMediaSideErrorCountLane<lane>
     instances: { index: lane, start: 1, end: 4 }
     offset_expr: "192 + 16 * (lane - 1)"
@@ -15,6 +16,7 @@ fields:
     provenance: { section: "CMIS 5.3 § 8.13.3", pdf_page: 248, table: "Table 8-129", quote: "GatedMediaSideErrorCountLane<i>: U64 little-endian error counter for media lanes 1-4." }
 
   - name: gated_media_side_total_bits_count_lane_1_4
+    provides: { concept: gated_media_side_bit_count, since: "5.0", present_when: "CmisPage13hDiagnosticsControl.gating_results_supported == true" }
     display_name: GatedMediaSideTotalBitsCountLane<lane>
     instances: { index: lane, start: 1, end: 4 }
     offset_expr: "200 + 16 * (lane - 1)"
@@ -31,6 +33,7 @@ fields:
     provenance: { section: "CMIS 5.3 § 8.13.3", pdf_page: 248, table: "Table 8-129", quote: "GatedMediaSideTotalBitsCountLane<i>: U64 little-endian total bits counter for media lanes 1-4." }
 
   - name: gated_media_side_error_count_lane_5_8
+    provides: { concept: gated_media_side_error_count, since: "5.0", present_when: "CmisPage13hDiagnosticsControl.gating_results_supported == true" }
     display_name: GatedMediaSideErrorCountLane<lane>
     instances: { index: lane, start: 5, end: 8 }
     offset_expr: "192 + 16 * (lane - 5)"
@@ -46,6 +49,7 @@ fields:
     provenance: { section: "CMIS 5.3 § 8.13.3", pdf_page: 248, table: "Table 8-129", quote: "GatedMediaSideErrorCountLane<i>: U64 little-endian error counter for media lanes 5-8." }
 
   - name: gated_media_side_total_bits_count_lane_5_8
+    provides: { concept: gated_media_side_bit_count, since: "5.0", present_when: "CmisPage13hDiagnosticsControl.gating_results_supported == true" }
     display_name: GatedMediaSideTotalBitsCountLane<lane>
     instances: { index: lane, start: 5, end: 8 }
     offset_expr: "200 + 16 * (lane - 5)"

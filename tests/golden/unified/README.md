@@ -93,6 +93,12 @@ metadata, and `not_supplied` for an incomplete window, not zero-filled bytes.
 Page sets keep the full catalog result; decoder adapters supply only the present
 bank-zero windows their existing family decoder accepts.
 
+Page 14h diagnostics do not add capture goldens. A capture can contain a selector
+byte and its window, but does not establish that the caller performed the selector
+write and waited for the window to settle. `unified_diagnostics` instead drives
+`plan_diagnostics` with scripted, selector-specific results and checks that early
+or mismatched reports never yield a value.
+
 The bytes are `openxcvr::xcvr::json::area` / `json::summary` / `json::error` output: RFC 8785
 canonical JSON, keys sorted by UTF-16 code units, no whitespace. Absent fields
 are omitted. A supplied enum with a source name but no unified classification

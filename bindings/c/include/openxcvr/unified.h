@@ -196,6 +196,20 @@ typedef int32_t openxcvr_unified_concept;
 #define OPENXCVR_UNIFIED_CONCEPT_VDM_OBSERVABLES_LOW_ALARM 309
 #define OPENXCVR_UNIFIED_CONCEPT_VDM_OBSERVABLES_HIGH_WARNING 310
 #define OPENXCVR_UNIFIED_CONCEPT_VDM_OBSERVABLES_LOW_WARNING 311
+#define OPENXCVR_UNIFIED_CONCEPT_HOST_SIDE_BER 154
+#define OPENXCVR_UNIFIED_CONCEPT_MEDIA_SIDE_BER 155
+#define OPENXCVR_UNIFIED_CONCEPT_HOST_SIDE_ERROR_COUNT 156
+#define OPENXCVR_UNIFIED_CONCEPT_HOST_SIDE_BIT_COUNT 157
+#define OPENXCVR_UNIFIED_CONCEPT_MEDIA_SIDE_ERROR_COUNT 158
+#define OPENXCVR_UNIFIED_CONCEPT_MEDIA_SIDE_BIT_COUNT 159
+#define OPENXCVR_UNIFIED_CONCEPT_HOST_SIDE_SNR_DB 160
+#define OPENXCVR_UNIFIED_CONCEPT_MEDIA_SIDE_SNR_DB 161
+#define OPENXCVR_UNIFIED_CONCEPT_GATED_HOST_SIDE_BER 162
+#define OPENXCVR_UNIFIED_CONCEPT_GATED_MEDIA_SIDE_BER 163
+#define OPENXCVR_UNIFIED_CONCEPT_GATED_HOST_SIDE_ERROR_COUNT 164
+#define OPENXCVR_UNIFIED_CONCEPT_GATED_HOST_SIDE_BIT_COUNT 165
+#define OPENXCVR_UNIFIED_CONCEPT_GATED_MEDIA_SIDE_ERROR_COUNT 166
+#define OPENXCVR_UNIFIED_CONCEPT_GATED_MEDIA_SIDE_BIT_COUNT 167
 #define OPENXCVR_UNIFIED_CONCEPT_TEMPERATURE_C 48
 #define OPENXCVR_UNIFIED_CONCEPT_SUPPLY_VOLTAGE_V 49
 #define OPENXCVR_UNIFIED_CONCEPT_TX_POWER_DBM 50
@@ -912,12 +926,180 @@ typedef struct openxcvr_unified_vdm_observables_list {
     size_t count;
 } openxcvr_unified_vdm_observables_list;
 
+typedef struct openxcvr_unified_host_side_ber_lane {
+    uint16_t lane;
+    double value;
+} openxcvr_unified_host_side_ber_lane;
+
+typedef struct openxcvr_unified_host_side_ber_lanes {
+    const openxcvr_unified_host_side_ber_lane * items;
+    size_t count;
+} openxcvr_unified_host_side_ber_lanes;
+
+typedef struct openxcvr_unified_media_side_ber_lane {
+    uint16_t lane;
+    double value;
+} openxcvr_unified_media_side_ber_lane;
+
+typedef struct openxcvr_unified_media_side_ber_lanes {
+    const openxcvr_unified_media_side_ber_lane * items;
+    size_t count;
+} openxcvr_unified_media_side_ber_lanes;
+
+typedef struct openxcvr_unified_host_side_error_count_lane {
+    uint16_t lane;
+    uint64_t value;
+} openxcvr_unified_host_side_error_count_lane;
+
+typedef struct openxcvr_unified_host_side_error_count_lanes {
+    const openxcvr_unified_host_side_error_count_lane * items;
+    size_t count;
+} openxcvr_unified_host_side_error_count_lanes;
+
+typedef struct openxcvr_unified_host_side_bit_count_lane {
+    uint16_t lane;
+    uint64_t value;
+} openxcvr_unified_host_side_bit_count_lane;
+
+typedef struct openxcvr_unified_host_side_bit_count_lanes {
+    const openxcvr_unified_host_side_bit_count_lane * items;
+    size_t count;
+} openxcvr_unified_host_side_bit_count_lanes;
+
+typedef struct openxcvr_unified_media_side_error_count_lane {
+    uint16_t lane;
+    uint64_t value;
+} openxcvr_unified_media_side_error_count_lane;
+
+typedef struct openxcvr_unified_media_side_error_count_lanes {
+    const openxcvr_unified_media_side_error_count_lane * items;
+    size_t count;
+} openxcvr_unified_media_side_error_count_lanes;
+
+typedef struct openxcvr_unified_media_side_bit_count_lane {
+    uint16_t lane;
+    uint64_t value;
+} openxcvr_unified_media_side_bit_count_lane;
+
+typedef struct openxcvr_unified_media_side_bit_count_lanes {
+    const openxcvr_unified_media_side_bit_count_lane * items;
+    size_t count;
+} openxcvr_unified_media_side_bit_count_lanes;
+
+typedef struct openxcvr_unified_host_side_snr_db_lane {
+    uint16_t lane;
+    double value;
+} openxcvr_unified_host_side_snr_db_lane;
+
+typedef struct openxcvr_unified_host_side_snr_db_lanes {
+    const openxcvr_unified_host_side_snr_db_lane * items;
+    size_t count;
+} openxcvr_unified_host_side_snr_db_lanes;
+
+typedef struct openxcvr_unified_media_side_snr_db_lane {
+    uint16_t lane;
+    double value;
+} openxcvr_unified_media_side_snr_db_lane;
+
+typedef struct openxcvr_unified_media_side_snr_db_lanes {
+    const openxcvr_unified_media_side_snr_db_lane * items;
+    size_t count;
+} openxcvr_unified_media_side_snr_db_lanes;
+
+typedef struct openxcvr_unified_gated_host_side_ber_lane {
+    uint16_t lane;
+    double value;
+} openxcvr_unified_gated_host_side_ber_lane;
+
+typedef struct openxcvr_unified_gated_host_side_ber_lanes {
+    const openxcvr_unified_gated_host_side_ber_lane * items;
+    size_t count;
+} openxcvr_unified_gated_host_side_ber_lanes;
+
+typedef struct openxcvr_unified_gated_media_side_ber_lane {
+    uint16_t lane;
+    double value;
+} openxcvr_unified_gated_media_side_ber_lane;
+
+typedef struct openxcvr_unified_gated_media_side_ber_lanes {
+    const openxcvr_unified_gated_media_side_ber_lane * items;
+    size_t count;
+} openxcvr_unified_gated_media_side_ber_lanes;
+
+typedef struct openxcvr_unified_gated_host_side_error_count_lane {
+    uint16_t lane;
+    uint64_t value;
+} openxcvr_unified_gated_host_side_error_count_lane;
+
+typedef struct openxcvr_unified_gated_host_side_error_count_lanes {
+    const openxcvr_unified_gated_host_side_error_count_lane * items;
+    size_t count;
+} openxcvr_unified_gated_host_side_error_count_lanes;
+
+typedef struct openxcvr_unified_gated_host_side_bit_count_lane {
+    uint16_t lane;
+    uint64_t value;
+} openxcvr_unified_gated_host_side_bit_count_lane;
+
+typedef struct openxcvr_unified_gated_host_side_bit_count_lanes {
+    const openxcvr_unified_gated_host_side_bit_count_lane * items;
+    size_t count;
+} openxcvr_unified_gated_host_side_bit_count_lanes;
+
+typedef struct openxcvr_unified_gated_media_side_error_count_lane {
+    uint16_t lane;
+    uint64_t value;
+} openxcvr_unified_gated_media_side_error_count_lane;
+
+typedef struct openxcvr_unified_gated_media_side_error_count_lanes {
+    const openxcvr_unified_gated_media_side_error_count_lane * items;
+    size_t count;
+} openxcvr_unified_gated_media_side_error_count_lanes;
+
+typedef struct openxcvr_unified_gated_media_side_bit_count_lane {
+    uint16_t lane;
+    uint64_t value;
+} openxcvr_unified_gated_media_side_bit_count_lane;
+
+typedef struct openxcvr_unified_gated_media_side_bit_count_lanes {
+    const openxcvr_unified_gated_media_side_bit_count_lane * items;
+    size_t count;
+} openxcvr_unified_gated_media_side_bit_count_lanes;
+
 typedef struct openxcvr_unified_monitoring {
     size_t size;
     uint32_t version;
     openxcvr_unified_standard standard;
     bool has_vdm_observables;
     openxcvr_unified_vdm_observables_list vdm_observables;
+    bool has_host_side_ber;
+    openxcvr_unified_host_side_ber_lanes host_side_ber;
+    bool has_media_side_ber;
+    openxcvr_unified_media_side_ber_lanes media_side_ber;
+    bool has_host_side_error_count;
+    openxcvr_unified_host_side_error_count_lanes host_side_error_count;
+    bool has_host_side_bit_count;
+    openxcvr_unified_host_side_bit_count_lanes host_side_bit_count;
+    bool has_media_side_error_count;
+    openxcvr_unified_media_side_error_count_lanes media_side_error_count;
+    bool has_media_side_bit_count;
+    openxcvr_unified_media_side_bit_count_lanes media_side_bit_count;
+    bool has_host_side_snr_db;
+    openxcvr_unified_host_side_snr_db_lanes host_side_snr_db;
+    bool has_media_side_snr_db;
+    openxcvr_unified_media_side_snr_db_lanes media_side_snr_db;
+    bool has_gated_host_side_ber;
+    openxcvr_unified_gated_host_side_ber_lanes gated_host_side_ber;
+    bool has_gated_media_side_ber;
+    openxcvr_unified_gated_media_side_ber_lanes gated_media_side_ber;
+    bool has_gated_host_side_error_count;
+    openxcvr_unified_gated_host_side_error_count_lanes gated_host_side_error_count;
+    bool has_gated_host_side_bit_count;
+    openxcvr_unified_gated_host_side_bit_count_lanes gated_host_side_bit_count;
+    bool has_gated_media_side_error_count;
+    openxcvr_unified_gated_media_side_error_count_lanes gated_media_side_error_count;
+    bool has_gated_media_side_bit_count;
+    openxcvr_unified_gated_media_side_bit_count_lanes gated_media_side_bit_count;
 } openxcvr_unified_monitoring;
 
 #define OPENXCVR_UNIFIED_MONITORING_VERSION 1

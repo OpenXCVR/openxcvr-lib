@@ -254,6 +254,7 @@ fields:
   # ===========================================================================
 
   - name: host_side_ber
+    provides: { concept: host_side_ber, since: "5.0", present_when: "CmisPage13hDiagnosticsControl.bit_error_ratio_results_supported == true" }
     display_name: HostSideBERLane<lane>
     instances: { index: lane, start: 1, end: 8 }
     offset_expr: "192 + 2 * (lane - 1)"
