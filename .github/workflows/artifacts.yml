@@ -24,13 +24,24 @@ name: artifacts
 #      compile + link + run a no-hardware consumer against the unpacked
 #      package (bindings/c/tests/package_smoke.c over the golden dispatch
 #      rows), assert the architecture and library resolution, and fail on
-#      any mismatch.
+#      any mismatch,
+#   6. run tools/check-unified-package.sh, which separately builds the
+#      shipped unified core (static and shared library, header and
+#      openxcvr-unified.pc) with -DOPENXCVR_C_UNIFIED=ON
+#      -DOPENXCVR_C_RICH=OFF, installs it into a temporary prefix, and
+#      compiles and runs a C consumer against the installed header and
+#      pkg-config file, linked statically and shared, printing the identity
+#      from a fixture capture and requiring the two identities to match.
 #
-# Rich component: `-DOPENXCVR_C_RICH=ON` only on the Linux baseline leg.
-# bindings/c/cmake/rich.cmake fails closed (FATAL_ERROR) off native 64-bit
-# GNU/Linux with GCC/Clang — that refusal is a designed ABI qualification
-# gate, not a bug, so the macOS/Windows legs build the standalone C SDK
-# (rich=OFF, the default) and their manifests record rich_component: false.
+# Rich component: `-DOPENXCVR_C_RICH=ON` only on the Linux baseline leg,
+# which keeps that build and its CTest suite in addition to the unified
+# package check. bindings/c/cmake/rich.cmake fails closed (FATAL_ERROR)
+# off native 64-bit GNU/Linux with GCC/Clang — that refusal is a designed
+# ABI qualification gate, not a bug, so the macOS/Windows legs never
+# configure rich: their standalone C SDK builds use the default, and the
+# unified package check configures -DOPENXCVR_C_UNIFIED=ON
+# -DOPENXCVR_C_RICH=OFF so rich.cmake's Linux-only checks never run there.
+# Their manifests record rich_component: false.
 #
 # macOS x86_64 approach and its evidence: GitHub retired the Intel
 # (macos-13) runner image, so the only hosted macOS runners are arm64
@@ -38,9 +49,12 @@ name: artifacts
 # Docker-based `cross` tool cannot run there; the supported cross route on
 # the arm64 runner is the Xcode toolchain itself — rustup target
 # x86_64-apple-darwin + `cargo --target` — with Rosetta 2 executing the
-# x86_64 test binaries, the CTest suite and the package-verify consumer.
-# Viability is gated in-workflow by the early cargo check on the cross
-# target; if that check (or any later step) fails, the job fails loudly —
+# x86_64 test binaries, the CTest suite, the package-verify consumer and
+# the unified package check consumers (the last under `arch -x86_64` when
+# Rosetta 2 is present; if it is not, that check compiles and links only
+# and says so in its step log). Viability is gated in-workflow by the early
+# cargo check on the cross target; if that check (or any later step) fails,
+# the job fails loudly —
 # the architecture is never silently dropped.
 #
 # Publication remains operator-gated (docs/versioning.md): this workflow only
@@ -194,6 +208,11 @@ jobs:
           file "$PKG/lib/libopenxcvr_c.so" | grep -q "ELF 64-bit LSB .* x86-64"
           ldd smoke | grep -q "libopenxcvr_c.so => $PKG/lib/libopenxcvr_c.so"
           ./smoke bindings/c/tests/dispatch_table.txt
+      # The Linux leg keeps its -DOPENXCVR_C_RICH=ON build and CTest suite
+      # above; this check separately configures the shipped unified core
+      # with -DOPENXCVR_C_UNIFIED=ON -DOPENXCVR_C_RICH=OFF.
+      - name: Unified package check (check-unified-package)
+        run: bash tools/check-unified-package.sh
       - name: Upload package
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -342,6 +361,10 @@ jobs:
           otool -D "$PKG/lib/libopenxcvr_c.dylib" | grep -q "@rpath/libopenxcvr_c.dylib"
           otool -L smoke | grep -q "@rpath/libopenxcvr_c.dylib"
           ./smoke bindings/c/tests/dispatch_table.txt
+      # Native arm64: the script configures the shipped unified core with
+      # -DOPENXCVR_C_UNIFIED=ON -DOPENXCVR_C_RICH=OFF (never rich.cmake).
+      - name: Unified package check (check-unified-package)
+        run: bash tools/check-unified-package.sh
       - name: Upload package
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -573,6 +596,29 @@ jobs:
           otool -D "$PKG/lib/libopenxcvr_c.dylib" | grep -q "@rpath/libopenxcvr_c.dylib"
           otool -L smoke | grep -q "@rpath/libopenxcvr_c.dylib"
           ./smoke bindings/c/tests/dispatch_table.txt
+      # Cross leg: the script configures the shipped unified core with
+      # -DOPENXCVR_C_UNIFIED=ON -DOPENXCVR_C_RICH=OFF (never rich.cmake),
+      # forcing x86_64 through the C SDK step's cc/c++ wrappers and matching
+      # Rust target. x86_64 consumers run under Rosetta 2 via
+      # `arch -x86_64` when it is available on this arm64 runner; without
+      # Rosetta the check builds and links only, and says so here and in
+      # the script's own output.
+      - name: Unified package check (check-unified-package, x86_64 cross)
+        run: |
+          set -euxo pipefail
+          unset CFLAGS CXXFLAGS CPPFLAGS LDFLAGS ARCHFLAGS
+          if arch -x86_64 /usr/bin/true 2>/dev/null; then
+            echo "Rosetta 2 is available: running the x86_64 unified consumers under arch -x86_64"
+            export OPENXCVR_RUN_WRAPPER="arch -x86_64"
+          else
+            echo "Rosetta 2 is not available on this runner: the unified package check will build and link only, and will not run the x86_64 consumers"
+            export OPENXCVR_PACKAGE_CHECK_LINK_ONLY=1
+          fi
+          bash tools/check-unified-package.sh -- \
+            "-DCMAKE_OSX_ARCHITECTURES=$ARCH" \
+            "-DCMAKE_C_COMPILER=$PWD/cc-x86_64/cc" \
+            "-DCMAKE_CXX_COMPILER=$PWD/cc-x86_64/c++" \
+            "-DOPENXCVR_RICH_RUST_TARGET=$RUST_TARGET"
       - name: Upload package
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -859,6 +905,28 @@ jobs:
           smoke.exe bindings\c\tests\dispatch_table.txt || exit /b 1
           cl /nologo /W4 /MD /I "fresh\%DIST%\include" bindings\c\tests\package_smoke.c /Fe:smoke_static.exe /link /LIBPATH:"fresh\%DIST%\lib" openxcvr_c_static.lib || exit /b 1
           smoke_static.exe bindings\c\tests\dispatch_table.txt || exit /b 1
+      # The script configures the shipped unified core with
+      # -DOPENXCVR_C_UNIFIED=ON -DOPENXCVR_C_RICH=OFF (never rich.cmake),
+      # using the same Ninja + GNU-style Clang/MSVC-ABI toolchain as the C
+      # SDK configure above; unified.cmake rejects cl and clang-cl. Extra
+      # CMake arguments go after `--` so compiler paths containing spaces
+      # stay single arguments. The script documents its Windows pkg-config
+      # branch (native pkgconf when present, explicit installed-.pc flags
+      # otherwise) in tools/check-unified-package.sh.
+      - name: Unified package check (check-unified-package)
+        shell: bash
+        run: |
+          set -euxo pipefail
+          clang_path="$(cygpath -w "$(command -v clang)")"
+          clangxx_path="$(cygpath -w "$(command -v clang++)")"
+          bash tools/check-unified-package.sh -- \
+            -G Ninja \
+            "-DCMAKE_C_COMPILER=$clang_path" \
+            "-DCMAKE_CXX_COMPILER=$clangxx_path" \
+            "-DCMAKE_C_COMPILER_TARGET=$RUST_TARGET" \
+            "-DCMAKE_CXX_COMPILER_TARGET=$RUST_TARGET" \
+            -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreadedDLL \
+            -DCMAKE_WINDOWS_EXPORT_ALL_SYMBOLS=ON
       - name: Upload package
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
