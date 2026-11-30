@@ -27,6 +27,12 @@ units:
   - name: m
     dimension: length
     description: Metres.
+  - name: X16
+    dimension: vdm_decoded
+    description: Numeric result of the CMIS X16 encoding, before engineering conversion.
+  - name: ms
+    dimension: time
+    description: Milliseconds.
 operations:
   - name: scale
     roles: [value, scale]
@@ -213,6 +219,18 @@ enumerations:
       - { name: tx_turning_on, code: 5, description: "Transmitter is turning on." }
       - { name: tx_turning_off, code: 6, description: "Transmitter is turning off." }
       - { name: initialized, code: 7, description: "Data path is initialized but the transmitter is not enabled." }
+  - name: firmware_transfer_mechanism
+    description: Mechanism advertised for transferring firmware data.
+    values:
+      - { name: not_supported, code: 1, description: No mechanism is supported. }
+      - { name: lpl, code: 2, description: Local payload only. }
+      - { name: epl, code: 3, description: Extended payload only. }
+      - { name: lpl_and_epl, code: 4, description: Local and extended payload. }
+  - name: firmware_restart_behavior
+    description: Advertised traffic behavior when starting a firmware image.
+    values:
+      - { name: reset, code: 1, description: Restart resets the module and affects traffic. }
+      - { name: best_effort, code: 2, description: Best effort to maintain traffic and management. }
 areas:
   - name: identity
     code: 1

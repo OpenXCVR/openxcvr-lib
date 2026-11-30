@@ -418,6 +418,15 @@ pub fn presence_read_effect(
     rev: Rev,
     range: Range,
 ) -> Option<ReadEffect> {
+    presence_read_effect_with(catalog, rev, range, false)
+}
+
+fn presence_read_effect_with(
+    catalog: &crate::field_catalog::FamilyCatalog,
+    rev: Rev,
+    range: Range,
+    refuse_unknown: bool,
+) -> Option<ReadEffect> {
     catalog
         .rows
         .iter()
@@ -438,9 +447,10 @@ pub fn presence_read_effect(
                 ReadEffect::WriteOnly,
                 ReadEffect::ClearOnRead,
                 ReadEffect::AcknowledgeStartupInterrupt,
+                ReadEffect::Unknown,
             ]
             .into_iter()
-            .find(|e| r.read_effects.contains(e))
+            .find(|e| (*e != ReadEffect::Unknown || refuse_unknown) && r.read_effects.contains(e))
         })
 }
 /// Evaluate page and field presence recursively over supplied bytes only.
@@ -464,6 +474,30 @@ pub fn evaluate_presence_with(
     generation: ModuleGeneration,
     epoch: CacheEpoch,
 ) -> PresenceOutcome {
+    evaluate_presence_with_policy(entry, additional, view, generation, epoch, false)
+}
+
+/// Evaluate presence for a passive caller that also refuses declared unknown
+/// read effects, whether or not the prerequisite bytes are already supplied.
+#[doc(hidden)] // Shared with the unified firmware planner in openxcvr.
+pub fn evaluate_presence_strict(
+    entry: &FieldEntry<'_>,
+    additional: Option<&crate::field_catalog::FieldPresence>,
+    view: &impl ByteView,
+    generation: ModuleGeneration,
+    epoch: CacheEpoch,
+) -> PresenceOutcome {
+    evaluate_presence_with_policy(entry, additional, view, generation, epoch, true)
+}
+
+fn evaluate_presence_with_policy(
+    entry: &FieldEntry<'_>,
+    additional: Option<&crate::field_catalog::FieldPresence>,
+    view: &impl ByteView,
+    generation: ModuleGeneration,
+    epoch: CacheEpoch,
+    refuse_unknown: bool,
+) -> PresenceOutcome {
     if entry.row.banked && entry.catalog.is_none_or(|c| c.pages.is_empty()) {
         return PresenceOutcome::Unsupported("banked page requires bank limits");
     }
@@ -473,6 +507,7 @@ pub fn evaluate_presence_with(
         view,
         generation,
         epoch,
+        refuse_unknown,
     };
     if entry.flat_memory == Some(true) && entry.row.page != 0 {
         return PresenceOutcome::NotAdvertised;
@@ -504,6 +539,7 @@ pub fn evaluate_page_presence(
         view,
         generation,
         epoch,
+        refuse_unknown: false,
     }
     .page(
         entry.row.address,
@@ -519,6 +555,7 @@ struct PresenceEvaluator<'a, V> {
     view: &'a V,
     generation: ModuleGeneration,
     epoch: CacheEpoch,
+    refuse_unknown: bool,
 }
 impl<V: ByteView> PresenceEvaluator<'_, V> {
     fn scalar(
@@ -564,7 +601,9 @@ impl<V: ByteView> PresenceEvaluator<'_, V> {
                     other => return Err(other),
                 }
             }
-            if let Some(effect) = presence_read_effect(catalog, self.rev, p.loc.range(bank)) {
+            if let Some(effect) =
+                presence_read_effect_with(catalog, self.rev, p.loc.range(bank), self.refuse_unknown)
+            {
                 return Err(Effect(effect));
             }
         }

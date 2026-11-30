@@ -193,6 +193,7 @@ fields:
   # ===========================================================================
 
   - name: module_active_firmware_major_revision
+    provides: running_firmware.major
     display_name: ModuleActiveFirmwareMajorRevision
     offset: 39
     size_bytes: 1
@@ -225,6 +226,7 @@ fields:
       quote: "U8 Numeric representation of the module's active firmware major revision."
 
   - name: module_active_firmware_minor_revision
+    provides: running_firmware.minor
     display_name: ModuleActiveFirmwareMinorRevision
     offset: 40
     size_bytes: 1

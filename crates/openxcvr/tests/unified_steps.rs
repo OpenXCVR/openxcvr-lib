@@ -51,9 +51,13 @@ fn serve_pages(s: &mut Step, bytes: &[u8], page01: Option<&[u8]>) {
 fn all_families_match_direct_and_steps_outlive_handle() {
     for stem in STEMS {
         let bytes = image(stem);
-        let page01 = stem
-            .starts_with("cmis/")
-            .then(|| fixture_part(stem, "page-01h"));
+        let page01 = stem.starts_with("cmis/").then(|| {
+            let mut page = fixture_part(stem, "page-01h");
+            // This comparison supplies no VDM pages. Clear the VDM page
+            // advertisement on both paths so they model the same extent.
+            page[142 - 128] &= !0x40;
+            page
+        });
         let options = OpenOptions::default();
         // Give both paths the real Page 01h for the CMIS 5.3 wavelength.
         let mut direct = if let Some(page01) = &page01 {

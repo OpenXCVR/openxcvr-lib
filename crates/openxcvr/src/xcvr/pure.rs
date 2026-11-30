@@ -10,7 +10,7 @@
 //! Legacy observation, detection, constructors and catalogs retain their gates.
 use super::{
     compose::{combine, Declaration, Operand},
-    health, media, readings, revision, ErrorKind, OpenOptions, XcvrError,
+    firmware, health, media, monitoring, readings, revision, ErrorKind, OpenOptions, XcvrError,
 };
 use crate::catalog::{self, FieldEntry, FieldKind, FieldQuery, LaneSelection};
 use crate::generated::unified::{self as tables, *};
@@ -20,8 +20,8 @@ use crate::observation::{
     FieldAdmissionReason, FieldPlanRefusalReason, PlannedRead,
 };
 use openxcvr_core::observation::{
-    evaluate_presence_with, field_raw_code, observe_field, FieldObservation, FieldValue,
-    ObservationState, ObserveOptions, PresenceOutcome,
+    evaluate_presence_strict, evaluate_presence_with, field_raw_code, observe_field,
+    FieldObservation, FieldValue, ObservationState, ObserveOptions, PresenceOutcome,
 };
 use openxcvr_core::types::management::{supplied_bytes, ByteView, InputError, Range, Snapshot};
 use openxcvr_core::Family;
@@ -234,6 +234,12 @@ fn refuse_plan_only(area: Area) -> Result<(), XcvrError> {
     }
     Ok(())
 }
+fn request_area(request: Request) -> Area {
+    match request {
+        Request::Area(area) => area,
+        Request::Concept(concept) => concept.area(),
+    }
+}
 fn matches(request: Request, concept: Concept) -> bool {
     match request {
         Request::Area(area) => concept.area() == area,
@@ -355,6 +361,36 @@ pub(super) fn check_passive_with_hint(
     }
     Ok(())
 }
+/// Reject the entire physical range on any schema-declared unknown or
+/// state-changing effect, even if a neighbouring field is itself passive.
+pub(super) fn check_area_passive(
+    standard: Standard,
+    area: Area,
+    range: Range,
+) -> Result<(), XcvrError> {
+    let catalog = catalog::family_catalog(standard.family).expect("validated standard");
+    if let Some(effect) =
+        crate::observation::underneath_effects(catalog, standard.decoded_revision, range).first()
+    {
+        let hint = if *effect == openxcvr_core::types::management::ReadEffect::Unknown {
+            "No clearing call can consent to an unknown effect."
+        } else {
+            "Use field_clearing(name, lane) or raw_page_clearing(bank, page) instead."
+        };
+        return Err(XcvrError::new(
+            ErrorKind::StateChangingRead,
+            Some(area.name().into()),
+            format!(
+                "Passive read refused at page {:#04x}, byte {} ({}). {hint}",
+                range.page,
+                range.offset,
+                super::underneath::effect_name(*effect)
+            ),
+        ));
+    }
+    Ok(())
+}
+
 pub(super) fn effect_error(reason: FieldPlanRefusalReason, call: &str) -> XcvrError {
     let kind = if reason == FieldPlanRefusalReason::WriteOnly {
         ErrorKind::InvalidRequest
@@ -406,6 +442,14 @@ pub(super) fn read_plan_with_layout(
         });
     }
     view.validate().map_err(input)?;
+    if request_area(request) == Area::Monitoring {
+        if let Request::Concept(c) = request {
+            if c != Concept::VdmObservables {
+                return Err(not_decoded(c));
+            }
+        }
+        return monitoring::Query::new(standard, view, flat_memory).plan(false, capture);
+    }
     if super::status::handles(request) {
         return super::status::plan(standard, request, view, flat_memory, capture, false);
     }
@@ -446,11 +490,17 @@ pub(super) fn read_plan_with_layout(
             return Err(not_decoded(concept));
         }
     }
+    let version_pair = match request {
+        Request::Concept(concept) => firmware::version_pair(concept),
+        _ => None,
+    };
     let (monitors, requested) = split_cmis_lane_monitors(
         standard,
-        bindings
-            .iter()
-            .filter(|b| matches(request, b.concept) && !media::application_member(b.concept)),
+        bindings.iter().filter(|b| {
+            !media::application_member(b.concept)
+                && (matches(request, b.concept)
+                    || version_pair.is_some_and(|pair| pair.contains(&b.concept)))
+        }),
     );
     let read_mode = ReadMode::new(
         capture,
@@ -492,6 +542,11 @@ pub(super) fn read_plan_with_layout(
             progress,
         )?;
     }
+    if request_area(request) == Area::Firmware {
+        for read in &plan.reads {
+            check_area_passive(standard, Area::Firmware, read.range)?;
+        }
+    }
     Ok(plan)
 }
 
@@ -522,7 +577,18 @@ pub(crate) fn capability_plan_with_layout(
                 && !media::application_member(b.concept)
         }),
     );
-    let resolved = resolve_bindings(standard, &requested, flat_memory)?;
+    let mut resolved = resolve_bindings(standard, &requested, flat_memory)?;
+    // Refused firmware prerequisites are unavailable for capabilities, but
+    // must not fail the rest of an all-concepts capability request.
+    resolved.retain(|source| {
+        source.binding.concept.area() != Area::Firmware
+            || source.entries.iter().all(|entry| {
+                !matches!(
+                    advertised(entry, source.binding, view),
+                    PresenceOutcome::Effect(_)
+                )
+            })
+    });
     let read_mode = ReadMode::new(capture, matches!(request, Some(Request::Concept(_))));
     let mut reads = if resolved.is_empty() {
         if request.is_none_or(|r| {
@@ -557,6 +623,11 @@ pub(crate) fn capability_plan_with_layout(
         })
     {
         reads = health::Query::new(standard, view, flat_memory).plan(request, capture, true)?;
+    }
+    if reads.is_empty() && request.is_none_or(|r| request_area(r) == Area::Monitoring) {
+        reads = monitoring::Query::new(standard, view, flat_memory)
+            .plan(true, capture)?
+            .reads;
     }
     Ok(ReadPlan {
         standard: Some(standard),
@@ -760,6 +831,7 @@ pub(super) fn binding_advertisement_reads(
     read_mode: ReadMode,
 ) -> Result<Vec<PlannedRead>, XcvrError> {
     let mut entries = Vec::new();
+    let mut firmware_reads = Vec::new();
     for r in resolved {
         if r.binding.alternative
             && matches!(
@@ -770,6 +842,22 @@ pub(super) fn binding_advertisement_reads(
             continue;
         }
         for e in &r.entries {
+            if r.binding.concept.area() == Area::Firmware {
+                match advertised(e, r.binding, view) {
+                    PresenceOutcome::Need(range)
+                    | PresenceOutcome::Unknown {
+                        missing: Some(range),
+                        ..
+                    } => {
+                        firmware_reads.push(read(range, e.row.name));
+                    }
+                    outcome @ PresenceOutcome::Effect(_) => {
+                        presence_support(outcome)?;
+                    }
+                    _ => {}
+                }
+                continue;
+            }
             if read_mode.requires_qualified(r.binding) {
                 let needed = match advertised(e, r.binding, view) {
                     PresenceOutcome::Need(range)
@@ -790,7 +878,7 @@ pub(super) fn binding_advertisement_reads(
             entries.push((e, Some(r.binding.presence)));
         }
     }
-    let reads = advertisement_round(standard, entries, view)?;
+    let reads = advertisement_round(standard, entries, view, firmware_reads)?;
     // The revision recheck is a physical transfer too. Report an unqualified
     // readings request before acquisition, without changing unrelated areas.
     if let (ReadMode::Named, Some(r)) = (read_mode, resolved.first()) {
@@ -809,7 +897,12 @@ pub(super) fn advertisement_reads(
     entries: &[FieldEntry<'_>],
     view: &Snapshot,
 ) -> Result<Vec<PlannedRead>, XcvrError> {
-    advertisement_round(standard, entries.iter().map(|e| (e, None)), view)
+    advertisement_round(
+        standard,
+        entries.iter().map(|e| (e, None)),
+        view,
+        Vec::new(),
+    )
 }
 
 fn advertisement_round<'a, 'row: 'a>(
@@ -821,9 +914,14 @@ fn advertisement_round<'a, 'row: 'a>(
         ),
     >,
     view: &Snapshot,
+    firmware_reads: Vec<PlannedRead>,
 ) -> Result<Vec<PlannedRead>, XcvrError> {
     let mut prelude =
         field_read_prerequisites_with(entries, view, view.generation, view.epoch).map_err(input)?;
+    if !firmware_reads.is_empty() {
+        prelude.reads.extend(firmware_reads);
+        prelude.reads = coalesce_field_reads(prelude.reads).map_err(input)?;
+    }
     // Keep the decision's shared family byte, but not unrelated legacy prerequisites.
     prelude
         .reads
@@ -839,13 +937,27 @@ pub(super) fn advertised(
     binding: &Binding,
     view: &Snapshot,
 ) -> PresenceOutcome {
-    evaluate_presence_with(
-        entry,
-        Some(binding.presence),
-        view,
-        view.generation,
-        view.epoch,
-    )
+    if binding.concept.area() == Area::Firmware {
+        let layout = firmware::page_0dh_layout(entry, view);
+        if layout != PresenceOutcome::Advertised {
+            return layout;
+        }
+        evaluate_presence_strict(
+            entry,
+            Some(binding.presence),
+            view,
+            view.generation,
+            view.epoch,
+        )
+    } else {
+        evaluate_presence_with(
+            entry,
+            Some(binding.presence),
+            view,
+            view.generation,
+            view.epoch,
+        )
+    }
 }
 
 fn sample_area(area: Area) -> bool {
@@ -906,6 +1018,22 @@ pub(super) fn plan_bindings_with_layout(
             None,
             "The requested concept or area has no binding at this revision.",
         ));
+    }
+    for source in resolved
+        .iter()
+        .filter(|r| r.binding.concept.area() == Area::Firmware)
+    {
+        for entry in &source.entries {
+            match advertised(entry, source.binding, view) {
+                PresenceOutcome::Advertised => {
+                    check_area_passive(standard, Area::Firmware, entry.range())?;
+                }
+                outcome @ PresenceOutcome::Effect(_) => {
+                    presence_support(outcome)?;
+                }
+                _ => {}
+            }
+        }
     }
     let catalog = catalog::family_catalog(standard.family).expect("bound standard has a catalog");
     for entry in resolved
@@ -1140,17 +1268,35 @@ pub(crate) fn supports_with_layout(
             )))
         };
     }
+    if concept.area() == Area::Monitoring {
+        return monitoring::Query::new(standard, view, flat_memory).support(&known_absent);
+    }
     if concept.area() == Area::Health {
         return health::Query::new(standard, view, flat_memory).support(concept, &known_absent);
     }
-    binding_support(
+    let support = binding_support(
         standard,
         bindings,
         concept,
         view,
         flat_memory,
         &known_absent,
-    )
+    );
+    match support {
+        Err(error)
+            if concept.area() == Area::Firmware
+                && matches!(
+                    error.kind(),
+                    ErrorKind::NotSupplied
+                        | ErrorKind::StateChangingRead
+                        | ErrorKind::Unsupported
+                        | ErrorKind::InvalidRequest // a write-only prerequisite
+                ) =>
+        {
+            Ok(Support::Unsupported(Reason::NotSupplied))
+        }
+        result => result,
+    }
 }
 
 // Application members describe either a CMIS descriptor or an SFF compliance
@@ -1190,9 +1336,13 @@ pub(super) fn binding_support(
     flat_memory: Option<bool>,
     known_absent: &dyn Fn(Range) -> bool,
 ) -> Result<Support, XcvrError> {
+    let version_pair = firmware::version_pair(concept);
     let relevant: Vec<_> = bindings
         .iter()
-        .filter(|b| matches(Request::Concept(concept), b.concept))
+        .filter(|b| {
+            matches(Request::Concept(concept), b.concept)
+                || version_pair.is_some_and(|pair| pair.contains(&b.concept))
+        })
         .collect();
     if relevant.is_empty() {
         return Ok(Support::Unsupported(unbound_reason(standard, concept)));
@@ -1206,6 +1356,7 @@ pub(super) fn binding_support(
             UniqueSource::Selected(r) => {
                 let discriminators = discriminator_entries(standard, r.binding)?;
                 entry_support(
+                    standard,
                     &r.entries[0],
                     r.binding,
                     view,
@@ -1222,7 +1373,17 @@ pub(super) fn binding_support(
     for r in &resolved {
         let discriminators = discriminator_entries(standard, r.binding)?;
         for entry in &r.entries {
-            let support = entry_support(entry, r.binding, view, &discriminators, known_absent)?;
+            let support = entry_support(
+                standard,
+                entry,
+                r.binding,
+                view,
+                &discriminators,
+                known_absent,
+            )?;
+            if version_pair.is_some() && support != Support::Supported {
+                return Ok(support);
+            }
             if let Some((_, prior)) = leaves.iter_mut().find(|(c, _)| *c == r.binding.concept) {
                 if instanced_reading(r.binding) {
                     // A lane list can report any available lane. It is not a
@@ -1290,6 +1451,13 @@ pub(super) fn presence_support(outcome: PresenceOutcome) -> Result<Support, Xcvr
             None,
             format!("Presence expression is not evaluable: {expr}."),
         )),
+        PresenceOutcome::Effect(openxcvr_core::types::management::ReadEffect::Unknown) => {
+            Err(XcvrError::new(
+                ErrorKind::StateChangingRead,
+                Some(Area::Firmware.name().into()),
+                "Passive prerequisite read refused (unknown effect). No clearing call can consent to an unknown effect.",
+            ))
+        }
         PresenceOutcome::Effect(effect) => Err(effect_error(
             crate::observation::effect_reason(effect),
             "Use an explicitly authorized read instead.",
@@ -1299,6 +1467,7 @@ pub(super) fn presence_support(outcome: PresenceOutcome) -> Result<Support, Xcvr
 }
 
 fn entry_support(
+    standard: Standard,
     entry: &FieldEntry<'_>,
     binding: &Binding,
     view: &Snapshot,
@@ -1308,6 +1477,9 @@ fn entry_support(
     let support = presence_support(advertised(entry, binding, view))?;
     if support != Support::Supported {
         return Ok(support);
+    }
+    if binding.concept.area() == Area::Firmware {
+        check_area_passive(standard, Area::Firmware, entry.range())?;
     }
     // Check payload extent only after admission, so missing data cannot
     // mask a negative or missing advertisement.
@@ -1362,6 +1534,15 @@ pub(crate) fn get_with_layout(
     flat_memory: Option<bool>,
 ) -> Result<Value, XcvrError> {
     refuse_plan_only(concept.area())?;
+    if concept.area() == Area::Monitoring {
+        bound(standard)?;
+        view.validate().map_err(input)?;
+        return if concept == Concept::VdmObservables {
+            monitoring::Query::new(standard, view, flat_memory).value()
+        } else {
+            Err(not_decoded(concept))
+        };
+    }
     if super::status::handles(Request::Concept(concept)) {
         return super::status::get(standard, concept, view, flat_memory);
     }
@@ -1390,12 +1571,48 @@ pub(crate) fn get_with_layout(
         return media::value(standard, bindings, view, flat_memory, true)?
             .ok_or_else(|| missing(concept.name()));
     }
+    if let Some([major, minor]) = firmware::version_pair(concept) {
+        let support = read_support(standard, concept, view, flat_memory)?;
+        if let Support::Unsupported(reason) = support {
+            return Err(unavailable_value(concept, reason));
+        }
+        return firmware::version_value(
+            concept,
+            [
+                (major, get_leaf(standard, major, view, flat_memory)?),
+                (minor, get_leaf(standard, minor, view, flat_memory)?),
+            ],
+        );
+    }
     if concept.kind() == ConceptKind::Record && !concept.is_list() {
         return get_record(standard, concept, view, flat_memory);
     }
-    match supports_with_layout(standard, concept, view, flat_memory, |_| false)? {
+    match read_support(standard, concept, view, flat_memory)? {
         Support::Supported => get_leaf(standard, concept, view, flat_memory),
         Support::Unsupported(reason) => Err(unavailable_value(concept, reason)),
+    }
+}
+
+// Reads retain the detailed admission error. Only capability queries report
+// blocked firmware prerequisites and payloads as unavailable evidence.
+fn read_support(
+    standard: Standard,
+    concept: Concept,
+    view: &Snapshot,
+    flat_memory: Option<bool>,
+) -> Result<Support, XcvrError> {
+    if concept.area() == Area::Firmware {
+        view.validate().map_err(input)?;
+        binding_support(
+            standard,
+            bound(standard)?,
+            concept,
+            view,
+            flat_memory,
+            &|_| false,
+        )
+    } else {
+        supports_with_layout(standard, concept, view, flat_memory, |_| false)
     }
 }
 
@@ -1438,7 +1655,7 @@ fn get_record(
     let mut absent = Reason::FamilyHasNone;
     // Use the same generated relation as the planner; do not decode the area.
     for &member in concept.members() {
-        let value = match supports_with_layout(standard, member, view, flat_memory, |_| false) {
+        let value = match read_support(standard, member, view, flat_memory) {
             Ok(Support::Supported) => get_leaf(standard, member, view, flat_memory),
             Ok(Support::Unsupported(reason)) => {
                 if absent != Reason::NotSupplied {
@@ -1571,6 +1788,9 @@ pub(super) fn get_leaf(
     }
     let entry = &r.entries[0];
     check_passive(standard, &[entry.range()])?;
+    if concept.area() == Area::Firmware {
+        check_area_passive(standard, Area::Firmware, entry.range())?;
+    }
     if !r.binding.evidence.is_empty() {
         return evidence_value(r.binding, entry, view);
     }
@@ -2144,6 +2364,7 @@ pub(super) fn decode(
             })
         }
         (ConceptKind::Count, _) => Value::Count(raw(entry, view, concept)?),
+        (ConceptKind::Flag, FieldKind::Bool) => Value::Flag(raw(entry, view, concept)? != 0),
         (ConceptKind::Quantity, _) if concept.unit() == Some(Unit::DBm) => {
             return quantity_source(binding, entry, view)?
                 .map(|source| readings::dbm(concept, &source).map(Value::Dbm))
@@ -2232,6 +2453,29 @@ pub fn status(standard: Standard, view: &Snapshot) -> Result<Status, XcvrError> 
     super::status::status(standard, view, None)
 }
 
+/// Decode passive VDM observables and their thresholds from supplied bytes.
+pub fn vdm(standard: Standard, view: &Snapshot) -> Result<Monitoring, XcvrError> {
+    bound(standard)?;
+    view.validate().map_err(input)?;
+    monitoring::Query::new(standard, view, None).area()
+}
+
+/// Decode passive firmware registers from supplied bytes. No CDB is issued.
+pub fn firmware(standard: Standard, view: &Snapshot) -> Result<Firmware, XcvrError> {
+    view.validate().map_err(input)?;
+    firmware::decode(standard, view, None)
+}
+
+/// Decode already-completed CMIS 5.3 firmware CDB outcomes supplied by the
+/// caller. The outcomes must belong to the module described by `standard`.
+/// Only completed 0100h and 0041h replies contribute firmware information.
+pub fn firmware_from_cdb(
+    standard: Standard,
+    outcomes: &[openxcvr_cmis::managed_cdb::CdbOutcome],
+) -> Result<Firmware, XcvrError> {
+    firmware::from_cdb(standard, outcomes)
+}
+
 /// Plan the explicitly requested latched flags. Prerequisites remain passive.
 pub fn latched_flags_plan(standard: Standard, view: &Snapshot) -> Result<ReadPlan, XcvrError> {
     super::status::plan(
@@ -2249,7 +2493,7 @@ pub fn latched_flags(standard: Standard, view: &Snapshot) -> Result<LatchedFlags
     super::status::latched_flags(standard, view, None)
 }
 
-fn area_values(
+pub(super) fn area_values(
     area: Area,
     standard: Standard,
     view: &Snapshot,
@@ -2287,7 +2531,7 @@ fn area_values(
             }
             continue;
         }
-        match supports_with_layout(standard, concept, view, flat_memory, |_| false) {
+        match read_support(standard, concept, view, flat_memory) {
             Ok(Support::Unsupported(
                 Reason::FamilyHasNone | Reason::RevisionHasNone | Reason::NotAdvertised,
             )) => continue,
@@ -2296,11 +2540,17 @@ fn area_values(
                 continue;
             }
             Err(e) => return Err(e),
-            _ => supported = true,
+            _ => {}
         }
         match get_with_layout(standard, concept, view, flat_memory) {
-            Ok(value) => values.push((concept, value)),
-            Err(e) if e.kind() == ErrorKind::NotSupplied => {}
+            Ok(value) => {
+                supported = true;
+                values.push((concept, value));
+            }
+            Err(e) if e.kind() == ErrorKind::NotSupplied => supported = true,
+            Err(e)
+                if firmware::version_pair(concept).is_some()
+                    && e.kind() == ErrorKind::Unsupported => {}
             Err(e) => return Err(e),
         }
     }
@@ -3178,6 +3428,34 @@ mod tests {
     }
 
     #[test]
+    fn firmware_payload_with_declared_unknown_effect_is_not_supported() {
+        // Map a firmware leaf to a real byte with a declared Unknown neighbour
+        // to exercise the gate without changing the standards-backed bindings.
+        let binding = Binding {
+            concept: Concept::RunningFirmwareMajor,
+            field: "memory_model",
+            discriminator: None,
+            variants: &[],
+            ..MEDIA_INTERFACE
+        };
+        let standard = Standard {
+            reported_revision: 0x50,
+            decoded_revision: Rev::CMIS_5_0,
+            ..standard()
+        };
+        let snapshot = view(&[(1, &[0x50])]);
+        let entry = entries(standard, &binding).unwrap().remove(0);
+        let err = check_area_passive(standard, Area::Firmware, entry.range()).unwrap_err();
+        assert_eq!(err.kind(), ErrorKind::StateChangingRead);
+        assert_eq!(
+            entry_support(standard, &entry, &binding, &snapshot, &[], &|_| false)
+                .unwrap_err()
+                .kind(),
+            ErrorKind::StateChangingRead
+        );
+    }
+
+    #[test]
     fn synthetic_cmis_concept_binding_uses_the_shared_page_gate() {
         // No current CMIS identity concept occupies a conditional page.
         // Exercise the generic binding engine with an explicit synthetic
@@ -3213,7 +3491,10 @@ mod tests {
             advertisement.range = ad;
             snapshot.ranges.push(advertisement);
             let support =
-                entry_support(&resolved[0], &BINDING, &snapshot, &[], &|_| false).unwrap();
+                entry_support(standard(), &resolved[0], &BINDING, &snapshot, &[], &|_| {
+                    false
+                })
+                .unwrap();
             assert_eq!(
                 support,
                 if advertised {

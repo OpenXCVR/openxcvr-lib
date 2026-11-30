@@ -1,6 +1,7 @@
 fields:
 
   - name: module_inactive_firmware_major_revision
+    provides: { concept: inactive_firmware.major, present_when: "lower_memory.memory_model == false" }
     display_name: ModuleInactiveFirmwareMajorRevision
     offset: 128
     size_bytes: 1
@@ -32,6 +33,7 @@ fields:
       quote: "inactive firmware major revision"
 
   - name: module_inactive_firmware_minor_revision
+    provides: { concept: inactive_firmware.minor, present_when: "lower_memory.memory_model == false" }
     display_name: ModuleInactiveFirmwareMinorRevision
     offset: 129
     size_bytes: 1

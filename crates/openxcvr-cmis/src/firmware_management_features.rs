@@ -52,7 +52,7 @@ pub struct FirmwareManagementFeatures {
     pub reserved_136: u8,
     /// The raw capabilities byte (137).
     pub capabilities_raw: u8,
-    /// Image readback of the running image is supported.
+    /// Readback of the most recently downloaded image is supported.
     pub image_readback: bool,
     /// Reserved bits 6..4, retained in their original positions.
     pub reserved_137_bits: u8,

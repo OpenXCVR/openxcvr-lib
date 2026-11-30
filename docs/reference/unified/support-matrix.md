@@ -120,6 +120,58 @@ A unified concept is a family-independent transceiver property declared under `s
 | `tx_cdr_lol` | yes | yes | yes | yes | yes | yes | yes |
 | `tx_disabled` | yes | yes | yes | yes | yes | yes | yes |
 | `data_path_state` | yes | yes | yes | yes | yes | yes | yes |
+| `vdm_observables` | — | — | — | — | — | — | — |
+| `vdm_observables.instance` | — | — | — | — | — | — | — |
+| `vdm_observables.observable_type` | — | — | — | — | — | — | — |
+| `vdm_observables.monitored_resource` | — | — | — | — | — | — | — |
+| `vdm_observables.threshold_set` | — | — | — | — | — | — | — |
+| `vdm_observables.sample_raw` | — | — | — | — | — | — | — |
+| `vdm_observables.sample_encoding` | — | — | — | — | — | — | — |
+| `vdm_observables.sample` | — | — | — | — | — | — | — |
+| `vdm_observables.high_alarm` | — | — | — | — | — | — | — |
+| `vdm_observables.low_alarm` | — | — | — | — | — | — | — |
+| `vdm_observables.high_warning` | — | — | — | — | — | — | — |
+| `vdm_observables.low_warning` | — | — | — | — | — | — | — |
+| `running_firmware` | — | yes | yes | yes | yes | yes | yes |
+| `running_firmware.major` | — | yes | yes | yes | yes | yes | yes |
+| `running_firmware.minor` | — | yes | yes | yes | yes | yes | yes |
+| `running_firmware.build` | — | — | — | — | — | — | — |
+| `inactive_firmware` | — | yes | yes | yes | yes | yes | yes |
+| `inactive_firmware.major` | — | yes | yes | yes | yes | yes | yes |
+| `inactive_firmware.minor` | — | yes | yes | yes | yes | yes | yes |
+| `firmware_image_a` | — | — | — | — | — | — | yes |
+| `firmware_image_a.major` | — | — | — | — | — | — | yes |
+| `firmware_image_a.minor` | — | — | — | — | — | — | yes |
+| `firmware_image_a.build` | — | — | — | — | — | — | yes |
+| `firmware_image_b` | — | — | — | — | — | — | yes |
+| `firmware_image_b.major` | — | — | — | — | — | — | yes |
+| `firmware_image_b.minor` | — | — | — | — | — | — | yes |
+| `firmware_image_b.build` | — | — | — | — | — | — | yes |
+| `firmware_fixed_image` | — | — | — | — | — | — | yes |
+| `firmware_fixed_image.major` | — | — | — | — | — | — | yes |
+| `firmware_fixed_image.minor` | — | — | — | — | — | — | yes |
+| `firmware_fixed_image.build` | — | — | — | — | — | — | yes |
+| `firmware_management` | — | — | — | — | — | — | yes |
+| `firmware_management.cdb_download_supported` | — | — | — | — | — | — | yes |
+| `firmware_management.bank_a_supported` | — | — | — | — | — | — | yes |
+| `firmware_management.bank_b_supported` | — | — | — | — | — | — | yes |
+| `firmware_management.fixed_bank_supported` | — | — | — | — | — | — | yes |
+| `firmware_management.fixed_load_provides_service` | — | — | — | — | — | — | yes |
+| `firmware_management.image_readback` | — | — | — | — | — | — | — |
+| `firmware_management.skipping_erased_blocks` | — | — | — | — | — | — | — |
+| `firmware_management.copy_cmd` | — | — | — | — | — | — | — |
+| `firmware_management.abort_cmd` | — | — | — | — | — | — | — |
+| `firmware_management.write_mechanism` | — | — | — | — | — | — | — |
+| `firmware_management.read_mechanism` | — | — | — | — | — | — | — |
+| `firmware_management.hitless_restart` | — | — | — | — | — | — | — |
+| `firmware_management.start_cmd_payload_size` | — | — | — | — | — | — | — |
+| `firmware_management.erased_byte` | — | — | — | — | — | — | — |
+| `firmware_management.read_write_length_extension` | — | — | — | — | — | — | — |
+| `firmware_management.max_duration_start_ms` | — | — | — | — | — | — | — |
+| `firmware_management.max_duration_abort_ms` | — | — | — | — | — | — | — |
+| `firmware_management.max_duration_write_ms` | — | — | — | — | — | — | — |
+| `firmware_management.max_duration_complete_ms` | — | — | — | — | — | — | — |
+| `firmware_management.max_duration_copy_ms` | — | — | — | — | — | — | — |
 | `temperature_high_alarm_flag` | yes | yes | yes | yes | yes | yes | yes |
 | `temperature_low_alarm_flag` | yes | yes | yes | yes | yes | yes | yes |
 | `temperature_high_warning_flag` | yes | yes | yes | yes | yes | yes | yes |
@@ -211,8 +263,24 @@ A unified concept is a family-independent transceiver property declared under `s
 | `date_code.lot` | — | `CmisPage00hAdministrative` | `date_code_lot_code` | 3.0–5.4 |
 | `date_code.month` | — | `CmisPage00hAdministrative` | `date_code_month` | 3.0–5.4 |
 | `date_code.year` | — | `CmisPage00hAdministrative` | `date_code_year` | 3.0–5.4 |
+| `firmware_fixed_image.build` | — | `CmisPage0DhFirmwareManagement` | `build_number_fixed_load` | 5.4 |
+| `firmware_fixed_image.major` | — | `CmisPage0DhFirmwareManagement` | `major_version_fixed_load` | 5.4 |
+| `firmware_fixed_image.minor` | — | `CmisPage0DhFirmwareManagement` | `minor_version_fixed_load` | 5.4 |
+| `firmware_image_a.build` | — | `CmisPage0DhFirmwareManagement` | `build_number_load_a` | 5.4 |
+| `firmware_image_a.major` | — | `CmisPage0DhFirmwareManagement` | `major_version_load_a` | 5.4 |
+| `firmware_image_a.minor` | — | `CmisPage0DhFirmwareManagement` | `minor_version_load_a` | 5.4 |
+| `firmware_image_b.build` | — | `CmisPage0DhFirmwareManagement` | `build_number_load_b` | 5.4 |
+| `firmware_image_b.major` | — | `CmisPage0DhFirmwareManagement` | `major_version_load_b` | 5.4 |
+| `firmware_image_b.minor` | — | `CmisPage0DhFirmwareManagement` | `minor_version_load_b` | 5.4 |
+| `firmware_management.bank_a_supported` | — | `CmisPage0DhFirmwareManagement` | `bank_a_supported` | 5.4 |
+| `firmware_management.bank_b_supported` | — | `CmisPage0DhFirmwareManagement` | `bank_b_supported` | 5.4 |
+| `firmware_management.cdb_download_supported` | — | `CmisPage0DhFirmwareManagement` | `cdb_download_supported` | 5.4 |
+| `firmware_management.fixed_bank_supported` | — | `CmisPage0DhFirmwareManagement` | `fixed_bank_supported` | 5.4 |
+| `firmware_management.fixed_load_provides_service` | — | `CmisPage0DhFirmwareManagement` | `fixed_load_provides_service` | 5.4 |
 | `form_factor` | — | `CmisLowerMemory` | `sff8024_identifier` | 3.0–5.4 |
 | `hardware_revision` | — | `CmisPage00hAdministrative` | `vendor_rev` | 3.0–5.4 |
+| `inactive_firmware.major` | — | `CmisPage01hAdvertising` | `module_inactive_firmware_major_revision` | 4.0–5.4 |
+| `inactive_firmware.minor` | — | `CmisPage01hAdvertising` | `module_inactive_firmware_minor_revision` | 4.0–5.4 |
 | `laser_temperature_c` | — | `CmisLowerMemory` | `aux2_mon_value` | 5.3 |
 | `laser_temperature_c` | — | `CmisLowerMemory` | `aux3_mon_value` | 5.3 |
 | `laser_temperature_c_health.high_alarm` | — | `CmisPage02hThresholds` | `aux2_mon_threshold` | 5.3 |
@@ -249,6 +317,8 @@ A unified concept is a family-independent transceiver property declared under `s
 | `reach.om4` | — | `CmisPage01hAdvertising` | `length_om4` | 3.0–5.4 |
 | `reach.om5` | — | `CmisPage01hAdvertising` | `length_om5` | 3.0–5.4 |
 | `reach.smf` | — | `CmisPage01hAdvertising` | `base_length_smf` | 3.0–5.4 |
+| `running_firmware.major` | — | `CmisLowerMemory` | `module_active_firmware_major_revision` | 4.0–5.4 |
+| `running_firmware.minor` | — | `CmisLowerMemory` | `module_active_firmware_minor_revision` | 4.0–5.4 |
 | `rx_cdr_lol` | — | `CmisPage11hLaneStatus` | `cdr_lol_flag_rx` | 3.0–5.4 |
 | `rx_los` | — | `CmisPage11hLaneStatus` | `los_flag_rx` | 3.0–5.4 |
 | `rx_power_dbm` | — | `CmisPage11hLaneStatus` | `optical_power_rx` | 5.3–5.4 |
@@ -425,6 +495,58 @@ A unified concept is a family-independent transceiver property declared under `s
 | `tx_cdr_lol` | — | — | — | — | — | — | yes | yes |
 | `tx_disabled` | — | — | — | — | — | — | yes | yes |
 | `data_path_state` | — | — | — | — | — | — | — | — |
+| `vdm_observables` | — | — | — | — | — | — | — | — |
+| `vdm_observables.instance` | — | — | — | — | — | — | — | — |
+| `vdm_observables.observable_type` | — | — | — | — | — | — | — | — |
+| `vdm_observables.monitored_resource` | — | — | — | — | — | — | — | — |
+| `vdm_observables.threshold_set` | — | — | — | — | — | — | — | — |
+| `vdm_observables.sample_raw` | — | — | — | — | — | — | — | — |
+| `vdm_observables.sample_encoding` | — | — | — | — | — | — | — | — |
+| `vdm_observables.sample` | — | — | — | — | — | — | — | — |
+| `vdm_observables.high_alarm` | — | — | — | — | — | — | — | — |
+| `vdm_observables.low_alarm` | — | — | — | — | — | — | — | — |
+| `vdm_observables.high_warning` | — | — | — | — | — | — | — | — |
+| `vdm_observables.low_warning` | — | — | — | — | — | — | — | — |
+| `running_firmware` | — | — | — | — | — | — | — | — |
+| `running_firmware.major` | — | — | — | — | — | — | — | — |
+| `running_firmware.minor` | — | — | — | — | — | — | — | — |
+| `running_firmware.build` | — | — | — | — | — | — | — | — |
+| `inactive_firmware` | — | — | — | — | — | — | — | — |
+| `inactive_firmware.major` | — | — | — | — | — | — | — | — |
+| `inactive_firmware.minor` | — | — | — | — | — | — | — | — |
+| `firmware_image_a` | — | — | — | — | — | — | — | — |
+| `firmware_image_a.major` | — | — | — | — | — | — | — | — |
+| `firmware_image_a.minor` | — | — | — | — | — | — | — | — |
+| `firmware_image_a.build` | — | — | — | — | — | — | — | — |
+| `firmware_image_b` | — | — | — | — | — | — | — | — |
+| `firmware_image_b.major` | — | — | — | — | — | — | — | — |
+| `firmware_image_b.minor` | — | — | — | — | — | — | — | — |
+| `firmware_image_b.build` | — | — | — | — | — | — | — | — |
+| `firmware_fixed_image` | — | — | — | — | — | — | — | — |
+| `firmware_fixed_image.major` | — | — | — | — | — | — | — | — |
+| `firmware_fixed_image.minor` | — | — | — | — | — | — | — | — |
+| `firmware_fixed_image.build` | — | — | — | — | — | — | — | — |
+| `firmware_management` | — | — | — | — | — | — | — | — |
+| `firmware_management.cdb_download_supported` | — | — | — | — | — | — | — | — |
+| `firmware_management.bank_a_supported` | — | — | — | — | — | — | — | — |
+| `firmware_management.bank_b_supported` | — | — | — | — | — | — | — | — |
+| `firmware_management.fixed_bank_supported` | — | — | — | — | — | — | — | — |
+| `firmware_management.fixed_load_provides_service` | — | — | — | — | — | — | — | — |
+| `firmware_management.image_readback` | — | — | — | — | — | — | — | — |
+| `firmware_management.skipping_erased_blocks` | — | — | — | — | — | — | — | — |
+| `firmware_management.copy_cmd` | — | — | — | — | — | — | — | — |
+| `firmware_management.abort_cmd` | — | — | — | — | — | — | — | — |
+| `firmware_management.write_mechanism` | — | — | — | — | — | — | — | — |
+| `firmware_management.read_mechanism` | — | — | — | — | — | — | — | — |
+| `firmware_management.hitless_restart` | — | — | — | — | — | — | — | — |
+| `firmware_management.start_cmd_payload_size` | — | — | — | — | — | — | — | — |
+| `firmware_management.erased_byte` | — | — | — | — | — | — | — | — |
+| `firmware_management.read_write_length_extension` | — | — | — | — | — | — | — | — |
+| `firmware_management.max_duration_start_ms` | — | — | — | — | — | — | — | — |
+| `firmware_management.max_duration_abort_ms` | — | — | — | — | — | — | — | — |
+| `firmware_management.max_duration_write_ms` | — | — | — | — | — | — | — | — |
+| `firmware_management.max_duration_complete_ms` | — | — | — | — | — | — | — | — |
+| `firmware_management.max_duration_copy_ms` | — | — | — | — | — | — | — | — |
 | `temperature_high_alarm_flag` | — | — | — | — | — | — | yes | yes |
 | `temperature_low_alarm_flag` | — | — | — | — | — | — | yes | yes |
 | `temperature_high_warning_flag` | — | — | — | — | — | — | yes | yes |
@@ -670,6 +792,58 @@ A unified concept is a family-independent transceiver property declared under `s
 | `tx_cdr_lol` | — | — | — | — | — | — | — | — | — | — |
 | `tx_disabled` | — | — | — | — | — | — | — | yes | yes | yes |
 | `data_path_state` | — | — | — | — | — | — | — | — | — | — |
+| `vdm_observables` | — | — | — | — | — | — | — | — | — | — |
+| `vdm_observables.instance` | — | — | — | — | — | — | — | — | — | — |
+| `vdm_observables.observable_type` | — | — | — | — | — | — | — | — | — | — |
+| `vdm_observables.monitored_resource` | — | — | — | — | — | — | — | — | — | — |
+| `vdm_observables.threshold_set` | — | — | — | — | — | — | — | — | — | — |
+| `vdm_observables.sample_raw` | — | — | — | — | — | — | — | — | — | — |
+| `vdm_observables.sample_encoding` | — | — | — | — | — | — | — | — | — | — |
+| `vdm_observables.sample` | — | — | — | — | — | — | — | — | — | — |
+| `vdm_observables.high_alarm` | — | — | — | — | — | — | — | — | — | — |
+| `vdm_observables.low_alarm` | — | — | — | — | — | — | — | — | — | — |
+| `vdm_observables.high_warning` | — | — | — | — | — | — | — | — | — | — |
+| `vdm_observables.low_warning` | — | — | — | — | — | — | — | — | — | — |
+| `running_firmware` | — | — | — | — | — | — | — | — | — | — |
+| `running_firmware.major` | — | — | — | — | — | — | — | — | — | — |
+| `running_firmware.minor` | — | — | — | — | — | — | — | — | — | — |
+| `running_firmware.build` | — | — | — | — | — | — | — | — | — | — |
+| `inactive_firmware` | — | — | — | — | — | — | — | — | — | — |
+| `inactive_firmware.major` | — | — | — | — | — | — | — | — | — | — |
+| `inactive_firmware.minor` | — | — | — | — | — | — | — | — | — | — |
+| `firmware_image_a` | — | — | — | — | — | — | — | — | — | — |
+| `firmware_image_a.major` | — | — | — | — | — | — | — | — | — | — |
+| `firmware_image_a.minor` | — | — | — | — | — | — | — | — | — | — |
+| `firmware_image_a.build` | — | — | — | — | — | — | — | — | — | — |
+| `firmware_image_b` | — | — | — | — | — | — | — | — | — | — |
+| `firmware_image_b.major` | — | — | — | — | — | — | — | — | — | — |
+| `firmware_image_b.minor` | — | — | — | — | — | — | — | — | — | — |
+| `firmware_image_b.build` | — | — | — | — | — | — | — | — | — | — |
+| `firmware_fixed_image` | — | — | — | — | — | — | — | — | — | — |
+| `firmware_fixed_image.major` | — | — | — | — | — | — | — | — | — | — |
+| `firmware_fixed_image.minor` | — | — | — | — | — | — | — | — | — | — |
+| `firmware_fixed_image.build` | — | — | — | — | — | — | — | — | — | — |
+| `firmware_management` | — | — | — | — | — | — | — | — | — | — |
+| `firmware_management.cdb_download_supported` | — | — | — | — | — | — | — | — | — | — |
+| `firmware_management.bank_a_supported` | — | — | — | — | — | — | — | — | — | — |
+| `firmware_management.bank_b_supported` | — | — | — | — | — | — | — | — | — | — |
+| `firmware_management.fixed_bank_supported` | — | — | — | — | — | — | — | — | — | — |
+| `firmware_management.fixed_load_provides_service` | — | — | — | — | — | — | — | — | — | — |
+| `firmware_management.image_readback` | — | — | — | — | — | — | — | — | — | — |
+| `firmware_management.skipping_erased_blocks` | — | — | — | — | — | — | — | — | — | — |
+| `firmware_management.copy_cmd` | — | — | — | — | — | — | — | — | — | — |
+| `firmware_management.abort_cmd` | — | — | — | — | — | — | — | — | — | — |
+| `firmware_management.write_mechanism` | — | — | — | — | — | — | — | — | — | — |
+| `firmware_management.read_mechanism` | — | — | — | — | — | — | — | — | — | — |
+| `firmware_management.hitless_restart` | — | — | — | — | — | — | — | — | — | — |
+| `firmware_management.start_cmd_payload_size` | — | — | — | — | — | — | — | — | — | — |
+| `firmware_management.erased_byte` | — | — | — | — | — | — | — | — | — | — |
+| `firmware_management.read_write_length_extension` | — | — | — | — | — | — | — | — | — | — |
+| `firmware_management.max_duration_start_ms` | — | — | — | — | — | — | — | — | — | — |
+| `firmware_management.max_duration_abort_ms` | — | — | — | — | — | — | — | — | — | — |
+| `firmware_management.max_duration_write_ms` | — | — | — | — | — | — | — | — | — | — |
+| `firmware_management.max_duration_complete_ms` | — | — | — | — | — | — | — | — | — | — |
+| `firmware_management.max_duration_copy_ms` | — | — | — | — | — | — | — | — | — | — |
 | `temperature_high_alarm_flag` | — | — | — | — | — | — | — | — | — | — |
 | `temperature_low_alarm_flag` | — | — | — | — | — | — | — | — | — | — |
 | `temperature_high_warning_flag` | — | — | — | — | — | — | — | — | — | — |

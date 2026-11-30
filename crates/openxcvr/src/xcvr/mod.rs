@@ -3,12 +3,14 @@ mod captures;
 pub mod compose;
 pub mod controls;
 pub mod error;
+mod firmware;
 mod handle;
 mod health;
 pub mod json;
 #[cfg(target_os = "linux")]
 mod kmod;
 mod media;
+mod monitoring;
 mod open;
 pub mod pure;
 mod readings;
@@ -17,9 +19,9 @@ mod status;
 mod summary;
 pub mod underneath;
 pub use crate::generated::unified::{
-    Applications, Area, Concept, Connector, DataPathState, Dbm, Health, HealthVerdict, Identity,
-    Lane, LatchedFlags, Media, MediaType, ModuleState, NamedValue, Readings, Standard, Status,
-    TrippedBound, Value,
+    Applications, Area, Concept, Connector, DataPathState, Dbm, Firmware, Health, HealthVerdict,
+    Identity, Lane, LatchedFlags, Media, MediaType, ModuleState, Monitoring, NamedValue, Readings,
+    Standard, Status, TrippedBound, Value,
 };
 pub use controls::{ControlConfirmation, ControlLanes, ControlPlan, ControlRequest, ControlWrite};
 pub use error::{ErrorKind, XcvrError};

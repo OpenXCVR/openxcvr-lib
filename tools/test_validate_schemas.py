@@ -1977,6 +1977,7 @@ def check_unified_real_vocabulary_declares_settled_entries():
         ("C", "temperature"), ("V", "voltage"), ("mA", "current"),
         ("dBm", "optical_power"), ("mW", "optical_power"),
         ("W", "electrical_power"), ("nm", "length"), ("m", "length"),
+        ("X16", "vdm_decoded"), ("ms", "time"),
     ]
     assert [(op["name"], op["roles"]) for op in vocab["operations"]] == [
         ("scale", ["value", "scale"]),

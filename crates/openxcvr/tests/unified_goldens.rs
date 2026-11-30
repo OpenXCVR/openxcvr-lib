@@ -51,7 +51,7 @@ fn golden_root() -> PathBuf {
 enum Outcome {
     /// One result per implemented area, from the same open.
     Opened {
-        areas: [(Area, String); 6],
+        areas: Vec<(Area, String)>,
         summary: String,
     },
     /// The typed error of the refused strict open.
@@ -112,6 +112,30 @@ fn opened(mut handle: Xcvr, context: &str) -> Outcome {
         }
         Err(e) => panic!("{context}: unexpected latched flags error {e:?}"),
     };
+    let vdm = match handle.vdm() {
+        Ok(result) => encode(Area::Monitoring, result.standard, &result.values()),
+        Err(e)
+            if matches!(
+                e.kind(),
+                ErrorKind::Unsupported | ErrorKind::NotSupplied | ErrorKind::StateChangingRead
+            ) =>
+        {
+            json::error(&e)
+        }
+        Err(e) => panic!("{context}: unexpected monitoring error {e:?}"),
+    };
+    let firmware = match handle.firmware() {
+        Ok(result) => encode(Area::Firmware, result.standard, &result.values()),
+        Err(e)
+            if matches!(
+                e.kind(),
+                ErrorKind::Unsupported | ErrorKind::NotSupplied | ErrorKind::StateChangingRead
+            ) =>
+        {
+            json::error(&e)
+        }
+        Err(e) => panic!("{context}: unexpected firmware error {e:?}"),
+    };
     let summary = match handle.summary() {
         Ok(value) => {
             json::summary(&value).unwrap_or_else(|e| panic!("{context}: summary encoding: {e:?}"))
@@ -131,7 +155,7 @@ fn opened(mut handle: Xcvr, context: &str) -> Outcome {
     };
     Outcome::Opened {
         summary,
-        areas: [
+        areas: vec![
             (
                 Area::Identity,
                 encode(Area::Identity, identity.standard, &identity.values()),
@@ -144,6 +168,8 @@ fn opened(mut handle: Xcvr, context: &str) -> Outcome {
             (Area::Health, health),
             (Area::Status, status),
             (Area::LatchedFlags, latched_flags),
+            (Area::Monitoring, vdm),
+            (Area::Firmware, firmware),
         ],
     }
 }
@@ -444,6 +470,8 @@ fn corpus_owned(name: &str) -> bool {
         || name.ends_with(".health.json")
         || name.ends_with(".status.json")
         || name.ends_with(".latched_flags.json")
+        || name.ends_with(".monitoring.json")
+        || name.ends_with(".firmware.json")
         || name.ends_with(".summary.json")
         || name.ends_with(".open-error.json")
         || [

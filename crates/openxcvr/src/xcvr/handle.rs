@@ -1,8 +1,9 @@
 //! Caller-directed acquisition, shared by transport handles and supplied-byte steps.
 use super::{
-    json, media, open::Capture, pure, status, summary, underneath, Area, Concept, ErrorKind,
-    FieldReading, Health, Identity, LatchedFlags, Media, NamedValue, OpenOptions, Page, PageSet,
-    RawPage, Readings, Standard, Status, Summary, XcvrError,
+    firmware, json, media, monitoring, open::Capture, pure, status, summary, underneath, Area,
+    Concept, ErrorKind, FieldReading, Firmware, Health, Identity, LatchedFlags, Media, Monitoring,
+    NamedValue, OpenOptions, Page, PageSet, RawPage, Readings, Standard, Status, Summary,
+    XcvrError,
 };
 use openxcvr_core::{
     field_catalog::FieldEntry, transport::Transport, types::management::*, Family,
@@ -217,6 +218,23 @@ impl Xcvr {
             _ => unreachable!(),
         }
     }
+    /// Read advertised VDM observables and thresholds without touching latched flags.
+    ///
+    /// Only VDM bank 0 is read. CMIS 5.3 §8.22 and 5.4 §8.27 allow additional
+    /// VDM banks; their observables are not reported by this release.
+    pub fn vdm(&mut self) -> Result<Monitoring, XcvrError> {
+        match self.run(Operation::Area(self.standard, Area::Monitoring))? {
+            Output::Monitoring(v) => Ok(*v),
+            _ => unreachable!(),
+        }
+    }
+    /// Read passive firmware registers. This never issues a CDB command.
+    pub fn firmware(&mut self) -> Result<Firmware, XcvrError> {
+        match self.run(Operation::Area(self.standard, Area::Firmware))? {
+            Output::Firmware(v) => Ok(*v),
+            _ => unreachable!(),
+        }
+    }
     /// Read the available passive areas using a single set of observations.
     pub fn summary(&mut self) -> Result<Summary, XcvrError> {
         match self.run(Operation::Summary(self.standard))? {
@@ -305,6 +323,8 @@ enum Output {
     Readings(Box<Readings>),
     Health(Box<Health>),
     Status(Box<Status>),
+    Monitoring(Box<Monitoring>),
+    Firmware(Box<Firmware>),
     Summary(Box<Summary>),
     LatchedFlags(Box<LatchedFlags>),
     Value(NamedValue),
@@ -440,6 +460,12 @@ impl Operation {
             Self::Area(s, Area::Status) => {
                 status::status(s, view, flat).map(|v| Output::Status(Box::new(v)))
             }
+            Self::Area(s, Area::Monitoring) => monitoring::Query::new(s, view, flat)
+                .area()
+                .map(|v| Output::Monitoring(Box::new(v))),
+            Self::Area(s, Area::Firmware) => {
+                firmware::decode(s, view, flat).map(|v| Output::Firmware(Box::new(v)))
+            }
             Self::Summary(s) => {
                 summary::decode(s, view, flat).map(|v| Output::Summary(Box::new(v)))
             }
@@ -483,6 +509,8 @@ impl Operation {
             (Self::Area(_, a), Output::Readings(v)) => json::area(a, v.standard, &v.values()),
             (Self::Area(_, a), Output::Health(v)) => json::area(a, v.standard, &v.values()),
             (Self::Area(_, a), Output::Status(v)) => json::area(a, v.standard, &v.values()),
+            (Self::Area(_, a), Output::Monitoring(v)) => json::area(a, v.standard, &v.values()),
+            (Self::Area(_, a), Output::Firmware(v)) => json::area(a, v.standard, &v.values()),
             (Self::Summary(_), Output::Summary(v)) => json::summary(&v),
             (Self::LatchedFlags(_), Output::LatchedFlags(v)) => {
                 json::area(Area::LatchedFlags, v.standard, &v.values())
@@ -1114,6 +1142,24 @@ mod tests {
         let capture = std::fs::read(stem.with_extension("a2h.bin")).unwrap();
         assert_eq!(view.ranges[0].bytes().unwrap(), &capture[96..110]);
     }
+    #[test]
+    fn vdm_advertisement_reuses_established_paged_layout() {
+        let mut handle = super::super::open_transport(
+            BufTransport::from_slice(&[0x18, 0x54]),
+            OpenOptions::default(),
+        )
+        .unwrap();
+        handle.flat_memory = Some(false); // the fact open_i2c retains from Layout
+        let mut step = handle.begin_supports(Concept::VdmObservables);
+        let read = step.next_read().unwrap().unwrap();
+        assert_eq!(
+            (read.bank, read.page, read.offset, read.len),
+            (0, 1, 142, 1)
+        );
+        step.supply(&[0]).unwrap();
+        assert!(step.next_read().unwrap().is_none());
+    }
+
     #[test]
     fn established_flat_layout_applies_to_direct_and_step_operations() {
         let mut bytes = vec![0; 256];

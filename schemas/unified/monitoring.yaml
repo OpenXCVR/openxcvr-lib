@@ -1,0 +1,22 @@
+schema: openxcvr.unified_area.v1
+kind: unified_area
+area: monitoring
+concepts:
+  - name: vdm_observables
+    code: 300
+    cardinality: module
+    kind: record
+    list: true
+    description: "Active CMIS VDM instances in descriptor order, with passive samples and threshold sets. No flags or freeze controls are read."
+    members:
+      - { name: instance, code: 301, kind: count, description: "One-based VDM instance number across advertised groups." }
+      - { name: observable_type, code: 302, kind: count, description: "Edition-specific CMIS observable type code." }
+      - { name: monitored_resource, code: 303, kind: count, description: "Raw CMIS monitored-resource selector, not a universal lane number." }
+      - { name: threshold_set, code: 304, kind: count, description: "One-based threshold set number across VDM groups." }
+      - { name: sample_raw, code: 305, kind: count, description: "Raw X16 sample word, retained even for reserved or vendor-specific types." }
+      - { name: sample_encoding, code: 306, kind: text, description: "CMIS X16 encoding used for the sample and thresholds: u16, i16 or f16." }
+      - { name: sample, code: 307, kind: quantity, unit: X16, description: "Decoded X16 numeric value, before any observable-specific engineering conversion." }
+      - { name: high_alarm, code: 308, kind: quantity, unit: X16, description: "Decoded X16 high alarm threshold, in the sample encoding." }
+      - { name: low_alarm, code: 309, kind: quantity, unit: X16, description: "Decoded X16 low alarm threshold, in the sample encoding." }
+      - { name: high_warning, code: 310, kind: quantity, unit: X16, description: "Decoded X16 high warning threshold, in the sample encoding." }
+      - { name: low_warning, code: 311, kind: quantity, unit: X16, description: "Decoded X16 low warning threshold, in the sample encoding." }

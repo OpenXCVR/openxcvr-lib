@@ -13,11 +13,11 @@ The corpus follows [`tests/fixtures/`](../../fixtures/) as it grows. For each ca
 
 | Fixture condition | Golden | Name |
 |---|---|---|
-| Strict open succeeds | one canonical JSON result for each area and for summary | `<family>/<stem>.identity.json`, `.media.json`, `.readings.json`, `.health.json`, `.status.json`, `.latched_flags.json` and `.summary.json` |
-| SFF compliance byte `0x00` (unspecified) | all area results from the opt-in open (`assume_nearest_revision`, `assumed: true`) | same six area files and `.summary.json` |
+| Strict open succeeds | one canonical JSON result for each area and for summary | `<family>/<stem>.identity.json`, `.media.json`, `.readings.json`, `.health.json`, `.status.json`, `.latched_flags.json`, `.monitoring.json`, `.firmware.json` and `.summary.json` |
+| SFF compliance byte `0x00` (unspecified) | all area results from the opt-in open (`assume_nearest_revision`, `assumed: true`) | same eight area files and `.summary.json` |
 | Refused strict open (e.g. the anomalous CMIS `0x05` byte) | canonical JSON of the typed error; no area or summary result | `<family>/<stem>.open-error.json` |
 
-Today 44 captures yield 43 outcomes for each of identity, media, readings, health, status, latched flags and summary, plus one refused
+Today 44 captures yield 43 outcomes for each of identity, media, readings, health, status, latched flags, monitoring, firmware and summary, plus one refused
 open, `cmis/fboss-cmis-anomalous-qsfpdd-400g-cr8`, whose typed error is
 `unknown_revision` with the core's message. Five successful captures (four
 SFF-8636 captures and the SFF-8472 passive DAC) require explicit opt-in.
@@ -97,6 +97,13 @@ The bytes are `openxcvr::xcvr::json::area` / `json::summary` / `json::error` out
 canonical JSON, keys sorted by UTF-16 code units, no whitespace. Absent fields
 are omitted. A supplied enum with a source name but no unified classification
 is present as `{"name":"…","unified":null}`.
+
+`monitoring` contains the passive CMIS VDM descriptor list, X16 samples and
+thresholds; it does not contain latched flags. An incomplete active set is
+`not_supplied`, not a partial observable list. `firmware` contains the passive
+register results, including CMIS 5.4 bank versions when the management page
+and banks are advertised. The goldens do not run CDB commands; independently
+constructed completed CMIS 5.3 replies are tested by `unified_correctness`.
 
 ## Regenerate and check
 

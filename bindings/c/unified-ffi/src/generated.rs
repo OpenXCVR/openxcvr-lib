@@ -48,6 +48,46 @@ pub const OPENXCVR_UNIFIED_CONCEPT_SOFTWARE_RESET_CONTROL: i32 = 202;
 pub const OPENXCVR_UNIFIED_CONCEPT_STAGED_APPLICATION_CODE: i32 = 203;
 pub const OPENXCVR_UNIFIED_CONCEPT_STAGED_DATA_PATH_ID: i32 = 204;
 pub const OPENXCVR_UNIFIED_CONCEPT_APPLY_STAGED_APPLICATION: i32 = 205;
+pub const OPENXCVR_UNIFIED_CONCEPT_RUNNING_FIRMWARE: i32 = 250;
+pub const OPENXCVR_UNIFIED_CONCEPT_RUNNING_FIRMWARE_MAJOR: i32 = 251;
+pub const OPENXCVR_UNIFIED_CONCEPT_RUNNING_FIRMWARE_MINOR: i32 = 252;
+pub const OPENXCVR_UNIFIED_CONCEPT_RUNNING_FIRMWARE_BUILD: i32 = 253;
+pub const OPENXCVR_UNIFIED_CONCEPT_INACTIVE_FIRMWARE: i32 = 254;
+pub const OPENXCVR_UNIFIED_CONCEPT_INACTIVE_FIRMWARE_MAJOR: i32 = 255;
+pub const OPENXCVR_UNIFIED_CONCEPT_INACTIVE_FIRMWARE_MINOR: i32 = 256;
+pub const OPENXCVR_UNIFIED_CONCEPT_FIRMWARE_IMAGE_A: i32 = 257;
+pub const OPENXCVR_UNIFIED_CONCEPT_FIRMWARE_IMAGE_A_MAJOR: i32 = 258;
+pub const OPENXCVR_UNIFIED_CONCEPT_FIRMWARE_IMAGE_A_MINOR: i32 = 259;
+pub const OPENXCVR_UNIFIED_CONCEPT_FIRMWARE_IMAGE_A_BUILD: i32 = 260;
+pub const OPENXCVR_UNIFIED_CONCEPT_FIRMWARE_IMAGE_B: i32 = 261;
+pub const OPENXCVR_UNIFIED_CONCEPT_FIRMWARE_IMAGE_B_MAJOR: i32 = 262;
+pub const OPENXCVR_UNIFIED_CONCEPT_FIRMWARE_IMAGE_B_MINOR: i32 = 263;
+pub const OPENXCVR_UNIFIED_CONCEPT_FIRMWARE_IMAGE_B_BUILD: i32 = 264;
+pub const OPENXCVR_UNIFIED_CONCEPT_FIRMWARE_FIXED_IMAGE: i32 = 265;
+pub const OPENXCVR_UNIFIED_CONCEPT_FIRMWARE_FIXED_IMAGE_MAJOR: i32 = 266;
+pub const OPENXCVR_UNIFIED_CONCEPT_FIRMWARE_FIXED_IMAGE_MINOR: i32 = 267;
+pub const OPENXCVR_UNIFIED_CONCEPT_FIRMWARE_FIXED_IMAGE_BUILD: i32 = 268;
+pub const OPENXCVR_UNIFIED_CONCEPT_FIRMWARE_MANAGEMENT: i32 = 269;
+pub const OPENXCVR_UNIFIED_CONCEPT_FIRMWARE_MANAGEMENT_CDB_DOWNLOAD_SUPPORTED: i32 = 270;
+pub const OPENXCVR_UNIFIED_CONCEPT_FIRMWARE_MANAGEMENT_BANK_A_SUPPORTED: i32 = 271;
+pub const OPENXCVR_UNIFIED_CONCEPT_FIRMWARE_MANAGEMENT_BANK_B_SUPPORTED: i32 = 272;
+pub const OPENXCVR_UNIFIED_CONCEPT_FIRMWARE_MANAGEMENT_FIXED_BANK_SUPPORTED: i32 = 273;
+pub const OPENXCVR_UNIFIED_CONCEPT_FIRMWARE_MANAGEMENT_FIXED_LOAD_PROVIDES_SERVICE: i32 = 274;
+pub const OPENXCVR_UNIFIED_CONCEPT_FIRMWARE_MANAGEMENT_IMAGE_READBACK: i32 = 275;
+pub const OPENXCVR_UNIFIED_CONCEPT_FIRMWARE_MANAGEMENT_SKIPPING_ERASED_BLOCKS: i32 = 276;
+pub const OPENXCVR_UNIFIED_CONCEPT_FIRMWARE_MANAGEMENT_COPY_CMD: i32 = 277;
+pub const OPENXCVR_UNIFIED_CONCEPT_FIRMWARE_MANAGEMENT_ABORT_CMD: i32 = 278;
+pub const OPENXCVR_UNIFIED_CONCEPT_FIRMWARE_MANAGEMENT_WRITE_MECHANISM: i32 = 279;
+pub const OPENXCVR_UNIFIED_CONCEPT_FIRMWARE_MANAGEMENT_READ_MECHANISM: i32 = 280;
+pub const OPENXCVR_UNIFIED_CONCEPT_FIRMWARE_MANAGEMENT_HITLESS_RESTART: i32 = 281;
+pub const OPENXCVR_UNIFIED_CONCEPT_FIRMWARE_MANAGEMENT_START_CMD_PAYLOAD_SIZE: i32 = 282;
+pub const OPENXCVR_UNIFIED_CONCEPT_FIRMWARE_MANAGEMENT_ERASED_BYTE: i32 = 283;
+pub const OPENXCVR_UNIFIED_CONCEPT_FIRMWARE_MANAGEMENT_READ_WRITE_LENGTH_EXTENSION: i32 = 284;
+pub const OPENXCVR_UNIFIED_CONCEPT_FIRMWARE_MANAGEMENT_MAX_DURATION_START_MS: i32 = 285;
+pub const OPENXCVR_UNIFIED_CONCEPT_FIRMWARE_MANAGEMENT_MAX_DURATION_ABORT_MS: i32 = 286;
+pub const OPENXCVR_UNIFIED_CONCEPT_FIRMWARE_MANAGEMENT_MAX_DURATION_WRITE_MS: i32 = 287;
+pub const OPENXCVR_UNIFIED_CONCEPT_FIRMWARE_MANAGEMENT_MAX_DURATION_COMPLETE_MS: i32 = 288;
+pub const OPENXCVR_UNIFIED_CONCEPT_FIRMWARE_MANAGEMENT_MAX_DURATION_COPY_MS: i32 = 289;
 pub const OPENXCVR_UNIFIED_CONCEPT_TEMPERATURE_C_HEALTH: i32 = 55;
 pub const OPENXCVR_UNIFIED_CONCEPT_TEMPERATURE_C_HEALTH_HIGH_ALARM: i32 = 56;
 pub const OPENXCVR_UNIFIED_CONCEPT_TEMPERATURE_C_HEALTH_LOW_ALARM: i32 = 57;
@@ -144,6 +184,18 @@ pub const OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_COMPLIANCE_BYTE: i32 = 44;
 pub const OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_COMPLIANCE_BIT: i32 = 45;
 pub const OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_COMPLIANCE_CODE: i32 = 46;
 pub const OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_COMPLIANCE_NAME: i32 = 47;
+pub const OPENXCVR_UNIFIED_CONCEPT_VDM_OBSERVABLES: i32 = 300;
+pub const OPENXCVR_UNIFIED_CONCEPT_VDM_OBSERVABLES_INSTANCE: i32 = 301;
+pub const OPENXCVR_UNIFIED_CONCEPT_VDM_OBSERVABLES_OBSERVABLE_TYPE: i32 = 302;
+pub const OPENXCVR_UNIFIED_CONCEPT_VDM_OBSERVABLES_MONITORED_RESOURCE: i32 = 303;
+pub const OPENXCVR_UNIFIED_CONCEPT_VDM_OBSERVABLES_THRESHOLD_SET: i32 = 304;
+pub const OPENXCVR_UNIFIED_CONCEPT_VDM_OBSERVABLES_SAMPLE_RAW: i32 = 305;
+pub const OPENXCVR_UNIFIED_CONCEPT_VDM_OBSERVABLES_SAMPLE_ENCODING: i32 = 306;
+pub const OPENXCVR_UNIFIED_CONCEPT_VDM_OBSERVABLES_SAMPLE: i32 = 307;
+pub const OPENXCVR_UNIFIED_CONCEPT_VDM_OBSERVABLES_HIGH_ALARM: i32 = 308;
+pub const OPENXCVR_UNIFIED_CONCEPT_VDM_OBSERVABLES_LOW_ALARM: i32 = 309;
+pub const OPENXCVR_UNIFIED_CONCEPT_VDM_OBSERVABLES_HIGH_WARNING: i32 = 310;
+pub const OPENXCVR_UNIFIED_CONCEPT_VDM_OBSERVABLES_LOW_WARNING: i32 = 311;
 pub const OPENXCVR_UNIFIED_CONCEPT_TEMPERATURE_C: i32 = 48;
 pub const OPENXCVR_UNIFIED_CONCEPT_SUPPLY_VOLTAGE_V: i32 = 49;
 pub const OPENXCVR_UNIFIED_CONCEPT_TX_POWER_DBM: i32 = 50;
@@ -453,6 +505,36 @@ pub const OPENXCVR_UNIFIED_DATA_PATH_STATE_INITIALIZED: i32 = 7;
 pub struct openxcvr_unified_data_path_state_value {
     pub r#name: openxcvr_unified_text,
     pub r#value: openxcvr_unified_data_path_state,
+}
+
+#[allow(non_camel_case_types)]
+pub type openxcvr_unified_firmware_transfer_mechanism = i32;
+pub const OPENXCVR_UNIFIED_FIRMWARE_TRANSFER_MECHANISM_NONE: i32 = 0;
+pub const OPENXCVR_UNIFIED_FIRMWARE_TRANSFER_MECHANISM_NOT_SUPPORTED: i32 = 1;
+pub const OPENXCVR_UNIFIED_FIRMWARE_TRANSFER_MECHANISM_LPL: i32 = 2;
+pub const OPENXCVR_UNIFIED_FIRMWARE_TRANSFER_MECHANISM_EPL: i32 = 3;
+pub const OPENXCVR_UNIFIED_FIRMWARE_TRANSFER_MECHANISM_LPL_AND_EPL: i32 = 4;
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_firmware_transfer_mechanism_value {
+    pub r#name: openxcvr_unified_text,
+    pub r#value: openxcvr_unified_firmware_transfer_mechanism,
+}
+
+#[allow(non_camel_case_types)]
+pub type openxcvr_unified_firmware_restart_behavior = i32;
+pub const OPENXCVR_UNIFIED_FIRMWARE_RESTART_BEHAVIOR_NONE: i32 = 0;
+pub const OPENXCVR_UNIFIED_FIRMWARE_RESTART_BEHAVIOR_RESET: i32 = 1;
+pub const OPENXCVR_UNIFIED_FIRMWARE_RESTART_BEHAVIOR_BEST_EFFORT: i32 = 2;
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_firmware_restart_behavior_value {
+    pub r#name: openxcvr_unified_text,
+    pub r#value: openxcvr_unified_firmware_restart_behavior,
 }
 
 #[allow(non_camel_case_types)]
@@ -994,13 +1076,154 @@ pub const OPENXCVR_UNIFIED_STATUS_VERSION: u32 = 1;
 #[allow(non_camel_case_types)]
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_vdm_observables_record {
+    pub r#has_instance: bool,
+    pub r#instance: u64,
+    pub r#has_observable_type: bool,
+    pub r#observable_type: u64,
+    pub r#has_monitored_resource: bool,
+    pub r#monitored_resource: u64,
+    pub r#has_threshold_set: bool,
+    pub r#threshold_set: u64,
+    pub r#has_sample_raw: bool,
+    pub r#sample_raw: u64,
+    pub r#sample_encoding: openxcvr_unified_text,
+    pub r#has_sample: bool,
+    pub r#sample: f64,
+    pub r#has_high_alarm: bool,
+    pub r#high_alarm: f64,
+    pub r#has_low_alarm: bool,
+    pub r#low_alarm: f64,
+    pub r#has_high_warning: bool,
+    pub r#high_warning: f64,
+    pub r#has_low_warning: bool,
+    pub r#low_warning: f64,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_vdm_observables_list {
+    pub r#items: *const openxcvr_unified_vdm_observables_record,
+    pub r#count: usize,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
 pub struct openxcvr_unified_monitoring {
     pub r#size: usize,
     pub r#version: u32,
     pub r#standard: openxcvr_unified_standard,
+    pub r#has_vdm_observables: bool,
+    pub r#vdm_observables: openxcvr_unified_vdm_observables_list,
 }
 
 pub const OPENXCVR_UNIFIED_MONITORING_VERSION: u32 = 1;
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_running_firmware_record {
+    pub r#has_major: bool,
+    pub r#major: u64,
+    pub r#has_minor: bool,
+    pub r#minor: u64,
+    pub r#has_build: bool,
+    pub r#build: u64,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_inactive_firmware_record {
+    pub r#has_major: bool,
+    pub r#major: u64,
+    pub r#has_minor: bool,
+    pub r#minor: u64,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_firmware_image_a_record {
+    pub r#has_major: bool,
+    pub r#major: u64,
+    pub r#has_minor: bool,
+    pub r#minor: u64,
+    pub r#has_build: bool,
+    pub r#build: u64,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_firmware_image_b_record {
+    pub r#has_major: bool,
+    pub r#major: u64,
+    pub r#has_minor: bool,
+    pub r#minor: u64,
+    pub r#has_build: bool,
+    pub r#build: u64,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_firmware_fixed_image_record {
+    pub r#has_major: bool,
+    pub r#major: u64,
+    pub r#has_minor: bool,
+    pub r#minor: u64,
+    pub r#has_build: bool,
+    pub r#build: u64,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_firmware_management_record {
+    pub r#has_cdb_download_supported: bool,
+    pub r#cdb_download_supported: bool,
+    pub r#has_bank_a_supported: bool,
+    pub r#bank_a_supported: bool,
+    pub r#has_bank_b_supported: bool,
+    pub r#bank_b_supported: bool,
+    pub r#has_fixed_bank_supported: bool,
+    pub r#fixed_bank_supported: bool,
+    pub r#has_fixed_load_provides_service: bool,
+    pub r#fixed_load_provides_service: bool,
+    pub r#has_image_readback: bool,
+    pub r#image_readback: bool,
+    pub r#has_skipping_erased_blocks: bool,
+    pub r#skipping_erased_blocks: bool,
+    pub r#has_copy_cmd: bool,
+    pub r#copy_cmd: bool,
+    pub r#has_abort_cmd: bool,
+    pub r#abort_cmd: bool,
+    pub r#has_write_mechanism: bool,
+    pub r#write_mechanism: openxcvr_unified_firmware_transfer_mechanism_value,
+    pub r#has_read_mechanism: bool,
+    pub r#read_mechanism: openxcvr_unified_firmware_transfer_mechanism_value,
+    pub r#has_hitless_restart: bool,
+    pub r#hitless_restart: openxcvr_unified_firmware_restart_behavior_value,
+    pub r#has_start_cmd_payload_size: bool,
+    pub r#start_cmd_payload_size: u64,
+    pub r#has_erased_byte: bool,
+    pub r#erased_byte: u64,
+    pub r#has_read_write_length_extension: bool,
+    pub r#read_write_length_extension: u64,
+    pub r#has_max_duration_start_ms: bool,
+    pub r#max_duration_start_ms: f64,
+    pub r#has_max_duration_abort_ms: bool,
+    pub r#max_duration_abort_ms: f64,
+    pub r#has_max_duration_write_ms: bool,
+    pub r#max_duration_write_ms: f64,
+    pub r#has_max_duration_complete_ms: bool,
+    pub r#max_duration_complete_ms: f64,
+    pub r#has_max_duration_copy_ms: bool,
+    pub r#max_duration_copy_ms: f64,
+}
+
 #[allow(non_camel_case_types)]
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
@@ -1008,6 +1231,18 @@ pub struct openxcvr_unified_firmware {
     pub r#size: usize,
     pub r#version: u32,
     pub r#standard: openxcvr_unified_standard,
+    pub r#has_running_firmware: bool,
+    pub r#running_firmware: openxcvr_unified_running_firmware_record,
+    pub r#has_inactive_firmware: bool,
+    pub r#inactive_firmware: openxcvr_unified_inactive_firmware_record,
+    pub r#has_firmware_image_a: bool,
+    pub r#firmware_image_a: openxcvr_unified_firmware_image_a_record,
+    pub r#has_firmware_image_b: bool,
+    pub r#firmware_image_b: openxcvr_unified_firmware_image_b_record,
+    pub r#has_firmware_fixed_image: bool,
+    pub r#firmware_fixed_image: openxcvr_unified_firmware_fixed_image_record,
+    pub r#has_firmware_management: bool,
+    pub r#firmware_management: openxcvr_unified_firmware_management_record,
 }
 
 pub const OPENXCVR_UNIFIED_FIRMWARE_VERSION: u32 = 1;
@@ -1552,6 +1787,14 @@ pub enum Leaf {
     TxCdrLolLanes(openxcvr_unified_tx_cdr_lol_lanes),
     TxDisabledLanes(openxcvr_unified_tx_disabled_lanes),
     DataPathStateLanes(openxcvr_unified_data_path_state_lanes),
+    VdmObservablesRecord(openxcvr_unified_vdm_observables_record),
+    VdmObservablesList(openxcvr_unified_vdm_observables_list),
+    RunningFirmwareRecord(openxcvr_unified_running_firmware_record),
+    InactiveFirmwareRecord(openxcvr_unified_inactive_firmware_record),
+    FirmwareImageARecord(openxcvr_unified_firmware_image_a_record),
+    FirmwareImageBRecord(openxcvr_unified_firmware_image_b_record),
+    FirmwareFixedImageRecord(openxcvr_unified_firmware_fixed_image_record),
+    FirmwareManagementRecord(openxcvr_unified_firmware_management_record),
     RxPowerHighAlarmFlagLanes(openxcvr_unified_rx_power_high_alarm_flag_lanes),
     RxPowerLowAlarmFlagLanes(openxcvr_unified_rx_power_low_alarm_flag_lanes),
     RxPowerHighWarningFlagLanes(openxcvr_unified_rx_power_high_warning_flag_lanes),
@@ -3416,6 +3659,11 @@ impl openxcvr_unified_monitoring {
     /// Store a caller-owned value. An error leaves every field unchanged.
     pub fn set(&mut self, concept: i32, leaf: Leaf) -> Result<(), SetError> {
         match (concept, leaf) {
+            (300, Leaf::VdmObservablesList(value)) => {
+                self.vdm_observables = value;
+                self.has_vdm_observables = true;
+                Ok(())
+            }
             _ => Err(SetError),
         }
     }
@@ -3424,6 +3672,75 @@ impl openxcvr_unified_monitoring {
 impl Default for openxcvr_unified_monitoring {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+impl openxcvr_unified_vdm_observables_record {
+    pub fn set(&mut self, concept: i32, leaf: Leaf) -> Result<(), SetError> {
+        match (concept, leaf) {
+            (301, Leaf::Count(value)) => {
+                self.instance = value;
+                self.has_instance = true;
+                Ok(())
+            }
+            (302, Leaf::Count(value)) => {
+                self.observable_type = value;
+                self.has_observable_type = true;
+                Ok(())
+            }
+            (303, Leaf::Count(value)) => {
+                self.monitored_resource = value;
+                self.has_monitored_resource = true;
+                Ok(())
+            }
+            (304, Leaf::Count(value)) => {
+                self.threshold_set = value;
+                self.has_threshold_set = true;
+                Ok(())
+            }
+            (305, Leaf::Count(value)) => {
+                self.sample_raw = value;
+                self.has_sample_raw = true;
+                Ok(())
+            }
+            (306, Leaf::Text { data, len }) => {
+                self.sample_encoding = openxcvr_unified_text { data, len };
+                Ok(())
+            }
+            (307, Leaf::Quantity(value)) => {
+                self.sample = value;
+                self.has_sample = true;
+                Ok(())
+            }
+            (308, Leaf::Quantity(value)) => {
+                self.high_alarm = value;
+                self.has_high_alarm = true;
+                Ok(())
+            }
+            (309, Leaf::Quantity(value)) => {
+                self.low_alarm = value;
+                self.has_low_alarm = true;
+                Ok(())
+            }
+            (310, Leaf::Quantity(value)) => {
+                self.high_warning = value;
+                self.has_high_warning = true;
+                Ok(())
+            }
+            (311, Leaf::Quantity(value)) => {
+                self.low_warning = value;
+                self.has_low_warning = true;
+                Ok(())
+            }
+            _ => Err(SetError),
+        }
+    }
+}
+
+impl Default for openxcvr_unified_vdm_observables_record {
+    fn default() -> Self {
+        // SAFETY: all fields are numbers, booleans, raw pointers or structs of them.
+        unsafe { core::mem::zeroed() }
     }
 }
 
@@ -3439,6 +3756,282 @@ impl openxcvr_unified_firmware {
     /// Store a caller-owned value. An error leaves every field unchanged.
     pub fn set(&mut self, concept: i32, leaf: Leaf) -> Result<(), SetError> {
         match (concept, leaf) {
+            (250, Leaf::RunningFirmwareRecord(value)) => {
+                self.running_firmware = value;
+                self.has_running_firmware = true;
+                Ok(())
+            }
+            (251, Leaf::Count(value)) => {
+                self.running_firmware.r#major = value;
+                self.running_firmware.has_major = true;
+                self.has_running_firmware = true;
+                Ok(())
+            }
+            (252, Leaf::Count(value)) => {
+                self.running_firmware.r#minor = value;
+                self.running_firmware.has_minor = true;
+                self.has_running_firmware = true;
+                Ok(())
+            }
+            (253, Leaf::Count(value)) => {
+                self.running_firmware.r#build = value;
+                self.running_firmware.has_build = true;
+                self.has_running_firmware = true;
+                Ok(())
+            }
+            (254, Leaf::InactiveFirmwareRecord(value)) => {
+                self.inactive_firmware = value;
+                self.has_inactive_firmware = true;
+                Ok(())
+            }
+            (255, Leaf::Count(value)) => {
+                self.inactive_firmware.r#major = value;
+                self.inactive_firmware.has_major = true;
+                self.has_inactive_firmware = true;
+                Ok(())
+            }
+            (256, Leaf::Count(value)) => {
+                self.inactive_firmware.r#minor = value;
+                self.inactive_firmware.has_minor = true;
+                self.has_inactive_firmware = true;
+                Ok(())
+            }
+            (257, Leaf::FirmwareImageARecord(value)) => {
+                self.firmware_image_a = value;
+                self.has_firmware_image_a = true;
+                Ok(())
+            }
+            (258, Leaf::Count(value)) => {
+                self.firmware_image_a.r#major = value;
+                self.firmware_image_a.has_major = true;
+                self.has_firmware_image_a = true;
+                Ok(())
+            }
+            (259, Leaf::Count(value)) => {
+                self.firmware_image_a.r#minor = value;
+                self.firmware_image_a.has_minor = true;
+                self.has_firmware_image_a = true;
+                Ok(())
+            }
+            (260, Leaf::Count(value)) => {
+                self.firmware_image_a.r#build = value;
+                self.firmware_image_a.has_build = true;
+                self.has_firmware_image_a = true;
+                Ok(())
+            }
+            (261, Leaf::FirmwareImageBRecord(value)) => {
+                self.firmware_image_b = value;
+                self.has_firmware_image_b = true;
+                Ok(())
+            }
+            (262, Leaf::Count(value)) => {
+                self.firmware_image_b.r#major = value;
+                self.firmware_image_b.has_major = true;
+                self.has_firmware_image_b = true;
+                Ok(())
+            }
+            (263, Leaf::Count(value)) => {
+                self.firmware_image_b.r#minor = value;
+                self.firmware_image_b.has_minor = true;
+                self.has_firmware_image_b = true;
+                Ok(())
+            }
+            (264, Leaf::Count(value)) => {
+                self.firmware_image_b.r#build = value;
+                self.firmware_image_b.has_build = true;
+                self.has_firmware_image_b = true;
+                Ok(())
+            }
+            (265, Leaf::FirmwareFixedImageRecord(value)) => {
+                self.firmware_fixed_image = value;
+                self.has_firmware_fixed_image = true;
+                Ok(())
+            }
+            (266, Leaf::Count(value)) => {
+                self.firmware_fixed_image.r#major = value;
+                self.firmware_fixed_image.has_major = true;
+                self.has_firmware_fixed_image = true;
+                Ok(())
+            }
+            (267, Leaf::Count(value)) => {
+                self.firmware_fixed_image.r#minor = value;
+                self.firmware_fixed_image.has_minor = true;
+                self.has_firmware_fixed_image = true;
+                Ok(())
+            }
+            (268, Leaf::Count(value)) => {
+                self.firmware_fixed_image.r#build = value;
+                self.firmware_fixed_image.has_build = true;
+                self.has_firmware_fixed_image = true;
+                Ok(())
+            }
+            (269, Leaf::FirmwareManagementRecord(value)) => {
+                self.firmware_management = value;
+                self.has_firmware_management = true;
+                Ok(())
+            }
+            (270, Leaf::Flag(value)) => {
+                self.firmware_management.r#cdb_download_supported = value;
+                self.firmware_management.has_cdb_download_supported = true;
+                self.has_firmware_management = true;
+                Ok(())
+            }
+            (271, Leaf::Flag(value)) => {
+                self.firmware_management.r#bank_a_supported = value;
+                self.firmware_management.has_bank_a_supported = true;
+                self.has_firmware_management = true;
+                Ok(())
+            }
+            (272, Leaf::Flag(value)) => {
+                self.firmware_management.r#bank_b_supported = value;
+                self.firmware_management.has_bank_b_supported = true;
+                self.has_firmware_management = true;
+                Ok(())
+            }
+            (273, Leaf::Flag(value)) => {
+                self.firmware_management.r#fixed_bank_supported = value;
+                self.firmware_management.has_fixed_bank_supported = true;
+                self.has_firmware_management = true;
+                Ok(())
+            }
+            (274, Leaf::Flag(value)) => {
+                self.firmware_management.r#fixed_load_provides_service = value;
+                self.firmware_management.has_fixed_load_provides_service = true;
+                self.has_firmware_management = true;
+                Ok(())
+            }
+            (275, Leaf::Flag(value)) => {
+                self.firmware_management.r#image_readback = value;
+                self.firmware_management.has_image_readback = true;
+                self.has_firmware_management = true;
+                Ok(())
+            }
+            (276, Leaf::Flag(value)) => {
+                self.firmware_management.r#skipping_erased_blocks = value;
+                self.firmware_management.has_skipping_erased_blocks = true;
+                self.has_firmware_management = true;
+                Ok(())
+            }
+            (277, Leaf::Flag(value)) => {
+                self.firmware_management.r#copy_cmd = value;
+                self.firmware_management.has_copy_cmd = true;
+                self.has_firmware_management = true;
+                Ok(())
+            }
+            (278, Leaf::Flag(value)) => {
+                self.firmware_management.r#abort_cmd = value;
+                self.firmware_management.has_abort_cmd = true;
+                self.has_firmware_management = true;
+                Ok(())
+            }
+            (
+                279,
+                Leaf::Enumeration {
+                    name_data,
+                    name_len,
+                    code,
+                },
+            ) => {
+                self.firmware_management.r#write_mechanism =
+                    openxcvr_unified_firmware_transfer_mechanism_value {
+                        name: openxcvr_unified_text {
+                            data: name_data,
+                            len: name_len,
+                        },
+                        value: code,
+                    };
+                self.firmware_management.has_write_mechanism = true;
+                self.has_firmware_management = true;
+                Ok(())
+            }
+            (
+                280,
+                Leaf::Enumeration {
+                    name_data,
+                    name_len,
+                    code,
+                },
+            ) => {
+                self.firmware_management.r#read_mechanism =
+                    openxcvr_unified_firmware_transfer_mechanism_value {
+                        name: openxcvr_unified_text {
+                            data: name_data,
+                            len: name_len,
+                        },
+                        value: code,
+                    };
+                self.firmware_management.has_read_mechanism = true;
+                self.has_firmware_management = true;
+                Ok(())
+            }
+            (
+                281,
+                Leaf::Enumeration {
+                    name_data,
+                    name_len,
+                    code,
+                },
+            ) => {
+                self.firmware_management.r#hitless_restart =
+                    openxcvr_unified_firmware_restart_behavior_value {
+                        name: openxcvr_unified_text {
+                            data: name_data,
+                            len: name_len,
+                        },
+                        value: code,
+                    };
+                self.firmware_management.has_hitless_restart = true;
+                self.has_firmware_management = true;
+                Ok(())
+            }
+            (282, Leaf::Count(value)) => {
+                self.firmware_management.r#start_cmd_payload_size = value;
+                self.firmware_management.has_start_cmd_payload_size = true;
+                self.has_firmware_management = true;
+                Ok(())
+            }
+            (283, Leaf::Count(value)) => {
+                self.firmware_management.r#erased_byte = value;
+                self.firmware_management.has_erased_byte = true;
+                self.has_firmware_management = true;
+                Ok(())
+            }
+            (284, Leaf::Count(value)) => {
+                self.firmware_management.r#read_write_length_extension = value;
+                self.firmware_management.has_read_write_length_extension = true;
+                self.has_firmware_management = true;
+                Ok(())
+            }
+            (285, Leaf::Quantity(value)) => {
+                self.firmware_management.r#max_duration_start_ms = value;
+                self.firmware_management.has_max_duration_start_ms = true;
+                self.has_firmware_management = true;
+                Ok(())
+            }
+            (286, Leaf::Quantity(value)) => {
+                self.firmware_management.r#max_duration_abort_ms = value;
+                self.firmware_management.has_max_duration_abort_ms = true;
+                self.has_firmware_management = true;
+                Ok(())
+            }
+            (287, Leaf::Quantity(value)) => {
+                self.firmware_management.r#max_duration_write_ms = value;
+                self.firmware_management.has_max_duration_write_ms = true;
+                self.has_firmware_management = true;
+                Ok(())
+            }
+            (288, Leaf::Quantity(value)) => {
+                self.firmware_management.r#max_duration_complete_ms = value;
+                self.firmware_management.has_max_duration_complete_ms = true;
+                self.has_firmware_management = true;
+                Ok(())
+            }
+            (289, Leaf::Quantity(value)) => {
+                self.firmware_management.r#max_duration_copy_ms = value;
+                self.firmware_management.has_max_duration_copy_ms = true;
+                self.has_firmware_management = true;
+                Ok(())
+            }
             _ => Err(SetError),
         }
     }
@@ -3701,6 +4294,46 @@ pub fn concept_code(name: &str) -> Option<i32> {
         "staged_application_code" => Some(203),
         "staged_data_path_id" => Some(204),
         "apply_staged_application" => Some(205),
+        "running_firmware" => Some(250),
+        "running_firmware.major" => Some(251),
+        "running_firmware.minor" => Some(252),
+        "running_firmware.build" => Some(253),
+        "inactive_firmware" => Some(254),
+        "inactive_firmware.major" => Some(255),
+        "inactive_firmware.minor" => Some(256),
+        "firmware_image_a" => Some(257),
+        "firmware_image_a.major" => Some(258),
+        "firmware_image_a.minor" => Some(259),
+        "firmware_image_a.build" => Some(260),
+        "firmware_image_b" => Some(261),
+        "firmware_image_b.major" => Some(262),
+        "firmware_image_b.minor" => Some(263),
+        "firmware_image_b.build" => Some(264),
+        "firmware_fixed_image" => Some(265),
+        "firmware_fixed_image.major" => Some(266),
+        "firmware_fixed_image.minor" => Some(267),
+        "firmware_fixed_image.build" => Some(268),
+        "firmware_management" => Some(269),
+        "firmware_management.cdb_download_supported" => Some(270),
+        "firmware_management.bank_a_supported" => Some(271),
+        "firmware_management.bank_b_supported" => Some(272),
+        "firmware_management.fixed_bank_supported" => Some(273),
+        "firmware_management.fixed_load_provides_service" => Some(274),
+        "firmware_management.image_readback" => Some(275),
+        "firmware_management.skipping_erased_blocks" => Some(276),
+        "firmware_management.copy_cmd" => Some(277),
+        "firmware_management.abort_cmd" => Some(278),
+        "firmware_management.write_mechanism" => Some(279),
+        "firmware_management.read_mechanism" => Some(280),
+        "firmware_management.hitless_restart" => Some(281),
+        "firmware_management.start_cmd_payload_size" => Some(282),
+        "firmware_management.erased_byte" => Some(283),
+        "firmware_management.read_write_length_extension" => Some(284),
+        "firmware_management.max_duration_start_ms" => Some(285),
+        "firmware_management.max_duration_abort_ms" => Some(286),
+        "firmware_management.max_duration_write_ms" => Some(287),
+        "firmware_management.max_duration_complete_ms" => Some(288),
+        "firmware_management.max_duration_copy_ms" => Some(289),
         "temperature_c_health" => Some(55),
         "temperature_c_health.high_alarm" => Some(56),
         "temperature_c_health.low_alarm" => Some(57),
@@ -3797,6 +4430,18 @@ pub fn concept_code(name: &str) -> Option<i32> {
         "applications.compliance_bit" => Some(45),
         "applications.compliance_code" => Some(46),
         "applications.compliance_name" => Some(47),
+        "vdm_observables" => Some(300),
+        "vdm_observables.instance" => Some(301),
+        "vdm_observables.observable_type" => Some(302),
+        "vdm_observables.monitored_resource" => Some(303),
+        "vdm_observables.threshold_set" => Some(304),
+        "vdm_observables.sample_raw" => Some(305),
+        "vdm_observables.sample_encoding" => Some(306),
+        "vdm_observables.sample" => Some(307),
+        "vdm_observables.high_alarm" => Some(308),
+        "vdm_observables.low_alarm" => Some(309),
+        "vdm_observables.high_warning" => Some(310),
+        "vdm_observables.low_warning" => Some(311),
         "temperature_c" => Some(48),
         "supply_voltage_v" => Some(49),
         "tx_power_dbm" => Some(50),
@@ -3996,6 +4641,26 @@ pub fn data_path_state_code(name: &str) -> Option<i32> {
     }
 }
 
+pub fn firmware_transfer_mechanism_code(name: &str) -> Option<i32> {
+    match name {
+        "none" => Some(0),
+        "not_supported" => Some(1),
+        "lpl" => Some(2),
+        "epl" => Some(3),
+        "lpl_and_epl" => Some(4),
+        _ => None,
+    }
+}
+
+pub fn firmware_restart_behavior_code(name: &str) -> Option<i32> {
+    match name {
+        "none" => Some(0),
+        "reset" => Some(1),
+        "best_effort" => Some(2),
+        _ => None,
+    }
+}
+
 /// Code of `value` in the named vocabulary enumeration.
 pub fn enumeration_code(enumeration: &str, value: &str) -> Option<i32> {
     match enumeration {
@@ -4006,6 +4671,8 @@ pub fn enumeration_code(enumeration: &str, value: &str) -> Option<i32> {
         "tripped_bound" => tripped_bound_code(value),
         "module_state" => module_state_code(value),
         "data_path_state" => data_path_state_code(value),
+        "firmware_transfer_mechanism" => firmware_transfer_mechanism_code(value),
+        "firmware_restart_behavior" => firmware_restart_behavior_code(value),
         _ => None,
     }
 }
@@ -4052,6 +4719,22 @@ macro_rules! bind_published_areas {
             status,
             openxcvr_unified_status,
             openxcvr::xcvr::Area::Status
+        );
+        $bind!(
+            openxcvr_unified_read_vdm,
+            openxcvr_unified_read_vdm_json,
+            openxcvr_unified_monitoring_free,
+            vdm,
+            openxcvr_unified_monitoring,
+            openxcvr::xcvr::Area::Monitoring
+        );
+        $bind!(
+            openxcvr_unified_read_firmware,
+            openxcvr_unified_read_firmware_json,
+            openxcvr_unified_firmware_free,
+            firmware,
+            openxcvr_unified_firmware,
+            openxcvr::xcvr::Area::Firmware
         );
         $bind!(
             openxcvr_unified_read_latched_flags,

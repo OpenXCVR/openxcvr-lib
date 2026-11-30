@@ -8,8 +8,10 @@ final readonly class Monitoring extends Record
 {
 public const AREA = 'monitoring';
 public const FIELDS = [
+'vdm_observables' => ['kind' => 'record', 'class' => VdmObservables::class, 'list' => true],
 ];
 public function __construct(
 public Standard $standard,
+public ?array $vdm_observables = null,
 ) {}
 }

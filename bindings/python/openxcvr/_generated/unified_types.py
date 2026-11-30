@@ -305,6 +305,46 @@ CONCEPT_CODES = {
     "staged_application_code": 203,
     "staged_data_path_id": 204,
     "apply_staged_application": 205,
+    "running_firmware": 250,
+    "running_firmware.major": 251,
+    "running_firmware.minor": 252,
+    "running_firmware.build": 253,
+    "inactive_firmware": 254,
+    "inactive_firmware.major": 255,
+    "inactive_firmware.minor": 256,
+    "firmware_image_a": 257,
+    "firmware_image_a.major": 258,
+    "firmware_image_a.minor": 259,
+    "firmware_image_a.build": 260,
+    "firmware_image_b": 261,
+    "firmware_image_b.major": 262,
+    "firmware_image_b.minor": 263,
+    "firmware_image_b.build": 264,
+    "firmware_fixed_image": 265,
+    "firmware_fixed_image.major": 266,
+    "firmware_fixed_image.minor": 267,
+    "firmware_fixed_image.build": 268,
+    "firmware_management": 269,
+    "firmware_management.cdb_download_supported": 270,
+    "firmware_management.bank_a_supported": 271,
+    "firmware_management.bank_b_supported": 272,
+    "firmware_management.fixed_bank_supported": 273,
+    "firmware_management.fixed_load_provides_service": 274,
+    "firmware_management.image_readback": 275,
+    "firmware_management.skipping_erased_blocks": 276,
+    "firmware_management.copy_cmd": 277,
+    "firmware_management.abort_cmd": 278,
+    "firmware_management.write_mechanism": 279,
+    "firmware_management.read_mechanism": 280,
+    "firmware_management.hitless_restart": 281,
+    "firmware_management.start_cmd_payload_size": 282,
+    "firmware_management.erased_byte": 283,
+    "firmware_management.read_write_length_extension": 284,
+    "firmware_management.max_duration_start_ms": 285,
+    "firmware_management.max_duration_abort_ms": 286,
+    "firmware_management.max_duration_write_ms": 287,
+    "firmware_management.max_duration_complete_ms": 288,
+    "firmware_management.max_duration_copy_ms": 289,
     "temperature_c_health": 55,
     "temperature_c_health.high_alarm": 56,
     "temperature_c_health.low_alarm": 57,
@@ -401,6 +441,18 @@ CONCEPT_CODES = {
     "applications.compliance_bit": 45,
     "applications.compliance_code": 46,
     "applications.compliance_name": 47,
+    "vdm_observables": 300,
+    "vdm_observables.instance": 301,
+    "vdm_observables.observable_type": 302,
+    "vdm_observables.monitored_resource": 303,
+    "vdm_observables.threshold_set": 304,
+    "vdm_observables.sample_raw": 305,
+    "vdm_observables.sample_encoding": 306,
+    "vdm_observables.sample": 307,
+    "vdm_observables.high_alarm": 308,
+    "vdm_observables.low_alarm": 309,
+    "vdm_observables.high_warning": 310,
+    "vdm_observables.low_warning": 311,
     "temperature_c": 48,
     "supply_voltage_v": 49,
     "tx_power_dbm": 50,
@@ -469,6 +521,110 @@ AREA_CODES = {
     "firmware": 7,
     "latched_flags": 8,
     "controls": 9,
+}
+
+@dataclass(frozen=True, slots=True)
+class RunningFirmware(_Record):
+    major: int | None = None
+    minor: int | None = None
+    build: int | None = None
+
+RunningFirmware._fields = {
+    "major": int,
+    "minor": int,
+    "build": int,
+}
+
+@dataclass(frozen=True, slots=True)
+class InactiveFirmware(_Record):
+    major: int | None = None
+    minor: int | None = None
+
+InactiveFirmware._fields = {
+    "major": int,
+    "minor": int,
+}
+
+@dataclass(frozen=True, slots=True)
+class FirmwareImageA(_Record):
+    major: int | None = None
+    minor: int | None = None
+    build: int | None = None
+
+FirmwareImageA._fields = {
+    "major": int,
+    "minor": int,
+    "build": int,
+}
+
+@dataclass(frozen=True, slots=True)
+class FirmwareImageB(_Record):
+    major: int | None = None
+    minor: int | None = None
+    build: int | None = None
+
+FirmwareImageB._fields = {
+    "major": int,
+    "minor": int,
+    "build": int,
+}
+
+@dataclass(frozen=True, slots=True)
+class FirmwareFixedImage(_Record):
+    major: int | None = None
+    minor: int | None = None
+    build: int | None = None
+
+FirmwareFixedImage._fields = {
+    "major": int,
+    "minor": int,
+    "build": int,
+}
+
+@dataclass(frozen=True, slots=True)
+class FirmwareManagement(_Record):
+    cdb_download_supported: bool | None = None
+    bank_a_supported: bool | None = None
+    bank_b_supported: bool | None = None
+    fixed_bank_supported: bool | None = None
+    fixed_load_provides_service: bool | None = None
+    image_readback: bool | None = None
+    skipping_erased_blocks: bool | None = None
+    copy_cmd: bool | None = None
+    abort_cmd: bool | None = None
+    write_mechanism: Enumerated | None = None
+    read_mechanism: Enumerated | None = None
+    hitless_restart: Enumerated | None = None
+    start_cmd_payload_size: int | None = None
+    erased_byte: int | None = None
+    read_write_length_extension: int | None = None
+    max_duration_start_ms: float | None = None
+    max_duration_abort_ms: float | None = None
+    max_duration_write_ms: float | None = None
+    max_duration_complete_ms: float | None = None
+    max_duration_copy_ms: float | None = None
+
+FirmwareManagement._fields = {
+    "cdb_download_supported": bool,
+    "bank_a_supported": bool,
+    "bank_b_supported": bool,
+    "fixed_bank_supported": bool,
+    "fixed_load_provides_service": bool,
+    "image_readback": bool,
+    "skipping_erased_blocks": bool,
+    "copy_cmd": bool,
+    "abort_cmd": bool,
+    "write_mechanism": ("enumeration", ("not_supported", "lpl", "epl", "lpl_and_epl",)),
+    "read_mechanism": ("enumeration", ("not_supported", "lpl", "epl", "lpl_and_epl",)),
+    "hitless_restart": ("enumeration", ("reset", "best_effort",)),
+    "start_cmd_payload_size": int,
+    "erased_byte": int,
+    "read_write_length_extension": int,
+    "max_duration_start_ms": float,
+    "max_duration_abort_ms": float,
+    "max_duration_write_ms": float,
+    "max_duration_complete_ms": float,
+    "max_duration_copy_ms": float,
 }
 
 @dataclass(frozen=True, slots=True)
@@ -678,6 +834,34 @@ Applications._fields = {
 }
 
 @dataclass(frozen=True, slots=True)
+class VdmObservables(_Record):
+    instance: int | None = None
+    observable_type: int | None = None
+    monitored_resource: int | None = None
+    threshold_set: int | None = None
+    sample_raw: int | None = None
+    sample_encoding: str | None = None
+    sample: float | None = None
+    high_alarm: float | None = None
+    low_alarm: float | None = None
+    high_warning: float | None = None
+    low_warning: float | None = None
+
+VdmObservables._fields = {
+    "instance": int,
+    "observable_type": int,
+    "monitored_resource": int,
+    "threshold_set": int,
+    "sample_raw": int,
+    "sample_encoding": str,
+    "sample": float,
+    "high_alarm": float,
+    "low_alarm": float,
+    "high_warning": float,
+    "low_warning": float,
+}
+
+@dataclass(frozen=True, slots=True)
 class Identity(_Area):
     _area = "identity"
     standard: Standard
@@ -799,16 +983,30 @@ Status._fields = {
 class Monitoring(_Area):
     _area = "monitoring"
     standard: Standard
+    vdm_observables: tuple[VdmObservables, ...] | None = None
 
 Monitoring._fields = {
+    "vdm_observables": ("list", VdmObservables),
 }
 
 @dataclass(frozen=True, slots=True)
 class Firmware(_Area):
     _area = "firmware"
     standard: Standard
+    running_firmware: RunningFirmware | None = None
+    inactive_firmware: InactiveFirmware | None = None
+    firmware_image_a: FirmwareImageA | None = None
+    firmware_image_b: FirmwareImageB | None = None
+    firmware_fixed_image: FirmwareFixedImage | None = None
+    firmware_management: FirmwareManagement | None = None
 
 Firmware._fields = {
+    "running_firmware": RunningFirmware,
+    "inactive_firmware": InactiveFirmware,
+    "firmware_image_a": FirmwareImageA,
+    "firmware_image_b": FirmwareImageB,
+    "firmware_fixed_image": FirmwareFixedImage,
+    "firmware_management": FirmwareManagement,
 }
 
 @dataclass(frozen=True, slots=True)
@@ -908,6 +1106,46 @@ _CONCEPT_TYPES = {
     "staged_application_code": ("lanes", int),
     "staged_data_path_id": ("lanes", int),
     "apply_staged_application": ("lanes", bool),
+    "running_firmware": RunningFirmware,
+    "running_firmware.major": int,
+    "running_firmware.minor": int,
+    "running_firmware.build": int,
+    "inactive_firmware": InactiveFirmware,
+    "inactive_firmware.major": int,
+    "inactive_firmware.minor": int,
+    "firmware_image_a": FirmwareImageA,
+    "firmware_image_a.major": int,
+    "firmware_image_a.minor": int,
+    "firmware_image_a.build": int,
+    "firmware_image_b": FirmwareImageB,
+    "firmware_image_b.major": int,
+    "firmware_image_b.minor": int,
+    "firmware_image_b.build": int,
+    "firmware_fixed_image": FirmwareFixedImage,
+    "firmware_fixed_image.major": int,
+    "firmware_fixed_image.minor": int,
+    "firmware_fixed_image.build": int,
+    "firmware_management": FirmwareManagement,
+    "firmware_management.cdb_download_supported": bool,
+    "firmware_management.bank_a_supported": bool,
+    "firmware_management.bank_b_supported": bool,
+    "firmware_management.fixed_bank_supported": bool,
+    "firmware_management.fixed_load_provides_service": bool,
+    "firmware_management.image_readback": bool,
+    "firmware_management.skipping_erased_blocks": bool,
+    "firmware_management.copy_cmd": bool,
+    "firmware_management.abort_cmd": bool,
+    "firmware_management.write_mechanism": ("enumeration", ("not_supported", "lpl", "epl", "lpl_and_epl",)),
+    "firmware_management.read_mechanism": ("enumeration", ("not_supported", "lpl", "epl", "lpl_and_epl",)),
+    "firmware_management.hitless_restart": ("enumeration", ("reset", "best_effort",)),
+    "firmware_management.start_cmd_payload_size": int,
+    "firmware_management.erased_byte": int,
+    "firmware_management.read_write_length_extension": int,
+    "firmware_management.max_duration_start_ms": float,
+    "firmware_management.max_duration_abort_ms": float,
+    "firmware_management.max_duration_write_ms": float,
+    "firmware_management.max_duration_complete_ms": float,
+    "firmware_management.max_duration_copy_ms": float,
     "temperature_c_health": TemperatureCHealth,
     "temperature_c_health.high_alarm": float,
     "temperature_c_health.low_alarm": float,
@@ -1004,6 +1242,18 @@ _CONCEPT_TYPES = {
     "applications.compliance_bit": int,
     "applications.compliance_code": int,
     "applications.compliance_name": str,
+    "vdm_observables": ("list", VdmObservables),
+    "vdm_observables.instance": int,
+    "vdm_observables.observable_type": int,
+    "vdm_observables.monitored_resource": int,
+    "vdm_observables.threshold_set": int,
+    "vdm_observables.sample_raw": int,
+    "vdm_observables.sample_encoding": str,
+    "vdm_observables.sample": float,
+    "vdm_observables.high_alarm": float,
+    "vdm_observables.low_alarm": float,
+    "vdm_observables.high_warning": float,
+    "vdm_observables.low_warning": float,
     "temperature_c": float,
     "supply_voltage_v": float,
     "tx_power_dbm": ("lanes", Dbm),

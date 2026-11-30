@@ -21,7 +21,7 @@
 
 use std::{error::Error, fmt};
 
-use openxcvr_core::{error::ModuleError, transport::I2C_ADDR_MODULE};
+use openxcvr_core::{error::ModuleError, transport::I2C_ADDR_MODULE, types::management::Range};
 
 use crate::{decode::cmis_f16be, module::CmisTransport};
 
@@ -29,6 +29,7 @@ use crate::{decode::cmis_f16be, module::CmisTransport};
 const PAGE_2FH: u8 = 0x2F;
 const DESCRIPTOR_BASE_PAGE: u8 = 0x20;
 const SAMPLE_BASE_PAGE: u8 = 0x24;
+const THRESHOLD_BASE_PAGE: u8 = 0x28;
 /// Page 2Fh byte 128 bits 1-0: VDMSupport advertisement.
 const VDM_SUPPORT_BYTE: u8 = 128;
 
@@ -124,7 +125,11 @@ pub enum VdmSampleValue {
 fn advertised_group_count<T: CmisTransport>(transport: &mut T) -> Result<u8, VdmError> {
     let mut buf = [0u8; 1];
     transport.read(I2C_ADDR_MODULE, PAGE_2FH, 0, VDM_SUPPORT_BYTE, &mut buf)?;
-    Ok((buf[0] & 0x03) + 1)
+    Ok(group_count(buf[0]))
+}
+
+fn group_count(advertisement: u8) -> u8 {
+    (advertisement & 0x03) + 1
 }
 
 /// Enumerate the active VDM observable IDs across the advertised groups.
@@ -230,6 +235,116 @@ fn decode_sample(observable_type: u8, bytes: [u8; 2]) -> VdmSampleValue {
         0x09..=0x1a => VdmSampleValue::F16(cmis_f16be(bytes)),
         _ => VdmSampleValue::U16(u16::from_be_bytes(bytes)),
     }
+}
+
+/// One active VDM descriptor with the passive data supplied for it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PassiveObservable {
+    /// One-based instance number (1–256).
+    pub instance: u16,
+    /// Raw descriptor observable type.
+    pub observable_type: u8,
+    /// Raw descriptor monitored-resource selector.
+    pub monitored_resource: u8,
+    /// One-based threshold set number (1–64).
+    pub threshold_set: u8,
+    /// Sample register and its X16 decode, when supplied.
+    pub sample: Option<(u16, VdmSampleValue)>,
+    /// X16 thresholds in high alarm, low alarm, high warning, low warning order.
+    pub thresholds: Option<[VdmSampleValue; 4]>,
+}
+
+/// The purpose of a passive VDM read, before the caller admits its range.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PassivePart {
+    /// Descriptor entries identifying active instances and their threshold sets.
+    Descriptor,
+    /// One active instance's sample word.
+    Sample,
+    /// One set of four thresholds referenced by an active instance.
+    Thresholds,
+}
+
+/// Enumerate the passive VDM data of advertised groups over supplied bytes.
+///
+/// The caller establishes Page 2Fh presence, supplies its VDMSupport byte, and
+/// admits each requested range before returning bytes. A range callback returns
+/// `None` when bytes are not supplied; all descriptor pages must be supplied
+/// before any sample or threshold ranges are requested. The same X16 decoder
+/// serves samples and thresholds. This routine never requests flags, masks or
+/// dynamic controls and performs no I/O itself.
+pub fn passive_observables<E>(
+    advertisement: u8,
+    mut supplied: impl FnMut(PassivePart, Range) -> Result<Option<Vec<u8>>, E>,
+) -> Result<Option<Vec<PassiveObservable>>, E> {
+    let range = |page, offset, len| Range {
+        address: I2C_ADDR_MODULE,
+        bank: 0,
+        page,
+        offset,
+        len,
+    };
+    let mut descriptors = Vec::new();
+    for group in 0..group_count(advertisement) {
+        descriptors.push(
+            supplied(
+                PassivePart::Descriptor,
+                range(DESCRIPTOR_BASE_PAGE + group, 128, 128),
+            )?
+            .and_then(|bytes| <[u8; 128]>::try_from(bytes).ok()),
+        );
+    }
+    let Some(descriptors) = descriptors.into_iter().collect::<Option<Vec<_>>>() else {
+        return Ok(None);
+    };
+    let mut observables = Vec::new();
+    for (group, descriptors) in (0u8..).zip(descriptors) {
+        // Store the result, including absence, once per shared threshold set.
+        let mut threshold_sets = [None; 16];
+        for (local, descriptor) in (0u8..).zip(descriptors.chunks_exact(2)) {
+            let observable_type = descriptor[1];
+            if observable_type == 0 {
+                continue;
+            }
+            let set = descriptor[0] >> 4;
+            let sample = supplied(
+                PassivePart::Sample,
+                range(SAMPLE_BASE_PAGE + group, 128 + 2 * local, 2),
+            )?
+            .and_then(|bytes| <[u8; 2]>::try_from(bytes).ok())
+            .map(|bytes| {
+                (
+                    u16::from_be_bytes(bytes),
+                    decode_sample(observable_type, bytes),
+                )
+            });
+            let thresholds = match threshold_sets[usize::from(set)] {
+                Some(bounds) => bounds,
+                None => {
+                    let bounds = supplied(
+                        PassivePart::Thresholds,
+                        range(THRESHOLD_BASE_PAGE + group, 128 + 8 * set, 8),
+                    )?
+                    .and_then(|bytes| <[u8; 8]>::try_from(bytes).ok());
+                    threshold_sets[usize::from(set)] = Some(bounds);
+                    bounds
+                }
+            };
+            observables.push(PassiveObservable {
+                instance: 1 + u16::from(group) * 64 + u16::from(local),
+                observable_type,
+                monitored_resource: descriptor[0] & 0x0f,
+                threshold_set: 1 + group * 16 + set,
+                sample,
+                thresholds: thresholds.map(|bounds| {
+                    std::array::from_fn(|i| {
+                        decode_sample(observable_type, [bounds[2 * i], bounds[2 * i + 1]])
+                    })
+                }),
+            });
+        }
+    }
+    Ok(Some(observables))
 }
 
 #[cfg(test)]

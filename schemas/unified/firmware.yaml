@@ -1,0 +1,74 @@
+schema: openxcvr.unified_area.v1
+kind: unified_area
+area: firmware
+concepts:
+  - name: running_firmware
+    code: 250
+    cardinality: module
+    kind: record
+    description: "Version of the currently executing firmware, omitting CMIS register pairs 00h/00h (absent) and FFh/FFh (invalid)."
+    members:
+      - { name: major, code: 251, kind: count, description: "Major version number." }
+      - { name: minor, code: 252, kind: count, description: "Minor version number." }
+      - { name: build, code: 253, kind: count, description: "Version build number." }
+  - name: inactive_firmware
+    code: 254
+    cardinality: module
+    kind: record
+    description: "Version reported in the CMIS inactive-image registers, omitting pairs 00h/00h (absent) and FFh/FFh (invalid) without inferring bank identity."
+    members:
+      - { name: major, code: 255, kind: count, description: "Major version number." }
+      - { name: minor, code: 256, kind: count, description: "Minor version number." }
+  - name: firmware_image_a
+    code: 257
+    cardinality: module
+    kind: record
+    description: "Version of the stored image in Bank A, when supplied."
+    members:
+      - { name: major, code: 258, kind: count, description: "Major version number." }
+      - { name: minor, code: 259, kind: count, description: "Minor version number." }
+      - { name: build, code: 260, kind: count, description: "Version build number." }
+  - name: firmware_image_b
+    code: 261
+    cardinality: module
+    kind: record
+    description: "Version of the stored image in Bank B, when supplied."
+    members:
+      - { name: major, code: 262, kind: count, description: "Major version number." }
+      - { name: minor, code: 263, kind: count, description: "Minor version number." }
+      - { name: build, code: 264, kind: count, description: "Version build number." }
+  - name: firmware_fixed_image
+    code: 265
+    cardinality: module
+    kind: record
+    description: "Version of the fixed or factory/boot image, when supplied."
+    members:
+      - { name: major, code: 266, kind: count, description: "Major version number." }
+      - { name: minor, code: 267, kind: count, description: "Minor version number." }
+      - { name: build, code: 268, kind: count, description: "Version build number." }
+  - name: firmware_management
+    code: 269
+    cardinality: module
+    kind: record
+    description: "Firmware management capabilities, not authority to run a command."
+    members:
+      - { name: cdb_download_supported, code: 270, kind: flag, description: "CDB firmware download is advertised." }
+      - { name: bank_a_supported, code: 271, kind: flag, description: "Firmware bank A is advertised." }
+      - { name: bank_b_supported, code: 272, kind: flag, description: "Firmware bank B is advertised." }
+      - { name: fixed_bank_supported, code: 273, kind: flag, description: "Fixed firmware bank is advertised." }
+      - { name: fixed_load_provides_service, code: 274, kind: flag, description: "The fixed load provides transceiver service." }
+      - { name: image_readback, code: 275, kind: flag, description: "Readback of the most recently downloaded image is supported." }
+      - { name: skipping_erased_blocks, code: 276, kind: flag, description: "Skipping already-erased blocks is supported." }
+      - { name: copy_cmd, code: 277, kind: flag, description: "Copy Image is advertised." }
+      - { name: abort_cmd, code: 278, kind: flag, description: "Abort is advertised." }
+      - { name: write_mechanism, code: 279, kind: enumeration, enumeration: firmware_transfer_mechanism, description: "Advertised mechanism for writing firmware data." }
+      - { name: read_mechanism, code: 280, kind: enumeration, enumeration: firmware_transfer_mechanism, description: "Advertised mechanism for reading firmware data." }
+      - { name: hitless_restart, code: 281, kind: enumeration, enumeration: firmware_restart_behavior, description: "Advertised restart behavior." }
+      - { name: start_cmd_payload_size, code: 282, kind: count, description: "Start command vendor data size in bytes." }
+      - { name: erased_byte, code: 283, kind: count, description: "Byte value of erased storage." }
+      - { name: read_write_length_extension, code: 284, kind: count, description: "CMIS read/write length extension factor." }
+      - { name: max_duration_start_ms, code: 285, kind: quantity, unit: ms, description: "Advertised maximum duration of start in milliseconds." }
+      - { name: max_duration_abort_ms, code: 286, kind: quantity, unit: ms, description: "Advertised maximum duration of abort in milliseconds." }
+      - { name: max_duration_write_ms, code: 287, kind: quantity, unit: ms, description: "Advertised maximum duration of write in milliseconds." }
+      - { name: max_duration_complete_ms, code: 288, kind: quantity, unit: ms, description: "Advertised maximum duration of complete in milliseconds." }
+      - { name: max_duration_copy_ms, code: 289, kind: quantity, unit: ms, description: "Advertised maximum duration of copy in milliseconds." }

@@ -48,6 +48,46 @@ typedef int32_t openxcvr_unified_concept;
 #define OPENXCVR_UNIFIED_CONCEPT_STAGED_APPLICATION_CODE 203
 #define OPENXCVR_UNIFIED_CONCEPT_STAGED_DATA_PATH_ID 204
 #define OPENXCVR_UNIFIED_CONCEPT_APPLY_STAGED_APPLICATION 205
+#define OPENXCVR_UNIFIED_CONCEPT_RUNNING_FIRMWARE 250
+#define OPENXCVR_UNIFIED_CONCEPT_RUNNING_FIRMWARE_MAJOR 251
+#define OPENXCVR_UNIFIED_CONCEPT_RUNNING_FIRMWARE_MINOR 252
+#define OPENXCVR_UNIFIED_CONCEPT_RUNNING_FIRMWARE_BUILD 253
+#define OPENXCVR_UNIFIED_CONCEPT_INACTIVE_FIRMWARE 254
+#define OPENXCVR_UNIFIED_CONCEPT_INACTIVE_FIRMWARE_MAJOR 255
+#define OPENXCVR_UNIFIED_CONCEPT_INACTIVE_FIRMWARE_MINOR 256
+#define OPENXCVR_UNIFIED_CONCEPT_FIRMWARE_IMAGE_A 257
+#define OPENXCVR_UNIFIED_CONCEPT_FIRMWARE_IMAGE_A_MAJOR 258
+#define OPENXCVR_UNIFIED_CONCEPT_FIRMWARE_IMAGE_A_MINOR 259
+#define OPENXCVR_UNIFIED_CONCEPT_FIRMWARE_IMAGE_A_BUILD 260
+#define OPENXCVR_UNIFIED_CONCEPT_FIRMWARE_IMAGE_B 261
+#define OPENXCVR_UNIFIED_CONCEPT_FIRMWARE_IMAGE_B_MAJOR 262
+#define OPENXCVR_UNIFIED_CONCEPT_FIRMWARE_IMAGE_B_MINOR 263
+#define OPENXCVR_UNIFIED_CONCEPT_FIRMWARE_IMAGE_B_BUILD 264
+#define OPENXCVR_UNIFIED_CONCEPT_FIRMWARE_FIXED_IMAGE 265
+#define OPENXCVR_UNIFIED_CONCEPT_FIRMWARE_FIXED_IMAGE_MAJOR 266
+#define OPENXCVR_UNIFIED_CONCEPT_FIRMWARE_FIXED_IMAGE_MINOR 267
+#define OPENXCVR_UNIFIED_CONCEPT_FIRMWARE_FIXED_IMAGE_BUILD 268
+#define OPENXCVR_UNIFIED_CONCEPT_FIRMWARE_MANAGEMENT 269
+#define OPENXCVR_UNIFIED_CONCEPT_FIRMWARE_MANAGEMENT_CDB_DOWNLOAD_SUPPORTED 270
+#define OPENXCVR_UNIFIED_CONCEPT_FIRMWARE_MANAGEMENT_BANK_A_SUPPORTED 271
+#define OPENXCVR_UNIFIED_CONCEPT_FIRMWARE_MANAGEMENT_BANK_B_SUPPORTED 272
+#define OPENXCVR_UNIFIED_CONCEPT_FIRMWARE_MANAGEMENT_FIXED_BANK_SUPPORTED 273
+#define OPENXCVR_UNIFIED_CONCEPT_FIRMWARE_MANAGEMENT_FIXED_LOAD_PROVIDES_SERVICE 274
+#define OPENXCVR_UNIFIED_CONCEPT_FIRMWARE_MANAGEMENT_IMAGE_READBACK 275
+#define OPENXCVR_UNIFIED_CONCEPT_FIRMWARE_MANAGEMENT_SKIPPING_ERASED_BLOCKS 276
+#define OPENXCVR_UNIFIED_CONCEPT_FIRMWARE_MANAGEMENT_COPY_CMD 277
+#define OPENXCVR_UNIFIED_CONCEPT_FIRMWARE_MANAGEMENT_ABORT_CMD 278
+#define OPENXCVR_UNIFIED_CONCEPT_FIRMWARE_MANAGEMENT_WRITE_MECHANISM 279
+#define OPENXCVR_UNIFIED_CONCEPT_FIRMWARE_MANAGEMENT_READ_MECHANISM 280
+#define OPENXCVR_UNIFIED_CONCEPT_FIRMWARE_MANAGEMENT_HITLESS_RESTART 281
+#define OPENXCVR_UNIFIED_CONCEPT_FIRMWARE_MANAGEMENT_START_CMD_PAYLOAD_SIZE 282
+#define OPENXCVR_UNIFIED_CONCEPT_FIRMWARE_MANAGEMENT_ERASED_BYTE 283
+#define OPENXCVR_UNIFIED_CONCEPT_FIRMWARE_MANAGEMENT_READ_WRITE_LENGTH_EXTENSION 284
+#define OPENXCVR_UNIFIED_CONCEPT_FIRMWARE_MANAGEMENT_MAX_DURATION_START_MS 285
+#define OPENXCVR_UNIFIED_CONCEPT_FIRMWARE_MANAGEMENT_MAX_DURATION_ABORT_MS 286
+#define OPENXCVR_UNIFIED_CONCEPT_FIRMWARE_MANAGEMENT_MAX_DURATION_WRITE_MS 287
+#define OPENXCVR_UNIFIED_CONCEPT_FIRMWARE_MANAGEMENT_MAX_DURATION_COMPLETE_MS 288
+#define OPENXCVR_UNIFIED_CONCEPT_FIRMWARE_MANAGEMENT_MAX_DURATION_COPY_MS 289
 #define OPENXCVR_UNIFIED_CONCEPT_TEMPERATURE_C_HEALTH 55
 #define OPENXCVR_UNIFIED_CONCEPT_TEMPERATURE_C_HEALTH_HIGH_ALARM 56
 #define OPENXCVR_UNIFIED_CONCEPT_TEMPERATURE_C_HEALTH_LOW_ALARM 57
@@ -144,6 +184,18 @@ typedef int32_t openxcvr_unified_concept;
 #define OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_COMPLIANCE_BIT 45
 #define OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_COMPLIANCE_CODE 46
 #define OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_COMPLIANCE_NAME 47
+#define OPENXCVR_UNIFIED_CONCEPT_VDM_OBSERVABLES 300
+#define OPENXCVR_UNIFIED_CONCEPT_VDM_OBSERVABLES_INSTANCE 301
+#define OPENXCVR_UNIFIED_CONCEPT_VDM_OBSERVABLES_OBSERVABLE_TYPE 302
+#define OPENXCVR_UNIFIED_CONCEPT_VDM_OBSERVABLES_MONITORED_RESOURCE 303
+#define OPENXCVR_UNIFIED_CONCEPT_VDM_OBSERVABLES_THRESHOLD_SET 304
+#define OPENXCVR_UNIFIED_CONCEPT_VDM_OBSERVABLES_SAMPLE_RAW 305
+#define OPENXCVR_UNIFIED_CONCEPT_VDM_OBSERVABLES_SAMPLE_ENCODING 306
+#define OPENXCVR_UNIFIED_CONCEPT_VDM_OBSERVABLES_SAMPLE 307
+#define OPENXCVR_UNIFIED_CONCEPT_VDM_OBSERVABLES_HIGH_ALARM 308
+#define OPENXCVR_UNIFIED_CONCEPT_VDM_OBSERVABLES_LOW_ALARM 309
+#define OPENXCVR_UNIFIED_CONCEPT_VDM_OBSERVABLES_HIGH_WARNING 310
+#define OPENXCVR_UNIFIED_CONCEPT_VDM_OBSERVABLES_LOW_WARNING 311
 #define OPENXCVR_UNIFIED_CONCEPT_TEMPERATURE_C 48
 #define OPENXCVR_UNIFIED_CONCEPT_SUPPLY_VOLTAGE_V 49
 #define OPENXCVR_UNIFIED_CONCEPT_TX_POWER_DBM 50
@@ -398,6 +450,28 @@ typedef struct openxcvr_unified_data_path_state_value {
     openxcvr_unified_text name;
     openxcvr_unified_data_path_state value;
 } openxcvr_unified_data_path_state_value;
+
+typedef int32_t openxcvr_unified_firmware_transfer_mechanism;
+#define OPENXCVR_UNIFIED_FIRMWARE_TRANSFER_MECHANISM_NONE 0
+#define OPENXCVR_UNIFIED_FIRMWARE_TRANSFER_MECHANISM_NOT_SUPPORTED 1
+#define OPENXCVR_UNIFIED_FIRMWARE_TRANSFER_MECHANISM_LPL 2
+#define OPENXCVR_UNIFIED_FIRMWARE_TRANSFER_MECHANISM_EPL 3
+#define OPENXCVR_UNIFIED_FIRMWARE_TRANSFER_MECHANISM_LPL_AND_EPL 4
+
+typedef struct openxcvr_unified_firmware_transfer_mechanism_value {
+    openxcvr_unified_text name;
+    openxcvr_unified_firmware_transfer_mechanism value;
+} openxcvr_unified_firmware_transfer_mechanism_value;
+
+typedef int32_t openxcvr_unified_firmware_restart_behavior;
+#define OPENXCVR_UNIFIED_FIRMWARE_RESTART_BEHAVIOR_NONE 0
+#define OPENXCVR_UNIFIED_FIRMWARE_RESTART_BEHAVIOR_RESET 1
+#define OPENXCVR_UNIFIED_FIRMWARE_RESTART_BEHAVIOR_BEST_EFFORT 2
+
+typedef struct openxcvr_unified_firmware_restart_behavior_value {
+    openxcvr_unified_text name;
+    openxcvr_unified_firmware_restart_behavior value;
+} openxcvr_unified_firmware_restart_behavior_value;
 
 typedef struct openxcvr_unified_date_code_record {
     bool has_year;
@@ -809,17 +883,146 @@ typedef struct openxcvr_unified_status {
 } openxcvr_unified_status;
 
 #define OPENXCVR_UNIFIED_STATUS_VERSION 1
+typedef struct openxcvr_unified_vdm_observables_record {
+    bool has_instance;
+    uint64_t instance;
+    bool has_observable_type;
+    uint64_t observable_type;
+    bool has_monitored_resource;
+    uint64_t monitored_resource;
+    bool has_threshold_set;
+    uint64_t threshold_set;
+    bool has_sample_raw;
+    uint64_t sample_raw;
+    openxcvr_unified_text sample_encoding;
+    bool has_sample;
+    double sample;
+    bool has_high_alarm;
+    double high_alarm;
+    bool has_low_alarm;
+    double low_alarm;
+    bool has_high_warning;
+    double high_warning;
+    bool has_low_warning;
+    double low_warning;
+} openxcvr_unified_vdm_observables_record;
+
+typedef struct openxcvr_unified_vdm_observables_list {
+    const openxcvr_unified_vdm_observables_record * items;
+    size_t count;
+} openxcvr_unified_vdm_observables_list;
+
 typedef struct openxcvr_unified_monitoring {
     size_t size;
     uint32_t version;
     openxcvr_unified_standard standard;
+    bool has_vdm_observables;
+    openxcvr_unified_vdm_observables_list vdm_observables;
 } openxcvr_unified_monitoring;
 
 #define OPENXCVR_UNIFIED_MONITORING_VERSION 1
+typedef struct openxcvr_unified_running_firmware_record {
+    bool has_major;
+    uint64_t major;
+    bool has_minor;
+    uint64_t minor;
+    bool has_build;
+    uint64_t build;
+} openxcvr_unified_running_firmware_record;
+
+typedef struct openxcvr_unified_inactive_firmware_record {
+    bool has_major;
+    uint64_t major;
+    bool has_minor;
+    uint64_t minor;
+} openxcvr_unified_inactive_firmware_record;
+
+typedef struct openxcvr_unified_firmware_image_a_record {
+    bool has_major;
+    uint64_t major;
+    bool has_minor;
+    uint64_t minor;
+    bool has_build;
+    uint64_t build;
+} openxcvr_unified_firmware_image_a_record;
+
+typedef struct openxcvr_unified_firmware_image_b_record {
+    bool has_major;
+    uint64_t major;
+    bool has_minor;
+    uint64_t minor;
+    bool has_build;
+    uint64_t build;
+} openxcvr_unified_firmware_image_b_record;
+
+typedef struct openxcvr_unified_firmware_fixed_image_record {
+    bool has_major;
+    uint64_t major;
+    bool has_minor;
+    uint64_t minor;
+    bool has_build;
+    uint64_t build;
+} openxcvr_unified_firmware_fixed_image_record;
+
+typedef struct openxcvr_unified_firmware_management_record {
+    bool has_cdb_download_supported;
+    bool cdb_download_supported;
+    bool has_bank_a_supported;
+    bool bank_a_supported;
+    bool has_bank_b_supported;
+    bool bank_b_supported;
+    bool has_fixed_bank_supported;
+    bool fixed_bank_supported;
+    bool has_fixed_load_provides_service;
+    bool fixed_load_provides_service;
+    bool has_image_readback;
+    bool image_readback;
+    bool has_skipping_erased_blocks;
+    bool skipping_erased_blocks;
+    bool has_copy_cmd;
+    bool copy_cmd;
+    bool has_abort_cmd;
+    bool abort_cmd;
+    bool has_write_mechanism;
+    openxcvr_unified_firmware_transfer_mechanism_value write_mechanism;
+    bool has_read_mechanism;
+    openxcvr_unified_firmware_transfer_mechanism_value read_mechanism;
+    bool has_hitless_restart;
+    openxcvr_unified_firmware_restart_behavior_value hitless_restart;
+    bool has_start_cmd_payload_size;
+    uint64_t start_cmd_payload_size;
+    bool has_erased_byte;
+    uint64_t erased_byte;
+    bool has_read_write_length_extension;
+    uint64_t read_write_length_extension;
+    bool has_max_duration_start_ms;
+    double max_duration_start_ms;
+    bool has_max_duration_abort_ms;
+    double max_duration_abort_ms;
+    bool has_max_duration_write_ms;
+    double max_duration_write_ms;
+    bool has_max_duration_complete_ms;
+    double max_duration_complete_ms;
+    bool has_max_duration_copy_ms;
+    double max_duration_copy_ms;
+} openxcvr_unified_firmware_management_record;
+
 typedef struct openxcvr_unified_firmware {
     size_t size;
     uint32_t version;
     openxcvr_unified_standard standard;
+    bool has_running_firmware;
+    openxcvr_unified_running_firmware_record running_firmware;
+    bool has_inactive_firmware;
+    openxcvr_unified_inactive_firmware_record inactive_firmware;
+    bool has_firmware_image_a;
+    openxcvr_unified_firmware_image_a_record firmware_image_a;
+    bool has_firmware_image_b;
+    openxcvr_unified_firmware_image_b_record firmware_image_b;
+    bool has_firmware_fixed_image;
+    openxcvr_unified_firmware_fixed_image_record firmware_fixed_image;
+    bool has_firmware_management;
+    openxcvr_unified_firmware_management_record firmware_management;
 } openxcvr_unified_firmware;
 
 #define OPENXCVR_UNIFIED_FIRMWARE_VERSION 1
@@ -1330,6 +1533,12 @@ void openxcvr_unified_health_free(openxcvr_unified_health *value);
 int32_t openxcvr_unified_read_status(openxcvr_unified_xcvr *xcvr, openxcvr_unified_status **out, openxcvr_unified_error **err);
 int32_t openxcvr_unified_read_status_json(openxcvr_unified_xcvr *xcvr, char **json, size_t *len);
 void openxcvr_unified_status_free(openxcvr_unified_status *value);
+int32_t openxcvr_unified_read_vdm(openxcvr_unified_xcvr *xcvr, openxcvr_unified_monitoring **out, openxcvr_unified_error **err);
+int32_t openxcvr_unified_read_vdm_json(openxcvr_unified_xcvr *xcvr, char **json, size_t *len);
+void openxcvr_unified_monitoring_free(openxcvr_unified_monitoring *value);
+int32_t openxcvr_unified_read_firmware(openxcvr_unified_xcvr *xcvr, openxcvr_unified_firmware **out, openxcvr_unified_error **err);
+int32_t openxcvr_unified_read_firmware_json(openxcvr_unified_xcvr *xcvr, char **json, size_t *len);
+void openxcvr_unified_firmware_free(openxcvr_unified_firmware *value);
 int32_t openxcvr_unified_read_latched_flags(openxcvr_unified_xcvr *xcvr, openxcvr_unified_latched_flags **out, openxcvr_unified_error **err);
 int32_t openxcvr_unified_read_latched_flags_json(openxcvr_unified_xcvr *xcvr, char **json, size_t *len);
 void openxcvr_unified_latched_flags_free(openxcvr_unified_latched_flags *value);

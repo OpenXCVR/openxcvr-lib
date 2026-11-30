@@ -2546,3 +2546,292 @@ fn captured_status_and_latched_flags_match_wire_bytes_and_advertisements() {
         }
     }
 }
+
+fn area_facts(
+    area: Area,
+    standard: Standard,
+    values: &[(Concept, openxcvr::xcvr::Value)],
+) -> Value {
+    let encoded = openxcvr::xcvr::json::area(area, standard, values).unwrap();
+    serde_json::from_str::<Value>(&encoded).unwrap()["values"].clone()
+}
+
+// Exact field sets (no unsupported value can pass), with a tolerance only
+// for independently computed floating-point wire quantities.
+fn compare_area(actual: &Value, expected: &Value, at: &str) {
+    match (actual, expected) {
+        (Value::Object(actual), Value::Object(expected)) => {
+            assert_eq!(
+                actual.keys().collect::<Vec<_>>(),
+                expected.keys().collect::<Vec<_>>(),
+                "{at}: keys differ"
+            );
+            for (key, value) in expected {
+                compare_area(&actual[key], value, &format!("{at}.{key}"));
+            }
+        }
+        (Value::Array(actual), Value::Array(expected)) => {
+            assert_eq!(actual.len(), expected.len(), "{at}: list lengths differ");
+            for (i, (actual, expected)) in actual.iter().zip(expected).enumerate() {
+                compare_area(actual, expected, &format!("{at}[{i}]"));
+            }
+        }
+        (Value::Number(a), Value::Number(b)) if a.is_f64() || b.is_f64() => {
+            let (actual, expected) = (a.as_f64().unwrap(), b.as_f64().unwrap());
+            assert!(
+                (actual - expected).abs() <= expected.abs() * 1e-6,
+                "{at}: expected {expected}, actual {actual}"
+            );
+        }
+        _ => assert_eq!(actual, expected, "{at}"),
+    }
+}
+
+fn assert_concept_witnesses(area: Area, witnesses: &[&Value]) {
+    for &concept in area.concepts() {
+        let found = witnesses
+            .iter()
+            .any(|root| match concept.name().split_once('.') {
+                Some((name, member)) => root[name].as_array().map_or_else(
+                    || root[name].get(member).is_some(),
+                    |records| records.iter().any(|record| record.get(member).is_some()),
+                ),
+                None => root.get(concept.name()).is_some(),
+            });
+        assert!(
+            found,
+            "{}: no independent witness for {}",
+            area.name(),
+            concept.name()
+        );
+    }
+}
+
+#[test]
+fn vdm_matches_cmis_54_fixture_construction() {
+    let fixture = fixtures_for_vdm();
+    let expected = json!({ "vdm_observables": independent::vdm_observables(&fixture, &read_record(&fixture.golden).unwrap()) });
+    assert_concept_witnesses(Area::Monitoring, &[&expected]);
+    let mut h = open_path(&fixture.stem, OpenOptions::default()).unwrap();
+    let result = h.vdm().expect("CMIS 5.4 fixture supplies VDM");
+    assert_eq!(result.standard, h.standard());
+    let actual = area_facts(Area::Monitoring, result.standard, &result.values());
+    compare_area(&actual, &expected, "CMIS 5.4 fixture VDM");
+}
+
+fn fixtures_for_vdm() -> Fixture {
+    independent::fixtures(Family::Cmis)
+        .into_iter()
+        .find(|fixture| fixture.stem.ends_with("synthetic-cmis-5-4-qsfp-dd-vdm"))
+        .expect("synthetic CMIS 5.4 VDM fixture")
+}
+
+#[test]
+fn firmware_matches_cmis_registers_and_completed_reply_construction() {
+    use openxcvr_cmis::{
+        adapter::cdb::{CmisCdbFirmwareManagementFeaturesResponse, CmisCdbGetFirmwareInfoResponse},
+        managed_cdb::{CdbEvidence, CdbOutcome},
+    };
+    // Register witness includes every bank and both flags and counters that
+    // are independently supplied by Page 0Dh. No Page 9Fh is supplied.
+    let mut lower = [0u8; 128];
+    lower[..3].copy_from_slice(&[0x18, 0x54, 0]);
+    lower[39..41].copy_from_slice(&[7, 8]);
+    let mut advertising = [0u8; 128];
+    advertising[..2].copy_from_slice(&[6, 5]);
+    advertising[45] = 0x40;
+    let mut management = [0u8; 128];
+    for (at, literal) in [
+        (20, [1, 2, 0x12, 0x34]),
+        (56, [3, 4, 0x23, 0x45]),
+        (92, [5, 6, 0x34, 0x56]),
+    ] {
+        management[at..at + 4].copy_from_slice(&literal);
+    }
+    let mut register_witness = None;
+    for banks in [0x8f, 0x81, 0x01, 0x03, 0x04, 0x0c, 0] {
+        management[0] = banks;
+        let expected = independent::firmware_registers(&lower, &advertising, Some(&management));
+        let mut h = open_bytes(
+            Bytes::Pages(&[
+                ("lower", &lower),
+                ("page-01h", &advertising),
+                ("page-0dh", &management),
+            ]),
+            OpenOptions::default(),
+        )
+        .unwrap();
+        let result = h
+            .firmware()
+            .expect("advertised firmware registers supplied");
+        assert_eq!(result.standard, h.standard());
+        let actual = area_facts(Area::Firmware, result.standard, &result.values());
+        compare_area(&actual, &expected, "CMIS 5.4 passive firmware registers");
+        if banks == 0x8f {
+            register_witness = Some(expected);
+        }
+    }
+
+    // 5.3 §9.7.1 Table 9-19: literal major, minor and big-endian build.
+    let image = |version: [u8; 4]| {
+        let mut bytes = vec![0; 36];
+        bytes[..4].copy_from_slice(&version);
+        bytes
+    };
+    let images = CdbOutcome::Completed {
+        reply: CmisCdbGetFirmwareInfoResponse {
+            firmware_status: vec![0x21],
+            image_information: vec![0x07],
+            image_a_firmware: image([5, 6, 0x13, 0x57]),
+            image_b_firmware: image([7, 8, 0x24, 0x68]),
+            factory_boot_firmware: image([9, 10, 0x34, 0x56]),
+        },
+        evidence: CdbEvidence::default(),
+    };
+    let standard = Standard {
+        family: Family::Cmis,
+        reported_revision: 0x53,
+        decoded_revision: Rev::CMIS_5_3,
+        assumed: false,
+    };
+    for (capabilities, flags, durations) in [
+        (0x80, [true, false, false, false], [258, 3, 4, 5, 6]),
+        (0x04, [false, true, false, false], [258, 3, 4, 5, 6]),
+        (0x08, [false, false, false, false], [2580, 30, 40, 50, 60]),
+        (0x02, [false, false, true, false], [258, 3, 4, 5, 6]),
+        (0x01, [false, false, false, true], [258, 3, 4, 5, 6]),
+    ] {
+        let [readback, skipping, copy, abort] = flags;
+        // 5.3 §9.4.2 Table 9-9: capabilities, mechanisms and duration words.
+        let features = CdbOutcome::CompletedFirmwareManagementFeatures {
+            reply: CmisCdbFirmwareManagementFeaturesResponse {
+                bytes: [
+                    0,
+                    capabilities,
+                    15,
+                    0xff,
+                    17,
+                    0x11,
+                    0x10,
+                    1,
+                    1,
+                    2,
+                    0,
+                    3,
+                    0,
+                    4,
+                    0,
+                    5,
+                    0,
+                    6,
+                ],
+            },
+            evidence: CdbEvidence::default(),
+        };
+        let expected = json!({
+            "running_firmware": {"major": 5, "minor": 6, "build": 4951},
+            "firmware_image_a": {"major": 5, "minor": 6, "build": 4951},
+            "firmware_image_b": {"major": 7, "minor": 8, "build": 9320},
+            "firmware_fixed_image": {"major": 9, "minor": 10, "build": 13398},
+            "firmware_management": {
+                "image_readback": readback, "skipping_erased_blocks": skipping, "copy_cmd": copy, "abort_cmd": abort,
+                "write_mechanism": {"name": "lpl_and_epl", "unified": "lpl_and_epl"},
+                "read_mechanism": {"name": "epl", "unified": "epl"},
+                "hitless_restart": {"name": "best_effort", "unified": "best_effort"},
+                "start_cmd_payload_size": 15, "erased_byte": 255, "read_write_length_extension": 17,
+                "max_duration_start_ms": durations[0], "max_duration_abort_ms": durations[1],
+                "max_duration_write_ms": durations[2], "max_duration_complete_ms": durations[3],
+                "max_duration_copy_ms": durations[4],
+            },
+        });
+        assert_concept_witnesses(
+            Area::Firmware,
+            &[register_witness.as_ref().unwrap(), &expected],
+        );
+        let result =
+            openxcvr::xcvr::pure::firmware_from_cdb(standard, &[images.clone(), features]).unwrap();
+        assert_eq!(result.standard, standard);
+        let actual = area_facts(Area::Firmware, result.standard, &result.values());
+        compare_area(&actual, &expected, "CMIS 5.3 firmware CDB");
+    }
+    let bank_b_running = CdbOutcome::Completed {
+        reply: CmisCdbGetFirmwareInfoResponse {
+            firmware_status: vec![0x34],
+            image_information: vec![0x02],
+            // Deliberately nonzero garbage so ignoring the presence bits fails.
+            image_a_firmware: image([31, 32, 0x11, 0x11]),
+            image_b_firmware: image([7, 8, 0x24, 0x68]),
+            factory_boot_firmware: image([33, 34, 0x22, 0x22]),
+        },
+        evidence: CdbEvidence::default(),
+    };
+    let result = openxcvr::xcvr::pure::firmware_from_cdb(standard, &[bank_b_running]).unwrap();
+    compare_area(
+        &area_facts(Area::Firmware, standard, &result.values()),
+        &json!({
+            "running_firmware": {"major": 7, "minor": 8, "build": 9320},
+            "firmware_image_b": {"major": 7, "minor": 8, "build": 9320},
+        }),
+        "CMIS 5.3 firmware CDB with only Bank B image information",
+    );
+}
+
+#[test]
+fn firmware_register_sentinels_match_independent_oracle() {
+    use openxcvr::xcvr::pure::Support;
+    for rev in [0x53, 0x54] {
+        for (running, inactive) in [
+            ([0, 0], [2, 0]),
+            ([255, 255], [0, 255]),
+            ([0, 7], [0, 0]),
+            ([255, 3], [255, 255]),
+            ([0, 0], [255, 255]),
+        ] {
+            let mut lower = [0u8; 128];
+            lower[..3].copy_from_slice(&[0x18, rev, 0]);
+            lower[39..41].copy_from_slice(&running);
+            let mut advertising = [0u8; 128];
+            advertising[..2].copy_from_slice(&inactive);
+            let expected = independent::firmware_registers(&lower, &advertising, None);
+            let mut h = open_bytes(
+                Bytes::Pages(&[("lower", &lower), ("page-01h", &advertising)]),
+                OpenOptions::default(),
+            )
+            .unwrap();
+            let context = format!("CMIS {rev:#04x}, running {running:?}, inactive {inactive:?}");
+            if expected.as_object().unwrap().is_empty() {
+                assert_eq!(
+                    h.firmware().unwrap_err().kind(),
+                    ErrorKind::Unsupported,
+                    "{context}"
+                );
+            } else {
+                let result = h.firmware().unwrap();
+                let actual = area_facts(Area::Firmware, result.standard, &result.values());
+                compare_area(&actual, &expected, &context);
+            }
+            for concept in [Concept::RunningFirmware, Concept::InactiveFirmware] {
+                for &item in [concept]
+                    .iter()
+                    .chain(concept.members())
+                    .filter(|&&item| item != Concept::RunningFirmwareBuild)
+                {
+                    assert_eq!(
+                        h.supports(item).unwrap(),
+                        Support::Supported,
+                        "{context}: {item:?}"
+                    );
+                    if expected.get(concept.name()).is_none() {
+                        assert_eq!(
+                            h.get(item).unwrap_err().kind(),
+                            ErrorKind::Unsupported,
+                            "{context}: {item:?}"
+                        );
+                    } else {
+                        assert!(h.get(item).is_ok(), "{context}: {item:?}");
+                    }
+                }
+            }
+        }
+    }
+}

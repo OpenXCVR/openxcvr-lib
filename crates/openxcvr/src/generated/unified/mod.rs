@@ -241,8 +241,62 @@ impl Area {
                 Concept::TxDisabled,
                 Concept::DataPathState,
             ],
-            Area::Monitoring => &[],
-            Area::Firmware => &[],
+            Area::Monitoring => &[
+                Concept::VdmObservables,
+                Concept::VdmObservablesInstance,
+                Concept::VdmObservablesObservableType,
+                Concept::VdmObservablesMonitoredResource,
+                Concept::VdmObservablesThresholdSet,
+                Concept::VdmObservablesSampleRaw,
+                Concept::VdmObservablesSampleEncoding,
+                Concept::VdmObservablesSample,
+                Concept::VdmObservablesHighAlarm,
+                Concept::VdmObservablesLowAlarm,
+                Concept::VdmObservablesHighWarning,
+                Concept::VdmObservablesLowWarning,
+            ],
+            Area::Firmware => &[
+                Concept::RunningFirmware,
+                Concept::RunningFirmwareMajor,
+                Concept::RunningFirmwareMinor,
+                Concept::RunningFirmwareBuild,
+                Concept::InactiveFirmware,
+                Concept::InactiveFirmwareMajor,
+                Concept::InactiveFirmwareMinor,
+                Concept::FirmwareImageA,
+                Concept::FirmwareImageAMajor,
+                Concept::FirmwareImageAMinor,
+                Concept::FirmwareImageABuild,
+                Concept::FirmwareImageB,
+                Concept::FirmwareImageBMajor,
+                Concept::FirmwareImageBMinor,
+                Concept::FirmwareImageBBuild,
+                Concept::FirmwareFixedImage,
+                Concept::FirmwareFixedImageMajor,
+                Concept::FirmwareFixedImageMinor,
+                Concept::FirmwareFixedImageBuild,
+                Concept::FirmwareManagement,
+                Concept::FirmwareManagementCdbDownloadSupported,
+                Concept::FirmwareManagementBankASupported,
+                Concept::FirmwareManagementBankBSupported,
+                Concept::FirmwareManagementFixedBankSupported,
+                Concept::FirmwareManagementFixedLoadProvidesService,
+                Concept::FirmwareManagementImageReadback,
+                Concept::FirmwareManagementSkippingErasedBlocks,
+                Concept::FirmwareManagementCopyCmd,
+                Concept::FirmwareManagementAbortCmd,
+                Concept::FirmwareManagementWriteMechanism,
+                Concept::FirmwareManagementReadMechanism,
+                Concept::FirmwareManagementHitlessRestart,
+                Concept::FirmwareManagementStartCmdPayloadSize,
+                Concept::FirmwareManagementErasedByte,
+                Concept::FirmwareManagementReadWriteLengthExtension,
+                Concept::FirmwareManagementMaxDurationStartMs,
+                Concept::FirmwareManagementMaxDurationAbortMs,
+                Concept::FirmwareManagementMaxDurationWriteMs,
+                Concept::FirmwareManagementMaxDurationCompleteMs,
+                Concept::FirmwareManagementMaxDurationCopyMs,
+            ],
             Area::LatchedFlags => &[
                 Concept::TemperatureHighAlarmFlag,
                 Concept::TemperatureLowAlarmFlag,
@@ -317,6 +371,10 @@ pub enum Unit {
     Nm,
     /// Metres.
     M,
+    /// Numeric result of the CMIS X16 encoding, before engineering conversion.
+    X16,
+    /// Milliseconds.
+    Ms,
 }
 
 impl Unit {
@@ -330,6 +388,8 @@ impl Unit {
         Unit::W,
         Unit::Nm,
         Unit::M,
+        Unit::X16,
+        Unit::Ms,
     ];
 
     /// Unit symbol, as declared.
@@ -343,6 +403,8 @@ impl Unit {
             Unit::W => "W",
             Unit::Nm => "nm",
             Unit::M => "m",
+            Unit::X16 => "X16",
+            Unit::Ms => "ms",
         }
     }
 
@@ -357,6 +419,8 @@ impl Unit {
             Unit::W => "electrical_power",
             Unit::Nm => "length",
             Unit::M => "length",
+            Unit::X16 => "vdm_decoded",
+            Unit::Ms => "time",
         }
     }
 }
@@ -466,6 +530,86 @@ pub enum Concept {
     StagedDataPathId,
     /// Trigger provisioning of the staged application on a complete data path.
     ApplyStagedApplication,
+    /// Version of the currently executing firmware, omitting CMIS register pairs 00h/00h (absent) and FFh/FFh (invalid).
+    RunningFirmware,
+    /// Major version number.
+    RunningFirmwareMajor,
+    /// Minor version number.
+    RunningFirmwareMinor,
+    /// Version build number.
+    RunningFirmwareBuild,
+    /// Version reported in the CMIS inactive-image registers, omitting pairs 00h/00h (absent) and FFh/FFh (invalid) without inferring bank identity.
+    InactiveFirmware,
+    /// Major version number.
+    InactiveFirmwareMajor,
+    /// Minor version number.
+    InactiveFirmwareMinor,
+    /// Version of the stored image in Bank A, when supplied.
+    FirmwareImageA,
+    /// Major version number.
+    FirmwareImageAMajor,
+    /// Minor version number.
+    FirmwareImageAMinor,
+    /// Version build number.
+    FirmwareImageABuild,
+    /// Version of the stored image in Bank B, when supplied.
+    FirmwareImageB,
+    /// Major version number.
+    FirmwareImageBMajor,
+    /// Minor version number.
+    FirmwareImageBMinor,
+    /// Version build number.
+    FirmwareImageBBuild,
+    /// Version of the fixed or factory/boot image, when supplied.
+    FirmwareFixedImage,
+    /// Major version number.
+    FirmwareFixedImageMajor,
+    /// Minor version number.
+    FirmwareFixedImageMinor,
+    /// Version build number.
+    FirmwareFixedImageBuild,
+    /// Firmware management capabilities, not authority to run a command.
+    FirmwareManagement,
+    /// CDB firmware download is advertised.
+    FirmwareManagementCdbDownloadSupported,
+    /// Firmware bank A is advertised.
+    FirmwareManagementBankASupported,
+    /// Firmware bank B is advertised.
+    FirmwareManagementBankBSupported,
+    /// Fixed firmware bank is advertised.
+    FirmwareManagementFixedBankSupported,
+    /// The fixed load provides transceiver service.
+    FirmwareManagementFixedLoadProvidesService,
+    /// Readback of the most recently downloaded image is supported.
+    FirmwareManagementImageReadback,
+    /// Skipping already-erased blocks is supported.
+    FirmwareManagementSkippingErasedBlocks,
+    /// Copy Image is advertised.
+    FirmwareManagementCopyCmd,
+    /// Abort is advertised.
+    FirmwareManagementAbortCmd,
+    /// Advertised mechanism for writing firmware data.
+    FirmwareManagementWriteMechanism,
+    /// Advertised mechanism for reading firmware data.
+    FirmwareManagementReadMechanism,
+    /// Advertised restart behavior.
+    FirmwareManagementHitlessRestart,
+    /// Start command vendor data size in bytes.
+    FirmwareManagementStartCmdPayloadSize,
+    /// Byte value of erased storage.
+    FirmwareManagementErasedByte,
+    /// CMIS read/write length extension factor.
+    FirmwareManagementReadWriteLengthExtension,
+    /// Advertised maximum duration of start in milliseconds.
+    FirmwareManagementMaxDurationStartMs,
+    /// Advertised maximum duration of abort in milliseconds.
+    FirmwareManagementMaxDurationAbortMs,
+    /// Advertised maximum duration of write in milliseconds.
+    FirmwareManagementMaxDurationWriteMs,
+    /// Advertised maximum duration of complete in milliseconds.
+    FirmwareManagementMaxDurationCompleteMs,
+    /// Advertised maximum duration of copy in milliseconds.
+    FirmwareManagementMaxDurationCopyMs,
     /// Thresholds and live verdict for temperature_c.
     TemperatureCHealth,
     /// High alarm bound.
@@ -658,6 +802,30 @@ pub enum Concept {
     ApplicationsComplianceCode,
     /// Published compliance label when the table and any qualifiers assign one.
     ApplicationsComplianceName,
+    /// Active CMIS VDM instances in descriptor order, with passive samples and threshold sets. No flags or freeze controls are read.
+    VdmObservables,
+    /// One-based VDM instance number across advertised groups.
+    VdmObservablesInstance,
+    /// Edition-specific CMIS observable type code.
+    VdmObservablesObservableType,
+    /// Raw CMIS monitored-resource selector, not a universal lane number.
+    VdmObservablesMonitoredResource,
+    /// One-based threshold set number across VDM groups.
+    VdmObservablesThresholdSet,
+    /// Raw X16 sample word, retained even for reserved or vendor-specific types.
+    VdmObservablesSampleRaw,
+    /// CMIS X16 encoding used for the sample and thresholds: u16, i16 or f16.
+    VdmObservablesSampleEncoding,
+    /// Decoded X16 numeric value, before any observable-specific engineering conversion.
+    VdmObservablesSample,
+    /// Decoded X16 high alarm threshold, in the sample encoding.
+    VdmObservablesHighAlarm,
+    /// Decoded X16 low alarm threshold, in the sample encoding.
+    VdmObservablesLowAlarm,
+    /// Decoded X16 high warning threshold, in the sample encoding.
+    VdmObservablesHighWarning,
+    /// Decoded X16 low warning threshold, in the sample encoding.
+    VdmObservablesLowWarning,
     /// Measured module temperature in degrees Celsius.
     TemperatureC,
     /// Measured module input supply voltage in volts.
@@ -783,6 +951,46 @@ impl Concept {
         Concept::StagedApplicationCode,
         Concept::StagedDataPathId,
         Concept::ApplyStagedApplication,
+        Concept::RunningFirmware,
+        Concept::RunningFirmwareMajor,
+        Concept::RunningFirmwareMinor,
+        Concept::RunningFirmwareBuild,
+        Concept::InactiveFirmware,
+        Concept::InactiveFirmwareMajor,
+        Concept::InactiveFirmwareMinor,
+        Concept::FirmwareImageA,
+        Concept::FirmwareImageAMajor,
+        Concept::FirmwareImageAMinor,
+        Concept::FirmwareImageABuild,
+        Concept::FirmwareImageB,
+        Concept::FirmwareImageBMajor,
+        Concept::FirmwareImageBMinor,
+        Concept::FirmwareImageBBuild,
+        Concept::FirmwareFixedImage,
+        Concept::FirmwareFixedImageMajor,
+        Concept::FirmwareFixedImageMinor,
+        Concept::FirmwareFixedImageBuild,
+        Concept::FirmwareManagement,
+        Concept::FirmwareManagementCdbDownloadSupported,
+        Concept::FirmwareManagementBankASupported,
+        Concept::FirmwareManagementBankBSupported,
+        Concept::FirmwareManagementFixedBankSupported,
+        Concept::FirmwareManagementFixedLoadProvidesService,
+        Concept::FirmwareManagementImageReadback,
+        Concept::FirmwareManagementSkippingErasedBlocks,
+        Concept::FirmwareManagementCopyCmd,
+        Concept::FirmwareManagementAbortCmd,
+        Concept::FirmwareManagementWriteMechanism,
+        Concept::FirmwareManagementReadMechanism,
+        Concept::FirmwareManagementHitlessRestart,
+        Concept::FirmwareManagementStartCmdPayloadSize,
+        Concept::FirmwareManagementErasedByte,
+        Concept::FirmwareManagementReadWriteLengthExtension,
+        Concept::FirmwareManagementMaxDurationStartMs,
+        Concept::FirmwareManagementMaxDurationAbortMs,
+        Concept::FirmwareManagementMaxDurationWriteMs,
+        Concept::FirmwareManagementMaxDurationCompleteMs,
+        Concept::FirmwareManagementMaxDurationCopyMs,
         Concept::TemperatureCHealth,
         Concept::TemperatureCHealthHighAlarm,
         Concept::TemperatureCHealthLowAlarm,
@@ -879,6 +1087,18 @@ impl Concept {
         Concept::ApplicationsComplianceBit,
         Concept::ApplicationsComplianceCode,
         Concept::ApplicationsComplianceName,
+        Concept::VdmObservables,
+        Concept::VdmObservablesInstance,
+        Concept::VdmObservablesObservableType,
+        Concept::VdmObservablesMonitoredResource,
+        Concept::VdmObservablesThresholdSet,
+        Concept::VdmObservablesSampleRaw,
+        Concept::VdmObservablesSampleEncoding,
+        Concept::VdmObservablesSample,
+        Concept::VdmObservablesHighAlarm,
+        Concept::VdmObservablesLowAlarm,
+        Concept::VdmObservablesHighWarning,
+        Concept::VdmObservablesLowWarning,
         Concept::TemperatureC,
         Concept::SupplyVoltageV,
         Concept::TxPowerDbm,
@@ -947,6 +1167,68 @@ impl Concept {
             Concept::StagedApplicationCode => "staged_application_code",
             Concept::StagedDataPathId => "staged_data_path_id",
             Concept::ApplyStagedApplication => "apply_staged_application",
+            Concept::RunningFirmware => "running_firmware",
+            Concept::RunningFirmwareMajor => "running_firmware.major",
+            Concept::RunningFirmwareMinor => "running_firmware.minor",
+            Concept::RunningFirmwareBuild => "running_firmware.build",
+            Concept::InactiveFirmware => "inactive_firmware",
+            Concept::InactiveFirmwareMajor => "inactive_firmware.major",
+            Concept::InactiveFirmwareMinor => "inactive_firmware.minor",
+            Concept::FirmwareImageA => "firmware_image_a",
+            Concept::FirmwareImageAMajor => "firmware_image_a.major",
+            Concept::FirmwareImageAMinor => "firmware_image_a.minor",
+            Concept::FirmwareImageABuild => "firmware_image_a.build",
+            Concept::FirmwareImageB => "firmware_image_b",
+            Concept::FirmwareImageBMajor => "firmware_image_b.major",
+            Concept::FirmwareImageBMinor => "firmware_image_b.minor",
+            Concept::FirmwareImageBBuild => "firmware_image_b.build",
+            Concept::FirmwareFixedImage => "firmware_fixed_image",
+            Concept::FirmwareFixedImageMajor => "firmware_fixed_image.major",
+            Concept::FirmwareFixedImageMinor => "firmware_fixed_image.minor",
+            Concept::FirmwareFixedImageBuild => "firmware_fixed_image.build",
+            Concept::FirmwareManagement => "firmware_management",
+            Concept::FirmwareManagementCdbDownloadSupported => {
+                "firmware_management.cdb_download_supported"
+            }
+            Concept::FirmwareManagementBankASupported => "firmware_management.bank_a_supported",
+            Concept::FirmwareManagementBankBSupported => "firmware_management.bank_b_supported",
+            Concept::FirmwareManagementFixedBankSupported => {
+                "firmware_management.fixed_bank_supported"
+            }
+            Concept::FirmwareManagementFixedLoadProvidesService => {
+                "firmware_management.fixed_load_provides_service"
+            }
+            Concept::FirmwareManagementImageReadback => "firmware_management.image_readback",
+            Concept::FirmwareManagementSkippingErasedBlocks => {
+                "firmware_management.skipping_erased_blocks"
+            }
+            Concept::FirmwareManagementCopyCmd => "firmware_management.copy_cmd",
+            Concept::FirmwareManagementAbortCmd => "firmware_management.abort_cmd",
+            Concept::FirmwareManagementWriteMechanism => "firmware_management.write_mechanism",
+            Concept::FirmwareManagementReadMechanism => "firmware_management.read_mechanism",
+            Concept::FirmwareManagementHitlessRestart => "firmware_management.hitless_restart",
+            Concept::FirmwareManagementStartCmdPayloadSize => {
+                "firmware_management.start_cmd_payload_size"
+            }
+            Concept::FirmwareManagementErasedByte => "firmware_management.erased_byte",
+            Concept::FirmwareManagementReadWriteLengthExtension => {
+                "firmware_management.read_write_length_extension"
+            }
+            Concept::FirmwareManagementMaxDurationStartMs => {
+                "firmware_management.max_duration_start_ms"
+            }
+            Concept::FirmwareManagementMaxDurationAbortMs => {
+                "firmware_management.max_duration_abort_ms"
+            }
+            Concept::FirmwareManagementMaxDurationWriteMs => {
+                "firmware_management.max_duration_write_ms"
+            }
+            Concept::FirmwareManagementMaxDurationCompleteMs => {
+                "firmware_management.max_duration_complete_ms"
+            }
+            Concept::FirmwareManagementMaxDurationCopyMs => {
+                "firmware_management.max_duration_copy_ms"
+            }
             Concept::TemperatureCHealth => "temperature_c_health",
             Concept::TemperatureCHealthHighAlarm => "temperature_c_health.high_alarm",
             Concept::TemperatureCHealthLowAlarm => "temperature_c_health.low_alarm",
@@ -1049,6 +1331,18 @@ impl Concept {
             Concept::ApplicationsComplianceBit => "applications.compliance_bit",
             Concept::ApplicationsComplianceCode => "applications.compliance_code",
             Concept::ApplicationsComplianceName => "applications.compliance_name",
+            Concept::VdmObservables => "vdm_observables",
+            Concept::VdmObservablesInstance => "vdm_observables.instance",
+            Concept::VdmObservablesObservableType => "vdm_observables.observable_type",
+            Concept::VdmObservablesMonitoredResource => "vdm_observables.monitored_resource",
+            Concept::VdmObservablesThresholdSet => "vdm_observables.threshold_set",
+            Concept::VdmObservablesSampleRaw => "vdm_observables.sample_raw",
+            Concept::VdmObservablesSampleEncoding => "vdm_observables.sample_encoding",
+            Concept::VdmObservablesSample => "vdm_observables.sample",
+            Concept::VdmObservablesHighAlarm => "vdm_observables.high_alarm",
+            Concept::VdmObservablesLowAlarm => "vdm_observables.low_alarm",
+            Concept::VdmObservablesHighWarning => "vdm_observables.high_warning",
+            Concept::VdmObservablesLowWarning => "vdm_observables.low_warning",
             Concept::TemperatureC => "temperature_c",
             Concept::SupplyVoltageV => "supply_voltage_v",
             Concept::TxPowerDbm => "tx_power_dbm",
@@ -1118,6 +1412,76 @@ impl Concept {
             "staged_application_code" => Some(Concept::StagedApplicationCode),
             "staged_data_path_id" => Some(Concept::StagedDataPathId),
             "apply_staged_application" => Some(Concept::ApplyStagedApplication),
+            "running_firmware" => Some(Concept::RunningFirmware),
+            "running_firmware.major" => Some(Concept::RunningFirmwareMajor),
+            "running_firmware.minor" => Some(Concept::RunningFirmwareMinor),
+            "running_firmware.build" => Some(Concept::RunningFirmwareBuild),
+            "inactive_firmware" => Some(Concept::InactiveFirmware),
+            "inactive_firmware.major" => Some(Concept::InactiveFirmwareMajor),
+            "inactive_firmware.minor" => Some(Concept::InactiveFirmwareMinor),
+            "firmware_image_a" => Some(Concept::FirmwareImageA),
+            "firmware_image_a.major" => Some(Concept::FirmwareImageAMajor),
+            "firmware_image_a.minor" => Some(Concept::FirmwareImageAMinor),
+            "firmware_image_a.build" => Some(Concept::FirmwareImageABuild),
+            "firmware_image_b" => Some(Concept::FirmwareImageB),
+            "firmware_image_b.major" => Some(Concept::FirmwareImageBMajor),
+            "firmware_image_b.minor" => Some(Concept::FirmwareImageBMinor),
+            "firmware_image_b.build" => Some(Concept::FirmwareImageBBuild),
+            "firmware_fixed_image" => Some(Concept::FirmwareFixedImage),
+            "firmware_fixed_image.major" => Some(Concept::FirmwareFixedImageMajor),
+            "firmware_fixed_image.minor" => Some(Concept::FirmwareFixedImageMinor),
+            "firmware_fixed_image.build" => Some(Concept::FirmwareFixedImageBuild),
+            "firmware_management" => Some(Concept::FirmwareManagement),
+            "firmware_management.cdb_download_supported" => {
+                Some(Concept::FirmwareManagementCdbDownloadSupported)
+            }
+            "firmware_management.bank_a_supported" => {
+                Some(Concept::FirmwareManagementBankASupported)
+            }
+            "firmware_management.bank_b_supported" => {
+                Some(Concept::FirmwareManagementBankBSupported)
+            }
+            "firmware_management.fixed_bank_supported" => {
+                Some(Concept::FirmwareManagementFixedBankSupported)
+            }
+            "firmware_management.fixed_load_provides_service" => {
+                Some(Concept::FirmwareManagementFixedLoadProvidesService)
+            }
+            "firmware_management.image_readback" => Some(Concept::FirmwareManagementImageReadback),
+            "firmware_management.skipping_erased_blocks" => {
+                Some(Concept::FirmwareManagementSkippingErasedBlocks)
+            }
+            "firmware_management.copy_cmd" => Some(Concept::FirmwareManagementCopyCmd),
+            "firmware_management.abort_cmd" => Some(Concept::FirmwareManagementAbortCmd),
+            "firmware_management.write_mechanism" => {
+                Some(Concept::FirmwareManagementWriteMechanism)
+            }
+            "firmware_management.read_mechanism" => Some(Concept::FirmwareManagementReadMechanism),
+            "firmware_management.hitless_restart" => {
+                Some(Concept::FirmwareManagementHitlessRestart)
+            }
+            "firmware_management.start_cmd_payload_size" => {
+                Some(Concept::FirmwareManagementStartCmdPayloadSize)
+            }
+            "firmware_management.erased_byte" => Some(Concept::FirmwareManagementErasedByte),
+            "firmware_management.read_write_length_extension" => {
+                Some(Concept::FirmwareManagementReadWriteLengthExtension)
+            }
+            "firmware_management.max_duration_start_ms" => {
+                Some(Concept::FirmwareManagementMaxDurationStartMs)
+            }
+            "firmware_management.max_duration_abort_ms" => {
+                Some(Concept::FirmwareManagementMaxDurationAbortMs)
+            }
+            "firmware_management.max_duration_write_ms" => {
+                Some(Concept::FirmwareManagementMaxDurationWriteMs)
+            }
+            "firmware_management.max_duration_complete_ms" => {
+                Some(Concept::FirmwareManagementMaxDurationCompleteMs)
+            }
+            "firmware_management.max_duration_copy_ms" => {
+                Some(Concept::FirmwareManagementMaxDurationCopyMs)
+            }
             "temperature_c_health" => Some(Concept::TemperatureCHealth),
             "temperature_c_health.high_alarm" => Some(Concept::TemperatureCHealthHighAlarm),
             "temperature_c_health.low_alarm" => Some(Concept::TemperatureCHealthLowAlarm),
@@ -1232,6 +1596,18 @@ impl Concept {
             "applications.compliance_bit" => Some(Concept::ApplicationsComplianceBit),
             "applications.compliance_code" => Some(Concept::ApplicationsComplianceCode),
             "applications.compliance_name" => Some(Concept::ApplicationsComplianceName),
+            "vdm_observables" => Some(Concept::VdmObservables),
+            "vdm_observables.instance" => Some(Concept::VdmObservablesInstance),
+            "vdm_observables.observable_type" => Some(Concept::VdmObservablesObservableType),
+            "vdm_observables.monitored_resource" => Some(Concept::VdmObservablesMonitoredResource),
+            "vdm_observables.threshold_set" => Some(Concept::VdmObservablesThresholdSet),
+            "vdm_observables.sample_raw" => Some(Concept::VdmObservablesSampleRaw),
+            "vdm_observables.sample_encoding" => Some(Concept::VdmObservablesSampleEncoding),
+            "vdm_observables.sample" => Some(Concept::VdmObservablesSample),
+            "vdm_observables.high_alarm" => Some(Concept::VdmObservablesHighAlarm),
+            "vdm_observables.low_alarm" => Some(Concept::VdmObservablesLowAlarm),
+            "vdm_observables.high_warning" => Some(Concept::VdmObservablesHighWarning),
+            "vdm_observables.low_warning" => Some(Concept::VdmObservablesLowWarning),
             "temperature_c" => Some(Concept::TemperatureC),
             "supply_voltage_v" => Some(Concept::SupplyVoltageV),
             "tx_power_dbm" => Some(Concept::TxPowerDbm),
@@ -1302,6 +1678,46 @@ impl Concept {
             Concept::StagedApplicationCode => Area::Controls,
             Concept::StagedDataPathId => Area::Controls,
             Concept::ApplyStagedApplication => Area::Controls,
+            Concept::RunningFirmware => Area::Firmware,
+            Concept::RunningFirmwareMajor => Area::Firmware,
+            Concept::RunningFirmwareMinor => Area::Firmware,
+            Concept::RunningFirmwareBuild => Area::Firmware,
+            Concept::InactiveFirmware => Area::Firmware,
+            Concept::InactiveFirmwareMajor => Area::Firmware,
+            Concept::InactiveFirmwareMinor => Area::Firmware,
+            Concept::FirmwareImageA => Area::Firmware,
+            Concept::FirmwareImageAMajor => Area::Firmware,
+            Concept::FirmwareImageAMinor => Area::Firmware,
+            Concept::FirmwareImageABuild => Area::Firmware,
+            Concept::FirmwareImageB => Area::Firmware,
+            Concept::FirmwareImageBMajor => Area::Firmware,
+            Concept::FirmwareImageBMinor => Area::Firmware,
+            Concept::FirmwareImageBBuild => Area::Firmware,
+            Concept::FirmwareFixedImage => Area::Firmware,
+            Concept::FirmwareFixedImageMajor => Area::Firmware,
+            Concept::FirmwareFixedImageMinor => Area::Firmware,
+            Concept::FirmwareFixedImageBuild => Area::Firmware,
+            Concept::FirmwareManagement => Area::Firmware,
+            Concept::FirmwareManagementCdbDownloadSupported => Area::Firmware,
+            Concept::FirmwareManagementBankASupported => Area::Firmware,
+            Concept::FirmwareManagementBankBSupported => Area::Firmware,
+            Concept::FirmwareManagementFixedBankSupported => Area::Firmware,
+            Concept::FirmwareManagementFixedLoadProvidesService => Area::Firmware,
+            Concept::FirmwareManagementImageReadback => Area::Firmware,
+            Concept::FirmwareManagementSkippingErasedBlocks => Area::Firmware,
+            Concept::FirmwareManagementCopyCmd => Area::Firmware,
+            Concept::FirmwareManagementAbortCmd => Area::Firmware,
+            Concept::FirmwareManagementWriteMechanism => Area::Firmware,
+            Concept::FirmwareManagementReadMechanism => Area::Firmware,
+            Concept::FirmwareManagementHitlessRestart => Area::Firmware,
+            Concept::FirmwareManagementStartCmdPayloadSize => Area::Firmware,
+            Concept::FirmwareManagementErasedByte => Area::Firmware,
+            Concept::FirmwareManagementReadWriteLengthExtension => Area::Firmware,
+            Concept::FirmwareManagementMaxDurationStartMs => Area::Firmware,
+            Concept::FirmwareManagementMaxDurationAbortMs => Area::Firmware,
+            Concept::FirmwareManagementMaxDurationWriteMs => Area::Firmware,
+            Concept::FirmwareManagementMaxDurationCompleteMs => Area::Firmware,
+            Concept::FirmwareManagementMaxDurationCopyMs => Area::Firmware,
             Concept::TemperatureCHealth => Area::Health,
             Concept::TemperatureCHealthHighAlarm => Area::Health,
             Concept::TemperatureCHealthLowAlarm => Area::Health,
@@ -1398,6 +1814,18 @@ impl Concept {
             Concept::ApplicationsComplianceBit => Area::Media,
             Concept::ApplicationsComplianceCode => Area::Media,
             Concept::ApplicationsComplianceName => Area::Media,
+            Concept::VdmObservables => Area::Monitoring,
+            Concept::VdmObservablesInstance => Area::Monitoring,
+            Concept::VdmObservablesObservableType => Area::Monitoring,
+            Concept::VdmObservablesMonitoredResource => Area::Monitoring,
+            Concept::VdmObservablesThresholdSet => Area::Monitoring,
+            Concept::VdmObservablesSampleRaw => Area::Monitoring,
+            Concept::VdmObservablesSampleEncoding => Area::Monitoring,
+            Concept::VdmObservablesSample => Area::Monitoring,
+            Concept::VdmObservablesHighAlarm => Area::Monitoring,
+            Concept::VdmObservablesLowAlarm => Area::Monitoring,
+            Concept::VdmObservablesHighWarning => Area::Monitoring,
+            Concept::VdmObservablesLowWarning => Area::Monitoring,
             Concept::TemperatureC => Area::Readings,
             Concept::SupplyVoltageV => Area::Readings,
             Concept::TxPowerDbm => Area::Readings,
@@ -1467,6 +1895,46 @@ impl Concept {
             Concept::StagedApplicationCode => ConceptKind::Count,
             Concept::StagedDataPathId => ConceptKind::Count,
             Concept::ApplyStagedApplication => ConceptKind::Flag,
+            Concept::RunningFirmware => ConceptKind::Record,
+            Concept::RunningFirmwareMajor => ConceptKind::Count,
+            Concept::RunningFirmwareMinor => ConceptKind::Count,
+            Concept::RunningFirmwareBuild => ConceptKind::Count,
+            Concept::InactiveFirmware => ConceptKind::Record,
+            Concept::InactiveFirmwareMajor => ConceptKind::Count,
+            Concept::InactiveFirmwareMinor => ConceptKind::Count,
+            Concept::FirmwareImageA => ConceptKind::Record,
+            Concept::FirmwareImageAMajor => ConceptKind::Count,
+            Concept::FirmwareImageAMinor => ConceptKind::Count,
+            Concept::FirmwareImageABuild => ConceptKind::Count,
+            Concept::FirmwareImageB => ConceptKind::Record,
+            Concept::FirmwareImageBMajor => ConceptKind::Count,
+            Concept::FirmwareImageBMinor => ConceptKind::Count,
+            Concept::FirmwareImageBBuild => ConceptKind::Count,
+            Concept::FirmwareFixedImage => ConceptKind::Record,
+            Concept::FirmwareFixedImageMajor => ConceptKind::Count,
+            Concept::FirmwareFixedImageMinor => ConceptKind::Count,
+            Concept::FirmwareFixedImageBuild => ConceptKind::Count,
+            Concept::FirmwareManagement => ConceptKind::Record,
+            Concept::FirmwareManagementCdbDownloadSupported => ConceptKind::Flag,
+            Concept::FirmwareManagementBankASupported => ConceptKind::Flag,
+            Concept::FirmwareManagementBankBSupported => ConceptKind::Flag,
+            Concept::FirmwareManagementFixedBankSupported => ConceptKind::Flag,
+            Concept::FirmwareManagementFixedLoadProvidesService => ConceptKind::Flag,
+            Concept::FirmwareManagementImageReadback => ConceptKind::Flag,
+            Concept::FirmwareManagementSkippingErasedBlocks => ConceptKind::Flag,
+            Concept::FirmwareManagementCopyCmd => ConceptKind::Flag,
+            Concept::FirmwareManagementAbortCmd => ConceptKind::Flag,
+            Concept::FirmwareManagementWriteMechanism => ConceptKind::Enumeration,
+            Concept::FirmwareManagementReadMechanism => ConceptKind::Enumeration,
+            Concept::FirmwareManagementHitlessRestart => ConceptKind::Enumeration,
+            Concept::FirmwareManagementStartCmdPayloadSize => ConceptKind::Count,
+            Concept::FirmwareManagementErasedByte => ConceptKind::Count,
+            Concept::FirmwareManagementReadWriteLengthExtension => ConceptKind::Count,
+            Concept::FirmwareManagementMaxDurationStartMs => ConceptKind::Quantity,
+            Concept::FirmwareManagementMaxDurationAbortMs => ConceptKind::Quantity,
+            Concept::FirmwareManagementMaxDurationWriteMs => ConceptKind::Quantity,
+            Concept::FirmwareManagementMaxDurationCompleteMs => ConceptKind::Quantity,
+            Concept::FirmwareManagementMaxDurationCopyMs => ConceptKind::Quantity,
             Concept::TemperatureCHealth => ConceptKind::Record,
             Concept::TemperatureCHealthHighAlarm => ConceptKind::Quantity,
             Concept::TemperatureCHealthLowAlarm => ConceptKind::Quantity,
@@ -1563,6 +2031,18 @@ impl Concept {
             Concept::ApplicationsComplianceBit => ConceptKind::Count,
             Concept::ApplicationsComplianceCode => ConceptKind::Count,
             Concept::ApplicationsComplianceName => ConceptKind::Text,
+            Concept::VdmObservables => ConceptKind::Record,
+            Concept::VdmObservablesInstance => ConceptKind::Count,
+            Concept::VdmObservablesObservableType => ConceptKind::Count,
+            Concept::VdmObservablesMonitoredResource => ConceptKind::Count,
+            Concept::VdmObservablesThresholdSet => ConceptKind::Count,
+            Concept::VdmObservablesSampleRaw => ConceptKind::Count,
+            Concept::VdmObservablesSampleEncoding => ConceptKind::Text,
+            Concept::VdmObservablesSample => ConceptKind::Quantity,
+            Concept::VdmObservablesHighAlarm => ConceptKind::Quantity,
+            Concept::VdmObservablesLowAlarm => ConceptKind::Quantity,
+            Concept::VdmObservablesHighWarning => ConceptKind::Quantity,
+            Concept::VdmObservablesLowWarning => ConceptKind::Quantity,
             Concept::TemperatureC => ConceptKind::Quantity,
             Concept::SupplyVoltageV => ConceptKind::Quantity,
             Concept::TxPowerDbm => ConceptKind::Quantity,
@@ -1632,6 +2112,46 @@ impl Concept {
             Concept::StagedApplicationCode => Cardinality::Lane,
             Concept::StagedDataPathId => Cardinality::Lane,
             Concept::ApplyStagedApplication => Cardinality::Lane,
+            Concept::RunningFirmware => Cardinality::Module,
+            Concept::RunningFirmwareMajor => Cardinality::Module,
+            Concept::RunningFirmwareMinor => Cardinality::Module,
+            Concept::RunningFirmwareBuild => Cardinality::Module,
+            Concept::InactiveFirmware => Cardinality::Module,
+            Concept::InactiveFirmwareMajor => Cardinality::Module,
+            Concept::InactiveFirmwareMinor => Cardinality::Module,
+            Concept::FirmwareImageA => Cardinality::Module,
+            Concept::FirmwareImageAMajor => Cardinality::Module,
+            Concept::FirmwareImageAMinor => Cardinality::Module,
+            Concept::FirmwareImageABuild => Cardinality::Module,
+            Concept::FirmwareImageB => Cardinality::Module,
+            Concept::FirmwareImageBMajor => Cardinality::Module,
+            Concept::FirmwareImageBMinor => Cardinality::Module,
+            Concept::FirmwareImageBBuild => Cardinality::Module,
+            Concept::FirmwareFixedImage => Cardinality::Module,
+            Concept::FirmwareFixedImageMajor => Cardinality::Module,
+            Concept::FirmwareFixedImageMinor => Cardinality::Module,
+            Concept::FirmwareFixedImageBuild => Cardinality::Module,
+            Concept::FirmwareManagement => Cardinality::Module,
+            Concept::FirmwareManagementCdbDownloadSupported => Cardinality::Module,
+            Concept::FirmwareManagementBankASupported => Cardinality::Module,
+            Concept::FirmwareManagementBankBSupported => Cardinality::Module,
+            Concept::FirmwareManagementFixedBankSupported => Cardinality::Module,
+            Concept::FirmwareManagementFixedLoadProvidesService => Cardinality::Module,
+            Concept::FirmwareManagementImageReadback => Cardinality::Module,
+            Concept::FirmwareManagementSkippingErasedBlocks => Cardinality::Module,
+            Concept::FirmwareManagementCopyCmd => Cardinality::Module,
+            Concept::FirmwareManagementAbortCmd => Cardinality::Module,
+            Concept::FirmwareManagementWriteMechanism => Cardinality::Module,
+            Concept::FirmwareManagementReadMechanism => Cardinality::Module,
+            Concept::FirmwareManagementHitlessRestart => Cardinality::Module,
+            Concept::FirmwareManagementStartCmdPayloadSize => Cardinality::Module,
+            Concept::FirmwareManagementErasedByte => Cardinality::Module,
+            Concept::FirmwareManagementReadWriteLengthExtension => Cardinality::Module,
+            Concept::FirmwareManagementMaxDurationStartMs => Cardinality::Module,
+            Concept::FirmwareManagementMaxDurationAbortMs => Cardinality::Module,
+            Concept::FirmwareManagementMaxDurationWriteMs => Cardinality::Module,
+            Concept::FirmwareManagementMaxDurationCompleteMs => Cardinality::Module,
+            Concept::FirmwareManagementMaxDurationCopyMs => Cardinality::Module,
             Concept::TemperatureCHealth => Cardinality::Module,
             Concept::TemperatureCHealthHighAlarm => Cardinality::Module,
             Concept::TemperatureCHealthLowAlarm => Cardinality::Module,
@@ -1728,6 +2248,18 @@ impl Concept {
             Concept::ApplicationsComplianceBit => Cardinality::Module,
             Concept::ApplicationsComplianceCode => Cardinality::Module,
             Concept::ApplicationsComplianceName => Cardinality::Module,
+            Concept::VdmObservables => Cardinality::Module,
+            Concept::VdmObservablesInstance => Cardinality::Module,
+            Concept::VdmObservablesObservableType => Cardinality::Module,
+            Concept::VdmObservablesMonitoredResource => Cardinality::Module,
+            Concept::VdmObservablesThresholdSet => Cardinality::Module,
+            Concept::VdmObservablesSampleRaw => Cardinality::Module,
+            Concept::VdmObservablesSampleEncoding => Cardinality::Module,
+            Concept::VdmObservablesSample => Cardinality::Module,
+            Concept::VdmObservablesHighAlarm => Cardinality::Module,
+            Concept::VdmObservablesLowAlarm => Cardinality::Module,
+            Concept::VdmObservablesHighWarning => Cardinality::Module,
+            Concept::VdmObservablesLowWarning => Cardinality::Module,
             Concept::TemperatureC => Cardinality::Module,
             Concept::SupplyVoltageV => Cardinality::Module,
             Concept::TxPowerDbm => Cardinality::Lane,
@@ -1797,6 +2329,46 @@ impl Concept {
             Concept::StagedApplicationCode => None,
             Concept::StagedDataPathId => None,
             Concept::ApplyStagedApplication => None,
+            Concept::RunningFirmware => None,
+            Concept::RunningFirmwareMajor => None,
+            Concept::RunningFirmwareMinor => None,
+            Concept::RunningFirmwareBuild => None,
+            Concept::InactiveFirmware => None,
+            Concept::InactiveFirmwareMajor => None,
+            Concept::InactiveFirmwareMinor => None,
+            Concept::FirmwareImageA => None,
+            Concept::FirmwareImageAMajor => None,
+            Concept::FirmwareImageAMinor => None,
+            Concept::FirmwareImageABuild => None,
+            Concept::FirmwareImageB => None,
+            Concept::FirmwareImageBMajor => None,
+            Concept::FirmwareImageBMinor => None,
+            Concept::FirmwareImageBBuild => None,
+            Concept::FirmwareFixedImage => None,
+            Concept::FirmwareFixedImageMajor => None,
+            Concept::FirmwareFixedImageMinor => None,
+            Concept::FirmwareFixedImageBuild => None,
+            Concept::FirmwareManagement => None,
+            Concept::FirmwareManagementCdbDownloadSupported => None,
+            Concept::FirmwareManagementBankASupported => None,
+            Concept::FirmwareManagementBankBSupported => None,
+            Concept::FirmwareManagementFixedBankSupported => None,
+            Concept::FirmwareManagementFixedLoadProvidesService => None,
+            Concept::FirmwareManagementImageReadback => None,
+            Concept::FirmwareManagementSkippingErasedBlocks => None,
+            Concept::FirmwareManagementCopyCmd => None,
+            Concept::FirmwareManagementAbortCmd => None,
+            Concept::FirmwareManagementWriteMechanism => None,
+            Concept::FirmwareManagementReadMechanism => None,
+            Concept::FirmwareManagementHitlessRestart => None,
+            Concept::FirmwareManagementStartCmdPayloadSize => None,
+            Concept::FirmwareManagementErasedByte => None,
+            Concept::FirmwareManagementReadWriteLengthExtension => None,
+            Concept::FirmwareManagementMaxDurationStartMs => Some(Unit::Ms),
+            Concept::FirmwareManagementMaxDurationAbortMs => Some(Unit::Ms),
+            Concept::FirmwareManagementMaxDurationWriteMs => Some(Unit::Ms),
+            Concept::FirmwareManagementMaxDurationCompleteMs => Some(Unit::Ms),
+            Concept::FirmwareManagementMaxDurationCopyMs => Some(Unit::Ms),
             Concept::TemperatureCHealth => None,
             Concept::TemperatureCHealthHighAlarm => Some(Unit::C),
             Concept::TemperatureCHealthLowAlarm => Some(Unit::C),
@@ -1893,6 +2465,18 @@ impl Concept {
             Concept::ApplicationsComplianceBit => None,
             Concept::ApplicationsComplianceCode => None,
             Concept::ApplicationsComplianceName => None,
+            Concept::VdmObservables => None,
+            Concept::VdmObservablesInstance => None,
+            Concept::VdmObservablesObservableType => None,
+            Concept::VdmObservablesMonitoredResource => None,
+            Concept::VdmObservablesThresholdSet => None,
+            Concept::VdmObservablesSampleRaw => None,
+            Concept::VdmObservablesSampleEncoding => None,
+            Concept::VdmObservablesSample => Some(Unit::X16),
+            Concept::VdmObservablesHighAlarm => Some(Unit::X16),
+            Concept::VdmObservablesLowAlarm => Some(Unit::X16),
+            Concept::VdmObservablesHighWarning => Some(Unit::X16),
+            Concept::VdmObservablesLowWarning => Some(Unit::X16),
             Concept::TemperatureC => Some(Unit::C),
             Concept::SupplyVoltageV => Some(Unit::V),
             Concept::TxPowerDbm => Some(Unit::DBm),
@@ -1956,6 +2540,44 @@ impl Concept {
     /// Record this member belongs to.
     pub const fn record(self) -> Option<Concept> {
         match self {
+            Concept::RunningFirmwareMajor => Some(Concept::RunningFirmware),
+            Concept::RunningFirmwareMinor => Some(Concept::RunningFirmware),
+            Concept::RunningFirmwareBuild => Some(Concept::RunningFirmware),
+            Concept::InactiveFirmwareMajor => Some(Concept::InactiveFirmware),
+            Concept::InactiveFirmwareMinor => Some(Concept::InactiveFirmware),
+            Concept::FirmwareImageAMajor => Some(Concept::FirmwareImageA),
+            Concept::FirmwareImageAMinor => Some(Concept::FirmwareImageA),
+            Concept::FirmwareImageABuild => Some(Concept::FirmwareImageA),
+            Concept::FirmwareImageBMajor => Some(Concept::FirmwareImageB),
+            Concept::FirmwareImageBMinor => Some(Concept::FirmwareImageB),
+            Concept::FirmwareImageBBuild => Some(Concept::FirmwareImageB),
+            Concept::FirmwareFixedImageMajor => Some(Concept::FirmwareFixedImage),
+            Concept::FirmwareFixedImageMinor => Some(Concept::FirmwareFixedImage),
+            Concept::FirmwareFixedImageBuild => Some(Concept::FirmwareFixedImage),
+            Concept::FirmwareManagementCdbDownloadSupported => Some(Concept::FirmwareManagement),
+            Concept::FirmwareManagementBankASupported => Some(Concept::FirmwareManagement),
+            Concept::FirmwareManagementBankBSupported => Some(Concept::FirmwareManagement),
+            Concept::FirmwareManagementFixedBankSupported => Some(Concept::FirmwareManagement),
+            Concept::FirmwareManagementFixedLoadProvidesService => {
+                Some(Concept::FirmwareManagement)
+            }
+            Concept::FirmwareManagementImageReadback => Some(Concept::FirmwareManagement),
+            Concept::FirmwareManagementSkippingErasedBlocks => Some(Concept::FirmwareManagement),
+            Concept::FirmwareManagementCopyCmd => Some(Concept::FirmwareManagement),
+            Concept::FirmwareManagementAbortCmd => Some(Concept::FirmwareManagement),
+            Concept::FirmwareManagementWriteMechanism => Some(Concept::FirmwareManagement),
+            Concept::FirmwareManagementReadMechanism => Some(Concept::FirmwareManagement),
+            Concept::FirmwareManagementHitlessRestart => Some(Concept::FirmwareManagement),
+            Concept::FirmwareManagementStartCmdPayloadSize => Some(Concept::FirmwareManagement),
+            Concept::FirmwareManagementErasedByte => Some(Concept::FirmwareManagement),
+            Concept::FirmwareManagementReadWriteLengthExtension => {
+                Some(Concept::FirmwareManagement)
+            }
+            Concept::FirmwareManagementMaxDurationStartMs => Some(Concept::FirmwareManagement),
+            Concept::FirmwareManagementMaxDurationAbortMs => Some(Concept::FirmwareManagement),
+            Concept::FirmwareManagementMaxDurationWriteMs => Some(Concept::FirmwareManagement),
+            Concept::FirmwareManagementMaxDurationCompleteMs => Some(Concept::FirmwareManagement),
+            Concept::FirmwareManagementMaxDurationCopyMs => Some(Concept::FirmwareManagement),
             Concept::TemperatureCHealthHighAlarm => Some(Concept::TemperatureCHealth),
             Concept::TemperatureCHealthLowAlarm => Some(Concept::TemperatureCHealth),
             Concept::TemperatureCHealthHighWarning => Some(Concept::TemperatureCHealth),
@@ -2029,6 +2651,17 @@ impl Concept {
             Concept::ApplicationsComplianceBit => Some(Concept::Applications),
             Concept::ApplicationsComplianceCode => Some(Concept::Applications),
             Concept::ApplicationsComplianceName => Some(Concept::Applications),
+            Concept::VdmObservablesInstance => Some(Concept::VdmObservables),
+            Concept::VdmObservablesObservableType => Some(Concept::VdmObservables),
+            Concept::VdmObservablesMonitoredResource => Some(Concept::VdmObservables),
+            Concept::VdmObservablesThresholdSet => Some(Concept::VdmObservables),
+            Concept::VdmObservablesSampleRaw => Some(Concept::VdmObservables),
+            Concept::VdmObservablesSampleEncoding => Some(Concept::VdmObservables),
+            Concept::VdmObservablesSample => Some(Concept::VdmObservables),
+            Concept::VdmObservablesHighAlarm => Some(Concept::VdmObservables),
+            Concept::VdmObservablesLowAlarm => Some(Concept::VdmObservables),
+            Concept::VdmObservablesHighWarning => Some(Concept::VdmObservables),
+            Concept::VdmObservablesLowWarning => Some(Concept::VdmObservables),
             _ => None,
         }
     }
@@ -2050,6 +2683,52 @@ impl Concept {
     /// Members of a record concept, in vocabulary order.
     pub const fn members(self) -> &'static [Concept] {
         match self {
+            Concept::RunningFirmware => &[
+                Concept::RunningFirmwareMajor,
+                Concept::RunningFirmwareMinor,
+                Concept::RunningFirmwareBuild,
+            ],
+            Concept::InactiveFirmware => &[
+                Concept::InactiveFirmwareMajor,
+                Concept::InactiveFirmwareMinor,
+            ],
+            Concept::FirmwareImageA => &[
+                Concept::FirmwareImageAMajor,
+                Concept::FirmwareImageAMinor,
+                Concept::FirmwareImageABuild,
+            ],
+            Concept::FirmwareImageB => &[
+                Concept::FirmwareImageBMajor,
+                Concept::FirmwareImageBMinor,
+                Concept::FirmwareImageBBuild,
+            ],
+            Concept::FirmwareFixedImage => &[
+                Concept::FirmwareFixedImageMajor,
+                Concept::FirmwareFixedImageMinor,
+                Concept::FirmwareFixedImageBuild,
+            ],
+            Concept::FirmwareManagement => &[
+                Concept::FirmwareManagementCdbDownloadSupported,
+                Concept::FirmwareManagementBankASupported,
+                Concept::FirmwareManagementBankBSupported,
+                Concept::FirmwareManagementFixedBankSupported,
+                Concept::FirmwareManagementFixedLoadProvidesService,
+                Concept::FirmwareManagementImageReadback,
+                Concept::FirmwareManagementSkippingErasedBlocks,
+                Concept::FirmwareManagementCopyCmd,
+                Concept::FirmwareManagementAbortCmd,
+                Concept::FirmwareManagementWriteMechanism,
+                Concept::FirmwareManagementReadMechanism,
+                Concept::FirmwareManagementHitlessRestart,
+                Concept::FirmwareManagementStartCmdPayloadSize,
+                Concept::FirmwareManagementErasedByte,
+                Concept::FirmwareManagementReadWriteLengthExtension,
+                Concept::FirmwareManagementMaxDurationStartMs,
+                Concept::FirmwareManagementMaxDurationAbortMs,
+                Concept::FirmwareManagementMaxDurationWriteMs,
+                Concept::FirmwareManagementMaxDurationCompleteMs,
+                Concept::FirmwareManagementMaxDurationCopyMs,
+            ],
             Concept::TemperatureCHealth => &[
                 Concept::TemperatureCHealthHighAlarm,
                 Concept::TemperatureCHealthLowAlarm,
@@ -2143,6 +2822,19 @@ impl Concept {
                 Concept::ApplicationsComplianceCode,
                 Concept::ApplicationsComplianceName,
             ],
+            Concept::VdmObservables => &[
+                Concept::VdmObservablesInstance,
+                Concept::VdmObservablesObservableType,
+                Concept::VdmObservablesMonitoredResource,
+                Concept::VdmObservablesThresholdSet,
+                Concept::VdmObservablesSampleRaw,
+                Concept::VdmObservablesSampleEncoding,
+                Concept::VdmObservablesSample,
+                Concept::VdmObservablesHighAlarm,
+                Concept::VdmObservablesLowAlarm,
+                Concept::VdmObservablesHighWarning,
+                Concept::VdmObservablesLowWarning,
+            ],
             _ => &[],
         }
     }
@@ -2167,6 +2859,46 @@ impl Concept {
             Concept::StagedApplicationCode => None,
             Concept::StagedDataPathId => None,
             Concept::ApplyStagedApplication => None,
+            Concept::RunningFirmware => None,
+            Concept::RunningFirmwareMajor => None,
+            Concept::RunningFirmwareMinor => None,
+            Concept::RunningFirmwareBuild => None,
+            Concept::InactiveFirmware => None,
+            Concept::InactiveFirmwareMajor => None,
+            Concept::InactiveFirmwareMinor => None,
+            Concept::FirmwareImageA => None,
+            Concept::FirmwareImageAMajor => None,
+            Concept::FirmwareImageAMinor => None,
+            Concept::FirmwareImageABuild => None,
+            Concept::FirmwareImageB => None,
+            Concept::FirmwareImageBMajor => None,
+            Concept::FirmwareImageBMinor => None,
+            Concept::FirmwareImageBBuild => None,
+            Concept::FirmwareFixedImage => None,
+            Concept::FirmwareFixedImageMajor => None,
+            Concept::FirmwareFixedImageMinor => None,
+            Concept::FirmwareFixedImageBuild => None,
+            Concept::FirmwareManagement => None,
+            Concept::FirmwareManagementCdbDownloadSupported => None,
+            Concept::FirmwareManagementBankASupported => None,
+            Concept::FirmwareManagementBankBSupported => None,
+            Concept::FirmwareManagementFixedBankSupported => None,
+            Concept::FirmwareManagementFixedLoadProvidesService => None,
+            Concept::FirmwareManagementImageReadback => None,
+            Concept::FirmwareManagementSkippingErasedBlocks => None,
+            Concept::FirmwareManagementCopyCmd => None,
+            Concept::FirmwareManagementAbortCmd => None,
+            Concept::FirmwareManagementWriteMechanism => Some("firmware_transfer_mechanism"),
+            Concept::FirmwareManagementReadMechanism => Some("firmware_transfer_mechanism"),
+            Concept::FirmwareManagementHitlessRestart => Some("firmware_restart_behavior"),
+            Concept::FirmwareManagementStartCmdPayloadSize => None,
+            Concept::FirmwareManagementErasedByte => None,
+            Concept::FirmwareManagementReadWriteLengthExtension => None,
+            Concept::FirmwareManagementMaxDurationStartMs => None,
+            Concept::FirmwareManagementMaxDurationAbortMs => None,
+            Concept::FirmwareManagementMaxDurationWriteMs => None,
+            Concept::FirmwareManagementMaxDurationCompleteMs => None,
+            Concept::FirmwareManagementMaxDurationCopyMs => None,
             Concept::TemperatureCHealth => None,
             Concept::TemperatureCHealthHighAlarm => None,
             Concept::TemperatureCHealthLowAlarm => None,
@@ -2263,6 +2995,18 @@ impl Concept {
             Concept::ApplicationsComplianceBit => None,
             Concept::ApplicationsComplianceCode => None,
             Concept::ApplicationsComplianceName => None,
+            Concept::VdmObservables => None,
+            Concept::VdmObservablesInstance => None,
+            Concept::VdmObservablesObservableType => None,
+            Concept::VdmObservablesMonitoredResource => None,
+            Concept::VdmObservablesThresholdSet => None,
+            Concept::VdmObservablesSampleRaw => None,
+            Concept::VdmObservablesSampleEncoding => None,
+            Concept::VdmObservablesSample => None,
+            Concept::VdmObservablesHighAlarm => None,
+            Concept::VdmObservablesLowAlarm => None,
+            Concept::VdmObservablesHighWarning => None,
+            Concept::VdmObservablesLowWarning => None,
             Concept::TemperatureC => None,
             Concept::SupplyVoltageV => None,
             Concept::TxPowerDbm => None,
@@ -2332,6 +3076,46 @@ impl Concept {
             Concept::StagedApplicationCode => false,
             Concept::StagedDataPathId => false,
             Concept::ApplyStagedApplication => false,
+            Concept::RunningFirmware => false,
+            Concept::RunningFirmwareMajor => false,
+            Concept::RunningFirmwareMinor => false,
+            Concept::RunningFirmwareBuild => false,
+            Concept::InactiveFirmware => false,
+            Concept::InactiveFirmwareMajor => false,
+            Concept::InactiveFirmwareMinor => false,
+            Concept::FirmwareImageA => false,
+            Concept::FirmwareImageAMajor => false,
+            Concept::FirmwareImageAMinor => false,
+            Concept::FirmwareImageABuild => false,
+            Concept::FirmwareImageB => false,
+            Concept::FirmwareImageBMajor => false,
+            Concept::FirmwareImageBMinor => false,
+            Concept::FirmwareImageBBuild => false,
+            Concept::FirmwareFixedImage => false,
+            Concept::FirmwareFixedImageMajor => false,
+            Concept::FirmwareFixedImageMinor => false,
+            Concept::FirmwareFixedImageBuild => false,
+            Concept::FirmwareManagement => false,
+            Concept::FirmwareManagementCdbDownloadSupported => false,
+            Concept::FirmwareManagementBankASupported => false,
+            Concept::FirmwareManagementBankBSupported => false,
+            Concept::FirmwareManagementFixedBankSupported => false,
+            Concept::FirmwareManagementFixedLoadProvidesService => false,
+            Concept::FirmwareManagementImageReadback => false,
+            Concept::FirmwareManagementSkippingErasedBlocks => false,
+            Concept::FirmwareManagementCopyCmd => false,
+            Concept::FirmwareManagementAbortCmd => false,
+            Concept::FirmwareManagementWriteMechanism => false,
+            Concept::FirmwareManagementReadMechanism => false,
+            Concept::FirmwareManagementHitlessRestart => false,
+            Concept::FirmwareManagementStartCmdPayloadSize => false,
+            Concept::FirmwareManagementErasedByte => false,
+            Concept::FirmwareManagementReadWriteLengthExtension => false,
+            Concept::FirmwareManagementMaxDurationStartMs => false,
+            Concept::FirmwareManagementMaxDurationAbortMs => false,
+            Concept::FirmwareManagementMaxDurationWriteMs => false,
+            Concept::FirmwareManagementMaxDurationCompleteMs => false,
+            Concept::FirmwareManagementMaxDurationCopyMs => false,
             Concept::TemperatureCHealth => false,
             Concept::TemperatureCHealthHighAlarm => false,
             Concept::TemperatureCHealthLowAlarm => false,
@@ -2428,6 +3212,18 @@ impl Concept {
             Concept::ApplicationsComplianceBit => false,
             Concept::ApplicationsComplianceCode => false,
             Concept::ApplicationsComplianceName => false,
+            Concept::VdmObservables => true,
+            Concept::VdmObservablesInstance => false,
+            Concept::VdmObservablesObservableType => false,
+            Concept::VdmObservablesMonitoredResource => false,
+            Concept::VdmObservablesThresholdSet => false,
+            Concept::VdmObservablesSampleRaw => false,
+            Concept::VdmObservablesSampleEncoding => false,
+            Concept::VdmObservablesSample => false,
+            Concept::VdmObservablesHighAlarm => false,
+            Concept::VdmObservablesLowAlarm => false,
+            Concept::VdmObservablesHighWarning => false,
+            Concept::VdmObservablesLowWarning => false,
             Concept::TemperatureC => false,
             Concept::SupplyVoltageV => false,
             Concept::TxPowerDbm => false,
@@ -4162,6 +4958,102 @@ static PRESENCE_30: FieldPresence = FieldPresence::All(&[
         expected: 0,
         content_switch: None,
     }),
+    FieldPresence::Equals(PrerequisiteEquals {
+        field: "page_0dh_firmware_management.fixed_bank_supported",
+        loc: FieldLoc {
+            address: 80,
+            page: 13,
+            offset: 128,
+            len: 1,
+        },
+        banked: false,
+        kind: FieldKind::Bool,
+        bit_offset: 2,
+        bit_width: 1,
+        expected: 1,
+        content_switch: None,
+    }),
+]);
+static PRESENCE_31: FieldPresence = FieldPresence::All(&[
+    FieldPresence::Equals(PrerequisiteEquals {
+        field: "lower_memory.memory_model",
+        loc: FieldLoc {
+            address: 80,
+            page: 0,
+            offset: 2,
+            len: 1,
+        },
+        banked: false,
+        kind: FieldKind::Bool,
+        bit_offset: 7,
+        bit_width: 1,
+        expected: 0,
+        content_switch: None,
+    }),
+    FieldPresence::Equals(PrerequisiteEquals {
+        field: "page_0dh_firmware_management.bank_a_supported",
+        loc: FieldLoc {
+            address: 80,
+            page: 13,
+            offset: 128,
+            len: 1,
+        },
+        banked: false,
+        kind: FieldKind::Bool,
+        bit_offset: 0,
+        bit_width: 1,
+        expected: 1,
+        content_switch: None,
+    }),
+]);
+static PRESENCE_32: FieldPresence = FieldPresence::All(&[
+    FieldPresence::Equals(PrerequisiteEquals {
+        field: "lower_memory.memory_model",
+        loc: FieldLoc {
+            address: 80,
+            page: 0,
+            offset: 2,
+            len: 1,
+        },
+        banked: false,
+        kind: FieldKind::Bool,
+        bit_offset: 7,
+        bit_width: 1,
+        expected: 0,
+        content_switch: None,
+    }),
+    FieldPresence::Equals(PrerequisiteEquals {
+        field: "page_0dh_firmware_management.bank_b_supported",
+        loc: FieldLoc {
+            address: 80,
+            page: 13,
+            offset: 128,
+            len: 1,
+        },
+        banked: false,
+        kind: FieldKind::Bool,
+        bit_offset: 1,
+        bit_width: 1,
+        expected: 1,
+        content_switch: None,
+    }),
+]);
+static PRESENCE_33: FieldPresence = FieldPresence::All(&[
+    FieldPresence::Equals(PrerequisiteEquals {
+        field: "lower_memory.memory_model",
+        loc: FieldLoc {
+            address: 80,
+            page: 0,
+            offset: 2,
+            len: 1,
+        },
+        banked: false,
+        kind: FieldKind::Bool,
+        bit_offset: 7,
+        bit_width: 1,
+        expected: 0,
+        content_switch: None,
+    }),
     FieldPresence::Any(&[
         FieldPresence::Equals(PrerequisiteEquals {
             field: "page_01h_advertising.banks_supported",
@@ -4212,7 +5104,7 @@ static PRESENCE_30: FieldPresence = FieldPresence::All(&[
         ]),
     ]),
 ]);
-static PRESENCE_31: FieldPresence = FieldPresence::All(&[
+static PRESENCE_34: FieldPresence = FieldPresence::All(&[
     FieldPresence::Equals(PrerequisiteEquals {
         field: "revision_compliance",
         loc: FieldLoc {
@@ -4244,7 +5136,7 @@ static PRESENCE_31: FieldPresence = FieldPresence::All(&[
         content_switch: None,
     }),
 ]);
-static PRESENCE_32: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
+static PRESENCE_35: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     field: "revision_compliance",
     loc: FieldLoc {
         address: 80,
@@ -4259,7 +5151,7 @@ static PRESENCE_32: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     expected: 9,
     content_switch: None,
 });
-static PRESENCE_33: FieldPresence = FieldPresence::All(&[
+static PRESENCE_36: FieldPresence = FieldPresence::All(&[
     FieldPresence::Equals(PrerequisiteEquals {
         field: "revision_compliance",
         loc: FieldLoc {
@@ -4291,7 +5183,7 @@ static PRESENCE_33: FieldPresence = FieldPresence::All(&[
         content_switch: None,
     }),
 ]);
-static PRESENCE_34: FieldPresence = FieldPresence::All(&[
+static PRESENCE_37: FieldPresence = FieldPresence::All(&[
     FieldPresence::Equals(PrerequisiteEquals {
         field: "revision_compliance",
         loc: FieldLoc {
@@ -4323,7 +5215,7 @@ static PRESENCE_34: FieldPresence = FieldPresence::All(&[
         content_switch: None,
     }),
 ]);
-static PRESENCE_35: FieldPresence = FieldPresence::All(&[
+static PRESENCE_38: FieldPresence = FieldPresence::All(&[
     FieldPresence::Equals(PrerequisiteEquals {
         field: "revision_compliance",
         loc: FieldLoc {
@@ -4355,7 +5247,7 @@ static PRESENCE_35: FieldPresence = FieldPresence::All(&[
         content_switch: None,
     }),
 ]);
-static PRESENCE_36: FieldPresence = FieldPresence::All(&[
+static PRESENCE_39: FieldPresence = FieldPresence::All(&[
     FieldPresence::Equals(PrerequisiteEquals {
         field: "revision_compliance",
         loc: FieldLoc {
@@ -4404,7 +5296,7 @@ static PRESENCE_36: FieldPresence = FieldPresence::All(&[
         }),
     ]),
 ]);
-static PRESENCE_37: FieldPresence = FieldPresence::Any(&[
+static PRESENCE_40: FieldPresence = FieldPresence::Any(&[
     FieldPresence::All(&[
         FieldPresence::Equals(PrerequisiteEquals {
             field: "connector_type",
@@ -4511,7 +5403,7 @@ static PRESENCE_37: FieldPresence = FieldPresence::Any(&[
         },
     ]),
 ]);
-static PRESENCE_38: FieldPresence = FieldPresence::All(&[
+static PRESENCE_41: FieldPresence = FieldPresence::All(&[
     FieldPresence::Any(&[
         FieldPresence::Equals(PrerequisiteEquals {
             field: "connector_type",
@@ -4760,7 +5652,7 @@ static PRESENCE_38: FieldPresence = FieldPresence::All(&[
         }),
     ]),
 ]);
-static PRESENCE_39: FieldPresence = FieldPresence::All(&[
+static PRESENCE_42: FieldPresence = FieldPresence::All(&[
     FieldPresence::Any(&[
         FieldPresence::Equals(PrerequisiteEquals {
             field: "connector_type",
@@ -4989,85 +5881,6 @@ static PRESENCE_39: FieldPresence = FieldPresence::All(&[
         content_switch: None,
     }),
 ]);
-static PRESENCE_40: FieldPresence = FieldPresence::All(&[
-    FieldPresence::Equals(PrerequisiteEquals {
-        field: "revision_compliance",
-        loc: FieldLoc {
-            address: 80,
-            page: 0,
-            offset: 1,
-            len: 1,
-        },
-        banked: false,
-        kind: FieldKind::EnumRef,
-        bit_offset: 0,
-        bit_width: 8,
-        expected: 9,
-        content_switch: None,
-    }),
-    FieldPresence::Equals(PrerequisiteEquals {
-        field: "page_00h_upper_administrative.rx_power_average",
-        loc: FieldLoc {
-            address: 80,
-            page: 0,
-            offset: 220,
-            len: 1,
-        },
-        banked: false,
-        kind: FieldKind::Bool,
-        bit_offset: 3,
-        bit_width: 1,
-        expected: 1,
-        content_switch: None,
-    }),
-]);
-static PRESENCE_41: FieldPresence = FieldPresence::All(&[
-    FieldPresence::Equals(PrerequisiteEquals {
-        field: "lower_memory.revision_compliance",
-        loc: FieldLoc {
-            address: 80,
-            page: 0,
-            offset: 1,
-            len: 1,
-        },
-        banked: false,
-        kind: FieldKind::EnumRef,
-        bit_offset: 0,
-        bit_width: 8,
-        expected: 9,
-        content_switch: None,
-    }),
-    FieldPresence::Equals(PrerequisiteEquals {
-        field: "page_00h_upper_administrative.rx_power_average",
-        loc: FieldLoc {
-            address: 80,
-            page: 0,
-            offset: 220,
-            len: 1,
-        },
-        banked: false,
-        kind: FieldKind::Bool,
-        bit_offset: 3,
-        bit_width: 1,
-        expected: 1,
-        content_switch: None,
-    }),
-]);
-static PRESENCE_42: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
-    field: "page_00h_upper_administrative.software_reset_implemented",
-    loc: FieldLoc {
-        address: 80,
-        page: 0,
-        offset: 221,
-        len: 1,
-    },
-    banked: false,
-    kind: FieldKind::Bool,
-    bit_offset: 0,
-    bit_width: 1,
-    expected: 1,
-    content_switch: None,
-});
 static PRESENCE_43: FieldPresence = FieldPresence::All(&[
     FieldPresence::Equals(PrerequisiteEquals {
         field: "revision_compliance",
@@ -5085,7 +5898,7 @@ static PRESENCE_43: FieldPresence = FieldPresence::All(&[
         content_switch: None,
     }),
     FieldPresence::Equals(PrerequisiteEquals {
-        field: "page_00h_upper_administrative.voltage_monitoring_implemented",
+        field: "page_00h_upper_administrative.rx_power_average",
         loc: FieldLoc {
             address: 80,
             page: 0,
@@ -5094,7 +5907,7 @@ static PRESENCE_43: FieldPresence = FieldPresence::All(&[
         },
         banked: false,
         kind: FieldKind::Bool,
-        bit_offset: 4,
+        bit_offset: 3,
         bit_width: 1,
         expected: 1,
         content_switch: None,
@@ -5117,6 +5930,53 @@ static PRESENCE_44: FieldPresence = FieldPresence::All(&[
         content_switch: None,
     }),
     FieldPresence::Equals(PrerequisiteEquals {
+        field: "page_00h_upper_administrative.rx_power_average",
+        loc: FieldLoc {
+            address: 80,
+            page: 0,
+            offset: 220,
+            len: 1,
+        },
+        banked: false,
+        kind: FieldKind::Bool,
+        bit_offset: 3,
+        bit_width: 1,
+        expected: 1,
+        content_switch: None,
+    }),
+]);
+static PRESENCE_45: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
+    field: "page_00h_upper_administrative.software_reset_implemented",
+    loc: FieldLoc {
+        address: 80,
+        page: 0,
+        offset: 221,
+        len: 1,
+    },
+    banked: false,
+    kind: FieldKind::Bool,
+    bit_offset: 0,
+    bit_width: 1,
+    expected: 1,
+    content_switch: None,
+});
+static PRESENCE_46: FieldPresence = FieldPresence::All(&[
+    FieldPresence::Equals(PrerequisiteEquals {
+        field: "revision_compliance",
+        loc: FieldLoc {
+            address: 80,
+            page: 0,
+            offset: 1,
+            len: 1,
+        },
+        banked: false,
+        kind: FieldKind::EnumRef,
+        bit_offset: 0,
+        bit_width: 8,
+        expected: 9,
+        content_switch: None,
+    }),
+    FieldPresence::Equals(PrerequisiteEquals {
         field: "page_00h_upper_administrative.voltage_monitoring_implemented",
         loc: FieldLoc {
             address: 80,
@@ -5132,7 +5992,39 @@ static PRESENCE_44: FieldPresence = FieldPresence::All(&[
         content_switch: None,
     }),
 ]);
-static PRESENCE_45: FieldPresence = FieldPresence::All(&[
+static PRESENCE_47: FieldPresence = FieldPresence::All(&[
+    FieldPresence::Equals(PrerequisiteEquals {
+        field: "lower_memory.revision_compliance",
+        loc: FieldLoc {
+            address: 80,
+            page: 0,
+            offset: 1,
+            len: 1,
+        },
+        banked: false,
+        kind: FieldKind::EnumRef,
+        bit_offset: 0,
+        bit_width: 8,
+        expected: 9,
+        content_switch: None,
+    }),
+    FieldPresence::Equals(PrerequisiteEquals {
+        field: "page_00h_upper_administrative.voltage_monitoring_implemented",
+        loc: FieldLoc {
+            address: 80,
+            page: 0,
+            offset: 220,
+            len: 1,
+        },
+        banked: false,
+        kind: FieldKind::Bool,
+        bit_offset: 4,
+        bit_width: 1,
+        expected: 1,
+        content_switch: None,
+    }),
+]);
+static PRESENCE_48: FieldPresence = FieldPresence::All(&[
     FieldPresence::Equals(PrerequisiteEquals {
         field: "revision_compliance",
         loc: FieldLoc {
@@ -5164,7 +6056,7 @@ static PRESENCE_45: FieldPresence = FieldPresence::All(&[
         content_switch: None,
     }),
 ]);
-static PRESENCE_46: FieldPresence = FieldPresence::All(&[
+static PRESENCE_49: FieldPresence = FieldPresence::All(&[
     FieldPresence::Equals(PrerequisiteEquals {
         field: "lower_memory.revision_compliance",
         loc: FieldLoc {
@@ -5196,7 +6088,7 @@ static PRESENCE_46: FieldPresence = FieldPresence::All(&[
         content_switch: None,
     }),
 ]);
-static PRESENCE_47: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
+static PRESENCE_50: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     field: "page_00h_upper_administrative.option_control_or_flag_support[11]",
     loc: FieldLoc {
         address: 80,
@@ -5211,7 +6103,7 @@ static PRESENCE_47: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     expected: 1,
     content_switch: None,
 });
-static PRESENCE_48: FieldPresence = FieldPresence::All(&[
+static PRESENCE_51: FieldPresence = FieldPresence::All(&[
     FieldPresence::Equals(PrerequisiteEquals {
         field: "revision_compliance",
         loc: FieldLoc {
@@ -5243,7 +6135,7 @@ static PRESENCE_48: FieldPresence = FieldPresence::All(&[
         content_switch: None,
     }),
 ]);
-static PRESENCE_49: FieldPresence = FieldPresence::All(&[
+static PRESENCE_52: FieldPresence = FieldPresence::All(&[
     FieldPresence::Equals(PrerequisiteEquals {
         field: "revision_compliance",
         loc: FieldLoc {
@@ -5275,7 +6167,7 @@ static PRESENCE_49: FieldPresence = FieldPresence::All(&[
         content_switch: None,
     }),
 ]);
-static PRESENCE_50: FieldPresence = FieldPresence::All(&[
+static PRESENCE_53: FieldPresence = FieldPresence::All(&[
     FieldPresence::Equals(PrerequisiteEquals {
         field: "lower_memory.revision_compliance",
         loc: FieldLoc {
@@ -5307,7 +6199,7 @@ static PRESENCE_50: FieldPresence = FieldPresence::All(&[
         content_switch: None,
     }),
 ]);
-static PRESENCE_51: FieldPresence = FieldPresence::Any(&[
+static PRESENCE_54: FieldPresence = FieldPresence::Any(&[
     FieldPresence::Compare {
         prerequisite: PrerequisiteEquals {
             field: "device_technology",
@@ -5342,7 +6234,7 @@ static PRESENCE_51: FieldPresence = FieldPresence::Any(&[
         content_switch: None,
     }),
 ]);
-static PRESENCE_52: FieldPresence = FieldPresence::All(&[
+static PRESENCE_55: FieldPresence = FieldPresence::All(&[
     FieldPresence::Equals(PrerequisiteEquals {
         field: "revision_compliance",
         loc: FieldLoc {
@@ -5374,7 +6266,7 @@ static PRESENCE_52: FieldPresence = FieldPresence::All(&[
         content_switch: None,
     }),
 ]);
-static PRESENCE_53: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
+static PRESENCE_56: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     field: "revision_compliance",
     loc: FieldLoc {
         address: 80,
@@ -5389,7 +6281,7 @@ static PRESENCE_53: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     expected: 10,
     content_switch: None,
 });
-static PRESENCE_54: FieldPresence = FieldPresence::All(&[
+static PRESENCE_57: FieldPresence = FieldPresence::All(&[
     FieldPresence::Equals(PrerequisiteEquals {
         field: "revision_compliance",
         loc: FieldLoc {
@@ -5421,7 +6313,7 @@ static PRESENCE_54: FieldPresence = FieldPresence::All(&[
         content_switch: None,
     }),
 ]);
-static PRESENCE_55: FieldPresence = FieldPresence::All(&[
+static PRESENCE_58: FieldPresence = FieldPresence::All(&[
     FieldPresence::Equals(PrerequisiteEquals {
         field: "revision_compliance",
         loc: FieldLoc {
@@ -5453,7 +6345,7 @@ static PRESENCE_55: FieldPresence = FieldPresence::All(&[
         content_switch: None,
     }),
 ]);
-static PRESENCE_56: FieldPresence = FieldPresence::All(&[
+static PRESENCE_59: FieldPresence = FieldPresence::All(&[
     FieldPresence::Equals(PrerequisiteEquals {
         field: "revision_compliance",
         loc: FieldLoc {
@@ -5485,7 +6377,7 @@ static PRESENCE_56: FieldPresence = FieldPresence::All(&[
         content_switch: None,
     }),
 ]);
-static PRESENCE_57: FieldPresence = FieldPresence::All(&[
+static PRESENCE_60: FieldPresence = FieldPresence::All(&[
     FieldPresence::Equals(PrerequisiteEquals {
         field: "revision_compliance",
         loc: FieldLoc {
@@ -5534,105 +6426,9 @@ static PRESENCE_57: FieldPresence = FieldPresence::All(&[
         }),
     ]),
 ]);
-static PRESENCE_58: FieldPresence = FieldPresence::All(&[
-    FieldPresence::Equals(PrerequisiteEquals {
-        field: "revision_compliance",
-        loc: FieldLoc {
-            address: 80,
-            page: 0,
-            offset: 1,
-            len: 1,
-        },
-        banked: false,
-        kind: FieldKind::EnumRef,
-        bit_offset: 0,
-        bit_width: 8,
-        expected: 10,
-        content_switch: None,
-    }),
-    FieldPresence::Equals(PrerequisiteEquals {
-        field: "page_00h_upper_administrative.rx_power_average",
-        loc: FieldLoc {
-            address: 80,
-            page: 0,
-            offset: 220,
-            len: 1,
-        },
-        banked: false,
-        kind: FieldKind::Bool,
-        bit_offset: 3,
-        bit_width: 1,
-        expected: 1,
-        content_switch: None,
-    }),
-]);
-static PRESENCE_59: FieldPresence = FieldPresence::All(&[
-    FieldPresence::Equals(PrerequisiteEquals {
-        field: "lower_memory.revision_compliance",
-        loc: FieldLoc {
-            address: 80,
-            page: 0,
-            offset: 1,
-            len: 1,
-        },
-        banked: false,
-        kind: FieldKind::EnumRef,
-        bit_offset: 0,
-        bit_width: 8,
-        expected: 10,
-        content_switch: None,
-    }),
-    FieldPresence::Equals(PrerequisiteEquals {
-        field: "page_00h_upper_administrative.rx_power_average",
-        loc: FieldLoc {
-            address: 80,
-            page: 0,
-            offset: 220,
-            len: 1,
-        },
-        banked: false,
-        kind: FieldKind::Bool,
-        bit_offset: 3,
-        bit_width: 1,
-        expected: 1,
-        content_switch: None,
-    }),
-]);
-static PRESENCE_60: FieldPresence = FieldPresence::All(&[
-    FieldPresence::Equals(PrerequisiteEquals {
-        field: "revision_compliance",
-        loc: FieldLoc {
-            address: 80,
-            page: 0,
-            offset: 1,
-            len: 1,
-        },
-        banked: false,
-        kind: FieldKind::EnumRef,
-        bit_offset: 0,
-        bit_width: 8,
-        expected: 10,
-        content_switch: None,
-    }),
-    FieldPresence::Equals(PrerequisiteEquals {
-        field: "page_00h_upper_administrative.voltage_monitoring_implemented",
-        loc: FieldLoc {
-            address: 80,
-            page: 0,
-            offset: 220,
-            len: 1,
-        },
-        banked: false,
-        kind: FieldKind::Bool,
-        bit_offset: 4,
-        bit_width: 1,
-        expected: 1,
-        content_switch: None,
-    }),
-]);
 static PRESENCE_61: FieldPresence = FieldPresence::All(&[
     FieldPresence::Equals(PrerequisiteEquals {
-        field: "lower_memory.revision_compliance",
+        field: "revision_compliance",
         loc: FieldLoc {
             address: 80,
             page: 0,
@@ -5647,7 +6443,7 @@ static PRESENCE_61: FieldPresence = FieldPresence::All(&[
         content_switch: None,
     }),
     FieldPresence::Equals(PrerequisiteEquals {
-        field: "page_00h_upper_administrative.voltage_monitoring_implemented",
+        field: "page_00h_upper_administrative.rx_power_average",
         loc: FieldLoc {
             address: 80,
             page: 0,
@@ -5656,7 +6452,7 @@ static PRESENCE_61: FieldPresence = FieldPresence::All(&[
         },
         banked: false,
         kind: FieldKind::Bool,
-        bit_offset: 4,
+        bit_offset: 3,
         bit_width: 1,
         expected: 1,
         content_switch: None,
@@ -5664,6 +6460,102 @@ static PRESENCE_61: FieldPresence = FieldPresence::All(&[
 ]);
 static PRESENCE_62: FieldPresence = FieldPresence::All(&[
     FieldPresence::Equals(PrerequisiteEquals {
+        field: "lower_memory.revision_compliance",
+        loc: FieldLoc {
+            address: 80,
+            page: 0,
+            offset: 1,
+            len: 1,
+        },
+        banked: false,
+        kind: FieldKind::EnumRef,
+        bit_offset: 0,
+        bit_width: 8,
+        expected: 10,
+        content_switch: None,
+    }),
+    FieldPresence::Equals(PrerequisiteEquals {
+        field: "page_00h_upper_administrative.rx_power_average",
+        loc: FieldLoc {
+            address: 80,
+            page: 0,
+            offset: 220,
+            len: 1,
+        },
+        banked: false,
+        kind: FieldKind::Bool,
+        bit_offset: 3,
+        bit_width: 1,
+        expected: 1,
+        content_switch: None,
+    }),
+]);
+static PRESENCE_63: FieldPresence = FieldPresence::All(&[
+    FieldPresence::Equals(PrerequisiteEquals {
+        field: "revision_compliance",
+        loc: FieldLoc {
+            address: 80,
+            page: 0,
+            offset: 1,
+            len: 1,
+        },
+        banked: false,
+        kind: FieldKind::EnumRef,
+        bit_offset: 0,
+        bit_width: 8,
+        expected: 10,
+        content_switch: None,
+    }),
+    FieldPresence::Equals(PrerequisiteEquals {
+        field: "page_00h_upper_administrative.voltage_monitoring_implemented",
+        loc: FieldLoc {
+            address: 80,
+            page: 0,
+            offset: 220,
+            len: 1,
+        },
+        banked: false,
+        kind: FieldKind::Bool,
+        bit_offset: 4,
+        bit_width: 1,
+        expected: 1,
+        content_switch: None,
+    }),
+]);
+static PRESENCE_64: FieldPresence = FieldPresence::All(&[
+    FieldPresence::Equals(PrerequisiteEquals {
+        field: "lower_memory.revision_compliance",
+        loc: FieldLoc {
+            address: 80,
+            page: 0,
+            offset: 1,
+            len: 1,
+        },
+        banked: false,
+        kind: FieldKind::EnumRef,
+        bit_offset: 0,
+        bit_width: 8,
+        expected: 10,
+        content_switch: None,
+    }),
+    FieldPresence::Equals(PrerequisiteEquals {
+        field: "page_00h_upper_administrative.voltage_monitoring_implemented",
+        loc: FieldLoc {
+            address: 80,
+            page: 0,
+            offset: 220,
+            len: 1,
+        },
+        banked: false,
+        kind: FieldKind::Bool,
+        bit_offset: 4,
+        bit_width: 1,
+        expected: 1,
+        content_switch: None,
+    }),
+]);
+static PRESENCE_65: FieldPresence = FieldPresence::All(&[
+    FieldPresence::Equals(PrerequisiteEquals {
         field: "revision_compliance",
         loc: FieldLoc {
             address: 80,
@@ -5694,7 +6586,7 @@ static PRESENCE_62: FieldPresence = FieldPresence::All(&[
         content_switch: None,
     }),
 ]);
-static PRESENCE_63: FieldPresence = FieldPresence::All(&[
+static PRESENCE_66: FieldPresence = FieldPresence::All(&[
     FieldPresence::Equals(PrerequisiteEquals {
         field: "lower_memory.revision_compliance",
         loc: FieldLoc {
@@ -5726,7 +6618,7 @@ static PRESENCE_63: FieldPresence = FieldPresence::All(&[
         content_switch: None,
     }),
 ]);
-static PRESENCE_64: FieldPresence = FieldPresence::All(&[
+static PRESENCE_67: FieldPresence = FieldPresence::All(&[
     FieldPresence::Equals(PrerequisiteEquals {
         field: "revision_compliance",
         loc: FieldLoc {
@@ -5758,7 +6650,7 @@ static PRESENCE_64: FieldPresence = FieldPresence::All(&[
         content_switch: None,
     }),
 ]);
-static PRESENCE_65: FieldPresence = FieldPresence::All(&[
+static PRESENCE_68: FieldPresence = FieldPresence::All(&[
     FieldPresence::Equals(PrerequisiteEquals {
         field: "revision_compliance",
         loc: FieldLoc {
@@ -5790,7 +6682,7 @@ static PRESENCE_65: FieldPresence = FieldPresence::All(&[
         content_switch: None,
     }),
 ]);
-static PRESENCE_66: FieldPresence = FieldPresence::All(&[
+static PRESENCE_69: FieldPresence = FieldPresence::All(&[
     FieldPresence::Equals(PrerequisiteEquals {
         field: "lower_memory.revision_compliance",
         loc: FieldLoc {
@@ -5822,7 +6714,7 @@ static PRESENCE_66: FieldPresence = FieldPresence::All(&[
         content_switch: None,
     }),
 ]);
-static PRESENCE_67: FieldPresence = FieldPresence::All(&[
+static PRESENCE_70: FieldPresence = FieldPresence::All(&[
     FieldPresence::Equals(PrerequisiteEquals {
         field: "page_a0h_base_memory.address_change_required",
         loc: FieldLoc {
@@ -5905,7 +6797,7 @@ static PRESENCE_67: FieldPresence = FieldPresence::All(&[
         ]),
     ]),
 ]);
-static PRESENCE_68: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
+static PRESENCE_71: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     field: "transceiver_compliance[55]",
     loc: FieldLoc {
         address: 80,
@@ -5920,7 +6812,7 @@ static PRESENCE_68: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     expected: 1,
     content_switch: None,
 });
-static PRESENCE_69: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
+static PRESENCE_72: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     field: "transceiver_compliance[53]",
     loc: FieldLoc {
         address: 80,
@@ -5935,7 +6827,7 @@ static PRESENCE_69: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     expected: 1,
     content_switch: None,
 });
-static PRESENCE_70: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
+static PRESENCE_73: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     field: "transceiver_compliance[52]",
     loc: FieldLoc {
         address: 80,
@@ -5950,7 +6842,7 @@ static PRESENCE_70: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     expected: 1,
     content_switch: None,
 });
-static PRESENCE_71: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
+static PRESENCE_74: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     field: "transceiver_compliance[51]",
     loc: FieldLoc {
         address: 80,
@@ -5965,7 +6857,7 @@ static PRESENCE_71: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     expected: 1,
     content_switch: None,
 });
-static PRESENCE_72: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
+static PRESENCE_75: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     field: "transceiver_compliance[50]",
     loc: FieldLoc {
         address: 80,
@@ -5980,7 +6872,7 @@ static PRESENCE_72: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     expected: 1,
     content_switch: None,
 });
-static PRESENCE_73: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
+static PRESENCE_76: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     field: "transceiver_compliance[49]",
     loc: FieldLoc {
         address: 80,
@@ -5995,7 +6887,7 @@ static PRESENCE_73: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     expected: 1,
     content_switch: None,
 });
-static PRESENCE_74: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
+static PRESENCE_77: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     field: "transceiver_compliance[48]",
     loc: FieldLoc {
         address: 80,
@@ -6010,7 +6902,7 @@ static PRESENCE_74: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     expected: 1,
     content_switch: None,
 });
-static PRESENCE_75: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
+static PRESENCE_78: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     field: "transceiver_compliance[0]",
     loc: FieldLoc {
         address: 80,
@@ -6025,7 +6917,7 @@ static PRESENCE_75: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     expected: 1,
     content_switch: None,
 });
-static PRESENCE_76: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
+static PRESENCE_79: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     field: "transceiver_compliance[1]",
     loc: FieldLoc {
         address: 80,
@@ -6040,7 +6932,7 @@ static PRESENCE_76: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     expected: 1,
     content_switch: None,
 });
-static PRESENCE_77: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
+static PRESENCE_80: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     field: "transceiver_compliance[2]",
     loc: FieldLoc {
         address: 80,
@@ -6055,7 +6947,7 @@ static PRESENCE_77: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     expected: 1,
     content_switch: None,
 });
-static PRESENCE_78: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
+static PRESENCE_81: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     field: "transceiver_compliance[3]",
     loc: FieldLoc {
         address: 80,
@@ -6070,7 +6962,7 @@ static PRESENCE_78: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     expected: 1,
     content_switch: None,
 });
-static PRESENCE_79: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
+static PRESENCE_82: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     field: "transceiver_compliance[4]",
     loc: FieldLoc {
         address: 80,
@@ -6085,7 +6977,7 @@ static PRESENCE_79: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     expected: 1,
     content_switch: None,
 });
-static PRESENCE_80: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
+static PRESENCE_83: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     field: "transceiver_compliance[5]",
     loc: FieldLoc {
         address: 80,
@@ -6100,7 +6992,7 @@ static PRESENCE_80: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     expected: 1,
     content_switch: None,
 });
-static PRESENCE_81: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
+static PRESENCE_84: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     field: "transceiver_compliance[6]",
     loc: FieldLoc {
         address: 80,
@@ -6115,7 +7007,7 @@ static PRESENCE_81: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     expected: 1,
     content_switch: None,
 });
-static PRESENCE_82: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
+static PRESENCE_85: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     field: "transceiver_compliance[7]",
     loc: FieldLoc {
         address: 80,
@@ -6130,7 +7022,7 @@ static PRESENCE_82: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     expected: 1,
     content_switch: None,
 });
-static PRESENCE_83: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
+static PRESENCE_86: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     field: "transceiver_compliance[8]",
     loc: FieldLoc {
         address: 80,
@@ -6145,7 +7037,7 @@ static PRESENCE_83: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     expected: 1,
     content_switch: None,
 });
-static PRESENCE_84: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
+static PRESENCE_87: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     field: "transceiver_compliance[9]",
     loc: FieldLoc {
         address: 80,
@@ -6160,7 +7052,7 @@ static PRESENCE_84: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     expected: 1,
     content_switch: None,
 });
-static PRESENCE_85: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
+static PRESENCE_88: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     field: "transceiver_compliance[10]",
     loc: FieldLoc {
         address: 80,
@@ -6175,7 +7067,7 @@ static PRESENCE_85: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     expected: 1,
     content_switch: None,
 });
-static PRESENCE_86: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
+static PRESENCE_89: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     field: "transceiver_compliance[13]",
     loc: FieldLoc {
         address: 80,
@@ -6190,7 +7082,7 @@ static PRESENCE_86: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     expected: 1,
     content_switch: None,
 });
-static PRESENCE_87: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
+static PRESENCE_90: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     field: "transceiver_compliance[14]",
     loc: FieldLoc {
         address: 80,
@@ -6205,7 +7097,7 @@ static PRESENCE_87: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     expected: 1,
     content_switch: None,
 });
-static PRESENCE_88: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
+static PRESENCE_91: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     field: "transceiver_compliance[15]",
     loc: FieldLoc {
         address: 80,
@@ -6220,7 +7112,7 @@ static PRESENCE_88: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     expected: 1,
     content_switch: None,
 });
-static PRESENCE_89: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
+static PRESENCE_92: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     field: "transceiver_compliance[17]",
     loc: FieldLoc {
         address: 80,
@@ -6235,7 +7127,7 @@ static PRESENCE_89: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     expected: 1,
     content_switch: None,
 });
-static PRESENCE_90: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
+static PRESENCE_93: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     field: "transceiver_compliance[18]",
     loc: FieldLoc {
         address: 80,
@@ -6250,7 +7142,7 @@ static PRESENCE_90: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     expected: 1,
     content_switch: None,
 });
-static PRESENCE_91: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
+static PRESENCE_94: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     field: "transceiver_compliance[19]",
     loc: FieldLoc {
         address: 80,
@@ -6265,7 +7157,7 @@ static PRESENCE_91: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     expected: 1,
     content_switch: None,
 });
-static PRESENCE_92: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
+static PRESENCE_95: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     field: "transceiver_compliance[21]",
     loc: FieldLoc {
         address: 80,
@@ -6280,7 +7172,7 @@ static PRESENCE_92: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     expected: 1,
     content_switch: None,
 });
-static PRESENCE_93: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
+static PRESENCE_96: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     field: "transceiver_compliance[22]",
     loc: FieldLoc {
         address: 80,
@@ -6295,7 +7187,7 @@ static PRESENCE_93: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     expected: 1,
     content_switch: None,
 });
-static PRESENCE_94: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
+static PRESENCE_97: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     field: "transceiver_compliance[23]",
     loc: FieldLoc {
         address: 80,
@@ -6310,7 +7202,7 @@ static PRESENCE_94: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     expected: 1,
     content_switch: None,
 });
-static PRESENCE_95: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
+static PRESENCE_98: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     field: "transceiver_compliance[24]",
     loc: FieldLoc {
         address: 80,
@@ -6325,7 +7217,7 @@ static PRESENCE_95: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     expected: 1,
     content_switch: None,
 });
-static PRESENCE_96: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
+static PRESENCE_99: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     field: "transceiver_compliance[25]",
     loc: FieldLoc {
         address: 80,
@@ -6340,7 +7232,7 @@ static PRESENCE_96: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     expected: 1,
     content_switch: None,
 });
-static PRESENCE_97: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
+static PRESENCE_100: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     field: "transceiver_compliance[26]",
     loc: FieldLoc {
         address: 80,
@@ -6355,7 +7247,7 @@ static PRESENCE_97: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     expected: 1,
     content_switch: None,
 });
-static PRESENCE_98: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
+static PRESENCE_101: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     field: "transceiver_compliance[27]",
     loc: FieldLoc {
         address: 80,
@@ -6370,7 +7262,7 @@ static PRESENCE_98: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     expected: 1,
     content_switch: None,
 });
-static PRESENCE_99: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
+static PRESENCE_102: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     field: "transceiver_compliance[28]",
     loc: FieldLoc {
         address: 80,
@@ -6385,7 +7277,7 @@ static PRESENCE_99: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     expected: 1,
     content_switch: None,
 });
-static PRESENCE_100: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
+static PRESENCE_103: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     field: "transceiver_compliance[29]",
     loc: FieldLoc {
         address: 80,
@@ -6400,7 +7292,7 @@ static PRESENCE_100: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     expected: 1,
     content_switch: None,
 });
-static PRESENCE_101: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
+static PRESENCE_104: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     field: "transceiver_compliance[30]",
     loc: FieldLoc {
         address: 80,
@@ -6415,7 +7307,7 @@ static PRESENCE_101: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     expected: 1,
     content_switch: None,
 });
-static PRESENCE_102: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
+static PRESENCE_105: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     field: "transceiver_compliance[31]",
     loc: FieldLoc {
         address: 80,
@@ -6430,7 +7322,7 @@ static PRESENCE_102: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     expected: 1,
     content_switch: None,
 });
-static PRESENCE_103: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
+static PRESENCE_106: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     field: "transceiver_compliance[37]",
     loc: FieldLoc {
         address: 80,
@@ -6445,7 +7337,7 @@ static PRESENCE_103: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     expected: 1,
     content_switch: None,
 });
-static PRESENCE_104: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
+static PRESENCE_107: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     field: "transceiver_compliance[38]",
     loc: FieldLoc {
         address: 80,
@@ -6460,7 +7352,7 @@ static PRESENCE_104: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     expected: 1,
     content_switch: None,
 });
-static PRESENCE_105: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
+static PRESENCE_108: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     field: "transceiver_compliance[39]",
     loc: FieldLoc {
         address: 80,
@@ -6475,7 +7367,7 @@ static PRESENCE_105: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     expected: 1,
     content_switch: None,
 });
-static PRESENCE_106: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
+static PRESENCE_109: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     field: "transceiver_compliance[40]",
     loc: FieldLoc {
         address: 80,
@@ -6490,7 +7382,7 @@ static PRESENCE_106: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     expected: 1,
     content_switch: None,
 });
-static PRESENCE_107: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
+static PRESENCE_110: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     field: "transceiver_compliance[41]",
     loc: FieldLoc {
         address: 80,
@@ -6505,7 +7397,7 @@ static PRESENCE_107: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     expected: 1,
     content_switch: None,
 });
-static PRESENCE_108: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
+static PRESENCE_111: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     field: "transceiver_compliance[42]",
     loc: FieldLoc {
         address: 80,
@@ -6520,7 +7412,7 @@ static PRESENCE_108: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     expected: 1,
     content_switch: None,
 });
-static PRESENCE_109: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
+static PRESENCE_112: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     field: "transceiver_compliance[43]",
     loc: FieldLoc {
         address: 80,
@@ -6535,7 +7427,7 @@ static PRESENCE_109: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     expected: 1,
     content_switch: None,
 });
-static PRESENCE_110: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
+static PRESENCE_113: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     field: "transceiver_compliance[44]",
     loc: FieldLoc {
         address: 80,
@@ -6550,7 +7442,7 @@ static PRESENCE_110: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     expected: 1,
     content_switch: None,
 });
-static PRESENCE_111: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
+static PRESENCE_114: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     field: "transceiver_compliance[45]",
     loc: FieldLoc {
         address: 80,
@@ -6565,102 +7457,6 @@ static PRESENCE_111: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     expected: 1,
     content_switch: None,
 });
-static PRESENCE_112: FieldPresence = FieldPresence::All(&[
-    FieldPresence::Equals(PrerequisiteEquals {
-        field: "transceiver_compliance[62]",
-        loc: FieldLoc {
-            address: 80,
-            page: 0,
-            offset: 10,
-            len: 1,
-        },
-        banked: false,
-        kind: FieldKind::Bool,
-        bit_offset: 1,
-        bit_width: 1,
-        expected: 1,
-        content_switch: None,
-    }),
-    FieldPresence::Equals(PrerequisiteEquals {
-        field: "extended_specification_compliance",
-        loc: FieldLoc {
-            address: 80,
-            page: 0,
-            offset: 36,
-            len: 1,
-        },
-        banked: false,
-        kind: FieldKind::EnumRef,
-        bit_offset: 0,
-        bit_width: 8,
-        expected: 1,
-        content_switch: None,
-    }),
-]);
-static PRESENCE_113: FieldPresence = FieldPresence::All(&[
-    FieldPresence::Equals(PrerequisiteEquals {
-        field: "transceiver_compliance[62]",
-        loc: FieldLoc {
-            address: 80,
-            page: 0,
-            offset: 10,
-            len: 1,
-        },
-        banked: false,
-        kind: FieldKind::Bool,
-        bit_offset: 1,
-        bit_width: 1,
-        expected: 1,
-        content_switch: None,
-    }),
-    FieldPresence::Equals(PrerequisiteEquals {
-        field: "extended_specification_compliance",
-        loc: FieldLoc {
-            address: 80,
-            page: 0,
-            offset: 36,
-            len: 1,
-        },
-        banked: false,
-        kind: FieldKind::EnumRef,
-        bit_offset: 0,
-        bit_width: 8,
-        expected: 2,
-        content_switch: None,
-    }),
-]);
-static PRESENCE_114: FieldPresence = FieldPresence::All(&[
-    FieldPresence::Equals(PrerequisiteEquals {
-        field: "transceiver_compliance[62]",
-        loc: FieldLoc {
-            address: 80,
-            page: 0,
-            offset: 10,
-            len: 1,
-        },
-        banked: false,
-        kind: FieldKind::Bool,
-        bit_offset: 1,
-        bit_width: 1,
-        expected: 1,
-        content_switch: None,
-    }),
-    FieldPresence::Equals(PrerequisiteEquals {
-        field: "extended_specification_compliance",
-        loc: FieldLoc {
-            address: 80,
-            page: 0,
-            offset: 36,
-            len: 1,
-        },
-        banked: false,
-        kind: FieldKind::EnumRef,
-        bit_offset: 0,
-        bit_width: 8,
-        expected: 3,
-        content_switch: None,
-    }),
-]);
 static PRESENCE_115: FieldPresence = FieldPresence::All(&[
     FieldPresence::Equals(PrerequisiteEquals {
         field: "transceiver_compliance[62]",
@@ -6689,7 +7485,7 @@ static PRESENCE_115: FieldPresence = FieldPresence::All(&[
         kind: FieldKind::EnumRef,
         bit_offset: 0,
         bit_width: 8,
-        expected: 4,
+        expected: 1,
         content_switch: None,
     }),
 ]);
@@ -6721,7 +7517,7 @@ static PRESENCE_116: FieldPresence = FieldPresence::All(&[
         kind: FieldKind::EnumRef,
         bit_offset: 0,
         bit_width: 8,
-        expected: 5,
+        expected: 2,
         content_switch: None,
     }),
 ]);
@@ -6753,7 +7549,7 @@ static PRESENCE_117: FieldPresence = FieldPresence::All(&[
         kind: FieldKind::EnumRef,
         bit_offset: 0,
         bit_width: 8,
-        expected: 6,
+        expected: 3,
         content_switch: None,
     }),
 ]);
@@ -6785,7 +7581,7 @@ static PRESENCE_118: FieldPresence = FieldPresence::All(&[
         kind: FieldKind::EnumRef,
         bit_offset: 0,
         bit_width: 8,
-        expected: 7,
+        expected: 4,
         content_switch: None,
     }),
 ]);
@@ -6817,7 +7613,7 @@ static PRESENCE_119: FieldPresence = FieldPresence::All(&[
         kind: FieldKind::EnumRef,
         bit_offset: 0,
         bit_width: 8,
-        expected: 8,
+        expected: 5,
         content_switch: None,
     }),
 ]);
@@ -6849,7 +7645,7 @@ static PRESENCE_120: FieldPresence = FieldPresence::All(&[
         kind: FieldKind::EnumRef,
         bit_offset: 0,
         bit_width: 8,
-        expected: 11,
+        expected: 6,
         content_switch: None,
     }),
 ]);
@@ -6881,7 +7677,7 @@ static PRESENCE_121: FieldPresence = FieldPresence::All(&[
         kind: FieldKind::EnumRef,
         bit_offset: 0,
         bit_width: 8,
-        expected: 12,
+        expected: 7,
         content_switch: None,
     }),
 ]);
@@ -6913,7 +7709,7 @@ static PRESENCE_122: FieldPresence = FieldPresence::All(&[
         kind: FieldKind::EnumRef,
         bit_offset: 0,
         bit_width: 8,
-        expected: 13,
+        expected: 8,
         content_switch: None,
     }),
 ]);
@@ -6945,7 +7741,7 @@ static PRESENCE_123: FieldPresence = FieldPresence::All(&[
         kind: FieldKind::EnumRef,
         bit_offset: 0,
         bit_width: 8,
-        expected: 22,
+        expected: 11,
         content_switch: None,
     }),
 ]);
@@ -6977,7 +7773,7 @@ static PRESENCE_124: FieldPresence = FieldPresence::All(&[
         kind: FieldKind::EnumRef,
         bit_offset: 0,
         bit_width: 8,
-        expected: 23,
+        expected: 12,
         content_switch: None,
     }),
 ]);
@@ -7009,7 +7805,7 @@ static PRESENCE_125: FieldPresence = FieldPresence::All(&[
         kind: FieldKind::EnumRef,
         bit_offset: 0,
         bit_width: 8,
-        expected: 24,
+        expected: 13,
         content_switch: None,
     }),
 ]);
@@ -7041,7 +7837,7 @@ static PRESENCE_126: FieldPresence = FieldPresence::All(&[
         kind: FieldKind::EnumRef,
         bit_offset: 0,
         bit_width: 8,
-        expected: 25,
+        expected: 22,
         content_switch: None,
     }),
 ]);
@@ -7073,7 +7869,7 @@ static PRESENCE_127: FieldPresence = FieldPresence::All(&[
         kind: FieldKind::EnumRef,
         bit_offset: 0,
         bit_width: 8,
-        expected: 28,
+        expected: 23,
         content_switch: None,
     }),
 ]);
@@ -7105,7 +7901,7 @@ static PRESENCE_128: FieldPresence = FieldPresence::All(&[
         kind: FieldKind::EnumRef,
         bit_offset: 0,
         bit_width: 8,
-        expected: 29,
+        expected: 24,
         content_switch: None,
     }),
 ]);
@@ -7137,11 +7933,107 @@ static PRESENCE_129: FieldPresence = FieldPresence::All(&[
         kind: FieldKind::EnumRef,
         bit_offset: 0,
         bit_width: 8,
-        expected: 30,
+        expected: 25,
         content_switch: None,
     }),
 ]);
 static PRESENCE_130: FieldPresence = FieldPresence::All(&[
+    FieldPresence::Equals(PrerequisiteEquals {
+        field: "transceiver_compliance[62]",
+        loc: FieldLoc {
+            address: 80,
+            page: 0,
+            offset: 10,
+            len: 1,
+        },
+        banked: false,
+        kind: FieldKind::Bool,
+        bit_offset: 1,
+        bit_width: 1,
+        expected: 1,
+        content_switch: None,
+    }),
+    FieldPresence::Equals(PrerequisiteEquals {
+        field: "extended_specification_compliance",
+        loc: FieldLoc {
+            address: 80,
+            page: 0,
+            offset: 36,
+            len: 1,
+        },
+        banked: false,
+        kind: FieldKind::EnumRef,
+        bit_offset: 0,
+        bit_width: 8,
+        expected: 28,
+        content_switch: None,
+    }),
+]);
+static PRESENCE_131: FieldPresence = FieldPresence::All(&[
+    FieldPresence::Equals(PrerequisiteEquals {
+        field: "transceiver_compliance[62]",
+        loc: FieldLoc {
+            address: 80,
+            page: 0,
+            offset: 10,
+            len: 1,
+        },
+        banked: false,
+        kind: FieldKind::Bool,
+        bit_offset: 1,
+        bit_width: 1,
+        expected: 1,
+        content_switch: None,
+    }),
+    FieldPresence::Equals(PrerequisiteEquals {
+        field: "extended_specification_compliance",
+        loc: FieldLoc {
+            address: 80,
+            page: 0,
+            offset: 36,
+            len: 1,
+        },
+        banked: false,
+        kind: FieldKind::EnumRef,
+        bit_offset: 0,
+        bit_width: 8,
+        expected: 29,
+        content_switch: None,
+    }),
+]);
+static PRESENCE_132: FieldPresence = FieldPresence::All(&[
+    FieldPresence::Equals(PrerequisiteEquals {
+        field: "transceiver_compliance[62]",
+        loc: FieldLoc {
+            address: 80,
+            page: 0,
+            offset: 10,
+            len: 1,
+        },
+        banked: false,
+        kind: FieldKind::Bool,
+        bit_offset: 1,
+        bit_width: 1,
+        expected: 1,
+        content_switch: None,
+    }),
+    FieldPresence::Equals(PrerequisiteEquals {
+        field: "extended_specification_compliance",
+        loc: FieldLoc {
+            address: 80,
+            page: 0,
+            offset: 36,
+            len: 1,
+        },
+        banked: false,
+        kind: FieldKind::EnumRef,
+        bit_offset: 0,
+        bit_width: 8,
+        expected: 30,
+        content_switch: None,
+    }),
+]);
+static PRESENCE_133: FieldPresence = FieldPresence::All(&[
     FieldPresence::All(&[
         FieldPresence::Equals(PrerequisiteEquals {
             field: "transceiver_compliance[0]",
@@ -8012,7 +8904,7 @@ static PRESENCE_130: FieldPresence = FieldPresence::All(&[
         ]),
     ]),
 ]);
-static PRESENCE_131: FieldPresence = FieldPresence::All(&[
+static PRESENCE_134: FieldPresence = FieldPresence::All(&[
     FieldPresence::All(&[
         FieldPresence::Equals(PrerequisiteEquals {
             field: "transceiver_compliance[0]",
@@ -8870,7 +9762,7 @@ static PRESENCE_131: FieldPresence = FieldPresence::All(&[
         ]),
     ]),
 ]);
-static PRESENCE_132: FieldPresence = FieldPresence::All(&[
+static PRESENCE_135: FieldPresence = FieldPresence::All(&[
     FieldPresence::Any(&[
         FieldPresence::All(&[
             FieldPresence::Equals(PrerequisiteEquals {
@@ -9669,7 +10561,7 @@ static PRESENCE_132: FieldPresence = FieldPresence::All(&[
         },
     ]),
 ]);
-static PRESENCE_133: FieldPresence = FieldPresence::All(&[
+static PRESENCE_136: FieldPresence = FieldPresence::All(&[
     FieldPresence::All(&[
         FieldPresence::All(&[
             FieldPresence::Equals(PrerequisiteEquals {
@@ -10652,7 +11544,7 @@ static PRESENCE_133: FieldPresence = FieldPresence::All(&[
         ]),
     ]),
 ]);
-static PRESENCE_134: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
+static PRESENCE_137: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     field: "page_a0h_base_memory.address_change_required",
     loc: FieldLoc {
         address: 80,
@@ -10667,7 +11559,7 @@ static PRESENCE_134: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     expected: 0,
     content_switch: None,
 });
-static PRESENCE_135: FieldPresence = FieldPresence::All(&[
+static PRESENCE_138: FieldPresence = FieldPresence::All(&[
     FieldPresence::Equals(PrerequisiteEquals {
         field: "transceiver_compliance[45]",
         loc: FieldLoc {
@@ -10699,7 +11591,7 @@ static PRESENCE_135: FieldPresence = FieldPresence::All(&[
         content_switch: None,
     }),
 ]);
-static PRESENCE_136: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
+static PRESENCE_139: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     field: "page_a0h_base_memory.options[1]",
     loc: FieldLoc {
         address: 80,
@@ -10714,7 +11606,7 @@ static PRESENCE_136: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     expected: 1,
     content_switch: None,
 });
-static PRESENCE_137: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
+static PRESENCE_140: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     field: "extended_specification_compliance",
     loc: FieldLoc {
         address: 80,
@@ -10729,7 +11621,7 @@ static PRESENCE_137: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     expected: 1,
     content_switch: None,
 });
-static PRESENCE_138: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
+static PRESENCE_141: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     field: "extended_specification_compliance",
     loc: FieldLoc {
         address: 80,
@@ -10744,7 +11636,7 @@ static PRESENCE_138: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     expected: 2,
     content_switch: None,
 });
-static PRESENCE_139: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
+static PRESENCE_142: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     field: "extended_specification_compliance",
     loc: FieldLoc {
         address: 80,
@@ -10759,7 +11651,7 @@ static PRESENCE_139: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     expected: 3,
     content_switch: None,
 });
-static PRESENCE_140: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
+static PRESENCE_143: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     field: "extended_specification_compliance",
     loc: FieldLoc {
         address: 80,
@@ -10774,7 +11666,7 @@ static PRESENCE_140: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     expected: 4,
     content_switch: None,
 });
-static PRESENCE_141: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
+static PRESENCE_144: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     field: "extended_specification_compliance",
     loc: FieldLoc {
         address: 80,
@@ -10789,7 +11681,7 @@ static PRESENCE_141: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     expected: 5,
     content_switch: None,
 });
-static PRESENCE_142: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
+static PRESENCE_145: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     field: "extended_specification_compliance",
     loc: FieldLoc {
         address: 80,
@@ -10804,7 +11696,7 @@ static PRESENCE_142: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     expected: 6,
     content_switch: None,
 });
-static PRESENCE_143: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
+static PRESENCE_146: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     field: "extended_specification_compliance",
     loc: FieldLoc {
         address: 80,
@@ -10819,7 +11711,7 @@ static PRESENCE_143: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     expected: 7,
     content_switch: None,
 });
-static PRESENCE_144: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
+static PRESENCE_147: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     field: "extended_specification_compliance",
     loc: FieldLoc {
         address: 80,
@@ -10834,7 +11726,7 @@ static PRESENCE_144: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     expected: 8,
     content_switch: None,
 });
-static PRESENCE_145: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
+static PRESENCE_148: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     field: "extended_specification_compliance",
     loc: FieldLoc {
         address: 80,
@@ -10849,7 +11741,7 @@ static PRESENCE_145: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     expected: 11,
     content_switch: None,
 });
-static PRESENCE_146: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
+static PRESENCE_149: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     field: "extended_specification_compliance",
     loc: FieldLoc {
         address: 80,
@@ -10864,7 +11756,7 @@ static PRESENCE_146: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     expected: 12,
     content_switch: None,
 });
-static PRESENCE_147: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
+static PRESENCE_150: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     field: "extended_specification_compliance",
     loc: FieldLoc {
         address: 80,
@@ -10879,7 +11771,7 @@ static PRESENCE_147: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     expected: 13,
     content_switch: None,
 });
-static PRESENCE_148: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
+static PRESENCE_151: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     field: "extended_specification_compliance",
     loc: FieldLoc {
         address: 80,
@@ -10894,7 +11786,7 @@ static PRESENCE_148: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     expected: 22,
     content_switch: None,
 });
-static PRESENCE_149: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
+static PRESENCE_152: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     field: "extended_specification_compliance",
     loc: FieldLoc {
         address: 80,
@@ -10909,7 +11801,7 @@ static PRESENCE_149: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     expected: 23,
     content_switch: None,
 });
-static PRESENCE_150: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
+static PRESENCE_153: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     field: "extended_specification_compliance",
     loc: FieldLoc {
         address: 80,
@@ -10924,7 +11816,7 @@ static PRESENCE_150: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     expected: 24,
     content_switch: None,
 });
-static PRESENCE_151: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
+static PRESENCE_154: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     field: "extended_specification_compliance",
     loc: FieldLoc {
         address: 80,
@@ -10939,7 +11831,7 @@ static PRESENCE_151: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     expected: 25,
     content_switch: None,
 });
-static PRESENCE_152: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
+static PRESENCE_155: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     field: "extended_specification_compliance",
     loc: FieldLoc {
         address: 80,
@@ -10954,7 +11846,7 @@ static PRESENCE_152: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     expected: 28,
     content_switch: None,
 });
-static PRESENCE_153: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
+static PRESENCE_156: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     field: "extended_specification_compliance",
     loc: FieldLoc {
         address: 80,
@@ -10969,7 +11861,7 @@ static PRESENCE_153: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     expected: 29,
     content_switch: None,
 });
-static PRESENCE_154: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
+static PRESENCE_157: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     field: "extended_specification_compliance",
     loc: FieldLoc {
         address: 80,
@@ -10984,7 +11876,7 @@ static PRESENCE_154: FieldPresence = FieldPresence::Equals(PrerequisiteEquals {
     expected: 30,
     content_switch: None,
 });
-static PRESENCE_155: FieldPresence = FieldPresence::All(&[
+static PRESENCE_158: FieldPresence = FieldPresence::All(&[
     FieldPresence::All(&[
         FieldPresence::Equals(PrerequisiteEquals {
             field: "transceiver_compliance[0]",
@@ -11804,7 +12696,7 @@ static PRESENCE_155: FieldPresence = FieldPresence::All(&[
         ]),
     ]),
 ]);
-static PRESENCE_156: FieldPresence = FieldPresence::All(&[
+static PRESENCE_159: FieldPresence = FieldPresence::All(&[
     FieldPresence::Any(&[
         FieldPresence::All(&[
             FieldPresence::Equals(PrerequisiteEquals {
@@ -12914,7 +13806,7 @@ static PRESENCE_156: FieldPresence = FieldPresence::All(&[
         ]),
     ]),
 ]);
-static PRESENCE_157: FieldPresence = FieldPresence::All(&[
+static PRESENCE_160: FieldPresence = FieldPresence::All(&[
     FieldPresence::All(&[
         FieldPresence::Equals(PrerequisiteEquals {
             field: "transceiver_compliance[0]",
@@ -13721,7 +14613,7 @@ static PRESENCE_157: FieldPresence = FieldPresence::All(&[
         ]),
     ]),
 ]);
-static PRESENCE_158: FieldPresence = FieldPresence::All(&[
+static PRESENCE_161: FieldPresence = FieldPresence::All(&[
     FieldPresence::All(&[
         FieldPresence::All(&[
             FieldPresence::Equals(PrerequisiteEquals {
@@ -20296,6 +21188,42 @@ static BINDINGS_CMIS_4_0: &[Binding] = &[
         variants: &[],
     },
     Binding {
+        concept: Concept::InactiveFirmwareMajor,
+        role: None,
+        page_id: "CmisPage01hAdvertising",
+        field: "module_inactive_firmware_major_revision",
+        project_lane: None,
+        instance: None,
+        presence: &PRESENCE_5,
+        lsb: None,
+        alternative: false,
+        omit_raw: &[],
+        omit_storage_byte: None,
+        cmis_smf: None,
+        evidence: &[],
+        entries: &[],
+        discriminator: None,
+        variants: &[],
+    },
+    Binding {
+        concept: Concept::InactiveFirmwareMinor,
+        role: None,
+        page_id: "CmisPage01hAdvertising",
+        field: "module_inactive_firmware_minor_revision",
+        project_lane: None,
+        instance: None,
+        presence: &PRESENCE_5,
+        lsb: None,
+        alternative: false,
+        omit_raw: &[],
+        omit_storage_byte: None,
+        cmis_smf: None,
+        evidence: &[],
+        entries: &[],
+        discriminator: None,
+        variants: &[],
+    },
+    Binding {
         concept: Concept::LatchedRxCdrLol,
         role: None,
         page_id: "CmisPage11hLaneStatus",
@@ -20637,6 +21565,42 @@ static BINDINGS_CMIS_4_0: &[Binding] = &[
             factors_m: &[100, 1000],
             extension: None,
         }),
+        evidence: &[],
+        entries: &[],
+        discriminator: None,
+        variants: &[],
+    },
+    Binding {
+        concept: Concept::RunningFirmwareMajor,
+        role: None,
+        page_id: "CmisLowerMemory",
+        field: "module_active_firmware_major_revision",
+        project_lane: None,
+        instance: None,
+        presence: &PRESENCE_0,
+        lsb: None,
+        alternative: false,
+        omit_raw: &[],
+        omit_storage_byte: None,
+        cmis_smf: None,
+        evidence: &[],
+        entries: &[],
+        discriminator: None,
+        variants: &[],
+    },
+    Binding {
+        concept: Concept::RunningFirmwareMinor,
+        role: None,
+        page_id: "CmisLowerMemory",
+        field: "module_active_firmware_minor_revision",
+        project_lane: None,
+        instance: None,
+        presence: &PRESENCE_0,
+        lsb: None,
+        alternative: false,
+        omit_raw: &[],
+        omit_storage_byte: None,
+        cmis_smf: None,
         evidence: &[],
         entries: &[],
         discriminator: None,
@@ -22142,6 +23106,42 @@ static BINDINGS_CMIS_5_0: &[Binding] = &[
         variants: &[],
     },
     Binding {
+        concept: Concept::InactiveFirmwareMajor,
+        role: None,
+        page_id: "CmisPage01hAdvertising",
+        field: "module_inactive_firmware_major_revision",
+        project_lane: None,
+        instance: None,
+        presence: &PRESENCE_5,
+        lsb: None,
+        alternative: false,
+        omit_raw: &[],
+        omit_storage_byte: None,
+        cmis_smf: None,
+        evidence: &[],
+        entries: &[],
+        discriminator: None,
+        variants: &[],
+    },
+    Binding {
+        concept: Concept::InactiveFirmwareMinor,
+        role: None,
+        page_id: "CmisPage01hAdvertising",
+        field: "module_inactive_firmware_minor_revision",
+        project_lane: None,
+        instance: None,
+        presence: &PRESENCE_5,
+        lsb: None,
+        alternative: false,
+        omit_raw: &[],
+        omit_storage_byte: None,
+        cmis_smf: None,
+        evidence: &[],
+        entries: &[],
+        discriminator: None,
+        variants: &[],
+    },
+    Binding {
         concept: Concept::LatchedRxCdrLol,
         role: None,
         page_id: "CmisPage11hLaneStatus",
@@ -22627,6 +23627,42 @@ static BINDINGS_CMIS_5_0: &[Binding] = &[
             factors_m: &[100, 1000, 10000],
             extension: None,
         }),
+        evidence: &[],
+        entries: &[],
+        discriminator: None,
+        variants: &[],
+    },
+    Binding {
+        concept: Concept::RunningFirmwareMajor,
+        role: None,
+        page_id: "CmisLowerMemory",
+        field: "module_active_firmware_major_revision",
+        project_lane: None,
+        instance: None,
+        presence: &PRESENCE_0,
+        lsb: None,
+        alternative: false,
+        omit_raw: &[],
+        omit_storage_byte: None,
+        cmis_smf: None,
+        evidence: &[],
+        entries: &[],
+        discriminator: None,
+        variants: &[],
+    },
+    Binding {
+        concept: Concept::RunningFirmwareMinor,
+        role: None,
+        page_id: "CmisLowerMemory",
+        field: "module_active_firmware_minor_revision",
+        project_lane: None,
+        instance: None,
+        presence: &PRESENCE_0,
+        lsb: None,
+        alternative: false,
+        omit_raw: &[],
+        omit_storage_byte: None,
+        cmis_smf: None,
         evidence: &[],
         entries: &[],
         discriminator: None,
@@ -24132,6 +25168,42 @@ static BINDINGS_CMIS_5_1: &[Binding] = &[
         variants: &[],
     },
     Binding {
+        concept: Concept::InactiveFirmwareMajor,
+        role: None,
+        page_id: "CmisPage01hAdvertising",
+        field: "module_inactive_firmware_major_revision",
+        project_lane: None,
+        instance: None,
+        presence: &PRESENCE_5,
+        lsb: None,
+        alternative: false,
+        omit_raw: &[],
+        omit_storage_byte: None,
+        cmis_smf: None,
+        evidence: &[],
+        entries: &[],
+        discriminator: None,
+        variants: &[],
+    },
+    Binding {
+        concept: Concept::InactiveFirmwareMinor,
+        role: None,
+        page_id: "CmisPage01hAdvertising",
+        field: "module_inactive_firmware_minor_revision",
+        project_lane: None,
+        instance: None,
+        presence: &PRESENCE_5,
+        lsb: None,
+        alternative: false,
+        omit_raw: &[],
+        omit_storage_byte: None,
+        cmis_smf: None,
+        evidence: &[],
+        entries: &[],
+        discriminator: None,
+        variants: &[],
+    },
+    Binding {
         concept: Concept::LatchedRxCdrLol,
         role: None,
         page_id: "CmisPage11hLaneStatus",
@@ -24617,6 +25689,42 @@ static BINDINGS_CMIS_5_1: &[Binding] = &[
             factors_m: &[100, 1000, 10000],
             extension: None,
         }),
+        evidence: &[],
+        entries: &[],
+        discriminator: None,
+        variants: &[],
+    },
+    Binding {
+        concept: Concept::RunningFirmwareMajor,
+        role: None,
+        page_id: "CmisLowerMemory",
+        field: "module_active_firmware_major_revision",
+        project_lane: None,
+        instance: None,
+        presence: &PRESENCE_0,
+        lsb: None,
+        alternative: false,
+        omit_raw: &[],
+        omit_storage_byte: None,
+        cmis_smf: None,
+        evidence: &[],
+        entries: &[],
+        discriminator: None,
+        variants: &[],
+    },
+    Binding {
+        concept: Concept::RunningFirmwareMinor,
+        role: None,
+        page_id: "CmisLowerMemory",
+        field: "module_active_firmware_minor_revision",
+        project_lane: None,
+        instance: None,
+        presence: &PRESENCE_0,
+        lsb: None,
+        alternative: false,
+        omit_raw: &[],
+        omit_storage_byte: None,
+        cmis_smf: None,
         evidence: &[],
         entries: &[],
         discriminator: None,
@@ -26122,6 +27230,42 @@ static BINDINGS_CMIS_5_2: &[Binding] = &[
         variants: &[],
     },
     Binding {
+        concept: Concept::InactiveFirmwareMajor,
+        role: None,
+        page_id: "CmisPage01hAdvertising",
+        field: "module_inactive_firmware_major_revision",
+        project_lane: None,
+        instance: None,
+        presence: &PRESENCE_5,
+        lsb: None,
+        alternative: false,
+        omit_raw: &[],
+        omit_storage_byte: None,
+        cmis_smf: None,
+        evidence: &[],
+        entries: &[],
+        discriminator: None,
+        variants: &[],
+    },
+    Binding {
+        concept: Concept::InactiveFirmwareMinor,
+        role: None,
+        page_id: "CmisPage01hAdvertising",
+        field: "module_inactive_firmware_minor_revision",
+        project_lane: None,
+        instance: None,
+        presence: &PRESENCE_5,
+        lsb: None,
+        alternative: false,
+        omit_raw: &[],
+        omit_storage_byte: None,
+        cmis_smf: None,
+        evidence: &[],
+        entries: &[],
+        discriminator: None,
+        variants: &[],
+    },
+    Binding {
         concept: Concept::LatchedRxCdrLol,
         role: None,
         page_id: "CmisPage11hLaneStatus",
@@ -26607,6 +27751,42 @@ static BINDINGS_CMIS_5_2: &[Binding] = &[
             factors_m: &[100, 1000, 10000],
             extension: None,
         }),
+        evidence: &[],
+        entries: &[],
+        discriminator: None,
+        variants: &[],
+    },
+    Binding {
+        concept: Concept::RunningFirmwareMajor,
+        role: None,
+        page_id: "CmisLowerMemory",
+        field: "module_active_firmware_major_revision",
+        project_lane: None,
+        instance: None,
+        presence: &PRESENCE_0,
+        lsb: None,
+        alternative: false,
+        omit_raw: &[],
+        omit_storage_byte: None,
+        cmis_smf: None,
+        evidence: &[],
+        entries: &[],
+        discriminator: None,
+        variants: &[],
+    },
+    Binding {
+        concept: Concept::RunningFirmwareMinor,
+        role: None,
+        page_id: "CmisLowerMemory",
+        field: "module_active_firmware_minor_revision",
+        project_lane: None,
+        instance: None,
+        presence: &PRESENCE_0,
+        lsb: None,
+        alternative: false,
+        omit_raw: &[],
+        omit_storage_byte: None,
+        cmis_smf: None,
         evidence: &[],
         entries: &[],
         discriminator: None,
@@ -28228,6 +29408,42 @@ static BINDINGS_CMIS_5_3: &[Binding] = &[
         variants: &[],
     },
     Binding {
+        concept: Concept::InactiveFirmwareMajor,
+        role: None,
+        page_id: "CmisPage01hAdvertising",
+        field: "module_inactive_firmware_major_revision",
+        project_lane: None,
+        instance: None,
+        presence: &PRESENCE_5,
+        lsb: None,
+        alternative: false,
+        omit_raw: &[],
+        omit_storage_byte: None,
+        cmis_smf: None,
+        evidence: &[],
+        entries: &[],
+        discriminator: None,
+        variants: &[],
+    },
+    Binding {
+        concept: Concept::InactiveFirmwareMinor,
+        role: None,
+        page_id: "CmisPage01hAdvertising",
+        field: "module_inactive_firmware_minor_revision",
+        project_lane: None,
+        instance: None,
+        presence: &PRESENCE_5,
+        lsb: None,
+        alternative: false,
+        omit_raw: &[],
+        omit_storage_byte: None,
+        cmis_smf: None,
+        evidence: &[],
+        entries: &[],
+        discriminator: None,
+        variants: &[],
+    },
+    Binding {
         concept: Concept::LaserTemperatureC,
         role: None,
         page_id: "CmisLowerMemory",
@@ -28937,6 +30153,42 @@ static BINDINGS_CMIS_5_3: &[Binding] = &[
                 factors_m: &[50000, 100000, 200000, 500000],
             }),
         }),
+        evidence: &[],
+        entries: &[],
+        discriminator: None,
+        variants: &[],
+    },
+    Binding {
+        concept: Concept::RunningFirmwareMajor,
+        role: None,
+        page_id: "CmisLowerMemory",
+        field: "module_active_firmware_major_revision",
+        project_lane: None,
+        instance: None,
+        presence: &PRESENCE_0,
+        lsb: None,
+        alternative: false,
+        omit_raw: &[],
+        omit_storage_byte: None,
+        cmis_smf: None,
+        evidence: &[],
+        entries: &[],
+        discriminator: None,
+        variants: &[],
+    },
+    Binding {
+        concept: Concept::RunningFirmwareMinor,
+        role: None,
+        page_id: "CmisLowerMemory",
+        field: "module_active_firmware_minor_revision",
+        project_lane: None,
+        instance: None,
+        presence: &PRESENCE_0,
+        lsb: None,
+        alternative: false,
+        omit_raw: &[],
+        omit_storage_byte: None,
+        cmis_smf: None,
         evidence: &[],
         entries: &[],
         discriminator: None,
@@ -30774,6 +32026,258 @@ static BINDINGS_CMIS_5_4: &[Binding] = &[
         variants: &[],
     },
     Binding {
+        concept: Concept::FirmwareFixedImageBuild,
+        role: None,
+        page_id: "CmisPage0DhFirmwareManagement",
+        field: "build_number_fixed_load",
+        project_lane: None,
+        instance: None,
+        presence: &PRESENCE_30,
+        lsb: None,
+        alternative: false,
+        omit_raw: &[],
+        omit_storage_byte: None,
+        cmis_smf: None,
+        evidence: &[],
+        entries: &[],
+        discriminator: None,
+        variants: &[],
+    },
+    Binding {
+        concept: Concept::FirmwareFixedImageMajor,
+        role: None,
+        page_id: "CmisPage0DhFirmwareManagement",
+        field: "major_version_fixed_load",
+        project_lane: None,
+        instance: None,
+        presence: &PRESENCE_30,
+        lsb: None,
+        alternative: false,
+        omit_raw: &[],
+        omit_storage_byte: None,
+        cmis_smf: None,
+        evidence: &[],
+        entries: &[],
+        discriminator: None,
+        variants: &[],
+    },
+    Binding {
+        concept: Concept::FirmwareFixedImageMinor,
+        role: None,
+        page_id: "CmisPage0DhFirmwareManagement",
+        field: "minor_version_fixed_load",
+        project_lane: None,
+        instance: None,
+        presence: &PRESENCE_30,
+        lsb: None,
+        alternative: false,
+        omit_raw: &[],
+        omit_storage_byte: None,
+        cmis_smf: None,
+        evidence: &[],
+        entries: &[],
+        discriminator: None,
+        variants: &[],
+    },
+    Binding {
+        concept: Concept::FirmwareImageABuild,
+        role: None,
+        page_id: "CmisPage0DhFirmwareManagement",
+        field: "build_number_load_a",
+        project_lane: None,
+        instance: None,
+        presence: &PRESENCE_31,
+        lsb: None,
+        alternative: false,
+        omit_raw: &[],
+        omit_storage_byte: None,
+        cmis_smf: None,
+        evidence: &[],
+        entries: &[],
+        discriminator: None,
+        variants: &[],
+    },
+    Binding {
+        concept: Concept::FirmwareImageAMajor,
+        role: None,
+        page_id: "CmisPage0DhFirmwareManagement",
+        field: "major_version_load_a",
+        project_lane: None,
+        instance: None,
+        presence: &PRESENCE_31,
+        lsb: None,
+        alternative: false,
+        omit_raw: &[],
+        omit_storage_byte: None,
+        cmis_smf: None,
+        evidence: &[],
+        entries: &[],
+        discriminator: None,
+        variants: &[],
+    },
+    Binding {
+        concept: Concept::FirmwareImageAMinor,
+        role: None,
+        page_id: "CmisPage0DhFirmwareManagement",
+        field: "minor_version_load_a",
+        project_lane: None,
+        instance: None,
+        presence: &PRESENCE_31,
+        lsb: None,
+        alternative: false,
+        omit_raw: &[],
+        omit_storage_byte: None,
+        cmis_smf: None,
+        evidence: &[],
+        entries: &[],
+        discriminator: None,
+        variants: &[],
+    },
+    Binding {
+        concept: Concept::FirmwareImageBBuild,
+        role: None,
+        page_id: "CmisPage0DhFirmwareManagement",
+        field: "build_number_load_b",
+        project_lane: None,
+        instance: None,
+        presence: &PRESENCE_32,
+        lsb: None,
+        alternative: false,
+        omit_raw: &[],
+        omit_storage_byte: None,
+        cmis_smf: None,
+        evidence: &[],
+        entries: &[],
+        discriminator: None,
+        variants: &[],
+    },
+    Binding {
+        concept: Concept::FirmwareImageBMajor,
+        role: None,
+        page_id: "CmisPage0DhFirmwareManagement",
+        field: "major_version_load_b",
+        project_lane: None,
+        instance: None,
+        presence: &PRESENCE_32,
+        lsb: None,
+        alternative: false,
+        omit_raw: &[],
+        omit_storage_byte: None,
+        cmis_smf: None,
+        evidence: &[],
+        entries: &[],
+        discriminator: None,
+        variants: &[],
+    },
+    Binding {
+        concept: Concept::FirmwareImageBMinor,
+        role: None,
+        page_id: "CmisPage0DhFirmwareManagement",
+        field: "minor_version_load_b",
+        project_lane: None,
+        instance: None,
+        presence: &PRESENCE_32,
+        lsb: None,
+        alternative: false,
+        omit_raw: &[],
+        omit_storage_byte: None,
+        cmis_smf: None,
+        evidence: &[],
+        entries: &[],
+        discriminator: None,
+        variants: &[],
+    },
+    Binding {
+        concept: Concept::FirmwareManagementBankASupported,
+        role: None,
+        page_id: "CmisPage0DhFirmwareManagement",
+        field: "bank_a_supported",
+        project_lane: None,
+        instance: None,
+        presence: &PRESENCE_5,
+        lsb: None,
+        alternative: false,
+        omit_raw: &[],
+        omit_storage_byte: None,
+        cmis_smf: None,
+        evidence: &[],
+        entries: &[],
+        discriminator: None,
+        variants: &[],
+    },
+    Binding {
+        concept: Concept::FirmwareManagementBankBSupported,
+        role: None,
+        page_id: "CmisPage0DhFirmwareManagement",
+        field: "bank_b_supported",
+        project_lane: None,
+        instance: None,
+        presence: &PRESENCE_5,
+        lsb: None,
+        alternative: false,
+        omit_raw: &[],
+        omit_storage_byte: None,
+        cmis_smf: None,
+        evidence: &[],
+        entries: &[],
+        discriminator: None,
+        variants: &[],
+    },
+    Binding {
+        concept: Concept::FirmwareManagementCdbDownloadSupported,
+        role: None,
+        page_id: "CmisPage0DhFirmwareManagement",
+        field: "cdb_download_supported",
+        project_lane: None,
+        instance: None,
+        presence: &PRESENCE_5,
+        lsb: None,
+        alternative: false,
+        omit_raw: &[],
+        omit_storage_byte: None,
+        cmis_smf: None,
+        evidence: &[],
+        entries: &[],
+        discriminator: None,
+        variants: &[],
+    },
+    Binding {
+        concept: Concept::FirmwareManagementFixedBankSupported,
+        role: None,
+        page_id: "CmisPage0DhFirmwareManagement",
+        field: "fixed_bank_supported",
+        project_lane: None,
+        instance: None,
+        presence: &PRESENCE_5,
+        lsb: None,
+        alternative: false,
+        omit_raw: &[],
+        omit_storage_byte: None,
+        cmis_smf: None,
+        evidence: &[],
+        entries: &[],
+        discriminator: None,
+        variants: &[],
+    },
+    Binding {
+        concept: Concept::FirmwareManagementFixedLoadProvidesService,
+        role: None,
+        page_id: "CmisPage0DhFirmwareManagement",
+        field: "fixed_load_provides_service",
+        project_lane: None,
+        instance: None,
+        presence: &PRESENCE_30,
+        lsb: None,
+        alternative: false,
+        omit_raw: &[],
+        omit_storage_byte: None,
+        cmis_smf: None,
+        evidence: &[],
+        entries: &[],
+        discriminator: None,
+        variants: &[],
+    },
+    Binding {
         concept: Concept::FormFactor,
         role: None,
         page_id: "CmisLowerMemory",
@@ -30799,6 +32303,42 @@ static BINDINGS_CMIS_5_4: &[Binding] = &[
         project_lane: None,
         instance: None,
         presence: &PRESENCE_0,
+        lsb: None,
+        alternative: false,
+        omit_raw: &[],
+        omit_storage_byte: None,
+        cmis_smf: None,
+        evidence: &[],
+        entries: &[],
+        discriminator: None,
+        variants: &[],
+    },
+    Binding {
+        concept: Concept::InactiveFirmwareMajor,
+        role: None,
+        page_id: "CmisPage01hAdvertising",
+        field: "module_inactive_firmware_major_revision",
+        project_lane: None,
+        instance: None,
+        presence: &PRESENCE_5,
+        lsb: None,
+        alternative: false,
+        omit_raw: &[],
+        omit_storage_byte: None,
+        cmis_smf: None,
+        evidence: &[],
+        entries: &[],
+        discriminator: None,
+        variants: &[],
+    },
+    Binding {
+        concept: Concept::InactiveFirmwareMinor,
+        role: None,
+        page_id: "CmisPage01hAdvertising",
+        field: "module_inactive_firmware_minor_revision",
+        project_lane: None,
+        instance: None,
+        presence: &PRESENCE_5,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -30960,7 +32500,7 @@ static BINDINGS_CMIS_5_4: &[Binding] = &[
         field: "media_lane_unsupported_lane_1",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_30,
+        presence: &PRESENCE_33,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -30978,7 +32518,7 @@ static BINDINGS_CMIS_5_4: &[Binding] = &[
         field: "media_lane_unsupported_lane_2",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_30,
+        presence: &PRESENCE_33,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -30996,7 +32536,7 @@ static BINDINGS_CMIS_5_4: &[Binding] = &[
         field: "media_lane_unsupported_lane_3",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_30,
+        presence: &PRESENCE_33,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -31014,7 +32554,7 @@ static BINDINGS_CMIS_5_4: &[Binding] = &[
         field: "media_lane_unsupported_lane_4",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_30,
+        presence: &PRESENCE_33,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -31032,7 +32572,7 @@ static BINDINGS_CMIS_5_4: &[Binding] = &[
         field: "media_lane_unsupported_lane_5",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_30,
+        presence: &PRESENCE_33,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -31050,7 +32590,7 @@ static BINDINGS_CMIS_5_4: &[Binding] = &[
         field: "media_lane_unsupported_lane_6",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_30,
+        presence: &PRESENCE_33,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -31068,7 +32608,7 @@ static BINDINGS_CMIS_5_4: &[Binding] = &[
         field: "media_lane_unsupported_lane_7",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_30,
+        presence: &PRESENCE_33,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -31086,7 +32626,7 @@ static BINDINGS_CMIS_5_4: &[Binding] = &[
         field: "media_lane_unsupported_lane_8",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_30,
+        presence: &PRESENCE_33,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -31299,6 +32839,42 @@ static BINDINGS_CMIS_5_4: &[Binding] = &[
                 factors_m: &[50000, 100000, 200000, 500000],
             }),
         }),
+        evidence: &[],
+        entries: &[],
+        discriminator: None,
+        variants: &[],
+    },
+    Binding {
+        concept: Concept::RunningFirmwareMajor,
+        role: None,
+        page_id: "CmisLowerMemory",
+        field: "module_active_firmware_major_revision",
+        project_lane: None,
+        instance: None,
+        presence: &PRESENCE_0,
+        lsb: None,
+        alternative: false,
+        omit_raw: &[],
+        omit_storage_byte: None,
+        cmis_smf: None,
+        evidence: &[],
+        entries: &[],
+        discriminator: None,
+        variants: &[],
+    },
+    Binding {
+        concept: Concept::RunningFirmwareMinor,
+        role: None,
+        page_id: "CmisLowerMemory",
+        field: "module_active_firmware_minor_revision",
+        project_lane: None,
+        instance: None,
+        presence: &PRESENCE_0,
+        lsb: None,
+        alternative: false,
+        omit_raw: &[],
+        omit_storage_byte: None,
+        cmis_smf: None,
         evidence: &[],
         entries: &[],
         discriminator: None,
@@ -33833,7 +35409,7 @@ static BINDINGS_SFF_8636_2_11: &[Binding] = &[
         field: "rx_cdr_lol_flag",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_31,
+        presence: &PRESENCE_34,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -33851,7 +35427,7 @@ static BINDINGS_SFF_8636_2_11: &[Binding] = &[
         field: "rx_los_flag",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_32,
+        presence: &PRESENCE_35,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -33869,7 +35445,7 @@ static BINDINGS_SFF_8636_2_11: &[Binding] = &[
         field: "tx_cdr_lol_flag",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_33,
+        presence: &PRESENCE_36,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -33887,7 +35463,7 @@ static BINDINGS_SFF_8636_2_11: &[Binding] = &[
         field: "tx_fault_flag",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_34,
+        presence: &PRESENCE_37,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -33905,7 +35481,7 @@ static BINDINGS_SFF_8636_2_11: &[Binding] = &[
         field: "tx_los_flag",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_35,
+        presence: &PRESENCE_38,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -33923,7 +35499,7 @@ static BINDINGS_SFF_8636_2_11: &[Binding] = &[
         field: "power_set",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_36,
+        presence: &PRESENCE_39,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -34013,7 +35589,7 @@ static BINDINGS_SFF_8636_2_11: &[Binding] = &[
         field: "length_cable_or_om4",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_37,
+        presence: &PRESENCE_40,
         lsb: Some(BindingLsb {
             num: 1,
             den: 1,
@@ -34035,7 +35611,7 @@ static BINDINGS_SFF_8636_2_11: &[Binding] = &[
         field: "length_om1_or_copper_attenuation_25p78ghz",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_38,
+        presence: &PRESENCE_41,
         lsb: Some(BindingLsb {
             num: 1,
             den: 1,
@@ -34057,7 +35633,7 @@ static BINDINGS_SFF_8636_2_11: &[Binding] = &[
         field: "length_om2_1m",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_38,
+        presence: &PRESENCE_41,
         lsb: None,
         alternative: false,
         omit_raw: &[0],
@@ -34075,7 +35651,7 @@ static BINDINGS_SFF_8636_2_11: &[Binding] = &[
         field: "length_om3_2m",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_38,
+        presence: &PRESENCE_41,
         lsb: None,
         alternative: false,
         omit_raw: &[0],
@@ -34093,7 +35669,7 @@ static BINDINGS_SFF_8636_2_11: &[Binding] = &[
         field: "length_cable_or_om4",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_39,
+        presence: &PRESENCE_42,
         lsb: Some(BindingLsb {
             num: 2,
             den: 1,
@@ -34115,7 +35691,7 @@ static BINDINGS_SFF_8636_2_11: &[Binding] = &[
         field: "length_smf_km",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_38,
+        presence: &PRESENCE_41,
         lsb: None,
         alternative: false,
         omit_raw: &[0, 1, 255],
@@ -34133,7 +35709,7 @@ static BINDINGS_SFF_8636_2_11: &[Binding] = &[
         field: "rx_cdr_lol_flag",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_31,
+        presence: &PRESENCE_34,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -34151,7 +35727,7 @@ static BINDINGS_SFF_8636_2_11: &[Binding] = &[
         field: "rx_los_flag",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_32,
+        presence: &PRESENCE_35,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -34169,7 +35745,7 @@ static BINDINGS_SFF_8636_2_11: &[Binding] = &[
         field: "rx_power_lane",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_40,
+        presence: &PRESENCE_43,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -34187,7 +35763,7 @@ static BINDINGS_SFF_8636_2_11: &[Binding] = &[
         field: "rx_power_threshold",
         project_lane: None,
         instance: Some((0, 0)),
-        presence: &PRESENCE_41,
+        presence: &PRESENCE_44,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -34205,7 +35781,7 @@ static BINDINGS_SFF_8636_2_11: &[Binding] = &[
         field: "rx_power_threshold",
         project_lane: None,
         instance: Some((2, 0)),
-        presence: &PRESENCE_41,
+        presence: &PRESENCE_44,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -34223,7 +35799,7 @@ static BINDINGS_SFF_8636_2_11: &[Binding] = &[
         field: "rx_power_threshold",
         project_lane: None,
         instance: Some((1, 0)),
-        presence: &PRESENCE_41,
+        presence: &PRESENCE_44,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -34241,7 +35817,7 @@ static BINDINGS_SFF_8636_2_11: &[Binding] = &[
         field: "rx_power_threshold",
         project_lane: None,
         instance: Some((3, 0)),
-        presence: &PRESENCE_41,
+        presence: &PRESENCE_44,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -34259,7 +35835,7 @@ static BINDINGS_SFF_8636_2_11: &[Binding] = &[
         field: "rx_power_alarm_warning_flag",
         project_lane: None,
         instance: Some((0, 4)),
-        presence: &PRESENCE_32,
+        presence: &PRESENCE_35,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -34277,7 +35853,7 @@ static BINDINGS_SFF_8636_2_11: &[Binding] = &[
         field: "rx_power_alarm_warning_flag",
         project_lane: None,
         instance: Some((2, 4)),
-        presence: &PRESENCE_32,
+        presence: &PRESENCE_35,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -34295,7 +35871,7 @@ static BINDINGS_SFF_8636_2_11: &[Binding] = &[
         field: "rx_power_alarm_warning_flag",
         project_lane: None,
         instance: Some((1, 4)),
-        presence: &PRESENCE_32,
+        presence: &PRESENCE_35,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -34313,7 +35889,7 @@ static BINDINGS_SFF_8636_2_11: &[Binding] = &[
         field: "rx_power_alarm_warning_flag",
         project_lane: None,
         instance: Some((3, 4)),
-        presence: &PRESENCE_32,
+        presence: &PRESENCE_35,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -34349,7 +35925,7 @@ static BINDINGS_SFF_8636_2_11: &[Binding] = &[
         field: "software_reset",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_42,
+        presence: &PRESENCE_45,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -34367,7 +35943,7 @@ static BINDINGS_SFF_8636_2_11: &[Binding] = &[
         field: "vcc_mon_alarm_warning_flag",
         project_lane: None,
         instance: Some((0, 0)),
-        presence: &PRESENCE_43,
+        presence: &PRESENCE_46,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -34385,7 +35961,7 @@ static BINDINGS_SFF_8636_2_11: &[Binding] = &[
         field: "vcc_mon_alarm_warning_flag",
         project_lane: None,
         instance: Some((2, 0)),
-        presence: &PRESENCE_43,
+        presence: &PRESENCE_46,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -34403,7 +35979,7 @@ static BINDINGS_SFF_8636_2_11: &[Binding] = &[
         field: "vcc_mon_alarm_warning_flag",
         project_lane: None,
         instance: Some((1, 0)),
-        presence: &PRESENCE_43,
+        presence: &PRESENCE_46,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -34421,7 +35997,7 @@ static BINDINGS_SFF_8636_2_11: &[Binding] = &[
         field: "vcc_mon_alarm_warning_flag",
         project_lane: None,
         instance: Some((3, 0)),
-        presence: &PRESENCE_43,
+        presence: &PRESENCE_46,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -34439,7 +36015,7 @@ static BINDINGS_SFF_8636_2_11: &[Binding] = &[
         field: "supply_voltage",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_43,
+        presence: &PRESENCE_46,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -34457,7 +36033,7 @@ static BINDINGS_SFF_8636_2_11: &[Binding] = &[
         field: "vcc_mon_threshold",
         project_lane: None,
         instance: Some((0, 0)),
-        presence: &PRESENCE_44,
+        presence: &PRESENCE_47,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -34475,7 +36051,7 @@ static BINDINGS_SFF_8636_2_11: &[Binding] = &[
         field: "vcc_mon_threshold",
         project_lane: None,
         instance: Some((2, 0)),
-        presence: &PRESENCE_44,
+        presence: &PRESENCE_47,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -34493,7 +36069,7 @@ static BINDINGS_SFF_8636_2_11: &[Binding] = &[
         field: "vcc_mon_threshold",
         project_lane: None,
         instance: Some((1, 0)),
-        presence: &PRESENCE_44,
+        presence: &PRESENCE_47,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -34511,7 +36087,7 @@ static BINDINGS_SFF_8636_2_11: &[Binding] = &[
         field: "vcc_mon_threshold",
         project_lane: None,
         instance: Some((3, 0)),
-        presence: &PRESENCE_44,
+        presence: &PRESENCE_47,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -34529,7 +36105,7 @@ static BINDINGS_SFF_8636_2_11: &[Binding] = &[
         field: "temperature",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_45,
+        presence: &PRESENCE_48,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -34547,7 +36123,7 @@ static BINDINGS_SFF_8636_2_11: &[Binding] = &[
         field: "temp_mon_threshold",
         project_lane: None,
         instance: Some((0, 0)),
-        presence: &PRESENCE_46,
+        presence: &PRESENCE_49,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -34565,7 +36141,7 @@ static BINDINGS_SFF_8636_2_11: &[Binding] = &[
         field: "temp_mon_threshold",
         project_lane: None,
         instance: Some((2, 0)),
-        presence: &PRESENCE_46,
+        presence: &PRESENCE_49,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -34583,7 +36159,7 @@ static BINDINGS_SFF_8636_2_11: &[Binding] = &[
         field: "temp_mon_threshold",
         project_lane: None,
         instance: Some((1, 0)),
-        presence: &PRESENCE_46,
+        presence: &PRESENCE_49,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -34601,7 +36177,7 @@ static BINDINGS_SFF_8636_2_11: &[Binding] = &[
         field: "temp_mon_threshold",
         project_lane: None,
         instance: Some((3, 0)),
-        presence: &PRESENCE_46,
+        presence: &PRESENCE_49,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -34619,7 +36195,7 @@ static BINDINGS_SFF_8636_2_11: &[Binding] = &[
         field: "temp_mon_alarm_warning_flag",
         project_lane: None,
         instance: Some((0, 0)),
-        presence: &PRESENCE_45,
+        presence: &PRESENCE_48,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -34637,7 +36213,7 @@ static BINDINGS_SFF_8636_2_11: &[Binding] = &[
         field: "temp_mon_alarm_warning_flag",
         project_lane: None,
         instance: Some((2, 0)),
-        presence: &PRESENCE_45,
+        presence: &PRESENCE_48,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -34655,7 +36231,7 @@ static BINDINGS_SFF_8636_2_11: &[Binding] = &[
         field: "temp_mon_alarm_warning_flag",
         project_lane: None,
         instance: Some((1, 0)),
-        presence: &PRESENCE_45,
+        presence: &PRESENCE_48,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -34673,7 +36249,7 @@ static BINDINGS_SFF_8636_2_11: &[Binding] = &[
         field: "temp_mon_alarm_warning_flag",
         project_lane: None,
         instance: Some((3, 0)),
-        presence: &PRESENCE_45,
+        presence: &PRESENCE_48,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -34691,7 +36267,7 @@ static BINDINGS_SFF_8636_2_11: &[Binding] = &[
         field: "tx_bias_alarm_warning_flag",
         project_lane: None,
         instance: Some((0, 4)),
-        presence: &PRESENCE_32,
+        presence: &PRESENCE_35,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -34709,7 +36285,7 @@ static BINDINGS_SFF_8636_2_11: &[Binding] = &[
         field: "tx_bias_alarm_warning_flag",
         project_lane: None,
         instance: Some((2, 4)),
-        presence: &PRESENCE_32,
+        presence: &PRESENCE_35,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -34727,7 +36303,7 @@ static BINDINGS_SFF_8636_2_11: &[Binding] = &[
         field: "tx_bias_alarm_warning_flag",
         project_lane: None,
         instance: Some((1, 4)),
-        presence: &PRESENCE_32,
+        presence: &PRESENCE_35,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -34745,7 +36321,7 @@ static BINDINGS_SFF_8636_2_11: &[Binding] = &[
         field: "tx_bias_alarm_warning_flag",
         project_lane: None,
         instance: Some((3, 4)),
-        presence: &PRESENCE_32,
+        presence: &PRESENCE_35,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -34763,7 +36339,7 @@ static BINDINGS_SFF_8636_2_11: &[Binding] = &[
         field: "tx_cdr_lol_flag",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_33,
+        presence: &PRESENCE_36,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -34781,7 +36357,7 @@ static BINDINGS_SFF_8636_2_11: &[Binding] = &[
         field: "tx_disable_lane",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_47,
+        presence: &PRESENCE_50,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -34799,7 +36375,7 @@ static BINDINGS_SFF_8636_2_11: &[Binding] = &[
         field: "tx_disable_lane",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_48,
+        presence: &PRESENCE_51,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -34817,7 +36393,7 @@ static BINDINGS_SFF_8636_2_11: &[Binding] = &[
         field: "tx_fault_flag",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_34,
+        presence: &PRESENCE_37,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -34835,7 +36411,7 @@ static BINDINGS_SFF_8636_2_11: &[Binding] = &[
         field: "tx_los_flag",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_35,
+        presence: &PRESENCE_38,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -34853,7 +36429,7 @@ static BINDINGS_SFF_8636_2_11: &[Binding] = &[
         field: "tx_power_lane",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_49,
+        presence: &PRESENCE_52,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -34871,7 +36447,7 @@ static BINDINGS_SFF_8636_2_11: &[Binding] = &[
         field: "tx_power_threshold",
         project_lane: None,
         instance: Some((0, 0)),
-        presence: &PRESENCE_50,
+        presence: &PRESENCE_53,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -34889,7 +36465,7 @@ static BINDINGS_SFF_8636_2_11: &[Binding] = &[
         field: "tx_power_threshold",
         project_lane: None,
         instance: Some((2, 0)),
-        presence: &PRESENCE_50,
+        presence: &PRESENCE_53,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -34907,7 +36483,7 @@ static BINDINGS_SFF_8636_2_11: &[Binding] = &[
         field: "tx_power_threshold",
         project_lane: None,
         instance: Some((1, 0)),
-        presence: &PRESENCE_50,
+        presence: &PRESENCE_53,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -34925,7 +36501,7 @@ static BINDINGS_SFF_8636_2_11: &[Binding] = &[
         field: "tx_power_threshold",
         project_lane: None,
         instance: Some((3, 0)),
-        presence: &PRESENCE_50,
+        presence: &PRESENCE_53,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -34943,7 +36519,7 @@ static BINDINGS_SFF_8636_2_11: &[Binding] = &[
         field: "tx_power_alarm_warning_flag",
         project_lane: None,
         instance: Some((0, 4)),
-        presence: &PRESENCE_49,
+        presence: &PRESENCE_52,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -34961,7 +36537,7 @@ static BINDINGS_SFF_8636_2_11: &[Binding] = &[
         field: "tx_power_alarm_warning_flag",
         project_lane: None,
         instance: Some((2, 4)),
-        presence: &PRESENCE_49,
+        presence: &PRESENCE_52,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -34979,7 +36555,7 @@ static BINDINGS_SFF_8636_2_11: &[Binding] = &[
         field: "tx_power_alarm_warning_flag",
         project_lane: None,
         instance: Some((1, 4)),
-        presence: &PRESENCE_49,
+        presence: &PRESENCE_52,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -34997,7 +36573,7 @@ static BINDINGS_SFF_8636_2_11: &[Binding] = &[
         field: "tx_power_alarm_warning_flag",
         project_lane: None,
         instance: Some((3, 4)),
-        presence: &PRESENCE_49,
+        presence: &PRESENCE_52,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -35051,7 +36627,7 @@ static BINDINGS_SFF_8636_2_11: &[Binding] = &[
         field: "wavelength_or_copper_attenuation_2p5_5ghz",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_51,
+        presence: &PRESENCE_54,
         lsb: Some(BindingLsb {
             num: 1,
             den: 20000000000,
@@ -35220,7 +36796,7 @@ static BINDINGS_SFF_8636_2_12: &[Binding] = &[
         field: "rx_cdr_lol_flag",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_52,
+        presence: &PRESENCE_55,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -35238,7 +36814,7 @@ static BINDINGS_SFF_8636_2_12: &[Binding] = &[
         field: "rx_los_flag",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_53,
+        presence: &PRESENCE_56,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -35256,7 +36832,7 @@ static BINDINGS_SFF_8636_2_12: &[Binding] = &[
         field: "tx_cdr_lol_flag",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_54,
+        presence: &PRESENCE_57,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -35274,7 +36850,7 @@ static BINDINGS_SFF_8636_2_12: &[Binding] = &[
         field: "tx_fault_flag",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_55,
+        presence: &PRESENCE_58,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -35292,7 +36868,7 @@ static BINDINGS_SFF_8636_2_12: &[Binding] = &[
         field: "tx_los_flag",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_56,
+        presence: &PRESENCE_59,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -35310,7 +36886,7 @@ static BINDINGS_SFF_8636_2_12: &[Binding] = &[
         field: "power_set",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_57,
+        presence: &PRESENCE_60,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -35400,7 +36976,7 @@ static BINDINGS_SFF_8636_2_12: &[Binding] = &[
         field: "length_cable_or_om4",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_37,
+        presence: &PRESENCE_40,
         lsb: Some(BindingLsb {
             num: 1,
             den: 1,
@@ -35422,7 +36998,7 @@ static BINDINGS_SFF_8636_2_12: &[Binding] = &[
         field: "length_om1_or_copper_attenuation_25p78ghz",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_38,
+        presence: &PRESENCE_41,
         lsb: Some(BindingLsb {
             num: 1,
             den: 1,
@@ -35444,7 +37020,7 @@ static BINDINGS_SFF_8636_2_12: &[Binding] = &[
         field: "length_om2_1m",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_38,
+        presence: &PRESENCE_41,
         lsb: None,
         alternative: false,
         omit_raw: &[0],
@@ -35462,7 +37038,7 @@ static BINDINGS_SFF_8636_2_12: &[Binding] = &[
         field: "length_om3_2m",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_38,
+        presence: &PRESENCE_41,
         lsb: None,
         alternative: false,
         omit_raw: &[0],
@@ -35480,7 +37056,7 @@ static BINDINGS_SFF_8636_2_12: &[Binding] = &[
         field: "length_cable_or_om4",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_39,
+        presence: &PRESENCE_42,
         lsb: Some(BindingLsb {
             num: 2,
             den: 1,
@@ -35502,7 +37078,7 @@ static BINDINGS_SFF_8636_2_12: &[Binding] = &[
         field: "length_smf_km",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_38,
+        presence: &PRESENCE_41,
         lsb: None,
         alternative: false,
         omit_raw: &[0, 1, 255],
@@ -35520,7 +37096,7 @@ static BINDINGS_SFF_8636_2_12: &[Binding] = &[
         field: "rx_cdr_lol_flag",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_52,
+        presence: &PRESENCE_55,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -35538,7 +37114,7 @@ static BINDINGS_SFF_8636_2_12: &[Binding] = &[
         field: "rx_los_flag",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_53,
+        presence: &PRESENCE_56,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -35556,7 +37132,7 @@ static BINDINGS_SFF_8636_2_12: &[Binding] = &[
         field: "rx_power_lane",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_58,
+        presence: &PRESENCE_61,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -35574,7 +37150,7 @@ static BINDINGS_SFF_8636_2_12: &[Binding] = &[
         field: "rx_power_threshold",
         project_lane: None,
         instance: Some((0, 0)),
-        presence: &PRESENCE_59,
+        presence: &PRESENCE_62,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -35592,7 +37168,7 @@ static BINDINGS_SFF_8636_2_12: &[Binding] = &[
         field: "rx_power_threshold",
         project_lane: None,
         instance: Some((2, 0)),
-        presence: &PRESENCE_59,
+        presence: &PRESENCE_62,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -35610,7 +37186,7 @@ static BINDINGS_SFF_8636_2_12: &[Binding] = &[
         field: "rx_power_threshold",
         project_lane: None,
         instance: Some((1, 0)),
-        presence: &PRESENCE_59,
+        presence: &PRESENCE_62,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -35628,7 +37204,7 @@ static BINDINGS_SFF_8636_2_12: &[Binding] = &[
         field: "rx_power_threshold",
         project_lane: None,
         instance: Some((3, 0)),
-        presence: &PRESENCE_59,
+        presence: &PRESENCE_62,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -35646,7 +37222,7 @@ static BINDINGS_SFF_8636_2_12: &[Binding] = &[
         field: "rx_power_alarm_warning_flag",
         project_lane: None,
         instance: Some((0, 4)),
-        presence: &PRESENCE_53,
+        presence: &PRESENCE_56,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -35664,7 +37240,7 @@ static BINDINGS_SFF_8636_2_12: &[Binding] = &[
         field: "rx_power_alarm_warning_flag",
         project_lane: None,
         instance: Some((2, 4)),
-        presence: &PRESENCE_53,
+        presence: &PRESENCE_56,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -35682,7 +37258,7 @@ static BINDINGS_SFF_8636_2_12: &[Binding] = &[
         field: "rx_power_alarm_warning_flag",
         project_lane: None,
         instance: Some((1, 4)),
-        presence: &PRESENCE_53,
+        presence: &PRESENCE_56,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -35700,7 +37276,7 @@ static BINDINGS_SFF_8636_2_12: &[Binding] = &[
         field: "rx_power_alarm_warning_flag",
         project_lane: None,
         instance: Some((3, 4)),
-        presence: &PRESENCE_53,
+        presence: &PRESENCE_56,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -35736,7 +37312,7 @@ static BINDINGS_SFF_8636_2_12: &[Binding] = &[
         field: "software_reset",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_42,
+        presence: &PRESENCE_45,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -35754,7 +37330,7 @@ static BINDINGS_SFF_8636_2_12: &[Binding] = &[
         field: "vcc_mon_alarm_warning_flag",
         project_lane: None,
         instance: Some((0, 0)),
-        presence: &PRESENCE_60,
+        presence: &PRESENCE_63,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -35772,7 +37348,7 @@ static BINDINGS_SFF_8636_2_12: &[Binding] = &[
         field: "vcc_mon_alarm_warning_flag",
         project_lane: None,
         instance: Some((2, 0)),
-        presence: &PRESENCE_60,
+        presence: &PRESENCE_63,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -35790,7 +37366,7 @@ static BINDINGS_SFF_8636_2_12: &[Binding] = &[
         field: "vcc_mon_alarm_warning_flag",
         project_lane: None,
         instance: Some((1, 0)),
-        presence: &PRESENCE_60,
+        presence: &PRESENCE_63,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -35808,7 +37384,7 @@ static BINDINGS_SFF_8636_2_12: &[Binding] = &[
         field: "vcc_mon_alarm_warning_flag",
         project_lane: None,
         instance: Some((3, 0)),
-        presence: &PRESENCE_60,
+        presence: &PRESENCE_63,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -35826,7 +37402,7 @@ static BINDINGS_SFF_8636_2_12: &[Binding] = &[
         field: "supply_voltage",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_60,
+        presence: &PRESENCE_63,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -35844,7 +37420,7 @@ static BINDINGS_SFF_8636_2_12: &[Binding] = &[
         field: "vcc_mon_threshold",
         project_lane: None,
         instance: Some((0, 0)),
-        presence: &PRESENCE_61,
+        presence: &PRESENCE_64,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -35862,7 +37438,7 @@ static BINDINGS_SFF_8636_2_12: &[Binding] = &[
         field: "vcc_mon_threshold",
         project_lane: None,
         instance: Some((2, 0)),
-        presence: &PRESENCE_61,
+        presence: &PRESENCE_64,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -35880,7 +37456,7 @@ static BINDINGS_SFF_8636_2_12: &[Binding] = &[
         field: "vcc_mon_threshold",
         project_lane: None,
         instance: Some((1, 0)),
-        presence: &PRESENCE_61,
+        presence: &PRESENCE_64,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -35898,7 +37474,7 @@ static BINDINGS_SFF_8636_2_12: &[Binding] = &[
         field: "vcc_mon_threshold",
         project_lane: None,
         instance: Some((3, 0)),
-        presence: &PRESENCE_61,
+        presence: &PRESENCE_64,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -35916,7 +37492,7 @@ static BINDINGS_SFF_8636_2_12: &[Binding] = &[
         field: "temperature",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_62,
+        presence: &PRESENCE_65,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -35934,7 +37510,7 @@ static BINDINGS_SFF_8636_2_12: &[Binding] = &[
         field: "temp_mon_threshold",
         project_lane: None,
         instance: Some((0, 0)),
-        presence: &PRESENCE_63,
+        presence: &PRESENCE_66,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -35952,7 +37528,7 @@ static BINDINGS_SFF_8636_2_12: &[Binding] = &[
         field: "temp_mon_threshold",
         project_lane: None,
         instance: Some((2, 0)),
-        presence: &PRESENCE_63,
+        presence: &PRESENCE_66,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -35970,7 +37546,7 @@ static BINDINGS_SFF_8636_2_12: &[Binding] = &[
         field: "temp_mon_threshold",
         project_lane: None,
         instance: Some((1, 0)),
-        presence: &PRESENCE_63,
+        presence: &PRESENCE_66,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -35988,7 +37564,7 @@ static BINDINGS_SFF_8636_2_12: &[Binding] = &[
         field: "temp_mon_threshold",
         project_lane: None,
         instance: Some((3, 0)),
-        presence: &PRESENCE_63,
+        presence: &PRESENCE_66,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -36006,7 +37582,7 @@ static BINDINGS_SFF_8636_2_12: &[Binding] = &[
         field: "temp_mon_alarm_warning_flag",
         project_lane: None,
         instance: Some((0, 0)),
-        presence: &PRESENCE_62,
+        presence: &PRESENCE_65,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -36024,7 +37600,7 @@ static BINDINGS_SFF_8636_2_12: &[Binding] = &[
         field: "temp_mon_alarm_warning_flag",
         project_lane: None,
         instance: Some((2, 0)),
-        presence: &PRESENCE_62,
+        presence: &PRESENCE_65,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -36042,7 +37618,7 @@ static BINDINGS_SFF_8636_2_12: &[Binding] = &[
         field: "temp_mon_alarm_warning_flag",
         project_lane: None,
         instance: Some((1, 0)),
-        presence: &PRESENCE_62,
+        presence: &PRESENCE_65,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -36060,7 +37636,7 @@ static BINDINGS_SFF_8636_2_12: &[Binding] = &[
         field: "temp_mon_alarm_warning_flag",
         project_lane: None,
         instance: Some((3, 0)),
-        presence: &PRESENCE_62,
+        presence: &PRESENCE_65,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -36078,7 +37654,7 @@ static BINDINGS_SFF_8636_2_12: &[Binding] = &[
         field: "tx_bias_alarm_warning_flag",
         project_lane: None,
         instance: Some((0, 4)),
-        presence: &PRESENCE_53,
+        presence: &PRESENCE_56,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -36096,7 +37672,7 @@ static BINDINGS_SFF_8636_2_12: &[Binding] = &[
         field: "tx_bias_alarm_warning_flag",
         project_lane: None,
         instance: Some((2, 4)),
-        presence: &PRESENCE_53,
+        presence: &PRESENCE_56,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -36114,7 +37690,7 @@ static BINDINGS_SFF_8636_2_12: &[Binding] = &[
         field: "tx_bias_alarm_warning_flag",
         project_lane: None,
         instance: Some((1, 4)),
-        presence: &PRESENCE_53,
+        presence: &PRESENCE_56,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -36132,7 +37708,7 @@ static BINDINGS_SFF_8636_2_12: &[Binding] = &[
         field: "tx_bias_alarm_warning_flag",
         project_lane: None,
         instance: Some((3, 4)),
-        presence: &PRESENCE_53,
+        presence: &PRESENCE_56,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -36150,7 +37726,7 @@ static BINDINGS_SFF_8636_2_12: &[Binding] = &[
         field: "tx_cdr_lol_flag",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_54,
+        presence: &PRESENCE_57,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -36168,7 +37744,7 @@ static BINDINGS_SFF_8636_2_12: &[Binding] = &[
         field: "tx_disable_lane",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_47,
+        presence: &PRESENCE_50,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -36186,7 +37762,7 @@ static BINDINGS_SFF_8636_2_12: &[Binding] = &[
         field: "tx_disable_lane",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_64,
+        presence: &PRESENCE_67,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -36204,7 +37780,7 @@ static BINDINGS_SFF_8636_2_12: &[Binding] = &[
         field: "tx_fault_flag",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_55,
+        presence: &PRESENCE_58,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -36222,7 +37798,7 @@ static BINDINGS_SFF_8636_2_12: &[Binding] = &[
         field: "tx_los_flag",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_56,
+        presence: &PRESENCE_59,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -36240,7 +37816,7 @@ static BINDINGS_SFF_8636_2_12: &[Binding] = &[
         field: "tx_power_lane",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_65,
+        presence: &PRESENCE_68,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -36258,7 +37834,7 @@ static BINDINGS_SFF_8636_2_12: &[Binding] = &[
         field: "tx_power_threshold",
         project_lane: None,
         instance: Some((0, 0)),
-        presence: &PRESENCE_66,
+        presence: &PRESENCE_69,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -36276,7 +37852,7 @@ static BINDINGS_SFF_8636_2_12: &[Binding] = &[
         field: "tx_power_threshold",
         project_lane: None,
         instance: Some((2, 0)),
-        presence: &PRESENCE_66,
+        presence: &PRESENCE_69,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -36294,7 +37870,7 @@ static BINDINGS_SFF_8636_2_12: &[Binding] = &[
         field: "tx_power_threshold",
         project_lane: None,
         instance: Some((1, 0)),
-        presence: &PRESENCE_66,
+        presence: &PRESENCE_69,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -36312,7 +37888,7 @@ static BINDINGS_SFF_8636_2_12: &[Binding] = &[
         field: "tx_power_threshold",
         project_lane: None,
         instance: Some((3, 0)),
-        presence: &PRESENCE_66,
+        presence: &PRESENCE_69,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -36330,7 +37906,7 @@ static BINDINGS_SFF_8636_2_12: &[Binding] = &[
         field: "tx_power_alarm_warning_flag",
         project_lane: None,
         instance: Some((0, 4)),
-        presence: &PRESENCE_65,
+        presence: &PRESENCE_68,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -36348,7 +37924,7 @@ static BINDINGS_SFF_8636_2_12: &[Binding] = &[
         field: "tx_power_alarm_warning_flag",
         project_lane: None,
         instance: Some((2, 4)),
-        presence: &PRESENCE_65,
+        presence: &PRESENCE_68,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -36366,7 +37942,7 @@ static BINDINGS_SFF_8636_2_12: &[Binding] = &[
         field: "tx_power_alarm_warning_flag",
         project_lane: None,
         instance: Some((1, 4)),
-        presence: &PRESENCE_65,
+        presence: &PRESENCE_68,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -36384,7 +37960,7 @@ static BINDINGS_SFF_8636_2_12: &[Binding] = &[
         field: "tx_power_alarm_warning_flag",
         project_lane: None,
         instance: Some((3, 4)),
-        presence: &PRESENCE_65,
+        presence: &PRESENCE_68,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -36438,7 +38014,7 @@ static BINDINGS_SFF_8636_2_12: &[Binding] = &[
         field: "wavelength_or_copper_attenuation_2p5_5ghz",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_51,
+        presence: &PRESENCE_54,
         lsb: Some(BindingLsb {
             num: 1,
             den: 20000000000,
@@ -37496,7 +39072,7 @@ static BINDINGS_SFF_8472_11_0: &[Binding] = &[
         field: "supply_voltage",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_67,
+        presence: &PRESENCE_70,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -37525,7 +39101,7 @@ static BINDINGS_SFF_8472_11_0: &[Binding] = &[
         field: "temperature",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_67,
+        presence: &PRESENCE_70,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -38130,7 +39706,7 @@ static BINDINGS_SFF_8472_12_3: &[Binding] = &[
         evidence: &[
             Evidence {
                 name: "single_mode",
-                when: &PRESENCE_68,
+                when: &PRESENCE_71,
                 unified: "optical_smf",
                 group: "optical",
                 primary: true,
@@ -38139,7 +39715,7 @@ static BINDINGS_SFF_8472_12_3: &[Binding] = &[
             },
             Evidence {
                 name: "multimode_50um",
-                when: &PRESENCE_69,
+                when: &PRESENCE_72,
                 unified: "optical_mmf",
                 group: "optical",
                 primary: true,
@@ -38148,7 +39724,7 @@ static BINDINGS_SFF_8472_12_3: &[Binding] = &[
             },
             Evidence {
                 name: "multimode_62_5um",
-                when: &PRESENCE_70,
+                when: &PRESENCE_73,
                 unified: "optical_mmf",
                 group: "optical",
                 primary: true,
@@ -38157,33 +39733,6 @@ static BINDINGS_SFF_8472_12_3: &[Binding] = &[
             },
             Evidence {
                 name: "video_coax",
-                when: &PRESENCE_71,
-                unified: "copper",
-                group: "copper",
-                primary: true,
-                fallback_only: false,
-                activity: None,
-            },
-            Evidence {
-                name: "miniature_coax",
-                when: &PRESENCE_72,
-                unified: "copper",
-                group: "copper",
-                primary: true,
-                fallback_only: false,
-                activity: None,
-            },
-            Evidence {
-                name: "twisted_pair",
-                when: &PRESENCE_73,
-                unified: "copper",
-                group: "copper",
-                primary: true,
-                fallback_only: false,
-                activity: None,
-            },
-            Evidence {
-                name: "twin_axial_pair",
                 when: &PRESENCE_74,
                 unified: "copper",
                 group: "copper",
@@ -38192,8 +39741,35 @@ static BINDINGS_SFF_8472_12_3: &[Binding] = &[
                 activity: None,
             },
             Evidence {
-                name: "base_10g_er",
+                name: "miniature_coax",
                 when: &PRESENCE_75,
+                unified: "copper",
+                group: "copper",
+                primary: true,
+                fallback_only: false,
+                activity: None,
+            },
+            Evidence {
+                name: "twisted_pair",
+                when: &PRESENCE_76,
+                unified: "copper",
+                group: "copper",
+                primary: true,
+                fallback_only: false,
+                activity: None,
+            },
+            Evidence {
+                name: "twin_axial_pair",
+                when: &PRESENCE_77,
+                unified: "copper",
+                group: "copper",
+                primary: true,
+                fallback_only: false,
+                activity: None,
+            },
+            Evidence {
+                name: "base_10g_er",
+                when: &PRESENCE_78,
                 unified: "optical_smf",
                 group: "optical",
                 primary: false,
@@ -38202,33 +39778,6 @@ static BINDINGS_SFF_8472_12_3: &[Binding] = &[
             },
             Evidence {
                 name: "base_10g_lrm",
-                when: &PRESENCE_76,
-                unified: "optical_mmf",
-                group: "optical",
-                primary: false,
-                fallback_only: false,
-                activity: None,
-            },
-            Evidence {
-                name: "base_10g_lr",
-                when: &PRESENCE_77,
-                unified: "optical_smf",
-                group: "optical",
-                primary: false,
-                fallback_only: false,
-                activity: None,
-            },
-            Evidence {
-                name: "base_10g_sr",
-                when: &PRESENCE_78,
-                unified: "optical_mmf",
-                group: "optical",
-                primary: false,
-                fallback_only: false,
-                activity: None,
-            },
-            Evidence {
-                name: "infiniband_1x_sx",
                 when: &PRESENCE_79,
                 unified: "optical_mmf",
                 group: "optical",
@@ -38237,7 +39786,7 @@ static BINDINGS_SFF_8472_12_3: &[Binding] = &[
                 activity: None,
             },
             Evidence {
-                name: "infiniband_1x_lx",
+                name: "base_10g_lr",
                 when: &PRESENCE_80,
                 unified: "optical_smf",
                 group: "optical",
@@ -38246,8 +39795,35 @@ static BINDINGS_SFF_8472_12_3: &[Binding] = &[
                 activity: None,
             },
             Evidence {
-                name: "infiniband_1x_copper_active",
+                name: "base_10g_sr",
                 when: &PRESENCE_81,
+                unified: "optical_mmf",
+                group: "optical",
+                primary: false,
+                fallback_only: false,
+                activity: None,
+            },
+            Evidence {
+                name: "infiniband_1x_sx",
+                when: &PRESENCE_82,
+                unified: "optical_mmf",
+                group: "optical",
+                primary: false,
+                fallback_only: false,
+                activity: None,
+            },
+            Evidence {
+                name: "infiniband_1x_lx",
+                when: &PRESENCE_83,
+                unified: "optical_smf",
+                group: "optical",
+                primary: false,
+                fallback_only: false,
+                activity: None,
+            },
+            Evidence {
+                name: "infiniband_1x_copper_active",
+                when: &PRESENCE_84,
                 unified: "copper",
                 group: "copper",
                 primary: false,
@@ -38256,7 +39832,7 @@ static BINDINGS_SFF_8472_12_3: &[Binding] = &[
             },
             Evidence {
                 name: "infiniband_1x_copper_passive",
-                when: &PRESENCE_82,
+                when: &PRESENCE_85,
                 unified: "copper",
                 group: "copper",
                 primary: false,
@@ -38265,7 +39841,7 @@ static BINDINGS_SFF_8472_12_3: &[Binding] = &[
             },
             Evidence {
                 name: "escon_mmf",
-                when: &PRESENCE_83,
+                when: &PRESENCE_86,
                 unified: "optical_mmf",
                 group: "optical",
                 primary: false,
@@ -38274,33 +39850,6 @@ static BINDINGS_SFF_8472_12_3: &[Binding] = &[
             },
             Evidence {
                 name: "escon_smf",
-                when: &PRESENCE_84,
-                unified: "optical_smf",
-                group: "optical",
-                primary: false,
-                fallback_only: false,
-                activity: None,
-            },
-            Evidence {
-                name: "oc_192_sr",
-                when: &PRESENCE_85,
-                unified: "optical",
-                group: "optical",
-                primary: false,
-                fallback_only: false,
-                activity: None,
-            },
-            Evidence {
-                name: "oc_48_lr",
-                when: &PRESENCE_86,
-                unified: "optical_smf",
-                group: "optical",
-                primary: false,
-                fallback_only: false,
-                activity: None,
-            },
-            Evidence {
-                name: "oc_48_ir",
                 when: &PRESENCE_87,
                 unified: "optical_smf",
                 group: "optical",
@@ -38309,7 +39858,7 @@ static BINDINGS_SFF_8472_12_3: &[Binding] = &[
                 activity: None,
             },
             Evidence {
-                name: "oc_48_sr",
+                name: "oc_192_sr",
                 when: &PRESENCE_88,
                 unified: "optical",
                 group: "optical",
@@ -38318,7 +39867,7 @@ static BINDINGS_SFF_8472_12_3: &[Binding] = &[
                 activity: None,
             },
             Evidence {
-                name: "oc_12_smf_lr",
+                name: "oc_48_lr",
                 when: &PRESENCE_89,
                 unified: "optical_smf",
                 group: "optical",
@@ -38327,7 +39876,7 @@ static BINDINGS_SFF_8472_12_3: &[Binding] = &[
                 activity: None,
             },
             Evidence {
-                name: "oc_12_smf_ir",
+                name: "oc_48_ir",
                 when: &PRESENCE_90,
                 unified: "optical_smf",
                 group: "optical",
@@ -38336,7 +39885,7 @@ static BINDINGS_SFF_8472_12_3: &[Binding] = &[
                 activity: None,
             },
             Evidence {
-                name: "oc_12_sr",
+                name: "oc_48_sr",
                 when: &PRESENCE_91,
                 unified: "optical",
                 group: "optical",
@@ -38345,7 +39894,7 @@ static BINDINGS_SFF_8472_12_3: &[Binding] = &[
                 activity: None,
             },
             Evidence {
-                name: "oc_3_smf_lr",
+                name: "oc_12_smf_lr",
                 when: &PRESENCE_92,
                 unified: "optical_smf",
                 group: "optical",
@@ -38354,7 +39903,7 @@ static BINDINGS_SFF_8472_12_3: &[Binding] = &[
                 activity: None,
             },
             Evidence {
-                name: "oc_3_smf_ir",
+                name: "oc_12_smf_ir",
                 when: &PRESENCE_93,
                 unified: "optical_smf",
                 group: "optical",
@@ -38363,7 +39912,7 @@ static BINDINGS_SFF_8472_12_3: &[Binding] = &[
                 activity: None,
             },
             Evidence {
-                name: "oc_3_sr",
+                name: "oc_12_sr",
                 when: &PRESENCE_94,
                 unified: "optical",
                 group: "optical",
@@ -38372,25 +39921,25 @@ static BINDINGS_SFF_8472_12_3: &[Binding] = &[
                 activity: None,
             },
             Evidence {
-                name: "base_px",
+                name: "oc_3_smf_lr",
                 when: &PRESENCE_95,
-                unified: "optical",
+                unified: "optical_smf",
                 group: "optical",
                 primary: false,
                 fallback_only: false,
                 activity: None,
             },
             Evidence {
-                name: "base_bx10",
+                name: "oc_3_smf_ir",
                 when: &PRESENCE_96,
-                unified: "optical",
+                unified: "optical_smf",
                 group: "optical",
                 primary: false,
                 fallback_only: false,
                 activity: None,
             },
             Evidence {
-                name: "base_100_fx",
+                name: "oc_3_sr",
                 when: &PRESENCE_97,
                 unified: "optical",
                 group: "optical",
@@ -38399,7 +39948,7 @@ static BINDINGS_SFF_8472_12_3: &[Binding] = &[
                 activity: None,
             },
             Evidence {
-                name: "base_100_lx_lx10",
+                name: "base_px",
                 when: &PRESENCE_98,
                 unified: "optical",
                 group: "optical",
@@ -38408,25 +39957,25 @@ static BINDINGS_SFF_8472_12_3: &[Binding] = &[
                 activity: None,
             },
             Evidence {
-                name: "base_1000_t",
+                name: "base_bx10",
                 when: &PRESENCE_99,
-                unified: "base_t",
-                group: "base_t",
+                unified: "optical",
+                group: "optical",
                 primary: false,
                 fallback_only: false,
                 activity: None,
             },
             Evidence {
-                name: "base_1000_cx",
+                name: "base_100_fx",
                 when: &PRESENCE_100,
-                unified: "copper",
-                group: "copper",
+                unified: "optical",
+                group: "optical",
                 primary: false,
                 fallback_only: false,
                 activity: None,
             },
             Evidence {
-                name: "base_1000_lx",
+                name: "base_100_lx_lx10",
                 when: &PRESENCE_101,
                 unified: "optical",
                 group: "optical",
@@ -38435,25 +39984,25 @@ static BINDINGS_SFF_8472_12_3: &[Binding] = &[
                 activity: None,
             },
             Evidence {
-                name: "base_1000_sx",
+                name: "base_1000_t",
                 when: &PRESENCE_102,
-                unified: "optical_mmf",
-                group: "optical",
+                unified: "base_t",
+                group: "base_t",
                 primary: false,
                 fallback_only: false,
                 activity: None,
             },
             Evidence {
-                name: "shortwave_laser_linear_rx",
+                name: "base_1000_cx",
                 when: &PRESENCE_103,
-                unified: "optical",
-                group: "optical",
+                unified: "copper",
+                group: "copper",
                 primary: false,
                 fallback_only: false,
                 activity: None,
             },
             Evidence {
-                name: "longwave_laser_lc",
+                name: "base_1000_lx",
                 when: &PRESENCE_104,
                 unified: "optical",
                 group: "optical",
@@ -38462,25 +40011,25 @@ static BINDINGS_SFF_8472_12_3: &[Binding] = &[
                 activity: None,
             },
             Evidence {
-                name: "electrical_inter_enclosure",
+                name: "base_1000_sx",
                 when: &PRESENCE_105,
-                unified: "copper",
-                group: "copper",
+                unified: "optical_mmf",
+                group: "optical",
                 primary: false,
                 fallback_only: false,
                 activity: None,
             },
             Evidence {
-                name: "electrical_intra_enclosure",
+                name: "shortwave_laser_linear_rx",
                 when: &PRESENCE_106,
-                unified: "copper",
-                group: "copper",
+                unified: "optical",
+                group: "optical",
                 primary: false,
                 fallback_only: false,
                 activity: None,
             },
             Evidence {
-                name: "shortwave_laser_wo_ofc",
+                name: "longwave_laser_lc",
                 when: &PRESENCE_107,
                 unified: "optical",
                 group: "optical",
@@ -38489,8 +40038,35 @@ static BINDINGS_SFF_8472_12_3: &[Binding] = &[
                 activity: None,
             },
             Evidence {
-                name: "shortwave_laser_with_ofc",
+                name: "electrical_inter_enclosure",
                 when: &PRESENCE_108,
+                unified: "copper",
+                group: "copper",
+                primary: false,
+                fallback_only: false,
+                activity: None,
+            },
+            Evidence {
+                name: "electrical_intra_enclosure",
+                when: &PRESENCE_109,
+                unified: "copper",
+                group: "copper",
+                primary: false,
+                fallback_only: false,
+                activity: None,
+            },
+            Evidence {
+                name: "shortwave_laser_wo_ofc",
+                when: &PRESENCE_110,
+                unified: "optical",
+                group: "optical",
+                primary: false,
+                fallback_only: false,
+                activity: None,
+            },
+            Evidence {
+                name: "shortwave_laser_with_ofc",
+                when: &PRESENCE_111,
                 unified: "optical",
                 group: "optical",
                 primary: false,
@@ -38499,7 +40075,7 @@ static BINDINGS_SFF_8472_12_3: &[Binding] = &[
             },
             Evidence {
                 name: "longwave_laser_ll",
-                when: &PRESENCE_109,
+                when: &PRESENCE_112,
                 unified: "optical",
                 group: "optical",
                 primary: false,
@@ -38508,7 +40084,7 @@ static BINDINGS_SFF_8472_12_3: &[Binding] = &[
             },
             Evidence {
                 name: "active_cable",
-                when: &PRESENCE_110,
+                when: &PRESENCE_113,
                 unified: "active_cable",
                 group: "active_cable",
                 primary: false,
@@ -38517,7 +40093,7 @@ static BINDINGS_SFF_8472_12_3: &[Binding] = &[
             },
             Evidence {
                 name: "passive_cable",
-                when: &PRESENCE_111,
+                when: &PRESENCE_114,
                 unified: "copper",
                 group: "copper",
                 primary: false,
@@ -38526,7 +40102,7 @@ static BINDINGS_SFF_8472_12_3: &[Binding] = &[
             },
             Evidence {
                 name: "aoc_100g_ber_5e_5",
-                when: &PRESENCE_112,
+                when: &PRESENCE_115,
                 unified: "optical",
                 group: "optical",
                 primary: false,
@@ -38535,33 +40111,6 @@ static BINDINGS_SFF_8472_12_3: &[Binding] = &[
             },
             Evidence {
                 name: "base_100g_sr4_or_25g_sr",
-                when: &PRESENCE_113,
-                unified: "optical_mmf",
-                group: "optical",
-                primary: false,
-                fallback_only: false,
-                activity: None,
-            },
-            Evidence {
-                name: "base_100g_lr4_or_25g_lr",
-                when: &PRESENCE_114,
-                unified: "optical_smf",
-                group: "optical",
-                primary: false,
-                fallback_only: false,
-                activity: None,
-            },
-            Evidence {
-                name: "base_100g_er4_or_25g_er",
-                when: &PRESENCE_115,
-                unified: "optical_smf",
-                group: "optical",
-                primary: false,
-                fallback_only: false,
-                activity: None,
-            },
-            Evidence {
-                name: "base_100g_sr10",
                 when: &PRESENCE_116,
                 unified: "optical_mmf",
                 group: "optical",
@@ -38570,7 +40119,7 @@ static BINDINGS_SFF_8472_12_3: &[Binding] = &[
                 activity: None,
             },
             Evidence {
-                name: "cwmd4_100g",
+                name: "base_100g_lr4_or_25g_lr",
                 when: &PRESENCE_117,
                 unified: "optical_smf",
                 group: "optical",
@@ -38579,7 +40128,7 @@ static BINDINGS_SFF_8472_12_3: &[Binding] = &[
                 activity: None,
             },
             Evidence {
-                name: "psm4_parallel_smf_100g",
+                name: "base_100g_er4_or_25g_er",
                 when: &PRESENCE_118,
                 unified: "optical_smf",
                 group: "optical",
@@ -38588,8 +40137,35 @@ static BINDINGS_SFF_8472_12_3: &[Binding] = &[
                 activity: None,
             },
             Evidence {
-                name: "acc_100g_ber_5e_5",
+                name: "base_100g_sr10",
                 when: &PRESENCE_119,
+                unified: "optical_mmf",
+                group: "optical",
+                primary: false,
+                fallback_only: false,
+                activity: None,
+            },
+            Evidence {
+                name: "cwmd4_100g",
+                when: &PRESENCE_120,
+                unified: "optical_smf",
+                group: "optical",
+                primary: false,
+                fallback_only: false,
+                activity: None,
+            },
+            Evidence {
+                name: "psm4_parallel_smf_100g",
+                when: &PRESENCE_121,
+                unified: "optical_smf",
+                group: "optical",
+                primary: false,
+                fallback_only: false,
+                activity: None,
+            },
+            Evidence {
+                name: "acc_100g_ber_5e_5",
+                when: &PRESENCE_122,
                 unified: "copper",
                 group: "copper",
                 primary: false,
@@ -38598,7 +40174,7 @@ static BINDINGS_SFF_8472_12_3: &[Binding] = &[
             },
             Evidence {
                 name: "base_25g_cr_rs_fec",
-                when: &PRESENCE_120,
+                when: &PRESENCE_123,
                 unified: "copper",
                 group: "copper",
                 primary: false,
@@ -38607,7 +40183,7 @@ static BINDINGS_SFF_8472_12_3: &[Binding] = &[
             },
             Evidence {
                 name: "base_25g_cr_firecode_fec",
-                when: &PRESENCE_121,
+                when: &PRESENCE_124,
                 unified: "copper",
                 group: "copper",
                 primary: false,
@@ -38616,7 +40192,7 @@ static BINDINGS_SFF_8472_12_3: &[Binding] = &[
             },
             Evidence {
                 name: "base_25g_cr_no_fec",
-                when: &PRESENCE_122,
+                when: &PRESENCE_125,
                 unified: "copper",
                 group: "copper",
                 primary: false,
@@ -38625,7 +40201,7 @@ static BINDINGS_SFF_8472_12_3: &[Binding] = &[
             },
             Evidence {
                 name: "base_10g_t_sfi",
-                when: &PRESENCE_123,
+                when: &PRESENCE_126,
                 unified: "base_t",
                 group: "base_t",
                 primary: false,
@@ -38634,7 +40210,7 @@ static BINDINGS_SFF_8472_12_3: &[Binding] = &[
             },
             Evidence {
                 name: "clr4_100g",
-                when: &PRESENCE_124,
+                when: &PRESENCE_127,
                 unified: "optical",
                 group: "optical",
                 primary: false,
@@ -38643,7 +40219,7 @@ static BINDINGS_SFF_8472_12_3: &[Binding] = &[
             },
             Evidence {
                 name: "aoc_100g_ber_1e_12",
-                when: &PRESENCE_125,
+                when: &PRESENCE_128,
                 unified: "optical",
                 group: "optical",
                 primary: false,
@@ -38652,7 +40228,7 @@ static BINDINGS_SFF_8472_12_3: &[Binding] = &[
             },
             Evidence {
                 name: "acc_100g_ber_1e_12",
-                when: &PRESENCE_126,
+                when: &PRESENCE_129,
                 unified: "copper",
                 group: "copper",
                 primary: false,
@@ -38661,7 +40237,7 @@ static BINDINGS_SFF_8472_12_3: &[Binding] = &[
             },
             Evidence {
                 name: "base_10g_t_short_reach",
-                when: &PRESENCE_127,
+                when: &PRESENCE_130,
                 unified: "base_t",
                 group: "base_t",
                 primary: false,
@@ -38670,7 +40246,7 @@ static BINDINGS_SFF_8472_12_3: &[Binding] = &[
             },
             Evidence {
                 name: "base_5g_t",
-                when: &PRESENCE_128,
+                when: &PRESENCE_131,
                 unified: "base_t",
                 group: "base_t",
                 primary: false,
@@ -38679,7 +40255,7 @@ static BINDINGS_SFF_8472_12_3: &[Binding] = &[
             },
             Evidence {
                 name: "base_2_5g_t",
-                when: &PRESENCE_129,
+                when: &PRESENCE_132,
                 unified: "base_t",
                 group: "base_t",
                 primary: false,
@@ -38716,7 +40292,7 @@ static BINDINGS_SFF_8472_12_3: &[Binding] = &[
         field: "length_om4_or_copper_1m",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_130,
+        presence: &PRESENCE_133,
         lsb: Some(BindingLsb {
             num: 1,
             den: 1,
@@ -38738,7 +40314,7 @@ static BINDINGS_SFF_8472_12_3: &[Binding] = &[
         field: "length_om4_or_copper_1m",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_131,
+        presence: &PRESENCE_134,
         lsb: Some(BindingLsb {
             num: 1,
             den: 1,
@@ -38796,7 +40372,7 @@ static BINDINGS_SFF_8472_12_3: &[Binding] = &[
         field: "length_byte_19",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_132,
+        presence: &PRESENCE_135,
         lsb: Some(BindingLsb {
             num: 10,
             den: 1,
@@ -38818,7 +40394,7 @@ static BINDINGS_SFF_8472_12_3: &[Binding] = &[
         field: "length_om4_or_copper_1m",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_133,
+        presence: &PRESENCE_136,
         lsb: None,
         alternative: false,
         omit_raw: &[0, 255],
@@ -38872,7 +40448,7 @@ static BINDINGS_SFF_8472_12_3: &[Binding] = &[
         field: "rx_los_state",
         project_lane: Some(1),
         instance: None,
-        presence: &PRESENCE_134,
+        presence: &PRESENCE_137,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -38890,7 +40466,7 @@ static BINDINGS_SFF_8472_12_3: &[Binding] = &[
         field: "rx_power",
         project_lane: Some(1),
         instance: None,
-        presence: &PRESENCE_67,
+        presence: &PRESENCE_70,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -38919,7 +40495,7 @@ static BINDINGS_SFF_8472_12_3: &[Binding] = &[
         field: "rx_power_threshold",
         project_lane: None,
         instance: Some((0, 0)),
-        presence: &PRESENCE_67,
+        presence: &PRESENCE_70,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -38937,7 +40513,7 @@ static BINDINGS_SFF_8472_12_3: &[Binding] = &[
         field: "rx_power_threshold",
         project_lane: None,
         instance: Some((2, 0)),
-        presence: &PRESENCE_67,
+        presence: &PRESENCE_70,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -38955,7 +40531,7 @@ static BINDINGS_SFF_8472_12_3: &[Binding] = &[
         field: "rx_power_threshold",
         project_lane: None,
         instance: Some((1, 0)),
-        presence: &PRESENCE_67,
+        presence: &PRESENCE_70,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -38973,7 +40549,7 @@ static BINDINGS_SFF_8472_12_3: &[Binding] = &[
         field: "rx_power_threshold",
         project_lane: None,
         instance: Some((3, 0)),
-        presence: &PRESENCE_67,
+        presence: &PRESENCE_70,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -39009,7 +40585,7 @@ static BINDINGS_SFF_8472_12_3: &[Binding] = &[
         field: "supply_voltage",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_67,
+        presence: &PRESENCE_70,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -39038,7 +40614,7 @@ static BINDINGS_SFF_8472_12_3: &[Binding] = &[
         field: "supply_voltage_threshold",
         project_lane: None,
         instance: Some((0, 0)),
-        presence: &PRESENCE_67,
+        presence: &PRESENCE_70,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -39056,7 +40632,7 @@ static BINDINGS_SFF_8472_12_3: &[Binding] = &[
         field: "supply_voltage_threshold",
         project_lane: None,
         instance: Some((2, 0)),
-        presence: &PRESENCE_67,
+        presence: &PRESENCE_70,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -39074,7 +40650,7 @@ static BINDINGS_SFF_8472_12_3: &[Binding] = &[
         field: "supply_voltage_threshold",
         project_lane: None,
         instance: Some((1, 0)),
-        presence: &PRESENCE_67,
+        presence: &PRESENCE_70,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -39092,7 +40668,7 @@ static BINDINGS_SFF_8472_12_3: &[Binding] = &[
         field: "supply_voltage_threshold",
         project_lane: None,
         instance: Some((3, 0)),
-        presence: &PRESENCE_67,
+        presence: &PRESENCE_70,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -39110,7 +40686,7 @@ static BINDINGS_SFF_8472_12_3: &[Binding] = &[
         field: "temperature",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_67,
+        presence: &PRESENCE_70,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -39139,7 +40715,7 @@ static BINDINGS_SFF_8472_12_3: &[Binding] = &[
         field: "temperature_threshold",
         project_lane: None,
         instance: Some((0, 0)),
-        presence: &PRESENCE_67,
+        presence: &PRESENCE_70,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -39157,7 +40733,7 @@ static BINDINGS_SFF_8472_12_3: &[Binding] = &[
         field: "temperature_threshold",
         project_lane: None,
         instance: Some((2, 0)),
-        presence: &PRESENCE_67,
+        presence: &PRESENCE_70,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -39175,7 +40751,7 @@ static BINDINGS_SFF_8472_12_3: &[Binding] = &[
         field: "temperature_threshold",
         project_lane: None,
         instance: Some((1, 0)),
-        presence: &PRESENCE_67,
+        presence: &PRESENCE_70,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -39193,7 +40769,7 @@ static BINDINGS_SFF_8472_12_3: &[Binding] = &[
         field: "temperature_threshold",
         project_lane: None,
         instance: Some((3, 0)),
-        presence: &PRESENCE_67,
+        presence: &PRESENCE_70,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -39211,7 +40787,7 @@ static BINDINGS_SFF_8472_12_3: &[Binding] = &[
         field: "tx_bias",
         project_lane: Some(1),
         instance: None,
-        presence: &PRESENCE_67,
+        presence: &PRESENCE_70,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -39240,7 +40816,7 @@ static BINDINGS_SFF_8472_12_3: &[Binding] = &[
         field: "tx_bias_threshold",
         project_lane: None,
         instance: Some((0, 0)),
-        presence: &PRESENCE_67,
+        presence: &PRESENCE_70,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -39258,7 +40834,7 @@ static BINDINGS_SFF_8472_12_3: &[Binding] = &[
         field: "tx_bias_threshold",
         project_lane: None,
         instance: Some((2, 0)),
-        presence: &PRESENCE_67,
+        presence: &PRESENCE_70,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -39276,7 +40852,7 @@ static BINDINGS_SFF_8472_12_3: &[Binding] = &[
         field: "tx_bias_threshold",
         project_lane: None,
         instance: Some((1, 0)),
-        presence: &PRESENCE_67,
+        presence: &PRESENCE_70,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -39294,7 +40870,7 @@ static BINDINGS_SFF_8472_12_3: &[Binding] = &[
         field: "tx_bias_threshold",
         project_lane: None,
         instance: Some((3, 0)),
-        presence: &PRESENCE_67,
+        presence: &PRESENCE_70,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -39312,7 +40888,7 @@ static BINDINGS_SFF_8472_12_3: &[Binding] = &[
         field: "soft_tx_disable_select",
         project_lane: Some(1),
         instance: None,
-        presence: &PRESENCE_134,
+        presence: &PRESENCE_137,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -39330,7 +40906,7 @@ static BINDINGS_SFF_8472_12_3: &[Binding] = &[
         field: "tx_disable_state",
         project_lane: Some(1),
         instance: None,
-        presence: &PRESENCE_134,
+        presence: &PRESENCE_137,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -39348,7 +40924,7 @@ static BINDINGS_SFF_8472_12_3: &[Binding] = &[
         field: "tx_fault_state",
         project_lane: Some(1),
         instance: None,
-        presence: &PRESENCE_134,
+        presence: &PRESENCE_137,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -39366,7 +40942,7 @@ static BINDINGS_SFF_8472_12_3: &[Binding] = &[
         field: "tx_power",
         project_lane: Some(1),
         instance: None,
-        presence: &PRESENCE_67,
+        presence: &PRESENCE_70,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -39395,7 +40971,7 @@ static BINDINGS_SFF_8472_12_3: &[Binding] = &[
         field: "tx_power_threshold",
         project_lane: None,
         instance: Some((0, 0)),
-        presence: &PRESENCE_67,
+        presence: &PRESENCE_70,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -39413,7 +40989,7 @@ static BINDINGS_SFF_8472_12_3: &[Binding] = &[
         field: "tx_power_threshold",
         project_lane: None,
         instance: Some((2, 0)),
-        presence: &PRESENCE_67,
+        presence: &PRESENCE_70,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -39431,7 +41007,7 @@ static BINDINGS_SFF_8472_12_3: &[Binding] = &[
         field: "tx_power_threshold",
         project_lane: None,
         instance: Some((1, 0)),
-        presence: &PRESENCE_67,
+        presence: &PRESENCE_70,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -39449,7 +41025,7 @@ static BINDINGS_SFF_8472_12_3: &[Binding] = &[
         field: "tx_power_threshold",
         project_lane: None,
         instance: Some((3, 0)),
-        presence: &PRESENCE_67,
+        presence: &PRESENCE_70,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -39503,7 +41079,7 @@ static BINDINGS_SFF_8472_12_3: &[Binding] = &[
         field: "nominal_optical_wavelength",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_135,
+        presence: &PRESENCE_138,
         lsb: Some(BindingLsb {
             num: 1,
             den: 1000000000,
@@ -39654,7 +41230,7 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
         field: "max_power_consumption",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_136,
+        presence: &PRESENCE_139,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -39681,7 +41257,7 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
         evidence: &[
             Evidence {
                 name: "single_mode",
-                when: &PRESENCE_68,
+                when: &PRESENCE_71,
                 unified: "optical_smf",
                 group: "optical",
                 primary: true,
@@ -39690,7 +41266,7 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
             },
             Evidence {
                 name: "multimode_50um",
-                when: &PRESENCE_69,
+                when: &PRESENCE_72,
                 unified: "optical_mmf",
                 group: "optical",
                 primary: true,
@@ -39699,7 +41275,7 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
             },
             Evidence {
                 name: "multimode_62_5um",
-                when: &PRESENCE_70,
+                when: &PRESENCE_73,
                 unified: "optical_mmf",
                 group: "optical",
                 primary: true,
@@ -39708,33 +41284,6 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
             },
             Evidence {
                 name: "video_coax",
-                when: &PRESENCE_71,
-                unified: "copper",
-                group: "copper",
-                primary: true,
-                fallback_only: false,
-                activity: None,
-            },
-            Evidence {
-                name: "miniature_coax",
-                when: &PRESENCE_72,
-                unified: "copper",
-                group: "copper",
-                primary: true,
-                fallback_only: false,
-                activity: None,
-            },
-            Evidence {
-                name: "twisted_pair",
-                when: &PRESENCE_73,
-                unified: "copper",
-                group: "copper",
-                primary: true,
-                fallback_only: false,
-                activity: None,
-            },
-            Evidence {
-                name: "twin_axial_pair",
                 when: &PRESENCE_74,
                 unified: "copper",
                 group: "copper",
@@ -39743,8 +41292,35 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
                 activity: None,
             },
             Evidence {
-                name: "base_10g_er",
+                name: "miniature_coax",
                 when: &PRESENCE_75,
+                unified: "copper",
+                group: "copper",
+                primary: true,
+                fallback_only: false,
+                activity: None,
+            },
+            Evidence {
+                name: "twisted_pair",
+                when: &PRESENCE_76,
+                unified: "copper",
+                group: "copper",
+                primary: true,
+                fallback_only: false,
+                activity: None,
+            },
+            Evidence {
+                name: "twin_axial_pair",
+                when: &PRESENCE_77,
+                unified: "copper",
+                group: "copper",
+                primary: true,
+                fallback_only: false,
+                activity: None,
+            },
+            Evidence {
+                name: "base_10g_er",
+                when: &PRESENCE_78,
                 unified: "optical_smf",
                 group: "optical",
                 primary: false,
@@ -39753,33 +41329,6 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
             },
             Evidence {
                 name: "base_10g_lrm",
-                when: &PRESENCE_76,
-                unified: "optical_mmf",
-                group: "optical",
-                primary: false,
-                fallback_only: false,
-                activity: None,
-            },
-            Evidence {
-                name: "base_10g_lr",
-                when: &PRESENCE_77,
-                unified: "optical_smf",
-                group: "optical",
-                primary: false,
-                fallback_only: false,
-                activity: None,
-            },
-            Evidence {
-                name: "base_10g_sr",
-                when: &PRESENCE_78,
-                unified: "optical_mmf",
-                group: "optical",
-                primary: false,
-                fallback_only: false,
-                activity: None,
-            },
-            Evidence {
-                name: "infiniband_1x_sx",
                 when: &PRESENCE_79,
                 unified: "optical_mmf",
                 group: "optical",
@@ -39788,7 +41337,7 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
                 activity: None,
             },
             Evidence {
-                name: "infiniband_1x_lx",
+                name: "base_10g_lr",
                 when: &PRESENCE_80,
                 unified: "optical_smf",
                 group: "optical",
@@ -39797,8 +41346,35 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
                 activity: None,
             },
             Evidence {
-                name: "infiniband_1x_copper_active",
+                name: "base_10g_sr",
                 when: &PRESENCE_81,
+                unified: "optical_mmf",
+                group: "optical",
+                primary: false,
+                fallback_only: false,
+                activity: None,
+            },
+            Evidence {
+                name: "infiniband_1x_sx",
+                when: &PRESENCE_82,
+                unified: "optical_mmf",
+                group: "optical",
+                primary: false,
+                fallback_only: false,
+                activity: None,
+            },
+            Evidence {
+                name: "infiniband_1x_lx",
+                when: &PRESENCE_83,
+                unified: "optical_smf",
+                group: "optical",
+                primary: false,
+                fallback_only: false,
+                activity: None,
+            },
+            Evidence {
+                name: "infiniband_1x_copper_active",
+                when: &PRESENCE_84,
                 unified: "copper",
                 group: "copper",
                 primary: false,
@@ -39807,7 +41383,7 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
             },
             Evidence {
                 name: "infiniband_1x_copper_passive",
-                when: &PRESENCE_82,
+                when: &PRESENCE_85,
                 unified: "copper",
                 group: "copper",
                 primary: false,
@@ -39816,7 +41392,7 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
             },
             Evidence {
                 name: "escon_mmf",
-                when: &PRESENCE_83,
+                when: &PRESENCE_86,
                 unified: "optical_mmf",
                 group: "optical",
                 primary: false,
@@ -39825,33 +41401,6 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
             },
             Evidence {
                 name: "escon_smf",
-                when: &PRESENCE_84,
-                unified: "optical_smf",
-                group: "optical",
-                primary: false,
-                fallback_only: false,
-                activity: None,
-            },
-            Evidence {
-                name: "oc_192_sr",
-                when: &PRESENCE_85,
-                unified: "optical",
-                group: "optical",
-                primary: false,
-                fallback_only: false,
-                activity: None,
-            },
-            Evidence {
-                name: "oc_48_lr",
-                when: &PRESENCE_86,
-                unified: "optical_smf",
-                group: "optical",
-                primary: false,
-                fallback_only: false,
-                activity: None,
-            },
-            Evidence {
-                name: "oc_48_ir",
                 when: &PRESENCE_87,
                 unified: "optical_smf",
                 group: "optical",
@@ -39860,7 +41409,7 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
                 activity: None,
             },
             Evidence {
-                name: "oc_48_sr",
+                name: "oc_192_sr",
                 when: &PRESENCE_88,
                 unified: "optical",
                 group: "optical",
@@ -39869,7 +41418,7 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
                 activity: None,
             },
             Evidence {
-                name: "oc_12_smf_lr",
+                name: "oc_48_lr",
                 when: &PRESENCE_89,
                 unified: "optical_smf",
                 group: "optical",
@@ -39878,7 +41427,7 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
                 activity: None,
             },
             Evidence {
-                name: "oc_12_smf_ir",
+                name: "oc_48_ir",
                 when: &PRESENCE_90,
                 unified: "optical_smf",
                 group: "optical",
@@ -39887,7 +41436,7 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
                 activity: None,
             },
             Evidence {
-                name: "oc_12_sr",
+                name: "oc_48_sr",
                 when: &PRESENCE_91,
                 unified: "optical",
                 group: "optical",
@@ -39896,7 +41445,7 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
                 activity: None,
             },
             Evidence {
-                name: "oc_3_smf_lr",
+                name: "oc_12_smf_lr",
                 when: &PRESENCE_92,
                 unified: "optical_smf",
                 group: "optical",
@@ -39905,7 +41454,7 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
                 activity: None,
             },
             Evidence {
-                name: "oc_3_smf_ir",
+                name: "oc_12_smf_ir",
                 when: &PRESENCE_93,
                 unified: "optical_smf",
                 group: "optical",
@@ -39914,7 +41463,7 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
                 activity: None,
             },
             Evidence {
-                name: "oc_3_sr",
+                name: "oc_12_sr",
                 when: &PRESENCE_94,
                 unified: "optical",
                 group: "optical",
@@ -39923,25 +41472,25 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
                 activity: None,
             },
             Evidence {
-                name: "base_px",
+                name: "oc_3_smf_lr",
                 when: &PRESENCE_95,
-                unified: "optical",
+                unified: "optical_smf",
                 group: "optical",
                 primary: false,
                 fallback_only: false,
                 activity: None,
             },
             Evidence {
-                name: "base_bx10",
+                name: "oc_3_smf_ir",
                 when: &PRESENCE_96,
-                unified: "optical",
+                unified: "optical_smf",
                 group: "optical",
                 primary: false,
                 fallback_only: false,
                 activity: None,
             },
             Evidence {
-                name: "base_100_fx",
+                name: "oc_3_sr",
                 when: &PRESENCE_97,
                 unified: "optical",
                 group: "optical",
@@ -39950,7 +41499,7 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
                 activity: None,
             },
             Evidence {
-                name: "base_100_lx_lx10",
+                name: "base_px",
                 when: &PRESENCE_98,
                 unified: "optical",
                 group: "optical",
@@ -39959,25 +41508,25 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
                 activity: None,
             },
             Evidence {
-                name: "base_1000_t",
+                name: "base_bx10",
                 when: &PRESENCE_99,
-                unified: "base_t",
-                group: "base_t",
+                unified: "optical",
+                group: "optical",
                 primary: false,
                 fallback_only: false,
                 activity: None,
             },
             Evidence {
-                name: "base_1000_cx",
+                name: "base_100_fx",
                 when: &PRESENCE_100,
-                unified: "copper",
-                group: "copper",
+                unified: "optical",
+                group: "optical",
                 primary: false,
                 fallback_only: false,
                 activity: None,
             },
             Evidence {
-                name: "base_1000_lx",
+                name: "base_100_lx_lx10",
                 when: &PRESENCE_101,
                 unified: "optical",
                 group: "optical",
@@ -39986,25 +41535,25 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
                 activity: None,
             },
             Evidence {
-                name: "base_1000_sx",
+                name: "base_1000_t",
                 when: &PRESENCE_102,
-                unified: "optical_mmf",
-                group: "optical",
+                unified: "base_t",
+                group: "base_t",
                 primary: false,
                 fallback_only: false,
                 activity: None,
             },
             Evidence {
-                name: "shortwave_laser_linear_rx",
+                name: "base_1000_cx",
                 when: &PRESENCE_103,
-                unified: "optical",
-                group: "optical",
+                unified: "copper",
+                group: "copper",
                 primary: false,
                 fallback_only: false,
                 activity: None,
             },
             Evidence {
-                name: "longwave_laser_lc",
+                name: "base_1000_lx",
                 when: &PRESENCE_104,
                 unified: "optical",
                 group: "optical",
@@ -40013,25 +41562,25 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
                 activity: None,
             },
             Evidence {
-                name: "electrical_inter_enclosure",
+                name: "base_1000_sx",
                 when: &PRESENCE_105,
-                unified: "copper",
-                group: "copper",
+                unified: "optical_mmf",
+                group: "optical",
                 primary: false,
                 fallback_only: false,
                 activity: None,
             },
             Evidence {
-                name: "electrical_intra_enclosure",
+                name: "shortwave_laser_linear_rx",
                 when: &PRESENCE_106,
-                unified: "copper",
-                group: "copper",
+                unified: "optical",
+                group: "optical",
                 primary: false,
                 fallback_only: false,
                 activity: None,
             },
             Evidence {
-                name: "shortwave_laser_wo_ofc",
+                name: "longwave_laser_lc",
                 when: &PRESENCE_107,
                 unified: "optical",
                 group: "optical",
@@ -40040,8 +41589,35 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
                 activity: None,
             },
             Evidence {
-                name: "shortwave_laser_with_ofc",
+                name: "electrical_inter_enclosure",
                 when: &PRESENCE_108,
+                unified: "copper",
+                group: "copper",
+                primary: false,
+                fallback_only: false,
+                activity: None,
+            },
+            Evidence {
+                name: "electrical_intra_enclosure",
+                when: &PRESENCE_109,
+                unified: "copper",
+                group: "copper",
+                primary: false,
+                fallback_only: false,
+                activity: None,
+            },
+            Evidence {
+                name: "shortwave_laser_wo_ofc",
+                when: &PRESENCE_110,
+                unified: "optical",
+                group: "optical",
+                primary: false,
+                fallback_only: false,
+                activity: None,
+            },
+            Evidence {
+                name: "shortwave_laser_with_ofc",
+                when: &PRESENCE_111,
                 unified: "optical",
                 group: "optical",
                 primary: false,
@@ -40050,7 +41626,7 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
             },
             Evidence {
                 name: "longwave_laser_ll",
-                when: &PRESENCE_109,
+                when: &PRESENCE_112,
                 unified: "optical",
                 group: "optical",
                 primary: false,
@@ -40059,7 +41635,7 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
             },
             Evidence {
                 name: "active_cable",
-                when: &PRESENCE_110,
+                when: &PRESENCE_113,
                 unified: "active_cable",
                 group: "active_cable",
                 primary: false,
@@ -40068,7 +41644,7 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
             },
             Evidence {
                 name: "passive_cable",
-                when: &PRESENCE_111,
+                when: &PRESENCE_114,
                 unified: "copper",
                 group: "copper",
                 primary: false,
@@ -40077,7 +41653,7 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
             },
             Evidence {
                 name: "aoc_100g_ber_5e_5",
-                when: &PRESENCE_137,
+                when: &PRESENCE_140,
                 unified: "optical",
                 group: "optical",
                 primary: false,
@@ -40086,33 +41662,6 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
             },
             Evidence {
                 name: "base_100g_sr4_or_25g_sr",
-                when: &PRESENCE_138,
-                unified: "optical_mmf",
-                group: "optical",
-                primary: false,
-                fallback_only: false,
-                activity: None,
-            },
-            Evidence {
-                name: "base_100g_lr4_or_25g_lr",
-                when: &PRESENCE_139,
-                unified: "optical_smf",
-                group: "optical",
-                primary: false,
-                fallback_only: false,
-                activity: None,
-            },
-            Evidence {
-                name: "base_100g_er4_or_25g_er",
-                when: &PRESENCE_140,
-                unified: "optical_smf",
-                group: "optical",
-                primary: false,
-                fallback_only: false,
-                activity: None,
-            },
-            Evidence {
-                name: "base_100g_sr10",
                 when: &PRESENCE_141,
                 unified: "optical_mmf",
                 group: "optical",
@@ -40121,7 +41670,7 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
                 activity: None,
             },
             Evidence {
-                name: "cwmd4_100g",
+                name: "base_100g_lr4_or_25g_lr",
                 when: &PRESENCE_142,
                 unified: "optical_smf",
                 group: "optical",
@@ -40130,7 +41679,7 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
                 activity: None,
             },
             Evidence {
-                name: "psm4_parallel_smf_100g",
+                name: "base_100g_er4_or_25g_er",
                 when: &PRESENCE_143,
                 unified: "optical_smf",
                 group: "optical",
@@ -40139,8 +41688,35 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
                 activity: None,
             },
             Evidence {
-                name: "acc_100g_ber_5e_5",
+                name: "base_100g_sr10",
                 when: &PRESENCE_144,
+                unified: "optical_mmf",
+                group: "optical",
+                primary: false,
+                fallback_only: false,
+                activity: None,
+            },
+            Evidence {
+                name: "cwmd4_100g",
+                when: &PRESENCE_145,
+                unified: "optical_smf",
+                group: "optical",
+                primary: false,
+                fallback_only: false,
+                activity: None,
+            },
+            Evidence {
+                name: "psm4_parallel_smf_100g",
+                when: &PRESENCE_146,
+                unified: "optical_smf",
+                group: "optical",
+                primary: false,
+                fallback_only: false,
+                activity: None,
+            },
+            Evidence {
+                name: "acc_100g_ber_5e_5",
+                when: &PRESENCE_147,
                 unified: "copper",
                 group: "copper",
                 primary: false,
@@ -40149,7 +41725,7 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
             },
             Evidence {
                 name: "base_25g_cr_rs_fec",
-                when: &PRESENCE_145,
+                when: &PRESENCE_148,
                 unified: "copper",
                 group: "copper",
                 primary: false,
@@ -40158,7 +41734,7 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
             },
             Evidence {
                 name: "base_25g_cr_firecode_fec",
-                when: &PRESENCE_146,
+                when: &PRESENCE_149,
                 unified: "copper",
                 group: "copper",
                 primary: false,
@@ -40167,7 +41743,7 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
             },
             Evidence {
                 name: "base_25g_cr_no_fec",
-                when: &PRESENCE_147,
+                when: &PRESENCE_150,
                 unified: "copper",
                 group: "copper",
                 primary: false,
@@ -40176,7 +41752,7 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
             },
             Evidence {
                 name: "base_10g_t_sfi",
-                when: &PRESENCE_148,
+                when: &PRESENCE_151,
                 unified: "base_t",
                 group: "base_t",
                 primary: false,
@@ -40185,7 +41761,7 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
             },
             Evidence {
                 name: "clr4_100g",
-                when: &PRESENCE_149,
+                when: &PRESENCE_152,
                 unified: "optical",
                 group: "optical",
                 primary: false,
@@ -40194,7 +41770,7 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
             },
             Evidence {
                 name: "aoc_100g_ber_1e_12",
-                when: &PRESENCE_150,
+                when: &PRESENCE_153,
                 unified: "optical",
                 group: "optical",
                 primary: false,
@@ -40203,7 +41779,7 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
             },
             Evidence {
                 name: "acc_100g_ber_1e_12",
-                when: &PRESENCE_151,
+                when: &PRESENCE_154,
                 unified: "copper",
                 group: "copper",
                 primary: false,
@@ -40212,7 +41788,7 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
             },
             Evidence {
                 name: "base_10g_t_short_reach",
-                when: &PRESENCE_152,
+                when: &PRESENCE_155,
                 unified: "base_t",
                 group: "base_t",
                 primary: false,
@@ -40221,7 +41797,7 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
             },
             Evidence {
                 name: "base_5g_t",
-                when: &PRESENCE_153,
+                when: &PRESENCE_156,
                 unified: "base_t",
                 group: "base_t",
                 primary: false,
@@ -40230,7 +41806,7 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
             },
             Evidence {
                 name: "base_2_5g_t",
-                when: &PRESENCE_154,
+                when: &PRESENCE_157,
                 unified: "base_t",
                 group: "base_t",
                 primary: false,
@@ -40267,7 +41843,7 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
         field: "length_om4_or_copper_1m",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_155,
+        presence: &PRESENCE_158,
         lsb: Some(BindingLsb {
             num: 1,
             den: 1,
@@ -40289,7 +41865,7 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
         field: "length_om3_multiplier",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_156,
+        presence: &PRESENCE_159,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -40307,7 +41883,7 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
         field: "length_om3_base",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_156,
+        presence: &PRESENCE_159,
         lsb: Some(BindingLsb {
             num: 1,
             den: 1,
@@ -40329,7 +41905,7 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
         field: "length_om4_or_copper_1m",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_157,
+        presence: &PRESENCE_160,
         lsb: Some(BindingLsb {
             num: 1,
             den: 1,
@@ -40387,7 +41963,7 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
         field: "length_byte_19",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_158,
+        presence: &PRESENCE_161,
         lsb: Some(BindingLsb {
             num: 10,
             den: 1,
@@ -40409,7 +41985,7 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
         field: "length_om4_or_copper_1m",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_158,
+        presence: &PRESENCE_161,
         lsb: None,
         alternative: false,
         omit_raw: &[0, 255],
@@ -40427,7 +42003,7 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
         field: "length_smf_km",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_158,
+        presence: &PRESENCE_161,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -40445,7 +42021,7 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
         field: "length_smf_100m",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_158,
+        presence: &PRESENCE_161,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -40463,7 +42039,7 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
         field: "rx_los_state",
         project_lane: Some(1),
         instance: None,
-        presence: &PRESENCE_134,
+        presence: &PRESENCE_137,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -40481,7 +42057,7 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
         field: "rx_power",
         project_lane: Some(1),
         instance: None,
-        presence: &PRESENCE_67,
+        presence: &PRESENCE_70,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -40510,7 +42086,7 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
         field: "rx_power_threshold",
         project_lane: None,
         instance: Some((0, 0)),
-        presence: &PRESENCE_67,
+        presence: &PRESENCE_70,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -40528,7 +42104,7 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
         field: "rx_power_threshold",
         project_lane: None,
         instance: Some((2, 0)),
-        presence: &PRESENCE_67,
+        presence: &PRESENCE_70,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -40546,7 +42122,7 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
         field: "rx_power_threshold",
         project_lane: None,
         instance: Some((1, 0)),
-        presence: &PRESENCE_67,
+        presence: &PRESENCE_70,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -40564,7 +42140,7 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
         field: "rx_power_threshold",
         project_lane: None,
         instance: Some((3, 0)),
-        presence: &PRESENCE_67,
+        presence: &PRESENCE_70,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -40600,7 +42176,7 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
         field: "supply_voltage",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_67,
+        presence: &PRESENCE_70,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -40629,7 +42205,7 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
         field: "supply_voltage_threshold",
         project_lane: None,
         instance: Some((0, 0)),
-        presence: &PRESENCE_67,
+        presence: &PRESENCE_70,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -40647,7 +42223,7 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
         field: "supply_voltage_threshold",
         project_lane: None,
         instance: Some((2, 0)),
-        presence: &PRESENCE_67,
+        presence: &PRESENCE_70,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -40665,7 +42241,7 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
         field: "supply_voltage_threshold",
         project_lane: None,
         instance: Some((1, 0)),
-        presence: &PRESENCE_67,
+        presence: &PRESENCE_70,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -40683,7 +42259,7 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
         field: "supply_voltage_threshold",
         project_lane: None,
         instance: Some((3, 0)),
-        presence: &PRESENCE_67,
+        presence: &PRESENCE_70,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -40701,7 +42277,7 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
         field: "temperature",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_67,
+        presence: &PRESENCE_70,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -40730,7 +42306,7 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
         field: "temperature_threshold",
         project_lane: None,
         instance: Some((0, 0)),
-        presence: &PRESENCE_67,
+        presence: &PRESENCE_70,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -40748,7 +42324,7 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
         field: "temperature_threshold",
         project_lane: None,
         instance: Some((2, 0)),
-        presence: &PRESENCE_67,
+        presence: &PRESENCE_70,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -40766,7 +42342,7 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
         field: "temperature_threshold",
         project_lane: None,
         instance: Some((1, 0)),
-        presence: &PRESENCE_67,
+        presence: &PRESENCE_70,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -40784,7 +42360,7 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
         field: "temperature_threshold",
         project_lane: None,
         instance: Some((3, 0)),
-        presence: &PRESENCE_67,
+        presence: &PRESENCE_70,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -40802,7 +42378,7 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
         field: "tx_bias",
         project_lane: Some(1),
         instance: None,
-        presence: &PRESENCE_67,
+        presence: &PRESENCE_70,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -40831,7 +42407,7 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
         field: "tx_bias_threshold",
         project_lane: None,
         instance: Some((0, 0)),
-        presence: &PRESENCE_67,
+        presence: &PRESENCE_70,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -40849,7 +42425,7 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
         field: "tx_bias_threshold",
         project_lane: None,
         instance: Some((2, 0)),
-        presence: &PRESENCE_67,
+        presence: &PRESENCE_70,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -40867,7 +42443,7 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
         field: "tx_bias_threshold",
         project_lane: None,
         instance: Some((1, 0)),
-        presence: &PRESENCE_67,
+        presence: &PRESENCE_70,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -40885,7 +42461,7 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
         field: "tx_bias_threshold",
         project_lane: None,
         instance: Some((3, 0)),
-        presence: &PRESENCE_67,
+        presence: &PRESENCE_70,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -40903,7 +42479,7 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
         field: "soft_tx_disable_select",
         project_lane: Some(1),
         instance: None,
-        presence: &PRESENCE_134,
+        presence: &PRESENCE_137,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -40921,7 +42497,7 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
         field: "tx_disable_state",
         project_lane: Some(1),
         instance: None,
-        presence: &PRESENCE_134,
+        presence: &PRESENCE_137,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -40939,7 +42515,7 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
         field: "tx_fault_state",
         project_lane: Some(1),
         instance: None,
-        presence: &PRESENCE_134,
+        presence: &PRESENCE_137,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -40957,7 +42533,7 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
         field: "tx_power",
         project_lane: Some(1),
         instance: None,
-        presence: &PRESENCE_67,
+        presence: &PRESENCE_70,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -40986,7 +42562,7 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
         field: "tx_power_threshold",
         project_lane: None,
         instance: Some((0, 0)),
-        presence: &PRESENCE_67,
+        presence: &PRESENCE_70,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -41004,7 +42580,7 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
         field: "tx_power_threshold",
         project_lane: None,
         instance: Some((2, 0)),
-        presence: &PRESENCE_67,
+        presence: &PRESENCE_70,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -41022,7 +42598,7 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
         field: "tx_power_threshold",
         project_lane: None,
         instance: Some((1, 0)),
-        presence: &PRESENCE_67,
+        presence: &PRESENCE_70,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -41040,7 +42616,7 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
         field: "tx_power_threshold",
         project_lane: None,
         instance: Some((3, 0)),
-        presence: &PRESENCE_67,
+        presence: &PRESENCE_70,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -41094,7 +42670,7 @@ static BINDINGS_SFF_8472_12_4: &[Binding] = &[
         field: "nominal_optical_wavelength",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_135,
+        presence: &PRESENCE_138,
         lsb: Some(BindingLsb {
             num: 1,
             den: 1000000000,
@@ -41245,7 +42821,7 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
         field: "max_power_consumption",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_136,
+        presence: &PRESENCE_139,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -41272,7 +42848,7 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
         evidence: &[
             Evidence {
                 name: "single_mode",
-                when: &PRESENCE_68,
+                when: &PRESENCE_71,
                 unified: "optical_smf",
                 group: "optical",
                 primary: true,
@@ -41281,7 +42857,7 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
             },
             Evidence {
                 name: "multimode_50um",
-                when: &PRESENCE_69,
+                when: &PRESENCE_72,
                 unified: "optical_mmf",
                 group: "optical",
                 primary: true,
@@ -41290,7 +42866,7 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
             },
             Evidence {
                 name: "multimode_62_5um",
-                when: &PRESENCE_70,
+                when: &PRESENCE_73,
                 unified: "optical_mmf",
                 group: "optical",
                 primary: true,
@@ -41299,33 +42875,6 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
             },
             Evidence {
                 name: "video_coax",
-                when: &PRESENCE_71,
-                unified: "copper",
-                group: "copper",
-                primary: true,
-                fallback_only: false,
-                activity: None,
-            },
-            Evidence {
-                name: "miniature_coax",
-                when: &PRESENCE_72,
-                unified: "copper",
-                group: "copper",
-                primary: true,
-                fallback_only: false,
-                activity: None,
-            },
-            Evidence {
-                name: "twisted_pair",
-                when: &PRESENCE_73,
-                unified: "copper",
-                group: "copper",
-                primary: true,
-                fallback_only: false,
-                activity: None,
-            },
-            Evidence {
-                name: "twin_axial_pair",
                 when: &PRESENCE_74,
                 unified: "copper",
                 group: "copper",
@@ -41334,8 +42883,35 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
                 activity: None,
             },
             Evidence {
-                name: "base_10g_er",
+                name: "miniature_coax",
                 when: &PRESENCE_75,
+                unified: "copper",
+                group: "copper",
+                primary: true,
+                fallback_only: false,
+                activity: None,
+            },
+            Evidence {
+                name: "twisted_pair",
+                when: &PRESENCE_76,
+                unified: "copper",
+                group: "copper",
+                primary: true,
+                fallback_only: false,
+                activity: None,
+            },
+            Evidence {
+                name: "twin_axial_pair",
+                when: &PRESENCE_77,
+                unified: "copper",
+                group: "copper",
+                primary: true,
+                fallback_only: false,
+                activity: None,
+            },
+            Evidence {
+                name: "base_10g_er",
+                when: &PRESENCE_78,
                 unified: "optical_smf",
                 group: "optical",
                 primary: false,
@@ -41344,33 +42920,6 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
             },
             Evidence {
                 name: "base_10g_lrm",
-                when: &PRESENCE_76,
-                unified: "optical_mmf",
-                group: "optical",
-                primary: false,
-                fallback_only: false,
-                activity: None,
-            },
-            Evidence {
-                name: "base_10g_lr",
-                when: &PRESENCE_77,
-                unified: "optical_smf",
-                group: "optical",
-                primary: false,
-                fallback_only: false,
-                activity: None,
-            },
-            Evidence {
-                name: "base_10g_sr",
-                when: &PRESENCE_78,
-                unified: "optical_mmf",
-                group: "optical",
-                primary: false,
-                fallback_only: false,
-                activity: None,
-            },
-            Evidence {
-                name: "infiniband_1x_sx",
                 when: &PRESENCE_79,
                 unified: "optical_mmf",
                 group: "optical",
@@ -41379,7 +42928,7 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
                 activity: None,
             },
             Evidence {
-                name: "infiniband_1x_lx",
+                name: "base_10g_lr",
                 when: &PRESENCE_80,
                 unified: "optical_smf",
                 group: "optical",
@@ -41388,8 +42937,35 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
                 activity: None,
             },
             Evidence {
-                name: "infiniband_1x_copper_active",
+                name: "base_10g_sr",
                 when: &PRESENCE_81,
+                unified: "optical_mmf",
+                group: "optical",
+                primary: false,
+                fallback_only: false,
+                activity: None,
+            },
+            Evidence {
+                name: "infiniband_1x_sx",
+                when: &PRESENCE_82,
+                unified: "optical_mmf",
+                group: "optical",
+                primary: false,
+                fallback_only: false,
+                activity: None,
+            },
+            Evidence {
+                name: "infiniband_1x_lx",
+                when: &PRESENCE_83,
+                unified: "optical_smf",
+                group: "optical",
+                primary: false,
+                fallback_only: false,
+                activity: None,
+            },
+            Evidence {
+                name: "infiniband_1x_copper_active",
+                when: &PRESENCE_84,
                 unified: "copper",
                 group: "copper",
                 primary: false,
@@ -41398,7 +42974,7 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
             },
             Evidence {
                 name: "infiniband_1x_copper_passive",
-                when: &PRESENCE_82,
+                when: &PRESENCE_85,
                 unified: "copper",
                 group: "copper",
                 primary: false,
@@ -41407,7 +42983,7 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
             },
             Evidence {
                 name: "escon_mmf",
-                when: &PRESENCE_83,
+                when: &PRESENCE_86,
                 unified: "optical_mmf",
                 group: "optical",
                 primary: false,
@@ -41416,33 +42992,6 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
             },
             Evidence {
                 name: "escon_smf",
-                when: &PRESENCE_84,
-                unified: "optical_smf",
-                group: "optical",
-                primary: false,
-                fallback_only: false,
-                activity: None,
-            },
-            Evidence {
-                name: "oc_192_sr",
-                when: &PRESENCE_85,
-                unified: "optical",
-                group: "optical",
-                primary: false,
-                fallback_only: false,
-                activity: None,
-            },
-            Evidence {
-                name: "oc_48_lr",
-                when: &PRESENCE_86,
-                unified: "optical_smf",
-                group: "optical",
-                primary: false,
-                fallback_only: false,
-                activity: None,
-            },
-            Evidence {
-                name: "oc_48_ir",
                 when: &PRESENCE_87,
                 unified: "optical_smf",
                 group: "optical",
@@ -41451,7 +43000,7 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
                 activity: None,
             },
             Evidence {
-                name: "oc_48_sr",
+                name: "oc_192_sr",
                 when: &PRESENCE_88,
                 unified: "optical",
                 group: "optical",
@@ -41460,7 +43009,7 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
                 activity: None,
             },
             Evidence {
-                name: "oc_12_smf_lr",
+                name: "oc_48_lr",
                 when: &PRESENCE_89,
                 unified: "optical_smf",
                 group: "optical",
@@ -41469,7 +43018,7 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
                 activity: None,
             },
             Evidence {
-                name: "oc_12_smf_ir",
+                name: "oc_48_ir",
                 when: &PRESENCE_90,
                 unified: "optical_smf",
                 group: "optical",
@@ -41478,7 +43027,7 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
                 activity: None,
             },
             Evidence {
-                name: "oc_12_sr",
+                name: "oc_48_sr",
                 when: &PRESENCE_91,
                 unified: "optical",
                 group: "optical",
@@ -41487,7 +43036,7 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
                 activity: None,
             },
             Evidence {
-                name: "oc_3_smf_lr",
+                name: "oc_12_smf_lr",
                 when: &PRESENCE_92,
                 unified: "optical_smf",
                 group: "optical",
@@ -41496,7 +43045,7 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
                 activity: None,
             },
             Evidence {
-                name: "oc_3_smf_ir",
+                name: "oc_12_smf_ir",
                 when: &PRESENCE_93,
                 unified: "optical_smf",
                 group: "optical",
@@ -41505,7 +43054,7 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
                 activity: None,
             },
             Evidence {
-                name: "oc_3_sr",
+                name: "oc_12_sr",
                 when: &PRESENCE_94,
                 unified: "optical",
                 group: "optical",
@@ -41514,25 +43063,25 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
                 activity: None,
             },
             Evidence {
-                name: "base_px",
+                name: "oc_3_smf_lr",
                 when: &PRESENCE_95,
-                unified: "optical",
+                unified: "optical_smf",
                 group: "optical",
                 primary: false,
                 fallback_only: false,
                 activity: None,
             },
             Evidence {
-                name: "base_bx10",
+                name: "oc_3_smf_ir",
                 when: &PRESENCE_96,
-                unified: "optical",
+                unified: "optical_smf",
                 group: "optical",
                 primary: false,
                 fallback_only: false,
                 activity: None,
             },
             Evidence {
-                name: "base_100_fx",
+                name: "oc_3_sr",
                 when: &PRESENCE_97,
                 unified: "optical",
                 group: "optical",
@@ -41541,7 +43090,7 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
                 activity: None,
             },
             Evidence {
-                name: "base_100_lx_lx10",
+                name: "base_px",
                 when: &PRESENCE_98,
                 unified: "optical",
                 group: "optical",
@@ -41550,25 +43099,25 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
                 activity: None,
             },
             Evidence {
-                name: "base_1000_t",
+                name: "base_bx10",
                 when: &PRESENCE_99,
-                unified: "base_t",
-                group: "base_t",
+                unified: "optical",
+                group: "optical",
                 primary: false,
                 fallback_only: false,
                 activity: None,
             },
             Evidence {
-                name: "base_1000_cx",
+                name: "base_100_fx",
                 when: &PRESENCE_100,
-                unified: "copper",
-                group: "copper",
+                unified: "optical",
+                group: "optical",
                 primary: false,
                 fallback_only: false,
                 activity: None,
             },
             Evidence {
-                name: "base_1000_lx",
+                name: "base_100_lx_lx10",
                 when: &PRESENCE_101,
                 unified: "optical",
                 group: "optical",
@@ -41577,25 +43126,25 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
                 activity: None,
             },
             Evidence {
-                name: "base_1000_sx",
+                name: "base_1000_t",
                 when: &PRESENCE_102,
-                unified: "optical_mmf",
-                group: "optical",
+                unified: "base_t",
+                group: "base_t",
                 primary: false,
                 fallback_only: false,
                 activity: None,
             },
             Evidence {
-                name: "shortwave_laser_linear_rx",
+                name: "base_1000_cx",
                 when: &PRESENCE_103,
-                unified: "optical",
-                group: "optical",
+                unified: "copper",
+                group: "copper",
                 primary: false,
                 fallback_only: false,
                 activity: None,
             },
             Evidence {
-                name: "longwave_laser_lc",
+                name: "base_1000_lx",
                 when: &PRESENCE_104,
                 unified: "optical",
                 group: "optical",
@@ -41604,25 +43153,25 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
                 activity: None,
             },
             Evidence {
-                name: "electrical_inter_enclosure",
+                name: "base_1000_sx",
                 when: &PRESENCE_105,
-                unified: "copper",
-                group: "copper",
+                unified: "optical_mmf",
+                group: "optical",
                 primary: false,
                 fallback_only: false,
                 activity: None,
             },
             Evidence {
-                name: "electrical_intra_enclosure",
+                name: "shortwave_laser_linear_rx",
                 when: &PRESENCE_106,
-                unified: "copper",
-                group: "copper",
+                unified: "optical",
+                group: "optical",
                 primary: false,
                 fallback_only: false,
                 activity: None,
             },
             Evidence {
-                name: "shortwave_laser_wo_ofc",
+                name: "longwave_laser_lc",
                 when: &PRESENCE_107,
                 unified: "optical",
                 group: "optical",
@@ -41631,8 +43180,35 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
                 activity: None,
             },
             Evidence {
-                name: "shortwave_laser_with_ofc",
+                name: "electrical_inter_enclosure",
                 when: &PRESENCE_108,
+                unified: "copper",
+                group: "copper",
+                primary: false,
+                fallback_only: false,
+                activity: None,
+            },
+            Evidence {
+                name: "electrical_intra_enclosure",
+                when: &PRESENCE_109,
+                unified: "copper",
+                group: "copper",
+                primary: false,
+                fallback_only: false,
+                activity: None,
+            },
+            Evidence {
+                name: "shortwave_laser_wo_ofc",
+                when: &PRESENCE_110,
+                unified: "optical",
+                group: "optical",
+                primary: false,
+                fallback_only: false,
+                activity: None,
+            },
+            Evidence {
+                name: "shortwave_laser_with_ofc",
+                when: &PRESENCE_111,
                 unified: "optical",
                 group: "optical",
                 primary: false,
@@ -41641,7 +43217,7 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
             },
             Evidence {
                 name: "longwave_laser_ll",
-                when: &PRESENCE_109,
+                when: &PRESENCE_112,
                 unified: "optical",
                 group: "optical",
                 primary: false,
@@ -41650,7 +43226,7 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
             },
             Evidence {
                 name: "active_cable",
-                when: &PRESENCE_110,
+                when: &PRESENCE_113,
                 unified: "active_cable",
                 group: "active_cable",
                 primary: false,
@@ -41659,7 +43235,7 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
             },
             Evidence {
                 name: "passive_cable",
-                when: &PRESENCE_111,
+                when: &PRESENCE_114,
                 unified: "copper",
                 group: "copper",
                 primary: false,
@@ -41668,7 +43244,7 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
             },
             Evidence {
                 name: "aoc_100g_ber_5e_5",
-                when: &PRESENCE_137,
+                when: &PRESENCE_140,
                 unified: "optical",
                 group: "optical",
                 primary: false,
@@ -41677,33 +43253,6 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
             },
             Evidence {
                 name: "base_100g_sr4_or_25g_sr",
-                when: &PRESENCE_138,
-                unified: "optical_mmf",
-                group: "optical",
-                primary: false,
-                fallback_only: false,
-                activity: None,
-            },
-            Evidence {
-                name: "base_100g_lr4_or_25g_lr",
-                when: &PRESENCE_139,
-                unified: "optical_smf",
-                group: "optical",
-                primary: false,
-                fallback_only: false,
-                activity: None,
-            },
-            Evidence {
-                name: "base_100g_er4_or_25g_er",
-                when: &PRESENCE_140,
-                unified: "optical_smf",
-                group: "optical",
-                primary: false,
-                fallback_only: false,
-                activity: None,
-            },
-            Evidence {
-                name: "base_100g_sr10",
                 when: &PRESENCE_141,
                 unified: "optical_mmf",
                 group: "optical",
@@ -41712,7 +43261,7 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
                 activity: None,
             },
             Evidence {
-                name: "cwmd4_100g",
+                name: "base_100g_lr4_or_25g_lr",
                 when: &PRESENCE_142,
                 unified: "optical_smf",
                 group: "optical",
@@ -41721,7 +43270,7 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
                 activity: None,
             },
             Evidence {
-                name: "psm4_parallel_smf_100g",
+                name: "base_100g_er4_or_25g_er",
                 when: &PRESENCE_143,
                 unified: "optical_smf",
                 group: "optical",
@@ -41730,8 +43279,35 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
                 activity: None,
             },
             Evidence {
-                name: "acc_100g_ber_5e_5",
+                name: "base_100g_sr10",
                 when: &PRESENCE_144,
+                unified: "optical_mmf",
+                group: "optical",
+                primary: false,
+                fallback_only: false,
+                activity: None,
+            },
+            Evidence {
+                name: "cwmd4_100g",
+                when: &PRESENCE_145,
+                unified: "optical_smf",
+                group: "optical",
+                primary: false,
+                fallback_only: false,
+                activity: None,
+            },
+            Evidence {
+                name: "psm4_parallel_smf_100g",
+                when: &PRESENCE_146,
+                unified: "optical_smf",
+                group: "optical",
+                primary: false,
+                fallback_only: false,
+                activity: None,
+            },
+            Evidence {
+                name: "acc_100g_ber_5e_5",
+                when: &PRESENCE_147,
                 unified: "copper",
                 group: "copper",
                 primary: false,
@@ -41740,7 +43316,7 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
             },
             Evidence {
                 name: "base_25g_cr_rs_fec",
-                when: &PRESENCE_145,
+                when: &PRESENCE_148,
                 unified: "copper",
                 group: "copper",
                 primary: false,
@@ -41749,7 +43325,7 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
             },
             Evidence {
                 name: "base_25g_cr_firecode_fec",
-                when: &PRESENCE_146,
+                when: &PRESENCE_149,
                 unified: "copper",
                 group: "copper",
                 primary: false,
@@ -41758,7 +43334,7 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
             },
             Evidence {
                 name: "base_25g_cr_no_fec",
-                when: &PRESENCE_147,
+                when: &PRESENCE_150,
                 unified: "copper",
                 group: "copper",
                 primary: false,
@@ -41767,7 +43343,7 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
             },
             Evidence {
                 name: "base_10g_t_sfi",
-                when: &PRESENCE_148,
+                when: &PRESENCE_151,
                 unified: "base_t",
                 group: "base_t",
                 primary: false,
@@ -41776,7 +43352,7 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
             },
             Evidence {
                 name: "clr4_100g",
-                when: &PRESENCE_149,
+                when: &PRESENCE_152,
                 unified: "optical",
                 group: "optical",
                 primary: false,
@@ -41785,7 +43361,7 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
             },
             Evidence {
                 name: "aoc_100g_ber_1e_12",
-                when: &PRESENCE_150,
+                when: &PRESENCE_153,
                 unified: "optical",
                 group: "optical",
                 primary: false,
@@ -41794,7 +43370,7 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
             },
             Evidence {
                 name: "acc_100g_ber_1e_12",
-                when: &PRESENCE_151,
+                when: &PRESENCE_154,
                 unified: "copper",
                 group: "copper",
                 primary: false,
@@ -41803,7 +43379,7 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
             },
             Evidence {
                 name: "base_10g_t_short_reach",
-                when: &PRESENCE_152,
+                when: &PRESENCE_155,
                 unified: "base_t",
                 group: "base_t",
                 primary: false,
@@ -41812,7 +43388,7 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
             },
             Evidence {
                 name: "base_5g_t",
-                when: &PRESENCE_153,
+                when: &PRESENCE_156,
                 unified: "base_t",
                 group: "base_t",
                 primary: false,
@@ -41821,7 +43397,7 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
             },
             Evidence {
                 name: "base_2_5g_t",
-                when: &PRESENCE_154,
+                when: &PRESENCE_157,
                 unified: "base_t",
                 group: "base_t",
                 primary: false,
@@ -41858,7 +43434,7 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
         field: "length_om4_or_copper_1m",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_155,
+        presence: &PRESENCE_158,
         lsb: Some(BindingLsb {
             num: 1,
             den: 1,
@@ -41880,7 +43456,7 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
         field: "length_om3_multiplier",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_156,
+        presence: &PRESENCE_159,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -41898,7 +43474,7 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
         field: "length_om3_base",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_156,
+        presence: &PRESENCE_159,
         lsb: Some(BindingLsb {
             num: 1,
             den: 1,
@@ -41920,7 +43496,7 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
         field: "length_om4_or_copper_1m",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_157,
+        presence: &PRESENCE_160,
         lsb: Some(BindingLsb {
             num: 1,
             den: 1,
@@ -41978,7 +43554,7 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
         field: "length_byte_19",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_158,
+        presence: &PRESENCE_161,
         lsb: Some(BindingLsb {
             num: 10,
             den: 1,
@@ -42000,7 +43576,7 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
         field: "length_om4_or_copper_1m",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_158,
+        presence: &PRESENCE_161,
         lsb: None,
         alternative: false,
         omit_raw: &[0, 255],
@@ -42018,7 +43594,7 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
         field: "length_smf_km",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_158,
+        presence: &PRESENCE_161,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -42036,7 +43612,7 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
         field: "length_smf_100m",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_158,
+        presence: &PRESENCE_161,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -42054,7 +43630,7 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
         field: "rx_los_state",
         project_lane: Some(1),
         instance: None,
-        presence: &PRESENCE_134,
+        presence: &PRESENCE_137,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -42072,7 +43648,7 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
         field: "rx_power",
         project_lane: Some(1),
         instance: None,
-        presence: &PRESENCE_67,
+        presence: &PRESENCE_70,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -42101,7 +43677,7 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
         field: "rx_power_threshold",
         project_lane: None,
         instance: Some((0, 0)),
-        presence: &PRESENCE_67,
+        presence: &PRESENCE_70,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -42119,7 +43695,7 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
         field: "rx_power_threshold",
         project_lane: None,
         instance: Some((2, 0)),
-        presence: &PRESENCE_67,
+        presence: &PRESENCE_70,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -42137,7 +43713,7 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
         field: "rx_power_threshold",
         project_lane: None,
         instance: Some((1, 0)),
-        presence: &PRESENCE_67,
+        presence: &PRESENCE_70,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -42155,7 +43731,7 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
         field: "rx_power_threshold",
         project_lane: None,
         instance: Some((3, 0)),
-        presence: &PRESENCE_67,
+        presence: &PRESENCE_70,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -42191,7 +43767,7 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
         field: "supply_voltage",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_67,
+        presence: &PRESENCE_70,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -42220,7 +43796,7 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
         field: "supply_voltage_threshold",
         project_lane: None,
         instance: Some((0, 0)),
-        presence: &PRESENCE_67,
+        presence: &PRESENCE_70,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -42238,7 +43814,7 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
         field: "supply_voltage_threshold",
         project_lane: None,
         instance: Some((2, 0)),
-        presence: &PRESENCE_67,
+        presence: &PRESENCE_70,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -42256,7 +43832,7 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
         field: "supply_voltage_threshold",
         project_lane: None,
         instance: Some((1, 0)),
-        presence: &PRESENCE_67,
+        presence: &PRESENCE_70,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -42274,7 +43850,7 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
         field: "supply_voltage_threshold",
         project_lane: None,
         instance: Some((3, 0)),
-        presence: &PRESENCE_67,
+        presence: &PRESENCE_70,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -42292,7 +43868,7 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
         field: "temperature",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_67,
+        presence: &PRESENCE_70,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -42321,7 +43897,7 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
         field: "temperature_threshold",
         project_lane: None,
         instance: Some((0, 0)),
-        presence: &PRESENCE_67,
+        presence: &PRESENCE_70,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -42339,7 +43915,7 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
         field: "temperature_threshold",
         project_lane: None,
         instance: Some((2, 0)),
-        presence: &PRESENCE_67,
+        presence: &PRESENCE_70,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -42357,7 +43933,7 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
         field: "temperature_threshold",
         project_lane: None,
         instance: Some((1, 0)),
-        presence: &PRESENCE_67,
+        presence: &PRESENCE_70,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -42375,7 +43951,7 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
         field: "temperature_threshold",
         project_lane: None,
         instance: Some((3, 0)),
-        presence: &PRESENCE_67,
+        presence: &PRESENCE_70,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -42393,7 +43969,7 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
         field: "tx_bias",
         project_lane: Some(1),
         instance: None,
-        presence: &PRESENCE_67,
+        presence: &PRESENCE_70,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -42422,7 +43998,7 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
         field: "tx_bias_threshold",
         project_lane: None,
         instance: Some((0, 0)),
-        presence: &PRESENCE_67,
+        presence: &PRESENCE_70,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -42440,7 +44016,7 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
         field: "tx_bias_threshold",
         project_lane: None,
         instance: Some((2, 0)),
-        presence: &PRESENCE_67,
+        presence: &PRESENCE_70,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -42458,7 +44034,7 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
         field: "tx_bias_threshold",
         project_lane: None,
         instance: Some((1, 0)),
-        presence: &PRESENCE_67,
+        presence: &PRESENCE_70,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -42476,7 +44052,7 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
         field: "tx_bias_threshold",
         project_lane: None,
         instance: Some((3, 0)),
-        presence: &PRESENCE_67,
+        presence: &PRESENCE_70,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -42494,7 +44070,7 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
         field: "soft_tx_disable_select",
         project_lane: Some(1),
         instance: None,
-        presence: &PRESENCE_134,
+        presence: &PRESENCE_137,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -42512,7 +44088,7 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
         field: "tx_disable_state",
         project_lane: Some(1),
         instance: None,
-        presence: &PRESENCE_134,
+        presence: &PRESENCE_137,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -42530,7 +44106,7 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
         field: "tx_fault_state",
         project_lane: Some(1),
         instance: None,
-        presence: &PRESENCE_134,
+        presence: &PRESENCE_137,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -42548,7 +44124,7 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
         field: "tx_power",
         project_lane: Some(1),
         instance: None,
-        presence: &PRESENCE_67,
+        presence: &PRESENCE_70,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -42577,7 +44153,7 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
         field: "tx_power_threshold",
         project_lane: None,
         instance: Some((0, 0)),
-        presence: &PRESENCE_67,
+        presence: &PRESENCE_70,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -42595,7 +44171,7 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
         field: "tx_power_threshold",
         project_lane: None,
         instance: Some((2, 0)),
-        presence: &PRESENCE_67,
+        presence: &PRESENCE_70,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -42613,7 +44189,7 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
         field: "tx_power_threshold",
         project_lane: None,
         instance: Some((1, 0)),
-        presence: &PRESENCE_67,
+        presence: &PRESENCE_70,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -42631,7 +44207,7 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
         field: "tx_power_threshold",
         project_lane: None,
         instance: Some((3, 0)),
-        presence: &PRESENCE_67,
+        presence: &PRESENCE_70,
         lsb: None,
         alternative: false,
         omit_raw: &[],
@@ -42685,7 +44261,7 @@ static BINDINGS_SFF_8472_12_5: &[Binding] = &[
         field: "nominal_optical_wavelength",
         project_lane: None,
         instance: None,
-        presence: &PRESENCE_135,
+        presence: &PRESENCE_138,
         lsb: Some(BindingLsb {
             num: 1,
             den: 1000000000,
@@ -44422,6 +45998,79 @@ impl DataPathState {
     }
 }
 
+/// Mechanism advertised for transferring firmware data.
+#[non_exhaustive]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum FirmwareTransferMechanism {
+    /// No mechanism is supported.
+    NotSupported,
+    /// Local payload only.
+    Lpl,
+    /// Extended payload only.
+    Epl,
+    /// Local and extended payload.
+    LplAndEpl,
+}
+
+impl FirmwareTransferMechanism {
+    /// Every value, in vocabulary order.
+    pub const ALL: &'static [FirmwareTransferMechanism] =
+        &[Self::NotSupported, Self::Lpl, Self::Epl, Self::LplAndEpl];
+
+    /// Value name.
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::NotSupported => "not_supported",
+            Self::Lpl => "lpl",
+            Self::Epl => "epl",
+            Self::LplAndEpl => "lpl_and_epl",
+        }
+    }
+
+    /// Value named `name`, if this enumeration declares it.
+    pub fn from_name(name: &str) -> Option<Self> {
+        match name {
+            "not_supported" => Some(Self::NotSupported),
+            "lpl" => Some(Self::Lpl),
+            "epl" => Some(Self::Epl),
+            "lpl_and_epl" => Some(Self::LplAndEpl),
+            _ => None,
+        }
+    }
+}
+
+/// Advertised traffic behavior when starting a firmware image.
+#[non_exhaustive]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum FirmwareRestartBehavior {
+    /// Restart resets the module and affects traffic.
+    Reset,
+    /// Best effort to maintain traffic and management.
+    BestEffort,
+}
+
+impl FirmwareRestartBehavior {
+    /// Every value, in vocabulary order.
+    pub const ALL: &'static [FirmwareRestartBehavior] = &[Self::Reset, Self::BestEffort];
+
+    /// Value name.
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Reset => "reset",
+            Self::BestEffort => "best_effort",
+        }
+    }
+
+    /// Value named `name`, if this enumeration declares it.
+    pub fn from_name(name: &str) -> Option<Self> {
+        match name {
+            "reset" => Some(Self::Reset),
+            "best_effort" => Some(Self::BestEffort),
+            _ => None,
+        }
+    }
+}
+
 /// Generic decoded concept value. Leaf values can be assembled into typed areas by `from_values`.
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq)]
@@ -44515,6 +46164,110 @@ pub struct Lane<T> {
     pub lane: u16,
     /// The value on that lane.
     pub value: T,
+}
+
+/// Version of the currently executing firmware, omitting CMIS register pairs 00h/00h (absent) and FFh/FFh (invalid).
+#[non_exhaustive]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RunningFirmware {
+    /// Major version number.
+    pub major: Option<u64>,
+    /// Minor version number.
+    pub minor: Option<u64>,
+    /// Version build number.
+    pub build: Option<u64>,
+}
+
+/// Version reported in the CMIS inactive-image registers, omitting pairs 00h/00h (absent) and FFh/FFh (invalid) without inferring bank identity.
+#[non_exhaustive]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InactiveFirmware {
+    /// Major version number.
+    pub major: Option<u64>,
+    /// Minor version number.
+    pub minor: Option<u64>,
+}
+
+/// Version of the stored image in Bank A, when supplied.
+#[non_exhaustive]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FirmwareImageA {
+    /// Major version number.
+    pub major: Option<u64>,
+    /// Minor version number.
+    pub minor: Option<u64>,
+    /// Version build number.
+    pub build: Option<u64>,
+}
+
+/// Version of the stored image in Bank B, when supplied.
+#[non_exhaustive]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FirmwareImageB {
+    /// Major version number.
+    pub major: Option<u64>,
+    /// Minor version number.
+    pub minor: Option<u64>,
+    /// Version build number.
+    pub build: Option<u64>,
+}
+
+/// Version of the fixed or factory/boot image, when supplied.
+#[non_exhaustive]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FirmwareFixedImage {
+    /// Major version number.
+    pub major: Option<u64>,
+    /// Minor version number.
+    pub minor: Option<u64>,
+    /// Version build number.
+    pub build: Option<u64>,
+}
+
+/// Firmware management capabilities, not authority to run a command.
+#[non_exhaustive]
+#[derive(Debug, Clone, PartialEq)]
+pub struct FirmwareManagement {
+    /// CDB firmware download is advertised.
+    pub cdb_download_supported: Option<bool>,
+    /// Firmware bank A is advertised.
+    pub bank_a_supported: Option<bool>,
+    /// Firmware bank B is advertised.
+    pub bank_b_supported: Option<bool>,
+    /// Fixed firmware bank is advertised.
+    pub fixed_bank_supported: Option<bool>,
+    /// The fixed load provides transceiver service.
+    pub fixed_load_provides_service: Option<bool>,
+    /// Readback of the most recently downloaded image is supported.
+    pub image_readback: Option<bool>,
+    /// Skipping already-erased blocks is supported.
+    pub skipping_erased_blocks: Option<bool>,
+    /// Copy Image is advertised.
+    pub copy_cmd: Option<bool>,
+    /// Abort is advertised.
+    pub abort_cmd: Option<bool>,
+    /// Advertised mechanism for writing firmware data.
+    pub write_mechanism: Option<Enumerated<FirmwareTransferMechanism>>,
+    /// Advertised mechanism for reading firmware data.
+    pub read_mechanism: Option<Enumerated<FirmwareTransferMechanism>>,
+    /// Advertised restart behavior.
+    pub hitless_restart: Option<Enumerated<FirmwareRestartBehavior>>,
+    /// Start command vendor data size in bytes.
+    pub start_cmd_payload_size: Option<u64>,
+    /// Byte value of erased storage.
+    pub erased_byte: Option<u64>,
+    /// CMIS read/write length extension factor.
+    pub read_write_length_extension: Option<u64>,
+    /// Advertised maximum duration of start in milliseconds.
+    pub max_duration_start_ms: Option<f64>,
+    /// Advertised maximum duration of abort in milliseconds.
+    pub max_duration_abort_ms: Option<f64>,
+    /// Advertised maximum duration of write in milliseconds.
+    pub max_duration_write_ms: Option<f64>,
+    /// Advertised maximum duration of complete in milliseconds.
+    pub max_duration_complete_ms: Option<f64>,
+    /// Advertised maximum duration of copy in milliseconds.
+    pub max_duration_copy_ms: Option<f64>,
 }
 
 /// Thresholds and live verdict for temperature_c.
@@ -44721,6 +46474,1109 @@ pub struct Applications {
     pub compliance_code: Option<u64>,
     /// Published compliance label when the table and any qualifiers assign one.
     pub compliance_name: Option<String>,
+}
+
+/// Active CMIS VDM instances in descriptor order, with passive samples and threshold sets. No flags or freeze controls are read.
+#[non_exhaustive]
+#[derive(Debug, Clone, PartialEq)]
+pub struct VdmObservables {
+    /// One-based VDM instance number across advertised groups.
+    pub instance: Option<u64>,
+    /// Edition-specific CMIS observable type code.
+    pub observable_type: Option<u64>,
+    /// Raw CMIS monitored-resource selector, not a universal lane number.
+    pub monitored_resource: Option<u64>,
+    /// One-based threshold set number across VDM groups.
+    pub threshold_set: Option<u64>,
+    /// Raw X16 sample word, retained even for reserved or vendor-specific types.
+    pub sample_raw: Option<u64>,
+    /// CMIS X16 encoding used for the sample and thresholds: u16, i16 or f16.
+    pub sample_encoding: Option<String>,
+    /// Decoded X16 numeric value, before any observable-specific engineering conversion.
+    pub sample: Option<f64>,
+    /// Decoded X16 high alarm threshold, in the sample encoding.
+    pub high_alarm: Option<f64>,
+    /// Decoded X16 low alarm threshold, in the sample encoding.
+    pub low_alarm: Option<f64>,
+    /// Decoded X16 high warning threshold, in the sample encoding.
+    pub high_warning: Option<f64>,
+    /// Decoded X16 low warning threshold, in the sample encoding.
+    pub low_warning: Option<f64>,
+}
+
+/// Firmware is the running and stored image versions and what firmware management the module supports.
+#[non_exhaustive]
+#[derive(Debug, Clone, PartialEq)]
+pub struct Firmware {
+    /// Which standard this result was decoded under.
+    pub standard: Standard,
+    /// Version of the currently executing firmware, omitting CMIS register pairs 00h/00h (absent) and FFh/FFh (invalid).
+    pub running_firmware: Option<RunningFirmware>,
+    /// Version reported in the CMIS inactive-image registers, omitting pairs 00h/00h (absent) and FFh/FFh (invalid) without inferring bank identity.
+    pub inactive_firmware: Option<InactiveFirmware>,
+    /// Version of the stored image in Bank A, when supplied.
+    pub firmware_image_a: Option<FirmwareImageA>,
+    /// Version of the stored image in Bank B, when supplied.
+    pub firmware_image_b: Option<FirmwareImageB>,
+    /// Version of the fixed or factory/boot image, when supplied.
+    pub firmware_fixed_image: Option<FirmwareFixedImage>,
+    /// Firmware management capabilities, not authority to run a command.
+    pub firmware_management: Option<FirmwareManagement>,
+}
+
+impl Firmware {
+    /// Area name.
+    pub const AREA: &'static str = "firmware";
+    /// Handle method that returns this area.
+    pub const CALL: &'static str = "firmware";
+    /// Assemble leaf values; missing members remain absent.
+    pub fn from_values(
+        standard: Standard,
+        values: impl IntoIterator<Item = (Concept, Value)>,
+    ) -> Result<Self, ValueMismatch> {
+        let mut result = Self {
+            standard,
+            running_firmware: None,
+            inactive_firmware: None,
+            firmware_image_a: None,
+            firmware_image_b: None,
+            firmware_fixed_image: None,
+            firmware_management: None,
+        };
+        for (concept, value) in values {
+            let mismatch = |detail: &str| ValueMismatch {
+                concept,
+                detail: detail.to_string(),
+            };
+            match concept {
+                Concept::RunningFirmwareMajor => {
+                    let decoded = (match value {
+                        Value::Count(value) => Ok(value),
+                        _ => Err(mismatch("expected Count")),
+                    })?;
+                    result
+                        .running_firmware
+                        .get_or_insert(RunningFirmware {
+                            major: None,
+                            minor: None,
+                            build: None,
+                        })
+                        .major = Some(decoded);
+                }
+                Concept::RunningFirmwareMinor => {
+                    let decoded = (match value {
+                        Value::Count(value) => Ok(value),
+                        _ => Err(mismatch("expected Count")),
+                    })?;
+                    result
+                        .running_firmware
+                        .get_or_insert(RunningFirmware {
+                            major: None,
+                            minor: None,
+                            build: None,
+                        })
+                        .minor = Some(decoded);
+                }
+                Concept::RunningFirmwareBuild => {
+                    let decoded = (match value {
+                        Value::Count(value) => Ok(value),
+                        _ => Err(mismatch("expected Count")),
+                    })?;
+                    result
+                        .running_firmware
+                        .get_or_insert(RunningFirmware {
+                            major: None,
+                            minor: None,
+                            build: None,
+                        })
+                        .build = Some(decoded);
+                }
+                Concept::InactiveFirmwareMajor => {
+                    let decoded = (match value {
+                        Value::Count(value) => Ok(value),
+                        _ => Err(mismatch("expected Count")),
+                    })?;
+                    result
+                        .inactive_firmware
+                        .get_or_insert(InactiveFirmware {
+                            major: None,
+                            minor: None,
+                        })
+                        .major = Some(decoded);
+                }
+                Concept::InactiveFirmwareMinor => {
+                    let decoded = (match value {
+                        Value::Count(value) => Ok(value),
+                        _ => Err(mismatch("expected Count")),
+                    })?;
+                    result
+                        .inactive_firmware
+                        .get_or_insert(InactiveFirmware {
+                            major: None,
+                            minor: None,
+                        })
+                        .minor = Some(decoded);
+                }
+                Concept::FirmwareImageAMajor => {
+                    let decoded = (match value {
+                        Value::Count(value) => Ok(value),
+                        _ => Err(mismatch("expected Count")),
+                    })?;
+                    result
+                        .firmware_image_a
+                        .get_or_insert(FirmwareImageA {
+                            major: None,
+                            minor: None,
+                            build: None,
+                        })
+                        .major = Some(decoded);
+                }
+                Concept::FirmwareImageAMinor => {
+                    let decoded = (match value {
+                        Value::Count(value) => Ok(value),
+                        _ => Err(mismatch("expected Count")),
+                    })?;
+                    result
+                        .firmware_image_a
+                        .get_or_insert(FirmwareImageA {
+                            major: None,
+                            minor: None,
+                            build: None,
+                        })
+                        .minor = Some(decoded);
+                }
+                Concept::FirmwareImageABuild => {
+                    let decoded = (match value {
+                        Value::Count(value) => Ok(value),
+                        _ => Err(mismatch("expected Count")),
+                    })?;
+                    result
+                        .firmware_image_a
+                        .get_or_insert(FirmwareImageA {
+                            major: None,
+                            minor: None,
+                            build: None,
+                        })
+                        .build = Some(decoded);
+                }
+                Concept::FirmwareImageBMajor => {
+                    let decoded = (match value {
+                        Value::Count(value) => Ok(value),
+                        _ => Err(mismatch("expected Count")),
+                    })?;
+                    result
+                        .firmware_image_b
+                        .get_or_insert(FirmwareImageB {
+                            major: None,
+                            minor: None,
+                            build: None,
+                        })
+                        .major = Some(decoded);
+                }
+                Concept::FirmwareImageBMinor => {
+                    let decoded = (match value {
+                        Value::Count(value) => Ok(value),
+                        _ => Err(mismatch("expected Count")),
+                    })?;
+                    result
+                        .firmware_image_b
+                        .get_or_insert(FirmwareImageB {
+                            major: None,
+                            minor: None,
+                            build: None,
+                        })
+                        .minor = Some(decoded);
+                }
+                Concept::FirmwareImageBBuild => {
+                    let decoded = (match value {
+                        Value::Count(value) => Ok(value),
+                        _ => Err(mismatch("expected Count")),
+                    })?;
+                    result
+                        .firmware_image_b
+                        .get_or_insert(FirmwareImageB {
+                            major: None,
+                            minor: None,
+                            build: None,
+                        })
+                        .build = Some(decoded);
+                }
+                Concept::FirmwareFixedImageMajor => {
+                    let decoded = (match value {
+                        Value::Count(value) => Ok(value),
+                        _ => Err(mismatch("expected Count")),
+                    })?;
+                    result
+                        .firmware_fixed_image
+                        .get_or_insert(FirmwareFixedImage {
+                            major: None,
+                            minor: None,
+                            build: None,
+                        })
+                        .major = Some(decoded);
+                }
+                Concept::FirmwareFixedImageMinor => {
+                    let decoded = (match value {
+                        Value::Count(value) => Ok(value),
+                        _ => Err(mismatch("expected Count")),
+                    })?;
+                    result
+                        .firmware_fixed_image
+                        .get_or_insert(FirmwareFixedImage {
+                            major: None,
+                            minor: None,
+                            build: None,
+                        })
+                        .minor = Some(decoded);
+                }
+                Concept::FirmwareFixedImageBuild => {
+                    let decoded = (match value {
+                        Value::Count(value) => Ok(value),
+                        _ => Err(mismatch("expected Count")),
+                    })?;
+                    result
+                        .firmware_fixed_image
+                        .get_or_insert(FirmwareFixedImage {
+                            major: None,
+                            minor: None,
+                            build: None,
+                        })
+                        .build = Some(decoded);
+                }
+                Concept::FirmwareManagementCdbDownloadSupported => {
+                    let decoded = (match value {
+                        Value::Flag(value) => Ok(value),
+                        _ => Err(mismatch("expected Flag")),
+                    })?;
+                    result
+                        .firmware_management
+                        .get_or_insert(FirmwareManagement {
+                            cdb_download_supported: None,
+                            bank_a_supported: None,
+                            bank_b_supported: None,
+                            fixed_bank_supported: None,
+                            fixed_load_provides_service: None,
+                            image_readback: None,
+                            skipping_erased_blocks: None,
+                            copy_cmd: None,
+                            abort_cmd: None,
+                            write_mechanism: None,
+                            read_mechanism: None,
+                            hitless_restart: None,
+                            start_cmd_payload_size: None,
+                            erased_byte: None,
+                            read_write_length_extension: None,
+                            max_duration_start_ms: None,
+                            max_duration_abort_ms: None,
+                            max_duration_write_ms: None,
+                            max_duration_complete_ms: None,
+                            max_duration_copy_ms: None,
+                        })
+                        .cdb_download_supported = Some(decoded);
+                }
+                Concept::FirmwareManagementBankASupported => {
+                    let decoded = (match value {
+                        Value::Flag(value) => Ok(value),
+                        _ => Err(mismatch("expected Flag")),
+                    })?;
+                    result
+                        .firmware_management
+                        .get_or_insert(FirmwareManagement {
+                            cdb_download_supported: None,
+                            bank_a_supported: None,
+                            bank_b_supported: None,
+                            fixed_bank_supported: None,
+                            fixed_load_provides_service: None,
+                            image_readback: None,
+                            skipping_erased_blocks: None,
+                            copy_cmd: None,
+                            abort_cmd: None,
+                            write_mechanism: None,
+                            read_mechanism: None,
+                            hitless_restart: None,
+                            start_cmd_payload_size: None,
+                            erased_byte: None,
+                            read_write_length_extension: None,
+                            max_duration_start_ms: None,
+                            max_duration_abort_ms: None,
+                            max_duration_write_ms: None,
+                            max_duration_complete_ms: None,
+                            max_duration_copy_ms: None,
+                        })
+                        .bank_a_supported = Some(decoded);
+                }
+                Concept::FirmwareManagementBankBSupported => {
+                    let decoded = (match value {
+                        Value::Flag(value) => Ok(value),
+                        _ => Err(mismatch("expected Flag")),
+                    })?;
+                    result
+                        .firmware_management
+                        .get_or_insert(FirmwareManagement {
+                            cdb_download_supported: None,
+                            bank_a_supported: None,
+                            bank_b_supported: None,
+                            fixed_bank_supported: None,
+                            fixed_load_provides_service: None,
+                            image_readback: None,
+                            skipping_erased_blocks: None,
+                            copy_cmd: None,
+                            abort_cmd: None,
+                            write_mechanism: None,
+                            read_mechanism: None,
+                            hitless_restart: None,
+                            start_cmd_payload_size: None,
+                            erased_byte: None,
+                            read_write_length_extension: None,
+                            max_duration_start_ms: None,
+                            max_duration_abort_ms: None,
+                            max_duration_write_ms: None,
+                            max_duration_complete_ms: None,
+                            max_duration_copy_ms: None,
+                        })
+                        .bank_b_supported = Some(decoded);
+                }
+                Concept::FirmwareManagementFixedBankSupported => {
+                    let decoded = (match value {
+                        Value::Flag(value) => Ok(value),
+                        _ => Err(mismatch("expected Flag")),
+                    })?;
+                    result
+                        .firmware_management
+                        .get_or_insert(FirmwareManagement {
+                            cdb_download_supported: None,
+                            bank_a_supported: None,
+                            bank_b_supported: None,
+                            fixed_bank_supported: None,
+                            fixed_load_provides_service: None,
+                            image_readback: None,
+                            skipping_erased_blocks: None,
+                            copy_cmd: None,
+                            abort_cmd: None,
+                            write_mechanism: None,
+                            read_mechanism: None,
+                            hitless_restart: None,
+                            start_cmd_payload_size: None,
+                            erased_byte: None,
+                            read_write_length_extension: None,
+                            max_duration_start_ms: None,
+                            max_duration_abort_ms: None,
+                            max_duration_write_ms: None,
+                            max_duration_complete_ms: None,
+                            max_duration_copy_ms: None,
+                        })
+                        .fixed_bank_supported = Some(decoded);
+                }
+                Concept::FirmwareManagementFixedLoadProvidesService => {
+                    let decoded = (match value {
+                        Value::Flag(value) => Ok(value),
+                        _ => Err(mismatch("expected Flag")),
+                    })?;
+                    result
+                        .firmware_management
+                        .get_or_insert(FirmwareManagement {
+                            cdb_download_supported: None,
+                            bank_a_supported: None,
+                            bank_b_supported: None,
+                            fixed_bank_supported: None,
+                            fixed_load_provides_service: None,
+                            image_readback: None,
+                            skipping_erased_blocks: None,
+                            copy_cmd: None,
+                            abort_cmd: None,
+                            write_mechanism: None,
+                            read_mechanism: None,
+                            hitless_restart: None,
+                            start_cmd_payload_size: None,
+                            erased_byte: None,
+                            read_write_length_extension: None,
+                            max_duration_start_ms: None,
+                            max_duration_abort_ms: None,
+                            max_duration_write_ms: None,
+                            max_duration_complete_ms: None,
+                            max_duration_copy_ms: None,
+                        })
+                        .fixed_load_provides_service = Some(decoded);
+                }
+                Concept::FirmwareManagementImageReadback => {
+                    let decoded = (match value {
+                        Value::Flag(value) => Ok(value),
+                        _ => Err(mismatch("expected Flag")),
+                    })?;
+                    result
+                        .firmware_management
+                        .get_or_insert(FirmwareManagement {
+                            cdb_download_supported: None,
+                            bank_a_supported: None,
+                            bank_b_supported: None,
+                            fixed_bank_supported: None,
+                            fixed_load_provides_service: None,
+                            image_readback: None,
+                            skipping_erased_blocks: None,
+                            copy_cmd: None,
+                            abort_cmd: None,
+                            write_mechanism: None,
+                            read_mechanism: None,
+                            hitless_restart: None,
+                            start_cmd_payload_size: None,
+                            erased_byte: None,
+                            read_write_length_extension: None,
+                            max_duration_start_ms: None,
+                            max_duration_abort_ms: None,
+                            max_duration_write_ms: None,
+                            max_duration_complete_ms: None,
+                            max_duration_copy_ms: None,
+                        })
+                        .image_readback = Some(decoded);
+                }
+                Concept::FirmwareManagementSkippingErasedBlocks => {
+                    let decoded = (match value {
+                        Value::Flag(value) => Ok(value),
+                        _ => Err(mismatch("expected Flag")),
+                    })?;
+                    result
+                        .firmware_management
+                        .get_or_insert(FirmwareManagement {
+                            cdb_download_supported: None,
+                            bank_a_supported: None,
+                            bank_b_supported: None,
+                            fixed_bank_supported: None,
+                            fixed_load_provides_service: None,
+                            image_readback: None,
+                            skipping_erased_blocks: None,
+                            copy_cmd: None,
+                            abort_cmd: None,
+                            write_mechanism: None,
+                            read_mechanism: None,
+                            hitless_restart: None,
+                            start_cmd_payload_size: None,
+                            erased_byte: None,
+                            read_write_length_extension: None,
+                            max_duration_start_ms: None,
+                            max_duration_abort_ms: None,
+                            max_duration_write_ms: None,
+                            max_duration_complete_ms: None,
+                            max_duration_copy_ms: None,
+                        })
+                        .skipping_erased_blocks = Some(decoded);
+                }
+                Concept::FirmwareManagementCopyCmd => {
+                    let decoded = (match value {
+                        Value::Flag(value) => Ok(value),
+                        _ => Err(mismatch("expected Flag")),
+                    })?;
+                    result
+                        .firmware_management
+                        .get_or_insert(FirmwareManagement {
+                            cdb_download_supported: None,
+                            bank_a_supported: None,
+                            bank_b_supported: None,
+                            fixed_bank_supported: None,
+                            fixed_load_provides_service: None,
+                            image_readback: None,
+                            skipping_erased_blocks: None,
+                            copy_cmd: None,
+                            abort_cmd: None,
+                            write_mechanism: None,
+                            read_mechanism: None,
+                            hitless_restart: None,
+                            start_cmd_payload_size: None,
+                            erased_byte: None,
+                            read_write_length_extension: None,
+                            max_duration_start_ms: None,
+                            max_duration_abort_ms: None,
+                            max_duration_write_ms: None,
+                            max_duration_complete_ms: None,
+                            max_duration_copy_ms: None,
+                        })
+                        .copy_cmd = Some(decoded);
+                }
+                Concept::FirmwareManagementAbortCmd => {
+                    let decoded = (match value {
+                        Value::Flag(value) => Ok(value),
+                        _ => Err(mismatch("expected Flag")),
+                    })?;
+                    result
+                        .firmware_management
+                        .get_or_insert(FirmwareManagement {
+                            cdb_download_supported: None,
+                            bank_a_supported: None,
+                            bank_b_supported: None,
+                            fixed_bank_supported: None,
+                            fixed_load_provides_service: None,
+                            image_readback: None,
+                            skipping_erased_blocks: None,
+                            copy_cmd: None,
+                            abort_cmd: None,
+                            write_mechanism: None,
+                            read_mechanism: None,
+                            hitless_restart: None,
+                            start_cmd_payload_size: None,
+                            erased_byte: None,
+                            read_write_length_extension: None,
+                            max_duration_start_ms: None,
+                            max_duration_abort_ms: None,
+                            max_duration_write_ms: None,
+                            max_duration_complete_ms: None,
+                            max_duration_copy_ms: None,
+                        })
+                        .abort_cmd = Some(decoded);
+                }
+                Concept::FirmwareManagementWriteMechanism => {
+                    let decoded = (match value {
+                        Value::Enumeration { name, unified } => Ok(Enumerated {
+                            name,
+                            value: match unified {
+                                None => None,
+                                Some(name) => {
+                                    Some(FirmwareTransferMechanism::from_name(name).ok_or_else(
+                                        || mismatch("unknown unified enumeration name"),
+                                    )?)
+                                }
+                            },
+                        }),
+                        _ => Err(mismatch("expected enumeration")),
+                    })?;
+                    result
+                        .firmware_management
+                        .get_or_insert(FirmwareManagement {
+                            cdb_download_supported: None,
+                            bank_a_supported: None,
+                            bank_b_supported: None,
+                            fixed_bank_supported: None,
+                            fixed_load_provides_service: None,
+                            image_readback: None,
+                            skipping_erased_blocks: None,
+                            copy_cmd: None,
+                            abort_cmd: None,
+                            write_mechanism: None,
+                            read_mechanism: None,
+                            hitless_restart: None,
+                            start_cmd_payload_size: None,
+                            erased_byte: None,
+                            read_write_length_extension: None,
+                            max_duration_start_ms: None,
+                            max_duration_abort_ms: None,
+                            max_duration_write_ms: None,
+                            max_duration_complete_ms: None,
+                            max_duration_copy_ms: None,
+                        })
+                        .write_mechanism = Some(decoded);
+                }
+                Concept::FirmwareManagementReadMechanism => {
+                    let decoded = (match value {
+                        Value::Enumeration { name, unified } => Ok(Enumerated {
+                            name,
+                            value: match unified {
+                                None => None,
+                                Some(name) => {
+                                    Some(FirmwareTransferMechanism::from_name(name).ok_or_else(
+                                        || mismatch("unknown unified enumeration name"),
+                                    )?)
+                                }
+                            },
+                        }),
+                        _ => Err(mismatch("expected enumeration")),
+                    })?;
+                    result
+                        .firmware_management
+                        .get_or_insert(FirmwareManagement {
+                            cdb_download_supported: None,
+                            bank_a_supported: None,
+                            bank_b_supported: None,
+                            fixed_bank_supported: None,
+                            fixed_load_provides_service: None,
+                            image_readback: None,
+                            skipping_erased_blocks: None,
+                            copy_cmd: None,
+                            abort_cmd: None,
+                            write_mechanism: None,
+                            read_mechanism: None,
+                            hitless_restart: None,
+                            start_cmd_payload_size: None,
+                            erased_byte: None,
+                            read_write_length_extension: None,
+                            max_duration_start_ms: None,
+                            max_duration_abort_ms: None,
+                            max_duration_write_ms: None,
+                            max_duration_complete_ms: None,
+                            max_duration_copy_ms: None,
+                        })
+                        .read_mechanism = Some(decoded);
+                }
+                Concept::FirmwareManagementHitlessRestart => {
+                    let decoded = (match value {
+                        Value::Enumeration { name, unified } => Ok(Enumerated {
+                            name,
+                            value: match unified {
+                                None => None,
+                                Some(name) => {
+                                    Some(FirmwareRestartBehavior::from_name(name).ok_or_else(
+                                        || mismatch("unknown unified enumeration name"),
+                                    )?)
+                                }
+                            },
+                        }),
+                        _ => Err(mismatch("expected enumeration")),
+                    })?;
+                    result
+                        .firmware_management
+                        .get_or_insert(FirmwareManagement {
+                            cdb_download_supported: None,
+                            bank_a_supported: None,
+                            bank_b_supported: None,
+                            fixed_bank_supported: None,
+                            fixed_load_provides_service: None,
+                            image_readback: None,
+                            skipping_erased_blocks: None,
+                            copy_cmd: None,
+                            abort_cmd: None,
+                            write_mechanism: None,
+                            read_mechanism: None,
+                            hitless_restart: None,
+                            start_cmd_payload_size: None,
+                            erased_byte: None,
+                            read_write_length_extension: None,
+                            max_duration_start_ms: None,
+                            max_duration_abort_ms: None,
+                            max_duration_write_ms: None,
+                            max_duration_complete_ms: None,
+                            max_duration_copy_ms: None,
+                        })
+                        .hitless_restart = Some(decoded);
+                }
+                Concept::FirmwareManagementStartCmdPayloadSize => {
+                    let decoded = (match value {
+                        Value::Count(value) => Ok(value),
+                        _ => Err(mismatch("expected Count")),
+                    })?;
+                    result
+                        .firmware_management
+                        .get_or_insert(FirmwareManagement {
+                            cdb_download_supported: None,
+                            bank_a_supported: None,
+                            bank_b_supported: None,
+                            fixed_bank_supported: None,
+                            fixed_load_provides_service: None,
+                            image_readback: None,
+                            skipping_erased_blocks: None,
+                            copy_cmd: None,
+                            abort_cmd: None,
+                            write_mechanism: None,
+                            read_mechanism: None,
+                            hitless_restart: None,
+                            start_cmd_payload_size: None,
+                            erased_byte: None,
+                            read_write_length_extension: None,
+                            max_duration_start_ms: None,
+                            max_duration_abort_ms: None,
+                            max_duration_write_ms: None,
+                            max_duration_complete_ms: None,
+                            max_duration_copy_ms: None,
+                        })
+                        .start_cmd_payload_size = Some(decoded);
+                }
+                Concept::FirmwareManagementErasedByte => {
+                    let decoded = (match value {
+                        Value::Count(value) => Ok(value),
+                        _ => Err(mismatch("expected Count")),
+                    })?;
+                    result
+                        .firmware_management
+                        .get_or_insert(FirmwareManagement {
+                            cdb_download_supported: None,
+                            bank_a_supported: None,
+                            bank_b_supported: None,
+                            fixed_bank_supported: None,
+                            fixed_load_provides_service: None,
+                            image_readback: None,
+                            skipping_erased_blocks: None,
+                            copy_cmd: None,
+                            abort_cmd: None,
+                            write_mechanism: None,
+                            read_mechanism: None,
+                            hitless_restart: None,
+                            start_cmd_payload_size: None,
+                            erased_byte: None,
+                            read_write_length_extension: None,
+                            max_duration_start_ms: None,
+                            max_duration_abort_ms: None,
+                            max_duration_write_ms: None,
+                            max_duration_complete_ms: None,
+                            max_duration_copy_ms: None,
+                        })
+                        .erased_byte = Some(decoded);
+                }
+                Concept::FirmwareManagementReadWriteLengthExtension => {
+                    let decoded = (match value {
+                        Value::Count(value) => Ok(value),
+                        _ => Err(mismatch("expected Count")),
+                    })?;
+                    result
+                        .firmware_management
+                        .get_or_insert(FirmwareManagement {
+                            cdb_download_supported: None,
+                            bank_a_supported: None,
+                            bank_b_supported: None,
+                            fixed_bank_supported: None,
+                            fixed_load_provides_service: None,
+                            image_readback: None,
+                            skipping_erased_blocks: None,
+                            copy_cmd: None,
+                            abort_cmd: None,
+                            write_mechanism: None,
+                            read_mechanism: None,
+                            hitless_restart: None,
+                            start_cmd_payload_size: None,
+                            erased_byte: None,
+                            read_write_length_extension: None,
+                            max_duration_start_ms: None,
+                            max_duration_abort_ms: None,
+                            max_duration_write_ms: None,
+                            max_duration_complete_ms: None,
+                            max_duration_copy_ms: None,
+                        })
+                        .read_write_length_extension = Some(decoded);
+                }
+                Concept::FirmwareManagementMaxDurationStartMs => {
+                    let decoded = (match value {
+                        Value::Quantity(value) => Ok(value),
+                        _ => Err(mismatch("expected Quantity")),
+                    })?;
+                    result
+                        .firmware_management
+                        .get_or_insert(FirmwareManagement {
+                            cdb_download_supported: None,
+                            bank_a_supported: None,
+                            bank_b_supported: None,
+                            fixed_bank_supported: None,
+                            fixed_load_provides_service: None,
+                            image_readback: None,
+                            skipping_erased_blocks: None,
+                            copy_cmd: None,
+                            abort_cmd: None,
+                            write_mechanism: None,
+                            read_mechanism: None,
+                            hitless_restart: None,
+                            start_cmd_payload_size: None,
+                            erased_byte: None,
+                            read_write_length_extension: None,
+                            max_duration_start_ms: None,
+                            max_duration_abort_ms: None,
+                            max_duration_write_ms: None,
+                            max_duration_complete_ms: None,
+                            max_duration_copy_ms: None,
+                        })
+                        .max_duration_start_ms = Some(decoded);
+                }
+                Concept::FirmwareManagementMaxDurationAbortMs => {
+                    let decoded = (match value {
+                        Value::Quantity(value) => Ok(value),
+                        _ => Err(mismatch("expected Quantity")),
+                    })?;
+                    result
+                        .firmware_management
+                        .get_or_insert(FirmwareManagement {
+                            cdb_download_supported: None,
+                            bank_a_supported: None,
+                            bank_b_supported: None,
+                            fixed_bank_supported: None,
+                            fixed_load_provides_service: None,
+                            image_readback: None,
+                            skipping_erased_blocks: None,
+                            copy_cmd: None,
+                            abort_cmd: None,
+                            write_mechanism: None,
+                            read_mechanism: None,
+                            hitless_restart: None,
+                            start_cmd_payload_size: None,
+                            erased_byte: None,
+                            read_write_length_extension: None,
+                            max_duration_start_ms: None,
+                            max_duration_abort_ms: None,
+                            max_duration_write_ms: None,
+                            max_duration_complete_ms: None,
+                            max_duration_copy_ms: None,
+                        })
+                        .max_duration_abort_ms = Some(decoded);
+                }
+                Concept::FirmwareManagementMaxDurationWriteMs => {
+                    let decoded = (match value {
+                        Value::Quantity(value) => Ok(value),
+                        _ => Err(mismatch("expected Quantity")),
+                    })?;
+                    result
+                        .firmware_management
+                        .get_or_insert(FirmwareManagement {
+                            cdb_download_supported: None,
+                            bank_a_supported: None,
+                            bank_b_supported: None,
+                            fixed_bank_supported: None,
+                            fixed_load_provides_service: None,
+                            image_readback: None,
+                            skipping_erased_blocks: None,
+                            copy_cmd: None,
+                            abort_cmd: None,
+                            write_mechanism: None,
+                            read_mechanism: None,
+                            hitless_restart: None,
+                            start_cmd_payload_size: None,
+                            erased_byte: None,
+                            read_write_length_extension: None,
+                            max_duration_start_ms: None,
+                            max_duration_abort_ms: None,
+                            max_duration_write_ms: None,
+                            max_duration_complete_ms: None,
+                            max_duration_copy_ms: None,
+                        })
+                        .max_duration_write_ms = Some(decoded);
+                }
+                Concept::FirmwareManagementMaxDurationCompleteMs => {
+                    let decoded = (match value {
+                        Value::Quantity(value) => Ok(value),
+                        _ => Err(mismatch("expected Quantity")),
+                    })?;
+                    result
+                        .firmware_management
+                        .get_or_insert(FirmwareManagement {
+                            cdb_download_supported: None,
+                            bank_a_supported: None,
+                            bank_b_supported: None,
+                            fixed_bank_supported: None,
+                            fixed_load_provides_service: None,
+                            image_readback: None,
+                            skipping_erased_blocks: None,
+                            copy_cmd: None,
+                            abort_cmd: None,
+                            write_mechanism: None,
+                            read_mechanism: None,
+                            hitless_restart: None,
+                            start_cmd_payload_size: None,
+                            erased_byte: None,
+                            read_write_length_extension: None,
+                            max_duration_start_ms: None,
+                            max_duration_abort_ms: None,
+                            max_duration_write_ms: None,
+                            max_duration_complete_ms: None,
+                            max_duration_copy_ms: None,
+                        })
+                        .max_duration_complete_ms = Some(decoded);
+                }
+                Concept::FirmwareManagementMaxDurationCopyMs => {
+                    let decoded = (match value {
+                        Value::Quantity(value) => Ok(value),
+                        _ => Err(mismatch("expected Quantity")),
+                    })?;
+                    result
+                        .firmware_management
+                        .get_or_insert(FirmwareManagement {
+                            cdb_download_supported: None,
+                            bank_a_supported: None,
+                            bank_b_supported: None,
+                            fixed_bank_supported: None,
+                            fixed_load_provides_service: None,
+                            image_readback: None,
+                            skipping_erased_blocks: None,
+                            copy_cmd: None,
+                            abort_cmd: None,
+                            write_mechanism: None,
+                            read_mechanism: None,
+                            hitless_restart: None,
+                            start_cmd_payload_size: None,
+                            erased_byte: None,
+                            read_write_length_extension: None,
+                            max_duration_start_ms: None,
+                            max_duration_abort_ms: None,
+                            max_duration_write_ms: None,
+                            max_duration_complete_ms: None,
+                            max_duration_copy_ms: None,
+                        })
+                        .max_duration_copy_ms = Some(decoded);
+                }
+                _ => return Err(mismatch("expected a leaf concept of this area")),
+            }
+        }
+        Ok(result)
+    }
+    /// Present leaf values in vocabulary order, the inverse of `from_values`.
+    pub fn values(&self) -> Vec<(Concept, Value)> {
+        let mut values = Vec::new();
+        if let Some(record) = &self.running_firmware {
+            if let Some(value) = &record.major {
+                values.push((Concept::RunningFirmwareMajor, Value::Count(*value)));
+            }
+            if let Some(value) = &record.minor {
+                values.push((Concept::RunningFirmwareMinor, Value::Count(*value)));
+            }
+            if let Some(value) = &record.build {
+                values.push((Concept::RunningFirmwareBuild, Value::Count(*value)));
+            }
+        }
+        if let Some(record) = &self.inactive_firmware {
+            if let Some(value) = &record.major {
+                values.push((Concept::InactiveFirmwareMajor, Value::Count(*value)));
+            }
+            if let Some(value) = &record.minor {
+                values.push((Concept::InactiveFirmwareMinor, Value::Count(*value)));
+            }
+        }
+        if let Some(record) = &self.firmware_image_a {
+            if let Some(value) = &record.major {
+                values.push((Concept::FirmwareImageAMajor, Value::Count(*value)));
+            }
+            if let Some(value) = &record.minor {
+                values.push((Concept::FirmwareImageAMinor, Value::Count(*value)));
+            }
+            if let Some(value) = &record.build {
+                values.push((Concept::FirmwareImageABuild, Value::Count(*value)));
+            }
+        }
+        if let Some(record) = &self.firmware_image_b {
+            if let Some(value) = &record.major {
+                values.push((Concept::FirmwareImageBMajor, Value::Count(*value)));
+            }
+            if let Some(value) = &record.minor {
+                values.push((Concept::FirmwareImageBMinor, Value::Count(*value)));
+            }
+            if let Some(value) = &record.build {
+                values.push((Concept::FirmwareImageBBuild, Value::Count(*value)));
+            }
+        }
+        if let Some(record) = &self.firmware_fixed_image {
+            if let Some(value) = &record.major {
+                values.push((Concept::FirmwareFixedImageMajor, Value::Count(*value)));
+            }
+            if let Some(value) = &record.minor {
+                values.push((Concept::FirmwareFixedImageMinor, Value::Count(*value)));
+            }
+            if let Some(value) = &record.build {
+                values.push((Concept::FirmwareFixedImageBuild, Value::Count(*value)));
+            }
+        }
+        if let Some(record) = &self.firmware_management {
+            if let Some(value) = &record.cdb_download_supported {
+                values.push((
+                    Concept::FirmwareManagementCdbDownloadSupported,
+                    Value::Flag(*value),
+                ));
+            }
+            if let Some(value) = &record.bank_a_supported {
+                values.push((
+                    Concept::FirmwareManagementBankASupported,
+                    Value::Flag(*value),
+                ));
+            }
+            if let Some(value) = &record.bank_b_supported {
+                values.push((
+                    Concept::FirmwareManagementBankBSupported,
+                    Value::Flag(*value),
+                ));
+            }
+            if let Some(value) = &record.fixed_bank_supported {
+                values.push((
+                    Concept::FirmwareManagementFixedBankSupported,
+                    Value::Flag(*value),
+                ));
+            }
+            if let Some(value) = &record.fixed_load_provides_service {
+                values.push((
+                    Concept::FirmwareManagementFixedLoadProvidesService,
+                    Value::Flag(*value),
+                ));
+            }
+            if let Some(value) = &record.image_readback {
+                values.push((
+                    Concept::FirmwareManagementImageReadback,
+                    Value::Flag(*value),
+                ));
+            }
+            if let Some(value) = &record.skipping_erased_blocks {
+                values.push((
+                    Concept::FirmwareManagementSkippingErasedBlocks,
+                    Value::Flag(*value),
+                ));
+            }
+            if let Some(value) = &record.copy_cmd {
+                values.push((Concept::FirmwareManagementCopyCmd, Value::Flag(*value)));
+            }
+            if let Some(value) = &record.abort_cmd {
+                values.push((Concept::FirmwareManagementAbortCmd, Value::Flag(*value)));
+            }
+            if let Some(value) = &record.write_mechanism {
+                values.push((
+                    Concept::FirmwareManagementWriteMechanism,
+                    Value::Enumeration {
+                        name: value.name.clone(),
+                        unified: value.value.as_ref().map(|value| value.name()),
+                    },
+                ));
+            }
+            if let Some(value) = &record.read_mechanism {
+                values.push((
+                    Concept::FirmwareManagementReadMechanism,
+                    Value::Enumeration {
+                        name: value.name.clone(),
+                        unified: value.value.as_ref().map(|value| value.name()),
+                    },
+                ));
+            }
+            if let Some(value) = &record.hitless_restart {
+                values.push((
+                    Concept::FirmwareManagementHitlessRestart,
+                    Value::Enumeration {
+                        name: value.name.clone(),
+                        unified: value.value.as_ref().map(|value| value.name()),
+                    },
+                ));
+            }
+            if let Some(value) = &record.start_cmd_payload_size {
+                values.push((
+                    Concept::FirmwareManagementStartCmdPayloadSize,
+                    Value::Count(*value),
+                ));
+            }
+            if let Some(value) = &record.erased_byte {
+                values.push((Concept::FirmwareManagementErasedByte, Value::Count(*value)));
+            }
+            if let Some(value) = &record.read_write_length_extension {
+                values.push((
+                    Concept::FirmwareManagementReadWriteLengthExtension,
+                    Value::Count(*value),
+                ));
+            }
+            if let Some(value) = &record.max_duration_start_ms {
+                values.push((
+                    Concept::FirmwareManagementMaxDurationStartMs,
+                    Value::Quantity(*value),
+                ));
+            }
+            if let Some(value) = &record.max_duration_abort_ms {
+                values.push((
+                    Concept::FirmwareManagementMaxDurationAbortMs,
+                    Value::Quantity(*value),
+                ));
+            }
+            if let Some(value) = &record.max_duration_write_ms {
+                values.push((
+                    Concept::FirmwareManagementMaxDurationWriteMs,
+                    Value::Quantity(*value),
+                ));
+            }
+            if let Some(value) = &record.max_duration_complete_ms {
+                values.push((
+                    Concept::FirmwareManagementMaxDurationCompleteMs,
+                    Value::Quantity(*value),
+                ));
+            }
+            if let Some(value) = &record.max_duration_copy_ms {
+                values.push((
+                    Concept::FirmwareManagementMaxDurationCopyMs,
+                    Value::Quantity(*value),
+                ));
+            }
+        }
+        values
+    }
 }
 
 /// Health is the verdict for each reading.
@@ -46884,6 +49740,287 @@ impl Media {
                 items.push(Value::Record(members));
             }
             values.push((Concept::Applications, Value::List(items)));
+        }
+        values
+    }
+}
+
+/// Monitoring is the VDM observables and diagnostics.
+#[non_exhaustive]
+#[derive(Debug, Clone, PartialEq)]
+pub struct Monitoring {
+    /// Which standard this result was decoded under.
+    pub standard: Standard,
+    /// Active CMIS VDM instances in descriptor order, with passive samples and threshold sets. No flags or freeze controls are read.
+    pub vdm_observables: Option<Vec<VdmObservables>>,
+}
+
+impl Monitoring {
+    /// Area name.
+    pub const AREA: &'static str = "monitoring";
+    /// Handle method that returns this area.
+    pub const CALL: &'static str = "vdm";
+    /// Assemble leaf values; missing members remain absent.
+    pub fn from_values(
+        standard: Standard,
+        values: impl IntoIterator<Item = (Concept, Value)>,
+    ) -> Result<Self, ValueMismatch> {
+        let mut result = Self {
+            standard,
+            vdm_observables: None,
+        };
+        for (concept, value) in values {
+            let mismatch = |detail: &str| ValueMismatch {
+                concept,
+                detail: detail.to_string(),
+            };
+            match concept {
+                Concept::VdmObservables => {
+                    let items = match value {
+                        Value::List(values) => values,
+                        _ => return Err(mismatch("expected list")),
+                    };
+                    let mut records = Vec::with_capacity(items.len());
+                    for item in items {
+                        let pairs = match item {
+                            Value::Record(pairs) => pairs,
+                            _ => return Err(mismatch("expected record")),
+                        };
+                        let mut record = VdmObservables {
+                            instance: None,
+                            observable_type: None,
+                            monitored_resource: None,
+                            threshold_set: None,
+                            sample_raw: None,
+                            sample_encoding: None,
+                            sample: None,
+                            high_alarm: None,
+                            low_alarm: None,
+                            high_warning: None,
+                            low_warning: None,
+                        };
+                        for (member, member_value) in pairs {
+                            match member {
+                                Concept::VdmObservablesInstance => {
+                                    let concept = member;
+                                    let mismatch = |detail: &str| ValueMismatch {
+                                        concept,
+                                        detail: detail.to_string(),
+                                    };
+                                    let value = member_value;
+                                    record.instance = Some(
+                                        (match value {
+                                            Value::Count(value) => Ok(value),
+                                            _ => Err(mismatch("expected Count")),
+                                        })?,
+                                    );
+                                }
+                                Concept::VdmObservablesObservableType => {
+                                    let concept = member;
+                                    let mismatch = |detail: &str| ValueMismatch {
+                                        concept,
+                                        detail: detail.to_string(),
+                                    };
+                                    let value = member_value;
+                                    record.observable_type = Some(
+                                        (match value {
+                                            Value::Count(value) => Ok(value),
+                                            _ => Err(mismatch("expected Count")),
+                                        })?,
+                                    );
+                                }
+                                Concept::VdmObservablesMonitoredResource => {
+                                    let concept = member;
+                                    let mismatch = |detail: &str| ValueMismatch {
+                                        concept,
+                                        detail: detail.to_string(),
+                                    };
+                                    let value = member_value;
+                                    record.monitored_resource = Some(
+                                        (match value {
+                                            Value::Count(value) => Ok(value),
+                                            _ => Err(mismatch("expected Count")),
+                                        })?,
+                                    );
+                                }
+                                Concept::VdmObservablesThresholdSet => {
+                                    let concept = member;
+                                    let mismatch = |detail: &str| ValueMismatch {
+                                        concept,
+                                        detail: detail.to_string(),
+                                    };
+                                    let value = member_value;
+                                    record.threshold_set = Some(
+                                        (match value {
+                                            Value::Count(value) => Ok(value),
+                                            _ => Err(mismatch("expected Count")),
+                                        })?,
+                                    );
+                                }
+                                Concept::VdmObservablesSampleRaw => {
+                                    let concept = member;
+                                    let mismatch = |detail: &str| ValueMismatch {
+                                        concept,
+                                        detail: detail.to_string(),
+                                    };
+                                    let value = member_value;
+                                    record.sample_raw = Some(
+                                        (match value {
+                                            Value::Count(value) => Ok(value),
+                                            _ => Err(mismatch("expected Count")),
+                                        })?,
+                                    );
+                                }
+                                Concept::VdmObservablesSampleEncoding => {
+                                    let concept = member;
+                                    let mismatch = |detail: &str| ValueMismatch {
+                                        concept,
+                                        detail: detail.to_string(),
+                                    };
+                                    let value = member_value;
+                                    record.sample_encoding = Some(
+                                        (match value {
+                                            Value::Text(value) => Ok(value),
+                                            _ => Err(mismatch("expected Text")),
+                                        })?,
+                                    );
+                                }
+                                Concept::VdmObservablesSample => {
+                                    let concept = member;
+                                    let mismatch = |detail: &str| ValueMismatch {
+                                        concept,
+                                        detail: detail.to_string(),
+                                    };
+                                    let value = member_value;
+                                    record.sample = Some(
+                                        (match value {
+                                            Value::Quantity(value) => Ok(value),
+                                            _ => Err(mismatch("expected Quantity")),
+                                        })?,
+                                    );
+                                }
+                                Concept::VdmObservablesHighAlarm => {
+                                    let concept = member;
+                                    let mismatch = |detail: &str| ValueMismatch {
+                                        concept,
+                                        detail: detail.to_string(),
+                                    };
+                                    let value = member_value;
+                                    record.high_alarm = Some(
+                                        (match value {
+                                            Value::Quantity(value) => Ok(value),
+                                            _ => Err(mismatch("expected Quantity")),
+                                        })?,
+                                    );
+                                }
+                                Concept::VdmObservablesLowAlarm => {
+                                    let concept = member;
+                                    let mismatch = |detail: &str| ValueMismatch {
+                                        concept,
+                                        detail: detail.to_string(),
+                                    };
+                                    let value = member_value;
+                                    record.low_alarm = Some(
+                                        (match value {
+                                            Value::Quantity(value) => Ok(value),
+                                            _ => Err(mismatch("expected Quantity")),
+                                        })?,
+                                    );
+                                }
+                                Concept::VdmObservablesHighWarning => {
+                                    let concept = member;
+                                    let mismatch = |detail: &str| ValueMismatch {
+                                        concept,
+                                        detail: detail.to_string(),
+                                    };
+                                    let value = member_value;
+                                    record.high_warning = Some(
+                                        (match value {
+                                            Value::Quantity(value) => Ok(value),
+                                            _ => Err(mismatch("expected Quantity")),
+                                        })?,
+                                    );
+                                }
+                                Concept::VdmObservablesLowWarning => {
+                                    let concept = member;
+                                    let mismatch = |detail: &str| ValueMismatch {
+                                        concept,
+                                        detail: detail.to_string(),
+                                    };
+                                    let value = member_value;
+                                    record.low_warning = Some(
+                                        (match value {
+                                            Value::Quantity(value) => Ok(value),
+                                            _ => Err(mismatch("expected Quantity")),
+                                        })?,
+                                    );
+                                }
+                                _ => {
+                                    return Err(ValueMismatch {
+                                        concept: member,
+                                        detail: "expected a member of this record".to_string(),
+                                    })
+                                }
+                            }
+                        }
+                        records.push(record);
+                    }
+                    result.vdm_observables = Some(records);
+                }
+                _ => return Err(mismatch("expected a leaf concept of this area")),
+            }
+        }
+        Ok(result)
+    }
+    /// Present leaf values in vocabulary order, the inverse of `from_values`.
+    pub fn values(&self) -> Vec<(Concept, Value)> {
+        let mut values = Vec::new();
+        if let Some(records) = &self.vdm_observables {
+            let mut items = Vec::with_capacity(records.len());
+            for record in records {
+                let mut members = Vec::new();
+                if let Some(value) = &record.instance {
+                    members.push((Concept::VdmObservablesInstance, Value::Count(*value)));
+                }
+                if let Some(value) = &record.observable_type {
+                    members.push((Concept::VdmObservablesObservableType, Value::Count(*value)));
+                }
+                if let Some(value) = &record.monitored_resource {
+                    members.push((
+                        Concept::VdmObservablesMonitoredResource,
+                        Value::Count(*value),
+                    ));
+                }
+                if let Some(value) = &record.threshold_set {
+                    members.push((Concept::VdmObservablesThresholdSet, Value::Count(*value)));
+                }
+                if let Some(value) = &record.sample_raw {
+                    members.push((Concept::VdmObservablesSampleRaw, Value::Count(*value)));
+                }
+                if let Some(value) = &record.sample_encoding {
+                    members.push((
+                        Concept::VdmObservablesSampleEncoding,
+                        Value::Text(value.clone()),
+                    ));
+                }
+                if let Some(value) = &record.sample {
+                    members.push((Concept::VdmObservablesSample, Value::Quantity(*value)));
+                }
+                if let Some(value) = &record.high_alarm {
+                    members.push((Concept::VdmObservablesHighAlarm, Value::Quantity(*value)));
+                }
+                if let Some(value) = &record.low_alarm {
+                    members.push((Concept::VdmObservablesLowAlarm, Value::Quantity(*value)));
+                }
+                if let Some(value) = &record.high_warning {
+                    members.push((Concept::VdmObservablesHighWarning, Value::Quantity(*value)));
+                }
+                if let Some(value) = &record.low_warning {
+                    members.push((Concept::VdmObservablesLowWarning, Value::Quantity(*value)));
+                }
+                items.push(Value::Record(members));
+            }
+            values.push((Concept::VdmObservables, Value::List(items)));
         }
         values
     }

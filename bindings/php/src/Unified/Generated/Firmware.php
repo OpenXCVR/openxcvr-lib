@@ -8,8 +8,20 @@ final readonly class Firmware extends Record
 {
 public const AREA = 'firmware';
 public const FIELDS = [
+'running_firmware' => ['kind' => 'record', 'class' => RunningFirmware::class],
+'inactive_firmware' => ['kind' => 'record', 'class' => InactiveFirmware::class],
+'firmware_image_a' => ['kind' => 'record', 'class' => FirmwareImageA::class],
+'firmware_image_b' => ['kind' => 'record', 'class' => FirmwareImageB::class],
+'firmware_fixed_image' => ['kind' => 'record', 'class' => FirmwareFixedImage::class],
+'firmware_management' => ['kind' => 'record', 'class' => FirmwareManagement::class],
 ];
 public function __construct(
 public Standard $standard,
+public ?RunningFirmware $running_firmware = null,
+public ?InactiveFirmware $inactive_firmware = null,
+public ?FirmwareImageA $firmware_image_a = null,
+public ?FirmwareImageB $firmware_image_b = null,
+public ?FirmwareFixedImage $firmware_fixed_image = null,
+public ?FirmwareManagement $firmware_management = null,
 ) {}
 }

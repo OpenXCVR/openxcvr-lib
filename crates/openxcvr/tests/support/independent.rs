@@ -1355,3 +1355,81 @@ pub fn captured_status(fixture: &Fixture, edition: &str) -> (Facts, Facts, bool,
     }
     (status, latched, cor, invalid_dp)
 }
+
+/// CMIS 5.4 synthetic VDM: the fixture-author's family golden names the
+/// active instances. Thresholds come from the raw fixture, not unified JSON.
+pub fn vdm_observables(fixture: &Fixture, golden: &Value) -> Value {
+    let word = |sample: &Value| {
+        u16::from_str_radix(sample.as_str().unwrap().trim_start_matches("0x"), 16).unwrap()
+    };
+    let decimal = |raw: u16, storage: &str| match storage {
+        "u16" => f64::from(raw),
+        "i16" => f64::from(i16::from_be_bytes(raw.to_be_bytes())),
+        "f16" => f64::from(raw % 2048) * 10f64.powi(i32::from(raw / 2048) - 24),
+        _ => panic!("unexpected synthetic VDM storage {storage}"),
+    };
+    Value::Array(
+        golden["vdm"]["observables"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|row| {
+                let set = row["global_threshold_set_id"].as_u64().unwrap() - 1;
+                // CMIS 5.4 §8.27.5, Table 8-182: four 16-set pages,
+                // each threshold set is four big-endian X16 words.
+                let page = fixture.read(&format!("page-{:02x}h", 0x28 + set / 16));
+                let base = (set % 16) as usize * 8;
+                let storage = row["sample"]["storage"].as_str().unwrap();
+                let bound = |index| decimal(self::word(&page, base + index), storage);
+                json!({
+                    "instance": row["instance"],
+                    "observable_type": row["observable_type"],
+                    "monitored_resource": row["monitored_resource"],
+                    "threshold_set": set + 1,
+                    "sample_raw": word(&row["sample_raw"]),
+                    "sample_encoding": storage,
+                    "sample": row["sample"]["value"],
+                    "high_alarm": bound(0), "low_alarm": bound(2),
+                    "high_warning": bound(4), "low_warning": bound(6),
+                })
+            })
+            .collect(),
+    )
+}
+
+/// Independent CMIS 5.4 Page 0Dh witness, §8.12 Tables 8-74–76.
+/// Page and descriptor slices begin at wire byte 128.
+pub fn firmware_registers(lower: &[u8], advertising: &[u8], management: Option<&[u8]>) -> Value {
+    let version = |major, minor| json!({"major": major, "minor": minor});
+    // §§8.2.9 and 8.4.1 reserve the all-zero and all-FF pairs.
+    let mut result = json!({});
+    if !matches!(&lower[39..41], [0, 0] | [255, 255]) {
+        result["running_firmware"] = version(lower[39], lower[40]);
+    }
+    if lower[2] & 0x80 == 0 {
+        if !matches!(&advertising[..2], [0, 0] | [255, 255]) {
+            result["inactive_firmware"] = version(advertising[0], advertising[1]);
+        }
+        if let Some(page) = management.filter(|_| advertising[45] & 0x40 != 0) {
+            let supported = |bit| page[0] & (1u8 << bit) != 0u8;
+            result["firmware_management"] = json!({
+                "cdb_download_supported": supported(7), "bank_a_supported": supported(0),
+                "bank_b_supported": supported(1), "fixed_bank_supported": supported(2),
+            });
+            if supported(2) {
+                result["firmware_management"]["fixed_load_provides_service"] = json!(supported(3));
+            }
+            for (key, index, bit) in [
+                ("firmware_image_a", 20, 0),
+                ("firmware_image_b", 56, 1),
+                ("firmware_fixed_image", 92, 2),
+            ] {
+                if supported(bit) {
+                    result[key] = version(page[index], page[index + 1]);
+                    result[key]["build"] = json!(word(page, index + 2));
+                }
+            }
+        }
+    }
+    result
+}
