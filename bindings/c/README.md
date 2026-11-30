@@ -39,9 +39,24 @@ Dynamic consumers do not repeat `-lm`; static consumers need it because
 `openxcvr_cmis_f16_to_double` uses `fma()`. `src/observation.c` refuses to
 compile under `__FAST_MATH__` or a nonzero `FLT_EVAL_METHOD`.
 
+Three C products come out of this directory:
+
+- `openxcvr-c` (default). No Cargo. Static and shared `libopenxcvr_c`, the
+  public headers, and `openxcvr-c.pc`.
+- `openxcvr-unified` (`-DOPENXCVR_C_UNIFIED=ON`). Portable Rust-backed library
+  for Linux, macOS, and Windows: static and shared `libopenxcvr_unified`,
+  `openxcvr/unified.h`, and `openxcvr-unified.pc`. This option does not build
+  the rich bridge and does not run `cmake/rich.cmake`'s Linux-only checks.
+  Linux x86_64 is the verified host; the macOS and Windows rules are not run
+  here.
+- `openxcvr-c-rich` (`-DOPENXCVR_C_RICH=ON`). Native GNU/Linux only. It builds
+  the rich application-records bridge and, from the same Cargo invocation, the
+  unified library. Passing `-DOPENXCVR_C_UNIFIED=ON` as well still builds the
+  crate once.
+
 The rich application-records component is off unless `-DOPENXCVR_C_RICH=ON`.
-Building it from source needs Cargo and rustc. Installed shared consumers of
-that library do not need a Rust toolchain. See Usage.
+Building either Rust-backed product from source needs Cargo and rustc.
+Installed shared consumers do not need a Rust toolchain. See Usage.
 
 ```sh
 ctest --test-dir build/openxcvr-c --output-on-failure
@@ -264,27 +279,74 @@ These are not the cross-language facade. Contracts are the headers.
 
 `openxcvr_status_string` returns the name. Unknown CMIS major inside
 `openxcvr_decode_cmis_json` is not status 5; it is JSON. There is no errno
-and no allocated error object.
+and no allocated error object. `status.h` defines the `openxcvr_status` enum.
+`unified.h` defines `openxcvr_unified_error_kind`. They are separate error
+enumerations and are not interchangeable.
 
 ## Unified library (optional)
 
-The same `OPENXCVR_C_RICH=ON` build also installs `libopenxcvr_unified.a`,
-`libopenxcvr_unified.so` (SONAME `.so.0`), `openxcvr/unified.h`, and
-`openxcvr-unified.pc`. The Rust crate is `bindings/c/unified-ffi`, package
-`openxcvr-unified`; its archive also backs the unchanged `openxcvr_c_rich`
-header and C symbols. This opt-in build is qualified only for native 64-bit
-GNU/Linux with GCC/Clang. The default `openxcvr_c` build needs no Cargo.
+`-DOPENXCVR_C_UNIFIED=ON` installs the unified library without the rich bridge
+and without `cmake/rich.cmake`'s Linux-only `application_records.h` checks:
 
-Use `pkg-config --cflags --libs openxcvr-unified` (or add `--static` for the
-archive's native dependencies). Open a capture path, copied flat bytes, or a
+```sh
+cmake -S bindings/c -B build/openxcvr-unified -DCMAKE_BUILD_TYPE=Release \
+  -DOPENXCVR_C_UNIFIED=ON -DOPENXCVR_C_RICH=OFF
+```
+
+On Linux the installed files are `lib/libopenxcvr_unified.a`,
+`lib/libopenxcvr_unified.so` (SONAME `libopenxcvr_unified.so.0`),
+`include/openxcvr/unified.h`, and `lib/pkgconfig/openxcvr-unified.pc`.
+macOS installs that static archive, a SOVERSION 0 shared library (`.dylib`),
+the header, and the pc file, and limits dynamic exports with an export list.
+Windows installs `bin/openxcvr_unified.dll`, import library
+`lib/openxcvr_unified.lib`, the Cargo static archive as
+`lib/openxcvr_unified_static.lib` (it would otherwise collide with the import
+library), the header, and the pc file, and limits exports with a module
+definition. macOS and Windows were not run for this change.
+
+Unified requires a single-config build (`CMAKE_BUILD_TYPE` empty, Debug,
+Release, RelWithDebInfo, or MinSizeRel). Linux uses GCC or Clang with Ninja
+or Makefiles. macOS uses AppleClang with Ninja or Makefiles and a matching
+native arm64 or x86_64 Rust toolchain; universal builds and the artifact
+workflow's arm64-to-x86_64 cross build are not supported for unified.
+
+On Windows, use the [Windows source build](#windows-source-build-and-package-checks)
+command above with `-DOPENXCVR_C_UNIFIED=ON`. Unified admits only GNU-style
+Clang targeting `x86_64-pc-windows-msvc` with Ninja and a matching native
+MSVC Rust toolchain. Use the x64 Visual Studio developer environment so Rust
+can find `link.exe` and the SDK. Unified targets use the dynamic MSVC CRT;
+`cl`, `clang-cl`, and MinGW source builds are not supported. For the unified
+CTest checks, also put `llvm-readobj` and native pkgconf (as `pkg-config`)
+on `PATH`; keep the four standalone C test exclusions shown above.
+Cross compilation and multi-config generators are rejected by
+`cmake/unified.cmake`, not by the rich Linux checks. The artifact workflow
+currently enables the Rust-backed C libraries only on its Linux leg.
+
+`-DOPENXCVR_C_RICH=ON` also installs this library, because the rich archive
+links it. The Rust crate is `bindings/c/unified-ffi`, package
+`openxcvr-unified`; its archive also backs the unchanged `openxcvr_c_rich`
+header and C symbols. A configure with both options still runs Cargo once.
+The default `openxcvr-c` build needs no Cargo.
+
+Use `pkg-config --cflags --libs openxcvr-unified` for shared linking; on
+Windows put the installed `bin` directory on `PATH` or place the DLL next to
+the consumer executable. For static linking, add `--static` to obtain the
+native dependencies and select the archive explicitly. With the documented
+Windows Clang toolchain, replace `-lopenxcvr_unified` in those flags with the
+path to `lib/openxcvr_unified_static.lib` and use the dynamic CRT (e.g.
+`--target=x86_64-pc-windows-msvc -fuse-ld=lld-link -nostdlib -fms-runtime-lib=dll`
+with the GNU-style Clang driver).
+
+Open a capture path, copied flat bytes, or a
 caller-owned read/write callback transport; read identity, inspect the standard,
 list capabilities or check one concept. Concept codes, result layouts and call
 prototypes are generated from the unified vocabulary. Typed outputs are owned
 by the library and have matching `_free` functions. JSON entry points use the
 same Rust values and canonical encoder, returning one owned string containing
 the result or error. Fallible calls return 0 or the fixed error-kind code;
-optional owned error details are separate from the status. These status codes
-are **not** the legacy `openxcvr_status` table above.
+optional owned error details are separate from the status. `status.h`'s
+`openxcvr_status` and `unified.h`'s `openxcvr_unified_error_kind` are separate
+error enumerations; these kind codes are not `openxcvr_status` values.
 
 Capability queries use advertisements and, for captures opened by path or
 bytes, the capture's known extent. An advertised concept whose data is missing

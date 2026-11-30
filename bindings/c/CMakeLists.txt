@@ -741,10 +741,16 @@ if(BUILD_TESTING)
     endif()
 endif()
 
-# The standalone C binding remains independent of Cargo and the rich ABI.
+# The standalone C binding remains independent of Cargo. Unified and rich are
+# separate opt-ins: -DOPENXCVR_C_UNIFIED=ON never loads rich.cmake.
+# -DOPENXCVR_C_RICH=ON keeps its Linux-only checks, then builds the unified
+# archive once (including when both options are on).
+option(OPENXCVR_C_UNIFIED "Build the portable Rust-backed unified C library" OFF)
 option(OPENXCVR_C_RICH "Build the optional Rust-backed rich-record C component" OFF)
 if(OPENXCVR_C_RICH)
     include(cmake/rich.cmake)
+elseif(OPENXCVR_C_UNIFIED)
+    include(cmake/unified.cmake)
 endif()
 
 # Pure optical display conversion; shared numerical vectors with Rust.
