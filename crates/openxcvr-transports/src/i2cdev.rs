@@ -9,7 +9,9 @@
 //!
 //! [`LinuxI2cTransport`]: openxcvr_core::transports::LinuxI2cTransport
 
+use std::cell::RefCell;
 use std::path::Path;
+use std::rc::Rc;
 use std::time::Instant;
 
 use openxcvr_core::transports::linux_i2c::I2cDev;
@@ -151,6 +153,163 @@ fn kind_for(error: &std::io::Error, phase: Phase) -> ErrorKind {
         Some(libc::ENXIO) | Some(libc::EREMOTEIO) if phase == Phase::Transfer => ErrorKind::Nack,
         Some(libc::ETIMEDOUT) => ErrorKind::Timeout,
         _ => ErrorKind::Io,
+    }
+}
+
+/// One read [`SimulatedI2cDev`] served: the register offset written before
+/// the read, and the length, at the 7-bit address used.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SimulatedRead {
+    /// Seven-bit address the transfer was claimed at.
+    pub address: u8,
+    /// Register offset in the one-byte write prefix.
+    pub offset: u8,
+    /// Number of bytes copied out.
+    pub len: usize,
+}
+
+/// Bytes submitted to [`I2cBus::write`] on a [`SimulatedI2cDev`], and the
+/// reads that bus served, in order.
+///
+/// Test support. The log is shared with the bus, so it stays readable after
+/// the bus moves into [`crate::paged::Memory`]. Production opens still use
+/// [`I2cDevBus::open`].
+#[derive(Clone, Debug, Default)]
+pub struct SimulatedWriteLog {
+    writes: Rc<RefCell<Vec<Vec<u8>>>>,
+    reads: Rc<RefCell<Vec<SimulatedRead>>>,
+}
+
+impl SimulatedWriteLog {
+    /// Each entry is one `write` packet, register pointer included.
+    pub fn writes(&self) -> Vec<Vec<u8>> {
+        self.writes.borrow().clone()
+    }
+
+    /// Each entry is one read the simulator served, in order.
+    pub fn reads(&self) -> Vec<SimulatedRead> {
+        self.reads.borrow().clone()
+    }
+}
+
+/// In-memory module behind the same claim and transfer path as [`I2cDevBus`].
+///
+/// Test support only: this is not a device node and it does not change
+/// [`I2cDevBus`]. `image` is the flat kernel map — lower memory at byte 0,
+/// upper page `N` at `128 * (N + 1)`. A page or bank select write is applied
+/// so a later read follows it; the image models bank 0 only, so upper-memory
+/// reads while a nonzero bank is selected fail with an error. Every write is
+/// still recorded as submitted.
+pub struct SimulatedI2cDev {
+    image: Vec<u8>,
+    page: u8,
+    bank: u8,
+    log: SimulatedWriteLog,
+}
+
+impl SimulatedI2cDev {
+    /// Build a simulated bus and the log of its writes.
+    pub fn new(image: Vec<u8>) -> (Self, SimulatedWriteLog) {
+        let log = SimulatedWriteLog::default();
+        (
+            Self {
+                image,
+                page: 0,
+                bank: 0,
+                log: log.clone(),
+            },
+            log,
+        )
+    }
+}
+
+impl Node for SimulatedI2cDev {
+    fn claim(&mut self, address: u8) -> std::io::Result<bool> {
+        if address > 0x7f {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                "not a seven-bit address",
+            ));
+        }
+        Ok(true)
+    }
+
+    fn transfer_write(&mut self, bytes: &[u8]) -> std::io::Result<()> {
+        self.log.writes.borrow_mut().push(bytes.to_vec());
+        match bytes {
+            [126, bank, page] => {
+                self.bank = *bank;
+                self.page = *page;
+            }
+            [126, bank] => self.bank = *bank,
+            [127, page] => self.page = *page,
+            _ => {}
+        }
+        Ok(())
+    }
+
+    fn transfer_write_read(&mut self, prefix: &[u8], out: &mut [u8]) -> std::io::Result<()> {
+        let &[offset] = prefix else {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                "simulated bus expects a one-byte pointer",
+            ));
+        };
+        let touches_upper = offset >= 128 || usize::from(offset) + out.len() > 128;
+        if touches_upper && self.bank != 0 {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                "simulated image models bank 0 only",
+            ));
+        }
+        let start = if offset < 128 {
+            usize::from(offset)
+        } else {
+            usize::from(offset) + usize::from(self.page) * 128
+        };
+        let end = start + out.len();
+        if end > self.image.len() {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::UnexpectedEof,
+                "simulated image is short",
+            ));
+        }
+        out.copy_from_slice(&self.image[start..end]);
+        Ok(())
+    }
+}
+
+impl I2cBus for SimulatedI2cDev {
+    fn limits(&self) -> Limits {
+        Limits {
+            write: 256,
+            read: 256,
+            prefix: 8,
+        }
+    }
+
+    fn write(&mut self, address: Address7, bytes: &[u8], deadline: Instant) -> Result<()> {
+        write_via(self, address, bytes, deadline)
+    }
+
+    fn write_read(
+        &mut self,
+        address: Address7,
+        prefix: &[u8],
+        out: &mut [u8],
+        deadline: Instant,
+    ) -> Result<()> {
+        write_read_via(self, address, prefix, out, deadline)?;
+        // `transfer_write_read` rejects any other prefix, so a served read
+        // has a one-byte register pointer. Failures are not served.
+        if let &[offset] = prefix {
+            self.log.reads.borrow_mut().push(SimulatedRead {
+                address: address.get(),
+                offset,
+                len: out.len(),
+            });
+        }
+        Ok(())
     }
 }
 
@@ -351,5 +510,89 @@ mod tests {
         write_read_via(&mut node, addr(), &[0x00], &mut out, deadline()).unwrap();
         assert_eq!(out, [0xa5; 3]);
         assert_eq!((node.claims.as_slice(), node.transfers), (&[0x50][..], 1));
+    }
+
+    #[test]
+    fn simulated_bus_records_a_selector_and_reads_that_page() {
+        use crate::bus::I2cBus;
+        let mut image = vec![0u8; 128 * 3];
+        image[0] = 0x19;
+        image[128] = 0x10;
+        image[256] = 0x21;
+        let (mut bus, log) = SimulatedI2cDev::new(image);
+        let mut id = [0u8; 1];
+        bus.write_read(addr(), &[0], &mut id, deadline()).unwrap();
+        assert_eq!(id, [0x19]);
+        assert!(log.writes().is_empty(), "a read is not a write");
+        bus.write(addr(), &[126, 0, 1], deadline()).unwrap();
+        let mut upper = [0u8; 1];
+        bus.write_read(addr(), &[128], &mut upper, deadline())
+            .unwrap();
+        assert_eq!(upper, [0x21]);
+        bus.write(addr(), &[127, 0], deadline()).unwrap();
+        bus.write_read(addr(), &[128], &mut upper, deadline())
+            .unwrap();
+        assert_eq!(upper, [0x10]);
+        assert_eq!(log.writes(), vec![vec![126, 0, 1], vec![127, 0]]);
+        assert_eq!(
+            log.reads(),
+            vec![
+                SimulatedRead {
+                    address: 0x50,
+                    offset: 0,
+                    len: 1,
+                },
+                SimulatedRead {
+                    address: 0x50,
+                    offset: 128,
+                    len: 1,
+                },
+                SimulatedRead {
+                    address: 0x50,
+                    offset: 128,
+                    len: 1,
+                },
+            ]
+        );
+    }
+
+    #[test]
+    fn simulated_bus_records_bank_and_rejects_reads_at_nonzero_bank() {
+        use crate::bus::I2cBus;
+        let mut image = vec![0u8; 128 * 3];
+        image[256] = 0x21;
+        let (mut bus, log) = SimulatedI2cDev::new(image);
+
+        bus.write(addr(), &[126, 1, 1], deadline()).unwrap();
+        let mut upper = [0xa5u8; 1];
+        let err = bus
+            .write_read(addr(), &[128], &mut upper, deadline())
+            .unwrap_err();
+        assert_eq!(err.kind, ErrorKind::Io);
+        assert!(err.detail.contains("bank 0 only"), "{}", err.detail);
+        assert_eq!(
+            upper,
+            [0xa5],
+            "failed read must leave caller buffer untouched"
+        );
+        assert!(
+            log.reads().is_empty(),
+            "failed nonzero-bank read must not be logged"
+        );
+
+        // Returning to bank 0 restores reads from the bank-0 image.
+        bus.write(addr(), &[126, 0, 1], deadline()).unwrap();
+        bus.write_read(addr(), &[128], &mut upper, deadline())
+            .unwrap();
+        assert_eq!(upper, [0x21]);
+        assert_eq!(log.writes(), vec![vec![126, 1, 1], vec![126, 0, 1]]);
+        assert_eq!(
+            log.reads(),
+            vec![SimulatedRead {
+                address: 0x50,
+                offset: 128,
+                len: 1,
+            }]
+        );
     }
 }
