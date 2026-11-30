@@ -1,4 +1,5 @@
 //! Unified, schema-driven transceiver API. The pure layer performs no I/O.
+mod application_select;
 mod captures;
 pub mod compose;
 pub mod controls;
@@ -24,6 +25,10 @@ pub use crate::generated::unified::{
     Applications, Area, Concept, Connector, DataPathState, Dbm, Firmware, Health, HealthVerdict,
     Identity, Lane, LatchedFlags, Media, MediaType, ModuleState, Monitoring, NamedValue, Readings,
     Standard, Status, TrippedBound, Value,
+};
+pub use application_select::{
+    plan_select_application, ApplicationSelectFailure, ApplicationSelectOutcome,
+    ApplicationSelectStepper,
 };
 pub use controls::{ControlConfirmation, ControlLanes, ControlPlan, ControlRequest, ControlWrite};
 pub use error::{ErrorKind, XcvrError};
