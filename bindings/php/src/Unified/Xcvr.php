@@ -114,6 +114,26 @@ final class Xcvr
     }
     public function family(): PageSet { return PageSet::fromJson($this->query('read_family')); }
     public function familyClearing(): PageSet { return PageSet::fromJson($this->query('read_family_clearing')); }
+    private function planControl(int $concept, int $lane, bool $on): ControlPlan
+    {
+        return $this->guarded(function () use ($concept, $lane, $on) {
+            $ffi = $this->ffi;
+            $out = $ffi->new('openxcvr_unified_control_plan *');
+            $error = $ffi->new('openxcvr_unified_error *');
+            if ($this->transport === null) {
+                Native::check($ffi, $ffi->openxcvr_unified_plan_control($this->handle, $concept, $lane, $on, \FFI::addr($out), \FFI::addr($error)), $error);
+            } else {
+                $step = $ffi->new('openxcvr_unified_step *');
+                Native::check($ffi, $ffi->openxcvr_unified_begin_control($this->handle, $concept, $lane, $on, \FFI::addr($step), \FFI::addr($error)), $error);
+                try {
+                    $previous = null;
+                    self::drive($ffi, $step, $this->transport, $previous);
+                    Native::check($ffi, $ffi->openxcvr_unified_finish_control($step, \FFI::addr($out), \FFI::addr($error)), $error, $previous);
+                } finally { $ffi->openxcvr_unified_step_free($step); }
+            }
+            return ControlPlan::fromNative($ffi, $out);
+        });
+    }
     private function readArea(string $area): string { return $this->query('read_area', null, $area); }
 
     /** Internal raw bytes also used to prove typed round trips, not a second encoder. */

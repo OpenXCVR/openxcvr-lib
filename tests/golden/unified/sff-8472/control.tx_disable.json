@@ -1,0 +1,1 @@
+{"area":"controls","concept":"tx_disable_control","confirmations":[{"bank":0,"expected":64,"len":1,"mask":64,"offset":110,"page":0,"slave_addr":162}],"standard":{"assumed":false,"decoded_revision":"12.5","family":"sff-8472","reported_revision":10},"writes":[{"bank":0,"bytes":"d8","len":1,"offset":110,"page":0,"slave_addr":162}]}

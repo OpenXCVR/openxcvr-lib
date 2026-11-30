@@ -1493,6 +1493,46 @@ pub fn validate_unified_bindings(
     validate_unified_codes(unified, &mut failures);
     let concepts = index_concepts(unified, &mut failures);
     validate_health_records(unified, &mut failures);
+    let mut plans = std::collections::BTreeSet::new();
+    for area in &unified.areas {
+        let plan_only = unified
+            .vocabulary
+            .areas
+            .iter()
+            .any(|a| a.name == area.area && a.plan_only);
+        for concept in &area.concepts {
+            if let Some(plan) = concept.plan {
+                let cardinality = if plan == crate::ir::unified::ControlPlanCall::TxDisable {
+                    "lane"
+                } else {
+                    "module"
+                };
+                if !plan_only
+                    || concept.kind != "flag"
+                    || concept.cardinality.as_deref() != Some(cardinality)
+                    || !plans.insert(plan)
+                {
+                    failures.push(format!(
+                        "{}: {} must name a unique {cardinality} flag in a plan-only area",
+                        concept.name,
+                        plan.method()
+                    ));
+                }
+            }
+            if concept
+                .members
+                .iter()
+                .flatten()
+                .any(|member| member.plan.is_some())
+            {
+                failures.push(format!(
+                    "{}: record members cannot declare control plans",
+                    concept.name
+                ));
+            }
+        }
+    }
+
     for area in unified
         .areas
         .iter()

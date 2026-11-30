@@ -21,12 +21,21 @@
 #[path = "support/independent.rs"]
 mod independent;
 
+#[path = "../src/xcvr/json/control_plan.rs"]
+mod control_wire;
+
 use independent::{family_name, fixtures, Fixture};
 use openxcvr::{
-    core::rev::{Family, Rev},
+    core::{
+        rev::{Family, Rev},
+        transport::Transport,
+    },
+    xcvr::controls::ControlLanes,
     xcvr::{json, open_path, Area, Concept, ErrorKind, OpenOptions, Page, Standard, Value, Xcvr},
+    ModuleError,
 };
 use std::{
+    collections::BTreeMap,
     fs,
     path::{Path, PathBuf},
 };
@@ -234,6 +243,131 @@ fn low_level_goldens(fixture: &Fixture, stem: &str) -> Vec<(&'static str, String
     ]
 }
 
+// Deliberately synthetic wire bytes: the control registers are not reliable
+// test targets in captures, which can already have the requested value.
+struct ControlModule(BTreeMap<(u8, u8, u8, u8), u8>);
+impl Transport for ControlModule {
+    fn read(&mut self, a: u8, p: u8, b: u8, o: u8, dest: &mut [u8]) -> Result<(), ModuleError> {
+        assert!(
+            self.0
+                .keys()
+                .any(|&(addr, page, bank, _)| (addr, page, bank) == (a, p, b)),
+            "unexpected read: {a}/{p}/{b}/{o}"
+        );
+        for (i, byte) in dest.iter_mut().enumerate() {
+            *byte = self.0.get(&(a, p, b, o + i as u8)).copied().unwrap_or(0);
+        }
+        Ok(())
+    }
+    fn write(&mut self, _: u8, _: u8, _: u8, _: u8, _: &[u8]) -> Result<(), ModuleError> {
+        panic!("planning must not write")
+    }
+    fn probe(&mut self) -> Result<(), ModuleError> {
+        panic!("planning must not probe")
+    }
+}
+
+fn control_goldens(family: Family) -> Vec<(&'static str, String)> {
+    type Cell = ((u8, u8, u8, u8), u8);
+    type Readbacks = [Option<(&'static [u8], &'static [u8])>; 3];
+    let (cells, readbacks): (&[Cell], Readbacks) = match family {
+        Family::Cmis => (
+            &[
+                ((0x50, 0, 0, 0), 0x18),
+                ((0x50, 0, 0, 1), 0x53),
+                ((0x50, 0, 0, 3), 6),
+                ((0x50, 0, 0, 26), 0x70),
+                ((0x50, 1, 0, 142), 1),
+                ((0x50, 1, 0, 155), 2),
+                ((0x50, 0x10, 0, 130), 5),
+                ((0x50, 0x10, 1, 130), 8),
+            ],
+            [
+                Some((&[5, 8], &[255, 255])),
+                Some((&[0x70], &[0x60])),
+                Some((&[0x70, 6], &[0x40, 6])),
+            ],
+        ),
+        Family::Sff8636 => (
+            &[
+                ((0x50, 0, 0, 0), 0x11),
+                ((0x50, 0, 0, 1), 0x0a),
+                ((0x50, 0, 0, 86), 0xa5),
+                ((0x50, 0, 0, 93), 3),
+                ((0x50, 0, 0, 195), 0x10),
+                ((0x50, 0, 0, 221), 1),
+            ],
+            [
+                Some((&[0xa5], &[0xa7])),
+                Some((&[3], &[1])),
+                Some((&[3], &[0])),
+            ],
+        ),
+        Family::Sff8472 => (
+            &[
+                ((0x50, 0, 0, 0), 3),
+                ((0xa0, 0, 0, 92), 0x40),
+                ((0xa0, 0, 0, 93), 0x40),
+                ((0xa0, 0, 0, 94), 0x0a),
+                ((0xa2, 0, 0, 110), 0x98),
+            ],
+            [Some((&[0x98], &[0xd8])), None, None],
+        ),
+        _ => unreachable!(),
+    };
+    let mut handle = openxcvr::open_transport(
+        ControlModule(cells.iter().copied().collect()),
+        OpenOptions::default(),
+    )
+    .unwrap();
+    let lanes = if family == Family::Sff8636 {
+        ControlLanes::Lane(2)
+    } else {
+        ControlLanes::All
+    };
+    let cases = [
+        (
+            "tx_disable",
+            Concept::TxDisableControl,
+            handle.plan_tx_disable(lanes, true),
+        ),
+        (
+            "low_power",
+            Concept::LowPowerControl,
+            handle.plan_low_power(false),
+        ),
+        ("reset", Concept::SoftwareResetControl, handle.plan_reset()),
+    ];
+    let readback = |values: &[u8]| values.iter().map(|&byte| vec![byte]).collect::<Vec<_>>();
+    if family == Family::Sff8636 {
+        let plan = handle.plan_tx_disable(ControlLanes::Lane(1), true).unwrap();
+        assert!(
+            !plan.check(&readback(&[0xa5])),
+            "already satisfied at acquisition"
+        );
+    }
+    cases
+        .into_iter()
+        .zip(readbacks)
+        .map(|((name, concept, result), evidence)| {
+            let canonical = match (result, evidence) {
+                (Ok(plan), Some((before, after))) => {
+                    assert!(plan.check(&readback(after)), "{family:?}/{name}");
+                    assert!(!plan.check(&readback(before)), "{family:?}/{name}");
+                    control_wire::encode(concept, &plan).unwrap()
+                }
+                (Err(e), None) => {
+                    assert_eq!(e.kind(), ErrorKind::Unsupported);
+                    assert_eq!(e.subject(), Some(concept.name()));
+                    json::error(&e)
+                }
+                (result, _) => panic!("{family:?}/{name}: unexpected {result:?}"),
+            };
+            (name, canonical)
+        })
+        .collect()
+}
+
 fn writing_requested() -> bool {
     std::env::var(WRITE_MODE).ok().as_deref() == Some("write")
 }
@@ -301,7 +435,10 @@ fn commit_golden(path: &Path, expected: &str, write: bool) -> Result<(), CorpusF
 }
 
 fn corpus_owned(name: &str) -> bool {
-    name.ends_with(".identity.json")
+    matches!(
+        name,
+        "control.tx_disable.json" | "control.low_power.json" | "control.reset.json"
+    ) || name.ends_with(".identity.json")
         || name.ends_with(".media.json")
         || name.ends_with(".readings.json")
         || name.ends_with(".health.json")
@@ -443,6 +580,11 @@ fn check_family(family: Family) {
                 rejected += 1;
             }
         }
+    }
+    for (name, bytes) in control_goldens(family) {
+        let name = format!("control.{name}.json");
+        require_golden(commit_golden(&dir.join(&name), &bytes, write));
+        expected.push(name);
     }
     require_golden(reconcile_dir(&dir, &expected, write));
     eprintln!(

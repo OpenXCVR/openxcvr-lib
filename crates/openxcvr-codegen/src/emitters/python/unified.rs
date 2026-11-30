@@ -3,7 +3,7 @@ use anyhow::{bail, Context};
 use heck::ToPascalCase;
 use std::fmt::Write;
 
-use crate::ir::unified::{UnifiedConcept, UnifiedFile, UnifiedModel};
+use crate::ir::unified::{ControlPlanCall, UnifiedConcept, UnifiedFile, UnifiedModel};
 
 /// Emit dependency-free Python dataclasses, codes, and shape descriptors.
 pub fn emit_unified(model: &UnifiedModel) -> anyhow::Result<Vec<UnifiedFile>> {
@@ -87,6 +87,25 @@ pub fn emit_unified(model: &UnifiedModel) -> anyhow::Result<Vec<UnifiedFile>> {
         writeln!(out, "    {:?}: {:?},", area.call, area.name)?;
     }
     out.push_str("}\n");
+    out.push_str("\n\nclass ControlMethods:\n    __slots__ = ()\n");
+    if model.control_plans().next().is_none() {
+        out.push_str("    pass\n");
+    }
+    for (concept, call) in model.control_plans() {
+        let (args, adapter, values) = match call {
+            ControlPlanCall::TxDisable => {
+                (", lane: int | None, on: bool", "_plan_lane", ", lane, on")
+            }
+            ControlPlanCall::LowPower => (", on: bool", "_plan_toggle", ", on"),
+            ControlPlanCall::Reset => ("", "_plan_control", ", 0, False"),
+        };
+        writeln!(
+            out,
+            "\n    def {}(self{args}):\n        return self.{adapter}(CONCEPT_CODES[{:?}]{values})",
+            call.method(),
+            concept.name
+        )?;
+    }
     Ok(vec![UnifiedFile {
         path: "unified_types.py".into(),
         contents: out,

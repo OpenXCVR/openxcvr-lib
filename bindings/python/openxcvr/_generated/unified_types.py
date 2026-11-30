@@ -1082,3 +1082,16 @@ AREA_CALLS = {
     "firmware": "firmware",
     "latched_flags": "latched_flags",
 }
+
+
+class ControlMethods:
+    __slots__ = ()
+
+    def plan_tx_disable(self, lane: int | None, on: bool):
+        return self._plan_lane(CONCEPT_CODES["tx_disable_control"], lane, on)
+
+    def plan_low_power(self, on: bool):
+        return self._plan_toggle(CONCEPT_CODES["low_power_control"], on)
+
+    def plan_reset(self):
+        return self._plan_control(CONCEPT_CODES["software_reset_control"], 0, False)

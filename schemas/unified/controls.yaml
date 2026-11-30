@@ -2,9 +2,9 @@ schema: openxcvr.unified_area.v1
 kind: unified_area
 area: controls
 concepts:
-  - { name: tx_disable_control, code: 200, cardinality: lane, kind: flag, description: Software transmitter disable control. }
-  - { name: low_power_control, code: 201, cardinality: module, kind: flag, description: Software low-power request or selection. }
-  - { name: software_reset_control, code: 202, cardinality: module, kind: flag, description: Self-clearing software reset trigger. }
+  - { name: tx_disable_control, plan: tx_disable, code: 200, cardinality: lane, kind: flag, description: Software transmitter disable control. }
+  - { name: low_power_control, plan: low_power, code: 201, cardinality: module, kind: flag, description: Software low-power request or selection. }
+  - { name: software_reset_control, plan: reset, code: 202, cardinality: module, kind: flag, description: Self-clearing software reset trigger. }
   - { name: staged_application_code, code: 203, cardinality: lane, kind: count, description: Application selection code staged for a host lane. }
   - { name: staged_data_path_id, code: 204, cardinality: lane, kind: count, description: Data path identifier staged for a host lane. }
   - { name: apply_staged_application, code: 205, cardinality: lane, kind: flag, description: Trigger provisioning of the staged application on a complete data path. }

@@ -1,7 +1,7 @@
 # Unified canonical-JSON goldens
 
 Canonical reference output of the Rust unified core, one file per fixture and
-per area plus a summary and representative low-level results (spec §9, [Parity]). Every wrapper — Python, Go, PHP and C — opens the
+per area plus a summary and representative low-level and control results (spec §9, [Parity]). Every wrapper — Python, Go, PHP and C — opens the
 same fixture and must reproduce these exact bytes from its **typed** result
 (see [Correctness](#correctness-vs-parity) below). These files are generated
 output: they are never edited to make a test pass.
@@ -111,8 +111,8 @@ variable is already exported: it removes nothing. The check fails on a golden
 that matches no fixture (extra), a fixture with no golden (missing) and any
 byte difference (stale). The writer prunes only regular files whose names end
 in `.identity.json`, `.media.json`, `.readings.json`, `.health.json`, `.status.json`,
-`.latched_flags.json`, `.summary.json`, `.open-error.json`, or one of the six
-low-level suffixes above inside the per-family
+`.latched_flags.json`, `.summary.json`, `.open-error.json`, one of the six
+low-level suffixes above, or an exact control filename below inside the per-family
 directory; any other entry is refused and left in place. The equality gate
 `tools/check-regen-equality.sh` regenerates this corpus too, so a committed
 golden cannot drift from the core.
@@ -142,7 +142,7 @@ byte for byte. A missing golden fails rather than skipping the fixture:
   This covers the corpus, including `1301.0000000000002` nm; it is not a general
   JCS number formatter and fails on values needing exponent notation.
 
-No wrapper compares a pass-through of the core's JSON: a wrapper that drops,
+For read areas, no wrapper compares a pass-through of the core's JSON: a wrapper that drops,
 renames or reinterprets a member fails here.
 
 ## Counts above 2^53
@@ -193,3 +193,19 @@ write order, passive acquisition and confirmation masks against synthetic
 memory in `crates/openxcvr/tests/unified_controls.rs`, independently of the
 schema tables. The generated support matrix records control bindings, not
 whether a current module state permits a single-exchange procedure.
+
+## Control plans
+
+Each family has three synthetic outcomes: `control.tx_disable.json`,
+`control.low_power.json`, and `control.reset.json`. CMIS exercises all lanes
+across two banks; SFF-8636 exercises one lane and reset of the software
+power override. SFF-8472 exercises Tx disable at the A2 transport address and
+refuses low power and reset. The canonical plan records the concept, standard,
+ordered writes (with lowercase hex payloads), and ordered confirmation reads
+(with masks and expected values). Refusals use the canonical error shape.
+
+Rust generates these files. C compares the public plan's canonical JSON;
+Python, Go and PHP compare their typed result re-encoded to canonical JSON.
+All five test confirmation with unchanged and expected readback and forbid
+transport writes during planning. The JSON is descriptive: confirmation uses
+an owned plan with its acquisition evidence, not a reconstructed JSON object.

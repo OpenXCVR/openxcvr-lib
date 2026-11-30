@@ -1119,3 +1119,14 @@ func (x *Xcvr) LatchedFlags() (*LatchedFlags, error) {
 	err := x.call("read_latched_flags", 0, &result)
 	return &result, err
 }
+
+// PlanTxDisable plans transmitter disable. A nil lane selects all lanes; otherwise use a one-based lane.
+func (x *Xcvr) PlanTxDisable(lane *uint16, on bool) (*ControlPlan, error) {
+	return x.planControl(200, lane, on)
+}
+
+// PlanLowPower plans a software low-power request.
+func (x *Xcvr) PlanLowPower(on bool) (*ControlPlan, error) { return x.planControl(201, nil, on) }
+
+// PlanReset plans a software reset.
+func (x *Xcvr) PlanReset() (*ControlPlan, error) { return x.planControl(202, nil, false) }

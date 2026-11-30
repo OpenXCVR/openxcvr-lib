@@ -15,7 +15,7 @@ import weakref
 from collections.abc import Mapping
 
 from ._generated.unified_types import (
-    AREA_CALLS, AREA_TYPES, CONCEPT_CODES, Capabilities, Health, Identity, Media,
+    AREA_CALLS, AREA_TYPES, CONCEPT_CODES, Capabilities, ControlMethods, Health, Identity, Media,
     Readings, Standard, Status, Value, _node, _object,
 )
 
@@ -141,6 +141,63 @@ class PageSet:
         return pages
 
 
+@dataclass(frozen=True, slots=True)
+class ControlWrite:
+    slave_addr: int
+    page: int
+    bank: int
+    offset: int
+    len: int
+    bytes: bytes
+
+
+@dataclass(frozen=True, slots=True)
+class ControlConfirmation:
+    slave_addr: int
+    page: int
+    bank: int
+    offset: int
+    len: int
+    mask: int
+    expected: int
+
+
+class _PlanOwner:
+    def __init__(self, lib, pointer):
+        self.lib, self.pointer = lib, pointer
+        self.finalizer = weakref.finalize(self, lib.openxcvr_unified_control_plan_free, pointer)
+
+
+class ControlPlan:
+    """Ordered writes and confirmation reads. The caller alone executes them."""
+
+    def __init__(self, owner, data):
+        self._owner = owner
+        obj = _object(_load_native_json(data), ("area", "concept", "standard", "writes", "confirmations"))
+        self.area, self.concept = obj["area"], obj["concept"]
+        self.standard = Standard.from_value(obj["standard"])
+        self.writes = tuple(ControlWrite(**(w | {"bytes": bytes.fromhex(w["bytes"])})) for w in obj["writes"])
+        self.confirmations = tuple(ControlConfirmation(**c) for c in obj["confirmations"])
+
+    def to_json(self):
+        return {"area": self.area, "concept": self.concept, "standard": self.standard.to_json(),
+                "writes": [asdict(w) | {"bytes": w.bytes.hex()} for w in self.writes],
+                "confirmations": [asdict(c) for c in self.confirmations]}
+
+    def check(self, readback):
+        """Check one byte buffer per confirmation, in order, without I/O."""
+        parts = tuple(readback)
+        if any(not isinstance(part, bytes) for part in parts):
+            raise _invalid("Readback must contain byte strings.")
+        spans = (_Bytes * len(parts))(*(_Bytes(C.cast(C.c_char_p(b), C.c_void_p), len(b)) for b in parts))
+        owner = self._owner
+        confirmed, err = C.c_bool(), C.c_void_p()
+        status = owner.lib.openxcvr_unified_control_plan_check(
+            owner.pointer, spans, len(parts), C.byref(confirmed), C.byref(err))
+        _check(owner.lib, status, err)
+        return confirmed.value
+
+
 class LibraryNotFoundError(OSError):
     """The optional unified native library is unavailable."""
 
@@ -206,6 +263,9 @@ def _load():
         "check_support_json": [ptr, integer, *output],
         "get_value_json": [ptr, integer, *output],
         "error_to_json": [ptr, *output],
+        "plan_control": [ptr, integer, C.c_uint16, C.c_bool, C.POINTER(ptr), C.POINTER(ptr)],
+        "control_plan_to_json": [ptr, *output],
+        "control_plan_check": [ptr, C.POINTER(_Bytes), size, C.POINTER(C.c_bool), C.POINTER(ptr)],
     }
     for name, args in {
         "open_pages": [C.POINTER(_PageInput), size],
@@ -230,7 +290,7 @@ def _load():
     for name, args in signatures.items():
         fn = getattr(lib, "openxcvr_unified_" + name)
         fn.argtypes, fn.restype = args, integer
-    for name in ("close", "transport_close", "string_free", "error_free"):
+    for name in ("close", "transport_close", "string_free", "error_free", "control_plan_free"):
         fn = getattr(lib, "openxcvr_unified_" + name)
         fn.argtypes, fn.restype = [ptr], None
     return lib
@@ -298,7 +358,7 @@ def _release(lib, handle, callbacks):
     lib.openxcvr_unified_close(handle)
 
 
-class Xcvr:
+class Xcvr(ControlMethods):
     def __init__(self, lib, handle, callbacks=None):
         self._lib, self._handle, self._callbacks = lib, handle, callbacks
         self._lock = threading.RLock()
@@ -325,6 +385,37 @@ class Xcvr:
 
     def _call(self, name, result, *args):
         return result.from_json(_load_native_json(self._raw(name, *args)))
+
+    def _plan_lane(self, concept, lane, on):
+        """Select all lanes with None, or one lane with a one-based number."""
+        return self._plan_control(concept, 0 if lane is None else _unsigned(lane, 65535, "lane", minimum=1), on)
+
+    def _plan_toggle(self, concept, on):
+        return self._plan_control(concept, 0, on)
+
+    def _plan_control(self, concept, lane, on):
+        if type(on) is not bool:
+            raise _invalid("on must be a boolean")
+        with self._lock:
+            if not self._finalizer.alive or self._active:
+                raise _invalid("Module is closed or busy")
+            if self._callbacks is not None:
+                self._callbacks.error = None
+            self._active += 1
+            plan, err = C.c_void_p(), C.c_void_p()
+            try:
+                status = self._lib.openxcvr_unified_plan_control(
+                    self._handle, concept, lane, on, C.byref(plan), C.byref(err))
+                _check(self._lib, status, err, self._callbacks)
+                status, data = _json_bytes(self._lib, "control_plan_to_json", plan)
+                if status:
+                    raise _error(json.loads(data))
+                owner = _PlanOwner(self._lib, plan)
+                plan = C.c_void_p()
+                return ControlPlan(owner, data)
+            finally:
+                self._lib.openxcvr_unified_control_plan_free(plan)
+                self._active -= 1
 
     def standard(self):
         return self._call("get_standard_json", Standard)

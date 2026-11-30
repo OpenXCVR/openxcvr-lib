@@ -3,7 +3,7 @@ use anyhow::{bail, Context};
 use heck::ToPascalCase;
 use std::fmt::Write;
 
-use crate::ir::unified::{UnifiedConcept, UnifiedFile, UnifiedModel};
+use crate::ir::unified::{ControlPlanCall, UnifiedConcept, UnifiedFile, UnifiedModel};
 
 /// Emit the standalone, pure-Go unified surface.
 pub fn emit_unified(model: &UnifiedModel) -> anyhow::Result<Vec<UnifiedFile>> {
@@ -80,6 +80,16 @@ pub fn emit_unified(model: &UnifiedModel) -> anyhow::Result<Vec<UnifiedFile>> {
         let name = area.name.to_pascal_case();
         structure(&mut out, &name, concepts, true)?;
         writeln!(out, "func (x *Xcvr) {}() (*{name}, error) {{\nvar result {name}\nerr := x.call(\"read_{}\", 0, &result)\nreturn &result, err\n}}", area.call.to_pascal_case(), area.call)?;
+    }
+    for (concept, call) in model.control_plans() {
+        let (args, values, documentation) = match call {
+            ControlPlanCall::TxDisable => ("lane *uint16, on bool", "lane, on", "plans transmitter disable. A nil lane selects all lanes; otherwise use a one-based lane."),
+            ControlPlanCall::LowPower => ("on bool", "nil, on", "plans a software low-power request."),
+            ControlPlanCall::Reset => ("", "nil, false", "plans a software reset."),
+        };
+        let method = call.method().to_pascal_case();
+        let code = concept.code.context("control concept code missing")?;
+        writeln!(out, "// {method} {documentation}\nfunc (x *Xcvr) {method}({args}) (*ControlPlan, error) {{ return x.planControl({code}, {values}) }}")?;
     }
     Ok(vec![UnifiedFile {
         path: "types_generated.go".into(),

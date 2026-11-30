@@ -1,5 +1,5 @@
 //! The C ABI and its dependency-free Rust mirror, from the validated model.
-use std::collections::BTreeSet;
+use std::{collections::BTreeSet, fmt::Write};
 
 use anyhow::{bail, Context};
 use heck::ToPascalCase;
@@ -450,7 +450,7 @@ void openxcvr_unified_string_free(char *string);
  * finish_open success returns a transport-less handle; use begin_* on it.
  * Direct handle query calls reject it with invalid_request. A failed or early
  * finish of the wrong kind leaves the state unchanged. Finishing is once only;
- * step_free is still required. Steps are not thread-safe. No write is planned.
+ * step_free is still required. Steps are not thread-safe. No write is performed.
  */
 typedef struct openxcvr_unified_step openxcvr_unified_step;
 int32_t openxcvr_unified_begin_open(const openxcvr_unified_options *options, openxcvr_unified_step **out, openxcvr_unified_error **err);
@@ -465,6 +465,29 @@ int32_t openxcvr_unified_step_supply_failure(openxcvr_unified_step *step, const 
 int32_t openxcvr_unified_finish_open(openxcvr_unified_step *step, openxcvr_unified_xcvr **out, char **json, size_t *len, openxcvr_unified_error **err);
 int32_t openxcvr_unified_finish_json(openxcvr_unified_step *step, char **json, size_t *len, openxcvr_unified_error **err);
 void openxcvr_unified_step_free(openxcvr_unified_step *step);
+
+/* Control plans own their data and acquisition evidence; they outlive the handle.
+ * The supported concept codes have a `plan` in the vocabulary. Zero lane means
+ * all lanes for a lane control and is required for module controls. Use false
+ * for a trigger with no on/off argument. Direct planning only acquires reads.
+ * begin_control instead takes supplied reads via the ordinary step interface;
+ * use finish_control (once), then free the step. This finish reports both
+ * misuse and terminal failures through the optional owned error.
+ * The canonical JSON exposes ordered writes and confirmations in transport
+ * coordinates. Hex bytes are lowercase. JSON is a description, not a token
+ * you can edit or import; only the original plan can check a readback.
+ * Check uses one byte span per confirmation, in order. Missing/extra/wrong
+ * lengths and a target already satisfied at acquisition produce false.
+ * No transport access takes place during serialization or check.
+ */
+typedef struct openxcvr_unified_control_plan openxcvr_unified_control_plan;
+int32_t openxcvr_unified_plan_control(openxcvr_unified_xcvr *xcvr, openxcvr_unified_concept concept, uint16_t lane, bool on, openxcvr_unified_control_plan **out, openxcvr_unified_error **err);
+int32_t openxcvr_unified_begin_control(const openxcvr_unified_xcvr *xcvr, openxcvr_unified_concept concept, uint16_t lane, bool on, openxcvr_unified_step **out, openxcvr_unified_error **err);
+int32_t openxcvr_unified_finish_control(openxcvr_unified_step *step, openxcvr_unified_control_plan **out, openxcvr_unified_error **err);
+int32_t openxcvr_unified_control_plan_to_json(const openxcvr_unified_control_plan *plan, char **json, size_t *len);
+int32_t openxcvr_unified_control_plan_check(const openxcvr_unified_control_plan *plan, const openxcvr_unified_bytes *readback, size_t count, bool *confirmed, openxcvr_unified_error **err);
+void openxcvr_unified_control_plan_free(openxcvr_unified_control_plan *plan);
+
 
 "#);
     c.push_str("/* Page labels match captures: lower, page-00h through page-ffh, a0h, a2h.\n * A field lane of zero denotes no lane; instanced fields require a 1-based lane.\n * Results own their arrays; only free the outer result. *_clearing may consume latched state.\n */\n");
@@ -487,6 +510,20 @@ int32_t openxcvr_unified_begin_summary(const openxcvr_unified_xcvr *xcvr, openxc
     }
     // Same published-area inventory as the header prototypes below: an area
     // with at least one concept gets typed read, JSON read, and free.
+    abi.rust
+        .push_str("#[derive(Clone, Copy)]\npub(crate) enum ControlPlanCall {\n");
+    for (_, call) in model.control_plans() {
+        writeln!(abi.rust, "    {call:?},")?;
+    }
+    abi.rust.push_str("}\npub(crate) fn control_plan_call(concept: i32) -> Option<ControlPlanCall> {\n    match concept {\n");
+    for (concept, call) in model.control_plans() {
+        writeln!(
+            abi.rust,
+            "        OPENXCVR_UNIFIED_CONCEPT_{} => Some(ControlPlanCall::{call:?}),",
+            concept.name.to_uppercase()
+        )?;
+    }
+    abi.rust.push_str("        _ => None,\n    }\n}\n");
     let mut area_exports = String::from(
         "#[allow(unused_macros)]\nmacro_rules! bind_published_areas {\n    ($bind:ident) => {\n",
     );

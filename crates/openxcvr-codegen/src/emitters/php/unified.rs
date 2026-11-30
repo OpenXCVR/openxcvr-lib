@@ -1,5 +1,5 @@
 //! Vocabulary-derived, PSR-4-autoloadable PHP readonly values and area calls.
-use crate::ir::unified::{UnifiedConcept, UnifiedFile, UnifiedModel};
+use crate::ir::unified::{ControlPlanCall, UnifiedConcept, UnifiedFile, UnifiedModel};
 use anyhow::{bail, Context};
 use heck::{ToLowerCamelCase, ToPascalCase};
 use std::fmt::Write;
@@ -190,6 +190,20 @@ pub fn emit_unified(model: &UnifiedModel) -> anyhow::Result<Vec<UnifiedFile>> {
             a.call.to_lower_camel_case(),
             quote(&a.name)
         )?;
+    }
+    for (concept, call) in model.control_plans() {
+        let (args, values, doc) = match call {
+            ControlPlanCall::TxDisable => (
+                "?int $lane, bool $on",
+                "$lane === null ? 0 : \\Openxcvr\\Unified\\Native::unsigned($lane, 65535, 1), $on",
+                "A null lane selects all lanes; otherwise use a one-based lane.",
+            ),
+            ControlPlanCall::LowPower => {
+                ("bool $on", "0, $on", "Plan a software low-power request.")
+            }
+            ControlPlanCall::Reset => ("", "0, false", "Plan a software reset."),
+        };
+        writeln!(calls, "/** {doc} */\npublic function {}({args}): \\Openxcvr\\Unified\\ControlPlan {{ return $this->planControl(Types::CONCEPT_CODES[{}], {values}); }}", call.method().to_lower_camel_case(), quote(&concept.name))?;
     }
     calls.push_str("}\n");
     files.push(file("AreaMethods", calls));

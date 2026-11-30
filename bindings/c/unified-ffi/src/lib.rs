@@ -4,8 +4,10 @@
 #[macro_use]
 #[allow(dead_code, unused_variables, clippy::match_single_binding)]
 mod generated;
+mod controls;
 mod rich;
 mod underneath;
+pub use controls::*;
 pub use generated::*;
 pub use underneath::*;
 
@@ -1015,15 +1017,27 @@ pub unsafe extern "C" fn openxcvr_unified_string_free(p: *mut c_char) {
 
 /// Independent, caller-driven read operation; never retains a handle pointer.
 pub struct openxcvr_unified_step {
-    value: xcvr::Step,
+    value: StepKind,
+}
+enum StepKind {
+    Query(Box<xcvr::Step>),
+    Control(controls::ControlStep),
 }
 fn own_step(value: xcvr::Step) -> *mut openxcvr_unified_step {
-    Box::into_raw(Box::new(openxcvr_unified_step { value }))
+    Box::into_raw(Box::new(openxcvr_unified_step {
+        value: StepKind::Query(Box::new(value)),
+    }))
 }
-unsafe fn step<'a>(p: *mut openxcvr_unified_step) -> Result<&'a mut xcvr::Step> {
+unsafe fn step<'a>(p: *mut openxcvr_unified_step) -> Result<&'a mut StepKind> {
     p.as_mut()
         .map(|s| &mut s.value)
         .ok_or_else(|| invalid("NULL step"))
+}
+unsafe fn query_step<'a>(p: *mut openxcvr_unified_step) -> Result<&'a mut xcvr::Step> {
+    match step(p)? {
+        StepKind::Query(query) => Ok(query),
+        StepKind::Control(_) => Err(invalid("Control steps require finish_control.")),
+    }
 }
 unsafe fn step_call(err: *mut *mut openxcvr_unified_error, f: impl FnOnce() -> Result<()>) -> i32 {
     typed(&mut (), err, f)
@@ -1123,7 +1137,11 @@ pub unsafe extern "C" fn openxcvr_unified_step_next(
         if out.cast::<usize>().read_unaligned() < size_of::<openxcvr_unified_read_request>() {
             return Err(invalid("read request size is too small"));
         }
-        match step(p)?.next_read()? {
+        let request = match step(p)? {
+            StepKind::Query(query) => query.next_read(),
+            StepKind::Control(control) => control.next_read(),
+        }?;
+        match request {
             Some(r) => {
                 (*out).slave_addr = r.slave_addr;
                 (*out).page = r.page;
@@ -1160,7 +1178,11 @@ pub unsafe extern "C" fn openxcvr_unified_step_supply(
         if data.is_null() || len > isize::MAX as usize {
             return Err(invalid("NULL bytes or length exceeds pointer range"));
         }
-        step(p)?.supply(slice::from_raw_parts(data, len))
+        let bytes = slice::from_raw_parts(data, len);
+        match step(p)? {
+            StepKind::Query(query) => query.supply(bytes),
+            StepKind::Control(control) => control.supply(bytes),
+        }
     })
 }
 #[no_mangle]
@@ -1179,7 +1201,10 @@ pub unsafe extern "C" fn openxcvr_unified_step_supply_failure(
                     .map_err(|_| invalid("failure message is not UTF-8"))?,
             )
         };
-        step(p)?.supply_failure(message)
+        match step(p)? {
+            StepKind::Query(query) => query.supply_failure(message),
+            StepKind::Control(control) => control.supply_failure(message),
+        }
     })
 }
 #[no_mangle]
@@ -1204,7 +1229,7 @@ pub unsafe extern "C" fn openxcvr_unified_finish_open(
         if out.is_null() || json.is_null() || len.is_null() {
             return Err(invalid("NULL finish output"));
         }
-        outcome = Some(step(p)?.finish_open()?);
+        outcome = Some(query_step(p)?.finish_open()?);
         Ok(())
     });
     if status != 0 {
@@ -1236,7 +1261,7 @@ pub unsafe extern "C" fn openxcvr_unified_finish_json(
         if json.is_null() || len.is_null() {
             return Err(invalid("NULL finish output"));
         }
-        outcome = Some(step(p)?.finish_json()?);
+        outcome = Some(query_step(p)?.finish_json()?);
         Ok(())
     });
     if status != 0 {

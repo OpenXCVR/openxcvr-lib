@@ -38,6 +38,11 @@ typedef int32_t (*open_transport_fn)(const transport*,const options*,void**,void
 typedef int32_t (*json_fn)(void*,char**,size_t*);
 typedef int32_t (*concept_fn)(void*,int32_t,char**,size_t*);
 typedef void (*free_fn)(void*);
+typedef int32_t (*plan_fn)(void*,int32_t,uint16_t,bool,void**,void**);
+typedef int32_t (*check_fn)(const void*,const byte_span*,size_t,bool*,void**);
+static int32_t call_plan(void *fn,void *h,int32_t c,uint16_t lane,bool on,void **out,void **err){return ((plan_fn)fn)(h,c,lane,on,out,err);}
+static int32_t call_plan_check(void *fn,void *plan,const byte_span *spans,size_t count,bool *ok,void **err){return ((check_fn)fn)(plan,spans,count,ok,err);}
+
 static int32_t call_path(void *fn,char *path,options *o,void **out,void **err){return ((open_path_fn)fn)(path,o,out,err);}
 static int32_t call_bytes(void *fn,uint8_t *data,size_t len,options *o,void **out,void **err){return ((open_bytes_fn)fn)(data,len,o,out,err);}
 static int32_t call_transport(void *fn,transport *t,options *o,void **out,void **err){return ((open_transport_fn)fn)(t,o,out,err);}
@@ -94,7 +99,8 @@ func loadLibrary() error {
 			"open_eeprom_transport", "open_i2c_transport", "open_i2c_path_transport",
 			"transport_read", "transport_write", "transport_close", "read_field_json",
 			"read_field_clearing_json", "read_raw_page_json", "read_raw_page_clearing_json",
-			"read_family_json", "read_family_clearing_json"}
+			"read_family_json", "read_family_clearing_json", "plan_control",
+			"control_plan_to_json", "control_plan_check", "control_plan_free"}
 		// Only concept-bearing areas have an ABI entry point. A missing required
 		// area symbol is a load failure, not an optional NULL call.
 		for t, area := range areaTypes {
@@ -218,6 +224,64 @@ func (n *nativeBackend) raw(name string, concept int32, args ...queryArgs) ([]by
 	}
 	return data, err
 }
+
+// A control plan is independent of the handle and immutable in the core.
+// Copies of the Go value share this owner through the check method value.
+type nativePlan struct{ pointer unsafe.Pointer }
+
+func (p *nativePlan) check(readback [][]byte) (bool, error) {
+	spans := make([]C.byte_span, len(readback))
+	var pinned runtime.Pinner
+	defer pinned.Unpin()
+	for i, bytes := range readback {
+		if len(bytes) != 0 {
+			pinned.Pin(&bytes[0])
+			spans[i].data = (*C.uint8_t)(unsafe.Pointer(&bytes[0]))
+		}
+		spans[i].len = C.size_t(len(bytes))
+	}
+	var confirmed C.bool
+	var nativeErr unsafe.Pointer
+	status := C.call_plan_check(library.functions["control_plan_check"], p.pointer,
+		unsafe.SliceData(spans), C.size_t(len(spans)), &confirmed, &nativeErr)
+	runtime.KeepAlive(p)
+	return bool(confirmed), ownedError(status, nativeErr)
+}
+
+func (n *nativeBackend) planControl(concept int32, lane uint16, on bool) (*ControlPlan, error) {
+	if n.adapter != nil {
+		n.adapter.pending = nil
+	}
+	var pointer, nativeErr unsafe.Pointer
+	status := C.call_plan(library.functions["plan_control"], n.handle, C.int32_t(concept), C.uint16_t(lane), C.bool(on), &pointer, &nativeErr)
+	err := ownedError(status, nativeErr)
+	if pending := n.pending(err); pending != nil {
+		err = pending
+	}
+	if err != nil {
+		C.call_free(library.functions["control_plan_free"], pointer)
+		return nil, err
+	}
+	var out *C.char
+	var length C.size_t
+	status = C.call_json(library.functions["control_plan_to_json"], pointer, &out, &length)
+	data, err := copiedJSON(status, out, length)
+	var result ControlPlan
+	if err == nil {
+		if decodeErr := decodeJSON(data, &result); decodeErr != nil {
+			err = &Error{Kind: "invalid_data", Message: decodeErr.Error()}
+		}
+	}
+	if err != nil {
+		C.call_free(library.functions["control_plan_free"], pointer)
+		return nil, err
+	}
+	owner := &nativePlan{pointer}
+	runtime.SetFinalizer(owner, func(p *nativePlan) { C.call_free(library.functions["control_plan_free"], p.pointer) })
+	result.check = owner.check
+	return &result, nil
+}
+
 func validText(s string) bool { return !strings.ContainsRune(s, 0) && utf8.ValidString(s) }
 
 func ownedError(status C.int32_t, nativeErr unsafe.Pointer) error {

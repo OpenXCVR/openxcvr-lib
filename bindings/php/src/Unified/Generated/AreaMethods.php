@@ -13,4 +13,10 @@ public function status(): Status { return Status::fromJson($this->readArea('stat
 public function vdm(): Monitoring { return Monitoring::fromJson($this->readArea('monitoring')); }
 public function firmware(): Firmware { return Firmware::fromJson($this->readArea('firmware')); }
 public function latchedFlags(): LatchedFlags { return LatchedFlags::fromJson($this->readArea('latched_flags')); }
+/** A null lane selects all lanes; otherwise use a one-based lane. */
+public function planTxDisable(?int $lane, bool $on): \Openxcvr\Unified\ControlPlan { return $this->planControl(Types::CONCEPT_CODES['tx_disable_control'], $lane === null ? 0 : \Openxcvr\Unified\Native::unsigned($lane, 65535, 1), $on); }
+/** Plan a software low-power request. */
+public function planLowPower(bool $on): \Openxcvr\Unified\ControlPlan { return $this->planControl(Types::CONCEPT_CODES['low_power_control'], 0, $on); }
+/** Plan a software reset. */
+public function planReset(): \Openxcvr\Unified\ControlPlan { return $this->planControl(Types::CONCEPT_CODES['software_reset_control'], 0, false); }
 }

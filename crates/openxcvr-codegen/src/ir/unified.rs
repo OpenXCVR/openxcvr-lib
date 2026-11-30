@@ -188,6 +188,8 @@ pub struct UnifiedConcept {
     pub list: Option<bool>,
     #[serde(default)]
     pub composite: Option<UnifiedComposite>,
+    /// Caller-executed control operation; absent for record-only control concepts.
+    pub plan: Option<ControlPlanCall>,
     /// Live readings concept evaluated by a health record.
     #[serde(default)]
     pub reading: Option<String>,
@@ -213,6 +215,34 @@ pub struct UnifiedModel {
     pub areas: Vec<UnifiedAreaDocument>,
     /// One entry per family that was checked, in the order given to the validator.
     pub families: Vec<FamilySurface>,
+}
+
+/// The single-exchange planner and its fixed argument shape.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ControlPlanCall {
+    TxDisable,
+    LowPower,
+    Reset,
+}
+
+impl ControlPlanCall {
+    pub fn method(self) -> &'static str {
+        match self {
+            Self::TxDisable => "plan_tx_disable",
+            Self::LowPower => "plan_low_power",
+            Self::Reset => "plan_reset",
+        }
+    }
+}
+
+impl UnifiedModel {
+    pub fn control_plans(&self) -> impl Iterator<Item = (&UnifiedConcept, ControlPlanCall)> {
+        self.areas
+            .iter()
+            .flat_map(|area| &area.concepts)
+            .filter_map(|concept| concept.plan.map(|call| (concept, call)))
+    }
 }
 
 /// Bindings in force for one family, one revision table per known revision.

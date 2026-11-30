@@ -36,14 +36,14 @@ final class Native
         finally { $ffi->openxcvr_unified_string_free($pointer); }
     }
     /** Diagnose non-JSON entry points and release their optional owned errors. */
-    public static function check(\FFI $ffi, int $status, \FFI\CData $error): void
+    public static function check(\FFI $ffi, int $status, \FFI\CData $error, ?\Throwable $previous = null): void
     {
         try {
             if ($status === 0) { return; }
             if (\FFI::isNull($error)) { throw XcvrError::invalidRequest("Native status $status without error details."); }
             $json = $ffi->new('char *'); $len = $ffi->new('size_t');
             $ffi->openxcvr_unified_error_to_json($error, \FFI::addr($json), \FFI::addr($len));
-            throw self::error(self::string($ffi, $json, $len));
+            throw self::error(self::string($ffi, $json, $len), $previous);
         } finally { $ffi->openxcvr_unified_error_free($error); }
     }
     public static function options(\FFI $ffi, bool $assume, bool $acknowledge): \FFI\CData
@@ -103,6 +103,7 @@ final class Native
 typedef struct openxcvr_unified_xcvr openxcvr_unified_xcvr;
 typedef struct openxcvr_unified_step openxcvr_unified_step;
 typedef struct openxcvr_unified_error openxcvr_unified_error;
+typedef struct openxcvr_unified_control_plan openxcvr_unified_control_plan;
 typedef struct { size_t size; bool assume_nearest_revision; bool acknowledge_startup_interrupt; } openxcvr_unified_options;
 typedef struct openxcvr_unified_live_transport openxcvr_unified_live_transport;
 typedef struct { const uint8_t *data; size_t len; } openxcvr_unified_bytes;
@@ -142,6 +143,12 @@ int32_t openxcvr_unified_list_capabilities_json(openxcvr_unified_xcvr *, char **
 int32_t openxcvr_unified_error_to_json(const openxcvr_unified_error *, char **, size_t *);
 void openxcvr_unified_error_free(openxcvr_unified_error *);
 void openxcvr_unified_string_free(char *);
+int32_t openxcvr_unified_plan_control(openxcvr_unified_xcvr *, int32_t, uint16_t, bool, openxcvr_unified_control_plan **, openxcvr_unified_error **);
+int32_t openxcvr_unified_begin_control(const openxcvr_unified_xcvr *, int32_t, uint16_t, bool, openxcvr_unified_step **, openxcvr_unified_error **);
+int32_t openxcvr_unified_finish_control(openxcvr_unified_step *, openxcvr_unified_control_plan **, openxcvr_unified_error **);
+int32_t openxcvr_unified_control_plan_to_json(const openxcvr_unified_control_plan *, char **, size_t *);
+int32_t openxcvr_unified_control_plan_check(const openxcvr_unified_control_plan *, const openxcvr_unified_bytes *, size_t, bool *, openxcvr_unified_error **);
+void openxcvr_unified_control_plan_free(openxcvr_unified_control_plan *);
 int32_t openxcvr_unified_begin_open(const openxcvr_unified_options *, openxcvr_unified_step **, openxcvr_unified_error **);
 int32_t openxcvr_unified_begin_summary(const openxcvr_unified_xcvr *, openxcvr_unified_step **, openxcvr_unified_error **);
 int32_t openxcvr_unified_begin_latched_flags(const openxcvr_unified_xcvr *, openxcvr_unified_step **, openxcvr_unified_error **);

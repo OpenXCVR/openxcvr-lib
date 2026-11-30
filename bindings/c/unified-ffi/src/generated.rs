@@ -1495,6 +1495,20 @@ pub struct openxcvr_unified_summary {
 }
 
 pub const OPENXCVR_UNIFIED_SUMMARY_VERSION: u32 = 1;
+#[derive(Clone, Copy)]
+pub(crate) enum ControlPlanCall {
+    TxDisable,
+    LowPower,
+    Reset,
+}
+pub(crate) fn control_plan_call(concept: i32) -> Option<ControlPlanCall> {
+    match concept {
+        OPENXCVR_UNIFIED_CONCEPT_TX_DISABLE_CONTROL => Some(ControlPlanCall::TxDisable),
+        OPENXCVR_UNIFIED_CONCEPT_LOW_POWER_CONTROL => Some(ControlPlanCall::LowPower),
+        OPENXCVR_UNIFIED_CONCEPT_SOFTWARE_RESET_CONTROL => Some(ControlPlanCall::Reset),
+        _ => None,
+    }
+}
 /// Typed values backed by caller-owned storage; no allocation or dereference.
 #[derive(Clone, Copy, Debug)]
 pub enum Leaf {

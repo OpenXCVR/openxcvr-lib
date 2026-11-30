@@ -1,0 +1,1 @@
+{"area":"controls","concept":"software_reset_control","confirmations":[{"bank":0,"expected":0,"len":1,"mask":129,"offset":93,"page":0,"slave_addr":80}],"standard":{"assumed":false,"decoded_revision":"2.12","family":"sff-8636","reported_revision":10},"writes":[{"bank":0,"bytes":"83","len":1,"offset":93,"page":0,"slave_addr":80}]}

@@ -1,0 +1,1 @@
+{"area":"controls","concept":"low_power_control","confirmations":[{"bank":0,"expected":0,"len":1,"mask":16,"offset":26,"page":0,"slave_addr":80}],"standard":{"assumed":false,"decoded_revision":"5.3","family":"cmis","reported_revision":83},"writes":[{"bank":0,"bytes":"60","len":1,"offset":26,"page":0,"slave_addr":80}]}
