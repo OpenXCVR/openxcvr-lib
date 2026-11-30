@@ -79,6 +79,34 @@ class Transport:
         raise AssertionError("Read operations must never write")
 
 
+def test_package_exports_unified_without_loading_native(tmp_path):
+    """`import openxcvr` exposes `unified` and still does not load native code."""
+    env = dict(os.environ, OPENXCVR_UNIFIED_LIBRARY=str(tmp_path / "missing.so"))
+    program = '''
+import ctypes
+original = ctypes.CDLL
+def forbidden(*args, **kwargs):
+    raise AssertionError("native code loaded before opening")
+ctypes.CDLL = forbidden
+import openxcvr
+assert hasattr(openxcvr, "unified")
+assert openxcvr.unified is not None
+assert "unified" in openxcvr.__all__
+assert hasattr(openxcvr.unified, "Xcvr")
+assert hasattr(openxcvr.unified, "open_path")
+ctypes.CDLL = original
+try:
+    openxcvr.unified.open_bytes(b"")
+except openxcvr.unified.LibraryNotFoundError as error:
+    assert "cargo build -p openxcvr-unified --release" in str(error)
+else:
+    raise AssertionError("missing library did not fail")
+'''
+    result = subprocess.run([sys.executable, "-c", program],
+                            env=env, capture_output=True, text=True)
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
 def test_import_and_old_decoder_without_native(tmp_path):
     env = dict(os.environ, OPENXCVR_UNIFIED_LIBRARY=str(tmp_path / "missing.so"))
     program = '''

@@ -62,6 +62,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 them by path ([installation](docs/guides/installation.md)). The
 [quickstart](docs/guides/quickstart.md) explains the example run above.
 
+That snippet only identifies the family. The primary unified API is
+`xcvr::Xcvr`: `open_path`, `open_bytes`, `open_transport`, `open_i2c`,
+`open_eeprom` and `open_kmod` return an `Xcvr` whose queries use one
+vocabulary (`Identity`, `Media`, `Readings`, `Health`, `Status`).
+`UnifiedModule` remains the `Module`-trait layer for positional mmap
+constructors and custom transports; it is not the front door.
+
 ## What it supports
 
 | Family | Modules | Revision handling |

@@ -806,7 +806,7 @@ pub fn emit_fsm_mod_rs(spec: &str, machine_ids: &[String]) -> String {
     out.push('\n');
     out.push_str(
         "//! Revision-aware state-machine behaviour tables,\n\
-         //! generated from schemas/<spec>/state-machines/.\n\
+         //! generated from `schemas/<spec>/state-machines/`.\n\
          //!\n\
          //! Each module holds one machine's tables for every catalog revision\n\
          //! it covers, plus strict fail-closed revision factories. The tables\n\

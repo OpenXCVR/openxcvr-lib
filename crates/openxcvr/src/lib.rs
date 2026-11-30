@@ -100,9 +100,6 @@ pub mod generated {
 pub mod catalog;
 pub mod live;
 pub mod observation;
-/// Consumer front door. `use openxcvr::prelude::*;` imports the unified
-/// module, detection, errors, identity and lane types, revisions, and
-/// threshold evaluation. See [`prelude`].
 pub mod prelude;
 pub mod programming;
 pub mod raw;

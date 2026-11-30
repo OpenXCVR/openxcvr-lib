@@ -5,7 +5,8 @@
 # With no spec names, Markdown renders every schemas/*/_index.yaml namespace.
 # Binding languages stay on CMIS, SFF-8636 and SFF-8472.
 # `unified` is never forwarded to a family loop. It runs one unified step:
-# the Rust surface, then the c, python, go and php emitters.
+# the Rust surface, then the c, python, go and php emitters, then the
+# Markdown support matrix (`--lang markdown --spec unified`).
 set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 
@@ -21,7 +22,7 @@ else
             cmis|sff-8636|sff-8472|cmis-lt-1.0) FAMILIES+=("$spec") ;;
             unified) DO_UNIFIED=1 ;;
             *)
-                echo "Unknown spec: $spec; expected cmis | sff-8636 | sff-8472 | unified" >&2
+                echo "Unknown spec: $spec; expected cmis | sff-8636 | sff-8472 | cmis-lt-1.0 | unified" >&2
                 exit 1
                 ;;
         esac
@@ -80,5 +81,11 @@ if [[ $DO_UNIFIED -eq 1 ]]; then
             rustfmt --edition 2021 "$OUT/unified-ffi/src/generated.rs"
         fi
     done
+    echo "→ unified (markdown) → $REPO_ROOT/docs/reference"
+    cargo run -q -p openxcvr-codegen -- generate \
+        --schemas "$REPO_ROOT/schemas" \
+        --spec unified \
+        --lang markdown \
+        --out "$REPO_ROOT/docs/reference"
 fi
 echo "Done."

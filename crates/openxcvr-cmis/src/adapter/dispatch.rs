@@ -1,6 +1,6 @@
 //! Rev-aware adapter dispatch.
 //!
-//! Resolves a detected [`Ctx`] to the matching per-rev generated module set
+//! Resolves a detected [`Ctx`](crate::ctx::Ctx) to the matching per-rev generated module set
 //! (`generated/v{rev}/`). Phase B implementations live as functions per
 //! accessor (see `adapter/dpsm.rs`, `adapter/cdb.rs` in Task B9) rather than
 //! as one type-erased trait object — Rust's monomorphization gives us free

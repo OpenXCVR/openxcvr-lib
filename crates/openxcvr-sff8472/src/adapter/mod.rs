@@ -1,4 +1,4 @@
-//! SFF-8472 module adapter: the unified [`Module`](openxcvr_core::module::Module)
+//! SFF-8472 module adapter: the unified [`Module`]
 //! surface translated down to the A0h/A2h byte locations.
 
 mod applications;

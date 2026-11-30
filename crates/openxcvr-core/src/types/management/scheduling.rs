@@ -388,7 +388,7 @@ pub fn choose_next(
 /// examined first in score order), and a deferral never blocks a later
 /// runnable request — EXCEPT under the armed page gate, where the
 /// different-page request the donor would have served is surfaced to the
-/// owner as the owed page switch (see [`scan_ranked`]). Vector yield is
+/// owner as the owed page switch (see `scan_ranked`). Vector yield is
 /// delivered as [`vector_yield`]; mid-flight preemption is the caller's to
 /// apply from that decision.
 pub fn choose_next_ranked(

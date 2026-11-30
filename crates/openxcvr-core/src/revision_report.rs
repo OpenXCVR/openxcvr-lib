@@ -1,17 +1,17 @@
 //! Pure revision and field-availability report over a schema-derived catalog.
 //!
-//! [`field_availability`] walks one [`FamilyCatalog`](crate::field_catalog::FamilyCatalog)
+//! [`field_availability`](crate::revision_report::field_availability) walks one [`FamilyCatalog`](crate::field_catalog::FamilyCatalog)
 //! and classifies every schema field name at one revision. Windows are the
 //! catalog's `since`/`until` spans (`since` inclusive, `until` exclusive), the
 //! same rule as [`crate::field_catalog::row_in_window`]. A name whose spans
-//! miss the revision is [`FieldAvailability::Gated`] and stays in the report —
+//! miss the revision is [`FieldAvailability::Gated`](crate::revision_report::FieldAvailability::Gated) and stays in the report —
 //! it is not dropped, and it is not the same as a name the schema never
-//! declared ([`RevisionReport::field`] returns `None` only for that).
+//! declared ([`RevisionReport::field`](crate::revision_report::RevisionReport::field) returns `None` only for that).
 //!
 //! The routine is pure: it reads the supplied catalog and revision and returns
 //! a decision. It does not open a module, read a bus, or assume a revision the
 //! caller did not pass. A revision outside the catalog's supported set is
-//! [`RevisionReportError::UnsupportedRevision`].
+//! [`RevisionReportError::UnsupportedRevision`](crate::revision_report::RevisionReportError::UnsupportedRevision).
 
 use std::collections::BTreeMap;
 use std::fmt;

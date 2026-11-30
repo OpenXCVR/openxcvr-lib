@@ -3,7 +3,7 @@
 #![allow(non_snake_case, dead_code, unused_imports, clippy::all)]
 
 //! Revision-aware state-machine behaviour tables,
-//! generated from schemas/<spec>/state-machines/.
+//! generated from `schemas/<spec>/state-machines/`.
 //!
 //! Each module holds one machine's tables for every catalog revision
 //! it covers, plus strict fail-closed revision factories. The tables

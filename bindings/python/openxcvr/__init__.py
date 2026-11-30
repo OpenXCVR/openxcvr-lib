@@ -14,6 +14,9 @@ from ._sff8636 import (
     evaluate_sff8636_thresholds,
 )
 
+# Submodule only. `unified` loads the native library inside an open, never at import.
+from . import unified
+
 __all__ = [
     "decode_cmis",
     "decode_sff8472",
@@ -24,4 +27,5 @@ __all__ = [
     "decode_sff8636_union_view",
     "evaluate_sff8472_thresholds",
     "evaluate_sff8636_thresholds",
+    "unified",
 ]

@@ -41,7 +41,7 @@ pub const TBUF_STANDARD: Duration = Duration::from_micros(20);
 
 /// Upper bound on the EEPROM internal write cycle (t_wr). After a write
 /// to an NVR-backed byte the module NACKs new transactions until the
-/// cycle finishes; [`wait_write_cycle`] polls within this deadline before
+/// cycle finishes; `wait_write_cycle` polls within this deadline before
 /// giving up. Mirrors `XCVR_WRITE_CYCLE_TIMEOUT_MS` in the kernel module
 /// (the kernel module's `core/io.c`). 25 ms is comfortable
 /// headroom over the ~5 ms typical t_wr of transceiver EEPROMs.

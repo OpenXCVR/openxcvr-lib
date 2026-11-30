@@ -18,8 +18,8 @@
 //! The A2h diagnostic surface itself is optional: § 8.8 (Table 8-5, A0h
 //! byte 92 bit 6) makes digital diagnostic monitoring an implemented/not
 //! capability. A module without it has no A2h ready sequencing to model,
-//! so [`readiness_begin`] refuses with
-//! [`Sff8472ReadinessError::DiagnosticsNotImplemented`] instead of
+//! so [`readiness_begin`](crate::readiness::readiness_begin) refuses with
+//! [`Sff8472ReadinessError::DiagnosticsNotImplemented`](crate::readiness::Sff8472ReadinessError::DiagnosticsNotImplemented) instead of
 //! inventing a walk. § 8.9 may additionally require the address-change
 //! sequence before A2h access — the caller's transport concern; this
 //! library performs no I/O. The caller performs every read, supplies each

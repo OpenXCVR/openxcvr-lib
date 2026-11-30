@@ -10,7 +10,7 @@
 //! is how the library answers it: a small generator that emits the daemon's
 //! § 12 JSON shape (`docs/dependencies/library-receipt.md` in the daemon
 //! repository) for CMIS 5.3 at this revision, with every footprint
-//! qualification **computed** from [`CmisReadPlanner::classify_range`] over
+//! qualification **computed** from [`CmisReadPlanner::classify_range`](crate::read_planning::CmisReadPlanner::classify_range) over
 //! the library's own footprint registry — the daemon never hand-writes
 //! `qualified` for any footprint, and neither does this crate's owner.
 //!
@@ -20,7 +20,7 @@
 //!   (`{"step": ..., "denied": <reason>}`), never as a fabricated grant
 //!   naming an unqualified footprint: the contract still names all five
 //!   prerequisite steps exactly once, granted or denied, so no step is
-//!   dropped silently ([`read_grant`] refuses a plan over non-passive bytes,
+//!   dropped silently ([`read_grant`](crate::prerequisite_receipt::read_grant) refuses a plan over non-passive bytes,
 //!   and unsupported steps never reach it at all);
 //! - each footprint carries the byte ranges its qualification is computed
 //!   over, and the qualified footprint a granted plan names covers exactly
@@ -31,7 +31,7 @@
 //!
 //! Nothing here reads hardware, opens a device or issues a transfer: the
 //! receipt is a reviewed record of the library's classification answer, and
-//! a committed receipt is a **draft** (see [`receipt_json`]). The revision
+//! a committed receipt is a **draft** (see [`receipt_json`](crate::prerequisite_receipt::receipt_json)). The revision
 //! pins (`library_revision`, `connector_revision`) are inputs the consumer
 //! supplies, never guessed here; the committed receipt next to the crate tests
 //! records the exact command that produced it.

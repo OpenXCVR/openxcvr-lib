@@ -2,16 +2,16 @@
 //! synthetic page builder, and assertion helpers.
 //!
 //! Nothing in this module performs I/O, reads a clock, or keeps a resident
-//! cache. [`MockModule`] returns only values the caller stored; an accessor
-//! the caller did not set returns [`ModuleError::Unsupported`] instead of a
-//! zero that could be mistaken for a real reading. [`PageBuilder`] only
+//! cache. [`MockModule`](crate::testkit::MockModule) returns only values the caller stored; an accessor
+//! the caller did not set returns [`ModuleError::Unsupported`](crate::error::ModuleError::Unsupported) instead of a
+//! zero that could be mistaken for a real reading. [`PageBuilder`](crate::testkit::PageBuilder) only
 //! writes the buffer the caller allocated.
 
 use crate::error::ModuleError;
 use crate::module::Module;
 use crate::types::{Application, ChecksumStatus, LaneStatus, ModuleFlags, ModuleState, VendorInfo};
 
-/// In-memory [`Module`](crate::module::Module) for tests that must not touch
+/// In-memory [`Module`] for tests that must not touch
 /// hardware.
 ///
 /// Each accessor is unset until a builder method stores a value. Unset

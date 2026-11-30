@@ -1,15 +1,13 @@
 //! Consumer front door.
 //!
-//! `use openxcvr::prelude::*;` is the single import for the unified `xcvr`
-//! API — the open functions ([`open_path`], [`open_bytes`],
-//! [`open_transport`], [`open_i2c`], [`open_eeprom`], [`open_kmod`]) and
-//! the [`Xcvr`] handle's unified vocabulary ([`Identity`], [`Media`],
-//! [`Readings`], [`Health`], [`Status`]) — together with the unified
-//! module, detection, the error types, the identity and lane values,
-//! revisions, and threshold evaluation. Everything here is a re-export;
-//! the module adds no behaviour. The unified module-state type is
-//! [`UnifiedModuleState`]; [`ModuleState`] remains the core trait's
-//! vocabulary type.
+//! `use openxcvr::prelude::*;` is the single import for the primary unified
+//! API, [`Xcvr`] (`xcvr::Xcvr`): the open functions ([`open_path`],
+//! [`open_bytes`], [`open_transport`], [`open_i2c`], [`open_eeprom`],
+//! [`open_kmod`]) and the handle's unified vocabulary ([`Identity`],
+//! [`Media`], [`Readings`], [`Health`], [`Status`], [`Summary`]).
+//! Everything here is a re-export; the module adds no behaviour. The
+//! unified module-state type is [`UnifiedModuleState`]; [`ModuleState`]
+//! remains the core trait's vocabulary type.
 //!
 //! ```no_run
 //! use openxcvr::prelude::*;
@@ -38,12 +36,11 @@
 //!
 //! # Advanced layer
 //!
-//! [`UnifiedModule`] and the [`Module`] trait remain available here for
-//! positional mmap constructors and custom transports; the per-spec
-//! family adapters remain at the crate root. The unified `xcvr` API
-//! above is the front door for ordinary consumers.
+//! [`UnifiedModule`] is the retained [`Module`]-trait layer for positional
+//! mmap constructors and custom transports. It is not the primary unified
+//! API. The per-spec family adapters remain at the crate root.
 //!
-//! [`evaluate`] is the alarm/warning threshold decision
+//! [`evaluate()`](crate::prelude::evaluate) is the alarm/warning threshold decision
 //! ([`openxcvr_core::threshold::evaluate`]), not access, thermal, or
 //! state-machine evaluation.
 //!

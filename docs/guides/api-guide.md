@@ -10,12 +10,32 @@ are [error handling](error-handling.md).
 
 ## Prelude
 
-`use openxcvr::prelude::*;` pulls in `UnifiedModule`, `detect`,
-`dispatch_identifier`, `Detected`, `SpecKind`, `Module`, `ModuleError`,
-`Rev`, `Family`, the revision-report types, `evaluate` / `Thresholds`,
-and the identity and lane value types. It re-exports; it adds no behaviour.
-`evaluate` here is the alarm/warning decision, not thermal or state-machine
-evaluation.
+`xcvr::Xcvr` is the primary unified API. `use openxcvr::prelude::*;`
+imports that handle as `Xcvr`, the open functions (`open_path`,
+`open_bytes`, `open_transport`, `open_i2c`, `open_eeprom`, `open_kmod`),
+and the unified vocabulary (`Identity`, `Media`, `Readings`, `Health`,
+`Status`, `Summary`).
+
+`UnifiedModule` is the retained `Module`-trait / advanced layer:
+positional mmap constructors and custom transports. The same import also
+pulls in `detect`, `dispatch_identifier`, `Detected`, `SpecKind`,
+`Module`, `ModuleError`, `Rev`, `Family`, the revision-report types,
+`evaluate` / `Thresholds`, and the identity and lane value types. It
+re-exports; it adds no behaviour. `evaluate` here is the alarm/warning
+decision, not access, thermal, or state-machine evaluation.
+
+```rust
+use openxcvr::prelude::*;
+
+fn main() -> Result<(), XcvrError> {
+    let mut lower = [0u8; 128];
+    lower[0] = 0x18;
+    lower[1] = 0x53;
+    let module = open_bytes(Bytes::Flat(&lower), OpenOptions::default())?;
+    assert_eq!(module.standard().decoded_revision, Rev::CMIS_5_3);
+    Ok(())
+}
+```
 
 ```rust
 use openxcvr::prelude::*;
@@ -95,6 +115,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 `Display` text. See [error handling](error-handling.md).
 
 ## Memory-map constructors
+
+These `UnifiedModule` constructors are the advanced `Module`-trait layer,
+not `xcvr::Xcvr`. Prefer `open_path` or `open_bytes` when the primary
+unified handle is enough.
 
 Paths below are the synthetic fixtures committed in this repo (vendor
 string `OPENXCVR`), not hardware captures. Run from the repository root

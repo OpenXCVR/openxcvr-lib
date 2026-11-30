@@ -1,9 +1,9 @@
 //! Module error surface with preserved typed causes.
 //!
-//! The [`ModuleError`] variants wrap their underlying failures instead of
+//! The [`ModuleError`](crate::error::ModuleError) variants wrap their underlying failures instead of
 //! flattening them to strings: a transport or decode failure carries the
-//! original error object in its `source` chain (see [`IoError`] and
-//! [`DecodeError`]), so callers can walk `Error::source` down to the real
+//! original error object in its `source` chain (see [`IoError`](crate::error::IoError) and
+//! [`DecodeError`](crate::error::DecodeError)), so callers can walk `Error::source` down to the real
 //! cause (an I/O error, an nix errno, …) instead of parsing a message.
 
 use std::error::Error;
