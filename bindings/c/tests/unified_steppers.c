@@ -149,7 +149,7 @@ static void run(const char *root, const char *procedure, const char *scenario) {
             report = OPENXCVR_UNIFIED_PROCEDURE_REPORT_KIND_WAITED;
         } else {
             const char *range = strstr(json, "\"range\":");
-            unsigned bank, offset, page, addr;
+            unsigned bank = 0, offset = 0, page = 0, addr = 0;
             assert(range && sscanf(range, "\"range\":{\"bank\":%u,\"len\":%zu,\"offset\":%u,\"page\":%u,\"slave_addr\":%u}",
                                    &bank, &length, &offset, &page, &addr) == 5);
             assert(bank == 0 && addr == 0x50 && page < 256 && offset < 256 && length <= 256 - offset);

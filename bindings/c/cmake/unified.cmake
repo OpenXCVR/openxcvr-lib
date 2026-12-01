@@ -201,9 +201,10 @@ pub unsafe extern \"C\" fn openxcvr_unified_native_probe(a: *const u64, b: *mut 
     separate_arguments(rich_native_libs UNIX_COMMAND "${OPENXCVR_RICH_NATIVE_LIBS}")
     if(WIN32)
         # GNU-style Clang treats bare .lib names as input files, not library
-        # searches. Convert rustc's MSVC arguments for both CMake and pkg-config.
+        # searches. Convert rustc's MSVC arguments for both CMake and pkg-config,
+        # using -defaultlib: so MSYS2/Git Bash does not treat /defaultlib: as a path.
         list(TRANSFORM rich_native_libs REPLACE "^([a-zA-Z0-9_.-]+)[.]lib$" "-l\\1")
-        list(TRANSFORM rich_native_libs REPLACE "^/defaultlib:" "-Wl,/defaultlib:")
+        list(TRANSFORM rich_native_libs REPLACE "^/defaultlib:" "-Wl,-defaultlib:")
         string(JOIN " " OPENXCVR_RICH_NATIVE_LIBS ${rich_native_libs})
     endif()
 endif()

@@ -243,10 +243,12 @@ ls -l "$prefix/include/openxcvr/unified.h" "$prefix/$static_rel" \
 # The C compiler (and, on Windows, its target) that configured the build is
 # the consumer compiler, exactly as installed_unified.py receives it.
 compiler="$(sed -n 's/^CMAKE_C_COMPILER:[^=]*=//p' "$build_dir/CMakeCache.txt" | head -n 1)"
+compiler="${compiler%$'\r'}"
 if [[ -z "$compiler" ]]; then
     compiler="${CC:-cc}"
 fi
 compiler_target="$(sed -n 's/^CMAKE_C_COMPILER_TARGET:[^=]*=//p' "$build_dir/CMakeCache.txt" | head -n 1)"
+compiler_target="${compiler_target%$'\r'}"
 driver_flags=()
 if [[ "$platform" == "windows" ]]; then
     if [[ -z "$compiler_target" ]]; then
@@ -361,8 +363,14 @@ fi
 compile_consumer() {
     local output_exe="$1"
     shift
-    "$compiler" ${driver_flags[@]+"${driver_flags[@]}"} -std=c99 -Wall -Wextra \
-        -Werror -pedantic -UNDEBUG "$consumer_src" -o "$output_exe" "$@"
+    if [[ "$platform" == "windows" ]]; then
+        MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' "$compiler" \
+            ${driver_flags[@]+"${driver_flags[@]}"} -std=c99 -Wall -Wextra \
+            -Werror -pedantic -UNDEBUG "$consumer_src" -o "$output_exe" "$@"
+    else
+        "$compiler" ${driver_flags[@]+"${driver_flags[@]}"} -std=c99 -Wall -Wextra \
+            -Werror -pedantic -UNDEBUG "$consumer_src" -o "$output_exe" "$@"
+    fi
 }
 
 echo "check-unified-package: compiling the static consumer against $prefix/$static_rel"
