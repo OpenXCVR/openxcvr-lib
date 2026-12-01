@@ -1,125 +1,30 @@
-//! Pure planning and decoding over caller-owned [`Snapshot`]s. A snapshot
-//! carries the module generation and cache epoch used for every byte extraction;
-//! no second byte store, clock, transport or cache is owned here. An observed
-//! unavailable range is answered and is never scheduled again.
-//!
-//! `Standard` is the caller's decided revision. The shared observation planner's
-//! dependency/effect engine is reused without its legacy revision gate: that gate
-//! intentionally refuses assumptions (and ambiguous SFF compliance codes). Numeric
-//! observation likewise receives an entry without a second CMIS revision probe.
-//! Basic observation, legacy detection, constructors and catalogs retain
-//! their respective revision gates.
 use super::{
-    compose::{combine, Declaration, Operand},
-    diagnostics, firmware, health, media, monitoring, readings, revision, ErrorKind, OpenOptions,
-    XcvrError,
+    basic_error, bound, bytes,
+    capabilities::{presence_support, unbound_reason},
+    check_basic_standard,
+    decode::{cmis_smf_extension_entry, cmis_smf_primary, not_decoded, unavailable_value},
+    input, invalid, ReadPlan, Request,
 };
-use crate::catalog::{self, FieldEntry, FieldKind, FieldQuery, LaneSelection};
-use crate::generated::unified::{self as tables, *};
-use crate::observation::{
-    self, coalesce_field_reads, field_effect_refusal, field_read_prerequisites_with,
-    field_read_remaining_decoded, range_is_qualified_passive, restrictive_effect,
-    BasicObservations, BasicPlanError, FieldAdmissionReason, FieldPlanRefusalReason,
-    ObservationError, PlannedRead,
+use crate::{
+    catalog::{self, FieldEntry, LaneSelection},
+    generated::unified::*,
+    observation::{
+        self, coalesce_field_reads, engine, field_effect_refusal, field_read_prerequisites_with,
+        field_read_remaining_decoded, restrictive_effect, BasicPlanError, FieldAdmissionReason,
+        FieldPlanRefusalReason, PlannedRead,
+    },
+    xcvr::{
+        diagnostics, firmware, health, media, monitoring, readings, revision, status, ErrorKind,
+        XcvrError,
+    },
 };
-use openxcvr_core::observation::{
-    evaluate_presence_strict, evaluate_presence_with, field_raw_code, observe_field,
-    FieldObservation, FieldValue, ObservationState, ObserveOptions, PresenceOutcome,
+use openxcvr_core::{
+    observation::{evaluate_presence_strict, evaluate_presence_with, PresenceOutcome},
+    types::management::{ByteView, Range, Snapshot},
+    Family,
 };
-use openxcvr_core::types::management::{supplied_bytes, ByteView, InputError, Range, Snapshot};
-use openxcvr_core::Family;
 
-pub use super::controls::{
-    control_plan, control_read_plan, plan_application_provision, plan_low_power, plan_reset,
-    plan_tx_disable,
-};
-
-/// A request for one concept (including a record), or a complete area.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Request {
-    /// One named concept.
-    Concept(Concept),
-    /// Every leaf in an area.
-    Area(Area),
-}
-/// The next acquisition round. Empty means the supplied view answers it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ReadPlan {
-    /// Decided standard, absent only while establishing the standard itself.
-    pub standard: Option<Standard>,
-    /// Exact still-unanswered ranges.
-    pub reads: Vec<PlannedRead>,
-}
-/// Why a concept is not supported by this module/source.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Reason {
-    /// No revision of the family binds this concept.
-    FamilyHasNone,
-    /// This revision has no binding.
-    RevisionHasNone,
-    /// The supplied advertisement says the concept is absent.
-    NotAdvertised,
-    /// Required bytes were unavailable in the observations or known capture extent.
-    NotSupplied,
-}
-impl Reason {
-    /// Stable cross-language spelling.
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::FamilyHasNone => "family_has_none",
-            Self::RevisionHasNone => "revision_has_none",
-            Self::NotAdvertised => "not_advertised",
-            Self::NotSupplied => "not_supplied",
-        }
-    }
-}
-/// Whether one concept is supported.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Support {
-    /// The module supports the concept.
-    Supported,
-    /// It does not, for this explicit reason.
-    Unsupported(Reason),
-}
-/// One concept's capability, with the standard used to decide it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Capability {
-    /// Standard used for this decision.
-    pub standard: Standard,
-    /// The concept.
-    pub concept: Concept,
-    /// Support decision.
-    pub support: Support,
-}
-
-pub(super) fn input(error: impl std::fmt::Display) -> XcvrError {
-    XcvrError::new(
-        ErrorKind::InvalidData,
-        None,
-        format!("Invalid supplied input: {error}."),
-    )
-}
-pub(super) fn missing(subject: &str) -> XcvrError {
-    XcvrError::new(
-        ErrorKind::NotSupplied,
-        Some(subject.into()),
-        format!("Bytes for {subject} were not supplied."),
-    )
-}
-pub(super) fn invalid(concept: Concept, detail: impl std::fmt::Display) -> XcvrError {
-    XcvrError::new(
-        ErrorKind::InvalidData,
-        Some(concept.name().into()),
-        format!("Invalid data for {}: {detail}.", concept.name()),
-    )
-}
-pub(super) fn bytes(view: &Snapshot, range: Range) -> Result<Vec<u8>, XcvrError> {
-    supplied_bytes(view, range, view.generation, view.epoch).map_err(|e| match e {
-        InputError::InsufficientInput { .. } => missing("range"),
-        _ => input(e),
-    })
-}
-fn range(offset: u8, len: u16) -> Range {
+pub(super) fn range(offset: u8, len: u16) -> Range {
     Range {
         address: 0x50,
         bank: 0,
@@ -128,10 +33,10 @@ fn range(offset: u8, len: u16) -> Range {
         len,
     }
 }
-pub(super) fn revision_range(family: Family) -> Range {
+pub(in crate::xcvr) fn revision_range(family: Family) -> Range {
     range(if family == Family::Sff8472 { 94 } else { 1 }, 1)
 }
-pub(super) fn read(range: Range, purpose: &'static str) -> PlannedRead {
+pub(in crate::xcvr) fn read(range: Range, purpose: &'static str) -> PlannedRead {
     PlannedRead {
         range,
         purpose,
@@ -139,7 +44,7 @@ pub(super) fn read(range: Range, purpose: &'static str) -> PlannedRead {
     }
 }
 /// Split a catalog-planned range only at answered bytes, preserving its provenance.
-pub(super) fn unanswered(
+pub(in crate::xcvr) fn unanswered(
     reads: impl IntoIterator<Item = PlannedRead>,
     view: &Snapshot,
 ) -> Vec<PlannedRead> {
@@ -192,74 +97,8 @@ pub fn standard_plan(view: &Snapshot) -> ReadPlan {
         reads,
     }
 }
-/// Decide the family and revision from the reported bytes under explicit options.
-pub fn standard(view: &Snapshot, options: OpenOptions) -> Result<Standard, XcvrError> {
-    let head = bytes(view, range(0, 2))?;
-    let family = revision::family(head[0], head[1])?;
-    let byte = bytes(view, revision_range(family))?[0];
-    revision::decide(family, byte, options)
-}
-pub(super) fn bound(standard: Standard) -> Result<&'static [Binding], XcvrError> {
-    if standard.family != standard.decoded_revision.family {
-        return Err(XcvrError::new(
-            ErrorKind::InvalidRequest,
-            None,
-            "Standard family and decoded revision disagree.",
-        ));
-    }
-    let decided = revision::decide(
-        standard.family,
-        standard.reported_revision,
-        OpenOptions::default().with_assume_nearest_revision(standard.assumed),
-    )?;
-    if standard != decided {
-        return Err(XcvrError::new(
-            ErrorKind::InvalidRequest,
-            None,
-            "Standard does not match its reported revision and assumption.",
-        ));
-    }
-    tables::bindings(standard.family, standard.decoded_revision).ok_or_else(|| {
-        XcvrError::new(
-            ErrorKind::Unsupported,
-            None,
-            "The standard has no binding table.",
-        )
-    })
-}
-fn basic_error(standard: Standard, kind: ErrorKind, detail: impl std::fmt::Display) -> XcvrError {
-    XcvrError::new(
-        kind,
-        None,
-        format!("Basic observation for {standard:?}: {detail}."),
-    )
-}
-
-fn check_basic_standard(standard: Standard) -> Result<(), XcvrError> {
-    // Check the engine's revision domain before unified validation so a
-    // Standard outside that domain is Unsupported, not UnknownRevision.
-    if !catalog::family_catalog(standard.family)
-        .is_some_and(|catalog| catalog.supported_revs.contains(&standard.decoded_revision))
-    {
-        return Err(basic_error(
-            standard,
-            ErrorKind::Unsupported,
-            "no basic observation engine for this family and revision",
-        ));
-    }
-    bound(standard)?;
-    if standard.assumed {
-        return Err(basic_error(
-            standard,
-            ErrorKind::Unsupported,
-            "basic observation requires a non-assumed revision",
-        ));
-    }
-    Ok(())
-}
-
 /// Plan the next acquisition round for the lossless per-field view returned by
-/// [`basic_observation`], not the normalized view returned by [`readings`].
+/// [`basic_observation`](super::basic_observation), not the normalized view returned by [`readings`](super::readings).
 ///
 /// Request unanswered ranges from [`observation::basic_read_prelude`] first.
 /// Once the prelude is answered, use [`observation::basic_read_remaining`]
@@ -267,7 +106,7 @@ fn check_basic_standard(standard: Standard) -> Result<(), XcvrError> {
 /// unavailable bytes) are not retried. This function does not perform I/O.
 ///
 /// As with other pure calls, the supplied standard must be a consistent
-/// revision decision. Unlike [`readings`], this call preserves the observation
+/// revision decision. Unlike [`readings`](super::readings), this call preserves the observation
 /// engine's revision gate and returns `Unsupported` for assumed standards.
 pub fn basic_observation_plan(standard: Standard, view: &Snapshot) -> Result<ReadPlan, XcvrError> {
     check_basic_standard(standard)?;
@@ -305,42 +144,7 @@ pub fn basic_observation_plan(standard: Standard, view: &Snapshot) -> Result<Rea
         reads,
     })
 }
-
-/// Decode supplied bytes with [`observation::observe_basic`] and passive
-/// defaults. The lossless per-field view retains the engine's states, values,
-/// units and reported compliance, unlike the normalized [`readings`] view.
-///
-/// As with other pure calls, the supplied standard must be a consistent
-/// revision decision. Unlike [`readings`], this call preserves the observation
-/// engine's revision gate and returns `Unsupported` for assumed standards.
-pub fn basic_observation(
-    standard: Standard,
-    view: &Snapshot,
-) -> Result<BasicObservations, XcvrError> {
-    check_basic_standard(standard)?;
-    // Refuse an invalid view for every family, as basic_observation_plan does;
-    // the SFF decode paths would otherwise report each field Invalid instead.
-    view.validate().map_err(input)?;
-    observation::observe_basic(
-        standard.family,
-        standard.decoded_revision,
-        view,
-        view.generation,
-        view.epoch,
-        ObserveOptions::default(),
-    )
-    .map_err(|error| {
-        let kind = match error {
-            ObservationError::UnsupportedFamily(_)
-            | ObservationError::UnsupportedRevision { .. } => ErrorKind::Unsupported,
-            ObservationError::MissingRevisionByte => ErrorKind::NotSupplied,
-            _ => ErrorKind::InvalidData,
-        };
-        basic_error(standard, kind, error)
-    })
-}
-
-fn refuse_plan_only(area: Area) -> Result<(), XcvrError> {
+pub(super) fn refuse_plan_only(area: Area) -> Result<(), XcvrError> {
     if area.is_plan_only() {
         return Err(XcvrError::new(
             ErrorKind::InvalidRequest,
@@ -356,13 +160,13 @@ fn request_area(request: Request) -> Area {
         Request::Concept(concept) => concept.area(),
     }
 }
-fn matches(request: Request, concept: Concept) -> bool {
+pub(super) fn matches(request: Request, concept: Concept) -> bool {
     match request {
         Request::Area(area) => concept.area() == area,
         Request::Concept(wanted) => wanted == concept || concept.record() == Some(wanted),
     }
 }
-pub(super) fn entries(
+pub(in crate::xcvr) fn entries(
     standard: Standard,
     binding: &Binding,
 ) -> Result<Vec<FieldEntry<'static>>, XcvrError> {
@@ -378,14 +182,12 @@ pub(super) fn entries(
         (_, Cardinality::Lane, None) => LaneSelection::All,
         _ => LaneSelection::Unspecified,
     };
-    let mut entries = catalog::resolve(
+    let mut entries = engine::resolve_entries(
         standard.decoded_revision,
-        &FieldQuery {
-            pattern: binding.field,
-            lane,
-            page: Some(binding.page_id),
-            bank: 0,
-        },
+        binding.field,
+        binding.page_id,
+        0,
+        lane,
     )
     .map_err(input)?;
     if binding.project_lane.is_some()
@@ -413,7 +215,7 @@ pub(super) fn entries(
 // Binding discriminators may be multi-bit enumeration codes; the catalog's
 // `VariantDiscriminator` is narrower (a calibration selector bit), so resolve
 // the binding's own schema path and use the ordinary numeric observer.
-pub(super) fn discriminator_entries(
+pub(in crate::xcvr) fn discriminator_entries(
     standard: Standard,
     binding: &Binding,
 ) -> Result<Vec<FieldEntry<'static>>, XcvrError> {
@@ -430,18 +232,16 @@ pub(super) fn discriminator_entries(
     } else {
         page
     };
-    catalog::resolve(
+    engine::resolve_entries(
         standard.decoded_revision,
-        &FieldQuery {
-            pattern: field,
-            page: Some(page),
-            lane: LaneSelection::Unspecified,
-            bank: 0,
-        },
+        field,
+        page,
+        0,
+        LaneSelection::Unspecified,
     )
     .map_err(input)
 }
-pub(super) fn unavailable(view: &Snapshot, range: Range) -> bool {
+pub(in crate::xcvr) fn unavailable(view: &Snapshot, range: Range) -> bool {
     (u32::from(range.offset)..range.end()).any(|offset| {
         view.get(Range {
             offset: offset as u8,
@@ -460,7 +260,7 @@ pub fn check_passive(standard: Standard, ranges: &[Range]) -> Result<(), XcvrErr
     )
 }
 
-pub(super) fn check_passive_with_hint(
+pub(in crate::xcvr) fn check_passive_with_hint(
     standard: Standard,
     ranges: &[Range],
     hint: &str,
@@ -479,14 +279,14 @@ pub(super) fn check_passive_with_hint(
 }
 /// Reject the entire physical range on any schema-declared unknown or
 /// state-changing effect, even if a neighbouring field is itself passive.
-pub(super) fn check_area_passive(
+pub(in crate::xcvr) fn check_area_passive(
     standard: Standard,
     area: Area,
     range: Range,
 ) -> Result<(), XcvrError> {
     let catalog = catalog::family_catalog(standard.family).expect("validated standard");
     if let Some(effect) =
-        crate::observation::underneath_effects(catalog, standard.decoded_revision, range).first()
+        engine::underneath_effects(catalog, standard.decoded_revision, range).first()
     {
         let hint = if *effect == openxcvr_core::types::management::ReadEffect::Unknown {
             "No clearing call can consent to an unknown effect."
@@ -500,14 +300,14 @@ pub(super) fn check_area_passive(
                 "Passive read refused at page {:#04x}, byte {} ({}). {hint}",
                 range.page,
                 range.offset,
-                super::underneath::effect_name(*effect)
+                crate::xcvr::underneath::effect_name(*effect)
             ),
         ));
     }
     Ok(())
 }
 
-pub(super) fn effect_error(reason: FieldPlanRefusalReason, call: &str) -> XcvrError {
+pub(in crate::xcvr) fn effect_error(reason: FieldPlanRefusalReason, call: &str) -> XcvrError {
     let kind = if reason == FieldPlanRefusalReason::WriteOnly {
         ErrorKind::InvalidRequest
     } else {
@@ -528,7 +328,7 @@ pub fn read_plan(
 ) -> Result<ReadPlan, XcvrError> {
     read_plan_with_layout(standard, request, view, None, false, None)
 }
-pub(super) fn read_plan_with_layout(
+pub(in crate::xcvr) fn read_plan_with_layout(
     standard: Standard,
     request: Request,
     view: &Snapshot,
@@ -571,8 +371,8 @@ pub(super) fn read_plan_with_layout(
         }
         return monitoring::Query::new(standard, view, flat_memory).plan(false, capture);
     }
-    if super::status::handles(request) {
-        return super::status::plan(standard, request, view, flat_memory, capture, false);
+    if status::handles(request) {
+        return status::plan(standard, request, view, flat_memory, capture, false);
     }
     if matches!(request, Request::Area(Area::Health))
         || matches!(request, Request::Concept(c) if c.area() == Area::Health)
@@ -671,112 +471,14 @@ pub(super) fn read_plan_with_layout(
     }
     Ok(plan)
 }
-
-/// Plan only unanswered advertisement prerequisites (and the shared family
-/// gate), never discriminators or data rows. `None` requests all capabilities;
-/// `Some` limits the plan to one concept or area. Unbound requests need no reads.
-pub fn capability_plan(
-    standard: Standard,
-    request: Option<Request>,
-    view: &Snapshot,
-) -> Result<ReadPlan, XcvrError> {
-    capability_plan_with_layout(standard, request, view, None, false)
-}
-pub(crate) fn capability_plan_with_layout(
-    standard: Standard,
-    request: Option<Request>,
-    view: &Snapshot,
-    flat_memory: Option<bool>,
-    capture: bool,
-) -> Result<ReadPlan, XcvrError> {
-    view.validate().map_err(input)?;
-    let bindings = bound(standard)?;
-    let (monitors, requested) = split_cmis_lane_monitors(
-        standard,
-        bindings.iter().filter(|b| {
-            b.concept.area() != Area::Health
-                && request.is_none_or(|r| matches(r, b.concept))
-                && !media::application_member(b.concept)
-                && !diagnostics::is_binding(b)
-        }),
-    );
-    let mut resolved = resolve_bindings(standard, &requested, flat_memory)?;
-    // Refused firmware prerequisites are unavailable for capabilities, but
-    // must not fail the rest of an all-concepts capability request.
-    resolved.retain(|source| {
-        source.binding.concept.area() != Area::Firmware
-            || source.entries.iter().all(|entry| {
-                !matches!(
-                    advertised(entry, source.binding, view),
-                    PresenceOutcome::Effect(_)
-                )
-            })
-    });
-    let read_mode = ReadMode::new(capture, matches!(request, Some(Request::Concept(_))));
-    let mut reads = if resolved.is_empty() {
-        if request.is_none_or(|r| {
-            matches(r, Concept::Applications)
-                || matches!(r, Request::Concept(c) if media::application_member(c)
-                    && application_member_unavailable(standard, c).is_none())
-        }) && media::bound(standard, bindings)
-        {
-            media::capability_reads(standard, view)
-        } else {
-            Vec::new()
-        }
-    } else {
-        binding_advertisement_reads(standard, &resolved, view, read_mode)?
-    };
-    for binding in monitors {
-        if !reads.is_empty() {
-            break;
-        }
-        match cmis_lane_monitor_reads(standard, binding, view, flat_memory, read_mode, true) {
-            Ok(next) => reads = next,
-            // Qualification failures are described by the capability result.
-            Err(e) if readings::lane_monitor_unavailable(&e) => {}
-            Err(e) => return Err(e),
-        }
-    }
-    if reads.is_empty() {
-        let requested = bindings
-            .iter()
-            .filter(|b| request.is_none_or(|r| matches(r, b.concept)));
-        reads = diagnostics::capability_reads(standard, requested, view, flat_memory)?;
-    }
-    check_passive(standard, &reads.iter().map(|r| r.range).collect::<Vec<_>>())?;
-    if reads.is_empty()
-        && request.is_none_or(|r| match r {
-            Request::Area(a) => a == Area::Health,
-            Request::Concept(c) => c.area() == Area::Health,
-        })
-    {
-        reads = health::Query::new(standard, view, flat_memory).plan(request, capture, true)?;
-    }
-    if reads.is_empty()
-        && request.is_none_or(|r| match r {
-            Request::Area(a) => a == Area::Monitoring,
-            Request::Concept(c) => c.area() == Area::Monitoring && !diagnostics::is_concept(c),
-        })
-    {
-        reads = monitoring::Query::new(standard, view, flat_memory)
-            .plan(true, capture)?
-            .reads;
-    }
-    Ok(ReadPlan {
-        standard: Some(standard),
-        reads,
-    })
-}
-
-fn split_cmis_lane_monitors<'a>(
+pub(super) fn split_cmis_lane_monitors<'a>(
     standard: Standard,
     requested: impl Iterator<Item = &'a Binding>,
 ) -> (Vec<&'a Binding>, Vec<&'a Binding>) {
     requested.partition(|b| readings::is_cmis_lane_monitor(standard, b.concept))
 }
 
-fn cmis_lane_monitor_reads(
+pub(super) fn cmis_lane_monitor_reads(
     standard: Standard,
     binding: &Binding,
     view: &Snapshot,
@@ -844,12 +546,12 @@ fn cmis_lane_monitor_reads(
     Ok(reads)
 }
 
-pub(super) struct Resolved<'a> {
-    binding: &'a Binding,
-    entries: Vec<FieldEntry<'static>>,
+pub(in crate::xcvr) struct Resolved<'a> {
+    pub(super) binding: &'a Binding,
+    pub(super) entries: Vec<FieldEntry<'static>>,
 }
 
-pub(super) fn resolve_bindings<'a>(
+pub(in crate::xcvr) fn resolve_bindings<'a>(
     standard: Standard,
     requested: &[&'a Binding],
     flat_memory: Option<bool>,
@@ -869,7 +571,7 @@ pub(super) fn resolve_bindings<'a>(
         .collect()
 }
 
-enum UniqueSource<'r, 'b> {
+pub(super) enum UniqueSource<'r, 'b> {
     Selected(&'r Resolved<'b>),
     NotAdvertised,
     Unresolved(PresenceOutcome),
@@ -878,7 +580,7 @@ enum UniqueSource<'r, 'b> {
 
 /// Decide from all candidate advertisements before checking any payload extent
 /// or planning a sample. A missing prerequisite can never break a tie.
-fn unique_source<'r, 'b>(
+pub(super) fn unique_source<'r, 'b>(
     resolved: &'r [Resolved<'b>],
     concept: Concept,
     view: &Snapshot,
@@ -902,7 +604,7 @@ fn unique_source<'r, 'b>(
     }
 }
 
-fn ambiguous_source(concept: Concept) -> XcvrError {
+pub(super) fn ambiguous_source(concept: Concept) -> XcvrError {
     invalid(concept, "multiple alternative sources are advertised")
 }
 
@@ -910,14 +612,14 @@ fn ambiguous_source(concept: Concept) -> XcvrError {
 // Caller steps and live transports must qualify each physical transfer for
 // module readings and flag counts, without tightening other binding policies.
 #[derive(Clone, Copy)]
-pub(super) enum ReadMode {
+pub(in crate::xcvr) enum ReadMode {
     Capture,
     Named,
     Aggregate,
 }
 
 impl ReadMode {
-    pub(super) fn new(capture: bool, named: bool) -> Self {
+    pub(in crate::xcvr) fn new(capture: bool, named: bool) -> Self {
         match (capture, named) {
             (true, _) => Self::Capture,
             (false, true) => Self::Named,
@@ -939,7 +641,7 @@ impl ReadMode {
     ) -> Result<bool, XcvrError> {
         if entry
             .catalog
-            .is_some_and(|catalog| range_is_qualified_passive(catalog, entry.rev, range))
+            .is_some_and(|catalog| engine::range_is_qualified_passive(catalog, entry.rev, range))
         {
             return Ok(true);
         }
@@ -958,7 +660,7 @@ impl ReadMode {
     }
 }
 
-pub(super) fn binding_advertisement_reads(
+pub(in crate::xcvr) fn binding_advertisement_reads(
     standard: Standard,
     resolved: &[Resolved<'_>],
     view: &Snapshot,
@@ -1026,7 +728,7 @@ pub(super) fn binding_advertisement_reads(
     Ok(reads)
 }
 
-pub(super) fn advertisement_reads(
+pub(in crate::xcvr) fn advertisement_reads(
     standard: Standard,
     entries: &[FieldEntry<'_>],
     view: &Snapshot,
@@ -1066,7 +768,7 @@ fn advertisement_round<'a, 'row: 'a>(
     Ok(unanswered(prelude.reads, view))
 }
 
-pub(super) fn advertised(
+pub(in crate::xcvr) fn advertised(
     entry: &FieldEntry<'_>,
     binding: &Binding,
     view: &Snapshot,
@@ -1093,12 +795,11 @@ pub(super) fn advertised(
         )
     }
 }
-
-fn sample_area(area: Area) -> bool {
+pub(super) fn sample_area(area: Area) -> bool {
     matches!(area, Area::Readings | Area::Health)
 }
 
-fn instanced_reading(binding: &Binding) -> bool {
+pub(super) fn instanced_reading(binding: &Binding) -> bool {
     matches!(
         binding.concept.area(),
         Area::Readings | Area::Status | Area::LatchedFlags
@@ -1138,7 +839,7 @@ fn plan_bindings(
 ) -> Result<ReadPlan, XcvrError> {
     plan_bindings_with_layout(standard, requested, view, None, ReadMode::Named)
 }
-pub(super) fn plan_bindings_with_layout(
+pub(in crate::xcvr) fn plan_bindings_with_layout(
     standard: Standard,
     requested: &[&Binding],
     view: &Snapshot,
@@ -1368,754 +1069,6 @@ pub(super) fn plan_bindings_with_layout(
         reads,
     })
 }
-/// Decide one capability using advertisement bytes, never requiring data reads.
-/// Unobserved data is not an absence claim; observed unavailable data is.
-pub fn supports(
-    standard: Standard,
-    concept: Concept,
-    view: &Snapshot,
-) -> Result<Support, XcvrError> {
-    supports_with_layout(standard, concept, view, None, |_| false)
-}
-pub(crate) fn supports_with_layout(
-    standard: Standard,
-    concept: Concept,
-    view: &Snapshot,
-    flat_memory: Option<bool>,
-    known_absent: impl Fn(Range) -> bool,
-) -> Result<Support, XcvrError> {
-    view.validate().map_err(input)?;
-    let bindings = bound(standard)?;
-    if diagnostics::is_concept(concept) {
-        return diagnostics::support(standard, bindings, concept, view, flat_memory, known_absent);
-    }
-    if concept == Concept::Applications || media::application_member(concept) {
-        if let Some(reason) = application_member_unavailable(standard, concept) {
-            return Ok(Support::Unsupported(reason));
-        }
-        // Report support in the record, not the ability to address a value
-        // independently of its slot. No descriptor is read for a capability.
-
-        return if media::bound(standard, bindings) {
-            media::supports(standard, bindings, view, known_absent)
-        } else {
-            Ok(Support::Unsupported(unbound_reason(
-                standard,
-                Concept::Applications,
-            )))
-        };
-    }
-    if concept.area() == Area::Monitoring {
-        return monitoring::Query::new(standard, view, flat_memory).support(&known_absent);
-    }
-    if concept.area() == Area::Health {
-        return health::Query::new(standard, view, flat_memory).support(concept, &known_absent);
-    }
-    let support = binding_support(
-        standard,
-        bindings,
-        concept,
-        view,
-        flat_memory,
-        &known_absent,
-    );
-    match support {
-        Err(error)
-            if concept.area() == Area::Firmware
-                && matches!(
-                    error.kind(),
-                    ErrorKind::NotSupplied
-                        | ErrorKind::StateChangingRead
-                        | ErrorKind::Unsupported
-                        | ErrorKind::InvalidRequest // a write-only prerequisite
-                ) =>
-        {
-            Ok(Support::Unsupported(Reason::NotSupplied))
-        }
-        result => result,
-    }
-}
-
-// Application members describe either a CMIS descriptor or an SFF compliance
-// declaration. Some members can be emitted only by the later CMIS editions.
-fn application_member_unavailable(standard: Standard, concept: Concept) -> Option<Reason> {
-    use Concept::*;
-    match concept {
-        Applications | ApplicationsDeclarationKind => None,
-        ApplicationsComplianceNamespace
-        | ApplicationsComplianceByte
-        | ApplicationsComplianceBit
-        | ApplicationsComplianceCode
-        | ApplicationsComplianceName => {
-            (!media::compliance_family(standard)).then_some(Reason::FamilyHasNone)
-        }
-        _ if standard.family != Family::Cmis => Some(Reason::FamilyHasNone),
-        ApplicationsHostInterfaceName | ApplicationsMediaInterfaceName => {
-            (standard.decoded_revision < openxcvr_core::Rev::CMIS_4_0)
-                .then_some(Reason::RevisionHasNone)
-        }
-        ApplicationsApplicationNumber => {
-            (!media::later(standard)).then_some(Reason::RevisionHasNone)
-        }
-        ApplicationsHostInterfaceGroup | ApplicationsMediaInterfaceGroup => {
-            (standard.decoded_revision < openxcvr_core::Rev::CMIS_5_4)
-                .then_some(Reason::RevisionHasNone)
-        }
-        _ => None,
-    }
-}
-
-pub(super) fn binding_support(
-    standard: Standard,
-    bindings: &[Binding],
-    concept: Concept,
-    view: &Snapshot,
-    flat_memory: Option<bool>,
-    known_absent: &dyn Fn(Range) -> bool,
-) -> Result<Support, XcvrError> {
-    let version_pair = firmware::version_pair(concept);
-    let relevant: Vec<_> = bindings
-        .iter()
-        .filter(|b| {
-            matches(Request::Concept(concept), b.concept)
-                || version_pair.is_some_and(|pair| pair.contains(&b.concept))
-        })
-        .collect();
-    if relevant.is_empty() {
-        return Ok(Support::Unsupported(unbound_reason(standard, concept)));
-    }
-    if readings::is_cmis_lane_monitor(standard, concept) {
-        return readings::CmisLaneMonitor::new(standard, relevant[0], view, flat_memory).support();
-    }
-    let resolved = resolve_bindings(standard, &relevant, flat_memory)?;
-    if resolved[0].binding.alternative {
-        return match unique_source(&resolved, concept, view) {
-            UniqueSource::Selected(r) => {
-                let discriminators = discriminator_entries(standard, r.binding)?;
-                entry_support(
-                    standard,
-                    &r.entries[0],
-                    r.binding,
-                    view,
-                    &discriminators,
-                    known_absent,
-                )
-            }
-            UniqueSource::NotAdvertised => Ok(Support::Unsupported(Reason::NotAdvertised)),
-            UniqueSource::Unresolved(outcome) => presence_support(outcome),
-            UniqueSource::Ambiguous => Err(ambiguous_source(concept)),
-        };
-    }
-    let mut leaves = Vec::new();
-    for r in &resolved {
-        let discriminators = discriminator_entries(standard, r.binding)?;
-        for entry in &r.entries {
-            let support = entry_support(
-                standard,
-                entry,
-                r.binding,
-                view,
-                &discriminators,
-                known_absent,
-            )?;
-            if version_pair.is_some() && support != Support::Supported {
-                return Ok(support);
-            }
-            if let Some((_, prior)) = leaves.iter_mut().find(|(c, _)| *c == r.binding.concept) {
-                if instanced_reading(r.binding) {
-                    // A lane list can report any available lane. It is not a
-                    // composite in which every operand must be supplied.
-                    if support == Support::Supported {
-                        *prior = support;
-                    }
-                } else if matches!(support, Support::Unsupported(_))
-                    && *prior != Support::Unsupported(Reason::NotAdvertised)
-                {
-                    *prior = support;
-                }
-            } else {
-                leaves.push((r.binding.concept, support));
-            }
-        }
-    }
-    // A record needs any complete leaf. A composite leaf needs all its
-    // operands, whereas a readings lane list needs at least one lane.
-    if leaves
-        .iter()
-        .any(|(_, support)| *support == Support::Supported)
-    {
-        Ok(Support::Supported)
-    } else {
-        Ok(leaves.last().map_or(
-            Support::Unsupported(Reason::NotAdvertised),
-            |(_, support)| *support,
-        ))
-    }
-}
-pub(super) fn unbound_reason(standard: Standard, concept: Concept) -> Reason {
-    if concept == Concept::Applications && media::compliance_family(standard) {
-        return Reason::RevisionHasNone;
-    }
-    if tables::FAMILIES
-        .iter()
-        .filter(|f| f.family == standard.family)
-        .flat_map(|f| f.revisions)
-        .flat_map(|r| r.bindings)
-        .any(|b| matches(Request::Concept(concept), b.concept))
-    {
-        Reason::RevisionHasNone
-    } else {
-        Reason::FamilyHasNone
-    }
-}
-
-pub(super) fn presence_support(outcome: PresenceOutcome) -> Result<Support, XcvrError> {
-    match outcome {
-        PresenceOutcome::Advertised => Ok(Support::Supported),
-        PresenceOutcome::NotAdvertised => Ok(Support::Unsupported(Reason::NotAdvertised)),
-        PresenceOutcome::Need(_) => Ok(Support::Unsupported(Reason::NotSupplied)),
-        PresenceOutcome::Unknown { missing, reasons } => Err(XcvrError::new(
-            if missing.is_some() {
-                ErrorKind::NotSupplied
-            } else {
-                ErrorKind::Unsupported
-            },
-            None,
-            format!("Presence is unknown: {}.", reasons.join("; ")),
-        )),
-        PresenceOutcome::Unsupported(expr) => Err(XcvrError::new(
-            ErrorKind::Unsupported,
-            None,
-            format!("Presence expression is not evaluable: {expr}."),
-        )),
-        PresenceOutcome::Effect(openxcvr_core::types::management::ReadEffect::Unknown) => {
-            Err(XcvrError::new(
-                ErrorKind::StateChangingRead,
-                Some(Area::Firmware.name().into()),
-                "Passive prerequisite read refused (unknown effect). No clearing call can consent to an unknown effect.",
-            ))
-        }
-        PresenceOutcome::Effect(effect) => Err(effect_error(
-            crate::observation::effect_reason(effect),
-            "Use an explicitly authorized read instead.",
-        )),
-        PresenceOutcome::Invalid => Err(input("invalid presence prerequisite")),
-    }
-}
-
-fn entry_support(
-    standard: Standard,
-    entry: &FieldEntry<'_>,
-    binding: &Binding,
-    view: &Snapshot,
-    discriminators: &[FieldEntry<'_>],
-    known_absent: &dyn Fn(Range) -> bool,
-) -> Result<Support, XcvrError> {
-    let support = presence_support(advertised(entry, binding, view))?;
-    if support != Support::Supported {
-        return Ok(support);
-    }
-    if binding.concept.area() == Area::Firmware {
-        check_area_passive(standard, Area::Firmware, entry.range())?;
-    }
-    // Check payload extent only after admission, so missing data cannot
-    // mask a negative or missing advertisement.
-    let unavailable = |range| known_absent(range) || unavailable(view, range);
-    if (binding.evidence.is_empty() && unavailable(entry.range()))
-        || discriminators.iter().any(|d| unavailable(d.range()))
-        || entry
-            .row
-            .discriminator
-            .as_ref()
-            .is_some_and(|d| unavailable(d.loc.range(entry.bank)))
-    {
-        return Ok(Support::Unsupported(Reason::NotSupplied));
-    }
-    if sample_area(binding.concept.area())
-        && readings::external_constants(entry, binding.concept, view)?
-            .is_some_and(|ranges| ranges.into_iter().any(unavailable))
-    {
-        return Ok(Support::Unsupported(Reason::NotSupplied));
-    }
-    Ok(Support::Supported)
-}
-/// List all vocabulary concepts and explicit support reasons.
-pub fn capabilities(standard: Standard, view: &Snapshot) -> Result<Vec<Capability>, XcvrError> {
-    capabilities_with_layout(standard, view, None, |_| false)
-}
-pub(crate) fn capabilities_with_layout(
-    standard: Standard,
-    view: &Snapshot,
-    flat_memory: Option<bool>,
-    known_absent: impl Fn(Range) -> bool,
-) -> Result<Vec<Capability>, XcvrError> {
-    Concept::ALL
-        .iter()
-        .map(|&concept| {
-            Ok(Capability {
-                standard,
-                concept,
-                support: supports_with_layout(standard, concept, view, flat_memory, &known_absent)?,
-            })
-        })
-        .collect()
-}
-/// Decode one named concept. Records contain only members available in the view.
-pub fn get(standard: Standard, concept: Concept, view: &Snapshot) -> Result<Value, XcvrError> {
-    get_with_layout(standard, concept, view, None)
-}
-pub(crate) fn get_with_layout(
-    standard: Standard,
-    concept: Concept,
-    view: &Snapshot,
-    flat_memory: Option<bool>,
-) -> Result<Value, XcvrError> {
-    refuse_plan_only(concept.area())?;
-    if diagnostics::is_concept(concept) {
-        return Err(diagnostics::named_read_error(standard, concept));
-    }
-    if concept.area() == Area::Monitoring {
-        bound(standard)?;
-        view.validate().map_err(input)?;
-        return if concept == Concept::VdmObservables {
-            monitoring::Query::new(standard, view, flat_memory).value()
-        } else {
-            Err(not_decoded(concept))
-        };
-    }
-    if super::status::handles(Request::Concept(concept)) {
-        return super::status::get(standard, concept, view, flat_memory);
-    }
-    if concept.area() == Area::Health {
-        view.validate().map_err(input)?;
-        return health::Query::new(standard, view, flat_memory).get(concept);
-    }
-    if readings::is_cmis_lane_monitor(standard, concept) {
-        view.validate().map_err(input)?;
-        let binding = bound(standard)?
-            .iter()
-            .find(|b| b.concept == concept)
-            .ok_or_else(|| unavailable_value(concept, unbound_reason(standard, concept)))?;
-        return get_cmis_lane_monitor(standard, binding, view, flat_memory)?
-            .ok_or_else(|| unavailable_value(concept, Reason::NotAdvertised));
-    }
-    if concept == Concept::Applications {
-        view.validate().map_err(input)?;
-        let bindings = bound(standard)?;
-        if !media::bound(standard, bindings) {
-            return Err(unavailable_value(
-                concept,
-                unbound_reason(standard, concept),
-            ));
-        }
-        return media::value(standard, bindings, view, flat_memory, true)?
-            .ok_or_else(|| missing(concept.name()));
-    }
-    if let Some([major, minor]) = firmware::version_pair(concept) {
-        let support = read_support(standard, concept, view, flat_memory)?;
-        if let Support::Unsupported(reason) = support {
-            return Err(unavailable_value(concept, reason));
-        }
-        return firmware::version_value(
-            concept,
-            [
-                (major, get_leaf(standard, major, view, flat_memory)?),
-                (minor, get_leaf(standard, minor, view, flat_memory)?),
-            ],
-        );
-    }
-    if concept.kind() == ConceptKind::Record && !concept.is_list() {
-        return get_record(standard, concept, view, flat_memory);
-    }
-    match read_support(standard, concept, view, flat_memory)? {
-        Support::Supported => get_leaf(standard, concept, view, flat_memory),
-        Support::Unsupported(reason) => Err(unavailable_value(concept, reason)),
-    }
-}
-
-// Reads retain the detailed admission error. Only capability queries report
-// blocked firmware prerequisites and payloads as unavailable evidence.
-fn read_support(
-    standard: Standard,
-    concept: Concept,
-    view: &Snapshot,
-    flat_memory: Option<bool>,
-) -> Result<Support, XcvrError> {
-    if concept.area() == Area::Firmware {
-        view.validate().map_err(input)?;
-        binding_support(
-            standard,
-            bound(standard)?,
-            concept,
-            view,
-            flat_memory,
-            &|_| false,
-        )
-    } else {
-        supports_with_layout(standard, concept, view, flat_memory, |_| false)
-    }
-}
-
-fn get_cmis_lane_monitor(
-    standard: Standard,
-    binding: &Binding,
-    view: &Snapshot,
-    flat_memory: Option<bool>,
-) -> Result<Option<Value>, XcvrError> {
-    let concept = binding.concept;
-    let monitor = readings::CmisLaneMonitor::new(standard, binding, view, flat_memory);
-    let Some(lanes) = monitor.lanes().map_err(|issue| issue.into_error(concept))? else {
-        return Ok(None);
-    };
-    monitor
-        .check_samples(&lanes)
-        .map_err(|issue| issue.into_error(concept))?;
-    lanes
-        .iter()
-        .map(|entry| {
-            check_passive(standard, &[entry.range()])?;
-            let value =
-                decode(standard, binding, entry, view)?.ok_or_else(|| missing(concept.name()))?;
-            Ok(Lane {
-                lane: entry.lane.expect("qualified physical lane"),
-                value,
-            })
-        })
-        .collect::<Result<_, XcvrError>>()
-        .map(|lanes| Some(Value::Lanes(lanes)))
-}
-
-fn get_record(
-    standard: Standard,
-    concept: Concept,
-    view: &Snapshot,
-    flat_memory: Option<bool>,
-) -> Result<Value, XcvrError> {
-    let mut members = Vec::new();
-    let mut absent = Reason::FamilyHasNone;
-    // Use the same generated relation as the planner; do not decode the area.
-    for &member in concept.members() {
-        let value = match read_support(standard, member, view, flat_memory) {
-            Ok(Support::Supported) => get_leaf(standard, member, view, flat_memory),
-            Ok(Support::Unsupported(reason)) => {
-                if absent != Reason::NotSupplied {
-                    absent = reason;
-                }
-                continue;
-            }
-            Err(error) => Err(error),
-        };
-        match value {
-            Ok(value) => members.push((member, value)),
-            Err(error) if error.kind() == ErrorKind::NotSupplied => absent = Reason::NotSupplied,
-            Err(error) => return Err(error),
-        }
-    }
-    if members.is_empty() {
-        Err(unavailable_value(concept, absent))
-    } else {
-        Ok(Value::Record(members))
-    }
-}
-
-pub(super) fn unavailable_value(concept: Concept, reason: Reason) -> XcvrError {
-    if reason == Reason::NotSupplied {
-        missing(concept.name())
-    } else {
-        XcvrError::new(
-            ErrorKind::Unsupported,
-            Some(concept.name().into()),
-            format!("{} is unsupported: {}.", concept.name(), reason.as_str()),
-        )
-    }
-}
-
-pub(super) fn get_leaf(
-    standard: Standard,
-    concept: Concept,
-    view: &Snapshot,
-    flat_memory: Option<bool>,
-) -> Result<Value, XcvrError> {
-    if concept.is_list() {
-        return Err(not_decoded(concept));
-    }
-    let bindings: Vec<_> = bound(standard)?
-        .iter()
-        .filter(|b| b.concept == concept)
-        .collect();
-    let resolved = resolve_bindings(standard, &bindings, flat_memory)?;
-    // A role-less binding is the direct form and uses the single-field
-    // decoder below. Operand roles take the composed path. A mixture is a
-    // binding-table defect, not a reason to fall back for one module.
-    let composed =
-        concept.composite().is_some() && resolved.iter().any(|r| r.binding.role.is_some());
-    if let Some(operation) = concept.composite().filter(|_| composed) {
-        let mut operands = Vec::new();
-        for r in &resolved {
-            let entry = &r.entries[0];
-            check_passive(standard, &[entry.range()])?;
-            let (role, operand) = match r.binding.role {
-                Some(Role::Value) => {
-                    let value = if concept.kind() == ConceptKind::Quantity {
-                        Operand::Quantity(
-                            quantity(r.binding, entry, view)?
-                                .ok_or_else(|| missing(concept.name()))?,
-                        )
-                    } else {
-                        Operand::Count(raw(entry, view, concept)?)
-                    };
-                    (Role::Value, value)
-                }
-                Some(Role::Scale) => (
-                    Role::Scale,
-                    Operand::Entry(enum_entry(standard, r.binding, entry, view)?),
-                ),
-                Some(role @ (Role::Coarse | Role::Fine)) => (
-                    role,
-                    Operand::Declaration(distance_declaration(concept, entry, view)?),
-                ),
-                Some(role) if operation == Operation::CountClear => {
-                    (role, Operand::Count(raw(entry, view, concept)?))
-                }
-                _ => return Err(not_decoded(concept)),
-            };
-            operands.push((role, operand));
-        }
-        return combine(concept, operation, &operands);
-    }
-    let mut r = resolved.first().ok_or_else(|| not_decoded(concept))?;
-    if r.binding.alternative {
-        r = match unique_source(&resolved, concept, view) {
-            UniqueSource::Selected(r) => r,
-            UniqueSource::NotAdvertised => {
-                return Err(unavailable_value(concept, Reason::NotAdvertised))
-            }
-            UniqueSource::Unresolved(outcome) => {
-                presence_support(outcome)?;
-                return Err(missing(concept.name()));
-            }
-            UniqueSource::Ambiguous => return Err(ambiguous_source(concept)),
-        };
-    }
-    if instanced_reading(r.binding) {
-        let mut lanes = Vec::new();
-        for entry in &r.entries {
-            let lane = entry
-                .lane
-                .ok_or_else(|| invalid(concept, "instanced reading has no catalog lane ID"))?;
-            let range = entry.range();
-            if advertised(entry, r.binding, view) != PresenceOutcome::Advertised
-                || view.get(range).and_then(|o| o.bytes()).is_none()
-            {
-                continue;
-            }
-            check_passive(standard, &[range])?;
-            if let Some(value) = decode(standard, r.binding, entry, view)? {
-                lanes.push(Lane { lane, value });
-            }
-        }
-        return if lanes.is_empty() {
-            Err(missing(concept.name()))
-        } else {
-            Ok(Value::Lanes(lanes))
-        };
-    }
-    if concept.cardinality() == Cardinality::Lane
-        && r.binding.project_lane.is_none()
-        && r.binding.instance.is_none()
-    {
-        return Err(not_decoded(concept));
-    }
-    let entry = &r.entries[0];
-    check_passive(standard, &[entry.range()])?;
-    if concept.area() == Area::Firmware {
-        check_area_passive(standard, Area::Firmware, entry.range())?;
-    }
-    if !r.binding.evidence.is_empty() {
-        return evidence_value(r.binding, entry, view);
-    }
-    let calibrated = sff8472_threshold_row(standard, concept, entry)?;
-    let entry = FieldEntry {
-        row: calibrated.as_ref().unwrap_or(entry.row),
-        ..*entry
-    };
-    let value =
-        decode(standard, r.binding, &entry, view)?.ok_or_else(|| missing(concept.name()))?;
-    Ok(match r.binding.project_lane {
-        Some(lane) => Value::Lanes(vec![Lane { lane, value }]),
-        None => value,
-    })
-}
-
-// SFF-8472 §9.4 applies the live calibration formula to the threshold
-// word too. Keep the raw threshold fields and their internal LSB intact on
-// the family APIs; reuse the live row's external coefficients and selector.
-fn sff8472_threshold_row(
-    standard: Standard,
-    concept: Concept,
-    threshold: &FieldEntry<'_>,
-) -> Result<Option<catalog::CatalogRow>, XcvrError> {
-    use catalog::Scaling;
-    let Some(reading) = concept
-        .record()
-        .and_then(Concept::health_reading)
-        .filter(|_| standard.family == Family::Sff8472)
-    else {
-        return Ok(None);
-    };
-    let binding = bound(standard)?
-        .iter()
-        .find(|b| b.concept == reading)
-        .ok_or_else(|| invalid(concept, "missing live calibration binding"))?;
-    let live = entries(standard, binding)?;
-    let [live] = live.as_slice() else {
-        return Err(invalid(
-            concept,
-            "expected one SFF-8472 live calibration source",
-        ));
-    };
-    let Scaling::Scaled(internal) = threshold.row.scaling else {
-        return Err(invalid(concept, "missing SFF-8472 threshold LSB"));
-    };
-    let mut row = threshold.row.clone();
-    row.discriminator = live.row.discriminator.clone();
-    row.scaling = match live.row.scaling {
-        Scaling::Linear { external, .. } => Scaling::Linear { internal, external },
-        Scaling::Polynomial { external, .. } => Scaling::Polynomial { internal, external },
-        _ => {
-            return Err(invalid(
-                concept,
-                "missing SFF-8472 external calibration formula",
-            ))
-        }
-    };
-    Ok(Some(row))
-}
-
-fn evidence_value(
-    binding: &Binding,
-    entry: &FieldEntry<'_>,
-    view: &Snapshot,
-) -> Result<Value, XcvrError> {
-    let mut positive = Vec::new();
-    for claim in binding.evidence {
-        match evaluate_presence_with(entry, Some(claim.when), view, view.generation, view.epoch) {
-            PresenceOutcome::Advertised => positive.push(claim),
-            PresenceOutcome::NotAdvertised => {}
-            PresenceOutcome::Need(_)
-            | PresenceOutcome::Unknown {
-                missing: Some(_), ..
-            } => {
-                // Missing evidence can include a contradiction, not just another name.
-                return Err(missing(binding.concept.name()));
-            }
-            PresenceOutcome::Effect(effect) => {
-                return Err(effect_error(
-                    crate::observation::effect_reason(effect),
-                    "Use an explicitly authorized read instead.",
-                ))
-            }
-            other => {
-                return Err(invalid(
-                    binding.concept,
-                    format!("evidence {}: {other:?}", claim.name),
-                ))
-            }
-        }
-    }
-    let primary = positive.iter().any(|claim| claim.primary);
-    let name = positive
-        .iter()
-        .filter(|claim| !primary || claim.primary)
-        .map(|claim| claim.name)
-        .collect::<Vec<_>>()
-        .join("|");
-    if name.is_empty() {
-        return Err(missing(binding.concept.name()));
-    }
-
-    // A shared, less-specific class corroborates (rather than erases) a
-    // specific one. Different specific classes can join only in their
-    // declared common group. An activity-only fallback supplies no material.
-    let stronger = positive.iter().any(|claim| !claim.fallback_only);
-    let classes = positive
-        .iter()
-        .copied()
-        .filter(|claim| !stronger || !claim.fallback_only);
-    let group = classes
-        .clone()
-        .next()
-        .expect("at least one positive claim")
-        .group;
-    let mut specific = classes
-        .clone()
-        .map(|c| c.unified)
-        .filter(|&name| name != group);
-    let first = specific.next().unwrap_or(group);
-    let mut unified = if classes.clone().any(|claim| claim.group != group) {
-        None
-    } else if specific.any(|name| name != first) {
-        Some(group)
-    } else {
-        Some(first)
-    };
-    let active = positive
-        .iter()
-        .any(|claim| claim.activity == Some(CableActivity::Active));
-    let passive = positive
-        .iter()
-        .any(|claim| claim.activity == Some(CableActivity::Passive));
-    if active && passive {
-        unified = None;
-    }
-    Ok(Value::Enumeration { name, unified })
-}
-
-fn not_decoded(concept: Concept) -> XcvrError {
-    XcvrError::new(
-        ErrorKind::InvalidRequest,
-        Some(concept.name().into()),
-        format!("{} is not decoded yet.", concept.name()),
-    )
-}
-fn observe_numeric(entry: &FieldEntry<'_>, view: &Snapshot) -> Result<FieldObservation, XcvrError> {
-    // The caller's Standard has already decided the revision, including assumptions.
-    let entry = FieldEntry {
-        revision_probe: None,
-        ..*entry
-    };
-    bytes(view, entry.range())?;
-    Ok(observe_field(
-        &entry,
-        view,
-        view.generation,
-        view.epoch,
-        &ObserveOptions::default(),
-    ))
-}
-fn numeric_value(observed: &FieldObservation, concept: Concept) -> Result<FieldValue, XcvrError> {
-    observed.value.ok_or_else(|| match observed.state {
-        ObservationState::NotSupplied | ObservationState::Uncalibrated => missing(concept.name()),
-        _ => invalid(
-            concept,
-            format!("catalog observation: {:?}", observed.state),
-        ),
-    })
-}
-fn numeric(
-    entry: &FieldEntry<'_>,
-    view: &Snapshot,
-    concept: Concept,
-) -> Result<FieldValue, XcvrError> {
-    numeric_value(&observe_numeric(entry, view)?, concept)
-}
-fn raw(entry: &FieldEntry<'_>, view: &Snapshot, concept: Concept) -> Result<u64, XcvrError> {
-    match numeric(entry, view, concept)? {
-        FieldValue::Raw(code) => Ok(code),
-        _ => Err(invalid(concept, "catalog row did not decode a raw code")),
-    }
-}
-
 fn cmis_smf_extension_reads(
     standard: Standard,
     resolved: &[Resolved<'_>],
@@ -2162,463 +1115,9 @@ fn cmis_smf_extension_reads(
     }
     Ok(planned)
 }
-
-fn cmis_smf_metres(
-    standard: Standard,
-    binding: &Binding,
-    entry: &FieldEntry<'_>,
-    view: &Snapshot,
-) -> Result<Option<f64>, XcvrError> {
-    let spec = binding
-        .cmis_smf
-        .ok_or_else(|| invalid(binding.concept, "CMIS SMF conversion is missing"))?;
-    let stored = bytes(view, entry.range())?;
-    if stored.len() != 1 {
-        return Err(invalid(
-            binding.concept,
-            "CMIS SMF length occupies one octet",
-        ));
-    }
-    let (base, selector) = cmis_smf_primary(binding.concept, entry, stored[0])?;
-    if base == 0 {
-        return Ok(None);
-    }
-    if usize::from(selector) < spec.factors_m.len() {
-        return Ok(Some(cmis_smf_scale(
-            base,
-            spec.factors_m[usize::from(selector)],
-        )));
-    }
-    if selector == 3 {
-        if let Some(extension) = spec.extension {
-            let extension_entry = cmis_smf_extension_entry(standard, entry, extension)?;
-            if unavailable(view, extension_entry.range()) {
-                return Ok(None);
-            }
-            let stored = bytes(view, extension_entry.range())?;
-            if stored.len() != 1 {
-                return Err(invalid(
-                    binding.concept,
-                    "CMIS SMF extension occupies one octet",
-                ));
-            }
-            let code = cmis_smf_extension_code(binding.concept, &extension_entry, stored[0])?;
-            let factor = extension
-                .factors_m
-                .get(usize::from(code))
-                .copied()
-                .ok_or_else(|| invalid(binding.concept, "CMIS SMF extension code has no factor"))?;
-            return Ok(Some(cmis_smf_scale(base, factor)));
-        }
-    }
-    Ok(None)
-}
-
-fn cmis_smf_primary(
-    concept: Concept,
-    entry: &FieldEntry<'_>,
-    byte: u8,
-) -> Result<(u8, u8), XcvrError> {
-    if entry.bit_offset != 0 || entry.width_bits() != 6 || entry.range().len != 1 {
-        return Err(invalid(
-            concept,
-            "CMIS SMF length is a six-bit base at bit 0 of one octet",
-        ));
-    }
-    Ok((byte & 0x3f, byte >> 6))
-}
-
-fn cmis_smf_extension_code(
-    concept: Concept,
-    entry: &FieldEntry<'_>,
-    byte: u8,
-) -> Result<u8, XcvrError> {
-    if entry.bit_offset != 6 || entry.width_bits() != 2 || entry.range().len != 1 {
-        return Err(invalid(
-            concept,
-            "CMIS SMF extension is the high two bits of one octet",
-        ));
-    }
-    Ok(byte >> 6)
-}
-
-fn cmis_smf_scale(base: u8, factor: u32) -> f64 {
-    (u64::from(base) * u64::from(factor)) as f64
-}
-
-fn cmis_smf_extension_entry(
-    standard: Standard,
-    primary: &FieldEntry<'_>,
-    extension: CmisSmfExtension,
-) -> Result<FieldEntry<'static>, XcvrError> {
-    let mut found = catalog::resolve(
-        standard.decoded_revision,
-        &FieldQuery {
-            pattern: extension.field,
-            page: Some(extension.page_id),
-            lane: LaneSelection::Unspecified,
-            bank: 0,
-        },
-    )
-    .map_err(input)?;
-    if found.len() != 1 {
-        return Err(invalid(
-            Concept::ReachSmf,
-            "CMIS SMF extension did not resolve one row",
-        ));
-    }
-    let mut entry = found.remove(0);
-    entry.flat_memory = primary.flat_memory;
-    Ok(entry)
-}
-
-// Preserve the observer's state and catalog unit until presentation, applying
-// only the binding's existing wire exclusions and optional scalar override.
-fn quantity_source(
-    binding: &Binding,
-    entry: &FieldEntry<'_>,
-    view: &Snapshot,
-) -> Result<Option<FieldObservation>, XcvrError> {
-    let concept = binding.concept;
-    // The exclusion is the storage octet already acquired for this field,
-    // before any subfield mask. It does not address another byte.
-    let stored = bytes(view, entry.range())?;
-    if let Some(excluded) = binding.omit_storage_byte {
-        if stored.len() != 1 {
-            return Err(invalid(
-                concept,
-                "storage-byte exclusion requires the field's one acquired octet",
-            ));
-        }
-        if stored[0] == excluded {
-            return Ok(None);
-        }
-    }
-    let reading = concept
-        .record()
-        .and_then(Concept::health_reading)
-        .unwrap_or(concept);
-    let mut observed = if reading == Concept::TxBiasMa && entry.rev.family == Family::Cmis {
-        // The family observer applies the schema's bias-scale dependency;
-        // the core numeric observer alone would return the base 2 µA LSB.
-        crate::observation::observe_field_decoded(entry, view, view.generation, view.epoch, false)
-    } else {
-        observe_numeric(entry, view)?
-    };
-    let measured = numeric_value(&observed, concept)?;
-    let wire_code = || match measured {
-        FieldValue::Raw(code) => Ok(code),
-        FieldValue::Scaled { .. } => field_raw_code(&stored, entry)
-            .ok_or_else(|| invalid(concept, "quantity has no scalar wire code")),
-    };
-    // Compare in the source domain: scaling may lose information about the wire code.
-    if !binding.omit_raw.is_empty() && binding.omit_raw.contains(&wire_code()?) {
-        return Ok(None);
-    }
-    if let Some(lsb) = binding.lsb {
-        let code = wire_code()?;
-        // The observer retains the wire bits for raw rows. Interpret the sign
-        // only for the binding's LSB, after any wire-code exclusions.
-        let magnitude = match entry.row.kind {
-            FieldKind::I8 | FieldKind::I16Be | FieldKind::I32Be => {
-                let shift = 64 - entry.row.bit_width;
-                (((code << shift) as i64) >> shift) as f64
-            }
-            _ => code as f64,
-        };
-        observed.value = Some(FieldValue::Scaled {
-            value: magnitude * lsb.lsb(),
-            unit: lsb.unit,
-        });
-    } else if matches!(measured, FieldValue::Raw(_)) {
-        return Err(invalid(concept, "raw quantity has no binding LSB"));
-    }
-    Ok(Some(observed))
-}
-
-fn quantity(
-    binding: &Binding,
-    entry: &FieldEntry<'_>,
-    view: &Snapshot,
-) -> Result<Option<f64>, XcvrError> {
-    use openxcvr_core::field_catalog::Unit as CatalogUnit;
-    let Some(observed) = quantity_source(binding, entry, view)? else {
-        return Ok(None);
-    };
-    let concept = binding.concept;
-    let FieldValue::Scaled {
-        value,
-        unit: source,
-    } = numeric_value(&observed, concept)?
-    else {
-        return Err(invalid(concept, "quantity has no scaled observation"));
-    };
-    let factor = match (source, concept.unit()) {
-        (CatalogUnit::Meter, Some(Unit::M))
-        | (CatalogUnit::Volt, Some(Unit::V))
-        | (CatalogUnit::Celsius, Some(Unit::C))
-        | (CatalogUnit::DecibelMilliwatt, Some(Unit::DBm))
-        | (CatalogUnit::Watt, Some(Unit::W)) => 1.0,
-        (CatalogUnit::Meter, Some(Unit::Nm)) => 1e9,
-        (CatalogUnit::Ampere, Some(Unit::MA)) | (CatalogUnit::Watt, Some(Unit::MW)) => 1e3,
-        _ => {
-            return Err(invalid(
-                concept,
-                format!("incompatible catalogue unit {source:?}"),
-            ))
-        }
-    };
-    Ok(Some(value * factor))
-}
-
-fn distance_declaration(
-    concept: Concept,
-    entry: &FieldEntry<'_>,
-    view: &Snapshot,
-) -> Result<Declaration, XcvrError> {
-    use openxcvr_core::field_catalog::{ScaledLsb, Scaling, Unit as CatalogUnit};
-    // Validated at generation: unsigned octet with an integral metre LSB.
-    let Scaling::Scaled(ScaledLsb {
-        signed: false,
-        num,
-        den: 1,
-        unit: CatalogUnit::Meter,
-        ..
-    }) = entry.row.scaling
-    else {
-        return Err(invalid(
-            concept,
-            "distance declaration has no integral metre LSB",
-        ));
-    };
-    // An unobserved or unavailable byte is not a zero declaration. The
-    // composer is called only after both operands were supplied.
-    let code = field_raw_code(&bytes(view, entry.range())?, entry)
-        .ok_or_else(|| invalid(concept, "distance declaration has no scalar wire code"))?;
-    let metres = |code| code * u64::from(num);
-    Ok(match code {
-        0 => Declaration::Unspecified,
-        255 => Declaration::Above(metres(254)),
-        _ => Declaration::Exact(metres(code)),
-    })
-}
-
-fn enum_entry(
-    standard: Standard,
-    binding: &Binding,
-    entry: &FieldEntry<'_>,
-    view: &Snapshot,
-) -> Result<EnumEntry, XcvrError> {
-    let concept = binding.concept;
-    let code = raw(entry, view, concept)?;
-    let entries = if binding.variants.is_empty() {
-        binding.entries
-    } else {
-        let discriminators = discriminator_entries(standard, binding)?;
-        let mut discriminator = *discriminators
-            .first()
-            .ok_or_else(|| invalid(concept, "variant has no discriminator"))?;
-        discriminator.flat_memory = entry.flat_memory;
-        check_passive(standard, &[discriminator.range()])?;
-        let discriminator_code = raw(&discriminator, view, concept)?;
-        binding
-            .variants
-            .iter()
-            .find(|case| case.when == discriminator_code)
-            .ok_or_else(|| {
-                invalid(
-                    concept,
-                    format!("unknown discriminator code {discriminator_code}"),
-                )
-            })?
-            .entries
-    };
-    entries
-        .iter()
-        .copied()
-        .find(|entry| match entry.code {
-            EntryCode::Single(value) => code == value,
-            EntryCode::Range { start, end } => (start..=end).contains(&code),
-        })
-        .ok_or_else(|| invalid(concept, format!("unknown enumeration code 0x{code:X}")))
-}
-pub(super) fn trim(bytes: &[u8]) -> &[u8] {
-    let len = bytes
-        .iter()
-        .rposition(|&b| b != b' ' && b != 0)
-        .map_or(0, |i| i + 1);
-    &bytes[..len]
-}
-pub(super) fn decode(
-    standard: Standard,
-    binding: &Binding,
-    entry: &FieldEntry<'_>,
-    view: &Snapshot,
-) -> Result<Option<Value>, XcvrError> {
-    let concept = binding.concept;
-    let value = match (concept.kind(), entry.row.kind) {
-        (ConceptKind::Text, FieldKind::Ascii) => {
-            let supplied = bytes(view, entry.range())?;
-            let trimmed = trim(&supplied);
-            if trimmed.is_empty() {
-                return Ok(None);
-            }
-            Value::Text(String::from_utf8_lossy(trimmed).into_owned())
-        }
-        (ConceptKind::Text, FieldKind::Bytes) => Value::Text(
-            bytes(view, entry.range())?
-                .iter()
-                .map(|b| format!("{b:02X}"))
-                .collect::<Vec<_>>()
-                .join(":"),
-        ),
-        (ConceptKind::Count, FieldKind::Ascii) => {
-            let supplied = bytes(view, entry.range())?;
-            let trimmed = trim(&supplied);
-            if trimmed.is_empty() {
-                return Ok(None);
-            }
-            if !trimmed.iter().all(u8::is_ascii_digit) {
-                return Err(invalid(
-                    concept,
-                    format!("expected decimal digits in bytes {supplied:02X?}"),
-                ));
-            }
-            let number = trimmed
-                .iter()
-                .try_fold(0u64, |n, &b| {
-                    n.checked_mul(10)?.checked_add(u64::from(b - b'0'))
-                })
-                .ok_or_else(|| {
-                    invalid(
-                        concept,
-                        format!("decimal overflow in bytes {supplied:02X?}"),
-                    )
-                })?;
-            // The sole concept-specific wire rule: the vocabulary defines a full
-            // year as 2000 plus the two-digit date_code.year.
-            Value::Count(if concept == Concept::DateCodeYear {
-                2000 + number
-            } else {
-                number
-            })
-        }
-        (ConceptKind::Count, _) => Value::Count(raw(entry, view, concept)?),
-        (ConceptKind::Flag, FieldKind::Bool) => Value::Flag(raw(entry, view, concept)? != 0),
-        (ConceptKind::Quantity, _) if concept.unit() == Some(Unit::DBm) => {
-            return quantity_source(binding, entry, view)?
-                .map(|source| readings::dbm(concept, &source).map(Value::Dbm))
-                .transpose();
-        }
-        (ConceptKind::Quantity, _) => {
-            let decoded = if binding.cmis_smf.is_some() {
-                cmis_smf_metres(standard, binding, entry, view)?
-            } else {
-                quantity(binding, entry, view)?
-            };
-            return Ok(decoded.map(Value::Quantity));
-        }
-        (ConceptKind::Enumeration, _) => {
-            let found = enum_entry(standard, binding, entry, view)?;
-            let unified = match found.unified {
-                Some(Counterpart::Value(name)) => Some(name),
-                Some(Counterpart::None) => None,
-                None => {
-                    return Err(invalid(
-                        concept,
-                        "enumeration entry has no unified declaration",
-                    ))
-                }
-            };
-            Value::Enumeration {
-                name: found.name.into(),
-                unified,
-            }
-        }
-        _ => return Err(not_decoded(concept)),
-    };
-    Ok(Some(value))
-}
-/// Decode supported identity members; missing members remain `None`.
-pub fn identity(standard: Standard, view: &Snapshot) -> Result<Identity, XcvrError> {
-    identity_with_layout(standard, view, None)
-}
-pub(crate) fn identity_with_layout(
-    standard: Standard,
-    view: &Snapshot,
-    flat_memory: Option<bool>,
-) -> Result<Identity, XcvrError> {
-    let values = area_values(Area::Identity, standard, view, flat_memory)?;
-    Identity::from_values(standard, values).map_err(|e| invalid(e.concept, e.detail))
-}
-pub(crate) fn media_with_layout(
-    standard: Standard,
-    view: &Snapshot,
-    flat_memory: Option<bool>,
-) -> Result<Media, XcvrError> {
-    let values = area_values(Area::Media, standard, view, flat_memory)?;
-    Media::from_values(standard, values).map_err(|e| invalid(e.concept, e.detail))
-}
-
-/// Decode module readings from supplied observations, without acquiring bytes.
-pub fn readings(standard: Standard, view: &Snapshot) -> Result<Readings, XcvrError> {
-    readings_with_layout(standard, view, None)
-}
-pub(crate) fn readings_with_layout(
-    standard: Standard,
-    view: &Snapshot,
-    flat_memory: Option<bool>,
-) -> Result<Readings, XcvrError> {
-    super::readings::decode(
-        standard,
-        area_values(Area::Readings, standard, view, flat_memory)?,
-    )
-}
-
-/// Decode health from supplied observations, without acquiring bytes or flags.
-pub fn health(standard: Standard, view: &Snapshot) -> Result<Health, XcvrError> {
-    health_with_layout(standard, view, None)
-}
-pub(crate) fn health_with_layout(
-    standard: Standard,
-    view: &Snapshot,
-    flat_memory: Option<bool>,
-) -> Result<Health, XcvrError> {
-    view.validate().map_err(input)?;
-    health::Query::new(standard, view, flat_memory).area()
-}
-
-/// Decode status from a supplied snapshot with the same passive admission as the handle.
-pub fn status(standard: Standard, view: &Snapshot) -> Result<Status, XcvrError> {
-    super::status::status(standard, view, None)
-}
-
-/// Decode passive VDM observables and their thresholds from supplied bytes.
-pub fn vdm(standard: Standard, view: &Snapshot) -> Result<Monitoring, XcvrError> {
-    bound(standard)?;
-    view.validate().map_err(input)?;
-    monitoring::Query::new(standard, view, None).area()
-}
-
-/// Decode passive firmware registers from supplied bytes. No CDB is issued.
-pub fn firmware(standard: Standard, view: &Snapshot) -> Result<Firmware, XcvrError> {
-    view.validate().map_err(input)?;
-    firmware::decode(standard, view, None)
-}
-
-/// Decode already-completed CMIS 5.3 firmware CDB outcomes supplied by the
-/// caller. The outcomes must belong to the module described by `standard`.
-/// Only completed 0100h and 0041h replies contribute firmware information.
-pub fn firmware_from_cdb(
-    standard: Standard,
-    outcomes: &[openxcvr_cmis::managed_cdb::CdbOutcome],
-) -> Result<Firmware, XcvrError> {
-    firmware::from_cdb(standard, outcomes)
-}
-
 /// Plan the explicitly requested latched flags. Prerequisites remain passive.
 pub fn latched_flags_plan(standard: Standard, view: &Snapshot) -> Result<ReadPlan, XcvrError> {
-    super::status::plan(
+    status::plan(
         standard,
         Request::Area(Area::LatchedFlags),
         view,
@@ -2627,93 +1126,18 @@ pub fn latched_flags_plan(standard: Standard, view: &Snapshot) -> Result<ReadPla
         true,
     )
 }
-
-/// Decode latched flags from already supplied observations, without performing I/O.
-pub fn latched_flags(standard: Standard, view: &Snapshot) -> Result<LatchedFlags, XcvrError> {
-    super::status::latched_flags(standard, view, None)
-}
-
-pub(super) fn area_values(
-    area: Area,
-    standard: Standard,
-    view: &Snapshot,
-    flat_memory: Option<bool>,
-) -> Result<Vec<(Concept, Value)>, XcvrError> {
-    let mut values = Vec::new();
-    let mut supported = false;
-    let mut lane_error = None;
-    for &concept in area.concepts().iter().filter(|c| {
-        (c.kind() != ConceptKind::Record || c.is_list()) && !media::application_member(**c)
-    }) {
-        if concept == Concept::Applications {
-            view.validate().map_err(input)?;
-            let bindings = bound(standard)?;
-            if media::bound(standard, bindings) {
-                supported = true;
-                if let Some(value) = media::value(standard, bindings, view, flat_memory, false)? {
-                    values.push((concept, value));
-                }
-            }
-            continue;
-        }
-        if readings::is_cmis_lane_monitor(standard, concept) {
-            view.validate().map_err(input)?;
-            let Some(binding) = bound(standard)?.iter().find(|b| b.concept == concept) else {
-                continue;
-            };
-            match get_cmis_lane_monitor(standard, binding, view, flat_memory) {
-                Ok(Some(value)) => values.push((concept, value)),
-                Ok(None) => {}
-                Err(e) if readings::lane_monitor_unavailable(&e) => {
-                    lane_error.get_or_insert(e);
-                }
-                Err(e) => return Err(e),
-            }
-            continue;
-        }
-        match read_support(standard, concept, view, flat_memory) {
-            Ok(Support::Unsupported(
-                Reason::FamilyHasNone | Reason::RevisionHasNone | Reason::NotAdvertised,
-            )) => continue,
-            Err(e) if e.kind() == ErrorKind::NotSupplied => {
-                supported = true;
-                continue;
-            }
-            Err(e) => return Err(e),
-            _ => {}
-        }
-        match get_with_layout(standard, concept, view, flat_memory) {
-            Ok(value) => {
-                supported = true;
-                values.push((concept, value));
-            }
-            Err(e) if e.kind() == ErrorKind::NotSupplied => supported = true,
-            Err(e)
-                if firmware::version_pair(concept).is_some()
-                    && e.kind() == ErrorKind::Unsupported => {}
-            Err(e) => return Err(e),
-        }
-    }
-    if let Some(error) = lane_error.filter(|_| values.is_empty()) {
-        return Err(error);
-    }
-    if values.is_empty() && !supported {
-        return Err(XcvrError::new(
-            ErrorKind::Unsupported,
-            Some(area.name().into()),
-            format!("The module does not support {}.", area.name()),
-        ));
-    }
-    Ok(values)
-}
-
 #[cfg(test)]
 mod tests {
     //! No identity binding has variants today, so the variants staging is
     //! exercised through a binding built over real CMIS rows: the per-application
     //! media interface code (lower memory bytes 87, 91, ...) whose meaning depends
     //! on MediaType (byte 85), as the schema's `variants:` block states.
+    use super::super::{
+        capabilities::{capability_plan, entry_support, Reason, Support},
+        OpenOptions,
+    };
     use super::*;
+    use crate::catalog::{FieldKind, FieldQuery};
     use openxcvr_core::rev::Rev;
     use openxcvr_core::types::management::*;
 
@@ -2810,7 +1234,7 @@ mod tests {
     macro_rules! cmis_lower {
         ($name:literal) => {
             include_bytes!(concat!(
-                "../../../../tests/fixtures/cmis/",
+                "../../../../../tests/fixtures/cmis/",
                 $name,
                 ".lower.bin"
             ))
@@ -2879,11 +1303,11 @@ mod tests {
             };
             for &offset in starts {
                 assert!(
-                    range_is_qualified_passive(catalog, revision, word(offset, 8)),
+                    engine::range_is_qualified_passive(catalog, revision, word(offset, 8)),
                     "{revision:?} {page}:{offset}"
                 );
             }
-            assert!(!range_is_qualified_passive(
+            assert!(!engine::range_is_qualified_passive(
                 catalog,
                 revision,
                 word(adjacent, 2)
@@ -2920,7 +1344,7 @@ mod tests {
     fn cmis_monitor_snapshot(reported: u8, lower: &[u8]) -> (Standard, Snapshot) {
         assert_eq!(lower[1], reported);
         let mut snapshot = view(&[(0, &lower[..3])]);
-        let standard = super::standard(&snapshot, OpenOptions::default()).unwrap();
+        let standard = crate::xcvr::pure::standard(&snapshot, OpenOptions::default()).unwrap();
         assert_eq!(standard.family, Family::Cmis);
         assert!(!standard.assumed);
         // Supply only the bank evidence. This is not a request to acquire
@@ -2976,7 +1400,7 @@ mod tests {
         let lower = cmis_lower!("fboss-cmis-anomalous-qsfpdd-400g-cr8");
         assert_eq!(lower[1], 0x05);
         let snapshot = view(&[(0, &lower[..3])]);
-        let error = super::standard(&snapshot, OpenOptions::default()).unwrap_err();
+        let error = crate::xcvr::pure::standard(&snapshot, OpenOptions::default()).unwrap_err();
         assert_eq!(error.kind(), ErrorKind::UnknownRevision);
     }
 
@@ -3094,7 +1518,7 @@ mod tests {
             head[2] |= 0x80;
         }
         let snapshot = view(&[(0, &head)]);
-        let standard = super::standard(&snapshot, OpenOptions::default()).unwrap();
+        let standard = crate::xcvr::pure::standard(&snapshot, OpenOptions::default()).unwrap();
         assert!(!standard.assumed);
         (standard, snapshot)
     }
