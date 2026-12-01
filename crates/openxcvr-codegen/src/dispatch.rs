@@ -29,6 +29,7 @@ use crate::{media_interface, parser, presence, validator};
 
 const BINDING_SPECS: [&str; 3] = ["cmis", "sff-8636", "sff-8472"];
 const COMPANION_SPEC: &str = "cmis-lt-1.0";
+const TS_PACKAGE_GENERATED: &str = "bindings/typescript/generated";
 const UNIFIED_LANGS: [&str; 6] = ["rust", "c", "python", "go", "php", "markdown"];
 
 pub enum BatchSelection<'a> {
@@ -122,7 +123,7 @@ fn batch_target<'a>(spec: &'a str, lang: &'a str) -> Target<'a> {
         (_, "go") => "bindings/go/generated",
         ("unified", "php") => "bindings/php/src/Unified/Generated",
         (_, "php") => "bindings/php/src/Generated",
-        (_, "typescript") => "bindings/typescript/generated",
+        (_, "typescript") => TS_PACKAGE_GENERATED,
         (_, "java") => "bindings/java/src/main/java/com/openxcvr/generated",
         (_, "csharp") => "bindings/csharp/generated",
         (_, "openapi") => "bindings/openapi/generated",
@@ -343,7 +344,7 @@ fn generate_targets(
         None
     };
 
-    let plans = work
+    let mut plans = work
         .iter()
         .map(|target| {
             if target.spec == Some("unified") {
@@ -353,11 +354,103 @@ fn generate_targets(
             }
         })
         .collect::<anyhow::Result<Vec<_>>>()?;
+
+    // Only the repository package has the aggregate facades. Partial schema
+    // roots and arbitrary --out directories still emit standalone modules.
+    let ts_package = work
+        .iter()
+        .find(|target| target.lang == "typescript" && target.out.ends_with(TS_PACKAGE_GENERATED))
+        .filter(|_| {
+            BINDING_SPECS
+                .iter()
+                .all(|spec| schemas.join(spec).join("_index.yaml").is_file())
+        });
+    let barrel_target = ts_package.map(|target| Target {
+        spec: None,
+        lang: "typescript",
+        out: target
+            .out
+            .parent()
+            .expect("TypeScript package directory")
+            .into(),
+    });
+    if let (Some(package), Some(barrel_target)) = (ts_package, &barrel_target) {
+        let barrel = plan_typescript_barrel(schemas, &package.out, &mut cache, &loaded, &plans)?;
+        let mut plan = OutputPlan::new(barrel_target);
+        plan.file(
+            barrel_target.out.join("index.ts"),
+            barrel,
+            "TypeScript package barrel",
+        );
+        plans.push(plan);
+    }
     validate_destinations(&plans)?;
     for plan in plans {
         plan.emit(schemas, &loaded)?;
     }
     Ok(())
+}
+
+fn plan_typescript_barrel(
+    schemas: &Path,
+    out: &Path,
+    cache: &mut SchemaCache,
+    loaded: &BTreeMap<Option<&str>, LoadedSpec>,
+    selected: &[OutputPlan<'_>],
+) -> anyhow::Result<String> {
+    // Get the trio's module inventory from the same plans used to write the
+    // files. Plan, but do not write, missing specs in a subset invocation.
+    let targets = BINDING_SPECS.map(|spec| Target {
+        spec: Some(spec),
+        lang: "typescript",
+        out: out.into(),
+    });
+    let mut extra = Vec::new();
+    for target in &targets {
+        if selected
+            .iter()
+            .any(|plan| same_ts_target(plan.target, target))
+        {
+            continue;
+        }
+        let plan = if let Some(data) = loaded.get(&target.spec) {
+            plan_target(schemas, target, data)?
+        } else {
+            plan_target(schemas, target, &cache.load_spec(schemas, target.spec)?)?
+        };
+        extra.push(plan);
+    }
+    let mut modules = BTreeMap::<&Path, (usize, &PlannedFile)>::new();
+    for (step, plan) in selected
+        .iter()
+        .filter(|plan| {
+            targets
+                .iter()
+                .any(|target| same_ts_target(plan.target, target))
+        })
+        .chain(extra.iter())
+        .enumerate()
+    {
+        for file in &plan.files {
+            let path = file.path.strip_prefix(out)?;
+            if let Some((previous_step, previous)) = modules.insert(path, (step, file)) {
+                anyhow::ensure!(
+                    previous_step != step
+                        && previous.source == file.source
+                        && previous.contents == file.contents,
+                    "output destination collision at {}: {} and {}",
+                    file.path.display(),
+                    previous.source,
+                    file.source,
+                );
+            }
+        }
+    }
+    Ok(emitters::typescript::emit_barrel(modules.into_keys()))
+}
+
+fn same_ts_target(a: &Target<'_>, b: &Target<'_>) -> bool {
+    a.lang == b.lang && a.spec == b.spec && a.out == b.out
 }
 
 fn plan_target<'a>(
@@ -503,6 +596,11 @@ fn plan_target<'a>(
             out.join(format!("{}.rs", schema.id))
         };
         plan.file(out_file, code, path.display());
+        if c_mode {
+            if let Some((filename, table)) = emitters::c::legacy_tables::emit(schema)? {
+                plan.file(out.join("catalog").join(filename), table, path.display());
+            }
+        }
     }
 
     let media_plan = media_interface::plan_from_schemas(page_schemas, enum_schemas)?;
@@ -843,7 +941,9 @@ impl<'a> OutputPlan<'a> {
                 )?;
             }
         }
-        println!("{}", self.summary);
+        if !self.summary.is_empty() {
+            println!("{}", self.summary);
+        }
         Ok(())
     }
 }

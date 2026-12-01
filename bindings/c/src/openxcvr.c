@@ -7,13 +7,13 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "catalog/sff8024_legacy_routing.inc"
+
 openxcvr_status openxcvr_classify_identifier(
     uint8_t identifier,
     uint8_t revision,
     openxcvr_spec_kind_t *out
 ) {
-    openxcvr_spec_kind_t kind;
-
     if (out == NULL) {
         return OPENXCVR_ERR_INVALID_ARGUMENT;
     }
@@ -22,41 +22,9 @@ openxcvr_status openxcvr_classify_identifier(
      * stays because it mirrors dispatch_identifier. */
     (void)revision;
 
-    switch (identifier) {
-    case 0x02:
-    case 0x03:
-        kind = OPENXCVR_SPEC_SFF8472;
-        break;
-    case 0x0C:
-    case 0x0D:
-    case 0x11:
-    case 0x17:
-        kind = OPENXCVR_SPEC_SFF8636;
-        break;
-    case 0x18:
-    case 0x19:
-        /* QSFP-DD and OSFP are CMIS for every byte 1. SFF-8024 Rev 4.14
-         * Table 3-1 names CMIS as their only management interface; CMIS 3.0
-         * section 1.1 is not backwards compatible with SFF-8636, and Table 18
-         * defines byte 1 as the CMIS revision. Linux ethtool
-         * (netlink/module-eeprom.c) and the OpenXCVR kernel module (plugins/cmis/probe.c)
-         * treat 0x18/0x19 as CMIS whatever byte 1 says. Byte 1 does not
-         * affect routing. Classification is family routing, not revision
-         * admission. */
-        kind = OPENXCVR_SPEC_CMIS;
-        break;
-    case 0x1B:
-    case 0x1E:
-    case 0x1F:
-    case 0x20:
-    case 0x21:
-    case 0x22:
-    case 0x23:
-    case 0x24:
-    case 0x25:
-        kind = OPENXCVR_SPEC_CMIS;
-        break;
-    default:
+    /* Unrouted entries are zero, which is not a public spec kind. */
+    openxcvr_spec_kind_t kind = SFF8024_LEGACY_ROUTING[identifier];
+    if (kind == 0) {
         return OPENXCVR_ERR_INVALID_ARGUMENT;
     }
 

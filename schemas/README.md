@@ -83,6 +83,22 @@ index and template is enforced by the Rust guard, run with
 `cargo test -p openxcvr-codegen --test strict_schema_vocabulary` (CI runs it via
 `cargo test --workspace`). A schema edit is complete only when both pass.
 
+## Legacy C protocol enum tags
+
+These tags apply only to single-byte enum entries, never to ranges or inline
+entries. An entry can have at most one of each applicable tag; repeats and
+conflicting values are errors. Other enum tags remain descriptive metadata.
+
+| Tag | Owning enum | Meaning |
+|---|---|---|
+| `LegacyRouting::cmis`, `LegacyRouting::sff-8636`, `LegacyRouting::sff-8472` | `Sff8024Identifier` | Family returned by the legacy C identifier classifier. Untagged values are refused; byte 1 does not affect routing, including for QSFP-DD and OSFP. This is not revision admission. |
+| `ReportedRevision::<major>.<minor>` | `Sff8636RevisionCompliance`, `Sff8472ComplianceCode` | Explicit revision used by the legacy C compliance check. Use a canonical known revision of the owning family. An untagged code does not admit a decode; a named single code still displays its schema `description`. Unlisted codes and enum ranges retain the legacy `Reserved` fallback. |
+
+`ReportedRevision` is independent of `since` and `until`, which describe when
+an enum entry applies. For example, SFF-8636 code `03h` reports `1.3` even though
+the compliance byte and this code were introduced in `1.4`. Codes that name
+several revisions, another family, or no revision do not get this tag.
+
 ## Read-effect interpretations
 
 Mark an inferred `read_effect` explicitly in `read_effect_provenance`:

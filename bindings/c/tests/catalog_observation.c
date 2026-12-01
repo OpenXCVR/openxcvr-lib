@@ -313,15 +313,35 @@ static void sff8636_observations(void) {
      * unspecified, 09h names Rev 2.11 (not this schema's revision), and
      * 0Bh..FFh are reserved: every observation is an explicit
      * unsupported-revision outcome with no value. */
-    const uint8_t refused_codes[] = {0x08, 0x07, 0x00, 0x09, 0x0b, 0xff};
-    for (size_t i = 0; i < sizeof(refused_codes) / sizeof(refused_codes[0]); i++) {
-        lower[1] = refused_codes[i];
+    /* Legacy meanings, intentionally independent of the schema and generated table. */
+    static const char *const meanings[] = {
+        "Revision not specified; not used for SFF-8636 rev 2.5 or higher",
+        "SFF-8436 Rev 4.8 or earlier",
+        "SFF-8436 Rev 4.8 or earlier except this byte and bytes 186-189 follow SFF-8636",
+        "SFF-8636 Rev 1.3 or earlier",
+        "SFF-8636 Rev 1.4",
+        "SFF-8636 Rev 1.5",
+        "SFF-8636 Rev 2.0",
+        "SFF-8636 Rev 2.5, 2.6, and 2.7",
+        "SFF-8636 Rev 2.8, 2.9, and 2.10",
+        "SFF-8636 Rev 2.11",
+        "SFF-8636 Rev 2.12",
+    };
+    for (unsigned code = 0; code <= 0xff; ++code) {
+        lower[1] = (uint8_t)code;
         CHECK(openxcvr_observe_basic(
             OPENXCVR_SPEC_SFF8636, 2, 12, parts.obs, parts.count, NULL, &observed) == OPENXCVR_OK);
         CHECK(observed.revision_major == 2 && observed.revision_minor == 12);
         CHECK(observed.has_reported_compliance == 1);
-        CHECK(observed.reported_compliance_code == refused_codes[i]);
+        CHECK(observed.reported_compliance_code == code);
         CHECK(observed.reported_compliance_meaning != NULL);
+        CHECK(strcmp(observed.reported_compliance_meaning,
+            code < sizeof(meanings) / sizeof(meanings[0]) ? meanings[code] : "Reserved") == 0);
+        if (code == 0x0a) {
+            /* The admitted decode and its monitor values are asserted above. */
+            CHECK(observed.temperature.state != OPENXCVR_OBS_UNSUPPORTED_REVISION);
+            continue;
+        }
         CHECK(observed.temperature.state == OPENXCVR_OBS_UNSUPPORTED_REVISION);
         CHECK(observed.temperature.has_value == 0);
         CHECK(observed.supply_voltage.state == OPENXCVR_OBS_UNSUPPORTED_REVISION);
@@ -452,15 +472,35 @@ static void sff8472_observations(void) {
     parts.obs[1] = (openxcvr_range_observation){
         {0x51, 0, 0, 92, 28}, a2_tail, 28, 1
     };
-    const uint8_t refused[] = {0x09, 0x08, 0x00, 0x0b, 0xff};
-    for (size_t i = 0; i < sizeof(refused) / sizeof(refused[0]); i++) {
-        a0[94] = refused[i];
+    /* Legacy meanings, intentionally independent of the schema and generated table. */
+    static const char *const meanings[] = {
+        "SFF-8472 compliance not specified.",
+        "Complies with SFF-8472 Rev 9.3.",
+        "Complies with SFF-8472 Rev 9.5.",
+        "Complies with SFF-8472 Rev 10.2.",
+        "Complies with SFF-8472 Rev 10.4.",
+        "Complies with SFF-8472 Rev 11.0.",
+        "Complies with SFF-8472 Rev 11.3.",
+        "Complies with SFF-8472 Rev 11.4.",
+        "Complies with SFF-8472 Rev 12.3.",
+        "Complies with SFF-8472 Rev 12.4.",
+        "Complies with SFF-8472 Rev 12.5.",
+    };
+    for (unsigned code = 0; code <= 0xff; ++code) {
+        a0[94] = (uint8_t)code;
         CHECK(openxcvr_observe_basic(
             OPENXCVR_SPEC_SFF8472, 12, 5, parts.obs, parts.count, NULL, &observed) == OPENXCVR_OK);
         CHECK(observed.revision_major == 12 && observed.revision_minor == 5);
         CHECK(observed.has_reported_compliance == 1);
-        CHECK(observed.reported_compliance_code == refused[i]);
+        CHECK(observed.reported_compliance_code == code);
         CHECK(observed.reported_compliance_meaning != NULL);
+        CHECK(strcmp(observed.reported_compliance_meaning,
+            code < sizeof(meanings) / sizeof(meanings[0]) ? meanings[code] : "Reserved") == 0);
+        if (code == 0x0a) {
+            /* The admitted decode and its monitor values are asserted above. */
+            CHECK(observed.temperature.state != OPENXCVR_OBS_UNSUPPORTED_REVISION);
+            continue;
+        }
         CHECK(observed.temperature.state == OPENXCVR_OBS_UNSUPPORTED_REVISION);
         CHECK(observed.temperature.has_value == 0);
         CHECK(observed.supply_voltage.state == OPENXCVR_OBS_UNSUPPORTED_REVISION);
@@ -668,8 +708,16 @@ static void argument_validation(void) {
     parts_t parts = {0};
     uint8_t lower[2] = {0x1b, 0x53};
     add_part(&parts, 0x50, 0, 0, 0, lower, sizeof(lower));
+    const openxcvr_observe_options_t defaults = {0};
+    CHECK(openxcvr_observe_basic(
+        OPENXCVR_SPEC_CMIS, 5, 3, parts.obs, parts.count, &defaults, &observed) == OPENXCVR_OK);
+    CHECK(openxcvr_observe_basic(
+        OPENXCVR_SPEC_CMIS, 5, 3, parts.obs, parts.count, NULL, &observed) == OPENXCVR_OK);
     CHECK(openxcvr_observe_basic(
         OPENXCVR_SPEC_CMIS, 5, 3, parts.obs, parts.count, NULL, NULL)
+        == OPENXCVR_ERR_INVALID_ARGUMENT);
+    CHECK(openxcvr_observe_basic(
+        OPENXCVR_SPEC_CMIS, 5, 3, NULL, parts.count, NULL, &observed)
         == OPENXCVR_ERR_INVALID_ARGUMENT);
     CHECK(openxcvr_observe_basic(
         (openxcvr_spec_kind_t)99, 5, 3, parts.obs, parts.count, NULL, &observed)

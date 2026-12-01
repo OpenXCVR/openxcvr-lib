@@ -4,6 +4,7 @@ use anyhow::{bail, ensure, Context};
 
 use crate::ir::enums::{EntryValue, EnumEntry, EnumSchema};
 use crate::ir::pages::{FieldType, PageField, PageSchema};
+use crate::ir::version::{Family, Rev};
 
 pub fn validate_enums(schemas: &[EnumSchema]) -> anyhow::Result<()> {
     ensure!(!schemas.is_empty(), "no enum schemas loaded");
@@ -72,11 +73,94 @@ pub fn validate_enums(schemas: &[EnumSchema]) -> anyhow::Result<()> {
                 );
             }
             ranges.push((start, end, entry.name.as_str()));
+            validate_legacy_protocol_tags(schema, entry, end)?;
         }
     }
 
     validate_enum_revision_metadata(schemas)?;
 
+    Ok(())
+}
+
+impl EnumEntry {
+    /// The two enum-entry tag namespaces with legacy C protocol semantics.
+    /// Other tags remain descriptive metadata.
+    pub(crate) fn legacy_protocol_tags(&self) -> anyhow::Result<(Option<Family>, Option<Rev>)> {
+        let mut routing = None;
+        let mut reported = None;
+        for tag in &self.tags {
+            let (key, value) = tag.split_once("::").unwrap_or((tag, ""));
+            match key {
+                "LegacyRouting" => {
+                    ensure!(
+                        routing.is_none(),
+                        "duplicate or conflicting LegacyRouting tags"
+                    );
+                    routing = Some(Family::from_spec_id(value).with_context(|| {
+                        format!("invalid LegacyRouting tag {tag:?}; expected cmis, sff-8636 or sff-8472")
+                    })?);
+                }
+                "ReportedRevision" => {
+                    ensure!(
+                        reported.is_none(),
+                        "duplicate or conflicting ReportedRevision tags"
+                    );
+                    reported = Some(Rev::parse(value).with_context(|| {
+                        format!("invalid ReportedRevision tag {tag:?}; expected a known revision")
+                    })?);
+                }
+                _ => {}
+            }
+        }
+        Ok((routing, reported))
+    }
+}
+
+fn validate_legacy_protocol_tags(
+    schema: &EnumSchema,
+    entry: &EnumEntry,
+    end: u64,
+) -> anyhow::Result<()> {
+    let location = || format!("{}.{}", schema.id, entry.name);
+    let (routing, reported) = entry.legacy_protocol_tags().with_context(location)?;
+    let owner = schema.spec.as_ref().map(|spec| spec.id.as_str());
+    if matches!(
+        schema.id.as_str(),
+        "Sff8024Identifier" | "Sff8636RevisionCompliance" | "Sff8472ComplianceCode"
+    ) {
+        ensure!(
+            end <= u8::MAX.into(),
+            "{}: legacy protocol codes must fit in a byte",
+            location()
+        );
+    }
+    if routing.is_some() {
+        ensure!(
+            schema.id == "Sff8024Identifier"
+                && owner == Some("sff-8024")
+                && entry.value.as_single().is_some(),
+            "{}: LegacyRouting requires a single byte entry in Sff8024Identifier (sff-8024)",
+            location(),
+        );
+    }
+    if let Some(rev) = reported {
+        let family = match (schema.id.as_str(), owner) {
+            ("Sff8636RevisionCompliance", Some("sff-8636")) => Some(Family::Sff8636),
+            ("Sff8472ComplianceCode", Some("sff-8472")) => Some(Family::Sff8472),
+            _ => None,
+        };
+        ensure!(
+            family.is_some() && entry.value.as_single().is_some(),
+            "{}: ReportedRevision requires a single byte entry in the SFF-8636 or SFF-8472 compliance enum",
+            location(),
+        );
+        ensure!(
+            family == Some(rev.family()),
+            "{}: ReportedRevision {} belongs to a different family",
+            location(),
+            rev.as_str()
+        );
+    }
     Ok(())
 }
 
@@ -406,6 +490,18 @@ fn validate_single_inline_block(
                 continue;
             }
         };
+
+        match entry.legacy_protocol_tags() {
+            Ok((None, None)) => {}
+            Ok(_) => failures.push(format!(
+                "{}.{} ({block_origin}): LegacyRouting and ReportedRevision tags do not apply to inline enum entries",
+                schema.id, field.name
+            )),
+            Err(error) => failures.push(format!(
+                "{}.{} ({block_origin}): {error:#}",
+                schema.id, field.name
+            )),
+        }
 
         // R3: Unique names
         if !names.insert(entry.name.clone()) {

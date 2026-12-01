@@ -5,6 +5,8 @@
 #   spec: cmis | sff-8636 | sff-8472 | (omit for all three)
 #
 # Page and enum files come from openxcvr-codegen --lang typescript.
+# Codegen also refreshes bindings/typescript/index.ts from the packaged trio's
+# schema plans, regardless of which generated modules this invocation writes.
 # bindings/typescript/generated/openapi/cmis.ts comes from `npm run gen:types`
 # (openapi-typescript, pinned in bindings/typescript/package.json).
 # tools/regen-all.sh calls this script, so tools/check-regen-equality.sh fails

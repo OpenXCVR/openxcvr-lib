@@ -1,5 +1,6 @@
 pub mod catalog;
 mod enums;
+pub(crate) mod legacy_tables;
 pub mod media_interface;
 mod pages;
 pub mod revision;
