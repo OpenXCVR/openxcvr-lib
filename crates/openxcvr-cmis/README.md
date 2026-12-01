@@ -33,6 +33,24 @@ The bounded pure `readiness::Cmis4Readiness` helper adds only CMIS 4.0 byte-3
 readiness, with mandatory caller policy. It is not full Readiness/Power and it
 does not wait for the module.
 
+### Prerequisite-I/O receipts
+
+`prerequisite_receipt::receipt_json_for_revision` is available without optional
+features. It emits the CMIS 4.0 or 5.3 receipt as JSON without a `serde_json`
+dependency; public grant and plan types still implement `serde::Serialize`.
+
+The checkout-based CLI is opt-in. To emit a CMIS 4.0 draft (omit
+`--cmis-revision` for 5.3), supply the consumer's library and connector pins:
+
+```sh
+cargo run -q -p openxcvr-cmis --features receipt-cli --bin cmis-prerequisite-receipt -- \
+    --cmis-revision 4.0 --library-revision <library-oid> --connector-revision <connector-oid>
+```
+
+Without `--review-reference`, the CLI emits an undelivered draft. A delivered
+receipt requires a non-blank `--review-reference` and a clean checkout whose
+`HEAD` matches `--library-revision`.
+
 ## Quick start
 
 > **API preview:** `CmisModule` and `CmisMmapTransport` are planned types (T27); this example shows the intended interface.

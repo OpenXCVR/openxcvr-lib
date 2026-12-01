@@ -1,0 +1,146 @@
+{
+  "kind": "prerequisite-io-contract",
+  "version": "1",
+  "owner": "petabit",
+  "repository": "openxcvr-lib",
+  "capability": "instance-prerequisite-io",
+  "library_revision": "library-quote\" backslash\\ slash/ é 雪 🐙    \u0000\u0001\u0002\u0003\u0004\u0005\u0006\u0007\b\t\n\u000b\f\r\u000e\u000f\u0010\u0011\u0012\u0013\u0014\u0015\u0016\u0017\u0018\u0019\u001a\u001b\u001c\u001d\u001e\u001f",
+  "connector_revision": "connector-quote\" backslash\\ slash/ é 雪 🐙    \u0000\u0001\u0002\u0003\u0004\u0005\u0006\u0007\b\t\n\u000b\f\r\u000e\u000f\u0010\u0011\u0012\u0013\u0014\u0015\u0016\u0017\u0018\u0019\u001a\u001b\u001c\u001d\u001e\u001f",
+  "review_reference": "review-quote\" backslash\\ slash/ é 雪 🐙    \u0000\u0001\u0002\u0003\u0004\u0005\u0006\u0007\b\t\n\u000b\f\r\u000e\u000f\u0010\u0011\u0012\u0013\u0014\u0015\u0016\u0017\u0018\u0019\u001a\u001b\u001c\u001d\u001e\u001f",
+  "delivered": true,
+  "footprints": [
+    {
+      "footprint": "cmis-5.3-lower-page00h-identity",
+      "qualification": "qualified",
+      "ranges": [
+        {
+          "device_address": 80,
+          "bank": 0,
+          "page": 0,
+          "offset": 0,
+          "length": 3
+        },
+        {
+          "device_address": 80,
+          "bank": 0,
+          "page": 0,
+          "offset": 126,
+          "length": 2
+        },
+        {
+          "device_address": 80,
+          "bank": 0,
+          "page": 0,
+          "offset": 129,
+          "length": 61
+        }
+      ]
+    },
+    {
+      "footprint": "cmis-5.3-lower-module-state",
+      "qualification": "qualified",
+      "ranges": [
+        {
+          "device_address": 80,
+          "bank": 0,
+          "page": 0,
+          "offset": 3,
+          "length": 1
+        }
+      ]
+    },
+    {
+      "footprint": "cmis-page-01h-duration",
+      "qualification": "uncovered",
+      "ranges": [
+        {
+          "device_address": 80,
+          "bank": 0,
+          "page": 1,
+          "offset": 166,
+          "length": 2
+        }
+      ]
+    },
+    {
+      "footprint": "C2.1",
+      "qualification": "unresolved"
+    }
+  ],
+  "grants": [
+    {
+      "step": "detection",
+      "transfers_per_generation": 4,
+      "authority": "privileged",
+      "steps": [
+        {
+          "footprint": "cmis-5.3-lower-page00h-identity",
+          "effect": "memory",
+          "declared": "read",
+          "plan": {
+            "read": {
+              "address": {
+                "device_address": 80,
+                "bank": 0,
+                "page": 0,
+                "offset": 0
+              },
+              "length": 3
+            }
+          }
+        },
+        {
+          "footprint": "cmis-5.3-lower-page00h-identity",
+          "effect": "memory",
+          "declared": "read",
+          "plan": {
+            "read": {
+              "address": {
+                "device_address": 80,
+                "bank": 0,
+                "page": 0,
+                "offset": 126
+              },
+              "length": 2
+            }
+          }
+        }
+      ]
+    },
+    {
+      "step": "pre-identification",
+      "transfers_per_generation": 4,
+      "authority": "privileged",
+      "steps": [
+        {
+          "footprint": "cmis-5.3-lower-page00h-identity",
+          "effect": "memory",
+          "declared": "read",
+          "plan": {
+            "read": {
+              "address": {
+                "device_address": 80,
+                "bank": 0,
+                "page": 0,
+                "offset": 129
+              },
+              "length": 61
+            }
+          }
+        }
+      ]
+    },
+    {
+      "step": "startup-power-hold",
+      "denied": "the per-bit readiness/detection marking (C2.1) is unresolved at this revision, so no board-control plan for a power hold is qualified"
+    },
+    {
+      "step": "readiness-bootstrap",
+      "denied": "the module-state byte at lower page 00h offset 3 (footprint cmis-5.3-lower-module-state) is passive, but this contract does not issue a CMIS 5.3 readiness-bootstrap grant"
+    },
+    {
+      "step": "duration-acquisition",
+      "denied": "the advertised-duration bytes at bank 0 page 01h offset 166 lie outside the library's classification coverage (footprint cmis-page-01h-duration is uncovered), so no paged selector plan is qualified"
+    }
+  ]
+}

@@ -150,7 +150,7 @@ fn regenerated_receipt_matches_the_committed_file_byte_for_byte() {
         None => receipt_json(library_revision, connector_revision, None),
     }
     .expect("the committed pins classify every footprint range");
-    assert_eq!(regenerated, committed, "the committed receipt must be the generator's exact output for the pins it names; regenerate it with crates/openxcvr-cmis/src/bin/cmis-prerequisite-receipt.rs and commit the result");
+    assert_eq!(regenerated, committed, "the committed receipt must be the generator's exact output for the pins it names; regenerate it with the cmis-prerequisite-receipt bin (--features receipt-cli) and commit the result");
 }
 
 #[test]
@@ -668,4 +668,136 @@ fn byte3_is_qualified_without_changing_admission_or_detection_footprints() {
         outside,
         ReceiptError::Grant(ReceiptRefusal::OutsideFootprint { .. })
     ));
+}
+
+#[test]
+fn receipt_bytes_match_the_unmodified_formatter() {
+    use openxcvr_cmis::prerequisite_receipt::receipt_json_for_revision;
+    use openxcvr_core::Rev;
+
+    // Captured with the serde_json formatter at c8c66842, before replacing it.
+    // The distinct prefixes exercise every caller string slot independently.
+    let special: String = "quote\" backslash\\ slash/ é 雪 🐙 \u{007f}\u{0085}\u{2028}\u{2029} "
+        .chars()
+        .chain('\0'..='\u{001f}')
+        .collect();
+    let library = format!("library-{special}");
+    let connector = format!("connector-{special}");
+    let review = format!("review-{special}");
+    for (revision, ordinary_draft, ordinary_delivered, escaped_draft, escaped_delivered) in [
+        (
+            Rev::CMIS_4_0,
+            &include_bytes!("data/receipt-byte-parity/cmis-4.0-draft-ordinary.json")[..],
+            &include_bytes!("data/receipt-byte-parity/cmis-4.0-delivered-ordinary.json")[..],
+            &include_bytes!("data/receipt-byte-parity/cmis-4.0-draft-escaped.json")[..],
+            &include_bytes!("data/receipt-byte-parity/cmis-4.0-delivered-escaped.json")[..],
+        ),
+        (
+            Rev::CMIS_5_3,
+            &include_bytes!("data/receipt-byte-parity/cmis-5.3-draft-ordinary.json")[..],
+            &include_bytes!("data/receipt-byte-parity/cmis-5.3-delivered-ordinary.json")[..],
+            &include_bytes!("data/receipt-byte-parity/cmis-5.3-draft-escaped.json")[..],
+            &include_bytes!("data/receipt-byte-parity/cmis-5.3-delivered-escaped.json")[..],
+        ),
+    ] {
+        for (case, library, connector, review, expected) in [
+            (
+                "ordinary draft",
+                "library-pin",
+                "connector-pin",
+                None,
+                ordinary_draft,
+            ),
+            (
+                "ordinary delivered",
+                "library-pin",
+                "connector-pin",
+                Some("review-reference"),
+                ordinary_delivered,
+            ),
+            (
+                "escaped draft",
+                library.as_str(),
+                connector.as_str(),
+                None,
+                escaped_draft,
+            ),
+            (
+                "escaped delivered",
+                library.as_str(),
+                connector.as_str(),
+                Some(review.as_str()),
+                escaped_delivered,
+            ),
+        ] {
+            let actual = receipt_json_for_revision(revision, library, connector, review).unwrap();
+            assert_eq!(actual.as_bytes(), expected, "{revision:?}: {case}");
+        }
+    }
+}
+
+#[test]
+fn an_unsupported_revision_is_refused() {
+    use openxcvr_cmis::prerequisite_receipt::receipt_json_for_revision;
+    use openxcvr_core::{types::management::InputError, Rev};
+
+    assert!(matches!(
+        receipt_json_for_revision(Rev::CMIS_5_4, "library-pin", "connector-pin", None),
+        Err(ReceiptError::Classification(
+            InputError::UnsupportedRevision(Rev::CMIS_5_4)
+        ))
+    ));
+}
+
+#[test]
+fn public_grant_and_plan_types_still_serialize() {
+    use openxcvr_cmis::prerequisite_receipt::{Plan, PlanAddress, WritePlan};
+    use serde_json::json;
+
+    // Serializing this grant also exercises PlannedStep, Plan, ReadPlan and
+    // PlanAddress independently of the receipt formatter.
+    let grant = openxcvr_cmis::prerequisite_receipt::read_grant(
+        "detection",
+        4,
+        &[planned_read(IDENTITY_FOOTPRINT, range(0, 0, 3))],
+    )
+    .unwrap();
+    assert_eq!(
+        serde_json::to_value(grant).unwrap(),
+        json!({
+            "step": "detection",
+            "transfers_per_generation": 4,
+            "authority": "privileged",
+            "steps": [{
+                "footprint": IDENTITY_FOOTPRINT,
+                "effect": "memory",
+                "declared": "read",
+                "plan": {"read": {
+                    "address": {"device_address": 80, "bank": 0, "page": 0, "offset": 0},
+                    "length": 3,
+                }},
+            }],
+        })
+    );
+
+    let write = Plan {
+        read: None,
+        write: Some(WritePlan {
+            address: PlanAddress {
+                device_address: 80,
+                bank: 0,
+                page: 1,
+                offset: 166,
+            },
+            payload_hex: "a0",
+        }),
+        control: None,
+    };
+    assert_eq!(
+        serde_json::to_value(write).unwrap(),
+        json!({"write": {
+            "address": {"device_address": 80, "bank": 0, "page": 1, "offset": 166},
+            "payload_hex": "a0",
+        }})
+    );
 }

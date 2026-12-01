@@ -40,6 +40,7 @@ use crate::read_planning::CmisReadPlanner;
 use openxcvr_core::rev::Rev;
 use openxcvr_core::types::management::{InputError, NonPassiveReason, Range, RangeClassified};
 use serde::Serialize;
+use std::fmt::Write as _;
 
 /// The daemon's identity-read footprint: exactly the bytes the library's
 /// generated tables classify as passively readable at CMIS 5.3 — lower
@@ -400,7 +401,6 @@ impl From<ReceiptRefusal> for ReceiptError {
 
 /// One byte range of a footprint: the qualification covers exactly these
 /// bytes, at this device address, bank, page, offset and length.
-#[derive(Debug, Serialize)]
 struct RangeRow {
     device_address: u8,
     bank: u8,
@@ -413,11 +413,9 @@ struct RangeRow {
 /// qualification and the byte ranges that qualification covers (the
 /// marking identifier [`C2_1_FOOTPRINT`] carries no ranges, so its `ranges`
 /// member is omitted).
-#[derive(Serialize)]
 struct FootprintRow {
     footprint: &'static str,
     qualification: &'static str,
-    #[serde(skip_serializing_if = "Option::is_none")]
     ranges: Option<Vec<RangeRow>>,
 }
 
@@ -439,7 +437,6 @@ pub struct Grant {
 /// One explicit denial in the receipt's `grants` member: the library's
 /// recorded answer that a step is unsupported, with its non-empty reason and
 /// no other member — a denial carries no footprint, no plan and no budget.
-#[derive(Serialize)]
 struct Denial {
     step: &'static str,
     denied: &'static str,
@@ -447,8 +444,6 @@ struct Denial {
 
 /// One entry of the `grants` member: a granted step or an explicit denial,
 /// exactly as the daemon's parser admits either shape.
-#[derive(Serialize)]
-#[serde(untagged)]
 enum GrantOrDenial {
     Grant(Grant),
     Denial(Denial),
@@ -626,7 +621,6 @@ pub fn read_grant_for_revision(
 
 /// The whole § 12 member: the contract the daemon's admissions document
 /// carries as its `prerequisite` member.
-#[derive(Serialize)]
 struct Receipt {
     kind: &'static str,
     version: &'static str,
@@ -637,7 +631,6 @@ struct Receipt {
     connector_revision: String,
     /// The independent review reference, present only on a delivered receipt:
     /// a draft omits the member entirely instead of carrying a placeholder.
-    #[serde(skip_serializing_if = "Option::is_none")]
     review_reference: Option<String>,
     /// True only when the receipt is delivered: a committed receipt is a
     /// draft (`false`) until it is regenerated from the landed revision
@@ -819,8 +812,213 @@ pub fn receipt_json_for_revision(
             }),
         ],
     };
-    let mut json = serde_json::to_string_pretty(&receipt)
-        .expect("the receipt's own types serialize; this is a programming error otherwise");
-    json.push('\n');
-    Ok(json)
+    Ok(render_receipt(&receipt))
+}
+
+/// The member order and whitespace here are part of the receipt's byte format.
+fn render_receipt(receipt: &Receipt) -> String {
+    let mut json = PrettyJson::default();
+    json.object(|json| {
+        json.text("kind", receipt.kind);
+        json.text("version", receipt.version);
+        json.text("owner", receipt.owner);
+        json.text("repository", receipt.repository);
+        json.text("capability", receipt.capability);
+        json.text("library_revision", &receipt.library_revision);
+        json.text("connector_revision", &receipt.connector_revision);
+        if let Some(reference) = &receipt.review_reference {
+            json.text("review_reference", reference);
+        }
+        json.field("delivered", |json| {
+            json.output
+                .push_str(if receipt.delivered { "true" } else { "false" });
+        });
+        json.field("footprints", |json| {
+            json.array(&receipt.footprints, render_footprint)
+        });
+        json.field("grants", |json| {
+            json.array(&receipt.grants, render_grant_or_denial)
+        });
+    });
+    json.output.push('\n');
+    json.output
+}
+
+fn render_footprint(json: &mut PrettyJson, row: &FootprintRow) {
+    json.object(|json| {
+        json.text("footprint", row.footprint);
+        json.text("qualification", row.qualification);
+        if let Some(ranges) = &row.ranges {
+            json.field("ranges", |json| {
+                json.array(ranges, |json, range| {
+                    json.object(|json| {
+                        json.number("device_address", range.device_address);
+                        json.number("bank", range.bank);
+                        json.number("page", range.page);
+                        json.number("offset", range.offset);
+                        json.number("length", range.length);
+                    });
+                });
+            });
+        }
+    });
+}
+
+fn render_grant_or_denial(json: &mut PrettyJson, entry: &GrantOrDenial) {
+    json.object(|json| match entry {
+        GrantOrDenial::Grant(grant) => {
+            json.text("step", grant.step);
+            json.number("transfers_per_generation", grant.transfers_per_generation);
+            json.text("authority", grant.authority);
+            json.field("steps", |json| {
+                json.array(&grant.steps, |json, step| {
+                    json.object(|json| {
+                        json.text("footprint", step.footprint);
+                        json.text("effect", step.effect);
+                        json.text("declared", step.declared);
+                        json.field("plan", |json| render_plan(json, &step.plan));
+                    });
+                });
+            });
+        }
+        GrantOrDenial::Denial(denial) => {
+            json.text("step", denial.step);
+            json.text("denied", denial.denied);
+        }
+    });
+}
+
+fn render_plan(json: &mut PrettyJson, plan: &Plan) {
+    json.object(|json| {
+        if let Some(read) = &plan.read {
+            json.field("read", |json| {
+                json.object(|json| {
+                    render_address(json, &read.address);
+                    json.number("length", read.length);
+                });
+            });
+        }
+        if let Some(write) = &plan.write {
+            json.field("write", |json| {
+                json.object(|json| {
+                    render_address(json, &write.address);
+                    json.text("payload_hex", write.payload_hex);
+                });
+            });
+        }
+        if let Some(control) = plan.control {
+            json.text("control", control);
+        }
+    });
+}
+
+fn render_address(json: &mut PrettyJson, address: &PlanAddress) {
+    json.field("address", |json| {
+        json.object(|json| {
+            json.number("device_address", address.device_address);
+            json.number("bank", address.bank);
+            json.number("page", address.page);
+            json.number("offset", address.offset);
+        });
+    });
+}
+
+/// A receipt-only writer with two-space indentation and compact empty containers.
+#[derive(Default)]
+struct PrettyJson {
+    output: String,
+    depth: usize,
+    first: bool,
+}
+
+impl PrettyJson {
+    fn object(&mut self, fields: impl FnOnce(&mut Self)) {
+        self.container('{', '}', fields);
+    }
+
+    fn array<T>(&mut self, values: &[T], item: impl Fn(&mut Self, &T)) {
+        self.container('[', ']', |json| {
+            for value in values {
+                json.entry();
+                item(json, value);
+            }
+        });
+    }
+
+    fn container(&mut self, open: char, close: char, contents: impl FnOnce(&mut Self)) {
+        self.output.push(open);
+        self.depth += 1;
+        let parent_first = std::mem::replace(&mut self.first, true);
+        contents(self);
+        self.depth -= 1;
+        if !self.first {
+            self.new_line();
+        }
+        self.first = parent_first;
+        self.output.push(close);
+    }
+
+    fn new_line(&mut self) {
+        self.output.push('\n');
+        for _ in 0..self.depth {
+            self.output.push_str("  ");
+        }
+    }
+
+    fn entry(&mut self) {
+        if !std::mem::replace(&mut self.first, false) {
+            self.output.push(',');
+        }
+        self.new_line();
+    }
+
+    fn field(&mut self, name: &str, value: impl FnOnce(&mut Self)) {
+        self.entry();
+        self.string(name);
+        self.output.push_str(": ");
+        value(self);
+    }
+
+    fn text(&mut self, name: &str, value: &str) {
+        self.field(name, |json| json.string(value));
+    }
+
+    fn number(&mut self, name: &str, value: impl Into<u64>) {
+        self.field(name, |json| {
+            write!(json.output, "{}", value.into()).unwrap()
+        });
+    }
+
+    fn string(&mut self, value: &str) {
+        self.output.push('"');
+        for ch in value.chars() {
+            match ch {
+                '"' => self.output.push_str("\\\""),
+                '\\' => self.output.push_str("\\\\"),
+                '\u{8}' => self.output.push_str("\\b"),
+                '\u{c}' => self.output.push_str("\\f"),
+                '\n' => self.output.push_str("\\n"),
+                '\r' => self.output.push_str("\\r"),
+                '\t' => self.output.push_str("\\t"),
+                '\0'..='\u{1f}' => write!(self.output, "\\u{:04x}", ch as u32).unwrap(),
+                _ => self.output.push(ch),
+            }
+        }
+        self.output.push('"');
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn empty_containers_stay_inline() {
+        let mut json = PrettyJson::default();
+        json.object(|json| {
+            json.field("array", |json| json.array::<()>(&[], |_, _| unreachable!()));
+            json.field("object", |json| json.object(|_| {}));
+        });
+        assert_eq!(json.output, "{\n  \"array\": [],\n  \"object\": {}\n}");
+    }
 }
