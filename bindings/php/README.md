@@ -5,7 +5,31 @@
 Start with [`Openxcvr\Unified\Xcvr`](src/Unified/Xcvr.php) for captures and
 live modules. The [PHP quickstart](../../docs/guides/quickstart-php.md) shows
 how to build and load the shared library with `OPENXCVR_UNIFIED_LIBRARY`.
-Unified opens need PHP FFI; the page decoders below do not.
+Unified opens need PHP FFI; the page decoders below do not. Autoloading a
+unified class does not load the native library.
+
+Native library search order:
+
+1. If `OPENXCVR_UNIFIED_LIBRARY` is set, try only that file. Use an absolute
+   path, or a path relative to the process's current directory. An empty,
+   missing, or unusable override throws `LibraryNotFoundError`; there is no
+   fallback.
+2. Try `<installed Composer package root>/native/<filename>`, next to the
+   package's `src/` directory. The library is not bundled by default.
+3. Use the platform library search. On Linux, pass `libopenxcvr_unified.so`
+   by name to FFI (e.g. for `LD_LIBRARY_PATH`). On macOS, try
+   `@rpath/libopenxcvr_unified.dylib` and then that filename in `/usr/local/lib`
+   and `/usr/lib`; `dyld` also honors applicable launch-time settings such as
+   `DYLD_LIBRARY_PATH`. On Windows, look for `openxcvr_unified.dll` in the
+   PHP executable's directory and then in absolute `PATH` entries, in order.
+
+The binding does not search the current working directory or build the
+library. Use absolute directories in any OS loader configuration. On macOS,
+a file candidate is rejected if `dyld` maps a different file. Remove any
+conflicting `DYLD_LIBRARY_PATH` settings when using an explicit override.
+The first unified open loads and resolves the FFI declarations. The load
+result (success or failure) is cached for the PHP request; changing the
+configuration after that requires a fresh request (a new CLI process).
 
 Use `Xcvr::openPath`, `Xcvr::openBytes`, or on Linux `Xcvr::openEeprom`.
 Close the handle with `close()`. Results are typed read-only objects. On an
@@ -149,7 +173,11 @@ There is no `tools/regen-php.sh`. `OpenxcvrDecoder.php` and the three decoder
 traits are handwritten.
 
 CI runs `cd bindings/php && ./vendor/bin/phpunit` (see
-`.github/workflows/parity.yml`).
+`.github/workflows/parity.yml`). To test native discovery without Composer,
+build `cargo build -p openxcvr-unified --release` and run
+`php -d ffi.enable=1 bindings/php/tests/native_discovery.php` from the
+repository root. Run it without another copy configured system-wide so it
+can exercise a missing library.
 
 ## See also
 

@@ -4,8 +4,35 @@
 
 Start with [`unified`](unified/unified.go) for captures and live modules.
 The [Go quickstart](../../docs/guides/quickstart-go.md) shows how to build the
-native library and load it with `OPENXCVR_UNIFIED_LIBRARY`. Unified opens
-need cgo and a compatible shared library. The page decoders below do not.
+native library and load it with `OPENXCVR_UNIFIED_LIBRARY`. The unified
+backend uses cgo and Unix `dlopen` on Linux and macOS. Windows builds use
+[the stub](unified/native_stub.go), as do builds with `CGO_ENABLED=0`. The
+stub reports the unsupported backend as a `LibraryNotFoundError`; a Windows
+DLL alone does not enable it. Native Windows support would require a Windows
+loader that resolves the unified ABI, a DLL install layout, and runtime tests.
+The page decoders below do not need cgo or the native library.
+
+Native library search order on Linux and macOS:
+
+1. If `OPENXCVR_UNIFIED_LIBRARY` is set, try only that file. Use an absolute
+   path, or a path relative to the process's current directory. An empty,
+   missing, or unusable override returns `*LibraryNotFoundError`; there is no
+   fallback.
+2. Try `<executable directory>/../lib/<filename>` (e.g. `bin/my-app` next to
+   `lib/libopenxcvr_unified.so` at the same install prefix).
+3. Use the platform loader. On Linux, pass `libopenxcvr_unified.so` by name
+   to `dlopen` (e.g. for `LD_LIBRARY_PATH`). On macOS, try
+   `@rpath/libopenxcvr_unified.dylib` and then that filename in `/usr/local/lib`
+   and `/usr/lib`; `dyld` also honors applicable launch-time settings such as
+   `DYLD_LIBRARY_PATH`.
+
+The binding does not search the current working directory or build the
+library. Use absolute directories in any OS loader configuration. On macOS,
+a file candidate is rejected if `dyld` maps a different file. Remove any
+conflicting `DYLD_LIBRARY_PATH` settings when using an explicit override.
+The first unified open loads the library; importing the package does not.
+The load result (success or failure) is cached for the process. If you change
+the configuration after a load attempt, start a new process.
 
 Use `OpenPath`, `OpenBytes`, or on Linux `OpenEEPROM` to obtain an `Xcvr`.
 Call `Close` when done and do not share a handle across concurrent calls.
@@ -177,13 +204,15 @@ gofmt -w bindings/go/generated
 `sff_lane_flags.go`, and `sff_thresholds.go` are handwritten.
 
 ```sh
-go test ./bindings/go/...
+(cd bindings/go && go test ./...)
 ```
 
-`bindings/go/unified` loads the Rust cdylib (cgo) and needs it built first, with
-`OPENXCVR_UNIFIED_LIBRARY` naming it (see
-[testing](../../docs/testing.md#unified-native-backend)). `CGO_ENABLED=0` runs
-the stub backend instead and needs no build.
+`bindings/go/unified` needs `cargo build -p openxcvr-unified --release`
+first. The tests use the release artifact under `target/` (or
+`CARGO_TARGET_DIR`) unless `OPENXCVR_UNIFIED_LIBRARY` names it. Run the
+discovery tests on a host without another copy configured system-wide, so
+they can exercise a missing library. `CGO_ENABLED=0` tests the stub without
+a native build.
 
 ## See also
 

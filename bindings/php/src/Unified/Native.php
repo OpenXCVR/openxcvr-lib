@@ -11,19 +11,96 @@ final class Native
     {
         if (self::$failure !== null) { throw self::$failure; }
         if (self::$library !== null) { return self::$library; }
-        $path = getenv('OPENXCVR_UNIFIED_LIBRARY');
-        $path = $path !== false && $path !== '' ? $path : (PHP_OS_FAMILY === 'Darwin' ? 'libopenxcvr_unified.dylib' : 'libopenxcvr_unified.so');
-        try {
-            if (!extension_loaded('ffi')) { throw new \RuntimeException('FFI extension is missing'); }
-            return self::$library = \FFI::cdef(self::DECLARATIONS . \Openxcvr\Unified\Generated\Types::DIRECT_AREA_DECLARATIONS, $path);
-        } catch (\Throwable $e) {
-            self::$failure = new LibraryNotFoundError(
-                "Cannot load unified library $path: " . $e->getMessage() .
-                '. Build: cargo build -p openxcvr-unified --release; then OPENXCVR_UNIFIED_LIBRARY=.../target/release/libopenxcvr_unified.so' .
-                ' (libopenxcvr_unified.dylib on macOS). FFI must be enabled for the CLI or preloaded (ffi.enable).', 0, $e);
-            throw self::$failure;
+        $override = getenv('OPENXCVR_UNIFIED_LIBRARY');
+        $name = match (PHP_OS_FAMILY) {
+            'Darwin' => 'libopenxcvr_unified.dylib',
+            'Windows' => 'openxcvr_unified.dll',
+            default => 'libopenxcvr_unified.so',
+        };
+        $failures = [];
+        $lastError = null;
+        if (!extension_loaded('ffi')) {
+            $lastError = new \RuntimeException('FFI extension is missing');
+            $failures[] = $lastError->getMessage();
+        } else {
+            $candidates = $override === false ? self::candidates($name) : [[$override, true]];
+            foreach ($candidates as [$candidate, $file]) {
+                try {
+                    $path = $candidate;
+                    if ($file) {
+                        $path = $candidate === '' ? false : realpath($candidate);
+                        if ($path === false || !is_file($path)) {
+                            throw new \RuntimeException('expected a path to a regular library file');
+                        }
+                    }
+                    // cdef resolves the declared symbols before returning.
+                    $library = \FFI::cdef(self::DECLARATIONS . Generated\Types::DIRECT_AREA_DECLARATIONS, $path);
+                    if ($file && PHP_OS_FAMILY === 'Darwin') { self::checkDyldFile($library, $path); }
+                    return self::$library = $library;
+                } catch (\Throwable $e) {
+                    $failures[] = var_export($candidate, true) . ': ' . $e->getMessage();
+                    $lastError = $e;
+                }
+            }
+        }
+        $source = $override === false ? 'discovery' : 'OPENXCVR_UNIFIED_LIBRARY=' . var_export($override, true);
+        throw self::$failure = new LibraryNotFoundError(
+            "Cannot load openxcvr_unified ($source): " . implode('; ', $failures) .
+            ". Run cargo build -p openxcvr-unified --release, then point OPENXCVR_UNIFIED_LIBRARY at target/release/$name;" .
+            ' or install with -DOPENXCVR_C_UNIFIED=ON. FFI must be enabled for the CLI or preloaded (ffi.enable).', 0, $lastError);
+    }
+
+    private static function candidates(string $name): iterable
+    {
+        yield [dirname(__DIR__, 2) . '/native/' . $name, true];
+        if (PHP_OS_FAMILY === 'Darwin') {
+            // A bare dlopen name on macOS can search the current directory.
+            yield ["@rpath/$name", false];
+            yield ["/usr/local/lib/$name", false];
+            yield ["/usr/lib/$name", false];
+        } elseif (PHP_OS_FAMILY === 'Windows') {
+            // FFI uses LoadLibrary; do not give it a bare name on Windows.
+            $directories = [dirname(PHP_BINARY), ...explode(PATH_SEPARATOR, getenv('PATH') ?: '')];
+            foreach ($directories as $directory) {
+                if (preg_match('~^(?:[a-z]:/|//)~i', str_replace('\\', '/', $directory))) {
+                    yield [$directory . '/' . $name, true];
+                }
+            }
+        } else {
+            yield [$name, false];
         }
     }
+    private static function checkDyldFile(\FFI $library, string $path): void
+    {
+        // DYLD_LIBRARY_PATH can substitute even for an absolute path.
+        $loader = \FFI::cdef('typedef struct { const char *filename; void *base; const char *symbol; void *address; } image_info;
+                            int dladdr(const void *, image_info *);');
+        $info = $loader->new('image_info');
+        $symbol = \FFI::cast('void *', $library->openxcvr_unified_open_path);
+        if (!$loader->dladdr($symbol, \FFI::addr($info))) {
+            throw new \RuntimeException('cannot identify the library mapped by dyld');
+        }
+        $rawFilename = $info->filename;
+        if ($rawFilename === null) {
+            throw new \RuntimeException('cannot identify the library mapped by dyld');
+        }
+        if ($rawFilename instanceof \FFI\CData) {
+            if (\FFI::isNull($rawFilename)) {
+                throw new \RuntimeException('cannot identify the library mapped by dyld');
+            }
+            $filename = \FFI::string($rawFilename);
+        } elseif (is_string($rawFilename)) {
+            $filename = $rawFilename;
+        } else {
+            throw new \RuntimeException('cannot identify the library mapped by dyld');
+        }
+        $requested = @stat($path);
+        $actual = @stat($filename);
+        if ($requested === false || $actual === false || $requested['dev'] !== $actual['dev'] || $requested['ino'] !== $actual['ino']) {
+            throw new \RuntimeException('dyld mapped a different library: ' . $filename);
+        }
+    }
+
     public static function error(string $json, ?\Throwable $previous = null): XcvrError
     {
         $e = Decode::object(JsonReader::parse($json), ['kind', 'message'], ['subject']);

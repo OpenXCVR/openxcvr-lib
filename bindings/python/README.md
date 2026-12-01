@@ -4,10 +4,32 @@
 
 Start with [`openxcvr.unified`](openxcvr/unified.py) for captures and live
 modules. The [Python quickstart](../../docs/guides/quickstart-python.md)
-builds and loads the shared library and reads the synthetic sample. Set
-`OPENXCVR_UNIFIED_LIBRARY` to the absolute path of a compatible release
-library if it is not discoverable by the loader. Opening requires the
-library; the page decoders below do not.
+builds and loads the shared library and reads the synthetic sample. The
+binding loads native code only on a unified open, not on `import openxcvr`
+or when using the page decoders below.
+
+Native library search order:
+
+1. If `OPENXCVR_UNIFIED_LIBRARY` is set, try only that file. Use an absolute
+   path, or a path relative to the process's current directory. An empty,
+   missing, or unusable override raises `LibraryNotFoundError`; there is no
+   fallback. Unset it to enable discovery again.
+2. Try `<installed openxcvr package>/_native/<filename>`; it is an optional
+   location to install the native library, not a library bundled by default.
+3. Use the platform loader. On Linux and other Unix hosts (except macOS),
+   try `ctypes.util.find_library("openxcvr_unified")` if it yields an absolute
+   path or a soname, then `libopenxcvr_unified.so` by name (e.g. via
+   `LD_LIBRARY_PATH`). On macOS, try `@rpath/libopenxcvr_unified.dylib` and
+   then that filename in `/usr/local/lib` and `/usr/lib`; `dyld` also honors
+   applicable launch-time settings such as `DYLD_LIBRARY_PATH`. On Windows,
+   try `openxcvr_unified.dll` with ctypes' default DLL search flags, then
+   try that filename in absolute `PATH` entries in order.
+
+The package does not search the current working directory or build the
+library. Use absolute directories in any OS loader configuration. On macOS,
+a file candidate is rejected if `dyld` maps a different file, so remove
+conflicting `DYLD_LIBRARY_PATH` settings when using an explicit override.
+A failed Python load can be retried after correcting the setup.
 
 Use `open_path`, `open_bytes`, or on Linux `open_eeprom` to obtain an `Xcvr`.
 Use a `with` block or call `close()` when finished. Results are typed data
@@ -175,9 +197,11 @@ pytest bindings/python/tests
 ```
 
 `tests/test_unified_identity.py` opens native handles and needs the Rust cdylib:
-build `openxcvr-unified` and set `OPENXCVR_UNIFIED_LIBRARY` first (see
-[testing](../../docs/testing.md#unified-native-backend)). Import, the old
-decoders, and the canonical-JSON oracles pass without it.
+build `cargo build -p openxcvr-unified --release` first. The tests use the
+release artifact under `target/` (or `CARGO_TARGET_DIR`) unless
+`OPENXCVR_UNIFIED_LIBRARY` names it. Run the discovery tests on a host without
+another copy configured system-wide, so they can exercise a missing library.
+Import, legacy decoders, and canonical-JSON oracles do not need the cdylib.
 
 ## See also
 

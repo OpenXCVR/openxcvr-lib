@@ -4,6 +4,7 @@ package unified
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -29,11 +30,7 @@ func TestMain(m *testing.M) {
 			if target == "" {
 				target = filepath.Join(root, "target")
 			}
-			name := "libopenxcvr_unified.so"
-			if runtime.GOOS == "darwin" {
-				name = "libopenxcvr_unified.dylib"
-			}
-			path = filepath.Join(target, "release", name)
+			path = filepath.Join(target, "release", nativeLibraryName())
 		}
 		if _, e := os.Stat(path); e != nil {
 			fmt.Fprintln(os.Stderr, "Build the required library: cargo build -p openxcvr-unified --release; set OPENXCVR_UNIFIED_LIBRARY:", e)
@@ -73,19 +70,31 @@ func requireNoError(t *testing.T, err error) {
 		t.Fatal(err)
 	}
 }
-func TestLoadFailure(t *testing.T) {
-	if os.Getenv("UNIFIED_LOAD_CHILD") != "" {
-		_, first := OpenPath("anything")
+func TestNativeDiscovery(t *testing.T) {
+	if expected := os.Getenv("UNIFIED_LOAD_CHILD"); expected != "" {
+		open := func() (*Xcvr, error) { return OpenPath(os.Getenv("UNIFIED_LOAD_CAPTURE")) }
+		if expected == "success" {
+			x, err := open()
+			requireNoError(t, err)
+			defer x.Close()
+			id, err := x.Identity()
+			requireNoError(t, err)
+			if id.VendorName == nil || *id.VendorName != "FINISAR CORP." {
+				t.Fatalf("unexpected identity: %+v", id)
+			}
+			return
+		}
+		_, first := open()
 		var e *LibraryNotFoundError
 		if !errors.As(first, &e) {
 			t.Fatalf("expected LibraryNotFoundError, got %v", first)
 		}
-		for _, s := range []string{"cargo build -p openxcvr-unified --release", "OPENXCVR_UNIFIED_LIBRARY", "-DOPENXCVR_C_RICH=ON", os.Getenv("OPENXCVR_UNIFIED_LIBRARY"), os.Getenv("UNIFIED_LOAD_CHILD")} {
+		for _, s := range []string{"cargo build -p openxcvr-unified --release", "OPENXCVR_UNIFIED_LIBRARY", "-DOPENXCVR_C_UNIFIED=ON", os.Getenv("OPENXCVR_UNIFIED_LIBRARY"), expected} {
 			if !strings.Contains(e.Error(), s) {
 				t.Fatalf("missing %q in %s", s, e)
 			}
 		}
-		os.Setenv("OPENXCVR_UNIFIED_LIBRARY", "changed-after-first-open")
+		t.Setenv("OPENXCVR_UNIFIED_LIBRARY", os.Getenv("UNIFIED_LOAD_VALID"))
 		_, again := OpenBytes(nil)
 		if again != first {
 			t.Fatal("load failure is not sticky")
@@ -96,30 +105,96 @@ func TestLoadFailure(t *testing.T) {
 		}
 		return
 	}
-	run := func(path, detail string) {
-		t.Helper()
-		cmd := exec.Command(os.Args[0], "-test.run=^TestLoadFailure$")
-		cmd.Env = append(os.Environ(), "UNIFIED_LOAD_CHILD="+detail, "OPENXCVR_UNIFIED_LIBRARY="+path)
-		b, e := cmd.CombinedOutput()
-		if e != nil {
-			t.Fatalf("%v: %s", e, b)
-		}
-	}
-	run(filepath.Join(t.TempDir(), "missing.so"), "missing.so")
-	// A real but incomplete shared library proves dlsym failures are contained.
-	dir := t.TempDir()
-	src := filepath.Join(dir, "empty.c")
-	requireNoError(t, os.WriteFile(src, []byte("int unrelated(void){return 0;}\n"), 0600))
-	lib := filepath.Join(dir, "incomplete.so")
-	args := []string{"-shared", "-fPIC", src, "-o", lib}
+
+	library := os.Getenv("OPENXCVR_UNIFIED_LIBRARY") // validated by TestMain
+	capture, err := filepath.Abs(filepath.Join(root, "tests/fixtures", stems[0]))
+	requireNoError(t, err)
+	exe, err := os.Executable()
+	requireNoError(t, err)
+	binary := readFile(t, exe)
+	name := nativeLibraryName()
+	cases := []string{"installed", "explicit", "invalid", "empty", "missing-symbol", "loader", "missing", "cwd"}
 	if runtime.GOOS == "darwin" {
-		args[0] = "-dynamiclib"
+		cases = append(cases, "dyld-redirect")
 	}
-	b, e := exec.Command("cc", args...).CombinedOutput()
-	if e != nil {
-		t.Fatalf("cc: %v %s", e, b)
+	for _, test := range cases {
+		t.Run(test, func(t *testing.T) {
+			dir := t.TempDir()
+			cwd, bin := filepath.Join(dir, "cwd"), filepath.Join(dir, "bin")
+			requireNoError(t, os.Mkdir(cwd, 0700))
+			requireNoError(t, os.Mkdir(bin, 0700))
+			child := filepath.Join(bin, "unified.test")
+			requireNoError(t, os.WriteFile(child, binary, 0700))
+			stage := func(dir string) {
+				t.Helper()
+				requireNoError(t, os.MkdirAll(dir, 0700))
+				requireNoError(t, os.Symlink(library, filepath.Join(dir, name)))
+			}
+			if test == "installed" || test == "invalid" || test == "empty" || test == "missing-symbol" {
+				stage(filepath.Join(dir, "lib"))
+			}
+			ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+			defer cancel()
+			cmd := exec.CommandContext(ctx, child, "-test.run=^TestNativeDiscovery$")
+			cmd.Dir = cwd
+			for _, kv := range os.Environ() {
+				key, _, _ := strings.Cut(kv, "=")
+				switch key {
+				case "OPENXCVR_UNIFIED_LIBRARY", "LD_LIBRARY_PATH", "LD_PRELOAD", "LD_AUDIT", "DYLD_LIBRARY_PATH", "DYLD_FALLBACK_LIBRARY_PATH", "DYLD_INSERT_LIBRARIES", "DYLD_IMAGE_SUFFIX":
+					continue
+				}
+				cmd.Env = append(cmd.Env, kv)
+			}
+			expected := "success"
+			switch test {
+			case "explicit":
+				cmd.Env = append(cmd.Env, "OPENXCVR_UNIFIED_LIBRARY="+library)
+			case "invalid":
+				cmd.Env = append(cmd.Env, "OPENXCVR_UNIFIED_LIBRARY="+filepath.Join(dir, "absent", name))
+				expected = name
+			case "empty":
+				cmd.Env = append(cmd.Env, "OPENXCVR_UNIFIED_LIBRARY=")
+				expected = "empty value"
+			case "missing-symbol":
+				// A real but incomplete shared library must not publish a partial table.
+				src := filepath.Join(dir, "empty.c")
+				requireNoError(t, os.WriteFile(src, []byte("int unrelated(void){return 0;}\n"), 0600))
+				lib := filepath.Join(dir, "incomplete-"+name)
+				flag := "-shared"
+				if runtime.GOOS == "darwin" {
+					flag = "-dynamiclib"
+				}
+				if out, err := exec.CommandContext(ctx, "cc", flag, "-fPIC", src, "-o", lib).CombinedOutput(); err != nil {
+					t.Fatalf("cc: %v: %s", err, out)
+				}
+				cmd.Env = append(cmd.Env, "OPENXCVR_UNIFIED_LIBRARY="+lib)
+				expected = "missing symbol openxcvr_unified_open_path"
+			case "loader":
+				loader := filepath.Join(dir, "loader")
+				stage(loader)
+				key := "LD_LIBRARY_PATH"
+				if runtime.GOOS == "darwin" {
+					key = "DYLD_LIBRARY_PATH"
+				}
+				cmd.Env = append(cmd.Env, key+"="+loader)
+			case "dyld-redirect":
+				stage(filepath.Join(dir, "loader"))
+				bad := filepath.Join(dir, name)
+				requireNoError(t, os.WriteFile(bad, []byte("not a shared library"), 0600))
+				cmd.Env = append(cmd.Env, "OPENXCVR_UNIFIED_LIBRARY="+bad, "DYLD_LIBRARY_PATH="+filepath.Join(dir, "loader"))
+				expected = "dyld mapped a different library"
+			case "cwd":
+				stage(cwd)
+				expected = name
+			case "missing":
+				expected = name
+			}
+			cmd.Env = append(cmd.Env, "UNIFIED_LOAD_CHILD="+expected, "UNIFIED_LOAD_CAPTURE="+capture, "UNIFIED_LOAD_VALID="+library)
+			if out, err := cmd.CombinedOutput(); err != nil {
+				t.Fatalf("%v: %s", err, out)
+			}
+		})
 	}
-	run(lib, "openxcvr_unified_open_path")
 }
 func TestFamilyGoldensAndRoundTrip(t *testing.T) {
 	revisions := []uint8{3, 7, 0x53}

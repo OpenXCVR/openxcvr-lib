@@ -1,7 +1,7 @@
 """Unified module API. Native code is loaded only by an open operation.
 
-Build with ``cargo build -p openxcvr-unified --release`` or install the rich
-CMake binding, then set OPENXCVR_UNIFIED_LIBRARY to the shared library path.
+Set OPENXCVR_UNIFIED_LIBRARY to select a specific library. Otherwise, look
+in the package's _native directory, then use platform library discovery.
 """
 from __future__ import annotations
 
@@ -10,6 +10,8 @@ import ctypes as C
 import json
 import math
 import os
+from pathlib import Path
+import sys
 import threading
 import weakref
 from collections.abc import Mapping
@@ -234,22 +236,80 @@ class _PageInput(C.Structure):
     _fields_ = [("label", C.c_char_p), ("bytes", _Bytes)]
 
 
-def _load():
-    path = os.environ.get("OPENXCVR_UNIFIED_LIBRARY")
-    if path is None:
+def _library_candidates(name):
+    yield Path(__file__).resolve().parent / "_native" / name
+    if sys.platform == "darwin":
+        # Both bare dlopen names and ctypes' dyld_find can search the CWD.
+        yield f"@rpath/{name}"
+        yield f"/usr/local/lib/{name}"
+        yield f"/usr/lib/{name}"
+    elif os.name == "nt":
+        # ctypes' default DLL search flags omit the CWD. Supplement that
+        # search with absolute PATH entries only (unlike find_library).
+        yield name
+        for directory in os.get_exec_path():
+            if os.path.isabs(directory):
+                yield Path(directory) / name
+    else:
         from ctypes.util import find_library
-        path = find_library("openxcvr_unified")
-    try:
-        if not path:
-            raise OSError("library not found")
-        lib = C.CDLL(path)
-    except OSError as error:
-        raise LibraryNotFoundError(
-            f"Cannot load openxcvr_unified ({path!r}). Run "
-            "cargo build -p openxcvr-unified --release, then point "
-            "OPENXCVR_UNIFIED_LIBRARY at target/release/libopenxcvr_unified.so; "
-            "or use the CMake install with -DOPENXCVR_C_RICH=ON."
-        ) from error
+        found = find_library("openxcvr_unified")
+        if found and os.path.isabs(found):
+            yield Path(found)
+        elif found and found != name and os.path.basename(found) == found:
+            yield found
+        yield name
+
+
+def _load():
+    name = {"darwin": "libopenxcvr_unified.dylib", "win32": "openxcvr_unified.dll"}.get(
+        sys.platform, "libopenxcvr_unified.so")
+    override = os.environ.get("OPENXCVR_UNIFIED_LIBRARY")
+    failures = []
+    last_error = None
+    candidates = _library_candidates(name) if override is None else (Path(override) if override else "",)
+    for path in candidates:
+        try:
+            if not path:
+                raise OSError("expected a path, not an empty value")
+            if isinstance(path, Path):
+                path = path.absolute()
+                if not path.is_file():
+                    raise OSError("not a regular library file")
+            lib = _bind_library(C.CDLL(path))
+            if isinstance(path, Path) and sys.platform == "darwin":
+                _check_dyld_file(lib, path)
+            return lib
+        except (OSError, AttributeError) as error:
+            failures.append(f"{str(path)!r}: {error}")
+            last_error = error
+    source = "discovery" if override is None else f"OPENXCVR_UNIFIED_LIBRARY={override!r}"
+    raise LibraryNotFoundError(
+        f"Cannot load openxcvr_unified ({source}): {'; '.join(failures)}. Run "
+        "cargo build -p openxcvr-unified --release, then point "
+        f"OPENXCVR_UNIFIED_LIBRARY at target/release/{name}; "
+        "or use the CMake install with -DOPENXCVR_C_UNIFIED=ON "
+        "(-DOPENXCVR_C_RICH=ON also installs it on Linux)."
+    ) from last_error
+
+
+def _check_dyld_file(lib, path):
+    # DYLD_LIBRARY_PATH can substitute even for an absolute path. Do not
+    # accept the substitution for a candidate that names a specific file.
+    class DlInfo(C.Structure):
+        _fields_ = [("filename", C.c_char_p), ("base", C.c_void_p),
+                    ("symbol", C.c_char_p), ("address", C.c_void_p)]
+
+    dladdr = C.CDLL(None).dladdr
+    dladdr.argtypes, dladdr.restype = [C.c_void_p, C.POINTER(DlInfo)], C.c_int
+    info = DlInfo()
+    if not dladdr(C.cast(lib.openxcvr_unified_open_path, C.c_void_p), C.byref(info)) or not info.filename:
+        raise OSError("cannot identify the library mapped by dyld")
+    actual = os.fsdecode(info.filename)
+    if not os.path.samefile(path, actual):
+        raise OSError(f"dyld mapped a different library: {actual!r}")
+
+
+def _bind_library(lib):
     ptr, size, integer = C.c_void_p, C.c_size_t, C.c_int32
     output = [C.POINTER(ptr), C.POINTER(size)]
     opened = [C.POINTER(_Options), C.POINTER(ptr), C.POINTER(ptr)]

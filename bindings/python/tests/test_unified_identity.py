@@ -18,6 +18,7 @@ import gc
 import json
 import os
 from pathlib import Path
+import shutil
 import struct
 import subprocess
 import sys
@@ -36,18 +37,24 @@ STEMS = (
     "cmis/fboss-cmis-5-3-osfp-800g-zr",
 )
 REVISIONS = ((3, "10.2"), (7, "2.5"), (0x53, "5.3"))
+LIBRARY_NAME = {"darwin": "libopenxcvr_unified.dylib", "win32": "openxcvr_unified.dll"}.get(
+    sys.platform, "libopenxcvr_unified.so")
 
 
 @pytest.fixture
-def library(monkeypatch):
+def built_library():
     path = Path(os.environ.get("OPENXCVR_UNIFIED_LIBRARY") or
-                Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target")) /
-                "release/libopenxcvr_unified.so")
+                Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target")) / "release" / LIBRARY_NAME)
     assert path.is_file(), (
         "Build the required library: cargo build -p openxcvr-unified --release; "
         "set OPENXCVR_UNIFIED_LIBRARY to its path"
     )
-    monkeypatch.setenv("OPENXCVR_UNIFIED_LIBRARY", str(path.resolve()))
+    return path.resolve()
+
+
+@pytest.fixture
+def library(monkeypatch, built_library):
+    monkeypatch.setenv("OPENXCVR_UNIFIED_LIBRARY", str(built_library))
 
 
 def fixture_path(stem):
@@ -140,15 +147,91 @@ else:
     assert result.returncode == 0, result.stdout + result.stderr
 
 
-def test_find_library_fallback(monkeypatch, library):
-    path = os.environ["OPENXCVR_UNIFIED_LIBRARY"]
-    monkeypatch.delenv("OPENXCVR_UNIFIED_LIBRARY")
-    monkeypatch.setattr(ctypes.util, "find_library", lambda name: path)
+@pytest.mark.skipif(sys.platform in ("darwin", "win32"), reason="find_library is used on other Unix hosts")
+def test_find_library_fallback(monkeypatch, built_library, tmp_path):
+    monkeypatch.delenv("OPENXCVR_UNIFIED_LIBRARY", raising=False)
+    monkeypatch.setattr(u, "__file__", str(tmp_path / "unified.py"))
+    monkeypatch.setattr(ctypes.util, "find_library", lambda name: str(built_library))
     with u.open_bytes(image(STEMS[0])) as handle:
         assert handle.standard().family == "sff-8472"
-    monkeypatch.setattr(ctypes.util, "find_library", lambda name: None)
-    with pytest.raises(u.LibraryNotFoundError, match="cargo build"):
-        u.open_bytes(b"")
+
+
+@pytest.mark.parametrize("case", (
+    "installed", "explicit", "invalid", "unusable", "empty", "loader", "missing", "cwd",
+    pytest.param("dyld-redirect", marks=pytest.mark.skipif(sys.platform != "darwin", reason="requires dyld")),
+))
+def test_installed_native_discovery(case, built_library, tmp_path):
+    install = tmp_path / "site-packages"
+    package = install / "openxcvr"
+    shutil.copytree(Path(u.__file__).parent, package,
+                    ignore=shutil.ignore_patterns("_native", "__pycache__"))
+    cwd = tmp_path / "cwd"
+    cwd.mkdir()
+    name = LIBRARY_NAME
+    env = os.environ.copy()
+    for key in ("OPENXCVR_UNIFIED_LIBRARY", "LD_LIBRARY_PATH", "LD_PRELOAD", "LD_AUDIT",
+                "DYLD_LIBRARY_PATH", "DYLD_FALLBACK_LIBRARY_PATH", "DYLD_INSERT_LIBRARIES", "DYLD_IMAGE_SUFFIX"):
+        env.pop(key, None)
+    expected_error = ""
+    retry_library = built_library
+    if case in ("installed", "invalid", "unusable", "empty", "dyld-redirect"):
+        native = package / "_native"
+        native.mkdir()
+        shutil.copyfile(built_library, native / name)
+    if case == "explicit":
+        env["OPENXCVR_UNIFIED_LIBRARY"] = str(built_library)
+    elif case == "invalid":
+        env["OPENXCVR_UNIFIED_LIBRARY"] = str(tmp_path / "absent" / name)
+        expected_error = env["OPENXCVR_UNIFIED_LIBRARY"]
+    elif case in ("unusable", "dyld-redirect"):
+        bad = tmp_path / name
+        bad.write_text("not a shared library")
+        env["OPENXCVR_UNIFIED_LIBRARY"] = str(bad)
+        expected_error = str(bad)
+        if case == "dyld-redirect":
+            env["DYLD_LIBRARY_PATH"] = str(native)
+            retry_library = native / name
+            expected_error = "dyld mapped a different library"
+    elif case == "empty":
+        env["OPENXCVR_UNIFIED_LIBRARY"] = ""
+        expected_error = "empty value"
+    elif case == "loader":
+        loader = tmp_path / "loader"
+        loader.mkdir()
+        shutil.copyfile(built_library, loader / name)
+        if sys.platform == "win32":
+            env["PATH"] = str(loader) + os.pathsep + env.get("PATH", "")
+        else:
+            env["DYLD_LIBRARY_PATH" if sys.platform == "darwin" else "LD_LIBRARY_PATH"] = str(loader)
+    elif case in ("missing", "cwd"):
+        if case == "cwd":
+            shutil.copyfile(built_library, cwd / name)
+        expected_error = name
+
+    program = '''
+import os
+import sys
+sys.path.insert(0, sys.argv[1])
+from openxcvr import unified as u
+expected_error = sys.argv[3]
+if expected_error:
+    try:
+        u.open_path(sys.argv[2])
+    except u.LibraryNotFoundError as error:
+        assert expected_error in str(error), error
+        assert 'OPENXCVR_UNIFIED_LIBRARY' in str(error), error
+        assert 'cargo build -p openxcvr-unified --release' in str(error), error
+    else:
+        raise AssertionError('unexpected native open success')
+    # A failed Python open can be retried in the same process.
+    os.environ['OPENXCVR_UNIFIED_LIBRARY'] = sys.argv[4]
+with u.open_path(sys.argv[2]) as handle:
+    assert handle.identity().vendor_name == 'FINISAR CORP.'
+'''
+    result = subprocess.run([sys.executable, "-I", "-B", "-c", program, str(install),
+                             str(fixture_path(STEMS[0])), expected_error, str(retry_library)],
+                            cwd=cwd, env=env, capture_output=True, text=True, timeout=15)
+    assert result.returncode == 0, result.stdout + result.stderr
 
 
 @pytest.mark.parametrize("stem,revision", zip(STEMS, REVISIONS))

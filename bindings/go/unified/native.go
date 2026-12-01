@@ -4,6 +4,9 @@ package unified
 
 /*
 #cgo linux LDFLAGS: -ldl
+#ifndef _GNU_SOURCE
+#define _GNU_SOURCE
+#endif
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -64,6 +67,7 @@ import "C"
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"runtime"
 	"runtime/cgo"
 	"strings"
@@ -83,63 +87,134 @@ var library struct {
 // liveCallbackHandles is also an ownership test hook; it counts only this package.
 var liveCallbackHandles atomic.Int64
 
+func nativeLibraryName() string {
+	if runtime.GOOS == "darwin" {
+		return "libopenxcvr_unified.dylib"
+	}
+	return "libopenxcvr_unified.so"
+}
+
 func loadLibrary() error {
 	library.once.Do(func() {
 		// dlerror is thread-local, including across adjacent cgo calls.
 		runtime.LockOSThread()
 		defer runtime.UnlockOSThread()
-		path, configured := os.LookupEnv("OPENXCVR_UNIFIED_LIBRARY")
-		if !configured {
-			path = "libopenxcvr_unified.so"
-			if runtime.GOOS == "darwin" {
-				path = "libopenxcvr_unified.dylib"
-			}
-		}
-		cp := C.CString(path)
-		defer C.free(unsafe.Pointer(cp))
-		lib := C.dlopen(cp, C.RTLD_NOW|C.RTLD_LOCAL)
-		fail := func(detail string) { library.err = &LibraryNotFoundError{Path: path, Detail: detail} }
-		if lib == nil {
-			fail(C.GoString(C.dlerror()))
-			return
-		}
-		functions := map[string]unsafe.Pointer{}
-		names := []string{"open_path", "open_bytes", "open_transport", "close", "get_standard_json", "read_summary_json", "list_capabilities_json", "check_support_json", "get_value_json", "error_to_json", "error_free", "string_free",
-			"open_pages", "open_eeprom", "open_i2c", "open_i2c_path", "open_kmod",
-			"open_eeprom_transport", "open_i2c_transport", "open_i2c_path_transport",
-			"transport_read", "transport_write", "transport_close", "read_field_json",
-			"read_field_clearing_json", "read_raw_page_json", "read_raw_page_clearing_json",
-			"read_family_json", "read_family_clearing_json", "plan_control",
-			"control_plan_to_json", "control_plan_check", "control_plan_free",
-			"begin_firmware_update", "begin_select_application", "begin_diagnostics",
-			"procedure_next_json", "procedure_report", "procedure_free"}
-		// Only callable, concept-bearing areas have an ABI entry point. A
-		// missing required symbol is a load failure, not an optional NULL call.
-		for t, area := range areaTypes {
-			if call, ok := AreaCalls[area]; ok && t.NumField() > 1 {
-				names = append(names, "read_"+call+"_json")
-			}
-		}
-		for _, name := range names {
-			symbol := C.CString("openxcvr_unified_" + name)
-			C.dlerror()
-			p := C.dlsym(lib, symbol)
-			C.free(unsafe.Pointer(symbol))
-			detail := C.dlerror()
-			if detail != nil || p == nil {
-				msg := "missing symbol openxcvr_unified_" + name
-				if detail != nil {
-					msg += ": " + C.GoString(detail)
-				}
-				fail(msg)
-				C.dlclose(lib)
+		if override, configured := os.LookupEnv("OPENXCVR_UNIFIED_LIBRARY"); configured {
+			functions, err := loadLibraryCandidate(override, true)
+			if err != nil {
+				library.err = &LibraryNotFoundError{Path: override, Detail: "OPENXCVR_UNIFIED_LIBRARY: " + err.Error()}
 				return
 			}
-			functions[name] = p
+			library.functions = functions
+			return
 		}
-		library.functions = functions // publish only the complete table; never unload.
+
+		name := nativeLibraryName()
+		var failures []string
+		try := func(path string, file bool) bool {
+			functions, err := loadLibraryCandidate(path, file)
+			if err != nil {
+				failures = append(failures, fmt.Sprintf("%q: %v", path, err))
+				return false
+			}
+			library.functions = functions
+			return true
+		}
+		if exe, err := os.Executable(); err == nil && filepath.IsAbs(exe) {
+			if try(filepath.Join(filepath.Dir(exe), "..", "lib", name), true) {
+				return
+			}
+		}
+		if runtime.GOOS == "darwin" {
+			// A bare dlopen name on macOS can search the current directory.
+			if try("@rpath/"+name, false) || try("/usr/local/lib/"+name, false) || try("/usr/lib/"+name, false) {
+				return
+			}
+		} else if try(name, false) {
+			return
+		}
+		library.err = &LibraryNotFoundError{Path: name, Detail: strings.Join(failures, "; ")}
 	})
 	return library.err
+}
+
+func loadLibraryCandidate(path string, file bool) (map[string]unsafe.Pointer, error) {
+	var requested os.FileInfo
+	if file {
+		if path == "" {
+			return nil, fmt.Errorf("expected a path, not an empty value")
+		}
+		// Pass a path, not a soname, even for an explicitly named relative file.
+		if !filepath.IsAbs(path) {
+			cwd, err := os.Getwd()
+			if err != nil {
+				return nil, err
+			}
+			path = cwd + string(os.PathSeparator) + path
+		}
+		info, err := os.Stat(path)
+		if err != nil {
+			return nil, err
+		}
+		if !info.Mode().IsRegular() {
+			return nil, fmt.Errorf("not a regular library file")
+		}
+		requested = info
+	}
+	cp := C.CString(path)
+	defer C.free(unsafe.Pointer(cp))
+	C.dlerror()
+	lib := C.dlopen(cp, C.RTLD_NOW|C.RTLD_LOCAL)
+	if lib == nil {
+		return nil, fmt.Errorf("%s", C.GoString(C.dlerror()))
+	}
+	functions := map[string]unsafe.Pointer{}
+	names := []string{"open_path", "open_bytes", "open_transport", "close", "get_standard_json", "read_summary_json", "list_capabilities_json", "check_support_json", "get_value_json", "error_to_json", "error_free", "string_free",
+		"open_pages", "open_eeprom", "open_i2c", "open_i2c_path", "open_kmod",
+		"open_eeprom_transport", "open_i2c_transport", "open_i2c_path_transport",
+		"transport_read", "transport_write", "transport_close", "read_field_json",
+		"read_field_clearing_json", "read_raw_page_json", "read_raw_page_clearing_json",
+		"read_family_json", "read_family_clearing_json", "plan_control",
+		"control_plan_to_json", "control_plan_check", "control_plan_free",
+		"begin_firmware_update", "begin_select_application", "begin_diagnostics",
+		"procedure_next_json", "procedure_report", "procedure_free"}
+	// Only callable, concept-bearing areas have an ABI entry point. A
+	// missing required symbol is a load failure, not an optional NULL call.
+	for t, area := range areaTypes {
+		if call, ok := AreaCalls[area]; ok && t.NumField() > 1 {
+			names = append(names, "read_"+call+"_json")
+		}
+	}
+	for _, name := range names {
+		symbol := C.CString("openxcvr_unified_" + name)
+		C.dlerror()
+		p := C.dlsym(lib, symbol)
+		C.free(unsafe.Pointer(symbol))
+		detail := C.dlerror()
+		if detail != nil || p == nil {
+			msg := "missing symbol openxcvr_unified_" + name
+			if detail != nil {
+				msg += ": " + C.GoString(detail)
+			}
+			C.dlclose(lib)
+			return nil, fmt.Errorf("%s", msg)
+		}
+		functions[name] = p
+	}
+	if requested != nil && runtime.GOOS == "darwin" {
+		// DYLD_LIBRARY_PATH can substitute even for an absolute path.
+		var image C.Dl_info
+		if C.dladdr(functions["open_path"], &image) == 0 || image.dli_fname == nil {
+			C.dlclose(lib)
+			return nil, fmt.Errorf("cannot identify the library mapped by dyld")
+		}
+		actual := C.GoString(image.dli_fname)
+		if info, err := os.Stat(actual); err != nil || !os.SameFile(requested, info) {
+			C.dlclose(lib)
+			return nil, fmt.Errorf("dyld mapped a different library: %q", actual)
+		}
+	}
+	return functions, nil // publish only the complete table; never unload.
 }
 
 type transportAdapter struct {

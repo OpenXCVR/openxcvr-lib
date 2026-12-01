@@ -1,6 +1,7 @@
 // Package unified provides the optional native unified API. Native loading is
 // deferred until the first open and its success or failure is process-sticky:
-// changing OPENXCVR_UNIFIED_LIBRARY after that requires a new process.
+// changing OPENXCVR_UNIFIED_LIBRARY after that requires a new process. If unset,
+// the first open checks ../lib relative to the executable, then the OS loader.
 //
 // An Xcvr is not for concurrent use. Every operation (including Close) fails
 // immediately with invalid_request on overlap or callback re-entry; it never
@@ -36,7 +37,7 @@ func invalid(message string) *Error { return &Error{Kind: "invalid_request", Mes
 type LibraryNotFoundError struct{ Path, Detail string }
 
 func (e *LibraryNotFoundError) Error() string {
-	return fmt.Sprintf("Cannot load openxcvr_unified (%q): %s. Run cargo build -p openxcvr-unified --release, then point OPENXCVR_UNIFIED_LIBRARY at target/release/libopenxcvr_unified.so (libopenxcvr_unified.dylib on macOS); or use the CMake install with -DOPENXCVR_C_RICH=ON.", e.Path, e.Detail)
+	return fmt.Sprintf("Cannot load openxcvr_unified (%q): %s. For cgo on Linux or macOS, run cargo build -p openxcvr-unified --release, then point OPENXCVR_UNIFIED_LIBRARY at the shared library in target/release; or install with -DOPENXCVR_C_UNIFIED=ON (-DOPENXCVR_C_RICH=ON also installs it on Linux).", e.Path, e.Detail)
 }
 
 type Option func(*openOptions)
