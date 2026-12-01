@@ -28,7 +28,7 @@ particular field or memory layout.
 | --- | --- |
 | Read a module or a capture in Rust | Depend on `crates/openxcvr` by path and import `openxcvr::prelude::*`. The [installation guide](guides/installation.md) gives the dependency details. |
 | Read a module or a capture in Python, Go, PHP, or C | Use the [unified bindings](../bindings/README.md). They use the same Rust core, compiled as `openxcvr_unified`. |
-| Plan or decode with your own I/O loop in Rust | Use [`openxcvr::xcvr::pure`](../crates/openxcvr/src/xcvr/pure.rs). The caller owns device access, timing, scheduling, and caching. |
+| Plan or decode with your own I/O loop in Rust | Use [`openxcvr::xcvr::pure`](../crates/openxcvr/src/xcvr/pure/mod.rs). The caller owns device access, timing, scheduling, and caching. |
 | Keep an existing integration or work directly with a family's memory map | Use the retained `Module` trait, `UnifiedModule`, family crates, or the [generated bindings](../bindings/README.md#surfaces). These are not alternate names for `Xcvr`. |
 
 ## Defaults worth keeping
