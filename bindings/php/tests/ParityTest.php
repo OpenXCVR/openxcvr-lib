@@ -114,6 +114,280 @@ class ParityTest extends TestCase
         }
     }
 
+    /** @return array<string, array{0: int}> */
+    public static function legacyCmisUnknownMajorProvider(): array
+    {
+        return [
+            '0xAA' => [0xAA],
+            '0xFE' => [0xFE],
+        ];
+    }
+
+    /** @dataProvider legacyCmisUnknownMajorProvider */
+    public function testLegacyCmisUnknownMajorDetail(int $revByte): void
+    {
+        $result = OpenxcvrDecoder::decodeCmis(
+            self::legacyCmisLower($revByte, false),
+            self::legacyZeros(128),
+        );
+        $hex = sprintf('0x%02X', $revByte);
+        self::assertSame('rejected', $result['decode_status']);
+        self::assertSame("unknown_major_revision: {$hex}", $result['rejection']['reason']);
+        self::assertSame(
+            "Lower memory byte 1 = {$hex}; unrecognized CMIS major revision (CMIS 5.3 § 8.2.1).",
+            $result['rejection']['detail']
+        );
+    }
+
+    /** @return array<string, array{0: int}> */
+    public static function legacyCmisAdmittedRevisionProvider(): array
+    {
+        return [
+            '3.0' => [0x30],
+            '4.0' => [0x40],
+            '5.3' => [0x53],
+        ];
+    }
+
+    /** @dataProvider legacyCmisAdmittedRevisionProvider */
+    public function testLegacyCmisAdmittedRevisionIsNotRejected(int $revByte): void
+    {
+        $result = OpenxcvrDecoder::decodeCmis(
+            self::legacyCmisLower($revByte, false),
+            self::legacyZeros(128),
+        );
+        self::assertSame('ok', $result['decode_status']);
+        self::assertArrayNotHasKey('rejection', $result);
+        self::assertSame(
+            sprintf('%d.%d', $revByte >> 4, $revByte & 0xF),
+            $result['module']['cmis_revision']
+        );
+    }
+
+    public function testLegacyCmisEmptyOptionalPagesStayAbsent(): void
+    {
+        foreach ([false, true] as $flat) {
+            $lower = self::legacyCmisLower(0x53, $flat);
+            $page00 = self::legacyZeros(128);
+            $omitted = OpenxcvrDecoder::decodeCmis($lower, $page00);
+            $explicit = OpenxcvrDecoder::decodeCmis($lower, $page00, '', '');
+            self::assertSame($omitted, $explicit);
+            self::assertSame('ok', $explicit['decode_status']);
+            self::assertNull($explicit['lanes']);
+            self::assertNull($explicit['flags']);
+        }
+    }
+
+    public function testLegacyCmisOptionalPageOf128IsAccepted(): void
+    {
+        $page00 = self::legacyZeros(128);
+        $page = self::legacyZeros(128);
+
+        $flat01 = OpenxcvrDecoder::decodeCmis(
+            self::legacyCmisLower(0x53, true),
+            $page00,
+            $page,
+            ''
+        );
+        self::assertSame('ok', $flat01['decode_status']);
+        self::assertNull($flat01['lanes']);
+
+        $flat11 = OpenxcvrDecoder::decodeCmis(
+            self::legacyCmisLower(0x53, true),
+            $page00,
+            '',
+            $page
+        );
+        self::assertSame('ok', $flat11['decode_status']);
+        self::assertNull($flat11['lanes']);
+
+        $paged = OpenxcvrDecoder::decodeCmis(
+            self::legacyCmisLower(0x53, false),
+            $page00,
+            $page,
+            $page
+        );
+        self::assertSame('ok', $paged['decode_status']);
+        self::assertCount(8, $paged['lanes']);
+    }
+
+    /**
+     * @return array<string, array{0: string, 1: int, 2: bool, 3: int}>
+     */
+    public static function legacyCmisShortOptionalPageProvider(): array
+    {
+        $cases = [];
+        foreach (['01h', '11h'] as $which) {
+            foreach ([1, 127] as $len) {
+                foreach ([true, false] as $flat) {
+                    foreach ([0, 128] as $other) {
+                        $flatLabel = $flat ? 'flat' : 'paged';
+                        $cases["{$which} {$len} {$flatLabel} other {$other}"] = [$which, $len, $flat, $other];
+                    }
+                }
+            }
+        }
+        return $cases;
+    }
+
+    /** @dataProvider legacyCmisShortOptionalPageProvider */
+    public function testLegacyCmisShortOptionalPageThrows(
+        string $which,
+        int $len,
+        bool $flat,
+        int $otherLen
+    ): void {
+        $short = self::legacyZeros($len);
+        $other = $otherLen === 0 ? '' : self::legacyZeros($otherLen);
+        $page01 = $which === '01h' ? $short : $other;
+        $page11 = $which === '11h' ? $short : $other;
+        try {
+            OpenxcvrDecoder::decodeCmis(
+                self::legacyCmisLower(0x53, $flat),
+                self::legacyZeros(128),
+                $page01,
+                $page11
+            );
+            self::fail("page {$which} length {$len} was accepted");
+        } catch (\InvalidArgumentException $e) {
+            self::assertSame("page {$which} too short: {$len} bytes", $e->getMessage());
+        }
+    }
+
+    public function testLegacyCmisShortOptionalPagePrecedesRejectionDocument(): void
+    {
+        try {
+            OpenxcvrDecoder::decodeCmis(
+                self::legacyCmisLower(0xAA, true),
+                self::legacyZeros(128),
+                self::legacyZeros(1),
+                ''
+            );
+            self::fail('short page produced a document');
+        } catch (\InvalidArgumentException $e) {
+            self::assertSame('page 01h too short: 1 bytes', $e->getMessage());
+        }
+    }
+
+    public function testLegacyCmisLowerLengthPrecedesOptionalPageCheck(): void
+    {
+        try {
+            OpenxcvrDecoder::decodeCmis(
+                self::legacyZeros(2),
+                self::legacyZeros(128),
+                self::legacyZeros(1),
+                self::legacyZeros(1)
+            );
+            self::fail('short lower was accepted');
+        } catch (\InvalidArgumentException $e) {
+            self::assertSame('lower page too short: 2 bytes', $e->getMessage());
+        }
+    }
+
+    /** @return array<string, array{0: string, 1: int}> */
+    public static function legacySff8472ShortProvider(): array
+    {
+        $cases = [];
+        foreach (['a0h', 'a2h'] as $which) {
+            foreach ([0, 1, 127] as $len) {
+                $cases["{$which} {$len}"] = [$which, $len];
+            }
+        }
+        return $cases;
+    }
+
+    /** @dataProvider legacySff8472ShortProvider */
+    public function testLegacySff8472ShortInputThrows(string $which, int $len): void
+    {
+        $short = self::legacyZeros($len);
+        $full = self::legacyZeros(256);
+        $a0 = $which === 'a0h' ? $short : $full;
+        $a2 = $which === 'a2h' ? $short : $full;
+        try {
+            OpenxcvrDecoder::decodeSff8472($a0, $a2);
+            self::fail("{$which} length {$len} was accepted");
+        } catch (\InvalidArgumentException $e) {
+            self::assertSame("{$which} too short: {$len} bytes", $e->getMessage());
+        }
+    }
+
+    public function testLegacySff8472EmptyPairReportsA0h(): void
+    {
+        try {
+            OpenxcvrDecoder::decodeSff8472('', '');
+            self::fail('empty SFF-8472 inputs were accepted');
+        } catch (\InvalidArgumentException $e) {
+            self::assertSame('a0h too short: 0 bytes', $e->getMessage());
+        }
+    }
+
+    /** @return array<string, array{0: string, 1: int}> */
+    public static function legacySff8472PadProvider(): array
+    {
+        $cases = [];
+        foreach (['a0h', 'a2h'] as $which) {
+            foreach ([128, 255, 256] as $len) {
+                $cases["{$which} {$len}"] = [$which, $len];
+            }
+        }
+        return $cases;
+    }
+
+    /** @dataProvider legacySff8472PadProvider */
+    public function testLegacySff8472MatchesExplicitZeroPad(string $which, int $len): void
+    {
+        $prefix = self::legacyZeros($len);
+        if ($which === 'a0h') {
+            $prefix = substr_replace($prefix, 'PADTEST', 20, 7);
+            if ($len >= 255) {
+                $prefix[254] = "\x5A";
+            }
+        } else {
+            $prefix[10] = "\x0A";
+            if ($len >= 255) {
+                $prefix[254] = "\x5A";
+            }
+        }
+        $explicit = $prefix . str_repeat("\x00", 256 - strlen($prefix));
+        $other = self::legacyZeros(256);
+        if ($which === 'a0h') {
+            $got = OpenxcvrDecoder::decodeSff8472($prefix, $other);
+            $want = OpenxcvrDecoder::decodeSff8472($explicit, $other);
+            self::assertSame('PADTEST' . str_repeat("\x00", 9), $got['identity']['vendor_name']);
+        } else {
+            $got = OpenxcvrDecoder::decodeSff8472($other, $prefix);
+            $want = OpenxcvrDecoder::decodeSff8472($other, $explicit);
+            self::assertSame('0x0A', $got['checksums']['cc_dmi']['computed']);
+        }
+        self::assertSame($want, $got);
+        self::assertSame('ok', $got['decode_status']);
+    }
+
+    public function testLegacySff8472OversizedInputsKeepExistingHandling(): void
+    {
+        foreach (['a0h', 'a2h'] as $which) {
+            $base = self::legacyZeros(256);
+            if ($which === 'a0h') {
+                $base = substr_replace($base, 'PADTEST', 20, 7);
+            } else {
+                $base[10] = "\x0A";
+            }
+            $over = $base . str_repeat("\xFF", 44);
+            $other = self::legacyZeros(256);
+            if ($which === 'a0h') {
+                self::assertSame(
+                    OpenxcvrDecoder::decodeSff8472($base, $other),
+                    OpenxcvrDecoder::decodeSff8472($over, $other)
+                );
+            } else {
+                self::assertSame(
+                    OpenxcvrDecoder::decodeSff8472($other, $base),
+                    OpenxcvrDecoder::decodeSff8472($other, $over)
+                );
+            }
+        }
+    }
+
     /** @dataProvider goldenProvider */
     public function testParity(string $spec, string $stem): void
     {
@@ -233,5 +507,20 @@ class ParityTest extends TestCase
         }
 
         return $diffs;
+    }
+
+    private static function legacyZeros(int $len): string
+    {
+        return str_repeat("\x00", $len);
+    }
+
+    private static function legacyCmisLower(int $revByte, bool $flat): string
+    {
+        $lower = self::legacyZeros(128);
+        $lower[1] = chr($revByte);
+        if ($flat) {
+            $lower[2] = "\x80";
+        }
+        return $lower;
     }
 }

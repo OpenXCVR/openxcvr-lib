@@ -16,7 +16,7 @@
 //!
 //! Callers compare these decisions with their own traces. This module
 //! does not read a fixture file.
-use super::{
+use crate::types::management::{
     generation_valid, CacheEpoch, EventSequence, ModuleGeneration, MonoDuration, MonoTime,
     OperationId, Selection,
 };

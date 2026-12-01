@@ -14,6 +14,7 @@ pub mod cmis_f16;
 pub mod error;
 pub mod field_catalog;
 pub mod fsm;
+pub mod management;
 /// The canonical L2 module trait and its vocabulary types.
 pub mod module;
 pub mod observation;

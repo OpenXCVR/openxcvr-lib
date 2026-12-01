@@ -17,7 +17,7 @@
 //! uncountable-sample freshness refusal — is owed by the defining task,
 //! not invented here.
 
-use super::{MonoDuration, MonoTime};
+use crate::types::management::{MonoDuration, MonoTime};
 
 /// One presence observation as the caller classified it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

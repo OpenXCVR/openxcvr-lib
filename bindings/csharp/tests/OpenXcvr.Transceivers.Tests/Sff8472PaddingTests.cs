@@ -1,10 +1,11 @@
-// SFF-8472 page-padding tests (review follow-ups A1/A2): A0h/A2h pages
-// shorter than 256 bytes are zero-padded like the Python facade's
-// `_pad_page` (no 128-byte floor), a 256-byte page keeps every caller byte
-// including 128-255, and a null page still throws. Every padded decode is
-// pinned to the committed Python-reference output for the exact same bytes:
-// the golden fixtures carry zero flag bytes, so these tests are the only
-// place the alarm/warning flag mapping is discriminated (re-review B1).
+// SFF-8472 page-padding controls that stay after the 128-byte floor.
+// DecodeSff8472 rejects each of A0h and A2h below 128 bytes (see
+// LegacyContractTests). PadPage itself still zero-pads a shorter buffer to
+// the requested size, a 256-byte page keeps every caller byte including
+// 128-255, and a 300-byte A0h is still passed through verbatim. The 300-byte
+// decode is pinned to the committed Python-reference output for the exact
+// same bytes: the golden fixtures carry zero flag bytes, so this file is
+// still where the alarm/warning flag mapping is discriminated (re-review B1).
 using System.Text.Json;
 using OpenXcvr.Generated;
 using Xunit;
@@ -13,10 +14,11 @@ namespace OpenXcvr.Transceivers.Tests;
 
 public class Sff8472PaddingTests
 {
-    // A0h truncated to its first 100 bytes (below the old 128-byte floor):
-    // identifier/connector/compliance, vendor fields, the checksum bytes and
-    // the DDM byte survive; bytes 100-255 must come back as zero padding.
-    // Byte comments name the SFF-8472 field each write lands in.
+    // 100-byte A0h prefix. DecodeSff8472 rejects this length; the 300-byte
+    // control and the PadPage upper-byte control copy it. Identifier,
+    // connector, compliance, vendor fields, the checksum bytes and the DDM
+    // byte sit in this prefix. Byte comments name the SFF-8472 field each
+    // write lands in.
     internal static byte[] ShortA0h()
     {
         var buf = new byte[100];
@@ -94,56 +96,47 @@ public class Sff8472PaddingTests
         return (byte)(sum & 0xFF);
     }
 
-    // Expected trees are committed outputs of the Python facade
-    // `decode_sff8472` on exactly these bytes. Regenerate (from the repo
-    // root) with the command recorded in each file's header comment:
+    // Expected tree for the 300-byte control is the committed output of the
+    // Python facade `decode_sff8472` on exactly these bytes. Regenerate
+    // (from the repo root) with the command recorded in the reference file's
+    // header comment:
     //   python3 bindings/csharp/tests/OpenXcvr.Transceivers.Tests/gen-python-ref-sff8472.py
     // The reference also pins NUL-preserving strings (real goldens are
     // space-padded), reviewer advisory ADV-5.
+    // Review follow-up ADV-2, kept for the above-256 side only: a 300-byte
+    // A0h is passed through verbatim, never truncated. Sub-128 success
+    // oracles (empty and 100-byte A0h) are gone; those lengths are rejected
+    // in LegacyContractTests.
     [Fact]
-    public void ShortA0hDecodesOkAndMatchesPython()
+    public void A0h300BytesMatchesPython()
     {
-        var tree = Decoder.DecodeSff8472(ShortA0h(), FullA2h());
-        Assert.Equal("ok", tree["decode_status"]);
-        AssertMatchesPythonReference(tree, "python-ref-sff8472-shorta0h-fulla2h.json");
-    }
-
-    // Review follow-up ADV-2: A0h lengths on either side of the 256-byte page
-    // — zero (zero-padded to a full page of zeros) and 300 (passed through
-    // verbatim, never truncated) — each compared against the Python facade on
-    // the same bytes.
-    [Theory]
-    [InlineData(0, "python-ref-sff8472-emptya0h.json")]
-    [InlineData(300, "python-ref-sff8472-a0h300.json")]
-    public void A0hLengthZeroAnd300MatchPython(int length, string referenceFile)
-    {
+        const int length = 300;
         var a0h = new byte[length];
-        if (length > 100)
+        Array.Copy(ShortA0h(), a0h, 100);
+        for (var i = 100; i < length; i++)
         {
-            Array.Copy(ShortA0h(), a0h, 100);
-            for (var i = 100; i < length; i++)
-            {
-                a0h[i] = (byte)(i & 0xFF);
-            }
+            a0h[i] = (byte)(i & 0xFF);
         }
 
         var tree = Decoder.DecodeSff8472(a0h, FullA2h());
         Assert.Equal("ok", tree["decode_status"]);
-        AssertMatchesPythonReference(tree, referenceFile);
+        AssertMatchesPythonReference(tree, "python-ref-sff8472-a0h300.json");
     }
 
     [Fact]
     public void NullPagesStillThrow()
     {
-        Assert.Throws<ArgumentException>(() => Decoder.DecodeSff8472(null!, FullA2h()));
-        Assert.Throws<ArgumentException>(() => Decoder.DecodeSff8472(ShortA0h(), null!));
+        var page = new byte[256];
+        Assert.Throws<ArgumentException>(() => Decoder.DecodeSff8472(null!, page));
+        Assert.Throws<ArgumentException>(() => Decoder.DecodeSff8472(page, null!));
     }
 
     // Review follow-up A2: a 256-byte A0h keeps its caller bytes 128-255 and
     // the generated page decode sees them. The aggregate output exposes no
-    // field above byte 127, so this pins the padding helper the decoder
-    // composes (DecodeSff8472 pads the caller's buffer directly) and feeds
-    // its result through PageA0hBaseMemory.Decode.
+    // field above byte 127, so this pins PadPage (a full page is returned
+    // unchanged; a shorter buffer is zero-padded). DecodeSff8472 calls
+    // PadPage only after the 128-byte check, so the 100-byte zero-fill below
+    // is a PadPage control, not an accepted aggregate input.
     [Fact]
     public void PadPageKeepsCallerBytesAbove128ThroughGeneratedDecode()
     {

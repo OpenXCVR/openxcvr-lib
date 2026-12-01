@@ -281,7 +281,9 @@ def decode_cmis(pages: dict[str, bytes]) -> dict[str, Any]:
     pages keys: 'lower' (required), '00h' (required), '01h' (optional),
     '11h' (optional; present -> per-lane lanes/flags blocks), and the VDM
     pages '20h'-'2fh' (optional; the complete VDM page set present -> the
-    `vdm` block). An unknown key or unsupported revision raises ValueError.
+    `vdm` block). An unknown key, a lower page shorter than 128 bytes, or an
+    unsupported revision raises ValueError. A missing required key raises
+    KeyError. The short-page check runs before byte 1 is read.
     """
     _reject_unknown_page_keys("cmis", pages, _CmisKeySet)
     lower_buf = pages["lower"]
@@ -289,6 +291,9 @@ def decode_cmis(pages: dict[str, bytes]) -> dict[str, Any]:
     page01h_buf = pages.get("01h")
     page11h_buf = pages.get("11h")
 
+    # CmisLowerMemory.decode raises ValueError ("expected >=128 bytes") for a
+    # lower page of 0–127 bytes before this facade reads byte 1 or the
+    # revision table. Keep this decode before the revision check below.
     lower = _load_generated("cmis_lower_memory").CmisLowerMemory.decode(lower_buf)
     cmis_byte = lower.cmis_revision
     if not _load_generated("cmis_lower_memory_revision").is_revision_byte_supported(cmis_byte):

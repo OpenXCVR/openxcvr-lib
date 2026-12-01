@@ -35,8 +35,10 @@ trait OpenxcvrCmisDecoder
     ];
 
     /**
-     * @param string $page01h optional; empty string means absent
-     * @param string $page11h optional; empty string means absent
+     * @param string $page01h optional; empty string means absent. An explicit
+     *     page of 1-127 bytes is an input error.
+     * @param string $page11h optional; empty string means absent. An explicit
+     *     page of 1-127 bytes is an input error.
      * @param array<string, string> $vdmPages optional VDM page set (CMIS
      *     § 8.27) keyed '20h'..'2fh' (2Eh excluded); the `vdm` block is
      *     decoded only when every page of the set is supplied
@@ -53,6 +55,19 @@ trait OpenxcvrCmisDecoder
                 'lower page too short: ' . strlen($lower) . ' bytes'
             );
         }
+        // Empty optional pages stay absent. An explicit 1-127 byte page is an
+        // input error, including on a supported-revision flat module, and is
+        // refused before a rejection or success document is produced.
+        if (strlen($page01h) > 0 && strlen($page01h) < 128) {
+            throw new \InvalidArgumentException(
+                'page 01h too short: ' . strlen($page01h) . ' bytes'
+            );
+        }
+        if (strlen($page11h) > 0 && strlen($page11h) < 128) {
+            throw new \InvalidArgumentException(
+                'page 11h too short: ' . strlen($page11h) . ' bytes'
+            );
+        }
 
         $cmisByte = ord($lower[1]);
         $cmisM    = ($cmisByte >> 4) & 0xF;
@@ -63,10 +78,8 @@ trait OpenxcvrCmisDecoder
                 'decode_status' => 'rejected',
                 'rejection'     => [
                     'detail' => sprintf(
-                        'Lower memory byte 1 = 0x%02X; '
-                        . 'CMIS 5.3 § 8.2.1 defines major revisions 1.x, 3.0, 4.0, 5.0, 5.1, 5.3. '
-                        . 'The fboss test corpus uses 0x%02X as an explicit anomalous-rev regression target.',
-                        $cmisByte, $cmisByte
+                        'Lower memory byte 1 = 0x%02X; unrecognized CMIS major revision (CMIS 5.3 § 8.2.1).',
+                        $cmisByte
                     ),
                     'reason' => sprintf('unknown_major_revision: 0x%02X', $cmisByte),
                 ],

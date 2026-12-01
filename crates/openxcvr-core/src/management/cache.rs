@@ -12,7 +12,7 @@
 //! pin/settle/refresh ownership and refresh-completion application, and
 //! the admission/publication delta plumbing; nothing here pre-empts them.
 
-use super::{ByteClassification, CacheEpoch, ChangeSource, Range};
+use crate::types::management::{ByteClassification, CacheEpoch, ChangeSource, Range};
 
 /// Which 128-byte half of a page one line holds (0 = bytes 0..128,
 /// 1 = bytes 128..256). The key the daemon's line store uses, kept as
@@ -508,7 +508,7 @@ mod tests {
     fn byte(qualified_none: bool, source: ChangeSource) -> ByteClassification {
         ByteClassification {
             known_effects: if qualified_none {
-                vec![super::super::ReadEffect::None]
+                vec![crate::types::management::ReadEffect::None]
             } else {
                 vec![]
             },

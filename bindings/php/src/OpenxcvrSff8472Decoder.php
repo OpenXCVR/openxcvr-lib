@@ -9,6 +9,18 @@ trait OpenxcvrSff8472Decoder
 {
     public static function decodeSff8472(string $a0h, string $a2h): array
     {
+        // Each aggregate input has a 128-byte floor. 128-255 bytes are still
+        // zero-padded to 256; 256 bytes and longer keep the existing padPage path.
+        if (strlen($a0h) < 128) {
+            throw new \InvalidArgumentException(
+                'a0h too short: ' . strlen($a0h) . ' bytes'
+            );
+        }
+        if (strlen($a2h) < 128) {
+            throw new \InvalidArgumentException(
+                'a2h too short: ' . strlen($a2h) . ' bytes'
+            );
+        }
         $a0h = self::padPage($a0h, 256);
         $a2h = self::padPage($a2h, 256);
         $a0hDecoded = page_a0h_base_memory::decode($a0h);

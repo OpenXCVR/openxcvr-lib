@@ -362,6 +362,12 @@ class ParityTest {
                 Openxcvr::decodeSff8472);
     }
 
+    /** CI Maven/Gradle entry for the JDK-only legacy contract harness. */
+    @Test
+    void legacyContractSmoke() {
+        LegacyContractSmoke.assertContract();
+    }
+
     private void runSffParity(String family, String primarySuffix, String secondarySuffix,
             PairDecoder decoder) throws IOException {
         Path fixtureDir = repoRoot().resolve("tests/fixtures").resolve(family);

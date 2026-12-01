@@ -2,14 +2,19 @@
 //!
 //! Addresses are seven-bit I2C addresses. Times are nanoseconds from a single
 //! caller-chosen monotonic origin; mixing origins is a caller error.
+//!
+//! Decision modules ([`scheduling`], [`operations`], [`cache`], [`lifecycle`],
+//! [`thermal`]) are defined in [`crate::management`] and re-exported here, so
+//! both paths name the same types. Coordinate and stamp types stay in this
+//! module.
 use crate::rev::{Family, Rev};
 use crate::types::VendorInfo;
 
-pub mod cache;
-pub mod lifecycle;
-pub mod operations;
-pub mod scheduling;
-pub mod thermal;
+pub use crate::management::cache;
+pub use crate::management::lifecycle;
+pub use crate::management::operations;
+pub use crate::management::scheduling;
+pub use crate::management::thermal;
 
 /// A contiguous byte span inside one module memory window: one seven-bit
 /// I2C address, bank and page selector, starting `offset` with length

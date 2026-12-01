@@ -11,6 +11,9 @@ sync), decodes them with the Python facade `decode_sff8472`, and writes one
 JSON file per case beside this script, each with a header comment naming this
 command. The test files parse those JSONs with comment-skipping options, so
 the leading `//` header is part of the contract.
+
+Sub-128-byte A0h/A2h inputs are rejected by the C# aggregate decoder and have
+no success reference here. The remaining case is the 300-byte A0h control.
 """
 from __future__ import annotations
 
@@ -38,7 +41,8 @@ def csum(buf: bytearray, start: int, end: int) -> int:
     return sum(buf[start:end]) & 0xFF
 
 
-def short_a0h() -> bytearray:
+def a0h_prefix() -> bytearray:
+    """100-byte prefix copied into the 300-byte page, not a success input."""
     buf = bytearray(100)
     buf[0] = 0x03
     buf[1] = 0x04
@@ -82,7 +86,7 @@ def full_a2h() -> bytearray:
 
 def a0h_300() -> bytearray:
     buf = bytearray(300)
-    buf[:100] = short_a0h()
+    buf[:100] = a0h_prefix()
     for i in range(100, 300):
         buf[i] = i & 0xFF
     return buf
@@ -91,16 +95,6 @@ def a0h_300() -> bytearray:
 def main() -> None:
     here = Path(__file__).resolve().parent
     cases = [
-        (
-            "python-ref-sff8472-shorta0h-fulla2h.json",
-            "ShortA0h() as A0h (100 bytes, padded to 256) + FullA2h() as A2h",
-            bytes(short_a0h()),
-        ),
-        (
-            "python-ref-sff8472-emptya0h.json",
-            "a zero-length A0h (padded to all zeros) + FullA2h() as A2h",
-            b"",
-        ),
         (
             "python-ref-sff8472-a0h300.json",
             "a 300-byte A0h (ShortA0h() bytes 0-99, i & 0xFF for i in 100..299; "

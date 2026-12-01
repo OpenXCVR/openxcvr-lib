@@ -8,16 +8,29 @@ import (
 )
 
 // DecodeSff8472 decodes SFF-8472 pages and rejects unsupported revision bytes.
+// Each of A0h and A2h must be at least 128 bytes. 128–255 bytes are
+// zero-padded to 256; 256 or more bytes are decoded unchanged.
 func DecodeSff8472(pages Sff8472Pages) (map[string]interface{}, error) {
 	return decodeSff8472(pages, true)
 }
 
 // DecodeSff8472UnionView decodes the union of SFF-8472 fields without claiming a revision.
+// It uses the same 128-byte floor and 256-byte pad as DecodeSff8472.
 func DecodeSff8472UnionView(pages Sff8472Pages) (map[string]interface{}, error) {
 	return decodeSff8472(pages, false)
 }
 
 func decodeSff8472(pages Sff8472Pages, strict bool) (map[string]interface{}, error) {
+	// Floor each aggregate input on its own, before the historical pad, so a
+	// 0–127 byte A0h or A2h is an input error rather than a zero-filled page.
+	// Nil and empty are both length 0; a missing canonical key still fails in
+	// the adapter, before this decoder runs.
+	if len(pages.A0h) < 128 {
+		return nil, fmt.Errorf("a0h must be at least 128 bytes, got %d", len(pages.A0h))
+	}
+	if len(pages.A2h) < 128 {
+		return nil, fmt.Errorf("a2h must be at least 128 bytes, got %d", len(pages.A2h))
+	}
 	a0hBuf := padPage(pages.A0h, 256)
 	a2hBuf := padPage(pages.A2h, 256)
 	a0h, err := generated.Decodepage_a0h_base_memory(a0hBuf)

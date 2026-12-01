@@ -20,11 +20,11 @@
 //! descriptors; the SFF-8636/SFF-8472 constructors that resolve them from
 //! the generated catalogs belong with the family crates).
 
-use super::{
-    generation_valid, ActuationOutcome, CacheEpoch, ModuleGeneration, MonoDuration, MonoTime,
-    OperationId, PowerGeneration, Range,
-};
 use crate::field_catalog::AccessKind;
+use crate::types::management::{
+    generation_valid, ActuationOutcome, CacheEpoch, ModuleGeneration, MonoDuration, MonoTime,
+    OperationId, PowerGeneration, Range, ReadEffect, ReadIntent, ReadRequester,
+};
 
 /// The retry policy this bounded subset delivers: zero retries.
 ///
@@ -686,7 +686,7 @@ pub enum OperationStep {
     /// allowed effects explicit.
     PrerequisiteRead {
         /// The read intent to execute.
-        intent: super::ReadIntent,
+        intent: ReadIntent,
     },
     /// A field-preserving write: the exact byte range, the fully computed
     /// new bytes, and the mask of bits the operation owns — every other
@@ -702,7 +702,7 @@ pub enum OperationStep {
     /// An exact confirmation read after the write.
     ConfirmationRead {
         /// The read intent to execute.
-        intent: super::ReadIntent,
+        intent: ReadIntent,
     },
     /// Advance the cache epoch: pre-write snapshots must never serve the
     /// post-write state (the donor bumps `cache_epoch` after every
@@ -858,10 +858,10 @@ pub fn power_request_step(
     let plan = OperationPlan {
         steps: vec![
             OperationStep::PrerequisiteRead {
-                intent: super::ReadIntent {
-                    requester: super::ReadRequester::ExplicitClient,
+                intent: ReadIntent {
+                    requester: ReadRequester::ExplicitClient,
                     exact_ranges: vec![control_range],
-                    allowed_effects: vec![super::ReadEffect::None],
+                    allowed_effects: vec![ReadEffect::None],
                 },
             },
             OperationStep::FieldPreservingWrite {
@@ -1153,10 +1153,10 @@ pub fn plan_reset(inputs: ResetInputs) -> ResetPlanDecision {
             },
             OperationStep::AdvanceCacheEpoch,
             OperationStep::ConfirmationRead {
-                intent: super::ReadIntent {
-                    requester: super::ReadRequester::ExplicitClient,
+                intent: ReadIntent {
+                    requester: ReadRequester::ExplicitClient,
                     exact_ranges: vec![control_range],
-                    allowed_effects: vec![super::ReadEffect::None],
+                    allowed_effects: vec![ReadEffect::None],
                 },
             },
         ],
