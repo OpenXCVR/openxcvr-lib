@@ -30,7 +30,7 @@ pub enum NpState {
     Deinit,
     /// The network path is activated.
     Activated,
-    /// A reserved code the revision does not name, carried raw.
+    /// A raw code with no named variant in this adapter.
     Unknown(u8),
 }
 impl NpState {
@@ -69,12 +69,10 @@ impl NpState {
 // ── Generated-enum deduplication ──────────────────────────────────────
 //
 // `NpState` keeps its long-public variant names so every existing consumer
-// keeps compiling; the lossless conversions below make the generated
-// `CmisNetworkPathState` and this enum one semantic identity on raw
-// values. `NpState` predates the schema's NPTxTurnOn/NPTxTurnOff/
+// keeps compiling. `NpState` predates the schema's NPTxTurnOn/NPTxTurnOff/
 // NPInitialized states, so those generated variants narrow to
-// `Unknown(5/6/7)` here and widen back exactly — value-preserving, never a
-// named-state invention.
+// `Unknown(5/6/7)` here and widen back to the canonical variants without
+// changing the raw values.
 
 impl From<CmisNetworkPathState> for NpState {
     fn from(state: CmisNetworkPathState) -> Self {
@@ -100,6 +98,9 @@ impl From<NpState> for CmisNetworkPathState {
             NpState::Deinit => Self::NpDeinit,
             NpState::Activated => Self::NpActivated,
             NpState::Unknown(0) => Self::Reserved0,
+            NpState::Unknown(5) => Self::NpTxTurnOn,
+            NpState::Unknown(6) => Self::NpTxTurnOff,
+            NpState::Unknown(7) => Self::NpInitialized,
             NpState::Unknown(v) => Self::Unknown(v),
         }
     }
@@ -410,9 +411,8 @@ mod tests {
             assert_eq!(CmisNetworkPathState::from(adapter), generated);
             assert_eq!(NpState::from(generated), adapter);
         }
-        // The schema's since-5.x Tx/parking states narrow to Unknown
-        // (value-preserving: the raw repr round-trips); an adapter Unknown
-        // is never laundered back into a generated named variant.
+        // The schema's Tx/parking states narrow to Unknown but recover
+        // their exact generated variants when widened.
         for (generated, raw) in [
             (CmisNetworkPathState::NpTxTurnOn, 5u8),
             (CmisNetworkPathState::NpTxTurnOff, 6),
@@ -420,7 +420,7 @@ mod tests {
         ] {
             assert_eq!(NpState::from(generated), NpState::Unknown(raw));
             let widened = CmisNetworkPathState::from(NpState::Unknown(raw));
-            assert_eq!(widened, CmisNetworkPathState::Unknown(raw));
+            assert_eq!(widened, generated);
             assert_eq!(widened.repr(), generated.repr());
         }
         assert_eq!(

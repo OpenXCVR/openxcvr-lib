@@ -3,7 +3,10 @@ use std::{
     path::Path,
 };
 
-use openxcvr_core::{error::ModuleError, transport::Transport};
+use openxcvr_core::{
+    error::{IoError, ModuleError},
+    transport::Transport,
+};
 
 use crate::module::CmisTransport;
 
@@ -41,6 +44,30 @@ impl CmisMmapTransport {
             page_05h: read_exact(page_05h_path)?,
             page_11h: None,
         })
+    }
+
+    /// Load the same seven 128-byte captures as [`Self::from_files`],
+    /// wrapping any failure in [`ModuleError::Io`] with the original
+    /// [`std::io::Error`] in its source chain.
+    pub fn try_from_files(
+        lower_path: impl AsRef<Path>,
+        page_00h_path: impl AsRef<Path>,
+        page_01h_path: impl AsRef<Path>,
+        page_02h_path: impl AsRef<Path>,
+        page_03h_path: impl AsRef<Path>,
+        page_04h_path: impl AsRef<Path>,
+        page_05h_path: impl AsRef<Path>,
+    ) -> Result<Self, ModuleError> {
+        Self::from_files(
+            lower_path,
+            page_00h_path,
+            page_01h_path,
+            page_02h_path,
+            page_03h_path,
+            page_04h_path,
+            page_05h_path,
+        )
+        .map_err(|e| ModuleError::Io(IoError::with_source(e.to_string(), e)))
     }
 
     /// Attach the captured bank-0 Page 11h without changing the seven-file API.
