@@ -1137,7 +1137,7 @@ pub struct PageSchema {
     #[serde(default, deserialize_with = "present_value")]
     pub present_when: Option<serde_norway::Value>,
     /// Banked-page declaration. Consumed from
-    /// the raw document by `emitters::rust::catalog::page_catalog_info`;
+    /// the raw document by `ir::catalog::page_catalog_info`;
     /// declared here so the IR does not silently drop it.
     #[serde(default)]
     pub banking: Option<serde_norway::Value>,
@@ -1145,7 +1145,7 @@ pub struct PageSchema {
     #[serde(default)]
     pub bank_limits: Option<BankLimits>,
     /// SFF-8472 A2h upper-page selector value (`00h`…`03h`). Consumed from
-    /// the raw document by `emitters::rust::catalog::page_catalog_info`;
+    /// the raw document by `ir::catalog::page_catalog_info`;
     /// declared here so the IR does not silently drop it.
     #[serde(default)]
     pub page_select: Option<serde_norway::Value>,

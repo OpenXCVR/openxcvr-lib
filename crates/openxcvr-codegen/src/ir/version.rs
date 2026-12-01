@@ -59,6 +59,19 @@ pub fn family_revs_for_spec(spec_id: Option<&str>) -> &'static [Rev] {
         .unwrap_or(Rev::CMIS_ALL)
 }
 
+/// Project a known revision domain into the catalog's `(major, minor)` form.
+/// This preserves the domain's membership and order without a second table.
+pub(crate) const fn revision_pairs<const N: usize>(revs: &[Rev]) -> [(u8, u8); N] {
+    assert!(N == revs.len());
+    let mut pairs = [(0, 0); N];
+    let mut index = 0;
+    while index < N {
+        pairs[index] = revs[index].parts();
+        index += 1;
+    }
+    pairs
+}
+
 /// Family-known revs, in order. Used for `applicable_revs` computation.
 /// Declaration order is chronological within a family; cross-family
 /// comparisons never occur (window resolution is always within one
@@ -199,7 +212,7 @@ impl Rev {
 
     /// Canonical spec revision string ("5.3", "2.11", "12.5"); inverse of
     /// [`Rev::parse`].
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Rev::V3_0 => "3.0",
             Rev::V4_0 => "4.0",
@@ -227,6 +240,25 @@ impl Rev {
             Rev::Sff8472_12_4 => "12.4",
             Rev::Sff8472_12_5 => "12.5",
         }
+    }
+
+    /// Numeric components of the canonical revision string.
+    pub(crate) const fn parts(self) -> (u8, u8) {
+        let bytes = self.as_str().as_bytes();
+        let mut major = 0;
+        let mut part = 0;
+        let mut index = 0;
+        while index < bytes.len() {
+            let byte = bytes[index];
+            if byte == b'.' {
+                major = part;
+                part = 0;
+            } else {
+                part = part * 10 + (byte - b'0');
+            }
+            index += 1;
+        }
+        (major, part)
     }
 
     /// Suffix of the per-revision output directory / module (`v{dirname}`):
@@ -302,12 +334,7 @@ impl Rev {
     /// not a hand-pasted table.
     pub fn major_byte_cmis(self) -> u8 {
         debug_assert!(matches!(self.family(), Family::Cmis));
-        let s = self.as_str();
-        let (major, minor) = s
-            .split_once('.')
-            .expect("Rev::as_str is always major.minor");
-        let major: u8 = major.parse().expect("major nibble is numeric");
-        let minor: u8 = minor.parse().expect("minor nibble is numeric");
+        let (major, minor) = self.parts();
         (major << 4) | minor
     }
 }

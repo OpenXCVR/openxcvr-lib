@@ -2,12 +2,12 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-pub use crate::emitters::rust::catalog::EmittedLoc;
-use crate::emitters::rust::catalog::{
-    bit_width_of, field_kind, field_offset, page_locations, CatalogPageInfo, PageLocation,
-    SpecFamily,
-};
 use crate::expr::compute;
+pub use crate::ir::catalog::EmittedLoc;
+use crate::ir::catalog::{
+    bit_width_of, field_kind, field_offset, page_locations, spec_family, CatalogPageInfo,
+    PageLocation, SpecFamily,
+};
 use crate::ir::pages::{ContentSwitchDesc, PageField, PageSchema};
 use crate::ir::version::{applicable_revs, Rev};
 
@@ -632,7 +632,7 @@ fn resolve_content_switch(
             }
         };
         bound.push(EmittedSwitchBound {
-            since: Some((rev_major(rev), rev_minor(rev))),
+            since: Some(rev.parts()),
             settling,
         });
     }
@@ -646,14 +646,6 @@ fn resolve_content_switch(
         },
         bound,
     })
-}
-
-fn rev_major(rev: Rev) -> u8 {
-    rev.as_str().split_once('.').unwrap().0.parse().unwrap()
-}
-
-fn rev_minor(rev: Rev) -> u8 {
-    rev.as_str().split_once('.').unwrap().1.parse().unwrap()
 }
 
 // ─── classification ────────────────────────────────────────────────────────
@@ -1191,7 +1183,7 @@ fn validate_presence_with_context(
     spec: &str,
     context: &PresenceContext<'_>,
 ) -> Result<(), String> {
-    let family = crate::emitters::rust::catalog::spec_family(spec)
+    let family = spec_family(spec)
         .ok_or_else(|| format!("presence classification does not know spec {spec:?}"))?;
     let pages = page_locations(schemas, spec, context.info)?;
     classify_presence_with_context(&pages, family, context)?;
@@ -1230,7 +1222,7 @@ pub(crate) fn validate_presence_by_namespace_with_labels(
     }
 
     for (namespace, schemas) in &by_namespace {
-        if crate::emitters::rust::catalog::spec_family(namespace).is_some() {
+        if spec_family(namespace).is_some() {
             let owned: Vec<PageSchema> = schemas.iter().map(|s| (*s).clone()).collect();
             validate_presence_with_context(&owned, namespace, &context)?;
             continue;

@@ -1,4 +1,5 @@
 pub mod calibration;
+pub mod catalog;
 pub mod cdb_commands;
 pub mod checked;
 pub mod enums;

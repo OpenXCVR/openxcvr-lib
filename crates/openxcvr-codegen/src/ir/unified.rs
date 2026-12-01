@@ -340,7 +340,7 @@ pub struct ResolvedBinding {
     pub presence: crate::presence::EmittedPresence,
     /// Optional LSB of an interpretation of a raw scalar, exact in its base
     /// unit after the SI prefix (64-bit, unlike the catalog row's 32-bit one).
-    pub lsb: Option<crate::emitters::rust::catalog::EmittedBindingLsb>,
+    pub lsb: Option<crate::ir::catalog::EmittedBindingLsb>,
     /// Scalar codes that do not denote an exact value.
     pub omit_raw: Vec<u64>,
     /// Storage octet that does not denote an exact value, compared before the
