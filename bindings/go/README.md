@@ -136,7 +136,7 @@ sff8472, err := openxcvr.Sff8472PagesFromCanonical(map[string][]byte{ /* ... */ 
 | --- | --- | --- |
 | `DecodeCmis(Pages) (map[string]interface{}, error)` | `Lower` and `Page00h` required; `Page01h`, `Page11h`, `Page20h`–`Page2Fh` except `Page2Eh` optional | JSON-shaped map. `vdm` only when every VDM page is non-nil |
 | `DecodeSff8636(Sff8636Pages) (map[string]interface{}, error)` | `Lower`, `Page00h`. `Page03h` is unread | ok-only document |
-| `DecodeSff8472(Sff8472Pages) (map[string]interface{}, error)` | `A0h`, `A2h`, zero-padded to 256 when short | ok-only document. `flags` / `monitoring` / `lanes` are nil when A0h byte 92 bit 6 is clear |
+| `DecodeSff8472(Sff8472Pages) (map[string]interface{}, error)` | lower `A0h` and diagnostics `A2h`, each at least 128 bytes; 128–255 bytes are zero-padded to 256 | ok-only document. `flags` / `monitoring` / `lanes` are nil when A0h byte 92 bit 6 is clear |
 | `DecodeSff8636UnionView` / `DecodeSff8472UnionView` | Same pages as the strict functions | Union of the facade fields, with no revision claim |
 | `DecodeSff8636LaneSignalFlags(Sff8636Pages) ([]map[string]interface{}, error)` | `Lower` (short slices are padded to 128) | four lanes, `index` 1-based |
 | `DecodeSff8472LaneSignalFlags(Sff8472Pages) ([]map[string]interface{}, error)` | `A0h`, `A2h` | one lane. No `tx_los` and no CDR-LOL keys |
@@ -145,15 +145,19 @@ sff8472, err := openxcvr.Sff8472PagesFromCanonical(map[string][]byte{ /* ... */ 
 
 `DecodeCmis`, `DecodeSff8636`, and `DecodeSff8472` require a known revision
 byte (Lower byte 1 for CMIS and SFF-8636; A0h byte 94 for SFF-8472). They return
-a nil document and an error naming the family and byte for unspecified (`0x00`)
-and unknown bytes, including CMIS `0x55`. To read a legacy SFF capture without
-claiming any revision, call `DecodeSff8636UnionView` or `DecodeSff8472UnionView`.
+a nil document and an `error` naming the family and byte for unspecified
+(`0x00`) and unknown or unsupported revision bytes, including CMIS `0x55`.
+Since the post-0.3.0 strict revision change (`c9a9a6ce`), `DecodeCmis` does
+not emit a `decode_status: "rejected"` document. To read a legacy SFF capture
+without claiming any revision, call `DecodeSff8636UnionView` or
+`DecodeSff8472UnionView`.
 These functions ignore the revision gate and decode the union of the facade's
 fields, not a guessed revision. CMIS has no union view.
 
-CMIS Page `11h` without Page `01h` is an error. Aggregate SFF-8472 telemetry
-in `DecodeSff8472` is uncalibrated;
-`EvaluateSff8472Thresholds` applies the internal or external calibration terms.
+CMIS Page `11h` without Page `01h` is an error. `DecodeSff8472` and its union
+view return an `error` if either page is below 128 bytes. Aggregate SFF-8472
+telemetry in `DecodeSff8472` is uncalibrated; `EvaluateSff8472Thresholds`
+applies the internal or external calibration terms.
 
 Lane-flag and threshold shapes match the Python facade, including absent
 `tx_adaptive_eq_fault` below the revision that models it (SFF-8636 compliance

@@ -760,8 +760,7 @@ static void append_rejection(json_writer *w, uint8_t cmis_byte) {
     jw_lit(w, "\"detail\":");
     jw_fmt(
         w,
-        "\"Lower memory byte 1 = 0x%02X; CMIS 5.3 § 8.2.1 defines major revisions 1.x, 3.0, 4.0, 5.0, 5.1, 5.3. The fboss test corpus uses 0x%02X as an explicit anomalous-rev regression target.\"",
-        cmis_byte,
+        "\"Lower memory byte 1 = 0x%02X; unrecognized CMIS major revision (CMIS 5.3 § 8.2.1).\"",
         cmis_byte
     );
     jw_fmt(w, ",\"reason\":\"unknown_major_revision: 0x%02X\"}}", cmis_byte);
@@ -1280,9 +1279,8 @@ static void append_hex_bytes(json_writer *w, const uint8_t *buf, size_t n) {
     jw_lit(w, "]");
 }
 
-/* Like read_page_file, but sized for 256-byte pages and zero-pads short
- * files, mirroring the Python _pad_page helper (extra bytes past `size` in
- * the file are ignored, as the Python decoders only read the first 256). */
+/* Read an SFF-8472 page with a 128-byte minimum. Zero-pad accepted short
+ * files to the page width and ignore file bytes past that width. */
 static openxcvr_status read_page_file_padded(
     const char *fixture_dir,
     const char *stem,
@@ -1300,18 +1298,13 @@ static openxcvr_status read_page_file_padded(
         return OPENXCVR_ERR_IO;
     }
     memset(out, 0, size);
-    /* The fread result is checked together with ferror: a read error fails
-     * the load, while a short file (result < size) stays zero-padded like
-     * the Python _pad_page. ferror is read before fclose invalidates the
-     * stream. */
     size_t got = fread(out, 1, size, file);
-    (void)got;
     int read_failed = ferror(file);
     int close_rc = fclose(file);
     if (read_failed || close_rc != 0) {
         return OPENXCVR_ERR_IO;
     }
-    return OPENXCVR_OK;
+    return got < 128 ? OPENXCVR_ERR_SHORT_BUFFER : OPENXCVR_OK;
 }
 
 openxcvr_status openxcvr_sff8636_pages_load(

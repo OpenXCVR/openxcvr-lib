@@ -71,10 +71,10 @@ the project's separate qualification, native lifecycle or delivery gates.
 
 ## Consumer facade contract
 
-One logical facade, spelled in each language's idiom. Python, Go, and
-TypeScript implement it. C, C#, Java, and PHP do not yet (see Remainder).
-Generated page decoders stay underneath this facade; do not call them as the
-cross-language API.
+Python, Go, and TypeScript share the canonical page-map API below. C, C#,
+Java, and PHP use separate entry points (see Remainder) and share the
+SFF-8472 aggregate length contract. Generated page decoders stay underneath
+these facades; do not call them as the cross-language API.
 
 ### Operations
 
@@ -112,21 +112,29 @@ Python takes the map directly.
 Optional-page rule: the facade does not invent a missing optional page.
 SFF-8636 page `03h` is never zero-padded; a missing or short buffer is an
 error, because a zero page would silently disable every threshold.
-SFF-8636 `lower` and SFF-8472 `a0h`/`a2h` that are present but short are
-still zero-padded to the decoder width, matching the existing Python and Go
-decoders. A missing required key is an error from the canonical adapter
-before that pad can run.
+The SFF-8636 lane-signal helper still zero-pads a short `lower`; aggregate
+SFF-8636 decode does not. A missing required key is an error from the
+canonical adapter.
 
 ### Result and error shape
 
-- Decode returns the shared JSON document with `decode_status` `ok`. A
-  revision byte the Rust library refuses (including `0x00` and any CMIS byte
-  outside the known revisions) is an error: Python raises `ValueError`, Go
-  returns an error and a nil document, TypeScript throws `RangeError`. The
-  accepted bytes are generated from the schemas and match
-  `Rev::from_major_byte_cmis` and `Rev::from_compliance_byte_sff8636` /
-  `_sff8472` for all 256 values. Older `rejected` documents remain readable as
-  historical JSON but are no longer produced.
+- Since the post-0.3.0 revision change (`c9a9a6ce`), the strict Python, Go,
+  and TypeScript aggregate decoders return an `ok` document only on success.
+  An unknown or unsupported revision byte is a `ValueError` in Python, a Go
+  `error` with a nil document, or a `RangeError` in TypeScript, not a
+  `rejected` document. The accepted bytes are generated from the schemas and
+  match `Rev::from_major_byte_cmis` and `Rev::from_compliance_byte_sff8636` /
+  `_sff8472` for all 256 values.
+- C, PHP, Java, and C# legacy CMIS decoders still admit by major revision.
+  For an unrecognized major they emit `decode_status: "rejected"`,
+  `rejection.reason: "unknown_major_revision: 0xNN"`, and
+  `rejection.detail: "Lower memory byte 1 = 0xNN; unrecognized CMIS major revision (CMIS 5.3 § 8.2.1)."`
+  Here `NN` is the uppercase two-digit hex byte, not just the major nibble.
+- In all seven legacy SFF-8472 aggregate bindings, each required page (lower
+  memory `a0h` and diagnostics `a2h`) must have at least 128 bytes. A page
+  below 128 bytes is refused; a page of 128–255 bytes is zero-padded to 256.
+  Handling of pages of 256 bytes or more is unchanged. In C this length check
+  is on file intake in `openxcvr_sff8472_pages_load`.
 - The SFF union-view operations decode a capture whose revision byte is
   unspecified or unrecognized through every generated field, with the same
   result shape and no revision claim. CMIS has no union view.
@@ -154,7 +162,7 @@ own `Module` code without hardware. It returns stored values only.
 
 ### Remainder
 
-Not aligned to this contract yet:
+Entry points and helpers outside the canonical page-map API:
 
 - **C** — `openxcvr_decode_cmis_json`, `openxcvr_decode_sff8636_json`,
   `openxcvr_decode_sff8472_json` take loaded structs and a status code plus

@@ -436,47 +436,61 @@ static int run_alarm_only_witness(void) {
     return 0;
 }
 
-/* Review follow-up A2: a read error on an existing page file must fail the
- * SFF-8472 loader instead of silently decoding the zeroed buffer as "ok".
- * On Linux a directory can be fopen'd for reading but every fread on it
- * fails (EISDIR), reaching ferror. Windows may instead fail fopen;
- * both must return ERR_IO. Python prepares isolated directory/short-file
- * cases. A short file stays zero-padded and OK (Python _pad_page). */
-static int run_page_read_error(const char *fixture_dir) {
-    int failed = 0;
-    openxcvr_sff8472_pages pages;
-    openxcvr_status status = openxcvr_sff8472_pages_load(
-        fixture_dir, "a0h-err", &pages);
-    if (status != OPENXCVR_ERR_IO) {
-        fprintf(stderr, "page read error: a0h directory: expected ERR_IO, got %s\n",
-                openxcvr_status_string(status));
-        failed = 1;
+static int matches_padded_page(const uint8_t *actual, const uint8_t *full, size_t length) {
+    if (memcmp(actual, full, length) != 0) return 0;
+    for (size_t i = length; i < 256; i++) {
+        if (actual[i] != 0) return 0;
     }
-    status = openxcvr_sff8472_pages_load(
-        fixture_dir, "a2h-err", &pages);
-    if (status != OPENXCVR_ERR_IO) {
-        fprintf(stderr, "page read error: a2h directory: expected ERR_IO, got %s\n",
-                openxcvr_status_string(status));
-        failed = 1;
+    return 1;
+}
+
+/* A directory can fail at fread (EISDIR on Linux) or at fopen (Windows).
+ * Both must return ERR_IO. Length witnesses use regular files and test
+ * each page independently with a full-sized peer. */
+static int run_page_read_error(const char *fixture_dir) {
+    static const struct {
+        const char *stem;
+        openxcvr_status expected;
+        size_t a0h_length;
+        size_t a2h_length;
+    } cases[] = {
+        { "a0h-err", OPENXCVR_ERR_IO, 0, 256 },
+        { "a2h-err", OPENXCVR_ERR_IO, 256, 0 },
+        { "short", OPENXCVR_ERR_SHORT_BUFFER, 100, 100 },
+        { "a0h-127", OPENXCVR_ERR_SHORT_BUFFER, 127, 256 },
+        { "a0h-128", OPENXCVR_OK, 128, 256 },
+        { "a0h-255", OPENXCVR_OK, 255, 256 },
+        { "a2h-127", OPENXCVR_ERR_SHORT_BUFFER, 256, 127 },
+        { "a2h-128", OPENXCVR_OK, 256, 128 },
+        { "a2h-255", OPENXCVR_OK, 256, 255 },
+    };
+    openxcvr_sff8472_pages full, pages;
+    openxcvr_status status = openxcvr_sff8472_pages_load(fixture_dir, "full", &full);
+    if (status != OPENXCVR_OK) {
+        fprintf(stderr, "SFF-8472 loader: full pages: %s\n", openxcvr_status_string(status));
+        return 1;
     }
 
-    /* Short files (100 bytes) load zero-padded and OK. */
-    status = openxcvr_sff8472_pages_load(
-        fixture_dir, "short", &pages);
-    if (status != OPENXCVR_OK) {
-        fprintf(stderr, "page read error: short pages: expected OK, got %s\n",
-                openxcvr_status_string(status));
-        failed = 1;
-    } else if (pages.a0h_raw[100] != 0 || pages.a0h_raw[255] != 0 ||
-               pages.a2h_raw[100] != 0 || pages.a2h_raw[255] != 0) {
-        fprintf(stderr, "page read error: short pages not zero-padded past 100\n");
-        failed = 1;
+    int failed = 0;
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        status = openxcvr_sff8472_pages_load(fixture_dir, cases[i].stem, &pages);
+        if (status != cases[i].expected) {
+            fprintf(stderr, "SFF-8472 loader: %s: expected %s, got %s\n",
+                    cases[i].stem, openxcvr_status_string(cases[i].expected),
+                    openxcvr_status_string(status));
+            failed = 1;
+        } else if (status == OPENXCVR_OK &&
+                   (!matches_padded_page(pages.a0h_raw, full.a0h_raw, cases[i].a0h_length) ||
+                    !matches_padded_page(pages.a2h_raw, full.a2h_raw, cases[i].a2h_length))) {
+            fprintf(stderr, "SFF-8472 loader: %s: input bytes or zero-padding changed\n", cases[i].stem);
+            failed = 1;
+        }
     }
 
     if (!failed) {
-        puts("C SFF-8472 loader: read error fails, short page pads OK");
+        puts("C SFF-8472 loader: I/O errors preserved, short pages refused, 128/255-byte pages padded");
     }
-    return failed ? 1 : 0;
+    return failed;
 }
 
 /* No-args remains the full suite. CMake selects the Python interpreter;

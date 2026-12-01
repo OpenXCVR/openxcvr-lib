@@ -68,7 +68,7 @@ That prints `SYNTHETIC 5.0`.
 | `cmisPagesFromCanonical` / `sff8636PagesFromCanonical` / `sff8472PagesFromCanonical` | `CanonicalPages` (`Record<string, Uint8Array \| undefined>`) | `CmisPages`, `Sff8636Pages`, `Sff8472Pages` |
 | `decodeCmis(pages: CmisPages): CmisDecodeOk` | `lower`, `page00h`; optional `page01h`, `page11h`, `page20h`–`page2fh` (no `page2eh`) | `decode_status` `"ok"` |
 | `decodeSff8636(pages: Sff8636Pages): Sff8636DecodeResult` | `lower`, `page00h`; `page03h` is unread | ok-only |
-| `decodeSff8472(pages: Sff8472Pages): Sff8472DecodeResult` | `a0h`, `a2h` | ok-only. Short pages are zero-padded to 256 |
+| `decodeSff8472(pages: Sff8472Pages): Sff8472DecodeResult` | lower `a0h` and diagnostics `a2h`, each at least 128 bytes | ok-only. Pages of 128–255 bytes are zero-padded to 256 |
 | `decodeSff8636UnionView` / `decodeSff8472UnionView` | Same page objects as the strict functions | Union of the facade fields, with no revision claim |
 | `decodeSff8636LaneSignalFlags` / `decodeSff8472LaneSignalFlags` | the same page objects | lane records, `index` 1-based |
 | `evaluateSff8636Thresholds` / `evaluateSff8472Thresholds` | `page03h` must be a `Uint8Array` of at least 128 bytes for SFF-8636 | `{high_alarm, low_alarm, high_warning, low_warning}` per monitor |
@@ -76,10 +76,14 @@ That prints `SYNTHETIC 5.0`.
 `decodeCmis`, `decodeSff8636`, and `decodeSff8472` require a known revision
 byte (lower byte 1 for CMIS and SFF-8636; A0h byte 94 for SFF-8472). They throw
 `RangeError` naming the family and byte for unspecified (`0x00`) and unknown
-bytes, including CMIS `0x55`. To read a legacy SFF capture without claiming any
-revision, call `decodeSff8636UnionView` or `decodeSff8472UnionView`. These
-functions ignore the revision gate and decode the union of the facade's
-fields, not a guessed revision. CMIS has no union view.
+or unsupported revision bytes, including CMIS `0x55`. Since the post-0.3.0
+strict revision change (`c9a9a6ce`), `decodeCmis` does not emit a
+`decode_status: "rejected"` document. `decodeSff8472` and its union view also
+throw `RangeError` if either page is below 128 bytes. To read a legacy SFF
+capture without claiming any revision, call `decodeSff8636UnionView` or
+`decodeSff8472UnionView`. These functions ignore the revision gate and decode
+the union of the facade's fields, not a guessed revision. CMIS has no union
+view.
 
 CMIS `lanes` / `flags` need `page11h` on a paged module. The `vdm` block needs
 the complete 15-page set.
@@ -123,7 +127,8 @@ const evaluation = evaluateSff8636Thresholds(pages);
 
 `Sff8636DecodeResult` and `Sff8472DecodeResult` alias OpenAPI components.
 `CmisDecodeResult` still describes the OpenAPI JSON union, including
-historical rejection documents. The strict `decodeCmis` returns only the
+rejection documents from the C, PHP, Java, and C# legacy decoders and from
+historical TypeScript decodes. The strict `decodeCmis` returns only the
 `CmisDecodeOk` arm.
 `npm test` typechecks that contract with `tsc -p tsconfig.test.json` before
 the Node tests.

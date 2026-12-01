@@ -53,17 +53,21 @@ def run_family(executable, root, family, output):
     return executed, discovered
 
 
-def prepare_read_errors(root, directory):
-    """Directories fail fopen on Windows or fread/ferror (EISDIR) on Linux."""
-    (directory / "a0h-err.a0h.bin").mkdir()
-    (directory / "a2h-err.a2h.bin").mkdir()
-    fixture = root / "tests/fixtures/sff-8472/finisar-ftlx8571d3bcl-mup0wb0"
-    for page in ("a0h", "a2h"):
-        data = Path(f"{fixture}.{page}.bin").read_bytes()[:100]
-        if len(data) != 100:
-            raise RuntimeError(f"{fixture}.{page}.bin: expected at least 100 bytes")
-        (directory / f"short.{page}.bin").write_bytes(data)
-    shutil.copyfile(directory / "short.a0h.bin", directory / "a2h-err.a0h.bin")
+def prepare_read_errors(directory):
+    """Provide I/O errors and independent SFF-8472 page-length witnesses."""
+    # Distinct, nonzero page contents make swaps and lost bytes visible.
+    data = bytes(range(1, 256)) + b"\xff"
+    pages = {"a0h": data, "a2h": data[::-1]}
+    for page, peer in (("a0h", "a2h"), ("a2h", "a0h")):
+        contents = pages[page]
+        (directory / f"full.{page}.bin").write_bytes(contents)
+        (directory / f"short.{page}.bin").write_bytes(contents[:100])
+        (directory / f"{page}-err.{page}.bin").mkdir()
+        (directory / f"{page}-err.{peer}.bin").write_bytes(pages[peer])
+        for length in (127, 128, 255):
+            stem = f"{page}-{length}"
+            (directory / f"{stem}.{page}.bin").write_bytes(contents[:length])
+            (directory / f"{stem}.{peer}.bin").write_bytes(pages[peer])
 
 
 def run(executable, root):
@@ -74,7 +78,7 @@ def run(executable, root):
         output = Path(temporary)
         read_errors = output / "read errors"
         read_errors.mkdir()
-        prepare_read_errors(root, read_errors)
+        prepare_read_errors(read_errors)
         subprocess.run([str(executable), "--read-error", str(read_errors)],
                        cwd=root, check=True)
         executed = discovered = 0

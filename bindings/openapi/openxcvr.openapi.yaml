@@ -2,32 +2,27 @@ openapi: "3.1.0"
 info:
   title: openxcvr Decoder
   description: |
-    Machine-readable schemas for the decoded JSON produced by the openxcvr
-    language bindings, listed per family by the aggregate entry points that
-    exist on this tree. CMIS: decode_cmis() / DecodeCmis() in Python, Go,
-    PHP, C, TypeScript, Java and C#, each producing a JSON document that
-    conforms to the CmisDecodeResult schema below. SFF-8636 / SFF-8472:
-    decode_sff8636() / decode_sff8472() in Python, Go, PHP, C, TypeScript,
-    Java and C#, producing Sff8636DecodeResult / Sff8472DecodeResult.
+    Machine-readable schemas for the JSON produced by the legacy aggregate
+    decoders in Python, Go, PHP, C, TypeScript, Java, and C#. This document
+    does not describe unified API results. The hand-authored schemas are
+    validated against every legacy golden in tests/golden/ (cmis, sff-8636,
+    sff-8472) via tools/validate-golden-schema.py.
 
-    This document is hand-authored to match the exact shape of the golden
-    fixtures in tests/golden/. It is validated against every discovered
-    golden (cmis, sff-8636, sff-8472) via tools/validate-golden-schema.py.
+    CmisDecodeResult is a union discriminated by decode_status. Since the
+    post-0.3.0 strict revision change (c9a9a6ce), Python, Go, and TypeScript
+    emit only the ok arm: an unknown or unsupported revision byte is a
+    language error (ValueError, error with a nil document, or RangeError,
+    respectively). C, PHP, Java, and C# still admit by major revision and
+    emit the rejected arm for an unrecognized major. Historical rejection
+    documents remain valid under this schema.
 
-    SFF results are ok-only: every aggregate SFF decoder emits decode_status
-    "ok"; there is no rejected document. The CMIS and SFF-8636 paths are
-    fail-closed on length: a missing page, a page of the wrong type, or a
-    page under 128 bytes raises an input error. SFF-8472 instead zero-pads
-    an A0h or A2h page shorter than 256 bytes, exactly like the Python
-    _pad_page helper; only a missing or wrong-type page raises an input
-    error there. CmisDecodeResult is the only schema with a rejected arm,
-    and is a discriminated union on decode_status.
+    Sff8636DecodeResult and Sff8472DecodeResult are ok-only. Input errors
+    are not documents. The required SFF-8472 A0h lower and A2h diagnostics
+    pages are each refused below 128 bytes; 128–255 bytes are zero-padded
+    to 256. In C this check is on file intake. Handling of inputs of 256
+    bytes or more is unchanged.
 
-    These decoders reproduce the existing aggregate golden contract. Like
-    Python/Go/PHP, they admit CMIS by major revision and decode flat-union
-    page fields. This is not the revision-qualified facade of,
-    which stays outstanding; no PR or doc may claim otherwise.
-
+    Schema history (under the former independent OpenAPI versioning):
     v0.4 scope: CmisLaneStatus requires `rx_los` and `tx_fault` (Page 11h
     lane signal latches). Adding required keys is breaking for a consumer
     that validated the previous lane object.
@@ -43,7 +38,7 @@ info:
     keep `lanes` and `flags` null, as do rejected decodes. `checksums` is
     still always null (CMIS has no identity-byte checksum). Applications may
     be null for flat-memory modules.
-  version: "0.4.0"
+  version: "0.3.0"
   contact:
     name: openxcvr
     url: https://github.com/OpenXCVR/openxcvr-lib
@@ -55,7 +50,8 @@ components:
       description: |
         Top-level result of decoding a CMIS transceiver EEPROM. Two shapes:
         - decode_status "ok": identity/module/monitoring/applications populated.
-        - decode_status "rejected": only rejection is present (unknown revision).
+        - decode_status "rejected": C, PHP, Java, and C# emit only rejection
+          alongside the status for an unrecognized major revision.
         Discriminated union on decode_status: the discriminator is annotation
         for tooling; the disjoint const literals on the arms do the enforcing.
       oneOf:
@@ -406,10 +402,10 @@ components:
       properties:
         reason:
           type: string
-          description: "Short machine-readable rejection reason (e.g. 'unknown_major_revision: 0x05')."
+          description: 'Machine-readable reason: "unknown_major_revision: 0xNN", with NN the uppercase two-digit hex revision byte.'
         detail:
           type: string
-          description: "Human-readable explanation including spec section reference."
+          description: 'Current diagnostic: "Lower memory byte 1 = 0xNN; unrecognized CMIS major revision (CMIS 5.3 § 8.2.1)." NN is the uppercase two-digit hex revision byte.'
 
     SffNamedValue:
       type: object
@@ -693,13 +689,11 @@ components:
       type: object
       description: |
         Top-level result of decoding an SFF-8472 (SFP/SFP+) module EEPROM
-        from its A0h base memory and A2h diagnostics pages. Ok-only: every
-        binding's aggregate decoder emits decode_status "ok". An A0h or
-        A2h page shorter than 256 bytes is zero-padded, exactly like the
-        Python _pad_page helper (bindings/python/openxcvr/_common.py);
-        only a missing or wrong-type page raises an input error instead
-        of producing a rejected document. (The CMIS and SFF-8636 paths
-        are stricter: they reject a page under 128 bytes.)
+        from its A0h lower memory and A2h diagnostics pages. Ok-only:
+        successful aggregate decodes emit decode_status "ok". Each page
+        must have at least 128 bytes; shorter pages are input errors and
+        do not produce documents. Pages of 128–255 bytes are zero-padded
+        to 256 bytes.
 
         Telemetry in this result is uncalibrated: SFF-8472 external
         calibration constants are not applied. Check

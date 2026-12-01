@@ -4,7 +4,7 @@ This binding produces two artifacts:
 
 | Artifact | Description |
 |---|---|
-| `openxcvr.openapi.yaml` | Hand-authored OpenAPI 3.1 document describing the JSON output of the aggregate decode functions, listed per family by the entry points that exist on this tree: `decode_cmis()` (Python, Go, PHP, C, TypeScript, Java, C#) → `CmisDecodeResult`; `decode_sff8636()` / `decode_sff8472()` (Python, Go, PHP, C, TypeScript, Java, C#) → `Sff8636DecodeResult` / `Sff8472DecodeResult`. |
+| `openxcvr.openapi.yaml` | Hand-authored OpenAPI 3.1 document describing legacy aggregate JSON in Python, Go, PHP, C, TypeScript, Java, and C#: `CmisDecodeResult`, `Sff8636DecodeResult`, and `Sff8472DecodeResult`. It does not describe unified API results. |
 | `generated/` | Machine-generated JSON Schema files (one per page, one per enum, across CMIS, SFF-8636, and SFF-8472), emitted by `openxcvr-codegen --lang openapi`. |
 
 ## Regenerate the generated schemas
@@ -18,13 +18,16 @@ The script runs `cargo run -p openxcvr-codegen -- generate --spec <spec> --lang 
 
 Expected after a full regen: one schema per page in `generated/pages/` and one per enum in `generated/enums/`, across CMIS, SFF-8636, and SFF-8472 (SFF-8024 enums are shared into each family that imports them). The generated directories themselves are the current inventory — no total count is pinned here, so it cannot drift as schemas are added.
 
+After editing the hand-authored aggregate document, refresh only its derived
+TypeScript types with `OPENXCVR_REGEN_TYPESCRIPT_OPENAPI_ONLY=1 tools/regen-typescript.sh`.
+
 ## Validate golden fixtures against the decode output schema
 
 ```sh
 python3 tools/validate-golden-schema.py
 ```
 
-This validates every discovered golden fixture in `tests/golden/cmis/`, `tests/golden/sff-8636/` and `tests/golden/sff-8472/` (currently 18 + 5 + 5) against the `CmisDecodeResult`, `Sff8636DecodeResult` and `Sff8472DecodeResult` components in `openxcvr.openapi.yaml`, skipping `_`-prefixed files. Its probe-set self-test is `python3 -m unittest tools.test_validate_golden_schema`.
+This validates every discovered golden fixture in `tests/golden/cmis/`, `tests/golden/sff-8636/` and `tests/golden/sff-8472/` against the `CmisDecodeResult`, `Sff8636DecodeResult` and `Sff8472DecodeResult` components in `openxcvr.openapi.yaml`, skipping `_`-prefixed files. Its probe-set self-test is `python3 -m unittest tools.test_validate_golden_schema`.
 
 Dependencies: `pip install "jsonschema[format-filter]>=4.18" pyyaml`
 
@@ -42,7 +45,7 @@ CmisDecodeResult                      (discriminated union on decode_status)
   │   ├── monitoring (CmisMonitoring)
   │   │   └── module_temperature_c, module_voltage_v
   │   ├── applications: null | [ CmisApplication, ... ]
-  │   └── checksums, lanes, flags: null (v0.1)
+  │   └── checksums: null; lanes, flags: populated if Page 11h is decoded
   └── CmisDecodeRejected              (decode_status: const "rejected")
       └── rejection (CmisRejection)
           └── reason, detail
@@ -60,12 +63,19 @@ Sff8472DecodeResult                   (ok-only: const "ok")
   └── compliance (Sff8472Compliance)  └── checksums: cc_base, cc_dmi, cc_ext
 ```
 
-SFF results are ok-only: every aggregate SFF decoder emits `decode_status
-"ok"`; there is no rejected document. The CMIS and SFF-8636 paths are
-fail-closed on length: a missing page, a page of the wrong type, or a page
-under 128 bytes raises an input error. SFF-8472 instead zero-pads an A0h or
-A2h page shorter than 256 bytes, exactly like the Python `_pad_page` helper;
-only a missing or wrong-type page raises an input error there.
+The post-0.3.0 strict Python, Go, and TypeScript CMIS decoders emit only the
+`ok` arm. Unknown or unsupported revision bytes return a language error
+(`ValueError`, Go `error` with a nil document, or `RangeError`, respectively).
+C, PHP, Java, and C# still emit `decode_status: "rejected"` for an unrecognized
+CMIS major, with `rejection.reason: "unknown_major_revision: 0xNN"` and
+`rejection.detail: "Lower memory byte 1 = 0xNN; unrecognized CMIS major revision (CMIS 5.3 § 8.2.1)."`
+`NN` is the uppercase two-digit hex byte. The schema still accepts historical
+rejection documents; the text describes what current decoders emit.
+
+SFF results are ok-only: input errors are not JSON results. Each SFF-8472
+page (A0h lower memory and A2h diagnostics) is refused below 128 bytes;
+pages of 128–255 bytes are zero-padded to 256. In C the floor applies when
+loading page files.
 
 ### Generated page schemas (`generated/pages/`)
 
@@ -82,11 +92,12 @@ the DSL are omitted (they cannot be expressed as single integer constants).
 
 ## Versioning
 
-`openxcvr.openapi.yaml` is versioned at `info.version` (currently `"0.4.0"`) and must be
-updated manually when the decode output shape changes. A required-key addition is
-breaking: 0.4.0 records `rx_los` and `tx_fault` as required on `CmisLaneStatus`.
-Populating a previously null field (`lanes`, `flags`, or `checksums`) is also a
-shape change and needs a bump.
+`info.version` now follows the library workspace version (`"0.3.0"`). The
+YAML retains the history of the former independently numbered schema: its
+v0.4 added required `rx_los` and `tx_fault` on `CmisLaneStatus`, which remain
+required. Adding a required key or populating a previously always-null
+field is an output shape change. Update the document and regenerate its
+derived types when the output shape changes.
 
 Generated schemas are regenerated from CMIS schemas on every codegen run;
 the committed files in `generated/` are the canonical generated output.

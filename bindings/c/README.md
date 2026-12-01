@@ -132,8 +132,9 @@ semantics), subprocesses, and isolated temporary files; C retains the SDK
 calls and status/size/padding checks. Each family must execute every discovered
 non-underscore `*.json` golden and must be nonempty. Read-error directories
 must yield `OPENXCVR_ERR_IO`: Linux exercises `fread`/`ferror` on a directory,
-whereas Windows may reject it at `fopen`. Both retain the 100-byte short-page
-zero-padding oracle; they do not prove identical internal branch coverage.
+whereas Windows may reject it at `fopen`. Regular files test the 100-byte
+refusal and independently exercise 127, 128, and 255 bytes for each SFF-8472
+page.
 
 ## Page decoder example
 
@@ -218,8 +219,12 @@ page by tag. `openxcvr_cmis_pages_vdm_complete` is non-zero only for the full
 set; a partial set emits no `vdm` object.
 
 The `*_pages_load` helpers read fixture files (`<stem>.lower.bin`,
-`<stem>.page-00h.bin`, and for CMIS the optional page files). SFF-8472 load
-zero-pads a short file to 256 bytes. In-memory callers copy bytes and call
+`<stem>.page-00h.bin`, and for CMIS the optional page files).
+`openxcvr_sff8472_pages_load` reads `<stem>.a0h.bin` (lower memory) and
+`<stem>.a2h.bin` (diagnostics). Each file below 128 bytes returns
+`OPENXCVR_ERR_SHORT_BUFFER`; 128–255 bytes are zero-padded to 256 bytes.
+File I/O errors still return `OPENXCVR_ERR_IO`. The fixed-size structs are
+unchanged. In-memory callers copy bytes and call
 `openxcvr_decode_cmis_lower_memory`, `openxcvr_decode_cmis_page00h_administrative`,
 `openxcvr_decode_sff8636_lower_memory`,
 `openxcvr_decode_sff8636_page00h_upper_administrative`,
@@ -228,10 +233,14 @@ zero-pads a short file to 256 bytes. In-memory callers copy bytes and call
 identity and checksums from those structs and from the raw buffers; leaving
 the structs zeroed drops every field that comes from the generated decode.
 
-An unknown CMIS major (lower raw byte 1 not 3, 4, or 5) is JSON
-`decode_status` `"rejected"` with `rejection.reason`
-`unknown_major_revision: 0xNN`, returned as `OPENXCVR_OK` when the buffer
-fits. It is not `OPENXCVR_ERR_UNSUPPORTED_REVISION`. SFF decoders are ok-only.
+Unlike the post-0.3.0 strict Python, Go, and TypeScript facades, C rejects
+an unknown CMIS major (the high nibble of lower raw byte 1 is not 3, 4,
+or 5) with `decode_status: "rejected"`,
+`rejection.reason: "unknown_major_revision: 0xNN"`, and
+`rejection.detail: "Lower memory byte 1 = 0xNN; unrecognized CMIS major revision (CMIS 5.3 § 8.2.1)."`
+`NN` is the uppercase two-digit hex byte. The C function returns
+`OPENXCVR_OK` if the document fits, not `OPENXCVR_ERR_UNSUPPORTED_REVISION`.
+Successful SFF decodes are ok-only.
 SFF-8472 emits `flags`, `monitoring`, and `lanes` as null when A0h byte 92
 bit 6 is clear. SFF-8472 telemetry in this JSON is uncalibrated.
 

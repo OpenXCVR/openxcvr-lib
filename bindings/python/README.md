@@ -109,7 +109,7 @@ return `list[dict]`. Threshold functions return `dict`.
 | --- | --- | --- |
 | `decode_cmis` | `lower`, `00h` (>= 128 bytes) | `01h`, `11h`, VDM `20h`–`27h`, `28h`–`2dh`, `2fh` |
 | `decode_sff8636` / `decode_sff8636_union_view` | `lower`, `00h` | `03h` is accepted and unread |
-| `decode_sff8472` / `decode_sff8472_union_view` | `a0h`, `a2h` (shorter buffers are zero-padded to 256) | none |
+| `decode_sff8472` / `decode_sff8472_union_view` | lower `a0h` and diagnostics `a2h` (each at least 128 bytes; 128–255 bytes are zero-padded to 256) | none |
 | `decode_sff8636_lane_signal_flags` | `lower` (short buffers are zero-padded to 128) | other SFF-8636 keys are allowed and unread |
 | `decode_sff8472_lane_signal_flags` | `a0h`, `a2h` | none |
 | `evaluate_sff8636_thresholds` | `lower`, `03h` (>= 128; never fabricated) | `00h` is allowed and unread |
@@ -123,10 +123,14 @@ multiplier is on page `01h`). The `vdm` block is emitted only when the full
 `decode_cmis`, `decode_sff8636`, and `decode_sff8472` require a known revision
 byte (lower byte 1 for CMIS and SFF-8636; A0h byte 94 for SFF-8472). They
 raise `ValueError`, not a result dict, for unspecified (`0x00`) and unknown
-bytes, including CMIS `0x55`. To read a legacy SFF capture without claiming any
-revision, call `decode_sff8636_union_view` or `decode_sff8472_union_view` with
-the same pages. These functions ignore the revision gate and decode the union
-of the facade's fields, not a guessed revision. CMIS has no union view.
+or unsupported revision bytes, including CMIS `0x55`. Since the post-0.3.0
+strict revision change (`c9a9a6ce`), `decode_cmis` does not emit a
+`decode_status: "rejected"` document. It validates the lower-page length
+before checking the revision byte. To read a legacy SFF capture without
+claiming any revision, call `decode_sff8636_union_view` or
+`decode_sff8472_union_view` with the same pages. These functions ignore the
+revision gate and decode the union of the facade's fields, not a guessed
+revision. CMIS has no union view.
 
 SFF-8636 lane records use 1-based `index` and include `rx_los`, `tx_disable`,
 `tx_fault`, `tx_los`, `tx_cdr_lol`, `rx_cdr_lol`. `tx_adaptive_eq_fault` is
@@ -170,6 +174,8 @@ trip. `evaluate_sff8472_thresholds` returns the five A2h base monitors
 - Unsupported revision: `ValueError` naming the family and byte.
 - Required CMIS or SFF-8636 page shorter than 128 bytes: `ValueError` from
   the generated decoder (`expected >=128 bytes`).
+- Either SFF-8472 aggregate page shorter than 128 bytes: `ValueError`
+  (`sff-8472 <name>: expected >=128 bytes, got N`).
 - `evaluate_sff8636_thresholds` with missing or short `03h`: `ValueError`
   `sff-8636 page03h: expected >=128 bytes, got N`.
 - SFF-8472 A0h byte 92 with neither calibration bit set, on threshold

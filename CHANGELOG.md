@@ -24,6 +24,28 @@ breaking item so each claim can be traced to its landed change.
   I²C transfers, not SMBus block operations. `openxcvr` still enables
   `linux-i2c` by default; `default-features = false` still opts out.
 
+### Changed
+
+- **Legacy SFF-8472 input migration (breaking).** Both A0h lower memory
+  and A2h diagnostics must now contain at least 128 bytes. Pass at least
+  128 captured bytes per page: shorter pages are refused rather than
+  implicitly padded. Pages of 128–255 bytes are still zero-padded to 256.
+  In C, `openxcvr_sff8472_pages_load` returns `OPENXCVR_ERR_SHORT_BUFFER`;
+  file I/O errors and the fixed-size struct ABI are unchanged.
+- **Legacy CMIS result migration.** The post-0.3.0 revision gate (`c9a9a6ce`)
+  makes Python, Go, and TypeScript report unknown or unsupported revision
+  bytes as `ValueError`, an `error` with a nil document, and `RangeError`,
+  respectively. Handle those errors instead of expecting a `rejected`
+  document. C, PHP, Java, and C# still emit `decode_status: "rejected"` and
+  `rejection.reason: "unknown_major_revision: 0xNN"` for unknown majors;
+  `rejection.detail` now cites only the revision byte and CMIS 5.3 § 8.2.1.
+  Use `rejection.reason` for programmatic handling rather than matching
+  the detail text. See the [legacy binding contract](bindings/README.md#result-and-error-shape).
+- **Legacy CMIS length checks.** Python rejects a `lower` buffer below 128
+  bytes before reading its revision. In PHP, omit page `01h` or `11h` (or
+  pass `''`) to mark it absent; explicitly supplied pages of 1–127 bytes
+  now raise `InvalidArgumentException`.
+
 ## [0.3.0] — 2026-11-30
 
 ### Unified API

@@ -103,15 +103,20 @@ without DDM emits null `flags` / `monitoring` / `lanes`).
 
 `page01h` and `page11h` may be null. `vdmPages` keys are `"20h"`..`"2fh"`
 excluding `"2eh"`; the `vdm` entry is produced only when every page of that
-set is present. A partial set does not zero-fill the missing pages. An unknown
-CMIS major (not 3, 4, or 5) returns `decode_status` `"rejected"` and
-`rejection.reason` `unknown_major_revision: 0xNN` and does not throw.
+set is present. A partial set does not zero-fill the missing pages.
+
+Unlike the post-0.3.0 strict Python, Go, and TypeScript facades, Java returns
+`decode_status: "rejected"`, `rejection.reason: "unknown_major_revision: 0xNN"`,
+and `rejection.detail: "Lower memory byte 1 = 0xNN; unrecognized CMIS major revision (CMIS 5.3 § 8.2.1)."`
+for an unknown CMIS major (not 3, 4, or 5), without throwing. `NN` is the
+uppercase two-digit hex byte.
 
 `decodeSff8636` always returns `decode_status` `"ok"` for pages of at least
-128 bytes. `decodeSff8472` zero-pads each page to 256 bytes. Its telemetry is
-uncalibrated; check `calibration.externally_calibrated`. There is no Java
-lane-flag or threshold-evaluation method. Lane maps inside the SFF documents
-use 1-based `index`.
+128 bytes. `decodeSff8472` requires both lower `a0h` and diagnostics `a2h`
+to have at least 128 bytes and zero-pads pages of 128–255 bytes to 256.
+Its telemetry is uncalibrated; check `calibration.externally_calibrated`.
+There is no Java lane-flag or threshold-evaluation method. Lane maps inside
+the SFF documents use 1-based `index`.
 
 These decoders admit CMIS by major revision and decode flat-union page fields.
 They are not a revision-qualified facade.
@@ -135,7 +140,8 @@ They are not a revision-qualified facade.
 - Page `11h` non-null while `page01h` is null: `IllegalArgumentException`
   (Tx-bias multiplier lives on page `01h`).
 - `decodeSff8472`: null `a0h` or `a2h` throws `NullPointerException`
-  (`Objects.requireNonNull`). A short array is zero-padded, not rejected.
+  (`Objects.requireNonNull`). Either page below 128 bytes throws
+  `IllegalArgumentException`.
 - Unknown CMIS major on full pages: not an exception.
 
 ## Regeneration

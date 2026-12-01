@@ -10,7 +10,8 @@ export interface components {
         /**
          * @description Top-level result of decoding a CMIS transceiver EEPROM. Two shapes:
          *     - decode_status "ok": identity/module/monitoring/applications populated.
-         *     - decode_status "rejected": only rejection is present (unknown revision).
+         *     - decode_status "rejected": C, PHP, Java, and C# emit only rejection
+         *       alongside the status for an unrecognized major revision.
          *     Discriminated union on decode_status: the discriminator is annotation
          *     for tooling; the disjoint const literals on the arms do the enforcing.
          */
@@ -202,9 +203,9 @@ export interface components {
         };
         /** @description Rejection details when a CMIS major revision is not recognized. */
         CmisRejection: {
-            /** @description Short machine-readable rejection reason (e.g. 'unknown_major_revision: 0x05'). */
+            /** @description Machine-readable reason: "unknown_major_revision: 0xNN", with NN the uppercase two-digit hex revision byte. */
             reason: string;
-            /** @description Human-readable explanation including spec section reference. */
+            /** @description Current diagnostic: "Lower memory byte 1 = 0xNN; unrecognized CMIS major revision (CMIS 5.3 § 8.2.1)." NN is the uppercase two-digit hex revision byte. */
             detail: string;
         };
         /** @description A decoded enumerated value with both its symbolic name and raw hex byte. */
@@ -342,13 +343,11 @@ export interface components {
         };
         /**
          * @description Top-level result of decoding an SFF-8472 (SFP/SFP+) module EEPROM
-         *     from its A0h base memory and A2h diagnostics pages. Ok-only: every
-         *     binding's aggregate decoder emits decode_status "ok". An A0h or
-         *     A2h page shorter than 256 bytes is zero-padded, exactly like the
-         *     Python _pad_page helper (bindings/python/openxcvr/_common.py);
-         *     only a missing or wrong-type page raises an input error instead
-         *     of producing a rejected document. (The CMIS and SFF-8636 paths
-         *     are stricter: they reject a page under 128 bytes.)
+         *     from its A0h lower memory and A2h diagnostics pages. Ok-only:
+         *     successful aggregate decodes emit decode_status "ok". Each page
+         *     must have at least 128 bytes; shorter pages are input errors and
+         *     do not produce documents. Pages of 128–255 bytes are zero-padded
+         *     to 256 bytes.
          *
          *     Telemetry in this result is uncalibrated: SFF-8472 external
          *     calibration constants are not applied. Check
