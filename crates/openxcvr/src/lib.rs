@@ -98,15 +98,15 @@ pub mod generated {
     pub mod unified;
 }
 pub mod catalog;
+mod cmis_planning;
 pub mod live;
 pub mod observation;
 pub mod prelude;
-pub mod programming;
-pub mod raw;
-pub mod raw_write;
 pub mod rich;
 pub mod unified;
 pub mod xcvr;
+
+pub use cmis_planning::{programming, raw, raw_write};
 
 #[cfg(doctest)]
 mod doc_snippets;
