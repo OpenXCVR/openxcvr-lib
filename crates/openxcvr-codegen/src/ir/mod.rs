@@ -2,6 +2,7 @@ pub mod calibration;
 pub mod catalog;
 pub mod cdb_commands;
 pub mod checked;
+pub mod decoded_page;
 pub mod enums;
 pub mod naming;
 pub mod pages;

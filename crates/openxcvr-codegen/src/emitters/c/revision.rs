@@ -1,32 +1,12 @@
 //! Additive checked decoders for the CMIS upper pages and the versioned
 //! pages of the SFF families. Planning is pure: the CLI must collect every
 //! plan successfully before writing checked files.
-use std::collections::BTreeSet;
-
 use super::pages::{c_type, emit_field_to, ASCII_HELPER};
-use crate::expr::compute;
-use crate::ir::checked::plan_domain;
+use crate::ir::checked::{plan_checked_c_page, plan_domain};
+use crate::ir::decoded_page::{DecodedField, DecodedPage, InstanceLoop};
 use crate::ir::naming::{CNaming, NamingPolicy};
-use crate::ir::pages::{page_base, FieldType, PageField, PageSchema};
-use crate::ir::version::{applicable_revs, resolve_field_for_rev, Family, Rev};
-
-/// The settled CMIS checked surface: a curated two-page set. SFF families
-/// derive their target set instead (family-owned versioned pages), so this
-/// list gates only the CMIS namespace.
-pub const CHECKED_PAGE_IDS: &[&str] = &["CmisPage01hAdvertising", "CmisPage11hLaneStatus"];
-
-pub fn is_cmis_generation(spec: Option<&str>) -> bool {
-    spec == Some("cmis")
-}
-
-/// True when `schema` belongs to an SFF family (a checked target candidate
-/// under the derived selection rule the Python emitter already uses).
-pub fn is_sff_checked_page(schema: &PageSchema) -> bool {
-    matches!(
-        schema.spec.as_ref().map(|spec| spec.id.as_str()),
-        Some("sff-8636" | "sff-8472")
-    )
-}
+use crate::ir::pages::{FieldType, PageField, PageSchema};
+use crate::ir::version::{Family, Rev};
 
 #[derive(Debug)]
 pub struct CheckedPageOutput {
@@ -49,9 +29,9 @@ fn error(schema: &PageSchema, field: &PageField, rev: Rev, reason: &str) -> Stri
 /// on U8 cannot be silently treated as a mask it does not implement.
 /// `page_size` is the page window's byte count (128-byte upper pages,
 /// 128/256-byte full-address pages).
-fn check_extraction(f: &PageField, base: i64, page_size: i64) -> Result<(), String> {
-    let width = f.effective_bit_width();
-    let (bytes, allowed_width, packed) = match f.ty {
+fn check_extraction(f: DecodedField<'_>, page_size: i64) -> Result<(), String> {
+    let width = f.wire.bit_width;
+    let (bytes, allowed_width, packed) = match f.wire.ty {
         FieldType::Bool => (1, 1, true),
         FieldType::U2
         | FieldType::U3
@@ -61,30 +41,20 @@ fn check_extraction(f: &PageField, base: i64, page_size: i64) -> Result<(), Stri
         | FieldType::U7 => (1, 8, true),
         FieldType::U8 | FieldType::I8 | FieldType::EnumRef => (1, 8, false),
         FieldType::U16Be | FieldType::I16Be => (2, 16, false),
-        FieldType::Ascii => (i64::from(f.size_bytes.unwrap_or(0)), width, false),
-        _ => return Err(format!("non-emittable type {:?}", f.ty)),
+        FieldType::Ascii => (i64::from(f.wire.size_bytes.unwrap_or(0)), width, false),
+        _ => return Err(format!("non-emittable type {:?}", f.wire.ty)),
     };
     if bytes <= 0 || width == 0 || width > allowed_width || (!packed && width != allowed_width) {
-        return Err(format!("non-emittable width {width} for {:?}", f.ty));
+        return Err(format!("non-emittable width {width} for {:?}", f.wire.ty));
     }
-    let (index, start, end) = f
-        .instances
-        .as_ref()
-        .map(|i| (i.index.as_str(), i.start, i.end))
-        .unwrap_or(("", 0, 0));
-    if start > end {
+    let indices = f.instances.map_or(0..=0, InstanceLoop::indices);
+    if indices.is_empty() {
         return Err("non-emittable empty array extent".into());
     }
-    for i in start..=end {
-        let offset = if let Some(expr) = &f.offset_expr {
-            compute(expr, index, i)?
-        } else {
-            i64::from(f.offset.ok_or("missing offset")?)
-        } - base;
-        let bit = match &f.bit_offset_expr {
-            Some(expr) if !expr.is_empty() => compute(expr, index, i)?,
-            _ => i64::from(f.bit_offset.unwrap_or(0)),
-        };
+    for i in indices {
+        let pos = f.instance_position(i)?;
+        let offset = pos.byte;
+        let bit = pos.bit_offset();
         if !(0..8).contains(&bit) || (packed && bit + i64::from(width) > 8) || (!packed && bit != 0)
         {
             return Err(format!("non-emittable bit extent {bit}+{width}"));
@@ -99,10 +69,10 @@ fn check_extraction(f: &PageField, base: i64, page_size: i64) -> Result<(), Stri
     Ok(())
 }
 
-fn shape(f: &PageField) -> (Option<i64>, Option<u32>) {
+fn shape(f: DecodedField<'_>) -> (Option<i64>, Option<u32>) {
     (
-        f.instances.as_ref().map(|i| i.end - i.start + 1),
-        matches!(f.ty, FieldType::Ascii).then_some(f.size_bytes.unwrap_or(0)),
+        f.instances.map(InstanceLoop::count),
+        matches!(f.wire.ty, FieldType::Ascii).then_some(f.wire.size_bytes.unwrap_or(0)),
     )
 }
 
@@ -119,93 +89,69 @@ pub fn plan_checked_page(
         .map(|rev| rev.family())
         .unwrap_or(Family::Cmis);
     let cmis_page = family == Family::Cmis;
-    let accepted = if cmis_page {
-        CHECKED_PAGE_IDS.contains(&schema.id.as_str())
-    } else {
-        is_sff_checked_page(schema)
-    };
-    if !accepted {
-        return Err(format!(
-            "{}: not a checked page of a modeled family",
-            schema.id
-        ));
-    }
-    let base = page_base(schema);
-    let page_size: i64 = schema
-        .size_bytes
-        .unwrap_or(if base == 0 { 256 } else { 128 })
-        .into();
+    let plan = plan_checked_c_page(schema)?;
+    let base = DecodedPage::new(schema).base;
+    let page_size: i64 = schema.size_bytes.unwrap_or(128).into();
     if (base != 0 && base != 128) || !matches!(page_size, 128 | 256) {
         return Err(format!(
             "{}: checked decoder requires a 128- or 256-byte page",
             schema.id
         ));
     }
-    let mut members = BTreeSet::new();
     let mut presence = String::new();
     let mut bodies: Vec<String> = domain.iter().map(|_| String::new()).collect();
     let mut needs_ascii = false;
 
-    for original in &schema.fields {
-        let applicable = applicable_revs(original, domain);
-        // The raw helper also builds assignment expressions. Reject impossible
-        // sub-byte masks before calling it, rather than allowing a Rust shift
-        // overflow to bypass the contextual generation error.
-        if matches!(
-            original.ty,
-            FieldType::U2
-                | FieldType::U3
-                | FieldType::U4
-                | FieldType::U5
-                | FieldType::U6
-                | FieldType::U7
-        ) && original.emits_value()
-            && original.effective_bit_width() > 8
+    for (index, member) in plan.members.iter().enumerate() {
+        let original = &member.original;
+        let name = &member.original_name;
+        let raw_field = DecodedField::new(original, base);
+        // Reject impossible raw masks before calling the C renderer.
+        if raw_field.wire.nominal_packed_bits < 8
+            && *raw_field.wire.ty != FieldType::Bool
+            && original.emits_value()
+            && raw_field.wire.bit_width > 8
         {
+            let rev = domain
+                .iter()
+                .copied()
+                .find(|rev| plan.revisions[rev].fields[index].is_some())
+                .unwrap_or(domain[0]);
             return Err(error(
                 schema,
                 original,
-                applicable.iter().next().copied().unwrap_or(domain[0]),
-                &format!("non-emittable raw width {}", original.effective_bit_width()),
+                rev,
+                &format!("non-emittable raw width {}", raw_field.wire.bit_width),
             ));
         }
         let raw = if original.emits_value() {
-            emit_field_to(original, base, "out->")
+            emit_field_to(raw_field, name, "out->")
         } else {
             None
         };
         if raw.is_some() {
-            if !members.insert(original.name.as_str()) {
-                return Err(error(
-                    schema,
-                    original,
-                    domain[0],
-                    "stable member collision",
-                ));
-            }
-            presence.push_str(&format!("    bool {};\n", original.name));
+            presence.push_str(&format!("    bool {name};\n"));
         }
         for (slot, &rev) in domain.iter().enumerate() {
-            if !applicable.contains(&rev) {
+            let Some(field) = &plan.revisions[&rev].fields[index] else {
                 continue;
-            }
-            let mut resolved = resolve_field_for_rev(original, rev);
-            // A resolver rename/alias never changes the public C identity.
-            // Retain ALL other resolved metadata for representation/extraction.
-            resolved.name.clone_from(&original.name);
+            };
+            // The shared plan resolves rename/alias; keep the original name
+            // when rendering the raw C destination.
+            let resolved = DecodedField::new(field, base);
             let Some(raw) = &raw else {
                 // The raw emitter may omit unsupported classes, but a resolved
                 // emittable value cannot acquire a missing destination member.
-                if resolved.emits_value() && c_type(&resolved).is_some() {
-                    check_extraction(&resolved, base, page_size)
+                if field.emits_value() && c_type(resolved.wire).is_some() {
+                    check_extraction(resolved, page_size)
                         .map_err(|reason| error(schema, original, rev, &reason))?;
-                    if emit_field_to(&resolved, base, "decoded.values.").is_some() {
+                    if emit_field_to(resolved, name, "decoded.values.").is_some() {
                         return Err(error(schema, original, rev, "no raw destination member"));
                     }
                 }
                 continue;
             };
-            if !resolved.emits_value() {
+            if !field.emits_value() {
                 return Err(error(
                     schema,
                     original,
@@ -213,23 +159,25 @@ pub fn plan_checked_page(
                     "applicable member is non-emittable (emit_value)",
                 ));
             }
-            check_extraction(&resolved, base, page_size)
+            check_extraction(resolved, page_size)
                 .map_err(|reason| error(schema, original, rev, &reason))?;
-            if c_type(original) != c_type(&resolved) || shape(original) != shape(&resolved) {
+            if c_type(raw_field.wire) != c_type(resolved.wire)
+                || shape(raw_field) != shape(resolved)
+            {
                 return Err(error(
                     schema,
                     original,
                     rev,
                     &format!(
                         "incompatible raw representation {:?} / {:?}, resolved {:?} / {:?}",
-                        c_type(original),
-                        shape(original),
-                        c_type(&resolved),
-                        shape(&resolved)
+                        c_type(raw_field.wire),
+                        shape(raw_field),
+                        c_type(resolved.wire),
+                        shape(resolved)
                     ),
                 ));
             }
-            let emitted = emit_field_to(&resolved, base, "decoded.values.").ok_or_else(|| {
+            let emitted = emit_field_to(resolved, name, "decoded.values.").ok_or_else(|| {
                 error(schema, original, rev, "applicable member is non-emittable")
             })?;
             if emitted.decl != raw.decl {

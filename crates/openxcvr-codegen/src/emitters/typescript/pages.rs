@@ -1,22 +1,11 @@
-use crate::expr::compute;
+use crate::ir::decoded_page::{DecodedField, DecodedPage, InstanceLoop, Position, WireShape};
 use crate::ir::naming::{NamingPolicy, TypeScriptNaming};
-use crate::ir::pages::{page_base, FieldType, InstancesDesc, PageField, PageSchema};
+#[cfg(test)]
+use crate::ir::pages::InstancesDesc;
+use crate::ir::pages::{FieldType, PageSchema};
 
-fn bit_width(f: &PageField) -> u32 {
-    f.bit_width.unwrap_or(match f.ty {
-        FieldType::Bool => 1,
-        FieldType::U2 => 2,
-        FieldType::U3 => 3,
-        FieldType::U4 => 4,
-        FieldType::U5 => 5,
-        FieldType::U6 => 6,
-        FieldType::U7 => 7,
-        _ => 8,
-    })
-}
-
-fn ts_type(f: &PageField) -> Option<&'static str> {
-    match &f.ty {
+fn ts_type(f: WireShape<'_>) -> Option<&'static str> {
+    match f.ty {
         FieldType::Bool => Some("boolean"),
         FieldType::U2
         | FieldType::U3
@@ -42,7 +31,7 @@ fn ts_type(f: &PageField) -> Option<&'static str> {
 }
 
 /// Whether decoding this field needs the `DataView` (multi-byte primitive).
-fn needs_view(f: &PageField) -> bool {
+fn needs_view(f: WireShape<'_>, has_bit_offset: bool) -> bool {
     matches!(
         f.ty,
         FieldType::U16Be
@@ -55,12 +44,12 @@ fn needs_view(f: &PageField) -> bool {
             | FieldType::F16Be
             | FieldType::X16Be
     ) || (matches!(f.ty, FieldType::Bitmap)
-        && f.bit_offset.is_none()
-        && f.bit_width.is_none()
+        && !has_bit_offset
+        && f.declared_bit_width.is_none()
         && f.size_bytes.unwrap_or(1) > 1)
         // Two-byte enum_ref fields decode through the DataView (16-bit BE
         // enum value; see decode_scalar_ts).
-        || (f.ty == FieldType::EnumRef && f.size_bytes == Some(2))
+        || (*f.ty == FieldType::EnumRef && f.size_bytes == Some(2))
 }
 
 fn be_int_expr_ts(offset: usize, size: usize) -> String {
@@ -77,12 +66,12 @@ fn be_int_expr_ts(offset: usize, size: usize) -> String {
     terms.join(" | ")
 }
 
-fn decode_scalar_ts(f: &PageField, file_offset: i64) -> String {
-    let o = file_offset as usize;
-    let bo = f.bit_offset.unwrap_or(0);
-    let bw = bit_width(f);
+fn decode_scalar_ts(f: WireShape<'_>, pos: Position) -> String {
+    let o = pos.byte as usize;
+    let bo = pos.bit_offset();
+    let bw = f.packed_bits();
 
-    match &f.ty {
+    match f.ty {
         FieldType::Bool => format!("((buf[{o}] >> {bo}) & 0x1) !== 0"),
         FieldType::U2
         | FieldType::U3
@@ -116,7 +105,7 @@ fn decode_scalar_ts(f: &PageField, file_offset: i64) -> String {
         FieldType::U64Be => format!("dv.getBigUint64({o}, false)"),
         FieldType::F16Be | FieldType::X16Be => format!("dv.getUint16({o}, false)"),
         FieldType::Bitmap => {
-            if f.bit_offset.is_some() || f.bit_width.is_some() {
+            if f.is_bit_slice(pos) {
                 let mask = (1u64 << bw) - 1;
                 if bo == 0 {
                     format!("(buf[{o}] & 0x{mask:X})")
@@ -153,117 +142,61 @@ struct FieldEmit {
     needs_trim: bool,
 }
 
-fn emit_scalar_field(f: &PageField, base: i64) -> Option<FieldEmit> {
-    if f.offset.is_none() || f.offset_expr.is_some() || f.instances.is_some() {
-        return None;
-    }
+fn emit_scalar_field(f: DecodedField<'_>) -> Option<FieldEmit> {
+    let pos = f.scalar_position()?;
     if matches!(
-        f.ty,
+        f.wire.ty,
         FieldType::Ascii | FieldType::Bytes | FieldType::Composite
-    ) && f.size_bytes.is_none()
+    ) && f.wire.size_bytes.is_none()
     {
         return None;
     }
-    let ts = ts_type(f)?;
-    let file_off = f.offset.unwrap() as i64 - base;
-    if file_off < 0 {
+    let ts = ts_type(f.wire)?;
+    if pos.byte < 0 {
         return None;
     }
-    let name = TypeScriptNaming.field_name(&f.name);
+    let name = TypeScriptNaming.field_name(&f.source.name);
     Some(FieldEmit {
         decl: format!("  {name}: {ts};\n"),
-        init: format!("    {name}: {},\n", decode_scalar_ts(f, file_off)),
-        needs_view: needs_view(f),
-        needs_trim: matches!(f.ty, FieldType::Ascii),
+        init: format!("    {name}: {},\n", decode_scalar_ts(f.wire, pos)),
+        needs_view: needs_view(f.wire, f.bit.recorded.is_some()),
+        needs_trim: matches!(f.wire.ty, FieldType::Ascii),
     })
 }
 
-fn resolve_offset(f: &PageField, inst: &InstancesDesc, i: i64) -> Option<i64> {
-    if let Some(expr) = &f.offset_expr {
-        if expr.is_empty() {
-            return f.offset.map(|o| o as i64);
-        }
-        compute(expr, &inst.index, i).ok()
-    } else {
-        f.offset.map(|o| o as i64)
-    }
-}
-
-fn resolve_bit_offset(f: &PageField, inst: &InstancesDesc, i: i64) -> Option<i64> {
-    if let Some(expr) = &f.bit_offset_expr {
-        if expr.is_empty() {
-            return Some(f.bit_offset.unwrap_or(0) as i64);
-        }
-        compute(expr, &inst.index, i).ok()
-    } else {
-        Some(f.bit_offset.unwrap_or(0) as i64)
-    }
-}
-
-fn uses_bit_offset(f: &PageField) -> bool {
-    matches!(
-        f.ty,
-        FieldType::Bool
-            | FieldType::U2
-            | FieldType::U3
-            | FieldType::U4
-            | FieldType::U5
-            | FieldType::U6
-            | FieldType::U7
-    ) || f.bit_offset.is_some()
-        || f.bit_offset_expr.is_some()
-        || f.bit_width.is_some()
-}
-
-fn emit_instanced_field(f: &PageField, inst: &InstancesDesc, base: i64) -> Option<FieldEmit> {
+fn emit_instanced_field(f: DecodedField<'_>, inst: InstanceLoop<'_>) -> Option<FieldEmit> {
     if matches!(
-        f.ty,
+        f.wire.ty,
         FieldType::Ascii | FieldType::Bytes | FieldType::Composite
-    ) && f.size_bytes.is_none()
+    ) && f.wire.size_bytes.is_none()
     {
         return None;
     }
-    let ts_elem = ts_type(f)?;
+    let ts_elem = ts_type(f.wire)?;
     let mut elems: Vec<String> = Vec::new();
-    for i in inst.start..=inst.end {
-        let flat = resolve_offset(f, inst, i)?;
-        let bit_offset = resolve_bit_offset(f, inst, i)?;
-        if bit_offset < 0 {
+    for i in inst.indices() {
+        let pos = f.instance_position(i).ok()?;
+        if pos.byte < 0 || pos.bit_offset() < 0 {
             return None;
         }
-        let file_off = flat - base;
-        if file_off < 0 {
-            return None;
-        }
-        let mut element = f.clone();
-        element.bit_offset = if uses_bit_offset(f) {
-            Some(bit_offset as u32)
-        } else {
-            None
-        };
-        element.bit_offset_expr = None;
-        elems.push(decode_scalar_ts(&element, file_off));
+        elems.push(decode_scalar_ts(f.wire, pos));
     }
-    let name = TypeScriptNaming.field_name(&f.name);
+    let name = TypeScriptNaming.field_name(&f.source.name);
     Some(FieldEmit {
         decl: format!("  {name}: {ts_elem}[];\n"),
         init: format!("    {name}: [{}],\n", elems.join(", ")),
-        needs_view: needs_view(f),
-        needs_trim: matches!(f.ty, FieldType::Ascii),
+        needs_view: needs_view(f.wire, f.bit.recorded.is_some()),
+        needs_trim: matches!(f.wire.ty, FieldType::Ascii),
     })
-}
-
-fn is_writable(f: &PageField) -> bool {
-    f.emits_setter()
 }
 
 /// Encode statement — inverse of `decode_scalar_ts`. Uses `dv` for multi-byte
 /// primitives; sub-byte fields use read-modify-write.
-fn encode_scalar_ts(f: &PageField, offset: i64) -> String {
-    let o = offset as usize;
-    let bo = f.bit_offset.unwrap_or(0);
-    let bw = bit_width(f);
-    match &f.ty {
+fn encode_scalar_ts(f: WireShape<'_>, pos: Position) -> String {
+    let o = pos.byte as usize;
+    let bo = pos.bit_offset();
+    let bw = f.packed_bits();
+    match f.ty {
         FieldType::Bool => {
             format!("buf[{o}] = (buf[{o}] & ~(1 << {bo})) | ((value ? 1 : 0) << {bo});")
         }
@@ -294,7 +227,7 @@ fn encode_scalar_ts(f: &PageField, offset: i64) -> String {
         FieldType::U64Be => format!("dv.setBigUint64({o}, value, false);"),
         FieldType::F16Be | FieldType::X16Be => format!("dv.setUint16({o}, value, false);"),
         FieldType::Bitmap => {
-            if f.bit_offset.is_some() || f.bit_width.is_some() {
+            if f.is_bit_slice(pos) {
                 let mask = (1u64 << bw) - 1;
                 format!("buf[{o}] = (buf[{o}] & ~(0x{mask:X} << {bo})) | ((value & 0x{mask:X}) << {bo});")
             } else {
@@ -319,55 +252,40 @@ fn encode_scalar_ts(f: &PageField, offset: i64) -> String {
 
 /// Emit a page-prefixed `set<Type><Field>` for a writable field (barrel
 /// re-exports flatten names, so the page prefix avoids collisions).
-fn emit_setter_ts(f: &PageField, base: i64, type_name: &str) -> Option<String> {
-    if !is_writable(f) {
+fn emit_setter_ts(f: DecodedField<'_>, type_name: &str) -> Option<String> {
+    if !f.setter_eligible {
         return None;
     }
-    let ts = ts_type(f)?;
-    let dv = if needs_view(f) {
+    let ts = ts_type(f.wire)?;
+    let dv = if needs_view(f.wire, f.bit.recorded.is_some()) {
         "  const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);\n"
     } else {
         ""
     };
 
-    if f.offset_expr.is_none() && f.instances.is_none() {
+    if let Some(pos) = f.scalar_setter_position() {
         if matches!(
-            f.ty,
+            f.wire.ty,
             FieldType::Ascii | FieldType::Bytes | FieldType::Composite
-        ) && f.size_bytes.is_none()
+        ) && f.wire.size_bytes.is_none()
         {
             return None;
         }
-        let o = f.offset? as i64 - base;
-        if o < 0 {
-            return None;
-        }
-        let suffix = TypeScriptNaming.enum_variant(&f.name);
-        let body = encode_scalar_ts(f, o);
+        let suffix = TypeScriptNaming.enum_variant(&f.source.name);
+        let body = encode_scalar_ts(f.wire, pos);
         return Some(format!(
             "\nexport function set{type_name}{suffix}(buf: Uint8Array, value: {ts}): void {{\n{dv}  {body}\n}}\n"
         ));
     }
 
-    if let Some(inst) = &f.instances {
-        let suffix = TypeScriptNaming.enum_variant(&f.name);
+    if let Some(inst) = f.instances {
+        let suffix = TypeScriptNaming.enum_variant(&f.source.name);
         let mut arms = String::new();
-        for (n, i) in (inst.start..=inst.end).enumerate() {
-            let o = resolve_offset(f, inst, i)? - base;
-            let bit_offset = resolve_bit_offset(f, inst, i)?;
-            if o < 0 || bit_offset < 0 {
-                return None;
-            }
-            let mut element = f.clone();
-            element.bit_offset = if uses_bit_offset(f) {
-                Some(bit_offset as u32)
-            } else {
-                None
-            };
-            element.bit_offset_expr = None;
+        for (n, i) in inst.indices().enumerate() {
+            let pos = f.instance_setter_position(i)?;
             arms.push_str(&format!(
                 "    case {n}: {} break;\n",
-                encode_scalar_ts(&element, o)
+                encode_scalar_ts(f.wire, pos)
             ));
         }
         return Some(format!(
@@ -378,7 +296,8 @@ fn emit_setter_ts(f: &PageField, base: i64, type_name: &str) -> Option<String> {
 }
 
 pub fn emit_page(schema: &PageSchema) -> String {
-    let base = page_base(schema);
+    let page = DecodedPage::new(schema);
+    let base = page.base;
     let type_name = TypeScriptNaming.type_name(&schema.id);
     let min_size = schema.size_bytes.unwrap_or(128);
 
@@ -387,11 +306,11 @@ pub fn emit_page(schema: &PageSchema) -> String {
     let mut needs_view = false;
     let mut needs_trim = false;
 
-    for f in schema.value_fields() {
-        let emit_opt = if let Some(instances) = &f.instances {
-            emit_instanced_field(f, instances, base)
+    for f in page.value_fields() {
+        let emit_opt = if let Some(instances) = f.instances {
+            emit_instanced_field(f, instances)
         } else {
-            emit_scalar_field(f, base)
+            emit_scalar_field(f)
         };
         match emit_opt {
             Some(emit) => {
@@ -400,7 +319,7 @@ pub fn emit_page(schema: &PageSchema) -> String {
                 decls.push_str(&emit.decl);
                 inits.push_str(&emit.init);
             }
-            None => panic!("{}: cannot emit field {}", schema.id, f.name),
+            None => panic!("{}: cannot emit field {}", schema.id, f.source.name),
         }
     }
 
@@ -438,8 +357,8 @@ pub fn emit_page(schema: &PageSchema) -> String {
              \x20 return {family}RevisionBytes.has(revision);\n}}\n"
         ));
     }
-    for f in schema.value_fields() {
-        if let Some(s) = emit_setter_ts(f, base, &type_name) {
+    for f in page.value_fields() {
+        if let Some(s) = emit_setter_ts(f, &type_name) {
             out.push_str(&s);
         }
     }
@@ -540,6 +459,7 @@ mod tests {
             id: "CmisLowerMemory".to_string(),
             title: "Test".to_string(),
             page_address: "lower".to_string(),
+            checked_c: false,
             size_bytes: Some(128),
             field_includes: vec![],
             fields,

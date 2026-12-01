@@ -5,8 +5,9 @@
 //! Revision applicability goes through the same `applicable_revs` /
 //! `resolve_field_for_rev` resolver the Rust per-revision emitter uses.
 
+use crate::ir::decoded_page::{Coordinate, DecodedField, DecodedPage};
 use crate::ir::naming::camel_to_snake;
-use crate::ir::pages::{page_base, FieldType, PageField, PageSchema, ReadEffectScope};
+use crate::ir::pages::{FieldType, PageField, PageSchema, ReadEffectScope};
 use crate::ir::version::{applicable_revs, resolve_field_for_rev, Rev};
 
 use super::{cite, md_code, md_text, scalar, GENERATED_BY};
@@ -33,7 +34,8 @@ pub fn emit_page_doc(source_rel: &str, schema: &PageSchema) -> String {
         md_code(&schema.kind),
         md_code(&schema.id)
     ));
-    if page_base(schema) == 0 {
+    let base = DecodedPage::new(schema).base;
+    if base == 0 {
         out.push_str(&format!(
             "- Page address: `{}` — recorded offsets are page-buffer bytes from 0\n",
             md_code(&schema.page_address)
@@ -42,8 +44,8 @@ pub fn emit_page_doc(source_rel: &str, schema: &PageSchema) -> String {
         out.push_str(&format!(
             "- Page address: `{}` — upper-half page: recorded offsets {}–{} map to page-buffer bytes 0–{}\n",
             md_code(&schema.page_address),
-            page_base(schema),
-            page_base(schema) + i64::from(size) - 1,
+            base,
+            base + i64::from(size) - 1,
             size - 1
         ));
     } else {
@@ -93,6 +95,7 @@ pub fn emit_page_doc(source_rel: &str, schema: &PageSchema) -> String {
     let spec_id = schema.spec.as_ref().map(|s| s.id.as_str());
     out.push_str(&fields_table(
         &schema.fields,
+        base,
         schema.is_versioned(),
         spec_id,
     ));
@@ -130,7 +133,7 @@ pub fn emit_page_doc(source_rel: &str, schema: &PageSchema) -> String {
             if resolved.is_empty() {
                 out.push_str("No fields of this page are present at this revision.\n\n");
             } else {
-                out.push_str(&fields_table(&resolved, false, spec_id));
+                out.push_str(&fields_table(&resolved, base, false, spec_id));
                 out.push_str(&inline_enum_section("####", &resolved));
                 out.push_str(&variants_section("####", &resolved));
             }
@@ -187,7 +190,12 @@ const FIELD_COLUMNS: &[&str] = &[
 ];
 const REVISIONS_COLUMN: usize = 10;
 
-fn fields_table(fields: &[PageField], with_revisions: bool, spec_id: Option<&str>) -> String {
+fn fields_table(
+    fields: &[PageField],
+    base: i64,
+    with_revisions: bool,
+    spec_id: Option<&str>,
+) -> String {
     let mut header: Vec<&str> = FIELD_COLUMNS.to_vec();
     if !with_revisions {
         header.remove(REVISIONS_COLUMN);
@@ -196,7 +204,7 @@ fn fields_table(fields: &[PageField], with_revisions: bool, spec_id: Option<&str
     out.push_str(&format!("| {} |\n", header.join(" | ")));
     out.push_str(&format!("|{}|\n", vec!["---"; header.len()].join("|")));
     for field in fields {
-        let mut cells = field_row(field, spec_id);
+        let mut cells = field_row(DecodedField::new(field, base), spec_id);
         if !with_revisions {
             cells.remove(REVISIONS_COLUMN);
         }
@@ -206,13 +214,14 @@ fn fields_table(fields: &[PageField], with_revisions: bool, spec_id: Option<&str
     out
 }
 
-fn field_row(field: &PageField, spec_id: Option<&str>) -> Vec<String> {
+fn field_row(decoded: DecodedField<'_>, spec_id: Option<&str>) -> Vec<String> {
+    let field = decoded.source;
     let cells = vec![
-        field_cell(field),
-        offset_cell(field),
-        bit_cell(field),
-        field.effective_bit_width().to_string(),
-        type_cell(field),
+        field_cell(decoded),
+        offset_cell(decoded.byte),
+        bit_cell(decoded.bit),
+        decoded.wire.bit_width.to_string(),
+        type_cell(decoded),
         units_cell(field),
         access_cell(field),
         category_cell(field),
@@ -226,13 +235,13 @@ fn field_row(field: &PageField, spec_id: Option<&str>) -> Vec<String> {
     cells
 }
 
-fn field_cell(field: &PageField) -> String {
-    let mut s = format!("`{}`", md_code(&field.name));
-    if let Some(inst) = &field.instances {
+fn field_cell(field: DecodedField<'_>) -> String {
+    let mut s = format!("`{}`", md_code(&field.source.name));
+    if let Some(inst) = field.instances {
         s.push_str(&format!(
             " ×{} (`{}` {}–{})",
-            inst.end - inst.start + 1,
-            md_code(&inst.index),
+            inst.count(),
+            md_code(inst.index),
             inst.start,
             inst.end
         ));
@@ -240,34 +249,35 @@ fn field_cell(field: &PageField) -> String {
     s
 }
 
-fn offset_cell(field: &PageField) -> String {
-    if let Some(expr) = &field.offset_expr {
+fn offset_cell(coordinate: Coordinate<'_>) -> String {
+    if let Some(expr) = coordinate.expression {
         format!("`{}`", md_code(expr))
-    } else if let Some(offset) = field.offset {
+    } else if let Some(offset) = coordinate.recorded {
         offset.to_string()
     } else {
         NOT_RECORDED.to_string()
     }
 }
 
-fn bit_cell(field: &PageField) -> String {
-    if let Some(expr) = &field.bit_offset_expr {
+fn bit_cell(coordinate: Coordinate<'_>) -> String {
+    if let Some(expr) = coordinate.expression {
         format!("`{}`", md_code(expr))
-    } else if let Some(bit) = field.bit_offset {
+    } else if let Some(bit) = coordinate.recorded {
         bit.to_string()
     } else {
         "—".to_string()
     }
 }
 
-fn type_cell(field: &PageField) -> String {
-    let mut s = match (&field.ty, &field.enum_ref, &field.composite_ref) {
+fn type_cell(decoded: DecodedField<'_>) -> String {
+    let field = decoded.source;
+    let mut s = match (decoded.wire.ty, decoded.wire.enum_ref, &field.composite_ref) {
         (ty, Some(r), _) => format!("`{}` → `{}`", ty.wire_name(), md_code(r)),
         (FieldType::Composite, _, Some(r)) => format!("`composite` → `{}`", md_code(r)),
         (t, _, _) => {
             let name = t.wire_name();
             if matches!(t, FieldType::Ascii | FieldType::Bytes) {
-                match field.size_bytes {
+                match decoded.wire.size_bytes {
                     Some(n) => format!("`{name}[{n}]`"),
                     None => format!("`{name}`"),
                 }
@@ -647,11 +657,14 @@ mod tests {
         let mut f = plain_field("f");
         f.offset = Some(3);
         f.offset_expr = Some("128 + (lane - 1) * 2".into());
-        assert_eq!(offset_cell(&f), "`128 + (lane - 1) * 2`");
+        assert_eq!(
+            offset_cell(DecodedField::new(&f, 128).byte),
+            "`128 + (lane - 1) * 2`"
+        );
         f.offset_expr = None;
-        assert_eq!(offset_cell(&f), "3");
+        assert_eq!(offset_cell(DecodedField::new(&f, 128).byte), "3");
         f.offset = None;
-        assert_eq!(offset_cell(&f), NOT_RECORDED);
+        assert_eq!(offset_cell(DecodedField::new(&f, 128).byte), NOT_RECORDED);
     }
 
     fn plain_field(name: &str) -> PageField {

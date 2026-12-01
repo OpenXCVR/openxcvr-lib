@@ -1,10 +1,12 @@
-use crate::expr::compute;
+use crate::ir::decoded_page::{DecodedField, DecodedPage, InstanceLoop, Position, WireShape};
 use crate::ir::naming::{NamingPolicy, PhpNaming};
-use crate::ir::pages::{page_base, FieldType, InstancesDesc, PageField, PageSchema};
+#[cfg(test)]
+use crate::ir::pages::InstancesDesc;
+use crate::ir::pages::{FieldType, PageSchema};
 
 #[path = "page_decode.rs"]
 mod page_decode;
-use page_decode::{decode_scalar_php, php_type, uses_bit_offset};
+use page_decode::{decode_scalar_php, php_type};
 
 struct FieldEmit {
     name: String,
@@ -12,29 +14,25 @@ struct FieldEmit {
     init: String,
 }
 
-fn emit_scalar_field(f: &PageField, base: i64) -> Option<FieldEmit> {
+fn emit_scalar_field(f: DecodedField<'_>) -> Option<FieldEmit> {
     // Skip fields without static offset or with instancing / variants
-    if f.offset.is_none() || f.offset_expr.is_some() || f.instances.is_some() {
-        return None;
-    }
+    let pos = f.scalar_position()?;
     // Raw byte-like and text fields need a known extent.
     if matches!(
-        f.ty,
+        f.wire.ty,
         FieldType::Ascii | FieldType::Bytes | FieldType::Composite
-    ) && f.size_bytes.is_none()
+    ) && f.wire.size_bytes.is_none()
     {
         return None;
     }
 
-    let php = php_type(f)?;
-    let flat = f.offset.unwrap() as i64;
-    let file_off = flat - base;
-    if file_off < 0 {
+    let php = php_type(f.wire)?;
+    if pos.byte < 0 {
         return None;
     }
 
-    let name = PhpNaming.field_name(&f.name);
-    let init = decode_scalar_php(f, file_off);
+    let name = PhpNaming.field_name(&f.source.name);
+    let init = decode_scalar_php(f.wire, pos);
 
     Some(FieldEmit {
         name,
@@ -43,80 +41,30 @@ fn emit_scalar_field(f: &PageField, base: i64) -> Option<FieldEmit> {
     })
 }
 
-fn resolve_offset(f: &PageField, inst: &InstancesDesc, i: i64) -> Option<i64> {
-    if let Some(expr) = &f.offset_expr {
-        if expr.is_empty() {
-            return f.offset.map(|o| o as i64);
-        }
-        compute(expr, &inst.index, i).ok()
-    } else {
-        f.offset.map(|o| o as i64)
-    }
-}
-
-fn resolve_bit_offset(f: &PageField, inst: &InstancesDesc, i: i64) -> Option<i64> {
-    if let Some(expr) = &f.bit_offset_expr {
-        if expr.is_empty() {
-            return Some(f.bit_offset.unwrap_or(0) as i64);
-        }
-        compute(expr, &inst.index, i).ok()
-    } else {
-        Some(f.bit_offset.unwrap_or(0) as i64)
-    }
-}
-
-fn emit_instanced_field(f: &PageField, inst: &InstancesDesc, base: i64) -> Option<FieldEmit> {
+fn emit_instanced_field(f: DecodedField<'_>, inst: InstanceLoop<'_>) -> Option<FieldEmit> {
     if matches!(
-        f.ty,
+        f.wire.ty,
         FieldType::Ascii | FieldType::Bytes | FieldType::Composite
-    ) && f.size_bytes.is_none()
+    ) && f.wire.size_bytes.is_none()
     {
         return None;
     }
-    php_type(f)?;
+    php_type(f.wire)?;
 
-    let count = (inst.end - inst.start + 1) as usize;
+    let count = inst.count() as usize;
     let mut elems: Vec<String> = Vec::with_capacity(count);
-    for i in inst.start..=inst.end {
-        let flat = resolve_offset(f, inst, i)?;
-        let bit_offset = resolve_bit_offset(f, inst, i)?;
-        if bit_offset < 0 {
+    for i in inst.indices() {
+        let pos = f.instance_position(i).ok()?;
+        if pos.byte < 0 || pos.bit_offset() < 0 {
             return None;
         }
-        let file_off = flat - base;
-        if file_off < 0 {
-            return None;
-        }
-        let mut element = f.clone();
-        element.bit_offset = if uses_bit_offset(f) {
-            Some(bit_offset as u32)
-        } else {
-            None
-        };
-        element.bit_offset_expr = None;
-        elems.push(decode_scalar_php(&element, file_off));
+        elems.push(decode_scalar_php(f.wire, pos));
     }
 
     Some(FieldEmit {
-        name: PhpNaming.field_name(&f.name),
+        name: PhpNaming.field_name(&f.source.name),
         ty: "array".to_string(),
         init: format!("[{}]", elems.join(", ")),
-    })
-}
-
-fn is_writable(f: &PageField) -> bool {
-    f.emits_setter()
-}
-
-fn enc_bit_width(f: &PageField) -> u32 {
-    f.bit_width.unwrap_or(match f.ty {
-        FieldType::U2 => 2,
-        FieldType::U3 => 3,
-        FieldType::U4 => 4,
-        FieldType::U5 => 5,
-        FieldType::U6 => 6,
-        FieldType::U7 => 7,
-        _ => 8,
     })
 }
 
@@ -163,10 +111,10 @@ fn encode_u64_php(o: usize, le: bool) -> String {
 
 /// PHP encode statement — inverse of `decode_scalar_php` — mutating `$buf`
 /// (passed by reference). Sub-byte fields use read-modify-write.
-fn encode_scalar_php(f: &PageField, offset: i64) -> String {
-    let o = offset as usize;
-    let bo = f.bit_offset.unwrap_or(0);
-    match &f.ty {
+fn encode_scalar_php(f: WireShape<'_>, pos: Position) -> String {
+    let o = pos.byte as usize;
+    let bo = pos.bit_offset();
+    match f.ty {
         FieldType::Bool => format!(
             "$buf[{o}] = chr(((ord($buf[{o}]) & ~(1 << {bo})) | (((int) $value) << {bo})) & 0xFF);"
         ),
@@ -176,7 +124,7 @@ fn encode_scalar_php(f: &PageField, offset: i64) -> String {
         | FieldType::U5
         | FieldType::U6
         | FieldType::U7 => {
-            let mask = (1u32 << enc_bit_width(f)) - 1;
+            let mask = (1u32 << f.packed_bits()) - 1;
             format!(
                 "$buf[{o}] = chr(((ord($buf[{o}]) & ~(0x{mask:X} << {bo})) | (($value & 0x{mask:X}) << {bo})) & 0xFF);"
             )
@@ -213,8 +161,8 @@ fn encode_scalar_php(f: &PageField, offset: i64) -> String {
             format!("$buf = substr_replace($buf, pack('n', $value & 0xFFFF), {o}, 2);")
         }
         FieldType::Bitmap => {
-            if f.bit_offset.is_some() || f.bit_width.is_some() {
-                let mask = (1u64 << enc_bit_width(f)) - 1;
+            if f.is_bit_slice(pos) {
+                let mask = (1u64 << f.packed_bits()) - 1;
                 format!(
                     "$buf[{o}] = chr(((ord($buf[{o}]) & ~(0x{mask:X} << {bo})) | (($value & 0x{mask:X}) << {bo})) & 0xFF);"
                 )
@@ -244,51 +192,36 @@ fn encode_scalar_php(f: &PageField, offset: i64) -> String {
 
 /// Emit a `set<Field>` static method for a writable scalar field. Instanced PHP
 /// setters are deferred (follow-up).
-fn emit_setter_php(f: &PageField, base: i64) -> Option<String> {
-    if !is_writable(f) {
+fn emit_setter_php(f: DecodedField<'_>) -> Option<String> {
+    if !f.setter_eligible {
         return None;
     }
     if matches!(
-        f.ty,
+        f.wire.ty,
         FieldType::Ascii | FieldType::Bytes | FieldType::Composite
-    ) && f.size_bytes.is_none()
+    ) && f.wire.size_bytes.is_none()
     {
         return None;
     }
-    let php = php_type(f)?;
-    let method = PhpNaming.enum_variant(&f.name); // PascalCase
+    let php = php_type(f.wire)?;
+    let method = PhpNaming.enum_variant(&f.source.name); // PascalCase
 
     // Scalar.
-    if f.offset_expr.is_none() && f.instances.is_none() {
-        let offset = f.offset? as i64 - base;
-        if offset < 0 {
-            return None;
-        }
-        let body = encode_scalar_php(f, offset);
+    if let Some(pos) = f.scalar_setter_position() {
+        let body = encode_scalar_php(f.wire, pos);
         return Some(format!(
             "\n    public static function set{method}(string &$buf, {php} $value): void\n    {{\n        {body}\n    }}\n"
         ));
     }
 
     // Instanced: switch on $index.
-    if let Some(inst) = &f.instances {
+    if let Some(inst) = f.instances {
         let mut arms = String::new();
-        for (n, i) in (inst.start..=inst.end).enumerate() {
-            let offset = resolve_offset(f, inst, i)? - base;
-            let bit_offset = resolve_bit_offset(f, inst, i)?;
-            if offset < 0 || bit_offset < 0 {
-                return None;
-            }
-            let mut element = f.clone();
-            element.bit_offset = if uses_bit_offset(f) {
-                Some(bit_offset as u32)
-            } else {
-                None
-            };
-            element.bit_offset_expr = None;
+        for (n, i) in inst.indices().enumerate() {
+            let pos = f.instance_setter_position(i)?;
             arms.push_str(&format!(
                 "            case {n}:\n                {}\n                break;\n",
-                encode_scalar_php(&element, offset)
+                encode_scalar_php(f.wire, pos)
             ));
         }
         return Some(format!(
@@ -299,22 +232,23 @@ fn emit_setter_php(f: &PageField, base: i64) -> Option<String> {
 }
 
 pub fn emit_page(schema: &PageSchema) -> String {
-    let base = page_base(schema);
+    let page = DecodedPage::new(schema);
+    let base = page.base;
     let type_name = &schema.id;
     let min_size = schema.size_bytes.unwrap_or(128);
 
     let mut fields: Vec<FieldEmit> = Vec::new();
 
-    for f in schema.value_fields() {
-        let emit = if let Some(inst) = &f.instances {
-            emit_instanced_field(f, inst, base)
+    for f in page.value_fields() {
+        let emit = if let Some(inst) = f.instances {
+            emit_instanced_field(f, inst)
         } else {
-            emit_scalar_field(f, base)
+            emit_scalar_field(f)
         };
         if let Some(emit) = emit {
             fields.push(emit);
         } else {
-            panic!("{}: cannot emit field {}", schema.id, f.name);
+            panic!("{}: cannot emit field {}", schema.id, f.source.name);
         }
     }
 
@@ -335,10 +269,7 @@ pub fn emit_page(schema: &PageSchema) -> String {
     };
 
     // encode: per-field setters for writable fields (RMW for bit-fields).
-    let setters: String = schema
-        .value_fields()
-        .filter_map(|f| emit_setter_php(f, base))
-        .collect();
+    let setters: String = page.value_fields().filter_map(emit_setter_php).collect();
 
     // checksum recompute: emit recomputeChecksums() for sum8 checksum fields.
     let chksum_fields: Vec<_> = schema

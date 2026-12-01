@@ -24,10 +24,9 @@
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
 
-use super::pages::{
-    decode_scalar, field_needs_struct, py_type, resolve_bit_offset, resolve_offset, uses_bit_offset,
-};
+use super::pages::{decode_scalar, field_needs_struct, py_type};
 use crate::ir::checked::{plan_domain, CheckedPagePlan};
+use crate::ir::decoded_page::{DecodedField, InstanceLoop, Position, WireShape};
 use crate::ir::naming::camel_to_snake;
 use crate::ir::pages::{page_base, FieldType, PageField, PageSchema};
 use crate::ir::version::Rev;
@@ -97,52 +96,19 @@ fn error(schema: &PageSchema, member: &str, rev: Option<Rev>, reason: &str) -> S
 }
 
 /// Wire bytes consumed by one instance of `f` (its fixed payload length).
-fn wire_bytes(f: &PageField) -> Result<u32, String> {
-    Ok(match f.ty {
-        FieldType::Bool
-        | FieldType::U2
-        | FieldType::U3
-        | FieldType::U4
-        | FieldType::U5
-        | FieldType::U6
-        | FieldType::U7
-        | FieldType::U8
-        | FieldType::I8 => 1,
-        // An enum_ref's footprint follows its DECLARED size_bytes, so the
-        // page-bounds admission matches what decode_scalar actually reads:
-        // a 2-byte enum_ref (SFF-8636 v2.12 § 7 / SFF-8472 v12.5a § 13
-        // "128-129 | 2 | Format ID | CA1Bh") is a 16-bit big-endian
-        // `unpack_from('>H')` and must be refused when those two bytes would
-        // overrun the page, never admitted as one byte whose decoder then
-        // raises struct.error at runtime. decode_scalar implements only the
-        // 1- and 2-byte widths, so a wider declaration fails closed here.
-        FieldType::EnumRef => match f.size_bytes {
-            None | Some(1) => 1,
-            Some(2) => 2,
-            other => {
-                return Err(format!(
-                    "unsupported enum_ref size_bytes {other:?}: extraction reads 1 or 2 bytes"
-                ))
-            }
-        },
-        FieldType::U16Be
-        | FieldType::I16Be
-        | FieldType::U16Le
-        | FieldType::F16Be
-        | FieldType::X16Be => 2,
-        FieldType::U32Be | FieldType::I32Be => 4,
-        FieldType::U64Le | FieldType::U64Be => 8,
+fn wire_bytes(f: WireShape<'_>, pos: Position) -> Result<u32, String> {
+    match f.ty {
+        // Python supports only the one- and two-byte enum representations.
+        FieldType::EnumRef if !matches!(f.size_bytes, None | Some(1 | 2)) => Err(format!(
+            "unsupported enum_ref size_bytes {:?}: extraction reads 1 or 2 bytes",
+            f.size_bytes
+        )),
         FieldType::Ascii | FieldType::Bytes | FieldType::Composite => f
             .size_bytes
-            .ok_or_else(|| "fixed-length payload requires size_bytes".to_string())?,
-        FieldType::Bitmap => {
-            if f.bit_offset.is_some() || f.bit_width.is_some() {
-                1
-            } else {
-                f.size_bytes.unwrap_or(1)
-            }
-        }
-    })
+            .ok_or_else(|| "fixed-length payload requires size_bytes".to_string()),
+        FieldType::Bitmap if f.is_bit_slice(pos) => Ok(1),
+        _ => Ok(f.payload_bytes()),
+    }
 }
 
 /// Validate the per-instance footprint actually implemented by the shared
@@ -151,11 +117,13 @@ fn element_expr(
     schema: &PageSchema,
     member: &str,
     rev: Rev,
-    element: &PageField,
-    file_off: i64,
+    element: WireShape<'_>,
+    pos: Position,
     page_size: u32,
 ) -> Result<String, String> {
-    let bytes = wire_bytes(element).map_err(|reason| error(schema, member, Some(rev), &reason))?;
+    let file_off = pos.byte;
+    let bytes =
+        wire_bytes(element, pos).map_err(|reason| error(schema, member, Some(rev), &reason))?;
     let packed = matches!(
         element.ty,
         FieldType::Bool
@@ -165,10 +133,9 @@ fn element_expr(
             | FieldType::U5
             | FieldType::U6
             | FieldType::U7
-    ) || (element.ty == FieldType::Bitmap
-        && (element.bit_offset.is_some() || element.bit_width.is_some()));
-    let bit = i64::from(element.bit_offset.unwrap_or(0));
-    let width = i64::from(element.effective_bit_width());
+    ) || (*element.ty == FieldType::Bitmap && element.is_bit_slice(pos));
+    let bit = pos.bit_offset();
+    let width = i64::from(element.bit_width);
     if packed {
         // decode_scalar masks inside a single byte; a footprint crossing the
         // byte boundary would silently wrap instead of reading the wire.
@@ -210,7 +177,7 @@ fn element_expr(
             ),
         ));
     }
-    Ok(decode_scalar(element, file_off))
+    Ok(decode_scalar(element, pos))
 }
 
 /// The read expression for a present member at `rev` (direct per-revision
@@ -238,12 +205,15 @@ fn member_expr(
     // Stable public representation: the original annotation must survive
     // every revision's resolution. Lossless int-width changes keep the int
     // annotation; bool/int, text/binary and scalar/array flips are refused.
-    let original_py = py_type(member).ok_or_else(|| "unsupported Python type".to_string())?;
-    let resolved_py = py_type(resolved).ok_or_else(|| "unsupported Python type".to_string())?;
+    let member_field = DecodedField::new(member, base);
+    let resolved = DecodedField::new(resolved, base);
+    let original_py =
+        py_type(member_field.wire).ok_or_else(|| "unsupported Python type".to_string())?;
+    let resolved_py =
+        py_type(resolved.wire).ok_or_else(|| "unsupported Python type".to_string())?;
     if original_py != resolved_py
-        || member.instances.is_some() != resolved.instances.is_some()
-        || member.instances.as_ref().map(|i| (i.start, i.end))
-            != resolved.instances.as_ref().map(|i| (i.start, i.end))
+        || member_field.instances.map(InstanceLoop::indices)
+            != resolved.instances.map(InstanceLoop::indices)
     {
         return Err(error(
             schema,
@@ -258,44 +228,29 @@ fn member_expr(
 
     if let Some(inst) = &resolved.instances {
         let mut elems = Vec::new();
-        for i in inst.start..=inst.end {
-            let flat = resolve_offset(resolved, inst, i).ok_or_else(|| {
+        for i in inst.indices() {
+            let pos = resolved.instance_position(i).map_err(|reason| {
                 error(
                     schema,
                     &member.name,
                     Some(rev),
-                    "unsupported extraction: unresolvable instance offset",
+                    &format!("unsupported extraction: unresolvable instance {i}: {reason}"),
                 )
             })?;
-            let bit = resolve_bit_offset(resolved, inst, i).ok_or_else(|| {
-                error(
-                    schema,
-                    &member.name,
-                    Some(rev),
-                    "unsupported extraction: unresolvable instance bit offset",
-                )
-            })?;
-            let mut element = resolved.clone();
-            element.bit_offset = if uses_bit_offset(resolved) {
-                Some(bit as u32)
-            } else {
-                None
-            };
-            element.bit_offset_expr = None;
             elems.push(element_expr(
                 schema,
                 &member.name,
                 rev,
-                &element,
-                flat - base,
+                resolved.wire,
+                pos,
                 page_size,
             )?);
         }
         let var = format!("{}_vals", member.name);
         let pre = format!("{var} = [{}]", elems.join(", "));
-        Ok((var, true, Some(pre), field_needs_struct(resolved)))
+        Ok((var, true, Some(pre), field_needs_struct(resolved.wire)))
     } else {
-        if resolved.offset.is_none() {
+        if resolved.byte.recorded.is_none() {
             return Err(error(
                 schema,
                 &member.name,
@@ -303,7 +258,7 @@ fn member_expr(
                 "unsupported extraction: missing static offset",
             ));
         }
-        if resolved.offset_expr.is_some() {
+        if resolved.byte.expression.is_some() {
             return Err(error(
                 schema,
                 &member.name,
@@ -311,7 +266,7 @@ fn member_expr(
                 "unsupported extraction: expression-addressed scalar",
             ));
         }
-        if resolved.bit_offset_expr.is_some() {
+        if resolved.bit.expression.is_some() {
             return Err(error(
                 schema,
                 &member.name,
@@ -319,9 +274,11 @@ fn member_expr(
                 "unsupported extraction: expression bit offset on a scalar",
             ));
         }
-        let file_off = i64::from(resolved.offset.unwrap()) - base;
-        let expr = element_expr(schema, &member.name, rev, resolved, file_off, page_size)?;
-        Ok((expr, true, None, field_needs_struct(resolved)))
+        let pos = resolved
+            .scalar_position()
+            .expect("checked scalar addressing above");
+        let expr = element_expr(schema, &member.name, rev, resolved.wire, pos, page_size)?;
+        Ok((expr, true, None, field_needs_struct(resolved.wire)))
     }
 }
 
@@ -347,7 +304,7 @@ fn default_expr(member: &PageField) -> Result<String, String> {
         Ok(format!(
             "[{}] * {}",
             scalar(member)?,
-            inst.end - inst.start + 1
+            InstanceLoop::from(inst).count()
         ))
     } else {
         scalar(member)
@@ -358,9 +315,7 @@ fn default_expr(member: &PageField) -> Result<String, String> {
 /// [`crate::ir::checked::plan_checked_page`] over the same schema.
 pub fn emit_checked_page(schema: &PageSchema, plan: &CheckedPagePlan) -> Result<String, String> {
     let base = page_base(schema);
-    let page_size = schema
-        .size_bytes
-        .unwrap_or(if base == 0 { 256 } else { 128 });
+    let page_size = schema.size_bytes.unwrap_or(128);
     let stem = camel_to_snake(&schema.id);
     let id = &schema.id;
 
@@ -477,7 +432,8 @@ pub fn emit_checked_page(schema: &PageSchema, plan: &CheckedPagePlan) -> Result<
         let mut value_fields = String::new();
         for member in &plan.members {
             let original = &member.original;
-            let py = py_type(original).ok_or("unsupported Python type")?;
+            let py =
+                py_type(DecodedField::new(original, base).wire).ok_or("unsupported Python type")?;
             if original.instances.is_some() {
                 let _ = writeln!(value_fields, "    {}: list[{py}]", original.name, py = py);
             } else {

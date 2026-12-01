@@ -89,6 +89,19 @@ impl<'de> Deserialize<'de> for FieldType {
 }
 
 impl FieldType {
+    pub(crate) fn intrinsic_sub_byte_bits(&self) -> Option<u32> {
+        Some(match self {
+            FieldType::Bool => 1,
+            FieldType::U2 => 2,
+            FieldType::U3 => 3,
+            FieldType::U4 => 4,
+            FieldType::U5 => 5,
+            FieldType::U6 => 6,
+            FieldType::U7 => 7,
+            _ => return None,
+        })
+    }
+
     /// Canonical schema spelling of this wire type (the inverse of the serde
     /// variant mapping), used by documentation emitters.
     pub fn wire_name(&self) -> &'static str {
@@ -875,22 +888,19 @@ impl PageField {
     /// else `size_bytes * 8`. This is the single width defaulting rule —
     /// `bit_coverage` and the documentation emitter share it.
     pub fn effective_bit_width(&self) -> u32 {
-        self.bit_width.unwrap_or_else(|| match self.ty {
-            FieldType::Bool => 1,
-            FieldType::U2 => 2,
-            FieldType::U3 => 3,
-            FieldType::U4 => 4,
-            FieldType::U5 => 5,
-            FieldType::U6 => 6,
-            FieldType::U7 => 7,
-            FieldType::U16Be
-            | FieldType::I16Be
-            | FieldType::U16Le
-            | FieldType::F16Be
-            | FieldType::X16Be => 16,
-            FieldType::U32Be | FieldType::I32Be => 32,
-            FieldType::U64Le | FieldType::U64Be => 64,
-            _ => self.size_bytes.unwrap_or(1).saturating_mul(8),
+        self.bit_width.unwrap_or_else(|| {
+            self.ty
+                .intrinsic_sub_byte_bits()
+                .unwrap_or_else(|| match self.ty {
+                    FieldType::U16Be
+                    | FieldType::I16Be
+                    | FieldType::U16Le
+                    | FieldType::F16Be
+                    | FieldType::X16Be => 16,
+                    FieldType::U32Be | FieldType::I32Be => 32,
+                    FieldType::U64Le | FieldType::U64Be => 64,
+                    _ => self.size_bytes.unwrap_or(1).saturating_mul(8),
+                })
         })
     }
 
@@ -1110,6 +1120,19 @@ pub struct ExtendedBanks {
     pub since: String,
 }
 
+/// Omission is the only disabled spelling. In particular, a quoted or null
+/// value must not be accepted as a selection decision.
+fn deserialize_checked_c<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<bool, D::Error> {
+    match serde_norway::Value::deserialize(deserializer)? {
+        serde_norway::Value::Bool(true) => Ok(true),
+        _ => Err(serde::de::Error::custom(
+            "checked_c must be the boolean true or omitted",
+        )),
+    }
+}
+
 /// A parsed openxcvr.page.v1 schema. Unknown keys are rejected: every key
 /// the tree uses is declared, so a new or misspelled page-level key fails
 /// loud instead of being silently dropped.
@@ -1121,6 +1144,9 @@ pub struct PageSchema {
     pub id: String,
     pub title: String,
     pub page_address: String,
+    /// Opt-in to the supported C checked decoder for a CMIS-owned page.
+    #[serde(default, deserialize_with = "deserialize_checked_c")]
+    pub checked_c: bool,
     #[serde(default)]
     pub size_bytes: Option<u32>,
     #[serde(default)]

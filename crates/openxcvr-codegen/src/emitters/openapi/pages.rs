@@ -1,19 +1,23 @@
 use serde_json::{json, Value};
 
+use crate::ir::decoded_page::{DecodedField, DecodedPage, WireShape};
 use crate::ir::pages::{FieldType, PageField, PageSchema};
 
 use super::camel_to_snake;
 
-fn field_base_schema(field: &PageField) -> Value {
-    match &field.ty {
+fn field_base_schema(field: WireShape<'_>) -> Value {
+    match field.ty {
         FieldType::Bool => json!({"type": "boolean"}),
-        FieldType::U2 => json!({"type": "integer", "minimum": 0, "maximum": 3}),
-        FieldType::U3 => json!({"type": "integer", "minimum": 0, "maximum": 7}),
-        FieldType::U4 => json!({"type": "integer", "minimum": 0, "maximum": 15}),
-        FieldType::U5 => json!({"type": "integer", "minimum": 0, "maximum": 31}),
-        FieldType::U6 => json!({"type": "integer", "minimum": 0, "maximum": 63}),
-        FieldType::U7 => json!({"type": "integer", "minimum": 0, "maximum": 127}),
-        FieldType::U8 => json!({"type": "integer", "minimum": 0, "maximum": 255}),
+        FieldType::U2
+        | FieldType::U3
+        | FieldType::U4
+        | FieldType::U5
+        | FieldType::U6
+        | FieldType::U7
+        | FieldType::U8 => {
+            let maximum = (1u32 << field.nominal_packed_bits) - 1;
+            json!({"type": "integer", "minimum": 0, "maximum": maximum})
+        }
         FieldType::I8 => json!({"type": "integer", "minimum": -128, "maximum": 127}),
         FieldType::U16Be | FieldType::U16Le => {
             json!({"type": "integer", "minimum": 0, "maximum": 65535})
@@ -38,7 +42,7 @@ fn field_base_schema(field: &PageField) -> Value {
             json!({"type": "object", "x-openxcvr-note": "complex type — see schema YAML for full constraints"})
         }
         FieldType::EnumRef => {
-            if let Some(ref_id) = &field.enum_ref {
+            if let Some(ref_id) = field.enum_ref {
                 let snake = camel_to_snake(ref_id);
                 json!({"$ref": format!("../enums/{snake}.schema.json")})
             } else {
@@ -48,10 +52,10 @@ fn field_base_schema(field: &PageField) -> Value {
     }
 }
 
-fn field_schema(field: &PageField) -> Value {
-    let base = field_base_schema(field);
-    if let Some(inst) = &field.instances {
-        let count = (inst.end - inst.start + 1) as u64;
+fn field_schema(field: DecodedField<'_>) -> Value {
+    let base = field_base_schema(field.wire);
+    if let Some(inst) = field.instances {
+        let count = inst.count() as u64;
         json!({"type": "array", "items": base, "minItems": count, "maxItems": count})
     } else {
         base
@@ -111,8 +115,9 @@ pub fn emit_page(schema: &PageSchema) -> String {
     let mut properties = serde_json::Map::new();
     let mut required: Vec<Value> = Vec::new();
 
-    for field in schema.value_fields() {
-        let mut prop = match field_schema(field) {
+    for decoded in DecodedPage::new(schema).value_fields() {
+        let field = decoded.source;
+        let mut prop = match field_schema(decoded) {
             Value::Object(map) => map,
             other => unreachable!("field_schema always emits an object schema: {other}"),
         };
@@ -212,6 +217,7 @@ mod tests {
             id: "CmisLowerMemory".to_string(),
             title: "CMIS Lower Memory".to_string(),
             page_address: "lower".to_string(),
+            checked_c: false,
             size_bytes: Some(128),
             field_includes: vec![],
             fields: vec![

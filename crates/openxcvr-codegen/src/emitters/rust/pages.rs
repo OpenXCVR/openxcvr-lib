@@ -1,29 +1,17 @@
 use std::path::Path;
 
-use crate::expr::compute;
+use crate::ir::decoded_page::{DecodedField, DecodedPage, Position, WireShape};
 use crate::ir::naming::{NamingPolicy, RustNaming};
-use crate::ir::pages::{page_base, FieldType, InstancesDesc, PageField, PageSchema};
+use crate::ir::pages::{page_base, FieldType, PageSchema};
 
 // ─── helpers ──────────────────────────────────────────────────────────────────
 
-fn bit_width(ty: &FieldType) -> u32 {
-    match ty {
-        FieldType::U2 => 2,
-        FieldType::U3 => 3,
-        FieldType::U4 => 4,
-        FieldType::U5 => 5,
-        FieldType::U6 => 6,
-        FieldType::U7 => 7,
-        _ => 8,
-    }
-}
-
 /// Rust type for a scalar field (Some) or None if special handling needed.
-fn scalar_rust_type(f: &PageField) -> Option<&str> {
+fn scalar_rust_type(f: WireShape<'_>) -> Option<&'static str> {
     if f.enum_ref.is_some() {
         return None; // returned separately via enum_ref
     }
-    match &f.ty {
+    match f.ty {
         FieldType::Bool => Some("bool"),
         FieldType::U2
         | FieldType::U3
@@ -46,16 +34,19 @@ fn scalar_rust_type(f: &PageField) -> Option<&str> {
 
 /// Effective Rust type string for a field (enum name if present, else scalar,
 /// or [u8; N] for ascii/bytes with a known size).
-fn effective_type(f: &PageField) -> Option<String> {
-    if let Some(name) = &f.enum_ref {
-        return Some(name.clone());
+fn effective_type(f: WireShape<'_>) -> Option<String> {
+    if let Some(name) = f.enum_ref {
+        return Some(name.to_owned());
     }
-    match &f.ty {
+    match f.ty {
         FieldType::Ascii | FieldType::Bytes => f.size_bytes.map(|n| format!("[u8; {n}]")),
         _ => scalar_rust_type(f).map(|s| s.to_string()),
     }
 }
 
+// Rust's typed sub-byte values use the named primitive's width. The
+// recorded width can cover a larger schema footprint (e.g. a complete NAD
+// block-index byte); it does not widen the existing Rust value contract.
 /// Decode expression for a single (offset, bit_offset) pair.
 ///
 /// `emit_rev` selects the enum decode site: `None` is the flat union page
@@ -65,22 +56,18 @@ fn effective_type(f: &PageField) -> Option<String> {
 /// (`rev_byte` = `rev.family_rev_byte()`: packed-BCD CMIS major byte or SFF
 /// compliance code) so a raw reserved at that
 /// revision never borrows a later revision's named state.
-fn decode_at(
-    f: &PageField,
-    offset: i64,
-    bit_offset: i64,
-    emit_rev: Option<crate::ir::version::Rev>,
-) -> String {
-    let o = offset as usize;
+fn decode_at(f: WireShape<'_>, pos: Position, emit_rev: Option<crate::ir::version::Rev>) -> String {
+    let o = pos.byte as usize;
+    let bit_offset = pos.bit_offset();
 
-    if let Some(enum_name) = &f.enum_ref {
+    if let Some(enum_name) = f.enum_ref {
         // For multi-byte enum fields, read the raw value at the correct width.
         let (raw, cast) = match f.size_bytes {
             Some(2) => (
                 format!("u16::from_be_bytes([buf[{o}], buf[{}]])", o + 1),
                 "u16",
             ),
-            _ => (raw_numeric_at(f, offset, bit_offset), "u8"),
+            _ => (raw_numeric_at(f, pos), "u8"),
         };
         // Total `From` (see emitters/rust/enums.rs): unmapped values fold into the
         // enum's `Unknown(repr)` catch-all instead of panicking — decode stays
@@ -95,13 +82,13 @@ fn decode_at(
         };
     }
 
-    match &f.ty {
+    match f.ty {
         FieldType::Bool => {
             format!("(buf[{o}] >> {bit_offset}) & 1 != 0")
         }
         FieldType::U2 | FieldType::U3 | FieldType::U4
         | FieldType::U5 | FieldType::U6 | FieldType::U7 => {
-            let bits = bit_width(&f.ty);
+            let bits = f.nominal_packed_bits;
             let mask = (1u32 << bits) - 1;
             if bit_offset == 0 {
                 format!("buf[{o}] & {mask:#04x}")
@@ -141,9 +128,10 @@ fn decode_at(
     }
 }
 
-fn raw_numeric_at(f: &PageField, offset: i64, bit_offset: i64) -> String {
-    let o = offset as usize;
-    match &f.ty {
+fn raw_numeric_at(f: WireShape<'_>, pos: Position) -> String {
+    let o = pos.byte as usize;
+    let bit_offset = pos.bit_offset();
+    match f.ty {
         FieldType::Bool => format!("(buf[{o}] >> {bit_offset}) & 1"),
         FieldType::U2
         | FieldType::U3
@@ -151,7 +139,7 @@ fn raw_numeric_at(f: &PageField, offset: i64, bit_offset: i64) -> String {
         | FieldType::U5
         | FieldType::U6
         | FieldType::U7 => {
-            let bits = bit_width(&f.ty);
+            let bits = f.nominal_packed_bits;
             let mask = (1u32 << bits) - 1;
             if bit_offset == 0 {
                 format!("buf[{o}] & {mask:#04x}")
@@ -165,17 +153,12 @@ fn raw_numeric_at(f: &PageField, offset: i64, bit_offset: i64) -> String {
 
 // ─── encode (per-field setters; spec D1) ─────────────────────────────────────
 
-/// A field gets a setter only if it is ever writable (`is_ever_writable`
-/// flag or an `rw*` access mode).
-fn is_writable(f: &PageField) -> bool {
-    f.emits_setter()
-}
-
 /// Encode statement — the exact inverse of `decode_at`. Writes `value` into
 /// `buf` at `(offset, bit_offset)`. Sub-byte fields use read-modify-write so
 /// neighbouring bits in the byte are preserved.
-fn encode_at(f: &PageField, offset: i64, bit_offset: i64) -> String {
-    let o = offset as usize;
+fn encode_at(f: WireShape<'_>, pos: Position) -> String {
+    let o = pos.byte as usize;
+    let bit_offset = pos.bit_offset();
 
     if f.enum_ref.is_some() {
         return match f.size_bytes {
@@ -192,7 +175,7 @@ fn encode_at(f: &PageField, offset: i64, bit_offset: i64) -> String {
             // out-of-range repr folds into the width instead of spilling into
             // neighbours). Full-byte enums (u8/enum_ref) and u16 enums keep
             // their whole-byte / big-endian behaviour unchanged.
-            _ => match &f.ty {
+            _ => match f.ty {
                 FieldType::Bool => format!(
                     "buf[{o}] = (buf[{o}] & !(1u8 << {bit_offset})) | (((value.repr() as u8) & 1u8) << {bit_offset});"
                 ),
@@ -202,7 +185,7 @@ fn encode_at(f: &PageField, offset: i64, bit_offset: i64) -> String {
                 | FieldType::U5
                 | FieldType::U6
                 | FieldType::U7 => {
-                    let bits = bit_width(&f.ty);
+                    let bits = f.nominal_packed_bits;
                     let mask = (1u32 << bits) - 1;
                     format!(
                         "buf[{o}] = (buf[{o}] & !({mask:#04x}u8 << {bit_offset})) | (((value.repr() as u8) & {mask:#04x}) << {bit_offset});"
@@ -213,7 +196,7 @@ fn encode_at(f: &PageField, offset: i64, bit_offset: i64) -> String {
         };
     }
 
-    match &f.ty {
+    match f.ty {
         FieldType::Bool => format!(
             "buf[{o}] = (buf[{o}] & !(1u8 << {bit_offset})) | ((value as u8) << {bit_offset});"
         ),
@@ -223,7 +206,7 @@ fn encode_at(f: &PageField, offset: i64, bit_offset: i64) -> String {
         | FieldType::U5
         | FieldType::U6
         | FieldType::U7 => {
-            let bits = bit_width(&f.ty);
+            let bits = f.nominal_packed_bits;
             let mask = (1u32 << bits) - 1;
             format!(
                 "buf[{o}] = (buf[{o}] & !({mask:#04x}u8 << {bit_offset})) | ((value & {mask:#04x}) << {bit_offset});"
@@ -263,45 +246,32 @@ fn encode_at(f: &PageField, offset: i64, bit_offset: i64) -> String {
 /// side's `&[u8; N]`), never a caller-sized slice — a short buffer is a
 /// compile error, not a runtime panic. Instanced setters validate the
 /// index and return a typed error instead of silently ignoring it.
-fn emit_setter(f: &PageField, base: i64, size: usize) -> Option<String> {
-    if !is_writable(f) {
+fn emit_setter(f: DecodedField<'_>, size: usize) -> Option<String> {
+    if !f.setter_eligible || f.source.variants.is_some() {
         return None;
     }
 
     // Scalar (no instances, no variants, static offset).
-    if f.offset_expr.is_none() && f.instances.is_none() && f.variants.is_none() {
-        if matches!(f.ty, FieldType::Ascii | FieldType::Bytes) && f.size_bytes.is_none() {
+    if let Some(pos) = f.scalar_setter_position() {
+        if matches!(f.wire.ty, FieldType::Ascii | FieldType::Bytes) && f.wire.size_bytes.is_none() {
             return None;
         }
-        let ty = effective_type(f)?;
-        let fname = RustNaming.field_name(&f.name);
-        let offset = f.offset? as i64 - base;
-        if offset < 0 {
-            return None;
-        }
-        let bit_offset = f.bit_offset.unwrap_or(0) as i64;
-        let body = encode_at(f, offset, bit_offset);
+        let ty = effective_type(f.wire)?;
+        let fname = RustNaming.field_name(&f.source.name);
+        let body = encode_at(f.wire, pos);
         return Some(format!(
             "    pub fn set_{fname}(buf: &mut [u8; {size}], value: {ty}) {{\n        {body}\n    }}\n"
         ));
     }
 
     // Instanced: one match arm per index value.
-    if let Some(inst) = &f.instances {
-        if f.variants.is_some() {
-            return None;
-        }
-        let elem_ty = effective_type(f)?;
-        let fname = RustNaming.field_name(&f.name);
+    if let Some(inst) = f.instances {
+        let elem_ty = effective_type(f.wire)?;
+        let fname = RustNaming.field_name(&f.source.name);
         let mut arms = String::new();
-        for i in inst.start..=inst.end {
-            let offset = resolve_offset(f, inst, i)? - base;
-            let bit_offset = resolve_bit_offset(f, inst, i)?;
-            if offset < 0 {
-                return None;
-            }
-            let idx = (i - inst.start) as usize;
-            let body = encode_at(f, offset, bit_offset);
+        for (idx, i) in inst.indices().enumerate() {
+            let pos = f.instance_setter_position(i)?;
+            let body = encode_at(f.wire, pos);
             arms.push_str(&format!("            {idx} => {{ {body} Ok(()) }}\n"));
         }
         return Some(format!(
@@ -315,23 +285,20 @@ fn emit_setter(f: &PageField, base: i64, size: usize) -> Option<String> {
 // ─── simple scalar (no instances) ────────────────────────────────────────────
 
 fn simple_field_parts(
-    f: &PageField,
-    base: i64,
+    f: DecodedField<'_>,
     emit_rev: Option<crate::ir::version::Rev>,
 ) -> Option<(String, String, String)> {
-    if f.offset_expr.is_some() || f.instances.is_some() || f.variants.is_some() {
+    if f.source.variants.is_some() {
         return None;
     }
-    let raw_offset = f.offset?;
+    let pos = f.scalar_position()?;
     // ascii/bytes need size_bytes to be emitted
-    if matches!(f.ty, FieldType::Ascii | FieldType::Bytes) && f.size_bytes.is_none() {
+    if matches!(f.wire.ty, FieldType::Ascii | FieldType::Bytes) && f.wire.size_bytes.is_none() {
         return None;
     }
-    let eff_type = effective_type(f)?;
-    let fname = RustNaming.field_name(&f.name);
-    let offset = raw_offset as i64 - base;
-    let bit_offset = f.bit_offset.unwrap_or(0) as i64;
-    let decode = decode_at(f, offset, bit_offset, emit_rev);
+    let eff_type = effective_type(f.wire)?;
+    let fname = RustNaming.field_name(&f.source.name);
+    let decode = decode_at(f.wire, pos, emit_rev);
     Some((fname, eff_type, decode))
 }
 
@@ -340,67 +307,29 @@ fn simple_field_parts(
 /// Expands an instanced field to (field_name, type_str, array_init_expr).
 /// Returns None if we can't handle it (e.g., variants or missing offset info).
 fn instanced_field_parts(
-    f: &PageField,
-    base: i64,
+    f: DecodedField<'_>,
     emit_rev: Option<crate::ir::version::Rev>,
 ) -> Option<(String, String, String)> {
-    let inst = f.instances.as_ref()?;
+    let inst = f.instances?;
     // Variants on instanced fields are not handled yet.
-    if f.variants.is_some() {
+    if f.source.variants.is_some() {
         return None;
     }
-    let eff_type = effective_type(f)?;
-    let fname = RustNaming.field_name(&f.name);
-    let count = (inst.end - inst.start + 1) as usize;
+    let eff_type = effective_type(f.wire)?;
+    let fname = RustNaming.field_name(&f.source.name);
+    let count = inst.count() as usize;
 
     // Compute (offset, bit_offset) for each index value; subtract page base
     // so buf indices are page-relative (0-based within the page slice).
     let mut elements: Vec<String> = Vec::with_capacity(count);
-    for i in inst.start..=inst.end {
-        let flat_offset = resolve_offset(f, inst, i)?;
-        let bit_offset = resolve_bit_offset(f, inst, i)?;
-        elements.push(decode_at(f, flat_offset - base, bit_offset, emit_rev));
+    for i in inst.indices() {
+        let pos = f.instance_position(i).ok()?;
+        elements.push(decode_at(f.wire, pos, emit_rev));
     }
 
     let array_init = format!("[{}]", elements.join(", "));
     let array_type = format!("[{eff_type}; {count}]");
     Some((fname, array_type, array_init))
-}
-
-fn resolve_offset(f: &PageField, inst: &InstancesDesc, i: i64) -> Option<i64> {
-    if let Some(expr) = &f.offset_expr {
-        if expr.is_empty() {
-            return f.offset.map(|o| o as i64);
-        }
-        compute(expr, &inst.index, i).ok()
-    } else {
-        f.offset.map(|o| o as i64)
-    }
-}
-
-fn resolve_bit_offset(f: &PageField, inst: &InstancesDesc, i: i64) -> Option<i64> {
-    if let Some(expr) = &f.bit_offset_expr {
-        if expr.is_empty() {
-            return Some(f.bit_offset.unwrap_or(0) as i64);
-        }
-        compute(expr, &inst.index, i).ok()
-    } else {
-        Some(f.bit_offset.unwrap_or(0) as i64)
-    }
-}
-
-fn field_width(f: &PageField) -> usize {
-    match f.ty {
-        FieldType::Ascii | FieldType::Bytes => f.size_bytes.unwrap_or(1) as usize,
-        FieldType::U16Be
-        | FieldType::I16Be
-        | FieldType::U16Le
-        | FieldType::F16Be
-        | FieldType::X16Be => 2,
-        FieldType::U32Be | FieldType::I32Be => 4,
-        FieldType::U64Le | FieldType::U64Be => 8,
-        _ => f.size_bytes.unwrap_or(1) as usize,
-    }
 }
 
 // ─── emitter ─────────────────────────────────────────────────────────────────
@@ -447,7 +376,8 @@ fn emit_page_inner(
     let struct_name = RustNaming.type_name(&schema.id);
     // Subtract the normalized base from all flat field offsets so buffer indices
     // are page-relative (0-based within the per-page .bin slice).
-    let page_base = page_base(schema);
+    let page = DecodedPage::new(schema);
+    let page_base = page.base;
     // Buffer size = the declared page size, not a derived max-flat-offset.
     let size = schema.size_bytes.unwrap_or(128) as usize;
 
@@ -459,12 +389,12 @@ fn emit_page_inner(
         Skipped,
     }
 
-    let classified: Vec<(_, FieldClass)> = schema
+    let classified: Vec<(_, FieldClass)> = page
         .value_fields()
         .map(|f| {
-            let cls = if let Some(parts) = simple_field_parts(f, page_base, emit_rev) {
+            let cls = if let Some(parts) = simple_field_parts(f, emit_rev) {
                 FieldClass::Simple(parts.0, parts.1, parts.2)
-            } else if let Some(parts) = instanced_field_parts(f, page_base, emit_rev) {
+            } else if let Some(parts) = instanced_field_parts(f, emit_rev) {
                 FieldClass::Instanced(parts.0, parts.1, parts.2)
             } else {
                 FieldClass::Skipped
@@ -482,7 +412,7 @@ fn emit_page_inner(
         .filter(|(f, c)| {
             matches!(c, FieldClass::Skipped) && {
                 // Only report fields that had *something* to emit but were blocked
-                f.offset.is_some() || f.offset_expr.is_some()
+                f.byte.recorded.is_some() || f.byte.expression.is_some()
             }
         })
         .collect();
@@ -501,7 +431,7 @@ fn emit_page_inner(
                 // Schema-recorded rustdoc, from the same resolved PageField
                 // that produced the declaration — selected fields only, so
                 // skipped/filtered fields never leave dangling docs.
-                out.push_str(&super::field_docs::field_doc_lines(f));
+                out.push_str(&super::field_docs::field_doc_lines(f.source));
                 out.push_str(&format!("    pub {name}: {ty},\n"));
             }
             FieldClass::Skipped => {}
@@ -546,7 +476,7 @@ fn emit_page_inner(
                     | "Sff8636Page00hUpperAdministrative"
                     | "page_a0h_base_memory"
             ) && !matches!(
-                f.name.as_str(),
+                f.source.name.as_str(),
                 "vendor_name"
                     | "vendor_pn"
                     | "vendor_rev"
@@ -564,38 +494,42 @@ fn emit_page_inner(
                 continue;
             }
             if matches!(schema.id.as_str(), "CmisLowerMemory" | "Sff8636LowerMemory")
-                && !matches!(f.name.as_str(), "memory_model" | "flat_memory")
-                && !(schema.id == "CmisLowerMemory" && f.name == "module_state")
+                && !matches!(f.source.name.as_str(), "memory_model" | "flat_memory")
+                && !(schema.id == "CmisLowerMemory" && f.source.name == "module_state")
             {
                 continue;
             }
-            if schema.id == "page_a0h_base_memory" && f.instances.is_some() && f.name != "options" {
+            if schema.id == "page_a0h_base_memory"
+                && f.instances.is_some()
+                && f.source.name != "options"
+            {
                 continue;
             }
             match cls {
                 FieldClass::Simple(name, ty, _) => {
-                    let offset = f.offset.unwrap();
-                    let len = field_width(f);
+                    let pos = f.scalar_position().unwrap();
+                    let offset = pos.flat_byte;
+                    let len = f.wire.payload_bytes();
                     // Supplied-range accessors keep the flat union decode
                     // (`Enum::from(..)`, `emit_rev` = None): they are the
                     // identity/layout discovery surface, not a per-revision
                     // view, and stay byte-identical here.
-                    let decode = decode_at(f, 0, f.bit_offset.unwrap_or(0) as i64, None);
+                    let decode = decode_at(f.wire, pos.at_slice_start(), None);
                     out.push_str(&format!("\n    pub const {upper}_RANGE: (usize, usize) = ({offset}, {len});\n    pub fn decode_{name}_supplied(bytes: &[u8], offset: usize) -> Result<{ty}, openxcvr_core::supplied::SpanError> {{\n        let buf = openxcvr_core::supplied::field_bytes(bytes, offset, {offset}, {len})?;\n        Ok({decode})\n    }}\n", upper = name.to_uppercase()));
                 }
                 FieldClass::Instanced(name, _, _) => {
-                    let inst = f.instances.as_ref().unwrap();
-                    let ty = effective_type(f).unwrap();
+                    let inst = f.instances.unwrap();
+                    let ty = effective_type(f.wire).unwrap();
                     let mut arms = String::new();
-                    for index in inst.start..=inst.end {
-                        if f.name == "options" && index != 2 {
+                    for index in inst.indices() {
+                        if f.source.name == "options" && index != 2 {
                             continue;
                         }
-                        let offset = resolve_offset(f, inst, index).unwrap();
-                        let len = field_width(f);
+                        let pos = f.instance_position(index).unwrap();
+                        let offset = pos.flat_byte;
+                        let len = f.wire.payload_bytes();
                         // Flat union decode, as above: `emit_rev` = None.
-                        let decode =
-                            decode_at(f, 0, resolve_bit_offset(f, inst, index).unwrap(), None);
+                        let decode = decode_at(f.wire, pos.at_slice_start(), None);
                         arms.push_str(&format!("            {index} => {{ let buf = openxcvr_core::supplied::field_bytes(bytes, offset, {offset}, {len})?; Ok({decode}) }},\n"));
                     }
                     out.push_str(&format!("\n    pub fn decode_{name}_supplied(bytes: &[u8], offset: usize, index: i64) -> Result<{ty}, openxcvr_core::supplied::SpanError> {{\n        match index {{\n{arms}            _ => Err(openxcvr_core::supplied::SpanError::InvalidIndex(index)),\n        }}\n    }}\n"));
@@ -617,8 +551,8 @@ fn emit_page_inner(
     }
     // encode: per-field setters for writable fields (read-modify-write for
     // bit-fields), the exact inverse of decode (spec D1).
-    for f in schema.value_fields() {
-        if let Some(setter) = emit_setter(f, page_base, size) {
+    for f in page.value_fields() {
+        if let Some(setter) = emit_setter(f, size) {
             out.push('\n');
             out.push_str(&setter);
         }
@@ -626,11 +560,11 @@ fn emit_page_inner(
 
     // checksum recompute: emit recompute_checksums() for every page that has
     // ≥1 sum8 checksum field.
-    let chksum_fields: Vec<_> = schema
+    let chksum_fields: Vec<_> = page
         .value_fields()
         .filter_map(|f| {
-            let offset = f.offset?;
-            let (flat_start, flat_end) = f.checksum_region()?;
+            let offset = f.byte.recorded?;
+            let (flat_start, flat_end) = f.source.checksum_region()?;
             Some((offset, flat_start, flat_end))
         })
         .collect();
@@ -673,7 +607,7 @@ fn emit_page_inner(
             skipped.len()
         ));
         for (f, _) in &skipped {
-            out.push_str(&format!("//   {}\n", f.name));
+            out.push_str(&format!("//   {}\n", f.source.name));
         }
     }
 
@@ -838,6 +772,7 @@ pub fn emit_page_dispatched(page: &PageSchema, out_dir: &Path) -> std::io::Resul
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ir::pages::PageField;
 
     fn field(name: &str, offset: u32) -> PageField {
         PageField {
@@ -892,6 +827,7 @@ mod tests {
             id: id.to_string(),
             title: id.to_string(),
             page_address: page_address.to_string(),
+            checked_c: false,
             size_bytes: Some(size_bytes),
             field_includes: vec![],
             fields,

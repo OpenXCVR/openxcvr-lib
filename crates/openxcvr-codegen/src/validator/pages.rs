@@ -3,11 +3,24 @@ use std::collections::{HashMap, HashSet};
 use anyhow::{bail, ensure};
 
 use crate::expr::compute;
+use crate::ir::decoded_page::WireShape;
 use crate::ir::pages::{page_base, FieldType, InstancesDesc, PageField, PageSchema};
 use crate::ir::version::{applicable_revs, resolve_field_for_rev, Rev};
 use crate::parser::pages::ALLOWED_PAGE_SCHEMAS;
 
 use super::enums::validate_inline_enums;
+
+pub(crate) fn validate_checked_c_owner(
+    schema: &PageSchema,
+    owner: Option<&str>,
+) -> anyhow::Result<()> {
+    ensure!(
+        !schema.checked_c || owner == Some("cmis"),
+        "{}: checked_c is only valid for pages owned by cmis (found {owner:?})",
+        schema.id
+    );
+    Ok(())
+}
 
 pub fn validate_pages(schemas: &[PageSchema]) -> anyhow::Result<()> {
     // An enum-only namespace (SFF-8024) is a valid generate target. Rejecting
@@ -19,6 +32,9 @@ pub fn validate_pages(schemas: &[PageSchema]) -> anyhow::Result<()> {
 
     let mut ids = HashSet::new();
     for schema in schemas {
+        if let Some(spec) = &schema.spec {
+            validate_checked_c_owner(schema, Some(&spec.id))?;
+        }
         let family_revs =
             crate::ir::version::family_revs_for_spec(schema.spec.as_ref().map(|s| s.id.as_str()));
         ensure!(
@@ -342,7 +358,7 @@ fn validate_field_addressing(schema: &PageSchema, field: &PageField) -> anyhow::
 pub(super) fn field_spans(schema: &PageSchema, field: &PageField) -> anyhow::Result<Vec<BitSpan>> {
     let base = page_base(schema);
     let byte_width = byte_width(field)?;
-    let bit_width = bit_width(field);
+    let bit_width = WireShape::new(field).packed_bits();
 
     let mut spans = Vec::new();
     if let Some(inst) = &field.instances {
@@ -413,19 +429,6 @@ fn resolve_bit_offset(
         value
     );
     Ok(value as u32)
-}
-
-fn bit_width(field: &PageField) -> u32 {
-    field.bit_width.unwrap_or(match field.ty {
-        FieldType::Bool => 1,
-        FieldType::U2 => 2,
-        FieldType::U3 => 3,
-        FieldType::U4 => 4,
-        FieldType::U5 => 5,
-        FieldType::U6 => 6,
-        FieldType::U7 => 7,
-        _ => 8,
-    })
 }
 
 fn byte_width(field: &PageField) -> anyhow::Result<u32> {
@@ -561,6 +564,7 @@ mod tests {
             id: "Sff8472A0hMemory".to_string(),
             title: "SFF-8472 A0h Memory".to_string(),
             page_address: "A0h".to_string(),
+            checked_c: false,
             size_bytes: Some(256),
             field_includes: vec![],
             fields: vec![field("lower_half", 0), field("upper_half", 200)],

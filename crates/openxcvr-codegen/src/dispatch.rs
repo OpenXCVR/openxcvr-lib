@@ -61,9 +61,8 @@ fn write_c_umbrella(out: &Path) -> anyhow::Result<()> {
 /// is `None`. The special `unified` spec validates across modeled families.
 ///
 /// The schema loading and validation passes and checked-page preflight happen
-/// before any generated file is written. Ordinary family runs may create
-/// output directories during preflight. Errors during later rendering or I/O
-/// do not roll back writes.
+/// before any output directory or file is created. Errors during later
+/// rendering or I/O do not roll back writes.
 pub fn generate(schemas: &Path, spec: Option<&str>, out: &Path, lang: &str) -> anyhow::Result<()> {
     if !matches!(
         lang,
@@ -95,18 +94,6 @@ pub fn generate(schemas: &Path, spec: Option<&str>, out: &Path, lang: &str) -> a
 
     if spec == Some("unified") {
         return generate_unified_surface(schemas, out, lang);
-    }
-
-    std::fs::create_dir_all(out)?;
-    if python_mode || go_mode || ts_mode {
-        std::fs::create_dir_all(out.join("enums"))?;
-    }
-    if c_mode || openapi_mode {
-        std::fs::create_dir_all(out.join("enums"))?;
-        std::fs::create_dir_all(out.join("pages"))?;
-    }
-    if php_mode {
-        std::fs::create_dir_all(out.join("Enums"))?;
     }
 
     // --- Enum schemas ---
@@ -154,6 +141,12 @@ pub fn generate(schemas: &Path, spec: Option<&str>, out: &Path, lang: &str) -> a
     let page_schemas: Vec<PageSchema> = page_pairs.iter().map(|(_, s)| s.clone()).collect();
 
     validator::validate_pages(&page_schemas)?;
+    for (path, page) in &page_pairs {
+        validator::validate_checked_c_owner(
+            page,
+            presence::namespace_of(schemas, path).as_deref(),
+        )?;
+    }
     validator::validate_page_enum_refs(&page_schemas, &enum_schemas)?;
 
     // --- State-machine schemas ---
@@ -200,40 +193,26 @@ pub fn generate(schemas: &Path, spec: Option<&str>, out: &Path, lang: &str) -> a
     presence::validate_presence_by_namespace(schemas, &page_pairs, &info)
         .map_err(|e| anyhow::anyhow!("presence classification: {e}"))?;
 
-    // Preflight ALL checked pages before writing ANY checked output.
-    // A representability error is a CLI failure, not a dropped member.
-    // Target selection stays derived: for CMIS, the settled curated
-    // page set; for the SFF families, every family-owned versioned
-    // page (the same derived rule the Python emitter uses).
+    // Preflight checked C before any writes. A marked CMIS page is required;
+    // unsupported SFF pages remain explicit skips.
     let mut checked_pages = Vec::new();
     if c_mode {
-        let family = spec_family(spec.unwrap_or(""));
-        if let Some(family) = family {
-            let cmis = family.spec == "cmis";
-            for (path, schema) in &page_pairs {
-                let namespace = presence::namespace_of(schemas, path);
-                let selected = namespace.as_deref() == Some(family.spec)
-                    && (cmis
-                        && emitters::c::revision::CHECKED_PAGE_IDS.contains(&schema.id.as_str())
-                        || !cmis && emitters::rust::pages::is_versioned(schema));
-                if selected {
-                    use emitters::c::revision::plan_checked_page;
-                    let stem = format!("{}_revision", camel_to_snake(&schema.id));
-                    match plan_checked_page(schema, &format!("pages/{stem}.h")) {
-                        Ok(planned) => checked_pages.push((stem, planned)),
-                        // A page the shared C extraction cannot yet
-                        // represent (e.g. a 16-bit enum_ref) is
-                        // excluded from the additive checked surface,
-                        // never silently: the run names page and
-                        // reason. Raw pages and other languages are
-                        // unaffected.
-                        Err(reason) if !cmis => {
-                            eprintln!("checked C page skipped ({}): {reason}", schema.id)
-                        }
-                        Err(reason) => {
-                            return Err(anyhow::anyhow!("checked page {}: {reason}", schema.id))
-                        }
-                    }
+        use ir::checked::{select_checked_c, CheckedCSelection};
+        for (path, schema) in &page_pairs {
+            let namespace = presence::namespace_of(schemas, path);
+            let Some(selection) = select_checked_c(spec, namespace.as_deref(), schema) else {
+                continue;
+            };
+            let stem = format!("{}_revision", camel_to_snake(&schema.id));
+            match emitters::c::revision::plan_checked_page(schema, &format!("pages/{stem}.h")) {
+                Ok(planned) => checked_pages.push((stem, planned)),
+                // SFF keeps the additive surface: a page without a compatible
+                // checked C representation is reported, while raw output stays.
+                Err(reason) if selection == CheckedCSelection::IfRepresentable => {
+                    eprintln!("checked C page skipped ({}): {reason}", schema.id);
+                }
+                Err(reason) => {
+                    return Err(anyhow::anyhow!("checked page {}: {reason}", schema.id));
                 }
             }
         }
@@ -256,7 +235,7 @@ pub fn generate(schemas: &Path, spec: Option<&str>, out: &Path, lang: &str) -> a
             if family.is_none() {
                 continue;
             }
-            if !emitters::rust::pages::is_versioned(schema) {
+            if !schema.is_versioned() {
                 continue;
             }
             let planned = ir::checked::plan_checked_page(schema).map_err(anyhow::Error::msg)?;
@@ -282,6 +261,18 @@ pub fn generate(schemas: &Path, spec: Option<&str>, out: &Path, lang: &str) -> a
                 &page_paths,
             )?;
         }
+    }
+
+    std::fs::create_dir_all(out)?;
+    if python_mode || go_mode || ts_mode {
+        std::fs::create_dir_all(out.join("enums"))?;
+    }
+    if c_mode || openapi_mode {
+        std::fs::create_dir_all(out.join("enums"))?;
+        std::fs::create_dir_all(out.join("pages"))?;
+    }
+    if php_mode {
+        std::fs::create_dir_all(out.join("Enums"))?;
     }
 
     if markdown_mode {
@@ -672,10 +663,13 @@ fn load_family(schemas: &Path, spec: &'static str) -> anyhow::Result<LoadedFamil
     let page_paths = parser::index::IndexLoader::collect_page_schemas(schemas, Some(spec))?;
     let mut pages = Vec::new();
     for path in &page_paths {
-        pages.push(
-            parser::pages::load_page_schema(path)
-                .with_context(|| format!("failed to load {}", path.display()))?,
-        );
+        let page = parser::pages::load_page_schema(path)
+            .with_context(|| format!("failed to load {}", path.display()))?;
+        validator::validate_checked_c_owner(
+            &page,
+            presence::namespace_of(schemas, path).as_deref(),
+        )?;
+        pages.push(page);
     }
     validator::validate_pages(&pages).with_context(|| format!("{spec}: page validation failed"))?;
     validator::validate_page_enum_refs(&pages, &enums)

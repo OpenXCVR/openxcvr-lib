@@ -15,6 +15,8 @@ pub(crate) const ALLOWED_PAGE_SCHEMAS: &[&str] = &["openxcvr.page.v1", "openxcvr
 
 #[derive(Debug, thiserror::Error)]
 pub enum ParsePageError {
+    #[error("page {page:?}: checked_c requires a CMIS spec identity, not {spec:?}")]
+    CheckedCSpec { page: String, spec: String },
     #[error("field {field:?}: read_effect none requires nonempty read_effect_provenance")]
     UncitedReadEffectNone { field: String },
     #[error("field {field:?}: contradictory read-effect assertions")]
@@ -178,6 +180,16 @@ pub fn parse_page_schema(yaml: &str) -> Result<PageSchema, ParsePageError> {
     if !ALLOWED_PAGE_SCHEMAS.contains(&parsed.schema.as_str()) {
         return Err(ParsePageError::UnsupportedNamespace {
             namespace: parsed.schema.clone(),
+        });
+    }
+    if let Some(spec) = parsed
+        .spec
+        .as_ref()
+        .filter(|spec| parsed.checked_c && spec.id != "cmis")
+    {
+        return Err(ParsePageError::CheckedCSpec {
+            page: parsed.id,
+            spec: spec.id.clone(),
         });
     }
     // Validate all rev strings up front.

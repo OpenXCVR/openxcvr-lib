@@ -1,20 +1,8 @@
-use crate::ir::pages::{FieldType, PageField};
+use crate::ir::decoded_page::{Position, WireShape};
+use crate::ir::pages::FieldType;
 
-fn bit_width(f: &PageField) -> u32 {
-    f.bit_width.unwrap_or(match f.ty {
-        FieldType::Bool => 1,
-        FieldType::U2 => 2,
-        FieldType::U3 => 3,
-        FieldType::U4 => 4,
-        FieldType::U5 => 5,
-        FieldType::U6 => 6,
-        FieldType::U7 => 7,
-        _ => 8,
-    })
-}
-
-pub(super) fn php_type(f: &PageField) -> Option<&'static str> {
-    match &f.ty {
+pub(super) fn php_type(f: WireShape<'_>) -> Option<&'static str> {
+    match f.ty {
         FieldType::Bool => Some("bool"),
         FieldType::U2
         | FieldType::U3
@@ -41,27 +29,12 @@ pub(super) fn php_type(f: &PageField) -> Option<&'static str> {
     }
 }
 
-pub(super) fn uses_bit_offset(f: &PageField) -> bool {
-    matches!(
-        f.ty,
-        FieldType::Bool
-            | FieldType::U2
-            | FieldType::U3
-            | FieldType::U4
-            | FieldType::U5
-            | FieldType::U6
-            | FieldType::U7
-    ) || f.bit_offset.is_some()
-        || f.bit_offset_expr.is_some()
-        || f.bit_width.is_some()
-}
+pub(super) fn decode_scalar_php(f: WireShape<'_>, pos: Position) -> String {
+    let o = pos.byte as usize;
+    let bit_offset = pos.bit_offset();
+    let bit_width = f.packed_bits();
 
-pub(super) fn decode_scalar_php(f: &PageField, file_offset: i64) -> String {
-    let o = file_offset as usize;
-    let bit_offset = f.bit_offset.unwrap_or(0);
-    let bit_width = bit_width(f);
-
-    match &f.ty {
+    match f.ty {
         FieldType::Bool => {
             format!("(bool) ((ord($buf[{o}]) >> {bit_offset}) & 0x1)")
         }
@@ -125,7 +98,7 @@ pub(super) fn decode_scalar_php(f: &PageField, file_offset: i64) -> String {
             format!("unpack('n', substr($buf, {o}, 2))[1]")
         }
         FieldType::Bitmap => {
-            if f.bit_offset.is_some() || f.bit_width.is_some() {
+            if f.is_bit_slice(pos) {
                 let mask = (1u64 << bit_width) - 1;
                 if bit_offset == 0 {
                     format!("ord($buf[{o}]) & 0x{mask:X}")

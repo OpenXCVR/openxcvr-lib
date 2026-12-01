@@ -1,10 +1,12 @@
-use crate::expr::compute;
+use crate::ir::decoded_page::{DecodedField, DecodedPage, InstanceLoop, Position, WireShape};
 use crate::ir::naming::{GoNaming, NamingPolicy};
-use crate::ir::pages::{page_base, FieldType, InstancesDesc, PageField, PageSchema};
+#[cfg(test)]
+use crate::ir::pages::InstancesDesc;
+use crate::ir::pages::{FieldType, PageSchema};
 
 #[path = "page_decode.rs"]
 mod page_decode;
-use page_decode::{decode_scalar_go, go_type, needs_binary, uses_bit_offset};
+use page_decode::{decode_scalar_go, go_type, needs_binary};
 
 struct FieldEmit {
     field_name: String,
@@ -14,28 +16,24 @@ struct FieldEmit {
     needs_strings: bool,
 }
 
-fn emit_scalar_field(f: &PageField, base: i64) -> Option<FieldEmit> {
-    if f.offset.is_none() || f.offset_expr.is_some() || f.instances.is_some() {
-        return None;
-    }
+fn emit_scalar_field(f: DecodedField<'_>) -> Option<FieldEmit> {
+    let pos = f.scalar_position()?;
     if matches!(
-        f.ty,
+        f.wire.ty,
         FieldType::Ascii | FieldType::Bytes | FieldType::Composite
-    ) && f.size_bytes.is_none()
+    ) && f.wire.size_bytes.is_none()
     {
         return None;
     }
-    let go = go_type(f)?;
-    let flat = f.offset.unwrap() as i64;
-    let file_off = flat - base;
-    if file_off < 0 {
+    let go = go_type(f.wire)?;
+    if pos.byte < 0 {
         return None;
     }
 
-    let needs_binary = needs_binary(f);
-    let needs_strings = matches!(f.ty, FieldType::Ascii);
-    let camel = GoNaming.field_name(&f.name);
-    let decode_expr = decode_scalar_go(f, file_off);
+    let needs_binary = needs_binary(f.wire);
+    let needs_strings = matches!(f.wire.ty, FieldType::Ascii);
+    let camel = GoNaming.field_name(&f.source.name);
+    let decode_expr = decode_scalar_go(f.wire, pos);
 
     Some(FieldEmit {
         field_name: camel,
@@ -46,102 +44,52 @@ fn emit_scalar_field(f: &PageField, base: i64) -> Option<FieldEmit> {
     })
 }
 
-fn resolve_offset(f: &PageField, inst: &InstancesDesc, i: i64) -> Option<i64> {
-    if let Some(expr) = &f.offset_expr {
-        if expr.is_empty() {
-            return f.offset.map(|o| o as i64);
-        }
-        compute(expr, &inst.index, i).ok()
-    } else {
-        f.offset.map(|o| o as i64)
-    }
-}
-
-fn resolve_bit_offset(f: &PageField, inst: &InstancesDesc, i: i64) -> Option<i64> {
-    if let Some(expr) = &f.bit_offset_expr {
-        if expr.is_empty() {
-            return Some(f.bit_offset.unwrap_or(0) as i64);
-        }
-        compute(expr, &inst.index, i).ok()
-    } else {
-        Some(f.bit_offset.unwrap_or(0) as i64)
-    }
-}
-
-fn emit_instanced_field(f: &PageField, inst: &InstancesDesc, base: i64) -> Option<FieldEmit> {
+fn emit_instanced_field(f: DecodedField<'_>, inst: InstanceLoop<'_>) -> Option<FieldEmit> {
     if matches!(
-        f.ty,
+        f.wire.ty,
         FieldType::Ascii | FieldType::Bytes | FieldType::Composite
-    ) && f.size_bytes.is_none()
+    ) && f.wire.size_bytes.is_none()
     {
         return None;
     }
-    let go_elem = go_type(f)?;
-    let count = (inst.end - inst.start + 1) as usize;
+    let go_elem = go_type(f.wire)?;
+    let count = inst.count() as usize;
 
     let mut elems: Vec<String> = Vec::with_capacity(count);
-    for i in inst.start..=inst.end {
-        let flat = resolve_offset(f, inst, i)?;
-        let bit_offset = resolve_bit_offset(f, inst, i)?;
-        if bit_offset < 0 {
+    for i in inst.indices() {
+        let pos = f.instance_position(i).ok()?;
+        if pos.byte < 0 || pos.bit_offset() < 0 {
             return None;
         }
-        let file_off = flat - base;
-        if file_off < 0 {
-            return None;
-        }
-        let mut element = f.clone();
-        element.bit_offset = if uses_bit_offset(f) {
-            Some(bit_offset as u32)
-        } else {
-            None
-        };
-        element.bit_offset_expr = None;
-        elems.push(decode_scalar_go(&element, file_off));
+        elems.push(decode_scalar_go(f.wire, pos));
     }
 
     let list_literal = format!("[]{go_elem}{{{}}}", elems.join(", "));
-    let camel = GoNaming.field_name(&f.name);
+    let camel = GoNaming.field_name(&f.source.name);
 
     Some(FieldEmit {
         field_name: camel,
         field_type: format!("[]{go_elem}"),
         decode_expr: list_literal,
-        needs_binary: needs_binary(f),
-        needs_strings: matches!(f.ty, FieldType::Ascii),
+        needs_binary: needs_binary(f.wire),
+        needs_strings: matches!(f.wire.ty, FieldType::Ascii),
     })
 }
 
 // ─── encode (per-field setters; spec D1) ─────────────────────────────────────
 
-fn is_writable(f: &PageField) -> bool {
-    f.emits_setter()
-}
-
-fn enc_bit_width(f: &PageField) -> u32 {
-    f.bit_width.unwrap_or(match f.ty {
-        FieldType::U2 => 2,
-        FieldType::U3 => 3,
-        FieldType::U4 => 4,
-        FieldType::U5 => 5,
-        FieldType::U6 => 6,
-        FieldType::U7 => 7,
-        _ => 8,
-    })
-}
-
 /// Encode body (tab-indented) — inverse of `decode_scalar_go` — writing `value`
 /// into `buf`. Sub-byte fields use read-modify-write (Go `&^` = AND-NOT).
-fn encode_scalar_go(f: &PageField, offset: i64) -> String {
-    let o = offset as usize;
-    let bo = f.bit_offset.unwrap_or(0);
-    match &f.ty {
+fn encode_scalar_go(f: WireShape<'_>, pos: Position) -> String {
+    let o = pos.byte as usize;
+    let bo = pos.bit_offset();
+    match f.ty {
         FieldType::Bool => format!(
             "\tif value {{\n\t\tbuf[{o}] |= 1 << {bo}\n\t}} else {{\n\t\tbuf[{o}] &^= 1 << {bo}\n\t}}"
         ),
         FieldType::U2 | FieldType::U3 | FieldType::U4
         | FieldType::U5 | FieldType::U6 | FieldType::U7 => {
-            let mask = (1u32 << enc_bit_width(f)) - 1;
+            let mask = (1u32 << f.packed_bits()) - 1;
             format!(
                 "\tbuf[{o}] = (buf[{o}] &^ byte(({mask:#x}<<{bo})&0xFF)) | byte((value&{mask:#x})<<{bo})"
             )
@@ -168,8 +116,8 @@ fn encode_scalar_go(f: &PageField, offset: i64) -> String {
             format!("\tbinary.BigEndian.PutUint16(buf[{o}:], uint16(value))")
         }
         FieldType::Bitmap => {
-            if f.bit_offset.is_some() || f.bit_width.is_some() {
-                let mask = (1u64 << enc_bit_width(f)) - 1;
+            if f.is_bit_slice(pos) {
+                let mask = (1u64 << f.packed_bits()) - 1;
                 format!(
                     "\tbuf[{o}] = (buf[{o}] &^ byte(({mask:#x}<<{bo})&0xFF)) | byte((value&{mask:#x})<<{bo})"
                 )
@@ -198,49 +146,34 @@ fn encode_scalar_go(f: &PageField, offset: i64) -> String {
 /// Emit a type-prefixed `Set<Type><Field>` for a writable scalar field. The Go
 /// package is flat, so setters carry the type-name prefix like the decoders.
 /// Instanced Go setters are deferred (Wave 2 follow-up).
-fn emit_setter_go(f: &PageField, base: i64, type_name: &str) -> Option<String> {
-    if !is_writable(f) {
+fn emit_setter_go(f: DecodedField<'_>, type_name: &str) -> Option<String> {
+    if !f.setter_eligible {
         return None;
     }
     if matches!(
-        f.ty,
+        f.wire.ty,
         FieldType::Ascii | FieldType::Bytes | FieldType::Composite
-    ) && f.size_bytes.is_none()
+    ) && f.wire.size_bytes.is_none()
     {
         return None;
     }
-    let gotype = go_type(f)?;
-    let field = GoNaming.field_name(&f.name);
+    let gotype = go_type(f.wire)?;
+    let field = GoNaming.field_name(&f.source.name);
 
     // Scalar.
-    if f.offset_expr.is_none() && f.instances.is_none() {
-        let offset = f.offset? as i64 - base;
-        if offset < 0 {
-            return None;
-        }
-        let body = encode_scalar_go(f, offset);
+    if let Some(pos) = f.scalar_setter_position() {
+        let body = encode_scalar_go(f.wire, pos);
         return Some(format!(
             "\nfunc Set{type_name}{field}(buf []byte, value {gotype}) {{\n{body}\n}}\n"
         ));
     }
 
     // Instanced: switch on index.
-    if let Some(inst) = &f.instances {
+    if let Some(inst) = f.instances {
         let mut arms = String::new();
-        for (n, i) in (inst.start..=inst.end).enumerate() {
-            let offset = resolve_offset(f, inst, i)? - base;
-            let bit_offset = resolve_bit_offset(f, inst, i)?;
-            if offset < 0 || bit_offset < 0 {
-                return None;
-            }
-            let mut element = f.clone();
-            element.bit_offset = if uses_bit_offset(f) {
-                Some(bit_offset as u32)
-            } else {
-                None
-            };
-            element.bit_offset_expr = None;
-            let body: String = encode_scalar_go(&element, offset)
+        for (n, i) in inst.indices().enumerate() {
+            let pos = f.instance_setter_position(i)?;
+            let body: String = encode_scalar_go(f.wire, pos)
                 .lines()
                 .map(|l| format!("\t{l}"))
                 .collect::<Vec<_>>()
@@ -255,7 +188,8 @@ fn emit_setter_go(f: &PageField, base: i64, type_name: &str) -> Option<String> {
 }
 
 pub fn emit_page(schema: &PageSchema) -> String {
-    let base = page_base(schema);
+    let page = DecodedPage::new(schema);
+    let base = page.base;
     let type_name = &schema.id;
     let func_name = format!("Decode{type_name}");
     let min_size = schema.size_bytes.unwrap_or(128);
@@ -264,11 +198,11 @@ pub fn emit_page(schema: &PageSchema) -> String {
     let mut needs_binary = false;
     let mut needs_strings = false;
 
-    for f in schema.value_fields() {
-        let emit_opt = if let Some(instances) = &f.instances {
-            emit_instanced_field(f, instances, base)
+    for f in page.value_fields() {
+        let emit_opt = if let Some(instances) = f.instances {
+            emit_instanced_field(f, instances)
         } else {
-            emit_scalar_field(f, base)
+            emit_scalar_field(f)
         };
 
         if let Some(emit) = emit_opt {
@@ -276,7 +210,7 @@ pub fn emit_page(schema: &PageSchema) -> String {
             needs_strings |= emit.needs_strings;
             fields.push(emit);
         } else {
-            panic!("{}: cannot emit field {}", schema.id, f.name);
+            panic!("{}: cannot emit field {}", schema.id, f.source.name);
         }
     }
 
@@ -359,8 +293,8 @@ pub fn emit_page(schema: &PageSchema) -> String {
              \treturn false\n}}\n"
         ));
     }
-    for f in schema.value_fields() {
-        if let Some(s) = emit_setter_go(f, base, type_name) {
+    for f in page.value_fields() {
+        if let Some(s) = emit_setter_go(f, type_name) {
             out.push_str(&s);
         }
     }

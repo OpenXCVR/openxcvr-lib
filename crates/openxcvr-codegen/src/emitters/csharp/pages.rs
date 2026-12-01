@@ -1,24 +1,11 @@
-use crate::expr::compute;
+use crate::ir::decoded_page::{DecodedField, DecodedPage, InstanceLoop, Position, WireShape};
 use crate::ir::naming::{CSharpNaming, NamingPolicy};
-use crate::ir::pages::{page_base, FieldType, InstancesDesc, PageField, PageSchema};
-
-fn bit_width(f: &PageField) -> u32 {
-    f.bit_width.unwrap_or(match f.ty {
-        FieldType::Bool => 1,
-        FieldType::U2 => 2,
-        FieldType::U3 => 3,
-        FieldType::U4 => 4,
-        FieldType::U5 => 5,
-        FieldType::U6 => 6,
-        FieldType::U7 => 7,
-        _ => 8,
-    })
-}
+use crate::ir::pages::{page_base, FieldType, PageSchema};
 
 /// C# scalar type. `ulong` for u64; `long` for values exceeding signed 32-bit
 /// (u32be, 4/8-byte bitmaps); `int` otherwise.
-fn cs_type(f: &PageField) -> Option<&'static str> {
-    match &f.ty {
+fn cs_type(f: WireShape<'_>, has_bit_offset: bool) -> Option<&'static str> {
+    match f.ty {
         FieldType::Bool => Some("bool"),
         FieldType::U2
         | FieldType::U3
@@ -38,7 +25,7 @@ fn cs_type(f: &PageField) -> Option<&'static str> {
         FieldType::U32Be => Some("long"),
         FieldType::U64Le | FieldType::U64Be => Some("ulong"),
         FieldType::Bitmap => Some(match f.size_bytes.unwrap_or(1) {
-            n if f.bit_offset.is_none() && f.bit_width.is_none() && n >= 4 => "long",
+            n if !has_bit_offset && f.declared_bit_width.is_none() && n >= 4 => "long",
             _ => "int",
         }),
         FieldType::Ascii => Some("string"),
@@ -50,12 +37,12 @@ fn bp(method: &str, o: usize, len: usize) -> String {
     format!("System.Buffers.Binary.BinaryPrimitives.{method}(buf.AsSpan({o}, {len}))")
 }
 
-fn decode_scalar_cs(f: &PageField, file_offset: i64) -> String {
-    let o = file_offset as usize;
-    let bo = f.bit_offset.unwrap_or(0);
-    let bw = bit_width(f);
+fn decode_scalar_cs(f: WireShape<'_>, pos: Position) -> String {
+    let o = pos.byte as usize;
+    let bo = pos.bit_offset();
+    let bw = f.packed_bits();
 
-    match &f.ty {
+    match f.ty {
         FieldType::Bool => format!("((buf[{o}] >> {bo}) & 0x1) != 0"),
         FieldType::U2
         | FieldType::U3
@@ -89,7 +76,7 @@ fn decode_scalar_cs(f: &PageField, file_offset: i64) -> String {
         FieldType::U64Be => bp("ReadUInt64BigEndian", o, 8),
         FieldType::F16Be | FieldType::X16Be => format!("(int){}", bp("ReadUInt16BigEndian", o, 2)),
         FieldType::Bitmap => {
-            if f.bit_offset.is_some() || f.bit_width.is_some() {
+            if f.is_bit_slice(pos) {
                 let mask = (1u64 << bw) - 1;
                 if bo == 0 {
                     format!("(buf[{o}] & 0x{mask:X})")
@@ -130,112 +117,56 @@ fn array_type(elem: &str) -> String {
     }
 }
 
-fn emit_scalar_field(f: &PageField, base: i64) -> Option<FieldEmit> {
-    if f.offset.is_none() || f.offset_expr.is_some() || f.instances.is_some() {
-        return None;
-    }
+fn emit_scalar_field(f: DecodedField<'_>) -> Option<FieldEmit> {
+    let pos = f.scalar_position()?;
     if matches!(
-        f.ty,
+        f.wire.ty,
         FieldType::Ascii | FieldType::Bytes | FieldType::Composite
-    ) && f.size_bytes.is_none()
+    ) && f.wire.size_bytes.is_none()
     {
         return None;
     }
-    let ty = cs_type(f)?.to_string();
-    let file_off = f.offset.unwrap() as i64 - base;
-    if file_off < 0 {
+    let ty = cs_type(f.wire, f.bit.recorded.is_some())?.to_string();
+    if pos.byte < 0 {
         return None;
     }
     Some(FieldEmit {
         ty,
-        name: CSharpNaming.field_name(&f.name),
-        init: decode_scalar_cs(f, file_off),
+        name: CSharpNaming.field_name(&f.source.name),
+        init: decode_scalar_cs(f.wire, pos),
     })
 }
 
-fn resolve_offset(f: &PageField, inst: &InstancesDesc, i: i64) -> Option<i64> {
-    if let Some(expr) = &f.offset_expr {
-        if expr.is_empty() {
-            return f.offset.map(|o| o as i64);
-        }
-        compute(expr, &inst.index, i).ok()
-    } else {
-        f.offset.map(|o| o as i64)
-    }
-}
-
-fn resolve_bit_offset(f: &PageField, inst: &InstancesDesc, i: i64) -> Option<i64> {
-    if let Some(expr) = &f.bit_offset_expr {
-        if expr.is_empty() {
-            return Some(f.bit_offset.unwrap_or(0) as i64);
-        }
-        compute(expr, &inst.index, i).ok()
-    } else {
-        Some(f.bit_offset.unwrap_or(0) as i64)
-    }
-}
-
-fn uses_bit_offset(f: &PageField) -> bool {
-    matches!(
-        f.ty,
-        FieldType::Bool
-            | FieldType::U2
-            | FieldType::U3
-            | FieldType::U4
-            | FieldType::U5
-            | FieldType::U6
-            | FieldType::U7
-    ) || f.bit_offset.is_some()
-        || f.bit_offset_expr.is_some()
-        || f.bit_width.is_some()
-}
-
-fn emit_instanced_field(f: &PageField, inst: &InstancesDesc, base: i64) -> Option<FieldEmit> {
+fn emit_instanced_field(f: DecodedField<'_>, inst: InstanceLoop<'_>) -> Option<FieldEmit> {
     if matches!(
-        f.ty,
+        f.wire.ty,
         FieldType::Ascii | FieldType::Bytes | FieldType::Composite
-    ) && f.size_bytes.is_none()
+    ) && f.wire.size_bytes.is_none()
     {
         return None;
     }
-    let elem = cs_type(f)?;
+    let elem = cs_type(f.wire, f.bit.recorded.is_some())?;
     let mut elems: Vec<String> = Vec::new();
-    for i in inst.start..=inst.end {
-        let flat = resolve_offset(f, inst, i)?;
-        let bit_offset = resolve_bit_offset(f, inst, i)?;
-        if bit_offset < 0 {
+    for i in inst.indices() {
+        let pos = f.instance_position(i).ok()?;
+        if pos.byte < 0 || pos.bit_offset() < 0 {
             return None;
         }
-        let file_off = flat - base;
-        if file_off < 0 {
-            return None;
-        }
-        let mut element = f.clone();
-        element.bit_offset = if uses_bit_offset(f) {
-            Some(bit_offset as u32)
-        } else {
-            None
-        };
-        element.bit_offset_expr = None;
-        elems.push(decode_scalar_cs(&element, file_off));
+        elems.push(decode_scalar_cs(f.wire, pos));
     }
     Some(FieldEmit {
         ty: array_type(elem),
-        name: CSharpNaming.field_name(&f.name),
+        name: CSharpNaming.field_name(&f.source.name),
         init: format!("new {} {{ {} }}", array_type(elem), elems.join(", ")),
     })
 }
 
-fn is_writable(f: &PageField) -> bool {
-    f.emits_setter()
-}
-
 /// C# encode body — inverse of `decode_scalar_cs` — into `byte[] buf`.
-fn encode_scalar_cs(f: &PageField, offset: i64) -> String {
-    let o = offset as usize;
-    let bo = f.bit_offset.unwrap_or(0);
+fn encode_scalar_cs(f: WireShape<'_>, pos: Position) -> String {
+    let o = pos.byte as usize;
+    let bo = pos.bit_offset();
     let bp = "System.Buffers.Binary.BinaryPrimitives";
-    match &f.ty {
+    match f.ty {
         FieldType::Bool => {
             format!("buf[{o}] = (byte)((buf[{o}] & ~(1 << {bo})) | ((value ? 1 : 0) << {bo}));")
         }
@@ -245,7 +176,7 @@ fn encode_scalar_cs(f: &PageField, offset: i64) -> String {
         | FieldType::U5
         | FieldType::U6
         | FieldType::U7 => {
-            let mask = (1u32 << bit_width(f)) - 1;
+            let mask = (1u32 << f.packed_bits()) - 1;
             format!(
                 "buf[{o}] = (byte)((buf[{o}] & ~(0x{mask:X} << {bo})) | ((value & 0x{mask:X}) << {bo}));"
             )
@@ -276,8 +207,8 @@ fn encode_scalar_cs(f: &PageField, offset: i64) -> String {
             format!("{bp}.WriteUInt16BigEndian(buf.AsSpan({o}, 2), (ushort)value);")
         }
         FieldType::Bitmap => {
-            if f.bit_offset.is_some() || f.bit_width.is_some() {
-                let mask = (1u64 << bit_width(f)) - 1;
+            if f.is_bit_slice(pos) {
+                let mask = (1u64 << f.packed_bits()) - 1;
                 format!(
                     "buf[{o}] = (byte)((buf[{o}] & ~(0x{mask:X} << {bo})) | ((value & 0x{mask:X}) << {bo}));"
                 )
@@ -305,49 +236,34 @@ fn encode_scalar_cs(f: &PageField, offset: i64) -> String {
 
 /// Emit a static `Set<Field>(byte[], value)` for a writable scalar field.
 /// Instanced C# setters are deferred (follow-up).
-fn emit_setter_cs(f: &PageField, base: i64) -> Option<String> {
-    if !is_writable(f) {
+fn emit_setter_cs(f: DecodedField<'_>) -> Option<String> {
+    if !f.setter_eligible {
         return None;
     }
     if matches!(
-        f.ty,
+        f.wire.ty,
         FieldType::Ascii | FieldType::Bytes | FieldType::Composite
-    ) && f.size_bytes.is_none()
+    ) && f.wire.size_bytes.is_none()
     {
         return None;
     }
-    let ty = cs_type(f)?;
-    let method = CSharpNaming.field_name(&f.name);
+    let ty = cs_type(f.wire, f.bit.recorded.is_some())?;
+    let method = CSharpNaming.field_name(&f.source.name);
 
     // Scalar.
-    if f.offset_expr.is_none() && f.instances.is_none() {
-        let offset = f.offset? as i64 - base;
-        if offset < 0 {
-            return None;
-        }
-        let body = encode_scalar_cs(f, offset);
+    if let Some(pos) = f.scalar_setter_position() {
+        let body = encode_scalar_cs(f.wire, pos);
         return Some(format!(
             "\n        public static void Set{method}(byte[] buf, {ty} value)\n        {{\n            {body}\n        }}\n"
         ));
     }
 
     // Instanced: switch on index.
-    if let Some(inst) = &f.instances {
+    if let Some(inst) = f.instances {
         let mut arms = String::new();
-        for (n, i) in (inst.start..=inst.end).enumerate() {
-            let offset = resolve_offset(f, inst, i)? - base;
-            let bit_offset = resolve_bit_offset(f, inst, i)?;
-            if offset < 0 || bit_offset < 0 {
-                return None;
-            }
-            let mut element = f.clone();
-            element.bit_offset = if uses_bit_offset(f) {
-                Some(bit_offset as u32)
-            } else {
-                None
-            };
-            element.bit_offset_expr = None;
-            let body: String = encode_scalar_cs(&element, offset)
+        for (n, i) in inst.indices().enumerate() {
+            let pos = f.instance_setter_position(i)?;
+            let body: String = encode_scalar_cs(f.wire, pos)
                 .lines()
                 .map(|l| format!("                    {}", l.trim_start()))
                 .collect::<Vec<_>>()
@@ -413,20 +329,20 @@ fn emit_recompute_checksums_cs(schema: &PageSchema) -> String {
 }
 
 pub fn emit_page(schema: &PageSchema) -> String {
-    let base = page_base(schema);
+    let page = DecodedPage::new(schema);
     let type_name = CSharpNaming.type_name(&schema.id);
     let min_size = schema.size_bytes.unwrap_or(128);
 
     let mut emits: Vec<FieldEmit> = Vec::new();
-    for f in schema.value_fields() {
-        let emit_opt = if let Some(instances) = &f.instances {
-            emit_instanced_field(f, instances, base)
+    for f in page.value_fields() {
+        let emit_opt = if let Some(instances) = f.instances {
+            emit_instanced_field(f, instances)
         } else {
-            emit_scalar_field(f, base)
+            emit_scalar_field(f)
         };
         match emit_opt {
             Some(e) => emits.push(e),
-            None => panic!("{}: cannot emit field {}", schema.id, f.name),
+            None => panic!("{}: cannot emit field {}", schema.id, f.source.name),
         }
     }
 
@@ -441,10 +357,7 @@ pub fn emit_page(schema: &PageSchema) -> String {
         .collect::<Vec<_>>()
         .join(",\n");
 
-    let setters: String = schema
-        .value_fields()
-        .filter_map(|f| emit_setter_cs(f, base))
-        .collect();
+    let setters: String = page.value_fields().filter_map(emit_setter_cs).collect();
 
     let recompute = emit_recompute_checksums_cs(schema);
 
@@ -520,6 +433,7 @@ mod tests {
             id: "CmisLowerMemory".to_string(),
             title: "Test".to_string(),
             page_address: "lower".to_string(),
+            checked_c: false,
             size_bytes: Some(128),
             field_includes: vec![],
             fields,

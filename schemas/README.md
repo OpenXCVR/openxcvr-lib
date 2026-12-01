@@ -400,3 +400,14 @@ mappings change; runtime uses only the mapping for the decoded revision.
 Outside its span a code is reserved (no banks above 0); bank 0 still needs
 neither bank-limit evidence nor a recognized bank code. Example:
 `codes: {0: 0, 1: 1, 2: {banks: 3, since: "4.0"}}`.
+
+## Checked C page selection
+
+`checked_c: true` is an optional page-level marker for pages owned by `cmis/`.
+Use the YAML boolean `true` (not a quoted string); omit the key to leave a
+page unselected. In `generate --spec cmis --lang c`, each selected page must
+have a checked decoder that can populate its existing raw C members at every
+applicable revision. An unsupported mapping fails generation before any output is written.
+Imported CMIS pages do not opt a supplement or a no-spec run into checked C.
+SFF checked C selection still uses family-owned versioned pages and reports
+unsupported representations as skips. Python checked selection is unchanged.
