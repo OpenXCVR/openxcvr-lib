@@ -127,9 +127,35 @@ if(OPENXCVR_C_RICH AND BUILD_TESTING)
         "${rich_output}/application-records-reference${CMAKE_EXECUTABLE_SUFFIX}")
 endif()
 # rustc uses the MSVC linker interface for *-windows-msvc. A C driver
-# (including GNU-style clang.exe) is not a drop-in replacement for link.exe.
+# (including GNU-style clang.exe) is not a drop-in replacement for link.exe,
+# and Git Bash / MSYS2 shells put GNU coreutils' `link.exe` on PATH ahead of
+# Visual Studio's linker. Pin the MSVC linker when one is discoverable: prefer
+# Visual Studio's `VCToolsInstallDir` `link.exe`, then CMake's configured
+# `lld-link` / `CMAKE_LINKER`.
 set(unified_cargo_linker_env)
-if(NOT OPENXCVR_RICH_RUST_TARGET MATCHES "-windows-msvc$")
+if(OPENXCVR_RICH_RUST_TARGET MATCHES "-windows-msvc$")
+    set(unified_msvc_linker "")
+    if(DEFINED ENV{VCToolsInstallDir} AND NOT "$ENV{VCToolsInstallDir}" STREQUAL "")
+        file(TO_CMAKE_PATH "$ENV{VCToolsInstallDir}" unified_vc_tools_dir)
+        string(REGEX REPLACE "/+$" "" unified_vc_tools_dir "${unified_vc_tools_dir}")
+        foreach(unified_vc_host HostX64/x64 Hostx64/x64 HostX86/x64)
+            if(EXISTS "${unified_vc_tools_dir}/bin/${unified_vc_host}/link.exe")
+                set(unified_msvc_linker "${unified_vc_tools_dir}/bin/${unified_vc_host}/link.exe")
+                break()
+            endif()
+        endforeach()
+    endif()
+    if(NOT unified_msvc_linker AND CMAKE_LINKER AND EXISTS "${CMAKE_LINKER}")
+        get_filename_component(unified_linker_name "${CMAKE_LINKER}" NAME)
+        if(unified_linker_name MATCHES "^lld-link(\\.exe)?$")
+            set(unified_msvc_linker "${CMAKE_LINKER}")
+        endif()
+    endif()
+    if(unified_msvc_linker)
+        file(TO_NATIVE_PATH "${unified_msvc_linker}" unified_msvc_linker_native)
+        set(unified_cargo_linker_env "CARGO_TARGET_${rich_target_env}_LINKER=${unified_msvc_linker_native}")
+    endif()
+else()
     set(unified_cargo_linker_env "CARGO_TARGET_${rich_target_env}_LINKER=${CMAKE_C_COMPILER}")
 endif()
 add_custom_target(openxcvr_rich_build

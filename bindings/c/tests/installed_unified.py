@@ -67,6 +67,7 @@ with tempfile.TemporaryDirectory(prefix="installed-unified-", dir=build) as scra
             (prefix / static_rel).unlink()
             assert not any(flag.endswith(".a") or flag.endswith(".lib") for flag in flags)
             if system == "Windows":
+                flags.append("-lkernel32")
                 env["PATH"] = str(prefix / "bin") + os.pathsep + env.get("PATH", "")
             else:
                 flags.append(f"-Wl,-rpath,{prefix / 'lib'}")

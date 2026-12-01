@@ -254,6 +254,8 @@ if [[ "$platform" == "windows" ]]; then
     fi
     # Same GNU-style Clang driver flags as installed_unified.py: MSVC ABI,
     # lld-link, and the dynamic MSVC CRT the Rust archive is built against.
+    # Link kernel32 so the CRT startup in the shared consumer resolves Win32
+    # entry calls even though Libs (non-static) omits Libs.private.
     driver_flags=("--target=$compiler_target" -fuse-ld=lld-link -nostdlib
                   -fms-runtime-lib=dll -D_CRT_SECURE_NO_WARNINGS)
 fi
@@ -350,7 +352,9 @@ for flag in ${shared_link_flags[@]+"${shared_link_flags[@]}"}; do
             ;;
     esac
 done
-if [[ "$platform" != "windows" ]]; then
+if [[ "$platform" == "windows" ]]; then
+    shared_link_flags+=(-lkernel32)
+else
     shared_link_flags+=("-Wl,-rpath,$prefix/lib")
 fi
 

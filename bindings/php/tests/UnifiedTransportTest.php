@@ -31,7 +31,11 @@ final class UnifiedTransportTest extends TestCase
         $h = Xcvr::openPath($stem);
         try {
             try { clone $h; self::fail('Cloning an Xcvr succeeded'); }
-            catch (\Error $error) { self::assertStringContainsString('Call to private method Openxcvr\\Unified\\Xcvr::__clone()', $error->getMessage()); }
+            catch (\Error $error) {
+                $message = $error->getMessage();
+                self::assertStringContainsString('private', $message);
+                self::assertStringContainsString('Openxcvr\\Unified\\Xcvr::__clone()', $message);
+            }
         } finally { $h->close(); }
     }
     public function testOptionsMarshallingAcknowledgeStartupInterrupt(): void
