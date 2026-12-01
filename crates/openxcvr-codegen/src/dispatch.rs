@@ -1,5 +1,6 @@
 //! Generation entry point shared by the command line and library callers.
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
+use std::fs;
 use std::path::{Path, PathBuf};
 
 use anyhow::Context;
@@ -20,9 +21,181 @@ use crate::ir::{
     self,
     enums::EnumSchema,
     pages::PageSchema,
+    state_machines::StateMachineSchema,
     unified::{UnifiedFile, UnifiedModel},
 };
+use crate::parser::index::{load_index_file, normalize_path, IndexLoader};
 use crate::{media_interface, parser, presence, validator};
+
+const BINDING_SPECS: [&str; 3] = ["cmis", "sff-8636", "sff-8472"];
+const COMPANION_SPEC: &str = "cmis-lt-1.0";
+const UNIFIED_LANGS: [&str; 6] = ["rust", "c", "python", "go", "php", "markdown"];
+
+pub enum BatchSelection<'a> {
+    All,
+    SpecSet(&'a str),
+}
+
+/// Generate the same ordered surfaces as `tools/regen-all.sh`, relative to
+/// the current directory. Formatting and OpenAPI-derived TypeScript are
+/// postprocessing and are not part of the schema generation request.
+pub fn generate_batch(schemas: &Path, selection: BatchSelection<'_>) -> anyhow::Result<()> {
+    let (specs, unified, all) = match selection {
+        BatchSelection::All => (BINDING_SPECS.to_vec(), true, true),
+        BatchSelection::SpecSet(set) => {
+            let mut specs = Vec::new();
+            let mut seen = BTreeSet::new();
+            let mut unified = false;
+            for spec in set.split(',') {
+                anyhow::ensure!(
+                    !spec.is_empty(),
+                    "empty spec in --spec-set; pass a comma-separated list of specs"
+                );
+                anyhow::ensure!(
+                    BINDING_SPECS.contains(&spec) || matches!(spec, COMPANION_SPEC | "unified"),
+                    "unknown spec {spec:?} in --spec-set; expected cmis, sff-8636, sff-8472, cmis-lt-1.0, or unified"
+                );
+                anyhow::ensure!(
+                    seen.insert(spec),
+                    "duplicate spec {spec:?} in --spec-set would repeat output destinations"
+                );
+                if spec == "unified" {
+                    unified = true;
+                } else {
+                    specs.push(spec);
+                }
+            }
+            (specs, unified, false)
+        }
+    };
+    let mut work = Vec::new();
+    for lang in ["rust", "python", "typescript", "java", "csharp", "openapi"] {
+        for &spec in &specs {
+            if (lang, spec) != ("rust", COMPANION_SPEC) {
+                work.push(batch_target(spec, lang));
+            }
+        }
+    }
+    let namespaces;
+    if all {
+        namespaces = markdown_namespaces(schemas)?;
+        for spec in ordered_namespaces(&namespaces)? {
+            work.push(batch_target(spec, "markdown"));
+        }
+        // The standalone Markdown default emits the support matrix here;
+        // the final unified step refreshes it, as in regen-all's old order.
+        if schemas.join("unified/vocabulary.yaml").is_file() {
+            work.push(batch_target("unified", "markdown"));
+        }
+    } else {
+        for &spec in &specs {
+            work.push(batch_target(spec, "markdown"));
+        }
+    }
+    for &spec in &specs {
+        for lang in ["c", "go", "php"] {
+            work.push(batch_target(spec, lang));
+        }
+    }
+    if unified {
+        work.extend(UNIFIED_LANGS.map(|lang| batch_target("unified", lang)));
+    }
+    generate_targets(schemas, &work, all)
+}
+
+struct Target<'a> {
+    spec: Option<&'a str>,
+    lang: &'a str,
+    out: PathBuf,
+}
+
+fn batch_target<'a>(spec: &'a str, lang: &'a str) -> Target<'a> {
+    let out = match (spec, lang) {
+        ("cmis", "rust") => "crates/openxcvr-cmis/src/generated",
+        ("sff-8636", "rust") => "crates/openxcvr-sff8636/src/generated",
+        ("sff-8472", "rust") => "crates/openxcvr-sff8472/src/generated",
+        ("unified", "rust") => "crates/openxcvr/src/generated/unified",
+        ("unified", "c") => "bindings/c",
+        (_, "c") => "bindings/c/generated",
+        (_, "python") => "bindings/python/openxcvr/_generated",
+        ("unified", "go") => "bindings/go/unified",
+        (_, "go") => "bindings/go/generated",
+        ("unified", "php") => "bindings/php/src/Unified/Generated",
+        (_, "php") => "bindings/php/src/Generated",
+        (_, "typescript") => "bindings/typescript/generated",
+        (_, "java") => "bindings/java/src/main/java/com/openxcvr/generated",
+        (_, "csharp") => "bindings/csharp/generated",
+        (_, "openapi") => "bindings/openapi/generated",
+        (_, "markdown") => "docs/reference",
+        _ => unreachable!("invalid batch target {spec} / {lang}"),
+    };
+    Target {
+        spec: Some(spec),
+        lang,
+        out: out.into(),
+    }
+}
+
+/// Read top-level Markdown metadata before any writes. Nested indexes are
+/// index-loader inputs, not independent Markdown namespaces.
+fn markdown_namespaces(schemas: &Path) -> anyhow::Result<BTreeMap<String, Vec<String>>> {
+    let mut namespaces = BTreeMap::new();
+    for entry in fs::read_dir(schemas)? {
+        let entry = entry?;
+        let index = entry.path().join("_index.yaml");
+        if entry.file_type()?.is_dir() && index.is_file() {
+            let spec = entry
+                .file_name()
+                .into_string()
+                .map_err(|_| anyhow::anyhow!("non-UTF8 spec directory"))?;
+            let imports = load_index_file(&index)?
+                .imports
+                .into_iter()
+                .filter_map(|import| {
+                    normalize_path(&entry.path().join(import))
+                        .strip_prefix(normalize_path(schemas))
+                        .ok()?
+                        .iter()
+                        .next()?
+                        .to_str()
+                        .map(str::to_owned)
+                })
+                .collect();
+            namespaces.insert(spec, imports);
+        }
+    }
+    Ok(namespaces)
+}
+
+fn ordered_namespaces(namespaces: &BTreeMap<String, Vec<String>>) -> anyhow::Result<Vec<&str>> {
+    // Match regen-markdown.sh's stable queue: an importer comes before the
+    // imported namespace, so the latter writes its own final spec index.
+    let mut pending: std::collections::VecDeque<_> =
+        namespaces.keys().map(String::as_str).collect();
+    anyhow::ensure!(
+        !pending.is_empty(),
+        "no namespaces with _index.yaml for Markdown generation"
+    );
+    let mut ordered = Vec::new();
+    let mut deferred = 0;
+    while let Some(spec) = pending.pop_front() {
+        if pending
+            .iter()
+            .any(|other| namespaces[*other].iter().any(|dep| dep == spec))
+        {
+            pending.push_back(spec);
+            deferred += 1;
+            anyhow::ensure!(
+                deferred < pending.len(),
+                "namespace import cycle while ordering Markdown generation: {pending:?}"
+            );
+        } else {
+            ordered.push(spec);
+            deferred = 0;
+        }
+    }
+    Ok(ordered)
+}
 
 /// Write the C umbrella header by scanning the output `enums/` and `pages/`
 /// directories. Scanning the directory (rather than only the ids generated in
@@ -64,6 +237,19 @@ fn write_c_umbrella(out: &Path) -> anyhow::Result<()> {
 /// before any output directory or file is created. Errors during later
 /// rendering or I/O do not roll back writes.
 pub fn generate(schemas: &Path, spec: Option<&str>, out: &Path, lang: &str) -> anyhow::Result<()> {
+    generate_targets(
+        schemas,
+        &[Target {
+            spec,
+            lang,
+            out: out.to_path_buf(),
+        }],
+        false,
+    )
+}
+
+fn validate_target(schemas: &Path, Target { spec, lang, .. }: &Target<'_>) -> anyhow::Result<()> {
+    let lang = *lang;
     if !matches!(
         lang,
         "rust"
@@ -81,6 +267,116 @@ pub fn generate(schemas: &Path, spec: Option<&str>, out: &Path, lang: &str) -> a
             "unsupported --lang {lang:?}; expected rust, python, go, php, c, typescript, java, csharp, openapi, or markdown"
         );
     }
+    if let Some(spec) = spec {
+        if *spec == "unified" {
+            anyhow::ensure!(UNIFIED_LANGS.contains(&lang),
+                "unsupported --lang {lang} for --spec unified; supported languages: rust, c, python, go, php, markdown");
+        } else {
+            anyhow::ensure!(
+                !spec.is_empty() && Path::new(spec).file_name().and_then(|name| name.to_str()) == Some(spec)
+                    && schemas.join(spec).join("_index.yaml").is_file(),
+                "unknown or empty --spec {spec:?}; expected a namespace with _index.yaml under {} or unified",
+                schemas.display()
+            );
+        }
+    }
+    Ok(())
+}
+
+fn generate_targets(
+    schemas: &Path,
+    work: &[Target<'_>],
+    markdown_indexes_checked: bool,
+) -> anyhow::Result<()> {
+    let has_unified = work.iter().any(|target| target.spec == Some("unified"));
+    let has_markdown = work
+        .iter()
+        .any(|target| target.lang == "markdown" && target.spec != Some("unified"));
+    for target in work {
+        validate_target(schemas, target)?;
+    }
+    if has_markdown && !markdown_indexes_checked {
+        markdown_namespaces(schemas)?;
+    }
+
+    let mut cache = SchemaCache::default();
+    let mut loaded = BTreeMap::new();
+    for target in work.iter().filter(|target| target.spec != Some("unified")) {
+        if let std::collections::btree_map::Entry::Vacant(entry) = loaded.entry(target.spec) {
+            let mut spec = cache.load_spec(schemas, target.spec)?;
+            spec.load_behaviour(schemas, target.spec, &mut cache)?;
+            entry.insert(spec);
+        }
+    }
+
+    // Link once across the same modeled families as a single unified run.
+    // A family-only request still checks its own bindings if a unified
+    // vocabulary is present, without imposing checks on unrelated families.
+    let mut link = Vec::new();
+    for family in SPEC_FAMILIES {
+        let key = Some(family.spec);
+        if has_unified && schemas.join(family.spec).join("_index.yaml").is_file() {
+            if let std::collections::btree_map::Entry::Vacant(entry) = loaded.entry(key) {
+                entry.insert(cache.load_spec(schemas, key)?);
+            }
+            link.push(family.spec);
+        } else if loaded.contains_key(&key) {
+            link.push(family.spec);
+        }
+    }
+    let model = if has_unified || (!link.is_empty() && schemas.join("unified").is_dir()) {
+        let unified = parser::unified::load_unified_schemas(&schemas.join("unified"))?;
+        let inputs: Vec<_> = link
+            .iter()
+            .map(|&spec| {
+                let data = &loaded[&Some(spec)];
+                validator::UnifiedFamilyInput {
+                    spec,
+                    pages: &data.pages,
+                    enums: &data.enums,
+                    catalog_info: &data.info,
+                }
+            })
+            .collect();
+        Some(validator::validate_unified_bindings(&unified, &inputs)?)
+    } else {
+        None
+    };
+
+    let plans = work
+        .iter()
+        .map(|target| {
+            if target.spec == Some("unified") {
+                plan_unified(target, model.as_ref().expect("unified model linked"))
+            } else {
+                plan_target(schemas, target, &loaded[&target.spec])
+            }
+        })
+        .collect::<anyhow::Result<Vec<_>>>()?;
+    validate_destinations(&plans)?;
+    for plan in plans {
+        plan.emit(schemas, &loaded)?;
+    }
+    Ok(())
+}
+
+fn plan_target<'a>(
+    schemas: &Path,
+    target: &'a Target<'a>,
+    data: &LoadedSpec,
+) -> anyhow::Result<OutputPlan<'a>> {
+    let Target { spec, lang, out } = target;
+    let (spec, lang) = (*spec, *lang);
+    let LoadedSpec {
+        enum_pairs,
+        page_pairs,
+        enums: enum_schemas,
+        pages: page_schemas,
+        machines: state_machine_schemas,
+        rust_machines: rust_machine_outputs,
+        info,
+    } = data;
+    let mut plan = OutputPlan::new(target);
     let rust_mode = lang == "rust";
     let python_mode = lang == "python";
     let go_mode = lang == "go";
@@ -92,120 +388,19 @@ pub fn generate(schemas: &Path, spec: Option<&str>, out: &Path, lang: &str) -> a
     let openapi_mode = lang == "openapi";
     let markdown_mode = lang == "markdown";
 
-    if spec == Some("unified") {
-        return generate_unified_surface(schemas, out, lang);
-    }
-
-    // --- Enum schemas ---
-    let enum_paths = parser::index::IndexLoader::collect_enum_schemas(schemas, spec)?;
-
-    // (source path, schema) pairs — the markdown tree emitter groups
-    // output by the spec directory that owns each schema file.
-    let mut enum_pairs = Vec::new();
-    let mut load_errors = Vec::new();
-    for path in &enum_paths {
-        match parser::enums::load_enum_schema(path) {
-            Ok(schema) => enum_pairs.push((path.clone(), schema)),
-            Err(e) => load_errors.push(format!("{}: {:#}", path.display(), e)),
-        }
-    }
-    if !load_errors.is_empty() {
-        anyhow::bail!(
-            "failed to load {} enum schema(s):\n{}",
-            load_errors.len(),
-            load_errors.join("\n")
-        );
-    }
-    let enum_schemas: Vec<EnumSchema> = enum_pairs.iter().map(|(_, s)| s.clone()).collect();
-
-    validator::validate_enums(&enum_schemas)?;
-
-    // --- Page schemas ---
-    let page_paths = parser::index::IndexLoader::collect_page_schemas(schemas, spec)?;
-
-    let mut page_pairs = Vec::new();
-    let mut load_errors = Vec::new();
-    for path in &page_paths {
-        match parser::pages::load_page_schema(path) {
-            Ok(schema) => page_pairs.push((path.clone(), schema)),
-            Err(e) => load_errors.push(format!("{}: {:#}", path.display(), e)),
-        }
-    }
-    if !load_errors.is_empty() {
-        anyhow::bail!(
-            "failed to load {} page schema(s):\n{}",
-            load_errors.len(),
-            load_errors.join("\n")
-        );
-    }
-    let page_schemas: Vec<PageSchema> = page_pairs.iter().map(|(_, s)| s.clone()).collect();
-
-    validator::validate_pages(&page_schemas)?;
-    for (path, page) in &page_pairs {
-        validator::validate_checked_c_owner(
-            page,
-            presence::namespace_of(schemas, path).as_deref(),
-        )?;
-    }
-    validator::validate_page_enum_refs(&page_schemas, &enum_schemas)?;
-
-    // --- State-machine schemas ---
-    // Collected from the `state_machines:` index key for every
-    // language run; parity against the enum registries is checked
-    // through the same emission path the Rust tables come from, so
-    // every run fails loud on a machine/enum mismatch before any
-    // output is written.
-    let state_machine_paths =
-        parser::index::IndexLoader::collect_state_machine_schemas(schemas, spec)?;
-    let mut state_machine_schemas = Vec::new();
-    let mut load_errors = Vec::new();
-    for path in &state_machine_paths {
-        match parser::state_machines::load_state_machine_schema(path) {
-            Ok(schema) => state_machine_schemas.push(schema),
-            Err(e) => load_errors.push(format!("{}: {:#}", path.display(), e)),
-        }
-    }
-    if !load_errors.is_empty() {
-        anyhow::bail!(
-            "failed to load {} state machine schema(s):\n{}",
-            load_errors.len(),
-            load_errors.join("\n")
-        );
-    }
-    let mut rust_machine_outputs = Vec::new();
-    for schema in &state_machine_schemas {
-        let code = emitters::rust::state_machines::emit_state_machine_rust(schema, &enum_schemas)?;
-        // Every language validates here; Rust also reuses the rendered
-        // output after all preflight checks have succeeded.
-        if rust_mode {
-            rust_machine_outputs.push((camel_to_snake(&schema.id), code));
-        }
-    }
-    // Stage 1 B1: classify field-level present_when fail-loud for
-    // every language run, not only the catalog emitters — grouped by
-    // each page's OWNING namespace (the spec directory that owns the
-    // file), not the requested --spec. A supplement run (e.g.
-    // --spec c-cmis-1.4) imports ../cmis/_index.yaml; those pages
-    // classify under their own family, and supplement namespaces
-    // without a family may not declare present_when at all. Runs
-    // with --spec omitted validate exactly the same way.
-    let info = page_catalog_info(&page_paths).map_err(|e| anyhow::anyhow!("{e}"))?;
-    presence::validate_presence_by_namespace(schemas, &page_pairs, &info)
-        .map_err(|e| anyhow::anyhow!("presence classification: {e}"))?;
-
     // Preflight checked C before any writes. A marked CMIS page is required;
     // unsupported SFF pages remain explicit skips.
     let mut checked_pages = Vec::new();
     if c_mode {
         use ir::checked::{select_checked_c, CheckedCSelection};
-        for (path, schema) in &page_pairs {
+        for (path, schema) in page_pairs {
             let namespace = presence::namespace_of(schemas, path);
             let Some(selection) = select_checked_c(spec, namespace.as_deref(), schema) else {
                 continue;
             };
             let stem = format!("{}_revision", camel_to_snake(&schema.id));
             match emitters::c::revision::plan_checked_page(schema, &format!("pages/{stem}.h")) {
-                Ok(planned) => checked_pages.push((stem, planned)),
+                Ok(planned) => checked_pages.push((path, stem, planned)),
                 // SFF keeps the additive surface: a page without a compatible
                 // checked C representation is reported, while raw output stays.
                 Err(reason) if selection == CheckedCSelection::IfRepresentable => {
@@ -229,7 +424,7 @@ pub fn generate(schemas: &Path, spec: Option<&str>, out: &Path, lang: &str) -> a
     // pages and every other namespace get none.
     let mut checked_python_outputs = Vec::new();
     if python_mode {
-        for (path, schema) in &page_pairs {
+        for (path, schema) in page_pairs {
             let namespace = presence::namespace_of(schemas, path);
             let family = namespace.as_deref().and_then(spec_family);
             if family.is_none() {
@@ -242,52 +437,30 @@ pub fn generate(schemas: &Path, spec: Option<&str>, out: &Path, lang: &str) -> a
             let code = emitters::python::emit_checked_page(schema, &planned)
                 .map_err(anyhow::Error::msg)?;
             let stem = format!("{}_revision", camel_to_snake(&schema.id));
-            checked_python_outputs.push((stem, code));
+            checked_python_outputs.push((path, stem, code));
         }
     }
 
-    // Unified bindings are checked after page and enumeration
-    // validation, so every revision an entry names is already known.
-    // A binding failure fails the run before any output is written.
-    // A family run checks that family only and does not emit the
-    // unified surface.
-    if let Some(spec_name) = spec {
-        if spec_family(spec_name).is_some() && schemas.join("unified").is_dir() {
-            validate_loaded_spec(
-                schemas,
-                spec_name,
-                &page_schemas,
-                &enum_schemas,
-                &page_paths,
-            )?;
-        }
-    }
-
-    std::fs::create_dir_all(out)?;
-    if python_mode || go_mode || ts_mode {
-        std::fs::create_dir_all(out.join("enums"))?;
+    if python_mode || go_mode || ts_mode || c_mode || openapi_mode {
+        plan.dirs.push(out.join("enums"));
     }
     if c_mode || openapi_mode {
-        std::fs::create_dir_all(out.join("enums"))?;
-        std::fs::create_dir_all(out.join("pages"))?;
+        plan.dirs.push(out.join("pages"));
     }
     if php_mode {
-        std::fs::create_dir_all(out.join("Enums"))?;
+        plan.dirs.push(out.join("Enums"));
     }
 
     if markdown_mode {
-        // The Markdown reference tree is emitted from the same IR and
-        // revision resolver as every other language; it has its own
-        // multi-file layout, so it bypasses the per-schema emit loops.
-        emitters::markdown::emit_tree(schemas, spec, out, &enum_pairs, &page_pairs)?;
-        println!(
+        plan_markdown(schemas, spec, out, data, &mut plan)?;
+        plan.summary = format!(
             "Generated markdown reference to {} ({} enum(s), {} page(s), lang={})",
             out.display(),
             enum_pairs.len(),
             page_pairs.len(),
             lang,
         );
-        return Ok(());
+        return Ok(plan);
     }
 
     let emitter: &dyn Emitter = match lang {
@@ -301,7 +474,7 @@ pub fn generate(schemas: &Path, spec: Option<&str>, out: &Path, lang: &str) -> a
         "openapi" => &OpenApiEmitter,
         _ => &RustEmitter,
     };
-    for (_, schema) in &enum_pairs {
+    for (path, schema) in enum_pairs {
         let code = emitter.emit_enum(schema);
         let out_file = if python_mode {
             out.join("enums")
@@ -329,65 +502,84 @@ pub fn generate(schemas: &Path, spec: Option<&str>, out: &Path, lang: &str) -> a
         } else {
             out.join(format!("{}.rs", schema.id))
         };
-        std::fs::write(&out_file, &code)?;
+        plan.file(out_file, code, path.display());
     }
 
-    let media_plan = media_interface::plan_from_schemas(&page_schemas, &enum_schemas)?;
-    if let Some(ref plan) = media_plan {
+    let media_plan = media_interface::plan_from_schemas(page_schemas, enum_schemas)?;
+    if let Some(ref media) = media_plan {
         if python_mode {
-            std::fs::write(
+            plan.file(
                 out.join("enums").join("cmis_media_interface.py"),
-                emitters::python::emit_media_interface(plan),
-            )?;
+                emitters::python::emit_media_interface(media),
+                "media interface helper",
+            );
         } else if go_mode {
-            std::fs::write(
+            plan.file(
                 out.join("enums").join("cmis_media_interface.go"),
-                emitters::go::emit_media_interface(plan),
-            )?;
+                emitters::go::emit_media_interface(media),
+                "media interface helper",
+            );
         } else if php_mode {
-            std::fs::write(
+            plan.file(
                 out.join("Enums").join("CmisMediaInterface.php"),
-                emitters::php::emit_media_interface(plan),
-            )?;
+                emitters::php::emit_media_interface(media),
+                "media interface helper",
+            );
         } else if c_mode {
-            std::fs::write(
+            plan.file(
                 out.join("enums").join("cmis_media_interface.h"),
-                emitters::c::emit_media_interface(plan),
-            )?;
+                emitters::c::emit_media_interface(media),
+                "media interface helper",
+            );
         } else if ts_mode {
-            std::fs::write(
+            plan.file(
                 out.join("enums").join("cmis_media_interface.ts"),
-                emitters::typescript::emit_media_interface(plan),
-            )?;
+                emitters::typescript::emit_media_interface(media),
+                "media interface helper",
+            );
         } else if java_mode {
             // Java requires the public class and the filename to match.
-            std::fs::write(
+            plan.file(
                 out.join("CmisMediaInterface.java"),
-                emitters::java::emit_media_interface(plan),
-            )?;
+                emitters::java::emit_media_interface(media),
+                "media interface helper",
+            );
         } else if csharp_mode {
-            std::fs::write(
+            plan.file(
                 out.join("CmisMediaInterface.cs"),
-                emitters::csharp::emit_media_interface(plan),
-            )?;
+                emitters::csharp::emit_media_interface(media),
+                "media interface helper",
+            );
         }
     }
 
-    for (_, schema) in &page_pairs {
+    for (path, schema) in page_pairs {
         if c_mode {
             let file_stem = camel_to_snake(&schema.id);
             let header_rel = format!("pages/{file_stem}.h");
             let header = CEmitter.emit_page_header(schema);
             let source = CEmitter.emit_page_source(schema, &header_rel);
-            std::fs::write(out.join(&header_rel), header)?;
-            std::fs::write(out.join("pages").join(format!("{file_stem}.c")), source)?;
+            plan.file(out.join(&header_rel), header, path.display());
+            plan.file(
+                out.join("pages").join(format!("{file_stem}.c")),
+                source,
+                path.display(),
+            );
             continue;
         }
         if rust_mode {
-            // Rust: per-rev dispatch if any field carries version metadata;
-            // otherwise single unversioned file. emit_page_dispatched handles
-            // directory creation and writing.
-            emitters::rust::pages::emit_page_dispatched(schema, out)?;
+            // Plan the same flat and per-revision files as emit_page_dispatched.
+            let name = format!("{}.rs", schema.id);
+            plan.file(out.join(&name), emitter.emit_page(schema), path.display());
+            if schema.is_versioned() {
+                for rev in ir::checked::plan_domain(schema) {
+                    plan.file(
+                        out.join(format!("v{}", rev.dirname())).join(&name),
+                        emitters::rust::per_rev::emit_page_per_rev(schema, *rev),
+                        path.display(),
+                    );
+                }
+            }
             continue;
         }
         let code = emitter.emit_page(schema);
@@ -407,71 +599,73 @@ pub fn generate(schemas: &Path, spec: Option<&str>, out: &Path, lang: &str) -> a
             out.join("pages")
                 .join(format!("{}.schema.json", camel_to_snake(&schema.id)))
         };
-        std::fs::write(&out_file, &code)?;
+        plan.file(out_file, code, path.display());
     }
 
     // Checked Python siblings join the same flat generated tree as
     // the raw pages; they were all planned and rendered above, before
     // any output file of this invocation was written.
     if python_mode {
-        for (stem, code) in &checked_python_outputs {
-            std::fs::write(out.join(format!("{stem}.py")), code)?;
+        for (path, stem, code) in &checked_python_outputs {
+            plan.file(
+                out.join(format!("{stem}.py")),
+                code.clone(),
+                format_args!("checked Python page from {}", path.display()),
+            );
         }
     }
 
     if c_mode {
         // Field-catalog table (P-OBS basic/catalog): one header and
         // source pair per spec under catalog/.
-        if spec_family(spec.unwrap_or("")).is_some() {
-            let stem = spec.unwrap_or("").replace('-', "");
-            let header = emitters::c::catalog::emit_catalog_c_header(
-                spec.unwrap_or(""),
-                &page_schemas,
-                &info,
-            )
-            .map_err(|e| anyhow::anyhow!("catalog emission: {e}"))?;
-            let source = emitters::c::catalog::emit_catalog_c_source(
-                spec.unwrap_or(""),
-                &page_schemas,
-                &info,
-            )
-            .map_err(|e| anyhow::anyhow!("catalog emission: {e}"))?;
-            std::fs::create_dir_all(out.join("catalog"))?;
-            std::fs::write(
+        if let Some(spec) = spec.filter(|spec| spec_family(spec).is_some()) {
+            let stem = spec.replace('-', "");
+            let header = emitters::c::catalog::emit_catalog_c_header(spec, page_schemas, info)
+                .map_err(|e| anyhow::anyhow!("catalog emission: {e}"))?;
+            let source = emitters::c::catalog::emit_catalog_c_source(spec, page_schemas, info)
+                .map_err(|e| anyhow::anyhow!("catalog emission: {e}"))?;
+            plan.file(
                 out.join("catalog").join(format!("{stem}_catalog.h")),
                 header,
-            )?;
-            std::fs::write(
+                format_args!("{spec} field catalog"),
+            );
+            plan.file(
                 out.join("catalog").join(format!("{stem}_catalog.c")),
                 source,
-            )?;
+                format_args!("{spec} field catalog"),
+            );
         }
-        for (stem, planned) in checked_pages {
-            std::fs::write(out.join("pages").join(format!("{stem}.h")), planned.header)?;
-            std::fs::write(out.join("pages").join(format!("{stem}.c")), planned.source)?;
+        for (path, stem, planned) in checked_pages {
+            let origin = format_args!("checked C page from {}", path.display()).to_string();
+            plan.file(
+                out.join("pages").join(format!("{stem}.h")),
+                planned.header,
+                &origin,
+            );
+            plan.file(
+                out.join("pages").join(format!("{stem}.c")),
+                planned.source,
+                &origin,
+            );
         }
-        // Internal behaviour tables: one
-        // header/source pair per state-machine schema under fsm/,
-        // plus the shared descriptor header the pairs include. Only
-        // a spec whose index carries state machines writes anything
-        // here; emission itself fails loud on a machine/enum
-        // mismatch, exactly like the Rust stream.
+        // Internal behaviour tables: a pair per machine and the shared descriptor.
         if !state_machine_schemas.is_empty() {
             let fsm_dir = out.join("fsm");
-            std::fs::create_dir_all(&fsm_dir)?;
-            std::fs::write(
+            plan.file(
                 fsm_dir.join("behaviour_tables.h"),
                 emitters::c::emit_shared_types_header(),
-            )?;
-            for schema in &state_machine_schemas {
+                "shared C behaviour types",
+            );
+            for (path, schema) in state_machine_schemas {
                 let stem = camel_to_snake(&schema.id);
-                let header = emitters::c::emit_state_machine_c_header(schema, &enum_schemas)?;
-                let source = emitters::c::emit_state_machine_c_source(schema, &enum_schemas)?;
-                std::fs::write(fsm_dir.join(format!("{stem}.h")), header)?;
-                std::fs::write(fsm_dir.join(format!("{stem}.c")), source)?;
+                let header = emitters::c::emit_state_machine_c_header(schema, enum_schemas)?;
+                let source = emitters::c::emit_state_machine_c_source(schema, enum_schemas)?;
+                plan.file(fsm_dir.join(format!("{stem}.h")), header, path.display());
+                plan.file(fsm_dir.join(format!("{stem}.c")), source, path.display());
             }
         }
-        write_c_umbrella(out)?;
+        plan.accumulated_file(out.join("openxcvr_generated.h"), "C umbrella header");
+        plan.finish = Finish::CUmbrella;
     }
 
     if rust_mode {
@@ -505,21 +699,27 @@ pub fn generate(schemas: &Path, spec: Option<&str>, out: &Path, lang: &str) -> a
         // mod.rs wiring. Machines absent from the spec's index emit
         // nothing, and generated/mod.rs declares `pub mod fsm;`
         // only when at least one was collected.
-        let mut fsm_machine_ids: Vec<String> =
-            state_machine_schemas.iter().map(|s| s.id.clone()).collect();
+        let mut fsm_machine_ids: Vec<String> = state_machine_schemas
+            .iter()
+            .map(|(_, s)| s.id.clone())
+            .collect();
         fsm_machine_ids.sort();
         if !fsm_machine_ids.is_empty() {
             let fsm_dir = out.join("fsm");
-            std::fs::create_dir_all(&fsm_dir)?;
-            for (stem, code) in rust_machine_outputs {
-                std::fs::write(fsm_dir.join(format!("{stem}.rs")), code)?;
+            for (path, stem, code) in rust_machine_outputs {
+                plan.file(
+                    fsm_dir.join(format!("{stem}.rs")),
+                    code.clone(),
+                    path.display(),
+                );
             }
-            std::fs::write(
+            plan.file(
                 fsm_dir.join("mod.rs"),
                 emitters::rust::state_machines::emit_fsm_mod_rs(spec_name, &fsm_machine_ids),
-            )?;
+                "Rust behaviour module index",
+            );
         }
-        std::fs::write(
+        plan.file(
             out.join("mod.rs"),
             emit_mod_rs(
                 spec_name,
@@ -529,158 +729,435 @@ pub fn generate(schemas: &Path, spec: Option<&str>, out: &Path, lang: &str) -> a
                 revs,
                 &fsm_machine_ids,
             ),
-        )?;
+            "Rust module index",
+        );
         for rev in revs {
-            std::fs::write(
+            plan.file(
                 out.join(format!("v{}", rev.dirname())).join("mod.rs"),
                 emit_rev_mod_rs(spec_name, *rev, &enum_ids, &versioned_ids),
-            )?;
+                "Rust revision module index",
+            );
         }
-        // Field-catalog table (P-OBS basic/catalog): emitted for the
-        // three known families; generated/mod.rs declares it only for
-        // the same set, so no-spec (union) runs stay consistent.
         if spec_family(spec_name).is_some() {
-            let catalog = emitters::rust::catalog::emit_catalog(spec_name, &page_schemas, &info)
+            let catalog = emitters::rust::catalog::emit_catalog(spec_name, page_schemas, info)
                 .map_err(|e| anyhow::anyhow!("catalog emission: {e}"))?;
-            std::fs::write(out.join("catalog.rs"), catalog)?;
+            plan.file(
+                out.join("catalog.rs"),
+                catalog,
+                format_args!("{spec_name} field catalog"),
+            );
         }
     }
 
-    println!(
+    plan.summary = format!(
         "Generated {} enum(s) + {} page(s) to {} (lang={})",
         enum_pairs.len(),
         page_pairs.len() + checked_python_outputs.len(),
         out.display(),
         lang,
     );
-    Ok(())
+    Ok(plan)
 }
 
-fn generate_unified_surface(schemas: &Path, out: &Path, lang: &str) -> anyhow::Result<()> {
-    if !matches!(lang, "rust" | "c" | "python" | "go" | "php" | "markdown") {
-        anyhow::bail!(
-            "unsupported --lang {lang} for --spec unified; supported languages: rust, c, python, go, php, markdown"
+enum Finish {
+    None,
+    CUmbrella,
+    Markdown,
+}
+
+struct OutputPlan<'a> {
+    target: &'a Target<'a>,
+    dirs: Vec<PathBuf>,
+    files: Vec<PlannedFile>,
+    finish: Finish,
+    summary: String,
+}
+
+struct PlannedFile {
+    path: PathBuf,
+    // The C umbrella and Markdown tree are rendered against the accumulated
+    // on-disk tree, in the original target order. Reserve those paths too.
+    contents: Option<String>,
+    source: String,
+}
+
+impl<'a> OutputPlan<'a> {
+    fn new(target: &'a Target<'a>) -> Self {
+        Self {
+            target,
+            dirs: vec![target.out.clone()],
+            files: Vec::new(),
+            finish: Finish::None,
+            summary: String::new(),
+        }
+    }
+
+    fn file(&mut self, path: PathBuf, contents: String, source: impl std::fmt::Display) {
+        self.files.push(PlannedFile {
+            path,
+            contents: Some(contents),
+            source: source.to_string(),
+        });
+    }
+
+    fn accumulated_file(&mut self, path: PathBuf, source: impl std::fmt::Display) {
+        self.files.push(PlannedFile {
+            path,
+            contents: None,
+            source: source.to_string(),
+        });
+    }
+
+    fn emit(
+        self,
+        schemas: &Path,
+        loaded: &BTreeMap<Option<&str>, LoadedSpec>,
+    ) -> anyhow::Result<()> {
+        let Target { spec, out, .. } = self.target;
+        for dir in self.dirs {
+            fs::create_dir_all(&dir)
+                .with_context(|| format!("failed to create {}", dir.display()))?;
+        }
+        for file in self.files {
+            if let Some(contents) = file.contents {
+                let path = file.path;
+                if let Some(parent) = path.parent() {
+                    fs::create_dir_all(parent)
+                        .with_context(|| format!("failed to create {}", parent.display()))?;
+                }
+                fs::write(&path, contents)
+                    .with_context(|| format!("failed to write {}", path.display()))?;
+            }
+        }
+        match self.finish {
+            Finish::None => {}
+            Finish::CUmbrella => write_c_umbrella(out)?,
+            Finish::Markdown => {
+                let data = &loaded[spec];
+                emitters::markdown::emit_tree(
+                    schemas,
+                    *spec,
+                    out,
+                    &data.enum_pairs,
+                    &data.page_pairs,
+                )?;
+            }
+        }
+        println!("{}", self.summary);
+        Ok(())
+    }
+}
+
+fn plan_markdown(
+    schemas: &Path,
+    spec: Option<&str>,
+    out: &Path,
+    data: &LoadedSpec,
+    plan: &mut OutputPlan<'_>,
+) -> anyhow::Result<()> {
+    use emitters::markdown::{enums::enum_file_stem, pages::page_file_stem};
+    let namespace = |path: &Path| {
+        presence::namespace_of(schemas, path)
+            .unwrap_or_else(|| spec.unwrap_or("ungrouped").to_string())
+    };
+    let mut owners = BTreeSet::new();
+    for (path, schema) in &data.page_pairs {
+        let owner = namespace(path);
+        let dest = out
+            .join(&owner)
+            .join("pages")
+            .join(format!("{}.md", page_file_stem(schema)));
+        plan.accumulated_file(dest, path.display());
+        owners.insert(owner);
+    }
+    for (path, schema) in &data.enum_pairs {
+        let owner = namespace(path);
+        let dest = out
+            .join(&owner)
+            .join("enums")
+            .join(format!("{}.md", enum_file_stem(schema)));
+        plan.accumulated_file(dest, path.display());
+        owners.insert(owner);
+    }
+    for owner in owners {
+        // The emitter needs an owning index even for imported or ungrouped schemas.
+        anyhow::ensure!(
+            schemas.join(&owner).join("_index.yaml").is_file(),
+            "missing Markdown index for namespace {owner:?}"
+        );
+        plan.accumulated_file(
+            out.join(&owner).join("index.md"),
+            format_args!("{owner} Markdown index"),
         );
     }
-    let model = cross_family_unified_model(schemas)?;
-    let files = match lang {
-        "rust" => emitters::rust::unified::emit_unified(&model)?,
-        "c" => emitters::c::unified::emit_unified(&model)?,
-        "python" => emitters::python::unified::emit_unified(&model)?,
-        "go" => emitters::go::unified::emit_unified(&model)?,
-        "php" => emitters::php::unified::emit_unified(&model)?,
-        "markdown" => emitters::markdown::unified::emit_unified(&model)?,
-        _ => unreachable!(),
-    };
-    write_unified_files(out, &files)?;
-    println!("Generated unified surface (lang={lang})");
+    plan.accumulated_file(out.join("index.md"), "top-level Markdown index");
+    plan.finish = Finish::Markdown;
     Ok(())
 }
 
-fn write_unified_files(out: &Path, files: &[UnifiedFile]) -> anyhow::Result<()> {
+fn validate_destinations(plans: &[OutputPlan<'_>]) -> anyhow::Result<()> {
     use std::path::Component;
-    std::fs::create_dir_all(out).with_context(|| format!("failed to create {}", out.display()))?;
-    for file in files {
-        if file.path.is_absolute()
-            || file
-                .path
-                .components()
-                .any(|component| matches!(component, Component::ParentDir))
+
+    fn check_path(path: &Path, dir: bool) -> anyhow::Result<()> {
+        let meta = match fs::symlink_metadata(path) {
+            Ok(meta) => meta,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+            Err(error) => {
+                return Err(error)
+                    .with_context(|| format!("checking output destination {}", path.display()))
+            }
+        };
+        anyhow::ensure!(
+            (dir && meta.is_dir()) || (!dir && meta.is_file()),
+            "output destination collision at {}: expected a {} (not a symlink or a different entry type)",
+            path.display(), if dir { "directory" } else { "regular file" },
+        );
+        #[cfg(unix)]
         {
-            anyhow::bail!(
-                "unified emitter path {} is not relative to --out",
-                file.path.display()
+            use std::os::unix::fs::MetadataExt;
+            anyhow::ensure!(
+                dir || meta.nlink() == 1,
+                "output destination collision at {}: file is hard-linked",
+                path.display()
             );
         }
-        let dest = out.join(&file.path);
-        if let Some(parent) = dest.parent() {
-            std::fs::create_dir_all(parent)
-                .with_context(|| format!("failed to create {}", parent.display()))?;
+        Ok(())
+    }
+
+    fn check_dirs(dirs: &mut BTreeSet<PathBuf>, dir: &Path) -> anyhow::Result<()> {
+        let abs = normalize_path(&std::path::absolute(dir)?);
+        let parents: Vec<_> = abs.ancestors().collect();
+        for parent in parents.into_iter().rev() {
+            if dirs.insert(parent.to_path_buf()) {
+                check_path(parent, true)?;
+            }
         }
-        std::fs::write(&dest, &file.contents)
-            .with_context(|| format!("failed to write {}", dest.display()))?;
+        Ok(())
+    }
+
+    fn case_key(path: &Path) -> String {
+        path.to_string_lossy().to_lowercase()
+    }
+
+    let mut files = BTreeMap::<PathBuf, (usize, &PlannedFile)>::new();
+    let mut case_files = BTreeMap::<String, PathBuf>::new();
+    let mut dirs = BTreeSet::new();
+    let mut case_dirs = BTreeMap::<String, PathBuf>::new();
+    for (step, plan) in plans.iter().enumerate() {
+        for dir in &plan.dirs {
+            check_dirs(&mut dirs, dir)?;
+        }
+        for file in &plan.files {
+            let rel = file.path.strip_prefix(&plan.target.out)?;
+            anyhow::ensure!(
+                !rel.as_os_str().is_empty()
+                    && rel.components().all(|c| matches!(c, Component::Normal(_))),
+                "invalid output destination {} for {} (expected a file under {})",
+                file.path.display(),
+                file.source,
+                plan.target.out.display(),
+            );
+            let path = normalize_path(&std::path::absolute(&file.path)?);
+            if let Some(parent) = path.parent() {
+                check_dirs(&mut dirs, parent)?;
+            }
+            let folded = case_key(&path);
+            if let Some((original_step, original)) = files.get(&path) {
+                // Imported files may be emitted by several specs. Only the
+                // same producer may repeat, and only with the same bytes
+                // (or for the explicitly accumulated indexes above).
+                anyhow::ensure!(
+                    *original_step != step
+                        && original.source == file.source
+                        && original.contents == file.contents,
+                    "output destination collision at {}: {} and {}",
+                    file.path.display(),
+                    original.source,
+                    file.source,
+                );
+            } else if let Some(other) = case_files.get(&folded) {
+                let (_, original) = &files[other];
+                anyhow::bail!(
+                    "case-insensitive output destination collision between {} ({}) and {} ({})",
+                    other.display(),
+                    original.source,
+                    file.path.display(),
+                    file.source,
+                );
+            } else {
+                check_path(&path, false)?;
+                files.insert(path.clone(), (step, file));
+                case_files.insert(folded, path);
+            }
+        }
+    }
+    for dir in &dirs {
+        let folded = case_key(dir);
+        if let Some(other) = case_dirs.get(&folded) {
+            if other != dir {
+                anyhow::bail!(
+                    "case-insensitive output directory collision between {} and {}",
+                    other.display(),
+                    dir.display(),
+                );
+            }
+        } else {
+            case_dirs.insert(folded.clone(), dir.clone());
+        }
+        if let Some(file_path) = case_files.get(&folded) {
+            anyhow::bail!(
+                "output destination collision at {}: required as both file ({}) and directory",
+                dir.display(),
+                file_path.display()
+            );
+        }
     }
     Ok(())
 }
 
-struct LoadedFamily {
-    spec: &'static str,
-    pages: Vec<PageSchema>,
-    enums: Vec<EnumSchema>,
-    info: BTreeMap<String, CatalogPageInfo>,
-}
-
-fn cross_family_unified_model(schemas: &Path) -> anyhow::Result<UnifiedModel> {
-    let unified = parser::unified::load_unified_schemas(&schemas.join("unified"))?;
-    let mut loaded = Vec::new();
-    for family in SPEC_FAMILIES {
-        if !schemas.join(family.spec).join("_index.yaml").is_file() {
-            continue;
-        }
-        loaded.push(load_family(schemas, family.spec)?);
-    }
-    let inputs: Vec<validator::UnifiedFamilyInput<'_>> = loaded
-        .iter()
-        .map(|family| validator::UnifiedFamilyInput {
-            spec: family.spec,
-            pages: &family.pages,
-            enums: &family.enums,
-            catalog_info: &family.info,
-        })
-        .collect();
-    validator::validate_unified_bindings(&unified, &inputs)
-}
-
-fn validate_loaded_spec(
-    schemas: &Path,
-    spec: &str,
-    pages: &[PageSchema],
-    enums: &[EnumSchema],
-    page_paths: &[PathBuf],
-) -> anyhow::Result<UnifiedModel> {
-    let unified = parser::unified::load_unified_schemas(&schemas.join("unified"))?;
-    let info = page_catalog_info(page_paths).map_err(anyhow::Error::msg)?;
-    let family = validator::UnifiedFamilyInput {
-        spec,
-        pages,
-        enums,
-        catalog_info: &info,
+fn plan_unified<'a>(
+    target: &'a Target<'a>,
+    model: &UnifiedModel,
+) -> anyhow::Result<OutputPlan<'a>> {
+    let files = match target.lang {
+        "rust" => emitters::rust::unified::emit_unified(model)?,
+        "c" => emitters::c::unified::emit_unified(model)?,
+        "python" => emitters::python::unified::emit_unified(model)?,
+        "go" => emitters::go::unified::emit_unified(model)?,
+        "php" => emitters::php::unified::emit_unified(model)?,
+        "markdown" => emitters::markdown::unified::emit_unified(model)?,
+        _ => unreachable!(),
     };
-    validator::validate_unified_bindings(&unified, &[family])
+    let mut plan = OutputPlan::new(target);
+    for UnifiedFile { path, contents } in files {
+        plan.file(target.out.join(path), contents, "unified surface");
+    }
+    plan.summary = format!("Generated unified surface (lang={})", target.lang);
+    Ok(plan)
 }
 
-fn load_family(schemas: &Path, spec: &'static str) -> anyhow::Result<LoadedFamily> {
-    let enum_paths = parser::index::IndexLoader::collect_enum_schemas(schemas, Some(spec))?;
-    let mut enums = Vec::new();
-    for path in &enum_paths {
-        enums.push(
-            parser::enums::load_enum_schema(path)
-                .with_context(|| format!("failed to load {}", path.display()))?,
-        );
-    }
-    validator::validate_enums(&enums)
-        .with_context(|| format!("{spec}: enumeration validation failed"))?;
-    let page_paths = parser::index::IndexLoader::collect_page_schemas(schemas, Some(spec))?;
-    let mut pages = Vec::new();
-    for path in &page_paths {
-        let page = parser::pages::load_page_schema(path)
-            .with_context(|| format!("failed to load {}", path.display()))?;
-        validator::validate_checked_c_owner(
-            &page,
-            presence::namespace_of(schemas, path).as_deref(),
+#[derive(Default)]
+struct SchemaCache {
+    enums: BTreeMap<PathBuf, EnumSchema>,
+    pages: BTreeMap<PathBuf, (PageSchema, CatalogPageInfo)>,
+    machines: BTreeMap<PathBuf, StateMachineSchema>,
+}
+
+struct LoadedSpec {
+    enum_pairs: Vec<(PathBuf, EnumSchema)>,
+    page_pairs: Vec<(PathBuf, PageSchema)>,
+    enums: Vec<EnumSchema>,
+    pages: Vec<PageSchema>,
+    info: BTreeMap<String, CatalogPageInfo>,
+    machines: Vec<(PathBuf, StateMachineSchema)>,
+    rust_machines: Vec<(PathBuf, String, String)>,
+}
+
+impl SchemaCache {
+    fn load_spec(&mut self, schemas: &Path, spec: Option<&str>) -> anyhow::Result<LoadedSpec> {
+        let enum_pairs = load_schemas(
+            &mut self.enums,
+            IndexLoader::collect_enum_schemas(schemas, spec)?,
+            "enum",
+            parser::enums::load_enum_schema,
         )?;
-        pages.push(page);
+        let enums: Vec<_> = enum_pairs
+            .iter()
+            .map(|(_, schema)| schema.clone())
+            .collect();
+        validator::validate_enums(&enums)?;
+
+        let mut page_pairs = Vec::new();
+        let mut info = BTreeMap::new();
+        for (path, (page, facts)) in load_schemas(
+            &mut self.pages,
+            IndexLoader::collect_page_schemas(schemas, spec)?,
+            "page",
+            |path| {
+                let page = parser::pages::load_page_schema(path)?;
+                validator::validate_checked_c_owner(
+                    &page,
+                    presence::namespace_of(schemas, path).as_deref(),
+                )?;
+                let facts = page_catalog_info(&[path.to_path_buf()]).map_err(anyhow::Error::msg)?;
+                let facts = facts.into_values().next().unwrap_or_default();
+                Ok((page, facts))
+            },
+        )? {
+            info.insert(page.id.clone(), facts);
+            page_pairs.push((path, page));
+        }
+        let pages: Vec<_> = page_pairs.iter().map(|(_, page)| page.clone()).collect();
+        validator::validate_pages(&pages)?;
+        validator::validate_page_enum_refs(&pages, &enums)?;
+        Ok(LoadedSpec {
+            enum_pairs,
+            page_pairs,
+            enums,
+            pages,
+            info,
+            machines: Vec::new(),
+            rust_machines: Vec::new(),
+        })
     }
-    validator::validate_pages(&pages).with_context(|| format!("{spec}: page validation failed"))?;
-    validator::validate_page_enum_refs(&pages, &enums)
-        .with_context(|| format!("{spec}: page enumeration references failed"))?;
-    let info = page_catalog_info(&page_paths).map_err(anyhow::Error::msg)?;
-    Ok(LoadedFamily {
-        spec,
-        pages,
-        enums,
-        info,
-    })
+}
+
+/// Cache by source path, not by requested spec: the binding trio and
+/// companion/Markdown namespaces can all import the same schema files.
+fn load_schemas<T: Clone>(
+    cache: &mut BTreeMap<PathBuf, T>,
+    paths: Vec<PathBuf>,
+    kind: &str,
+    load: impl Fn(&Path) -> anyhow::Result<T>,
+) -> anyhow::Result<Vec<(PathBuf, T)>> {
+    let mut loaded = Vec::new();
+    let mut errors = Vec::new();
+    for path in paths {
+        let schema = match cache.entry(path.clone()) {
+            std::collections::btree_map::Entry::Occupied(entry) => entry.into_mut(),
+            std::collections::btree_map::Entry::Vacant(entry) => match load(&path) {
+                Ok(schema) => entry.insert(schema),
+                Err(error) => {
+                    errors.push(format!("{}: {error:#}", path.display()));
+                    continue;
+                }
+            },
+        };
+        loaded.push((path, schema.clone()));
+    }
+    anyhow::ensure!(
+        errors.is_empty(),
+        "failed to load {} {kind} schema(s):\n{}",
+        errors.len(),
+        errors.join("\n")
+    );
+    Ok(loaded)
+}
+
+impl LoadedSpec {
+    fn load_behaviour(
+        &mut self,
+        schemas: &Path,
+        spec: Option<&str>,
+        cache: &mut SchemaCache,
+    ) -> anyhow::Result<()> {
+        self.machines = load_schemas(
+            &mut cache.machines,
+            IndexLoader::collect_state_machine_schemas(schemas, spec)?,
+            "state machine",
+            parser::state_machines::load_state_machine_schema,
+        )?;
+        // Every language checks machine/enum parity using the Rust renderer.
+        for (path, schema) in &self.machines {
+            let code =
+                emitters::rust::state_machines::emit_state_machine_rust(schema, &self.enums)?;
+            self.rust_machines
+                .push((path.clone(), camel_to_snake(&schema.id), code));
+        }
+        presence::validate_presence_by_namespace(schemas, &self.page_pairs, &self.info)
+            .map_err(|e| anyhow::anyhow!("presence classification: {e}"))?;
+        Ok(())
+    }
 }
 
 #[cfg(test)]

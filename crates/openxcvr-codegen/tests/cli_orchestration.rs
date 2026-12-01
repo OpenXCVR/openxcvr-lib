@@ -416,3 +416,344 @@ fn unified_rust_emits_only_the_module() {
         "unified rust wrote more than mod.rs: {written:?}"
     );
 }
+
+fn batch_fixture(schemas: &Path) {
+    write_unified_fixture(
+        schemas,
+        &PAGE
+            .replace("sample_page", "CmisLowerMemory")
+            .replace("'01h'", "lower")
+            .replace("name: value, offset: 128", "name: cmis_revision, offset: 1"),
+    );
+    for (spec, id, imports) in [
+        ("sff-8636", "Sff8636Sample", ""),
+        ("sff-8472", "Sff8472Sample", ""),
+        (
+            "cmis-lt-1.0",
+            "LinkTrainingSample",
+            "imports: [../cmis/_index.yaml]\n",
+        ),
+        (
+            "elsfp-1.0",
+            "ElsfpSample",
+            "imports: [../cmis/_index.yaml]\n",
+        ),
+    ] {
+        let dir = schemas.join(spec);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("page.yaml"),
+            PAGE.replace("sample_page", &format!("{id}Page")),
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join("enum.yaml"),
+            ENUM.replace("SampleState", &format!("{id}State")),
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join("_index.yaml"),
+            format!("kind: memory_map\n{imports}includes: [page.yaml, enum.yaml]\n"),
+        )
+        .unwrap();
+    }
+}
+
+fn batch(schemas: &Path, root: &Path, args: &[&str]) -> std::process::Output {
+    std::process::Command::new(env!("CARGO_BIN_EXE_openxcvr-codegen"))
+        .current_dir(root)
+        .args(["generate", "--schemas"])
+        .arg(schemas)
+        .args(args)
+        .output()
+        .unwrap()
+}
+
+fn success(result: std::process::Output) -> String {
+    assert!(
+        result.status.success(),
+        "{}\n{}",
+        String::from_utf8_lossy(&result.stdout),
+        String::from_utf8_lossy(&result.stderr)
+    );
+    String::from_utf8(result.stdout).unwrap()
+}
+
+#[test]
+fn default_batch_emits_packaged_bindings_all_markdown_and_unified() {
+    let root = tempfile::tempdir().unwrap();
+    let schemas = tempfile::tempdir().unwrap();
+    batch_fixture(schemas.path());
+    success(batch(schemas.path(), root.path(), &["--all"]));
+    for path in [
+        "crates/openxcvr-cmis/src/generated/mod.rs",
+        "crates/openxcvr-sff8636/src/generated/mod.rs",
+        "crates/openxcvr-sff8472/src/generated/mod.rs",
+        "crates/openxcvr/src/generated/unified/mod.rs",
+        "bindings/c/generated/pages/cmis_lower_memory.h",
+        "bindings/python/openxcvr/_generated/cmis_lower_memory.py",
+        "docs/reference/elsfp-1.0/index.md",
+        "docs/reference/cmis-lt-1.0/index.md",
+        "docs/reference/unified/support-matrix.md",
+    ] {
+        assert!(root.path().join(path).is_file(), "missing {path}");
+    }
+    let cmis = std::fs::read_to_string(root.path().join("docs/reference/cmis/index.md")).unwrap();
+    assert!(!cmis.contains("Reached via imports"), "{cmis}");
+    assert!(!root.path().join("crates/openxcvr-cmis-lt").exists());
+    let c_pages = root.path().join("bindings/c/generated/pages");
+    assert!(!std::fs::read_dir(c_pages).unwrap().any(|entry| entry
+        .unwrap()
+        .file_name()
+        .to_string_lossy()
+        .starts_with("link_training")));
+}
+
+#[test]
+fn selected_batch_matches_single_targets_in_order_byte_for_byte() {
+    let schemas_dir = tempfile::tempdir().unwrap();
+    let schemas = schemas_dir.path();
+    batch_fixture(schemas);
+    let actual = tempfile::tempdir().unwrap();
+    let reference = tempfile::tempdir().unwrap();
+    let logged = success(batch(
+        schemas,
+        actual.path(),
+        &["--spec-set", "sff-8472,unified,cmis-lt-1.0"],
+    ));
+
+    // Independent reconstruction of the legacy calls, with deliberately
+    // non-default family order, a companion and unified in mid-selection.
+    let mut expected = String::new();
+    let mut run_single = |spec, lang, dest| {
+        let output = success(generate(schemas, &reference.path().join(dest), spec, lang));
+        expected.push_str(&output.replace(&format!("{}/", reference.path().display()), ""));
+    };
+    run_single("sff-8472", "rust", "crates/openxcvr-sff8472/src/generated");
+    for (lang, dest) in [
+        ("python", "bindings/python/openxcvr/_generated"),
+        ("typescript", "bindings/typescript/generated"),
+        ("java", "bindings/java/src/main/java/com/openxcvr/generated"),
+        ("csharp", "bindings/csharp/generated"),
+        ("openapi", "bindings/openapi/generated"),
+        ("markdown", "docs/reference"),
+    ] {
+        for spec in ["sff-8472", "cmis-lt-1.0"] {
+            run_single(spec, lang, dest);
+        }
+    }
+    for spec in ["sff-8472", "cmis-lt-1.0"] {
+        for (lang, dest) in [
+            ("c", "bindings/c/generated"),
+            ("go", "bindings/go/generated"),
+            ("php", "bindings/php/src/Generated"),
+        ] {
+            run_single(spec, lang, dest);
+        }
+    }
+    for (lang, dest) in [
+        ("rust", "crates/openxcvr/src/generated/unified"),
+        ("c", "bindings/c"),
+        ("python", "bindings/python/openxcvr/_generated"),
+        ("go", "bindings/go/unified"),
+        ("php", "bindings/php/src/Unified/Generated"),
+        ("markdown", "docs/reference"),
+    ] {
+        run_single("unified", lang, dest);
+    }
+    assert_eq!(logged, expected, "target order differed");
+    let actual_files = files(actual.path());
+    let reference_files = files(reference.path());
+    assert!(
+        actual_files.keys().eq(reference_files.keys()),
+        "file sets differed"
+    );
+    for (path, bytes) in actual_files {
+        assert!(
+            bytes == reference_files[&path],
+            "{} differed",
+            path.display()
+        );
+    }
+    assert!(!actual.path().join("docs/reference/elsfp-1.0").exists());
+    assert!(actual.path().join("docs/reference/cmis/index.md").is_file());
+    assert!(actual
+        .path()
+        .join("docs/reference/cmis-lt-1.0/index.md")
+        .is_file());
+    assert!(!actual.path().join("crates/openxcvr-cmis").exists());
+}
+
+#[test]
+fn invalid_batch_flags_and_specs_fail_before_creating_any_files() {
+    let root = tempfile::tempdir().unwrap();
+    let schemas = root.path().join("missing-schemas");
+    for (args, message) in [
+        (&["--spec-set", ""][..], "empty spec"),
+        (&["--spec-set", "cmis,,sff-8472"][..], "empty spec"),
+        (&["--spec-set", "cmis,unknown"][..], "unknown spec"),
+        (
+            &["--spec-set", "cmis,cmis"][..],
+            "repeat output destinations",
+        ),
+        (&["--all", "--spec-set", "cmis"][..], "cannot be used with"),
+        (&["--all", "--spec", "cmis"][..], "cannot be used with"),
+        (&["--all", "--lang", "rust"][..], "cannot be used with"),
+        (
+            &["--spec-set", "unified", "--out", "generated"][..],
+            "cannot be used with",
+        ),
+        (
+            &["--spec-set", "cmis", "--lang", "rust"][..],
+            "cannot be used with",
+        ),
+        (&["--spec", ""][..], "empty --spec"),
+        (&["--spec", "unknown"][..], "unknown or empty --spec"),
+    ] {
+        let result = batch(&schemas, root.path(), args);
+        let stderr = String::from_utf8_lossy(&result.stderr);
+        assert!(
+            !result.status.success() && stderr.contains(message),
+            "{args:?}: {stderr}"
+        );
+        assert!(result.stdout.is_empty());
+        assert!(std::fs::read_dir(root.path()).unwrap().next().is_none());
+    }
+}
+
+#[test]
+fn late_destination_conflict_does_not_overwrite_any_earlier_target() {
+    let root = tempfile::tempdir().unwrap();
+    let sentinel = root
+        .path()
+        .join("crates/openxcvr-sff8472/src/generated/mod.rs");
+    std::fs::create_dir_all(sentinel.parent().unwrap()).unwrap();
+    std::fs::write(sentinel, "untouched").unwrap();
+    let conflict = root.path().join("docs/reference/unified/support-matrix.md");
+    std::fs::create_dir_all(&conflict).unwrap();
+    let before = files(root.path());
+    let schemas = tempfile::tempdir().unwrap();
+    batch_fixture(schemas.path());
+    let result = batch(
+        schemas.path(),
+        root.path(),
+        &["--spec-set", "sff-8472,unified"],
+    );
+    let stderr = String::from_utf8_lossy(&result.stderr);
+    assert!(!result.status.success());
+    assert!(
+        stderr.contains("destination collision") && stderr.contains("support-matrix.md"),
+        "{stderr}"
+    );
+    assert!(result.stdout.is_empty());
+    assert_eq!(files(root.path()), before);
+    assert!(!root.path().join("bindings").exists());
+}
+
+#[test]
+fn different_schema_ids_that_normalize_to_the_same_destination_collide() {
+    let schemas = tempfile::tempdir().unwrap();
+    for (spec, id) in [("sff-8636", "SamplePage"), ("sff-8472", "sample_page")] {
+        let dir = schemas.path().join(spec);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("enum.yaml"),
+            ENUM.replace("SampleState", &format!("{}State", spec.replace('-', ""))),
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join("_index.yaml"),
+            "kind: memory_map\nincludes: [page.yaml, enum.yaml]\n",
+        )
+        .unwrap();
+        std::fs::write(dir.join("page.yaml"), PAGE.replace("sample_page", id)).unwrap();
+    }
+    let root = tempfile::tempdir().unwrap();
+    let result = batch(
+        schemas.path(),
+        root.path(),
+        &["--spec-set", "sff-8636,sff-8472"],
+    );
+    let stderr = String::from_utf8_lossy(&result.stderr);
+    assert!(!result.status.success());
+    for expected in [
+        "destination collision",
+        "sample_page.py",
+        "sff-8636/page.yaml",
+        "sff-8472/page.yaml",
+    ] {
+        assert!(stderr.contains(expected), "{stderr}");
+    }
+    assert!(std::fs::read_dir(root.path()).unwrap().next().is_none());
+}
+
+#[test]
+fn case_only_destination_collisions_fail_before_writing_any_files() {
+    let schemas = tempfile::tempdir().unwrap();
+    for (spec, id) in [("sff-8636", "Samplepage"), ("sff-8472", "samplepage")] {
+        let dir = schemas.path().join(spec);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("enum.yaml"),
+            ENUM.replace("SampleState", &format!("{}State", spec.replace('-', ""))),
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join("_index.yaml"),
+            "kind: memory_map\nincludes: [page.yaml, enum.yaml]\n",
+        )
+        .unwrap();
+        std::fs::write(dir.join("page.yaml"), PAGE.replace("sample_page", id)).unwrap();
+    }
+    let root = tempfile::tempdir().unwrap();
+    let result = batch(
+        schemas.path(),
+        root.path(),
+        &["--spec-set", "sff-8636,sff-8472"],
+    );
+    let stderr = String::from_utf8_lossy(&result.stderr);
+    assert!(!result.status.success());
+    assert!(
+        stderr.contains("destination collision"),
+        "expected destination collision, got: {stderr}"
+    );
+    assert!(std::fs::read_dir(root.path()).unwrap().next().is_none());
+}
+
+#[test]
+fn case_only_php_destination_collision_fails_before_writing() {
+    let schemas = tempfile::tempdir().unwrap();
+    for (spec, id) in [("sff-8636", "AlphaBeta"), ("sff-8472", "Alphabeta")] {
+        let dir = schemas.path().join(spec);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("enum.yaml"),
+            ENUM.replace("SampleState", &format!("{}State", spec.replace('-', ""))),
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join("_index.yaml"),
+            "kind: memory_map\nincludes: [page.yaml, enum.yaml]\n",
+        )
+        .unwrap();
+        std::fs::write(dir.join("page.yaml"), PAGE.replace("sample_page", id)).unwrap();
+    }
+    // Verify even when snake_case names differ (alpha_beta vs alphabeta),
+    // case-only collision on PHP/Java/C# destinations (AlphaBeta.php vs Alphabeta.php)
+    // is rejected before any output directory or file is created.
+    let root = tempfile::tempdir().unwrap();
+    let result = batch(
+        schemas.path(),
+        root.path(),
+        &["--spec-set", "sff-8636,sff-8472"],
+    );
+    let stderr = String::from_utf8_lossy(&result.stderr);
+    assert!(!result.status.success());
+    assert!(
+        stderr.contains("case-insensitive output destination collision")
+            && stderr.contains("AlphaBeta")
+            && stderr.contains("Alphabeta"),
+        "expected case-insensitive collision diagnostic, got: {stderr}"
+    );
+    assert!(std::fs::read_dir(root.path()).unwrap().next().is_none());
+}
