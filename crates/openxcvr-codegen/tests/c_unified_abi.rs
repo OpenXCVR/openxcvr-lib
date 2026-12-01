@@ -220,6 +220,19 @@ fn run(command: &mut Command) -> std::process::Output {
     output
 }
 
+// Use a named struct for C99 alignment and unsigned long for the small ABI
+// dimensions, since some Windows C runtimes do not support %zu.
+fn emit_layout(name: &str, declarations: &mut String, c: &mut String, rust: &mut String) {
+    declarations.push_str(&format!(
+        "struct openxcvr_align_{name} {{ char pad; {name} value; }};\n"
+    ));
+    c.push_str(&format!(
+        "printf(\"{name}.size=%lu\\n\", (unsigned long)sizeof({name}));\n\
+         printf(\"{name}.align=%lu\\n\", (unsigned long)offsetof(struct openxcvr_align_{name}, value));\n"
+    ));
+    rust.push_str(&format!("println!(\"{name}.size={{}}\", core::mem::size_of::<{name}>());\nprintln!(\"{name}.align={{}}\", core::mem::align_of::<{name}>());\n"));
+}
+
 #[test]
 fn c_and_rust_layouts_and_typed_setters_agree() {
     match Command::new("cc").arg("--version").output() {
@@ -238,9 +251,9 @@ fn c_and_rust_layouts_and_typed_setters_agree() {
         fs::write(path, &file.contents).unwrap();
     }
     let header = &files[0].contents;
-    let mut c = String::from(
-        "#include <stdio.h>\n#include \"include/openxcvr/unified.h\"\nint main(void) {\n",
-    );
+    let mut c_declarations =
+        String::from("#include <stdio.h>\n#include \"include/openxcvr/unified.h\"\n");
+    let mut c = String::from("int main(void) {\n");
     let mut rust = String::from("#[allow(dead_code)]\n#[path = \"unified-ffi/src/generated.rs\"] mod generated;\nuse generated::*;\nfn main() {\n");
     // Walk the complete published inventory, not a hand-picked ABI subset.
     // Offset-of-based alignment is C99, unlike C11 _Alignof.
@@ -256,8 +269,7 @@ fn c_and_rust_layouts_and_typed_setters_agree() {
                 fields.insert(current, vec![]).is_none(),
                 "duplicate struct {current}"
             );
-            c.push_str(&format!("printf(\"{current}.size=%zu\\n\", sizeof({current}));\nprintf(\"{current}.align=%zu\\n\", offsetof(struct {{ char pad; {current} value; }}, value));\n"));
-            rust.push_str(&format!("println!(\"{current}.size={{}}\", core::mem::size_of::<{current}>());\nprintln!(\"{current}.align={{}}\", core::mem::align_of::<{current}>());\n"));
+            emit_layout(current, &mut c_declarations, &mut c, &mut rust);
         } else if line.starts_with('}') && !current.is_empty() {
             assert_eq!(line, format!("}} {current};"));
             current = "";
@@ -274,7 +286,7 @@ fn c_and_rust_layouts_and_typed_setters_agree() {
             };
             fields.get_mut(current).unwrap().push((ty, field));
             c.push_str(&format!(
-                "printf(\"{current}.{field}=%zu\\n\", offsetof({current}, {field}));\n"
+                "printf(\"{current}.{field}=%lu\\n\", (unsigned long)offsetof({current}, {field}));\n"
             ));
             rust.push_str(&format!("println!(\"{current}.{field}={{}}\", core::mem::offset_of!({current}, r#{field}));\n"));
         } else if let Some(rest) = line.strip_prefix("#define OPENXCVR_UNIFIED_") {
@@ -285,8 +297,7 @@ fn c_and_rust_layouts_and_typed_setters_agree() {
             }
         } else if let Some(rest) = line.strip_prefix("typedef int32_t ") {
             let name = rest.trim_end_matches(';');
-            c.push_str(&format!("printf(\"{name}.size=%zu\\n\", sizeof({name}));\nprintf(\"{name}.align=%zu\\n\", offsetof(struct {{ char pad; {name} value; }}, value));\n"));
-            rust.push_str(&format!("println!(\"{name}.size={{}}\", core::mem::size_of::<{name}>());\nprintln!(\"{name}.align={{}}\", core::mem::align_of::<{name}>());\n"));
+            emit_layout(name, &mut c_declarations, &mut c, &mut rust);
         }
     }
     // Complete literal oracle, hand-written from the synthetic vocabulary and
@@ -323,8 +334,11 @@ return 0;
         rust.push_str(&format!("assert!(result.set({concept}, {leaf}).is_err());\nassert_eq!(format!(\"{{:?}}\", result), before);\n"));
     }
     rust.push_str("}\n");
-    fs::write(dir.path().join("c.c"), c).unwrap();
+    c_declarations.push_str(&c);
+    fs::write(dir.path().join("c.c"), c_declarations).unwrap();
     fs::write(dir.path().join("rust.rs"), rust).unwrap();
+    let c_exe = format!("c{}", std::env::consts::EXE_SUFFIX);
+    let rust_exe = format!("rust{}", std::env::consts::EXE_SUFFIX);
     run(Command::new("cc").current_dir(dir.path()).args([
         "-std=c99",
         "-Wall",
@@ -333,7 +347,7 @@ return 0;
         "-pedantic",
         "c.c",
         "-o",
-        "c",
+        &c_exe,
     ]));
     run(Command::new("rustc").current_dir(dir.path()).args([
         "--edition",
@@ -341,13 +355,15 @@ return 0;
         "-Dwarnings",
         "rust.rs",
         "-o",
-        "rust",
+        &rust_exe,
     ]));
-    let c = run(&mut Command::new(dir.path().join("c")));
-    let rust = run(&mut Command::new(dir.path().join("rust")));
+    let c = run(&mut Command::new(dir.path().join(c_exe)));
+    let rust = run(&mut Command::new(dir.path().join(rust_exe)));
     assert_eq!(
-        String::from_utf8(c.stdout).unwrap(),
-        String::from_utf8(rust.stdout).unwrap(),
+        String::from_utf8(c.stdout).unwrap().replace("\r\n", "\n"),
+        String::from_utf8(rust.stdout)
+            .unwrap()
+            .replace("\r\n", "\n"),
         "C/Rust ABI layout or constants diverged"
     );
 }

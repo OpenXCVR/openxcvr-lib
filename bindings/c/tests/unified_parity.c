@@ -21,10 +21,15 @@
  * is a physical end-to-end read. The fixture loop below still uses the
  * public ABI on the captured modules (see the README's count section).
  */
+#ifndef _WIN32
 #define _POSIX_C_SOURCE 200809L
+#include <dirent.h>
+#else
+#include <io.h>
+#include <stdint.h>
+#endif
 #include <openxcvr/unified.h>
 #include <assert.h>
-#include <dirent.h>
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -834,15 +839,25 @@ static int compare_stems(const void *a, const void *b) {
 /* One entry per capture stem: each stem owns exactly one .lower.bin or .a0h.bin. */
 static char **fixture_stems(const char *root, const struct family_spec *family, size_t *count) {
     char path[4096];
-    DIR *dir;
-    struct dirent *entry;
     char **stems = NULL;
     size_t n = 0;
+#ifdef _WIN32
+    intptr_t dir;
+    struct _finddata_t entry;
+    assert(snprintf(path, sizeof(path), "%s/tests/fixtures/%s/*", root, family->name) > 0);
+    dir = _findfirst(path, &entry);
+    assert(dir != -1);
+    do {
+        const char *name = entry.name;
+#else
+    DIR *dir;
+    struct dirent *entry;
     assert(snprintf(path, sizeof(path), "%s/tests/fixtures/%s", root, family->name) > 0);
     dir = opendir(path);
     assert(dir);
     while ((entry = readdir(dir)) != NULL) {
         const char *name = entry->d_name;
+#endif
         size_t suffix = 0;
         if (ends_with(name, ".lower.bin")) { suffix = strlen(".lower.bin"); }
         else if (ends_with(name, ".a0h.bin")) { suffix = strlen(".a0h.bin"); }
@@ -850,8 +865,13 @@ static char **fixture_stems(const char *root, const struct family_spec *family, 
         stems = realloc(stems, (n + 1) * sizeof(*stems));
         assert(stems);
         stems[n++] = copy_stem(name, suffix);
+#ifdef _WIN32
+    } while (_findnext(dir, &entry) == 0);
+    _findclose(dir);
+#else
     }
     closedir(dir);
+#endif
     assert(n > 0);
     qsort(stems, n, sizeof(*stems), compare_stems);
     *count = n;
@@ -888,8 +908,13 @@ static void compare_golden(struct sbuf *out, const char *path) {
 }
 
 static void require_no_golden(const char *path) {
+#ifdef _WIN32
+    struct _stat info;
+    if (_stat(path, &info) == 0 || errno != ENOENT) {
+#else
     struct stat info;
     if (lstat(path, &info) == 0 || errno != ENOENT) {
+#endif
         fprintf(stderr, "%s: expected no golden\n", path);
         abort();
     }

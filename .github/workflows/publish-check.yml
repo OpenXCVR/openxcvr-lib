@@ -118,22 +118,39 @@ jobs:
 
   go-parity:
     runs-on: ubuntu-latest
+    env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}/target
+      OPENXCVR_UNIFIED_LIBRARY: ${{ github.workspace }}/target/release/libopenxcvr_unified.so
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
           go-version: "1.21"
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build the unified native library
+        run: |
+          cargo generate-lockfile
+          cargo build --locked -p openxcvr-unified --release
       - name: Run CMIS Go parity tests
         working-directory: bindings/go
         run: go test ./... -run TestParity -count=1 -v
 
   php-parity:
     runs-on: ubuntu-latest
+    env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}/target
+      OPENXCVR_UNIFIED_LIBRARY: ${{ github.workspace }}/target/release/libopenxcvr_unified.so
     steps:
       - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2
         with:
           php-version: "8.2"
+          extensions: ffi
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build the unified native library
+        run: |
+          cargo generate-lockfile
+          cargo build --locked -p openxcvr-unified --release
       - name: Install PHP binding dependencies
         run: composer install --no-interaction --prefer-dist --working-dir=bindings/php
       - name: Run CMIS PHP parity tests

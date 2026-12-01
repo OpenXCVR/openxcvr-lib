@@ -47,7 +47,7 @@ static void write_page(struct module *m, struct change c) {
 }
 
 static void load_script(struct module *m, const char *path) {
-    FILE *input = fopen(path, "r");
+    FILE *input = fopen(path, "rb");
     char op[4], hex[513];
     unsigned page, offset;
     int n;
@@ -116,7 +116,7 @@ static void run(const char *root, const char *procedure, const char *scenario) {
     openxcvr_unified_close(h);
     assert(snprintf(path, sizeof(path), "%s/tests/golden/unified/cmis/stepper.%s.%s.json",
                     root, procedure, scenario) > 0);
-    FILE *golden = fopen(path, "r");
+    FILE *golden = fopen(path, "rb");
     assert(golden && fgetc(golden) == '[');
     for (int i = 0; i < 200; i++) {
         char *json = NULL;

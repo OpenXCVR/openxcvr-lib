@@ -917,8 +917,8 @@ jobs:
         shell: bash
         run: |
           set -euxo pipefail
-          clang_path="$(cygpath -w "$(command -v clang)")"
-          clangxx_path="$(cygpath -w "$(command -v clang++)")"
+          clang_path="$(cygpath -m "$(command -v clang)")"
+          clangxx_path="$(cygpath -m "$(command -v clang++)")"
           bash tools/check-unified-package.sh -- \
             -G Ninja \
             "-DCMAKE_C_COMPILER=$clang_path" \

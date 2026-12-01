@@ -301,8 +301,11 @@ class SffResultSchemaTest(unittest.TestCase):
         families = vgs.FAMILIES
         for family in families:
             self.assertTrue((GOLDEN_ROOT / family).is_dir(), family)
+        # The cross-language unified canonical-JSON corpus is checked by
+        # unified_goldens.rs, not OpenAPI. See tests/golden/unified/README.md.
+        self.assertTrue((GOLDEN_ROOT / "unified").is_dir())
         for entry in GOLDEN_ROOT.iterdir():
-            if entry.is_dir():
+            if entry.is_dir() and entry.name != "unified":
                 self.assertIn(entry.name, families, f"unmapped golden directory {entry.name}")
 
 

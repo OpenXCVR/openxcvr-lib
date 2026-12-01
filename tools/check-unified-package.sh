@@ -28,10 +28,10 @@
 #     x86_64-pc-windows-msvc (not cl or clang-cl), and the consumer uses the
 #     same driver flags installed_unified.py uses (--target, lld-link,
 #     -nostdlib, the dynamic MSVC CRT). pkg-config (native pkgconf) is used
-#     when present; when it is unavailable the Windows branch reads the
-#     Libs/Libs.private lines from the installed openxcvr-unified.pc itself
-#     and links with those explicit flags. The installed DLL is found by
-#     putting the prefix's bin directory on PATH.
+#     when it resolves the installed prefix as a native path; otherwise
+#     the Windows branch gets flags directly from the installed package
+#     layout and .pc file. The installed DLL is found by putting the
+#     prefix's bin directory on PATH.
 #   * macOS x86_64 cross: set OPENXCVR_RUN_WRAPPER="arch -x86_64" to run the
 #     x86_64 consumers under Rosetta 2, or OPENXCVR_PACKAGE_CHECK_LINK_ONLY=1
 #     to compile and link both consumers without running them (the caller
@@ -40,9 +40,6 @@ set -euo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo_root="$(cd "$script_dir/.." && pwd)"
-source_dir="$repo_root/bindings/c"
-fixture="$repo_root/tests/fixtures/sff-8472/finisar-ftlx8571d3bcl-mup0wb0"
-
 work_root=""
 own_work_root=0
 cmake_cli_args=()
@@ -91,12 +88,6 @@ cleanup() {
 }
 trap cleanup EXIT
 
-build_dir="$work_root/build"
-prefix="$work_root/prefix"
-consumer_src="$work_root/unified_package_consumer.c"
-static_output_file="$work_root/static-identity.txt"
-shared_output_file="$work_root/shared-identity.txt"
-
 uname_s="$(uname -s)"
 exe_suffix=""
 case "$uname_s" in
@@ -123,14 +114,17 @@ case "$uname_s" in
 esac
 if [[ "$platform" == "windows" ]] && command -v cygpath >/dev/null 2>&1; then
     # Native CMake, pkg-config and Clang do not take Git Bash /d/... paths:
-    # use the mixed D:/... form for everything under the work directory.
+    # use mixed D:/... paths for the checkout and the work directory.
+    repo_root="$(cygpath -m "$repo_root")"
     work_root="$(cygpath -m "$work_root")"
-    build_dir="$work_root/build"
-    prefix="$work_root/prefix"
-    consumer_src="$work_root/unified_package_consumer.c"
-    static_output_file="$work_root/static-identity.txt"
-    shared_output_file="$work_root/shared-identity.txt"
 fi
+source_dir="$repo_root/bindings/c"
+fixture="$repo_root/tests/fixtures/sff-8472/finisar-ftlx8571d3bcl-mup0wb0"
+build_dir="$work_root/build"
+prefix="$work_root/prefix"
+consumer_src="$work_root/unified_package_consumer.c"
+static_output_file="$work_root/static-identity.txt"
+shared_output_file="$work_root/shared-identity.txt"
 # Only the Windows .pc is relocatable (prefix=${pcfiledir}/../.., which
 # pkgconf escapes); elsewhere it records the configure-time prefix verbatim,
 # so a prefix containing whitespace cannot be expressed to pkg-config.
@@ -272,45 +266,70 @@ split_result=()
 split_flags() {
     split_result=()
     [[ -n "${1//[[:space:]]/}" ]] || return 0
-    local word
+    local flags="${1//$'\r'/}" word
+    if [[ "$platform" == "windows" ]]; then
+        # Convert path separators before xargs, leaving escaped whitespace
+        # and quotes intact. Repeat for adjacent backslashes.
+        flags="$(sed -E ':path; s#\\([^[:space:]"'"'"']|$)#/\1#g; t path' <<< "$flags")"
+    fi
     while IFS= read -r -d '' word; do
         split_result+=("$word")
-    done < <(printf '%s\n' "$1" | xargs printf '%s\0')
+    done < <(printf '%s\n' "$flags" | xargs printf '%s\0')
 }
 
 pc_dir="$prefix/lib/pkgconfig"
 pc_file="$pc_dir/openxcvr-unified.pc"
 static_flag_words=()
 shared_link_flags=()
+unset PKG_CONFIG_PATH
+export PKG_CONFIG_LIBDIR="$pc_dir"
+use_pkg_config=0
+native_drive_path='^[A-Za-z]:[/\\]'
 if command -v pkg-config >/dev/null 2>&1; then
-    export PKG_CONFIG_PATH="$pc_dir${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
-    pc_prefix="$(pkg-config --variable=prefix openxcvr-unified)"
-    echo "check-unified-package: pkg-config prefix for openxcvr-unified: $pc_prefix"
-    if [[ "$platform" != "windows" ]]; then
-        resolved_pc_prefix="$(cd "$pc_prefix" && pwd)"
-        resolved_prefix="$(cd "$prefix" && pwd)"
-        if [[ "$resolved_pc_prefix" != "$resolved_prefix" ]]; then
-            echo "check-unified-package: pkg-config prefix '$pc_prefix' is not the install prefix '$prefix'" >&2
-            exit 1
+    if ! pc_prefix="$(pkg-config --variable=prefix openxcvr-unified)"; then
+        echo "check-unified-package: pkg-config could not read the installed prefix" >&2
+    else
+        pc_prefix="${pc_prefix%$'\r'}"
+        if [[ "$platform" != "windows" ]]; then
+            resolved_pc_prefix="$(cd "$pc_prefix" && pwd)"
+            resolved_prefix="$(cd "$prefix" && pwd)"
+            if [[ "$resolved_pc_prefix" != "$resolved_prefix" ]]; then
+                echo "check-unified-package: pkg-config prefix '$pc_prefix' is not the install prefix '$prefix'" >&2
+                exit 1
+            fi
+            use_pkg_config=1
+        elif [[ ! "$pc_prefix" =~ $native_drive_path ]]; then
+            echo "check-unified-package: pkg-config prefix '$pc_prefix' is not a native Windows drive path" >&2
+        else
+            pc_prefix_unescaped="${pc_prefix//\\ / }"
+            if ! resolved_pc_prefix="$(cygpath -m "$pc_prefix_unescaped")" || [[ "$resolved_pc_prefix" != "$prefix" ]]; then
+                echo "check-unified-package: pkg-config prefix '$pc_prefix' does not normalize to '$prefix'" >&2
+            else
+                use_pkg_config=1
+            fi
         fi
     fi
-    split_flags "$(pkg-config --static --cflags --libs openxcvr-unified)"
+else
+    echo "check-unified-package: pkg-config not found" >&2
+fi
+if [[ "$use_pkg_config" -eq 1 ]]; then
+    echo "check-unified-package: pkg-config prefix for openxcvr-unified: $pc_prefix"
+    static_flags="$(pkg-config --static --cflags --libs openxcvr-unified)"
+    split_flags "$static_flags"
     static_flag_words=(${split_result[@]+"${split_result[@]}"})
-    split_flags "$(pkg-config --cflags --libs openxcvr-unified)"
+    shared_flags="$(pkg-config --cflags --libs openxcvr-unified)"
+    split_flags "$shared_flags"
     shared_link_flags=(${split_result[@]+"${split_result[@]}"})
 elif [[ "$platform" == "windows" ]]; then
-    # Windows branch without pkg-config (see the header note): GNU-style
-    # Clang still, with the flags read out of the installed .pc file rather
-    # than from a pkg-config binary. cl/clang-cl are not used: unified.cmake
-    # rejects them at configure time, so the build above already proved the
-    # compiler is the GNU-style driver.
+    # Use the installed package layout and .pc file directly. unified.cmake
+    # has already checked that the compiler is the GNU-style Clang driver.
     # Built as arrays so a prefix containing spaces stays one argument.
     shared_link_flags=("-I$prefix/include" "-L$prefix/lib" -lopenxcvr_unified)
     split_flags "$(sed -n 's/^Libs\.private:[[:space:]]*//p' "$pc_file")"
     static_flag_words=("${shared_link_flags[@]}" ${split_result[@]+"${split_result[@]}"})
-    echo "check-unified-package: pkg-config not found; using explicit flags from $pc_file"
+    echo "check-unified-package: using explicit flags from $pc_file"
 else
-    echo "check-unified-package: pkg-config is required on this platform" >&2
+    echo "check-unified-package: working pkg-config is required on this platform" >&2
     exit 1
 fi
 
@@ -333,8 +352,6 @@ for flag in ${shared_link_flags[@]+"${shared_link_flags[@]}"}; do
 done
 if [[ "$platform" != "windows" ]]; then
     shared_link_flags+=("-Wl,-rpath,$prefix/lib")
-else
-    export PATH="$prefix/bin:$PATH"
 fi
 
 compile_consumer() {
@@ -413,6 +430,14 @@ fi
 echo "check-unified-package: running the static consumer on $fixture"
 "${clean_env[@]}" ${run_wrapper[@]+"${run_wrapper[@]}"} "$static_exe" "$fixture" | tee "$static_output_file"
 echo "check-unified-package: running the shared consumer on $fixture"
+if [[ "$platform" == "windows" ]]; then
+    bin_dir="$prefix/bin"
+    if command -v cygpath >/dev/null 2>&1; then
+        # PATH is a POSIX list in Git Bash; a drive-letter colon would split it.
+        bin_dir="$(cygpath -u "$bin_dir")"
+    fi
+    clean_env+=("PATH=$bin_dir:$PATH")
+fi
 "${clean_env[@]}" ${run_wrapper[@]+"${run_wrapper[@]}"} "$shared_exe" "$fixture" | tee "$shared_output_file"
 
 static_output="$(cat "$static_output_file")"
