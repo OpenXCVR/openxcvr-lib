@@ -17,6 +17,7 @@ import copy
 import importlib.util
 import io
 import json
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -4087,6 +4088,86 @@ Rev 2.10: Improved description of byte 2, bit 2 in Table 6-2.
                 e["revision"] = other_rev
                 self.assertIn(cvc.KIND_BORROWING,
                               {m["kind"] for m in cvc.validate_conformance_inventory(family, r)})
+
+
+class TestPackageSeams(unittest.TestCase):
+    """The split package is what the CLI wrapper and schema validator import."""
+
+    def test_namespace_package_has_no_init(self) -> None:
+        tools = Path(__file__).resolve().parent
+        self.assertFalse((tools / "maintainer_tools" / "__init__.py").exists())
+        self.assertFalse((tools / "maintainer_tools" / "volatility" / "__init__.py").exists())
+        import maintainer_tools
+        import maintainer_tools.volatility as vol
+
+        self.assertIsNone(maintainer_tools.__file__)
+        self.assertIsNone(vol.__file__)
+        self.assertTrue(
+            any(Path(p).name == "volatility" for p in vol.__path__)
+        )
+
+    def test_wrapper_reexports_split_module_objects(self) -> None:
+        import maintainer_tools.volatility.comparison as comparison
+        import maintainer_tools.volatility.input as inp
+        import maintainer_tools.volatility.reporting as reporting
+
+        self.assertIs(cvc.compute_schema_closure, inp.compute_schema_closure)
+        self.assertIs(cvc.load_family_fields, inp.load_family_fields)
+        self.assertIs(cvc.schema_declarations, inp.schema_declarations)
+        self.assertIs(cvc.find_schema_closure_files, inp.find_schema_closure_files)
+        self.assertIs(cvc.parse_standard_file, inp.parse_standard_file)
+        self.assertIs(cvc.load_authority_report, inp.load_authority_report)
+        self.assertIs(cvc._load_yaml, inp._load_yaml)
+        self.assertIs(cvc.compare_cmis, comparison.compare_cmis)
+        self.assertIs(cvc.compare_sff8636, comparison.compare_sff8636)
+        self.assertIs(cvc.compare_sff8472, comparison.compare_sff8472)
+        self.assertIs(cvc.account_completeness, comparison.account_completeness)
+        self.assertIs(cvc.validate_conformance_inventory, comparison.validate_conformance_inventory)
+        self.assertIs(cvc._record_marking_errors, comparison._record_marking_errors)
+        self.assertIs(cvc._rev_key, comparison._rev_key)
+        self.assertIs(cvc._applies_at, comparison._applies_at)
+        self.assertIs(cvc.build_receipt, reporting.build_receipt)
+        self.assertIs(cvc.compute_receipt_hash, reporting.compute_receipt_hash)
+        self.assertIs(cvc.recheck_accounting, reporting.recheck_accounting)
+        self.assertIs(cvc.cmd_check, reporting.cmd_check)
+        self.assertIs(cvc.cmd_write, reporting.cmd_write)
+        self.assertIs(cvc.main, reporting.main)
+        # Fail-closed vocabulary is one object, owned by the input module.
+        self.assertIs(cvc.KIND_UNACCOUNTED_INPUT, inp.KIND_UNACCOUNTED_INPUT)
+        self.assertIs(comparison.KIND_UNACCOUNTED_INPUT, inp.KIND_UNACCOUNTED_INPUT)
+        self.assertIs(reporting.KIND_MISSING_AUTHORITY_REPORT, inp.KIND_MISSING_AUTHORITY_REPORT)
+        self.assertIs(reporting.load_family_fields, inp.load_family_fields)
+        self.assertIs(reporting.account_completeness, comparison.account_completeness)
+        self.assertFalse(hasattr(inp, "compare_cmis"))
+        self.assertFalse(hasattr(inp, "main"))
+        self.assertFalse(hasattr(comparison, "main"))
+
+    def test_wrapper_import_root_is_the_wrapper_directory(self) -> None:
+        tools = Path(__file__).resolve().parent
+        self.assertEqual(Path(cvc.__file__).resolve(), tools / "check-volatility-conformance.py")
+        self.assertIn(str(tools), sys.path)
+        import maintainer_tools.volatility.input as inp
+
+        # tools/maintainer_tools/volatility/input.py — three parents up is tools/.
+        self.assertEqual(Path(inp.__file__).resolve().parents[2], tools)
+
+    def test_executable_wrapper_help_and_bare_usage(self) -> None:
+        script = Path(__file__).resolve().parent / "check-volatility-conformance.py"
+        help_run = subprocess.run(
+            [sys.executable, str(script), "--help"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(help_run.returncode, 0, help_run.stderr)
+        self.assertIn("volatility conformance receipts", help_run.stdout)
+        bare = subprocess.run(
+            [sys.executable, str(script)],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(bare.returncode, 2, bare.stdout + bare.stderr)
 
 
 if __name__ == "__main__":

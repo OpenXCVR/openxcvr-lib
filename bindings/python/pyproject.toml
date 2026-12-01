@@ -5,8 +5,15 @@ build-backend = "hatchling.build"
 [project]
 name = "openxcvr"
 version = "0.3.0"
+description = "Generated Python bindings for openxcvr transceiver memory maps (CMIS, SFF-8636, SFF-8472)."
 requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "OpenXCVR contributors" }]
 dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/OpenXCVR/openxcvr-lib"
+Repository = "https://github.com/OpenXCVR/openxcvr-lib"
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]

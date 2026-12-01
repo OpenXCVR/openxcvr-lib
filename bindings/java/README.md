@@ -18,22 +18,24 @@ only; see [../README.md](../README.md#consumer-facade-contract).
 Build from `bindings/java`. The library compiles as release 11
 (`options.release = 11` in `build.gradle`,
 `maven.compiler.release` 11 in `pom.xml`) and has no runtime dependencies.
-JUnit 5 and Jackson are test scope only.
+JUnit 5 and Jackson are test scope only. The package is MIT licensed;
+authors are OpenXCVR contributors.
 
 ```sh
 cd bindings/java
-gradle jar          # build/libs/java-0.3.0.jar  (directory name, not the Maven id)
+gradle jar          # build/libs/transceivers-0.3.0.jar
 # or
-mvn -B package
+mvn -B package      # target/transceivers-0.3.0.jar
 ```
 
 Maven coordinates in `pom.xml` are `com.openxcvr:transceivers:0.3.0`. Gradle
-`group` / `version` match (`com.openxcvr` / `0.3.0`); the jar file name follows
-the project directory. Consume the jar on the classpath:
+`group`, `version`, and `base.archivesName` match (`com.openxcvr` / `0.3.0` /
+`transceivers`), so both routes write `transceivers-0.3.0.jar`. Consume the
+Gradle jar on the classpath:
 
 ```sh
-javac --release 11 -cp build/libs/java-0.3.0.jar Quickstart.java
-java -cp build/libs/java-0.3.0.jar:. Quickstart
+javac --release 11 -cp build/libs/transceivers-0.3.0.jar Quickstart.java
+java -cp build/libs/transceivers-0.3.0.jar:. Quickstart
 ```
 
 `bindings/java/consumer-check/run-consumer-check.sh` is the installed-artifact

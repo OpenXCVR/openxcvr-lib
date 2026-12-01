@@ -1,6 +1,13 @@
 cmake_minimum_required(VERSION 3.16)
 
-project(openxcvr_c VERSION 0.3.0 LANGUAGES C)
+project(openxcvr_c VERSION 0.3.0
+    DESCRIPTION "Generated C bindings for openxcvr transceiver memory maps (CMIS, SFF-8636, SFF-8472)."
+    HOMEPAGE_URL "https://github.com/OpenXCVR/openxcvr-lib"
+    LANGUAGES C)
+
+# Workspace metadata. CMake has no project() license or author argument.
+set(OPENXCVR_C_LICENSE "MIT")
+set(OPENXCVR_C_AUTHOR "OpenXCVR contributors")
 
 # Keep portable ISO C stdio and its error semantics, not Microsoft's _s APIs.
 # This disables CRT-only deprecation annotations, not compiler warnings, and

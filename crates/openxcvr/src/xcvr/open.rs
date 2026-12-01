@@ -1,9 +1,9 @@
 //! Detected capture layouts and caller-owned transports.
 use super::{handle::Source, ErrorKind, OpenOptions, ReadRequest, Xcvr, XcvrError};
-#[cfg(all(target_os = "linux", feature = "linux-i2c"))]
-use openxcvr_core::error::IoError;
 #[cfg(target_os = "linux")]
 use openxcvr_core::error::ModuleError;
+#[cfg(all(target_os = "linux", feature = "linux-i2c"))]
+use openxcvr_core::transport::ReadOnlyTransport;
 use openxcvr_core::{transport::Transport, Family};
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -543,7 +543,7 @@ fn live_error(subject: &str, error: openxcvr_transports::Error) -> XcvrError {
 
 #[cfg(all(target_os = "linux", feature = "linux-i2c"))]
 fn i2c_timing() -> openxcvr_transports::paged::Timing {
-    use openxcvr_core::transports::linux_i2c::{PAGE_SELECT_HOLD, TBUF_STANDARD};
+    use openxcvr_transports::i2cdev::{PAGE_SELECT_HOLD, TBUF_STANDARD};
     use std::time::Duration;
     // CMIS 5.3 § 10.2.2 Table 10-4: tBPC = 10 ms. SFF-8472 Rev 12.5a
     // §§ 4.3, 10.3 specify A2h page selection and a momentary wait, but no
@@ -574,7 +574,7 @@ fn open_i2c_bus(
     // Discovery established the standard. Do not probe again or retain
     // acknowledgment permission on this handle.
     Ok(Xcvr {
-        source: Some(Source::Device(Box::new(I2cMemory(memory)))),
+        source: Some(Source::Device(Box::new(ReadOnlyTransport::new(memory)))),
         standard: discovered.standard,
         flat_memory: match discovered.layout {
             Layout::Cmis { flat } | Layout::Sff8636 { flat } => Some(flat),
@@ -624,30 +624,6 @@ fn discover_i2c_memory<B: openxcvr_transports::bus::I2cBus>(
             mapped
         }
     })
-}
-
-#[cfg(all(target_os = "linux", feature = "linux-i2c"))]
-struct I2cMemory<B>(openxcvr_transports::paged::Memory<B>);
-#[cfg(all(target_os = "linux", feature = "linux-i2c"))]
-impl<B: openxcvr_transports::bus::I2cBus> Transport for I2cMemory<B> {
-    fn read(
-        &mut self,
-        slave: u8,
-        page: u8,
-        bank: u8,
-        offset: u8,
-        out: &mut [u8],
-    ) -> Result<(), ModuleError> {
-        let result = openxcvr_transports::bus::Address7::from_legacy(slave)
-            .and_then(|a| self.0.read_memory(a.get(), page, bank, offset, out));
-        result.map_err(|e| ModuleError::Io(IoError::with_source(e.to_string(), e)))
-    }
-    fn write(&mut self, _: u8, _: u8, _: u8, _: u8, _: &[u8]) -> Result<(), ModuleError> {
-        Err(ModuleError::Io("open_i2c handle is read-only".into()))
-    }
-    fn probe(&mut self) -> Result<(), ModuleError> {
-        self.read(0x50, 0, 0, 0, &mut [0])
-    }
 }
 
 #[cfg(all(test, not(target_os = "linux")))]
@@ -916,7 +892,8 @@ mod live_tests {
         // distinguishes the owner refusal from a nonexistent field or bad data.
         let (bus, transfers) = Script::new(image.clone());
         let mem = Memory::new(bus, Layout::Cmis { flat: false }, i2c_timing()).unwrap();
-        let mut caller = open_transport(I2cMemory(mem), OpenOptions::default()).unwrap();
+        let mut caller =
+            open_transport(ReadOnlyTransport::new(mem), OpenOptions::default()).unwrap();
         transfers.borrow_mut().clear();
         let temp = caller.field("temp_mon_value", None).unwrap();
         assert_eq!(temp.raw, [0x31, 0x09]);

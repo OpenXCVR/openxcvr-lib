@@ -19,11 +19,9 @@ serde_json = "1"
 [features]
 # Default Linux builds keep i2c-dev (Task 27). `--no-default-features` drops
 # i2cdev and libc; `open_i2c` and `open_kmod` then return Unsupported.
-# `open_eeprom` does not use this feature. The core edge is explicit because
-# `xcvr::open` imports `openxcvr_core::transports::linux_i2c` directly
-# (transports' `linux-i2c` also enables it).
+# `open_eeprom` does not use this feature.
 default = ["linux-i2c"]
-linux-i2c = ["openxcvr-transports/linux-i2c", "openxcvr-core/linux-i2c", "dep:libc"]
+linux-i2c = ["openxcvr-transports/linux-i2c", "dep:libc"]
 
 [dependencies]
 openxcvr-transports = { path = "../openxcvr-transports", version = "0.3.0" }

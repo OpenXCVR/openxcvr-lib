@@ -33,10 +33,6 @@ pub mod types;
 /// Version-detection and management error types shared across the families.
 pub mod version_error;
 
-/// Backend transport building blocks (Linux i2c-dev, feature-gated).
-#[cfg(all(feature = "linux-i2c", target_os = "linux"))]
-pub mod transports;
-
 pub use cmis_f16::CmisF16;
 pub use rev::{Family, Rev};
 pub use version_error::{DetectError, EncodeError, MgmtError};

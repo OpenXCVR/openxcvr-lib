@@ -1,24 +1,46 @@
-//! Pure-Rust i2c-dev [`I2cBus`] for the keep-bound Linux path.
-//!
-//! Opens the adapter node through [`I2cDev`], the i2c-dev access layer shared
-//! with `openxcvr_core`'s page-blind [`LinuxI2cTransport`], and joins the same
-//! `I2cBus` → `paged::Memory` path HID uses. The address is claimed with plain
-//! `I2C_SLAVE` per transfer — `I2C_SLAVE_FORCE` is never used, so an address
-//! owned by a kernel driver fails as `EBUSY` instead of being stolen — and
-//! `I2C_RDWR` carries write and repeated-start write_read pairs.
-//!
-//! [`LinuxI2cTransport`]: openxcvr_core::transports::LinuxI2cTransport
+//! Linux i2c-dev [`I2cBus`] for the keep-bound path. It joins the same
+//! [`crate::paged::Memory`] path as HID. The node claims slave addresses
+//! with plain `I2C_SLAVE`, never `I2C_SLAVE_FORCE`, so an address owned by
+//! a kernel driver fails as `EBUSY` instead of being stolen. One `I2C_RDWR`
+//! carries each write or repeated-start write/read pair.
 
 use std::cell::RefCell;
+use std::io;
 use std::path::Path;
 use std::rc::Rc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
-use openxcvr_core::transports::linux_i2c::I2cDev;
+use i2cdev::core::{I2CMessage, I2CTransfer};
+use i2cdev::linux::{LinuxI2CDevice, LinuxI2CMessage};
 
 use crate::bus::{Address7, I2cBus, Limits};
 use crate::exclusive::DeviceLock;
 use crate::{remaining, Error, ErrorKind, Result};
+
+/// Maximum bank/page-change hold-off tBPC (CMIS 5.3 § 10.2.2,
+/// Table 10-4). Use as `Timing::select_settle` with paged memory.
+pub const PAGE_SELECT_HOLD: Duration = Duration::from_millis(10);
+
+/// Conservative minimum bus-free time: CMIS 5.3 § B.2.7.3 Table B-4
+/// tBUF and SFF-8636 Rev 2.12 § 5.4.2 Table 5-1 tBUF both specify 20 µs.
+/// SFF-8472 Rev 12.5a § 4.1 delegates electrical/management timing to
+/// SFF-8419 (formerly SFF-8431); its Table 8-7 states no tBUF value.
+/// Use the largest stated minimum here, not generic I2C's 4.7 µs.
+pub const TBUF_STANDARD: Duration = Duration::from_micros(20);
+
+/// Write-cycle acknowledge polling budget used by the kernel module
+/// (`XCVR_WRITE_CYCLE_TIMEOUT_MS`). `I2cDevBus` does not poll or retry writes.
+pub const WRITE_CYCLE_TIMEOUT: Duration = Duration::from_millis(25);
+
+/// Inter-probe spacing for that acknowledge poll, matching the kernel
+/// module's `XCVR_WRITE_CYCLE_POLL_US`.
+pub const WRITE_CYCLE_POLL: Duration = Duration::from_micros(200);
+
+/// Sleep for [`PAGE_SELECT_HOLD`] after a caller-directed selector write.
+/// Paged memory manages its own settle interval within the operation deadline.
+pub fn page_select_hold() {
+    std::thread::sleep(PAGE_SELECT_HOLD);
+}
 
 /// One i2c-dev adapter node under an advisory per-adapter-node lock, so a
 /// second open of a held adapter reports `Busy`, never `Io`.
@@ -71,20 +93,68 @@ impl I2cBus for I2cDevBus {
 /// and by a fake in tests so the error and uncertainty paths below run
 /// without hardware.
 trait Node {
-    fn claim(&mut self, address: u8) -> std::io::Result<bool>;
+    fn claim(&mut self, address: Address7) -> io::Result<()>;
     fn transfer_write(&mut self, bytes: &[u8]) -> std::io::Result<()>;
     fn transfer_write_read(&mut self, prefix: &[u8], out: &mut [u8]) -> std::io::Result<()>;
 }
 
+/// Private raw node; only `I2cDevBus` opens it, under the advisory lock.
+struct I2cDev {
+    dev: LinuxI2CDevice,
+    /// Last 7-bit address claimed. `None` until the first claim.
+    claimed: Option<u8>,
+}
+
+impl I2cDev {
+    /// Opens the adapter node at `path` (e.g. `/dev/i2c-1`). The kernel wants
+    /// an address at open; `0x00` is a placeholder until the first claim.
+    fn open(path: &Path) -> io::Result<Self> {
+        let dev = LinuxI2CDevice::new(path, 0x00).map_err(io::Error::from)?;
+        Ok(Self { dev, claimed: None })
+    }
+}
+
 impl Node for I2cDev {
-    fn claim(&mut self, address: u8) -> std::io::Result<bool> {
-        I2cDev::claim(self, address)
+    /// Claims the 7-bit `address` with `I2C_SLAVE`, skipping the ioctl when
+    /// it is already claimed. Nothing reaches the bus.
+    fn claim(&mut self, address: Address7) -> io::Result<()> {
+        let address = address.get();
+        if self.claimed == Some(address) {
+            return Ok(());
+        }
+        self.claimed = None;
+        self.dev
+            .set_slave_address(u16::from(address))
+            .map_err(io::Error::from)?;
+        self.claimed = Some(address);
+        Ok(())
     }
-    fn transfer_write(&mut self, bytes: &[u8]) -> std::io::Result<()> {
-        I2cDev::transfer_write(self, bytes)
+
+    /// One `I2C_RDWR` write message to the claimed address. A transfer the
+    /// kernel reports as incomplete is `UnexpectedEof`.
+    fn transfer_write(&mut self, bytes: &[u8]) -> io::Result<()> {
+        let mut messages = [LinuxI2CMessage::write(bytes)];
+        let done = self.dev.transfer(&mut messages).map_err(io::Error::from)?;
+        complete(done, 1)
     }
-    fn transfer_write_read(&mut self, prefix: &[u8], out: &mut [u8]) -> std::io::Result<()> {
-        I2cDev::transfer_write_read(self, prefix, out)
+
+    /// A write of `prefix` followed by a repeated-start read into `out`, as
+    /// one `I2C_RDWR` call with no STOP between them.
+    fn transfer_write_read(&mut self, prefix: &[u8], out: &mut [u8]) -> io::Result<()> {
+        let mut messages = [LinuxI2CMessage::write(prefix), LinuxI2CMessage::read(out)];
+        let done = self.dev.transfer(&mut messages).map_err(io::Error::from)?;
+        complete(done, 2)
+    }
+}
+
+fn complete(done: u32, expected: u32) -> io::Result<()> {
+    if done == expected {
+        Ok(())
+    } else {
+        Err(io::Error::new(
+            io::ErrorKind::UnexpectedEof,
+            format!("i2c-dev I2C_RDWR completed {done} of {expected} messages"),
+        ))
     }
 }
 
@@ -97,8 +167,7 @@ fn write_via(
     remaining(deadline)?;
     // Claim fails before anything is sent; the transfer below is at/after
     // a write boundary, so its failures are marked uncertain.
-    node.claim(address.get())
-        .map_err(|e| map(e, Phase::Claim))?;
+    node.claim(address).map_err(|e| map(e, Phase::Claim))?;
     node.transfer_write(bytes)
         .map_err(|e| map(e, Phase::Transfer).uncertain())
 }
@@ -111,8 +180,7 @@ fn write_read_via(
     deadline: Instant,
 ) -> Result<()> {
     remaining(deadline)?;
-    node.claim(address.get())
-        .map_err(|e| map(e, Phase::Claim))?;
+    node.claim(address).map_err(|e| map(e, Phase::Claim))?;
     // The prefix is written to the device, so a failure after submission
     // may have applied it.
     node.transfer_write_read(prefix, out)
@@ -224,14 +292,8 @@ impl SimulatedI2cDev {
 }
 
 impl Node for SimulatedI2cDev {
-    fn claim(&mut self, address: u8) -> std::io::Result<bool> {
-        if address > 0x7f {
-            return Err(std::io::Error::new(
-                std::io::ErrorKind::InvalidInput,
-                "not a seven-bit address",
-            ));
-        }
-        Ok(true)
+    fn claim(&mut self, _address: Address7) -> io::Result<()> {
+        Ok(())
     }
 
     fn transfer_write(&mut self, bytes: &[u8]) -> std::io::Result<()> {
@@ -372,9 +434,14 @@ mod tests {
     }
 
     #[test]
-    fn short_transfer_is_its_own_kind() {
-        let error = std::io::Error::new(std::io::ErrorKind::UnexpectedEof, "short");
-        assert_eq!(kind_for(&error, Phase::Transfer), ErrorKind::ShortTransfer);
+    fn short_raw_transfer_is_its_own_kind() {
+        for expected in [1, 2] {
+            assert!(complete(expected, expected).is_ok());
+            for done in 0..expected {
+                let error = complete(done, expected).unwrap_err();
+                assert_eq!(kind_for(&error, Phase::Transfer), ErrorKind::ShortTransfer);
+            }
+        }
     }
 
     /// A node that fails where the test says, recording what it was asked.
@@ -387,11 +454,11 @@ mod tests {
     }
 
     impl Node for FakeNode {
-        fn claim(&mut self, address: u8) -> std::io::Result<bool> {
-            self.claims.push(address);
+        fn claim(&mut self, address: Address7) -> io::Result<()> {
+            self.claims.push(address.get());
             match self.claim_errno {
                 Some(errno) => Err(err(errno)),
-                None => Ok(true),
+                None => Ok(()),
             }
         }
         fn transfer_write(&mut self, _bytes: &[u8]) -> std::io::Result<()> {

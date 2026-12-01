@@ -11,8 +11,9 @@ root="$(cd "$java_dir/../.." && pwd)"
 
 (cd "$java_dir" && gradle jar)
 
-# Gradle names the jar from the directory (no settings.gradle): java-0.3.0.jar.
-jar="$java_dir/build/libs/java-0.3.0.jar"
+# base.archivesName in build.gradle matches the Maven artifactId, so the
+# jar is transceivers-0.3.0.jar rather than the project-directory name.
+jar="$java_dir/build/libs/transceivers-0.3.0.jar"
 if [ ! -f "$jar" ]; then
     echo "consumer check: built JAR not found at $jar" >&2
     exit 1

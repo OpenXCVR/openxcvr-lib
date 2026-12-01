@@ -44,6 +44,39 @@ pub trait Transport {
     fn probe(&mut self) -> Result<(), ModuleError>;
 }
 
+/// Expose a transport's reads and probes without exposing payload writes.
+/// Reads and probes are forwarded unchanged, including any selector writes
+/// the inner transport needs to reach a page and any errors it returns.
+pub struct ReadOnlyTransport<T>(T);
+
+impl<T: Transport> ReadOnlyTransport<T> {
+    /// Wrap `transport` without accessing it.
+    pub fn new(transport: T) -> Self {
+        Self(transport)
+    }
+}
+
+impl<T: Transport> Transport for ReadOnlyTransport<T> {
+    fn read(
+        &mut self,
+        slave_addr: u8,
+        page: u8,
+        bank: u8,
+        offset: u8,
+        buf: &mut [u8],
+    ) -> Result<(), ModuleError> {
+        self.0.read(slave_addr, page, bank, offset, buf)
+    }
+
+    fn write(&mut self, _: u8, _: u8, _: u8, _: u8, _: &[u8]) -> Result<(), ModuleError> {
+        Err(ModuleError::Io("transport is read-only".into()))
+    }
+
+    fn probe(&mut self) -> Result<(), ModuleError> {
+        self.0.probe()
+    }
+}
+
 /// In-memory buffer-backed transport for unit tests and offline
 /// fixture decode. Flat memory layout: bytes 0..128 are Lower
 /// memory; bytes 128.. are concatenated Upper pages indexed
@@ -131,7 +164,40 @@ impl Transport for BufTransport {
 
 #[cfg(test)]
 mod tests {
-    use super::{BufTransport, Transport, I2C_ADDR_MODULE};
+    use super::{BufTransport, ModuleError, ReadOnlyTransport, Transport, I2C_ADDR_MODULE};
+
+    #[test]
+    fn read_only_dispatches_to_the_inner_probe() {
+        struct ProbeOnly;
+
+        impl Transport for ProbeOnly {
+            fn read(
+                &mut self,
+                _: u8,
+                _: u8,
+                _: u8,
+                _: u8,
+                _: &mut [u8],
+            ) -> Result<(), ModuleError> {
+                panic!("probe must not be emulated with a read")
+            }
+
+            fn write(&mut self, _: u8, _: u8, _: u8, _: u8, _: &[u8]) -> Result<(), ModuleError> {
+                panic!("must not forward payload writes")
+            }
+
+            fn probe(&mut self) -> Result<(), ModuleError> {
+                Err(ModuleError::Unsupported)
+            }
+        }
+
+        let mut transport = ReadOnlyTransport::new(ProbeOnly);
+        assert!(matches!(transport.probe(), Err(ModuleError::Unsupported)));
+        assert!(matches!(
+            transport.write(I2C_ADDR_MODULE, 0, 0, 0, &[0xff]),
+            Err(ModuleError::Io(_))
+        ));
+    }
 
     #[test]
     fn upper_page_offsets_are_relative_to_the_selected_page() {

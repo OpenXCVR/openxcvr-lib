@@ -5,6 +5,13 @@ plugins {
 
 group = 'com.openxcvr'
 version = '0.3.0'
+description = 'Generated Java bindings for openxcvr transceiver memory maps (CMIS, SFF-8636, SFF-8472) plus checked aggregate decoders.'
+
+// Match pom.xml artifactId. Without this, Gradle names the jar from the
+// project directory (java-<version>.jar) instead of transceivers-<version>.jar.
+base {
+    archivesName = 'transceivers'
+}
 
 java {
     sourceCompatibility = JavaVersion.VERSION_11
@@ -59,6 +66,22 @@ publishing {
         maven(MavenPublication) {
             from components.java
             artifactId = 'transceivers'
+            pom {
+                name = 'openxcvr transceivers'
+                description = project.description
+                url = 'https://github.com/OpenXCVR/openxcvr-lib'
+                licenses {
+                    license {
+                        name = 'MIT'
+                        url = 'https://opensource.org/licenses/MIT'
+                    }
+                }
+                developers {
+                    developer {
+                        name = 'OpenXCVR contributors'
+                    }
+                }
+            }
         }
     }
 }

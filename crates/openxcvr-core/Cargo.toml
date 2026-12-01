@@ -13,20 +13,9 @@ keywords = ["transceiver", "optics", "eeprom", "decoder"]
 categories = ["hardware-support", "encoding", "parser-implementations"]
 publish = false
 
-[features]
-# Linux /dev/i2c-N transport (issue #173). Off by default.
-# When enabled, brings in the BSD-3-licensed `i2cdev` crate as the
-# userspace ioctl wrapper for /dev/i2c-N.
-linux-i2c = ["dep:i2cdev"]
-
 [dependencies]
 thiserror = "2"
 serde = { version = "1", features = ["derive"] }
-
-# Optional and Linux-only: non-Linux targets never activate i2cdev (or its
-# nix/libc graph). Every use is `cfg(target_os = "linux")`.
-[target.'cfg(target_os = "linux")'.dependencies]
-i2cdev = { version = "0.6", optional = true }
 
 [dev-dependencies]
 serde_json = "1"

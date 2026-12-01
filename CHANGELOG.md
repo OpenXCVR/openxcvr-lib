@@ -10,6 +10,20 @@ tag, so this entry covers the full history since the library split from
 `openxcvr-meta` (`014d217`, 2026-06-10). Commit hashes are cited for every
 breaking item so each claim can be traced to its landed change.
 
+## [Unreleased] — next minor (0.4.0)
+
+### Removed
+
+- **Linux I²C transport migration (breaking).** `openxcvr-core` no longer
+  provides the `linux-i2c` feature, the page-blind `LinuxI2cTransport`, or
+  its raw `I2cDev` node API. Use `openxcvr::xcvr::open_i2c` for read-only
+  monitoring, or enable `openxcvr-transports/linux-i2c` and use
+  `openxcvr_transports::i2cdev::I2cDevBus` with `paged::Memory` for explicit
+  transport access. The timing constants and `page_select_hold` now live in
+  `openxcvr_transports::i2cdev`. The replacement uses paged, repeated-start
+  I²C transfers, not SMBus block operations. `openxcvr` still enables
+  `linux-i2c` by default; `default-features = false` still opts out.
+
 ## [0.3.0] — 2026-11-30
 
 ### Unified API

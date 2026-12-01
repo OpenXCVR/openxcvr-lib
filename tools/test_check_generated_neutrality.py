@@ -28,10 +28,20 @@ import unittest
 from unittest.mock import patch
 
 HELPER = Path(__file__).with_name('check-generated-neutrality.py').resolve()
+PACKAGE = Path('maintainer_tools/neutrality')
 sys.dont_write_bytecode = True  # never leave tools/__pycache__ in the working-state snapshot
 SPEC = importlib.util.spec_from_file_location('generated_neutrality', HELPER)
 gn = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(gn)
+from maintainer_tools.neutrality import qualification, recovery as recovery_source, verification, workspace
+
+
+def copy_helper(tools):
+    shutil.copyfile(HELPER, tools / HELPER.name)
+    shutil.copytree(HELPER.parent / PACKAGE, tools / PACKAGE,
+                    ignore=shutil.ignore_patterns('__pycache__'))
+
+
 MAIN = 'crates/openxcvr-codegen/src/main.rs'
 RUST = 'crates/openxcvr-codegen/src/emitters/rust/pages.rs'
 ROOT = 'bindings/python/openxcvr/_generated'
@@ -699,7 +709,8 @@ class ContextTaskTests(unittest.TestCase):
         self.outer = tempfile.TemporaryDirectory(prefix='neutrality-parent-')
         self.addCleanup(self.outer.cleanup)
         self.evidence_root = Path(self.outer.name)
-        self.helper = self.write('tools/check-generated-neutrality.py', HELPER.read_text())
+        copy_helper(self.repo / 'tools')
+        self.helper = self.repo / 'tools' / HELPER.name
         self.test = self.write('tools/test_check_generated_neutrality.py',
                               'import unittest\nclass Qualification(unittest.TestCase):\n'
                               '    def test_input(self):\n'
@@ -766,7 +777,7 @@ class ContextTaskTests(unittest.TestCase):
         command = dict(argv=['python3', 'tools/test_check_generated_neutrality.py'], cwd=str(repo),
                        exit=result.returncode, stdout_path=str(stdout), stdout_sha256=gn.sha256(result.stdout),
                        stderr_path=str(stderr), stderr_sha256=gn.sha256(result.stderr))
-        identity = dict(base_sha=self.base, helper_sha256=gn.sha256(self.helper.read_bytes()),
+        identity = dict(base_sha=self.base, helper_sha256=gn.helper_source_digest(self.helper),
                         test_sha256=gn.sha256(self.test.read_bytes()),
                         scope_sources=gn.derive_scope(repo)['scope_sources'])
         qualified = dict(helper_path=str(self.helper), helper_sha256=identity['helper_sha256'],
@@ -993,7 +1004,7 @@ class ContextTaskTests(unittest.TestCase):
                         script.write_text(original + 'echo "changed-qualified-script"\n')
                     return real(a, directory, label, exclusions)
 
-                with patch.object(gn, '_regenerate', side_effect=seam):
+                with patch.object(verification, '_regenerate', side_effect=seam):
                     with self.assertRaisesRegex(gn.NeutralityError,
                                                 'current rule sources changed'):
                         gn.verify_task(admitted)
@@ -1016,7 +1027,7 @@ class ContextTaskTests(unittest.TestCase):
                     return real(a, directory, label, exclusions)
 
                 try:
-                    with patch.object(gn, '_regenerate', side_effect=seam):
+                    with patch.object(verification, '_regenerate', side_effect=seam):
                         with self.assertRaisesRegex(gn.NeutralityError,
                                                     f'current {role} changed'):
                             gn.verify_task(admitted)
@@ -1481,6 +1492,108 @@ class ContextTaskTests(unittest.TestCase):
         with self.assertRaisesRegex(gn.NeutralityError, 'unqualified command exit'):
             self.admit(changed)
 
+    def test_package_module_drift_invalidates_qualification(self):
+        admitted = self.admit()
+        before = admitted['qualification']['helper_sha256']
+        wrapper_digest = gn.sha256(self.helper.read_bytes())
+        self.assertNotEqual(before, wrapper_digest)
+        self.assertEqual(before, gn.helper_source_digest(self.helper, repo=self.repo, revision=self.base))
+        package = self.helper.parent / PACKAGE
+        for module in sorted(package.rglob('*.py')):
+            original = module.read_bytes()
+            with self.subTest(module=module.name):
+                try:
+                    module.write_bytes(original + b'\n# module drift\n')
+                    self.assertNotEqual(before, gn.helper_source_digest(self.helper))
+                finally:
+                    module.write_bytes(original)
+        module = package / 'verification.py'
+        with module.open('ab') as output:
+            output.write(b'\n# changed replay implementation\n')
+        self.assertEqual(wrapper_digest, gn.sha256(self.helper.read_bytes()))
+        result = self.cli()
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn('changed/unqualified helper bytes', result.stderr)
+        with self.assertRaisesRegex(gn.NeutralityError, 'current helper changed'):
+            gn.verify_task(admitted)
+        self.assertFalse(list(self.evidence_root.glob('task-10/*/receipt.json')))
+
+    def test_unbound_bytecode_cache_and_package_symlink_refuse(self):
+        package = self.helper.parent / PACKAGE
+        pycache = package / '__pycache__'
+        pycache.mkdir()
+        (pycache / 'verification.cpython-314.pyc').write_bytes(b'planted bytecode')
+        try:
+            with self.assertRaisesRegex(gn.NeutralityError, 'unbound bytecode cache'):
+                gn.helper_source_digest(self.helper)
+            result = self.cli()
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn('unbound bytecode cache', result.stderr)
+        finally:
+            shutil.rmtree(pycache)
+        with tempfile.TemporaryDirectory(prefix='neutrality-symlink-') as tmp_dir:
+            tmp_path = Path(tmp_dir)
+            external = tmp_path / 'external-neutrality-pkg'
+            shutil.copytree(package, external)
+            backup = tmp_path / 'backup-neutrality-pkg'
+            shutil.move(str(package), str(backup))
+            package.symlink_to(external)
+            try:
+                with self.assertRaisesRegex(gn.NeutralityError, 'symlink'):
+                    gn.helper_source_digest(self.helper)
+                result = self.cli()
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn('symlink', result.stderr)
+            finally:
+                package.unlink()
+                shutil.move(str(backup), str(package))
+
+    def test_task_receipt_readback_refuses_moved_head(self):
+        admitted = self.admit()
+        first = gn.verify_task(admitted)
+        self.assertEqual(first['task_id'], '10')
+        subprocess.run(
+            ['git', '-C', str(self.repo), 'commit', '--allow-empty', '-m', 'empty head move'],
+            check=True, capture_output=True,
+        )
+        with self.assertRaisesRegex(gn.NeutralityError, 'task receipt readback: verified HEAD moved'):
+            gn.verify_task(admitted)
+
+    def test_historical_monolith_qualification_is_not_current_qualification(self):
+        package = self.helper.parent / PACKAGE
+        shutil.rmtree(package)
+        self.helper.write_text('# historical synthetic single-file helper\n')
+        historical = self.commit()
+        receipt = json.loads((self.evidence_root / 'qualification.json').read_bytes())
+        receipt['helper_sha256'] = receipt['source_identity']['helper_sha256'] = gn.sha256(self.helper.read_bytes())
+        receipt_path = self.put('historical-qualification.json', receipt)
+        reference = dict(self.context['qualifications']['10'], helper_sha256=receipt['helper_sha256'],
+                         source_identity=receipt['source_identity'], qualification_receipt_path=str(receipt_path),
+                         qualification_receipt_sha256=gn.sha256(receipt_path.read_bytes()))
+        copy_helper(self.helper.parent)
+        split = self.commit()
+        evidence = gn.Evidence(self.repo, self.evidence_root)
+        actual, _ = gn.qualification(self.context, '10', self.base, self.scope(historical),
+                                     evidence, self.helper, self.test, revision=historical, reference=reference)
+        self.assertEqual(reference, actual)
+        current = copy.deepcopy(self.context)
+        current['qualifications']['10'] = reference
+        with self.assertRaisesRegex(gn.NeutralityError, 'changed/unqualified helper bytes'):
+            self.admit(current)
+        # Neither current nor historical checks of a split tree accept its wrapper alone.
+        wrapper_only = dict(reference, helper_sha256=gn.sha256(self.helper.read_bytes()))
+        current['qualifications']['10'] = wrapper_only
+        with self.assertRaisesRegex(gn.NeutralityError, 'changed/unqualified helper bytes'):
+            self.admit(current)
+        with self.assertRaisesRegex(gn.NeutralityError, 'changed/unqualified helper bytes'):
+            gn.qualification(current, '10', self.base, self.scope(split), evidence,
+                             self.helper, self.test, revision=split, reference=wrapper_only)
+        evidence.unchanged()
+        shutil.rmtree(package)
+        incomplete = self.commit()
+        with self.assertRaisesRegex(gn.NeutralityError, 'missing historical neutrality source package'):
+            gn.helper_source_digest(self.helper, repo=self.repo, revision=incomplete)
+
     def test_native_lifecycle_changes_do_not_change_historical_digest(self):
         native = json.loads((self.evidence_root / 'native.json').read_text())
         native.update(status='recorded', completed_at='later', record_outcome='recorded')
@@ -1765,7 +1878,8 @@ class RecoveryAbortTests(unittest.TestCase):
                 raise gn.NeutralityError('injected recovery-tree lookup failure')
             return original(repo, ref)
 
-        with patch.object(gn, '_git_entries', side_effect=lookup):
+        with (patch.object(workspace, '_git_entries', side_effect=lookup),
+              patch.object(verification, '_git_entries', side_effect=lookup)):
             with self.assertRaises(gn.NeutralityError) as failure:
                 gn.verify_task(admitted)
         self.assertIn('injected recovery-tree lookup failure', str(failure.exception))
@@ -1821,7 +1935,7 @@ class RecoveryAbortTests(unittest.TestCase):
         from io import StringIO
         diagnostics = StringIO()
         with patch.object(gn, 'admit_context', return_value=admitted), \
-                patch.object(gn, 'create_only', side_effect=capture), redirect_stderr(diagnostics):
+                patch.object(verification, 'create_only', side_effect=capture), redirect_stderr(diagnostics):
             result = gn.main(['verify', '--task', '10', '--context', str(self.context_path)])
         self.assertEqual(result, 2)
         self.assert_safe_restores()
@@ -1844,8 +1958,8 @@ class RecoveryAbortTests(unittest.TestCase):
                 path.write_bytes(b'conflicting immutable stdout')
             original_capture(path, data)
 
-        with patch.object(gn, '_git', side_effect=git), \
-                patch.object(gn, 'create_only', side_effect=capture):
+        with patch.object(verification, '_git', side_effect=git), \
+                patch.object(verification, 'create_only', side_effect=capture):
             with self.assertRaises(gn.NeutralityError) as failure:
                 gn.verify_task(admitted)
         self.assert_safe_restores()
@@ -1875,7 +1989,7 @@ class RecoveryAbortTests(unittest.TestCase):
                 clean.write_bytes(before)
             return result
 
-        with patch.object(gn, '_code_delta', side_effect=delta):
+        with patch.object(verification, '_code_delta', side_effect=delta):
             with self.assertRaises(gn.NeutralityError) as failure:
                 gn.verify_task(admitted)
         self.assert_safe_restores()
@@ -1896,7 +2010,7 @@ class RecoveryAbortTests(unittest.TestCase):
                 blobs.append(args[2])
             return original(repo, *args)
 
-        with patch.object(gn, '_git', side_effect=git):
+        with patch.object(verification, '_git', side_effect=git):
             with self.assertRaisesRegex(gn.NeutralityError, 'outside generated domains'):
                 gn.verify_task(admitted)
         self.assert_safe_restores()
@@ -2115,7 +2229,7 @@ class PrivateRecoveryTests(unittest.TestCase):
         self.assertFalse(self.evidence_root.exists())
         self.assertNotIn(str(linked), self.git('worktree', 'list', '--porcelain'))
         destination = self.staging()
-        with patch.object(gn, 'Evidence', side_effect=AssertionError('must not construct Evidence')):
+        with patch.object(qualification, 'Evidence', side_effect=AssertionError('must not construct Evidence')):
             self.assertEqual(self.export_cli(m, destination), 0)
             self.assertEqual(self.finalize_cli(m), 2)
         self.assertTrue(pending.exists())
@@ -2143,13 +2257,13 @@ class PrivateRecoveryTests(unittest.TestCase):
                 raise AssertionError('old evidence or candidate inspected before lexical refusal')
             return original(path, **kw)
         for dest in (root, root / 'child', root.parent):
-            with patch.object(gn, '_directory', directory), patch.object(gn, 'Evidence', side_effect=AssertionError):
+            with patch.object(recovery_source, '_directory', directory), patch.object(qualification, 'Evidence', side_effect=AssertionError):
                 self.assertEqual(self.export_cli(m, dest), 2)
         # A character-prefix sibling is not an evidence descendant.
         sibling = Path(str(root) + '-copy')
         sibling.mkdir(mode=0o700)
         self.addCleanup(shutil.rmtree, sibling)
-        with patch.object(gn, 'Evidence', side_effect=AssertionError):
+        with patch.object(qualification, 'Evidence', side_effect=AssertionError):
             self.assertEqual(self.export_cli(m, sibling / 'export'), 0)
         raw = (pending / 'manifest.json').read_bytes()
         for value in (None, '/bad/../root', '//double', '/trailing/', '/bad\x00root'):
@@ -2367,7 +2481,7 @@ class PrivateRecoveryTests(unittest.TestCase):
     def test_atomic_completion_interruptions_and_conflicts(self):
         pending, m = self.blocked_original()
         self.restore_fixture()
-        with patch.object(gn, '_rename_private', side_effect=OSError('rename interrupted')):
+        with patch.object(recovery_source, '_rename_private', side_effect=OSError('rename interrupted')):
             self.assertEqual(self.finalize_cli(m), 2)
         marker = (pending / 'completion.json').read_bytes()
         sequence = json.loads(marker)['sequence']
@@ -2835,7 +2949,7 @@ class PrivateRecoveryTests(unittest.TestCase):
                     raise RuntimeError('injected pruning programmer error')
             return original_listdir(path)
 
-        with (patch.object(gn, '_rename_private', rename),
+        with (patch.object(recovery_source, '_rename_private', rename),
               patch.object(gn.os, 'listdir', listdir),
               redirect_stderr(diagnostics), redirect_stdout(output)):
             with self.assertRaisesRegex(RuntimeError, 'injected pruning programmer error'):
@@ -2927,7 +3041,7 @@ class PrivateRecoveryTests(unittest.TestCase):
 
         result, diagnostics = self.run_capturing_stderr(
             self.finalize_cli, second,
-            patches=[(gn, '_rename_private', rename), (gn.os, 'listdir', listdir)])
+            patches=[(recovery_source, '_rename_private', rename), (gn.os, 'listdir', listdir)])
         # Evidence first: the completion this run performed already succeeded.
         self.assertEqual(len(faults), 1, faults)
         self.assertFalse(second_pending.exists())
@@ -3014,7 +3128,7 @@ class EvidenceNamespaceOverlapTests(unittest.TestCase):
         with patch.object(gn.PrivateRecovery, 'acquire', autospec=True,
                           side_effect=gn.PrivateRecovery.acquire) as acquire, \
              patch.object(Path, 'unlink', autospec=True, side_effect=Path.unlink) as unlink, \
-             patch.object(gn, '_regenerate', wraps=gn._regenerate) as regenerate:
+             patch.object(verification, '_regenerate', wraps=gn._regenerate) as regenerate:
             with self.assertRaisesRegex(gn.NeutralityError, 'evidence overlaps private namespace'):
                 gn.verify_task(admitted, exercise_nine=exercise_nine)
             acquire.assert_not_called()
@@ -3113,7 +3227,7 @@ class NineTests(unittest.TestCase):
              patch.object(gn.PrivateRecovery, 'acquire', autospec=True,
                           side_effect=gn.PrivateRecovery.acquire) as acquire, \
              patch.object(Path, 'unlink', autospec=True, side_effect=Path.unlink) as unlink, \
-             patch.object(gn, '_regenerate', wraps=gn._regenerate) as regenerate:
+             patch.object(verification, '_regenerate', wraps=gn._regenerate) as regenerate:
             with self.assertRaisesRegex(gn.NeutralityError, 'RUSTC_WRAPPER'):
                 gn.verify_task(admitted, exercise_nine=True)
             acquire.assert_not_called()
@@ -3128,7 +3242,8 @@ class NineTests(unittest.TestCase):
         admitted = self.admit()
         allowlisted = lambda: {k: os.environ[k] for k in gn._LAUNCH_ENVIRONMENT if k in os.environ}
         with patch.dict(os.environ, {'CARGO_BUILD_TARGET': 'x86_64-unknown-linux-musl'}), \
-             patch.object(gn, '_cargo_environment', side_effect=allowlisted), \
+             patch.object(workspace, '_cargo_environment', side_effect=allowlisted), \
+             patch.object(verification, '_cargo_environment', side_effect=allowlisted), \
              patch.object(gn.PrivateRecovery, 'acquire', autospec=True,
                           side_effect=gn.PrivateRecovery.acquire) as acquire:
             with self.assertRaisesRegex(gn.NeutralityError,
@@ -3277,7 +3392,7 @@ class NineTests(unittest.TestCase):
                 script.write_text(original + 'echo "changed-qualified-script"\n')
             return real(a, directory, label, exclusions)
 
-        with patch.object(gn, '_regenerate', side_effect=seam):
+        with patch.object(verification, '_regenerate', side_effect=seam):
             with self.assertRaisesRegex(gn.NeutralityError, 'current rule sources changed'):
                 gn.verify_task(admitted, exercise_nine=True)
         self.assert_nine_restored(saved)
@@ -3303,7 +3418,7 @@ class NineTests(unittest.TestCase):
                 os.symlink(b'\xff', os.fsencode(self.repo / 'undecodable-target'))
             return real(a, directory, label, exclusions)
 
-        with patch.object(gn, '_regenerate', side_effect=seam):
+        with patch.object(verification, '_regenerate', side_effect=seam):
             with self.assertRaises((gn.NeutralityError, UnicodeError)):
                 gn.verify_task(admitted, exercise_nine=True)
         self.assertTrue(observed)
@@ -3356,7 +3471,7 @@ class NineTests(unittest.TestCase):
                 raise OSError('injected failure-record write error')
             return original_create_only(path, data)
 
-        with patch.object(gn, 'create_only', side_effect=create_only):
+        with patch.object(verification, 'create_only', side_effect=create_only):
             with self.assertRaises(gn.NeutralityError) as failure:
                 gn.verify_task(admitted, exercise_nine=True)
         message = str(failure.exception)
@@ -3423,7 +3538,7 @@ class NineTests(unittest.TestCase):
                 raise OSError('injected failure-record write error')
             return original_create_only(path, data)
 
-        with patch.object(gn, 'create_only', side_effect=create_only):
+        with patch.object(verification, 'create_only', side_effect=create_only):
             with self.assertRaises(gn.NeutralityError) as failure:
                 gn.verify_task(admitted, exercise_nine=True)
         message = str(failure.exception)
@@ -3532,8 +3647,8 @@ class R7InterruptionTests(unittest.TestCase):
                         real_cleanup(td)
                         if secondary == 'scratch':
                             raise RuntimeError('scratch sentinel')
-                    with patch.object(gn, '_regenerate', side_effect=primary), \
-                         patch.object(gn, 'create_only', side_effect=record), \
+                    with patch.object(verification, '_regenerate', side_effect=primary), \
+                         patch.object(verification, 'create_only', side_effect=record), \
                          patch.object(Path, 'chmod', chmod), \
                          patch.object(tempfile.TemporaryDirectory, 'cleanup', cleanup):
                         try:
@@ -3683,12 +3798,12 @@ class R7InterruptionTests(unittest.TestCase):
                         raise RuntimeError('restoration primary')
                     return real_regenerate(*args, **kwargs)
                 real_regenerate = gn._regenerate
-                with patch.object(Path, 'unlink', unlink), patch.object(gn, 'filesystem_manifest', manifest), \
+                with patch.object(Path, 'unlink', unlink), patch.object(verification, 'filesystem_manifest', manifest), \
                      patch.object(gn.subprocess, 'run', side_effect=run), \
                      patch.object(tempfile.TemporaryDirectory, 'cleanup', cleanup), \
                      patch.object(Path, 'chmod', chmod), patch.object(Path, 'write_bytes', write), \
                      patch.object(self.admitted['evidence'], 'unchanged', side_effect=unchanged), \
-                     patch.object(gn, '_regenerate', side_effect=regeneration):
+                     patch.object(verification, '_regenerate', side_effect=regeneration):
                     try:
                         self.exercise()
                     except BaseException as error:
@@ -4320,7 +4435,8 @@ class FinishTests(unittest.TestCase):
                                 'synthetic-run', '10')
 
     def test_binding_accepts_newly_authored_helper_absent_at_base(self):
-        self.git('rm', '--cached', 'tools/check-generated-neutrality.py', 'tools/test_check_generated_neutrality.py')
+        self.git('rm', '-r', '--cached', 'tools/check-generated-neutrality.py',
+                 'tools/test_check_generated_neutrality.py', str(Path('tools') / PACKAGE))
         self.git('-c', 'user.name=Test', '-c', 'user.email=test@example.invalid',
                  'commit', '-qm', 'base without future helpers')
         base = self.git('rev-parse', 'HEAD')
@@ -4620,7 +4736,7 @@ class FinishTests(unittest.TestCase):
 
     def requalify_current(self, context, *, linked):
         prior = context['current_qualification']
-        source = dict(base_sha=context['finish_head'], helper_sha256=gn.sha256(self.helper.read_bytes()),
+        source = dict(base_sha=context['finish_head'], helper_sha256=gn.helper_source_digest(self.helper),
                       test_sha256=gn.sha256(self.test.read_bytes()), scope_sources=self.scope()['scope_sources'])
         qualified = dict(helper_path=str(self.helper), helper_sha256=source['helper_sha256'],
                          test_path=str(self.test), test_sha256=source['test_sha256'], source_identity=source)
@@ -4832,7 +4948,7 @@ class QualificationSuiteBytecodeTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='neutrality-bytecode-') as name:
             tools = Path(name) / 'tools'
             tools.mkdir()
-            shutil.copyfile(HELPER, tools / HELPER.name)
+            copy_helper(tools)
             shutil.copyfile(Path(__file__).resolve(), tools / Path(__file__).name)
             env = {k: v for k, v in os.environ.items()
                    if k not in ('PYTHONDONTWRITEBYTECODE', 'PYTHONPYCACHEPREFIX')}
@@ -4840,6 +4956,9 @@ class QualificationSuiteBytecodeTests(unittest.TestCase):
                                      'ScopeTests.test_source_derived_domains_and_hashes'],
                                     cwd=name, env=env, capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
+            cli = subprocess.run(['python3', str(tools / HELPER.name), 'verify', '--help'],
+                                 cwd=name, env=env, capture_output=True, text=True)
+            self.assertEqual(cli.returncode, 0, cli.stderr)
             self.assertEqual([p.relative_to(name).as_posix() for p in tools.rglob('__pycache__')], [])
 
 
@@ -4853,7 +4972,7 @@ class QualificationSuiteEnvironmentTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='neutrality-ambient-') as name:
             tools = Path(name) / 'tools'
             tools.mkdir()
-            shutil.copyfile(HELPER, tools / HELPER.name)
+            copy_helper(tools)
             shutil.copyfile(Path(__file__).resolve(), tools / Path(__file__).name)
             env = dict(os.environ, PYTHONDONTWRITEBYTECODE='1', RUSTFLAGS='-D warnings',
                        CARGO_BUILD_TARGET='x86_64-unknown-linux-musl')

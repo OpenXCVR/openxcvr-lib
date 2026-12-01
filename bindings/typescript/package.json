@@ -3,6 +3,11 @@
   "version": "0.3.0",
   "description": "Generated TypeScript bindings for openxcvr transceiver memory maps (CMIS, SFF-8636, SFF-8472).",
   "license": "MIT",
+  "author": "OpenXCVR contributors",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/OpenXCVR/openxcvr-lib"
+  },
   "private": true,
   "type": "module",
   "types": "./dist/index.d.ts",

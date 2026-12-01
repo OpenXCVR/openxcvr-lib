@@ -11,6 +11,21 @@
 
   <name>openxcvr transceivers</name>
   <description>Generated Java bindings for openxcvr transceiver memory maps (CMIS, SFF-8636, SFF-8472) plus checked aggregate decoders.</description>
+  <url>https://github.com/OpenXCVR/openxcvr-lib</url>
+
+  <licenses>
+    <license>
+      <name>MIT</name>
+      <url>https://opensource.org/licenses/MIT</url>
+      <distribution>repo</distribution>
+    </license>
+  </licenses>
+
+  <developers>
+    <developer>
+      <name>OpenXCVR contributors</name>
+    </developer>
+  </developers>
 
   <properties>
     <maven.compiler.release>11</maven.compiler.release>

@@ -13,7 +13,31 @@ Poll a live module through a transport you own, starting from the
   is needed. When it is, that is the
   [managed operations](managed-operations.md) path.
 
-## Shape of the solution
+## Linux i2c-dev
+
+Use `openxcvr::xcvr::open_i2c("/dev/i2c-1", OpenOptions::default())` when
+polling a Linux adapter. The open detects the layout and revision; the handle
+provides `identity()`, `readings()`, and other queries without exposing payload
+writes. Reads may still write bank/page selectors. Run the
+[Linux example](../../crates/openxcvr/examples/linux-i2c.rs) with:
+
+```sh
+LINUX_I2C_BUS=/dev/i2c-1 cargo run -p openxcvr --features linux-i2c --example linux-i2c
+```
+
+`openxcvr` enables `linux-i2c` by default. On Linux, disable default features
+for builds that do not need `open_i2c` or `open_kmod`; `open_eeprom` still works.
+
+For lower-level access, enable `linux-i2c` on `openxcvr-transports` and pass an
+`openxcvr_transports::i2cdev::I2cDevBus` from `I2cDevBus::open(path)` to
+`openxcvr_transports::paged::Memory::new(bus, layout, timing)`. Supply the
+module's `Layout` and `Timing`, including selector settle time and the operation
+deadline. The bus holds an advisory adapter lock and takes only 7-bit addresses;
+`Memory` performs page and bank selection and accepts `0xA0`/`0xA2` for SFF-8472.
+Wrap it in `openxcvr::core::transport::ReadOnlyTransport` to refuse payload
+writes through `Transport` while still allowing selectors on reads.
+
+## Shape of the solution for a custom transport
 
 1. Implement the `Transport` trait: `read`, `write`, `probe`. One call
    addresses (`slave_addr`, `page`, `bank`, `offset`). Addresses are
@@ -35,8 +59,7 @@ Poll a live module through a transport you own, starting from the
    SFF-8636 and SFF-8472 adapters also offer `evaluate_thresholds` with
    the module's stored threshold bytes), and classify failures with
    `openxcvr::classify::is_retryable` / `is_timeout`. The library never
-   retries, sleeps or keeps a cache; the poll loop and its policy are
-   yours.
+   retries or keeps a cache; the poll loop and its policy are yours.
 
 The stand-in bus below serves three pages from memory. It is the same
 trait a hardware backend implements:
@@ -204,15 +227,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## What the library does not do for you
 
-- It does not open a device on its own initiative. Your transport owns the
-  bus, the handle, and page selection; `probe` is yours to implement. The
-  optional `linux-i2c` transport is a mechanism you direct: it opens the
-  i2c-dev path you pass to `LinuxI2cTransport::new`, and its page-select
-  hold and post-write acknowledge poll sleep for a bounded interval.
+- It does not open a device on its own initiative. For a custom transport,
+  you supply the bus, page selection, and `probe`. The Linux path opens
+  only the adapter you pass to `open_i2c` and settles page selections within
+  the operation's deadline.
 - It does not retry, schedule or keep a cache. Every `Module` call reads
   the transport when it is made; a poll loop is caller code.
-- It does not write. Polling is read-only; writes go through the planned
-  paths in [managed operations](managed-operations.md).
+- Polling does not write payload data. Use the planned paths in
+  [managed operations](managed-operations.md) for explicit writes.
 - It does not decide what a threshold crossing means for your system.
   `evaluate` returns booleans; alarming, logging and mitigation are yours.
 
@@ -236,6 +258,3 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
   [handle a decode or unsupported error](../cookbook/handle-a-decode-or-unsupported-error.md).
 - [API guide](api-guide.md) for the `Transport` contract and the
   adapters; [error handling](error-handling.md) for the retry rules.
-- The `linux-i2c` feature supplies `LinuxI2cTransport` for `/dev/i2c-N`:
-  `cargo run -p openxcvr --features linux-i2c --example linux-i2c`
-  ([installation](installation.md)).

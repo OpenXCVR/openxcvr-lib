@@ -58,6 +58,8 @@ pub struct Timing {
 ///   reach all 256 bytes, selecting first and then crossing the window
 ///   boundary without re-selecting between chunks. Address, page, bank and
 ///   range are checked before anything reaches the bus.
+/// - Paged memory accepts the legacy SFF-8472 addresses `0xA0` and `0xA2`
+///   and normalizes them to `0x50` and `0x51` before calling the 7-bit bus.
 /// - Selector bytes are written only where the layout defines them: the CMIS
 ///   bank selector (126) is never written for SFF-8636 or SFF-8472, whose byte
 ///   126 is reserved.

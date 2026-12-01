@@ -3,9 +3,11 @@
   <metadata>
     <id>OpenXcvr.Transceivers</id>
     <version>0.3.0</version>
-    <authors>Petabit Scale</authors>
-    <owners>Petabit Scale</owners>
+    <authors>OpenXCVR contributors</authors>
+    <owners>OpenXCVR contributors</owners>
     <requireLicenseAcceptance>false</requireLicenseAcceptance>
+    <license type="expression">MIT</license>
+    <projectUrl>https://github.com/OpenXCVR/openxcvr-lib</projectUrl>
     <description>Generated C# bindings for openxcvr transceiver memory maps (CMIS, SFF-8636, SFF-8472).</description>
     <tags>transceiver cmis sff-8636 sff-8472 optics networking</tags>
   </metadata>

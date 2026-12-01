@@ -11,6 +11,9 @@
     <AssemblyName>OpenXcvr.Transceivers</AssemblyName>
     <PackageId>OpenXcvr.Transceivers</PackageId>
     <Version>0.3.0</Version>
+    <Authors>OpenXCVR contributors</Authors>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <RepositoryUrl>https://github.com/OpenXCVR/openxcvr-lib</RepositoryUrl>
     <Description>Generated C# bindings for openxcvr transceiver memory maps (CMIS, SFF-8636, SFF-8472).</Description>
   </PropertyGroup>
 

@@ -14,4 +14,10 @@ rm -rf "$FEED"
 trap 'rm -rf "$FEED"' EXIT
 
 dotnet pack "$REPO_ROOT/bindings/csharp/OpenXcvr.Transceivers.csproj" -c Release -o "$FEED"
+# Id and version match OpenXcvr.Transceivers.csproj and Consumer.csproj.
+nupkg="$FEED/OpenXcvr.Transceivers.0.3.0.nupkg"
+if [ ! -f "$nupkg" ]; then
+    echo "consumer check: packed nupkg not found at $nupkg" >&2
+    exit 1
+fi
 dotnet run --project "$HERE/Consumer.csproj" -c Release -- "$REPO_ROOT"

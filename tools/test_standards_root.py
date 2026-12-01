@@ -3,8 +3,10 @@
 digest-standards.py, extract-pdf-range.sh and watch-oif-ias.sh read the
 standards PDFs and the publication watch list from the `openxcvr` checkout that
 sits beside this repository. Each case copies the three tools into a synthetic
-workspace and runs them from a checkout shape a contributor actually uses: a
-linked worktree under `.worktrees/`, the main checkout, and a tree outside git.
+workspace and also copies tools/maintainer_tools/standards/ so the digest
+wrapper loads that copied package, not this tree's. The cases run from a
+checkout shape a contributor actually uses: a linked worktree under
+`.worktrees/`, the main checkout, and a tree outside git.
 
 Run: python3 -m unittest tools.test_standards_root -v
 """
@@ -50,6 +52,15 @@ class StandardsRootTest(unittest.TestCase):
         (self.lib / "tools").mkdir(parents=True)
         for name in COPIED:
             shutil.copy2(TOOLS / name, self.lib / "tools" / name)
+        # The digest wrapper imports maintainer_tools.standards from its own
+        # tools directory. Copy the package with the wrapper (no
+        # maintainer_tools/__init__.py) so the checkout stays hermetic and the
+        # import exercises this copy rather than the source tree.
+        shutil.copytree(
+            TOOLS / "maintainer_tools" / "standards",
+            self.lib / "tools" / "maintainer_tools" / "standards",
+            ignore=shutil.ignore_patterns("__pycache__", "*.pyc"),
+        )
         # The sibling holds the directories the tools look for, but not the
         # files, so each tool stops at its "missing" error and names the path
         # it resolved without reading a PDF or fetching anything.
@@ -88,6 +99,11 @@ class StandardsRootTest(unittest.TestCase):
             finally:
                 os.chdir(cwd)
                 del sys.modules[spec.name]
+        loaded = sys.modules.get("maintainer_tools.standards.discovery")
+        self.assertIsNotNone(loaded, "digest wrapper did not load the standards package")
+        copied = (checkout / "tools" / "maintainer_tools" / "standards").resolve()
+        self.assertTrue(Path(loaded.__file__).resolve().is_relative_to(copied), loaded.__file__)
+        self.assertFalse((checkout / "tools" / "maintainer_tools" / "__init__.py").exists())
         return module.DEFAULT_STDS_ROOT
 
     def _run(self, checkout: Path, *argv: str, root: Path | None = None) -> subprocess.CompletedProcess:
@@ -165,6 +181,38 @@ class StandardsRootTest(unittest.TestCase):
         self.assertIn("--stds-root", pdf.stderr)
         self.assertEqual(watch.returncode, 2)
         self.assertIn("--state-file", watch.stderr)
+
+    def test_digest_wrapper_preserves_uncached_sibling_namespace_packages(self) -> None:
+        # Counterexample guard: checkout A has both standards/ and an uncached
+        # sibling package under maintainer_tools/, while checkout B has only
+        # standards/. Loading checkout B's digest wrapper must bind standards
+        # from B without removing A from sys.path.
+        wt = self._linked_worktree()
+        sibling_pkg = self.lib / "tools" / "maintainer_tools" / "sibling_probe"
+        sibling_pkg.mkdir(parents=True, exist_ok=True)
+        (sibling_pkg / "marker.py").write_text("VALUE = 'from_checkout_a'\n")
+        saved_path = list(sys.path)
+        saved_mods = {
+            k: v for k, v in sys.modules.items()
+            if k == "maintainer_tools" or k.startswith("maintainer_tools.")
+        }
+        try:
+            sys.path.insert(0, str(self.lib / "tools"))
+            for k in list(sys.modules):
+                if k == "maintainer_tools" or k.startswith("maintainer_tools."):
+                    del sys.modules[k]
+            self.assertEqual(self._digest_default(wt), self.sibling / "docs" / "stds")
+            marker = importlib.import_module("maintainer_tools.sibling_probe.marker")
+            self.assertEqual(marker.VALUE, "from_checkout_a")
+            self.assertTrue(
+                Path(marker.__file__).resolve().is_relative_to((self.lib / "tools").resolve())
+            )
+        finally:
+            sys.path[:] = saved_path
+            for k in list(sys.modules):
+                if k == "maintainer_tools" or k.startswith("maintainer_tools."):
+                    del sys.modules[k]
+            sys.modules.update(saved_mods)
 
 
 if __name__ == "__main__":

@@ -65,7 +65,7 @@ jobs:
       - name: Check workspace at MSRV
         run: cargo +1.82 check --workspace --all-targets
 
-  # Verify the optional `linux-i2c` feature on openxcvr-core builds and
+  # Verify the optional `linux-i2c` feature on openxcvr-transports builds and
   # tests cleanly on Linux. macOS / Windows runners do NOT exercise this
   # job -- the feature is target_os="linux"-gated by design.
   linux-i2c-build:
@@ -81,25 +81,34 @@ jobs:
             target
           key: ${{ runner.os }}-cargo-linux-i2c-${{ hashFiles('**/Cargo.lock') }}
       - name: Build with --features linux-i2c
-        run: cargo build -p openxcvr-core --features linux-i2c
+        run: cargo build -p openxcvr-transports --features linux-i2c
       - name: Compile-check linux-i2c integration tests
-        run: cargo test --no-run -p openxcvr-core --features linux-i2c
-      - name: Try to load i2c-stub for round-trip tests (best-effort)
+        run: cargo test --no-run -p openxcvr-transports --features linux-i2c
+      - name: Run Linux I2C tests without hardware
+        run: cargo test -p openxcvr-transports --features linux-i2c
+      # i2c-stub is SMBus-only: use it to test open and lock, never I2C_RDWR.
+      - name: Find a verified i2c-stub node (best-effort)
         id: stub
         continue-on-error: true
         run: |
-          set -eux
-          sudo modprobe i2c-stub chip_addr=0x50,0x51
-          BUS=$(i2cdetect -l 2>/dev/null | awk '/stub/ {print $1; exit}')
-          if [ -z "$BUS" ]; then
-            echo "i2c-stub not visible after modprobe; skipping ignored tests"
+          set -eu
+          sudo modprobe i2c-dev
+          sudo modprobe i2c-stub chip_addr=0x50
+          for adapter in /sys/class/i2c-dev/i2c-*; do
+            [ -r "$adapter/name" ] || continue
+            [ "$(cat "$adapter/name")" = 'SMBus stub driver' ] || continue
+            node="/dev/${adapter##*/}"
+            [ -c "$node" ] || continue
+            [ "$(stat -Lc '%Hr:%Lr' "$node")" = "$(cat "$adapter/dev")" ] || continue
+            sudo chown "$(id -u):$(id -g)" "$node"
+            [ -r "$node" ] && [ -w "$node" ] || continue
+            echo "LINUX_I2C_BUS=$node" >> "$GITHUB_ENV"
             exit 0
-          fi
-          echo "LINUX_I2C_BUS=/dev/$BUS" >> "$GITHUB_ENV"
-          echo "LINUX_I2C_DUAL_ADDR=1" >> "$GITHUB_ENV"
-      - name: Run i2c-stub-backed integration tests (if available)
+          done
+          echo 'No accessible i2c-stub node; skipping the ignored node test'
+      - name: Run i2c-stub-backed node test (if available)
         if: steps.stub.outcome == 'success' && env.LINUX_I2C_BUS != ''
-        run: cargo test -p openxcvr-core --features linux-i2c -- --ignored
+        run: cargo test -p openxcvr-transports --features linux-i2c --test linux_i2c -- --ignored
 
   python-parity:
     runs-on: ubuntu-latest
