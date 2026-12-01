@@ -180,7 +180,9 @@ def load_matrix(path: Path) -> tuple[set[str], dict[tuple[str, str, str], bool]]
             continue
         concepts.add(name)
         for revision, cell in zip(revisions, cells[1:]):
-            provided[(family, revision, name)] = cell == "yes"
+            provided[(family, revision, name)] = cell in (
+                "yes", "selector-acquired", "yes + selector-acquired",
+            )
     if not concepts:
         fail(f"support matrix has no concepts: {path}")
     return concepts, provided

@@ -2302,7 +2302,7 @@ fn validate_family(
     }
     check_duplicates(&ctx, &bindings, &revisions, failures);
     check_composites(&ctx, &bindings, failures);
-    let mut surface = build_surface(family, &bindings, &revisions, failures);
+    let mut surface = build_surface(family, &bindings, &rows, &revisions, failures);
     for table in unified
         .areas
         .iter()
@@ -2534,6 +2534,7 @@ fn valid_name(name: &str) -> bool {
 fn build_surface(
     family: &UnifiedFamilyInput<'_>,
     bindings: &[BoundRow],
+    rows: &[DerivedRow],
     revisions: &[((u8, u8), Rev)],
     failures: &mut Vec<String>,
 ) -> FamilySurface {
@@ -2618,6 +2619,12 @@ fn build_surface(
             minor,
             bindings: at,
             compliance: Vec::new(),
+            has_vdm_advertisement: family.spec == "cmis"
+                && rows.iter().any(|row| {
+                    row.page_id == "CmisPage2FhVdmAdvertisement"
+                        && row.name == "vdm_support"
+                        && span_covers(row.since, row.until, (major, minor))
+                }),
         });
     }
     FamilySurface {

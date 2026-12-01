@@ -3,14 +3,78 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::PathBuf;
 
-use crate::ir::unified::{UnifiedAreaDocument, UnifiedFile, UnifiedModel};
+use crate::ir::unified::{RevisionSurface, UnifiedAreaDocument, UnifiedFile, UnifiedModel};
 
 use super::{finish_doc, md_code, md_text, GENERATED_BY};
 
-struct MatrixRow {
+struct MatrixRow<'a> {
     name: String,
-    members: Vec<String>,
-    is_applications_list: bool,
+    support: RowSupport<'a>,
+}
+
+// Edition-level counterparts to the special cases in xcvr::pure::supports_with_layout.
+// The matrix does not predict a specific module's advertisement or supplied extent.
+enum RowSupport<'a> {
+    Bindings(Vec<String>),
+    Health {
+        reading: &'a str,
+        bounds: Vec<String>,
+    },
+    Applications,
+    Vdm,
+}
+
+impl MatrixRow<'_> {
+    fn coverage(
+        &self,
+        spec: &str,
+        rev: &RevisionSurface,
+        bound: &BTreeSet<(&str, bool)>,
+    ) -> (bool, bool) {
+        let direct = |name| bound.contains(&(name, false));
+        match &self.support {
+            RowSupport::Bindings(members) => {
+                let covered = |selector| {
+                    bound.contains(&(self.name.as_str(), selector))
+                        || members
+                            .iter()
+                            .any(|m| bound.contains(&(m.as_str(), selector)))
+                };
+                (covered(false), covered(true))
+            }
+            RowSupport::Health { reading, bounds } => {
+                (direct(reading) && bounds.iter().all(|b| direct(b)), false)
+            }
+            RowSupport::Applications => {
+                let cmis_descriptor = spec == "cmis" && direct("applications.host_interface_code");
+                let compliance = !rev.compliance.is_empty();
+                let edition = (rev.major, rev.minor);
+                let provided = match self.name.as_str() {
+                    "applications" | "applications.declaration_kind" => {
+                        cmis_descriptor || compliance
+                    }
+                    "applications.compliance_namespace"
+                    | "applications.compliance_byte"
+                    | "applications.compliance_bit"
+                    | "applications.compliance_code"
+                    | "applications.compliance_name" => compliance,
+                    "applications.host_interface_namespace"
+                    | "applications.media_interface_namespace"
+                    | "applications.media_type_code" => cmis_descriptor,
+                    "applications.host_interface_name" | "applications.media_interface_name" => {
+                        cmis_descriptor && edition >= (4, 0)
+                    }
+                    "applications.application_number" => {
+                        cmis_descriptor && matches!(edition, (5, 3 | 4))
+                    }
+                    // Wire fields, including the CMIS 5.4-only interface groups.
+                    name => cmis_descriptor && direct(name),
+                };
+                (provided, false)
+            }
+            RowSupport::Vdm => (rev.has_vdm_advertisement, false),
+        }
+    }
 }
 
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
@@ -59,7 +123,7 @@ fn format_revision_runs(indices: &[usize], rev_labels: &[String]) -> String {
     runs.join(", ")
 }
 
-fn collect_matrix_rows(model: &UnifiedModel) -> Vec<MatrixRow> {
+fn collect_matrix_rows(model: &UnifiedModel) -> Vec<MatrixRow<'_>> {
     let mut area_docs: HashMap<&str, Vec<&UnifiedAreaDocument>> = HashMap::new();
     for doc in &model.areas {
         area_docs.entry(doc.area.as_str()).or_default().push(doc);
@@ -71,31 +135,42 @@ fn collect_matrix_rows(model: &UnifiedModel) -> Vec<MatrixRow> {
         };
         for doc in docs {
             for concept in &doc.concepts {
-                if let Some(members) = &concept.members {
-                    let member_names: Vec<String> = members
-                        .iter()
-                        .map(|m| format!("{}.{}", concept.name, m.name))
-                        .collect();
-                    rows.push(MatrixRow {
-                        name: concept.name.clone(),
-                        members: member_names.clone(),
-                        is_applications_list: concept.name == "applications"
-                            && concept.list == Some(true),
-                    });
-                    for member_name in member_names {
-                        rows.push(MatrixRow {
-                            name: member_name,
-                            members: Vec::new(),
-                            is_applications_list: false,
-                        });
+                let members: Vec<_> = concept
+                    .members
+                    .iter()
+                    .flatten()
+                    .map(|m| format!("{}.{}", concept.name, m.name))
+                    .collect();
+                let support = |member: Option<usize>| {
+                    if let Some(reading) = concept.reading.as_deref() {
+                        // The validator fixes the first four health members as bounds.
+                        // A single bound needs only itself and the live reading; the
+                        // record, verdict and tripped bound require all four bounds.
+                        let bounds = match member {
+                            Some(i) if i < 4 => vec![members[i].clone()],
+                            _ => members[..4].to_vec(),
+                        };
+                        RowSupport::Health { reading, bounds }
+                    } else if concept.name == "applications" && concept.list == Some(true) {
+                        RowSupport::Applications
+                    } else if concept.name == "vdm_observables" && concept.list == Some(true) {
+                        RowSupport::Vdm
+                    } else {
+                        RowSupport::Bindings(if member.is_none() {
+                            members.clone()
+                        } else {
+                            Vec::new()
+                        })
                     }
-                } else {
-                    rows.push(MatrixRow {
-                        name: concept.name.clone(),
-                        members: Vec::new(),
-                        is_applications_list: false,
-                    });
-                }
+                };
+                rows.push(MatrixRow {
+                    name: concept.name.clone(),
+                    support: support(None),
+                });
+                rows.extend(members.iter().enumerate().map(|(i, name)| MatrixRow {
+                    name: name.clone(),
+                    support: support(Some(i)),
+                }));
             }
         }
     }
@@ -109,18 +184,16 @@ fn render_support_matrix(model: &UnifiedModel) -> String {
     out.push_str("\n\n");
     out.push_str(
         "A unified concept is a family-independent transceiver property declared under \
-         `schemas/unified/` and mapped onto each family's memory-map fields or compliance \
-         tables. This page is generated from `schemas/unified/`, the family direct field \
-         bindings, and the compiled compliance tables; `yes` means modeled family-edition \
-         support (a direct field binding, at least one bound record member, or compiled \
-         compliance-table support for the `applications` record list), not guaranteed \
-         advertisement by every physical module. `selector-acquired` identifies bindings \
-         whose data requires a settled selector acquisition, not a direct read. `—` \
-         means no modeled binding (or compliance-table support) for that row at that edition. Nested \
-         `applications.*` rows reflect direct field bindings only: a `—` on a nested \
-         `applications.*` row is not proof that a derived member is absent at runtime, and \
-         nested `applications.*` rows are not separate runtime requests (`applications` is \
-         requested as the parent record list).\n",
+         `schemas/unified/`. This page combines the family field bindings with the edition \
+         prerequisites for derived concepts. `yes` means modeled family-edition support, \
+         not guaranteed advertisement or available data on every physical module. \
+         `selector-acquired` identifies fields that require a settled selector acquisition \
+         rather than a direct read; `—` means no modeled support at that edition. \
+         Health requires a supported reading and its required thresholds. \
+         Application and passive VDM members describe support in their parent record lists, \
+         not separate runtime read requests or a guarantee that each record has every member. \
+         Firmware values available only from caller-supplied CDB outcomes are not counted \
+         as passive capability support.\n",
     );
 
     let rows = collect_matrix_rows(model);
@@ -156,17 +229,8 @@ fn render_support_matrix(model: &UnifiedModel) -> String {
             let mut cells = Vec::with_capacity(1 + family.revisions.len());
             cells.push(format!("`{}`", md_code(&row.name)));
             for (rev, bound) in family.revisions.iter().zip(&bound_per_rev) {
-                let covered = |selector| {
-                    bound.contains(&(row.name.as_str(), selector))
-                        || row
-                            .members
-                            .iter()
-                            .any(|m| bound.contains(&(m.as_str(), selector)))
-                };
-                let direct =
-                    covered(false) || (row.is_applications_list && !rev.compliance.is_empty());
                 cells.push(
-                    match (direct, covered(true)) {
+                    match row.coverage(&family.spec, rev, bound) {
                         (true, true) => "yes + selector-acquired",
                         (true, false) => "yes",
                         (false, true) => "selector-acquired",
@@ -347,7 +411,6 @@ mod tests {
         assert!(doc.contains(GENERATED_BY));
         assert!(doc.contains("modeled family-edition support"));
         assert!(doc.contains("not guaranteed advertisement"));
-        assert!(doc.contains("direct field bindings only"));
         assert!(doc.contains("### CMIS direct field bindings"));
         assert!(doc.contains("### SFF-8636 direct field bindings"));
         assert!(doc.contains("### SFF-8472 direct field bindings"));
@@ -434,18 +497,91 @@ mod tests {
             "SFF-8472 applications must be yes only at qualified 11.0 and 12.3–12.5 (10.2 stays —)"
         );
 
-        // Nested applications.* rows show direct field bindings only, so
-        // derived SFF compliance members stay — even at qualified SFF editions.
-        let sff8472_comp_name = find_concept_row(&sff8472_rows, "applications.compliance_name");
-        assert!(
-            sff8472_comp_name[1..].iter().all(|&cell| cell == "—"),
-            "SFF-8472 applications.compliance_name has no direct field binding: {sff8472_comp_name:?}"
-        );
-        let sff8636_comp_name = find_concept_row(&sff8636_rows, "applications.compliance_name");
-        assert!(
-            sff8636_comp_name[1..].iter().all(|&cell| cell == "—"),
-            "SFF-8636 applications.compliance_name has no direct field binding: {sff8636_comp_name:?}"
-        );
+        // SFF compliance members follow the parent, but descriptor members do not.
+        for rows in [&sff8472_rows, &sff8636_rows] {
+            let parent = &find_concept_row(rows, "applications")[1..];
+            for name in [
+                "declaration_kind",
+                "compliance_namespace",
+                "compliance_byte",
+                "compliance_bit",
+                "compliance_code",
+                "compliance_name",
+            ] {
+                assert_eq!(
+                    &find_concept_row(rows, &format!("applications.{name}"))[1..],
+                    parent,
+                    "applications.{name}"
+                );
+            }
+            assert!(
+                find_concept_row(rows, "applications.host_interface_namespace")[1..]
+                    .iter()
+                    .all(|&cell| cell == "—")
+            );
+        }
+        for (name, expected) in [
+            (
+                "applications.host_interface_name",
+                ["—", "yes", "yes", "yes", "yes", "yes", "yes"],
+            ),
+            (
+                "applications.media_interface_name",
+                ["—", "yes", "yes", "yes", "yes", "yes", "yes"],
+            ),
+            (
+                "applications.application_number",
+                ["—", "—", "—", "—", "—", "yes", "yes"],
+            ),
+            (
+                "applications.host_interface_group",
+                ["—", "—", "—", "—", "—", "—", "yes"],
+            ),
+            (
+                "applications.media_interface_group",
+                ["—", "—", "—", "—", "—", "—", "yes"],
+            ),
+            ("applications.compliance_name", ["—"; 7]),
+            ("running_firmware.build", ["—"; 7]),
+            ("firmware_management.image_readback", ["—"; 7]),
+            (
+                "firmware_image_a.build",
+                ["—", "—", "—", "—", "—", "—", "yes"],
+            ),
+            (
+                "host_side_ber",
+                [
+                    "—",
+                    "—",
+                    "selector-acquired",
+                    "selector-acquired",
+                    "selector-acquired",
+                    "selector-acquired",
+                    "selector-acquired",
+                ],
+            ),
+        ] {
+            assert_eq!(
+                &find_concept_row(&cmis_rows, name)[1..],
+                &expected,
+                "{name}"
+            );
+        }
+        for (rows, cmis) in [
+            (&cmis_rows, true),
+            (&sff8472_rows, false),
+            (&sff8636_rows, false),
+        ] {
+            for row in rows.iter().filter(|r| r[0].starts_with("`vdm_observables")) {
+                assert_eq!(row[1], "—", "{} on the earliest edition", row[0]);
+                assert!(
+                    row[2..]
+                        .iter()
+                        .all(|&cell| cell == if cmis { "yes" } else { "—" }),
+                    "{row:?}"
+                );
+            }
+        }
     }
 
     #[test]

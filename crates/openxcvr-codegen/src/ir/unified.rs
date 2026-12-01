@@ -312,6 +312,8 @@ pub struct RevisionSurface {
     pub bindings: Vec<ResolvedBinding>,
     /// Declaration sources in published table and byte order.
     pub compliance: Vec<ResolvedComplianceSource>,
+    /// Whether the raw CMIS VDM advertisement field exists at this edition.
+    pub has_vdm_advertisement: bool,
 }
 
 /// One concept binding at one revision, with the enumeration entries and
