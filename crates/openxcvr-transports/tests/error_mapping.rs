@@ -3,8 +3,8 @@
 //! The public error model end to end: every `HostState`'s `error()` kind,
 //! `Error::uncertain`, and the open-path kinds of `NativeHid` and `I2cDevBus`.
 //!
-//! Scope note: the MCP2221A HID report converter lives in the parent's
-//! xcvr-bridge repository, and the i2c-dev errno table is private to
+//! Scope note: the MCP2221A HID report converter lives in the separate
+//! USB connector repository, and the i2c-dev errno table is private to
 //! `src/i2cdev.rs`, pinned there by its unit tests. This file covers what is
 //! public from `openxcvr_transports`.
 
