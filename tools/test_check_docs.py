@@ -1069,6 +1069,34 @@ class RootRepoScopeTest(CheckDocsTestCase):
                 self.ws / "openxcvr" / "README.md",
                 "https://github.com/OpenXCVR/openxcvr-workspace"),
             (self.ws / "README.md").resolve())
+        self.assertIsNone(
+            checkdocs.resolve_external_workspace_link(
+                self.ws / "openxcvr" / "README.md",
+                "https://github.com/OpenXCVR/openxcvr-workspace/blob/4b3eb6f/docs/moved.md"))
+        self.assertIsNone(
+            checkdocs.resolve_external_workspace_link(
+                self.ws / "openxcvr" / "README.md",
+                "https://github.com/OpenXCVR/openxcvr-workspace/blob/8474b2ae01fee8e80fff8de1e7863d8cc5e174bf/docs/moved.json"))
+        self.assertIsNone(
+            checkdocs.resolve_external_workspace_link(
+                self.ws / "openxcvr" / "README.md",
+                "https://github.com/OpenXCVR/openxcvr-workspace/tree/4b3eb6f/docs/moved"))
+        # Commit-pinned URLs pointing at a mounted path still trigger the unpublished-mount guard.
+        old_mounts = checkdocs.MANIFEST.get("mounts")
+        try:
+            checkdocs.MANIFEST["mounts"] = {
+                "links": [{"path": "openxcvr-workspace/mounted/secret.md", "source": "openxcvr/README.md"}]
+            }
+            mounted = checkdocs.resolve_external_workspace_link(
+                self.ws / "openxcvr" / "README.md",
+                "https://github.com/OpenXCVR/openxcvr-workspace/blob/4b3eb6f/mounted/secret.md")
+            self.assertIsNotNone(mounted)
+            self.assertIn("unpublished-mount", str(mounted))
+        finally:
+            if old_mounts is None:
+                checkdocs.MANIFEST.pop("mounts", None)
+            else:
+                checkdocs.MANIFEST["mounts"] = old_mounts
 
 
 class BoundaryNameDriftTest(CheckDocsTestCase):

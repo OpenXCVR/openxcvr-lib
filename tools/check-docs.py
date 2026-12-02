@@ -573,13 +573,13 @@ def resolve_external_workspace_link(path: Path, target: str) -> Path | None:
         return None
     raw = target.strip().strip("<>").split("#", 1)[0]
     match = re.match(
-        r"https://github\.com/([^/]+)/([^/#?]+)(?:/(?:blob|tree)/[^/]+/(.*))?/?$",
+        r"https://github\.com/([^/]+)/([^/#?]+)(?:/(?:blob|tree)/([^/]+)/(.*))?/?$",
         raw,
         re.IGNORECASE,
     )
     if not match:
         return None
-    org, repo, rest = match.groups()
+    org, repo, ref, rest = match.groups()
     repo = repo.removesuffix(".git")
     if org.lower() != "openxcvr":
         return None
@@ -596,6 +596,9 @@ def resolve_external_workspace_link(path: Path, target: str) -> Path | None:
         # URL names nothing on GitHub: report it whether or not this checkout
         # holds the link. (No path under the null device exists.)
         return Path(os.devnull) / "unpublished-mount" / logical
+    if ref and re.fullmatch(r"[0-9a-f]{7,40}", ref, re.IGNORECASE):
+        # Commit-pinned permalinks point to historical revisions, not current checkout trees.
+        return None
     return (local / rel).resolve()
 
 
