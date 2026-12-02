@@ -8,8 +8,8 @@ openxcvr-lib decodes SFF-8472 (SFP/SFP+), SFF-8636 (QSFP+/QSFP28) and CMIS memor
 
 - [README.md](README.md): project overview and a zero-setup run.
 - [INTENT.md](INTENT.md): repository purpose, invariants, and non-goals.
-- [CONTRIBUTING.md](CONTRIBUTING.md): how a change lands, including a public pull request.
-- [SECURITY.md](SECURITY.md): what to report, and how.
+- [docs/contributing.md](docs/contributing.md): how a change lands, check sets, and regeneration rules.
+- [docs/security.md](docs/security.md): what to report, and how.
 - [CHANGELOG.md](CHANGELOG.md): released changes.
 
 ## Documentation

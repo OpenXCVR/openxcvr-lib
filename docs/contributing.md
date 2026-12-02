@@ -108,3 +108,6 @@ Kernel ABI belongs to the kernel module. Userland tools and packaging are
 separate components. Version names are in [versioning](versioning.md).
 Specification PDFs are not stored here; schema files cite the clause they
 were transcribed from.
+
+Report security problems privately, as described in
+[the security policy](security.md).

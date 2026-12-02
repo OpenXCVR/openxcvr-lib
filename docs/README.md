@@ -53,6 +53,8 @@ they share.
   and the rules the design enforces.
 - [Contributing](contributing.md) — the check set, regeneration, schema edits,
   and how to write a page that passes validation.
+- [Security](security.md) — what counts as a library vulnerability and how to
+  report one privately.
 - [Testing](testing.md) — focused regression loops and what each layer proves.
 - [Versioning](versioning.md) — how versions are named, and what is not published.
 - [Schema authoring](../schemas/README.md) — layout and authoring rules.
