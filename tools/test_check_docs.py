@@ -238,13 +238,13 @@ class HistoricalMarkerControlTest(CheckDocsTestCase):
             f.write_text(text, encoding="utf-8")
             checkdocs.ROOT = root
             checkdocs.CURRENT_DOC_PREFIXES = (Path("docs"),)
-            checkdocs.STALE_TOKENS = ("yanos-xcvr",)
+            checkdocs.STALE_TOKENS = ("retired-example-pkg",)
             return checkdocs.check_name_drift([f])
 
     def test_token_immediately_after_closing_marker_fails_at_exact_line(self):
         probs = self._run_name(
-            "<!-- historical: begin -->\nyanos-xcvr\n"
-            "<!-- historical: end -->\nyanos-xcvr\n")
+            "<!-- historical: begin -->\nretired-example-pkg\n"
+            "<!-- historical: end -->\nretired-example-pkg\n")
         self.assertEqual(len(probs), 1)
         self.assertIn("superseded name", probs[0].message)
         self.assertEqual(probs[0].line, 4)
@@ -252,7 +252,7 @@ class HistoricalMarkerControlTest(CheckDocsTestCase):
     def test_fenced_old_name_passes_with_peer_outside(self):
         # The fenced occurrence is exempt; only the outside one is a finding.
         probs = self._run_name(
-            "<!-- historical: begin -->\nyanos-xcvr\n"
+            "<!-- historical: begin -->\nretired-example-pkg\n"
             "<!-- historical: end -->\ncurrent text\n")
         self.assertEqual(probs, [])
 
@@ -341,23 +341,23 @@ class NameDriftTest(CheckDocsTestCase):
             f.write_text(text, encoding="utf-8")
             checkdocs.ROOT = root
             checkdocs.CURRENT_DOC_PREFIXES = (Path("docs"),)
-            checkdocs.STALE_TOKENS = ("yanos-xcvr",)
+            checkdocs.STALE_TOKENS = ("retired-example-pkg",)
             return checkdocs.check_name_drift([f])
 
     def test_bare_flagged(self):
-        self.assertTrue(self._run("Use yanos-xcvr now.\n"))
+        self.assertTrue(self._run("Use retired-example-pkg now.\n"))
 
     def test_fenced_ok(self):
         self.assertEqual(
-            self._run("<!-- historical: begin -->\nyanos-xcvr\n<!-- historical: end -->\n"), [])
+            self._run("<!-- historical: begin -->\nretired-example-pkg\n<!-- historical: end -->\n"), [])
 
     def test_word_bypass_removed(self):
         # outside a fence -> still flagged even though "legacy" is on the line
-        self.assertTrue(self._run("The legacy yanos-xcvr name.\n"))
+        self.assertTrue(self._run("The legacy retired-example-pkg name.\n"))
 
     def test_unclosed_fence_flagged(self):
         # begin with no end -> must emit an unclosed-fence problem
-        probs = self._run("<!-- historical: begin -->\nyanos-xcvr\n")
+        probs = self._run("<!-- historical: begin -->\nretired-example-pkg\n")
         self.assertTrue(any("unclosed" in p.message for p in probs))
 
 
@@ -1212,7 +1212,7 @@ default = 140
 current = ["OpenXCVR"]
 
 [canonical_names.superseded]
-"libxcvr" = "renamed to libopenxcvr"
+"retired-example-lib" = "renamed to libopenxcvr"
 
 [scopes.workspace]
 repos = ["openxcvr", "openxcvr-lib"]
@@ -2028,7 +2028,7 @@ class CliWorktreeRegressionTest(unittest.TestCase):
     def test_cli_family_manifest_parity_and_scope_opt_out(self):
         with tempfile.TemporaryDirectory() as d:
             fx = self._build_fixture(Path(d))
-            tok1 = "lib" + "xcvr"
+            tok1 = "retired-example-lib"
             tok2 = "xcvr" + "-bridge"
             (fx["ws"] / "family.toml").write_text(
                 f'[names.retired]\n"{tok1}" = "2026-07-03"\n', encoding="utf-8")

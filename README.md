@@ -4,9 +4,10 @@ Open a pluggable transceiver and read its identity, temperature, voltage,
 health, and status with one API. The unified `Xcvr` handle works with
 captures, in-memory bytes, and live modules. You use the same queries
 whether the module follows CMIS, SFF-8636, or SFF-8472. Each result identifies
-the standard and revision used to decode it.
+the standard and revision used to decode it. See the
+[documentation map](docs/README.md) or [consumer guide](docs/consumer-guide.md).
 
-## Try it
+## Get started
 
 Start with the synthetic sample; no module or device permissions are needed.
 Choose your language: [Rust](docs/guides/quickstart.md),
@@ -46,10 +47,12 @@ Python and TypeScript, indexed in [bindings/README.md](bindings/README.md).
 | Follow the guides in order | [Consumer guide](docs/consumer-guide.md) |
 | Solve one specific task | [Task cookbook](docs/cookbook.md) |
 | Use another language | [Bindings and quickstarts](bindings/README.md) |
+| Build against the C SDK | [C SDK](bindings/c/README.md) |
 | Look up a field, page or enum | [Generated reference](docs/reference/index.md) |
 | Understand an error | [Error handling](docs/guides/error-handling.md) and the [error catalog](docs/error-catalog.md) |
 | Understand how the library is built | [Architecture](docs/architecture.md) |
 | Change a schema, the generator or a page | [Contributing](docs/contributing.md) |
+| Read intent, license, and release notes | [INTENT.md](INTENT.md), [LICENSE](LICENSE), and [CHANGELOG.md](CHANGELOG.md) |
 | See every page | [Documentation map](docs/README.md) |
 
 ## Repository layout
@@ -64,21 +67,13 @@ Python and TypeScript, indexed in [bindings/README.md](bindings/README.md).
 | [`tests/golden/`](tests/golden/README.md) | Decode-fidelity golden outputs. |
 | [`tools/`](docs/contributing.md) | Schema validation, regeneration and fixture conversion. |
 
-## Verify a checkout
-
-```sh
-cargo fmt --check
-cargo test --workspace
-cargo clippy --workspace --all-targets -- -D warnings
-python3 tools/validate-schemas.py
-python3 tools/test_quickstarts.py
-```
+## Verification
 
 `cargo test --workspace` also checks the Rust doctests in these documents.
 `tools/test_quickstarts.py` runs the published Linux quickstart commands;
 install the toolchains in the five quickstarts first. See
-[contributing](docs/contributing.md) for the full check set and
-[testing](docs/testing.md) for what each test layer verifies.
+[docs/contributing.md](docs/contributing.md) for the full check set and
+[docs/testing.md](docs/testing.md) for what each test layer verifies.
 
 ## Status and boundaries
 
