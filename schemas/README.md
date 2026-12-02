@@ -83,6 +83,9 @@ index and template is enforced by the Rust guard, run with
 `cargo test -p openxcvr-codegen --test strict_schema_vocabulary` (CI runs it via
 `cargo test --workspace`). A schema edit is complete only when both pass.
 
+See [Schema DSL reference](dsl-reference.md) for the `schema:` kinds and
+validation gates.
+
 ## Read-effect interpretations
 
 Mark an inferred `read_effect` explicitly in `read_effect_provenance`:

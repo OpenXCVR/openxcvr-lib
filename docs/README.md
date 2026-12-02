@@ -56,6 +56,8 @@ they share.
 - [Testing](testing.md) — focused regression loops and what each layer proves.
 - [Versioning](versioning.md) — how versions are named, and what is not published.
 - [Schema authoring](../schemas/README.md) — layout and authoring rules.
+- [Schema DSL reference](../schemas/dsl-reference.md) — `schema:` kinds and
+  validation gates.
 - [Connector locking design](connector-interfaces/locking-design.md) — the
   cooperative lock the transports are intended to provide. It is a design,
   not a claim that the code already does all of it.
