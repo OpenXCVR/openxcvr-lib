@@ -30,9 +30,11 @@ sys.modules["check_docs"] = checkdocs
 _SPEC.loader.exec_module(checkdocs)  # module scope: globals exist before any test
 
 _PATCHABLE = (
-    "ROOT", "ACTIVE_SCOPE", "ACTIVE_REPOS", "ACTIVE_PERSONAS",
+    "ROOT", "ROOT_REPO", "ALL_COMPONENT_REPOS", "ACTIVE_SCOPE", "ACTIVE_REPOS",
+    "ACTIVE_PERSONAS", "ACTIVE_FAMILY_MANIFEST",
     "ENTRY_POINTS", "CURRENT_DOC_PREFIXES", "STALE_TOKENS",
-    "NAV_BUDGET_DEFAULT", "NAV_BUDGET_OVERRIDES", "MANIFEST",
+    "STALE_PATTERNS", "_STALE_PATTERNS_TOKENS",
+    "NAV_BUDGET_DEFAULT", "NAV_BUDGET_OVERRIDES", "MANIFEST", "MANIFEST_PATH",
     "REACH_EXEMPT_PREFIXES", "REPO_BASES", "SNAPSHOT_PREFIXES",
 )
 
@@ -893,6 +895,283 @@ class OutsideWorkspaceWorktreeTest(CheckDocsTestCase):
         self.assertEqual(resolved, (self.ws / "openxcvr" / "README.md").resolve())
 
 
+class EvidenceHandlingTest(CheckDocsTestCase):
+    """evidence/INDEX.md is link- and anchor-checked; nested evidence/ files are archived."""
+
+    def setUp(self):
+        super().setUp()
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.ws = Path(self._tmp.name) / "ws"
+        self.lib = self.ws / "openxcvr-lib"
+        (self.lib / "evidence" / "run-1").mkdir(parents=True)
+        (self.lib / "docs" / "sub" / "evidence").mkdir(parents=True)
+        (self.lib / "README.md").write_text(
+            "# lib\n\nSee [run-1](evidence/INDEX.md#run-1).\n", encoding="utf-8")
+        (self.lib / "evidence" / "INDEX.md").write_text(
+            "# Evidence index\n\n## `run-1/`\n\n[run-1/](run-1/notes.md): Run 1.\n",
+            encoding="utf-8")
+        (self.lib / "evidence" / "run-1" / "notes.md").write_text(
+            "# Run 1\n\n[bad](missing.md) " + ("lib" + "xcvr") + "\n", encoding="utf-8")
+        (self.lib / "docs" / "sub" / "evidence" / "capture.md").write_text(
+            "# Capture\n\n[bad](nope.md) " + ("yanos" + "-xcvr") + "\n", encoding="utf-8")
+        checkdocs.ROOT = self.ws
+        checkdocs.ALL_COMPONENT_REPOS = ("openxcvr-lib",)
+        checkdocs.ACTIVE_REPOS = ("openxcvr-lib",)
+        checkdocs.ENTRY_POINTS = [Path("openxcvr-lib/README.md")]
+        checkdocs.CURRENT_DOC_PREFIXES = (Path("openxcvr-lib"),)
+        checkdocs.REACH_EXEMPT_PREFIXES = ()
+        checkdocs.STALE_TOKENS = ("lib" + "xcvr", "yanos" + "-xcvr")
+
+    def test_classification_distinguishes_index_from_nested_evidence(self):
+        self.assertTrue(checkdocs.is_evidence_index(self.lib / "evidence" / "INDEX.md"))
+        self.assertFalse(checkdocs.is_archive(self.lib / "evidence" / "INDEX.md"))
+        self.assertFalse(checkdocs.is_evidence_index(self.lib / "evidence" / "run-1" / "notes.md"))
+        self.assertTrue(checkdocs.is_archive(self.lib / "evidence" / "run-1" / "notes.md"))
+        self.assertFalse(checkdocs.is_evidence_index(self.lib / "docs" / "sub" / "evidence" / "capture.md"))
+        self.assertTrue(checkdocs.is_archive(self.lib / "docs" / "sub" / "evidence" / "capture.md"))
+
+    def test_valid_evidence_index_links_and_backtick_anchor_pass(self):
+        files = [
+            self.lib / "README.md",
+            self.lib / "evidence" / "INDEX.md",
+            self.lib / "evidence" / "run-1" / "notes.md",
+            self.lib / "docs" / "sub" / "evidence" / "capture.md",
+        ]
+        self.assertEqual(checkdocs.check_links(files), [])
+        self.assertEqual(checkdocs.check_anchors(files), [])
+        self.assertEqual(checkdocs.check_name_drift(files), [])
+
+    def test_broken_link_inside_evidence_index_fails(self):
+        idx = self.lib / "evidence" / "INDEX.md"
+        idx.write_text(
+            "# Evidence index\n\n## `run-1/`\n\n[missing](run-1/gone.md)\n",
+            encoding="utf-8")
+        probs = checkdocs.check_links([idx])
+        self.assertEqual(len(probs), 1)
+        self.assertIn("broken Markdown link: run-1/gone.md", probs[0].message)
+
+    def test_dangling_anchor_into_evidence_index_fails(self):
+        readme = self.lib / "README.md"
+        readme.write_text("# lib\n\n[bad](evidence/INDEX.md#missing)\n", encoding="utf-8")
+        files = [readme, self.lib / "evidence" / "INDEX.md"]
+        probs = checkdocs.check_anchors(files)
+        self.assertEqual(len(probs), 1)
+        self.assertIn("dangling anchor: INDEX.md#missing", probs[0].message)
+
+    def test_broken_links_and_retired_names_inside_nested_evidence_ignored(self):
+        # Nested evidence files are archived so reachability, links, anchors
+        # and name drift skip them even when unlinked from INDEX.md.
+        files = [
+            self.lib / "README.md",
+            self.lib / "evidence" / "INDEX.md",
+            self.lib / "evidence" / "run-1" / "notes.md",
+            self.lib / "docs" / "sub" / "evidence" / "capture.md",
+        ]
+        checkdocs.CURRENT_DOC_PREFIXES = (
+            Path("openxcvr-lib/README.md"),
+            Path("openxcvr-lib/docs"),
+            Path("openxcvr-lib/evidence"),
+        )
+        self.assertEqual(checkdocs.check_links(files), [])
+        self.assertEqual(checkdocs.check_anchors(files), [])
+        self.assertEqual(checkdocs.check_name_drift(files), [])
+        self.assertEqual(checkdocs.check_reachability(files), [])
+
+    def test_archived_evidence_doc_cannot_bridge_reachability_to_current_doc(self):
+        # README -> evidence/INDEX.md -> evidence/run-1/notes.md -> docs/current.md
+        # must NOT rescue docs/current.md from being reported as an orphan.
+        current = self.lib / "docs" / "current.md"
+        current.write_text("# Current\n\nOrphaned current doc.\n", encoding="utf-8")
+        (self.lib / "evidence" / "run-1" / "notes.md").write_text(
+            "# Run 1\n\nSee [current](../../docs/current.md).\n", encoding="utf-8")
+        files = [
+            self.lib / "README.md",
+            self.lib / "evidence" / "INDEX.md",
+            self.lib / "evidence" / "run-1" / "notes.md",
+            current,
+        ]
+        checkdocs.CURRENT_DOC_PREFIXES = (
+            Path("openxcvr-lib/README.md"),
+            Path("openxcvr-lib/docs"),
+        )
+        orphans = checkdocs.check_reachability(files)
+        self.assertEqual(len(orphans), 1)
+        self.assertEqual(orphans[0].path.resolve(), current.resolve())
+        self.assertIn("orphan", orphans[0].message)
+
+
+class RootRepoScopeTest(CheckDocsTestCase):
+    """[workspace].root_repo allows opting the workspace root repo into a scope."""
+
+    def setUp(self):
+        super().setUp()
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.ws = Path(self._tmp.name) / "ws"
+        (self.ws / "docs").mkdir(parents=True)
+        (self.ws / "openxcvr").mkdir()
+        (self.ws / "openxcvr-lib" / ".worktrees" / "wave").mkdir(parents=True)
+        (self.ws / "extra-clone" / ".git").mkdir(parents=True)
+        (self.ws / "docs" / "vendor" / "nested-clone" / ".git").mkdir(parents=True)
+        (self.ws / "README.md").write_text(
+            "# Workspace\n\nSee [guide](docs/guide.md), [hub](openxcvr/README.md), "
+            "and [lib](openxcvr-lib/README.md).\n", encoding="utf-8")
+        (self.ws / "docs" / "guide.md").write_text(
+            "# Guide\n\nBack to [root](../README.md) or [hub](../openxcvr/README.md).\n",
+            encoding="utf-8")
+        (self.ws / "openxcvr" / "README.md").write_text(
+            "# Hub\n\n[broken](missing.md)\n", encoding="utf-8")
+        (self.ws / "openxcvr-lib" / ".worktrees" / "wave" / "README.md").write_text(
+            "# Lib worktree\n", encoding="utf-8")
+        (self.ws / "extra-clone" / "README.md").write_text(
+            "# Nested git repo\n\n[broken](missing.md)\n", encoding="utf-8")
+        (self.ws / "docs" / "vendor" / "nested-clone" / "README.md").write_text(
+            "# Deeper nested git repo\n\n[broken](missing.md)\n", encoding="utf-8")
+        checkdocs.ROOT = self.ws
+        checkdocs.ROOT_REPO = "openxcvr-workspace"
+        checkdocs.ALL_COMPONENT_REPOS = ("openxcvr-workspace", "openxcvr", "openxcvr-lib")
+        checkdocs.REPO_BASES = {"openxcvr-lib": self.ws / "openxcvr-lib" / ".worktrees" / "wave"}
+        checkdocs.ACTIVE_SCOPE = "workspace"
+        checkdocs.ACTIVE_REPOS = ("openxcvr-workspace",)
+
+    def test_scan_prunes_sibling_checkouts_and_nested_git_dirs(self):
+        files, problems = checkdocs.doc_files()
+        self.assertEqual(problems, [])
+        self.assertEqual(files, sorted([
+            self.ws / "README.md",
+            self.ws / "docs" / "guide.md",
+        ]))
+        self.assertEqual(checkdocs.check_links(files), [])
+
+    def test_relative_links_from_root_repo_resolve_through_siblings_and_worktrees(self):
+        self.assertEqual(
+            checkdocs._resolve_local_target(self.ws / "README.md", "openxcvr/README.md"),
+            (self.ws / "openxcvr" / "README.md").resolve())
+        self.assertEqual(
+            checkdocs._resolve_local_target(self.ws / "README.md", "openxcvr-lib/README.md"),
+            (self.ws / "openxcvr-lib" / ".worktrees" / "wave" / "README.md").resolve())
+        self.assertEqual(
+            checkdocs._resolve_local_target(self.ws / "docs" / "guide.md", "../openxcvr/README.md"),
+            (self.ws / "openxcvr" / "README.md").resolve())
+        self.assertEqual(
+            checkdocs._resolve_local_target(self.ws / "docs" / "guide.md", "../README.md"),
+            (self.ws / "README.md").resolve())
+
+    def test_github_urls_to_root_repo_resolve_via_repo_root(self):
+        self.assertEqual(
+            checkdocs.resolve_external_workspace_link(
+                self.ws / "openxcvr" / "README.md",
+                "https://github.com/OpenXCVR/openxcvr-workspace/blob/main/docs/guide.md"),
+            (self.ws / "docs" / "guide.md").resolve())
+        self.assertEqual(
+            checkdocs.resolve_external_workspace_link(
+                self.ws / "openxcvr" / "README.md",
+                "https://github.com/OpenXCVR/openxcvr-workspace"),
+            (self.ws / "README.md").resolve())
+
+
+class BoundaryNameDriftTest(CheckDocsTestCase):
+    """Boundary-aware retired-name matching prevents openxcvr.* false positives."""
+
+    def _run(self, text: str, tokens=None):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "docs").mkdir()
+            f = root / "docs" / "C.md"
+            f.write_text(text, encoding="utf-8")
+            checkdocs.ROOT = root
+            checkdocs.CURRENT_DOC_PREFIXES = (Path("docs"),)
+            checkdocs.STALE_TOKENS = tokens or (
+                "xcvr" + ".ko",
+                "xcvr" + "-dkms",
+                "xcvr-" + "<class>.ko",
+                "YANOS" + "_XCVR",
+                "lib" + "xcvr",
+            )
+            return checkdocs.check_name_drift([f])
+
+    def test_retired_names_match_case_insensitively_and_by_class(self):
+        self.assertTrue(self._run("Use " + "YANOS" + "_XCVR here.\n"))
+        self.assertTrue(self._run("Use " + "yanos" + "_xcvr here.\n"))
+        self.assertTrue(self._run("Load " + "xcvr-" + "cmis.ko here.\n"))
+        self.assertTrue(self._run("Load " + "xcvr" + ".ko here.\n"))
+        self.assertTrue(self._run("Install " + "xcvr" + "-dkms here.\n"))
+        self.assertTrue(self._run("Link " + "lib" + "xcvr1 here.\n"))
+
+    def test_current_names_do_not_false_match(self):
+        self.assertEqual(self._run("Load openxcvr.ko now.\n"), [])
+        self.assertEqual(self._run("Install openxcvr-dkms now.\n"), [])
+        self.assertEqual(self._run("Load openxcvr-cmis.ko now.\n"), [])
+        self.assertEqual(self._run("File " + "xcvr-" + "cmis.ko2 is unrelated.\n"), [])
+        self.assertEqual(self._run("Link libopenxcvr now.\n"), [])
+
+    def test_historical_fences_still_apply_with_boundary_patterns(self):
+        self.assertEqual(
+            self._run("<!-- historical: begin -->\n" + "YANOS" + "_XCVR\n<!-- historical: end -->\n"),
+            [])
+        probs = self._run(".. historical:: " + "YANOS" + "_XCVR\n.. end-historical::\n")
+        self.assertEqual(len(probs), 1)
+        self.assertEqual(probs[0].line, 1)
+
+
+class FamilyManifestParityTest(CheckDocsTestCase):
+    """[canonical_names].family_manifest parity check fails closed on mismatch or bad input."""
+
+    def setUp(self):
+        super().setUp()
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.ws = Path(self._tmp.name) / "ws"
+        self.ws.mkdir()
+        checkdocs.ROOT = self.ws
+        checkdocs.ROOT_REPO = "openxcvr-workspace"
+        checkdocs.ALL_COMPONENT_REPOS = ("openxcvr-workspace",)
+        checkdocs.MANIFEST_PATH = self.ws / "fixture-manifest.toml"
+        checkdocs.ACTIVE_FAMILY_MANIFEST = "openxcvr-workspace/family.toml"
+
+    def test_matching_retired_sets_pass(self):
+        tok1 = "lib" + "xcvr"
+        tok2 = "yanos" + "-xcvr"
+        (self.ws / "family.toml").write_text(
+            f'[names.retired]\n"{tok1}" = "2026-07-03"\n"{tok2}" = "unknown"\n',
+            encoding="utf-8")
+        checkdocs.STALE_TOKENS = (tok1, tok2)
+        self.assertEqual(checkdocs.check_retired_name_parity(), [])
+
+    def test_differing_retired_sets_fail_with_diff(self):
+        tok1 = "lib" + "xcvr"
+        tok2 = "yanos" + "-xcvr"
+        tok3 = "xcvr" + "-bridge"
+        (self.ws / "family.toml").write_text(
+            f'[names.retired]\n"{tok1}" = "2026-07-03"\n"{tok3}" = "unknown"\n',
+            encoding="utf-8")
+        checkdocs.STALE_TOKENS = (tok1, tok2)
+        probs = checkdocs.check_retired_name_parity()
+        self.assertEqual(len(probs), 1)
+        self.assertIn("retired name list differs from openxcvr-workspace/family.toml", probs[0].message)
+        self.assertIn(f"validator-only={tok2}", probs[0].message)
+        self.assertIn(f"family-only={tok3}", probs[0].message)
+
+    def test_missing_family_manifest_fails_closed(self):
+        checkdocs.STALE_TOKENS = ("lib" + "xcvr",)
+        probs = checkdocs.check_retired_name_parity()
+        self.assertEqual(len(probs), 1)
+        self.assertIn("cannot read family manifest", probs[0].message)
+
+    def test_invalid_toml_fails_closed(self):
+        (self.ws / "family.toml").write_text("[names.retired\nbroken", encoding="utf-8")
+        probs = checkdocs.check_retired_name_parity()
+        self.assertEqual(len(probs), 1)
+        self.assertIn("cannot read family manifest", probs[0].message)
+
+    def test_missing_retired_table_fails_closed(self):
+        (self.ws / "family.toml").write_text("[names.current]\ncrates = []\n", encoding="utf-8")
+        probs = checkdocs.check_retired_name_parity()
+        self.assertEqual(len(probs), 1)
+        self.assertIn("missing [names.retired]", probs[0].message)
+
+
 class InventoryHeaderTest(CheckDocsTestCase):
     """The generated inventory header must name the scope that was selected."""
 
@@ -1706,6 +1985,99 @@ class CliWorktreeRegressionTest(unittest.TestCase):
             self.assertIn("- broken links: 1", text)
             self.assertIn("broken Markdown link", result.stderr)
             self.assertNotIn("refusing to refresh", result.stderr)
+
+    def test_cli_root_repo_scope_scans_root_and_resolves_worktree_sibling(self):
+        with tempfile.TemporaryDirectory() as d:
+            fx = self._build_fixture(Path(d))
+            ws = fx["ws"]
+            (ws / "docs").mkdir()
+            (ws / "extra-git" / ".git").mkdir(parents=True)
+            (ws / "extra-git" / "README.md").write_text("[broken](nope.md)\n", encoding="utf-8")
+            (ws / "README.md").write_text(
+                "# Family\n\nWorkspace root.\n\nSee [guide](docs/guide.md), "
+                "[hub](openxcvr/README.md), and [lib](openxcvr-lib/README.md).\n",
+                encoding="utf-8")
+            (ws / "docs" / "guide.md").write_text(
+                "# Guide\n\nRoot guide.\n", encoding="utf-8")
+            manifest = fx["wt"] / "docs" / "fixture-manifest.toml"
+            manifest.write_text(
+                manifest.read_text(encoding="utf-8")
+                + '\n[workspace]\nroot_repo = "openxcvr-workspace"\n'
+                + 'repos = ["openxcvr", "openxcvr-lib", "openxcvr-workspace"]\n'
+                + '\n[scopes.family]\nrepos = ["openxcvr-workspace"]\n'
+                + 'entry_points = ["openxcvr-workspace/README.md"]\n'
+                + 'current_doc_prefixes = ["openxcvr-workspace/README.md", "openxcvr-workspace/docs"]\n'
+                + '[scopes.family.personas]\n',
+                encoding="utf-8")
+            result = self._run_cli(fx["wt"], "--scope", "family")
+            self.assertEqual(result.returncode, 0, msg=result.stderr)
+            self.assertIn("OK: checked 2 documentation files (family)", result.stdout)
+
+    def test_cli_root_repo_validation_rejects_bad_values(self):
+        with tempfile.TemporaryDirectory() as d:
+            fx = self._build_fixture(Path(d))
+            manifest = fx["wt"] / "docs" / "fixture-manifest.toml"
+            base = manifest.read_text(encoding="utf-8")
+            for bad in ('""', '"a/b"', '".."', '123'):
+                with self.subTest(bad=bad):
+                    manifest.write_text(base + f'\n[workspace]\nroot_repo = {bad}\n', encoding="utf-8")
+                    res = self._run_cli(fx["wt"], "--project")
+                    self.assertNotEqual(res.returncode, 0)
+                    self.assertTrue(res.stderr.startswith("--manifest:"), res.stderr)
+
+    def test_cli_family_manifest_parity_and_scope_opt_out(self):
+        with tempfile.TemporaryDirectory() as d:
+            fx = self._build_fixture(Path(d))
+            tok1 = "lib" + "xcvr"
+            tok2 = "xcvr" + "-bridge"
+            (fx["ws"] / "family.toml").write_text(
+                f'[names.retired]\n"{tok1}" = "2026-07-03"\n', encoding="utf-8")
+            ref = fx["wt"] / "docs" / "reference"
+            ref.mkdir()
+            (ref / "README.md").write_text("# Ref\n\nRef index.\n\nSee [p](p.md).\n", encoding="utf-8")
+            (ref / "p.md").write_text("# P\n\nPage.\n", encoding="utf-8")
+            manifest = fx["wt"] / "docs" / "fixture-manifest.toml"
+            text = manifest.read_text(encoding="utf-8")
+            text = text.replace(
+                '[canonical_names]\ncurrent = ["OpenXCVR"]',
+                '[canonical_names]\ncurrent = ["OpenXCVR"]\nfamily_manifest = "openxcvr-workspace/family.toml"')
+            text = text.replace(
+                '[scopes.reference]\n',
+                '[scopes.reference]\nfamily_manifest = ""\n')
+            text += '\n[workspace]\nroot_repo = "openxcvr-workspace"\nrepos = ["openxcvr", "openxcvr-lib", "openxcvr-workspace"]\n'
+            manifest.write_text(text, encoding="utf-8")
+
+            ok = self._run_cli(fx["wt"], "--workspace")
+            self.assertEqual(ok.returncode, 0, msg=ok.stderr)
+
+            (fx["ws"] / "family.toml").write_text(
+                f'[names.retired]\n"{tok1}" = "2026-07-03"\n"{tok2}" = "unknown"\n', encoding="utf-8")
+            fail = self._run_cli(fx["wt"], "--workspace")
+            self.assertEqual(fail.returncode, 1)
+            self.assertIn("retired name list differs", fail.stderr)
+            self.assertIn(f"family-only={tok2}", fail.stderr)
+
+            opt_out = self._run_cli(fx["wt"], "--scope", "reference")
+            self.assertEqual(opt_out.returncode, 0, msg=opt_out.stderr)
+
+    def test_cli_family_manifest_shape_errors_rejected(self):
+        with tempfile.TemporaryDirectory() as d:
+            fx = self._build_fixture(Path(d))
+            manifest = fx["wt"] / "docs" / "fixture-manifest.toml"
+            base = manifest.read_text(encoding="utf-8")
+            cases = [
+                base.replace('[canonical_names]', '[canonical_names]\nfamily_manifest = 1'),
+                base.replace('[canonical_names]', '[canonical_names]\nfamily_manifest = "family.toml"'),
+                base.replace('[canonical_names]', '[canonical_names]\nfamily_manifest = "/abs/family.toml"'),
+                base.replace('[canonical_names]', '[canonical_names]\nfamily_manifest = "openxcvr/../family.toml"'),
+                base.replace('[scopes.reference]', '[scopes.reference]\nfamily_manifest = "bad"'),
+            ]
+            for idx, body in enumerate(cases):
+                with self.subTest(case=idx):
+                    manifest.write_text(body, encoding="utf-8")
+                    res = self._run_cli(fx["wt"], "--project")
+                    self.assertNotEqual(res.returncode, 0)
+                    self.assertTrue(res.stderr.startswith("--manifest:"), res.stderr)
 
 
 if __name__ == "__main__":
