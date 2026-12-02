@@ -278,15 +278,75 @@ final class UnifiedIdentityTest extends TestCase
     {
         // The last case is a library that loads but lacks the entry points: the
         // missing symbol must still be the same sticky LibraryNotFoundError.
-        $system = PHP_OS_FAMILY === 'Darwin' ? 'libSystem.B.dylib' : 'libc.so.6';
-        foreach ([[[], 'missing', '/missing/unified-t16.so'], [['-n'], 'no-ffi', '/missing/unified-t16.so'], [['-d', 'ffi.enable=false'], 'missing', '/missing/unified-t16.so'], [[], 'symbol', $system]] as [$flags, $mode, $library]) {
-            $cmd = [PHP_BINARY, ...$flags, __DIR__ . '/unified_without_native.php', $mode];
-            $env = getenv(); $env['OPENXCVR_UNIFIED_LIBRARY'] = $library;
-            $proc = proc_open($cmd, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, null, $env);
-            $stdout = stream_get_contents($pipes[1]); $stderr = stream_get_contents($pipes[2]); fclose($pipes[1]); fclose($pipes[2]);
-            self::assertSame(0, proc_close($proc), $stdout . $stderr);
-            self::assertStringContainsString('Legacy decoder works', $stdout);
+        [$stubLib, $cleanupDir] = self::sharedLibraryWithoutUnifiedSymbols();
+        try {
+            foreach ([[[], 'missing', '/missing/unified-t16.so'], [['-n'], 'no-ffi', '/missing/unified-t16.so'], [['-d', 'ffi.enable=false'], 'missing', '/missing/unified-t16.so'], [[], 'symbol', $stubLib]] as [$flags, $mode, $library]) {
+                $cmd = [PHP_BINARY, ...$flags, __DIR__ . '/unified_without_native.php', $mode];
+                $env = getenv(); $env['OPENXCVR_UNIFIED_LIBRARY'] = $library;
+                $proc = proc_open($cmd, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, null, $env);
+                $stdout = stream_get_contents($pipes[1]); $stderr = stream_get_contents($pipes[2]); fclose($pipes[1]); fclose($pipes[2]);
+                self::assertSame(0, proc_close($proc), $stdout . $stderr);
+                self::assertStringContainsString('Legacy decoder works', $stdout);
+            }
+        } finally {
+            if ($cleanupDir !== null && is_dir($cleanupDir)) {
+                foreach (glob($cleanupDir . '/*') ?: [] as $f) { @unlink($f); }
+                @rmdir($cleanupDir);
+            }
         }
+    }
+
+    /** @return array{0: string, 1: ?string} */
+    private static function sharedLibraryWithoutUnifiedSymbols(): array
+    {
+        if (PHP_OS_FAMILY === 'Linux' || PHP_OS_FAMILY === 'Darwin') {
+            $tmpDir = sys_get_temp_dir() . '/openxcvr-php-symbol-' . bin2hex(random_bytes(8));
+            if (@mkdir($tmpDir, 0700, true)) {
+                $src = $tmpDir . '/incomplete.c';
+                $ext = PHP_OS_FAMILY === 'Darwin' ? 'dylib' : 'so';
+                $lib = $tmpDir . '/libopenxcvr_incomplete.' . $ext;
+                if (file_put_contents($src, "int openxcvr_not_a_unified_symbol(void) { return 0; }\n") !== false) {
+                    $cmd = PHP_OS_FAMILY === 'Darwin'
+                        ? ['cc', '-dynamiclib', '-o', $lib, $src]
+                        : ['cc', '-shared', '-fPIC', '-o', $lib, $src];
+                    $proc = @proc_open($cmd, [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+                    if (is_resource($proc)) {
+                        fclose($pipes[0]);
+                        stream_get_contents($pipes[1]); fclose($pipes[1]);
+                        stream_get_contents($pipes[2]); fclose($pipes[2]);
+                        if (proc_close($proc) === 0 && is_file($lib)) {
+                            return [$lib, $tmpDir];
+                        }
+                    }
+                }
+                foreach (glob($tmpDir . '/*') ?: [] as $f) { @unlink($f); }
+                @rmdir($tmpDir);
+            }
+        }
+        $candidates = PHP_OS_FAMILY === 'Darwin'
+            ? ['/usr/lib/libSystem.B.dylib', '/usr/lib/libz.dylib']
+            : [
+                '/lib/x86_64-linux-gnu/libc.so.6',
+                '/usr/lib/x86_64-linux-gnu/libc.so.6',
+                '/lib/aarch64-linux-gnu/libc.so.6',
+                '/usr/lib/aarch64-linux-gnu/libc.so.6',
+                '/lib64/libc.so.6',
+                '/usr/lib64/libc.so.6',
+                '/lib/libc.so.6',
+            ];
+        foreach ($candidates as $path) {
+            if (is_file($path)) {
+                return [$path, null];
+            }
+        }
+        if (PHP_OS_FAMILY === 'Linux' && is_file('/proc/self/maps')) {
+            foreach (file('/proc/self/maps') ?: [] as $line) {
+                if (preg_match('#(/[^ \n]+/libc\.so\.6)$#', trim($line), $m) === 1 && is_file($m[1])) {
+                    return [$m[1], null];
+                }
+            }
+        }
+        self::fail('Could not build or locate a regular shared library file without unified symbols.');
     }
 }
 

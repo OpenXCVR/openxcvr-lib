@@ -1024,12 +1024,79 @@ fn validate_destinations(plans: &[OutputPlan<'_>]) -> anyhow::Result<()> {
         Ok(())
     }
 
-    fn check_dirs(dirs: &mut BTreeSet<PathBuf>, dir: &Path) -> anyhow::Result<()> {
-        let abs = normalize_path(&std::path::absolute(dir)?);
-        let parents: Vec<_> = abs.ancestors().collect();
-        for parent in parents.into_iter().rev() {
-            if dirs.insert(parent.to_path_buf()) {
-                check_path(parent, true)?;
+    fn resolve_output_root(out: &Path) -> anyhow::Result<PathBuf> {
+        let abs = normalize_path(&std::path::absolute(out)?);
+        let mut suffix = Vec::new();
+        let mut cursor = abs.as_path();
+        // Refuse if the caller's `--out` root itself is a symlink (or non-dir);
+        // only pre-existing ancestors strictly ABOVE `out` (such as macOS
+        // `/var -> /private/var`) may resolve through OS-owned symlinks.
+        let mut at_root = true;
+        loop {
+            match fs::symlink_metadata(cursor) {
+                Ok(link_meta) => {
+                    if at_root {
+                        anyhow::ensure!(
+                            link_meta.is_dir(),
+                            "output destination collision at {}: expected a directory (not a symlink or a different entry type)",
+                            cursor.display()
+                        );
+                    } else {
+                        let meta = fs::metadata(cursor).with_context(|| {
+                            format!("checking output root {}", cursor.display())
+                        })?;
+                        anyhow::ensure!(
+                            meta.is_dir(),
+                            "output destination collision at {}: expected a directory",
+                            cursor.display()
+                        );
+                    }
+                    let mut resolved = fs::canonicalize(cursor)
+                        .with_context(|| format!("resolving output root {}", cursor.display()))?;
+                    for part in suffix.into_iter().rev() {
+                        resolved.push(part);
+                    }
+                    return Ok(normalize_path(&resolved));
+                }
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                    at_root = false;
+                    let Some(name) = cursor.file_name() else {
+                        return Ok(abs);
+                    };
+                    suffix.push(name.to_os_string());
+                    let Some(parent) = cursor.parent() else {
+                        return Ok(abs);
+                    };
+                    cursor = parent;
+                }
+                Err(error) => {
+                    return Err(error)
+                        .with_context(|| format!("checking output root {}", cursor.display()))
+                }
+            }
+        }
+    }
+
+    fn check_dirs(dirs: &mut BTreeSet<PathBuf>, root: &Path, dir: &Path) -> anyhow::Result<()> {
+        let rel = dir.strip_prefix(root).with_context(|| {
+            format!(
+                "invalid output directory {} (expected under {})",
+                dir.display(),
+                root.display()
+            )
+        })?;
+        anyhow::ensure!(
+            rel.components().all(|c| matches!(c, Component::Normal(_))),
+            "invalid output directory {} (expected under {})",
+            dir.display(),
+            root.display()
+        );
+        let mut current = root.to_path_buf();
+        dirs.insert(current.clone());
+        for component in rel.components() {
+            current.push(component);
+            if dirs.insert(current.clone()) {
+                check_path(&current, true)?;
             }
         }
         Ok(())
@@ -1044,8 +1111,16 @@ fn validate_destinations(plans: &[OutputPlan<'_>]) -> anyhow::Result<()> {
     let mut dirs = BTreeSet::new();
     let mut case_dirs = BTreeMap::<String, PathBuf>::new();
     for (step, plan) in plans.iter().enumerate() {
+        let out_root = resolve_output_root(&plan.target.out)?;
         for dir in &plan.dirs {
-            check_dirs(&mut dirs, dir)?;
+            let rel = dir.strip_prefix(&plan.target.out).with_context(|| {
+                format!(
+                    "invalid output directory {} (expected under {})",
+                    dir.display(),
+                    plan.target.out.display()
+                )
+            })?;
+            check_dirs(&mut dirs, &out_root, &out_root.join(rel))?;
         }
         for file in &plan.files {
             let rel = file.path.strip_prefix(&plan.target.out)?;
@@ -1057,9 +1132,9 @@ fn validate_destinations(plans: &[OutputPlan<'_>]) -> anyhow::Result<()> {
                 file.source,
                 plan.target.out.display(),
             );
-            let path = normalize_path(&std::path::absolute(&file.path)?);
+            let path = normalize_path(&out_root.join(rel));
             if let Some(parent) = path.parent() {
-                check_dirs(&mut dirs, parent)?;
+                check_dirs(&mut dirs, &out_root, parent)?;
             }
             let folded = case_key(&path);
             if let Some((original_step, original)) = files.get(&path) {

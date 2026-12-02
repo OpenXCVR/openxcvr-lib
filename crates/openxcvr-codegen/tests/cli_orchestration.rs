@@ -527,7 +527,11 @@ fn selected_batch_matches_single_targets_in_order_byte_for_byte() {
     let mut expected = String::new();
     let mut run_single = |spec, lang, dest| {
         let output = success(generate(schemas, &reference.path().join(dest), spec, lang));
-        expected.push_str(&output.replace(&format!("{}/", reference.path().display()), ""));
+        let prefix = reference.path().display().to_string();
+        let trimmed = output
+            .replace(&format!("{prefix}/"), "")
+            .replace(&format!("{prefix}\\"), "");
+        expected.push_str(&trimmed);
     };
     run_single("sff-8472", "rust", "crates/openxcvr-sff8472/src/generated");
     for (lang, dest) in [
@@ -675,6 +679,7 @@ fn different_schema_ids_that_normalize_to_the_same_destination_collide() {
         &["--spec-set", "sff-8636,sff-8472"],
     );
     let stderr = String::from_utf8_lossy(&result.stderr);
+    let normalized_stderr = stderr.replace('\\', "/");
     assert!(!result.status.success());
     for expected in [
         "destination collision",
@@ -682,7 +687,7 @@ fn different_schema_ids_that_normalize_to_the_same_destination_collide() {
         "sff-8636/page.yaml",
         "sff-8472/page.yaml",
     ] {
-        assert!(stderr.contains(expected), "{stderr}");
+        assert!(normalized_stderr.contains(expected), "{stderr}");
     }
     assert!(std::fs::read_dir(root.path()).unwrap().next().is_none());
 }
@@ -756,4 +761,57 @@ fn case_only_php_destination_collision_fails_before_writing() {
         "expected case-insensitive collision diagnostic, got: {stderr}"
     );
     assert!(std::fs::read_dir(root.path()).unwrap().next().is_none());
+}
+
+#[cfg(unix)]
+#[test]
+fn output_under_symlinked_parent_succeeds_while_symlink_inside_output_refuses() {
+    use std::os::unix::fs::symlink;
+
+    let temp = tempfile::tempdir().unwrap();
+    let schemas = temp.path().join("schemas");
+    fixture(&schemas, MACHINE);
+
+    // Caller-owned output root behind a symlinked parent (e.g. macOS /var -> /private/var).
+    let real_parent = temp.path().join("real-parent");
+    std::fs::create_dir_all(&real_parent).unwrap();
+    let link_parent = temp.path().join("link-parent");
+    symlink(&real_parent, &link_parent).unwrap();
+    let ok_out = link_parent.join("generated");
+    let ok = run(&schemas, &ok_out, Some("c"));
+    assert!(
+        ok.status.success(),
+        "output behind symlinked parent should succeed: {}",
+        String::from_utf8_lossy(&ok.stderr)
+    );
+    assert!(real_parent.join("generated/openxcvr_generated.h").is_file());
+
+    // Symlink at the output root itself (--out link -> escape) must be refused.
+    let root_escape = temp.path().join("root-escape");
+    std::fs::create_dir_all(&root_escape).unwrap();
+    let link_root = link_parent.join("symlinked-out");
+    symlink(&root_escape, &link_root).unwrap();
+    let bad_root = run(&schemas, &link_root, Some("c"));
+    assert!(!bad_root.status.success());
+    let root_stderr = String::from_utf8_lossy(&bad_root.stderr);
+    assert!(
+        root_stderr.contains("output destination collision"),
+        "expected symlink at output root to be refused, got: {root_stderr}"
+    );
+    assert!(std::fs::read_dir(&root_escape).unwrap().next().is_none());
+
+    // Symlink inside the output root (e.g. out/pages -> escape) must still be refused.
+    let escape = temp.path().join("escape");
+    std::fs::create_dir_all(&escape).unwrap();
+    let bad_out = link_parent.join("bad-generated");
+    std::fs::create_dir_all(&bad_out).unwrap();
+    symlink(&escape, bad_out.join("pages")).unwrap();
+    let bad = run(&schemas, &bad_out, Some("c"));
+    assert!(!bad.status.success());
+    let stderr = String::from_utf8_lossy(&bad.stderr);
+    assert!(
+        stderr.contains("output destination collision"),
+        "expected symlink inside output root to be refused, got: {stderr}"
+    );
+    assert!(std::fs::read_dir(&escape).unwrap().next().is_none());
 }
