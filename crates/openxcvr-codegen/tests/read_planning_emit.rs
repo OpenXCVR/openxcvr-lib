@@ -65,7 +65,7 @@ fn conflicting_field_assertions_never_qualify_a_byte() {
 }
 
 #[test]
-fn the_table_resolves_53_overrides_and_is_not_emitted_for_earlier_revisions() {
+fn the_lower_table_resolves_only_the_requested_revision_overrides() {
     let schema = page("  - name: f\n    offset: 0\n    type: u8\n    access: ro\n    read_effect: none\n    read_effect_provenance: 'synthetic test authority'\n    changed_in:\n      - { rev: '5.3', access: unknown, read_effect: unknown }\n  - { name: gone, offset: 1, type: u8, access: ro, read_effect: none, read_effect_provenance: 'synthetic test authority', until: '5.3' }\n");
     let output = emit_page(&schema);
     assert!(
@@ -76,7 +76,29 @@ fn the_table_resolves_53_overrides_and_is_not_emitted_for_earlier_revisions() {
         output.contains("1..=127 => ByteClassification::from_masks(0x00, 0x00, 0xff, 0x00, &[]"),
         "{output}"
     );
-    assert!(!emit_page_per_rev(&schema, Rev::V5_2).contains("pub fn read_classifications()"));
+    let earlier = emit_page_per_rev(&schema, Rev::V5_2);
+    assert!(
+        earlier.contains("CMIS 5.2 per-byte classification"),
+        "{earlier}"
+    );
+    for offset in [0, 1] {
+        assert!(
+            earlier.contains(&format!(
+            "{offset} => ByteClassification::from_masks(0xff, 0x00, 0x00, 0x00, &[ReadEffect::None]"
+        )),
+            "{earlier}"
+        );
+    }
+    let v53 = emit_page_per_rev(&schema, Rev::V5_3);
+    assert!(
+        v53.contains("0 => ByteClassification::from_masks(0x00, 0xff, 0x00, 0x00, &[]"),
+        "{v53}"
+    );
+    assert!(
+        v53.contains("1..=127 => ByteClassification::from_masks(0x00, 0x00, 0xff, 0x00, &[]"),
+        "{v53}"
+    );
+    assert!(!emit_page_per_rev(&schema, Rev::V3_0).contains("pub fn read_classifications()"));
 }
 
 #[test]
@@ -358,13 +380,14 @@ fn page01_capability_and_firmware_effects_have_edition_provenance() {
                             "{}",
                             field.name
                         );
-                        let (source, table) = if page == "page-01h-advertising.yaml"
-                            && offset == 151
-                            && revision == Rev::V5_4
-                        {
-                            ("OIF-CMIS-05.4", "Table 8-50")
-                        } else {
-                            ("OIF-CMIS-05.3", table)
+                        let (source, table) = match (page, offset, revision) {
+                            ("page-01h-advertising.yaml", 151, Rev::V5_4) => {
+                                ("OIF-CMIS-05.4", "Table 8-50")
+                            }
+                            ("lower-memory.yaml", _, Rev::V5_4) => {
+                                ("OIF-CMIS-05.4", "Tables 8-3 and 8-15")
+                            }
+                            _ => ("OIF-CMIS-05.3", table),
                         };
                         let provenance = format!("{:?}", resolved.metadata.read_effect_provenance);
                         for citation in [source, section, table, "row", "pdf_page"] {
@@ -595,9 +618,6 @@ fn cmis53_status_qualification_is_revision_isolated_and_requires_all_constituent
                     reset.metadata.read_effect_provenance,
                     Some(serde_norway::Value::Null)
                 );
-                // These decoder revisions have no serving planner table;
-                // preserve that absence rather than inventing support.
-                assert!(!emit_page_per_rev(&schema, rev).contains("pub fn read_classifications()"));
             }
         }
         // Low-bit None cannot fake absent high-bit coverage: deleting any
@@ -615,6 +635,12 @@ fn cmis53_status_qualification_is_revision_isolated_and_requires_all_constituent
         assert!(!emit_page(&unknown).contains(
             " 3 => ByteClassification::from_masks(0xff, 0x00, 0x00, 0x00, &[ReadEffect::None]"
         ));
+    }
+    for rev in [Rev::V5_0, Rev::V5_1, Rev::V5_2] {
+        let output = emit_page_per_rev(&schema, rev);
+        assert!(output.contains(
+            "3..=7 => ByteClassification::from_masks(0x00, 0x0f, 0xf0, 0x00, &[], ChangeSource::Dynamic)"
+        ), "{rev:?}: {output}");
     }
     let output = emit_page(&schema);
     assert!(!output.contains("pub reserved_module_status_cmis53:"));

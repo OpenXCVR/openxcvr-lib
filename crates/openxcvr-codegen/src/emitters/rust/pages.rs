@@ -411,17 +411,23 @@ pub fn emit_page(schema: &PageSchema) -> String {
     emit_page_inner(schema, Some(crate::ir::version::Rev::V5_3), None)
 }
 
-// Preserve the delivered 4.0 tables; pages 01h, 9Fh, and 11h also have
-// source-qualified 5.3 specializations. Other specializations retain their
-// fail-closed surface.
+// Lower memory has revision-specific evidence for CMIS 4.0 and 5.x.
+// Preserve the existing revision gates for every upper page.
 pub(super) fn emit_page_for_revision(schema: &PageSchema, rev: crate::ir::version::Rev) -> String {
+    use crate::ir::version::Rev;
+
     emit_page_inner(
         schema,
-        (rev == crate::ir::version::Rev::V4_0
+        (rev == Rev::V4_0
+            || (schema.id == "CmisLowerMemory"
+                && matches!(
+                    rev,
+                    Rev::V5_0 | Rev::V5_1 | Rev::V5_2 | Rev::V5_3 | Rev::V5_4
+                ))
             || (matches!(
                 schema.id.as_str(),
                 "CmisPage01hAdvertising" | "CmisPage9FhCdbMessage" | "CmisPage11hLaneStatus"
-            ) && rev == crate::ir::version::Rev::V5_3))
+            ) && rev == Rev::V5_3))
             .then_some(rev),
         // A per-revision page always decodes its enum fields through
         // `Enum::from_rev(rev_byte, ..)` — including the specializations

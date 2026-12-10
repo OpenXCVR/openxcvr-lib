@@ -205,6 +205,13 @@ fields:
       # corresponding NAD (Page 1Ch) must be consulted. The ID BEh is not
       # associated with any SFF-8024 standard.
       - rev: "5.4"
+        read_effect_provenance:
+          source: "OIF-CMIS-05.4"
+          section: "§8.2.13"
+          table: "Tables 8-22, 8-23 and 8-24"
+          row: "86 + 4*(app-1), bits 7:0 HostInterfaceID, app 1..8"
+          pdf_page: [183, 184]
+          basis: &cmis54_descriptor_basis "Both memory models advertise static interface capabilities with plain RO access, not RO/COR."
         behavior:
           gid_escape_code: 0xBE
           on_escape: "the GID of the Host Interface UID is non-zero; consult the NAD (Page 1Ch) for the 12-bit Host Interface UID"
@@ -313,6 +320,13 @@ fields:
       # corresponding NAD (Page 1Ch) must be consulted. The ID BEh is not
       # associated with any SFF-8024 standard.
       - rev: "5.4"
+        read_effect_provenance:
+          source: "OIF-CMIS-05.4"
+          section: "§8.2.13"
+          table: "Tables 8-22, 8-23 and 8-24"
+          row: "87 + 4*(app-1), bits 7:0 MediaInterfaceID, app 1..8"
+          pdf_page: [183, 184]
+          basis: *cmis54_descriptor_basis
         behavior:
           gid_escape_code: 0xBE
           on_escape: "the corresponding NAD must be consulted because of non-zero MediaInterfaceGID"
@@ -401,6 +415,14 @@ fields:
           row: "88 + 4*(app-1), bits 7:4 Host Lane Count / HostLaneCount, app 1..8"
           pdf_page: [157, 158]
           basis: "§8.2.13 describes supported-application advertising, with plain RO (not RO/COR) access in the cited table. These are static interface capabilities, not status or controls; no read-triggered action is assigned."
+      - rev: "5.4"
+        read_effect_provenance:
+          source: "OIF-CMIS-05.4"
+          section: "§8.2.13"
+          table: "Tables 8-22, 8-23 and 8-24"
+          row: "88 + 4*(app-1), bits 7:4 HostLaneCount, app 1..8"
+          pdf_page: [183, 184]
+          basis: *cmis54_descriptor_basis
     field_type: CapabilityAdvertisement
     tags: [CapabilityAdvertisement]
     scope: { module: true }
@@ -481,6 +503,14 @@ fields:
           row: "88 + 4*(app-1), bits 3:0 Media Lane Count / MediaLaneCount, app 1..8"
           pdf_page: [157, 158]
           basis: "§8.2.13 describes supported-application advertising, with plain RO (not RO/COR) access in the cited table. These are static interface capabilities, not status or controls; no read-triggered action is assigned."
+      - rev: "5.4"
+        read_effect_provenance:
+          source: "OIF-CMIS-05.4"
+          section: "§8.2.13"
+          table: "Tables 8-22, 8-23 and 8-24"
+          row: "88 + 4*(app-1), bits 3:0 MediaLaneCount, app 1..8"
+          pdf_page: [183, 184]
+          basis: *cmis54_descriptor_basis
     field_type: CapabilityAdvertisement
     tags: [CapabilityAdvertisement]
     scope: { module: true }
@@ -605,6 +635,13 @@ fields:
       # recorded here as behavior because the two meanings are multiplexed on
       # the MemoryModel bit, not on the revision.
       - rev: "5.4"
+        read_effect_provenance:
+          source: "OIF-CMIS-05.4"
+          section: "§8.2.13"
+          table: "Tables 8-22, 8-23 and 8-24"
+          row: "89 + 4*(app-1), descriptor byte 3, paged and flat memory, app 1..8"
+          pdf_page: [163, 183, 184]
+          basis: "Paged HostLaneAssignmentOptions and flat HostInterfaceGID are plain RO application advertisements. Flat bits 3:0 are reserved without associated functionality (§8.1.3.1, PDF p. 163)."
         behavior:
           memory_model_multiplexed: true
           flat_bits_7_4: "HostInterfaceGID: the Group ID of the table in [5] defining the HostInterfaceID"

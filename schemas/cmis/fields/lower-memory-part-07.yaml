@@ -210,7 +210,15 @@ fields:
           row: "39 ModuleActiveFirmwareMajorRevision bits 7-0"
           pdf_page: 153
           access: "RO Rqd."
-          basis: "Table 8-15 defines the entire physical byte as plain RO firmware revision information, with no read-triggered action. Qualification is CMIS 5.3 only."
+          basis: "Table 8-15 defines the entire physical byte as plain RO firmware revision information, with no read-triggered action."
+      - rev: "5.4"
+        read_effect_provenance:
+          source: "OIF-CMIS-05.4"
+          section: "§8.1.3.6; §8.2.9"
+          table: "Tables 8-3 and 8-15"
+          row: "39 bits 7:0 ModuleActiveFirmwareMajorRevision"
+          pdf_page: [164, 179]
+          basis: "Plain RO firmware revision information, not RO/COR."
     field_type: Informational
     tags: [Information]
     scope: { module: true }
@@ -243,7 +251,15 @@ fields:
           row: "40 ModuleActiveFirmwareMinorRevision bits 7-0"
           pdf_page: 153
           access: "RO Rqd."
-          basis: "Table 8-15 defines the entire physical byte as plain RO firmware revision information, with no read-triggered action. Qualification is CMIS 5.3 only."
+          basis: "Table 8-15 defines the entire physical byte as plain RO firmware revision information, with no read-triggered action."
+      - rev: "5.4"
+        read_effect_provenance:
+          source: "OIF-CMIS-05.4"
+          section: "§8.1.3.6; §8.2.9"
+          table: "Tables 8-3 and 8-15"
+          row: "40 bits 7:0 ModuleActiveFirmwareMinorRevision"
+          pdf_page: [164, 179]
+          basis: "Plain RO firmware revision information, not RO/COR."
     field_type: Informational
     tags: [Information]
     scope: { module: true }

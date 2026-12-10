@@ -13,7 +13,7 @@ fields:
     provides: form_factor
     access: ro
     read_effect: none
-    read_effect_provenance:
+    read_effect_provenance: &cmis53_identifier_effect
       source: "OIF-CMIS-05.3"
       section: "§ 8.2.1"
       table: "Table 8-5"
@@ -21,6 +21,49 @@ fields:
       pdf_page: 142
       access: "RO Rqd."
       basis: "§ 8.1.3.6, Table 8-3 distinguishes plain RO from RO/COR side effects."
+    changed_in:
+      - rev: "4.0"
+        read_effect_provenance: &cmis40_identity_effect
+          source: "CMIS 4.0 (CMIS4p0_Third_Party_Spec)"
+          section: "§8.2.1"
+          table: "Table 8-2"
+          row: "Bytes 0–1, Identifier and Revision Compliance"
+          pdf_page: 83
+          basis: "Required RO module type and revision characteristics with no assigned read-triggered action."
+      - rev: "5.0"
+        read_effect_provenance: &cmis50_management_effect
+          source: "CMIS 5.0 (CMIS5p0_Third_Party_Spec)"
+          section: "§8.1.3.1; §8.1.3.6; §8.2.1"
+          table: "Tables 8-2 and 8-4"
+          row: "Bytes 0–2, including byte 2 Reserved bits 5:4 and 1:0"
+          pdf_page: [103, 104, 108]
+          basis: "Plain RO Management Characteristics, distinct from RO/COR; §8.1.3.1 assigns no functionality to accessible reserved bits."
+      - rev: "5.1"
+        read_effect_provenance: &cmis51_management_effect
+          source: "CMIS 5.1 (CMIS5p1_Third_Party_Spec)"
+          section: "§8.1.3.1; §8.1.3.6; §8.2.1"
+          table: "Tables 8-2 and 8-4"
+          row: "Bytes 0–2, including byte 2 Reserved bits 5:4 and 1:0"
+          pdf_page: [119, 120, 124]
+          basis: "Plain RO Management Characteristics, distinct from RO/COR; §8.1.3.1 assigns no functionality to accessible reserved bits."
+      - rev: "5.2"
+        read_effect_provenance: &cmis52_management_effect
+          source: "OIF-CMIS-05.2"
+          section: "§8.1.3.1; §8.1.3.6; §8.2.1"
+          table: "Tables 8-3 and 8-5"
+          row: "Bytes 0–2, including byte 2 Reserved bits 5:4 and 1:0"
+          pdf_page: [122, 123, 127]
+          basis: "Plain RO Management Characteristics, distinct from RO/COR; §8.1.3.1 assigns no functionality to accessible reserved bits."
+      - rev: "5.3"
+        read_effect_provenance: *cmis53_identifier_effect
+      - rev: "5.4"
+        read_effect_provenance: &cmis54_management_effect
+          source: "OIF-CMIS-05.4"
+          section: "§8.1.3.6; §8.2.1"
+          table: "Tables 8-3 and 8-5"
+          row: "Bytes 0–2, including all four byte 2 constituents"
+          pdf_page: [164, 168, 169]
+          basis: "All Management Characteristics share plain RO access, distinct from RO/COR."
     field_type: Informational
     tags: [Information]
     scope: { module: true }
@@ -43,7 +86,7 @@ fields:
     encoding: bcd
     access: ro
     read_effect: none
-    read_effect_provenance:
+    read_effect_provenance: &cmis53_revision_effect
       source: "OIF-CMIS-05.3"
       section: "§ 8.2.1"
       table: "Table 8-5"
@@ -51,6 +94,19 @@ fields:
       pdf_page: 142
       access: "RO Rqd."
       basis: "§ 8.1.3.6, Table 8-3 distinguishes plain RO from RO/COR side effects."
+    changed_in:
+      - rev: "4.0"
+        read_effect_provenance: *cmis40_identity_effect
+      - rev: "5.0"
+        read_effect_provenance: *cmis50_management_effect
+      - rev: "5.1"
+        read_effect_provenance: *cmis51_management_effect
+      - rev: "5.2"
+        read_effect_provenance: *cmis52_management_effect
+      - rev: "5.3"
+        read_effect_provenance: *cmis53_revision_effect
+      - rev: "5.4"
+        read_effect_provenance: *cmis54_management_effect
     field_type: Informational
     tags: [Information]
     scope: { module: true }
@@ -73,7 +129,7 @@ fields:
     type: bool
     access: ro
     read_effect: none
-    read_effect_provenance:
+    read_effect_provenance: &cmis53_memory_model_effect
       source: "OIF-CMIS-05.3"
       section: "§ 8.2.1"
       table: "Table 8-5"
@@ -109,15 +165,16 @@ fields:
           pdf_page: [83]
           basis: "Flat_mem is RO RQD, a static memory-model characteristic, with no read-triggered action."
       - rev: "5.0"
+        read_effect_provenance: *cmis50_management_effect
+      - rev: "5.1"
+        read_effect_provenance: *cmis51_management_effect
+      - rev: "5.2"
+        read_effect_provenance: *cmis52_management_effect
+      - rev: "5.3"
         read_effect: none
-        read_effect_provenance:
-          source: "OIF-CMIS-05.3"
-          section: "§ 8.2.1"
-          table: "Table 8-5"
-          row: "2, bit 7 MemoryModel"
-          pdf_page: 142
-          access: "RO Rqd."
-          basis: "§ 8.1.3.6, Table 8-3 distinguishes plain RO from RO/COR side effects."
+        read_effect_provenance: *cmis53_memory_model_effect
+      - rev: "5.4"
+        read_effect_provenance: *cmis54_management_effect
     field_type: CapabilityFlag
     tags: [CapabilityFlag]
     scope: { module: true }
@@ -233,12 +290,11 @@ fields:
       basis: "§8.1.3.2 includes reserved bits: zero-initialized with no other module obligations; §3.1 says hosts do not evaluate them. No read-triggered action is assigned."
     changed_in:
       - rev: "5.0"
-        read_effect: none
-        read_effect_provenance:
-          source: "CMIS 5.0, 5.1, OIF-CMIS-05.2 and OIF-CMIS-05.3"
-          section: "§8.2.1"
-          table: "5.0/5.1: 8-4; 5.2/5.3: 8-5"
-          basis: "Bits remain reserved in the static RO Management Characteristics byte through 5.2; 5.3 reuses them for MciMaxSpeed and AutoCommissioning."
+        read_effect_provenance: *cmis50_management_effect
+      - rev: "5.1"
+        read_effect_provenance: *cmis51_management_effect
+      - rev: "5.2"
+        read_effect_provenance: *cmis52_management_effect
     field_type: Reserved
     tags: [Reserved]
     scope: { module: true }
@@ -268,12 +324,11 @@ fields:
       basis: "§8.1.3.2 includes reserved bits: zero-initialized with no other module obligations; §3.1 says hosts do not evaluate them. No read-triggered action is assigned."
     changed_in:
       - rev: "5.0"
-        read_effect: none
-        read_effect_provenance:
-          source: "CMIS 5.0, 5.1, OIF-CMIS-05.2 and OIF-CMIS-05.3"
-          section: "§8.2.1"
-          table: "5.0/5.1: 8-4; 5.2/5.3: 8-5"
-          basis: "Bits remain reserved in the static RO Management Characteristics byte through 5.2; 5.3 reuses them for MciMaxSpeed and AutoCommissioning."
+        read_effect_provenance: *cmis50_management_effect
+      - rev: "5.1"
+        read_effect_provenance: *cmis51_management_effect
+      - rev: "5.2"
+        read_effect_provenance: *cmis52_management_effect
     field_type: Reserved
     tags: [Reserved]
     scope: { module: true }
@@ -293,7 +348,7 @@ fields:
     type: bool
     access: ro
     read_effect: none
-    read_effect_provenance:
+    read_effect_provenance: &cmis53_stepped_config_effect
       source: "OIF-CMIS-05.3"
       section: "§ 8.2.1"
       table: "Table 8-5"
@@ -301,6 +356,17 @@ fields:
       pdf_page: 142
       access: "RO Rqd."
       basis: "§ 8.1.3.6, Table 8-3 distinguishes plain RO from RO/COR side effects."
+    changed_in:
+      - rev: "5.0"
+        read_effect_provenance: *cmis50_management_effect
+      - rev: "5.1"
+        read_effect_provenance: *cmis51_management_effect
+      - rev: "5.2"
+        read_effect_provenance: *cmis52_management_effect
+      - rev: "5.3"
+        read_effect_provenance: *cmis53_stepped_config_effect
+      - rev: "5.4"
+        read_effect_provenance: *cmis54_management_effect
     field_type: CapabilityFlag
     tags: [CapabilityFlag]
     scope: { module: true }
@@ -383,11 +449,11 @@ fields:
           pdf_page: 108
           quote: "MciMaxSpeed: bits 3-2. 00b: Module supports up to 400 kHz; 01b: Module supports up to 1 MHz; 10b: Reserved; 11b: Reserved."
         read_effect: none
-        read_effect_provenance:
-          source: "CMIS 5.0, 5.1 and OIF-CMIS-05.2"
-          section: "§8.2.1"
-          table: "5.0/5.1: 8-4; 5.2: 8-5"
-          basis: "Static RO supported MCI clock speed in bits 3:2."
+        read_effect_provenance: *cmis50_management_effect
+      - rev: "5.1"
+        read_effect_provenance: *cmis51_management_effect
+      - rev: "5.2"
+        read_effect_provenance: *cmis52_management_effect
       - rev: "5.3"
         type: u4
         bit_width: 4
@@ -410,6 +476,8 @@ fields:
           pdf_page: 143
           access: "RO Rqd."
           basis: "§ 8.1.3.6, Table 8-3 distinguishes plain RO from RO/COR side effects."
+      - rev: "5.4"
+        read_effect_provenance: *cmis54_management_effect
     field_type: CapabilityAdvertisement
     tags: [CapabilityAdvertisement]
     scope: { module: true }
@@ -446,6 +514,9 @@ fields:
       pdf_page: 143
       access: "RO Rqd."
       basis: "§ 8.1.3.6, Table 8-3 distinguishes plain RO from RO/COR side effects."
+    changed_in:
+      - rev: "5.4"
+        read_effect_provenance: *cmis54_management_effect
     field_type: CapabilityAdvertisement
     tags: [CapabilityAdvertisement]
     scope: { module: true }

@@ -357,6 +357,40 @@ fn generated_40_and_53_lower_layouts_keep_revision_specific_byte2_semantics() {
 }
 
 #[test]
+fn generated_lower_memory_static_passive_bytes_are_revision_specific() {
+    use openxcvr_cmis::generated::{union, v4_0, v5_0, v5_1, v5_2, v5_3, v5_4};
+
+    let v53 = v5_3::CmisLowerMemory::read_classifications();
+    assert_eq!(v53, union::CmisLowerMemory::read_classifications());
+    for (revision, classes, firmware_qualified) in [
+        ("4.0", v4_0::CmisLowerMemory::read_classifications(), false),
+        ("5.0", v5_0::CmisLowerMemory::read_classifications(), false),
+        ("5.1", v5_1::CmisLowerMemory::read_classifications(), false),
+        ("5.2", v5_2::CmisLowerMemory::read_classifications(), false),
+        ("5.3", v53, true),
+        ("5.4", v5_4::CmisLowerMemory::read_classifications(), true),
+    ] {
+        for (offset, class) in classes.iter().enumerate() {
+            let expected = matches!(offset, 0..=2 | 85..=117)
+                || (firmware_qualified && matches!(offset, 39..=40));
+            assert_eq!(
+                class.change_source == ChangeSource::Static && class.is_qualified_none(),
+                expected,
+                "CMIS {revision} lower byte {offset}: {class:?}"
+            );
+        }
+        if !firmware_qualified {
+            for offset in [39, 40] {
+                assert_eq!(
+                    classes[offset].unknown_mask, 0xff,
+                    "CMIS {revision} byte {offset}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
 fn cmis4_d4_whole_status_byte_is_dynamic_and_does_not_acquire_flags() {
     let planner = CmisReadPlanner::for_revision(Rev::CMIS_4_0).unwrap();
     assert_eq!(
