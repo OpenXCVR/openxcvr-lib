@@ -392,7 +392,8 @@ fn live_cmis_52_refuses_unknown_status_but_allows_qualified_prerequisites() {
     }
     assert!(trace.borrow().is_empty());
     assert_eq!(h.get(Concept::LowPower).unwrap().value, Value::Flag(true));
-    assert!(trace.borrow().iter().all(|&(_, _, page, start, len)| {
-        page == 0 && !((usize::from(start)..usize::from(start) + len).contains(&3))
-    }));
+    assert!(trace
+        .borrow()
+        .iter()
+        .all(|&(_, _, page, start, len)| { page == 0 && !(start..start + len).contains(&3) }));
 }
