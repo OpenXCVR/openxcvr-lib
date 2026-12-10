@@ -31,6 +31,20 @@ mod native {
     use crate::exclusive::DeviceLock;
     use crate::{remaining, Error, ErrorKind};
     use std::ffi::{CStr, CString, OsString};
+    use std::sync::{Mutex, PoisonError};
+
+    static HID_API: Mutex<Option<hidapi::HidApi>> = Mutex::new(None);
+
+    fn with_hid_api<T>(f: impl FnOnce(&mut hidapi::HidApi) -> Result<T>) -> Result<T> {
+        // Recover after poisoning: enumeration always resets the list, and
+        // opening by path doesn't use it.
+        let mut api = HID_API.lock().unwrap_or_else(PoisonError::into_inner);
+        let api = match &mut *api {
+            Some(api) => api,
+            slot => slot.insert(hidapi::HidApi::new().map_err(convert)?),
+        };
+        f(api)
+    }
 
     #[derive(Debug, Clone)]
     pub struct Device {
@@ -91,25 +105,33 @@ mod native {
     }
 
     pub fn enumerate(filter: Filter) -> Result<Vec<Device>> {
-        let api = hidapi::HidApi::new().map_err(convert)?;
-        Ok(api
-            .device_list()
-            .filter(|d| {
-                filter.vendor_id.is_none_or(|v| v == d.vendor_id())
-                    && filter.product_id.is_none_or(|v| v == d.product_id())
-                    && filter.usage_page.is_none_or(|v| v == d.usage_page())
-                    && filter.usage.is_none_or(|v| v == d.usage())
-            })
-            .map(|d| Device {
-                path: d.path().to_owned(),
-                vendor_id: d.vendor_id(),
-                product_id: d.product_id(),
-                usage_page: d.usage_page(),
-                usage: d.usage(),
-                interface: d.interface_number(),
-                serial: d.serial_number().map(str::to_owned),
-            })
-            .collect())
+        with_hid_api(|api| {
+            api.reset_devices().map_err(convert)?;
+            api.add_devices(
+                filter.vendor_id.unwrap_or(0),
+                filter.product_id.unwrap_or(0),
+            )
+            .map_err(convert)?;
+            Ok(api
+                .device_list()
+                .filter(|d| {
+                    // HIDAPI treats 0 as a wildcard, but Some(0) is an exact match.
+                    filter.vendor_id.is_none_or(|v| v == d.vendor_id())
+                        && filter.product_id.is_none_or(|v| v == d.product_id())
+                        && filter.usage_page.is_none_or(|v| v == d.usage_page())
+                        && filter.usage.is_none_or(|v| v == d.usage())
+                })
+                .map(|d| Device {
+                    path: d.path().to_owned(),
+                    vendor_id: d.vendor_id(),
+                    product_id: d.product_id(),
+                    usage_page: d.usage_page(),
+                    usage: d.usage(),
+                    interface: d.interface_number(),
+                    serial: d.serial_number().map(str::to_owned),
+                })
+                .collect())
+        })
     }
 
     /// A HID handle holding the device's advisory [`DeviceLock`] for its
@@ -125,8 +147,7 @@ mod native {
             let _lock = DeviceLock::acquire(&lock_key(path))?;
             #[cfg(target_os = "linux")]
             classify_node(path)?;
-            let api = hidapi::HidApi::new().map_err(convert)?;
-            let device = api.open_path(path).map_err(convert)?;
+            let device = with_hid_api(|api| api.open_path(path).map_err(convert))?;
             Ok(Self { device, _lock })
         }
 
@@ -426,6 +447,37 @@ mod native {
         use super::*;
         use std::cell::{Cell, RefCell};
         use std::time::Duration;
+
+        #[test]
+        fn enumeration_stays_fresh_after_a_failed_open() {
+            let filter = Filter::default();
+            enumerate(filter).expect("initial HID enumeration");
+            assert!(HID_API.lock().unwrap().is_some());
+            assert!(NativeHid::open_path(c"/dev/openxcvr-hid-enumeration-absent-test").is_err());
+
+            // Enumeration order is platform-dependent. Compare all fields
+            // without deduplicating, so stale appends change the result.
+            let snapshot = || {
+                let mut devices: Vec<_> = enumerate(filter)
+                    .expect("repeat HID enumeration")
+                    .into_iter()
+                    .map(|d| {
+                        (
+                            d.path,
+                            d.vendor_id,
+                            d.product_id,
+                            d.usage_page,
+                            d.usage,
+                            d.interface,
+                            d.serial,
+                        )
+                    })
+                    .collect();
+                devices.sort_unstable();
+                devices
+            };
+            assert_eq!(snapshot(), snapshot());
+        }
 
         /// A device that answers from a script, recording the reports it got.
         #[derive(Default)]
