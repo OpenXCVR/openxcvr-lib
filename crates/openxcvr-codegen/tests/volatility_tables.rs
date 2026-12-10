@@ -70,6 +70,12 @@ fn emitted_c_matches_resolved_schemas_and_pins() {
     let tables = FAMILIES.map(|(_, spec, _)| load(spec));
     let inputs = FAMILIES.map(|(family, _, id)| (family, tables[usize::from(id - 1)].as_slice()));
     let source = emit_volatility_c_source(&inputs).expect("emit source");
+    // Linux sparse warns on a plain integer used as a null pointer; the kernel
+    // module compiles this source, so pointer returns must be typed.
+    assert!(
+        !source.contains("return 0;"),
+        "emitted C returns a plain integer where a pointer is expected"
+    );
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path();
     std::fs::write(

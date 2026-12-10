@@ -480,14 +480,14 @@ openxcvr_vol_dom_window(uint8_t family, uint8_t rev, uint8_t dev_addr,
     uint16_t delta;
 
     if (family < OPENXCVR_VOL_FAM_CMIS || family > OPENXCVR_VOL_FAM_SFF8472)
-        return 0;
+        return (const struct openxcvr_dom_window *)0;
     window = &openxcvr_vol_windows[openxcvr_vol_resolve_rev(family - 1, rev)->window];
     if (!length || window->dev_addr != dev_addr || window->page != page ||
         offset < window->offset)
-        return 0;
+        return (const struct openxcvr_dom_window *)0;
     delta = offset - window->offset;
     if (delta >= window->length || length > window->length - delta)
-        return 0;
+        return (const struct openxcvr_dom_window *)0;
     return window;
 }
 "#;
