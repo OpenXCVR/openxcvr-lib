@@ -57,7 +57,13 @@ fn fixture_advertised_53_uses_real_generated_metadata_and_refuses_unmarked_reads
         .unwrap();
     assert_eq!(plan.steps.len(), 1);
     assert_eq!(plan.steps[0].physical_range, monitors);
-    for requested in [range(18, 1), range(128, 16)] {
+    assert_eq!(
+        planner.classify_range(revision, range(128, 16)),
+        Ok(RangeClassified::Passive {
+            change_source: ChangeSource::Static
+        })
+    );
+    for requested in [range(18, 1), range(24, 1)] {
         assert_eq!(
             planner.classify_range(revision, requested),
             Ok(RangeClassified::NonPassive {
@@ -193,9 +199,7 @@ fn actual_metadata_gaps_are_enumerated_from_generated_tables() {
             // 85-117 (application advertising, § 8.2.13),
             // and 126-127 (BankSelect/PageSelect, § 8.2.15
             // Table 8-25 RW/RWW: Table 8-3 gives a read of RW/RWW no effect), plus
-            // upper page-00h 129-189 (Table 8-28 vendor identity bytes) and
-            // 201–202 (Tables 8-31/32: power and cable length), 210 (Table 8-35:
-            // media support flags), and 211 (Table 8-36: cable configuration).
+            // upper Page 00h 128–222 (CMIS 5.3 §8.3 static RO directory and checksum).
             let expected_passive = offset <= 3
                 || (14..=17).contains(&offset)
                 || (20..=23).contains(&offset)
@@ -203,8 +207,7 @@ fn actual_metadata_gaps_are_enumerated_from_generated_tables() {
                 || (39..=40).contains(&offset)
                 || (85..=117).contains(&offset)
                 || (0x7e..=0x7f).contains(&offset)
-                || (0x81..=0xbd).contains(&offset)
-                || matches!(offset, 201..=202 | 210..=211);
+                || (128..=222).contains(&offset);
             assert_eq!(
                 classification.is_qualified_none(),
                 expected_passive,
@@ -273,15 +276,17 @@ fn identity_footprint_plans_but_adjacent_bytes_are_refused() {
         .iter()
         .flat_map(|s| &s.classifications)
         .all(ByteClassification::is_qualified_none));
-    for (requested, byte) in [(range(0x80, 62), 0x80), (range(0x81, 62), 0xbe)] {
-        assert_eq!(
-            planner.plan_observation(&request(Rev::CMIS_5_3, vec![requested])),
-            Err(PlanRefusal::NonPassive {
-                byte,
-                reason: NonPassiveReason::ReadEffectUnknown
-            })
-        );
-    }
+    // The whole checksum region is now qualified. Its adjacent tail is not.
+    assert!(planner
+        .plan_observation(&request(Rev::CMIS_5_3, vec![range(128, 95)]))
+        .is_ok());
+    assert_eq!(
+        planner.plan_observation(&request(Rev::CMIS_5_3, vec![range(128, 96)])),
+        Err(PlanRefusal::NonPassive {
+            byte: 223,
+            reason: NonPassiveReason::ReadEffectUnknown
+        })
+    );
 }
 
 #[test]

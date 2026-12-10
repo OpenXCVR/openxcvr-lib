@@ -403,20 +403,19 @@ fn missing_prerequisite_stops_named_transfers_before_payload() {
 }
 
 #[test]
-fn incomplete_layout_metadata_refuses_passive_count_before_any_transfer() {
+fn qualified_layout_metadata_allows_passive_count_in_cmis_50_through_52() {
     for (code, rev) in EDITIONS[2..5].iter().copied() {
         let (mut h, trace) = recording(code, false, 0, 0);
         check_revision(&h, code, rev);
-        for error in [
-            h.get(Concept::MediaLaneCount).unwrap_err(),
-            h.supports(Concept::MediaLaneCount).unwrap_err(),
-        ] {
-            assert_eq!(error.kind(), ErrorKind::Unsupported);
-            assert!(error
-                .message()
-                .contains("lacks complete read-effect qualification"));
-            assert!(error.message().contains("page 0x00, byte 2"));
-        }
-        assert!(trace.take_reads().is_empty());
+        assert_eq!(
+            h.supports(Concept::MediaLaneCount).unwrap(),
+            Support::Supported
+        );
+        assert_eq!(trace.take_reads(), [(0, 2), (0, 1), (1, 142)]);
+        assert_eq!(
+            h.get(Concept::MediaLaneCount).unwrap().value,
+            Value::Count(1)
+        );
+        assert_eq!(trace.take_reads(), [(0, 2), (0, 1), (1, 142), (0, 210)]);
     }
 }

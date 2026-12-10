@@ -17,8 +17,12 @@ fields:
           pdf_page: [94, 97]
           basis: "§8.3 specifies static read-only page-00h information; §8.3.15 describes the read-only static checksum data through byte 221. No read-triggered action is assigned."
       - rev: "5.0"
-        read_effect: unknown
-        read_effect_provenance: null
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS 5.0, 5.1, OIF-CMIS-05.2, OIF-CMIS-05.3, OIF-CMIS-05.4"
+          section: "§8.3.6"
+          table: "5.0/5.1: 8-30; 5.2: 8-31; 5.3: 8-34; 5.4: 8-35"
+          basis: "Static RO cable attenuation characteristic."
     field_type: OperationalParameter
     tags: [OperationalParameter]
     scope: { module: true }
@@ -89,8 +93,12 @@ fields:
           pdf_page: 164
           table: "Table 8-34"
           quote: "U8 cable attenuation at 53.125 GHz in 1 dB increments."
-        read_effect: unknown
-        read_effect_provenance: null
+        read_effect: none
+        read_effect_provenance:
+          source: "OIF-CMIS-05.3 and OIF-CMIS-05.4"
+          section: "§8.3.6"
+          table: "5.3: 8-34; 5.4: 8-35"
+          basis: "Static RO 53.125 GHz cable attenuation characteristic."
     field_type: OperationalParameter
     tags: [OperationalParameter]
     scope: { module: true }
@@ -123,8 +131,12 @@ fields:
           pdf_page: [94, 97]
           basis: "§8.3 specifies static read-only page-00h information; §8.3.15 describes the read-only static checksum data through byte 221. No read-triggered action is assigned."
       - rev: "5.0"
-        read_effect: unknown
-        read_effect_provenance: null
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS 5.0, 5.1, OIF-CMIS-05.2, OIF-CMIS-05.3, OIF-CMIS-05.4"
+          section: "§8.3.6"
+          table: "5.0/5.1: 8-30; 5.2: 8-31; 5.3: 8-34; 5.4: 8-35"
+          basis: "Byte 209 is reserved in the static RO cable characteristics."
     field_type: Reserved
     tags: [Reserved]
     scope: { module: true }

@@ -165,43 +165,26 @@ fn incomplete_vdm_capture_does_not_publish_partial_observables() {
 }
 
 #[test]
-fn unknown_memory_model_effect_is_not_used_to_qualify_new_areas() {
+fn qualified_memory_model_does_not_admit_unadvertised_areas() {
     let (mut handle, trace) = module(0x50, false, |_| {});
-    assert_eq!(
-        handle.vdm().unwrap_err().kind(),
-        ErrorKind::StateChangingRead
-    );
-    assert!(trace.borrow().is_empty());
+    assert_eq!(handle.vdm().unwrap_err().kind(), ErrorKind::Unsupported);
+    assert_eq!(*trace.borrow(), [(0, 2, 1), (1, 142, 1)]);
+    trace.borrow_mut().clear();
     assert_eq!(
         handle.supports(Concept::VdmObservables).unwrap(),
-        Support::Unsupported(Reason::NotSupplied)
+        Support::Unsupported(Reason::NotAdvertised)
     );
-    assert!(trace.borrow().is_empty());
-    assert_eq!(
-        handle.firmware().unwrap_err().kind(),
-        ErrorKind::StateChangingRead
-    );
-    assert!(trace
-        .borrow()
-        .iter()
-        .all(|&(page, at, len)| page == 0 && usize::from(at) + len <= 2));
-    assert_eq!(
-        handle.supports(Concept::InactiveFirmware).unwrap(),
-        Support::Unsupported(Reason::NotSupplied)
-    );
-    assert!(trace
-        .borrow()
-        .iter()
-        .all(|&(page, at, len)| page == 0 && usize::from(at) + len <= 2));
+    assert_eq!(*trace.borrow(), [(0, 2, 1), (1, 142, 1)]);
 }
 
 #[test]
-fn firmware_advertisement_effect_does_not_abort_capabilities() {
+fn zero_inactive_firmware_does_not_abort_capabilities() {
     let (mut handle, trace) = module(0x50, false, |_| {});
     assert_eq!(
         handle.get(Concept::InactiveFirmware).unwrap_err().kind(),
-        ErrorKind::StateChangingRead
+        ErrorKind::Unsupported
     );
+    assert_eq!(*trace.borrow(), [(0, 2, 1), (0, 1, 1), (1, 128, 2)]);
     let capabilities = handle.capabilities().unwrap();
     for concept in [
         Concept::InactiveFirmware,
@@ -212,14 +195,10 @@ fn firmware_advertisement_effect_does_not_abort_capabilities() {
             .iter()
             .find(|entry| entry.concept == concept)
             .unwrap();
-        assert_eq!(
-            entry.support,
-            Support::Unsupported(Reason::NotSupplied),
-            "{concept:?}"
-        );
         trace.borrow_mut().clear();
         assert_eq!(entry.support, handle.supports(concept).unwrap());
-        assert!(trace.borrow().is_empty());
+        assert_eq!(entry.support, Support::Supported);
+        assert_eq!(*trace.borrow(), [(0, 2, 1), (0, 1, 1)]);
     }
 }
 

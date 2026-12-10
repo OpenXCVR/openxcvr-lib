@@ -391,8 +391,8 @@ fn missing_read_effect_proof_prevents_live_transfer() {
     assert_eq!(io.reads.take(), [(0, 1, 1)]);
 
     // Classic Page 01h is unqualified, even where the supplied capture
-    // can finish that same list. On 4.0 byte 2 can be fetched; on 5.0 it
-    // cannot, so the planner must refuse even earlier.
+    // can finish that same list. Byte 2 is qualified on both 4.0 and 5.0,
+    // but the planner must stop before attempting Page 01h.
     let mut v4 = LOWER_50.to_vec();
     v4[1] = 0x40;
     v4[2] = 0x00;
@@ -407,8 +407,11 @@ fn missing_read_effect_proof_prevents_live_transfer() {
     let (mut handle, io) = transport(LOWER_50);
     let err = handle.get(APPS).unwrap_err();
     assert_eq!(err.kind(), ErrorKind::Unsupported);
-    assert!(err.message().contains("qualification: page 0x00, byte 2"));
-    assert_eq!(io.reads.take().last().copied(), Some((0, 115, 2)));
+    assert!(
+        err.message().contains("qualification: page 0x01, byte 223"),
+        "{err}"
+    );
+    assert_eq!(io.reads.take().last().copied(), Some((0, 2, 1)));
 }
 
 mod normalized {

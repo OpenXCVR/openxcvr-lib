@@ -107,15 +107,12 @@ fn a_unrelated_unknown_and_boundary_bytes_remain_refused_at_both_revisions() {
         );
     }
     let v5 = CmisReadPlanner::cmis_5_3();
-    for byte in [128, 190, 200, 208, 213, 221, 222] {
-        assert_eq!(
-            v5.classify_range(Rev::CMIS_5_3, range(byte, 1)),
-            Ok(RangeClassified::NonPassive {
-                byte,
-                reason: NonPassiveReason::ReadEffectUnknown
-            })
-        );
-    }
+    assert_eq!(
+        v5.classify_range(Rev::CMIS_5_3, range(128, 95)),
+        Ok(RangeClassified::Passive {
+            change_source: ChangeSource::Static
+        })
+    );
 }
 #[test]
 fn b_whole_byte2_and_d4_passive_detection_are_source_qualified() {

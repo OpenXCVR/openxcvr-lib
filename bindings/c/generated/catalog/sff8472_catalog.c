@@ -3767,7 +3767,7 @@ const openxcvr_catalog_row_t openxcvr_sff8472_rows[185] = {
         .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
-        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
+        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
         .has_instances = 0, .instances = { .index = NULL, .first = 0, .last = 0, .offsets = NULL, .bit_offsets = NULL, .count = 0 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,

@@ -593,8 +593,12 @@ fields:
         read_effect: none
         read_effect_provenance: { source: "OIF-CMIS-05.3", section: "§8.4.15", table: "Table 8-59", basis: "Read-only additional application descriptors; no trigger or latched bits." }
       - rev: "5.4"
-        read_effect: unknown
-        read_effect_provenance: null
+        read_effect: none
+        read_effect_provenance:
+          source: "OIF-CMIS-05.4"
+          section: "§8.4; §8.4.17"
+          table: "Table 8-61"
+          basis: "§8.4 makes every Page 01h field read-only and static; Table 8-61 includes the host lane assignment bitmap in each descriptor."
     display_name: HostLaneAssignmentOptionsApp<app>
     instances: { index: app, start: 1, end: 7 }
     offset_expr: "226 + 4 * (app - 1)"

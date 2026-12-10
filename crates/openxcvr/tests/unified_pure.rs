@@ -1255,10 +1255,10 @@ fn classic_applications_refuse_missing_layout_and_inconsistent_supplied_input() 
             .kind(),
         ErrorKind::NotSupplied
     );
-    // The 5.0 layout byte as a whole is not qualified for acquisition.
-    let err = read_plan(standard, request, &view).unwrap_err();
-    assert_eq!(err.kind(), ErrorKind::Unsupported);
-    assert!(err.message().contains("byte 2"));
+    // The 5.0 layout byte is qualified; acquire it before planning Page 01h.
+    let plan = read_plan(standard, request, &view).unwrap();
+    assert_eq!(plan.reads.len(), 1);
+    assert_eq!(plan.reads[0].range, range(2, 1));
 
     add(&mut view, range(2, 1), RangeOutcome::Bytes(vec![0x80]));
     let Value::List(applications) = get(standard, Concept::Applications, &view).unwrap() else {

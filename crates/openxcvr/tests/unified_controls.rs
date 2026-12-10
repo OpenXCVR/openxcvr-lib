@@ -589,12 +589,13 @@ fn cmis_reset_requires_nondefault_evidence_and_a_resettable_state() {
 #[test]
 fn refuses_unknown_effect_and_broadcast_before_touching_banked_controls() {
     let mut module = cmis();
-    module.put(0x50, 0, 0, 1, &[0x52]); // unknown-effect bytes overlap the reset prerequisites
+    module.put(0x50, 0, 0, 1, &[0x52]); // Byte 3 (ModuleState) still has unknown read effects.
     let (module, mut xcvr) = handle(module);
     let refusal = xcvr.plan_reset().unwrap_err();
     assert_eq!(refusal.kind(), openxcvr::ErrorKind::StateChangingRead);
     assert!(refusal.message().contains("Unknown"));
-    assert_eq!(module.borrow().reads, [(0x50, 0, 0, 1)]);
+    // Revision and the qualified memory-model byte are read, but byte 3 is not.
+    assert_eq!(module.borrow().reads, [(0x50, 0, 0, 1), (0x50, 0, 0, 2)]);
 
     let mut module = cmis();
     module.put(0x50, 0, 0, 26, &[0x80]); // BankBroadcastEnable

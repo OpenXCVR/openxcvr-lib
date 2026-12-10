@@ -22,8 +22,12 @@ fields:
           pdf_page: [94]
           basis: "§8.3 specifies static read-only page-00h information; §8.3.15 describes the read-only static checksum data through byte 221. No read-triggered action is assigned."
       - rev: "5.0"
-        read_effect: unknown
-        read_effect_provenance: null
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS 5.0, 5.1, OIF-CMIS-05.2, OIF-CMIS-05.3, OIF-CMIS-05.4"
+          section: "§8.3.1"
+          table: "5.0/5.1: 8-23; 5.2: 8-24; 5.3: 8-27; 5.4: 8-28"
+          basis: "Static RO copy of the module identifier."
     field_type: Informational
     tags: [Information]
     scope: { module: true }

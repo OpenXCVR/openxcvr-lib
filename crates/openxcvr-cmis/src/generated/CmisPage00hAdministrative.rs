@@ -405,8 +405,7 @@ impl CmisPage00hAdministrative {
     pub fn read_classifications() -> [openxcvr_core::types::management::ByteClassification; 128] {
         use openxcvr_core::types::management::{ByteClassification, ChangeSource, ReadEffect};
         std::array::from_fn(|index| match index {
-            0 => ByteClassification::from_masks(0x00, 0xff, 0x00, 0x00, &[], ChangeSource::Static),
-            1..=61 => ByteClassification::from_masks(
+            0..=94 => ByteClassification::from_masks(
                 0xff,
                 0x00,
                 0x00,
@@ -414,45 +413,7 @@ impl CmisPage00hAdministrative {
                 &[ReadEffect::None],
                 ChangeSource::Static,
             ),
-            62..=72 => {
-                ByteClassification::from_masks(0x00, 0xff, 0x00, 0x00, &[], ChangeSource::Static)
-            }
-            73 => ByteClassification::from_masks(
-                0xff,
-                0x00,
-                0x00,
-                0x00,
-                &[ReadEffect::None],
-                ChangeSource::Static,
-            ),
-            74 => ByteClassification::from_masks(
-                0xff,
-                0x00,
-                0x00,
-                0x00,
-                &[ReadEffect::None],
-                ChangeSource::Static,
-            ),
-            75..=81 => {
-                ByteClassification::from_masks(0x00, 0xff, 0x00, 0x00, &[], ChangeSource::Static)
-            }
-            82 => ByteClassification::from_masks(
-                0xff,
-                0x00,
-                0x00,
-                0x00,
-                &[ReadEffect::None],
-                ChangeSource::Static,
-            ),
-            83 => ByteClassification::from_masks(
-                0xff,
-                0x00,
-                0x00,
-                0x00,
-                &[ReadEffect::None],
-                ChangeSource::Static,
-            ),
-            84..=127 => {
+            95..=127 => {
                 ByteClassification::from_masks(0x00, 0xff, 0x00, 0x00, &[], ChangeSource::Static)
             }
             _ => unreachable!("array index"),

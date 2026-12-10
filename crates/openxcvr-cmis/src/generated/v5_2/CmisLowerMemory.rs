@@ -907,7 +907,9 @@ impl CmisLowerMemory {
     }
 }
 
-// 4 field(s) skipped (variants/composite/variable-length):
+// 6 field(s) skipped (variants/composite/variable-length):
+//   reserved_management_bits5_4_cmis4
+//   reserved_management_bits1_0_cmis4
 //   cdb_status_1
 //   cdb_status_2
 //   media_interface_id_app

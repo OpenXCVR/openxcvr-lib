@@ -310,8 +310,11 @@ fields:
           pdf_page: 99
           quote: "Table 8-24 Media Interface Technology encodings. 10h-FFh Reserved."
       - rev: "5.0"
-        read_effect: unknown
-        read_effect_provenance: null
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS 5.0, 5.1, OIF-CMIS-05.2, OIF-CMIS-05.3, OIF-CMIS-05.4"
+          section: "§8.3.9"
+          basis: "Static RO media device or cable technology declaration."
         enum_inline:
           - { value: 0x00, name: nm850_vcsel, description: "850 nm VCSEL" }
           - { value: 0x01, name: nm1310_vcsel, description: "1310 nm VCSEL" }
@@ -464,8 +467,12 @@ fields:
           pdf_page: 167
           table: "Table 8-41"
           quote: "Defines the method to determine the duration of the Flow Control Phase 0b: static (given as number of bytes) 1b: speed-dependent (given as a duration)"
-        read_effect: unknown
-        read_effect_provenance: null
+        read_effect: none
+        read_effect_provenance:
+          source: "OIF-CMIS-05.3 and OIF-CMIS-05.4"
+          section: "§8.3.10"
+          table: "5.3: 8-41; 5.4: 8-42"
+          basis: "Conditional RO advertisement of SPI flow-control timing, not a control action."
     field_type: CapabilityAdvertisement
     tags: [CapabilityAdvertisement]
     scope: { module: true }
@@ -537,8 +544,12 @@ fields:
           pdf_page: 167
           table: "Table 8-41"
           quote: "Used by both host and module to compute the number of dummy bytes sent by the host during the Flow Control phase, in encoding dependent manner"
-        read_effect: unknown
-        read_effect_provenance: null
+        read_effect: none
+        read_effect_provenance:
+          source: "OIF-CMIS-05.3 and OIF-CMIS-05.4"
+          section: "§8.3.10"
+          table: "5.3: 8-41; 5.4: 8-42"
+          basis: "Conditional RO advertisement of SPI flow-control timing, not a control action."
     field_type: CapabilityAdvertisement
     tags: [CapabilityAdvertisement]
     scope: { module: true }
@@ -586,8 +597,12 @@ fields:
           pdf_page: 167
           table: "Table 8-41"
           quote: "Reserved"
-        read_effect: unknown
-        read_effect_provenance: null
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS 5.0, 5.1, OIF-CMIS-05.2, OIF-CMIS-05.3, OIF-CMIS-05.4"
+          section: "§8.3; 5.3/5.4 §8.3.10"
+          table: "5.0/5.1: 8-22; 5.2: 8-23; 5.3: 8-26; 5.4: 8-27; 5.3: 8-41; 5.4: 8-42"
+          basis: "Byte 214 is reserved within the static RO part of Page 00h."
     field_type: Reserved
     tags: [Reserved]
     scope: { module: true }
@@ -624,8 +639,12 @@ fields:
           pdf_page: [80, 94]
           basis: "§8.3 specifies static read-only page-00h information; §8.3.15 describes the read-only static checksum data through byte 221. No read-triggered action is assigned."
       - rev: "5.0"
-        read_effect: unknown
-        read_effect_provenance: null
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS 5.0, 5.1, OIF-CMIS-05.2, OIF-CMIS-05.3, OIF-CMIS-05.4"
+          section: "§8.3; 5.0–5.2 §8.3.10; 5.3/5.4 §8.3.11"
+          table: "5.0/5.1: 8-22; 5.2: 8-23; 5.3: 8-26; 5.4: 8-27"
+          basis: "Reserved 215–220 and custom 221 are within the static RO checksum input; this does not qualify arbitrary vendor registers."
     field_type: Reserved
     tags: [Reserved]
     scope: { module: true }
@@ -658,8 +677,12 @@ fields:
           pdf_page: [80, 94, 99]
           basis: "§8.3 specifies static read-only page-00h information; §8.3.15 describes the read-only static checksum data through byte 221. No read-triggered action is assigned. Byte 221 is Custom within that static read-only checksum input; this does not qualify Custom Info 223-255 or custom registers elsewhere."
       - rev: "5.0"
-        read_effect: unknown
-        read_effect_provenance: null
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS 5.0, 5.1, OIF-CMIS-05.2, OIF-CMIS-05.3, OIF-CMIS-05.4"
+          section: "§8.3; 5.0–5.2 §8.3.10; 5.3/5.4 §8.3.11"
+          table: "5.0/5.1: 8-22; 5.2: 8-23; 5.3: 8-26; 5.4: 8-27"
+          basis: "Reserved 215–220 and custom 221 are within the static RO checksum input; this does not qualify arbitrary vendor registers."
     field_type: VendorSpecific
     tags: [VendorSpecific]
     scope: { module: true }
@@ -692,8 +715,11 @@ fields:
           pdf_page: [94, 99]
           basis: "§8.3 specifies static read-only page-00h information; §8.3.15 describes the read-only static checksum data through byte 221. No read-triggered action is assigned."
       - rev: "5.0"
-        read_effect: unknown
-        read_effect_provenance: null
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS 5.0, 5.1, OIF-CMIS-05.2, OIF-CMIS-05.3, OIF-CMIS-05.4"
+          section: "5.0–5.2 §8.3.10; 5.3/5.4 §8.3.11"
+          basis: "Read-only checksum of static Page 00h bytes 128–221."
     field_type: Informational
     tags: [Information]
     scope: { module: true }

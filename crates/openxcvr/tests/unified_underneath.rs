@@ -735,7 +735,10 @@ fn live_shaped_page_set_never_selects_an_unadvertised_window() {
     recording.windows.get_mut(&(0, Page::Lower)).unwrap()[2] |= 0x80; // 5.3 FlatMem
     let (mut h, script) = Script::open(recording, OpenOptions::default());
     let passive = h.family_pages().unwrap();
-    assert!(passive.pages.is_empty()); // Upper 00h declares an unknown effect.
+    assert_eq!(
+        passive.pages.iter().map(|p| p.page).collect::<Vec<_>>(),
+        [Page::Upper(0)]
+    );
     assert!(passive.absent.contains(&(0, Page::Upper(1))));
     assert!(passive.unresolved.is_empty());
     assert_eq!(
@@ -744,12 +747,12 @@ fn live_shaped_page_set_never_selects_an_unadvertised_window() {
             .iter()
             .map(|r| (r.page, r.offset, r.len))
             .collect::<Vec<_>>(),
-        [(0, 2, 1)]
+        [(0, 2, 1), (0, 128, 128)]
     );
     let clearing = h.family_pages_clearing().unwrap();
     assert_eq!(
         clearing.pages.iter().map(|p| p.page).collect::<Vec<_>>(),
-        [Page::Lower]
+        [Page::Lower, Page::Upper(0)]
     );
     assert_partition(&h, &passive);
     assert_partition(&h, &clearing);
@@ -759,7 +762,7 @@ fn live_shaped_page_set_never_selects_an_unadvertised_window() {
         .ends_with(",\"unresolved\":[]}"));
     let reads = script.take_reads();
     assert_eq!(reads[0].offset, 2); // Passive layout before the clearing window.
-    assert!(reads.iter().all(|r| r.page == 0 && r.offset < 128));
+    assert!(reads.iter().all(|r| r.page == 0));
     assert!(reads[1..].iter().any(|r| covers(r, 8)));
     let e = h.raw_page(0, Page::Upper(1)).unwrap_err();
     assert_eq!(e.kind(), ErrorKind::Unsupported);
@@ -819,7 +822,12 @@ fn live_paged_cmis_53_returns_proven_windows() {
     assert_eq!(passive.unresolved, expected);
     assert_eq!(
         passive.pages.iter().map(|p| p.page).collect::<Vec<_>>(),
-        [Page::Upper(1), Page::Upper(2), Page::Upper(0x10)]
+        [
+            Page::Upper(0),
+            Page::Upper(1),
+            Page::Upper(2),
+            Page::Upper(0x10)
+        ]
     );
     let passive_reads = script.take_reads();
     let clearing = h.family_pages_clearing().unwrap();
@@ -831,7 +839,6 @@ fn live_paged_cmis_53_returns_proven_windows() {
         assert!(expected
             .iter()
             .all(|w| (r.bank, Page::Upper(r.page)) != (w.bank, w.page)));
-        assert!(r.offset < 128 || r.page != 0, "unknown-effect 00h selected");
     }
     assert!(passive_reads
         .iter()
@@ -1163,18 +1170,15 @@ fn cmis_52_undefined_operand_wins_over_passive_unknown() {
 
 #[test]
 fn unknown_effects_are_not_consented_to_or_used_as_prerequisites() {
-    // 5.2 byte 2 overlaps a row with Unknown; do not read it to classify layout.
-    // Lower memory also contains the known byte-8 latch; consent to that effect
-    // does not waive Unknown elsewhere in the whole window.
+    // The qualified 5.2 layout byte may be read. Consent to the known byte-8
+    // latch does not waive Unknown at byte 3, even for whole-window reads.
     let (mut h, script) = Script::open(
         Recording::load(&[("lower", CMIS_52_LOWER)]),
         OpenOptions::default(),
     );
     for e in [
-        h.family_pages().unwrap_err(),
-        h.family_pages_clearing().unwrap_err(),
         h.raw_page_clearing(0, Page::Lower).unwrap_err(),
-        h.field_clearing("mci_max_speed", None).unwrap_err(),
+        h.field_clearing("module_state", None).unwrap_err(),
     ] {
         assert_eq!(e.kind(), ErrorKind::StateChangingRead);
         assert!(e.message().contains("unknown read effect"));

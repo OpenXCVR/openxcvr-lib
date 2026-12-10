@@ -1,1 +1,1 @@
-{"kind":"state_changing_read","message":"Passive prerequisite read refused (unknown effect). No clearing call can consent to an unknown effect.","subject":"firmware"}
+{"area":"firmware","standard":{"assumed":false,"decoded_revision":"5.1","family":"cmis","reported_revision":81},"values":{"running_firmware":{"major":3,"minor":3}}}

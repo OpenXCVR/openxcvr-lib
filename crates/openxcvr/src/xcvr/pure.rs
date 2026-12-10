@@ -3569,11 +3569,11 @@ mod tests {
 
     #[test]
     fn firmware_payload_with_declared_unknown_effect_is_not_supported() {
-        // Map a firmware leaf to a real byte with a declared Unknown neighbour
+        // Map a firmware leaf to the still-unqualified 5.0 ModuleState byte
         // to exercise the gate without changing the standards-backed bindings.
         let binding = Binding {
             concept: Concept::RunningFirmwareMajor,
-            field: "memory_model",
+            field: "module_state",
             discriminator: None,
             variants: &[],
             ..MEDIA_INTERFACE

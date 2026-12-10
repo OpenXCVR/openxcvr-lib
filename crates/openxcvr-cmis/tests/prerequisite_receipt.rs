@@ -227,12 +227,12 @@ fn a_delivered_receipt_requires_a_non_empty_review_reference() {
 
 #[test]
 fn a_footprint_covering_any_non_passive_byte_is_never_qualified() {
-    // 0x80 (upper 128, SFF8024IdentifierCopy) and 0xBE (upper 190, CLEICode)
-    // carry no read-effect-none assertion; 0x04 has incomplete field metadata.
+    // Aux1 and the custom monitor (18 and 24) still lack strict passive
+    // read-effect assertions; 0x04 has incomplete field metadata.
     // None of these non-passive ranges may ever reach "qualified".
     for (window, expected) in [
-        (range(0, 0x80, 1), "unresolved"),
-        (range(0, 0xbe, 1), "unresolved"),
+        (range(0, 18, 1), "unresolved"),
+        (range(0, 24, 1), "unresolved"),
         (range(0, 0x04, 1), "uncovered"),
         // The mapping's other typed answers, pinned so no value is invented.
         (range(0, 0x09, 1), "effectful"),
@@ -252,7 +252,7 @@ fn a_footprint_covering_any_non_passive_byte_is_never_qualified() {
     }
     // A footprint mixing a passive range with any non-passive byte stays
     // unqualified: no qualified byte can erase another byte's restriction.
-    for non_passive in [range(0, 0x80, 1), range(0, 0xbe, 1), range(0, 0x04, 1)] {
+    for non_passive in [range(0, 18, 1), range(0, 24, 1), range(0, 0x04, 1)] {
         let mixed = [range(0, 0, 3), non_passive];
         assert_ne!(
             qualification_for_ranges(&mixed).unwrap(),

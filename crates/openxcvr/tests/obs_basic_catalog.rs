@@ -296,12 +296,9 @@ fn family_catalog_table_lookup() {
         family_catalog(Family::Cmis).map(|c| c.rows.len()),
         Some(openxcvr_cmis::generated::catalog::CATALOG.rows.len())
     );
-    // Lower byte 2 adds three CMIS 3.0-only physical coverage rows: CLEI
-    // present at bit 6 and the two reserved slices at bits 5-4 and 1-0.
-    // Control confirmation adds seven revision spans: two each for the
-    // additional-descriptor assignment and two active control-set rows,
-    // and one for the configuration status already split at 5.4.
-    assert_eq!(family_catalog(Family::Cmis).unwrap().rows.len(), 1032);
+    // The static read qualifications coalesce 14 Page 00h revision spans
+    // and one Page 01h host lane assignment span without removing fields.
+    assert_eq!(family_catalog(Family::Cmis).unwrap().rows.len(), 1017);
     // Census from the regenerated per-rev span catalogs (see
     // crates/openxcvr-sff8636/src/generated/catalog.rs: one row per field
     // revision span, including the tier-2 legacy SFF-8079 rows and the 9

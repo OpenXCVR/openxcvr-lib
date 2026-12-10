@@ -32,9 +32,11 @@
       "minimum": 0,
       "type": "integer",
       "x-openxcvr-provenance": {
+        "lineage": "The module can recalculate CC_DMI after bytes 71–74 change.",
         "pdf_page": 45,
         "quote": "CC_DMI",
-        "section": "SFF-8472 v12.5a § 9.7"
+        "section": "SFF-8472 v12.5a §§ 9.6–9.7",
+        "table": "Table 9-11"
       }
     },
     "data_not_ready": {

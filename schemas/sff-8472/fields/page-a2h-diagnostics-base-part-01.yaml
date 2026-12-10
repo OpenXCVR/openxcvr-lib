@@ -272,7 +272,9 @@ fields:
     encoding: { kind: checksum, covers: "A2h bytes 0-94", covers_range: [0, 94], algorithm: sum8 }
     template: informational
     scope: { module: true }
-    provenance: { section: "SFF-8472 v12.5a § 9.7", pdf_page: 45, quote: "CC_DMI" }
+    # Classify conservatively even without the calibration mode or revision.
+    change_source: dynamic
+    provenance: { section: "SFF-8472 v12.5a §§ 9.6–9.7", pdf_page: 45, table: "Table 9-11", quote: "CC_DMI", lineage: "The module can recalculate CC_DMI after bytes 71–74 change." }
 
   - name: temperature
     # A2h direct addressing only, with exactly one calibration mode. Rev 11.0

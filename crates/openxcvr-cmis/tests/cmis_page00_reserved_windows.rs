@@ -207,7 +207,7 @@ fn cmis53_retains_scaled_decibel_and_functional_names() {
         other => panic!("expected Scaled(Decibel), got {other:?}"),
     }
     assert_eq!(row_208.category, Some("OperationalParameter"));
-    assert_eq!(row_208.read_effects, &[ReadEffect::Unknown]);
+    assert_eq!(row_208.read_effects, &[ReadEffect::None]);
 
     let row_213_bit7 = active_at_208_213
         .iter()
@@ -216,7 +216,7 @@ fn cmis53_retains_scaled_decibel_and_functional_names() {
     assert_eq!(row_213_bit7.offset, 213);
     assert_eq!(row_213_bit7.bit_offset, 7);
     assert_eq!(row_213_bit7.bit_width, 1);
-    assert_eq!(row_213_bit7.read_effects, &[ReadEffect::Unknown]);
+    assert_eq!(row_213_bit7.read_effects, &[ReadEffect::None]);
 
     let row_213_bits6_0 = active_at_208_213
         .iter()
@@ -225,7 +225,7 @@ fn cmis53_retains_scaled_decibel_and_functional_names() {
     assert_eq!(row_213_bits6_0.offset, 213);
     assert_eq!(row_213_bits6_0.bit_offset, 0);
     assert_eq!(row_213_bits6_0.bit_width, 7);
-    assert_eq!(row_213_bits6_0.read_effects, &[ReadEffect::Unknown]);
+    assert_eq!(row_213_bits6_0.read_effects, &[ReadEffect::None]);
 
     // Reserved names must not be active at 5.3
     for reserved in [

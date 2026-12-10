@@ -220,7 +220,7 @@ fields:
     bit_offset: 4
     bit_width: 2
     since: "4.0"
-    until: "5.0"
+    until: "5.3"
     type: bitmap
     access: ro
     read_effect: none
@@ -231,6 +231,14 @@ fields:
       row: "2 bits 5:4 Reserved"
       pdf_page: [18, 80, 83]
       basis: "§8.1.3.2 includes reserved bits: zero-initialized with no other module obligations; §3.1 says hosts do not evaluate them. No read-triggered action is assigned."
+    changed_in:
+      - rev: "5.0"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS 5.0, 5.1, OIF-CMIS-05.2 and OIF-CMIS-05.3"
+          section: "§8.2.1"
+          table: "5.0/5.1: 8-4; 5.2/5.3: 8-5"
+          basis: "Bits remain reserved in the static RO Management Characteristics byte through 5.2; 5.3 reuses them for MciMaxSpeed and AutoCommissioning."
     field_type: Reserved
     tags: [Reserved]
     scope: { module: true }
@@ -247,7 +255,7 @@ fields:
     bit_offset: 0
     bit_width: 2
     since: "4.0"
-    until: "5.0"
+    until: "5.3"
     type: bitmap
     access: ro
     read_effect: none
@@ -258,6 +266,14 @@ fields:
       row: "2 bits 1:0 Reserved"
       pdf_page: [18, 80, 83]
       basis: "§8.1.3.2 includes reserved bits: zero-initialized with no other module obligations; §3.1 says hosts do not evaluate them. No read-triggered action is assigned."
+    changed_in:
+      - rev: "5.0"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS 5.0, 5.1, OIF-CMIS-05.2 and OIF-CMIS-05.3"
+          section: "§8.2.1"
+          table: "5.0/5.1: 8-4; 5.2/5.3: 8-5"
+          basis: "Bits remain reserved in the static RO Management Characteristics byte through 5.2; 5.3 reuses them for MciMaxSpeed and AutoCommissioning."
     field_type: Reserved
     tags: [Reserved]
     scope: { module: true }
@@ -366,8 +382,12 @@ fields:
           table: "Table 8-4"
           pdf_page: 108
           quote: "MciMaxSpeed: bits 3-2. 00b: Module supports up to 400 kHz; 01b: Module supports up to 1 MHz; 10b: Reserved; 11b: Reserved."
-        read_effect: unknown
-        read_effect_provenance: null
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS 5.0, 5.1 and OIF-CMIS-05.2"
+          section: "§8.2.1"
+          table: "5.0/5.1: 8-4; 5.2: 8-5"
+          basis: "Static RO supported MCI clock speed in bits 3:2."
       - rev: "5.3"
         type: u4
         bit_width: 4

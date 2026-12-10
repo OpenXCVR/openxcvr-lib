@@ -4,6 +4,7 @@
 #   spec: cmis | sff-8636 | sff-8472 | cmis-lt-1.0 | unified | (omit for the binding trio plus unified)
 # With no spec names, Markdown renders every schemas/*/_index.yaml namespace.
 # Binding languages stay on CMIS, SFF-8636 and SFF-8472.
+# Regenerating any of those families also refreshes the shared C volatility table.
 # `unified` is never forwarded to a family loop. It runs one unified step:
 # the Rust surface, then the c, python, go and php emitters, then the
 # Markdown support matrix (`--lang markdown --spec unified`).
@@ -59,6 +60,16 @@ if [[ ${#FAMILIES[@]} -gt 0 ]]; then
                 gofmt -w "$OUT"
             fi
         done
+    done
+    for spec in "${FAMILIES[@]}"; do
+        case "$spec" in
+            cmis|sff-8636|sff-8472)
+                echo "→ volatility (c, all three families) → $REPO_ROOT/bindings/c/generated/volatility"
+                cargo run -q -p openxcvr-codegen -- generate-volatility \
+                    --out "$REPO_ROOT/bindings/c/generated"
+                break
+                ;;
+        esac
     done
 fi
 

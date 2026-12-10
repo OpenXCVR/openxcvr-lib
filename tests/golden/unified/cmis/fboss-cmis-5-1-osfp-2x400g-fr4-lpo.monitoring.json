@@ -1,1 +1,1 @@
-{"kind":"state_changing_read","message":"Passive read refused at page 0x00, byte 2 (unknown). No clearing call can consent to an unknown effect.","subject":"monitoring"}
+{"kind":"unsupported","message":"vdm_observables is unsupported: not_advertised.","subject":"vdm_observables"}

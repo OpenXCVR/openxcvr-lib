@@ -36,6 +36,13 @@ enum Commands {
         #[arg(long, default_value = "rust")]
         lang: String,
     },
+    /// Generate the internal C volatility tables for all three families.
+    GenerateVolatility {
+        #[arg(long, default_value = "schemas")]
+        schemas: PathBuf,
+        #[arg(long, default_value = "generated")]
+        out: PathBuf,
+    },
 }
 
 /// Write the C umbrella header by scanning the output `enums/` and `pages/`
@@ -75,6 +82,7 @@ fn main() -> anyhow::Result<()> {
     let cli = Cli::parse();
 
     match cli.command {
+        Commands::GenerateVolatility { schemas, out } => generate_volatility(&schemas, &out),
         Commands::Generate {
             schemas,
             spec,
@@ -688,6 +696,37 @@ fn write_unified_files(
         std::fs::write(&dest, &file.contents)
             .with_context(|| format!("failed to write {}", dest.display()))?;
     }
+    Ok(())
+}
+
+fn generate_volatility(schemas: &std::path::Path, out: &std::path::Path) -> anyhow::Result<()> {
+    use openxcvr_codegen::emitters::c::volatility::{
+        emit_volatility_c_header, emit_volatility_c_source,
+    };
+    use openxcvr_codegen::ir::version::Family;
+
+    let mut loaded = Vec::new();
+    for spec in ["cmis", "sff-8636", "sff-8472"] {
+        let paths = parser::index::IndexLoader::collect_page_schemas(schemas, Some(spec))?;
+        let pages = paths
+            .iter()
+            .map(|path| parser::pages::load_page_schema(path))
+            .collect::<anyhow::Result<Vec<_>>>()?;
+        validator::validate_pages(&pages)?;
+        loaded.push((Family::from_spec_id(spec).unwrap(), pages));
+    }
+    let inputs: Vec<_> = loaded
+        .iter()
+        .map(|(family, pages)| (*family, pages.as_slice()))
+        .collect();
+    let source = emit_volatility_c_source(&inputs).context("volatility table emission")?;
+    let out = out.join("volatility");
+    std::fs::create_dir_all(&out)?;
+    std::fs::write(
+        out.join("xcvr_volatility_tables.h"),
+        emit_volatility_c_header(),
+    )?;
+    std::fs::write(out.join("xcvr_volatility_tables.c"), source)?;
     Ok(())
 }
 

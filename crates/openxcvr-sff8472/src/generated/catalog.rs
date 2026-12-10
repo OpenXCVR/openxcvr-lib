@@ -5721,7 +5721,7 @@ pub static CATALOG: FamilyCatalog = FamilyCatalog {
             discriminator: None,
             access: AccessKind::Ro,
             read_effects: &[],
-            change_source: Some(ChangeSource::Static),
+            change_source: Some(ChangeSource::Dynamic),
             instances: None,
             since: None,
             until: None,

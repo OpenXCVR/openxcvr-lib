@@ -368,7 +368,7 @@ fn assumed_sff8636_edition_does_not_admit_unverified_status_or_flags() {
 }
 
 #[test]
-fn live_cmis_52_refuses_unknown_read_effects_without_issuing_reads() {
+fn live_cmis_52_refuses_unknown_status_but_allows_qualified_prerequisites() {
     let trace = Trace::default();
     let mut lower = [0; 256];
     lower[..4].copy_from_slice(&[0x18, 0x52, 0x00, 0x06]);
@@ -385,12 +385,14 @@ fn live_cmis_52_refuses_unknown_read_effects_without_issuing_reads() {
     trace.borrow_mut().clear();
     for err in [
         h.get(Concept::ModuleState).unwrap_err(),
-        h.get(Concept::LowPower).unwrap_err(),
         h.status().unwrap_err(),
-        h.latched_flags().unwrap_err(),
     ] {
         assert_eq!(err.kind(), ErrorKind::StateChangingRead);
         assert!(err.message().contains("unknown"));
     }
     assert!(trace.borrow().is_empty());
+    assert_eq!(h.get(Concept::LowPower).unwrap().value, Value::Flag(true));
+    assert!(trace.borrow().iter().all(|&(_, _, page, start, len)| {
+        page == 0 && !((usize::from(start)..usize::from(start) + len).contains(&3))
+    }));
 }

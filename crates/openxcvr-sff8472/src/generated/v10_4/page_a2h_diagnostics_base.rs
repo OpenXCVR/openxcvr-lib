@@ -72,7 +72,7 @@ pub struct PageA2hDiagnosticsBase {
     ///
     /// Recorded specification quotation: CC_DMI
     ///
-    /// Schema provenance (as recorded): section: SFF-8472 v12.5a § 9.7 · pdf_page: 45
+    /// Schema provenance (as recorded): section: SFF-8472 v12.5a §§ 9.6–9.7 · pdf_page: 45 · table: Table 9-11 · lineage: The module can recalculate CC_DMI after bytes 71–74 change.
     pub cc_dmi: u8,
     /// Description: not recorded.
     ///

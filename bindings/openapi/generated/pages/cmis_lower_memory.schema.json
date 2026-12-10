@@ -824,13 +824,13 @@
       "contentEncoding": "base64",
       "type": "string",
       "x-openxcvr-since": "4.0",
-      "x-openxcvr-until": "5.0"
+      "x-openxcvr-until": "5.3"
     },
     "reserved_management_bits5_4_cmis4": {
       "contentEncoding": "base64",
       "type": "string",
       "x-openxcvr-since": "4.0",
-      "x-openxcvr-until": "5.0"
+      "x-openxcvr-until": "5.3"
     },
     "reserved_module_status_cmis4": {
       "contentEncoding": "base64",
