@@ -7,6 +7,17 @@ use openxcvr_core::{
 
 use crate::ctx::Ctx;
 
+// The generated array is MSB-first per byte. Module monitor alarms are
+// A2h:112 bits 7–4; the same bits at A2h:116 are warnings (Table 9-17).
+pub(super) const TEMP_HIGH_ALARM: usize = 0;
+pub(super) const TEMP_LOW_ALARM: usize = 1;
+pub(super) const VCC_HIGH_ALARM: usize = 2;
+pub(super) const VCC_LOW_ALARM: usize = 3;
+pub(super) const TEMP_HIGH_WARNING: usize = 16;
+pub(super) const TEMP_LOW_WARNING: usize = 17;
+pub(super) const VCC_HIGH_WARNING: usize = 18;
+pub(super) const VCC_LOW_WARNING: usize = 19;
+
 pub(super) fn module_flags(
     t: &mut dyn Transport,
     ctx: Option<Ctx>,
@@ -23,10 +34,10 @@ pub(super) fn module_flags(
         // have valid monitor data while the bit is 1.
         data_not_ready: Some(a2h.data_not_ready),
         interrupt_asserted: None,
-        temp_high_alarm: f[0],
-        temp_low_alarm: f[1],
-        supply_high_alarm: f[2],
-        supply_low_alarm: f[3],
+        temp_high_alarm: f[TEMP_HIGH_ALARM],
+        temp_low_alarm: f[TEMP_LOW_ALARM],
+        supply_high_alarm: f[VCC_HIGH_ALARM],
+        supply_low_alarm: f[VCC_LOW_ALARM],
         lanes: vec![LaneFlags {
             tx_bias_high_alarm: f[4],
             tx_bias_low_alarm: f[5],

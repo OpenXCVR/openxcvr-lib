@@ -5,10 +5,9 @@
 //! The library decides, the daemon executes — and the library never
 //! writes the page-select byte (Lower:127): switching to Page 03h is the
 //! caller's call, so this surface takes the page as bytes the caller
-//! already read. The only I/O it performs is the Lower-memory read every
-//! monitor accessor already makes (offset 0, page 00h — visible at every
-//! page selection). No clocks, no retained state: the same (monitors,
-//! Page 03h bytes) pair always yields the same decisions.
+//! already read. The only I/O reads the Lower-memory monitor values, not
+//! the clear-on-read interrupt flags. No clocks, no retained state: the
+//! same (monitors, Page 03h bytes) pair always yields the same decisions.
 
 use openxcvr_core::rev::Rev;
 use openxcvr_core::{

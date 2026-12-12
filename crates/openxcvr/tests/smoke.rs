@@ -53,10 +53,9 @@ fn opens_sff8472_fixture() {
     assert!((applications[0].rate_gt.unwrap() - 10.3).abs() < 0.1);
 
     let state = m.module_state().unwrap();
-    assert!(state.status.contains("operational"));
-    // A2h:110 = 0x12 on this capture: Data_Not_Ready (bit 0) clear,
-    // Rx_LOS state (bit 1) asserted — per Table 9-16, now decoded
-    // schema-first instead of through the former hand-coded masks.
+    // A2h:110 = 0x12 on this capture: Rx LOS (bit 1) is asserted,
+    // so the module reports a fault; Data_Not_Ready (bit 0) is clear.
+    assert_eq!(state.status, "fault");
     assert_eq!(state.data_not_ready, Some(false));
     assert_eq!(state.interrupt_asserted, None);
     assert!(!state.temp_alarm);

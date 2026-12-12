@@ -139,14 +139,11 @@ fn golden_ftlx8571d3bcl_mup0wb0() {
     );
     assert!(!app.connector.is_empty());
 
-    // module_state() — returns ModuleState with alarm/warning info. The
-    // fixture's A2h byte 110 is 0x12: Data_Not_Ready (bit 0) clear, Rx_LOS
-    // state (bit 1) asserted per Table 9-16 — the schema split of byte 110
-    // corrected the earlier hand-coded masks (which read the TX Fault and
-    // soft rate select bits for rx_los/tx_fault).
+    // The fixture's A2h:110 = 0x12 has Rx LOS asserted (bit 1), matching
+    // the golden lane status above. That live signal makes the module
+    // report a fault; Data_Not_Ready (bit 0) is clear.
     let state = m.module_state().unwrap();
-    assert!(!state.status.is_empty());
-    assert!(state.status.contains("operational"));
+    assert_eq!(state.status, "fault");
     assert_eq!(state.data_not_ready, Some(false)); // A2h:110.0, Table 9-16
     assert_eq!(state.interrupt_asserted, None);
     // Golden JSON has temp_high_alarm=false for this module

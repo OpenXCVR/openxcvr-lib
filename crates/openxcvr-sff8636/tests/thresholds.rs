@@ -142,10 +142,11 @@ fn synthetic_page_03h_decisions_are_pure_and_exact() {
             _a: u8,
             _page: u8,
             _bank: u8,
-            _offset: u8,
+            offset: u8,
             out: &mut [u8],
         ) -> Result<(), openxcvr_core::error::ModuleError> {
-            out.copy_from_slice(&self.lower[..out.len()]);
+            let start = usize::from(offset);
+            out.copy_from_slice(&self.lower[start..start + out.len()]);
             Ok(())
         }
         fn write(
@@ -256,10 +257,11 @@ fn evaluation_issues_no_writes() {
             _a: u8,
             _page: u8,
             _bank: u8,
-            _offset: u8,
+            offset: u8,
             out: &mut [u8],
         ) -> Result<(), openxcvr_core::error::ModuleError> {
-            out.copy_from_slice(&self.inner.0.borrow()[..out.len()]);
+            let start = usize::from(offset);
+            out.copy_from_slice(&self.inner.0.borrow()[start..start + out.len()]);
             Ok(())
         }
         fn write(

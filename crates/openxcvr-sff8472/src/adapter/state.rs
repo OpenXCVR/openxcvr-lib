@@ -1,4 +1,8 @@
-use super::pages::read_a0h;
+use super::flags::{
+    TEMP_HIGH_ALARM, TEMP_HIGH_WARNING, TEMP_LOW_ALARM, TEMP_LOW_WARNING, VCC_HIGH_ALARM,
+    VCC_HIGH_WARNING, VCC_LOW_ALARM, VCC_LOW_WARNING,
+};
+use super::pages::{read_a0h, read_a2h};
 use openxcvr_core::{error::ModuleError, transport::Transport, types::ModuleState};
 
 use crate::ctx::Ctx;
@@ -9,43 +13,26 @@ use crate::ctx::Ctx;
 /// (Table 9-16). SFF-8472 has no interrupt line, so `interrupt_asserted`
 /// stays `None`.
 ///
-/// Status string is synthesized from options bits in the A0h projection
-/// (digital_diagnostics_implemented at A0h:92 bit 6; options at A0h:120+).
-/// Temperature and VCC alarm/warning flags come from the A2h diagnostics
-/// projection.
+/// The status string uses live A2h:110 pin states (Table 9-16), not
+/// the A0h option advertisements. A0h:92.6 still controls `no_ddi`.
+/// Temperature and VCC alarms and warnings aggregate both directions
+/// from the A2h diagnostics projection (Table 9-17).
 pub(super) fn module_state(
     t: &mut dyn Transport,
     ctx: Option<Ctx>,
 ) -> Result<ModuleState, ModuleError> {
-    let page = read_a0h(t, ctx)?;
-    let a2h = super::pages::read_a2h(t, ctx)?;
+    let a0h = read_a0h(t, ctx)?;
+    let a2h = read_a2h(t, ctx)?;
     let f = &a2h.alarm_warning_flag;
 
-    // Module-level temp/vcc alarms from A2h:112 bits 7-6
-    let temp_alarm = f[0];
-    // VCC high/low alarm from A2h:112 bits 4-3
-    let vcc_alarm = f[4];
-    // Module-level temp/vcc warnings from A2h:116 bits 7-6
-    let temp_warning = f[16];
-    // VCC high/low warning from A2h:116 bits 4-3
-    let vcc_warning = f[20];
-
-    let has_ddi = page.digital_diagnostics_implemented;
-    // options bits for TX fault / RX LOS / TX disable
-    // For the generated struct: options[6]=TX fault, options[5]=RX LOS, options[3]=TX Disable
-    let tx_fault = page.options.get(6).copied().unwrap_or(false);
-    let rx_los = page.options.get(5).copied().unwrap_or(false);
-    let tx_disable = page.options.get(3).copied().unwrap_or(false);
-
-    // Synthesize status string
     let mut status_parts = Vec::new();
-    if tx_fault || rx_los {
+    if a2h.tx_fault_state || a2h.rx_los_state {
         status_parts.push("fault".to_string());
     }
-    if tx_disable {
+    if a2h.tx_disable_state {
         status_parts.push("tx_disabled".to_string());
     }
-    if !has_ddi {
+    if !a0h.digital_diagnostics_implemented {
         status_parts.push("no_ddi".to_string());
     }
     if status_parts.is_empty() {
@@ -56,9 +43,9 @@ pub(super) fn module_state(
         status: status_parts.join(","),
         data_not_ready: Some(a2h.data_not_ready), // A2h:110.0, Table 9-16
         interrupt_asserted: None,                 // SFF-8472 has no explicit interrupt bit
-        temp_alarm,
-        temp_warning,
-        vcc_alarm,
-        vcc_warning,
+        temp_alarm: f[TEMP_HIGH_ALARM] || f[TEMP_LOW_ALARM],
+        temp_warning: f[TEMP_HIGH_WARNING] || f[TEMP_LOW_WARNING],
+        vcc_alarm: f[VCC_HIGH_ALARM] || f[VCC_LOW_ALARM],
+        vcc_warning: f[VCC_HIGH_WARNING] || f[VCC_LOW_WARNING],
     })
 }

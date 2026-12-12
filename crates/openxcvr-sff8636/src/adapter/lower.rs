@@ -148,19 +148,34 @@ pub(super) fn decode_lower(ctx: Option<Ctx>, buf: &[u8; 128]) -> Result<LowerCom
     }
 }
 
-/// Read and decode the Lower-memory page in one step.
+// (Offset, length) from the lower-memory schema, common to all admitted
+// readers. Keep each scalar in a two-byte transaction (Rev 2.12 § 6.2.4).
+pub(super) const TEMPERATURE: (u8, usize) = (22, 2);
+pub(super) const SUPPLY_VOLTAGE: (u8, usize) = (26, 2);
+pub(super) const CHANNEL_MONITORS: (u8, usize) = (34, 24);
+pub(super) const CHANNEL_SIGNAL_FLAGS: (u8, usize) = (3, 3);
+pub(super) const TX_DISABLE: (u8, usize) = (86, 1);
+
+/// Read only the requested Lower-memory spans, at their original page offsets
+/// for the generated decoder. Callers must only use fields covered by their
+/// spans: unread bytes are zero padding, not observations. Passive monitoring
+/// must not read the clear-on-read interrupt flags (bytes 3–21).
 pub(super) fn read_lower(
     t: &mut dyn openxcvr_core::transport::Transport,
     ctx: Option<Ctx>,
+    spans: &[(u8, usize)],
 ) -> Result<LowerCommon, ModuleError> {
     let mut buf = [0u8; 128];
-    t.read(
-        openxcvr_core::transport::I2C_ADDR_MODULE,
-        0x00,
-        0,
-        0,
-        &mut buf,
-    )?;
+    for &(offset, len) in spans {
+        let start = usize::from(offset);
+        t.read(
+            openxcvr_core::transport::I2C_ADDR_MODULE,
+            0x00,
+            0,
+            offset,
+            &mut buf[start..start + len],
+        )?;
+    }
     decode_lower(ctx, &buf)
 }
 

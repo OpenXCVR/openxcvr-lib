@@ -89,8 +89,8 @@ impl<T: Transport> Sff8636Module<T> {
         self.ctx.as_ref()
     }
 
-    fn read_lower(&self) -> Result<lower::LowerCommon, ModuleError> {
-        lower::read_lower(&mut *self.transport.borrow_mut(), self.ctx)
+    fn read_lower(&self, spans: &[(u8, usize)]) -> Result<lower::LowerCommon, ModuleError> {
+        lower::read_lower(&mut *self.transport.borrow_mut(), self.ctx, spans)
     }
 
     // ── control surface (tx disable / rate select) ───────────────────────
@@ -136,16 +136,19 @@ impl<T: Transport> Sff8636Module<T> {
     /// Supply-bytes: `page03h` is the 128 bytes of Upper Page 03h (the
     /// window the module serves at offset 128 after the caller's own page
     /// select). This crate never writes the page-select byte (Lower:127)
-    /// to fetch it — the read footprint stays the page-00h/lower reads
-    /// every monitor accessor already makes, so the page selection stays
-    /// caller-directed. A module that does not implement Page 03h (or a
-    /// monitor whose threshold set is all-zero) stays within bounds,
-    /// never a spurious alarm.
+    /// to fetch it. Only the Lower-memory monitor values are read; no
+    /// clear-on-read interrupt flags are consumed. A module that does not
+    /// implement Page 03h (or a monitor whose threshold set is all-zero)
+    /// stays within bounds, never a spurious alarm.
     pub fn evaluate_thresholds(
         &self,
         page03h: &[u8; 128],
     ) -> Result<Sff8636ThresholdEvaluations, ModuleError> {
-        let lower = self.read_lower()?;
+        let lower = self.read_lower(&[
+            lower::TEMPERATURE,
+            lower::SUPPLY_VOLTAGE,
+            lower::CHANNEL_MONITORS,
+        ])?;
         let thresholds = thresholds::decode_page03h(self.ctx, page03h)?;
         Ok(thresholds::evaluate(&lower, &thresholds))
     }
@@ -161,11 +164,15 @@ impl<T: Transport> Module for Sff8636Module<T> {
     }
 
     fn temperature_celsius(&self) -> Result<Option<f32>, ModuleError> {
-        Ok(monitoring::temperature_celsius(&self.read_lower()?))
+        Ok(monitoring::temperature_celsius(
+            &self.read_lower(&[lower::TEMPERATURE])?,
+        ))
     }
 
     fn supply_voltage_v(&self) -> Result<Option<f32>, ModuleError> {
-        Ok(monitoring::supply_voltage_v(&self.read_lower()?))
+        Ok(monitoring::supply_voltage_v(
+            &self.read_lower(&[lower::SUPPLY_VOLTAGE])?,
+        ))
     }
 
     fn lane_count(&self) -> Result<u8, ModuleError> {
@@ -173,11 +180,17 @@ impl<T: Transport> Module for Sff8636Module<T> {
     }
 
     fn lanes(&self) -> Result<Vec<LaneStatus>, ModuleError> {
-        lanes::lanes(&self.read_lower()?)
+        // Leave the alarm/warning latches alone and read the signal flags
+        // last, so a monitor or control-byte read error won't clear them.
+        lanes::lanes(&self.read_lower(&[
+            lower::CHANNEL_MONITORS,
+            lower::TX_DISABLE,
+            lower::CHANNEL_SIGNAL_FLAGS,
+        ])?)
     }
 
     fn flags(&self) -> Result<ModuleFlags, ModuleError> {
-        Ok(flags::module_flags(&self.read_lower()?))
+        Ok(flags::module_flags(&self.read_lower(&[(0, 128)])?))
     }
 
     fn checksums(&self) -> Result<ChecksumStatus, ModuleError> {
@@ -192,7 +205,7 @@ impl<T: Transport> Module for Sff8636Module<T> {
     }
 
     fn module_state(&self) -> Result<ModuleState, ModuleError> {
-        Ok(state::module_state(&self.read_lower()?))
+        Ok(state::module_state(&self.read_lower(&[(0, 128)])?))
     }
 
     fn detected_rev(&self) -> Option<Rev> {
@@ -242,25 +255,35 @@ mod dispatch_tests {
     /// kept local so the control-surface tests stay in one place.
     struct TestTransport {
         buf: [u8; 256],
+        reads: Vec<(u8, u8, u8, u8, usize)>,
+        fail_at: Option<u8>,
     }
 
     impl TestTransport {
         fn with_lower(lower: [u8; 128]) -> Self {
             let mut buf = [0u8; 256];
             buf[..128].copy_from_slice(&lower);
-            Self { buf }
+            Self {
+                buf,
+                reads: Vec::new(),
+                fail_at: None,
+            }
         }
     }
 
     impl Transport for TestTransport {
         fn read(
             &mut self,
-            _a: u8,
+            address: u8,
             page: u8,
-            _b: u8,
+            bank: u8,
             offset: u8,
             out: &mut [u8],
         ) -> Result<(), ModuleError> {
+            self.reads.push((address, page, bank, offset, out.len()));
+            if self.fail_at == Some(offset) {
+                return Err(ModuleError::Io("monitor read failed".into()));
+            }
             let start = match (page, offset) {
                 (0x00, 0..=255) => offset as usize,
                 _ => return Err(ModuleError::Io("unsupported page".into())),
@@ -339,6 +362,99 @@ mod dispatch_tests {
                 .iter()
                 .any(|t| t.contains("generated::sff8636_lower_memory::")),
             "new() decodes the union view, got {types:?}"
+        );
+    }
+
+    #[test]
+    fn scalar_monitors_use_two_byte_reads_without_consuming_flags() {
+        for (compliance, reader) in [
+            (0x0A, "generated::v2_12::"),
+            (0x03, "generated::v1_3::"),
+            (0x00, "generated::sff8636_lower_memory::"),
+        ] {
+            let mut lower = [0u8; 128];
+            lower[1] = compliance;
+            lower[3..22].fill(0xff); // latched interrupt flags, not monitor data
+            lower[22..24].copy_from_slice(&(-320i16).to_be_bytes());
+            lower[26..28].copy_from_slice(&33_000u16.to_be_bytes());
+            let transport = TestTransport::with_lower(lower);
+            let mut expected = Vec::new();
+            let module = if compliance == 0 {
+                Sff8636Module::new(transport)
+            } else {
+                expected.push((0x50, 0, 0, 0, 2)); // detect once
+                Sff8636Module::open(transport).unwrap()
+            };
+
+            assert_eq!(module.temperature_celsius().unwrap(), Some(-1.25));
+            let supply = module
+                .supply_voltage_v()
+                .unwrap()
+                .expect("voltage available");
+            assert!((supply - 3.3).abs() < 0.00001);
+            expected.extend([(0x50, 0, 0, 22, 2), (0x50, 0, 0, 26, 2)]);
+            assert_eq!(module.transport.borrow().reads, expected);
+            let types = take_decoded_lower_types();
+            assert_eq!(types.len(), 2);
+            assert!(types.iter().all(|ty| ty.contains(reader)), "{types:?}");
+        }
+    }
+
+    #[test]
+    fn scalar_monitor_propagates_transport_failure() {
+        let mut lower = [0u8; 128];
+        lower[1] = 0x0A;
+        let mut transport = TestTransport::with_lower(lower);
+        transport.fail_at = Some(22);
+        let module = Sff8636Module::open(transport).unwrap();
+        assert!(matches!(
+            module.temperature_celsius(),
+            Err(ModuleError::Io(err)) if err.to_string() == "monitor read failed"
+        ));
+    }
+
+    #[test]
+    fn threshold_evaluation_does_not_read_latches() {
+        let mut lower = [0u8; 128];
+        lower[1] = 0x0A;
+        let module = Sff8636Module::open(TestTransport::with_lower(lower)).unwrap();
+        module.evaluate_thresholds(&[0; 128]).unwrap();
+        assert_eq!(
+            module.transport.borrow().reads,
+            [
+                (0x50, 0, 0, 0, 2),
+                (0x50, 0, 0, 22, 2),
+                (0x50, 0, 0, 26, 2),
+                (0x50, 0, 0, 34, 24),
+            ]
+        );
+    }
+
+    #[test]
+    fn lanes_read_signal_flags_but_not_monitor_alarm_latches() {
+        let mut lower = [0u8; 128];
+        lower[1] = 0x0A;
+        lower[3] = 0x11; // lane 1 Tx LOS and Rx LOS
+        lower[4] = 0x11; // lane 1 adaptive EQ fault and Tx fault
+        lower[5] = 0x11; // lane 1 Tx and Rx CDR LOL
+        lower[86] = 0x01; // lane 1 Tx disable
+        let module = Sff8636Module::open(TestTransport::with_lower(lower)).unwrap();
+        let lane = &module.lanes().unwrap()[0];
+        assert_eq!(lane.rx_los, Some(true));
+        assert_eq!(lane.tx_los, Some(true));
+        assert_eq!(lane.tx_adaptive_eq_fault, Some(true));
+        assert_eq!(lane.tx_fault, Some(true));
+        assert_eq!(lane.tx_cdr_lol, Some(true));
+        assert_eq!(lane.rx_cdr_lol, Some(true));
+        assert_eq!(lane.tx_disable, Some(true));
+        assert_eq!(
+            module.transport.borrow().reads,
+            [
+                (0x50, 0, 0, 0, 2),
+                (0x50, 0, 0, 34, 24),
+                (0x50, 0, 0, 86, 1),
+                (0x50, 0, 0, 3, 3),
+            ]
         );
     }
 
