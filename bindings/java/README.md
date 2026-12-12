@@ -15,7 +15,9 @@ only; see [../README.md](../README.md#consumer-facade-contract).
 
 ## Installation
 
-Build from `bindings/java`. The library compiles as release 11
+Build from `bindings/java` with Gradle 9 or later (JDK 17 or later), or use
+Maven. The Gradle build requires `failOnNoDiscoveredTests` so an empty
+parity run cannot pass. The library itself targets Java 11
 (`options.release = 11` in `build.gradle`,
 `maven.compiler.release` 11 in `pom.xml`) and has no runtime dependencies.
 JUnit 5 and Jackson are test scope only.
@@ -38,9 +40,7 @@ java -cp build/libs/java-0.3.0.jar:. Quickstart
 
 `bindings/java/consumer-check/run-consumer-check.sh` is the installed-artifact
 check: it builds that jar and compiles a consumer against only the jar.
-`.github/workflows/parity.yml` runs `gradle build` on CI. The quickstart below
-was checked against `Openxcvr.java` on a host without `gradle` or `mvn`; it
-was not executed here.
+`.github/workflows/parity.yml` runs `gradle build` on CI.
 
 ## Quickstart
 
@@ -79,9 +79,8 @@ public final class Quickstart {
 }
 ```
 
-Verified by inspection of `Openxcvr.decodeCmis` (vendor name is
-`CmisPage00hAdministrative.vendorName`, which is `buf[1:17]` with trailing
-spaces stripped). CI runs the Gradle build.
+Expected output: `SYNTHETIC 5.0`. The vendor name comes from Page 00h
+bytes 1–16 with trailing spaces stripped.
 
 ## Usage
 
