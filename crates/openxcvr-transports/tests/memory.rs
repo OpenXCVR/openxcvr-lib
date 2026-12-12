@@ -14,9 +14,9 @@ struct Bus {
     read_limit: usize,
     read_ranges: Vec<(u8, usize)>,
     fail_read: Option<usize>,
-    disconnect_read: Option<usize>,
+    reset_on_read: Option<(usize, ErrorKind)>,
     fail_write: Option<usize>,
-    disconnect_write: Option<usize>,
+    reset_on_write: Option<(usize, ErrorKind, bool)>,
 }
 impl I2cBus for Bus {
     fn limits(&self) -> Limits {
@@ -35,12 +35,14 @@ impl I2cBus for Bus {
         if self.fail_write == Some(self.writes.len()) {
             return Err(Error::new(ErrorKind::Timeout, "lost completion").uncertain());
         }
-        if self.disconnect_write == Some(self.writes.len()) && !matches!(bytes[0], 126 | 127) {
-            // A replacement module is now selected at its power-on page. Only a
-            // data write triggers this, never a selector write (bytes 126/127).
-            self.page = 0;
-            self.bank = 0;
-            return Err(Error::new(ErrorKind::Disconnected, "module replaced"));
+        if let Some((nth, kind, submitted)) = self.reset_on_write {
+            if self.writes.len() == nth {
+                assert!(!matches!(bytes[0], 126 | 127), "expected a data write");
+                self.page = 0;
+                self.bank = 0;
+                let error = Error::new(kind, "selection reset during data write");
+                return Err(if submitted { error.uncertain() } else { error });
+            }
         }
         if bytes[0] == 126 {
             self.bank = bytes[1];
@@ -65,11 +67,12 @@ impl I2cBus for Bus {
         if self.fail_read == Some(self.reads) {
             return Err(Error::new(ErrorKind::Nack, "missing module"));
         }
-        if self.disconnect_read == Some(self.reads) {
-            // A replacement module is now selected at its power-on page.
-            self.page = 0;
-            self.bank = 0;
-            return Err(Error::new(ErrorKind::Disconnected, "module replaced"));
+        if let Some((nth, kind)) = self.reset_on_read {
+            if self.reads == nth {
+                self.page = 0;
+                self.bank = 0;
+                return Err(Error::new(kind, "selection reset during read"));
+            }
         }
         for (i, b) in out.iter_mut().enumerate() {
             *b = match usize::from(prefix[0]) + i {
@@ -187,12 +190,64 @@ fn late_read_error_does_not_publish_partial_output() {
     assert_eq!(out, [0xcc; 16]);
 }
 
+// A read failure can coincide with a physical reset. Check the actual
+// upper-window bytes, not just whether the bus reports success.
+fn read_reselects_after_reset(kind: ErrorKind) {
+    let mut m = Memory::new(
+        Bus {
+            reset_on_read: Some((3, kind)),
+            ..Bus::default()
+        },
+        Layout::Cmis { flat: false },
+        timing(),
+    )
+    .unwrap();
+    for _ in 0..2 {
+        let mut out = [0xcc; 2];
+        m.read_memory(0x50, 0x10, 1, 128, &mut out).unwrap();
+        assert_eq!(out, [0x80; 2]);
+    }
+
+    let mut out = [0xcc; 2];
+    assert_eq!(
+        m.read_memory(0x50, 0x10, 1, 128, &mut out).unwrap_err(),
+        Error::new(kind, "selection reset during read")
+    );
+    assert_eq!(out, [0xcc; 2]);
+
+    for _ in 0..2 {
+        out = [0xcc; 2];
+        m.read_memory(0x50, 0x10, 1, 128, &mut out).unwrap();
+        assert_eq!(out, [0x80; 2], "{kind:?}: page 00h would return 0x50");
+    }
+    let bus = m.into_inner();
+    assert_eq!(bus.writes, vec![(0x50, vec![126, 1, 0x10]); 2]);
+    assert_eq!(bus.read_ranges, vec![(128, 2); 5]);
+}
+
+#[test]
+fn timeout_during_read_requires_fresh_selection() {
+    read_reselects_after_reset(ErrorKind::Timeout);
+}
+
+#[test]
+fn nack_during_read_requires_fresh_selection() {
+    read_reselects_after_reset(ErrorKind::Nack);
+}
+
+#[test]
+fn other_data_read_failures_require_fresh_selection() {
+    for kind in [ErrorKind::ShortTransfer, ErrorKind::Protocol, ErrorKind::Io] {
+        read_reselects_after_reset(kind);
+    }
+}
+
 #[test]
 fn disconnect_forgets_confirmed_page_before_next_read_or_write() {
     for write_next in [false, true] {
         let mut m = Memory::new(
             Bus {
-                disconnect_read: Some(2),
+                reset_on_read: Some((2, ErrorKind::Disconnected)),
                 ..Bus::default()
             },
             Layout::Sff8636 { flat: false },
@@ -225,43 +280,38 @@ fn disconnect_forgets_confirmed_page_before_next_read_or_write() {
 }
 
 #[test]
-fn disconnect_on_a_data_write_forgets_the_page_and_the_next_access_reselects() {
-    // A confirmed page-3 selection is established first (a selector write of
-    // byte 127). The following data write is byte 128, not a selector, and the
-    // bus reports it Disconnected: the module was replaced and now sits at its
-    // power-on page 0, so the cached page-3 selection is stale and must be
-    // dropped before the next access trusts it.
-    let mut m = Memory::new(
-        Bus {
-            disconnect_write: Some(2),
-            ..Bus::default()
-        },
-        Layout::Sff8636 { flat: false },
-        timing(),
-    )
-    .unwrap();
-    let mut out = [0xcc; 2];
-    m.read_memory(0x50, 3, 0, 128, &mut out).unwrap();
-    assert_eq!(out, [0x53; 2]);
-    let err = m.write_memory(0x50, 3, 0, 128, &[7]).unwrap_err();
-    assert_eq!(err.kind, ErrorKind::Disconnected);
-    // The failed packet was the first fragment of the data write, so no earlier
-    // data applied and the error is not marked uncertain.
-    assert!(!err.write_may_have_applied);
-    // The selection was forgotten, so the next access re-selects page 3 and
-    // returns the requested page rather than the replacement module's page 0.
-    out = [0xcc; 2];
-    m.read_memory(0x50, 3, 0, 128, &mut out).unwrap();
-    assert_eq!(out, [0x53; 2]);
-    let bus = m.into_inner();
-    assert_eq!(
-        bus.writes,
-        vec![
-            (0x50, vec![127, 3]),
-            (0x50, vec![128, 7]),
-            (0x50, vec![127, 3]),
-        ]
-    );
+fn data_write_failure_forgets_selection_without_changing_write_uncertainty() {
+    for (kind, submitted) in [(ErrorKind::Disconnected, false), (ErrorKind::Timeout, true)] {
+        let mut m = Memory::new(
+            Bus {
+                reset_on_write: Some((2, kind, submitted)),
+                ..Bus::default()
+            },
+            Layout::Sff8636 { flat: false },
+            timing(),
+        )
+        .unwrap();
+        let mut out = [0xcc; 2];
+        m.read_memory(0x50, 3, 0, 128, &mut out).unwrap();
+        assert_eq!(out, [0x53; 2]);
+
+        let err = m.write_memory(0x50, 3, 0, 128, &[7]).unwrap_err();
+        assert_eq!(err.kind, kind);
+        // No earlier data fragment applied, so the bus controls uncertainty.
+        assert_eq!(err.write_may_have_applied, submitted);
+
+        out = [0xcc; 2];
+        m.read_memory(0x50, 3, 0, 128, &mut out).unwrap();
+        assert_eq!(out, [0x53; 2], "{kind:?}: page 00h would return 0x50");
+        assert_eq!(
+            m.into_inner().writes,
+            vec![
+                (0x50, vec![127, 3]),
+                (0x50, vec![128, 7]),
+                (0x50, vec![127, 3]),
+            ]
+        );
+    }
 }
 
 #[test]

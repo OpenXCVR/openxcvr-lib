@@ -67,9 +67,9 @@ pub struct Timing {
 /// - Every write boundary is marked: a failed select write, a data write issued
 ///   after earlier data already applied, and a failure after a settle all carry
 ///   `write_may_have_applied`, and nothing is ever retried.
-/// - A failed select, a disconnected data operation, and any write whose range
-///   covers the selector bytes drop the remembered selection so the next
-///   access re-selects rather than trusting an unknown page.
+/// - A failed select, a failed data transfer on the bus, and any write whose
+///   range covers the selector bytes drop the remembered selection so the next
+///   dependent access re-selects rather than trusting an unknown page.
 /// - A read publishes nothing on failure: `out` is unchanged unless the whole
 ///   transfer succeeded.
 pub struct Memory<B> {
@@ -117,13 +117,6 @@ impl<B: I2cBus> Memory<B> {
     /// Release the bus, dropping the remembered selection.
     pub fn into_inner(self) -> B {
         self.bus
-    }
-
-    fn forget_on_continuity_error(&mut self, error: Error) -> Error {
-        if error.kind == ErrorKind::Disconnected {
-            self.selection = None;
-        }
-        error
     }
 
     fn address(&self, address: u8, page: u8, bank: u8) -> Result<Address7> {
@@ -309,7 +302,9 @@ impl<B: I2cBus> Memory<B> {
                     &mut data[done..done + length],
                     deadline,
                 )
-                .map_err(|error| self.forget_on_continuity_error(error))?;
+                // A bus error need not report a reset as Disconnected. It
+                // cannot confirm the module kept its previous selection.
+                .inspect_err(|_| self.selection = None)?;
             done += length;
         }
         out.copy_from_slice(&data);
@@ -379,7 +374,7 @@ impl<B: I2cBus> Memory<B> {
             packet.push(at as u8);
             packet.extend_from_slice(&data[done..done + length]);
             self.bus.write(address, &packet, deadline).map_err(|e| {
-                let e = self.forget_on_continuity_error(e);
+                self.selection = None;
                 if done > 0 {
                     e.uncertain()
                 } else {
