@@ -14,6 +14,16 @@ breaking item so each claim can be traced to its landed change.
 
 ### Fixed
 
+- `CmisModule` returns `None` for the CMIS 5.4 unavailable temperature and
+  supply-voltage codes rather than reporting −128 °C or 0 V. Earlier
+  revisions retain their numeric readings.
+- `BufTransport` rejects reads outside its single bank-zero image instead
+  of reporting SFF-8472 identity bytes as diagnostics. Use separate A0h
+  and A2h files with `UnifiedModule::open_sff8472_mmap` (`b29261db`).
+- After a failed data transfer, `Memory` selects the requested page again
+  on the next paged access. It does not retry the failed request.
+- Python's CMIS VDM decoder rounds F16 samples once, matching the Rust
+  binary64 result for every encoding.
 - The unified API rejects a labeled capture when its identifier belongs to
   the other address layout. Previously, for example, it could report vendor
   data from an SFP A0h file as if it were CMIS Page 00h.
