@@ -2,23 +2,31 @@
 
 The CMIS family adapter: generated page decoders plus `CmisModule`, CDB commands, VDM, and the generated module and data-path state machines. It depends only on `openxcvr-core`.
 
-Most consumers depend on the [`openxcvr`](../openxcvr/README.md) crate, which re-exports this one; depend on this crate directly only when you need it alone.
+Most consumers depend on the [`openxcvr`](../openxcvr/README.md) crate, which re-exports this one; depend on this crate directly only when you need it alone. Its `Xcvr` handle, not `CmisModule`, is the front door for reading a module.
 
 Part of the `openxcvr-lib` workspace. See the [library README](../../README.md) for context on the four overlapping standards (CMIS, SFF-8636, SFF-8472, SFF-8024).
 
-## Coverage (v0.1)
+## Coverage
 
-| Page | Description | Coverage |
-|------|-------------|----------|
-| Lower memory | Module identity, state, monitors | full |
-| 00h | Administrative (vendor info) | full |
-| 01h | Advertising (capabilities) | curated subset |
-| 02h | Thresholds | full |
-| 03h | User EEPROM | raw bytes |
-| 04h | Laser capabilities | full |
-| 05h | Form-factor signals | raw bytes |
+Revisions: `CmisModule::new` and `CmisModule::from_bytes` read lower-memory byte 1 once and accept CMIS 3.0, 4.0 and 5.0–5.4; any other value is a `DetectError`, never an assumed revision. The detected revision is frozen for the life of the handle (`detected_rev`).
 
-Banked pages (10h–16h, 18h–19h, 1Ch–1Dh, 20h–2Fh) and CDB commands (page 9Fh + A0h–AFh) are deferred to v0.2+.
+Generated decoders: `src/generated/` holds the page decoders, enums and state-machine tables generated from `schemas/cmis` (regenerated with `tools/regen-rust.sh cmis`, never edited by hand), plus revision-specialised readers for a subset of pages under `src/generated/v3_0` … `v5_4`. The pages, including the banked pages and the CDB message and EPL pages, are listed in the [CMIS generated reference](../../docs/reference/cmis/index.md). A generated decoder decodes the bytes it is given; it is not evidence that a given module or acquisition path is qualified.
+
+What the `Module` implementation on `CmisModule` reads, through the caller's transport and on each call:
+
+| `Module` method | Source |
+| --- | --- |
+| `identifier`, `temperature_celsius`, `supply_voltage_v` | Lower memory |
+| `vendor_info` | Upper Page 00h (identity fields only) |
+| `lanes` | Lower memory, bank 0 Page 11h, and Page 01h for the Tx bias scaling factor. A flat-memory module returns `ModuleError::Unsupported`. |
+| `flags` | Lower memory and bank 0 Page 11h. A flat-memory module returns `ModuleError::Unsupported`. |
+| `lane_count` | Lower memory: 8 for a paged module, `ModuleError::Unsupported` for a flat-memory module |
+| `checksums` | Nothing: CMIS has no identity-byte checksum, so the status is empty |
+| `applications`, `module_state` | Not implemented on this handle; both return `ModuleError::Unsupported` |
+
+Other pages are reached through the typed operations, not through `Module`: `CmisModule::cdb_send` sends a typed CDB command (Page 9Fh) and refuses a command newer than the detected revision before any I/O; `ops` holds the transport-level CDB and VDM operations (Pages 20h–2Fh).
+
+`CmisMmapTransport::from_files` serves offline decodes from seven captured files: lower memory and Pages 00h–05h, 128 bytes each; `with_page_11h` attaches a bank 0 Page 11h. No committed CMIS capture under `tests/fixtures/cmis/` includes Pages 03h–05h, so the committed captures open through `CmisModule::from_bytes` or the unified handle instead.
 
 ## Pure daemon planning
 
@@ -31,33 +39,18 @@ bytes 223–255 are not admitted, and 5.3 read authority is unchanged.
 
 The bounded pure `readiness::Cmis4Readiness` helper adds only CMIS 4.0 byte-3
 readiness, with mandatory caller policy. It is not full Readiness/Power and it
-does not wait for the module.
+does not wait for the module. `readiness::readiness_begin` / `readiness_step`
+apply the same bounded rules to CMIS 3.0–5.4; the caller stores the returned
+`CmisReadinessState` and supplies it back with each observation.
 
 ## Quick start
 
-> **API preview:** `CmisModule` and `CmisMmapTransport` are planned types (T27); this example shows the intended interface.
+Two tested recipes show this crate's handle without hardware:
 
-```rust
-use openxcvr_cmis::{CmisModule, CmisMmapTransport};
-use openxcvr_core::Module;
+- [Read vendor and serial](../../docs/cookbook/read-vendor-and-serial.md) builds a synthetic CMIS 5.2 image, opens it with `CmisModule::from_bytes`, and reads `vendor_info` and `detected_rev`.
+- [Issue a typed CDB command](../../docs/cookbook/issue-a-typed-cdb-command.md) builds `CmisModule::new` over a scripted transport and sends CDB 0100h with `cdb_send`.
 
-fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let transport = CmisMmapTransport::from_files(
-        "tests/fixtures/cmis/fboss-cmis-5-3-osfp-800g-zr.lower.bin",
-        "tests/fixtures/cmis/fboss-cmis-5-3-osfp-800g-zr.page-00h.bin",
-        "tests/fixtures/cmis/fboss-cmis-5-3-osfp-800g-zr.page-01h.bin",
-        "tests/fixtures/cmis/fboss-cmis-5-3-osfp-800g-zr.page-02h.bin",
-        "tests/fixtures/cmis/fboss-cmis-5-3-osfp-800g-zr.page-03h.bin",
-        "tests/fixtures/cmis/fboss-cmis-5-3-osfp-800g-zr.page-04h.bin",
-        "tests/fixtures/cmis/fboss-cmis-5-3-osfp-800g-zr.page-05h.bin",
-    )?;
-    let module = CmisModule::new(transport)?; // detects + freezes the CMIS rev (Lower:1)
-    println!("vendor: {}", module.vendor_name()?);
-    Ok(())
-}
-```
-
-Replace `fboss-cmis-5-3-osfp-800g-zr` with one of the CMIS fixtures — run `ls tests/fixtures/cmis/` to list them.
+`cargo test -p openxcvr --doc` compiles and runs both. They import `openxcvr::prelude::*` for `Module`; a consumer of this crate alone imports `openxcvr_core::module::Module` instead. The [API guide](../../docs/guides/api-guide.md#memory-map-constructors) covers the file-backed constructors and their page requirements.
 
 ## See also
 

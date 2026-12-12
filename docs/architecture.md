@@ -22,16 +22,22 @@ The [schemas](../schemas/README.md) are the only place a field's offset, type,
 revision window or meaning is written down. Every emitter consumes the same
 intermediate representation, the same include and template expansion, and the
 same revision resolver, so a Rust decoder, a Python decoder and a reference
-page cannot be given different answers by construction.
+page start from the same answer. Sharing the input does not make the outputs
+agree on its own: an emitter can be wrong, and the hand-written adapters and
+binding facades sit on top of the generated code. Agreement is checked, not
+assumed.
 
 Generated output is committed. `tools/check-regen-equality.sh` regenerates it
 and fails when the committed copy differs, which is how "the generated surface
-never disagrees with its schema" is enforced rather than hoped for.
+never disagrees with its schema" is enforced rather than hoped for. Decode
+fidelity across languages is checked separately, by the golden comparisons
+and the cross-language jobs that [testing](testing.md#ci-and-defect-sensitivity)
+describes.
 
 ## Crate layering
 
 ```text
-openxcvr                 front door: unified handle, prelude, catalogs, planning
+openxcvr                 front door: Xcvr handle, prelude, catalogs, planning, UnifiedModule
 ├── openxcvr-cmis        CMIS adapter: pages, CDB, VDM, state machines
 ├── openxcvr-sff8636     SFF-8636 adapter
 ├── openxcvr-sff8472     SFF-8472 adapter
@@ -53,30 +59,59 @@ path dependency is enough.
 | [`openxcvr-core`](../crates/openxcvr-core/README.md) | The `Module` and `Transport` traits, `Rev`, the error surface, the schema-derived field catalog, the revision report, threshold evaluation, the state-machine runtime, and the test kit. |
 | [`openxcvr-cmis`](../crates/openxcvr-cmis/README.md), [`openxcvr-sff8636`](../crates/openxcvr-sff8636/README.md), [`openxcvr-sff8472`](../crates/openxcvr-sff8472/README.md) | One family each: generated decoders plus the hand-written adapter that implements `Module` over a `Transport`. |
 | [`openxcvr-transports`](../crates/openxcvr-transports/README.md) | Synchronous transport building blocks and transport error classification. Device protocols stay in the adapters. |
-| [`openxcvr`](../crates/openxcvr/README.md) | Detection, the spec-agnostic `UnifiedModule`, the prelude, and the supplied-input planning modules. |
+| [`openxcvr`](../crates/openxcvr/README.md) | The unified `Xcvr` handle and its caller-owned `Step` and pure counterparts, the prelude, the supplied-input planning modules, and the retained detection and `UnifiedModule` layer. |
 | [`openxcvr-codegen`](../crates/openxcvr-codegen/README.md) | The generator binary and its emitters. Never linked into a consumer. |
 
 Inside `openxcvr`, each module has one job:
 
 | Module | Job |
 | --- | --- |
-| `unified` | Identifier routing, revision detection, and the `UnifiedModule` handle. |
+| `xcvr` | The unified `Xcvr` handle and its opens, `Step` for caller-performed reads, the pure planners and decoders in `xcvr::pure`, control plans and procedure steppers. |
+| `unified` | Identifier routing, revision detection, and the retained `UnifiedModule` handle. |
 | `prelude` | Re-exports for consumers. Adds no behaviour. |
 | `catalog` | One facade over the per-family generated field catalogs. |
 | `live` | Layout discovery a caller directs, with a pure supplied-input companion. |
 | `observation` | Basic observations decoded from a byte snapshot the caller supplies. |
-| `rich` | Rich records built from supplied data. |
+| `rich` | CMIS application records decoded from supplied pages, re-exported from `openxcvr-cmis`. No I/O. |
 | `raw`, `raw_write` | Pure preflight and execution plans for raw access. No I/O. |
 | `programming` | Pure preflight for vendor-password admission. |
 
 ## Runtime model
 
-Two traits carry the design. A [`Transport`](../crates/openxcvr-core/src/transport.rs)
-reads and writes module memory; the caller supplies it.
-A [`Module`](../crates/openxcvr-core/src/module.rs) answers spec-agnostic
+Two traits sit underneath everything. A [`Transport`](../crates/openxcvr-core/src/transport.rs)
+reads and writes module memory; the caller supplies it, or a capture or a
+bundled Linux transport stands in for it. A
+[`Module`](../crates/openxcvr-core/src/module.rs) answers spec-agnostic
 questions (identity, lanes, flags) and is implemented once per family.
 
-A decode proceeds in three steps:
+The front door is the [`Xcvr`](../crates/openxcvr/src/xcvr/handle.rs) handle:
+
+1. **Open.** An `open_*` call (`open_path`, `open_bytes`, `open_eeprom`,
+   `open_i2c`, `open_kmod`, `open_transport`) reads the identifier byte,
+   routes it to a family and reads that family's revision byte. The result
+   is a `Standard`: family, reported byte, decoded revision and whether the
+   revision was assumed. An unknown identifier is refused; an unknown
+   revision is refused unless the open sets `assume_nearest_revision`.
+2. **Query.** `identity`, `readings`, `health`, `status`, `summary` and the
+   named-field and raw-page reads plan the bytes the answer needs from the
+   generated unified tables and catalogs for that `Standard`, read them
+   from the source when called, and decode them. Every result carries the
+   `Standard`. A query does not write and keeps no cache between calls.
+
+Callers that own acquisition use the same planning without a source. A
+`Step`, from `Step::open` or a handle's `begin_*` methods, returns each read
+it needs and takes the caller's bytes. `xcvr::pure` plans and decodes over a
+caller-owned snapshot that carries the module generation and cache epoch;
+it holds no transport, clock or cache. A control plan lists the writes and
+confirmations for the caller to perform, and the procedure steppers
+(`plan_select_application`, `plan_firmware_update`, `plan_diagnostics`)
+return the next read, write or wait as a `StepAction`; the caller executes
+them. The older supplied-input functions in `observation`,
+`catalog` and `live` follow the same split: they return byte ranges, the
+caller reads them, and they decode exactly those bytes.
+
+The retained `Module` layer predates the handle and stays for existing
+integrations and family-specific work:
 
 1. **Route.** `dispatch_identifier` maps the SFF-8024 identifier byte to a
    family. Routing is not revision admission.
@@ -84,12 +119,9 @@ A decode proceeds in three steps:
    `Detected { kind, rev }`, or an error. No revision is assumed.
 3. **Open and read.** `UnifiedModule` wraps the family adapter. Its methods
    read through the transport when called and decode with the generated
-   tables for the detected revision.
-
-A second path serves callers that own acquisition entirely, such as a daemon
-with its own scheduler. The planning functions return the byte ranges a
-decode needs; the caller reads them however it likes; the supplied-input
-functions decode exactly those bytes. No transport is involved.
+   tables for the detected revision. The SFF memory-map constructors
+   `open_sff8472_mmap` and `open_sff8636_mmap` skip detection and decode
+   through the union of generated fields; `detected_rev()` is then `None`.
 
 ## Rules the design enforces
 
@@ -98,7 +130,10 @@ These are checked, not aspirational.
 - **Schemas are the source.** Generated files are never edited by hand;
   regeneration equality is a test.
 - **Fail closed.** An unknown identifier, an unknown revision or an
-  unspecified compliance code is an error. There is no assume-latest path.
+  unspecified compliance code is an error. The only fallback is the unified
+  open's opt-in `assume_nearest_revision`, which marks its result as
+  assumed; there is no assume-latest path, and the retained detection
+  entry points have no fallback at all.
 - **Parse and decide, never act.** No routine opens a device, retries, sleeps,
   keeps a resident cache or schedules I/O on its own initiative. Live module
   authority belongs to the caller. The bundled transports are caller-directed
@@ -108,8 +143,11 @@ These are checked, not aspirational.
 - **A golden is never bent to pass a test.** Golden outputs under
   [`tests/golden/`](../tests/golden/README.md) are the evidence of decode
   fidelity. A failing comparison is investigated, not regenerated away.
-- **Documentation is checked.** Pages are validated and their Rust examples
-  compiled; see [contributing](contributing.md).
+- **Documentation is checked.** `tools/check-docs.py` validates links,
+  anchors and reachability. The Rust blocks of the pages listed in
+  `crates/openxcvr/src/doc_snippets.rs` are compiled by
+  `cargo test --doc -p openxcvr`, and run unless marked `no_run`; see
+  [contributing](contributing.md).
 
 ## Known seams
 
@@ -120,5 +158,7 @@ Stated so that a reader does not mistake them for intent:
   `openxcvr-transports`.
 - Observation decoding is split between `openxcvr-core` and `openxcvr`, with
   near-identical module descriptions.
-- `docs/` holds user documentation, the generated reference and project
-  records side by side; the [documentation map](README.md) separates them.
+- `docs/` holds user documentation, the generated reference and design
+  notes side by side; the [documentation map](README.md) separates them.
+  Project records are not kept here; they live in the
+  [openxcvr hub](https://github.com/OpenXCVR/openxcvr).

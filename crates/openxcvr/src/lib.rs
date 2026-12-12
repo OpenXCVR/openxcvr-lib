@@ -7,13 +7,15 @@
 //! byte-addressable memory map. Three governing standards describe overlapping memory models
 //! with different vocabularies for the same concepts:
 //!
-//! - **CMIS 5.3** — QSFP-DD, OSFP, DSFP, COBO. Banked + paged upper memory. (v0.1: unbanked
-//!   Pages 00h–05h supported, plus typed CDB commands for the qualified subset; banked pages
-//!   deferred to v0.2+.)
-//! - **SFF-8636 v2.12** — QSFP+, QSFP28. Paged upper memory.
-//! - **SFF-8472 v12.5a** — SFP, SFP+, SFP28. Two-address (A0h + A2h) map with paged regions.
+//! - **CMIS** — QSFP-DD, OSFP, DSFP and the other CMIS form factors. Banked + paged upper
+//!   memory. Lower-memory byte 1 is the revision; 3.0, 4.0 and 5.0–5.4 are known.
+//! - **SFF-8636** — QSFP+, QSFP28. Paged upper memory. Lower-memory byte 1 is the
+//!   compliance code.
+//! - **SFF-8472** — SFP, SFP+, SFP28. Two-address (A0h + A2h) map with paged regions. A0h
+//!   byte 94 is the compliance code.
 //!
-//! All three families share a large fragment of vocabulary (vendor identity strings, telemetry
+//! [`crate::core::Rev::known_for`] lists the revisions each family recognizes. All three
+//! families share a large fragment of vocabulary (vendor identity strings, telemetry
 //! encodings, threshold ordering, SFF-8024 enum tables) but diverge in others.
 //!
 //! # Quick start
@@ -23,9 +25,13 @@
 //! [`open_i2c`], [`open_eeprom`] and [`open_kmod`] open caller-owned or
 //! live sources; each returns an [`Xcvr`] handle whose queries answer in
 //! the unified vocabulary ([`Identity`], [`Media`], [`Readings`],
-//! [`Health`], [`Status`]). [`prelude`] is the single import for the types
-//! a consumer touches: `use openxcvr::prelude::*;`. The same curated
-//! front-door names are also re-exported at the crate root.
+//! [`Health`], [`Status`]) and carry the [`Standard`] they were decoded
+//! under. Opening reads the identifier and the revision byte. An unknown
+//! identifier is refused; an unknown revision is refused unless
+//! [`OpenOptions::assume_nearest_revision`] is set for that open, and then
+//! the result's [`Standard::assumed`] is `true`. [`prelude`] is the single
+//! import for the types a consumer touches: `use openxcvr::prelude::*;`.
+//! The same curated front-door names are also re-exported at the crate root.
 //!
 //! ```no_run
 //! use openxcvr::prelude::*;
@@ -52,18 +58,39 @@
 //! # Ok(()) }
 //! ```
 //!
-//! See the repository quickstart (`docs/guides/quickstart.md`) for the CMIS and
-//! SFF-8472 paths, and `crates/openxcvr/examples/` for runnable examples.
+//! The repository's Rust quickstart (`docs/guides/quickstart.md`) builds a
+//! complete program against the committed synthetic sample, and
+//! `crates/openxcvr/examples/` holds runnable examples.
+//!
+//! # Caller-owned acquisition
+//!
+//! A caller that performs its own I/O does not need a source-backed handle.
+//! [`Step`] (from [`Step::open`] or a handle's `begin_*` methods) returns
+//! each read the library needs; the caller performs it and supplies the bytes.
+//! [`xcvr::pure`] plans and decodes over a caller-owned snapshot and performs
+//! no I/O. A control plan lists the writes for the caller to perform, and the
+//! procedure steppers in [`xcvr`] return the next read, write or wait; the
+//! caller executes it and decides what to do after a failure. The older
+//! supplied-input modules [`observation`], [`catalog`] and [`live`] remain
+//! for basic observations, catalog-resolved fields and identity.
 //!
 //! # Advanced layer
 //!
-//! The [`Module`] trait is the canonical L2 surface; per-spec adapters
+//! The retained [`Module`] trait is the canonical L2 surface; per-spec adapters
 //! translate from this CMIS-named vocabulary down to each spec's native
-//! L1 location. Construct a [`UnifiedModule`] via the spec-specific
+//! L1 location. It is a separate API, not another name for [`Xcvr`].
+//! Construct a [`UnifiedModule`] via the spec-specific
 //! positional `open_*_mmap` constructors —
 //! [`UnifiedModule::open_sff8472_mmap`], [`UnifiedModule::open_sff8636_mmap`], or
-//! [`UnifiedModule::open_cmis_mmap`]. Power users can downcast to the spec-native
-//! module type via the [`UnifiedModule`] enum's variants.
+//! [`UnifiedModule::open_cmis_mmap`] — or box an adapter built over your own
+//! transport with [`UnifiedModule::open_custom`]. Power users can downcast to the
+//! spec-native module type via the [`UnifiedModule`] enum's variants.
+//!
+//! The SFF `open_*_mmap` constructors do not detect a revision, so
+//! [`Module::detected_rev`] is `None` for them. [`UnifiedModule::open_cmis_mmap`]
+//! detects the CMIS revision and needs lower memory plus Pages 00h–05h; no committed
+//! CMIS capture includes Pages 03h–05h, so CMIS fixtures open through
+//! [`CmisModule::from_bytes`] instead.
 //!
 //! ```no_run
 //! use openxcvr::{Module, UnifiedModule};
@@ -88,7 +115,7 @@
 //! without opening a module. QSFP-DD (`0x18`) and OSFP (`0x19`) are CMIS whatever
 //! byte 1 says, and byte 1 is then the CMIS revision (SFF-8024 Rev 4.14 Table 3-1
 //! names CMIS as their only management interface). Byte 1 does not affect routing
-//! for any identifier.
+//! for any identifier. Routing is not revision admission.
 
 /// Generated from `schemas/unified`. The front door re-exports its intentional
 /// types later. Public only so the integration tests can reach it.
