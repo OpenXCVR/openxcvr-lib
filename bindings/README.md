@@ -28,19 +28,21 @@ TypeScript, Java, and C# use those decoders, not the unified API. The
 From the repository root:
 
 ```sh
-tools/regen-all.sh                         # cmis sff-8636 sff-8472
+tools/regen-all.sh                         # default families, full reference, unified
+tools/regen-all.sh unified                 # unified interface and support matrix
 tools/regen-all.sh sff-8472                 # one family
 tools/regen-all.sh cmis sff-8636            # selected families, in this order
 ```
 
 [`tools/regen-all.sh`](../tools/regen-all.sh) accepts `cmis`, `sff-8636`,
-`sff-8472`, and `cmis-lt-1.0`; no arguments selects `cmis`, `sff-8636`, and
-`sff-8472` in that order. It validates the entire argument list before running
-any generator. An unknown argument (even after a valid one) prints an error
-listing `cmis | sff-8636 | sff-8472` to stderr and exits nonzero without
-regeneration. Any child failure stops the script immediately with a nonzero
-exit; earlier children may already have written output, so this is not an
-atomic operation.
+`sff-8472`, `cmis-lt-1.0` and `unified`. With no arguments it regenerates
+CMIS, SFF-8636 and SFF-8472, the full Markdown reference, and the unified
+Rust, C, Python, Go and PHP surfaces and support matrix. With explicit
+arguments, include `unified` to run that last step. Selecting any of the
+three default families also refreshes their shared C volatility tables.
+
+Unknown arguments stop the script before it generates anything. If a generator
+fails, the script stops but does not undo earlier output.
 
 The script runs the existing Rust, Python, TypeScript, Java, C#, OpenAPI, and
 Markdown regeneration scripts, then the codegen CLI for C, Go, and PHP per

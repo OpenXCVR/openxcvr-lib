@@ -9,8 +9,11 @@ Part of the openxcvr-lib workspace.
 ## Quick start
 
 `Sff8636MmapTransport` loads a lower-memory image plus Pages 00h through 03h from
-128-byte files. `Sff8636Module::new` wraps that transport and implements the shared
-`openxcvr_core::module::Module` trait.
+128-byte files. `Sff8636Module::open` detects the revision before you read through the shared
+`Module` trait. In contrast, `new` does not check the revision.
+
+Run this example from `crates/openxcvr-sff8636/` with the
+[synthetic capture](../../tests/fixtures/sff-8636/synthetic-sff8636-rev2-12.md).
 
 ```rust
 use openxcvr_core::module::Module;
@@ -20,16 +23,18 @@ use openxcvr_sff8636::{
 };
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let stem = std::path::Path::new("../../tests/fixtures/sff-8636/synthetic-sff8636-rev2-12");
     let transport = Sff8636MmapTransport::from_files(
-        "tests/fixtures/sff-8636/example.lower.bin",
-        "tests/fixtures/sff-8636/example.page-00h.bin",
-        "tests/fixtures/sff-8636/example.page-01h.bin",
-        "tests/fixtures/sff-8636/example.page-02h.bin",
-        "tests/fixtures/sff-8636/example.page-03h.bin",
+        stem.with_extension("lower.bin"),
+        stem.with_extension("page-00h.bin"),
+        stem.with_extension("page-01h.bin"),
+        stem.with_extension("page-02h.bin"),
+        stem.with_extension("page-03h.bin"),
     )?;
 
-    let module = Sff8636Module::new(transport);
+    let module = Sff8636Module::open(transport)?;
     let vendor = module.vendor_info()?;
+    assert_eq!(vendor.name, "SYN36-V-0212");
     let lanes = module.lanes()?;
 
     println!("vendor: {}", vendor.name);

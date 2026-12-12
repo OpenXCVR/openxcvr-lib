@@ -9,8 +9,11 @@ Part of the openxcvr-lib workspace.
 ## Quick start
 
 `Sff8472MmapTransport` loads the SFP A0h and A2h address spaces from files.
-`Sff8472Module::new` wraps that transport and implements the shared
-`openxcvr_core::module::Module` trait.
+`Sff8472Module::open` detects the revision before you read through the shared
+`Module` trait. In contrast, `new` does not check the revision.
+
+Run this example from `crates/openxcvr-sff8472/` with the
+[synthetic capture](../../tests/fixtures/sff-8472/synthetic-sff8472-rev12-5.md).
 
 ```rust
 use openxcvr_core::module::Module;
@@ -20,13 +23,15 @@ use openxcvr_sff8472::{
 };
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let stem = std::path::Path::new("../../tests/fixtures/sff-8472/synthetic-sff8472-rev12-5");
     let transport = Sff8472MmapTransport::from_files(
-        "tests/fixtures/sff-8472/example.a0h.bin",
-        "tests/fixtures/sff-8472/example.a2h.bin",
+        stem.with_extension("a0h.bin"),
+        stem.with_extension("a2h.bin"),
     )?;
 
-    let module = Sff8472Module::new(transport);
+    let module = Sff8472Module::open(transport)?;
     let vendor = module.vendor_info()?;
+    assert_eq!(vendor.name, "SYN72-V-1205");
     let flags = module.flags()?;
 
     println!("vendor: {}", vendor.name);

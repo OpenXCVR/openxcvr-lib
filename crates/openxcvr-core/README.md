@@ -43,7 +43,7 @@ impl Module for ExampleModule {
 
     fn lanes(&self) -> Result<Vec<LaneStatus>, ModuleError> {
         Ok(vec![LaneStatus {
-            index: 0,
+            index: 1, // Lane indices start at one.
             rx_power_mw: Some(0.42),
             ..LaneStatus::default()
         }])

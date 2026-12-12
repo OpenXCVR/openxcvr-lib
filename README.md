@@ -9,8 +9,19 @@ the standard and revision used to decode it. See the
 
 ## Get started
 
-Start with the synthetic sample; no module or device permissions are needed.
-Choose your language: [Rust](docs/guides/quickstart.md),
+With Rust and Cargo installed, run this from the repository root. It reads
+a synthetic capture, so you need neither a module nor device permissions.
+
+```sh
+cargo run --quiet -p openxcvr --example inspect -- tests/fixtures/cmis/synthetic-cmis-5-2-qsfp-dd.lower.bin
+```
+
+The JSON identifies vendor `CMIS_5_2_SYNTH` and CMIS revision `5.2`.
+The decoder recognized the reported revision, so `identity.standard.assumed`
+is `false`. The `supported` list names the concepts you can query.
+
+To use the same sample in your own program, choose a quickstart:
+[Rust](docs/guides/quickstart.md),
 [Python](docs/guides/quickstart-python.md), [Go](docs/guides/quickstart-go.md),
 [PHP](docs/guides/quickstart-php.md), or [C](docs/guides/quickstart-c.md).
 Each quickstart shows how to switch from the sample to a live Linux module.
@@ -23,7 +34,7 @@ poll or schedule I/O for you. You choose the source and when to query it.
 
 | Family | Modules | Revision handling |
 | --- | --- | --- |
-| CMIS | QSFP-DD and OSFP (CMIS whatever lower byte 1 says), DSFP and the other CMIS form factors | Detects CMIS 3.0, 4.0 and 5.0–5.4 from lower-memory byte 1. |
+| CMIS | QSFP-DD, OSFP, DSFP and other CMIS form factors | Detects CMIS 3.0, 4.0 and 5.0–5.4 from lower-memory byte 1. |
 | SFF-8636 | QSFP+, QSFP28 | Detects the compliance code in lower-memory byte 1. |
 | SFF-8472 | SFP, SFP+, SFP28 (addresses A0h and A2h) | Detects the compliance code in A0h byte 94. |
 
@@ -36,8 +47,9 @@ The schemas also describe C-CMIS, ELSFP, CMIS-LT and CMIS-VCS. Those appear in
 the [generated reference](docs/reference/index.md), but the unified module
 handle does not open them.
 
-Bindings generated from the same schemas: C, C#, Go, Java, OpenAPI, PHP,
-Python and TypeScript, indexed in [bindings/README.md](bindings/README.md).
+The unified handle is available in Rust, C, Go, PHP and Python. For the
+other generated decoders (C#, Java and TypeScript) and the OpenAPI schemas,
+see the [bindings index](bindings/README.md).
 
 ## Where to go next
 
@@ -65,12 +77,12 @@ Python and TypeScript, indexed in [bindings/README.md](bindings/README.md).
 | [`docs/`](docs/README.md) | Guides, cookbook, architecture, and the generated reference. |
 | [`tests/fixtures/`](tests/fixtures/README.md) | EEPROM fixture corpus with source notes. |
 | [`tests/golden/`](tests/golden/README.md) | Decode-fidelity golden outputs. |
-| [`tools/`](docs/contributing.md) | Schema validation, regeneration and fixture conversion. |
+| [`tools/`](tools/) | [Schema validation, regeneration](docs/contributing.md) and fixture conversion. |
 
 ## Verification
 
 `cargo test --workspace` also checks the Rust doctests in these documents.
-`tools/test_quickstarts.py` runs the published Linux quickstart commands;
+`python3 tools/test_quickstarts.py` runs the published Linux quickstart commands;
 install the toolchains in the five quickstarts first. See
 [docs/contributing.md](docs/contributing.md) for the full check set and
 [docs/testing.md](docs/testing.md) for what each test layer verifies.

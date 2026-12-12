@@ -1,12 +1,38 @@
 # Error handling
 
-How to branch on failures from the unified surface, and what to do about
-the common ones. The per-variant tables (meaning and retry guidance for
-`ModuleError`, `DetectError`, transport `ErrorKind`, observation, and
-`RevisionReportError`) stay in the [error catalog](../error-catalog.md).
-This page is the control flow. Examples assume the [API guide](api-guide.md)
-setup: the `openxcvr` crate, plus `openxcvr-transports` when a snippet
-constructs a transport `Error` directly.
+The unified `Xcvr` handle and its open functions return `XcvrError`.
+Branch on `kind()`, not the message. For example, these two bytes identify a
+QSFP28 module but give no revision. The default open refuses to guess:
+
+```rust
+use openxcvr::prelude::*;
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let capture = Bytes::Flat(&[0x11, 0x00]);
+    match open_bytes(capture, OpenOptions::default()) {
+        Err(e) if e.kind() == ErrorKind::UnknownRevision => {
+            eprintln!("Check the capture's revision: {e}");
+        }
+        Err(e) => return Err(e.into()),
+        Ok(_) => panic!("an unspecified revision must be refused by default"),
+    }
+    Ok(())
+}
+```
+
+`UnknownRevision` means the revision byte was present but not accepted.
+`NotSupplied` means required bytes were missing. Only the first can be
+addressed by [opting into an assumed revision](concepts.md#revision-handling);
+neither is a reason to retry unchanged bytes. For transport failures,
+`transport_detail()` can tell you whether a write may already have taken
+effect. See the [unified error kinds](../error-catalog.md#unified-error-kinds)
+for the corresponding C, Go, PHP and Python errors.
+
+## Family adapters and transports
+
+The rest of this guide covers the retained `Module` interface and its
+`ModuleError` type. Examples that construct a transport error directly also
+depend on `openxcvr-transports`.
 
 ```toml
 [dependencies]
@@ -145,9 +171,8 @@ expired; resubmitting that write is not safe.
 **Missing mmap file.** `open_cmis_mmap` on
 `tests/fixtures/cmis/synthetic-cmis-5-2-qsfp-dd` returns `ModuleError::Io`
 because pages 03h–05h are not in that set (`No such file or directory`).
-Remedy: pass the files that constructor reads, or use the quickstart's
-`CmisModule::from_bytes` path for the embedded sample. Do not delete the
-error by skipping detection.
+Pass the files that constructor reads, or use `open_bytes(Bytes::Pages(…))`
+as in the [quickstart](quickstart.md) to supply just the pages you have.
 
 **Unspecified SFF-8636 compliance.** `open_auto_mmap` on
 `tests/fixtures/sff-8636/synthetic-qsfp28-aoc-100g-sr4` returns

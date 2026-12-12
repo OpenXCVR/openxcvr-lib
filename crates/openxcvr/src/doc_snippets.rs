@@ -13,6 +13,12 @@
 mod repository_readme {}
 #[doc = include_str!("../README.md")]
 mod crate_readme {}
+#[doc = include_str!("../../openxcvr-core/README.md")]
+mod core_readme {}
+#[doc = include_str!("../../openxcvr-sff8472/README.md")]
+mod sfp_readme {}
+#[doc = include_str!("../../openxcvr-sff8636/README.md")]
+mod qsfp_readme {}
 
 #[doc = include_str!("../../../docs/guides/api-guide.md")]
 mod api_guide {}

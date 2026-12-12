@@ -19,17 +19,16 @@ Depend on a checkout:
 openxcvr = { path = "path/to/openxcvr-lib/crates/openxcvr" }
 ```
 
-The optional `linux-i2c` feature forwards `openxcvr-core`'s Linux i2c-dev
-transport. It is meaningful on Linux; the runnable example is
-[`crates/openxcvr/examples/linux-i2c.rs`](../../crates/openxcvr/examples/linux-i2c.rs)
-(`cargo run -p openxcvr --features linux-i2c --example linux-i2c`).
+On Linux, the default `linux-i2c` feature enables `open_i2c` and `open_kmod`.
+The [Linux I2C example](../../crates/openxcvr/examples/linux-i2c.rs) uses a
+real bus. For a capture-only application you can omit that feature:
 
 ```toml
-openxcvr = { path = "path/to/openxcvr-lib/crates/openxcvr", features = ["linux-i2c"] }
+openxcvr = { path = "path/to/openxcvr-lib/crates/openxcvr", default-features = false }
 ```
 
-The crates are not published. See [versioning](../versioning.md). Do not
-`cargo add openxcvr` against a registry and expect this tree.
+With the feature disabled, `open_i2c` and `open_kmod` return `Unsupported`;
+`open_path` and `open_bytes` still work.
 
 `use openxcvr::prelude::*;` is the import the rest of these guides use.
 The [API guide](api-guide.md) starts there.
@@ -40,13 +39,11 @@ Bindings are generated surfaces in this repo, not registry packages
 unless that binding's own page says so. OpenAPI is a schema description,
 not a runtime library. PHP's install recipe (Composer package
 `petabitscale/openxcvr`, PHP ^8.2, path-repository consumption) is the
-Installation section of its README, linked below. C's build and
-`cmake --install` steps are
-the opening paragraphs of its README, above the first heading.
+[Installation section of its README](../../bindings/php/README.md#installation).
 
 | Binding | Where install is documented |
 | --- | --- |
-| C | [bindings/c/README.md](../../bindings/c/README.md) (opening: cmake build, `cmake --install`, `pkg-config`) |
+| C | [Installation](../../bindings/c/README.md#installation) (CMake build, `cmake --install`, `pkg-config`) |
 | C# | [Build](../../bindings/csharp/README.md#installation) |
 | Go | [Module path](../../bindings/go/README.md#installation) |
 | Java | [Build](../../bindings/java/README.md#installation) |
