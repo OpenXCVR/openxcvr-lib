@@ -610,11 +610,21 @@ impl<T: CmisTransport> Module for CmisModule<T> {
     }
 
     fn temperature_celsius(&self) -> Result<Option<f32>, ModuleError> {
-        Ok(Some(self.read_lower()?.temp_mon_value as f32 / 256.0))
+        let raw = self.read_lower()?.temp_mon_value;
+        // CMIS 5.4 Table 7-8 reserves the minimum signed sample for unavailable data.
+        if self.detected_rev() == Rev::CMIS_5_4 && raw == i16::MIN {
+            return Ok(None);
+        }
+        Ok(Some(raw as f32 / 256.0))
     }
 
     fn supply_voltage_v(&self) -> Result<Option<f32>, ModuleError> {
-        Ok(Some(self.read_lower()?.vcc_mon_voltage as f32 * 0.0001))
+        let raw = self.read_lower()?.vcc_mon_voltage;
+        // The same table assigns zero to unavailable Vcc, not to temperature.
+        if self.detected_rev() == Rev::CMIS_5_4 && raw == 0 {
+            return Ok(None);
+        }
+        Ok(Some(raw as f32 * 0.0001))
     }
 
     fn lane_count(&self) -> Result<u8, ModuleError> {
@@ -1109,13 +1119,19 @@ mod tests {
             );
             assert_eq!(
                 $m.temperature_celsius().unwrap(),
-                Some(d.temp_mon_value as f32 / 256.0),
+                match (d.cmis_revision, d.temp_mon_value) {
+                    (0x54, -32768) => None,
+                    (_, raw) => Some(raw as f32 / 256.0),
+                },
                 "{}: temperature_celsius",
                 $stem
             );
             assert_eq!(
                 $m.supply_voltage_v().unwrap(),
-                Some(d.vcc_mon_voltage as f32 * 0.0001),
+                match (d.cmis_revision, d.vcc_mon_voltage) {
+                    (0x54, 0) => None,
+                    (_, raw) => Some(raw as f32 * 0.0001),
+                },
                 "{}: supply_voltage_v",
                 $stem
             );
@@ -1306,6 +1322,44 @@ mod tests {
                 "{stem}: exactly one 128-byte Lower read per public call"
             );
         }
+    }
+
+    #[test]
+    fn lower_monitor_missing_codes_are_specific_to_cmis54() {
+        for (stem, rev) in REV_FIXTURES {
+            let mut lower = fixture_lower(stem);
+            lower[14..18].copy_from_slice(&[0x80, 0, 0, 0]);
+            let (m, log) = counted_module(lower);
+            log.borrow_mut().clear();
+            let expected = if rev == Rev::CMIS_5_4 {
+                (None, None)
+            } else {
+                (Some(-128.0), Some(0.0))
+            };
+            assert_eq!(
+                (
+                    m.temperature_celsius().unwrap(),
+                    m.supply_voltage_v().unwrap()
+                ),
+                expected,
+                "{stem}"
+            );
+            assert_eq!(*log.borrow(), vec![("read", 0, 0, 128); 2]);
+        }
+    }
+
+    #[test]
+    fn cmis54_lower_monitors_omit_only_their_own_missing_code() {
+        let mut lower = fixture_lower("synthetic-cmis-5-4-qsfp-dd-vdm");
+        lower[14..18].copy_from_slice(&[0x80, 0, 0, 1]);
+        let (m, _) = counted_module(lower);
+        assert_eq!(m.temperature_celsius().unwrap(), None);
+        assert_eq!(m.supply_voltage_v().unwrap(), Some(0.0001));
+
+        lower[14..18].copy_from_slice(&[0x80, 1, 0, 0]);
+        let (m, _) = counted_module(lower);
+        assert_eq!(m.temperature_celsius().unwrap(), Some(-32767.0 / 256.0));
+        assert_eq!(m.supply_voltage_v().unwrap(), None);
     }
 
     /// Acquisition footprint preserved: each Lower-reading public method
