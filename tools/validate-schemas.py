@@ -18,14 +18,18 @@ checks validate repository invariants cheap to check with the YAML subset used
 in `schemas/`: index includes resolve, enum files have unique names/values,
 `enum_ref:` points at a declared enum registry, `openxcvr.page.v2`
 version-metadata keys are well-formed, and —
-when PyYAML is available — page field offsets do not
-partially overlap and read-effect assertions carry non-empty provenance. Flags:
+when PyYAML is available — every file parses as a single non-empty YAML
+mapping, page field offsets do not
+partially overlap and read-effect assertions carry non-empty provenance.
+Without PyYAML the parse and structural checks are reported as skipped (a
+`SKIP` line and a qualified summary), never as passed. Flags:
 `--units` (list numeric fields missing `units:`), `--gaps` (list uncovered
 bytes, including intra-byte holes), `--strict` (promote structural warnings to
 failures), `--volatility=<family>[,<family>...]` (opt-in D1 volatility gate —
 see `run_volatility_pass`; the default run stays unchanged until
 schemagen.volatility-markings makes the pass mandatory, so commits between the
-family migrations stay green).
+family migrations stay green), `-h`/`--help`. An unknown option or a second
+schema root is a usage error (exit 2), never silently ignored.
 """
 
 from __future__ import annotations
@@ -427,20 +431,54 @@ def validate_read_effects(path: Path, doc, failures: list[str]) -> None:
                 validate_read_effects(path, value, failures)
 
 
-def validate_read_effect_text(path: Path, text: str, failures: list[str]) -> None:
+_UNPARSED = object()
+
+
+def validate_read_effect_text(
+    path: Path, text: str, failures: list[str], doc=_UNPARSED
+) -> None:
     # Provenance is safety-critical: unlike optional structural warnings, it
     # cannot silently pass when the YAML parser is unavailable or fails.
+    # `doc` is the already-parsed text when the caller has it.
     if "read_effect" not in text:
         return
     if _yaml is None:
         failures.append(f"{path}: PyYAML required to validate read_effect_provenance")
         return
+    if doc is _UNPARSED:
+        try:
+            doc = _yaml.safe_load(text)
+        except Exception as error:
+            failures.append(f"{path}: cannot validate read_effect_provenance: {error}")
+            return
+    validate_read_effects(path, doc, failures)
+
+
+def parse_schema_text(path: Path, text: str, failures: list[str]):
+    """Parse one schema file's text; return its mapping or None (fail closed).
+
+    Every schema document, index, fragment and template is a single YAML
+    mapping. A parse error, an empty (or comment-only) document and a
+    non-mapping root are each a path-specific failure, never a skipped file.
+    """
     try:
         doc = _yaml.safe_load(text)
-    except Exception as error:
-        failures.append(f"{path}: cannot validate read_effect_provenance: {error}")
-        return
-    validate_read_effects(path, doc, failures)
+    except Exception as error:  # noqa: BLE001 - any parser error is a failure
+        detail = " ".join(str(error).split())
+        failures.append(f"{path}: cannot parse YAML: {detail}")
+        return None
+    if doc is None:
+        failures.append(f"{path}: empty YAML document (expected a mapping)")
+        return None
+    if not isinstance(doc, dict):
+        failures.append(
+            f"{path}: YAML root must be a mapping, got {type(doc).__name__}"
+        )
+        return None
+    if not doc:
+        failures.append(f"{path}: empty YAML mapping")
+        return None
+    return doc
 
 
 def _load_yaml(path: Path):
@@ -452,11 +490,18 @@ def _load_yaml(path: Path):
         return None
 
 
-def _page_fields(path: Path, doc: dict) -> list[dict]:
-    """Aggregate a page's inline `fields:` plus every `field_includes:` fragment."""
+def _page_fields(path: Path, doc: dict, docs: dict | None = None) -> list[dict]:
+    """Aggregate a page's inline `fields:` plus every `field_includes:` fragment.
+
+    `docs` holds already-parsed files; a fragment not in it is read from disk.
+    """
     fields: list[dict] = [f for f in (doc.get("fields") or []) if isinstance(f, dict)]
     for inc in doc.get("field_includes") or []:
-        frag = _load_yaml(path.parent / inc)
+        frag_path = path.parent / inc
+        if docs is not None and frag_path in docs:
+            frag = docs[frag_path]
+        else:
+            frag = _load_yaml(frag_path)
         if isinstance(frag, dict):
             fields.extend(f for f in (frag.get("fields") or []) if isinstance(f, dict))
     return fields
@@ -469,6 +514,7 @@ def validate_page_offsets(
     advisories: list[str],
     *,
     report_gaps: bool,
+    docs: dict | None = None,
 ) -> None:
     """Wave 2a structural checks for `kind: page` schemas.
 
@@ -486,7 +532,7 @@ def validate_page_offsets(
     """
     if not isinstance(doc, dict) or doc.get("kind") != "page":
         return
-    fields = _page_fields(path, doc)
+    fields = _page_fields(path, doc, docs)
 
     occupied: list[tuple[str, dict[int, int]]] = []
     all_bytes: set[int] = set()
@@ -612,7 +658,9 @@ def validate_bank_limits(path: Path, doc, failures: list[str]) -> None:
         failures.append(f"{path}: malformed bank_limits.extended")
 
 
-def validate_page_checksums(path: Path, doc, failures: list[str]) -> None:
+def validate_page_checksums(
+    path: Path, doc, failures: list[str], docs: dict | None = None
+) -> None:
     """Validate `encoding.kind == checksum` fields: a well-formed
     `covers_range` [start,end] within the page, excluding the checksum's own
     byte, with `algorithm: sum8`."""
@@ -624,7 +672,7 @@ def validate_page_checksums(path: Path, doc, failures: list[str]) -> None:
     addr = str(doc.get("page_address") or "").lower()
     base = 0 if (addr in ("lower", "a0h", "a2h") or (isinstance(size, int) and size > 128)) else 128
     hi = base + size if isinstance(size, int) else None
-    for f in _page_fields(path, doc):
+    for f in _page_fields(path, doc, docs):
         enc = f.get("encoding")
         if not isinstance(enc, dict) or enc.get("kind") != "checksum":
             continue
@@ -649,15 +697,20 @@ def validate_page_checksums(path: Path, doc, failures: list[str]) -> None:
             failures.append(f"{path}: checksum '{name}' algorithm must be 'sum8'")
 
 
-def validate_import_cycles(files: list[Path], failures: list[str]) -> None:
-    """Detect cycles in `_index.yaml` `imports:` (the spec import graph)."""
+def validate_import_cycles(
+    files: list[Path], failures: list[str], docs: dict | None = None
+) -> None:
+    """Detect cycles in `_index.yaml` `imports:` (the spec import graph).
+
+    `docs` holds already-parsed files; an index not in it is read from disk.
+    """
     if _yaml is None:
         return
     graph: dict[str, list[str]] = {}
     for path in files:
         if path.name != "_index.yaml":
             continue
-        doc = _load_yaml(path)
+        doc = docs[path] if docs is not None and path in docs else _load_yaml(path)
         if not isinstance(doc, dict):
             continue
         spec = doc.get("spec") or {}
@@ -1681,8 +1734,14 @@ def validate_unified(docs: list[tuple[Path, object]], failures: list[str]) -> No
         )
 
 
-def validate_unified_files(root: Path, files: list[Path], failures: list[str]) -> None:
-    """Parse `schemas/unified/` and run `validate_unified` (fail closed)."""
+def validate_unified_files(
+    root: Path, files: list[Path], failures: list[str], docs: dict | None = None
+) -> None:
+    """Parse `schemas/unified/` and run `validate_unified` (fail closed).
+
+    `docs` holds already-parsed mappings; any other unified file is read and
+    parsed here so its unified-specific diagnostic is still reported.
+    """
     del root  # the file list is already rooted; retained for call-site clarity
     unified = [path for path in files if "unified" in path.parts]
     if not unified:
@@ -1692,6 +1751,9 @@ def validate_unified_files(root: Path, files: list[Path], failures: list[str]) -
         return
     loaded: list[tuple[Path, object]] = []
     for path in unified:
+        if docs is not None and path in docs:
+            loaded.append((path, docs[path]))
+            continue
         try:
             loaded.append((path, _yaml.safe_load(path.read_text(encoding="utf-8"))))
         except Exception as error:
@@ -1705,7 +1767,9 @@ def usage() -> str:
     return (
         "usage: validate-schemas.py [schema_root] [flags]\n"
         "\n"
-        "  schema_root       schema tree to validate (default: schemas)\n"
+        "  schema_root       schema tree to validate (default: schemas);\n"
+        "                    at most one\n"
+        "  -h, --help        print this help and exit\n"
         "  --strict          promote structural warnings to failures\n"
         "  --gaps            list uncovered bytes, including intra-byte holes\n"
         "  --units           list numeric fields missing units (advisories)\n"
@@ -1719,20 +1783,45 @@ def usage() -> str:
         "                    union their families (deduplicated), so repeating\n"
         "                    the flag widens what is checked; it never narrows\n"
         "                    it to the first value.\n"
+        "\n"
+        "An unknown option or a second schema_root is a usage error (exit 2).\n"
+        "Without PyYAML the YAML parse and structural checks are skipped and\n"
+        "reported as skipped.\n"
     )
 
 
+SWITCHES = frozenset({"--strict", "--gaps", "--units"})
+
+
 def main() -> int:
-    args = [a for a in sys.argv[1:] if not a.startswith("--")]
-    flags = {a for a in sys.argv[1:] if a.startswith("--")}
-    if "--help" in flags or "-h" in flags:
+    argv = sys.argv[1:]
+    if "--help" in argv or "-h" in argv:
         print(usage(), end="")
         return 0
+    args: list[str] = []
+    flags: set[str] = set()
+    usage_errors: list[str] = []
+    for arg in argv:
+        if arg in SWITCHES:
+            flags.add(arg)
+        elif arg.startswith("--volatility"):
+            continue  # parsed (and its errors reported) by _parse_volatility_flag
+        elif arg.startswith("-") and arg != "-":
+            usage_errors.append(f"unknown option: {arg}")
+        else:
+            args.append(arg)
+    if len(args) > 1:
+        usage_errors.append(f"more than one schema root: {', '.join(args)}")
+    if usage_errors:
+        for message in usage_errors:
+            fail(message)
+        print(usage(), end="", file=sys.stderr)
+        return 2
     strict = "--strict" in flags
     report_gaps = "--gaps" in flags
     report_units = "--units" in flags
     volatility_present, volatility_families, volatility_errors = (
-        _parse_volatility_flag(sys.argv[1:])
+        _parse_volatility_flag(argv)
     )
 
     root = Path("schemas")
@@ -1753,10 +1842,17 @@ def main() -> int:
     advisories: list[str] = []
     enum_ids: set[str] = set()
     file_lines: dict[Path, list[str]] = {}
+    # Share successful parses between structural checks. Invalid inputs still
+    # receive the more specific unified and read-effect diagnostics below.
+    docs: dict[Path, dict] = {}
     failures.extend(volatility_errors)
 
     for path in files:
-        text = path.read_text(encoding="utf-8")
+        try:
+            text = path.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as error:
+            failures.append(f"{path}: cannot read as UTF-8: {error}")
+            continue
         lines = text.splitlines()
         file_lines[path] = lines
 
@@ -1764,27 +1860,34 @@ def main() -> int:
             if marker in text:
                 failures.append(f"{path}: draft marker remains: {marker}")
 
+        if _yaml is not None:
+            doc = parse_schema_text(path, text, failures)
+            if doc is not None:
+                docs[path] = doc
+
     for path, lines in file_lines.items():
         validate_indexes(path, lines, failures)
         validate_fragment_includes(path, lines, failures)
         validate_enum(path, lines, file_lines, enum_ids, failures)
         validate_page_v2(path, lines, failures)
-        validate_read_effect_text(path, "\n".join(lines), failures)
+        if path in docs:
+            validate_read_effect_text(path, "\n".join(lines), failures, docs[path])
+        else:
+            validate_read_effect_text(path, "\n".join(lines), failures)
 
-    validate_unified_files(root, files, failures)
+    validate_unified_files(root, files, failures, docs)
 
     # Wave 2a structural checks (PyYAML-backed; skipped if PyYAML is absent).
     if _yaml is not None:
-        for path in files:
-            doc = _load_yaml(path)
+        for path, doc in docs.items():
             validate_page_offsets(
-                path, doc, warnings, advisories, report_gaps=report_gaps
+                path, doc, warnings, advisories, report_gaps=report_gaps, docs=docs
             )
-            validate_page_checksums(path, doc, failures)
+            validate_page_checksums(path, doc, failures, docs)
             # Only the Rust catalog families own page admission in this stage.
             if path.parent.name in ("cmis", "sff-8636", "sff-8472"):
                 validate_bank_limits(path, doc, failures)
-        validate_import_cycles(files, failures)
+        validate_import_cycles(files, failures, docs)
 
     # Opt-in D1 volatility gate (task 12); the default run is unchanged.
     if volatility_present:
@@ -1821,6 +1924,22 @@ def main() -> int:
             fail(message)
         print(f"Schema validation failed: {len(failures)} issue(s).", file=sys.stderr)
         return 1
+
+    if _yaml is None:
+        # Existing contract: the dependency-free checks decide the exit status
+        # without PyYAML. The checks that did not run are named, so a skipped
+        # check never reads as a passed one.
+        print(
+            "SKIP PyYAML not installed: YAML parse, mapping-root, page offset, "
+            "checksum, bank-limit and import-cycle checks did not run",
+            file=sys.stderr,
+        )
+        print(
+            "Schema validation passed (dependency-free checks only; PyYAML "
+            f"structural checks skipped) for {len(files)} file(s), "
+            f"{len(enum_ids)} enum(s)."
+        )
+        return 0
 
     print(
         f"Schema validation passed for {len(files)} file(s), {len(enum_ids)} enum(s)."

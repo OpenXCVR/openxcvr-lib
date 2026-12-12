@@ -2020,6 +2020,149 @@ def check_unified_real_identity_concepts():
     assert "pad spaces removed" in members[3]["description"]
 
 
+# ---------------------------------------------------------------------------
+# Input handling: every schema file must parse to a mapping, and the command
+# line must reject what it does not understand. Each failure case runs the
+# tool as invoked and asserts a path-specific FAIL line, a nonzero exit and no
+# traceback; the valid controls pin that legitimate trees still pass.
+# ---------------------------------------------------------------------------
+
+_VALID_PAGE = "kind: page\nfields: []\n"
+_VALID_FRAGMENT = "fields:\n  - {name: x, offset: 0, size_bytes: 1, type: u8}\n"
+
+
+def _input_tree(files: dict[str, str | bytes]) -> tempfile.TemporaryDirectory:
+    td = tempfile.TemporaryDirectory()
+    for rel, content in files.items():
+        path = Path(td.name) / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if isinstance(content, bytes):
+            path.write_bytes(content)
+        else:
+            path.write_text(content, encoding="utf-8")
+    return td
+
+
+def _assert_input_failure(content, needle: str) -> None:
+    td = _input_tree({"fields/part.yaml": _VALID_FRAGMENT, "page.yaml": content})
+    with td:
+        rc, out = _run_tool(td.name)
+        assert rc == 1, (content, out)
+        page = str(Path(td.name) / "page.yaml")
+        assert any(
+            line.startswith(f"FAIL {page}: ") and needle in line
+            for line in out.splitlines()
+        ), (content, out)
+        assert "Traceback" not in out, out
+        assert "Schema validation passed" not in out, out
+
+
+def check_cli_rejects_malformed_yaml():
+    _assert_input_failure("kind: page\nfields: [\n", "cannot parse YAML")
+    _assert_input_failure("kind: page\n  bad: indent\n", "cannot parse YAML")
+    # More than one document is not a schema file either.
+    _assert_input_failure("kind: page\n---\nkind: page\n", "cannot parse YAML")
+
+
+def check_cli_rejects_empty_yaml():
+    _assert_input_failure("", "empty YAML document")
+    _assert_input_failure("# only a comment\n", "empty YAML document")
+    _assert_input_failure("---\n", "empty YAML document")
+    _assert_input_failure("{}\n", "empty YAML mapping")
+
+
+def check_cli_rejects_nonmapping_yaml_root():
+    _assert_input_failure("- kind: page\n- fields: []\n", "root must be a mapping, got list")
+    _assert_input_failure("just a scalar\n", "root must be a mapping, got str")
+
+
+def check_cli_rejects_undecodable_yaml():
+    _assert_input_failure(b"kind: page\nid: \xff\xfe\n", "cannot read as UTF-8")
+
+
+def check_cli_malformed_yaml_keeps_targeted_read_effect_failure():
+    # The generic parse failure does not replace the provenance diagnostic.
+    content = "kind: page\nfields: [{name: a, read_effect: none}\n"
+    _assert_input_failure(content, "cannot parse YAML")
+    _assert_input_failure(content, "cannot validate read_effect_provenance")
+
+
+def check_cli_malformed_unified_keeps_targeted_failure():
+    td = _input_tree({
+        "unified/vocabulary.yaml": _UV_CLI_VOCAB,
+        "unified/identity.yaml": "schema: [\n",
+    })
+    with td:
+        rc, out = _run_tool(td.name)
+        assert rc == 1, out
+        bad = str(Path(td.name) / "unified" / "identity.yaml")
+        assert f"FAIL {bad}: cannot parse YAML" in out, out
+        assert f"FAIL {bad}: cannot parse unified schema" in out, out
+        assert "Traceback" not in out, out
+
+
+def check_cli_accepts_valid_page_and_fragment():
+    # Control: a page plus a legitimate field fragment (no `kind:`) passes,
+    # with every recognised flag spelled correctly.
+    td = _input_tree({"page.yaml": _VALID_PAGE, "fields/part.yaml": _VALID_FRAGMENT})
+    with td:
+        rc, out = _run_tool(td.name)
+        assert rc == 0, out
+        assert "Schema validation passed for 2 file(s)" in out, out
+        rc, out = _run_tool(td.name, "--strict", "--gaps", "--units")
+        assert rc == 0, out
+        rc, out = _run_tool("--strict", td.name)
+        assert rc == 0, out
+
+
+def check_cli_without_pyyaml_reports_skipped_checks():
+    # The no-PyYAML contract stays: the dependency-free checks run and their
+    # result decides the exit status. The skipped parse and structural checks
+    # are named, and the summary never reads as an unqualified pass.
+    original = vs._yaml
+    vs._yaml = None
+    td = _input_tree({"page.yaml": "kind: page\nfields: [\n"})
+    try:
+        with td:
+            rc, out, err = _run_main(td.name)
+    finally:
+        vs._yaml = original
+    assert rc == 0, (out, err)
+    assert "Schema validation passed for" not in out, out
+    assert "structural checks skipped" in out, out
+    assert any(
+        line.startswith("SKIP ") and "PyYAML" in line for line in err.splitlines()
+    ), err
+
+
+def check_cli_short_help_prints_usage():
+    rc, out = _run_tool("-h")
+    assert rc == 0, out
+    assert out.startswith("usage: validate-schemas.py"), out
+    rc, out = _run_tool("--help")
+    assert rc == 0, out
+    assert out.startswith("usage: validate-schemas.py"), out
+
+
+def check_cli_rejects_unknown_option():
+    td = _input_tree({"page.yaml": _VALID_PAGE})
+    with td:
+        for bad in ("--strcit", "--Strict", "-x", "--gaps=yes"):
+            rc, out = _run_tool(td.name, bad)
+            assert rc == 2, (bad, out)
+            assert f"FAIL unknown option: {bad}" in out, (bad, out)
+            assert "Schema validation passed" not in out, (bad, out)
+
+
+def check_cli_rejects_extra_schema_root():
+    td = _input_tree({"page.yaml": _VALID_PAGE})
+    with td:
+        rc, out = _run_tool(td.name, td.name)
+        assert rc == 2, out
+        assert "FAIL more than one schema root" in out, out
+        assert "Schema validation passed" not in out, out
+
+
 def main() -> int:
     tests = [v for k, v in sorted(globals().items()) if k.startswith("check_")]
     for t in tests:
