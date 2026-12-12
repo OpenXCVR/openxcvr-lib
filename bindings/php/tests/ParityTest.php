@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Openxcvr\OpenxcvrDecoder;
 
@@ -114,7 +115,7 @@ class ParityTest extends TestCase
         }
     }
 
-    /** @dataProvider goldenProvider */
+    #[DataProvider('goldenProvider')]
     public function testParity(string $spec, string $stem): void
     {
         $repoRoot   = __DIR__ . '/../../..';

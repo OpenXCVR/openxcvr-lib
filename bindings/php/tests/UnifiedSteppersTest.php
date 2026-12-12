@@ -3,6 +3,7 @@ declare(strict_types=1);
 namespace Openxcvr\Tests;
 
 use Openxcvr\Unified\{CanonicalJson, Xcvr};
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class UnifiedSteppersTest extends TestCase
@@ -17,7 +18,7 @@ final class UnifiedSteppersTest extends TestCase
         yield 'diagnostics/transport' => ['diagnostics', 'transport', 'action_failed'];
     }
 
-    /** @dataProvider scenarios */
+    #[DataProvider('scenarios')]
     public function testCallerDrivenStepper(string $procedure, string $suffix, ?string $failure): void
     {
         $fail = $suffix === 'failure';

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Openxcvr\Tests;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Openxcvr\Generated\page_a0h_base_memory;
 use Openxcvr\Generated\page_a2h_diagnostics_base;
@@ -77,9 +78,7 @@ class ChecksumRecomputeTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider a0hProvider
-     */
+    #[DataProvider('a0hProvider')]
     public function testA0hRecomputeChecksums(string $stem): void
     {
         $buf = $this->readPadded("tests/fixtures/sff-8472/{$stem}.a0h.bin", 256);
@@ -111,9 +110,7 @@ class ChecksumRecomputeTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider a2hProvider
-     */
+    #[DataProvider('a2hProvider')]
     public function testA2hRecomputeChecksums(string $stem): void
     {
         $buf = $this->readExact("tests/fixtures/sff-8472/{$stem}.a2h.bin", 256);
@@ -139,9 +136,7 @@ class ChecksumRecomputeTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider sff8636Page00hProvider
-     */
+    #[DataProvider('sff8636Page00hProvider')]
     public function testSff8636Page00hRecomputeChecksums(string $stem): void
     {
         $buf = $this->readExact("tests/fixtures/sff-8636/{$stem}.page-00h.bin", 128);
@@ -173,9 +168,7 @@ class ChecksumRecomputeTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider cmisPage00hProvider
-     */
+    #[DataProvider('cmisPage00hProvider')]
     public function testCmisPage00hRecomputeChecksums(string $stem): void
     {
         $buf = $this->readExact("tests/fixtures/cmis/{$stem}.page-00h.bin", 128);
@@ -201,9 +194,7 @@ class ChecksumRecomputeTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider cmisPage02hProvider
-     */
+    #[DataProvider('cmisPage02hProvider')]
     public function testCmisPage02hRecomputeChecksums(string $stem): void
     {
         $buf = $this->readExact("tests/fixtures/cmis/{$stem}.page-02h.bin", 128);

@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Openxcvr\OpenxcvrDecoder;
 
@@ -42,7 +43,7 @@ class MediaInterfaceTest extends TestCase
         return $out;
     }
 
-    /** @dataProvider casesProvider */
+    #[DataProvider('casesProvider')]
     public function testMediaInterfaceLowerCaller(int $mediaType, int $mif, string $expected): void
     {
         $repoRoot = __DIR__ . '/../../..';
@@ -71,7 +72,7 @@ class MediaInterfaceTest extends TestCase
         $this->assertSame($expected, $apps[0]['media_interface_name']);
     }
 
-    /** @dataProvider casesProvider */
+    #[DataProvider('casesProvider')]
     public function testMediaInterfacePage01Caller(int $mediaType, int $mif, string $expected): void
     {
         $repoRoot = __DIR__ . '/../../..';

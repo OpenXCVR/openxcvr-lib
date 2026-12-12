@@ -2,6 +2,7 @@
 declare(strict_types=1);
 namespace Openxcvr\Tests;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Openxcvr\Unified\{CanonicalJson, Transport, Xcvr, XcvrError};
 use Openxcvr\Unified\Generated\Value;
@@ -78,7 +79,7 @@ final class UnifiedParityTest extends TestCase
         self::assertFalse(file_exists($path) || is_link($path), "$path: unexpected golden");
     }
 
-    /** @dataProvider corpus */
+    #[DataProvider('corpus')]
     public function testGoldenParity(string $family, string $stem): void
     {
         $prefix = self::root() . "/tests/golden/unified/$family/$stem";

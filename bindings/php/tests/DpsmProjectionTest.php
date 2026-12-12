@@ -12,6 +12,7 @@ declare(strict_types=1);
 // Unknown<n> fallback.
 
 use Openxcvr\Generated\Enums\CmisDataPathState;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 class DpsmProjectionTest extends TestCase
@@ -204,7 +205,7 @@ class DpsmProjectionTest extends TestCase
         ];
     }
 
-    /** @dataProvider unsupportedContextBytesProvider */
+    #[DataProvider('unsupportedContextBytesProvider')]
     public function testUnsupportedPresentContextsKeepSnapshotAndUseUnknown(int $ctx): void
     {
         $golden = self::reservedGolden();
