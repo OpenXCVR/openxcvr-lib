@@ -109,8 +109,7 @@ DEFAULT_REPOS = ()
 ALL_COMPONENT_REPOS = ()
 ROOT_REPO: str = ""
 DOC_SUFFIXES = {".md", ".rst", ".3"}
-# A versioned shared library (libfoo.so.3) carries the manual-page suffix .3
-# but is a compiled object, never a manual.
+# A versioned shared library (libfoo.so.3) can share a manual's suffix.
 SHARED_LIBRARY_NAME = re.compile(r"lib.+\.so(\.\d+)+")
 EXCLUDE_PARTS = {
     ".git",
@@ -446,10 +445,17 @@ def _unreadable(path: Path, what: str, exc: OSError) -> Problem:
         f"unreadable {what} ({detail}): validation is inconclusive")
 
 
-def is_doc_name(path: Path) -> bool:
-    """Whether a discovered file's name selects it as documentation."""
-    return (path.suffix in DOC_SUFFIXES
-            and not SHARED_LIBRARY_NAME.fullmatch(path.name))
+def is_doc_file(path: Path) -> bool:
+    """Exclude a library-shaped .3 file only when it is actually an ELF."""
+    if path.suffix not in DOC_SUFFIXES:
+        return False
+    if SHARED_LIBRARY_NAME.fullmatch(path.name):
+        try:
+            with path.open("rb") as stream:
+                return stream.read(4) != b"\x7fELF"
+        except OSError:
+            pass  # Keep unreadable and dangling manuals for check_unreadable.
+    return True
 
 
 def _scan_doc_tree(base: Path, scandir) -> tuple[list[Path], list[Problem]]:
@@ -499,7 +505,7 @@ def _scan_doc_tree(base: Path, scandir) -> tuple[list[Path], list[Problem]]:
                             continue
                     if entry.name not in EXCLUDE_PARTS and not ignored(path):
                         stack.append(path)
-                elif (entry.is_symlink() or entry.is_file()) and is_doc_name(path) and not ignored(path):
+                elif (entry.is_symlink() or entry.is_file()) and is_doc_file(path) and not ignored(path):
                     files.append(path)
             except OSError as exc:
                 problems.append(_unreadable(path, "entry", exc))
@@ -533,7 +539,7 @@ def doc_files(scandir=os.scandir) -> tuple[list[Path], list[Problem]]:
                 found, failures = _scan_doc_tree(physical, scandir)
                 files.extend(found)
                 problems.extend(failures)
-            elif is_doc_name(physical):
+            elif is_doc_file(physical):
                 files.append(physical)
     sources = [source for _position, source in _available_mounts()]
     by_position: dict[Path, Path] = {}
@@ -619,9 +625,10 @@ def _split_target(target: str) -> tuple[str, str]:
     the fragment. An empty path with a fragment is a same-page link.
     """
     target = target.strip()
-    if " " in target and not target.startswith("<"):
-        target = target.split()[0]
-    target = target.strip("<>")
+    if target.startswith("<") and ">" in target:
+        target = target[1:].partition(">")[0]
+    elif target:
+        target = target.split(maxsplit=1)[0]
     path, _, frag = target.partition("#")
     return unquote(path), frag
 
@@ -672,33 +679,60 @@ CUSTOM_ANCHOR = re.compile(
 CODE_FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
 
 
+# Skip examples in the same way for heading, link and reachability checks.
+# Inline code still contributes its visible text to a heading slug.
+MD_LITERAL = re.compile(r"(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)|<!--.*?(?:-->|$)")
+
+
+def _markdown_lines(text: str, *, links: bool = False):
+    """Yield one line per input line, preserving diagnostic line numbers."""
+    def visible(match):
+        nonlocal comment
+        if match[1]:
+            # Hide link markup, but keep distinct code-formatted reference
+            # labels distinct (including [`name`][...]).
+            return match[0].replace("[", " ") if links else match[0]
+        comment = not match[0].endswith("-->")
+        return ""
+
+    fence = ""
+    comment = False
+    for line in text.splitlines():
+        if comment:
+            _, end, line = line.partition("-->")
+            comment = not end
+        marker = CODE_FENCE.match(line)
+        if fence:
+            if marker and marker[1].startswith(fence) and not marker[2].strip():
+                fence = ""
+            yield ""
+        elif marker:
+            fence = marker[1]
+            yield ""
+        elif line.startswith(("    ", "\t")):
+            yield ""
+        else:
+            yield MD_LITERAL.sub(visible, line) if "`" in line or "<!--" in line else line
+
+
+def _link_text(path: Path) -> str:
+    text = path.read_text(encoding="utf-8", errors="replace")
+    if path.suffix == ".md":
+        return "\n".join(_markdown_lines(text, links=True))
+    return text
+
+
 def _doc_anchors(path: Path) -> set[str]:
     """Collect heading slugs and explicit anchors, excluding code and comments."""
     out: set[str] = set()
     counts: dict[str, int] = {}
     try:
-        lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+        text = path.read_text(encoding="utf-8", errors="replace")
     except OSError:
         # Unreadable input is already a finding (check_unreadable); it must
         # not crash the run before findings are printed.
         return out
-    fence = ""
-    comment = False
-    for line in lines:
-        if comment:
-            comment = "-->" not in line
-            continue
-        marker = CODE_FENCE.match(line)
-        if fence:
-            if marker and marker[1].startswith(fence) and not marker[2].strip():
-                fence = ""
-            continue
-        if marker:
-            fence = marker[1]
-            continue
-        if line.lstrip().startswith("<!--"):
-            comment = "-->" not in line
-            continue
+    for line in _markdown_lines(text):
         anchor = CUSTOM_ANCHOR.fullmatch(line)
         if anchor:
             out.add(anchor[2])
@@ -717,7 +751,7 @@ def _doc_anchors(path: Path) -> set[str]:
 def _outbound_local_links(path: Path):
     """Yield (resolved_path_or_None, fragment) for local links (inline + reference-style)."""
     try:
-        text = path.read_text(encoding="utf-8", errors="replace")
+        text = _link_text(path)
     except OSError:
         # Unreadable input is already a finding (check_unreadable); traversal
         # must not crash before findings are printed.
@@ -760,7 +794,7 @@ def check_links(files: list[Path]) -> list[Problem]:
     for path in files:
         if is_archive(path):
             continue
-        text = path.read_text(encoding="utf-8", errors="replace")
+        text = _link_text(path)
         defs = _ref_defs(text)
         for line_no, line in enumerate(text.splitlines(), 1):
             for match in MD_LINK_RE.finditer(line):

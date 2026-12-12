@@ -447,6 +447,21 @@ class AnchorTest(CheckDocsTestCase):
                 self.assertEqual(self._anchor_probs(f"[link](#gone)\n\n{example}\n"),
                                  ["dangling anchor: a.md#gone"])
 
+    def test_code_and_comments_are_not_links(self):
+        for example in ("    [example](#missing)", "\t[example](#missing)",
+                        "`[example](#missing)`", "``a ` [example](#missing)``",
+                        "```md\n[example](#missing)\n```", "~~~\n[example](#missing)\n~~~",
+                        "text <!-- [example](#missing) -->", "<!--\n[example](#missing)\n-->"):
+            with self.subTest(example=example):
+                text = f"# Real\n\n{example}\n\n[`example`](#broken)\n"
+                self.assertEqual(self._anchor_probs(text), ["dangling anchor: a.md#broken"])
+
+    def test_angle_wrapped_destination_with_title(self):
+        text = ('# Present\n[local](<#present> "Go there")\n'
+                '[other](<two words.md#present> "Go there")\n[bad](<#missing> "Title")\n')
+        self.assertEqual(self._anchor_probs(text, {"two words.md": "# Present\n"}),
+                         ["dangling anchor: a.md#missing"])
+
     def test_same_page_inline_fragment_missing_flagged(self):
         self.assertEqual(self._anchor_probs("# Title\n[local](#missing)\n"),
                          ["dangling anchor: a.md#missing"])
@@ -1042,6 +1057,18 @@ class SharedLibraryNotManualTest(CheckDocsTestCase):
             self.assertIn(manual, files)
         read_paths = {p.path for p in checkdocs.check_unreadable(files)}
         self.assertEqual(read_paths, {self.broken, self.binary_manual})
+
+    def test_library_shaped_text_and_dangling_manual_remain_in_scope(self):
+        text = self.build / "libmanual.so.3"
+        text.write_text(".TH EXAMPLE 3\n[link](absent.md)\n", encoding="utf-8")
+        broken = self.build / "libdangling.so.3"
+        broken.symlink_to("absent.3")
+        files, problems = checkdocs.doc_files()
+        self.assertEqual(problems, [])
+        self.assertIn(text, files)
+        self.assertIn(broken, files)
+        self.assertEqual([p.path for p in checkdocs.check_links([text])], [text])
+        self.assertIn(broken, {p.path for p in checkdocs.check_unreadable(files)})
 
     def test_mounted_shared_library_file_is_not_a_manual(self):
         hub = self.ws / "openxcvr"
