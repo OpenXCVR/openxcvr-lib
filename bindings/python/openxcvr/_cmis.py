@@ -63,7 +63,8 @@ def _vdm_decode_sample(observable_type: int, raw: int) -> dict:
     if 0x09 <= observable_type <= 0x1A:
         m = raw & 0x7FF
         s = (raw >> 11) & 0x1F
-        return {"storage": "f16", "value": m * (10.0 ** (s - 24))}
+        # Round the exact decimal once, not the power of ten before multiplying.
+        return {"storage": "f16", "value": float(f"{m}e{s - 24}")}
     return {"storage": "u16", "value": raw}
 
 
