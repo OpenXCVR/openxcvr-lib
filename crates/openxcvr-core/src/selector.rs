@@ -23,6 +23,14 @@
 //! until a pair is confirmed or the module generation changes; it is not
 //! persisted across restarts.
 //!
+//! One exception, for the CMIS 5.3 unbanked Page 01h only (see
+//! `SelectorLayout::unbanked_page01`): an uncertain pair selecting bank 0,
+//! page 01h poisons knowledge but may still reach its final verification,
+//! which must read back exactly `[0, 1]`. That grant never counts as a
+//! confirmed pair, so the reselection requirement stays for every other
+//! target; a repeated page 01h selection whose bytes already match is
+//! verified without a rewrite.
+//!
 //! Use fresh, strictly increasing `OperationId`s per module instance for both
 //! attempts and invalidations (including plans not yet begun). Never reuse an
 //! ID across generation/epoch changes. The caller must apply `at` on EVERY
@@ -47,7 +55,9 @@ pub enum SelectorKnowledge {
     /// A verified selection: the readback matched the target.
     Confirmed(Selection),
     /// Selector authority was lost; recovery needs a successful verification.
-    /// After an unconfirmed bank/page write, only a fresh attempt can recover.
+    /// After an unconfirmed bank/page write, only a fresh attempt can recover,
+    /// except the uncertain CMIS 5.3 bank 0 / page 01h pair, whose own exact
+    /// final verification may recover it.
     Poisoned,
 }
 
@@ -123,6 +133,28 @@ impl SelectorLayout {
         }
     }
 
+    /// The single selection whose uncertain `WriteBankPage` may advance to
+    /// final verification: CMIS 5.3, address `0x50`, bank 0, Page 01h.
+    ///
+    /// CMIS 5.3 Table 8-1 (p. 136) lists Page 01h (Advertising) as an
+    /// unbanked page, and §8.2.15 (pp. 159–160) has the module ignore Bank
+    /// Select when the selected page is unbanked. A Page Select readback of
+    /// 01h therefore cannot leave a partially latched bank in effect, so an
+    /// exact `[0, 1]` readback is the same evidence a single-byte page write
+    /// recovers on. Banked pages (such as 10h and 9Fh) are excluded: a
+    /// partial latch can leave them on the wrong bank with matching bytes.
+    /// The schema agrees (`schemas/cmis/page-01h-advertising.yaml`, emitted
+    /// with `banked: false`). No other revision, page or bank qualifies.
+    fn unbanked_page01(&self, selection: Selection) -> bool {
+        self.kind == LayoutKind::Cmis(Rev::CMIS_5_3)
+            && selection
+                == (Selection {
+                    address: 0x50,
+                    bank: 0,
+                    page: 0x01,
+                })
+    }
+
     fn accepts(&self, selection: Selection) -> bool {
         selection.address == 0x50
             && match self.kind {
@@ -164,6 +196,10 @@ impl SelectorLayout {
         target: Selection,
         reselect_bank_page: bool,
     ) -> Vec<SelectorStep> {
+        // Matching page 01h bytes need only verification; the outstanding
+        // reselection stays armed for any other target.
+        let reselect_bank_page =
+            reselect_bank_page && !(current == target && self.unbanked_page01(target));
         let mut steps = Vec::new();
         if matches!(self.kind, LayoutKind::Cmis(_))
             && (reselect_bank_page || current.bank != target.bank)
@@ -333,6 +369,7 @@ pub struct SelectorState {
     knowledge: SelectorKnowledge,
     // Armed as soon as a pair is pending, before the caller may issue it.
     // Retiring an attempt must not make matching register bytes authoritative.
+    // Only a confirmed pair clears it; a page 01h grant does not.
     reselect_bank_page: bool,
     last_attempt: Option<OperationId>,
     active: Option<Active>,
@@ -421,7 +458,8 @@ impl SelectorState {
 }
 
 /// Plans never grant data permission. Confirmed same-boundary matches skip
-/// writes but still verify. Unknown AND poisoned states require initial reads.
+/// writes but still verify, unless an outstanding pair reselection applies.
+/// Unknown AND poisoned states require initial reads.
 pub fn selector_plan(
     state: &SelectorState,
     target: Selection,
@@ -442,7 +480,7 @@ pub fn selector_plan(
     }
     let steps = match state.knowledge {
         SelectorKnowledge::Confirmed(current) if layout.accepts(current) => {
-            layout.changes(current, target, false)
+            layout.changes(current, target, state.reselect_bank_page)
         }
         _ => vec![layout.readback(ReadbackPurpose::Initial)],
     };
@@ -585,6 +623,16 @@ pub fn selector_complete(
         }
         (SelectorStep::Write { .. }, SelectorResult::Write(ActuationOutcome::Confirmed)) => {
             active.cursor += 1;
+            denied(next)
+        }
+        (
+            SelectorStep::WriteBankPage { .. },
+            SelectorResult::Write(ActuationOutcome::Uncertain { .. }),
+        ) if active.plan.layout.unbanked_page01(active.plan.target) => {
+            // Not a confirmed pair: the reselection requirement stays armed,
+            // and only the exact final readback can grant.
+            next.knowledge = SelectorKnowledge::Poisoned;
+            active.cursor = active.plan.steps.len() - 1;
             denied(next)
         }
         (SelectorStep::Write { .. }, SelectorResult::Nack | SelectorResult::Write(_)) => {

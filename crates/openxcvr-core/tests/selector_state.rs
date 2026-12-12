@@ -808,3 +808,255 @@ fn wrong_kind_or_duplicate_initial_result_retires_pair_without_clearing_debt() {
     denied(&duplicate);
     assert!(duplicate.state.pending().is_none());
 }
+
+fn uncertain() -> SelectorResult {
+    SelectorResult::Write(ActuationOutcome::Uncertain {
+        reason: "submitted".into(),
+    })
+}
+
+fn pending_verification(state: &SelectorState) -> bool {
+    matches!(
+        state.pending().map(|pending| pending.step),
+        Some(SelectorStep::Readback {
+            purpose: ReadbackPurpose::Verification,
+            ..
+        })
+    )
+}
+
+// The page-01h exception: an uncertain pair may only reach exact verification.
+fn uncertain_page01_pair(state: &SelectorState) -> SelectorState {
+    assert_eq!(state.remaining_steps().len(), 2);
+    let pair = state.pending().unwrap();
+    assert_eq!(pair.step, SelectorStep::WriteBankPage { bank: 0, page: 1 });
+    let next = supply(state, uncertain());
+    denied(&next);
+    assert_eq!(
+        next.state
+            .knowledge(next.state.generation(), next.state.epoch()),
+        SelectorKnowledge::Poisoned
+    );
+    assert!(pending_verification(&next.state));
+    assert_eq!(
+        next.state.pending().unwrap().stamp,
+        SelectorStamp {
+            step: pair.stamp.step + 1,
+            ..pair.stamp
+        }
+    );
+    next.state
+}
+
+fn pair_pending(state: &SelectorState, bank: u8, page: u8) {
+    assert_eq!(
+        state.pending().unwrap().step,
+        SelectorStep::WriteBankPage { bank, page }
+    );
+}
+
+#[test]
+fn uncertain_bank_zero_page01_pair_reaches_exact_verification_on_cmis_5_3() {
+    let layout = cmis(Rev::CMIS_5_3);
+    // Real USB reports Uncertain for every submitted write: [2,1] -> [0,1].
+    let state = start(&fresh(), target(0, 1), &layout, 1);
+    let initial = read(&state, &[2, 1]);
+    denied(&initial);
+    let verifying = uncertain_page01_pair(&initial.state);
+    for wrong in [
+        SelectorResult::Read(RangeOutcome::Bytes(vec![2, 1])),
+        SelectorResult::Read(RangeOutcome::Bytes(vec![1, 1])),
+        SelectorResult::Read(RangeOutcome::Bytes(vec![0, 2])),
+        SelectorResult::Read(RangeOutcome::Bytes(vec![1])),
+        SelectorResult::Read(RangeOutcome::Bytes(vec![0, 1, 0])),
+        SelectorResult::Read(RangeOutcome::Absent),
+        SelectorResult::Read(RangeOutcome::Uncertain {
+            reason: "uncertain".into(),
+        }),
+        SelectorResult::Write(ActuationOutcome::Confirmed),
+        SelectorResult::Nack,
+    ] {
+        let mismatch = supply(&verifying, wrong);
+        denied(&mismatch);
+        assert_eq!(
+            mismatch.state.knowledge(ModuleGeneration(1), CacheEpoch(2)),
+            SelectorKnowledge::Poisoned
+        );
+        assert!(mismatch.state.pending().is_none());
+        // No retry: the debt remains for a banked target after a mismatch.
+        let next = start(&mismatch.state, target(0, 0x10), &layout, 2);
+        pair_pending(&read(&next, &[0, 0x10]).state, 0, 0x10);
+    }
+    let done = read(&verifying, &[0, 1]);
+    assert_eq!(done.data_permission, DataPermission::Granted(target(0, 1)));
+    assert_eq!(
+        done.state.knowledge(ModuleGeneration(1), CacheEpoch(2)),
+        SelectorKnowledge::Confirmed(target(0, 1))
+    );
+    assert!(done.state.pending().is_none());
+
+    // The confirmed planning path reaches the same exception.
+    let known = verified(target(2, 0x10), &layout);
+    let state = start(&known, target(0, 1), &layout, 2);
+    let verifying = uncertain_page01_pair(&state);
+    assert_eq!(
+        read(&verifying, &[0, 1]).data_permission,
+        DataPermission::Granted(target(0, 1))
+    );
+}
+
+#[test]
+fn page01_grant_keeps_pair_debt_for_every_other_target_until_a_confirmed_pair() {
+    let layout = cmis(Rev::CMIS_5_3);
+    let state = start(&fresh(), target(0, 1), &layout, 1);
+    let state = uncertain_page01_pair(&read(&state, &[2, 1]).state);
+    let granted = read(&state, &[0, 1]).state;
+
+    // Repeated page 01h with matching bytes verifies without a rewrite and
+    // keeps the debt, on both planning paths.
+    let again = start(&granted, target(0, 1), &layout, 2);
+    assert_eq!(again.remaining_steps().len(), 1);
+    assert!(pending_verification(&again));
+    let granted = read(&again, &[0, 1]);
+    assert_eq!(
+        granted.data_permission,
+        DataPermission::Granted(target(0, 1))
+    );
+    let granted = granted.state;
+    let later = start(
+        &granted.at(ModuleGeneration(1), CacheEpoch(3)),
+        target(0, 1),
+        &layout,
+        3,
+    );
+    let initial = read(&later, &[0, 1]);
+    denied(&initial);
+    assert_eq!(initial.state.remaining_steps().len(), 1);
+    assert_eq!(
+        read(&initial.state, &[0, 1]).data_permission,
+        DataPermission::Granted(target(0, 1))
+    );
+    // A page-01h selection with a differing page byte still writes a pair.
+    let differing = start(
+        &granted.at(ModuleGeneration(1), CacheEpoch(3)),
+        target(0, 1),
+        &layout,
+        3,
+    );
+    let initial = read(&differing, &[0, 2]);
+    assert_eq!(
+        read(&uncertain_page01_pair(&initial.state), &[0, 1]).data_permission,
+        DataPermission::Granted(target(0, 1))
+    );
+
+    // Any other target needs a fresh pair, from Confirmed, after an epoch
+    // change, and after invalidation.
+    for other in [target(0, 0x10), target(0, 0x9f), target(0, 2), target(0, 0)] {
+        let from_confirmed = start(&granted, other, &layout, 4);
+        assert_eq!(from_confirmed.remaining_steps().len(), 2);
+        pair_pending(&from_confirmed, other.bank, other.page);
+        for retired in [
+            granted.at(ModuleGeneration(1), CacheEpoch(3)),
+            selector_invalidate(&granted, SelectorInvalidation::Explicit, OperationId(4)),
+        ] {
+            let next = start(&retired, other, &layout, 5);
+            let initial = read(&next, &[other.bank, other.page]);
+            denied(&initial);
+            pair_pending(&initial.state, other.bank, other.page);
+            assert_eq!(supply(&initial.state, uncertain()).state.pending(), None);
+        }
+    }
+    // A new module generation drops the debt.
+    let replaced = start(
+        &granted.at(ModuleGeneration(2), CacheEpoch(2)),
+        target(0, 0x10),
+        &layout,
+        4,
+    );
+    let initial = read(&replaced, &[0, 0x10]);
+    assert_eq!(initial.state.remaining_steps().len(), 1);
+
+    // A genuinely confirmed pair clears the debt; normal confirmation follows.
+    let state = start(&granted, target(0, 0x10), &layout, 4);
+    let verifying = confirm_pair(&state, 0, 0x10);
+    let banked = read(&verifying, &[0, 0x10]);
+    assert_eq!(
+        banked.data_permission,
+        DataPermission::Granted(target(0, 0x10))
+    );
+    let state = start(&banked.state, target(0, 0x11), &layout, 5);
+    assert_eq!(write(&state), (127, 0x11));
+    let after = supply(&state, SelectorResult::Write(ActuationOutcome::Confirmed));
+    let normal = read(&after.state, &[0, 0x11]);
+    assert_eq!(
+        normal.data_permission,
+        DataPermission::Granted(target(0, 0x11))
+    );
+    let state = start(
+        &normal.state.at(ModuleGeneration(1), CacheEpoch(3)),
+        target(0, 0x10),
+        &layout,
+        6,
+    );
+    assert_eq!(read(&state, &[0, 0x10]).state.remaining_steps().len(), 1);
+}
+
+#[test]
+fn every_other_unconfirmed_pair_still_retires_without_retry() {
+    let page01_failures = [
+        (Rev::CMIS_5_3, SelectorResult::Nack),
+        (
+            Rev::CMIS_5_3,
+            SelectorResult::Write(ActuationOutcome::Failed {
+                reason: "failed".into(),
+            }),
+        ),
+        (Rev::CMIS_4_0, uncertain()),
+        (Rev::CMIS_4_0, SelectorResult::Nack),
+    ];
+    let mut cases: Vec<_> = page01_failures
+        .into_iter()
+        .map(|(revision, result)| (revision, [2, 1], target(0, 1), result))
+        .collect();
+    for (current, selection) in [
+        ([2, 0x9f], target(0, 0x9f)),
+        ([2, 0x10], target(0, 0x9f)),
+        ([2, 0x10], target(0, 0x10)),
+        ([2, 0x11], target(0, 0x10)),
+        ([2, 0x10], target(3, 0x10)),
+        ([2, 0x9f], target(3, 0x9f)),
+        ([2, 0x10], target(0, 0)),
+        ([2, 0x10], target(0, 2)),
+    ] {
+        cases.push((Rev::CMIS_5_3, current, selection, uncertain()));
+    }
+    for (revision, current, selection, result) in cases {
+        let layout = cmis(revision);
+        let state = start(&fresh(), selection, &layout, 1);
+        let state = read(&state, &current).state;
+        pair_pending(&state, selection.bank, selection.page);
+        let stamp = state.pending().unwrap().stamp;
+        let retired = supply(&state, result);
+        denied(&retired);
+        assert_eq!(
+            retired.state.knowledge(ModuleGeneration(1), CacheEpoch(2)),
+            SelectorKnowledge::Poisoned
+        );
+        assert!(retired.state.pending().is_none());
+        let matching = selector_complete(
+            &retired.state,
+            &SelectorSuppliedResult {
+                stamp: SelectorStamp {
+                    step: stamp.step + 1,
+                    ..stamp
+                },
+                result: SelectorResult::Read(RangeOutcome::Bytes(vec![
+                    selection.bank,
+                    selection.page,
+                ])),
+            },
+        );
+        denied(&matching);
+        assert!(matching.state.pending().is_none());
+    }
+}
