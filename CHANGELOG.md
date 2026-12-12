@@ -10,6 +10,19 @@ tag, so this entry covers the full history since the library split from
 `openxcvr-meta` (`014d217`, 2026-06-10). Commit hashes are cited for every
 breaking item so each claim can be traced to its landed change.
 
+## [Unreleased]
+
+### Fixed
+
+- The unified API rejects a labeled capture when its identifier belongs to
+  the other address layout. Previously, for example, it could report vendor
+  data from an SFP A0h file as if it were CMIS Page 00h.
+- Schema validation reports malformed YAML and empty documents instead of
+  skipping them when PyYAML is present. Unknown options are usage errors.
+- Documentation checks follow local section links and indented reference
+  definitions, and distinguish versioned shared libraries from section 3
+  manuals.
+
 ## [0.3.0] — 2026-11-30
 
 ### Unified API

@@ -21,6 +21,12 @@ acknowledgment. Set `assume_nearest_revision` only if your application can
 accept the [documented fallback](concepts.md#revision-handling). It does not
 permit an unknown identifier.
 
+For labeled captures, use `a0h` and `a2h` for SFF-8472. Use `lower` and
+`page-00h`, `page-01h`, and so on for CMIS and SFF-8636. If the identifier
+in a complete two-byte header contradicts the layout, the open returns
+`invalid_request` even when revision fallback is enabled. A missing page
+is different: supply only the bytes you have, without zero-padding them.
+
 For `open_i2c` and `open_kmod`, use a Linux build with the `linux-i2c`
 feature (on by default in Rust). `open_eeprom` on Linux does not require
 that feature. To open SFF-8636 over direct I2C, the caller must decide whether
