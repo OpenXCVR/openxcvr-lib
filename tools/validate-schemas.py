@@ -431,11 +431,8 @@ def validate_read_effects(path: Path, doc, failures: list[str]) -> None:
                 validate_read_effects(path, value, failures)
 
 
-_UNPARSED = object()
-
-
 def validate_read_effect_text(
-    path: Path, text: str, failures: list[str], doc=_UNPARSED
+    path: Path, text: str, failures: list[str], doc: dict | None = None
 ) -> None:
     # Provenance is safety-critical: unlike optional structural warnings, it
     # cannot silently pass when the YAML parser is unavailable or fails.
@@ -445,7 +442,7 @@ def validate_read_effect_text(
     if _yaml is None:
         failures.append(f"{path}: PyYAML required to validate read_effect_provenance")
         return
-    if doc is _UNPARSED:
+    if doc is None:
         try:
             doc = _yaml.safe_load(text)
         except Exception as error:
@@ -481,6 +478,10 @@ def parse_schema_text(path: Path, text: str, failures: list[str]):
     return doc
 
 
+def _parsed_or_load(path: Path, docs: dict | None):
+    return docs[path] if docs is not None and path in docs else _load_yaml(path)
+
+
 def _load_yaml(path: Path):
     if _yaml is None:
         return None
@@ -498,10 +499,7 @@ def _page_fields(path: Path, doc: dict, docs: dict | None = None) -> list[dict]:
     fields: list[dict] = [f for f in (doc.get("fields") or []) if isinstance(f, dict)]
     for inc in doc.get("field_includes") or []:
         frag_path = path.parent / inc
-        if docs is not None and frag_path in docs:
-            frag = docs[frag_path]
-        else:
-            frag = _load_yaml(frag_path)
+        frag = _parsed_or_load(frag_path, docs)
         if isinstance(frag, dict):
             fields.extend(f for f in (frag.get("fields") or []) if isinstance(f, dict))
     return fields
@@ -710,7 +708,7 @@ def validate_import_cycles(
     for path in files:
         if path.name != "_index.yaml":
             continue
-        doc = docs[path] if docs is not None and path in docs else _load_yaml(path)
+        doc = _parsed_or_load(path, docs)
         if not isinstance(doc, dict):
             continue
         spec = doc.get("spec") or {}
@@ -1870,10 +1868,7 @@ def main() -> int:
         validate_fragment_includes(path, lines, failures)
         validate_enum(path, lines, file_lines, enum_ids, failures)
         validate_page_v2(path, lines, failures)
-        if path in docs:
-            validate_read_effect_text(path, "\n".join(lines), failures, docs[path])
-        else:
-            validate_read_effect_text(path, "\n".join(lines), failures)
+        validate_read_effect_text(path, "\n".join(lines), failures, docs.get(path))
 
     validate_unified_files(root, files, failures, docs)
 

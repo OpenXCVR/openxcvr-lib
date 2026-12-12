@@ -56,11 +56,11 @@ pub fn open_bytes(bytes: Bytes<'_>, options: OpenOptions) -> Result<Xcvr, XcvrEr
             // family uses the other address model instead of serving one
             // model's bytes as the other's. Short headers and unknown
             // identifiers are left to the open itself.
-            for (key, sfp) in [(Page::A0, true), (Page::Lower, false)] {
+            for (key, expects_sfp) in [(Page::A0, true), (Page::Lower, false)] {
                 let Some(header) = pages.get(&key) else {
                     continue;
                 };
-                if header_family(header).is_some_and(|f| (f == Family::Sff8472) != sfp) {
+                if header_family(header).is_some_and(|f| (f == Family::Sff8472) != expects_sfp) {
                     return Err(invalid(
                         key.label(),
                         &format!(
