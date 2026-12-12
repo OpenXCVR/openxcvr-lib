@@ -8,6 +8,10 @@
 //! `get_audit` is read-only retrieval of secret-free durable audit metadata,
 //! admitted to allow-listed readers by the daemon client contract. It has no
 //! requester-only scope; the daemon remains responsible for secret-free views.
+//! `subscribe_events` is read-only event delivery: it needs the same resolved
+//! principal and read allow-list fact, carries no hardware act and is admitted
+//! as an additive name, not as a member of the frozen [`delivered::ALL`]. The
+//! daemon owns the stream, its sequence and its retention window.
 //! AccessFacts has no operation id or owner fact: this gate cannot decide
 //! which record belongs to a requester and does not invent that authority.
 //! `write_memory`, `program_fields` and `password_entry` need the explicit
@@ -52,11 +56,17 @@ pub mod delivered {
     /// `password_entry`: standalone CMIS 4.0 entry, under the same explicit
     /// write group as `program_fields`, never a read-only grant.
     pub const PASSWORD_ENTRY: &str = "password_entry";
+
+    /// `subscribe_events`: read-only event delivery over the daemon's own
+    /// sequence, no hardware act. Additive like [`PASSWORD_ENTRY`]: evaluated,
+    /// but deliberately not a member of [`ALL`].
+    pub const SUBSCRIBE_EVENTS: &str = "subscribe_events";
     /// The sole delivered write group (not a standard page-write permission).
     pub const VENDOR_PROGRAMMING: &str = "vendor_programming";
 
     /// Legacy delivered inventory, preserved in type and contents for consumers.
-    /// The additive [`PASSWORD_ENTRY`] name is also evaluated, as a write.
+    /// The additive [`PASSWORD_ENTRY`] (a write) and [`SUBSCRIBE_EVENTS`]
+    /// (a read) names are also evaluated.
     pub const ALL: [&str; 9] = [
         LIST_MODULES,
         GET_STATUS,
@@ -160,8 +170,9 @@ pub enum AccessDecision {
 ///
 /// The evaluation order is fixed and total:
 ///
-/// 1. An operation name outside [`delivered::ALL`] and not
-///    [`delivered::PASSWORD_ENTRY`] is refused
+/// 1. An operation name outside [`delivered::ALL`] and not one of the
+///    additive names ([`delivered::PASSWORD_ENTRY`],
+///    [`delivered::SUBSCRIBE_EVENTS`]) is refused
 ///    ([`AccessRefusal::OperationNotDelivered`]) before any fact is
 ///    consulted, so an undelivered operation discloses nothing about the
 ///    peer.
@@ -178,7 +189,10 @@ pub enum AccessDecision {
 /// and the supplied allow-list fact, so a different configuration or an
 /// unresolved credential yields the typed refusal, not the grant.
 pub fn evaluate_access(facts: &AccessFacts, operation: &str) -> AccessDecision {
-    if operation != delivered::PASSWORD_ENTRY && !delivered::ALL.contains(&operation) {
+    if operation != delivered::PASSWORD_ENTRY
+        && operation != delivered::SUBSCRIBE_EVENTS
+        && !delivered::ALL.contains(&operation)
+    {
         return AccessDecision::Refuse(AccessRefusal::OperationNotDelivered);
     }
     if facts.principal.is_none() {
@@ -374,6 +388,70 @@ mod tests {
             .iter()
             .enumerate()
             .any(|(i, name)| delivered::ALL[..i].contains(name)));
+    }
+
+    #[test]
+    fn subscribe_events_is_read_only_and_peer_facts_are_independent() {
+        // The literal operation name is the contract here; the additive
+        // `delivered::SUBSCRIBE_EVENTS` constant must match it exactly.
+        for principal in [None, resolved()] {
+            for read_allowed in [false, true] {
+                for groups in [
+                    vec![],
+                    vec!["other".into()],
+                    vec!["vendor_programming".into()],
+                ] {
+                    let mut peer = facts(principal.clone(), read_allowed);
+                    peer.write_groups = groups;
+                    // Numeric root credentials alone neither repair missing
+                    // facts, nor overrule a denial, nor make event delivery a
+                    // write.
+                    for (uid, gid) in [(0, 0), (1000, 1000)] {
+                        peer.uid = uid;
+                        peer.gid = gid;
+                        let expected = if principal.is_none() {
+                            AccessDecision::Refuse(AccessRefusal::FactsInsufficient)
+                        } else if !read_allowed {
+                            AccessDecision::Refuse(AccessRefusal::PrincipalNotAllowed)
+                        } else {
+                            AccessDecision::ReadOnly
+                        };
+                        assert_eq!(evaluate_access(&peer, "subscribe_events"), expected);
+                        for unknown in [
+                            "",
+                            "SUBSCRIBE_EVENTS",
+                            "subscribe_event",
+                            "subscribe_events_other",
+                            "subscribe_events ",
+                            "subscribe",
+                            "unsubscribe_events",
+                        ] {
+                            assert_eq!(
+                                evaluate_access(&peer, unknown),
+                                AccessDecision::Refuse(AccessRefusal::OperationNotDelivered)
+                            );
+                        }
+                    }
+                }
+            }
+        }
+        // Event delivery is read-only, is never the vendor-programming write,
+        // and the additive name is not a member of the frozen inventory.
+        let peer = facts(resolved(), true);
+        assert_eq!(
+            evaluate_access(&peer, "subscribe_events"),
+            AccessDecision::ReadOnly
+        );
+        assert_ne!(
+            evaluate_access(&peer, "subscribe_events"),
+            evaluate_access(&peer, "write_memory")
+        );
+        assert!(!delivered::ALL.contains(&"subscribe_events"));
+        // The additive constant names exactly the evaluated literal, and the
+        // frozen legacy inventory keeps its type and contents.
+        let _: [&str; 9] = delivered::ALL;
+        assert_eq!(delivered::SUBSCRIBE_EVENTS, "subscribe_events");
+        assert!(!delivered::ALL.contains(&delivered::SUBSCRIBE_EVENTS));
     }
 
     #[test]
