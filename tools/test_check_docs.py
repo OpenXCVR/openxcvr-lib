@@ -422,6 +422,164 @@ class AnchorTest(CheckDocsTestCase):
             files = [root / "README.md", root / "a.md"]
             self.assertEqual(checkdocs.check_anchors(files), [])
 
+    def _anchor_probs(self, text: str, extra: dict[str, str] | None = None):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "a.md").write_text(text, encoding="utf-8")
+            for name, body in (extra or {}).items():
+                (root / name).write_text(body, encoding="utf-8")
+            checkdocs.ROOT = root
+            files = [root / "a.md", *(root / n for n in (extra or {}))]
+            return [p.message for p in checkdocs.check_anchors(files)]
+
+    def test_explicit_anchors_use_literal_ids_and_names(self):
+        text = ('<a id="finding-1"></a>\n\n[local](#finding-1)\n'
+                '[other](b.md#Section%3A2)\n[wrong](b.md#section2)\n')
+        self.assertEqual(self._anchor_probs(text, {"b.md": "<a name='Section:2'></a>\n"}),
+                         ["dangling anchor: b.md#section2"])
+
+    def test_examples_and_comments_do_not_define_anchors(self):
+        for example in ('`<a id="gone"></a>`', '    <a id="gone"></a>',
+                        '<!--\n<a name="gone"></a>\n-->',
+                        '```html\n<a id="gone"></a>\n```',
+                        '~~~md\n## Gone\n~~~'):
+            with self.subTest(example=example):
+                self.assertEqual(self._anchor_probs(f"[link](#gone)\n\n{example}\n"),
+                                 ["dangling anchor: a.md#gone"])
+
+    def test_same_page_inline_fragment_missing_flagged(self):
+        self.assertEqual(self._anchor_probs("# Title\n[local](#missing)\n"),
+                         ["dangling anchor: a.md#missing"])
+
+    def test_same_page_inline_fragment_present_ok(self):
+        self.assertEqual(self._anchor_probs("# Title\n## Present here\n[local](#present-here)\n"), [])
+
+    def test_same_page_reference_fragment_missing_flagged(self):
+        self.assertEqual(
+            self._anchor_probs("# Title\n[local][frag]\n\n[frag]: #missing\n"),
+            ["dangling anchor: a.md#missing"])
+
+    def test_same_page_reference_fragment_present_ok(self):
+        self.assertEqual(
+            self._anchor_probs("# Title\n## Present\n[local][frag]\n\n   [frag]: #present\n"), [])
+
+    def test_same_page_fragment_with_quoted_title(self):
+        self.assertEqual(
+            self._anchor_probs('# Title\n## Present\n[ok](#present "Go there")\n'), [])
+        self.assertEqual(
+            self._anchor_probs('# Title\n[bad](#missing "Go there")\n'),
+            ["dangling anchor: a.md#missing"])
+
+    def test_cross_file_fragment_with_quoted_title(self):
+        extra = {"b.md": "# b\n## Present\n"}
+        self.assertEqual(self._anchor_probs('# a\n[ok](b.md#present "T")\n', extra), [])
+        self.assertEqual(self._anchor_probs('# a\n[bad](b.md#missing "T")\n', extra),
+                         ["dangling anchor: b.md#missing"])
+
+    def test_same_page_angle_bracket_fragment(self):
+        self.assertEqual(self._anchor_probs("# Title\n## Present\n[ok](<#present>)\n"), [])
+        self.assertEqual(self._anchor_probs("# Title\n[bad](<#missing>)\n"),
+                         ["dangling anchor: a.md#missing"])
+
+    def test_external_and_pinned_fragments_not_checked_locally(self):
+        checkdocs.ALL_COMPONENT_REPOS = ("openxcvr-lib",)
+        checkdocs.ACTIVE_SCOPE = "workspace"
+        self.assertEqual(self._anchor_probs(
+            "# Title\n[e](https://example.com/page#missing)\n"
+            "[p](https://github.com/OpenXCVR/openxcvr-lib/blob/4b3eb6f/README.md#missing)\n"
+            "[r][ext]\n\n[ext]: https://example.com/#missing\n"), [])
+
+    def test_same_page_fragment_in_rst_not_checked(self):
+        # RST anchor resolution is a different model; Markdown-shaped text in
+        # an .rst file is not given same-page heading semantics.
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "a.rst").write_text("Title\n=====\n\n`x <#missing>`_ [x](#missing)\n",
+                                        encoding="utf-8")
+            checkdocs.ROOT = root
+            self.assertEqual(checkdocs.check_anchors([root / "a.rst"]), [])
+
+
+class IndentedReferenceDefinitionTest(CheckDocsTestCase):
+    """CommonMark allows 0-3 leading spaces before a link reference definition."""
+
+    def test_reported_reproduction_flags_both(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            a = root / "a.md"
+            a.write_text("# Title\n[local](#missing)\n[x][ref]\n\n  [ref]: missing.md\n",
+                         encoding="utf-8")
+            checkdocs.ROOT = root
+            self.assertEqual([p.message for p in checkdocs.check_links([a])],
+                             ["broken reference link [ref]: missing.md"])
+            self.assertEqual([p.message for p in checkdocs.check_anchors([a])],
+                             ["dangling anchor: a.md#missing"])
+
+    def test_one_to_three_space_definitions_are_checked(self):
+        for indent in (" ", "  ", "   "):
+            with self.subTest(indent=len(indent)), tempfile.TemporaryDirectory() as d:
+                root = Path(d)
+                a = root / "a.md"
+                a.write_text(f"# a\n[x][ref]\n\n{indent}[ref]: missing.md\n", encoding="utf-8")
+                checkdocs.ROOT = root
+                self.assertEqual([p.message for p in checkdocs.check_links([a])],
+                                 ["broken reference link [ref]: missing.md"])
+
+    def test_indented_definition_to_existing_target_ok(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "a.md").write_text("# a\n[x][ref]\n\n   [ref]: b.md#present\n", encoding="utf-8")
+            (root / "b.md").write_text("# b\n## Present\n", encoding="utf-8")
+            checkdocs.ROOT = root
+            files = [root / "a.md", root / "b.md"]
+            self.assertEqual(checkdocs.check_links(files), [])
+            self.assertEqual(checkdocs.check_anchors(files), [])
+
+    def test_indented_definition_fragment_missing_flagged(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "a.md").write_text("# a\n[x][ref]\n\n  [ref]: b.md#missing\n", encoding="utf-8")
+            (root / "b.md").write_text("# b\n", encoding="utf-8")
+            checkdocs.ROOT = root
+            self.assertEqual([p.message for p in checkdocs.check_anchors([root / "a.md"])],
+                             ["dangling anchor: b.md#missing"])
+
+    def test_four_space_indent_is_code_not_definition(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            a = root / "a.md"
+            a.write_text("# a\n[x][ref]\n\n    [ref]: missing.md\n", encoding="utf-8")
+            checkdocs.ROOT = root
+            self.assertEqual(checkdocs.check_links([a]), [])
+
+    def test_indented_definition_makes_doc_reachable(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "README.md").write_text(
+                "# r\nsee [b][b-link]\n\n  [b-link]: b.md\n", encoding="utf-8")
+            (root / "b.md").write_text("# b\n", encoding="utf-8")
+            (root / "c.md").write_text("# c\n", encoding="utf-8")
+            checkdocs.ROOT = root
+            checkdocs.ENTRY_POINTS = [Path("README.md")]
+            checkdocs.CURRENT_DOC_PREFIXES = (Path("README.md"), Path("b.md"), Path("c.md"))
+            checkdocs.REACH_EXEMPT_PREFIXES = ()
+            files = [root / "README.md", root / "b.md", root / "c.md"]
+            orphans = [p.path.name for p in checkdocs.check_reachability(files)]
+            self.assertEqual(orphans, ["c.md"])
+
+    def test_same_page_fragment_does_not_change_reachability(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "README.md").write_text("# r\n[top](#r)\n", encoding="utf-8")
+            (root / "b.md").write_text("# b\n", encoding="utf-8")
+            checkdocs.ROOT = root
+            checkdocs.ENTRY_POINTS = [Path("README.md")]
+            checkdocs.CURRENT_DOC_PREFIXES = (Path("README.md"), Path("b.md"))
+            checkdocs.REACH_EXEMPT_PREFIXES = ()
+            files = [root / "README.md", root / "b.md"]
+            self.assertEqual([p.path.name for p in checkdocs.check_reachability(files)],
+                             ["b.md"])
+
 
 class ScopeTest(CheckDocsTestCase):
     def test_project_scope_excludes_component_checkouts(self):
@@ -840,6 +998,66 @@ class DocSymlinkTest(CheckDocsTestCase):
         self.assertEqual(problems, [])
         self.assertNotIn(outside / "outside.md", files)
         self.assertFalse(any("outside.md" in str(f) for f in files))
+
+
+class SharedLibraryNotManualTest(CheckDocsTestCase):
+    """A versioned shared library (`libexample.so.3`) ends in the manual-page
+    suffix `.3` but is a compiled object, not a manual: discovery must not
+    select it. Genuine `.3` manuals beside it still fail closed when dangling
+    or not UTF-8."""
+
+    ELF = b"\x7fELF\x02\x01\x01\x00\xff\xfe\x00\x80"
+
+    def setUp(self):
+        super().setUp()
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.ws = Path(self._tmp.name) / "ws"
+        self.lib = self.ws / "openxcvr-lib"
+        self.build = self.lib / "build" / "c"
+        self.build.mkdir(parents=True)
+        (self.lib / "README.md").write_text("# lib\n", encoding="utf-8")
+        (self.build / "libexample.so.3.1.0").write_bytes(self.ELF)
+        self.so_link = self.build / "libexample.so.3"
+        self.so_link.symlink_to("libexample.so.3.1.0")
+        self.so_file = self.build / "libplain.so.3"
+        self.so_file.write_bytes(self.ELF)
+        self.manual = self.build / "example.3"
+        self.manual.write_text(".TH EXAMPLE 3\n", encoding="utf-8")
+        self.broken = self.build / "broken.3"
+        self.broken.symlink_to("missing.3")
+        self.binary_manual = self.build / "garbled.3"
+        self.binary_manual.write_bytes(self.ELF)
+        checkdocs.ROOT = self.ws
+        checkdocs.ACTIVE_SCOPE = "workspace"
+        checkdocs.ACTIVE_REPOS = ("openxcvr-lib",)
+        checkdocs.ALL_COMPONENT_REPOS = ("openxcvr-lib", "openxcvr")
+
+    def test_scan_skips_shared_library_and_keeps_genuine_manuals(self):
+        files, problems = checkdocs.doc_files()
+        self.assertEqual(problems, [])
+        self.assertNotIn(self.so_link, files)
+        self.assertNotIn(self.so_file, files)
+        for manual in (self.manual, self.broken, self.binary_manual):
+            self.assertIn(manual, files)
+        read_paths = {p.path for p in checkdocs.check_unreadable(files)}
+        self.assertEqual(read_paths, {self.broken, self.binary_manual})
+
+    def test_mounted_shared_library_file_is_not_a_manual(self):
+        hub = self.ws / "openxcvr"
+        hub.mkdir()
+        (hub / "libexample.so.3").write_bytes(self.ELF)
+        (hub / "mounted.3").write_bytes(self.ELF)
+        checkdocs.MANIFEST = {"mounts": {"links": [
+            {"path": "openxcvr-lib/m/libexample.so.3", "source": "openxcvr/libexample.so.3"},
+            {"path": "openxcvr-lib/m/mounted.3", "source": "openxcvr/mounted.3"},
+        ]}}
+        files, problems = checkdocs.doc_files()
+        self.assertEqual(problems, [])
+        self.assertNotIn(hub / "libexample.so.3", files)
+        self.assertIn(hub / "mounted.3", files)
+        read_paths = {p.path for p in checkdocs.check_unreadable(files)}
+        self.assertIn(hub / "mounted.3", read_paths)
 
 
 class OutsideWorkspaceWorktreeTest(CheckDocsTestCase):

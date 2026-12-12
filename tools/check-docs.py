@@ -109,6 +109,9 @@ DEFAULT_REPOS = ()
 ALL_COMPONENT_REPOS = ()
 ROOT_REPO: str = ""
 DOC_SUFFIXES = {".md", ".rst", ".3"}
+# A versioned shared library (libfoo.so.3) carries the manual-page suffix .3
+# but is a compiled object, never a manual.
+SHARED_LIBRARY_NAME = re.compile(r"lib.+\.so(\.\d+)+")
 EXCLUDE_PARTS = {
     ".git",
     ".kunit-uml",
@@ -302,8 +305,9 @@ class Problem:
 
 
 MD_LINK_RE = re.compile(r"(?<!!)\[[^\]]+\]\(([^)]+)\)")
-# Reference-style link definitions: [label]: url
-MD_REF_DEF_RE = re.compile(r"^\[([^\]]+)\]:\s*(\S+)", re.MULTILINE)
+# Reference-style link definitions: [label]: url, indented 0-3 spaces
+# (CommonMark: four or more spaces make an indented code block instead).
+MD_REF_DEF_RE = re.compile(r"^ {0,3}\[([^\]]+)\]:\s*(\S+)", re.MULTILINE)
 # Reference-style link usages: [text][label] or [text][] (shortcut)
 MD_REF_USE_RE = re.compile(r"(?<!!)\[([^\]]+)\]\[([^\]]*)\]")
 RST_DOC_RE = re.compile(r":doc:`([^`]+)`")
@@ -442,6 +446,12 @@ def _unreadable(path: Path, what: str, exc: OSError) -> Problem:
         f"unreadable {what} ({detail}): validation is inconclusive")
 
 
+def is_doc_name(path: Path) -> bool:
+    """Whether a discovered file's name selects it as documentation."""
+    return (path.suffix in DOC_SUFFIXES
+            and not SHARED_LIBRARY_NAME.fullmatch(path.name))
+
+
 def _scan_doc_tree(base: Path, scandir) -> tuple[list[Path], list[Problem]]:
     """Error-aware recursive scan of one checkout for documentation files.
 
@@ -489,7 +499,7 @@ def _scan_doc_tree(base: Path, scandir) -> tuple[list[Path], list[Problem]]:
                             continue
                     if entry.name not in EXCLUDE_PARTS and not ignored(path):
                         stack.append(path)
-                elif (entry.is_symlink() or entry.is_file()) and path.suffix in DOC_SUFFIXES and not ignored(path):
+                elif (entry.is_symlink() or entry.is_file()) and is_doc_name(path) and not ignored(path):
                     files.append(path)
             except OSError as exc:
                 problems.append(_unreadable(path, "entry", exc))
@@ -523,7 +533,7 @@ def doc_files(scandir=os.scandir) -> tuple[list[Path], list[Problem]]:
                 found, failures = _scan_doc_tree(physical, scandir)
                 files.extend(found)
                 problems.extend(failures)
-            elif physical.suffix in DOC_SUFFIXES:
+            elif is_doc_name(physical):
                 files.append(physical)
     sources = [source for _position, source in _available_mounts()]
     by_position: dict[Path, Path] = {}
@@ -602,13 +612,22 @@ def resolve_external_workspace_link(path: Path, target: str) -> Path | None:
     return (local / rel).resolve()
 
 
-def normalize_target(target: str) -> str:
+def _split_target(target: str) -> tuple[str, str]:
+    """Split a link destination into (unquoted path, raw fragment).
+
+    Drops a quoted title and <> wrapping first, so a title never leaks into
+    the fragment. An empty path with a fragment is a same-page link.
+    """
     target = target.strip()
     if " " in target and not target.startswith("<"):
         target = target.split()[0]
     target = target.strip("<>")
-    target = target.split("#", 1)[0]
-    return unquote(target)
+    path, _, frag = target.partition("#")
+    return unquote(path), frag
+
+
+def normalize_target(target: str) -> str:
+    return _split_target(target)[0]
 
 
 def resolve_markdown_link(path: Path, target: str) -> Path | None:
@@ -644,8 +663,17 @@ def _slugify(text: str) -> str:
     return s.replace(" ", "-")
 
 
-def _doc_headings(path: Path) -> set[str]:
-    """Return all valid anchor slugs for headings, including -1/-2 dedup variants."""
+# Standalone custom targets, e.g. <a id="finding-1"></a>. Unlike headings,
+# these names are literal, and never participate in heading numbering.
+CUSTOM_ANCHOR = re.compile(
+    r""" {0,3}<a\s+(?:id|name)\s*=\s*(["'])([^"'<>\s]+)\1\s*></a>\s*""",
+    re.IGNORECASE,
+)
+CODE_FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
+
+
+def _doc_anchors(path: Path) -> set[str]:
+    """Collect heading slugs and explicit anchors, excluding code and comments."""
     out: set[str] = set()
     counts: dict[str, int] = {}
     try:
@@ -654,7 +682,26 @@ def _doc_headings(path: Path) -> set[str]:
         # Unreadable input is already a finding (check_unreadable); it must
         # not crash the run before findings are printed.
         return out
+    fence = ""
+    comment = False
     for line in lines:
+        if comment:
+            comment = "-->" not in line
+            continue
+        marker = CODE_FENCE.match(line)
+        if fence:
+            if marker and marker[1].startswith(fence) and not marker[2].strip():
+                fence = ""
+            continue
+        if marker:
+            fence = marker[1]
+            continue
+        if line.lstrip().startswith("<!--"):
+            comment = "-->" not in line
+            continue
+        anchor = CUSTOM_ANCHOR.fullmatch(line)
+        if anchor:
+            out.add(anchor[2])
         m = HEADING_RE.match(line)
         if m:
             slug = _slugify(m.group(1))
@@ -676,16 +723,17 @@ def _outbound_local_links(path: Path):
         # must not crash before findings are printed.
         return
     defs = _ref_defs(text)
-    for m in MD_LINK_RE.finditer(text):
-        raw = m.group(1)
-        frag = raw.split("#", 1)[1] if "#" in raw else ""
-        yield resolve_markdown_link(path, raw), frag
-    for m in MD_REF_USE_RE.finditer(text):
-        label = (m.group(2) or m.group(1)).lower()
-        raw = defs.get(label)
-        if raw:
-            frag = raw.split("#", 1)[1] if "#" in raw else ""
-            yield resolve_markdown_link(path, raw), frag
+    raws = [m.group(1) for m in MD_LINK_RE.finditer(text)]
+    raws += [defs.get((m.group(2) or m.group(1)).lower()) for m in MD_REF_USE_RE.finditer(text)]
+    for raw in raws:
+        if not raw:
+            continue
+        target, frag = _split_target(raw)
+        resolved = resolve_markdown_link(path, raw)
+        if resolved is None and not target and frag:
+            # Same-page fragment (#heading): the source document is the target.
+            resolved = path
+        yield resolved, frag
 
 
 def _reachable_from(starts: list[Path]) -> set[Path]:
@@ -908,7 +956,7 @@ def check_reachability(files: list[Path]) -> list[Problem]:
 
 def check_anchors(files: list[Path]) -> list[Problem]:
     problems: list[Problem] = []
-    heading_cache: dict[Path, set[str]] = {}
+    anchor_cache: dict[Path, set[str]] = {}
     for path in files:
         if is_archive(path):
             continue
@@ -918,9 +966,9 @@ def check_anchors(files: list[Path]) -> list[Problem]:
             # RST anchor resolution uses a different model; skip non-.md targets.
             if resolved.suffix.lower() != ".md":
                 continue
-            if resolved not in heading_cache:
-                heading_cache[resolved] = _doc_headings(resolved)
-            if _slugify(frag) not in heading_cache[resolved]:
+            if resolved not in anchor_cache:
+                anchor_cache[resolved] = _doc_anchors(resolved)
+            if unquote(frag) not in anchor_cache[resolved]:
                 problems.append(Problem(path, 0, f"dangling anchor: {resolved.name}#{frag}"))
     return problems
 

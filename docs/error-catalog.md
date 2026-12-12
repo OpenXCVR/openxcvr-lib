@@ -73,7 +73,7 @@ revision, or the vendor's tooling. Never a retry, never an assumed revision.
 
 | Type / variant | Meaning | Retry guidance |
 | --- | --- | --- |
-| `DetectError::Transport(ModuleError)` | The transport read that probes the revision byte failed. | Transport guidance (see [`ModuleError::Io`](#openxcvr_coreerror-module_error--the-module-trait-surface)). The probe is a plain read; retrying it is safe once the transport condition clears. |
+| `DetectError::Transport(ModuleError)` | The transport read that probes the revision byte failed. | Transport guidance (see [`ModuleError::Io`](#openxcvr_coreerrormoduleerror--the-module-trait-surface)). The probe is a plain read; retrying it is safe once the transport condition clears. |
 | `DetectError::UnsupportedRev { detected_byte, known_revs }` | The revision byte does not map to a revision this library knows (including the family's unspecified code); carries the byte and the known domain. | Deterministic on this module. Never assume a revision it does not report (fail-closed). Predicate: `is_unsupported_revision()`. |
 | `EncodeError::UnsupportedInRev { field, available_since, detected }` | The field is not writable at the revision being encoded (it may exist only in later revisions). | Deterministic at that revision; encode for a revision where the field exists, or skip it. Predicate: `is_unsupported_in_revision()`. |
 | `MgmtError::NotSupportedInRev { op, detected }` | The management operation does not exist at the revision in force. | Deterministic at that revision. Predicate: `is_unsupported_in_revision()`. |
