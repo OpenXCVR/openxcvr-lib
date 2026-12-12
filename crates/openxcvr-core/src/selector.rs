@@ -8,9 +8,20 @@
 //! read metadata, plan, then publish `selector_begin`'s state BEFORE issuing
 //! any step. Execute only `pending()` in order and publish every reduction.
 //! An initial read expands the ordered plan with only the necessary writes
-//! and a final verification; it does not itself authorize data. A failed,
-//! NACKed or uncertain write poisons knowledge and skips remaining writes:
-//! only a successful matching verification can recover that attempt.
+//! and a final verification; it does not itself authorize data. CMIS bank
+//! changes write both selector bytes in one transfer, even on the same page:
+//! processing the selection depends on writing the page byte (CMIS 4.0
+//! §8.2.11 and CMIS 5.3 §8.2.15).
+//!
+//! A failed, NACKed or uncertain single-byte write poisons knowledge but can
+//! still recover with matching verification in that attempt. An unconfirmed
+//! bank/page write instead retires the attempt on failure or abandonment:
+//! the selector bytes can match without the selection having taken effect.
+//! A caller-started CMIS attempt must read first, write a fresh pair even if
+//! the bytes match, and verify. There is no automatic retry. The requirement
+//! survives invalidation and same-generation epoch changes in this state
+//! until a pair is confirmed or the module generation changes; it is not
+//! persisted across restarts.
 //!
 //! Use fresh, strictly increasing `OperationId`s per module instance for both
 //! attempts and invalidations (including plans not yet begun). Never reuse an
@@ -35,8 +46,8 @@ pub enum SelectorKnowledge {
     Unknown,
     /// A verified selection: the readback matched the target.
     Confirmed(Selection),
-    /// A failed, NACKed or uncertain write poisoned the knowledge; only a
-    /// fresh attempt's successful verification recovers it.
+    /// Selector authority was lost; recovery needs a successful verification.
+    /// After an unconfirmed bank/page write, only a fresh attempt can recover.
     Poisoned,
 }
 
@@ -147,15 +158,21 @@ impl SelectorLayout {
         }
     }
 
-    fn changes(&self, current: Selection, target: Selection) -> Vec<SelectorStep> {
+    fn changes(
+        &self,
+        current: Selection,
+        target: Selection,
+        reselect_bank_page: bool,
+    ) -> Vec<SelectorStep> {
         let mut steps = Vec::new();
-        if matches!(self.kind, LayoutKind::Cmis(_)) && current.bank != target.bank {
-            steps.push(SelectorStep::Write {
-                range: register_range(126, 1),
-                value: target.bank,
+        if matches!(self.kind, LayoutKind::Cmis(_))
+            && (reselect_bank_page || current.bank != target.bank)
+        {
+            steps.push(SelectorStep::WriteBankPage {
+                bank: target.bank,
+                page: target.page,
             });
-        }
-        if current.page != target.page {
+        } else if current.page != target.page {
             steps.push(SelectorStep::Write {
                 range: register_range(127, 1),
                 value: target.page,
@@ -179,7 +196,8 @@ fn register_range(offset: u8, len: u16) -> Range {
 /// Why a selector plan was refused.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SelectorRefusal {
-    /// The reported revision/layout has no selector planning in this slice.
+    /// The reported revision/layout is unsupported or cannot resolve an
+    /// unconfirmed CMIS bank/page write in this generation.
     UnsupportedLayout,
     /// The supplied selector-read metadata is not positively qualified
     /// (wrong range, unqualified bytes, or declared effects).
@@ -214,12 +232,22 @@ pub enum SelectorStep {
         /// The qualified read to execute.
         read: ReadStep,
     },
-    /// A single selector-register write, not a general data write grant.
+    /// A single-byte Page Select write, not a general data write grant.
     Write {
         /// The selector-register byte to write.
         range: Range,
         /// The value to write.
         value: u8,
+    },
+    /// One CMIS lower-memory write to address `0x50`, starting at byte 126.
+    /// Send `[bank, page]` in one transfer ending in one STOP (wire bytes
+    /// `[126, bank, page]`); do not split the write, even on a same-page change.
+    /// Report one write result for the step's stamp.
+    WriteBankPage {
+        /// Bank Select (byte 126).
+        bank: u8,
+        /// Page Select (byte 127), which triggers processing of the selection.
+        page: u8,
     },
 }
 
@@ -303,6 +331,9 @@ pub struct SelectorState {
     generation: ModuleGeneration,
     epoch: CacheEpoch,
     knowledge: SelectorKnowledge,
+    // Armed as soon as a pair is pending, before the caller may issue it.
+    // Retiring an attempt must not make matching register bytes authoritative.
+    reselect_bank_page: bool,
     last_attempt: Option<OperationId>,
     active: Option<Active>,
 }
@@ -315,6 +346,7 @@ impl SelectorState {
             generation,
             epoch,
             knowledge: SelectorKnowledge::Unknown,
+            reselect_bank_page: false,
             last_attempt: None,
             active: None,
         }
@@ -341,6 +373,8 @@ impl SelectorState {
 
     /// Publish this returned state on a generation/epoch change. Any pending
     /// attempt is retired, while the attempt-ID high-water mark is retained.
+    /// An unconfirmed bank/page write still requires reselection within the
+    /// same module generation.
     pub fn at(&self, generation: ModuleGeneration, epoch: CacheEpoch) -> Self {
         if self.generation == generation && self.epoch == epoch {
             return self.clone();
@@ -349,6 +383,7 @@ impl SelectorState {
             generation,
             epoch,
             knowledge: SelectorKnowledge::Unknown,
+            reselect_bank_page: self.generation == generation && self.reselect_bank_page,
             last_attempt: self.last_attempt,
             active: None,
         }
@@ -399,12 +434,15 @@ pub fn selector_plan(
     if state.last_attempt.is_some_and(|last| attempt <= last) {
         return Err(SelectorRefusal::RetiredAttempt);
     }
+    if state.reselect_bank_page && !matches!(layout.kind, LayoutKind::Cmis(_)) {
+        return Err(SelectorRefusal::UnsupportedLayout);
+    }
     if !layout.accepts(target) {
         return Err(SelectorRefusal::InvalidSelection);
     }
     let steps = match state.knowledge {
         SelectorKnowledge::Confirmed(current) if layout.accepts(current) => {
-            layout.changes(current, target)
+            layout.changes(current, target, false)
         }
         _ => vec![layout.readback(ReadbackPurpose::Initial)],
     };
@@ -434,6 +472,8 @@ pub fn selector_begin(state: &SelectorState, plan: &SelectorPlan) -> SelectorSta
     }
     SelectorState {
         knowledge: SelectorKnowledge::Unknown,
+        reselect_bank_page: state.reselect_bank_page
+            || matches!(plan.steps.first(), Some(SelectorStep::WriteBankPage { .. })),
         last_attempt: Some(plan.attempt),
         active: Some(Active {
             plan: plan.clone(),
@@ -512,10 +552,14 @@ pub fn selector_complete(
             };
             match purpose {
                 ReadbackPurpose::Initial => {
-                    active
-                        .plan
-                        .steps
-                        .extend(active.plan.layout.changes(observed, active.plan.target));
+                    let steps = active.plan.layout.changes(
+                        observed,
+                        active.plan.target,
+                        state.reselect_bank_page,
+                    );
+                    next.reselect_bank_page |=
+                        matches!(steps.first(), Some(SelectorStep::WriteBankPage { .. }));
+                    active.plan.steps.extend(steps);
                     active.cursor += 1;
                     denied(next)
                 }
@@ -531,17 +575,26 @@ pub fn selector_complete(
                 ReadbackPurpose::Verification => denied(state.poison()),
             }
         }
+        (
+            SelectorStep::WriteBankPage { .. },
+            SelectorResult::Write(ActuationOutcome::Confirmed),
+        ) => {
+            next.reselect_bank_page = false;
+            active.cursor += 1;
+            denied(next)
+        }
         (SelectorStep::Write { .. }, SelectorResult::Write(ActuationOutcome::Confirmed)) => {
             active.cursor += 1;
             denied(next)
         }
         (SelectorStep::Write { .. }, SelectorResult::Nack | SelectorResult::Write(_)) => {
-            // No more selection effects after an ambiguous/failed write. A
-            // matching final readback is the only allowed same-attempt recovery.
+            // A matching final readback remains the only allowed same-attempt
+            // recovery for a single-byte write.
             next.knowledge = SelectorKnowledge::Poisoned;
             active.cursor = active.plan.steps.len() - 1;
             denied(next)
         }
+        // Retire unconfirmed pairs and wrong result kinds without readback.
         _ => denied(state.poison()),
     }
 }

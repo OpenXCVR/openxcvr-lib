@@ -69,7 +69,9 @@ fn read(state: &SelectorState, bytes: &[u8]) -> SelectorOutcome {
 fn verified(selection: Selection, layout: &SelectorLayout) -> SelectorState {
     let state = start(&fresh(), selection, layout, 1);
     let state = read(&state, &[selection.bank, selection.page]).state;
-    read(&state, &[selection.bank, selection.page]).state
+    let done = read(&state, &[selection.bank, selection.page]);
+    assert_eq!(done.data_permission, DataPermission::Granted(selection));
+    done.state
 }
 fn write(state: &SelectorState) -> (u8, u8) {
     match state.pending().unwrap().step {
@@ -82,7 +84,7 @@ fn denied(outcome: &SelectorOutcome) {
 }
 
 #[test]
-fn unknown_reads_then_writes_only_differences_then_verifies_both_cmis_revisions() {
+fn unknown_bank_change_pairs_both_bytes_then_verifies_both_cmis_revisions() {
     for revision in [Rev::CMIS_4_0, Rev::CMIS_5_3] {
         let layout = cmis(revision);
         let plan = selector_plan(&fresh(), target(3, 0x11), &layout, OperationId(1)).unwrap();
@@ -102,26 +104,8 @@ fn unknown_reads_then_writes_only_differences_then_verifies_both_cmis_revisions(
         );
         let first = read(&state, &[2, 0x10]);
         denied(&first);
-        assert_eq!(write(&first.state), (126, 3));
-        let second = supply(
-            &first.state,
-            SelectorResult::Write(ActuationOutcome::Confirmed),
-        );
-        denied(&second);
-        assert_eq!(write(&second.state), (127, 0x11));
-        let third = supply(
-            &second.state,
-            SelectorResult::Write(ActuationOutcome::Confirmed),
-        );
-        denied(&third);
-        assert!(matches!(
-            third.state.pending().unwrap().step,
-            SelectorStep::Readback {
-                purpose: ReadbackPurpose::Verification,
-                ..
-            }
-        ));
-        let done = read(&third.state, &[3, 0x11]);
+        let state = confirm_pair(&first.state, 3, 0x11);
+        let done = read(&state, &[3, 0x11]);
         assert_eq!(
             done.data_permission,
             DataPermission::Granted(target(3, 0x11))
@@ -135,9 +119,9 @@ fn unknown_reads_then_writes_only_differences_then_verifies_both_cmis_revisions(
 }
 
 #[test]
-fn initial_match_skips_all_writes_but_not_verification() {
-    let state = start(&fresh(), target(0, 1), &cmis(Rev::CMIS_4_0), 1);
-    let learned = read(&state, &[0, 1]);
+fn initial_page_zero_match_skips_all_writes_but_not_verification() {
+    let state = start(&fresh(), target(0, 0), &cmis(Rev::CMIS_4_0), 1);
+    let learned = read(&state, &[0, 0]);
     denied(&learned);
     assert_eq!(
         learned.state.knowledge(ModuleGeneration(1), CacheEpoch(2)),
@@ -151,8 +135,8 @@ fn initial_match_skips_all_writes_but_not_verification() {
         }
     ));
     assert_eq!(
-        read(&learned.state, &[0, 1]).data_permission,
-        DataPermission::Granted(target(0, 1))
+        read(&learned.state, &[0, 0]).data_permission,
+        DataPermission::Granted(target(0, 0))
     );
 }
 
@@ -201,25 +185,188 @@ fn confirmed_match_skips_write_but_requires_same_boundary_and_verification() {
 }
 
 #[test]
-fn bank_and_page_writes_are_independently_minimal() {
+fn same_page_bank_change_pairs_both_bytes() {
+    for revision in [Rev::CMIS_4_0, Rev::CMIS_5_3] {
+        let layout = cmis(revision);
+        let known = verified(target(2, 0x10), &layout);
+        let state = start(&known, target(3, 0x10), &layout, 2);
+        let verifying = confirm_pair(&state, 3, 0x10);
+        assert_eq!(
+            read(&verifying, &[3, 0x10]).data_permission,
+            DataPermission::Granted(target(3, 0x10))
+        );
+        let mismatch = read(&verifying, &[2, 0x10]);
+        denied(&mismatch);
+        assert!(mismatch.state.pending().is_none());
+    }
+}
+
+// A pair is one pending effect; its confirmation allows only the final read.
+fn confirm_pair(state: &SelectorState, bank: u8, page: u8) -> SelectorState {
+    assert_eq!(state.remaining_steps().len(), 2);
+    let pair = state.pending().unwrap();
+    assert_eq!(pair.step, SelectorStep::WriteBankPage { bank, page });
+    let next = supply(state, SelectorResult::Write(ActuationOutcome::Confirmed));
+    denied(&next);
+    let verify = next.state.pending().unwrap();
+    assert_eq!(
+        verify.stamp,
+        SelectorStamp {
+            step: pair.stamp.step + 1,
+            ..pair.stamp
+        }
+    );
+    assert!(matches!(
+        verify.step,
+        SelectorStep::Readback {
+            purpose: ReadbackPurpose::Verification,
+            ..
+        }
+    ));
+    next.state
+}
+
+fn reselect_after_matching_initial_read(
+    state: &SelectorState,
+    layout: &SelectorLayout,
+    id: u64,
+) -> SelectorState {
+    let state = start(state, target(3, 0x10), layout, id);
+    assert!(matches!(
+        state.pending().unwrap().step,
+        SelectorStep::Readback {
+            purpose: ReadbackPurpose::Initial,
+            ..
+        }
+    ));
+    let initial = read(&state, &[3, 0x10]);
+    denied(&initial);
+    confirm_pair(&initial.state, 3, 0x10)
+}
+
+#[test]
+fn matching_readback_cannot_recover_a_failed_same_page_bank_change() {
+    for result in [
+        SelectorResult::Nack,
+        SelectorResult::Write(ActuationOutcome::Failed {
+            reason: "failed".into(),
+        }),
+        SelectorResult::Write(ActuationOutcome::Uncertain {
+            reason: "uncertain".into(),
+        }),
+    ] {
+        let layout = cmis(Rev::CMIS_5_3);
+        let known = verified(target(2, 0x10), &layout);
+        let state = start(&known, target(3, 0x10), &layout, 2);
+        let stamp = state.pending().unwrap().stamp;
+        let failure = supply(&state, result);
+        denied(&failure);
+        assert_eq!(
+            failure.state.knowledge(state.generation(), state.epoch()),
+            SelectorKnowledge::Poisoned
+        );
+        // The bank byte may have changed while the page byte never committed.
+        let matching = selector_complete(
+            &failure.state,
+            &SelectorSuppliedResult {
+                stamp: SelectorStamp {
+                    step: stamp.step + 1,
+                    ..stamp
+                },
+                result: SelectorResult::Read(RangeOutcome::Bytes(vec![3, 0x10])),
+            },
+        );
+        denied(&matching);
+        assert!(failure.state.pending().is_none());
+        let late = selector_complete(
+            &matching.state,
+            &SelectorSuppliedResult {
+                stamp,
+                result: SelectorResult::Write(ActuationOutcome::Confirmed),
+            },
+        );
+        denied(&late);
+        assert!(late.state.pending().is_none());
+        let verifying = reselect_after_matching_initial_read(&late.state, &layout, 3);
+        let done = read(&verifying, &[3, 0x10]);
+        assert_eq!(
+            done.data_permission,
+            DataPermission::Granted(target(3, 0x10))
+        );
+        let next = start(&done.state, target(3, 0x10), &layout, 4);
+        assert_eq!(next.remaining_steps().len(), 1);
+        assert_eq!(
+            read(&next, &[3, 0x10]).data_permission,
+            DataPermission::Granted(target(3, 0x10))
+        );
+    }
+}
+
+#[test]
+fn pair_debt_survives_abandonment_and_same_generation_epoch_but_not_new_generation() {
     let layout = cmis(Rev::CMIS_5_3);
     let known = verified(target(2, 0x10), &layout);
-    for (selection, expected) in [(target(3, 0x10), (126, 3)), (target(2, 0x11), (127, 0x11))] {
-        let state = start(&known, selection, &layout, 2);
-        assert_eq!(write(&state), expected);
-        let after = supply(&state, SelectorResult::Write(ActuationOutcome::Confirmed));
-        denied(&after);
-        assert!(matches!(
-            after.state.pending().unwrap().step,
-            SelectorStep::Readback {
-                purpose: ReadbackPurpose::Verification,
-                ..
-            }
-        ));
+    let plan = selector_plan(&known, target(3, 0x10), &layout, OperationId(2)).unwrap();
+    let pending = selector_begin(&known, &plan);
+    let stamp = pending.pending().unwrap().stamp;
+    let invalidated = selector_invalidate(&pending, SelectorInvalidation::Explicit, OperationId(3));
+    let failed = supply(&pending, SelectorResult::Nack).state;
+    for retired in [
+        invalidated,
+        selector_begin(&pending, &plan),
+        pending.at(ModuleGeneration(1), CacheEpoch(3)),
+        failed.at(ModuleGeneration(1), CacheEpoch(3)),
+    ] {
+        assert!(retired.pending().is_none());
+        let late = selector_complete(
+            &retired,
+            &SelectorSuppliedResult {
+                stamp,
+                result: SelectorResult::Write(ActuationOutcome::Confirmed),
+            },
+        );
+        denied(&late);
+        assert!(late.state.pending().is_none());
+        let verifying = reselect_after_matching_initial_read(&late.state, &layout, 4);
+        assert_eq!(
+            read(&verifying, &[3, 0x10]).data_permission,
+            DataPermission::Granted(target(3, 0x10))
+        );
     }
+    for old in [pending, failed] {
+        let replacement = old.at(ModuleGeneration(2), CacheEpoch(2));
+        assert!(replacement.pending().is_none());
+        let next = start(&replacement, target(3, 0x10), &layout, 3);
+        let initial = read(&next, &[3, 0x10]);
+        denied(&initial);
+        assert_eq!(initial.state.remaining_steps().len(), 1);
+        assert_eq!(
+            read(&initial.state, &[3, 0x10]).data_permission,
+            DataPermission::Granted(target(3, 0x10))
+        );
+    }
+}
+
+#[test]
+fn cmis_page_only_uses_a_single_byte_and_return_to_bank_zero_uses_a_pair() {
+    let layout = cmis(Rev::CMIS_5_3);
+    let known = verified(target(2, 0x10), &layout);
+    let state = start(&known, target(2, 0x11), &layout, 2);
+    assert_eq!(write(&state), (127, 0x11));
+    let after = supply(&state, SelectorResult::Write(ActuationOutcome::Confirmed));
+    denied(&after);
+    assert_eq!(
+        read(&after.state, &[2, 0x11]).data_permission,
+        DataPermission::Granted(target(2, 0x11))
+    );
     let state = start(&fresh(), target(0, 1), &layout, 1);
-    let next = read(&state, &[7, 0x11]);
-    assert_eq!(write(&next.state), (126, 0));
+    let initial = read(&state, &[7, 0x11]);
+    denied(&initial);
+    let verifying = confirm_pair(&initial.state, 0, 1);
+    assert_eq!(
+        read(&verifying, &[0, 1]).data_permission,
+        DataPermission::Granted(target(0, 1))
+    );
 }
 
 #[test]
@@ -252,7 +399,9 @@ fn unsupported_revisions_layouts_and_unqualified_readbacks_are_refused() {
     for revision in [
         Rev::CMIS_3_0,
         Rev::CMIS_5_0,
+        Rev::CMIS_5_1,
         Rev::CMIS_5_2,
+        Rev::CMIS_5_4,
         Rev {
             family: Family::Sff8472,
             major: 1,
@@ -307,7 +456,8 @@ fn write_nack_failed_and_uncertain_poison_immediately_and_need_matching_recovery
     ] {
         let layout = cmis(Rev::CMIS_4_0);
         let known = verified(target(0, 0), &layout);
-        let state = start(&known, target(3, 0x11), &layout, 2);
+        let state = start(&known, target(0, 0x11), &layout, 2);
+        assert_eq!(write(&state), (127, 0x11));
         let outcome = supply(&state, result);
         denied(&outcome);
         assert_eq!(
@@ -322,8 +472,8 @@ fn write_nack_failed_and_uncertain_poison_immediately_and_need_matching_recovery
             }
         ));
         assert_eq!(
-            read(&outcome.state, &[3, 0x11]).data_permission,
-            DataPermission::Granted(target(3, 0x11))
+            read(&outcome.state, &[0, 0x11]).data_permission,
+            DataPermission::Granted(target(0, 0x11))
         );
         let mismatch = read(&outcome.state, &[0, 0]);
         denied(&mismatch);
@@ -615,38 +765,46 @@ fn sff_confirmation_skips_writes_and_malformed_or_effectful_footprints_refuse() 
 }
 
 #[test]
-fn resolved_plan_is_ordered_and_read_results_cannot_complete_writes() {
+fn wrong_kind_or_duplicate_initial_result_retires_pair_without_clearing_debt() {
     let layout = cmis(Rev::CMIS_5_3);
-    let state = start(&fresh(), target(3, 0x11), &layout, 1);
-    let stamp = state.pending().unwrap().stamp;
+    let state = start(&fresh(), target(3, 0x10), &layout, 1);
+    let initial_stamp = state.pending().unwrap().stamp;
     let state = read(&state, &[2, 0x10]).state;
-    assert_eq!(state.remaining_steps().len(), 3);
-    assert!(
-        matches!(state.remaining_steps()[0], SelectorStep::Write { range, value: 3 } if range.offset == 126)
-    );
-    assert!(
-        matches!(state.remaining_steps()[1], SelectorStep::Write { range, value: 0x11 } if range.offset == 127)
-    );
-    assert!(matches!(
-        state.remaining_steps()[2],
-        SelectorStep::Readback {
-            purpose: ReadbackPurpose::Verification,
-            ..
-        }
-    ));
-    let wrong = read(&state, &[3, 0x11]);
-    denied(&wrong);
-    assert_eq!(
-        wrong.state.knowledge(ModuleGeneration(1), CacheEpoch(2)),
-        SelectorKnowledge::Poisoned
-    );
-    let repeated = selector_complete(
-        &state,
-        &SelectorSuppliedResult {
-            stamp,
-            result: SelectorResult::Read(RangeOutcome::Bytes(vec![3, 0x11])),
-        },
-    );
-    denied(&repeated);
-    assert!(repeated.state.pending().is_none());
+    for outcome in [
+        read(&state, &[3, 0x10]),
+        selector_complete(
+            &state,
+            &SelectorSuppliedResult {
+                stamp: initial_stamp,
+                result: SelectorResult::Read(RangeOutcome::Bytes(vec![2, 0x10])),
+            },
+        ),
+    ] {
+        denied(&outcome);
+        assert_eq!(
+            outcome.state.knowledge(ModuleGeneration(1), CacheEpoch(2)),
+            SelectorKnowledge::Poisoned
+        );
+        assert!(outcome.state.pending().is_none());
+        // A different layout cannot verify away an unresolved CMIS pair.
+        assert_eq!(
+            selector_plan(&outcome.state, target(0, 0x10), &sff(), OperationId(2)),
+            Err(SelectorRefusal::UnsupportedLayout)
+        );
+        let verifying = reselect_after_matching_initial_read(&outcome.state, &layout, 2);
+        let done = read(&verifying, &[3, 0x10]);
+        assert_eq!(
+            done.data_permission,
+            DataPermission::Granted(target(3, 0x10))
+        );
+    }
+    let confirmed = SelectorSuppliedResult {
+        stamp: state.pending().unwrap().stamp,
+        result: SelectorResult::Write(ActuationOutcome::Confirmed),
+    };
+    let verifying = selector_complete(&state, &confirmed);
+    denied(&verifying);
+    let duplicate = selector_complete(&verifying.state, &confirmed);
+    denied(&duplicate);
+    assert!(duplicate.state.pending().is_none());
 }
