@@ -459,6 +459,66 @@ fn ethtool_hex_matches_fixture() {
     assert_same(&sfp, &form2_sfp, false);
 }
 
+fn refused(layout: &Path, accepted: &mut Vec<String>) {
+    for options in [
+        OpenOptions::default(),
+        OpenOptions::default().with_assume_nearest_revision(true),
+    ] {
+        match open_path(layout, options) {
+            Err(error) if error.kind() == ErrorKind::InvalidRequest => {}
+            outcome => accepted.push(format!(
+                "{} {options:?}: {:?}",
+                layout.display(),
+                outcome.map(|opened| opened.standard())
+            )),
+        }
+    }
+}
+
+#[test]
+fn labelled_files_refuse_an_address_model_the_header_contradicts() {
+    let temp = Temp::new();
+    let mut accepted = Vec::new();
+    // Paged memory saved under the SFF-8472 A0h label.
+    for (index, stem) in [CMIS, QSFP].into_iter().enumerate() {
+        let parts = slices(&fixture(stem));
+        let dir = temp.0.join(format!("paged-{index}"));
+        fs::create_dir(&dir).unwrap();
+        let image = [part(&parts, "lower"), part(&parts, "page-00h")].concat();
+        fs::write(dir.join("x.a0h.bin"), &image).unwrap();
+        for layout in [dir.join("x.a0h.bin"), dir.join("x"), dir.clone()] {
+            refused(&layout, &mut accepted);
+        }
+        let text = format!(
+            "I2C Address: 0x50\nPage: 0x0\n\n{}\n",
+            dump_hex(&image[..128], 0)
+        );
+        refused(
+            &temp.write(&format!("paged-{index}.hex"), text),
+            &mut accepted,
+        );
+    }
+    // SFF-8472 A0h saved under the paged labels.
+    let parts = slices(&fixture(SFP));
+    let dir = temp.0.join("sfp");
+    fs::create_dir(&dir).unwrap();
+    fs::write(dir.join("x.lower.bin"), part(&parts, "a0h")).unwrap();
+    fs::write(dir.join("x.page-00h.bin"), part(&parts, "a2h")).unwrap();
+    for layout in [dir.join("x.lower.bin"), dir.join("x"), dir.clone()] {
+        refused(&layout, &mut accepted);
+    }
+    let text = format!("Page: 0x0\n\n{}\n", dump_hex(part(&parts, "a0h"), 0));
+    refused(&temp.write("sfp.hex", text), &mut accepted);
+    assert!(accepted.is_empty(), "{accepted:#?}");
+
+    // A partial A0h whose header matches still opens.
+    let mut a0 = part(&parts, "a0h")[..95].to_vec();
+    a0[94] = 0x0A;
+    let path = temp.write("partial.a0h.bin", &a0);
+    let opened = open_path(&path, OpenOptions::default()).unwrap();
+    assert_eq!(opened.standard().decoded_revision, Rev::SFF8472_12_5);
+}
+
 #[test]
 fn ethtool_hex_refuses_malformed_text() {
     let row = "00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ";

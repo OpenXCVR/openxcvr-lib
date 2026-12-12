@@ -701,6 +701,108 @@ fn page_labels_are_exact_and_duplicates_or_mixed_layouts_are_invalid() {
     }
 }
 
+fn open_err(pages: &[(&str, &[u8])], options: OpenOptions) -> ErrorKind {
+    match open_bytes(Bytes::Pages(pages), options) {
+        Ok(mut h) => panic!("opened as {:?}", h.identity()),
+        Err(error) => error.kind(),
+    }
+}
+
+#[test]
+fn labelled_pages_refuse_an_address_model_the_header_contradicts() {
+    // A lone A0h whose header is CMIS 5.2 must not serve its upper half as
+    // CMIS page 00h vendor data.
+    let mut a0 = vec![0u8; 256];
+    a0[..2].copy_from_slice(&[0x18, 0x52]);
+    a0[129..145].copy_from_slice(b"UNRELATED_A0DATA");
+    let (cmis_lower, cmis_upper) = (load(CMIS, "lower"), load(CMIS, "page-00h"));
+    let (qsfp_lower, qsfp_upper) = (load(QSFP, "lower"), load(QSFP, "page-00h"));
+    let cmis = [&cmis_lower[..], &cmis_upper].concat();
+    let qsfp = [&qsfp_lower[..], &qsfp_upper].concat();
+    let sfp = load(SFP, "a0h");
+    let a2 = load(SFP, "a2h");
+    let refused: [&[(&str, &[u8])]; 9] = [
+        &[("a0h", &a0)],
+        &[("a0h", &cmis)],
+        &[("a0h", &cmis), ("a2h", &a2)],
+        &[("a0h", &qsfp)],
+        &[("a2h", &a2), ("a0h", &qsfp[..2])],
+        &[("lower", &sfp)],
+        &[("lower", &sfp), ("page-00h", &cmis_upper)],
+        &[("page-00h", &cmis_upper), ("lower", &sfp[..2])],
+        &[("lower", &[0x02, 0x00])],
+    ];
+    let mut accepted = Vec::new();
+    for (case, pages) in refused.into_iter().enumerate() {
+        for options in [
+            OpenOptions::default(),
+            OpenOptions::default().with_assume_nearest_revision(true),
+        ] {
+            match open_bytes(Bytes::Pages(pages), options) {
+                Err(error) if error.kind() == ErrorKind::InvalidRequest => {}
+                outcome => accepted.push(format!(
+                    "case {case} {options:?}: {:?}",
+                    outcome.map(|h| h.standard())
+                )),
+            }
+        }
+    }
+    assert!(accepted.is_empty(), "{accepted:#?}");
+}
+
+#[test]
+fn labelled_pages_keep_matching_partial_short_and_unknown_headers() {
+    let options = OpenOptions::default();
+    let opted = options.with_assume_nearest_revision(true);
+    // A partial A0h ending at the SFF-8472 compliance byte 94.
+    let mut sfp = load(SFP, "a0h")[..95].to_vec();
+    sfp[94] = 0x0A;
+    let mut h = open_bytes(Bytes::Pages(&[("a0h", &sfp)]), options).unwrap();
+    assert_eq!(h.standard().family, Family::Sff8472);
+    assert_eq!(h.standard().decoded_revision, Rev::SFF8472_12_5);
+    assert!(h.identity().unwrap().vendor_name.is_some());
+    let h = open_bytes(Bytes::Pages(&[("lower", &[0x18, 0x52])]), options).unwrap();
+    assert_eq!(h.standard().decoded_revision, Rev::CMIS_5_2);
+    let h = open_bytes(Bytes::Pages(&[("lower", &[0x11, 0x0a])]), options).unwrap();
+    assert_eq!(h.standard().family, Family::Sff8636);
+
+    // A header shorter than two bytes, or none, is not a mismatch.
+    for pages in [
+        &[("a0h", &[0x18][..])][..],
+        &[("lower", &[0x03][..])],
+        &[("a0h", &[][..])],
+        &[("a2h", &[0x18, 0x52][..])],
+        &[("page-00h", &[0x03, 0x04][..])],
+        &[],
+    ] {
+        assert_eq!(open_err(pages, options), ErrorKind::NotSupplied);
+    }
+
+    // Unknown identifiers keep their own error under either label.
+    for label in ["a0h", "lower"] {
+        for options in [options, opted] {
+            assert_eq!(
+                open_err(&[(label, &[0xff, 0x53])], options),
+                ErrorKind::UnknownIdentifier
+            );
+        }
+    }
+
+    // A matching label with an unknown revision is still a revision decision.
+    let mut sfp = load(SFP, "a0h");
+    sfp[94] = 0xff;
+    let mut cmis = load(CMIS, "lower");
+    cmis[1] = 0x55;
+    for (label, data) in [("a0h", &sfp), ("lower", &cmis)] {
+        assert_eq!(
+            open_err(&[(label, data)], options),
+            ErrorKind::UnknownRevision
+        );
+        let h = open_bytes(Bytes::Pages(&[(label, data)]), opted).unwrap();
+        assert!(h.standard().assumed);
+    }
+}
+
 #[test]
 fn get_vendor_name_reads_only_the_named_value_and_revision_gate() {
     let (mut h, calls) = counting(CMIS);

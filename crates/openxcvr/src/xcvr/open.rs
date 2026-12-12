@@ -18,7 +18,9 @@ pub enum Bytes<'a> {
     /// Lower 128 bytes followed by 128-byte upper pages (BufTransport layout),
     /// or, for SFF-8472, A0h (256 bytes) followed by A2h (256 bytes).
     Flat(&'a [u8]),
-    /// String-labelled page slices, without padding missing bytes.
+    /// String-labelled page slices, without padding missing bytes. An `a0h`
+    /// header that is not SFF-8472, or a `lower` header that is, is an
+    /// invalid request.
     Pages(&'a [(&'a str, &'a [u8])]),
 }
 
@@ -49,18 +51,31 @@ pub fn open_bytes(bytes: Bytes<'_>, options: OpenOptions) -> Result<Xcvr, XcvrEr
             {
                 return Err(invalid("pages", "Mixed paged and A0h/A2h layouts"));
             }
+            // The identifier probe reads whichever of A0h or lower memory
+            // holds the header (see `Capture::window`). Refuse a header whose
+            // family uses the other address model instead of serving one
+            // model's bytes as the other's. Short headers and unknown
+            // identifiers are left to the open itself.
+            for (key, sfp) in [(Page::A0, true), (Page::Lower, false)] {
+                let Some(header) = pages.get(&key) else {
+                    continue;
+                };
+                if header_family(header).is_some_and(|f| (f == Family::Sff8472) != sfp) {
+                    return Err(invalid(
+                        key.label(),
+                        &format!(
+                            "Identifier 0x{:02X} does not match the capture page label",
+                            header[0]
+                        ),
+                    ));
+                }
+            }
         }
         Bytes::Flat(image) => {
             // Reuse BufTransport's documented dense paged layout. The existing
             // SFF-8472 mmap source instead has independent A0h/A2h windows
             // (sff8472/src/mmap.rs); concatenate those for its flat image.
-            let sfp = image
-                .first()
-                .zip(image.get(1))
-                .is_some_and(|(&id, &second)| {
-                    super::revision::family(id, second) == Ok(Family::Sff8472)
-                });
-            if sfp {
+            if header_family(image) == Some(Family::Sff8472) {
                 for (index, chunk) in image.chunks(256).take(2).enumerate() {
                     pages.insert(if index == 0 { Page::A0 } else { Page::A2 }, chunk.to_vec());
                 }
@@ -108,6 +123,15 @@ impl Page {
             Self::A0 => "a0h".into(),
             Self::A2 => "a2h".into(),
         }
+    }
+}
+
+/// Family named by a two-byte identifier header; `None` when the header is
+/// short or the identifier is unknown.
+fn header_family(header: &[u8]) -> Option<Family> {
+    match header {
+        [id, second, ..] => super::revision::family(*id, *second).ok(),
+        _ => None,
     }
 }
 
