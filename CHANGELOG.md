@@ -12,6 +12,15 @@ breaking item so each claim can be traced to its landed change.
 
 ## [Unreleased]
 
+### Breaking changes
+
+- Exhaustive matches on `openxcvr_core::selector::SelectorStep` must handle
+  `WriteBankPage { bank, page }` (`490fae6a`). Write `[bank, page]` at offset
+  126 in one transfer, even if only the bank changed. Return one result for
+  that step. Never split the write or read upper memory before the core
+  grants permission. An uncertain selection of CMIS 5.3 unbanked Page 01h
+  can proceed to verification, but does not confirm a bank (`4ee19456`).
+
 ### Fixed
 
 - `CmisModule` returns `None` for the CMIS 5.4 unavailable temperature and
