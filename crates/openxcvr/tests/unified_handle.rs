@@ -187,8 +187,8 @@ impl<T: Transport> Transport for Counting<T> {
         self.inner.probe()
     }
 }
-// Independent SFP address witness: unlike BufTransport this rejects seven-bit
-// addresses after the initial 0x50 identifier probe and separates A0h and A2h.
+// Independent SFP address witness: permits 0x50 only for the initial
+// identifier probe and serves A0h and A2h from separate windows.
 struct SfpImage {
     a0: Vec<u8>,
     a2: Vec<u8>,
@@ -334,6 +334,40 @@ fn fixture_identities_and_standards_match_family_adapters() {
         );
         assert_eq!(identity.standard, standard);
         assert_vendor(&identity, &module.vendor_info().unwrap(), form);
+    }
+}
+
+#[test]
+fn flat_transport_preserves_sfp_identity_but_refuses_diagnostics() {
+    let stem = "sff-8472/synthetic-sfp28-25g-sr";
+    let capture = UnifiedModule::open_sff8472_mmap(file(stem, "a0h"), file(stem, "a2h")).unwrap();
+    assert_eq!(capture.temperature_celsius().unwrap(), Some(30.0));
+
+    let a0h = load(stem, "a0h");
+    let concatenated = dense(&pages(stem));
+    // Even a 512-byte slice with A2h bytes appended is not an A0h/A2h transport.
+    for image in [&a0h, &concatenated] {
+        let mut transport = BufTransport::from_slice(image);
+        let detected = openxcvr::unified::detect(&mut transport).unwrap();
+        assert_eq!(detected.kind, openxcvr::unified::SpecKind::Sff8472);
+        assert_eq!(detected.rev, Rev::SFF8472_10_4);
+
+        let mut handle =
+            open_transport(BufTransport::from_slice(image), OpenOptions::default()).unwrap();
+        assert_eq!(
+            handle.identity().unwrap().vendor_name.as_deref(),
+            Some("OPENXCVR")
+        );
+
+        let adapter = openxcvr::Sff8472Module::open(transport).unwrap();
+        assert_eq!(adapter.detected_rev(), Some(Rev::SFF8472_10_4));
+        assert_eq!(adapter.identifier().unwrap(), capture.identifier().unwrap());
+        let reading = adapter.temperature_celsius();
+        assert!(
+            matches!(reading, Err(ModuleError::Io(_))),
+            "flat transport with {} bytes returned {reading:?}",
+            image.len()
+        );
     }
 }
 

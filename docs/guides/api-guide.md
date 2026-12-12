@@ -175,7 +175,8 @@ their only management interface), and byte 1 is then the CMIS revision.
 `detect` reads the identifier and the family's revision byte through any
 [`Transport`](../../crates/openxcvr-core/src/transport.rs).
 [`BufTransport`](../../crates/openxcvr-core/src/transport.rs) is the
-in-tree buffer transport (lower memory at offset 0, 128 bytes per page).
+in-tree buffer transport for one address (`0x50`, also accepted as `0xA0`)
+with lower memory at offset 0 and 128 bytes per upper page in bank 0.
 A hardware backend implements the same `read` / `write` / `probe` methods;
 this example does not open a device.
 
@@ -318,8 +319,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 ## Custom transport
 
 Build the family adapter over your `Transport`, then box it.
-`Sff8472Module::open` detects A0h byte 94. `open_custom` dispatches
-`Module` reads and retains the revision the adapter already proved:
+`Sff8472Module::open` detects A0h byte 94. This `BufTransport` example
+can read the identifier and revision, but not a full 256-byte A0h window
+or any A2h diagnostics. For those reads from an offline capture, use
+`UnifiedModule::open_sff8472_mmap` with separate A0h and A2h files.
+`open_custom` dispatches `Module` reads and retains the revision the
+adapter already proved:
 
 ```rust
 use openxcvr::core::transport::BufTransport;

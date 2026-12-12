@@ -44,12 +44,17 @@ pub trait Transport {
     fn probe(&mut self) -> Result<(), ModuleError>;
 }
 
-/// In-memory buffer-backed transport for unit tests and offline
-/// fixture decode. Flat memory layout: bytes 0..128 are Lower
-/// memory; bytes 128.. are concatenated Upper pages indexed
-/// by `page`, each 128 bytes (Page 00h = buf[128..256], Page 01h
-/// = buf[256..384], …). Banked pages are not supported in this
-/// trivial impl — sysfs/HIL transports cover that path.
+/// In-memory, read-only transport for unit tests and offline fixture decode.
+/// It represents one device at [`I2C_ADDR_MODULE`] (`0x50`), bank 0 only.
+/// Bytes 0..128 are lower memory; bytes 128.. are concatenated 128-byte
+/// upper pages indexed by `page` (Page 00h = buf[128..256], Page 01h
+/// = buf[256..384], …). Reads cannot cross a lower or upper window boundary.
+///
+/// [`I2C_ADDR_SFF8472_BASE`] (`0xA0`) aliases `0x50` with the same bounds,
+/// so SFF-8472 identifier and revision reads work. Neither form selects a
+/// separate 256-byte A0h window. SFF-8472 diagnostics (`0x51` / `0xA2`)
+/// require a transport with a separate diagnostic address window, regardless
+/// of slice length.
 pub struct BufTransport {
     buf: Vec<u8>,
 }
@@ -64,12 +69,23 @@ impl BufTransport {
 impl Transport for BufTransport {
     fn read(
         &mut self,
-        _slave_addr: u8,
+        slave_addr: u8,
         page: u8,
-        _bank: u8,
+        bank: u8,
         offset: u8,
         buf: &mut [u8],
     ) -> Result<(), ModuleError> {
+        if !matches!(slave_addr, I2C_ADDR_MODULE | I2C_ADDR_SFF8472_BASE) {
+            return Err(ModuleError::Io(
+                format!("BufTransport unsupported slave address: 0x{slave_addr:02x}").into(),
+            ));
+        }
+        if bank != 0 {
+            return Err(ModuleError::Io(
+                format!("BufTransport unsupported bank: 0x{bank:02x}").into(),
+            ));
+        }
+
         // Lower memory is bytes 0..128; Upper pages start at byte 128.
         // For Lower memory the caller passes page=0x00, offset∈[0,128);
         // for an Upper page the caller passes page=NN, offset∈[128,256).
@@ -131,7 +147,51 @@ impl Transport for BufTransport {
 
 #[cfg(test)]
 mod tests {
-    use super::{BufTransport, Transport, I2C_ADDR_MODULE};
+    use super::{
+        BufTransport, ModuleError, Transport, I2C_ADDR_MODULE, I2C_ADDR_SFF8472_BASE,
+        I2C_ADDR_SFF8472_DIAG,
+    };
+
+    #[test]
+    fn base_address_forms_share_lower_memory() {
+        let mut transport = BufTransport::from_slice(&[0x03, 0x04]);
+        for slave in [I2C_ADDR_MODULE, I2C_ADDR_SFF8472_BASE] {
+            let mut out = [0; 2];
+            transport.read(slave, 0, 0, 0, &mut out).unwrap();
+            assert_eq!(out, [0x03, 0x04]);
+        }
+    }
+
+    #[test]
+    fn rejects_other_addresses_and_banks_without_copying_bytes() {
+        let mut transport = BufTransport::from_slice(&[0; 512]);
+        for (slave, page, bank, offset) in [
+            (I2C_ADDR_SFF8472_DIAG, 0, 0, 96),
+            (0x51, 0, 0, 96),
+            (0x52, 0, 0, 0),
+            (I2C_ADDR_MODULE, 0, 1, 0),
+            (I2C_ADDR_MODULE, 1, 1, 128),
+        ] {
+            let mut out = [0xff; 2];
+            let result = transport.read(slave, page, bank, offset, &mut out);
+            assert!(
+                matches!(result, Err(ModuleError::Io(_))),
+                "slave {slave:#04x}, page {page:#04x}, bank {bank}: {result:?}, out {out:?}"
+            );
+            assert_eq!(out, [0xff; 2]);
+        }
+    }
+
+    #[test]
+    fn rejects_short_read_without_copying_bytes() {
+        let mut transport = BufTransport::from_slice(&[0; 129]);
+        let mut out = [0xff; 2];
+        let error = transport
+            .read(I2C_ADDR_MODULE, 0, 0, 128, &mut out)
+            .unwrap_err();
+        assert!(error.to_string().contains("short read"));
+        assert_eq!(out, [0xff; 2]);
+    }
 
     #[test]
     fn upper_page_offsets_are_relative_to_the_selected_page() {
