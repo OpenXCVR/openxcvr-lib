@@ -830,6 +830,19 @@ class ContextTaskTests(unittest.TestCase):
         return {p.relative_to(self.evidence_root).as_posix(): p.read_bytes()
                 for p in self.evidence_root.rglob('*') if p.is_file()}
 
+    def own_scratch(self):
+        """Point tempfile and launched children at this test's own scratch.
+
+        A leak check over the temp base then sees only this test's scratch,
+        not another run's; both settings are restored by cleanup.
+        """
+        self.scratch = self.evidence_root / 'scratch'
+        self.scratch.mkdir(exist_ok=True)
+        for scoped in (patch.object(tempfile, 'tempdir', str(self.scratch)),
+                       patch.dict(os.environ, {'TMPDIR': str(self.scratch)})):
+            scoped.start()
+            self.addCleanup(scoped.stop)
+
     def test_executable_echo_recipe_refused_before_generation(self):
         # R2 through the real admission seam: an execution-bearing echo is
         # refused before a generator can run, so its owned marker never exists.
@@ -3099,6 +3112,7 @@ class NineTests(unittest.TestCase):
     build_admission = ContextTaskTests.build_admission
     cli = ContextTaskTests.cli
     pins = ContextTaskTests.pins
+    own_scratch = ContextTaskTests.own_scratch
     configure_nine = ContextTaskTests.configure_nine
     generation_script = ContextTaskTests.generation_script
 
@@ -3137,6 +3151,7 @@ class NineTests(unittest.TestCase):
             acquire.assert_not_called()
 
     def test_exact_nine_honest_cli_and_readback(self):
+        self.own_scratch()
         self.assertEqual(self.cli('--exercise-nine').returncode, 0)
         path = next(self.evidence_root.glob('task-10/*/receipt.json'))
         receipt = json.loads(path.read_text())
@@ -3211,6 +3226,7 @@ class NineTests(unittest.TestCase):
         # drift there can only be seen against the modes captured before
         # deletion. Bytes match, the executable bit differs: refuse, emit no
         # receipt, and still restore every nine path byte- and mode-exactly.
+        self.own_scratch()
         selected = gn.NINE_PATHS[3]
         saved = self.nine_originals()
         (self.fake_bin / 'cargo').write_text('#!/bin/sh\n'
@@ -3266,6 +3282,7 @@ class NineTests(unittest.TestCase):
 
     def test_recipe_edit_at_nine_regeneration_refuses_and_restores_nine(self):
         # R3: the nine boundary is an actual regeneration like any other.
+        self.own_scratch()
         script = self.repo / 'tools/regen-all.sh'
         original = script.read_text()
         saved = self.nine_originals()
@@ -3288,6 +3305,7 @@ class NineTests(unittest.TestCase):
     def test_nine_recovery_survives_pre_snapshot_unicode_error(self):
         # R7: the real pre-snapshot UTF-8 encode failure that appears after the
         # nine are removed must still unwind, not discard the saved copies.
+        self.own_scratch()
         for p in gn.NINE_PATHS:
             (self.repo / p).chmod(0o640)
         saved = self.nine_originals()
@@ -3325,6 +3343,7 @@ class NineTests(unittest.TestCase):
         # R7 retained control: an undecodable target the generator creates after
         # the nine are removed is aggregated as undecidable, and the nine are
         # still restored byte- and mode-exactly.
+        self.own_scratch()
         saved = self.nine_originals()
         first = self.repo / gn.NINE_PATHS[0]
         (self.fake_bin / 'cargo').write_text('#!/bin/sh\n'
@@ -3341,6 +3360,7 @@ class NineTests(unittest.TestCase):
 
     def test_nine_recovery_survives_failure_record_write_error(self):
         # R7: restoration must not depend on the failure record being writable.
+        self.own_scratch()
         selected = gn.NINE_PATHS[0]
         saved = self.nine_originals()
         script = self.generation_script()
@@ -3392,6 +3412,7 @@ class NineTests(unittest.TestCase):
         # R8: one unsafe destination refuses for itself; every other removed
         # path is still restored byte- and exact-mode-identically, in a
         # deterministic order independent of hash iteration.
+        self.own_scratch()
         for index in (0, len(gn.NINE_PATHS) // 2, len(gn.NINE_PATHS) - 1):
             with self.subTest(index=index):
                 if (self.evidence_root / 'task-10').exists():
@@ -4027,6 +4048,7 @@ class FinishTests(unittest.TestCase):
     build_admission = ContextTaskTests.build_admission
     cli = ContextTaskTests.cli
     pins = ContextTaskTests.pins
+    own_scratch = ContextTaskTests.own_scratch
     generation_script = ContextTaskTests.generation_script
 
     def bind_task(self, task, context):
@@ -4378,6 +4400,7 @@ class FinishTests(unittest.TestCase):
         # modes against finish_head, so it cannot see drift the nine regeneration
         # itself creates. The nine boundary must refuse it, emit no finish
         # receipt and restore every nine path byte- and mode-exactly.
+        self.own_scratch()
         context, _, _ = self.finish_context()
         selected = gn.NINE_PATHS[5]
         saved = {p: ((self.repo / p).read_bytes(), stat.S_IMODE((self.repo / p).stat().st_mode))
