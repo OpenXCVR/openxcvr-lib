@@ -677,6 +677,7 @@ CUSTOM_ANCHOR = re.compile(
     re.IGNORECASE,
 )
 CODE_FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
+LIST_ITEM = re.compile(r"^ {0,3}(?:[-+*]|[0-9]{1,9}[.)])(?: {1,4}(?=\S)| |$)")
 
 
 # Skip examples in the same way for heading, link and reachability checks.
@@ -696,11 +697,31 @@ def _markdown_lines(text: str, *, links: bool = False):
         return ""
 
     fence = ""
-    comment = False
+    comment = paragraph = False
+    columns = [0]  # Content columns of the open list items, outermost first.
     for line in text.splitlines():
         if comment:
             _, end, line = line.partition("-->")
             comment = not end
+        if not line.strip():
+            paragraph = False
+            yield ""
+            continue
+
+        # Four spaces start code relative to the list content, not the page.
+        # Blank lines end a paragraph but may leave its list item open.
+        line = line.expandtabs(4)
+        indent = len(line) - len(line.lstrip(" "))
+        while indent < columns[-1]:
+            columns.pop()
+            fence = ""
+        line = line[columns[-1]:]
+        if not fence:
+            while item := LIST_ITEM.match(line):
+                columns.append(columns[-1] + item.end())
+                line = line[item.end():]
+                paragraph = False
+
         marker = CODE_FENCE.match(line)
         if fence:
             if marker and marker[1].startswith(fence) and not marker[2].strip():
@@ -708,11 +729,16 @@ def _markdown_lines(text: str, *, links: bool = False):
             yield ""
         elif marker:
             fence = marker[1]
+            paragraph = False
             yield ""
-        elif line.startswith(("    ", "\t")):
+        elif not paragraph and line.startswith("    "):
             yield ""
         else:
-            yield MD_LITERAL.sub(visible, line) if "`" in line or "<!--" in line else line
+            # An indented code block cannot interrupt a paragraph.
+            if "`" in line or "<!--" in line:
+                line = MD_LITERAL.sub(visible, line)
+            paragraph = bool(line.strip()) and not HEADING_RE.match(line.lstrip())
+            yield line
 
 
 def _link_text(path: Path) -> str:

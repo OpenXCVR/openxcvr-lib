@@ -63,6 +63,28 @@ class CheckLinksTest(CheckDocsTestCase):
             probs = checkdocs.check_links([root / "a.md"])
             self.assertTrue(any("broken Markdown link" in p.message for p in probs))
 
+    def test_indented_prose_keeps_links_but_code_does_not(self):
+        # A two-digit marker and a nested bullet both put prose in column 5.
+        for start, indent in (("10. Item", 4), ("- Item\n  - Nested", 4),
+                              ("10. Item\n", 4), ("Paragraph", 0)):
+            with self.subTest(start=start), tempfile.TemporaryDirectory() as d:
+                root = Path(d)
+                checkdocs.ROOT = root
+                a = root / "a.md"
+                b = root / "b.md"
+                b.write_text("# Present\n", encoding="utf-8")
+                pad = " " * indent
+                a.write_text(
+                    f"{start}\n    [bad](absent.md) [visible](b.md#gone)\n\n"
+                    f"{pad}    [example](example.md) [fake](#code)\n\n"
+                    f"{pad}~~~md\n{pad}[fake](#fenced)\n{pad}~~~\n",
+                    encoding="utf-8")
+                self.assertEqual([(p.line, p.message) for p in checkdocs.check_links([a])],
+                                 [(start.count("\n") + 2, "broken Markdown link: absent.md")])
+                self.assertEqual([p.message for p in checkdocs.check_anchors([a])],
+                                 ["dangling anchor: b.md#gone"])
+                self.assertEqual(checkdocs._reachable_from([a]), {a, b})
+
     def test_valid_inline_link_ok(self):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
