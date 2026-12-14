@@ -148,7 +148,7 @@ mod tests {
     struct MockTransport {
         last_cmd: Option<u16>,
         cmd_log: Vec<u16>,
-        last_request_lpl: Vec<u8>,
+        staged_lpl: Option<Vec<u8>>,
         reply_lpl: Vec<u8>,
     }
 
@@ -239,17 +239,17 @@ mod tests {
             assert_eq!(slave_addr, I2C_ADDR_MODULE);
             assert_eq!(page, CDB_PAGE);
             assert_eq!(bank, 0);
+            if offset == CDB_CMD_OFFSET + 2 {
+                assert_eq!(data.len(), 6 + usize::from(data[2]));
+                assert!(self.staged_lpl.replace(data[6..].to_vec()).is_none());
+                return Ok(());
+            }
             assert_eq!(offset, CDB_CMD_OFFSET);
-            assert!(data.len() >= 8);
-
-            let cmd = u16::from_be_bytes([data[0], data[1]]);
-            let lpl_len = data[4] as usize;
-            let request_lpl = data[8..8 + lpl_len].to_vec();
-
+            let cmd = u16::from_be_bytes(data.try_into().unwrap());
+            let request_lpl = self.staged_lpl.take().expect("stage request before CMDID");
             self.last_cmd = Some(cmd);
             self.cmd_log.push(cmd);
             self.prepare_reply(cmd, &request_lpl);
-            self.last_request_lpl = request_lpl;
 
             Ok(())
         }

@@ -18,7 +18,7 @@ const NPSM_STATE_BANK: u8 = 0;
 const NPSM_STATE_OFFSET: u8 = 200;
 const NPSM_DEACTIVATE_OFFSET: u8 = 160;
 const NPSM_ACTIVATE_OFFSET: u8 = 176;
-const MAX_NP_ID: u8 = 4;
+pub(crate) const MAX_NP_ID: u8 = 8;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 /// One network path's state-machine state (nibble code).
 pub enum NpState {
@@ -73,8 +73,8 @@ impl NpState {
 // `CmisNetworkPathState` and this enum one semantic identity on raw
 // values. `NpState` predates the schema's NPTxTurnOn/NPTxTurnOff/
 // NPInitialized states, so those generated variants narrow to
-// `Unknown(5/6/7)` here and widen back exactly — value-preserving, never a
-// named-state invention.
+// `Unknown(5/6/7)` here. Converting back preserves those raw values as
+// generated `Unknown` variants, not as named states.
 
 impl From<CmisNetworkPathState> for NpState {
     fn from(state: CmisNetworkPathState) -> Self {
@@ -113,7 +113,7 @@ pub enum NpsmError {
     Transport(ModuleError),
     /// The module does not advertise NPSM support.
     Unsupported,
-    /// The network path ID is outside 0..=3.
+    /// The network path ID is outside 0..=7.
     InvalidNpId(u8),
     /// The network path is not in one of the required states.
     WrongState {
@@ -228,7 +228,7 @@ impl Npsm {
             return Err(NpsmError::InvalidNpId(np_id));
         }
         Self::check_supported(transport)?;
-        let mut buf = [0u8; 2];
+        let mut buf = [0u8; 4];
         transport.read(
             I2C_ADDR_MODULE,
             NPSM_STATE_PAGE,
@@ -290,7 +290,7 @@ impl Npsm {
             return Err(NpsmError::InvalidNpId(np_id));
         }
         Self::check_supported(transport)?;
-        let mut buf = [0u8; 2];
+        let mut buf = [0u8; 4];
         transport.read(
             I2C_ADDR_MODULE,
             NPSM_STATE_PAGE,
@@ -330,12 +330,30 @@ impl Npsm {
         if np_id >= MAX_NP_ID {
             return Err(NpsmError::InvalidNpId(np_id));
         }
+        let mask = 1u8 << np_id;
+        let mut deinit = [0u8; 1];
+        transport.read(
+            I2C_ADDR_MODULE,
+            NPSM_STATE_PAGE,
+            NPSM_STATE_BANK,
+            NPSM_DEACTIVATE_OFFSET,
+            &mut deinit,
+        )?;
+        if deinit[0] & mask != 0 {
+            transport.write(
+                I2C_ADDR_MODULE,
+                NPSM_STATE_PAGE,
+                NPSM_STATE_BANK,
+                NPSM_DEACTIVATE_OFFSET,
+                &[deinit[0] & !mask],
+            )?;
+        }
         transport.write(
             I2C_ADDR_MODULE,
             NPSM_STATE_PAGE,
             NPSM_STATE_BANK,
             NPSM_ACTIVATE_OFFSET,
-            &[1u8 << np_id],
+            &[mask],
         )?;
         Self::wait_for(transport, np_id, NpState::Activated, max_polls)
     }
@@ -537,14 +555,16 @@ mod tests {
                     );
                 }
                 (NPSM_STATE_PAGE, NPSM_STATE_OFFSET) => {
-                    assert_eq!(buf.len(), 2);
+                    assert_eq!(buf.len(), 4);
+                    let start = offset as usize;
+                    buf.copy_from_slice(&self.page_16h[start..start + 4]);
                     let state_byte = if self.poll_count >= self.advance_after {
                         self.target_np_state_byte
                     } else {
                         self.page_16h[offset as usize]
                     };
                     self.poll_count += 1;
-                    buf.copy_from_slice(&[state_byte, self.page_16h[offset as usize + 1]]);
+                    buf[0] = state_byte;
                 }
                 (NPSM_STATE_PAGE, NPSM_DEACTIVATE_OFFSET) => {
                     buf[0] = self.page_16h[offset as usize]
@@ -600,6 +620,26 @@ mod tests {
         );
     }
     #[test]
+    fn test_current_state_np4_through_np7() {
+        let mut transport = MockTransport::supported();
+        transport.page_16h[202..204].copy_from_slice(&[0x21, 0x43]);
+        for (np_id, expected) in (4..=7).zip([
+            NpState::Deactivated,
+            NpState::Init,
+            NpState::Deinit,
+            NpState::Activated,
+        ]) {
+            assert_eq!(
+                Npsm::current_state(&mut transport, np_id).unwrap(),
+                expected
+            );
+            assert_eq!(
+                Npsm::current_state_for_rev(&mut transport, Rev::CMIS_5_3, np_id).unwrap(),
+                expected
+            );
+        }
+    }
+    #[test]
     fn test_wait_for_activated() {
         let mut transport = MockTransport::supported();
         transport.page_16h[NPSM_STATE_OFFSET as usize] = 0x02;
@@ -615,6 +655,14 @@ mod tests {
         assert_eq!(transport.writes, vec![(176, vec![0x02])]);
     }
     #[test]
+    fn test_activate_clears_deinit_bit_when_set() {
+        let mut transport = MockTransport::supported();
+        transport.page_16h[160] = 0x83;
+        transport.page_16h[203] = 0x40;
+        Npsm::activate(&mut transport, 7, 1).unwrap();
+        assert_eq!(transport.writes, vec![(160, vec![0x03]), (176, vec![0x80])]);
+    }
+    #[test]
     fn test_deactivate_preserves_other_lane_bits_at_byte_160() {
         let mut transport = MockTransport::supported();
         transport.page_16h[160] = 0x81;
@@ -626,8 +674,12 @@ mod tests {
     fn test_invalid_np_id() {
         let mut transport = MockTransport::supported();
         assert!(matches!(
-            Npsm::current_state(&mut transport, 4),
-            Err(NpsmError::InvalidNpId(4))
+            Npsm::current_state(&mut transport, 8),
+            Err(NpsmError::InvalidNpId(8))
+        ));
+        assert!(matches!(
+            Npsm::current_state_for_rev(&mut transport, Rev::CMIS_5_3, 8),
+            Err(NpsmError::InvalidNpId(8))
         ));
     }
 }

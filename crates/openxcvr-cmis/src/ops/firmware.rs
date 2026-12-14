@@ -7,6 +7,7 @@ use crate::{
         Cdb, CdbError, CmisCdbFirmwareDownloadComplete, CmisCdbFirmwareDownloadCompleteRequest,
         CmisCdbFirmwareDownloadStart, CmisCdbFirmwareDownloadStartRequest,
         CmisCdbFirmwareWriteBlockLpl, CmisCdbFirmwareWriteBlockLplRequest,
+        FIRMWARE_START_FIXED_LPL_LEN, MAX_REQUEST_LPL_LEN,
     },
     module::CmisTransport,
 };
@@ -21,6 +22,8 @@ pub enum FirmwareError {
     ImageEmpty,
     /// A download chunk exceeds the CDB LPL window.
     ChunkTooLarge,
+    /// The header exceeds the image or the Start command request window.
+    InvalidHeaderSize,
     /// The transport read or write failed; the original `ModuleError` is
     /// preserved as the error source instead of being flattened to text.
     Transport(ModuleError),
@@ -32,6 +35,9 @@ impl fmt::Display for FirmwareError {
             Self::Cdb(err) => write!(f, "firmware CDB error: {err}"),
             Self::ImageEmpty => write!(f, "firmware image is empty"),
             Self::ChunkTooLarge => write!(f, "firmware chunk size is too large"),
+            Self::InvalidHeaderSize => {
+                write!(f, "firmware header exceeds image or CDB request limit")
+            }
             Self::Transport(err) => write!(f, "firmware transport error: {err}"),
         }
     }
@@ -62,6 +68,10 @@ pub struct DownloadOutcome {
 }
 
 const DEFAULT_CHUNK_SIZE: usize = 110;
+const MAX_LPL_BLOCK_SIZE: usize = MAX_REQUEST_LPL_LEN - size_of::<u32>();
+// Start has eight fixed LPL bytes. The send limit is stricter than the
+// codec's 112-byte vendor-data field, so 111–112 bytes cannot be sent here.
+const MAX_START_PAYLOAD_SIZE: usize = MAX_REQUEST_LPL_LEN - FIRMWARE_START_FIXED_LPL_LEN;
 
 /// Download firmware image to module via CDB commands.
 /// Steps: CDB 0x0101 (Start) -> CDB 0x0103 per chunk -> CDB 0x0107 (Complete)
@@ -71,13 +81,30 @@ pub fn download<T: CmisTransport>(
     chunk_size: Option<usize>,
     max_polls: u32,
 ) -> Result<DownloadOutcome, FirmwareError> {
+    download_with_header(transport, image, 0, chunk_size, max_polls)
+}
+
+/// Download firmware, sending the first `start_payload_size` image bytes in
+/// the Start command. Block addresses are relative to the remaining bytes.
+/// The header must fit both the image and the Start request's 110-byte budget
+/// for vendor data (118 LPL bytes minus eight fixed bytes).
+pub fn download_with_header<T: CmisTransport>(
+    transport: &mut T,
+    image: &[u8],
+    start_payload_size: usize,
+    chunk_size: Option<usize>,
+    max_polls: u32,
+) -> Result<DownloadOutcome, FirmwareError> {
+    if start_payload_size > image.len() || start_payload_size > MAX_START_PAYLOAD_SIZE {
+        return Err(FirmwareError::InvalidHeaderSize);
+    }
     if image.is_empty() {
         return Err(FirmwareError::ImageEmpty);
     }
 
     let chunk_sz = chunk_size
         .unwrap_or(DEFAULT_CHUNK_SIZE)
-        .min(DEFAULT_CHUNK_SIZE);
+        .min(MAX_LPL_BLOCK_SIZE);
     if chunk_sz == 0 {
         return Err(FirmwareError::ChunkTooLarge);
     }
@@ -86,13 +113,14 @@ pub fn download<T: CmisTransport>(
         transport,
         &CmisCdbFirmwareDownloadStartRequest {
             image_size: image.len() as u32,
+            vendor_data: image[..start_payload_size].to_vec(),
             ..Default::default()
         },
         max_polls,
     )?;
 
     let mut chunks_written = 0;
-    for (index, chunk) in image.chunks(chunk_sz).enumerate() {
+    for (index, chunk) in image[start_payload_size..].chunks(chunk_sz).enumerate() {
         Cdb::send::<CmisCdbFirmwareWriteBlockLpl, _>(
             transport,
             &CmisCdbFirmwareWriteBlockLplRequest {
@@ -132,7 +160,8 @@ mod tests {
     struct MockTransport {
         lower: [u8; 128],
         page_9f: [u8; 256],
-        cdb_writes: Vec<Vec<u8>>,
+        staged: Option<Vec<u8>>,
+        commands: Vec<(u16, Vec<u8>)>,
     }
 
     impl MockTransport {
@@ -142,15 +171,13 @@ mod tests {
             Self {
                 lower,
                 page_9f: [0u8; 256],
-                cdb_writes: Vec::new(),
+                staged: None,
+                commands: Vec::new(),
             }
         }
 
         fn written_commands(&self) -> Vec<u16> {
-            self.cdb_writes
-                .iter()
-                .map(|write| u16::from_be_bytes([write[0], write[1]]))
-                .collect()
+            self.commands.iter().map(|(cmd, _)| *cmd).collect()
         }
     }
 
@@ -202,11 +229,24 @@ mod tests {
             data: &[u8],
         ) -> Result<(), ModuleError> {
             assert_eq!(slave_addr, I2C_ADDR_MODULE);
-            assert_eq!((page, bank, offset), (CDB_PAGE, 0, 128));
-
+            assert_eq!((page, bank), (CDB_PAGE, 0));
+            match offset {
+                130 => {
+                    assert_eq!(data.len(), 6 + usize::from(data[2]));
+                    assert!(self.staged.replace(data[6..].to_vec()).is_none());
+                }
+                128 => {
+                    let lpl = self
+                        .staged
+                        .take()
+                        .expect("bytes 130 onward must precede CMDID");
+                    let cmd = u16::from_be_bytes(data.try_into().unwrap());
+                    self.commands.push((cmd, lpl));
+                }
+                _ => panic!("unexpected CDB write offset {offset}"),
+            }
             let start = offset as usize;
             self.page_9f[start..start + data.len()].copy_from_slice(data);
-            self.cdb_writes.push(data.to_vec());
             Ok(())
         }
 
@@ -245,5 +285,79 @@ mod tests {
             transport.written_commands(),
             vec![0x0101, 0x0103, 0x0103, 0x0103, 0x0107]
         );
+    }
+
+    #[test]
+    fn test_download_with_header_uses_block_offsets_relative_to_body() {
+        let mut transport = MockTransport::new();
+        let image = [1, 2, 3, 4, 5, 6, 7];
+        let outcome = download_with_header(&mut transport, &image, 2, Some(3), 1).unwrap();
+        assert_eq!(
+            outcome,
+            DownloadOutcome {
+                chunks_written: 2,
+                total_bytes: 7
+            }
+        );
+        assert_eq!(
+            transport.commands,
+            vec![
+                (0x0101, vec![0, 0, 0, 7, 0, 0, 0, 0, 1, 2]),
+                (0x0103, vec![0, 0, 0, 0, 3, 4, 5]),
+                (0x0103, vec![0, 0, 0, 3, 6, 7]),
+                (0x0107, vec![]),
+            ]
+        );
+    }
+
+    #[test]
+    fn test_download_with_header_can_send_entire_image_in_start() {
+        let mut transport = MockTransport::new();
+        let image = [0xA5; 110];
+        let outcome = download_with_header(&mut transport, &image, image.len(), None, 1).unwrap();
+        assert_eq!(
+            outcome,
+            DownloadOutcome {
+                chunks_written: 0,
+                total_bytes: 110
+            }
+        );
+        assert_eq!(transport.written_commands(), [0x0101, 0x0107]);
+        let start = &transport.commands[0].1;
+        assert_eq!(start.len(), 118);
+        assert_eq!(&start[..8], &[0, 0, 0, 110, 0, 0, 0, 0]);
+        assert_eq!(&start[8..], &image);
+    }
+
+    #[test]
+    fn test_download_with_header_rejects_header_larger_than_image_or_request() {
+        for (image_len, header_len) in [(3, 4), (114, 113), (114, 112), (114, 111)] {
+            let mut transport = MockTransport::new();
+            assert!(matches!(
+                download_with_header(&mut transport, &vec![0; image_len], header_len, None, 1),
+                Err(FirmwareError::InvalidHeaderSize)
+            ));
+            assert!(transport.commands.is_empty());
+            assert!(transport.staged.is_none());
+        }
+    }
+
+    #[test]
+    fn test_download_accepts_114_byte_chunks() {
+        let mut transport = MockTransport::new();
+        let image = [0xA5; 114];
+        let outcome = download(&mut transport, &image, Some(114), 1).unwrap();
+        assert_eq!(
+            outcome,
+            DownloadOutcome {
+                chunks_written: 1,
+                total_bytes: 114
+            }
+        );
+        assert_eq!(transport.written_commands(), [0x0101, 0x0103, 0x0107]);
+        let block = &transport.commands[1].1;
+        assert_eq!(block.len(), 118);
+        assert_eq!(&block[..4], &[0, 0, 0, 0]);
+        assert_eq!(&block[4..], &image);
     }
 }

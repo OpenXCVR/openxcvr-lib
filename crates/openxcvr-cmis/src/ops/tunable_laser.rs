@@ -35,7 +35,7 @@ pub enum TunableLaserError {
     Transport(ModuleError),
     /// The requested frequency does not land on the selected grid.
     InvalidFrequency,
-    /// The requested channel number is outside the advertised range.
+    /// The requested channel number is outside the signed 16-bit range.
     InvalidChannel,
 }
 
@@ -75,18 +75,20 @@ pub fn set_frequency<T: CmisTransport>(
     }
 
     let step_ghz = grid.step_ghz();
-    let channel = (((freq_thz - 193.1) * 1000.0) / step_ghz).round() as i32 + 1;
-    if !(1..=4096).contains(&channel) {
+    let channel = (((freq_thz - 193.1) * 1000.0) / step_ghz).round() as i32;
+    if !(i16::MIN as i32..=i16::MAX as i32).contains(&channel) {
         return Err(TunableLaserError::InvalidChannel);
     }
 
     let channel = channel as i16;
+    let mut existing = [0u8; 1];
+    transport.read(I2C_ADDR_MODULE, PAGE_12H, 0, GRID_OFFSET, &mut existing)?;
     transport.write(
         I2C_ADDR_MODULE,
         PAGE_12H,
         0,
         GRID_OFFSET,
-        &[grid.code() << 4],
+        &[(existing[0] & 0x0F) | (grid.code() << 4)],
     )?;
     transport.write(
         I2C_ADDR_MODULE,
@@ -113,7 +115,7 @@ pub fn current_frequency<T: CmisTransport>(transport: &mut T) -> Result<f64, Tun
     Ok(u32::from_be_bytes(frequency) as f64 / 1_000_000.0)
 }
 
-/// Read the grid spacings the module advertises (Page 01h byte 128).
+/// Read the grid spacings the module advertises (Page 04h byte 128).
 pub fn supported_grids<T: CmisTransport>(
     transport: &mut T,
 ) -> Result<Vec<GridSpacing>, TunableLaserError> {
@@ -234,8 +236,27 @@ mod tests {
         set_frequency(&mut transport, GridSpacing::Ghz100, 193.2).unwrap();
 
         assert_eq!(transport.page_12h[128], 0x50);
-        assert_eq!(&transport.page_12h[136..138], &[0x00, 0x02]);
+        // schemas/cmis/fields/page-12h-tunable-laser-part-01.yaml:
+        // channel_number_tx is a signed 16-bit offset from 193.1 THz.
+        assert_eq!(&transport.page_12h[136..138], &[0x00, 0x01]);
         assert_eq!(&transport.page_12h[152..154], &[0, 0]);
+    }
+
+    #[test]
+    fn test_set_frequency_writes_zero_and_negative_channels() {
+        let mut transport = MockTransport::default();
+        for (freq_thz, channel) in [(193.1, 0i16), (191.5, -16i16)] {
+            set_frequency(&mut transport, GridSpacing::Ghz100, freq_thz).unwrap();
+            assert_eq!(&transport.page_12h[136..138], &channel.to_be_bytes());
+        }
+    }
+
+    #[test]
+    fn test_set_frequency_preserves_grid_control_low_nibble() {
+        let mut transport = MockTransport::default();
+        transport.page_12h[128] = 0xAF;
+        set_frequency(&mut transport, GridSpacing::Ghz100, 193.2).unwrap();
+        assert_eq!(transport.page_12h[128], 0x5F);
     }
 
     #[test]
