@@ -187,7 +187,7 @@ fn each_language_keeps_its_emitter_and_filenames() {
             "php",
             &PhpEmitter,
             "Enums/SampleState.php",
-            "sample_page.php",
+            "SamplePage.php",
         ),
         (
             "c",

@@ -65,11 +65,11 @@ func thresholdEvaluation(measurement float64, bounds [4]*float64) map[string]int
 // silently uncalibrated decision. Threshold sets the module does not
 // implement (all-zero) keep their monitor within bounds.
 func EvaluateSff8472Thresholds(pages Sff8472Pages) (map[string]interface{}, error) {
-	a0h, err := generated.Decodepage_a0h_base_memory(padPage(pages.A0h, 256))
+	a0h, err := generated.DecodePageA0hBaseMemory(padPage(pages.A0h, 256))
 	if err != nil {
 		return nil, fmt.Errorf("sff-8472 a0h: %w", err)
 	}
-	a2h, err := generated.Decodepage_a2h_diagnostics_base(padPage(pages.A2h, 256))
+	a2h, err := generated.DecodePageA2hDiagnosticsBase(padPage(pages.A2h, 256))
 	if err != nil {
 		return nil, fmt.Errorf("sff-8472 a2h: %w", err)
 	}

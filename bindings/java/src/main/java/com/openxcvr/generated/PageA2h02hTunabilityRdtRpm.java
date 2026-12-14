@@ -90,7 +90,7 @@ public final class PageA2h02hTunabilityRdtRpm {
             java.util.Arrays.copyOfRange(buf, 193, 196),
             (((buf[196] & 0xFF) << 8) | (buf[197] & 0xFF)),
             (((buf[198] & 0xFF) << 8) | (buf[199] & 0xFF)),
-            (((long) (buf[200] & 0xFF) << 24) | ((buf[201] & 0xFF) << 16) | ((buf[202] & 0xFF) << 8) | (buf[203] & 0xFF)),
+            (((long) (buf[200] & 0xFF) << 24) | ((long) (buf[201] & 0xFF) << 16) | ((long) (buf[202] & 0xFF) << 8) | (long) (buf[203] & 0xFF)),
             (((buf[204] & 0xFF) << 8) | (buf[205] & 0xFF)),
             (((buf[206] & 0xFF) << 8) | (buf[207] & 0xFF)),
             java.util.Arrays.copyOfRange(buf, 208, 211),

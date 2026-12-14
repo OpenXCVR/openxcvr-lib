@@ -158,7 +158,7 @@ fn encode_scalar_go(f: &PageField, offset: i64) -> String {
             format!("\tbinary.BigEndian.PutUint16(buf[{o}:], uint16(int16(value)))")
         }
         FieldType::U16Le => format!("\tbinary.LittleEndian.PutUint16(buf[{o}:], uint16(value))"),
-        FieldType::U32Be => format!("\tbinary.BigEndian.PutUint32(buf[{o}:], uint32(value))"),
+        FieldType::U32Be => format!("\tbinary.BigEndian.PutUint32(buf[{o}:], value)"),
         FieldType::I32Be => {
             format!("\tbinary.BigEndian.PutUint32(buf[{o}:], uint32(int32(value)))")
         }
@@ -168,7 +168,7 @@ fn encode_scalar_go(f: &PageField, offset: i64) -> String {
             format!("\tbinary.BigEndian.PutUint16(buf[{o}:], uint16(value))")
         }
         FieldType::Bitmap => {
-            if f.bit_offset.is_some() || f.bit_width.is_some() {
+            if uses_bit_offset(f) {
                 let mask = (1u64 << enc_bit_width(f)) - 1;
                 format!(
                     "\tbuf[{o}] = (buf[{o}] &^ byte(({mask:#x}<<{bo})&0xFF)) | byte((value&{mask:#x})<<{bo})"
@@ -178,7 +178,8 @@ fn encode_scalar_go(f: &PageField, offset: i64) -> String {
                     1 => format!("\tbuf[{o}] = byte(value)"),
                     2 => format!("\tbinary.BigEndian.PutUint16(buf[{o}:], uint16(value))"),
                     4 => format!("\tbinary.BigEndian.PutUint32(buf[{o}:], uint32(value))"),
-                    _ => format!("\tbinary.BigEndian.PutUint64(buf[{o}:], uint64(value))"),
+                    8 => format!("\tbinary.BigEndian.PutUint64(buf[{o}:], value)"),
+                    n => format!("\tfor i := 0; i < {n}; i++ {{\n\t\tbuf[{o}+i] = byte(value >> (({n} - 1 - i) * 8))\n\t}}"),
                 }
             }
         }
@@ -256,7 +257,7 @@ fn emit_setter_go(f: &PageField, base: i64, type_name: &str) -> Option<String> {
 
 pub fn emit_page(schema: &PageSchema) -> String {
     let base = page_base(schema);
-    let type_name = &schema.id;
+    let type_name = GoNaming.type_name(&schema.id);
     let func_name = format!("Decode{type_name}");
     let min_size = schema.size_bytes.unwrap_or(128);
 
@@ -360,7 +361,7 @@ pub fn emit_page(schema: &PageSchema) -> String {
         ));
     }
     for f in schema.value_fields() {
-        if let Some(s) = emit_setter_go(f, base, type_name) {
+        if let Some(s) = emit_setter_go(f, base, &type_name) {
             out.push_str(&s);
         }
     }

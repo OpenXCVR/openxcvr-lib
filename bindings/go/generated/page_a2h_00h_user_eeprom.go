@@ -5,16 +5,16 @@ import (
 	"fmt"
 )
 
-type page_a2h_00h_user_eeprom struct {
+type PageA2h00hUserEeprom struct {
 	UserEeprom                     []byte
 	VendorSpecificControlFunctions []byte
 }
 
-func Decodepage_a2h_00h_user_eeprom(buf []byte) (*page_a2h_00h_user_eeprom, error) {
+func DecodePageA2h00hUserEeprom(buf []byte) (*PageA2h00hUserEeprom, error) {
 	if len(buf) < 256 {
 		return nil, fmt.Errorf("expected >=256 bytes, got %d", len(buf))
 	}
-	return &page_a2h_00h_user_eeprom{
+	return &PageA2h00hUserEeprom{
 		UserEeprom:                     append([]byte(nil), buf[128:248]...),
 		VendorSpecificControlFunctions: append([]byte(nil), buf[248:256]...),
 	}, nil

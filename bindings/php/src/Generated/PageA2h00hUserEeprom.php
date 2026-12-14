@@ -3,13 +3,13 @@
 declare(strict_types=1);
 namespace Openxcvr\Generated;
 
-readonly class page_a2h_01h_user_eeprom
+readonly class PageA2h00hUserEeprom
 {
     public static function decode(string $buf): self
     {
         if (strlen($buf) < 256) {
             throw new \InvalidArgumentException(
-                'page_a2h_01h_user_eeprom::decode requires 256 bytes, got ' . strlen($buf)
+                'PageA2h00hUserEeprom::decode requires 256 bytes, got ' . strlen($buf)
             );
         }
         return new self(

@@ -33,8 +33,11 @@ fn ts_type(f: &PageField) -> Option<&'static str> {
         | FieldType::U32Be
         | FieldType::I32Be
         | FieldType::F16Be
-        | FieldType::X16Be
-        | FieldType::Bitmap => Some("number"),
+        | FieldType::X16Be => Some("number"),
+        FieldType::Bitmap => Some(match f.size_bytes.unwrap_or(1) {
+            7.. if !uses_bit_offset(f) => "bigint",
+            _ => "number",
+        }),
         FieldType::U64Le | FieldType::U64Be => Some("bigint"),
         FieldType::Ascii => Some("string"),
         FieldType::Bytes | FieldType::Composite => Some("Uint8Array"),
@@ -55,26 +58,11 @@ fn needs_view(f: &PageField) -> bool {
             | FieldType::F16Be
             | FieldType::X16Be
     ) || (matches!(f.ty, FieldType::Bitmap)
-        && f.bit_offset.is_none()
-        && f.bit_width.is_none()
-        && f.size_bytes.unwrap_or(1) > 1)
+        && !uses_bit_offset(f)
+        && matches!(f.size_bytes, Some(2 | 4 | 5 | 6 | 8)))
         // Two-byte enum_ref fields decode through the DataView (16-bit BE
         // enum value; see decode_scalar_ts).
         || (f.ty == FieldType::EnumRef && f.size_bytes == Some(2))
-}
-
-fn be_int_expr_ts(offset: usize, size: usize) -> String {
-    let terms: Vec<String> = (0..size)
-        .map(|i| {
-            let shift = (size - i - 1) * 8;
-            if shift == 0 {
-                format!("buf[{}]", offset + i)
-            } else {
-                format!("(buf[{}] << {})", offset + i, shift)
-            }
-        })
-        .collect();
-    terms.join(" | ")
 }
 
 fn decode_scalar_ts(f: &PageField, file_offset: i64) -> String {
@@ -116,7 +104,7 @@ fn decode_scalar_ts(f: &PageField, file_offset: i64) -> String {
         FieldType::U64Be => format!("dv.getBigUint64({o}, false)"),
         FieldType::F16Be | FieldType::X16Be => format!("dv.getUint16({o}, false)"),
         FieldType::Bitmap => {
-            if f.bit_offset.is_some() || f.bit_width.is_some() {
+            if uses_bit_offset(f) {
                 let mask = (1u64 << bw) - 1;
                 if bo == 0 {
                     format!("(buf[{o}] & 0x{mask:X})")
@@ -128,8 +116,27 @@ fn decode_scalar_ts(f: &PageField, file_offset: i64) -> String {
                     1 => format!("buf[{o}]"),
                     2 => format!("dv.getUint16({o}, false)"),
                     4 => format!("dv.getUint32({o}, false)"),
-                    8 => format!("Number(dv.getBigUint64({o}, false))"),
-                    n => be_int_expr_ts(o, n as usize),
+                    8 => format!("dv.getBigUint64({o}, false)"),
+                    // Number bitwise shifts wrap at 32 bits. These sums are
+                    // exact for every 40- or 48-bit unsigned value.
+                    6 => format!(
+                        "buf[{o}] * 0x10000000000 + buf[{}] * 0x100000000 + dv.getUint32({}, false)",
+                        o + 1, o + 2
+                    ),
+                    5 => format!("buf[{o}] * 0x100000000 + dv.getUint32({}, false)", o + 1),
+                    3 => format!("((buf[{o}] << 16) | (buf[{}] << 8) | buf[{}]) >>> 0", o + 1, o + 2),
+                    n => (0..n as usize)
+                        .map(|i| {
+                            let byte = format!("BigInt(buf[{}])", o + i);
+                            let shift = (n as usize - i - 1) * 8;
+                            if shift == 0 {
+                                byte
+                            } else {
+                                format!("({byte} << {shift}n)")
+                            }
+                        })
+                        .collect::<Vec<_>>()
+                        .join(" | "),
                 }
             }
         }
@@ -294,7 +301,7 @@ fn encode_scalar_ts(f: &PageField, offset: i64) -> String {
         FieldType::U64Be => format!("dv.setBigUint64({o}, value, false);"),
         FieldType::F16Be | FieldType::X16Be => format!("dv.setUint16({o}, value, false);"),
         FieldType::Bitmap => {
-            if f.bit_offset.is_some() || f.bit_width.is_some() {
+            if uses_bit_offset(f) {
                 let mask = (1u64 << bw) - 1;
                 format!("buf[{o}] = (buf[{o}] & ~(0x{mask:X} << {bo})) | ((value & 0x{mask:X}) << {bo});")
             } else {
@@ -302,7 +309,19 @@ fn encode_scalar_ts(f: &PageField, offset: i64) -> String {
                     1 => format!("buf[{o}] = value & 0xFF;"),
                     2 => format!("dv.setUint16({o}, value, false);"),
                     4 => format!("dv.setUint32({o}, value, false);"),
-                    _ => format!("dv.setBigUint64({o}, BigInt(value), false);"),
+                    8 => format!("dv.setBigUint64({o}, value, false);"),
+                    n @ (5 | 6) => {
+                        let mut writes = (0..n - 4)
+                            .map(|i| {
+                                let divisor = 1u64 << (8 * (n - 1 - i));
+                                format!("buf[{}] = (value / 0x{divisor:X}) & 0xFF;", o + i as usize)
+                            })
+                            .collect::<Vec<_>>();
+                        writes.push(format!("dv.setUint32({}, value, false);", o + (n - 4) as usize));
+                        writes.join(" ")
+                    }
+                    3 => format!("for (let i = 0; i < 3; i++) buf[{o} + i] = (value >>> ((2 - i) * 8)) & 0xFF;"),
+                    n => format!("for (let i = 0; i < {n}; i++) buf[{o} + i] = Number((value >> BigInt(({n} - 1 - i) * 8)) & 0xFFn);"),
                 }
             }
         }
@@ -549,6 +568,64 @@ mod tests {
             page_select: None,
             page_select_field: None,
         }
+    }
+
+    #[test]
+    fn sff8472_bitmaps_use_exact_unsigned_number_reads_and_writes() {
+        let six = field(
+            "signal_integrity_control_advertisement",
+            60,
+            FieldType::Bitmap,
+            Some(6),
+        );
+        let four = field("enhanced_control_registers", 71, FieldType::Bitmap, Some(4));
+        // 01 02 83 04 05 06 AA BB: use unsigned low 32 bits and exclude AA BB.
+        assert_eq!(
+            decode_scalar_ts(&six, 60),
+            "buf[60] * 0x10000000000 + buf[61] * 0x100000000 + dv.getUint32(62, false)"
+        );
+        assert_eq!(encode_scalar_ts(&six, 60), "buf[60] = (value / 0x10000000000) & 0xFF; buf[61] = (value / 0x100000000) & 0xFF; dv.setUint32(62, value, false);");
+        // 80 00 00 01 must be 0x80000001, not a signed 32-bit value.
+        assert_eq!(decode_scalar_ts(&four, 71), "dv.getUint32(71, false)");
+        assert_eq!(
+            encode_scalar_ts(&four, 71),
+            "dv.setUint32(71, value, false);"
+        );
+        for f in [&four, &six] {
+            assert_eq!(ts_type(f), Some("number"));
+            assert!(needs_view(f));
+        }
+    }
+
+    #[test]
+    fn bitmap_types_views_and_odd_width_writes_follow_byte_width() {
+        for size in 1..=8 {
+            let f = field("test_bitmap", 0, FieldType::Bitmap, Some(size));
+            assert_eq!(needs_view(&f), matches!(size, 2 | 4 | 5 | 6 | 8));
+            assert_eq!(
+                ts_type(&f),
+                Some(if size >= 7 { "bigint" } else { "number" })
+            );
+            assert_eq!(encode_scalar_ts(&f, 0).contains("setBigUint64"), size == 8);
+        }
+        let mut f = field("test_bitmap", 0, FieldType::Bitmap, Some(3));
+        assert_eq!(
+            decode_scalar_ts(&f, 0),
+            "((buf[0] << 16) | (buf[1] << 8) | buf[2]) >>> 0"
+        );
+        assert!(encode_scalar_ts(&f, 0).contains("i < 3"));
+        f.size_bytes = Some(5);
+        assert_eq!(
+            decode_scalar_ts(&f, 0),
+            "buf[0] * 0x100000000 + dv.getUint32(1, false)"
+        );
+        assert!(encode_scalar_ts(&f, 0).ends_with("dv.setUint32(1, value, false);"));
+        f.size_bytes = Some(7);
+        assert!(decode_scalar_ts(&f, 0).starts_with("(BigInt(buf[0]) << 48n)"));
+        assert!(decode_scalar_ts(&f, 0).ends_with("| BigInt(buf[6])"));
+        assert!(encode_scalar_ts(&f, 0).contains("i < 7"));
+        f.size_bytes = Some(8);
+        assert_eq!(decode_scalar_ts(&f, 0), "dv.getBigUint64(0, false)");
     }
 
     #[test]

@@ -227,7 +227,8 @@ fn encode_scalar_php(f: &PageField, offset: i64) -> String {
                     4 => format!(
                         "$buf = substr_replace($buf, pack('N', $value & 0xFFFFFFFF), {o}, 4);"
                     ),
-                    _ => format!("$buf = substr_replace($buf, pack('J', $value), {o}, 8);"),
+                    8 => format!("$buf = substr_replace($buf, pack('J', $value), {o}, 8);"),
+                    n => format!("for ($i = 0; $i < {n}; $i++) {{ $buf[{o} + $i] = chr(($value >> (({n} - 1 - $i) * 8)) & 0xFF); }}"),
                 }
             }
         }
@@ -300,7 +301,7 @@ fn emit_setter_php(f: &PageField, base: i64) -> Option<String> {
 
 pub fn emit_page(schema: &PageSchema) -> String {
     let base = page_base(schema);
-    let type_name = &schema.id;
+    let type_name = PhpNaming.type_name(&schema.id);
     let min_size = schema.size_bytes.unwrap_or(128);
 
     let mut fields: Vec<FieldEmit> = Vec::new();

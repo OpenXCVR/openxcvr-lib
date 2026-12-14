@@ -101,7 +101,22 @@ fn decode_scalar_cs(f: &PageField, file_offset: i64) -> String {
                     1 => format!("(int)buf[{o}]"),
                     2 => format!("(int){}", bp("ReadUInt16BigEndian", o, 2)),
                     4 => format!("(long){}", bp("ReadUInt32BigEndian", o, 4)),
-                    _ => format!("(long){}", bp("ReadUInt64BigEndian", o, 8)),
+                    8 => format!("(long){}", bp("ReadUInt64BigEndian", o, 8)),
+                    n => {
+                        let ty = if n == 3 { "int" } else { "long" };
+                        (0..n as usize)
+                            .map(|i| {
+                                let byte = format!("({ty})buf[{}]", o + i);
+                                let shift = (n as usize - i - 1) * 8;
+                                if shift == 0 {
+                                    byte
+                                } else {
+                                    format!("({byte} << {shift})")
+                                }
+                            })
+                            .collect::<Vec<_>>()
+                            .join(" | ")
+                    }
                 }
             }
         }
@@ -286,7 +301,8 @@ fn encode_scalar_cs(f: &PageField, offset: i64) -> String {
                     1 => format!("buf[{o}] = (byte)value;"),
                     2 => format!("{bp}.WriteUInt16BigEndian(buf.AsSpan({o}, 2), (ushort)value);"),
                     4 => format!("{bp}.WriteUInt32BigEndian(buf.AsSpan({o}, 4), (uint)value);"),
-                    _ => format!("{bp}.WriteUInt64BigEndian(buf.AsSpan({o}, 8), (ulong)value);"),
+                    8 => format!("{bp}.WriteUInt64BigEndian(buf.AsSpan({o}, 8), (ulong)value);"),
+                    n => format!("for (int i = 0; i < {n}; i++) buf[{o} + i] = (byte)((value >> (({n} - 1 - i) * 8)) & 0xFF);"),
                 }
             }
         }
@@ -572,6 +588,41 @@ mod tests {
         let mut f = field(name, offset, ty, Some(8));
         f.access = Some(crate::ir::pages::Access::Rw);
         f
+    }
+
+    #[test]
+    fn sff8472_bitmaps_use_exact_width_and_preserve_bit_31() {
+        let six = field(
+            "signal_integrity_control_advertisement",
+            60,
+            FieldType::Bitmap,
+            Some(6),
+        );
+        let four = field("enhanced_control_registers", 71, FieldType::Bitmap, Some(4));
+        assert_eq!(cs_type(&six), Some("long"));
+        assert_eq!(cs_type(&four), Some("long"));
+        // 01 02 83 04 05 06 AA BB must exclude the two sentinel bytes.
+        assert_eq!(
+            decode_scalar_cs(&six, 60),
+            concat!(
+                "((long)buf[60] << 40) | ((long)buf[61] << 32) | ((long)buf[62] << 24) | ",
+                "((long)buf[63] << 16) | ((long)buf[64] << 8) | (long)buf[65]"
+            )
+        );
+        // 80 00 00 01 must be read unsigned before widening to long.
+        assert_eq!(
+            decode_scalar_cs(&four, 71),
+            "(long)System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(buf.AsSpan(71, 4))"
+        );
+        assert!(encode_scalar_cs(&four, 71)
+            .contains("WriteUInt32BigEndian(buf.AsSpan(71, 4), (uint)value)"));
+        for n in [3, 5, 6, 7] {
+            let f = field("bitmap", 60, FieldType::Bitmap, Some(n));
+            let ty = if n == 3 { "int" } else { "long" };
+            assert_eq!(cs_type(&f), Some(ty));
+            assert!(decode_scalar_cs(&f, 60).ends_with(&format!("({ty})buf[{}]", 60 + n - 1)));
+            assert_eq!(encode_scalar_cs(&f, 60), format!("for (int i = 0; i < {n}; i++) buf[60 + i] = (byte)((value >> (({n} - 1 - i) * 8)) & 0xFF);"));
+        }
     }
 
     #[test]

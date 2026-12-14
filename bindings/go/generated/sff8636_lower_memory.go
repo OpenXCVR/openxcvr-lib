@@ -66,8 +66,8 @@ type Sff8636LowerMemory struct {
 	SecondaryExtendedSpecCompliance int
 	TransceiverSubtype              int
 	FiberFaceType                   int
-	PasswordChangeEntry             int
-	PasswordEntry                   int
+	PasswordChangeEntry             uint32
+	PasswordEntry                   uint32
 	PageSelect                      int
 	ReservedLower1521               []byte
 	ReservedLower2425               []byte
@@ -149,8 +149,8 @@ func DecodeSff8636LowerMemory(buf []byte) (*Sff8636LowerMemory, error) {
 		SecondaryExtendedSpecCompliance: int(buf[116]),
 		TransceiverSubtype:              int((buf[117] >> 4) & 0xF),
 		FiberFaceType:                   int(buf[117] & 0x3),
-		PasswordChangeEntry:             int(binary.BigEndian.Uint32(buf[119:123])),
-		PasswordEntry:                   int(binary.BigEndian.Uint32(buf[123:127])),
+		PasswordChangeEntry:             binary.BigEndian.Uint32(buf[119:123]),
+		PasswordEntry:                   binary.BigEndian.Uint32(buf[123:127]),
 		PageSelect:                      int(buf[127]),
 		ReservedLower1521:               append([]byte(nil), buf[15:22]...),
 		ReservedLower2425:               append([]byte(nil), buf[24:26]...),
@@ -190,6 +190,6 @@ func SetSff8636LowerMemoryPcieAssigned(buf []byte, value []byte) {
 	copy(buf[111:113], value)
 }
 
-func SetSff8636LowerMemoryPasswordChangeEntry(buf []byte, value int) {
-	binary.BigEndian.PutUint32(buf[119:], uint32(value))
+func SetSff8636LowerMemoryPasswordChangeEntry(buf []byte, value uint32) {
+	binary.BigEndian.PutUint32(buf[119:], value)
 }

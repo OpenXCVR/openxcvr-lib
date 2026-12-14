@@ -111,7 +111,7 @@ impl NamingPolicy for RustNaming {
     }
 }
 
-/// Go — exported PascalCase fields/variants; type used as-is (already Pascal);
+/// Go — exported PascalCase fields, variants and types;
 /// enum variants are type-prefixed by the emitter.
 pub struct GoNaming;
 impl NamingPolicy for GoNaming {
@@ -122,7 +122,7 @@ impl NamingPolicy for GoNaming {
         pascal_segments(id)
     }
     fn type_name(&self, id: &str) -> String {
-        id.to_string()
+        pascal_segments(id)
     }
     fn module_name(&self, id: &str) -> String {
         pascal_segments(id)
@@ -147,7 +147,7 @@ impl NamingPolicy for CNaming {
     }
 }
 
-/// PHP — camelCase properties, PascalCase enum cases, class = schema id as-is.
+/// PHP — camelCase properties, PascalCase enum cases and classes.
 pub struct PhpNaming;
 impl NamingPolicy for PhpNaming {
     fn field_name(&self, id: &str) -> String {
@@ -157,7 +157,7 @@ impl NamingPolicy for PhpNaming {
         pascal_segments(id)
     }
     fn type_name(&self, id: &str) -> String {
-        id.to_string()
+        pascal_segments(id)
     }
     fn module_name(&self, id: &str) -> String {
         id.to_string()

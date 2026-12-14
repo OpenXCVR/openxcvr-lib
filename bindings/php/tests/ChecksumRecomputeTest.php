@@ -6,9 +6,9 @@ namespace Openxcvr\Tests;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
-use Openxcvr\Generated\page_a0h_base_memory;
-use Openxcvr\Generated\page_a2h_diagnostics_base;
-use Openxcvr\Generated\page_a2h_03h_high_accuracy_timing;
+use Openxcvr\Generated\PageA0hBaseMemory;
+use Openxcvr\Generated\PageA2hDiagnosticsBase;
+use Openxcvr\Generated\PageA2h03hHighAccuracyTiming;
 use Openxcvr\Generated\Sff8636Page00hUpperAdministrative;
 use Openxcvr\Generated\CmisPage00hAdministrative;
 use Openxcvr\Generated\CmisPage02hThresholds;
@@ -84,7 +84,7 @@ class ChecksumRecomputeTest extends TestCase
         $buf = $this->readPadded("tests/fixtures/sff-8472/{$stem}.a0h.bin", 256);
         $ccBaseStored = ord($buf[63]);
         $ccExtStored = ord($buf[95]);
-        page_a0h_base_memory::recomputeChecksums($buf);
+        PageA0hBaseMemory::recomputeChecksums($buf);
         self::assertSame(
             $ccBaseStored,
             ord($buf[63]),
@@ -115,7 +115,7 @@ class ChecksumRecomputeTest extends TestCase
     {
         $buf = $this->readExact("tests/fixtures/sff-8472/{$stem}.a2h.bin", 256);
         $chksumStored = ord($buf[95]);
-        page_a2h_diagnostics_base::recomputeChecksums($buf);
+        PageA2hDiagnosticsBase::recomputeChecksums($buf);
         self::assertSame(
             $chksumStored,
             ord($buf[95]),
@@ -233,7 +233,7 @@ class ChecksumRecomputeTest extends TestCase
     public function testA2h03hZeroedBuffer(): void
     {
         $buf = str_repeat("\0", 256);
-        page_a2h_03h_high_accuracy_timing::recomputeChecksums($buf);
+        PageA2h03hHighAccuracyTiming::recomputeChecksums($buf);
         self::assertSame(0, ord($buf[255]), 'A2h page-03h zeroed-buffer CC_CALIB must be 0');
     }
 }

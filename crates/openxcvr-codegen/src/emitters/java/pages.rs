@@ -55,7 +55,7 @@ fn be_uint(o: usize, size: usize, as_long: bool) -> String {
     let terms: Vec<String> = (0..size)
         .map(|i| {
             let shift = (size - i - 1) * 8;
-            let byte = if as_long && i == 0 {
+            let byte = if as_long {
                 format!("(long) {}", b(o + i))
             } else {
                 b(o + i)
@@ -587,6 +587,37 @@ mod tests {
             page_select: None,
             page_select_field: None,
         }
+    }
+
+    #[test]
+    fn sff8472_bitmaps_widen_each_byte_before_shifting() {
+        let six = field(
+            "signal_integrity_control_advertisement",
+            60,
+            FieldType::Bitmap,
+            Some(6),
+        );
+        let four = field("enhanced_control_registers", 71, FieldType::Bitmap, Some(4));
+        assert_eq!(java_type(&six), Some("long"));
+        assert_eq!(java_type(&four), Some("long"));
+        // 01 02 83 04 05 06 AA BB: include neither sentinel, and widen
+        // byte 61 before shifting by 32 and the high bit of byte 62 before shifting by 24.
+        assert_eq!(
+            decode_scalar_java(&six, 60),
+            concat!(
+                "(((long) (buf[60] & 0xFF) << 40) | ((long) (buf[61] & 0xFF) << 32) | ",
+                "((long) (buf[62] & 0xFF) << 24) | ((long) (buf[63] & 0xFF) << 16) | ",
+                "((long) (buf[64] & 0xFF) << 8) | (long) (buf[65] & 0xFF))"
+            )
+        );
+        // 80 00 00 01 must be 0x80000001L, not a negative int.
+        assert_eq!(
+            decode_scalar_java(&four, 71),
+            concat!(
+                "(((long) (buf[71] & 0xFF) << 24) | ((long) (buf[72] & 0xFF) << 16) | ",
+                "((long) (buf[73] & 0xFF) << 8) | (long) (buf[74] & 0xFF))"
+            )
+        );
     }
 
     #[test]

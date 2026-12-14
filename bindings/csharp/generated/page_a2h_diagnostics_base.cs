@@ -76,7 +76,7 @@ namespace OpenXcvr.Generated
                 new int[] { (int)System.Buffers.Binary.BinaryPrimitives.ReadUInt16BigEndian(buf.AsSpan(76, 2)), (int)System.Buffers.Binary.BinaryPrimitives.ReadUInt16BigEndian(buf.AsSpan(78, 2)), (int)System.Buffers.Binary.BinaryPrimitives.ReadUInt16BigEndian(buf.AsSpan(80, 2)), (int)System.Buffers.Binary.BinaryPrimitives.ReadUInt16BigEndian(buf.AsSpan(82, 2)), (int)System.Buffers.Binary.BinaryPrimitives.ReadUInt16BigEndian(buf.AsSpan(84, 2)), (int)System.Buffers.Binary.BinaryPrimitives.ReadUInt16BigEndian(buf.AsSpan(86, 2)), (int)System.Buffers.Binary.BinaryPrimitives.ReadUInt16BigEndian(buf.AsSpan(88, 2)), (int)System.Buffers.Binary.BinaryPrimitives.ReadUInt16BigEndian(buf.AsSpan(90, 2)) },
                 (int)System.Buffers.Binary.BinaryPrimitives.ReadUInt16BigEndian(buf.AsSpan(56, 2)),
                 (int)System.Buffers.Binary.BinaryPrimitives.ReadUInt16BigEndian(buf.AsSpan(58, 2)),
-                (long)System.Buffers.Binary.BinaryPrimitives.ReadUInt64BigEndian(buf.AsSpan(60, 8)),
+                ((long)buf[60] << 40) | ((long)buf[61] << 32) | ((long)buf[62] << 24) | ((long)buf[63] << 16) | ((long)buf[64] << 8) | (long)buf[65],
                 (int)buf[66],
                 (int)buf[67],
                 (long)System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(buf.AsSpan(71, 4)),

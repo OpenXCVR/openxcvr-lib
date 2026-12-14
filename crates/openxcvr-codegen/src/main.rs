@@ -12,7 +12,7 @@ use openxcvr_codegen::emitters::python::PythonEmitter;
 use openxcvr_codegen::emitters::rust::RustEmitter;
 use openxcvr_codegen::emitters::typescript::TypeScriptEmitter;
 use openxcvr_codegen::emitters::Emitter;
-use openxcvr_codegen::ir::naming::{camel_to_snake, JavaNaming, NamingPolicy};
+use openxcvr_codegen::ir::naming::{camel_to_snake, JavaNaming, NamingPolicy, PhpNaming};
 use openxcvr_codegen::parser;
 use openxcvr_codegen::validator;
 
@@ -466,7 +466,7 @@ fn main() -> anyhow::Result<()> {
                 } else if go_mode {
                     out.join(format!("{}.go", camel_to_snake(&schema.id)))
                 } else if php_mode {
-                    out.join(format!("{}.php", schema.id))
+                    out.join(format!("{}.php", PhpNaming.type_name(&schema.id)))
                 } else if ts_mode {
                     out.join(format!("{}.ts", camel_to_snake(&schema.id)))
                 } else if java_mode {

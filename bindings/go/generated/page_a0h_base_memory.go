@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-type page_a0h_base_memory struct {
+type PageA0hBaseMemory struct {
 	Sff8024Identifier                    int
 	ExtendedIdentifier                   int
 	ConnectorType                        int
@@ -55,11 +55,11 @@ type page_a0h_base_memory struct {
 	VendorSpecificA0h128255              []byte
 }
 
-func Decodepage_a0h_base_memory(buf []byte) (*page_a0h_base_memory, error) {
+func DecodePageA0hBaseMemory(buf []byte) (*PageA0hBaseMemory, error) {
 	if len(buf) < 256 {
 		return nil, fmt.Errorf("expected >=256 bytes, got %d", len(buf))
 	}
-	return &page_a0h_base_memory{
+	return &PageA0hBaseMemory{
 		Sff8024Identifier:                    int(buf[0]),
 		ExtendedIdentifier:                   int(buf[1]),
 		ConnectorType:                        int(buf[2]),
@@ -117,15 +117,15 @@ func IsSff8472RevisionByteSupported(revision int) bool {
 	return false
 }
 
-func Setpage_a0h_base_memorySff8024Identifier(buf []byte, value int) {
+func SetPageA0hBaseMemorySff8024Identifier(buf []byte, value int) {
 	buf[0] = byte(value)
 }
 
-func Setpage_a0h_base_memoryExtendedIdentifier(buf []byte, value int) {
+func SetPageA0hBaseMemoryExtendedIdentifier(buf []byte, value int) {
 	buf[1] = byte(value)
 }
 
-func Recomputepage_a0h_base_memoryChecksums(buf []byte) {
+func RecomputePageA0hBaseMemoryChecksums(buf []byte) {
 	{
 		var c byte
 		for _, b := range buf[0:63] {

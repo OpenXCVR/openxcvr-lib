@@ -3,13 +3,13 @@
 declare(strict_types=1);
 namespace Openxcvr\Generated;
 
-readonly class page_a2h_02h_tunability_rdt_rpm
+readonly class PageA2h02hTunabilityRdtRpm
 {
     public static function decode(string $buf): self
     {
         if (strlen($buf) < 256) {
             throw new \InvalidArgumentException(
-                'page_a2h_02h_tunability_rdt_rpm::decode requires 256 bytes, got ' . strlen($buf)
+                'PageA2h02hTunabilityRdtRpm::decode requires 256 bytes, got ' . strlen($buf)
             );
         }
         return new self(
