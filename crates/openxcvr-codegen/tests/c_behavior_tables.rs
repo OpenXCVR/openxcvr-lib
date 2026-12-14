@@ -113,11 +113,10 @@ fn module_machine_emits_schema_parity_tables() {
 }
 
 #[test]
-fn factories_fail_closed_exactly_on_catalog_coverage() {
+fn factories_fail_closed_outside_each_machines_revision_coverage() {
     let (machines, enums) = load_cmis();
-    // Every collected machine covers the whole CMIS catalog today; the
-    // emitted byte factory must arm exactly those revisions and refuse
-    // everything else, including 0x00, a malformed byte and 5.5.
+    // The network-path machine starts at 5.1; the other CMIS machines
+    // cover the full catalog. Nothing can borrow a later table.
     for machine in &machines {
         let source = emit_state_machine_c_source(machine, &enums).expect("source emits");
         let mut covered = BTreeSet::new();
@@ -130,12 +129,13 @@ fn factories_fail_closed_exactly_on_catalog_coverage() {
                 covered.insert(*rev);
             }
         }
-        assert_eq!(
-            covered,
-            Rev::CMIS_ALL.iter().copied().collect::<BTreeSet<_>>(),
-            "{} must cover exactly the CMIS catalog",
-            machine.id
-        );
+        let expected: BTreeSet<_> = match machine.id.as_str() {
+            "CmisNetworkPathStateMachine" => [Rev::V5_1, Rev::V5_2, Rev::V5_3, Rev::V5_4]
+                .into_iter()
+                .collect(),
+            _ => Rev::CMIS_ALL.iter().copied().collect(),
+        };
+        assert_eq!(covered, expected, "{} revision coverage", machine.id);
         // Fail-closed default in both factories; unknown bytes and a 5.5
         // context have no arm.
         assert!(source.contains("default: return 0;"));

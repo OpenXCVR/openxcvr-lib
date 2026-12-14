@@ -2,6 +2,7 @@ schema: openxcvr.state_machine.v1
 kind: state_machine
 id: CmisNetworkPathStateMachine
 title: CMIS Network Path State Machine
+since: "5.1"
 spec:
   id: cmis
   revision: "5.3"

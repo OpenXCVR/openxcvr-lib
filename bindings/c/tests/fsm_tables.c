@@ -87,6 +87,21 @@ static const openxcvr_fsm_state_desc *find_state(
     return NULL;
 }
 
+static void check_internal_edge(
+    const openxcvr_fsm_table *t, uint32_t from, uint32_t to)
+{
+    for (size_t i = 0; i < t->n_transitions; i++) {
+        const openxcvr_fsm_transition *edge = &t->transitions[i];
+        if (edge->from == from && edge->to == to) {
+            CHECK(edge->trigger.kind == OPENXCVR_FSM_TRIGGER_INTERNAL &&
+                      edge->trigger.register_name == NULL,
+                  "3.0 data-path edge must not use later register polarity");
+            return;
+        }
+    }
+    CHECK(0, "missing 3.0 data-path edge");
+}
+
 int main(void)
 {
     /* Fail-closed factories: catalog revisions resolve, everything else is
@@ -173,17 +188,41 @@ int main(void)
         CHECK(dpsm_3_0 != NULL, "data-path table at 3.0");
         CHECK(dpsm_3_0 && dpsm_3_0->n_transitions < dpsm->n_transitions,
               "3.0 edge set differs from 5.3");
-        check_table_refs(dpsm_3_0, "data-path@3.0");
+        if (dpsm_3_0) {
+            check_table_refs(dpsm_3_0, "data-path@3.0");
+            check_internal_edge(dpsm_3_0, OPENXCVR_CMIS_DATA_PATH_STATE_DP_DEACTIVATED,
+                                OPENXCVR_CMIS_DATA_PATH_STATE_DP_INIT);
+            check_internal_edge(dpsm_3_0, OPENXCVR_CMIS_DATA_PATH_STATE_DP_INIT,
+                                OPENXCVR_CMIS_DATA_PATH_STATE_DP_ACTIVATED);
+            check_internal_edge(dpsm_3_0, OPENXCVR_CMIS_DATA_PATH_STATE_DP_ACTIVATED,
+                                OPENXCVR_CMIS_DATA_PATH_STATE_DP_DEINIT);
+            check_internal_edge(dpsm_3_0, OPENXCVR_CMIS_DATA_PATH_STATE_DP_DEINIT,
+                                OPENXCVR_CMIS_DATA_PATH_STATE_DP_DEACTIVATED);
+            check_internal_edge(dpsm_3_0, OPENXCVR_CMIS_DATA_PATH_STATE_DP_ACTIVATED,
+                                OPENXCVR_CMIS_DATA_PATH_STATE_DP_INIT);
+        }
     }
-    const openxcvr_fsm_table *npsm =
-        openxcvr_cmis_network_path_state_machine_for_rev_byte(0x30);
-    CHECK(npsm != NULL, "network-path table at 3.0");
-    if (npsm) {
-        check_table_refs(npsm, "network-path");
-        /* 3.0 table references only 3.0 states: revision awareness, not
-         * assume-latest. */
-        CHECK(npsm->n_transitions == 9, "network-path edges at 3.0");
+    const uint8_t pre_npsm_revs[] = {0x30, 0x40, 0x50};
+    for (size_t i = 0; i < sizeof(pre_npsm_revs); i++) {
+        uint8_t major = pre_npsm_revs[i] >> 4;
+        CHECK(openxcvr_cmis_network_path_state_machine_for_rev_byte(pre_npsm_revs[i]) == NULL,
+              "network-path table is absent before 5.1");
+        CHECK(openxcvr_cmis_network_path_state_machine_for_revision(major, 0) == NULL,
+              "numeric network-path lookup is absent before 5.1");
     }
+    for (uint8_t minor = 1; minor <= 4; minor++) {
+        const openxcvr_fsm_table *npsm =
+            openxcvr_cmis_network_path_state_machine_for_rev_byte(0x50 | minor);
+        CHECK(npsm != NULL, "network-path table exists from 5.1 through 5.4");
+        CHECK(openxcvr_cmis_network_path_state_machine_for_revision(5, minor) == npsm,
+              "network-path lookups agree");
+        if (npsm) {
+            check_table_refs(npsm, "network-path");
+            CHECK(npsm->n_transitions == 9, "network-path edge count");
+        }
+    }
+    CHECK(openxcvr_cmis_network_path_state_machine_for_rev_byte(0x55) == NULL,
+          "unknown 5.5 network-path lookup fails closed");
 
     if (failures) {
         fprintf(stderr, "%d failure(s)\n", failures);

@@ -25,7 +25,7 @@
  */
 /* Behaviour table for a CMIS catalog revision (major, minor), or NULL.
  * Fail closed: every revision outside the catalog revisions this machine
- * covers (7 of them) gets NULL.
+ * covers (4 of them) gets NULL.
  */
 const openxcvr_fsm_table *openxcvr_cmis_network_path_state_machine_for_revision(uint8_t major, uint8_t minor);
 

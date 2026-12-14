@@ -7,6 +7,9 @@
 //! writes is silently dropped: an input the format cannot represent is a parse
 //! error.
 //!
+//! Both formats accept top-level `since` (inclusive) and `until` (exclusive)
+//! to bound the entire machine.
+//!
 //! # v2 additions over v1
 //!
 //! - `states[].class`: `stable | transient | fault | terminal` (required in v2).
@@ -99,6 +102,8 @@ pub struct StateMachineSchema {
     pub parent_machine: Option<String>,
     pub lifecycle_dependency: Option<String>,
     pub scope: Option<Scope>,
+    /// Revisions in which this machine exists, before state and edge filtering.
+    pub revs: RevRange,
     pub initial_state: String,
     pub states: Vec<State>,
     pub terminal_states: Vec<TerminalState>,
@@ -112,16 +117,29 @@ impl StateMachineSchema {
         self.states.iter().find(|s| s.name == name)
     }
 
+    /// Catalog revisions with an executable edge and an initial state.
+    /// A machine with no edges at all is covered where it has an initial state.
+    pub fn covered_revs(&self) -> impl Iterator<Item = Rev> + '_ {
+        let initial = self.state(&self.initial_state);
+        Rev::CMIS_ALL.iter().copied().filter(move |&rev| {
+            self.revs.contains(rev)
+                && initial.is_some_and(|state| state.revs.contains(rev))
+                && (self.transitions.is_empty() || self.transitions_in(rev).next().is_some())
+        })
+    }
+
     /// States present in `rev`, in schema order.
     pub fn states_in(&self, rev: Rev) -> impl Iterator<Item = &State> {
-        self.states.iter().filter(move |s| s.revs.contains(rev))
+        self.states
+            .iter()
+            .filter(move |s| self.revs.contains(rev) && s.revs.contains(rev))
     }
 
     /// Transitions present in `rev`, in schema order.
     pub fn transitions_in(&self, rev: Rev) -> impl Iterator<Item = &Transition> {
         self.transitions
             .iter()
-            .filter(move |t| t.revs.contains(rev))
+            .filter(move |t| self.revs.contains(rev) && t.revs.contains(rev))
     }
 
     /// The `terminal_states` entry for `state`, if it is terminal.

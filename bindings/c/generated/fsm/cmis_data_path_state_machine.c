@@ -36,17 +36,37 @@ static const openxcvr_fsm_state_desc openxcvr_cmis_data_path_state_machine_v3_0_
     { .state = OPENXCVR_CMIS_DATA_PATH_STATE_DP_INITIALIZED, .state_class = OPENXCVR_FSM_STATE_CLASS_NONE, .reported = true, .reported_value = 0x7, .schema_name = "DPInitialized", .invariants = openxcvr_cmis_data_path_state_machine_v3_0_state6_invariants, 1 },
 };
 
-static const openxcvr_fsm_guard openxcvr_cmis_data_path_state_machine_v3_0_t0_guards[] = {
-    { OPENXCVR_FSM_GUARD_EQUALS, .field = "lower_memory.module_state", .value = { OPENXCVR_FSM_SCALAR_SYMBOL, { .symbol = "ModuleReady" } } },
-    { OPENXCVR_FSM_GUARD_EQUALS, .field = "page_10h_lane_control.dp_deinit_lane", .value = { OPENXCVR_FSM_SCALAR_BOOL, { .bool_value = false } } },
-};
 static const openxcvr_fsm_side_effect openxcvr_cmis_data_path_state_machine_v3_0_t0_effects[] = {
     { OPENXCVR_FSM_SIDE_EFFECT_STATE_CHANGE, .as.state_change = { .target = "page_11h_lane_status.dp_state_host_lane", .operation = OPENXCVR_FSM_STATE_CHANGE_OP_ASSIGN, .has_value = true, { OPENXCVR_FSM_SCALAR_SYMBOL, { .symbol = "DPInit" } } } },
     { OPENXCVR_FSM_SIDE_EFFECT_START_TIMER, .as.start_timer = { .timer = "DPInitMaxDuration", .duration = { OPENXCVR_FSM_TIMER_ADVERTISED_FIELD, { .advertised_field = "page_01h_advertising.max_duration_dp_init" } } } },
     { OPENXCVR_FSM_SIDE_EFFECT_LOG_EVENT, .as.log_event = { .event_id = "dpsm_init_started" } },
 };
+static const openxcvr_fsm_side_effect openxcvr_cmis_data_path_state_machine_v3_0_t1_effects[] = {
+    { OPENXCVR_FSM_SIDE_EFFECT_CANCEL_TIMER, .as.cancel_timer = { .timer = "DPInitMaxDuration" } },
+    { OPENXCVR_FSM_SIDE_EFFECT_STATE_CHANGE, .as.state_change = { .target = "page_11h_lane_status.dp_state_host_lane", .operation = OPENXCVR_FSM_STATE_CHANGE_OP_ASSIGN, .has_value = true, { OPENXCVR_FSM_SCALAR_SYMBOL, { .symbol = "DPActivated" } } } },
+    { OPENXCVR_FSM_SIDE_EFFECT_LOG_EVENT, .as.log_event = { .event_id = "dpsm_activated" } },
+};
+static const openxcvr_fsm_side_effect openxcvr_cmis_data_path_state_machine_v3_0_t2_effects[] = {
+    { OPENXCVR_FSM_SIDE_EFFECT_STATE_CHANGE, .as.state_change = { .target = "page_11h_lane_status.dp_state_host_lane", .operation = OPENXCVR_FSM_STATE_CHANGE_OP_ASSIGN, .has_value = true, { OPENXCVR_FSM_SCALAR_SYMBOL, { .symbol = "DPDeinit" } } } },
+    { OPENXCVR_FSM_SIDE_EFFECT_START_TIMER, .as.start_timer = { .timer = "DPDeinitMaxDuration", .duration = { OPENXCVR_FSM_TIMER_ADVERTISED_FIELD, { .advertised_field = "page_01h_advertising.max_duration_dp_deinit" } } } },
+    { OPENXCVR_FSM_SIDE_EFFECT_LOG_EVENT, .as.log_event = { .event_id = "dpsm_deinit_started" } },
+};
+static const openxcvr_fsm_side_effect openxcvr_cmis_data_path_state_machine_v3_0_t3_effects[] = {
+    { OPENXCVR_FSM_SIDE_EFFECT_STATE_CHANGE, .as.state_change = { .target = "page_11h_lane_status.dp_state_host_lane", .operation = OPENXCVR_FSM_STATE_CHANGE_OP_ASSIGN, .has_value = true, { OPENXCVR_FSM_SCALAR_SYMBOL, { .symbol = "DPInit" } } } },
+    { OPENXCVR_FSM_SIDE_EFFECT_START_TIMER, .as.start_timer = { .timer = "DPInitMaxDuration", .duration = { OPENXCVR_FSM_TIMER_ADVERTISED_FIELD, { .advertised_field = "page_01h_advertising.max_duration_dp_init" } } } },
+    { OPENXCVR_FSM_SIDE_EFFECT_LOG_EVENT, .as.log_event = { .event_id = "dpsm_reinit_requested" } },
+};
+static const openxcvr_fsm_side_effect openxcvr_cmis_data_path_state_machine_v3_0_t4_effects[] = {
+    { OPENXCVR_FSM_SIDE_EFFECT_CANCEL_TIMER, .as.cancel_timer = { .timer = "DPDeinitMaxDuration" } },
+    { OPENXCVR_FSM_SIDE_EFFECT_STATE_CHANGE, .as.state_change = { .target = "page_11h_lane_status.dp_state_host_lane", .operation = OPENXCVR_FSM_STATE_CHANGE_OP_ASSIGN, .has_value = true, { OPENXCVR_FSM_SCALAR_SYMBOL, { .symbol = "DPDeactivated" } } } },
+    { OPENXCVR_FSM_SIDE_EFFECT_LOG_EVENT, .as.log_event = { .event_id = "dpsm_deactivated" } },
+};
 static const openxcvr_fsm_transition openxcvr_cmis_data_path_state_machine_v3_0_transitions[] = {
-    { .id = "dp_deactivated_to_dp_init", .from = OPENXCVR_CMIS_DATA_PATH_STATE_DP_DEACTIVATED, .to = OPENXCVR_CMIS_DATA_PATH_STATE_DP_INIT, .trigger = { OPENXCVR_FSM_TRIGGER_REGISTER_WRITE, .register_name = "page_10h_lane_control.dp_deinit_lane", .has_value = true, { OPENXCVR_FSM_SCALAR_INT, { .int_value = INT64_C(0) } }, .signal = 0, .timer = 0, .has_duration = false, { 0, { 0 } }, .condition = "DPDeinitS is FALSE for every host lane in the Data Path." }, .guards = openxcvr_cmis_data_path_state_machine_v3_0_t0_guards, 2, .side_effects = openxcvr_cmis_data_path_state_machine_v3_0_t0_effects, 3 },
+    { .id = "dp_deactivated_to_dp_init_v3", .from = OPENXCVR_CMIS_DATA_PATH_STATE_DP_DEACTIVATED, .to = OPENXCVR_CMIS_DATA_PATH_STATE_DP_INIT, .trigger = { OPENXCVR_FSM_TRIGGER_INTERNAL, .register_name = 0, .has_value = false, { 0, { 0 } }, .signal = 0, .timer = 0, .has_duration = false, { 0, { 0 } }, .condition = "Host sets DataPathPwrUp." }, .guards = 0, 0, .side_effects = openxcvr_cmis_data_path_state_machine_v3_0_t0_effects, 3 },
+    { .id = "dp_init_to_dp_activated_v3", .from = OPENXCVR_CMIS_DATA_PATH_STATE_DP_INIT, .to = OPENXCVR_CMIS_DATA_PATH_STATE_DP_ACTIVATED, .trigger = { OPENXCVR_FSM_TRIGGER_INTERNAL, .register_name = 0, .has_value = false, { 0, { 0 } }, .signal = 0, .timer = 0, .has_duration = false, { 0, { 0 } }, .condition = "DPInit complete." }, .guards = 0, 0, .side_effects = openxcvr_cmis_data_path_state_machine_v3_0_t1_effects, 3 },
+    { .id = "dp_activated_to_dp_deinit_v3", .from = OPENXCVR_CMIS_DATA_PATH_STATE_DP_ACTIVATED, .to = OPENXCVR_CMIS_DATA_PATH_STATE_DP_DEINIT, .trigger = { OPENXCVR_FSM_TRIGGER_INTERNAL, .register_name = 0, .has_value = false, { 0, { 0 } }, .signal = 0, .timer = 0, .has_duration = false, { 0, { 0 } }, .condition = "Host clears DataPathPwrUp or requests LowPwr." }, .guards = 0, 0, .side_effects = openxcvr_cmis_data_path_state_machine_v3_0_t2_effects, 3 },
+    { .id = "dp_activated_to_dp_init_v3", .from = OPENXCVR_CMIS_DATA_PATH_STATE_DP_ACTIVATED, .to = OPENXCVR_CMIS_DATA_PATH_STATE_DP_INIT, .trigger = { OPENXCVR_FSM_TRIGGER_INTERNAL, .register_name = 0, .has_value = false, { 0, { 0 } }, .signal = 0, .timer = 0, .has_duration = false, { 0, { 0 } }, .condition = "Host applies Apply_DataPathInit reconfiguration." }, .guards = 0, 0, .side_effects = openxcvr_cmis_data_path_state_machine_v3_0_t3_effects, 3 },
+    { .id = "dp_deinit_to_dp_deactivated", .from = OPENXCVR_CMIS_DATA_PATH_STATE_DP_DEINIT, .to = OPENXCVR_CMIS_DATA_PATH_STATE_DP_DEACTIVATED, .trigger = { OPENXCVR_FSM_TRIGGER_INTERNAL, .register_name = 0, .has_value = false, { 0, { 0 } }, .signal = 0, .timer = 0, .has_duration = false, { 0, { 0 } }, .condition = "DPDeinit complete." }, .guards = 0, 0, .side_effects = openxcvr_cmis_data_path_state_machine_v3_0_t4_effects, 3 },
 };
 
 static const openxcvr_fsm_timeout openxcvr_cmis_data_path_state_machine_v3_0_timeouts[] = {
@@ -60,7 +80,7 @@ static const openxcvr_fsm_table openxcvr_cmis_data_path_state_machine_fsm_v3_0 =
     .id = "CmisDataPathStateMachine",
     .initial = OPENXCVR_CMIS_DATA_PATH_STATE_DP_DEACTIVATED,
     .states = openxcvr_cmis_data_path_state_machine_v3_0_states, .n_states = 7,
-    .transitions = openxcvr_cmis_data_path_state_machine_v3_0_transitions, .n_transitions = 1,
+    .transitions = openxcvr_cmis_data_path_state_machine_v3_0_transitions, .n_transitions = 5,
     .terminal_exits = 0, /* no terminal_exits at this revision */ .n_terminal_exits = 0,
     .timeouts = openxcvr_cmis_data_path_state_machine_v3_0_timeouts, .n_timeouts = 4,
 };

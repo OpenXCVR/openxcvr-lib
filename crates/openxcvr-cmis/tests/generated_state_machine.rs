@@ -5,10 +5,13 @@ use openxcvr_cmis::generated::fsm::cmis_module_state_machine::{
     for_rev_major_byte, for_revision, CmisModuleStateSpace, HOST_POLICY_POLL_CADENCE_MS,
     HOST_POLICY_READINESS_BACKSTOP_MS,
 };
+use openxcvr_cmis::generated::fsm::{
+    cmis_data_path_state_machine, cmis_network_path_state_machine,
+};
 use openxcvr_cmis::generated::{v3_0, v4_0, v5_0, v5_1, v5_2, v5_3, v5_4, CmisModuleState};
 use openxcvr_core::fsm::{
-    FsmGuard, FsmScalar, FsmStateClass, FsmTerminalExit, FsmTimeoutSource, FsmTimerDuration,
-    FsmTriggerKind,
+    plan_path, FsmGuard, FsmScalar, FsmStateClass, FsmTerminalExit, FsmTimeoutSource,
+    FsmTimerDuration, FsmTriggerKind,
 };
 use openxcvr_core::rev::Rev;
 
@@ -514,4 +517,46 @@ fn power_up_edges_carry_their_register_guards_in_every_revision() {
             ]
         );
     }
+}
+
+#[test]
+fn cmis_3_0_data_path_edges_use_the_original_power_up_semantics() {
+    use openxcvr_cmis::generated::CmisDataPathState::{
+        DpActivated, DpDeactivated, DpDeinit, DpInit,
+    };
+
+    let table = cmis_data_path_state_machine::for_rev_major_byte(0x30).unwrap();
+    for (from, to, steps) in [
+        (DpDeactivated, DpActivated, &[DpInit, DpActivated][..]),
+        (DpActivated, DpDeactivated, &[DpDeinit, DpDeactivated][..]),
+        (DpActivated, DpInit, &[DpInit][..]),
+    ] {
+        let path = plan_path(table, from, to).unwrap();
+        assert_eq!(path.iter().map(|edge| edge.to).collect::<Vec<_>>(), steps);
+        for edge in path {
+            assert_eq!(edge.trigger.kind, FsmTriggerKind::Internal, "{}", edge.id);
+            assert_eq!(edge.trigger.register, None, "{}", edge.id);
+        }
+    }
+}
+
+#[test]
+fn network_path_state_machine_exists_only_since_cmis_5_1() {
+    for (rev, byte, expected) in [
+        (Rev::CMIS_3_0, 0x30, false),
+        (Rev::CMIS_4_0, 0x40, false),
+        (Rev::CMIS_5_0, 0x50, false),
+        (Rev::CMIS_5_1, 0x51, true),
+        (Rev::CMIS_5_2, 0x52, true),
+        (Rev::CMIS_5_3, 0x53, true),
+        (Rev::CMIS_5_4, 0x54, true),
+    ] {
+        let table = cmis_network_path_state_machine::for_revision(rev);
+        assert_eq!(table.is_some(), expected, "{rev:?}");
+        assert_eq!(
+            cmis_network_path_state_machine::for_rev_major_byte(byte),
+            table
+        );
+    }
+    assert!(cmis_network_path_state_machine::for_rev_major_byte(0x55).is_none());
 }

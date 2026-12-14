@@ -102,6 +102,10 @@ struct RawSchema {
     lifecycle_dependency: Option<String>,
     #[serde(default)]
     scope: Option<RawScope>,
+    #[serde(default)]
+    since: Option<String>,
+    #[serde(default)]
+    until: Option<String>,
     initial_state: String,
     states: Vec<RawState>,
     #[serde(default)]
@@ -1046,6 +1050,15 @@ pub fn parse_state_machine_schema(yaml: &str) -> PResult<StateMachineSchema> {
         });
     }
     let id = raw.id;
+    let revs = rev_range(
+        raw.since.as_deref(),
+        raw.until.as_deref(),
+        |key, value| ParseStateMachineError::Invalid {
+            context: id.clone(),
+            message: format!("invalid rev string {value:?} in {key}"),
+        },
+        &id,
+    )?;
 
     // States.
     if raw.states.is_empty() {
@@ -1070,9 +1083,9 @@ pub fn parse_state_machine_schema(yaml: &str) -> PResult<StateMachineSchema> {
     let find = |name: &str| states.iter().find(|s| s.name == name);
 
     // Reported encodings are unique within every revision.
-    for rev in Rev::CMIS_ALL {
+    for rev in revs.revs() {
         let mut seen: Vec<(u64, &str)> = Vec::new();
-        for s in states.iter().filter(|s| s.revs.contains(*rev)) {
+        for s in states.iter().filter(|s| s.revs.contains(rev)) {
             if let StateEncoding::Reported { value, .. } = s.encoding {
                 if let Some((_, other)) = seen.iter().find(|(v, _)| *v == value) {
                     return invalid(
@@ -1100,10 +1113,10 @@ pub fn parse_state_machine_schema(yaml: &str) -> PResult<StateMachineSchema> {
             )
         }
     }
-    if find(&raw.initial_state).map(|s| s.revs.revs()) != Some(RevRange::ALL.revs()) {
+    if !find(&raw.initial_state).is_some_and(|s| is_subset(&revs, &s.revs)) {
         return invalid(
             initial_context,
-            "the initial state must exist in every supported revision",
+            "the initial state must exist in every supported revision of the machine",
         );
     }
 
@@ -1227,6 +1240,7 @@ pub fn parse_state_machine_schema(yaml: &str) -> PResult<StateMachineSchema> {
         parent_machine: raw.parent_machine,
         lifecycle_dependency: raw.lifecycle_dependency,
         scope: raw.scope.map(convert_scope).transpose()?,
+        revs,
         initial_state: raw.initial_state,
         states,
         terminal_states,
@@ -1319,6 +1333,29 @@ mod tests {
                 assert_eq!(namespace, "openxcvr.state_machine.v9");
             }
             other => panic!("expected UnsupportedNamespace, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn machine_range_bounds_states_and_edges() {
+        let yaml = format!(
+            "{HEAD}since: \"5.1\"\nuntil: \"5.4\"\ntransitions:\n  - {{ from: A, to: B, trigger: {{ kind: internal }} }}\n"
+        );
+        let parsed = parse_state_machine_schema(&yaml).expect("machine revision bounds");
+        assert_eq!(
+            parsed.covered_revs().collect::<Vec<_>>(),
+            [Rev::V5_1, Rev::V5_2, Rev::V5_3]
+        );
+        assert_eq!(parsed.states_in(Rev::V5_0).count(), 0);
+        assert_eq!(parsed.transitions_in(Rev::V5_4).count(), 0);
+        assert_eq!(parsed.states_in(Rev::V5_1).count(), 3);
+        assert_eq!(parsed.transitions_in(Rev::V5_1).count(), 1);
+    }
+
+    #[test]
+    fn invalid_machine_revision_windows_are_rejected() {
+        for bounds in ["since: \"5.x\"\n", "since: \"5.1\"\nuntil: \"5.1\"\n"] {
+            assert!(parse_state_machine_schema(&format!("{HEAD}{bounds}")).is_err());
         }
     }
 

@@ -749,19 +749,39 @@ mod tests {
             matches!(unreachable, Err(DpsmError::UnreachableTransition { .. })),
             "3.0 has no Initialized state to reach: {unreachable:?}"
         );
-        // The 3.0 table keeps only the unbounded edges: Deactivated -> Init
-        // exists, but no 3.0 edge reaches Activated (every such edge in the
-        // schema is since 4.0), so that target is unreachable there too —
-        // the plan follows the schema, not the union graph.
-        let plan =
-            Dpsm::plan_transition_for_rev(Rev::CMIS_3_0, DpState::Deactivated, DpState::Init)
-                .expect("the unbounded Deactivated -> Init edge exists at 3.0");
-        assert_eq!(plan.len(), 1);
-        assert_eq!(plan[0].id, "dp_deactivated_to_dp_init");
-        assert!(matches!(
-            Dpsm::plan_transition_for_rev(Rev::CMIS_3_0, DpState::Deactivated, DpState::Activated),
-            Err(DpsmError::UnreachableTransition { .. })
-        ));
+        use CmisDataPathState::{
+            DpActivated, DpDeactivated, DpDeinit, DpInit, DpInitialized, DpTxTurnOn,
+        };
+
+        let steps = |rev, from, to| {
+            Dpsm::plan_transition_for_rev(rev, from, to)
+                .expect("revision-specific path")
+                .iter()
+                .map(|edge| (edge.from, edge.to))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            steps(Rev::CMIS_3_0, DpState::Deactivated, DpState::Activated),
+            [(DpDeactivated, DpInit), (DpInit, DpActivated)]
+        );
+        assert_eq!(
+            steps(Rev::CMIS_3_0, DpState::Activated, DpState::Deactivated),
+            [(DpActivated, DpDeinit), (DpDeinit, DpDeactivated)]
+        );
+        for &rev in Rev::known_for(openxcvr_core::Family::Cmis) {
+            if rev < Rev::CMIS_4_0 {
+                continue;
+            }
+            assert_eq!(
+                steps(rev, DpState::Deactivated, DpState::Activated),
+                [
+                    (DpDeactivated, DpInit),
+                    (DpInit, DpInitialized),
+                    (DpInitialized, DpTxTurnOn),
+                    (DpTxTurnOn, DpActivated)
+                ]
+            );
+        }
     }
 
     struct MockTransport {

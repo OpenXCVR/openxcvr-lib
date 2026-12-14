@@ -107,9 +107,25 @@ states:
       - "Active Control Set matches initialized hardware configuration."
     timeout: null
 transitions:
+  - id: dp_deactivated_to_dp_init_v3
+    from: DPDeactivated
+    to: DPInit
+    until: "4.0"
+    trigger:
+      kind: internal
+      condition: "Host sets DataPathPwrUp."
+    side_effects:
+      - { kind: state_change, target: page_11h_lane_status.dp_state_host_lane, operation: assign, value: DPInit }
+      - { kind: start_timer, timer: DPInitMaxDuration, duration_ms_field: page_01h_advertising.max_duration_dp_init }
+      - { kind: log_event, event_id: dpsm_init_started }
+    provenance:
+      section: "CMIS 3.0 § 1.5.3"
+      table: "Table 8 / Table 9"
+      pdf_pages: [35, 36]
   - id: dp_deactivated_to_dp_init
     from: DPDeactivated
     to: DPInit
+    since: "4.0"
     trigger:
       kind: register_write
       register: page_10h_lane_control.dp_deinit_lane
@@ -126,6 +142,51 @@ transitions:
       section: "CMIS 5.3 § 6.3.3.1"
       table: "Table 6-16"
       quote: "DPDeinitS = ( NOT ModuleReadyT ) OR LowPwrS OR DPDeinitT"
+  - id: dp_init_to_dp_activated_v3
+    from: DPInit
+    to: DPActivated
+    until: "4.0"
+    trigger:
+      kind: internal
+      condition: "DPInit complete."
+    side_effects:
+      - { kind: cancel_timer, timer: DPInitMaxDuration }
+      - { kind: state_change, target: page_11h_lane_status.dp_state_host_lane, operation: assign, value: DPActivated }
+      - { kind: log_event, event_id: dpsm_activated }
+    provenance:
+      section: "CMIS 3.0 § 1.5.3"
+      table: "Table 8 / Table 9"
+      pdf_pages: [35, 36]
+  - id: dp_activated_to_dp_deinit_v3
+    from: DPActivated
+    to: DPDeinit
+    until: "4.0"
+    trigger:
+      kind: internal
+      condition: "Host clears DataPathPwrUp or requests LowPwr."
+    side_effects:
+      - { kind: state_change, target: page_11h_lane_status.dp_state_host_lane, operation: assign, value: DPDeinit }
+      - { kind: start_timer, timer: DPDeinitMaxDuration, duration_ms_field: page_01h_advertising.max_duration_dp_deinit }
+      - { kind: log_event, event_id: dpsm_deinit_started }
+    provenance:
+      section: "CMIS 3.0 § 1.5.3"
+      table: "Table 8 / Table 9"
+      pdf_pages: [35, 36]
+  - id: dp_activated_to_dp_init_v3
+    from: DPActivated
+    to: DPInit
+    until: "4.0"
+    trigger:
+      kind: internal
+      condition: "Host applies Apply_DataPathInit reconfiguration."
+    side_effects:
+      - { kind: state_change, target: page_11h_lane_status.dp_state_host_lane, operation: assign, value: DPInit }
+      - { kind: start_timer, timer: DPInitMaxDuration, duration_ms_field: page_01h_advertising.max_duration_dp_init }
+      - { kind: log_event, event_id: dpsm_reinit_requested }
+    provenance:
+      section: "CMIS 3.0 § 1.5.3.3"
+      table: "Table 8 / Table 9"
+      pdf_pages: [35, 36, 37, 38]
   - id: dp_init_to_dp_initialized
     from: DPInit
     to: DPInitialized
@@ -228,7 +289,6 @@ transitions:
   - id: dp_deinit_to_dp_deactivated
     from: DPDeinit
     to: DPDeactivated
-    since: "4.0"
     trigger:
       kind: internal
       condition: "DPDeinit complete."
@@ -238,8 +298,8 @@ transitions:
       - { kind: state_change, target: page_11h_lane_status.dp_state_host_lane, operation: assign, value: DPDeactivated }
       - { kind: log_event, event_id: dpsm_deactivated }
     provenance:
-      section: "CMIS 5.3 § 6.3.3.1"
-      table: "Figure 6-5"
+      section: "CMIS 5.3 § 6.3.3.1; CMIS 3.0 § 1.5.3"
+      table: "Figure 6-5; Table 8 / Table 9"
       quote: "DPDeinit complete"
   # INTENTIONAL OMISSION: SCS1 trigger (page_10h_lane_control.scs1_apply_dp_init_lane) produces
   # the same transition shape as SCS0 for both dp_apply_init_pending_from_initialized and

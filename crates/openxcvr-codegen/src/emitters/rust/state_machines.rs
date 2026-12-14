@@ -21,7 +21,6 @@
 //! assume-latest or soft-fallback anywhere in the emitted surface.
 
 use std::collections::BTreeMap;
-use std::collections::BTreeSet;
 
 use crate::ir::enums::{EntryValue, EnumSchema};
 use crate::ir::naming::{camel_to_snake, NamingPolicy, RustNaming};
@@ -128,30 +127,6 @@ fn state_variants<'s>(
         }
     }
     Ok(variants)
-}
-
-/// The catalog revisions this machine covers, within the known CMIS family
-/// domain. A revision is covered when the machine has at least one edge to
-/// execute there and its initial state is present: a revision with states
-/// but no transitions has no executable behaviour, so no table is emitted
-/// for it (and the emitted factory returns `None` there — fail closed, no
-/// nearest-table fallback). A machine with no transitions at all falls back
-/// to its states' windows (a degenerate all-terminal machine is still a
-/// table).
-fn covered_revs(schema: &StateMachineSchema) -> BTreeSet<Rev> {
-    let mut revs = BTreeSet::new();
-    if schema.transitions.is_empty() {
-        for state in &schema.states {
-            revs.extend(state.revs.revs());
-        }
-    } else {
-        for transition in &schema.transitions {
-            revs.extend(transition.revs.revs());
-        }
-    }
-    let initial = schema.state(&schema.initial_state);
-    revs.retain(|rev| initial.is_some_and(|s| s.revs.contains(*rev)));
-    revs
 }
 
 /// (major, minor) parsed from the canonical revision string — derived, never
@@ -652,7 +627,7 @@ pub fn emit_state_machine_rust(
     } else {
         enum_schema.id.clone()
     };
-    let revs = covered_revs(schema);
+    let revs: Vec<_> = schema.covered_revs().collect();
     anyhow::ensure!(
         !revs.is_empty(),
         "state machine {}: covers no catalog revision",

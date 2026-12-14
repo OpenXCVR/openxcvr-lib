@@ -434,26 +434,6 @@ fn has_unreported(schema: &StateMachineSchema) -> bool {
         .any(|s| matches!(s.encoding, StateEncoding::Unreported))
 }
 
-/// The catalog revisions this machine covers — the same coverage rule the
-/// Rust emitter applies (see `emitters::rust::state_machines`): revisions
-/// with at least one executable edge (or, for a machine with no
-/// transitions at all, its states' windows) whose initial state is present.
-fn covered_revs(schema: &StateMachineSchema) -> BTreeSet<Rev> {
-    let mut revs = BTreeSet::new();
-    if schema.transitions.is_empty() {
-        for state in &schema.states {
-            revs.extend(state.revs.revs());
-        }
-    } else {
-        for transition in &schema.transitions {
-            revs.extend(transition.revs.revs());
-        }
-    }
-    let initial = schema.state(&schema.initial_state);
-    revs.retain(|rev| initial.is_some_and(|s| s.revs.contains(*rev)));
-    revs
-}
-
 /// (major, minor) parsed from the canonical revision string — derived,
 /// never a hand-pasted table.
 fn rev_components(rev: Rev) -> (u8, u8) {
@@ -915,7 +895,7 @@ pub fn emit_state_machine_c_header(
             )
         })?;
     let state = state_members(schema, enum_schema)?;
-    let revs = covered_revs(schema);
+    let revs: Vec<_> = schema.covered_revs().collect();
     anyhow::ensure!(
         !revs.is_empty(),
         "state machine {}: covers no catalog revision",
@@ -1014,7 +994,7 @@ pub fn emit_state_machine_c_source(
             )
         })?;
     let state = state_members(schema, enum_schema)?;
-    let revs = covered_revs(schema);
+    let revs: Vec<_> = schema.covered_revs().collect();
     anyhow::ensure!(
         !revs.is_empty(),
         "state machine {}: covers no catalog revision",

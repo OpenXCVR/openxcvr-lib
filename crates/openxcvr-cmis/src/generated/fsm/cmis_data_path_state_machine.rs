@@ -65,46 +65,157 @@ static STATES_V3_0: &[FsmStateDesc<CmisDataPathState>] = &[
     },
 ];
 
-static TRANSITIONS_V3_0: &[FsmTransition<CmisDataPathState>] = &[FsmTransition {
-    id: "dp_deactivated_to_dp_init",
-    from: CmisDataPathState::DpDeactivated,
-    to: CmisDataPathState::DpInit,
-    trigger: FsmTrigger {
-        kind: FsmTriggerKind::RegisterWrite,
-        register: Some("page_10h_lane_control.dp_deinit_lane"),
-        value: Some(FsmScalar::Int(0)),
-        signal: None,
-        timer: None,
-        duration: None,
-        condition: Some("DPDeinitS is FALSE for every host lane in the Data Path."),
+static TRANSITIONS_V3_0: &[FsmTransition<CmisDataPathState>] = &[
+    FsmTransition {
+        id: "dp_deactivated_to_dp_init_v3",
+        from: CmisDataPathState::DpDeactivated,
+        to: CmisDataPathState::DpInit,
+        trigger: FsmTrigger {
+            kind: FsmTriggerKind::Internal,
+            register: None,
+            value: None,
+            signal: None,
+            timer: None,
+            duration: None,
+            condition: Some("Host sets DataPathPwrUp."),
+        },
+        guards: &[],
+        side_effects: &[
+            FsmSideEffect::StateChange {
+                target: "page_11h_lane_status.dp_state_host_lane",
+                operation: FsmStateChangeOp::Assign,
+                value: Some(FsmScalar::Symbol("DPInit")),
+            },
+            FsmSideEffect::StartTimer {
+                timer: "DPInitMaxDuration",
+                duration: FsmTimerDuration::AdvertisedField(
+                    "page_01h_advertising.max_duration_dp_init",
+                ),
+            },
+            FsmSideEffect::LogEvent {
+                event_id: "dpsm_init_started",
+            },
+        ],
     },
-    guards: &[
-        FsmGuard::Equals {
-            field: "lower_memory.module_state",
-            value: FsmScalar::Symbol("ModuleReady"),
+    FsmTransition {
+        id: "dp_init_to_dp_activated_v3",
+        from: CmisDataPathState::DpInit,
+        to: CmisDataPathState::DpActivated,
+        trigger: FsmTrigger {
+            kind: FsmTriggerKind::Internal,
+            register: None,
+            value: None,
+            signal: None,
+            timer: None,
+            duration: None,
+            condition: Some("DPInit complete."),
         },
-        FsmGuard::Equals {
-            field: "page_10h_lane_control.dp_deinit_lane",
-            value: FsmScalar::Bool(false),
+        guards: &[],
+        side_effects: &[
+            FsmSideEffect::CancelTimer {
+                timer: "DPInitMaxDuration",
+            },
+            FsmSideEffect::StateChange {
+                target: "page_11h_lane_status.dp_state_host_lane",
+                operation: FsmStateChangeOp::Assign,
+                value: Some(FsmScalar::Symbol("DPActivated")),
+            },
+            FsmSideEffect::LogEvent {
+                event_id: "dpsm_activated",
+            },
+        ],
+    },
+    FsmTransition {
+        id: "dp_activated_to_dp_deinit_v3",
+        from: CmisDataPathState::DpActivated,
+        to: CmisDataPathState::DpDeinit,
+        trigger: FsmTrigger {
+            kind: FsmTriggerKind::Internal,
+            register: None,
+            value: None,
+            signal: None,
+            timer: None,
+            duration: None,
+            condition: Some("Host clears DataPathPwrUp or requests LowPwr."),
         },
-    ],
-    side_effects: &[
-        FsmSideEffect::StateChange {
-            target: "page_11h_lane_status.dp_state_host_lane",
-            operation: FsmStateChangeOp::Assign,
-            value: Some(FsmScalar::Symbol("DPInit")),
+        guards: &[],
+        side_effects: &[
+            FsmSideEffect::StateChange {
+                target: "page_11h_lane_status.dp_state_host_lane",
+                operation: FsmStateChangeOp::Assign,
+                value: Some(FsmScalar::Symbol("DPDeinit")),
+            },
+            FsmSideEffect::StartTimer {
+                timer: "DPDeinitMaxDuration",
+                duration: FsmTimerDuration::AdvertisedField(
+                    "page_01h_advertising.max_duration_dp_deinit",
+                ),
+            },
+            FsmSideEffect::LogEvent {
+                event_id: "dpsm_deinit_started",
+            },
+        ],
+    },
+    FsmTransition {
+        id: "dp_activated_to_dp_init_v3",
+        from: CmisDataPathState::DpActivated,
+        to: CmisDataPathState::DpInit,
+        trigger: FsmTrigger {
+            kind: FsmTriggerKind::Internal,
+            register: None,
+            value: None,
+            signal: None,
+            timer: None,
+            duration: None,
+            condition: Some("Host applies Apply_DataPathInit reconfiguration."),
         },
-        FsmSideEffect::StartTimer {
-            timer: "DPInitMaxDuration",
-            duration: FsmTimerDuration::AdvertisedField(
-                "page_01h_advertising.max_duration_dp_init",
-            ),
+        guards: &[],
+        side_effects: &[
+            FsmSideEffect::StateChange {
+                target: "page_11h_lane_status.dp_state_host_lane",
+                operation: FsmStateChangeOp::Assign,
+                value: Some(FsmScalar::Symbol("DPInit")),
+            },
+            FsmSideEffect::StartTimer {
+                timer: "DPInitMaxDuration",
+                duration: FsmTimerDuration::AdvertisedField(
+                    "page_01h_advertising.max_duration_dp_init",
+                ),
+            },
+            FsmSideEffect::LogEvent {
+                event_id: "dpsm_reinit_requested",
+            },
+        ],
+    },
+    FsmTransition {
+        id: "dp_deinit_to_dp_deactivated",
+        from: CmisDataPathState::DpDeinit,
+        to: CmisDataPathState::DpDeactivated,
+        trigger: FsmTrigger {
+            kind: FsmTriggerKind::Internal,
+            register: None,
+            value: None,
+            signal: None,
+            timer: None,
+            duration: None,
+            condition: Some("DPDeinit complete."),
         },
-        FsmSideEffect::LogEvent {
-            event_id: "dpsm_init_started",
-        },
-    ],
-}];
+        guards: &[],
+        side_effects: &[
+            FsmSideEffect::CancelTimer {
+                timer: "DPDeinitMaxDuration",
+            },
+            FsmSideEffect::StateChange {
+                target: "page_11h_lane_status.dp_state_host_lane",
+                operation: FsmStateChangeOp::Assign,
+                value: Some(FsmScalar::Symbol("DPDeactivated")),
+            },
+            FsmSideEffect::LogEvent {
+                event_id: "dpsm_deactivated",
+            },
+        ],
+    },
+];
 
 static TERMINAL_EXITS_V3_0: &[FsmTerminalExitDesc<CmisDataPathState>] = &[];
 
