@@ -3,9 +3,9 @@ name: maintainer-tool-tests
 on:
   push:
     branches: [main, 'ci/**']
-    paths: ["tools/**", ".github/workflows/maintainer-tool-tests.yml"]
+    paths: ["tools/**", "tests/schema-v2-validation/**", ".github/workflows/maintainer-tool-tests.yml"]
   pull_request:
-    paths: ["tools/**", ".github/workflows/maintainer-tool-tests.yml"]
+    paths: ["tools/**", "tests/schema-v2-validation/**", ".github/workflows/maintainer-tool-tests.yml"]
 
 permissions:
   contents: read
@@ -26,7 +26,23 @@ jobs:
         env:
           PYTHONDONTWRITEBYTECODE: "1"
         run: |
-          python3 -m unittest -v tools.test_check_docs tools.test_check_provenance tools.test_check_parity_fixtures tools.test_check_publishable tools.test_check_volatility_conformance
+          python3 -m unittest -v tools.test_check_docs tools.test_check_provenance tools.test_check_parity_fixtures tools.test_check_publishable tools.test_check_volatility_conformance \
+            tools.test_artifacts_workflow tools.test_decode_cmis_page11h_golden \
+            tools.test_distill_capture tools.test_optoe_to_bin
+          bash -n tools/watch-codegen.sh
+      - name: Schema v2 validation fixtures
+        working-directory: openxcvr-lib
+        run: |
+          python3 tools/validate-schemas.py tests/schema-v2-validation/ok
+          python3 tools/validate-schemas.py tests/schema-v2-validation/ok-comments-flow
+          for fixture in tests/schema-v2-validation/bad-*/; do
+            status=0
+            python3 tools/validate-schemas.py "$fixture" || status=$?
+            if [[ "$status" -ne 1 ]]; then
+              echo "Expected $fixture to fail validation with exit 1, got $status" >&2
+              exit 1
+            fi
+          done
       - name: Synthetic qualification and recovery tests
         working-directory: openxcvr-lib
         run: PYTHONDONTWRITEBYTECODE=1 python3 tools/test_check_generated_neutrality.py

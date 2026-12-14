@@ -2,8 +2,9 @@
 
 Fixture corpus that exercises the `openxcvr.page.v2` checks in
 [`tools/validate-schemas.py`](../../tools/validate-schemas.py) (`validate_page_v2`,
- fail-loud contract). No real schema uses `page.v2` yet, so these
-hand-crafted pages are the only coverage for the version-metadata lint.
+ fail-loud contract). Shipped CMIS schemas now use `openxcvr.page.v2` for
+revision-dependent fields, including Lower Memory and Page 01h. These small fixtures
+isolate the acceptance and rejection cases for the version-metadata lint.
 
 Each case is its own directory so it can be driven as a standalone schema root
 (`validate-schemas.py` takes an argv root, defaulting to `schemas/`). Mirrors the

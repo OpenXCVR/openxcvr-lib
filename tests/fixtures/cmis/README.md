@@ -1,6 +1,6 @@
 # CMIS fixtures
 
-End-to-end decode verification for `openxcvr.page.v1` schemas under `schemas/cmis/`. The corpus is keyed by **CMIS specification revision** (Lower memory byte 1, MajorRevision) so that the decoder's rev-byte dispatch is verifiable for every supported branch.
+End-to-end decode verification for `openxcvr.page.v1` and `openxcvr.page.v2` schemas under `schemas/cmis/`. The corpus is keyed by **CMIS specification revision** (Lower memory byte 1, MajorRevision) so that the decoder's rev-byte dispatch is verifiable for every supported branch.
 
 ## Source
 
@@ -54,7 +54,7 @@ fboss intentionally uses synthetic vendor identity strings to avoid leaking real
 
 ## Synthetic fixtures (CMIS 3.0, CMIS 5.2, CMIS 5.4)
 
-The two `synthetic-cmis-*-qsfp-dd` fixtures fill rev-byte branches that no permissively-licensed real-vendor source could supply. The project's fixture-license boundary forbids byte-copying from EPL-1.0 sources, which rules out the only known third-party CMIS 3.0 fixture (`floodlight/bigcode` `modules/sff/module/src/sff_db.c`); CMIS 5.2 has no known public fixture source at all. Hand-authoring from the upstream spec PDFs sidesteps both gaps cleanly.
+The four synthetic fixtures cover CMIS 3.0, 5.2, and 5.4, including the reserved DPSM case and the full VDM page set. The project's fixture-license boundary forbids byte-copying from EPL-1.0 sources, which rules out the only known third-party CMIS 3.0 fixture (`floodlight/bigcode` `modules/sff/module/src/sff_db.c`); CMIS 5.2 has no known public fixture source at all. Hand-authoring from the upstream spec PDFs sidesteps both gaps cleanly.
 
 **Build provenance.** Each synthetic fixture — **and its golden** — is emitted by a dedicated builder script with inline spec citations per byte:
 
@@ -62,7 +62,7 @@ The two `synthetic-cmis-*-qsfp-dd` fixtures fill rev-byte branches that no permi
 - `tools/build-cmis-5-2-synthetic.py` → `synthetic-cmis-5-2-qsfp-dd.{lower,page-NNh}.bin` + `tests/golden/cmis/synthetic-cmis-5-2-qsfp-dd.json` (CMIS 5.2 § 8.2 / § 8.3 sourced).
 - `tools/build-cmis-5-4-synthetic.py` → `synthetic-cmis-5-4-qsfp-dd-vdm.{lower,page-NNh}.bin` + `tests/golden/cmis/synthetic-cmis-5-4-qsfp-dd-vdm.json` (CMIS 5.4 § 8.2 / § 8.3 / § 8.27 sourced) — the complete VDM page set with the U16/S16/F16 sample dispatch, threshold quads and TC flag/mask nibble packing.
 
-Run either script to regenerate the corresponding `.bin` files and goldens; the run is deterministic (pinned authorship stamps — each stem carries its own), and `tools/test_build_cmis_synthetics.py` pins byte-for-byte reproduction of all of them. Each `.md` provenance file flags `synthetic: true` + `vendor_strings_synthetic: true`, and each golden's `_metadata` carries `synthetic: true`, `monitoring_stale: true`, `vendor_strings_synthetic: true` plus a `synthetic_note` classifying it as a limited synthetic parity golden, not a hardware oracle.
+Run the corresponding script to regenerate the corresponding `.bin` files and goldens; the run is deterministic (pinned authorship stamps — each stem carries its own), and `tools/test_build_cmis_synthetics.py` pins byte-for-byte reproduction of all of them. Each `.md` provenance file flags `synthetic: true` + `vendor_strings_synthetic: true`, and each golden's `_metadata` carries `synthetic: true`, `monitoring_stale: true`, `vendor_strings_synthetic: true` plus a `synthetic_note` classifying it as a limited synthetic parity golden, not a hardware oracle.
 
 **What they're useful for.** Decoder rev-byte dispatch tests — the decoder must observe `0x30` / `0x52` in `Lower:1` and route into the corresponding spec branch. Page 00h carries spec-grounded identity-string layout + a correctly-computed Page Checksum. Pages 01h/02h/10h/11h are all-zero. The goldens additionally pin the cross-binding decode of those zero bytes: `dp_state: "Reserved0"` on every lane (0h is Reserved in CMIS 3.0 Table 66 and CMIS 5.2 Table 8-77 — **not** Deactivated, which is 1h), `module_state: "Reserved0"` (000b Reserved), `interrupt_asserted: true` (byte 3 bit 0 = 0b asserted), `applications: null` (no AppSel advertised anywhere), `0.0` monitors, and all-clear lane flags.
 
@@ -79,4 +79,4 @@ Known gaps, and how each was closed:
 
 ## Index
 
-(See the fixture table above. Per-fixture provenance is consolidated here for fboss-derived fixtures because fboss's BSD-3-Clause source is uniform across those 13 entries; the two synthetic fixtures and the derived `fboss-cmis-5-3-osfp-800g-zr-dp-reserved` fixture have dedicated `.md` provenance files alongside their `.bin` slices. See `ATTRIBUTIONS.md` for the full fboss BSD-3-Clause notice.)
+(See the fixture table above. Per-fixture provenance is consolidated here for fboss-derived fixtures because fboss's BSD-3-Clause source is uniform across those 13 entries; the four synthetic fixtures and both derived fixtures have dedicated `.md` provenance files alongside their `.bin` slices. See `ATTRIBUTIONS.md` for the full fboss BSD-3-Clause notice.)

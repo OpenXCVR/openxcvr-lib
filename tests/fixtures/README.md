@@ -9,13 +9,7 @@ tests/fixtures/
 ├── README.md                     (this file)
 ├── captures/                     open_path layouts (documentation only; tests build them at runtime)
 │   └── README.md                 one section per detected layout; see [captures/README.md](captures/README.md)
-├── parity/                        kernel/userland parity fixture cases (synthetic, standard-cited)
-│   ├── README.md                 parity format README + shape/adapter/donor contract
-│   ├── _shape.yaml                machine-readable closed-world contract (metadata, never a case file)
-│   ├── donor_inventory.yaml       pinned donor inventory (metadata, never a case file)
-│   └── <kind>.yaml                case files, one per kind (module_state, readiness, classifier, thermal,
-│                                  selector, dynamic_data, lifecycle, scheduling, operations)
-├── cmis/                         openxcvr.page.v1 against CMIS schemas (fboss-derived + synthetic, keyed by CMIS rev)
+├── cmis/                         openxcvr.page.v1/v2 against CMIS schemas (fboss-derived + synthetic, keyed by CMIS rev)
 │   ├── README.md                 corpus README + fixture table
 │   ├── ATTRIBUTIONS.md           fboss BSD-3-Clause notice
 │   ├── <fixture>.md              per-fixture provenance (synthetic + derived fixtures)
@@ -33,13 +27,13 @@ tests/fixtures/
     └── <fixture>.page-NNh.bin    Upper Page NNh (128 bytes each)
 ```
 
-Per-page `.bin` files mirror the `openxcvr.page.v1` schema topology — each binary is exactly the slice the matching schema describes, so a decoder reads `<fixture>.page-00h.bin` and walks `schemas/<spec>/page-00h-*.yaml` against it.
+Per-page `.bin` files mirror the page schema topology — each binary is exactly the slice the matching schema describes, so a decoder reads `<fixture>.page-00h.bin` and walks `schemas/<spec>/page-00h-*.yaml` against it.
 
 ## License posture
 
 This repository is MIT-licensed (see `LICENSE`). Inbound test fixtures must come from sources with **clearly compatible** licenses (Apache-2.0, MIT, BSD, CC0, public domain). Each fixture's `.md` records the source, license, and any anonymization done. Anything ambiguous goes back out — better to drop a fixture than to taint the corpus.
 
-Synthetic fixtures (`synthetic-*` stems under each spec directory) are original work, in-tree, no external license attribution needed. They are emitted by `tools/gen-synthetic-fixtures.py` (SFF-8472 and SFF-8636: `.bin`, `.md` provenance, and golden JSON) and by `tools/build-cmis-3-0-synthetic.py` / `tools/build-cmis-5-2-synthetic.py` (CMIS: `.bin` slices with per-byte spec citations; see `cmis/README.md` § Synthetic fixtures).
+Synthetic fixtures (`synthetic-*` stems under each spec directory) are original work, in-tree, no external license attribution needed. They are emitted by `tools/gen-synthetic-fixtures.py` (SFF-8472 and SFF-8636: `.bin`, `.md` provenance, and golden JSON) and by `tools/build-cmis-3-0-synthetic.py`, `tools/build-cmis-5-2-synthetic.py`, and `tools/build-cmis-5-4-synthetic.py` (CMIS: `.bin` slices with per-byte spec citations; see `cmis/README.md` § Synthetic fixtures).
 
 ## How to add a real fixture
 

@@ -25,7 +25,13 @@ tests/golden/
 
 The golden file's basename matches the fixture stem (drop `.lower.bin` / `.a0h.bin` / `.page-NNh.bin` etc.).
 
-Three CMIS goldens are **builder-emitted rather than hand-authored**: `synthetic-cmis-3-0-qsfp-dd.json`, `synthetic-cmis-3-0-qsfp-dd-dp-reserved.json` and `synthetic-cmis-5-2-qsfp-dd.json` are regenerated, byte-for-byte deterministically, by `tools/build-cmis-3-0-synthetic.py` (both 3.0 stems in one run) / `tools/build-cmis-5-2-synthetic.py` alongside their `.bin` fixtures (`tools/test_build_cmis_synthetics.py` pins the reproduction). Their expected semantics are authored from the fixture bytes plus the CMIS 3.0 / CMIS 5.2 spec tables — never by running a decoder and capturing its output — so they are independent contracts for the decoders under test, not records of decoder behavior. They are **limited synthetic parity goldens, NOT hardware oracles**; see the synthetic row in the edge-case table below and the `synthetic_note` metadata field.
+Four CMIS goldens are **builder-emitted rather than hand-authored JSON**. The builders regenerate the goldens and their `.bin` fixtures byte for byte:
+
+- `tools/build-cmis-3-0-synthetic.py`: `synthetic-cmis-3-0-qsfp-dd.json` and `synthetic-cmis-3-0-qsfp-dd-dp-reserved.json`.
+- `tools/build-cmis-5-2-synthetic.py`: `synthetic-cmis-5-2-qsfp-dd.json`.
+- `tools/build-cmis-5-4-synthetic.py`: `synthetic-cmis-5-4-qsfp-dd-vdm.json`.
+
+Expected values come from the fixture construction and the corresponding CMIS revision's tables, not from decoder output. They are **limited synthetic parity goldens, not hardware oracles**; see the `synthetic_note` metadata field.
 
 ## Top-level shape
 
@@ -181,7 +187,7 @@ CC_BASE covers the base-ID region and CC_EXT covers the extended region (vendor 
 
 ## Authoring workflow
 
-Hand-decode budget is real — the corpus is 28 goldens (18 CMIS + 5 SFF-8472 + 5 SFF-8636; re-derive with `ls tests/golden/<spec>/*.json | wc -l` rather than trusting this number), of which the three synthetic CMIS goldens are builder-emitted instead. Follow this workflow to avoid transcription drift.
+Hand-decode budget is real — the family corpus is 29 goldens (19 CMIS + 5 SFF-8472 + 5 SFF-8636; re-derive with `ls tests/golden/<spec>/*.json | wc -l`), of which four synthetic CMIS goldens are builder-emitted. The separate unified API goldens under `tests/golden/unified/` are not included in this count. Follow this workflow to avoid transcription drift.
 
 ### Step 1 — pull formulas from `schemas/`, NOT from a fresh PDF read
 
@@ -239,7 +245,7 @@ For derived values (dBm = 10·log₁₀(mW), %used etc.): these depend on langua
 
 ## Validation
 
-`tools/validate-golden-schema.py` validates every `tests/golden/cmis/*.json` (skipping `_`-prefixed flag files) against the `CmisDecodeResult` schema in `bindings/openapi/openxcvr.openapi.yaml`, after popping `_metadata`. `jq -e . tests/golden/<spec>/*.json` remains the cheap JSON-syntax smoke test. The three builder-emitted synthetic goldens are additionally pinned byte-for-byte by `python3 -m unittest tools.test_build_cmis_synthetics`, which fails on any drift between the committed artifacts and the builders' deterministic output. Still forthcoming: a checker for `.bin` ↔ `.json` pairing and edge-case bookkeeping consistency across the whole corpus.
+`tools/validate-golden-schema.py` validates every `tests/golden/cmis/*.json` (skipping `_`-prefixed flag files) against the `CmisDecodeResult` schema in `bindings/openapi/openxcvr.openapi.yaml`, after popping `_metadata`. `jq -e . tests/golden/<spec>/*.json` remains the cheap JSON-syntax smoke test. The four builder-emitted synthetic goldens are additionally pinned byte-for-byte by `python3 -m unittest tools.test_build_cmis_synthetics`, which fails on any drift between the committed artifacts and the builders' deterministic output. Still forthcoming: a checker for `.bin` ↔ `.json` pairing and edge-case bookkeeping consistency across the whole corpus.
 
 ## Cross-binding parity
 
@@ -250,7 +256,7 @@ The parity runners that make these goldens load-bearing (each auto-discovers gol
 - **Python** — `bindings/python/tests/test_parity.py` (cases collected in `tests/conftest.py` from the golden dirs) decodes with `openxcvr.decode_cmis` / `decode_sff8472` / `decode_sff8636`.
 - **PHP** — `bindings/php/tests/ParityTest.php` globs the golden dirs per spec.
 - **Rust** — the reference decoder is asserted at field level in `crates/openxcvr-cmis/tests/golden.rs` (`lanes`/`flags` against the golden JSON, per-fixture test functions), complementing the JSON-comparing runners.
-- **TypeScript** — golden-fixture parity is not wired yet (`bindings/typescript/tests/decode.test.mjs` decodes a single hardcoded fixture); it lands in a later wave.
+- **TypeScript** — `bindings/typescript/tests/parity_cmis.test.mjs` and `bindings/typescript/tests/parity_sff.test.mjs` compare fixture decodes against the family goldens. The TypeScript parity job runs both through `npm test`.
 
 Every runner fails on any divergence. This is the contract that makes goldens load-bearing rather than just illustrative.
 

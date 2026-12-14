@@ -15,26 +15,15 @@ cd "$REPO_ROOT"
 
 regen_all() {
     echo "→ regenerating all bindings…"
-    # Rust (reuses the fmt-aware helper).
-    bash tools/regen-rust.sh >/dev/null
-    # Other languages: <lang>:<out-dir>.
-    local targets=(
-        "go:bindings/go/generated"
-        "c:bindings/c/generated"
-        "php:bindings/php/src/Generated"
-        "openapi:bindings/openapi/generated"
-        "python:bindings/python/openxcvr/_generated"
-    )
-    for t in "${targets[@]}"; do
-        local lang="${t%%:*}" out="${t#*:}"
-        [ -d "$out" ] || continue
-        for spec in cmis sff-8636 sff-8472; do
-            cargo run -q -p openxcvr-codegen -- generate \
-                --spec "$spec" --lang "$lang" --out "$out" >/dev/null 2>&1 || true
-        done
-    done
-    echo "→ generated-tree diff:"
-    git --no-pager diff --color=always -- bindings/ 'crates/*/src/generated' || true
+    local status
+    if tools/regen-all.sh; then
+        echo "→ generated-tree diff:"
+    else
+        status=$?
+        echo "Binding regeneration failed (exit $status)." >&2
+        return "$status"
+    fi
+    git --no-pager diff --color=always -- bindings/ ':(glob)crates/*/src/generated/**'
     echo "→ done ($(date +%T)). Watching…"
 }
 
@@ -45,7 +34,8 @@ if ! command -v inotifywait >/dev/null 2>&1; then
     exit 0
 fi
 
-while inotifywait -r -q -e modify,create,delete,move schemas/ >/dev/null; do
+while :; do
+    inotifywait -r -q -e modify,create,delete,move schemas/ >/dev/null
     sleep 0.3   # debounce burst writes
     regen_all
 done

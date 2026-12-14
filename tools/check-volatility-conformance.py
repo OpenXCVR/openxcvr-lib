@@ -3,18 +3,19 @@
 
 Compares each family's schema volatility markings with the applicable parsed
 standard under docs/stds/.parsed/markdown of the checkout named by
-OPENXCVR_ROOT (that cache is not part of this repository, so this comparison
-is a local tool; CI re-verifies the committed receipts instead):
+OPENXCVR_ROOT (that cache is not part of this repository, so this is a local
+comparison; --check can verify existing receipts without the cache):
 
-- CMIS 3.0, 4.0, 5.0, 5.1, 5.2 and 5.3 against each revision's field-table
+- CMIS 3.0, 4.0 and 5.0 through 5.4 against each revision's field-table
   Type entries, access-type definitions, reserved-location conventions and
   latched-flag prose (the "L-" convention and "Clear on Read" descriptions in
   3.0/4.0, the RO/COR access type in 5.x).
 - SFF-8636 against the revision declared by its schemas, using its writable
   memory blocks (RO/RW/WO), the byte-2 startup-interrupt prose and the bytes
   3-21 alarm-latch prose.
-- SFF-8472 Rev 12.5a against its per-bit Status/Control definitions
-  (Table 9-16), the RO/RW prose (S:8.10) and the latched-flag text (S:9.9).
+- SFF-8472 Revs 12.3, 12.4 and 12.5a against each edition's per-bit
+  Status/Control definitions, enhanced-options prose and alarm/flag prose.
+  Rev 12.5a is the document edition; schema windows use runtime Rev 12.5.
 
 Every marked schema field and range is accounted for: it is compared against
 the applicable standard content, or recorded with an explicit error kind.  A
@@ -39,10 +40,10 @@ access and effect and no mismatch on the byte.
 
 Expected values are read from the parsed standard text and from the completed
 authority reports in the directory passed as --authority-dir (maintainer
-evidence, not part of this repository): each
-convention passage used by the comparison must be present in the parsed
-standard text and is looked up in the authority report for its citation, and
-the receipt records where it was read.  Interpretations (e.g. the CMIS 4.0-5.3
+evidence, not part of this repository): each convention passage used by the
+comparison must be present in the parsed text of that edition. The receipt
+cites the primary text and reuses report citations only for the same edition.
+Interpretations (e.g. the CMIS 4.0-5.4
 reserved-location reading - reserved locations are accessible,
 zero-initialized and carry no other module obligations, supporting a
 side-effect-free read) are recorded as inference, separately from primary
@@ -106,8 +107,8 @@ RETIRED_LATCHING_SPELLINGS = frozenset(
 
 SUPPORTED_FAMILIES = ("cmis", "sff-8636", "sff-8472")
 
-CMIS_REVISIONS = ("3.0", "4.0", "5.0", "5.1", "5.2", "5.3")
-SFF8472_REVISIONS = ("12.5a",)
+CMIS_REVISIONS = ("3.0", "4.0", "5.0", "5.1", "5.2", "5.3", "5.4")
+SFF8472_REVISIONS = ("12.3", "12.4", "12.5a")
 
 # The applicable parsed standard file per (family, revision).  This table is
 # the applicability map: a receipt may only cite the file of its own revision,
@@ -119,8 +120,11 @@ STANDARD_FILENAMES = {
     ("cmis", "5.1"): "cmis__CMIS5p1_Third_Party_Spec.md",
     ("cmis", "5.2"): "cmis__OIF-CMIS-05.2.md",
     ("cmis", "5.3"): "cmis__OIF-CMIS-05.3.md",
+    ("cmis", "5.4"): "cmis__OIF-CMIS-05.4.md",
     ("sff-8636", "2.11"): "sff-8636__SFF-8636-Rev2.11.md",
     ("sff-8636", "2.12"): "sff-8636__SFF-8636-Rev2.12.md",
+    ("sff-8472", "12.3"): "sff-8472__SFF-8472-Rev12.3.md",
+    ("sff-8472", "12.4"): "sff-8472__SFF-8472-Rev12.4.md",
     ("sff-8472", "12.5a"): "sff-8472__SFF-8472-Rev12.5a.md",
 }
 FILE_TO_REVISIONS: dict[str, list[tuple[str, str]]] = {}
@@ -525,7 +529,7 @@ class SchemaField:
 
     __slots__ = (
         "name", "page_id", "page_address", "page_select", "origin",
-        "byte_lo", "byte_hi", "bit_lo", "bit_hi", "access", "is_dynamic",
+        "byte_lo", "byte_hi", "bit_lo", "bit_hi", "access", "is_dynamic", "write_trigger",
         "marking_source", "template", "retired", "since", "until", "present_when",
         # decl: the declaring (file#index) entry; uid: this occurrence;
         # overrides: per-revision override keys this tool does not resolve.
@@ -557,6 +561,7 @@ class SchemaField:
             "byte_span": [self.byte_lo, self.byte_hi],
             "bits": None if self.bit_lo is None else [self.bit_lo, self.bit_hi],
             "access": self.access,
+            "write_trigger": self.write_trigger,
             "is_dynamic": self.is_dynamic,
             "change_source": (
                 None if self.is_dynamic is None
@@ -613,8 +618,8 @@ def _eval_int_expr(expr: str, env: dict[str, int]) -> int:
 
 def _resolve_field_marking(
     field: dict[str, Any], templates: dict[str, dict[str, Any]], origin: str
-) -> tuple[Any, Any, str, str | None, list[str]]:
-    """Resolve (access, is_dynamic, marking_source, template, retired) for a field.
+) -> tuple[Any, Any, Any, str, str | None, list[str]]:
+    """Resolve access, change source, write trigger and marking provenance.
 
     The retired spellings keep their semantic reading so the comparison can
     still report what the marking claims, but every retired spelling is an
@@ -630,6 +635,8 @@ def _resolve_field_marking(
             )
     access = field.get("access")
     is_dynamic = (field.get("flags") or {}).get("is_dynamic")
+    behavior = field.get("behavior") or {}
+    write_trigger = behavior.get("write_trigger")
     marking_source = "field" if access is not None or is_dynamic is not None else "none"
     template_name = field.get("template")
 
@@ -650,6 +657,8 @@ def _resolve_field_marking(
             access = tmpl.get("access")
         if is_dynamic is None:
             is_dynamic = (tmpl.get("flags") or {}).get("is_dynamic")
+        if "write_trigger" not in behavior:
+            write_trigger = (tmpl.get("behavior") or {}).get("write_trigger")
         if marking_source == "none" and (
             "access" in tmpl or (tmpl.get("flags") or {}).get("is_dynamic") is not None
         ):
@@ -667,9 +676,7 @@ def _resolve_field_marking(
             if access in (None, "ro"):
                 access = "unknown"
 
-    behavior = field.get("behavior")
-    if isinstance(behavior, dict):  # non-mapping behavior raised above
-        _apply_latching(behavior.get("latching"), "behavior.latching")
+    _apply_latching(behavior.get("latching"), "behavior.latching")
     if template_name is not None and template_name in templates:
         tmpl_behavior = (templates[template_name] or {}).get("behavior") or {}
         if isinstance(tmpl_behavior, dict):
@@ -682,7 +689,7 @@ def _resolve_field_marking(
         elif access == "rw_with_state_guard":
             access = "rw"
 
-    return access, is_dynamic, marking_source, template_name, retired
+    return access, is_dynamic, write_trigger, marking_source, template_name, retired
 
 
 def _field_extent(
@@ -829,7 +836,7 @@ def load_family_fields(
             name = raw.get("name") or "<unnamed>"
             origin = inc_path.name
             try:
-                access, is_dynamic, marking_source, template_name, retired = (
+                access, is_dynamic, write_trigger, marking_source, template_name, retired = (
                     _resolve_field_marking(raw, templates, origin)
                 )
             except InputError as e:
@@ -849,6 +856,7 @@ def load_family_fields(
                 "origin": origin,
                 "access": access,
                 "is_dynamic": is_dynamic,
+                "write_trigger": write_trigger,
                 "marking_source": marking_source,
                 "template": template_name,
                 "retired": retired,
@@ -1088,15 +1096,25 @@ def load_authority_report(authority_dir: Path | None, family: str) -> dict[str, 
     }
 
 
+_EDITION = r"\d+\.\d+[a-z]?"
+_REV_LABEL = r"Rev(?:ision)?\.?\s+"
+
+
 def find_authority_passage(
-    report: dict[str, Any] | None, fragment: str
+    report: dict[str, Any] | None, fragment: str, family: str, rev: str | None
 ) -> dict[str, str] | None:
-    """Find the report row whose exact_passage contains the fragment."""
-    if not report:
-        return None  # no report loaded: recorded as missing_authority_report by build_receipt
+    """Reuse a report row only if it explicitly names this edition."""
+    if not report or rev is None:
+        return None
     frag = passage_norm(fragment)
+    document = re.compile(
+        rf"^{re.escape(family)}\s+(?:{_REV_LABEL})?"
+        rf"({_EDITION}(?:/{_EDITION})*)(?=\s|$)", re.I,
+    )
     for row in report["passages"]:
-        if frag and frag in passage_norm(row["exact_passage"]):
+        match = document.match(row["document"])
+        if (match and rev in match[1].lower().split("/")
+                and frag and frag in passage_norm(row["exact_passage"])):
             return row
     return None  # caller cites the parsed text and records authority_report_note
 
@@ -1108,7 +1126,7 @@ def find_authority_passage(
 
 class StdRow:
     __slots__ = ("page_ctx", "page_range", "byte_lo", "byte_hi", "bit_lo", "bit_hi",
-                 "name", "type_text", "desc", "table_title", "line")
+                 "name", "type_text", "desc", "table_title", "line", "calibration_mode")
 
     def __init__(self, **kw: Any) -> None:
         for slot in self.__slots__:
@@ -1124,6 +1142,8 @@ class StdRow:
         return mask
 
     def is_reserved_name(self) -> bool:
+        if self.is_custom_name():
+            return False  # the dash in the Name column is also used for Custom
         n = norm_text(self.name).lower()
         d = norm_text(self.desc).lower()
         if n in ("reserved", "-"):
@@ -1186,8 +1206,14 @@ _ADDRESS_A_RE = re.compile(r"\[?Address\s+A(?P<page>0|2)h\b", re.I)
 _CMIS_MAP_SECTION_RE = re.compile(r"^(8\.|1\.7\b|1\.7\.)")
 
 
-def _page_context(heading: str) -> str | None:
+def _page_context(heading: str, family: str | None = None) -> str | None:
     h = heading or ""
+    if family == "sff-8472" and re.search(r"\bA2h\b", h, re.I):
+        # A2h is the bus address, not the selected upper page. 00h/01h
+        # share a user area; 02h/03h have distinct field maps.
+        selected = re.search(r"\bPage\s+(0[23])h?\b", h, re.I)
+        if selected:
+            return selected[1] + "h"
     if _LOWER_CTX_RE.search(h):
         return "lower"
     m = _UPPER_PAGE_RE.search(h)
@@ -1287,7 +1313,7 @@ def _page_label_ctx(cell: str) -> str | None:
     return lo + "h"
 
 
-_PAGE_FILLER_RE = re.compile(r"^(\d{1,4}|<!--\s*image\s*-->)$")
+_PAGE_FILLER_RE = re.compile(r"^(\d{1,4}|-|<!--\s*image\s*-->)$")
 
 
 def _header_names_location(norm_header: list[str]) -> bool:
@@ -1311,7 +1337,7 @@ def _header_is_data_row(norm_header: list[str]) -> bool:
 
 def _is_page_break_filler(line: str) -> bool:
     """A line a PDF page break leaves between two segments of one table:
-    blank, a bare page/line number, an image marker, or a repeated
+    blank, a bare page/line number, a page separator, an image marker, or a repeated
     un-numbered running heading (e.g. "## OIF-CMIS-05.3")."""
     t = line.strip()
     if not t or _PAGE_FILLER_RE.match(t):
@@ -1331,6 +1357,8 @@ def parse_standard_file(path: Path, family: str) -> ParsedStandard:
     page_ctx: str | None = None
     table_title = ""
     in_map_section = family != "cmis"
+    calibration_mode: int | None = None
+    enhanced_section = False
     # A table split by a PDF page break continues as a new markdown table
     # with the same header, separated only by blank lines; its first rows
     # carry the previous segment's byte (e.g. SFF-8472 Table 9-17 byte 116
@@ -1340,29 +1368,38 @@ def parse_standard_file(path: Path, family: str) -> ParsedStandard:
     while idx < len(lines):
         line = lines[idx]
         stripped = line.strip()
-        if line.startswith("#"):
-            heading = line.lstrip("#").strip()
-            ctx = _page_context(heading)
+        heading = line.lstrip("#").strip() if line.startswith("#") else ""
+        if heading and not _TABLE_TITLE_RE.match(heading):
+            ctx = _page_context(heading, family)
             if ctx:
                 page_ctx = ctx
+            if family == "sff-8472" and heading[:1].isdigit():
+                calibration_mode = (1 if "Calibration Constants for External Calibration Option" in heading
+                                    else None)
+                enhanced_section = bool(re.match(r"9\.6\s+Additional Enhanced Features\b", heading))
             if family == "cmis" and heading[:1].isdigit():
                 # Only numbered headings open or close the memory-map
                 # chapters; mid-document junk headings (e.g. a repeated
                 # document title) leave the section state alone.
                 in_map_section = bool(_CMIS_MAP_SECTION_RE.match(heading))
-            if not _TABLE_TITLE_RE.match(heading):
-                table_title = ""
+            table_title = ""
             idx += 1
             continue
-        if _TABLE_TITLE_RE.match(stripped):
+        if enhanced_section and re.search(
+            r"\bWhen External Calibration bit 4, byte 92 in A0h is set to 0, "
+            r"Bytes 56-94 are allocated to Additional Enhanced Features\b", norm_text(stripped), re.I
+        ):
+            calibration_mode = 0
+        caption = heading or stripped
+        if _TABLE_TITLE_RE.match(caption):
             # Only a caption followed by its table is a title: a prose
             # sentence that merely starts with "Table N" (e.g. "Table 12-3
             # defines ... address A0h, byte 65") would otherwise refile every
             # later row under the page the sentence mentions.
             nxt = next((l for l in lines[idx + 1:idx + 6] if l.strip()), "")
             if nxt.startswith("|"):
-                table_title = stripped
-                ctx = _page_context(table_title)
+                table_title = caption
+                ctx = _page_context(table_title, family)
                 if ctx:
                     page_ctx = ctx
             idx += 1
@@ -1429,7 +1466,7 @@ def parse_standard_file(path: Path, family: str) -> ParsedStandard:
                 idx = j
                 continue
             carry_out = _ingest_table(
-                std, family, header, rows, page_ctx, table_title, carry_in
+                std, family, header, rows, page_ctx, table_title, carry_in, calibration_mode
             )
             prev_table = {
                 "header": norm_hdr, "raw_header": header, "end": j,
@@ -1442,6 +1479,39 @@ def parse_standard_file(path: Path, family: str) -> ParsedStandard:
     return std
 
 
+def _repair_cmis_split_rows(
+    rows: list[tuple[int, list[str]]], ncols: int, byte_col: int, bit_col: int, name_col: int,
+) -> list[tuple[int, list[str]]]:
+    """Recover two complementary layout splits in CMIS register tables."""
+    rows = [(line, cells + [""] * max(0, ncols - len(cells))) for line, cells in rows]
+    repaired = []
+    for i, (line, cells) in enumerate(rows):
+        if not cells[byte_col] and i + 1 < len(rows):
+            _, following = rows[i + 1]
+            if (not cells[bit_col] and cells[name_col] and not following[byte_col]
+                    and _parse_bits_cell(following[bit_col]) is not None
+                    and all(not c for k, c in enumerate(following) if k != bit_col)):
+                # Extraction put the bit index alone on the next line. Keep
+                # the name's source line and do not create a whole-byte row.
+                cells[bit_col] = following[bit_col]
+                following[bit_col] = ""
+            elif (_parse_bits_cell(cells[bit_col]) == (4, 7)
+                  and _parse_bits_cell(following[bit_col]) == (0, 3) and repaired):
+                # The same App Descriptor's two lane counts share a byte.
+                # Do not carry the preceding interface ID's byte into the
+                # host count when extraction put the address on the low row.
+                app = re.fullmatch(r"HostLaneCountApp(\d+)", cells[name_col])
+                prev = repaired[-1][1]
+                if (app and prev[name_col] == f"MediaInterfaceIDApp{app[1]}"
+                        and following[name_col] == f"MediaLaneCountApp{app[1]}"
+                        and prev[byte_col].isdigit() and following[byte_col].isdigit()
+                        and int(following[byte_col]) == int(prev[byte_col]) + 1):
+                    cells[byte_col] = following[byte_col]
+        if any(cells):
+            repaired.append((line, cells))
+    return repaired
+
+
 def _ingest_table(
     std: ParsedStandard,
     family: str,
@@ -1450,11 +1520,29 @@ def _ingest_table(
     page_ctx: str | None,
     table_title: str,
     carry_in: int | None = None,
+    calibration_mode: int | None = None,
 ) -> int | None:
     """Ingest one markdown table; returns the last carried byte (for a
     page-break continuation of the same table)."""
     norm_header = [norm_text(h).lower() for h in header]
     ncols = len(header)
+    if family == "sff-8472":
+        if norm_header == ["byte address", "contents", "significance"] or (
+            norm_header[:2] == ["a0h", "value"]
+        ):
+            # An encoding example and code-value enumerations respectively,
+            # not declarations of reserved locations or access permissions.
+            return None
+        norm_header = ["bit" if re.fullmatch(r"bit \d+", h) else h for h in norm_header]
+        half = ncols // 2
+        if norm_header[:half] == norm_header[half:] and norm_header[:2] == ["a0h", "bit"]:
+            # The PDF prints two columns of A0h bit definitions side by side.
+            # Read both, without carrying byte numbers across the gutter.
+            for start in (0, half):
+                _ingest_table(std, family, header[start:start + half],
+                              [(line, cells[start:start + half]) for line, cells in rows],
+                              page_ctx, table_title, calibration_mode=calibration_mode)
+            return None
 
     def col_exact(candidates: tuple[str, ...]) -> int | None:
         for cand in candidates:
@@ -1612,8 +1700,11 @@ def _ingest_table(
             "message": reason,
         })
 
+    if family == "cmis" and bit_col is not None and name_col is not None and type_col is not None:
+        rows = _repair_cmis_split_rows(rows, ncols, byte_col, bit_col, name_col)
     carry_byte: int | None = carry_in
     carry_type = ""  # last non-empty Type cell in this table
+    bare_access_line = None
     # A "Page XXh" label row inside a table (e.g. SFF-8472 Table 4-4) files
     # the rows after it under that page, for the rest of the table.
     label_ctx: str | None = None
@@ -1729,6 +1820,14 @@ def _ingest_table(
             or "reserved[" in desc.lower()
             or "custom[" in desc.lower()
         )
+        if family == "cmis":
+            # Recover a wrapped Type only when the preceding physical line
+            # supplied a bare access token, not from a stale unrelated row.
+            if (not reserved_named and bare_access_line == line_no - 1
+                    and re.fullmatch(r"(?:Rqd|Adv|Opt|Cnd)\.?", type_text, re.I)):
+                type_text = f"{carry_type} {type_text}"
+            bare_access_line = (line_no if not reserved_named and re.sub(r"\s*/\s*", "/", type_text.lower())
+                                in {t for t, _ in _CMIS_ACCESS_TOKENS} else None)
         if type_text:
             carry_type = type_text
         elif not reserved_named and carry_type and type_col is not None:
@@ -1764,6 +1863,7 @@ def _ingest_table(
             bit_lo=bits[0] if bits else None, bit_hi=bits[1] if bits else None,
             name=name, type_text=type_text, desc=desc,
             table_title=table_title, line=line_no,
+            calibration_mode=calibration_mode if ctx == "a2h" and 56 <= span[0] <= span[1] <= 94 else None,
         ))
     return carry_byte
 
@@ -1782,7 +1882,7 @@ _CMIS_ACCESS_TOKENS = [
 
 def parse_cmis_type(type_text: str, name: str = "", desc: str = "") -> dict[str, Any]:
     """Parse a CMIS Type cell (and row name/description) into a marking."""
-    t = norm_text(type_text).lower()
+    t = re.sub(r"\s*/\s*", "/", norm_text(type_text).lower())
     access = None
     rest = t
     for token, value in _CMIS_ACCESS_TOKENS:
@@ -1823,17 +1923,22 @@ CONVENTION_PASSAGES: dict[tuple[str, str], dict[str, Any]] = {
     },
     ("cmis", "reserved_5.x"): {
         "fragment": "such locations are accessible, albeit without associated functionality",
-        "applies": ("5.0", "5.1", "5.2", "5.3"),
+        "applies": ("5.0", "5.1", "5.2", "5.3", "5.4"),
         "meaning": "reserved locations accessible and zero-initialized with no other module obligations",
     },
     ("cmis", "read_side_effect"): {
         "fragment": "Side effects of a READ",
-        "applies": ("5.0", "5.1", "5.2", "5.3"),
+        "applies": ("5.0", "5.1", "5.2", "5.3", "5.4"),
         "meaning": "read side effects must be specified to exist; COR is byte-scoped",
+    },
+    ("cmis", "administrative_checksum_5.4"): {
+        "fragment": "read-only static data on Page 00h",
+        "applies": ("5.4",),
+        "meaning": "§8.3.11 defines RO checksum input through byte 221; not a read-effect statement",
     },
     ("cmis", "access_types"): {
         "fragment": "A read-only element with clear-on-read (clear-after-read) side effect",
-        "applies": ("5.0", "5.1", "5.2", "5.3"),
+        "applies": ("5.0", "5.1", "5.2", "5.3", "5.4"),
         "meaning": "RO/COR definition: all bits in a RO/COR byte are cleared after the byte is read",
     },
     ("cmis", "latched_prose"): {
@@ -1861,14 +1966,20 @@ CONVENTION_PASSAGES: dict[tuple[str, str], dict[str, Any]] = {
         "applies": ("2.11", "2.12"),
         "meaning": "write-side fill rule only; no read-effect contract for reserved bits",
     },
+    ("sff-8472", "host_read_only_calibration_page"): {
+        "fragment": "page 03h is read-only by the host application",
+        "applies": ("12.5a",),
+        "meaning": "§13 restricts host writes; this does not establish a read effect",
+    },
     ("sff-8472", "enhanced_options"): {
         "fragment": "remain readable and writable",
-        "applies": ("12.5a",),
+        "applies": SFF8472_REVISIONS,
         "meaning": "byte 110 bits 3 and 6 are host controls (RW); all bits readable",
     },
     ("sff-8472", "latched_flags"): {
         "fragment": "may be latched or nonlatched",
-        "applies": ("12.5a",),
+        "edition_fragments": dict.fromkeys(("12.3", "12.4"), "may be latched or non-latched"),
+        "applies": SFF8472_REVISIONS,
         "meaning": "bytes 112-117 flag latching is implementation specific; read effect stays unknown",
     },
 }
@@ -1931,20 +2042,21 @@ def _convention_citation(
         if mismatches is not None:
             _record_passage_error(mismatches, family, key, std, rev, message)
         return None, {"kind": KIND_PASSAGE_NOT_FOUND, "message": message}
-    line = std.find_passage_line(conv["fragment"])
-    report_row = find_authority_passage(report, conv["fragment"])
+    fragment = conv.get("edition_fragments", {}).get(rev, conv["fragment"])
+    line = std.find_passage_line(fragment)
     if line is None:
         message = (
             f"Convention passage for {family}/{key} not found in parsed standard "
-            f"{std.filename}: {conv['fragment']!r}"
+            f"{std.filename}: {fragment!r}"
         )
         if mismatches is not None:
             _record_passage_error(mismatches, family, key, std, rev, message)
         return None, {"kind": KIND_PASSAGE_NOT_FOUND, "message": message}
+    report_row = find_authority_passage(report, fragment, family, rev)
     citation = {
         "document": report_row["document"] if report_row else std.filename,
         "clause": report_row["clause_or_table"] if report_row else f"line {line}",
-        "passage": conv["fragment"],
+        "passage": fragment,
         "source_file": std.filename,
         "source_line": line,
         # Only a report row that carries the passage is cited as reused
@@ -1954,7 +2066,7 @@ def _convention_citation(
     }
     if report_row is None:
         citation["authority_report_note"] = (
-            "no row of the completed authority report carries this passage; cited "
+            "no row of the completed authority report carries this passage for this edition; cited "
             "from the parsed standard text"
         )
     return citation, None
@@ -2046,7 +2158,7 @@ def _cmis_row_expectation(
             read_effect = "unknown"
     elif access is None and row.is_reserved_name():
         # Reserved row: apply only its own revision's reserved-location
-        # authority; never borrow 4.0-5.3 authority for 3.0.
+        # authority; never borrow 4.0-5.4 authority for 3.0.
         if rev == "3.0":
             access = "unknown"
             read_effect = "unknown"
@@ -2080,8 +2192,20 @@ def _cmis_row_expectation(
     elif access is None and row.is_custom_name():
         access = "unknown"
         read_effect = "unknown"
+        if rev == "5.4" and row.page_ctx == "00h" and row.byte_lo == row.byte_hi == 221:
+            # The checksum clause assigns read-only permission to its input,
+            # including 221, despite the custom contents. The following
+            # custom area is outside that scope. Neither gets a read-effect
+            # guarantee from the checksum clause.
+            key = "administrative_checksum_5.4"
+            cit, err = _convention_citation("cmis", key, std, report, mismatches, rev)
+            if err is None and cit is not None and passage_norm(
+                "from byte 128 to byte 221, inclusive"
+            ) in std.norm_lines[cit["source_line"] - 1]:
+                authority = cit
+                access = "ro"
     elif access is not None:
-        if rev in ("5.0", "5.1", "5.2", "5.3"):
+        if rev in CONVENTION_PASSAGES[("cmis", "read_side_effect")]["applies"]:
             # The READ side-effect clause is the 5.x authority that side
             # effects must be specified to exist: only with it present is a
             # typed location's "no read effect" established.  Without it the
@@ -2220,7 +2344,8 @@ def _dedupe_rows(rows: list[StdRow]) -> list[StdRow]:
 
 
 def _allowed_schema_access(
-    expected_access: str | None, expected_effect: str | None, inference: str | None
+    expected_access: str | None, expected_effect: str | None, inference: str | None,
+    field: SchemaField,
 ) -> list[str]:
     """The schema access spellings that conform at a location.
 
@@ -2228,12 +2353,18 @@ def _allowed_schema_access(
       establishes clear-on-read);
     - an honestly Unknown marking conforms wherever the standard leaves the
       read effect undefined or the effect rests on interpretation;
-    - a reserved location with only interpretive authority (CMIS 4.0-5.3)
+    - a reserved location with only interpretive authority (CMIS 4.0-5.4)
       accepts both the interpretation (ro) and the conservative unknown.
     """
     if expected_access is None:
         return ["unknown"]
     allowed = {expected_access}
+    # The schema can express these CMIS types on orthogonal write/change
+    # axes. Neither form makes an otherwise unknown read effect passive.
+    if expected_access == "wo_sc" and field.write_trigger == "self_clearing":
+        allowed.add("wo")
+    if expected_access == "rww" and field.is_dynamic is True:
+        allowed.add("rw")
     if expected_effect == EFFECT_CLEAR_ON_READ:
         allowed.add("ro_cor")
     if expected_effect == "unknown" or (inference is not None and expected_effect == "none"):
@@ -2267,7 +2398,9 @@ def _applies_at(field: SchemaField, rev: str) -> bool:
     so a marking is compared exactly where generated readers apply it.  An
     unparseable bound is recorded by _record_marking_errors and the field is
     then compared at every revision (never silently dropped)."""
-    rk = _rev_key(rev)
+    # Only schema applicability uses the runtime compliance label; receipt
+    # keys, filenames and citations always use the printed document edition.
+    rk = _rev_key("12.5" if rev == "12.5a" else rev)
     if rk is None:
         return True  # family revision is not dotted-numeric: since/until cannot narrow it
     lo = _rev_key(field.since) if field.since is not None else None
@@ -2419,18 +2552,19 @@ def _record_marking_errors(field: SchemaField, mismatches: list[dict[str, Any]])
 
 
 def _compare_bits_against_expected(
-    schema_access: str | None,
+    field: SchemaField,
     expected: dict[str, Any],
     where: dict[str, Any],
     mismatches: list[dict[str, Any]],
 ) -> bool:
     """Compare one marking against one expected location; True on mismatch."""
+    schema_access = field.access
     if schema_access is None or schema_access not in ALLOWED_ACCESS:
         # The field-level marking error is recorded by _record_marking_errors;
         # this bit cannot conform.
         return True
     allowed = _allowed_schema_access(
-        expected.get("access"), expected.get("read_effect"), expected.get("inference")
+        expected.get("access"), expected.get("read_effect"), expected.get("inference"), field,
     )
     if schema_access not in allowed:
         mismatches.append({
@@ -2488,9 +2622,40 @@ def _compare_all_covering(
         })
         bit_status = "mismatch"
     for f in covering:
-        if _compare_bits_against_expected(f.access, expected, where, mismatches):
+        if _compare_bits_against_expected(f, expected, where, mismatches):
             bit_status = "mismatch"
     return bit_status
+
+
+def _sff8472_calibration_mode(field: SchemaField) -> int | None:
+    """Recognize only the A0h:92.4 discriminator named by §§ 9.5–9.6."""
+    if _page_ctx_of(field) != "a2h" or not 56 <= field.byte_lo <= field.byte_hi <= 94:
+        return None
+    if not isinstance(field.present_when, str):
+        return None
+    m = re.fullmatch(r"page_a0h_base_memory\.externally_calibrated\s*==\s*([01])",
+                     field.present_when.strip())
+    return int(m[1]) if m else None
+
+
+def _cmis_shadowed_overview(row: StdRow, rows: list[StdRow], field: SchemaField) -> bool:
+    """A typed detail can narrow an untyped overview, not contradict a peer detail."""
+    if (not row.is_reserved_name() or row.bit_lo is not None
+            or parse_cmis_type(row.type_text)["access"] is not None
+            or not re.search(r"\bOverview\b", row.table_title or "", re.I)):
+        return False
+    detail = [r for r in rows if r.table_title and r.table_title != row.table_title
+              and not re.search(r"\bOverview\b", r.table_title, re.I)
+              and parse_cmis_type(r.type_text)["access"] is not None]
+    wanted = row.bit_mask & field.bit_mask
+    for byte in range(max(row.byte_lo, field.byte_lo), min(row.byte_hi, field.byte_hi) + 1):
+        mask = 0
+        for r in detail:
+            if r.byte_lo <= byte <= r.byte_hi:
+                mask |= r.bit_mask
+        if wanted & ~mask:
+            return False  # the overview is still needed to account for some bits
+    return True
 
 
 def _compare_field_entry(
@@ -2537,6 +2702,12 @@ def _compare_field_entry(
             mask = field.bit_mask if field.bit_lo is not None else None
             rows.extend(_match_rows(std, page_ctx, b, mask))
         rows = _dedupe_rows(rows)
+        if family == "sff-8472":
+            mode = _sff8472_calibration_mode(field)
+            if mode is not None:
+                rows = [r for r in rows if r.calibration_mode in (None, mode)]
+        elif family == "cmis":
+            rows = [r for r in rows if not _cmis_shadowed_overview(r, rows, field)]
         if not rows:
             # This revision's tables define no row for the location although
             # the field applies here: unresolved authority, which
@@ -2572,7 +2743,7 @@ def _compare_field_entry(
                 "offset": field.byte_lo,
                 "bits": None if field.bit_lo is None else [field.bit_lo, field.bit_hi],
             }
-            if _compare_bits_against_expected(field.access, expected, where, mismatches):
+            if _compare_bits_against_expected(field, expected, where, mismatches):
                 rev_mismatch = True
                 any_mismatch = True
             if per_rev is None:
@@ -2585,7 +2756,7 @@ def _compare_field_entry(
                     "standard_type": expected.get("standard_type"),
                     "allowed": _allowed_schema_access(
                         expected.get("access"), expected.get("read_effect"),
-                        expected.get("inference"),
+                        expected.get("inference"), field,
                     ),
                 }
         if per_rev is None:
@@ -2654,6 +2825,28 @@ def _compare_field_entry(
     return entry
 
 
+def _cover_edition(family: str, text: str) -> str | None:
+    """Read the primary edition from the parsed cover, not revision history."""
+    title = (r"Common Management Interface Specification \(CMIS\)"
+             if family == "cmis" else re.escape(family))
+    # CMIS exports in the primary map merge the title and edition; the SFF
+    # exports may separate them with subtitle lines. Both are near the front.
+    label = re.compile(rf"^{_REV_LABEL}({_EDITION})(?=\s|$)", re.I)
+    title_line = re.compile(rf"^{title}(?=\s|$)", re.I)
+    saw_sff_title = False
+    for raw in text.splitlines()[:40]:
+        line = norm_text(raw.lstrip("#"))
+        heading = title_line.match(line)
+        if heading:
+            remainder = line[heading.end():].lstrip()
+            if match := label.match(remainder):
+                return match[1].lower()
+            saw_sff_title |= family != "cmis" and not remainder
+        elif saw_sff_title and (match := label.match(line)):
+            return match[1].lower()
+    return None
+
+
 def _std_for_revision(
     family: str,
     rev: str,
@@ -2688,9 +2881,21 @@ def _std_for_revision(
         })
         return None
     std = parse_standard_file(path, family)
+    edition = _cover_edition(family, std.text)
+    if edition != rev:
+        mismatches.append({
+            "kind": KIND_BORROWING if edition is not None else KIND_MISSING_STANDARD,
+            "revision": rev,
+            "file": filename,
+            "message": (
+                f"Expected {family} edition {rev} in {filename}; its cover "
+                + (f"identifies edition {edition}" if edition else "does not identify the edition")
+            ),
+        })
+        return None
     # Rows that could not be ingested are errors that reach the receipt:
     # standard content is never silently dropped.
-    mismatches.extend(std.ingest_errors)
+    mismatches.extend({**error, "revision": rev} for error in std.ingest_errors)
     standard_files.append({"revision": rev, "file": filename, "sha256": std.sha256})
     return std
 
@@ -3638,8 +3843,19 @@ def _sff8472_row_expectation(
     }
 
     if row.is_reserved_name():
+        access = "unknown"
+        if row.page_ctx == "03h" and rev == "12.5a":
+            # Section 13 gives the host a page-wide read-only permission.
+            # It separates manufacturer writes and says nothing about read
+            # effects. Do not infer passive access from either this or the name.
+            cit, err = _convention_citation(
+                "sff-8472", "host_read_only_calibration_page", std, report, mismatches, rev,
+            )
+            if err is None and cit is not None:
+                access = "ro"
+                authority = cit
         return {
-            "access": "unknown", "read_effect": "unknown", "inference": None,
+            "access": access, "read_effect": "unknown", "inference": None,
             "authority": authority, "standard_type": row.type_text or None,
         }
     if "read/write bit" in desc:
@@ -3653,7 +3869,7 @@ def _sff8472_row_expectation(
         cit, err = _convention_citation("sff-8472", "enhanced_options", std, report, mismatches, rev)
         if err is None and cit is not None:
             authority = cit
-            if row.byte_lo == 110:
+            if row.page_ctx == "a2h" and row.byte_lo == row.byte_hi == 110:
                 return {
                     "access": "rw", "read_effect": "none",
                     "inference": (
@@ -3666,7 +3882,7 @@ def _sff8472_row_expectation(
             "access": "rw", "read_effect": None, "inference": None,
             "authority": authority, "standard_type": row.type_text or None,
         }
-    if row.byte_lo in (112, 113, 116, 117):
+    if row.page_ctx == "a2h" and row.byte_lo in (112, 113, 116, 117):
         # S:9.9: the flags may be latched or nonlatched, implementation
         # specific - the read effect stays unknown.
         cit, err = _convention_citation("sff-8472", "latched_flags", std, report, mismatches, rev)
@@ -3683,7 +3899,9 @@ def _sff8472_row_expectation(
             "authority": authority, "standard_type": row.type_text or None,
             "reason": "latched-flags passage not found; no RO/RW or read-effect authority",
         }
-    if row.byte_lo == 110:
+    if row.page_ctx == "a2h" and row.byte_lo == row.byte_hi == 110 and row.bit_lo is not None:
+        # A byte-level map entry names the status/control register, but does
+        # not say that every constituent bit is a read-only state bit.
         cit, err = _convention_citation("sff-8472", "enhanced_options", std, report, mismatches, rev)
         if err is None and cit is not None:
             return {
@@ -3826,7 +4044,7 @@ def _sff8472_expanded_byte_entry(
     # generated bit coverage by a whole-byte schema field.
     covering_whole = [
         f for f in schema_fields
-        if f.byte_lo <= offset <= f.byte_hi and f.bit_lo is None
+        if f.byte_lo <= offset <= f.byte_hi and f.bit_lo is None and _applies_at(f, rev)
     ]
     rw_bits = [b["bit"] for b in bits if b["access_permission"] == "rw"]
     if covering_whole and rw_bits:
@@ -3924,29 +4142,30 @@ def compare_sff8472(
     fields: list[SchemaField] | None = None,
     load_errors: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    """Compare SFF-8472 schema markings against Rev 12.5a."""
-    rev = "12.5a"
+    """Compare SFF-8472 markings against each applicable primary edition."""
+    revisions = list(SFF8472_REVISIONS)
     if fields is None:
         fields, load_errors = load_family_fields("sff-8472", schemas_dir)
     load_errors = list(load_errors or [])
 
     standard_files: list[dict[str, str]] = []
     mismatches: list[dict[str, Any]] = list(load_errors)
-    std = _std_for_revision("sff-8472", rev, standards_dir, standard_files, mismatches)
-    stds = {rev: std}
+    stds = {
+        rev: _std_for_revision("sff-8472", rev, standards_dir, standard_files, mismatches)
+        for rev in revisions
+    }
 
     inventory: list[dict[str, Any]] = []
+    expanded_fields = [
+        f for f in fields
+        if _page_ctx_of(f) == "a2h"
+        and any(f.byte_lo <= b <= f.byte_hi for b in SFF8472_EXPANDED_BYTES)
+    ]
+    marking_ok = {id(f): not _record_marking_errors(f, mismatches) for f in fields}
 
-    if std is not None:
-        expanded_fields = [
-            f for f in fields
-            if _page_ctx_of(f) == "a2h"
-            and any(f.byte_lo <= b <= f.byte_hi for b in SFF8472_EXPANDED_BYTES)
-        ]
-
-        for field in fields:
-            _record_marking_errors(field, mismatches)
-
+    for rev, std in stds.items():
+        if std is None:
+            continue  # _std_for_revision recorded why this edition was not compared
         for offset in SFF8472_EXPANDED_BYTES:
             entry = _sff8472_expanded_byte_entry(
                 std, rev, authority_report, offset, expanded_fields, mismatches
@@ -3954,15 +4173,13 @@ def compare_sff8472(
             if entry is not None:
                 inventory.append(entry)
 
-        # Every field - expanded-byte or not - is also compared as a field
-        # entry, so the expanded A2h fields' markings are compared on every
-        # axis the other families compare (access and effect, per-revision
-        # citations, authority) and the receipt validator's field rules apply
-        # to them; the bit-expanded byte entries are the read-readiness view.
+    # Include field entries even for bit-expanded locations: those entries
+    # carry marking and applicability evidence; byte entries carry readiness.
+    if standard_files:
         for field in fields:
             inventory.append(_compare_field_entry(
-                field, "sff-8472", [rev], stds, authority_report,
-                _sff8472_row_expectation, mismatches, True,
+                field, "sff-8472", revisions, stds, authority_report,
+                _sff8472_row_expectation, mismatches, marking_ok[id(field)],
             ))
 
     if not inventory:
@@ -3973,8 +4190,8 @@ def compare_sff8472(
 
     return _finalize_comparison("sff-8472", schemas_dir, fields, load_errors, {
         "family": "sff-8472",
-        "revisions_checked": [rev],
-        "declared_revision": rev,
+        "revisions_checked": revisions,
+        "declared_revision": "12.5a",
         "standard_files": standard_files,
         "compared_inventory": inventory,
         "mismatches": mismatches,
@@ -4184,11 +4401,12 @@ def account_completeness(
         (e.get("revision"), e.get("offset")): e for e in inventory if e.get("kind") == "byte"
     }
     exp_page, exp_offsets = EXPANDED_BYTES[family]
-    # Revisions whose whole standard file is missing (not a single byte's
-    # rows, which carry an offset): every cell there is already reported.
+    # Revisions whose whole standard file is missing or refused (not a
+    # single byte's rows): the input-level error already accounts for every cell.
     missing_std_revs = {
         m.get("revision") for m in mismatches
-        if m.get("kind") == KIND_MISSING_STANDARD and m.get("offset") is None
+        if (m.get("kind") == KIND_MISSING_STANDARD and m.get("offset") is None)
+        or (m.get("kind") == KIND_BORROWING and m.get("file"))
     }
     # SFF-8636 comparisons refused outright (2.11 from 2.12 text, an override
     # of the declared revision): every cell there is already reported.
@@ -4278,12 +4496,22 @@ def account_completeness(
                     if (f.bit_mask >> bit) & 1:
                         cover.setdefault((rev, _page_ctx_of(f), off, bit), []).append(f)
     for (rev, page, off, bit), fs in sorted(cover.items()):
-        if len({(f.access, f.is_dynamic) for f in fs}) > 1 and (rev, off, bit) not in already:
+        # The SFF-8472 calibration selector is a binary hardware bit. Check
+        # for conflicts in each branch, including unconditional fields in
+        # both. Never assume unrelated schema predicates are exclusive.
+        active_sets = (fs,)
+        if family == "sff-8472" and page == "a2h" and 56 <= off <= 94:
+            active_sets = tuple([f for f in fs if _sff8472_calibration_mode(f) in (None, mode)]
+                                for mode in (0, 1))
+        conflict = next((active for active in active_sets
+                         if len({(f.access, f.is_dynamic) for f in active}) > 1), None)
+        if conflict and (rev, off, bit) not in already:
+            names = [f.name for f in conflict]
             violations.append({
                 "kind": KIND_OVERLAPPING_FIELDS, "revision": rev, "page": page,
-                "offset": off, "bit": bit, "fields": [f.name for f in fs],
+                "offset": off, "bit": bit, "fields": names,
                 "message": (
-                    f"Schema fields {[f.name for f in fs]} overlap at {page} byte {off} bit "
+                    f"Schema fields {names} overlap at {page} byte {off} bit "
                     f"{bit} ({rev}) with disagreeing volatility markings"
                 ),
             })
@@ -4397,6 +4625,19 @@ def validate_conformance_inventory(family: str, receipt: dict[str, Any]) -> list
                 "kind": KIND_MISSING_STANDARD,
                 "revision": rev,
                 "message": f"Receipt records no standard file for applicable revision {rev}",
+            })
+
+    for source in standard_files:
+        rev = source.get("revision")
+        expected = STANDARD_FILENAMES.get((family, rev))
+        if expected is None or source.get("file") != expected:
+            violations.append({
+                "kind": KIND_BORROWING,
+                "revision": rev,
+                "message": (
+                    f"Receipt records {source.get('file')!r} as the standard file for "
+                    f"{family} {rev}; expected {expected!r}"
+                ),
             })
 
     # A receipt that declares one revision while recording a comparison for

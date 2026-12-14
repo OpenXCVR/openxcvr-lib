@@ -30,7 +30,8 @@ cvc = importlib.util.module_from_spec(_SPEC)
 sys.modules["check_volatility_conformance"] = cvc
 _SPEC.loader.exec_module(cvc)
 
-CMIS_REVS = ("3.0", "4.0", "5.0", "5.1", "5.2", "5.3")
+CMIS_REVS = ("3.0", "4.0", "5.0", "5.1", "5.2", "5.3", "5.4")
+SFF8472_EDITIONS = ("12.3", "12.4", "12.5a")
 
 
 def _write(path: Path, text: str) -> None:
@@ -151,7 +152,7 @@ class SyntheticFixtures:
             f"| 11 | 7-0 | {flag_name.format(n='MonitorFlags3')} | {flag_desc.format(n='MonitorFlags3')} | {flag_ro} |\n"
         )
 
-        return f"""# Synthetic CMIS {rev}
+        return f"""# Common Management Interface Specification (CMIS) Rev {rev}
 
 ## {sec}.2 Lower Memory (Control and Status Essentials)
 
@@ -183,7 +184,7 @@ class SyntheticFixtures:
 
     @staticmethod
     def sff8636_standard() -> str:
-        return """# Synthetic SFF-8636 Rev 2.12
+        return """# SFF-8636 Rev 2.12
 
 ## 5.5 Write Operation Restrictions
 
@@ -257,8 +258,13 @@ Table 6-11  Password Entry Area
 """
 
     @staticmethod
-    def sff8472_standard() -> str:
-        return """# Synthetic SFF-8472 Rev 12.5a
+    def sff8472_standard(rev: str = "12.5a") -> str:
+        latch = "nonlatched" if rev == "12.5a" else "non-latched"
+        return f"""# SFF-8472
+
+Synthetic diagnostic monitoring specification
+
+Rev {rev}
 
 ## 8.10 Enhanced Options [Address A0h, Byte 93]
 
@@ -285,7 +291,7 @@ the bits remain readable and writable, but the transceiver ignores them.
 ## 9.9 Alarm and Warning Flag Bits [Address A2h, Bytes 112, 113, 116, 117]
 
 Bytes 112, 113, 116 and 117 contain an optional set of alarm and warning
-flags. The flags may be latched or nonlatched. Implementation is vendor
+flags. The flags may be latched or {latch}. Implementation is vendor
 specific, and the Vendor's specification sheet should be consulted.
 
 Table 9-17  Alarm Flags
@@ -338,7 +344,7 @@ Table 9-18  Warning Flags
     @staticmethod
     def cmis_authority_report() -> dict:
         rows = []
-        for rev in CMIS_REVS:
+        for rev in CMIS_REVS[:-1]:  # the completed evidence predates 5.4
             rows.append({
                 "revision": rev,
                 "document": f"CMIS {rev}",
@@ -906,7 +912,7 @@ class ConformanceTestBase(unittest.TestCase):
         elif family == "sff-8636":
             text = SyntheticFixtures.sff8636_standard()
         else:
-            text = SyntheticFixtures.sff8472_standard()
+            text = SyntheticFixtures.sff8472_standard(rev)
         _write(self.standards_dir / cvc.STANDARD_FILENAMES[(family, rev)], text)
 
     def _fields_file(self, family: str) -> Path:
@@ -946,10 +952,8 @@ class ConformanceTestBase(unittest.TestCase):
             self.standards_dir / cvc.STANDARD_FILENAMES[("sff-8636", "2.12")],
             SyntheticFixtures.sff8636_standard(),
         )
-        _write(
-            self.standards_dir / cvc.STANDARD_FILENAMES[("sff-8472", "12.5a")],
-            SyntheticFixtures.sff8472_standard(),
-        )
+        for rev in SFF8472_EDITIONS:
+            self._restore_standard("sff-8472", rev)
 
     def _write_all_authority_reports(self) -> None:
         for family, report in (
@@ -1000,8 +1004,147 @@ class ConformanceTestBase(unittest.TestCase):
         )
 
 
+class TestDefaultRevisionCoverage(ConformanceTestBase):
+    # Independent of the tool's map: these are the primary editions, not
+    # changebar copies or runtime aliases.
+    restored = {
+        ("cmis", "5.4"): "cmis__OIF-CMIS-05.4.md",
+        ("sff-8472", "12.3"): "sff-8472__SFF-8472-Rev12.3.md",
+        ("sff-8472", "12.4"): "sff-8472__SFF-8472-Rev12.4.md",
+    }
+
+    def setUp(self) -> None:
+        super().setUp()
+        SyntheticFixtures.cmis_schema(self.root)
+        SyntheticFixtures.sff8636_schema(self.root)
+        SyntheticFixtures.sff8472_schema(self.root)
+
+    def _default_cli(self, mode: str) -> int:
+        return _run_cli(
+            mode, "--schemas-dir", str(self.schemas_dir),
+            "--standards-dir", str(self.standards_dir),
+            "--receipts-dir", str(self.receipts_dir),
+            "--authority-dir", str(self.authority_dir), "--repo-root", str(self.root),
+        )
+
+    def test_default_write_compares_exact_editions(self) -> None:
+        self.assertEqual(self._default_cli("--write"), 0)
+        for (family, rev), filename in self.restored.items():
+            with self.subTest(family=family, revision=rev):
+                receipt = self._receipt(family)
+                self.assertIn(rev, receipt["revisions_checked"])
+                self.assertIn({
+                    "revision": rev, "file": filename,
+                    "sha256": cvc.sha256_file(self.standards_dir / filename),
+                }, receipt["standard_files"])
+                offset = 3 if family == "cmis" else 110
+                byte = next(e for e in receipt["compared_inventory"]
+                            if e.get("revision") == rev and e.get("offset") == offset)
+                self.assertEqual(byte["compared_mask"], 0xff)
+                for bit in byte["bits"]:
+                    self.assertEqual(bit["status"], "conformant")
+                    self.assertEqual(bit["authority"]["source_file"], filename)
+                    self.assertIsNone(bit["authority"].get("authority_report"))
+        sff = self._receipt("sff-8472")
+        self.assertEqual(sff["revisions_checked"], ["12.3", "12.4", "12.5a"])
+        self.assertEqual(sff["declared_revision"], "12.5a")
+        self.assertEqual(self._default_cli("--check"), 0)
+
+    def test_default_write_refuses_missing_or_renamed_neighbor(self) -> None:
+        for (family, rev), filename in self.restored.items():
+            neighbor = ("cmis__OIF-CMIS-05.3.md" if family == "cmis"
+                        else "sff-8472__SFF-8472-Rev12.5a.md")
+            path = self.standards_dir / filename
+            correct = path.read_text(encoding="utf-8")
+            for replacement, kind in (
+                (None, "missing_applicable_standard_comparison"),
+                ((self.standards_dir / neighbor).read_text(encoding="utf-8"),
+                 "borrowing_another_revision_authority"),
+            ):
+                with self.subTest(family=family, revision=rev, kind=kind):
+                    if replacement is None:
+                        path.unlink()
+                    else:
+                        _write(path, replacement)
+                    try:
+                        self.assertEqual(self._default_cli("--write"), 1)
+                        receipt = self._receipt(family)
+                        self.assertIn(rev, receipt["revisions_checked"])
+                        self.assertNotIn(rev, {s["revision"] for s in receipt["standard_files"]})
+                        self.assertIn((kind, rev), {
+                            (m["kind"], m.get("revision")) for m in receipt["mismatches"]
+                        })
+                    finally:
+                        _write(path, correct)
+
+    def test_sff8472_document_edition_uses_runtime_windows(self) -> None:
+        path = self._fields_file("sff-8472")
+        schema = yaml.safe_load(path.read_text(encoding="utf-8"))
+        early = next(f for f in schema["fields"] if f["name"] == "reserved_a2h_111")
+        schema["fields"].append({**early, "name": "reserved_111_later", "since": "12.5"})
+        early["until"] = "12.5"
+        _write(path, yaml.safe_dump(schema, sort_keys=False))
+
+        self.assertEqual(self._default_cli("--write"), 0)
+        receipt = self._receipt("sff-8472")
+        entries = {e["field_name"]: e for e in receipt["compared_inventory"]
+                   if e["kind"] == "field"}
+        for name, applicable in ((early["name"], {"12.3", "12.4"}),
+                                 ("reserved_111_later", {"12.5a"})):
+            expected = entries[name]["expected"]
+            self.assertEqual(set(expected), set(SFF8472_EDITIONS))
+            self.assertEqual({r for r, e in expected.items() if e["status"] == "conformant"},
+                             applicable)
+            self.assertTrue(all(expected[r]["status"] == "not_applicable_at_revision"
+                                for r in set(expected) - applicable))
+
+        self._rewrite_standard("sff-8472", "12.5a", "Rev 12.5a\n", "Rev 12.5\n")
+        self.assertEqual(self._default_cli("--write"), 1)
+        self.assertIn(("borrowing_another_revision_authority", "12.5a"), {
+            (m["kind"], m.get("revision")) for m in self._receipt("sff-8472")["mismatches"]
+        })
+
+    def test_check_rejects_rehashed_receipt_with_neighbor_file(self) -> None:
+        self.assertEqual(self._default_cli("--write"), 0)
+        receipt = self._receipt("sff-8472")
+        source = next(s for s in receipt["standard_files"] if s["revision"] == "12.4")
+        neighbor = next(s for s in receipt["standard_files"] if s["revision"] == "12.5a")
+        source.update(file=neighbor["file"], sha256=neighbor["sha256"])
+        receipt["receipt_hash"] = cvc.compute_receipt_hash(receipt)
+        _write(self.receipts_dir / "sff-8472.json", json.dumps(receipt))
+        self.assertEqual(self._default_cli("--check"), 1)
+
+    def test_check_rejects_rehashed_receipts_omitting_restored_edition(self) -> None:
+        self.assertEqual(self._default_cli("--write"), 0)
+        for family, rev in self.restored:
+            with self.subTest(family=family, revision=rev):
+                receipt = self._receipt(family)
+                original = copy.deepcopy(receipt)
+                receipt["revisions_checked"] = [r for r in receipt["revisions_checked"] if r != rev]
+                receipt["standard_files"] = [s for s in receipt["standard_files"] if s["revision"] != rev]
+                receipt["compared_inventory"] = [e for e in receipt["compared_inventory"]
+                                                 if e.get("revision") != rev]
+                for entry in receipt["compared_inventory"]:
+                    entry.get("expected", {}).pop(rev, None)
+                receipt["receipt_hash"] = cvc.compute_receipt_hash(receipt)
+                path = self.receipts_dir / f"{family}.json"
+                _write(path, json.dumps(receipt))
+                err = io.StringIO()
+                try:
+                    with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
+                        code = cvc.main([
+                            "--check", "--schemas-dir", str(self.schemas_dir),
+                            "--receipts-dir", str(self.receipts_dir), "--repo-root", str(self.root),
+                        ])
+                    self.assertEqual(code, 1)
+                    self.assertIn(f"does not record a comparison for applicable revision {rev}",
+                                  err.getvalue())
+                finally:
+                    _write(path, json.dumps(original))
+
+
 class TestCmisConformance(ConformanceTestBase):
-    """CMIS: all six revisions through the real comparison and receipt paths."""
+    """CMIS: all seven revisions through the real comparison and receipt paths."""
 
     def setUp(self) -> None:
         super().setUp()
@@ -1010,7 +1153,7 @@ class TestCmisConformance(ConformanceTestBase):
     def test_conformant_write_and_check_pass(self) -> None:
         """A conformant CMIS schema writes a passing receipt and checks clean.
 
-        All six revision standards are present and compared; bits 4-7 of
+        All seven revision standards are present and compared; bits 4-7 of
         lower byte 3 are marked unknown (the D1-honest marking that conforms
         in every revision) with a blocked-read qualifier.
         """
@@ -1021,10 +1164,10 @@ class TestCmisConformance(ConformanceTestBase):
         self.assertEqual(
             sorted(receipt["revisions_checked"]), sorted(CMIS_REVS)
         )
-        self.assertEqual(len(receipt["standard_files"]), 6)
+        self.assertEqual(len(receipt["standard_files"]), 7)
         self.assertEqual(self._cli_check("cmis"), 0)
 
-    def test_all_six_revisions_compared_not_one_byte(self) -> None:
+    def test_all_seven_revisions_compared_not_one_byte(self) -> None:
         """Every revision has its own standard file and byte-3 entry, and the
         general fields (byte 0, 14-15, 26) are compared too."""
         receipt = self._build("cmis")
@@ -1842,7 +1985,7 @@ class TestSff8472Conformance(ConformanceTestBase):
         receipt = self._build("sff-8472")
         byte110 = next(
             e for e in receipt["compared_inventory"]
-            if e.get("kind") == "byte" and e.get("offset") == 110
+            if e.get("kind") == "byte" and e.get("offset") == 110 and e["revision"] == "12.5a"
         )
         bits = {b["bit"]: b for b in byte110["bits"]}
         self.assertEqual(bits[6]["access_permission"], "rw")
@@ -1876,7 +2019,7 @@ class TestSff8472Conformance(ConformanceTestBase):
         receipt = self._build("sff-8472")
         byte112 = next(
             e for e in receipt["compared_inventory"]
-            if e.get("kind") == "byte" and e.get("offset") == 112
+            if e.get("kind") == "byte" and e.get("offset") == 112 and e["revision"] == "12.5a"
         )
         self.assertEqual(byte112["unknown_constituents_required"], list(range(8)))
         for bit in byte112["bits"]:
@@ -1891,18 +2034,19 @@ class TestSff8472Conformance(ConformanceTestBase):
         present and compared (round 2 recorded whole_byte_qualified: true over
         an empty bit list - an internally contradictory record)."""
         # Replace byte 116's bit rows with one byte-level overview row.
-        self._rewrite_standard(
-            "sff-8472", "12.5a",
-            """| 116 | 7 | Temp High Warning | High temperature warning flag |
+        old_rows = """| 116 | 7 | Temp High Warning | High temperature warning flag |
 | 116 | 6 | Temp Low Warning | Low temperature warning flag |
 | 116 | 5 | Vcc High Warning | High supply voltage warning flag |
 | 116 | 4 | Vcc Low Warning | Low supply voltage warning flag |
 | 116 | 3 | Bias High Warning | High bias current warning flag |
 | 116 | 2 | Bias Low Warning | Low bias current warning flag |
 | 116 | 1 | TX Power High Warning | High TX power warning flag |
-| 116 | 0 | TX Power Low Warning | Low TX power warning flag |""",
-            """| 116 | All | Warning Flags | Vendor-specific warning flags byte. |""",
-        )
+| 116 | 0 | TX Power Low Warning | Low TX power warning flag |"""
+        for rev in SFF8472_EDITIONS:
+            self._rewrite_standard(
+                "sff-8472", rev, old_rows,
+                "| 116 | All | Warning Flags | Vendor-specific warning flags byte. |",
+            )
         # Remove the schema's byte-116 coverage: nothing marks those bits.
         self._drop_fields(
             "sff-8472", {(f"warn116_bit{b}", 116) for b in range(8)}
@@ -1910,7 +2054,7 @@ class TestSff8472Conformance(ConformanceTestBase):
         receipt = self._build("sff-8472")
         byte116 = next(
             e for e in receipt["compared_inventory"]
-            if e.get("kind") == "byte" and e.get("offset") == 116
+            if e.get("kind") == "byte" and e.get("offset") == 116 and e["revision"] == "12.5a"
         )
         self.assertEqual(byte116["bits"], [])
         self.assertEqual(byte116["unknown_constituents_required"], list(range(8)))
@@ -1944,7 +2088,7 @@ class TestSff8472Conformance(ConformanceTestBase):
         )
         byte110 = next(
             e for e in receipt["compared_inventory"]
-            if e.get("kind") == "byte" and e.get("offset") == 110
+            if e.get("kind") == "byte" and e.get("offset") == 110 and e["revision"] == "12.5a"
         )
         # Byte 110's side-effect-free read is the recorded inference, not a
         # literal null.
@@ -1961,7 +2105,7 @@ class TestSff8472Conformance(ConformanceTestBase):
         # statement as their byte-scoped effect.
         byte112 = next(
             e for e in receipt["compared_inventory"]
-            if e.get("kind") == "byte" and e.get("offset") == 112
+            if e.get("kind") == "byte" and e.get("offset") == 112 and e["revision"] == "12.5a"
         )
         self.assertEqual(byte112["byte_scoped_effect"]["effect"], "unknown")
         self.assertEqual(byte112["byte_scoped_effect"]["scope"], "byte")
@@ -2013,9 +2157,13 @@ class TestConventionPassagePresence(ConformanceTestBase):
             ("cmis", "5.3", "A read-only element with clear-on-read (clear-after-read) side effect"),
             ("cmis", "5.3", "such locations are accessible, albeit without associated functionality"),
             ("cmis", "5.3", "Side effects of a READ"),
+            ("cmis", "5.4", "Side effects of a READ"),
             ("sff-8636", "2.12", "remain set until the fixed-side performs a read operation of the bit"),
             ("sff-8636", "2.12", "Reserved memory locations are to be filled with logic zeros"),
             ("sff-8636", "2.12", "The IntL bit will remain asserted until a read is performed of the Data_Not_Ready bit"),
+            ("sff-8472", "12.3", "may be latched or non-latched"),
+            ("sff-8472", "12.4", "remain readable and writable"),
+            ("sff-8472", "12.4", "may be latched or non-latched"),
             ("sff-8472", "12.5a", "remain readable and writable"),
             ("sff-8472", "12.5a", "may be latched or nonlatched"),
         ]
@@ -2550,6 +2698,223 @@ Table 8-6 Global Status Information (Lower Memory)
         custom = next(r for r in std.rows if r.name == "Custom")
         self.assertEqual(custom.type_text, "")
 
+    def test_cmis_split_type_cells_preserve_write_semantics(self) -> None:
+        std = self._parse("cmis", """## 8.2 Lower Memory
+
+| Byte | Bits | Name | Description | Type |
+|---|---|---|---|---|
+| 30 | 7 | First | Writable control | RW |
+| | 6 | Second | Writable control | Adv. |
+| | | Third | Writable control | |
+| | 5 | | | |
+| 31 | 0 | Commit | Self-clearing trigger | WO/ SC Rqd. |
+""")
+        self.assertEqual([(r.bit_lo, r.bit_hi, r.name, cvc.parse_cmis_type(r.type_text)["access"])
+                          for r in std.rows], [
+            (7, 7, "First", "rw"), (6, 6, "Second", "rw"),
+            (5, 5, "Third", "rw"), (0, 0, "Commit", "wo_sc"),
+        ])
+
+    def test_cmis_descriptor_nibbles_share_the_explicit_byte(self) -> None:
+        std = self._parse("cmis", """## 8.4 Page 01h
+
+| Byte | Bits | Name | Description | Type |
+|---|---|---|---|---|
+| 130 | 7-0 | MediaInterfaceIDApp9 | Interface | RO |
+| | 7-4 | HostLaneCountApp9 | Host lanes | RO |
+| 131 | 3-0 | MediaLaneCountApp9 | Media lanes | RO |
+""")
+        self.assertEqual([(r.byte_lo, r.name) for r in std.rows], [
+            (130, "MediaInterfaceIDApp9"), (131, "HostLaneCountApp9"),
+            (131, "MediaLaneCountApp9"),
+        ])
+
+    def test_cmis_custom_dash_name_is_not_reserved_authority(self) -> None:
+        text = SyntheticFixtures.cmis_standard("5.4") + """
+## 8.3 Page 00h
+
+| Byte | Bits | Name | Description | Type |
+|---|---|---|---|---|
+| 221 | 7-0 | - | Custom[1] | |
+| 223 | 7-0 | - | Custom[1] | |
+"""
+        for fragment, access in (("", "unknown"), (
+            "The checksum verifies read-only static data on Page 00h from byte 128 to byte 221, inclusive.",
+            "ro",
+        )):
+            std = self._parse("cmis", text + "\n" + fragment)
+            for row, want in zip(std.rows[-2:], (access, "unknown")):
+                expected = cvc._cmis_row_expectation(std, "5.4", row, None)
+                self.assertEqual((expected["access"], expected["read_effect"]), (want, "unknown"))
+
+    def test_sff8472_location_tables_keep_page_and_bit_context(self) -> None:
+        std = self._parse("sff-8472", """## 5.2 Extended Identifier [Address A0h, Byte 1]
+
+| A0h | Value | Description |
+|---|---|---|
+| 1 | 08-FFh | Reserved code values |
+
+## 5.4 Compliance [Address A0h, Bytes 3-10]
+
+| A0h | Bit 1 | Description | A0h | Bit 1 | Description |
+|---|---|---|---|---|---|
+| 5 | 7 | Reserved | 9 | 2 | Defined code |
+
+## 9.5 Calibration [Address A2h, Bytes 56-91]
+
+| Byte Address | Contents | Significance |
+|---|---|---|
+| 56 | SEEEEEEE | Most |
+
+## 10.6 Receiver Threshold [Address A2h, Page 02h, Bytes 130-131]
+
+| Address | # Bytes | Name | Description |
+|---|---|---|---|
+| 130 | 1 | Reserved | Reserved |
+""")
+        self.assertEqual([(r.page_ctx, r.byte_lo, r.bit_lo) for r in std.rows], [
+            ("a0h", 5, 7), ("a0h", 9, 2), ("02h", 130, None),
+        ])
+
+    def test_cmis_detailed_type_beats_reserved_overview_only(self) -> None:
+        std = self._parse("cmis", SyntheticFixtures.cmis_standard("5.4") + """
+## 8.5 Page 10h
+
+## Table 8-9 Page 10h Overview
+
+| Byte | Bits | Name | Description | Type |
+|---|---|---|---|---|
+| 230-232 | | - | Reserved | |
+
+Table 8-10 Controls (Page 10h)
+
+| Byte | Bits | Name | Description | Type |
+|---|---|---|---|---|
+| 229 | 7-0 | First | First control | RW |
+
+-
+
+<!-- image -->
+
+## Document header
+
+| Byte | Bits | Name | Description | Type |
+|---|---|---|---|---|
+| 230 | 7-4 | Control | A control | RW |
+| 231 | 7-0 | - | Reserved | |
+| 231 | 7-4 | Control | Conflicting detail | RW |
+""")
+        for offset, status in ((230, "conformant"), (231, "mismatch")):
+            field = cvc.SchemaField(name="control", page_address="10h", byte_lo=offset,
+                                    byte_hi=offset, bit_lo=4, bit_hi=7, access="rw", retired=[])
+            entry = cvc._compare_field_entry(field, "cmis", ["5.4"], {"5.4": std}, None,
+                                             cvc._cmis_row_expectation, [], True)
+            self.assertEqual(entry["expected"]["5.4"]["status"], status)
+        # The detail row does not establish anything about its neighbor nibble.
+        field.bit_lo, field.bit_hi, field.byte_lo, field.byte_hi = 0, 3, 230, 230
+        entry = cvc._compare_field_entry(field, "cmis", ["5.4"], {"5.4": std}, None,
+                                         cvc._cmis_row_expectation, [], True)
+        self.assertEqual(entry["expected"]["5.4"]["status"], "mismatch")
+
+    def test_sff8472_calibration_alternatives_need_the_named_predicate(self) -> None:
+        std = self._parse("sff-8472", """## 9.5 Calibration Constants for External Calibration Option [Address A2h, Bytes 56-91]
+
+| A2h | # Bytes | Name | Description |
+|---|---|---|---|
+| 56 | 1 | Constant | A calibration constant |
+
+## 9.6 Additional Enhanced Features
+
+When External Calibration bit 4, byte 92 in A0h is set to 0, Bytes 56-94 are allocated to Additional Enhanced Features.
+
+| A2h | # Bytes | Name | Description |
+|---|---|---|---|
+| 56 | 1 | Reserved | Reserved |
+""")
+        field = cvc.SchemaField(name="constant", page_address="A2h", byte_lo=56, byte_hi=56,
+                                access="ro", retired=[])
+        for predicate, status in (("page_a0h_base_memory.externally_calibrated == 1", "unresolved"),
+                                  (None, "mismatch"), ("other_field == 1", "mismatch")):
+            field.present_when = predicate
+            entry = cvc._compare_field_entry(field, "sff-8472", ["12.4"], {"12.4": std}, None,
+                                             cvc._sff8472_row_expectation, [], True)
+            self.assertEqual(entry["expected"]["12.4"]["status"], status)
+
+    def test_sff8472_opposite_calibration_modes_do_not_overlap(self) -> None:
+        path = self.schemas_dir / "sff-8472" / "page-a2h-diagnostics-base.yaml"
+        page = yaml.safe_load(path.read_text())
+        fields = [{"name": name, "access": access, "offset": 71, "size_bytes": 1,
+                   "type": "u8", "flags": {"is_dynamic": False},
+                   "present_when": f"page_a0h_base_memory.externally_calibrated == {mode}"}
+                  for name, access, mode in (("external", "ro", 1), ("internal", "rw", 0))]
+        page["fields"].extend(fields)
+        for opposite in (True, False):
+            if not opposite:
+                fields[1].pop("present_when")  # applies in both branches now
+            _write(path, yaml.safe_dump(page))
+            receipt = self._build("sff-8472")
+            self.assertEqual(any(m["kind"] == cvc.KIND_OVERLAPPING_FIELDS and m["offset"] == 71
+                                 for m in receipt["mismatches"]), not opposite)
+
+    def test_sff8472_calibration_page_permission_is_not_read_effect_authority(self) -> None:
+        text = """## 13 Address A2h Page 03h Timing
+
+| A2h | # Bytes | Name | Description |
+|---|---|---|---|
+| 141-149 | 9 | Reserved | Reserved |
+"""
+        for statement, permission in (("", "unknown"), (
+            "This page 03h is read-only by the host application.", "ro",
+        )):
+            std = self._parse("sff-8472", text + "\n" + statement)
+            expected = cvc._sff8472_row_expectation(std, "12.5a", std.rows[0], None)
+            self.assertEqual((expected["access"], expected["read_effect"]), (permission, "unknown"))
+
+    def test_sff8472_byte110_overview_does_not_assert_its_bit_access(self) -> None:
+        std = self._parse("sff-8472", SyntheticFixtures.sff8472_standard("12.4") + """
+## 9.8 Real Time Diagnostics [Address A2h, Bytes 96-111]
+
+| A2h | # Bytes | Name | Description |
+|---|---|---|---|
+| 110 | 1 | Status/Control | Optional status and control bits |
+""")
+        expected = cvc._sff8472_row_expectation(std, "12.4", std.rows[-1], None)
+        self.assertIsNone(expected["access"])
+        self.assertIsNone(expected["read_effect"])
+
+    def test_cmis_comparison_uses_explicit_orthogonal_write_qualifiers(self) -> None:
+        pages = self.schemas_dir / "cmis" / "lower-memory.yaml"
+        data = yaml.safe_load(pages.read_text())
+        for value, label, good, bad in (
+            ("wo", "WO/SC", {"behavior": {"write_trigger": "self_clearing"}}, {}),
+            ("rw", "RWW", {"flags": {"is_dynamic": True}}, {"flags": {"is_dynamic": False}}),
+        ):
+            with self.subTest(label=label):
+                path = self.standards_dir / cvc.STANDARD_FILENAMES[("cmis", "5.4")]
+                for extra, status in ((good, "conformant"), (bad, "mismatch")):
+                    field = {"name": "test_control", "offset": 30, "size_bytes": 1,
+                             "type": "u8", "access": value, "flags": {"is_dynamic": False}, **extra}
+                    if value == "wo" and extra:
+                        field["template"] = "test_write_trigger"
+                        field.pop("behavior")
+                    index_path = self.schemas_dir / "cmis" / "_index.yaml"
+                    index = yaml.safe_load(index_path.read_text())
+                    index.setdefault("templates", {})["test_write_trigger"] = {
+                        "behavior": {"write_trigger": "self_clearing"}}
+                    _write(index_path, yaml.safe_dump(index))
+                    _write(pages, yaml.safe_dump({**data, "fields": [*data["fields"], field]}))
+                    _write(path, SyntheticFixtures.cmis_standard("5.4") + f"""
+## 8.2 Lower Memory
+
+| Byte | Bits | Name | Description | Type |
+|---|---|---|---|---|
+| 30 | 7-0 | TestControl | A control | {label} |
+""")
+                    entry = next(e for e in self._build("cmis")["compared_inventory"]
+                                 if e.get("field_name") == "test_control")
+                    self.assertEqual(entry["access"], value)
+                    self.assertEqual(entry["expected"]["5.4"]["status"], status)
+
     # -- schema-side markings ------------------------------------------------
 
     def test_overlapping_fields_all_compared(self) -> None:
@@ -3016,7 +3381,7 @@ class TestValidatorRules(ConformanceTestBase):
             v for v in violations
             if v.get("kind") == "missing_applicable_standard_comparison"
         ]
-        self.assertEqual(len(missing), 6)  # 5 unchecked revisions + 1 without a standard file
+        self.assertEqual(len(missing), 7)  # 6 unchecked revisions + 1 without a standard file
 
     def test_claiming_211_without_211_authority(self) -> None:
         receipt = self._receipt_with(
@@ -3480,7 +3845,7 @@ class TestRound4Reproductions(ConformanceTestBase):
         receipt = self._build("sff-8472")
         b111 = next(
             e for e in receipt["compared_inventory"]
-            if e.get("kind") == "byte" and e.get("offset") == 111
+            if e.get("kind") == "byte" and e.get("offset") == 111 and e["revision"] == "12.5a"
         )
         self.assertEqual(len(b111["bits"]), 8)
         self.assertTrue(all(b["read_effect"] is None for b in b111["bits"]))
