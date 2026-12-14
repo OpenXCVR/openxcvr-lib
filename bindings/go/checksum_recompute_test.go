@@ -223,7 +223,7 @@ func TestRecomputePageA0hBaseMemoryChecksums(t *testing.T) {
 			buf := readPadded(t, path, 256)
 			ccBaseStored := buf[63]
 			ccExtStored := buf[95]
-			generated.Recomputepage_a0h_base_memoryChecksums(buf)
+			generated.RecomputePageA0hBaseMemoryChecksums(buf)
 			if buf[63] != ccBaseStored {
 				t.Errorf("%s a0h CC_BASE: recomputed 0x%02x != stored 0x%02x",
 					stem, buf[63], ccBaseStored)
@@ -247,7 +247,7 @@ func TestRecomputePageA2hDiagnosticsBaseChecksums(t *testing.T) {
 			path := filepath.Join(root, "tests", "fixtures", "sff-8472", stem+".a2h.bin")
 			buf := readExact(t, path, 256)
 			stored := buf[95]
-			generated.Recomputepage_a2h_diagnostics_baseChecksums(buf)
+			generated.RecomputePageA2hDiagnosticsBaseChecksums(buf)
 			if buf[95] != stored {
 				t.Errorf("%s a2h CHKSUM: recomputed 0x%02x != stored 0x%02x",
 					stem, buf[95], stored)

@@ -2,8 +2,8 @@
 declare(strict_types=1);
 namespace Openxcvr;
 
-use Openxcvr\Generated\page_a0h_base_memory;
-use Openxcvr\Generated\page_a2h_diagnostics_base;
+use Openxcvr\Generated\PageA0hBaseMemory;
+use Openxcvr\Generated\PageA2hDiagnosticsBase;
 
 trait OpenxcvrSff8472Decoder
 {
@@ -11,8 +11,8 @@ trait OpenxcvrSff8472Decoder
     {
         $a0h = self::padPage($a0h, 256);
         $a2h = self::padPage($a2h, 256);
-        $a0hDecoded = page_a0h_base_memory::decode($a0h);
-        $a2hDecoded = page_a2h_diagnostics_base::decode($a2h);
+        $a0hDecoded = PageA0hBaseMemory::decode($a0h);
+        $a2hDecoded = PageA2hDiagnosticsBase::decode($a2h);
         $moduleType = $a0hDecoded->transceiverCompliance[3] ? '10GBASE-SR SFP+' : null;
         $flags = $a2hDecoded->alarmWarningFlag;
 

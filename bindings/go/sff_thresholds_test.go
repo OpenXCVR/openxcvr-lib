@@ -2,6 +2,7 @@ package openxcvr
 
 import (
 	"encoding/binary"
+	"math"
 	"path/filepath"
 	"testing"
 )
@@ -80,34 +81,35 @@ func TestEvaluateSff8472ThresholdsZeroSetsStayWithinBounds(t *testing.T) {
 	}
 }
 
-// External calibration changes the measurement: with slope ×2 linear
-// terms the temperature reading doubles, so a 40 °C high-alarm bound trips
-// under calibration while the raw 32 °C reading would stay within. This is
-// the discriminating case the Rust module accessors define.
+// These synthetic pages also feed the unified Rust health test.
 func TestEvaluateSff8472ThresholdsAppliesExternalCalibration(t *testing.T) {
-	a0h := make([]byte, 256)
-	a0h[92] = 0x10 // externally calibrated
-	a2h := make([]byte, 256)
-	// Linear terms at A2h:76-91: slope 512 (×2), offset 0 on every pair.
-	for i := 0; i < 4; i++ {
-		binary.BigEndian.PutUint16(a2h[76+4*i:], 512)
-		binary.BigEndian.PutUint16(a2h[78+4*i:], 0)
+	dir := filepath.Join("..", "..", "tests", "fixtures", "sff-8472-thresholds")
+	pages := Sff8472Pages{
+		A0h: readFile(t, filepath.Join(dir, "external-calibration.a0h.bin")),
+		A2h: readFile(t, filepath.Join(dir, "external-calibration.a2h.bin")),
 	}
-	// Temperature monitor: raw 8192 → uncalibrated 32 °C, calibrated 64 °C.
-	binary.BigEndian.PutUint16(a2h[96:], 8192)
-	// High alarm at 40 °C (raw 10240), everything else zero.
-	binary.BigEndian.PutUint16(a2h[0:], 10240)
-
-	result, err := EvaluateSff8472Thresholds(Sff8472Pages{A0h: a0h, A2h: a2h})
-	if err != nil {
-		t.Fatalf("EvaluateSff8472Thresholds: %v", err)
+	want := map[string][4]bool{
+		"temperature":    {false, false, true, false},
+		"supply_voltage": {},
+		"tx_bias":        {true, false, true, false},
+		"tx_power":       {false, true, false, true},
+		"rx_power":       {false, false, false, true},
 	}
-	temp := result["temperature"].(map[string]interface{})
-	if !evalBool(t, temp, "high_alarm") {
-		t.Errorf("temperature = %v, want calibrated 64 °C to trip the 40 °C high alarm", temp)
-	}
-	if withinBounds(temp) {
-		t.Errorf("temperature must not be within bounds under calibration")
+	for _, disabled := range []bool{false, true} {
+		if disabled {
+			clear(pages.A2h[:40])
+		}
+		result, err := EvaluateSff8472Thresholds(pages)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for name, bounds := range want {
+			for i, key := range []string{"high_alarm", "low_alarm", "high_warning", "low_warning"} {
+				if got := evalBool(t, result[name].(map[string]interface{}), key); got != (!disabled && bounds[i]) {
+					t.Errorf("%s %s (disabled=%v) = %v", name, key, disabled, got)
+				}
+			}
+		}
 	}
 }
 
@@ -118,6 +120,69 @@ func TestEvaluateSff8472ThresholdsRefusesUncalibratedModule(t *testing.T) {
 	_, err := EvaluateSff8472Thresholds(Sff8472Pages{A0h: a0h, A2h: make([]byte, 256)})
 	if err == nil {
 		t.Fatal("expected calibration-mode error, got nil")
+	}
+}
+
+func TestEvaluateSff8472ThresholdsRejectsNonFiniteRxCoefficients(t *testing.T) {
+	dir := filepath.Join("..", "..", "tests", "fixtures", "sff-8472-thresholds")
+	baseA0 := readFile(t, filepath.Join(dir, "external-calibration.a0h.bin"))
+	baseA2 := readFile(t, filepath.Join(dir, "external-calibration.a2h.bin"))
+
+	for _, tc := range []struct {
+		offset int
+		bits   uint32
+	}{
+		{72, 0x7fc00000}, // c4 = qNaN
+		{56, 0x7f800000}, // c0 = +Inf
+		{56, 0xff800000}, // c0 = -Inf
+	} {
+		a2 := append([]byte(nil), baseA2...)
+		binary.BigEndian.PutUint32(a2[tc.offset:tc.offset+4], tc.bits)
+		if _, err := EvaluateSff8472Thresholds(Sff8472Pages{A0h: baseA0, A2h: a2}); err == nil {
+			t.Errorf("offset=%d bits=0x%08x: expected error for non-finite coefficient", tc.offset, tc.bits)
+		}
+	}
+
+	// Internal calibration ignores unused A2h:56-75 bytes even when 0xFF.
+	intA0 := append([]byte(nil), baseA0...)
+	intA0[92] = 0x20
+	intA2 := append([]byte(nil), baseA2...)
+	for i := 56; i < 76; i++ {
+		intA2[i] = 0xff
+	}
+	if _, err := EvaluateSff8472Thresholds(Sff8472Pages{A0h: intA0, A2h: intA2}); err != nil {
+		t.Fatalf("internal calibration with 0xFF in A2h:56-75 failed: %v", err)
+	}
+}
+
+func TestEvaluateSff8472ThresholdsLargeRxPolynomialParity(t *testing.T) {
+	for _, c0 := range []float32{1e20, 1e30} {
+		a0 := make([]byte, 256)
+		a0[92] = 0x10
+		a2 := make([]byte, 256)
+		for i, w := range []uint16{65535, 1, 65535, 1} {
+			binary.BigEndian.PutUint16(a2[32+2*i:34+2*i], w)
+		}
+		binary.BigEndian.PutUint32(a2[56:60], math.Float32bits(c0))
+
+		binary.BigEndian.PutUint16(a2[104:106], 65534)
+		below, err := EvaluateSff8472Thresholds(Sff8472Pages{A0h: a0, A2h: a2})
+		if err != nil {
+			t.Fatalf("c0=%g below: %v", c0, err)
+		}
+		if !withinBounds(below["rx_power"].(map[string]interface{})) {
+			t.Errorf("c0=%g below rx_power = %v, want within bounds", c0, below["rx_power"])
+		}
+
+		binary.BigEndian.PutUint16(a2[104:106], 65535)
+		atBound, err := EvaluateSff8472Thresholds(Sff8472Pages{A0h: a0, A2h: a2})
+		if err != nil {
+			t.Fatalf("c0=%g atBound: %v", c0, err)
+		}
+		rx := atBound["rx_power"].(map[string]interface{})
+		if !evalBool(t, rx, "high_alarm") || !evalBool(t, rx, "high_warning") || evalBool(t, rx, "low_alarm") || evalBool(t, rx, "low_warning") {
+			t.Errorf("c0=%g atBound rx_power = %v, want high alarm+warning only", c0, rx)
+		}
 	}
 }
 

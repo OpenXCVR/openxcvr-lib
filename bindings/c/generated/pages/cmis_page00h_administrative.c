@@ -152,12 +152,32 @@ openxcvr_status openxcvr_decode_cmis_page00h_administrative_clei_code_supplied(c
     return OPENXCVR_OK;
 }
 
+/* wire-value reader: no variant interpretation, no calibration */
+openxcvr_status openxcvr_decode_cmis_page00h_administrative_reserved_module_power_characteristics_supplied(const uint8_t *buf, size_t offset, size_t len, uint8_t *out) {
+    if (buf == NULL || out == NULL || offset > 256 || len > 256 - offset) return OPENXCVR_ERR_INVALID_ARGUMENT;
+    if (offset > 200) return OPENXCVR_ERR_INSUFFICIENT_INPUT;
+    size_t start = 200 - offset;
+    if (start > len || 1 > len - start) return OPENXCVR_ERR_INSUFFICIENT_INPUT;
+    *out = (uint8_t)((buf[start] >> 0) & 0x1Fu);
+    return OPENXCVR_OK;
+}
+
 openxcvr_status openxcvr_decode_cmis_page00h_administrative_reserved_copper_cable_attenuation_supplied(const uint8_t *buf, size_t offset, size_t len, uint8_t *out) {
     if (buf == NULL || out == NULL || offset > 256 || len > 256 - offset) return OPENXCVR_ERR_INVALID_ARGUMENT;
     if (offset > 209) return OPENXCVR_ERR_INSUFFICIENT_INPUT;
     size_t start = 209 - offset;
     if (start > len || 1 > len - start) return OPENXCVR_ERR_INSUFFICIENT_INPUT;
     for (size_t i = 0; i < 1; ++i) out[i] = buf[start + i];
+    return OPENXCVR_OK;
+}
+
+/* wire-value reader: no variant interpretation, no calibration */
+openxcvr_status openxcvr_decode_cmis_page00h_administrative_reserved_cable_assembly_information_supplied(const uint8_t *buf, size_t offset, size_t len, uint8_t *out) {
+    if (buf == NULL || out == NULL || offset > 256 || len > 256 - offset) return OPENXCVR_ERR_INVALID_ARGUMENT;
+    if (offset > 211) return OPENXCVR_ERR_INSUFFICIENT_INPUT;
+    size_t start = 211 - offset;
+    if (start > len || 1 > len - start) return OPENXCVR_ERR_INSUFFICIENT_INPUT;
+    *out = (uint8_t)((buf[start] >> 5) & 0x7u);
     return OPENXCVR_OK;
 }
 

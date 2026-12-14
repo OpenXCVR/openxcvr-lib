@@ -121,3 +121,27 @@ openxcvr_status openxcvr_decode_sff8636_page00h_upper_administrative_date_code_l
 #define OPENXCVR_SFF8636_PAGE00H_UPPER_ADMINISTRATIVE_VENDOR_SPECIFIC_OFFSET 224
 #define OPENXCVR_SFF8636_PAGE00H_UPPER_ADMINISTRATIVE_VENDOR_SPECIFIC_LEN 32
 openxcvr_status openxcvr_decode_sff8636_page00h_upper_administrative_vendor_specific_supplied(const uint8_t *buf, size_t offset, size_t len, uint8_t *out);
+#define OPENXCVR_SFF8636_PAGE00H_UPPER_ADMINISTRATIVE_RESERVED_COMPLIANCE_SONET_HIGH_BITS_OFFSET 132
+#define OPENXCVR_SFF8636_PAGE00H_UPPER_ADMINISTRATIVE_RESERVED_COMPLIANCE_SONET_HIGH_BITS_LEN 1
+/* wire-value reader: no variant interpretation, no calibration */
+openxcvr_status openxcvr_decode_sff8636_page00h_upper_administrative_reserved_compliance_sonet_high_bits_supplied(const uint8_t *buf, size_t offset, size_t len, uint8_t *out);
+#define OPENXCVR_SFF8636_PAGE00H_UPPER_ADMINISTRATIVE_RESERVED_COMPLIANCE_SAS_LOW_BITS_OFFSET 133
+#define OPENXCVR_SFF8636_PAGE00H_UPPER_ADMINISTRATIVE_RESERVED_COMPLIANCE_SAS_LOW_BITS_LEN 1
+/* wire-value reader: no variant interpretation, no calibration */
+openxcvr_status openxcvr_decode_sff8636_page00h_upper_administrative_reserved_compliance_sas_low_bits_supplied(const uint8_t *buf, size_t offset, size_t len, uint8_t *out);
+#define OPENXCVR_SFF8636_PAGE00H_UPPER_ADMINISTRATIVE_RESERVED_EXTENDED_RATE_SELECT_OFFSET 141
+#define OPENXCVR_SFF8636_PAGE00H_UPPER_ADMINISTRATIVE_RESERVED_EXTENDED_RATE_SELECT_LEN 1
+/* wire-value reader: no variant interpretation, no calibration */
+openxcvr_status openxcvr_decode_sff8636_page00h_upper_administrative_reserved_extended_rate_select_supplied(const uint8_t *buf, size_t offset, size_t len, uint8_t *out);
+#define OPENXCVR_SFF8636_PAGE00H_UPPER_ADMINISTRATIVE_RESERVED_DIAGNOSTIC_MONITORING_TYPE_OFFSET 220
+#define OPENXCVR_SFF8636_PAGE00H_UPPER_ADMINISTRATIVE_RESERVED_DIAGNOSTIC_MONITORING_TYPE_LEN 1
+/* wire-value reader: no variant interpretation, no calibration */
+openxcvr_status openxcvr_decode_sff8636_page00h_upper_administrative_reserved_diagnostic_monitoring_type_supplied(const uint8_t *buf, size_t offset, size_t len, uint8_t *out);
+#define OPENXCVR_SFF8636_PAGE00H_UPPER_ADMINISTRATIVE_RESERVED_DIAGNOSTIC_MONITORING_TYPE_LOW_OFFSET 220
+#define OPENXCVR_SFF8636_PAGE00H_UPPER_ADMINISTRATIVE_RESERVED_DIAGNOSTIC_MONITORING_TYPE_LOW_LEN 1
+/* wire-value reader: no variant interpretation, no calibration */
+openxcvr_status openxcvr_decode_sff8636_page00h_upper_administrative_reserved_diagnostic_monitoring_type_low_supplied(const uint8_t *buf, size_t offset, size_t len, uint8_t *out);
+#define OPENXCVR_SFF8636_PAGE00H_UPPER_ADMINISTRATIVE_RESERVED_ENHANCED_OPTIONS_HIGH_OFFSET 221
+#define OPENXCVR_SFF8636_PAGE00H_UPPER_ADMINISTRATIVE_RESERVED_ENHANCED_OPTIONS_HIGH_LEN 1
+/* wire-value reader: no variant interpretation, no calibration */
+openxcvr_status openxcvr_decode_sff8636_page00h_upper_administrative_reserved_enhanced_options_high_supplied(const uint8_t *buf, size_t offset, size_t len, uint8_t *out);

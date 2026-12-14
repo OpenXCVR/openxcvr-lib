@@ -3,13 +3,13 @@
 declare(strict_types=1);
 namespace Openxcvr\Generated;
 
-readonly class page_a2h_03h_high_accuracy_timing
+readonly class PageA2h03hHighAccuracyTiming
 {
     public static function decode(string $buf): self
     {
         if (strlen($buf) < 256) {
             throw new \InvalidArgumentException(
-                'page_a2h_03h_high_accuracy_timing::decode requires 256 bytes, got ' . strlen($buf)
+                'PageA2h03hHighAccuracyTiming::decode requires 256 bytes, got ' . strlen($buf)
             );
         }
         return new self(

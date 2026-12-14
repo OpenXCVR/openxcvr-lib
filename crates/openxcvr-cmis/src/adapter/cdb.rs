@@ -13,8 +13,12 @@ const CDB_LPL_OFFSET: u8 = 136;
 const CDB_STATUS_OFFSET: u8 = 37;
 const CDB_IS_BUSY: u8 = 0x80;
 const CDB_FAILURE_START: u8 = 0x40;
-const MAX_REQUEST_LPL_LEN: usize = 118;
 const MAX_PAGE_LPL_LEN: usize = 120;
+// schemas/cmis/page-9fh-cdb-message.yaml (CMIS 5.3 § 8.23, Tables 8-178 &
+// 8-180, pp. 282-283): LPLLength covers 0..=120 bytes at Page 9Fh:136..=255.
+pub(crate) const MAX_REQUEST_LPL_LEN: usize = MAX_PAGE_LPL_LEN;
+pub(crate) const FIRMWARE_START_FIXED_LPL_LEN: usize = 8;
+const FIRMWARE_START_VENDOR_DATA_CAP: usize = 112;
 
 #[derive(Debug)]
 #[non_exhaustive]
@@ -541,19 +545,25 @@ impl Cdb {
         let header_without_checksum = [cmd_msb, cmd_lsb, 0, 0, lpl.len() as u8];
         let request_checksum = chkcode(&header_without_checksum, &lpl);
 
-        let mut frame = Vec::with_capacity(8 + lpl.len());
-        frame.extend_from_slice(&[
-            cmd_msb,
-            cmd_lsb,
-            0,
-            0,
-            lpl.len() as u8,
-            request_checksum,
-            0,
-            0,
-        ]);
-        frame.extend_from_slice(&lpl);
-        transport.write(I2C_ADDR_MODULE, CDB_PAGE, CDB_BANK, CDB_CMD_OFFSET, &frame)?;
+        // Stage the request before writing CMDID, which triggers execution
+        // even when the transport splits the staged bytes across writes.
+        let mut staged = Vec::with_capacity(6 + lpl.len());
+        staged.extend_from_slice(&[0, 0, lpl.len() as u8, request_checksum, 0, 0]);
+        staged.extend_from_slice(&lpl);
+        transport.write(
+            I2C_ADDR_MODULE,
+            CDB_PAGE,
+            CDB_BANK,
+            CDB_CMD_OFFSET + 2,
+            &staged,
+        )?;
+        transport.write(
+            I2C_ADDR_MODULE,
+            CDB_PAGE,
+            CDB_BANK,
+            CDB_CMD_OFFSET,
+            &[cmd_msb, cmd_lsb],
+        )?;
 
         let mut status = 0;
         let mut completed = false;
@@ -910,8 +920,13 @@ impl CdbCommand for CmisCdbFirmwareDownloadStart {
     fn encode_lpl(req: &Self::Request) -> Vec<u8> {
         let mut lpl = Vec::new();
         put_u32be(&mut lpl, 136, req.image_size);
-        lpl.resize(8, 0);
-        put_variable_vec(&mut lpl, 144, 112, &req.vendor_data);
+        lpl.resize(FIRMWARE_START_FIXED_LPL_LEN, 0);
+        put_variable_vec(
+            &mut lpl,
+            144,
+            FIRMWARE_START_VENDOR_DATA_CAP,
+            &req.vendor_data,
+        );
         lpl
     }
 
@@ -1391,7 +1406,7 @@ mod tests {
             self.lower[37] = status;
         }
 
-        /// Arm a module reply to be published when the next command frame
+        /// Arm a module reply to be published when the next CMDID write
         /// lands: RPLLength at 9Fh:134, RPLChkCode at 9Fh:135 (one's
         /// complement of the payload sum, per CMIS 5.3 Table 8-179), payload
         /// in the LPL area from 9Fh:136.
@@ -1450,8 +1465,8 @@ mod tests {
                 self.page_9f[start..start + data.len()].copy_from_slice(data);
                 if offset == CDB_CMD_OFFSET && !self.pending_reply.is_empty() {
                     // The module executed the command: publish the reply
-                    // header and payload (the host frame just overwrote the
-                    // header range, as on real hardware).
+                    // header and payload (the staged request already
+                    // overwrote that range).
                     let reply = std::mem::take(&mut self.pending_reply);
                     self.page_9f[134] = reply.len() as u8;
                     self.page_9f[135] = self
@@ -1493,13 +1508,13 @@ mod tests {
         };
         Cdb::send::<CmisCdbDataMonitoringControls, _>(&mut transport, &request, 1).unwrap();
 
-        let (slave, page, bank, offset, data) = &transport.write_log[0];
-        assert_eq!((*slave, *page, *bank, *offset), (0x50, 0x9F, 0, 128));
         assert_eq!(
-            &data[..8],
-            &[0x02, 0x80, 0x00, 0x00, 0x04, 0x78, 0x00, 0x00]
+            transport.write_log,
+            vec![
+                (0x50, 0x9F, 0, 130, vec![0, 0, 4, 0x78, 0, 0, 0, 0, 1, 0]),
+                (0x50, 0x9F, 0, 128, vec![0x02, 0x80]),
+            ]
         );
-        assert_eq!(&data[8..12], &[0, 0, 1, 0]);
     }
 
     #[test]
@@ -1543,7 +1558,9 @@ mod tests {
             1,
         )
         .unwrap();
-        assert_eq!(&transport.write_log[0].4[..2], &[0x01, 0x01]);
+        assert_eq!(transport.write_log[0].3, 130);
+        assert_eq!(transport.write_log[1].3, 128);
+        assert_eq!(transport.write_log[1].4, [0x01, 0x01]);
 
         Cdb::send::<CmisCdbFirmwareWriteBlockLpl, _>(
             &mut transport,
@@ -1554,7 +1571,9 @@ mod tests {
             1,
         )
         .unwrap();
-        assert_eq!(&transport.write_log[1].4[..2], &[0x01, 0x03]);
+        assert_eq!(transport.write_log[2].3, 130);
+        assert_eq!(transport.write_log[3].3, 128);
+        assert_eq!(transport.write_log[3].4, [0x01, 0x03]);
 
         Cdb::send::<CmisCdbFirmwareDownloadComplete, _>(
             &mut transport,
@@ -1562,7 +1581,9 @@ mod tests {
             1,
         )
         .unwrap();
-        assert_eq!(&transport.write_log[2].4[..2], &[0x01, 0x07]);
+        assert_eq!(transport.write_log[4].3, 130);
+        assert_eq!(transport.write_log[5].3, 128);
+        assert_eq!(transport.write_log[5].4, [0x01, 0x07]);
     }
 
     #[test]
@@ -1601,7 +1622,7 @@ mod tests {
             1,
         )
         .unwrap();
-        assert_eq!(transport.write_log.len(), 1);
+        assert_eq!(transport.write_log.len(), 2);
     }
 
     /// Non-catalog revision contexts are refused by `check_rev` itself:
@@ -1851,5 +1872,38 @@ mod tests {
             ));
             page[i] ^= 1;
         }
+    }
+
+    #[test]
+    fn test_send_accepts_full_120_byte_lpl_and_rejects_121() {
+        struct RawLplCmd;
+        impl CdbCommand for RawLplCmd {
+            type Request = Vec<u8>;
+            type Response = ();
+            const CMD_ID: u16 = 0x0402;
+            fn encode_lpl(req: &Self::Request) -> Vec<u8> {
+                req.clone()
+            }
+            fn decode_reply(_status: u8, _lpl: &[u8]) -> Result<Self::Response, CdbError> {
+                Ok(())
+            }
+        }
+
+        let mut transport = MockTransport::new();
+        let ok_payload = vec![0x5Au8; 120];
+        Cdb::send::<RawLplCmd, _>(&mut transport, &ok_payload, 1).unwrap();
+        assert_eq!(transport.write_log.len(), 2);
+        assert_eq!(transport.write_log[0].3, 130);
+        assert_eq!(transport.write_log[0].4.len(), 6 + 120);
+        assert_eq!(transport.write_log[0].4[2], 120);
+        assert_eq!(transport.write_log[1].3, 128);
+
+        let mut transport = MockTransport::new();
+        let oversized = vec![0x5Au8; 121];
+        assert!(matches!(
+            Cdb::send::<RawLplCmd, _>(&mut transport, &oversized, 1),
+            Err(CdbError::LplTooLong)
+        ));
+        assert!(transport.write_log.is_empty());
     }
 }

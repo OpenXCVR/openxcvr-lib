@@ -86,6 +86,18 @@ openxcvr_status openxcvr_decode_sff8636_lower_memory_propagation_delay_supplied(
 #define OPENXCVR_SFF8636_LOWER_MEMORY_PCIE_ASSIGNED_OFFSET 111
 #define OPENXCVR_SFF8636_LOWER_MEMORY_PCIE_ASSIGNED_LEN 2
 openxcvr_status openxcvr_decode_sff8636_lower_memory_pcie_assigned_supplied(const uint8_t *buf, size_t offset, size_t len, uint8_t *out);
+#define OPENXCVR_SFF8636_LOWER_MEMORY_NEAR_END_IMPLEMENTATION_OFFSET 113
+#define OPENXCVR_SFF8636_LOWER_MEMORY_NEAR_END_IMPLEMENTATION_LEN 1
+/* wire-value reader: no variant interpretation, no calibration */
+openxcvr_status openxcvr_decode_sff8636_lower_memory_near_end_implementation_supplied(const uint8_t *buf, size_t offset, size_t len, uint8_t *out);
+#define OPENXCVR_SFF8636_LOWER_MEMORY_PASSWORD_CHANGE_ENTRY_OFFSET 119
+#define OPENXCVR_SFF8636_LOWER_MEMORY_PASSWORD_CHANGE_ENTRY_LEN 4
+/* wire-value reader: no variant interpretation, no calibration */
+openxcvr_status openxcvr_decode_sff8636_lower_memory_password_change_entry_supplied(const uint8_t *buf, size_t offset, size_t len, uint32_t *out);
+#define OPENXCVR_SFF8636_LOWER_MEMORY_PASSWORD_ENTRY_OFFSET 123
+#define OPENXCVR_SFF8636_LOWER_MEMORY_PASSWORD_ENTRY_LEN 4
+/* wire-value reader: no variant interpretation, no calibration */
+openxcvr_status openxcvr_decode_sff8636_lower_memory_password_entry_supplied(const uint8_t *buf, size_t offset, size_t len, uint32_t *out);
 #define OPENXCVR_SFF8636_LOWER_MEMORY_RESERVED_LOWER_15_21_OFFSET 15
 #define OPENXCVR_SFF8636_LOWER_MEMORY_RESERVED_LOWER_15_21_LEN 7
 openxcvr_status openxcvr_decode_sff8636_lower_memory_reserved_lower_15_21_supplied(const uint8_t *buf, size_t offset, size_t len, uint8_t *out);

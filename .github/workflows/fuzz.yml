@@ -3,8 +3,8 @@ name: fuzz
 # Nightly coverage-guided campaign for the landed cargo-fuzz targets.
 # The in-tree proptest suites stay on the ordinary cargo-test path; this
 # job is the bounded libFuzzer pass documented in fuzz/README.md.
-# Budget is -max_total_time=60 per target (seconds). timeout-minutes is
-# only a hang backstop around toolchain install plus those four runs.
+# Budget is -max_total_time=60 per target (seconds), with a separate
+# per-input timeout. timeout-minutes is a backstop for the entire job.
 
 on:
   schedule:
@@ -27,6 +27,7 @@ jobs:
         working-directory: fuzz
         run: |
           set -euo pipefail
-          for target in cmis_page_decode sff8636_page_decode sff8472_page_decode cdb_reply_parse; do
-            cargo fuzz run "$target" -- -max_total_time=60
+          for target in cmis_page_decode sff8636_page_decode sff8472_page_decode cdb_reply_parse \
+                        ethtool_capture_parse catalog_glob_resolve; do
+            cargo fuzz run "$target" -- -max_total_time=60 -timeout=20
           done

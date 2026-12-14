@@ -72,7 +72,7 @@ export function decodePageA2hDiagnosticsBase(buf: Uint8Array): PageA2hDiagnostic
     externalCalibrationLinearTerm: [dv.getUint16(76, false), dv.getUint16(78, false), dv.getUint16(80, false), dv.getUint16(82, false), dv.getUint16(84, false), dv.getUint16(86, false), dv.getUint16(88, false), dv.getUint16(90, false)],
     enhancedControlsAdvertisement: dv.getUint16(56, false),
     enhancedFlagsAdvertisement: dv.getUint16(58, false),
-    signalIntegrityControlAdvertisement: (buf[60] << 40) | (buf[61] << 32) | (buf[62] << 24) | (buf[63] << 16) | (buf[64] << 8) | buf[65],
+    signalIntegrityControlAdvertisement: buf[60] * 0x10000000000 + buf[61] * 0x100000000 + dv.getUint32(62, false),
     maxPowerConsumption: buf[66],
     secondaryExtendedSpecificationCompliance: buf[67],
     enhancedControlRegisters: dv.getUint32(71, false),

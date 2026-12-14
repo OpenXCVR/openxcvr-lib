@@ -45,6 +45,22 @@ typedef struct openxcvr_page_a2h_diagnostics_base {
 
 openxcvr_status openxcvr_decode_page_a2h_diagnostics_base(const uint8_t *buf, size_t len, openxcvr_page_a2h_diagnostics_base *out);
 void openxcvr_page_a2h_diagnostics_base_recompute_checksums(uint8_t *buf);
+#define OPENXCVR_PAGE_A2H_DIAGNOSTICS_BASE_ENHANCED_CONTROLS_ADVERTISEMENT_OFFSET 56
+#define OPENXCVR_PAGE_A2H_DIAGNOSTICS_BASE_ENHANCED_CONTROLS_ADVERTISEMENT_LEN 2
+/* wire-value reader: no variant interpretation, no calibration */
+openxcvr_status openxcvr_decode_page_a2h_diagnostics_base_enhanced_controls_advertisement_supplied(const uint8_t *buf, size_t offset, size_t len, uint16_t *out);
+#define OPENXCVR_PAGE_A2H_DIAGNOSTICS_BASE_ENHANCED_FLAGS_ADVERTISEMENT_OFFSET 58
+#define OPENXCVR_PAGE_A2H_DIAGNOSTICS_BASE_ENHANCED_FLAGS_ADVERTISEMENT_LEN 2
+/* wire-value reader: no variant interpretation, no calibration */
+openxcvr_status openxcvr_decode_page_a2h_diagnostics_base_enhanced_flags_advertisement_supplied(const uint8_t *buf, size_t offset, size_t len, uint16_t *out);
+#define OPENXCVR_PAGE_A2H_DIAGNOSTICS_BASE_SIGNAL_INTEGRITY_CONTROL_ADVERTISEMENT_OFFSET 60
+#define OPENXCVR_PAGE_A2H_DIAGNOSTICS_BASE_SIGNAL_INTEGRITY_CONTROL_ADVERTISEMENT_LEN 6
+/* wire-value reader: no variant interpretation, no calibration */
+openxcvr_status openxcvr_decode_page_a2h_diagnostics_base_signal_integrity_control_advertisement_supplied(const uint8_t *buf, size_t offset, size_t len, uint64_t *out);
+#define OPENXCVR_PAGE_A2H_DIAGNOSTICS_BASE_ENHANCED_CONTROL_REGISTERS_OFFSET 71
+#define OPENXCVR_PAGE_A2H_DIAGNOSTICS_BASE_ENHANCED_CONTROL_REGISTERS_LEN 4
+/* wire-value reader: no variant interpretation, no calibration */
+openxcvr_status openxcvr_decode_page_a2h_diagnostics_base_enhanced_control_registers_supplied(const uint8_t *buf, size_t offset, size_t len, uint32_t *out);
 #define OPENXCVR_PAGE_A2H_DIAGNOSTICS_BASE_RESERVED_CALIBRATION_OR_ENHANCED_TAIL_OFFSET 75
 #define OPENXCVR_PAGE_A2H_DIAGNOSTICS_BASE_RESERVED_CALIBRATION_OR_ENHANCED_TAIL_LEN 20
 openxcvr_status openxcvr_decode_page_a2h_diagnostics_base_reserved_calibration_or_enhanced_tail_supplied(const uint8_t *buf, size_t offset, size_t len, uint8_t *out);

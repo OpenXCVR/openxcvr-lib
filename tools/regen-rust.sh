@@ -9,7 +9,7 @@ regen_spec() {
     local spec="$1" crate="$2"
     local out="$REPO_ROOT/crates/$crate/src/generated"
     echo "→ $spec → $out"
-    cargo run -q -p openxcvr-codegen -- generate \
+    "${CODEGEN[@]}" generate \
         --schemas "$REPO_ROOT/schemas" \
         --spec "$spec" \
         --out "$out" \
@@ -24,7 +24,7 @@ regen_spec() {
 regen_unified() {
     local out="$REPO_ROOT/crates/openxcvr/src/generated/unified"
     echo "→ unified → $out"
-    cargo run -q -p openxcvr-codegen -- generate \
+    "${CODEGEN[@]}" generate \
         --schemas "$REPO_ROOT/schemas" \
         --spec unified \
         --lang rust \
@@ -39,6 +39,11 @@ if [[ ${#SPECS[@]} -eq 0 ]]; then
 fi
 
 cd "$REPO_ROOT"
+CODEGEN=(cargo run -q -p openxcvr-codegen --)
+if [[ -f "${OPENXCVR_CODEGEN_BIN:-}" && -x "$OPENXCVR_CODEGEN_BIN" ]]; then
+    CODEGEN=("$OPENXCVR_CODEGEN_BIN")
+    [[ "$OPENXCVR_CODEGEN_BIN" == */* ]] || CODEGEN=("./$OPENXCVR_CODEGEN_BIN")
+fi
 for spec in "${SPECS[@]}"; do
     case "$spec" in
         cmis) regen_spec cmis openxcvr-cmis ;;

@@ -11,7 +11,7 @@ pub(super) fn temperature_celsius(t: &mut dyn Transport) -> Result<Option<f32>, 
             let c = linear_constants(t)?;
             // Temperature raw and offset are signed and the calibrated result
             // remains in 1/256 degree-C parameter LSBs.
-            let calibrated_lsb = (c[2].0 as f32 / 256.0) * raw as f32 + c[2].1 as f32;
+            let calibrated_lsb = apply_linear(raw, c[2].0, c[2].1);
             Ok(Some(calibrated_lsb / 256.0))
         }
     }

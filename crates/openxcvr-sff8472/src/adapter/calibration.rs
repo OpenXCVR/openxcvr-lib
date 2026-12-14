@@ -35,22 +35,53 @@ pub(super) fn linear_constants(t: &mut dyn Transport) -> Result<[(u16, i16); 4],
     Ok(out)
 }
 
-pub(super) fn apply_linear(raw: u16, slope: u16, offset: i16) -> f32 {
-    (slope as f32 / 256.0) * raw as f32 + offset as f32
+pub(super) fn apply_linear_f64(raw: f64, slope: u16, offset: i16) -> f64 {
+    (f64::from(slope) / 256.0) * raw + f64::from(offset)
 }
 
-/// Rx power polynomial: A2h bytes 56-75 (5 x 4-byte IEEE 754 f32 BE)
-/// coefficients[0] = degree 4 term, coefficients[4] = degree 0 term.
-pub(super) fn rx_power_polynomial(t: &mut dyn Transport, raw: u16) -> Result<f32, ModuleError> {
+pub(super) fn apply_linear(raw: impl Into<f32>, slope: u16, offset: i16) -> f32 {
+    apply_linear_f64(f64::from(raw.into()), slope, offset) as f32
+}
+
+/// Rx power polynomial coefficients at A2h bytes 56-75, highest degree first.
+/// Rejects NaN and infinite coefficients fail-closed so corrupted external
+/// calibration constants never produce false-clear or contradictory results.
+pub(super) fn rx_power_coefficients(t: &mut dyn Transport) -> Result<[f64; 5], ModuleError> {
     let mut buf = [0u8; 20];
     t.read(0xA2, 0, 0, 56, &mut buf)?;
-    let coeffs: [f32; 5] = std::array::from_fn(|i| {
-        f32::from_be_bytes([buf[i * 4], buf[i * 4 + 1], buf[i * 4 + 2], buf[i * 4 + 3]])
-    });
-    let r = raw as f32;
-    Ok(coeffs[0] * r * r * r * r
+    let mut coeffs = [0.0f64; 5];
+    for (i, dst) in coeffs.iter_mut().enumerate() {
+        let value = f64::from(f32::from_be_bytes([
+            buf[i * 4],
+            buf[i * 4 + 1],
+            buf[i * 4 + 2],
+            buf[i * 4 + 3],
+        ]));
+        if !value.is_finite() {
+            return Err(ModuleError::Decode(
+                format!("A2h:56-75 - non-finite Rx power calibration coefficient {i}").into(),
+            ));
+        }
+        *dst = value;
+    }
+    Ok(coeffs)
+}
+
+pub(super) fn apply_rx_power_polynomial(raw: u16, coeffs: [f64; 5]) -> Result<f64, ModuleError> {
+    let r = f64::from(raw);
+    let value = coeffs[0] * r * r * r * r
         + coeffs[1] * r * r * r
         + coeffs[2] * r * r
         + coeffs[3] * r
-        + coeffs[4])
+        + coeffs[4];
+    if !value.is_finite() {
+        return Err(ModuleError::Decode(
+            "A2h:56-75 - non-finite calibrated Rx power value".into(),
+        ));
+    }
+    Ok(value)
+}
+
+pub(super) fn rx_power_polynomial(t: &mut dyn Transport, raw: u16) -> Result<f64, ModuleError> {
+    apply_rx_power_polynomial(raw, rx_power_coefficients(t)?)
 }

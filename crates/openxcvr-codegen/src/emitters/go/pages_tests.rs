@@ -237,3 +237,75 @@ fn two_byte_enum_ref_decodes_full_width() {
         "2-byte enum decode requires the encoding/binary import\n---\n{code}"
     );
 }
+
+#[test]
+fn sff8472_bitmaps_and_u32be_do_not_depend_on_go_int_width() {
+    let mut signal = u8_field("signal_integrity_control_advertisement", 60);
+    signal.ty = FieldType::Bitmap;
+    signal.size_bytes = Some(6);
+    signal.access = Some(crate::ir::pages::Access::Rw);
+    let mut enhanced = signal.clone();
+    enhanced.name = "enhanced_control_registers".into();
+    enhanced.offset = Some(71);
+    enhanced.size_bytes = Some(4);
+    let mut word = enhanced.clone();
+    word.ty = FieldType::U32Be;
+
+    // 01 02 83 04 05 06 AA BB: keep the high bytes on 386 without reading AA BB.
+    assert_eq!(
+        decode_scalar_go(&signal, 60),
+        concat!(
+            "uint64(buf[60])<<40 | uint64(buf[61])<<32 | uint64(buf[62])<<24 | ",
+            "uint64(buf[63])<<16 | uint64(buf[64])<<8 | uint64(buf[65])"
+        )
+    );
+    // 80 00 00 01 must be non-negative and have bit 31 set on 386.
+    assert_eq!(
+        decode_scalar_go(&enhanced, 71),
+        "uint64(binary.BigEndian.Uint32(buf[71:75]))"
+    );
+    assert_eq!(
+        decode_scalar_go(&word, 71),
+        "binary.BigEndian.Uint32(buf[71:75])"
+    );
+    assert_eq!(go_type(&signal), Some("uint64"));
+    assert_eq!(go_type(&enhanced), Some("uint64"));
+    assert_eq!(go_type(&word), Some("uint32"));
+    for n in [3, 5, 6, 7] {
+        let mut f = signal.clone();
+        f.size_bytes = Some(n);
+        assert!(!needs_binary(&f));
+        assert_eq!(encode_scalar_go(&f, 60), format!("\tfor i := 0; i < {n}; i++ {{\n\t\tbuf[60+i] = byte(value >> (({n} - 1 - i) * 8))\n\t}}"));
+    }
+
+    let mut eight = signal.clone();
+    eight.size_bytes = Some(8);
+    assert!(decode_scalar_go(&eight, 60).starts_with("uint64(buf[60])<<56"));
+    assert!(decode_scalar_go(&eight, 60).ends_with("| uint64(buf[67])"));
+    assert!(needs_binary(&eight));
+    assert_eq!(
+        encode_scalar_go(&eight, 60),
+        "\tbinary.BigEndian.PutUint64(buf[60:], value)"
+    );
+    eight.access = None;
+    assert!(!needs_binary(&eight));
+
+    let mut checksum = u8_field("cc_dmi", 95);
+    checksum.encoding = Some(
+        serde_norway::from_str("{ kind: checksum, algorithm: sum8, covers_range: [0, 94] }")
+            .unwrap(),
+    );
+    let mut schema = lower_schema();
+    schema.id = "page_a2h_diagnostics_base".into();
+    schema.fields = vec![signal, enhanced, checksum];
+    let out = emit_page(&schema);
+    for declaration in [
+        "type PageA2hDiagnosticsBase struct",
+        "func DecodePageA2hDiagnosticsBase(buf []byte) (*PageA2hDiagnosticsBase, error)",
+        "func SetPageA2hDiagnosticsBaseSignalIntegrityControlAdvertisement(buf []byte, value uint64)",
+        "func SetPageA2hDiagnosticsBaseEnhancedControlRegisters(buf []byte, value uint64)",
+        "func RecomputePageA2hDiagnosticsBaseChecksums(buf []byte)",
+    ] {
+        assert!(out.contains(declaration), "missing {declaration} in {out}");
+    }
+}

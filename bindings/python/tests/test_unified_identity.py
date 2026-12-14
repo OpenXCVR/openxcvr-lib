@@ -18,6 +18,7 @@ import gc
 import json
 import os
 from pathlib import Path
+import shutil
 import struct
 import subprocess
 import sys
@@ -142,13 +143,44 @@ else:
 
 def test_find_library_fallback(monkeypatch, library):
     path = os.environ["OPENXCVR_UNIFIED_LIBRARY"]
+    monkeypatch.setattr(u, "_LIBRARIES", {})
     monkeypatch.delenv("OPENXCVR_UNIFIED_LIBRARY")
-    monkeypatch.setattr(ctypes.util, "find_library", lambda name: path)
-    with u.open_bytes(image(STEMS[0])) as handle:
-        assert handle.standard().family == "sff-8472"
     monkeypatch.setattr(ctypes.util, "find_library", lambda name: None)
     with pytest.raises(u.LibraryNotFoundError, match="cargo build"):
         u.open_bytes(b"")
+    lookups = []
+
+    def find_library(name):
+        lookups.append(name)
+        return path
+
+    monkeypatch.setattr(ctypes.util, "find_library", find_library)
+    data = image(STEMS[0])
+    with u.open_bytes(data) as first, u.open_bytes(data) as second:
+        assert first.standard().family == "sff-8472"
+        assert first._lib is second._lib
+    assert lookups == ["openxcvr_unified"]
+
+
+def test_open_bytes_caches_library_by_environment(monkeypatch, tmp_path, library):
+    original = Path(os.environ["OPENXCVR_UNIFIED_LIBRARY"])
+    alternate = tmp_path / original.name
+    data = image(STEMS[0])
+    with u.open_bytes(data) as first, u.open_bytes(data) as second:
+        assert first._lib is second._lib
+
+    monkeypatch.setenv("OPENXCVR_UNIFIED_LIBRARY", str(alternate))
+    with pytest.raises(u.LibraryNotFoundError, match=original.name):
+        u.open_bytes(data)
+    # The same key must be retried after the missing library becomes available.
+    shutil.copyfile(original, alternate)
+    with u.open_bytes(data) as third, u.open_bytes(data) as fourth:
+        assert third._lib is fourth._lib
+        assert third._lib is not first._lib
+
+    monkeypatch.setenv("OPENXCVR_UNIFIED_LIBRARY", str(original))
+    with u.open_bytes(data) as reopened:
+        assert reopened._lib is first._lib
 
 
 @pytest.mark.parametrize("stem,revision", zip(STEMS, REVISIONS))

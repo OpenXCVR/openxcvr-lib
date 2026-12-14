@@ -28,11 +28,14 @@ pub(super) fn go_type(f: &PageField) -> Option<&'static str> {
         | FieldType::U16Be
         | FieldType::I16Be
         | FieldType::U16Le
-        | FieldType::U32Be
         | FieldType::I32Be
         | FieldType::F16Be
-        | FieldType::X16Be
-        | FieldType::Bitmap => Some("int"),
+        | FieldType::X16Be => Some("int"),
+        FieldType::U32Be => Some("uint32"),
+        FieldType::Bitmap if !uses_bit_offset(f) && f.size_bytes.unwrap_or(1) >= 4 => {
+            Some("uint64")
+        }
+        FieldType::Bitmap => Some("int"),
         FieldType::U64Le | FieldType::U64Be => Some("uint64"),
         FieldType::Ascii => Some("string"),
         FieldType::Bytes | FieldType::Composite => Some("[]byte"),
@@ -51,7 +54,11 @@ pub(super) fn needs_binary(f: &PageField) -> bool {
             | FieldType::U64Be
             | FieldType::F16Be
             | FieldType::X16Be
-    ) || (matches!(f.ty, FieldType::Bitmap) && f.size_bytes.unwrap_or(1) > 1)
+    ) || (matches!(f.ty, FieldType::Bitmap)
+        && !uses_bit_offset(f)
+        && (matches!(f.size_bytes, Some(2 | 4))
+            // Eight-byte bitmaps decode byte by byte, but writable ones use PutUint64.
+            || (f.size_bytes == Some(8) && f.emits_setter())))
         // Two-byte enum_ref fields decode through encoding/binary (16-bit
         // BE enum value; see decode_scalar_go).
         || (f.ty == FieldType::EnumRef && f.size_bytes == Some(2))
@@ -105,7 +112,7 @@ pub(super) fn decode_scalar_go(f: &PageField, file_offset: i64) -> String {
         FieldType::U16Be => format!("int(binary.BigEndian.Uint16(buf[{o}:{}]))", o + 2),
         FieldType::I16Be => format!("int(int16(binary.BigEndian.Uint16(buf[{o}:{}])))", o + 2),
         FieldType::U16Le => format!("int(binary.LittleEndian.Uint16(buf[{o}:{}]))", o + 2),
-        FieldType::U32Be => format!("int(binary.BigEndian.Uint32(buf[{o}:{}]))", o + 4),
+        FieldType::U32Be => format!("binary.BigEndian.Uint32(buf[{o}:{}])", o + 4),
         FieldType::I32Be => format!("int(int32(binary.BigEndian.Uint32(buf[{o}:{}])))", o + 4),
         FieldType::U64Le => format!("binary.LittleEndian.Uint64(buf[{o}:{}])", o + 8),
         FieldType::U64Be => format!("binary.BigEndian.Uint64(buf[{o}:{}])", o + 8),
@@ -113,7 +120,7 @@ pub(super) fn decode_scalar_go(f: &PageField, file_offset: i64) -> String {
             format!("int(binary.BigEndian.Uint16(buf[{o}:{}]))", o + 2)
         }
         FieldType::Bitmap => {
-            if f.bit_offset.is_some() || f.bit_width.is_some() {
+            if uses_bit_offset(f) {
                 let mask = (1u64 << bit_width) - 1;
                 if bit_offset == 0 {
                     format!("int(buf[{o}] & 0x{mask:X})")
@@ -124,9 +131,8 @@ pub(super) fn decode_scalar_go(f: &PageField, file_offset: i64) -> String {
                 match f.size_bytes.unwrap_or(1) {
                     1 => format!("int(buf[{o}])"),
                     2 => format!("int(binary.BigEndian.Uint16(buf[{o}:{}]))", o + 2),
-                    4 => format!("int(binary.BigEndian.Uint32(buf[{o}:{}]))", o + 4),
-                    8 => format!("int(binary.BigEndian.Uint64(buf[{o}:{}]))", o + 8),
-                    n => be_int_expr(o, n as usize),
+                    4 => format!("uint64(binary.BigEndian.Uint32(buf[{o}:{}]))", o + 4),
+                    n => be_int_expr(o, n as usize, go_type(f).unwrap()),
                 }
             }
         }
@@ -143,14 +149,14 @@ pub(super) fn decode_scalar_go(f: &PageField, file_offset: i64) -> String {
     }
 }
 
-fn be_int_expr(offset: usize, size: usize) -> String {
+fn be_int_expr(offset: usize, size: usize, ty: &str) -> String {
     let terms: Vec<String> = (0..size)
         .map(|i| {
             let shift = (size - i - 1) * 8;
             if shift == 0 {
-                format!("int(buf[{}])", offset + i)
+                format!("{ty}(buf[{}])", offset + i)
             } else {
-                format!("int(buf[{}])<<{}", offset + i, shift)
+                format!("{ty}(buf[{}])<<{}", offset + i, shift)
             }
         })
         .collect();

@@ -154,12 +154,23 @@ _SHELL_BOILERPLATE = [
     r'SPECS=\([a-z0-9 -]+\)', r'fi', r'done', r'esac', r'case "\$(?:spec|lang)" in',
     re.escape('cd "$REPO_ROOT"'), re.escape('for spec in "${SPECS[@]}"; do'),
     r'for lang in [a-z ]+; do',
-    r'cmis\|sff-8636\|sff-8472\)(?: ;;)?', r'\*\)',
+    r'cmis\|sff-8636\|sff-8472(?:\|cmis-lt-1\.0)?\)(?: ;;)?', r'\*\)',
     r'\*\) echo "Unknown spec: \$spec" >&2; exit 1 ;;',
     r'exit 1', r';;',
     r'regen_spec\(\) \{', r'\}', re.escape('local spec="$1" crate="$2"'),
     re.escape('cargo fmt -p "$crate"'),
 ]
+
+# The launch allowlist drops OPENXCVR_CODEGEN_BIN, so an audited standalone
+# recipe cannot inherit an arbitrary executable from the caller. Accept only
+# this fixed selector, not general shell assignments or variable commands.
+_CODEGEN_SELECTOR = (
+    'CODEGEN=(cargo run -q -p openxcvr-codegen --)',
+    'if [[ -f "${OPENXCVR_CODEGEN_BIN:-}" && -x "$OPENXCVR_CODEGEN_BIN" ]]; then',
+    'CODEGEN=("$OPENXCVR_CODEGEN_BIN")',
+    '[[ "$OPENXCVR_CODEGEN_BIN" == */* ]] || CODEGEN=("./$OPENXCVR_CODEGEN_BIN")',
+    'fi',
+)
 
 
 def _inert_echo_text(text: str) -> bool:
@@ -208,8 +219,9 @@ def _shell_recipe(text: str, source: str) -> tuple[list[tuple[str, str]], list[s
     current_lang = PurePosixPath(source).stem.removeprefix("regen-")
     blocks, loop_stack, dispatch_loops, output_loops = [], [], [], []
     first_command = True
-    for raw in lines:
-        line = re.sub(r'[ \t]+', ' ', raw.strip())
+    uses_codegen_selector = False
+    lines = iter(re.sub(r'[ \t]+', ' ', raw.strip()) for raw in lines)
+    for line in lines:
         if not line or line.startswith("#"):
             continue
         # C11: without fail-fast, a failing generator followed by a later
@@ -217,6 +229,13 @@ def _shell_recipe(text: str, source: str) -> tuple[list[tuple[str, str]], list[s
         if first_command and line != 'set -euo pipefail':
             raise NeutralityError(f"recipe must set -euo pipefail before its first command: {source}")
         first_command = False
+        if line == _CODEGEN_SELECTOR[0]:
+            selector_tail = tuple(next(lines, None) for _ in _CODEGEN_SELECTOR[1:])
+            if (blocks or invocations or uses_codegen_selector
+                    or selector_tail != _CODEGEN_SELECTOR[1:]):
+                raise NeutralityError(f"unparsed codegen selector: {source}")
+            uses_codegen_selector = True
+            continue
         opener = None
         if line.startswith('for ') and line.endswith('; do'):
             opener = 'done'
@@ -256,10 +275,11 @@ def _shell_recipe(text: str, source: str) -> tuple[list[tuple[str, str]], list[s
                 raise NeutralityError(f"unresolved regen_spec invocation: {source}: {line}")
             declarations.append(("rust", rust_template.format(crate=match[3])))
             continue
-        if line.startswith("cargo run "):
+        if line.startswith(('cargo run ', '"${CODEGEN[@]}" ')):
             # Account for the entire command, not just a --out substring.
+            command = '"${CODEGEN[@]}"' if uses_codegen_selector else 'cargo run -q -p openxcvr-codegen --'
             match = re.fullmatch(
-                r'cargo run -q -p openxcvr-codegen -- generate '
+                re.escape(command) + r' generate '
                 r'(?:--schemas "\$REPO_ROOT/schemas" )?--spec "\$spec" '
                 r'(?:(?:--lang ("\$lang"|[a-z]+) --out "\$(OUT|out)")'
                 r'|(?:--out "\$(OUT|out)" --lang ("\$lang"|[a-z]+)))', line)

@@ -20,8 +20,7 @@
 # CI-only fuzz, wider parity, Linux I2C, and platform artifact/package jobs are
 # not replayed here. Semver runs only with a local tag baseline, as in CI; tools
 # must already be installed (no cargo install cargo-semver-checks here).
-# Maintainer-only uv venv/pip install, digest-standards.py, extract-pdf-range.sh
-# and watch-oif-ias.sh are corpus maintenance, not release validation.
+# Maintainer-only uv venv/pip install is corpus maintenance, not release validation.
 # check-generated-neutrality.py verify/recover requires qualified evidence;
 # test_check_generated_neutrality.py is a separate synthetic CI suite.
 set -euo pipefail
@@ -131,8 +130,7 @@ run 'Regeneration equality' ./tools/check-regen-equality.sh --require-clean
 run 'File modes (after regeneration)' check_modes .
 
 run 'Canonical Git layout for synthetic tests' prepare_synthetic_git_layout
-run 'Documentation and standards-root tests' python3 -m unittest tools.test_check_docs tools.test_standards_root
-run 'Standards digestion tests (synthetic)' python3 -m unittest tools.test_digest_standards
+run 'Documentation validator tests' python3 -m unittest tools.test_check_docs
 
 run 'Build unified binding test library' cargo build --locked -p openxcvr-unified --release --target-dir "$PWD/target"
 case $(uname -s) in

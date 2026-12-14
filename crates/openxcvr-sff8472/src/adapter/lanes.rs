@@ -32,7 +32,15 @@ pub(super) fn lanes(
     };
     let rx_power_mw = match &consts {
         None => rx_power_raw as f32 / 10000.0,
-        Some(_) => rx_power_polynomial(t, rx_power_raw)? / 10000.0,
+        Some(_) => {
+            let mw = (rx_power_polynomial(t, rx_power_raw)? * 0.0001) as f32;
+            if !mw.is_finite() {
+                return Err(ModuleError::Decode(
+                    "A2h:56-75 - calibrated Rx power overflows f32".into(),
+                ));
+            }
+            mw
+        }
     };
 
     let a2h = read_a2h(t, ctx)?;

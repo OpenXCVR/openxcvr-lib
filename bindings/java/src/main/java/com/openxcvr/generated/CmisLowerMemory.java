@@ -349,8 +349,8 @@ public final class CmisLowerMemory {
             new int[] { (((buf[88] & 0xFF) >> 4) & 0xF), (((buf[92] & 0xFF) >> 4) & 0xF), (((buf[96] & 0xFF) >> 4) & 0xF), (((buf[100] & 0xFF) >> 4) & 0xF), (((buf[104] & 0xFF) >> 4) & 0xF), (((buf[108] & 0xFF) >> 4) & 0xF), (((buf[112] & 0xFF) >> 4) & 0xF), (((buf[116] & 0xFF) >> 4) & 0xF) },
             new int[] { ((buf[88] & 0xFF) & 0xF), ((buf[92] & 0xFF) & 0xF), ((buf[96] & 0xFF) & 0xF), ((buf[100] & 0xFF) & 0xF), ((buf[104] & 0xFF) & 0xF), ((buf[108] & 0xFF) & 0xF), ((buf[112] & 0xFF) & 0xF), ((buf[116] & 0xFF) & 0xF) },
             new int[] { ((buf[89] & 0xFF)), ((buf[93] & 0xFF)), ((buf[97] & 0xFF)), ((buf[101] & 0xFF)), ((buf[105] & 0xFF)), ((buf[109] & 0xFF)), ((buf[113] & 0xFF)), ((buf[117] & 0xFF)) },
-            (((long) (buf[118] & 0xFF) << 24) | ((buf[119] & 0xFF) << 16) | ((buf[120] & 0xFF) << 8) | (buf[121] & 0xFF)),
-            (((long) (buf[122] & 0xFF) << 24) | ((buf[123] & 0xFF) << 16) | ((buf[124] & 0xFF) << 8) | (buf[125] & 0xFF)),
+            (((long) (buf[118] & 0xFF) << 24) | ((long) (buf[119] & 0xFF) << 16) | ((long) (buf[120] & 0xFF) << 8) | (long) (buf[121] & 0xFF)),
+            (((long) (buf[122] & 0xFF) << 24) | ((long) (buf[123] & 0xFF) << 16) | ((long) (buf[124] & 0xFF) << 8) | (long) (buf[125] & 0xFF)),
             (buf[126] & 0xFF),
             (buf[127] & 0xFF)
         );

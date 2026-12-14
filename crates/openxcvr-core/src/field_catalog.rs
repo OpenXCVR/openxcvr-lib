@@ -9,6 +9,8 @@
 //! so renames and aliases resolve as plain name lookups.
 use crate::rev::{Family, Rev};
 use crate::types::management::{ChangeSource, Range, ReadEffect};
+use std::collections::HashMap;
+use std::sync::OnceLock;
 
 /// Field permission vocabulary, mirroring the schema `access:` values.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -695,16 +697,30 @@ impl<'a> FieldEntry<'a> {
     }
 }
 
-fn glob_match(pattern: &[u8], name: &[u8]) -> bool {
-    match (pattern.first(), name.first()) {
-        (None, None) => true,
-        (Some(b'*'), _) => {
-            glob_match(&pattern[1..], name) || (!name.is_empty() && glob_match(pattern, &name[1..]))
+fn glob_match(mut pattern: &[u8], mut name: &[u8]) -> bool {
+    // Retry only the latest '*', extending its match by one byte each time.
+    let mut star: Option<(&[u8], &[u8])> = None;
+    while let Some((&byte, rest)) = name.split_first() {
+        match pattern.split_first() {
+            Some((b'*', tail)) => {
+                pattern = tail;
+                star = Some((pattern, name));
+            }
+            Some((&p, tail)) if p == b'?' || p == byte => {
+                pattern = tail;
+                name = rest;
+            }
+            _ => match star {
+                Some((tail, retry_name)) => {
+                    pattern = tail;
+                    name = &retry_name[1..];
+                    star = Some((pattern, name));
+                }
+                None => return false,
+            },
         }
-        (Some(b'?'), Some(_)) => glob_match(&pattern[1..], &name[1..]),
-        (Some(p), Some(n)) => p == n && glob_match(&pattern[1..], &name[1..]),
-        _ => false,
     }
+    pattern.iter().all(|&p| p == b'*')
 }
 
 /// Whether `row`'s revision window includes `rev`.
@@ -788,6 +804,122 @@ fn expand<'a>(
     Ok(entries)
 }
 
+/// Read-only secondary indexes over an immortal `'static` [`CatalogRow`] slice.
+///
+/// Keyed by `(rows.as_ptr(), rows.len())` in a bounded lock-free slot table.
+/// Because `rows` is `'static`, its address and contents are immutable for the
+/// lifetime of the process and can never be reused by a different slice.
+pub(crate) struct RowsIndex {
+    pub(crate) by_name: HashMap<&'static str, Vec<usize>>,
+    pub(crate) by_loc: HashMap<(u8, u8, u16, u8, u16), Vec<usize>>,
+    pub(crate) effect_rows_by_page: HashMap<(u8, u8), Vec<usize>>,
+}
+
+impl RowsIndex {
+    fn build(rows: &'static [CatalogRow]) -> Self {
+        let mut by_name: HashMap<&'static str, Vec<usize>> = HashMap::with_capacity(rows.len());
+        let mut by_loc: HashMap<(u8, u8, u16, u8, u16), Vec<usize>> =
+            HashMap::with_capacity(rows.len());
+        let mut effect_rows_by_page: HashMap<(u8, u8), Vec<usize>> = HashMap::new();
+        for (idx, row) in rows.iter().enumerate() {
+            by_name.entry(row.name).or_default().push(idx);
+            by_loc
+                .entry((
+                    row.address,
+                    row.page,
+                    row.offset,
+                    row.bit_offset,
+                    row.bit_width,
+                ))
+                .or_default()
+                .push(idx);
+            if row.read_effects.iter().any(|e| {
+                matches!(
+                    e,
+                    ReadEffect::WriteOnly
+                        | ReadEffect::ClearOnRead
+                        | ReadEffect::AcknowledgeStartupInterrupt
+                        | ReadEffect::Unknown
+                )
+            }) {
+                effect_rows_by_page
+                    .entry((row.address, row.page))
+                    .or_default()
+                    .push(idx);
+            }
+        }
+        Self {
+            by_name,
+            by_loc,
+            effect_rows_by_page,
+        }
+    }
+}
+
+struct RowSliceSlot {
+    ptr: usize,
+    len: usize,
+    index: RowsIndex,
+}
+
+const ROWS_INDEX_MIN_LEN: usize = 64;
+const ROWS_INDEX_SLOTS: usize = 8;
+
+pub(crate) fn rows_index(rows: &'static [CatalogRow]) -> Option<&'static RowsIndex> {
+    if rows.len() < ROWS_INDEX_MIN_LEN {
+        return None;
+    }
+    static SLOTS: [OnceLock<RowSliceSlot>; ROWS_INDEX_SLOTS] =
+        [const { OnceLock::new() }; ROWS_INDEX_SLOTS];
+
+    let ptr = rows.as_ptr() as usize;
+    let len = rows.len();
+
+    let mut has_empty = false;
+    for slot in &SLOTS {
+        if let Some(entry) = slot.get() {
+            if entry.ptr == ptr && entry.len == len {
+                return Some(&entry.index);
+            }
+        } else {
+            has_empty = true;
+        }
+    }
+    if !has_empty {
+        return None;
+    }
+
+    let mut pending = Some(RowSliceSlot {
+        ptr,
+        len,
+        index: RowsIndex::build(rows),
+    });
+    for slot in &SLOTS {
+        if let Some(entry) = slot.get() {
+            if entry.ptr == ptr && entry.len == len {
+                return Some(&entry.index);
+            }
+            continue;
+        }
+        let candidate = pending.take().expect("pending slot built once");
+        match slot.set(candidate) {
+            Ok(()) => {
+                let entry = slot.get().expect("just initialized");
+                return Some(&entry.index);
+            }
+            Err(returned) => {
+                if let Some(entry) = slot.get() {
+                    if entry.ptr == ptr && entry.len == len {
+                        return Some(&entry.index);
+                    }
+                }
+                pending = Some(returned);
+            }
+        }
+    }
+    None
+}
+
 /// Resolve fields by exact name, schema alias or glob at one revision.
 ///
 /// Exact names that match several rows are an error carrying the candidates
@@ -803,23 +935,50 @@ pub fn resolve<'a>(
         return Err(CatalogError::UnsupportedRevision { rev });
     }
     let is_glob = query.pattern.contains('*') || query.pattern.contains('?');
-    let mut matched: Vec<&CatalogRow> = catalog
-        .rows
-        .iter()
-        .filter(|row| row_applicable(row, rev))
-        .filter(|row| {
-            query
-                .page
-                .is_none_or(|page| page == row.page_id || page == row.page_label)
-        })
-        .filter(|row| {
-            if is_glob {
-                glob_match(query.pattern.as_bytes(), row.name.as_bytes())
-            } else {
-                row.name == query.pattern
-            }
-        })
-        .collect();
+    let mut matched: Vec<&CatalogRow> = if !is_glob {
+        if let Some(index) = rows_index(catalog.rows) {
+            index
+                .by_name
+                .get(query.pattern)
+                .map(|indices| {
+                    indices
+                        .iter()
+                        .map(|&idx| &catalog.rows[idx])
+                        .filter(|row| row_applicable(row, rev))
+                        .filter(|row| {
+                            query
+                                .page
+                                .is_none_or(|page| page == row.page_id || page == row.page_label)
+                        })
+                        .collect()
+                })
+                .unwrap_or_default()
+        } else {
+            catalog
+                .rows
+                .iter()
+                .filter(|row| row_applicable(row, rev))
+                .filter(|row| {
+                    query
+                        .page
+                        .is_none_or(|page| page == row.page_id || page == row.page_label)
+                })
+                .filter(|row| row.name == query.pattern)
+                .collect()
+        }
+    } else {
+        catalog
+            .rows
+            .iter()
+            .filter(|row| row_applicable(row, rev))
+            .filter(|row| {
+                query
+                    .page
+                    .is_none_or(|page| page == row.page_id || page == row.page_label)
+            })
+            .filter(|row| glob_match(query.pattern.as_bytes(), row.name.as_bytes()))
+            .collect()
+    };
     if matched.is_empty() {
         return Err(CatalogError::NoMatch {
             pattern: query.pattern.to_string(),
@@ -846,4 +1005,32 @@ pub fn resolve<'a>(
         entries.extend(expand(catalog, row, rev, query.bank, query.lane)?);
     }
     Ok(entries)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::glob_match;
+
+    #[test]
+    fn glob_match_bytes_and_wildcards() {
+        assert!(glob_match(b"name", b"name"));
+        assert!(!glob_match(b"name", b"names"));
+        assert!(glob_match(b"", b""));
+        assert!(!glob_match(b"", b"a"));
+        assert!(!glob_match(b"?", b""));
+        assert!(glob_match(b"**", b""));
+        assert!(!glob_match(b"*a", b""));
+        assert!(glob_match(b"n?m**e*", b"name"));
+        assert!(glob_match(b"a*b?c", b"abxbzc"));
+        assert!(!glob_match(b"n?me?", b"name"));
+        assert!(glob_match(b"??", "é".as_bytes()));
+        assert!(!glob_match(b"?", "é".as_bytes()));
+    }
+
+    #[test]
+    fn glob_match_many_stars_with_missing_suffix() {
+        let name = [b'a'; 40];
+        assert!(!glob_match(b"*a*a*a*a*a*a*a*a*a*a*a*a*b", &name));
+        assert!(glob_match(b"*a*a*a*a*a*a*a*a*a*a*a*a*", &name));
+    }
 }

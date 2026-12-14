@@ -257,3 +257,63 @@ openxcvr_status openxcvr_decode_sff8636_page00h_upper_administrative_vendor_spec
     for (size_t i = 0; i < 32; ++i) out[i] = buf[start + i];
     return OPENXCVR_OK;
 }
+
+/* wire-value reader: no variant interpretation, no calibration */
+openxcvr_status openxcvr_decode_sff8636_page00h_upper_administrative_reserved_compliance_sonet_high_bits_supplied(const uint8_t *buf, size_t offset, size_t len, uint8_t *out) {
+    if (buf == NULL || out == NULL || offset > 256 || len > 256 - offset) return OPENXCVR_ERR_INVALID_ARGUMENT;
+    if (offset > 132) return OPENXCVR_ERR_INSUFFICIENT_INPUT;
+    size_t start = 132 - offset;
+    if (start > len || 1 > len - start) return OPENXCVR_ERR_INSUFFICIENT_INPUT;
+    *out = (uint8_t)((buf[start] >> 3) & 0x1Fu);
+    return OPENXCVR_OK;
+}
+
+/* wire-value reader: no variant interpretation, no calibration */
+openxcvr_status openxcvr_decode_sff8636_page00h_upper_administrative_reserved_compliance_sas_low_bits_supplied(const uint8_t *buf, size_t offset, size_t len, uint8_t *out) {
+    if (buf == NULL || out == NULL || offset > 256 || len > 256 - offset) return OPENXCVR_ERR_INVALID_ARGUMENT;
+    if (offset > 133) return OPENXCVR_ERR_INSUFFICIENT_INPUT;
+    size_t start = 133 - offset;
+    if (start > len || 1 > len - start) return OPENXCVR_ERR_INSUFFICIENT_INPUT;
+    *out = (uint8_t)((buf[start] >> 0) & 0xFu);
+    return OPENXCVR_OK;
+}
+
+/* wire-value reader: no variant interpretation, no calibration */
+openxcvr_status openxcvr_decode_sff8636_page00h_upper_administrative_reserved_extended_rate_select_supplied(const uint8_t *buf, size_t offset, size_t len, uint8_t *out) {
+    if (buf == NULL || out == NULL || offset > 256 || len > 256 - offset) return OPENXCVR_ERR_INVALID_ARGUMENT;
+    if (offset > 141) return OPENXCVR_ERR_INSUFFICIENT_INPUT;
+    size_t start = 141 - offset;
+    if (start > len || 1 > len - start) return OPENXCVR_ERR_INSUFFICIENT_INPUT;
+    *out = (uint8_t)((buf[start] >> 2) & 0x3Fu);
+    return OPENXCVR_OK;
+}
+
+/* wire-value reader: no variant interpretation, no calibration */
+openxcvr_status openxcvr_decode_sff8636_page00h_upper_administrative_reserved_diagnostic_monitoring_type_supplied(const uint8_t *buf, size_t offset, size_t len, uint8_t *out) {
+    if (buf == NULL || out == NULL || offset > 256 || len > 256 - offset) return OPENXCVR_ERR_INVALID_ARGUMENT;
+    if (offset > 220) return OPENXCVR_ERR_INSUFFICIENT_INPUT;
+    size_t start = 220 - offset;
+    if (start > len || 1 > len - start) return OPENXCVR_ERR_INSUFFICIENT_INPUT;
+    *out = (uint8_t)((buf[start] >> 6) & 0x3u);
+    return OPENXCVR_OK;
+}
+
+/* wire-value reader: no variant interpretation, no calibration */
+openxcvr_status openxcvr_decode_sff8636_page00h_upper_administrative_reserved_diagnostic_monitoring_type_low_supplied(const uint8_t *buf, size_t offset, size_t len, uint8_t *out) {
+    if (buf == NULL || out == NULL || offset > 256 || len > 256 - offset) return OPENXCVR_ERR_INVALID_ARGUMENT;
+    if (offset > 220) return OPENXCVR_ERR_INSUFFICIENT_INPUT;
+    size_t start = 220 - offset;
+    if (start > len || 1 > len - start) return OPENXCVR_ERR_INSUFFICIENT_INPUT;
+    *out = (uint8_t)((buf[start] >> 0) & 0x3u);
+    return OPENXCVR_OK;
+}
+
+/* wire-value reader: no variant interpretation, no calibration */
+openxcvr_status openxcvr_decode_sff8636_page00h_upper_administrative_reserved_enhanced_options_high_supplied(const uint8_t *buf, size_t offset, size_t len, uint8_t *out) {
+    if (buf == NULL || out == NULL || offset > 256 || len > 256 - offset) return OPENXCVR_ERR_INVALID_ARGUMENT;
+    if (offset > 221) return OPENXCVR_ERR_INSUFFICIENT_INPUT;
+    size_t start = 221 - offset;
+    if (start > len || 1 > len - start) return OPENXCVR_ERR_INSUFFICIENT_INPUT;
+    *out = (uint8_t)((buf[start] >> 5) & 0x7u);
+    return OPENXCVR_OK;
+}

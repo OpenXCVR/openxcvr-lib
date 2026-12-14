@@ -23,6 +23,15 @@ breaking item so each claim can be traced to its landed change.
 
 ### Fixed
 
+- Go exports generated SFF-8472 page types, decoders, setters, and checksum
+  helpers in PascalCase (for example, `DecodePageA0hBaseMemory`). Generated
+  PHP SFF-8472 classes use matching PascalCase names and PSR-4 filenames
+  (for example, `PageA0hBaseMemory.php`). Update direct references to the
+  previous names.
+- Generated page bindings preserve the full width of multi-byte bitmaps and
+  do not overwrite neighboring bytes when writing three-, five-, six-, or seven-byte bitmaps. Go uses
+  `uint64` for whole-byte bitmaps four bytes and wider and `uint32` for `u32be`.
+
 - `CmisModule` returns `None` for the CMIS 5.4 unavailable temperature and
   supply-voltage codes rather than reporting −128 °C or 0 V. Earlier
   revisions retain their numeric readings.

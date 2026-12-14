@@ -6,7 +6,7 @@ import (
 	"fmt"
 )
 
-type page_a2h_02h_tunability_rdt_rpm struct {
+type PageA2h02hTunabilityRdtRpm struct {
 	Sff8690TunabilityFeatureAdvertisement int
 	RpmSupported                          bool
 	RdtCurrentValueReadable               bool
@@ -24,7 +24,7 @@ type page_a2h_02h_tunability_rdt_rpm struct {
 	RpmLastRxMsgContent                   []byte
 	RpmLastRxTomValue                     int
 	RpmFrameLolCount                      int
-	RpmFrameCount                         int
+	RpmFrameCount                         uint32
 	RpmFrameTomErrorCount                 int
 	RpmFrameMsgErrorCount                 int
 	RpmTxControlMessage                   []byte
@@ -40,11 +40,11 @@ type page_a2h_02h_tunability_rdt_rpm struct {
 	RpmRxUserData                         []byte
 }
 
-func Decodepage_a2h_02h_tunability_rdt_rpm(buf []byte) (*page_a2h_02h_tunability_rdt_rpm, error) {
+func DecodePageA2h02hTunabilityRdtRpm(buf []byte) (*PageA2h02hTunabilityRdtRpm, error) {
 	if len(buf) < 256 {
 		return nil, fmt.Errorf("expected >=256 bytes, got %d", len(buf))
 	}
-	return &page_a2h_02h_tunability_rdt_rpm{
+	return &PageA2h02hTunabilityRdtRpm{
 		Sff8690TunabilityFeatureAdvertisement: int(buf[128]),
 		RpmSupported:                          (buf[129]>>2)&0x1 != 0,
 		RdtCurrentValueReadable:               (buf[129]>>1)&0x1 != 0,
@@ -62,7 +62,7 @@ func Decodepage_a2h_02h_tunability_rdt_rpm(buf []byte) (*page_a2h_02h_tunability
 		RpmLastRxMsgContent:                   append([]byte(nil), buf[193:196]...),
 		RpmLastRxTomValue:                     int(binary.BigEndian.Uint16(buf[196:198])),
 		RpmFrameLolCount:                      int(binary.BigEndian.Uint16(buf[198:200])),
-		RpmFrameCount:                         int(binary.BigEndian.Uint32(buf[200:204])),
+		RpmFrameCount:                         binary.BigEndian.Uint32(buf[200:204]),
 		RpmFrameTomErrorCount:                 int(binary.BigEndian.Uint16(buf[204:206])),
 		RpmFrameMsgErrorCount:                 int(binary.BigEndian.Uint16(buf[206:208])),
 		RpmTxControlMessage:                   append([]byte(nil), buf[208:211]...),
@@ -79,6 +79,6 @@ func Decodepage_a2h_02h_tunability_rdt_rpm(buf []byte) (*page_a2h_02h_tunability
 	}, nil
 }
 
-func Setpage_a2h_02h_tunability_rdt_rpmSff8690ChannelTuningControls(buf []byte, value []byte) {
+func SetPageA2h02hTunabilityRdtRpmSff8690ChannelTuningControls(buf []byte, value []byte) {
 	copy(buf[144:172], value)
 }

@@ -114,6 +114,129 @@ fn absent_failed_and_stale_are_not_bytes() {
 }
 
 #[test]
+fn supplied_bytes_matches_single_byte_views_and_adjacent_observations() {
+    use std::cell::Cell;
+
+    struct CustomView {
+        snapshot: Snapshot,
+        only_single: bool,
+        validates: Cell<usize>,
+        lookups: Cell<usize>,
+    }
+    impl ByteView for CustomView {
+        fn get(&self, requested: Range) -> Option<&RangeObservation> {
+            self.lookups.set(self.lookups.get() + 1);
+            if self.only_single && requested.len != 1 {
+                return None;
+            }
+            self.snapshot
+                .ranges
+                .iter()
+                .find(|o| o.range.contains(requested))
+        }
+        fn validate_view(&self) -> Result<(), InputError> {
+            self.validates.set(self.validates.get() + 1);
+            self.snapshot.validate()
+        }
+    }
+
+    let extract =
+        |view: &CustomView| supplied_bytes(view, range(5, 2), ModuleGeneration(1), CacheEpoch(2));
+    let mut view = CustomView {
+        snapshot: snapshot(vec![observation(
+            range(4, 4),
+            RangeOutcome::Bytes(vec![0, 1, 2, 3]),
+        )]),
+        only_single: false,
+        validates: Cell::new(0),
+        lookups: Cell::new(0),
+    };
+    assert_eq!(extract(&view), Ok(vec![1, 2]));
+    assert_eq!((view.validates.replace(0), view.lookups.replace(0)), (1, 1));
+    view.only_single = true;
+    assert_eq!(extract(&view), Ok(vec![1, 2]));
+    assert_eq!((view.validates.replace(0), view.lookups.replace(0)), (1, 3));
+    view.only_single = false;
+    view.snapshot.ranges[0].stamp.freshness = Freshness::Historical;
+    assert_eq!(extract(&view), Err(InputError::StaleObservation));
+    assert_eq!((view.validates.replace(0), view.lookups.replace(0)), (1, 0));
+    view.snapshot.ranges[0].stamp.freshness = Freshness::Fresh;
+    assert_eq!(
+        supplied_bytes(&view, range(5, 2), ModuleGeneration(1), CacheEpoch(3)),
+        Err(InputError::StaleObservation),
+        "the caller's epoch must also agree with the observation"
+    );
+
+    let split = snapshot(vec![
+        observation(range(4, 2), RangeOutcome::Bytes(vec![0, 1])),
+        observation(range(6, 2), RangeOutcome::Bytes(vec![2, 3])),
+    ]);
+    assert!(split.get(range(5, 2)).is_none());
+    assert_eq!(
+        supplied_bytes(&split, range(5, 2), split.generation, split.epoch),
+        Ok(vec![1, 2])
+    );
+}
+
+#[test]
+fn snapshot_overlap_checks_keep_windows_and_validation_precedence() {
+    for sorted in [false, true] {
+        for count in [8, 32, 64, 200] {
+            // Exercise both the sorted fast path and all unsorted branches
+            // (<=8 pairwise, <=64 stack sort, >64 heap sort) across windows.
+            let mut ranges: Vec<_> = (0..count)
+                .map(|i| {
+                    observation(
+                        Range {
+                            address: 0x50 + (i / 80) as u8,
+                            bank: ((i / 20) % 2) as u8,
+                            page: ((i / 40) % 2) as u8,
+                            ..range(2 * (i % 20) as u8, 2)
+                        },
+                        RangeOutcome::Bytes(vec![0, 0]),
+                    )
+                })
+                .collect();
+            if sorted {
+                ranges.sort_by_key(|o| {
+                    (
+                        (o.range.address, o.range.bank, o.range.page),
+                        o.range.offset,
+                    )
+                });
+            } else {
+                ranges.reverse();
+            }
+            let mut view = snapshot(ranges);
+            assert_eq!(view.validate(), Ok(()));
+            if sorted {
+                // Adjacent overlap while keeping sorted order.
+                let mut adj = view.clone();
+                let mut overlap = adj.ranges[0].clone();
+                overlap.range.offset += 1;
+                adj.ranges[1] = overlap;
+                assert_eq!(adj.validate(), Err(InputError::OverlappingRanges));
+            }
+            let mut overlap = view.ranges[0].clone();
+            overlap.range.offset += 1;
+            *view.ranges.last_mut().unwrap() = overlap;
+            assert_eq!(view.validate(), Err(InputError::OverlappingRanges));
+            let bad = view.ranges.last_mut().unwrap();
+            bad.outcome = RangeOutcome::Bytes(vec![0]);
+            let invalid_len = bad.range;
+            assert_eq!(view.validate(), Err(InputError::InvalidLength(invalid_len)));
+            view.ranges.last_mut().unwrap().stamp.freshness = Freshness::Historical;
+            assert_eq!(view.validate(), Err(InputError::StaleObservation));
+            view.ranges.last_mut().unwrap().range.len = 0;
+            assert_eq!(
+                view.validate(),
+                Err(InputError::InvalidRange(view.ranges.last().unwrap().range))
+            );
+        }
+    }
+}
+
+#[test]
 fn consumed_history_preserves_old_provenance_and_mixed_effects() {
     let mut original = observation(range(8, 1), RangeOutcome::Bytes(vec![1]));
     original.stamp.consumed_effects = vec![ReadEffect::ClearOnRead];

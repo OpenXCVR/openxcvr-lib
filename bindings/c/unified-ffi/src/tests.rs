@@ -45,6 +45,32 @@ fn error_kind_codes_are_complete() {
     }
 }
 #[test]
+fn host_side_error_count_projects_lane_and_count() {
+    let mut owner = Owned::new(openxcvr_unified_monitoring::new());
+    let concept = Concept::HostSideErrorCount;
+    let value = leaf(
+        &mut owner,
+        concept,
+        Value::Lanes(vec![xcvr::Lane {
+            lane: 3,
+            value: Value::Count(42),
+        }]),
+    )
+    .unwrap();
+    owner
+        .public
+        .set(concept_code(concept.name()).unwrap(), value)
+        .unwrap();
+    assert!(owner.public.has_host_side_error_count);
+    let projected: openxcvr_unified_host_side_error_count_lanes =
+        owner.public.host_side_error_count;
+    assert_eq!(projected.count, 1);
+    assert!(!projected.items.is_null());
+    // `owner` keeps the generated lane array alive.
+    let row = unsafe { &*projected.items };
+    assert_eq!((row.lane, row.value), (3, 42));
+}
+#[test]
 fn null_required_pointers_and_failure_initialization() {
     unsafe {
         let mut h = ptr::NonNull::dangling().as_ptr();

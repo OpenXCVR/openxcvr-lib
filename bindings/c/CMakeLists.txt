@@ -571,6 +571,8 @@ add_executable(openxcvr_c_catalog_observation tests/catalog_observation.c)
 target_link_libraries(openxcvr_c_catalog_observation PRIVATE openxcvr_c)
 target_compile_options(openxcvr_c_catalog_observation PRIVATE -Wall -Wextra -Werror -UNDEBUG)
 add_test(NAME openxcvr_c_catalog_observation COMMAND openxcvr_c_catalog_observation)
+# A return to recursive glob backtracking must fail the test promptly.
+set_tests_properties(openxcvr_c_catalog_observation PROPERTIES TIMEOUT 15)
 
 # CMIS F16 numeric conversion: exhaustive digest against the exact
 # reference, per-code strtod oracle and shared goldens, mirroring

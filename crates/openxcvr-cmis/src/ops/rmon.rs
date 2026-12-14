@@ -239,7 +239,7 @@ mod tests {
 
     #[derive(Default)]
     struct MockTransport {
-        cdb_writes: Vec<Vec<u8>>,
+        cdb_writes: Vec<(u8, Vec<u8>)>,
         reply_lpl: Vec<u8>,
     }
 
@@ -297,8 +297,8 @@ mod tests {
             data: &[u8],
         ) -> Result<(), ModuleError> {
             assert_eq!(slave_addr, I2C_ADDR_MODULE);
-            assert_eq!((page, bank, offset), (CDB_PAGE, 0, CDB_CMD_OFFSET));
-            self.cdb_writes.push(data.to_vec());
+            assert_eq!((page, bank), (CDB_PAGE, 0));
+            self.cdb_writes.push((offset, data.to_vec()));
             Ok(())
         }
 
@@ -326,10 +326,16 @@ mod tests {
 
         statistics(&mut transport, 3).unwrap();
 
-        let write = &transport.cdb_writes[0];
-        assert_eq!(write[0..2], [0x02, 0x20]);
-        assert_eq!(write[4], 2, "LPL length at 9Fh:132");
-        assert_eq!(&write[8..10], &[0x00, 3]);
+        let [(stage_offset, stage), (trigger_offset, cmd)] = transport.cdb_writes.as_slice() else {
+            panic!("expected exactly one stage and one trigger write");
+        };
+        assert_eq!(
+            (*stage_offset, *trigger_offset),
+            (CDB_CMD_OFFSET + 2, CDB_CMD_OFFSET)
+        );
+        assert_eq!(cmd, &[0x02, 0x20]);
+        assert_eq!(stage[2], 2, "LPL length at 9Fh:132");
+        assert_eq!(&stage[6..], &[0x00, 3]);
     }
 
     #[test]

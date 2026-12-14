@@ -23,23 +23,23 @@ type Sff8636Page22hHighAccuracyTiming struct {
 	RxPowerDelayCoefficient         [][]byte
 	TemperatureDetuneOffset         int
 	TemperatureDetuneSlope          int
-	DeltaRxMax                      int
-	DeltaTxMax                      int
-	AverageRxLaneDelay              []int
-	AverageTxLaneDelay              []int
+	DeltaRxMax                      uint32
+	DeltaTxMax                      uint32
+	AverageRxLaneDelay              []uint32
+	AverageTxLaneDelay              []uint32
 	ReservedOpticalCalibrationTail  []byte
 	CcCalib                         int
-	LoopbackCalibrationInaccuracy   int
+	LoopbackCalibrationInaccuracy   uint32
 	ReservedLoopback154             []byte
-	LoopbackTxToRxDelayLane1        int
+	LoopbackTxToRxDelayLane1        uint32
 	ReservedLoopback159             []byte
-	LoopbackTxToMonDelayLane1       int
+	LoopbackTxToMonDelayLane1       uint32
 	ReservedLoopback164             []byte
-	LoopbackRxToMonDelayLane1       int
+	LoopbackRxToMonDelayLane1       uint32
 	ReservedLoopback169             []byte
-	LoopbackTxToRxDelay             []int
-	LoopbackTxToMonDelay            []int
-	LoopbackRxToMonDelay            []int
+	LoopbackTxToRxDelay             []uint32
+	LoopbackTxToMonDelay            []uint32
+	LoopbackRxToMonDelay            []uint32
 	ReservedLoopbackCalibrationTail []byte
 }
 
@@ -64,23 +64,23 @@ func DecodeSff8636Page22hHighAccuracyTiming(buf []byte) (*Sff8636Page22hHighAccu
 		RxPowerDelayCoefficient:         [][]byte{append([]byte(nil), buf[24:27]...), append([]byte(nil), buf[27:30]...), append([]byte(nil), buf[30:33]...), append([]byte(nil), buf[33:36]...), append([]byte(nil), buf[36:39]...)},
 		TemperatureDetuneOffset:         int(int16(binary.BigEndian.Uint16(buf[39:41]))),
 		TemperatureDetuneSlope:          int(int16(binary.BigEndian.Uint16(buf[41:43]))),
-		DeltaRxMax:                      int(binary.BigEndian.Uint32(buf[43:47])),
-		DeltaTxMax:                      int(binary.BigEndian.Uint32(buf[47:51])),
-		AverageRxLaneDelay:              []int{int(binary.BigEndian.Uint32(buf[51:55])), int(binary.BigEndian.Uint32(buf[59:63])), int(binary.BigEndian.Uint32(buf[67:71])), int(binary.BigEndian.Uint32(buf[75:79]))},
-		AverageTxLaneDelay:              []int{int(binary.BigEndian.Uint32(buf[55:59])), int(binary.BigEndian.Uint32(buf[63:67])), int(binary.BigEndian.Uint32(buf[71:75])), int(binary.BigEndian.Uint32(buf[79:83]))},
+		DeltaRxMax:                      binary.BigEndian.Uint32(buf[43:47]),
+		DeltaTxMax:                      binary.BigEndian.Uint32(buf[47:51]),
+		AverageRxLaneDelay:              []uint32{binary.BigEndian.Uint32(buf[51:55]), binary.BigEndian.Uint32(buf[59:63]), binary.BigEndian.Uint32(buf[67:71]), binary.BigEndian.Uint32(buf[75:79])},
+		AverageTxLaneDelay:              []uint32{binary.BigEndian.Uint32(buf[55:59]), binary.BigEndian.Uint32(buf[63:67]), binary.BigEndian.Uint32(buf[71:75]), binary.BigEndian.Uint32(buf[79:83])},
 		ReservedOpticalCalibrationTail:  append([]byte(nil), buf[83:127]...),
 		CcCalib:                         int(buf[127]),
-		LoopbackCalibrationInaccuracy:   int(binary.BigEndian.Uint32(buf[22:26])),
+		LoopbackCalibrationInaccuracy:   binary.BigEndian.Uint32(buf[22:26]),
 		ReservedLoopback154:             append([]byte(nil), buf[26:27]...),
-		LoopbackTxToRxDelayLane1:        int(binary.BigEndian.Uint32(buf[27:31])),
+		LoopbackTxToRxDelayLane1:        binary.BigEndian.Uint32(buf[27:31]),
 		ReservedLoopback159:             append([]byte(nil), buf[31:32]...),
-		LoopbackTxToMonDelayLane1:       int(binary.BigEndian.Uint32(buf[32:36])),
+		LoopbackTxToMonDelayLane1:       binary.BigEndian.Uint32(buf[32:36]),
 		ReservedLoopback164:             append([]byte(nil), buf[36:37]...),
-		LoopbackRxToMonDelayLane1:       int(binary.BigEndian.Uint32(buf[37:41])),
+		LoopbackRxToMonDelayLane1:       binary.BigEndian.Uint32(buf[37:41]),
 		ReservedLoopback169:             append([]byte(nil), buf[41:42]...),
-		LoopbackTxToRxDelay:             []int{int(binary.BigEndian.Uint32(buf[42:46])), int(binary.BigEndian.Uint32(buf[54:58])), int(binary.BigEndian.Uint32(buf[66:70]))},
-		LoopbackTxToMonDelay:            []int{int(binary.BigEndian.Uint32(buf[46:50])), int(binary.BigEndian.Uint32(buf[58:62])), int(binary.BigEndian.Uint32(buf[70:74]))},
-		LoopbackRxToMonDelay:            []int{int(binary.BigEndian.Uint32(buf[50:54])), int(binary.BigEndian.Uint32(buf[62:66])), int(binary.BigEndian.Uint32(buf[74:78]))},
+		LoopbackTxToRxDelay:             []uint32{binary.BigEndian.Uint32(buf[42:46]), binary.BigEndian.Uint32(buf[54:58]), binary.BigEndian.Uint32(buf[66:70])},
+		LoopbackTxToMonDelay:            []uint32{binary.BigEndian.Uint32(buf[46:50]), binary.BigEndian.Uint32(buf[58:62]), binary.BigEndian.Uint32(buf[70:74])},
+		LoopbackRxToMonDelay:            []uint32{binary.BigEndian.Uint32(buf[50:54]), binary.BigEndian.Uint32(buf[62:66]), binary.BigEndian.Uint32(buf[74:78])},
 		ReservedLoopbackCalibrationTail: append([]byte(nil), buf[78:127]...),
 	}, nil
 }

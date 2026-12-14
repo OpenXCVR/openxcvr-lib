@@ -12,7 +12,11 @@ final class Native
         if (self::$failure !== null) { throw self::$failure; }
         if (self::$library !== null) { return self::$library; }
         $path = getenv('OPENXCVR_UNIFIED_LIBRARY');
-        $path = $path !== false && $path !== '' ? $path : (PHP_OS_FAMILY === 'Darwin' ? 'libopenxcvr_unified.dylib' : 'libopenxcvr_unified.so');
+        $path = $path !== false && $path !== '' ? $path : match (PHP_OS_FAMILY) {
+            'Darwin' => 'libopenxcvr_unified.dylib',
+            'Windows' => 'openxcvr_unified.dll',
+            default => 'libopenxcvr_unified.so',
+        };
         try {
             if (!extension_loaded('ffi')) { throw new \RuntimeException('FFI extension is missing'); }
             return self::$library = \FFI::cdef(self::DECLARATIONS . \Openxcvr\Unified\Generated\Types::DIRECT_AREA_DECLARATIONS, $path);
@@ -20,7 +24,7 @@ final class Native
             self::$failure = new LibraryNotFoundError(
                 "Cannot load unified library $path: " . $e->getMessage() .
                 '. Build: cargo build -p openxcvr-unified --release; then OPENXCVR_UNIFIED_LIBRARY=.../target/release/libopenxcvr_unified.so' .
-                ' (libopenxcvr_unified.dylib on macOS). FFI must be enabled for the CLI or preloaded (ffi.enable).', 0, $e);
+                ' (libopenxcvr_unified.dylib on macOS, openxcvr_unified.dll on Windows). FFI must be enabled for the CLI or preloaded (ffi.enable).', 0, $e);
             throw self::$failure;
         }
     }

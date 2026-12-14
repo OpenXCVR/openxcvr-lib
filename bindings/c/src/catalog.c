@@ -24,17 +24,27 @@ const openxcvr_family_catalog_t *openxcvr_catalog_table(openxcvr_spec_kind_t fam
 
 /* Same glob dialect as the Rust surface: '*' and '?' only. */
 static int glob_match(const char *pattern, const char *name) {
-    if (*pattern == '\0') {
-        return *name == '\0';
+    const char *star_tail = NULL;
+    const char *retry_name = NULL;
+    while (*name != '\0') {
+        if (*pattern == '*') {
+            star_tail = ++pattern;
+            retry_name = name;
+        } else if (*pattern == '?' || *pattern == *name) {
+            ++pattern;
+            ++name;
+        } else if (star_tail != NULL) {
+            /* Retry only the latest '*', extending its match by one byte. */
+            pattern = star_tail;
+            name = ++retry_name;
+        } else {
+            return 0;
+        }
     }
-    if (*pattern == '*') {
-        return glob_match(pattern + 1, name)
-            || (*name != '\0' && glob_match(pattern, name + 1));
+    while (*pattern == '*') {
+        ++pattern;
     }
-    if (*pattern == '?') {
-        return *name != '\0' && glob_match(pattern + 1, name + 1);
-    }
-    return *pattern == *name && glob_match(pattern + 1, name + 1);
+    return *pattern == '\0';
 }
 
 static int row_applicable(const openxcvr_catalog_row_t *row, uint8_t major, uint8_t minor) {
@@ -54,7 +64,7 @@ static int page_matches(const openxcvr_catalog_row_t *row, const char *page) {
     return strcmp(page, row->page_id) == 0 || strcmp(page, row->page_label) == 0;
 }
 
-/* Candidate ordering matches the Rust surface: page id, then offset. */
+/* Order by page id and offset, with name as the deduplication tie-breaker. */
 static int compare_candidates(const void *left, const void *right) {
     const openxcvr_catalog_row_t *a = *(const openxcvr_catalog_row_t *const *)left;
     const openxcvr_catalog_row_t *b = *(const openxcvr_catalog_row_t *const *)right;
@@ -80,6 +90,15 @@ openxcvr_status openxcvr_catalog_resolve(
     if ((out == NULL && capacity != 0)) {
         return OPENXCVR_ERR_INVALID_ARGUMENT;
     }
+    switch (query->lane) {
+    case OPENXCVR_LANE_UNSPECIFIED:
+    case OPENXCVR_LANE_ALL:
+    case OPENXCVR_LANE_ONE:
+    case OPENXCVR_LANE_UP_TO:
+        break;
+    default:
+        return OPENXCVR_ERR_INVALID_ARGUMENT;
+    }
     const openxcvr_family_catalog_t *table = openxcvr_catalog_table(family);
     if (table == NULL) {
         return OPENXCVR_ERR_INVALID_ARGUMENT;
@@ -94,6 +113,9 @@ openxcvr_status openxcvr_catalog_resolve(
     }
     if (!supported) {
         return OPENXCVR_ERR_UNSUPPORTED_REVISION;
+    }
+    if (table->row_count == 0) {
+        return OPENXCVR_ERR_NO_MATCH;
     }
 
     const int is_glob = strchr(query->pattern, '*') != NULL || strchr(query->pattern, '?') != NULL;
@@ -127,6 +149,13 @@ openxcvr_status openxcvr_catalog_resolve(
         return OPENXCVR_ERR_AMBIGUOUS;
     }
     qsort(matched, matched_count, sizeof(*matched), compare_candidates);
+    size_t unique_count = 1;
+    for (size_t i = 1; i < matched_count; ++i) {
+        if (compare_candidates(&matched[unique_count - 1], &matched[i]) != 0) {
+            matched[unique_count++] = matched[i];
+        }
+    }
+    matched_count = unique_count;
 
     /* Count the entries every matched row expands to. */
     size_t total = 0;

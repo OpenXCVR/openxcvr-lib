@@ -10,7 +10,6 @@ generator output.
 
 from __future__ import annotations
 
-import struct
 from pathlib import Path
 
 import pytest
@@ -149,22 +148,85 @@ def test_evaluate_sff8472_thresholds_zero_sets_stay_within_bounds():
             assert _within_bounds(result[name]), (stem, name)
 
 
-def test_evaluate_sff8472_thresholds_applies_external_calibration():
-    a0h = bytearray(256)
-    a0h[92] = 0x10  # externally calibrated
-    a2h = bytearray(256)
-    for i in range(4):  # linear terms: slope 512 (×2), offset 0
-        struct.pack_into(">H", a2h, 76 + 4 * i, 512)
-        struct.pack_into(">h", a2h, 78 + 4 * i, 0)
-    struct.pack_into(">h", a2h, 96, 8192)  # temp raw: uncal 32 °C, cal 64 °C
-    struct.pack_into(">h", a2h, 0, 10240)  # high alarm 40 °C
-    result = evaluate_sff8472_thresholds({"a0h": bytes(a0h), "a2h": bytes(a2h)})
-    assert result["temperature"]["high_alarm"] is True
+@pytest.mark.parametrize("disabled", [False, True])
+def test_evaluate_sff8472_thresholds_applies_external_calibration(disabled):
+    # The same synthetic pages feed the unified Rust health test.
+    base = FIXTURES / "sff-8472-thresholds"
+    a0h = _read(base / "external-calibration.a0h.bin")
+    a2h = _read(base / "external-calibration.a2h.bin")
+    if disabled:
+        a2h = bytes(40) + a2h[40:]
+    result = evaluate_sff8472_thresholds({"a0h": a0h, "a2h": a2h})
+    expected = {
+        "temperature": {"high_warning"},
+        "supply_voltage": set(),
+        "tx_bias": {"high_alarm", "high_warning"},
+        "tx_power": {"low_alarm", "low_warning"},
+        "rx_power": {"low_warning"},
+    }
+    assert result.keys() == expected.keys()
+    for name, bounds in result.items():
+        assert {key for key, tripped in bounds.items() if tripped} == (
+            set() if disabled else expected[name]
+        ), name
 
 
 def test_evaluate_sff8472_thresholds_refuses_uncalibrated_module():
     with pytest.raises(ValueError, match="calibration"):
         evaluate_sff8472_thresholds({"a0h": bytes(256), "a2h": bytes(256)})
+
+
+@pytest.mark.parametrize(
+    ("offset", "bits"),
+    [
+        (72, 0x7FC00000),  # c4 = qNaN
+        (56, 0x7F800000),  # c0 = +Inf
+        (56, 0xFF800000),  # c0 = -Inf
+    ],
+)
+def test_evaluate_sff8472_thresholds_rejects_non_finite_rx_coefficients(offset, bits):
+    import struct
+
+    base = FIXTURES / "sff-8472-thresholds"
+    a0h = _read(base / "external-calibration.a0h.bin")
+    a2h = bytearray(_read(base / "external-calibration.a2h.bin"))
+    struct.pack_into(">I", a2h, offset, bits)
+    with pytest.raises(ValueError, match="non-finite"):
+        evaluate_sff8472_thresholds({"a0h": a0h, "a2h": bytes(a2h)})
+
+
+def test_evaluate_sff8472_thresholds_internal_ignores_unused_rx_coefficients():
+    base = FIXTURES / "sff-8472-thresholds"
+    a0h = bytearray(_read(base / "external-calibration.a0h.bin"))
+    a0h[92] = 0x20  # internal calibration
+    a2h = bytearray(_read(base / "external-calibration.a2h.bin"))
+    a2h[56:76] = b"\xff" * 20
+    result = evaluate_sff8472_thresholds({"a0h": bytes(a0h), "a2h": bytes(a2h)})
+    assert "rx_power" in result
+
+
+@pytest.mark.parametrize("c0", [1e20, 1e30])
+def test_evaluate_sff8472_thresholds_large_rx_polynomial_parity(c0):
+    import struct
+
+    a0h = bytearray(256)
+    a0h[92] = 0x10
+    a2h = bytearray(256)
+    struct.pack_into(">HHHH", a2h, 32, 65535, 1, 65535, 1)
+    struct.pack_into(">f", a2h, 56, c0)
+
+    struct.pack_into(">H", a2h, 104, 65534)
+    below = evaluate_sff8472_thresholds({"a0h": bytes(a0h), "a2h": bytes(a2h)})
+    assert _within_bounds(below["rx_power"])
+
+    struct.pack_into(">H", a2h, 104, 65535)
+    at_bound = evaluate_sff8472_thresholds({"a0h": bytes(a0h), "a2h": bytes(a2h)})
+    assert at_bound["rx_power"] == {
+        "high_alarm": True,
+        "low_alarm": False,
+        "high_warning": True,
+        "low_warning": False,
+    }
 
 
 # --- SFF-8636 threshold evaluation ----------------------------------------

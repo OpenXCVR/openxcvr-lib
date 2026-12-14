@@ -265,3 +265,51 @@ fn u64_is_decimal_string_and_u32_stays_int() {
     );
     assert!(!out.contains("bcmath") && !out.contains("gmp"), "{out}");
 }
+
+#[test]
+fn sff8472_bitmaps_use_exact_width_in_pascal_case_page() {
+    let mut signal = u8_field("signal_integrity_control_advertisement", 60);
+    signal.ty = FieldType::Bitmap;
+    signal.size_bytes = Some(6);
+    signal.access = Some(crate::ir::pages::Access::Rw);
+    let mut enhanced = signal.clone();
+    enhanced.name = "enhanced_control_registers".into();
+    enhanced.offset = Some(71);
+    enhanced.size_bytes = Some(4);
+
+    // 01 02 83 04 05 06 AA BB reads exactly 6 bytes, excluding AA BB.
+    assert_eq!(
+        decode_scalar_php(&signal, 60),
+        concat!(
+            "ord($buf[60]) << 40 | ord($buf[61]) << 32 | ord($buf[62]) << 24 | ",
+            "ord($buf[63]) << 16 | ord($buf[64]) << 8 | ord($buf[65])"
+        )
+    );
+    // 80 00 00 01 is unpacked as unsigned big-endian.
+    assert_eq!(
+        decode_scalar_php(&enhanced, 71),
+        "unpack('N', substr($buf, 71, 4))[1]"
+    );
+    for n in [3, 5, 6, 7] {
+        let mut f = signal.clone();
+        f.size_bytes = Some(n);
+        assert_eq!(encode_scalar_php(&f, 60), format!("for ($i = 0; $i < {n}; $i++) {{ $buf[60 + $i] = chr(($value >> (({n} - 1 - $i) * 8)) & 0xFF); }}"));
+    }
+
+    let mut schema = lower_schema();
+    schema.id = "page_a2h_diagnostics_base".into();
+    schema.fields = vec![signal, enhanced];
+    let out = emit_page(&schema);
+    assert!(
+        out.contains("readonly class PageA2hDiagnosticsBase"),
+        "{out}"
+    );
+    assert!(
+        out.contains("function setSignalIntegrityControlAdvertisement(string &$buf, int $value)"),
+        "{out}"
+    );
+    assert!(
+        out.contains("function setEnhancedControlRegisters(string &$buf, int $value)"),
+        "{out}"
+    );
+}

@@ -22,33 +22,44 @@ pub struct Summary {
     pub status: Option<Status>,
 }
 
+const AREAS: [Area; 5] = [
+    Area::Identity,
+    Area::Media,
+    Area::Readings,
+    Area::Health,
+    Area::Status,
+];
+
+/// The prefix of areas whose planners completed for this acquisition.
+/// Decode their values only once, against the final shared snapshot: later
+/// areas can supply bytes that also contribute to an earlier decode.
+#[derive(Default)]
+pub(super) struct Progress {
+    pub(super) next_area_idx: usize,
+}
+
 pub(super) fn plan(
     standard: Standard,
     view: &Snapshot,
     flat: Option<bool>,
     captured: bool,
-    progress: &mut media::Progress,
+    progress: &mut Progress,
+    applications: &mut media::Progress,
 ) -> Result<pure::ReadPlan, XcvrError> {
     // Let each area resolve its prerequisites against the same observations.
     // Combining plans up front would bypass that ordering and duplicate reads.
-    for area in [
-        Area::Identity,
-        Area::Media,
-        Area::Readings,
-        Area::Health,
-        Area::Status,
-    ] {
+    while let Some(&area) = AREAS.get(progress.next_area_idx) {
         match pure::read_plan_with_layout(
             standard,
             pure::Request::Area(area),
             view,
             flat,
             captured,
-            (area == Area::Media && media::later(standard)).then_some(&mut *progress),
+            (area == Area::Media && media::later(standard)).then_some(&mut *applications),
         ) {
             Ok(plan) if !plan.reads.is_empty() => return Ok(plan),
-            Ok(_) => (),
-            Err(error) if error.kind() == ErrorKind::Unsupported => (),
+            Ok(_) => progress.next_area_idx += 1,
+            Err(error) if error.kind() == ErrorKind::Unsupported => progress.next_area_idx += 1,
             Err(error) => return Err(error),
         }
     }

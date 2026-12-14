@@ -13,9 +13,8 @@ SFP112 LowPwrRequestHW behavior. This directory contains the one CMIS-FF page
 (05h). The windowed `cmis/` schemas are imported via the `imports:` chain in
 `_index.yaml`; that import is not a CMIS 5.3-only tree.
 
-Source: `docs/stds/cmis/OIF-CMIS-FF-01.0.pdf` (parsed form:
-`docs/stds/.parsed/markdown/cmis__OIF-CMIS-FF-01.0.md` in the sibling `openxcvr`
-repository). Every field cites its spec section, table and PDF page.
+Source for page 05h: OIF-CMIS-FF-01.0, § 7.7 (PDF pages 24–31).
+Each field cites its section, table and PDF page in that revision.
 
 ## Page inventory
 

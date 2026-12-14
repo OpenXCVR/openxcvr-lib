@@ -20,14 +20,14 @@ func DecodeSff8472UnionView(pages Sff8472Pages) (map[string]interface{}, error) 
 func decodeSff8472(pages Sff8472Pages, strict bool) (map[string]interface{}, error) {
 	a0hBuf := padPage(pages.A0h, 256)
 	a2hBuf := padPage(pages.A2h, 256)
-	a0h, err := generated.Decodepage_a0h_base_memory(a0hBuf)
+	a0h, err := generated.DecodePageA0hBaseMemory(a0hBuf)
 	if err != nil {
 		return nil, fmt.Errorf("sff-8472 a0h: %w", err)
 	}
 	if strict && !generated.IsSff8472RevisionByteSupported(a0h.Sff8472Compliance) {
 		return nil, fmt.Errorf("unsupported SFF-8472 revision byte 0x%02X", a0h.Sff8472Compliance)
 	}
-	a2h, err := generated.Decodepage_a2h_diagnostics_base(a2hBuf)
+	a2h, err := generated.DecodePageA2hDiagnosticsBase(a2hBuf)
 	if err != nil {
 		return nil, fmt.Errorf("sff-8472 a2h: %w", err)
 	}

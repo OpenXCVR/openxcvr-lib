@@ -117,8 +117,8 @@ type CmisLowerMemory struct {
 	HostLaneCountApp                          []int
 	MediaLaneCountApp                         []int
 	HostLaneAssignmentOptionsApp              []int
-	PasswordChangeEntryArea                   int
-	PasswordEntryArea                         int
+	PasswordChangeEntryArea                   uint32
+	PasswordEntryArea                         uint32
 	BankSelect                                int
 	PageSelect                                int
 }
@@ -238,8 +238,8 @@ func DecodeCmisLowerMemory(buf []byte) (*CmisLowerMemory, error) {
 		HostLaneCountApp:                          []int{int((buf[88] >> 4) & 0xF), int((buf[92] >> 4) & 0xF), int((buf[96] >> 4) & 0xF), int((buf[100] >> 4) & 0xF), int((buf[104] >> 4) & 0xF), int((buf[108] >> 4) & 0xF), int((buf[112] >> 4) & 0xF), int((buf[116] >> 4) & 0xF)},
 		MediaLaneCountApp:                         []int{int(buf[88] & 0xF), int(buf[92] & 0xF), int(buf[96] & 0xF), int(buf[100] & 0xF), int(buf[104] & 0xF), int(buf[108] & 0xF), int(buf[112] & 0xF), int(buf[116] & 0xF)},
 		HostLaneAssignmentOptionsApp:              []int{int(buf[89]), int(buf[93]), int(buf[97]), int(buf[101]), int(buf[105]), int(buf[109]), int(buf[113]), int(buf[117])},
-		PasswordChangeEntryArea:                   int(binary.BigEndian.Uint32(buf[118:122])),
-		PasswordEntryArea:                         int(binary.BigEndian.Uint32(buf[122:126])),
+		PasswordChangeEntryArea:                   binary.BigEndian.Uint32(buf[118:122]),
+		PasswordEntryArea:                         binary.BigEndian.Uint32(buf[122:126]),
 		BankSelect:                                int(buf[126]),
 		PageSelect:                                int(buf[127]),
 	}, nil
@@ -546,12 +546,12 @@ func SetCmisLowerMemoryCustomMonLowWarningMask(buf []byte, value bool) {
 	}
 }
 
-func SetCmisLowerMemoryPasswordChangeEntryArea(buf []byte, value int) {
-	binary.BigEndian.PutUint32(buf[118:], uint32(value))
+func SetCmisLowerMemoryPasswordChangeEntryArea(buf []byte, value uint32) {
+	binary.BigEndian.PutUint32(buf[118:], value)
 }
 
-func SetCmisLowerMemoryPasswordEntryArea(buf []byte, value int) {
-	binary.BigEndian.PutUint32(buf[122:], uint32(value))
+func SetCmisLowerMemoryPasswordEntryArea(buf []byte, value uint32) {
+	binary.BigEndian.PutUint32(buf[122:], value)
 }
 
 func SetCmisLowerMemoryBankSelect(buf []byte, value int) {

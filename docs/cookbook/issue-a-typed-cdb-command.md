@@ -5,7 +5,8 @@ conventions every recipe shares.
 
 **Goal.** Send CMIS CDB 0100h (Get Firmware Information) as a typed
 command. The snippet's transport is the stand-in for the caller's bus: it
-records the Page 9Fh write and returns a scripted reply. The reply bytes
+records the Page 9Fh writes (staged header/LPL at offset 130, then the 2-byte
+CMDID trigger at offset 128) and returns a scripted reply. The reply bytes
 are synthetic, not a module.
 
 ```rust
@@ -19,7 +20,7 @@ use openxcvr_cmis::CmisModule;
 struct ScriptedCdb {
     lower: [u8; 128],
     page9f: [u8; 256],
-    wrote: Vec<u8>,
+    writes: Vec<(u8, Vec<u8>)>,
 }
 
 impl ScriptedCdb {
@@ -37,7 +38,7 @@ impl ScriptedCdb {
         page9f[134] = lpl.len() as u8;
         page9f[135] = !sum; // one's-complement checksum of the reply LPL
         page9f[136..136 + lpl.len()].copy_from_slice(&lpl);
-        Self { lower, page9f, wrote: Vec::new() }
+        Self { lower, page9f, writes: Vec::new() }
     }
 }
 
@@ -52,11 +53,15 @@ impl Transport for ScriptedCdb {
         Ok(())
     }
     fn write(&mut self, slave: u8, page: u8, _: u8, offset: u8, data: &[u8]) -> Result<(), ModuleError> {
-        if slave != I2C_ADDR_MODULE || page != 0x9F || offset != 128 {
+        if slave != I2C_ADDR_MODULE || page != 0x9F || !matches!(offset, 128 | 130) {
             return Err(ModuleError::Io(format!("unexpected write {page:#04x}:{offset}").into()));
         }
-        self.wrote = data.to_vec();
-        println!("cdb write opcode 0x{:02X}{:02X} lpl_len {}", data[0], data[1], data[4]);
+        self.writes.push((offset, data.to_vec()));
+        if offset == 130 {
+            println!("cdb stage offset 130 lpl_len {}", data[2]);
+        } else {
+            println!("cdb trigger offset 128 opcode 0x{:02X}{:02X}", data[0], data[1]);
+        }
         Ok(())
     }
     fn probe(&mut self) -> Result<(), ModuleError> { Ok(()) }
@@ -77,7 +82,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let refused = Cdb::send_checked::<CmisCdbGetFirmwareInfo, _>(
         &mut early, &CmisCdbGetFirmwareInfoRequest, Rev::CMIS_3_0, 1,
     );
-    println!("cmis 3.0 wrote {} err {refused:?}", early.wrote.len());
+    println!("cmis 3.0 writes {} err {refused:?}", early.writes.len());
     Ok(())
 }
 ```
@@ -85,9 +90,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 Expected output:
 
 ```text
-cdb write opcode 0x0100 lpl_len 0
+cdb stage offset 130 lpl_len 0
+cdb trigger offset 128 opcode 0x0100
 0100h firmware_status 01 image_information 01 image_a 1.0.0-synth
-cmis 3.0 wrote 0 err Err(UnsupportedInRev { op: GetFirmwareInfo, since: Rev { family: Cmis, major: 4, minor: 0 }, detected: Rev { family: Cmis, major: 3, minor: 0 } })
+cmis 3.0 writes 0 err Err(UnsupportedInRev { op: GetFirmwareInfo, since: Rev { family: Cmis, major: 4, minor: 0 }, detected: Rev { family: Cmis, major: 3, minor: 0 } })
 ```
 
 **Notes.** `CmisModule::cdb_send` is `Cdb::send_checked` with the revision

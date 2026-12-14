@@ -3,7 +3,7 @@ use std::{error::Error, fmt};
 use openxcvr_core::{error::ModuleError, transport::I2C_ADDR_MODULE};
 
 use crate::{
-    adapter::npsm::{NpState, Npsm, NpsmError},
+    adapter::npsm::{NpState, Npsm, NpsmError, MAX_NP_ID},
     module::CmisTransport,
 };
 
@@ -54,8 +54,8 @@ impl Error for NetworkPathError {
     }
 }
 
+/// The SCS0 NPID config for host lane `np_id + 1` (Page 16h byte `128 + np_id`).
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
-/// One network path's provisioning config byte (page 01h byte 86 + np_id).
 pub struct NetworkPathConfig {
     /// The raw config byte to program.
     pub config_byte: u8,
@@ -70,18 +70,21 @@ pub struct NetworkPathStatus {
     pub state: NpState,
 }
 
-/// Provision one network path with a config byte and wait for Activated.
+/// Stage the config byte for one network path. Call [`activate`] separately.
+/// `max_polls` is retained for compatibility; provisioning does not poll.
 pub fn provision<T: CmisTransport>(
     transport: &mut T,
     np_id: u8,
     config: &NetworkPathConfig,
-    max_polls: u32,
+    _max_polls: u32,
 ) -> Result<(), NetworkPathError> {
-    let _ = (np_id, max_polls);
+    if np_id >= MAX_NP_ID {
+        return Err(NpsmError::InvalidNpId(np_id).into());
+    }
 
     Npsm::check_supported(transport).map_err(NetworkPathError::from)?;
     transport
-        .write(I2C_ADDR_MODULE, 0x16, 0, 143, &[config.config_byte])
+        .write(I2C_ADDR_MODULE, 0x16, 0, 128 + np_id, &[config.config_byte])
         .map_err(NetworkPathError::from)?;
 
     Ok(())
@@ -195,6 +198,33 @@ mod tests {
             provision(&mut mock, 0, &config, 10),
             Err(NetworkPathError::Unsupported)
         ));
+    }
+
+    #[test]
+    fn test_provision_stages_only_the_scs0_lane_byte() {
+        for np_id in 0..8 {
+            let mut mock = MockTransport::default();
+            mock.page_01h[142] = 0x80;
+            let config = NetworkPathConfig { config_byte: 0xA5 };
+            provision(&mut mock, np_id, &config, 1).unwrap();
+
+            let mut expected = [0; 256];
+            expected[128 + usize::from(np_id)] = config.config_byte;
+            assert_eq!(mock.page_16h, expected);
+        }
+    }
+
+    #[test]
+    fn test_provision_rejects_invalid_np_id() {
+        let mut mock = MockTransport::default();
+        let config = NetworkPathConfig { config_byte: 0xA5 };
+        for np_id in [8, u8::MAX] {
+            assert!(matches!(
+                provision(&mut mock, np_id, &config, 1),
+                Err(NetworkPathError::Npsm(NpsmError::InvalidNpId(id))) if id == np_id
+            ));
+        }
+        assert_eq!(mock.page_16h, [0; 256]);
     }
 
     #[test]

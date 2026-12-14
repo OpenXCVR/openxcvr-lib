@@ -372,7 +372,7 @@ impl Snapshot {
         self.validity_interval
             .1
             .checked_duration_since(self.validity_interval.0)?;
-        for (index, observation) in self.ranges.iter().enumerate() {
+        for observation in &self.ranges {
             observation.range.validate()?;
             observation.stamp.validate(self.generation, self.epoch)?;
             if observation.stamp.started_at < self.validity_interval.0
@@ -386,18 +386,62 @@ impl Snapshot {
                     return Err(InputError::InvalidLength(observation.range));
                 }
             }
-            for previous in &self.ranges[..index] {
-                let a = previous.range;
-                let b = observation.range;
-                if a.address == b.address
-                    && a.bank == b.bank
-                    && a.page == b.page
-                    && u32::from(a.offset) < b.end()
-                    && u32::from(b.offset) < a.end()
-                {
-                    return Err(InputError::OverlappingRanges);
-                }
+        }
+
+        fn window(r: Range) -> (u8, u8, u8) {
+            (r.address, r.bank, r.page)
+        }
+        fn overlaps(a: Range, b: Range) -> bool {
+            window(a) == window(b) && u32::from(a.offset) < b.end() && u32::from(b.offset) < a.end()
+        }
+        if self.ranges.len() <= 1 {
+            return Ok(());
+        }
+        // Fast path: check in one zero-allocation pass whether observations are
+        // already ordered by (window, offset); catch adjacent overlaps on the fly.
+        let mut sorted = true;
+        let mut prev = self.ranges[0].range;
+        let mut prev_key = (window(prev), prev.offset);
+        for obs in &self.ranges[1..] {
+            let cur = obs.range;
+            if overlaps(prev, cur) {
+                return Err(InputError::OverlappingRanges);
             }
+            let cur_key = (window(cur), cur.offset);
+            if cur_key < prev_key {
+                sorted = false;
+            }
+            prev = cur;
+            prev_key = cur_key;
+        }
+        if sorted {
+            return Ok(());
+        }
+        let overlap = if self.ranges.len() <= 8 {
+            self.ranges.iter().enumerate().any(|(index, observation)| {
+                self.ranges[..index]
+                    .iter()
+                    .any(|previous| overlaps(previous.range, observation.range))
+            })
+        } else if self.ranges.len() <= 64 {
+            // Avoid heap allocation for typical snapshots (<= 64 observations).
+            let mut stack = [self.ranges[0].range; 64];
+            let n = self.ranges.len();
+            for (dst, obs) in stack[..n].iter_mut().zip(&self.ranges) {
+                *dst = obs.range;
+            }
+            stack[..n].sort_unstable_by_key(|&r| (window(r), r.offset));
+            stack[..n].windows(2).any(|pair| overlaps(pair[0], pair[1]))
+        } else {
+            // After range validation, every span is nonempty. In each
+            // window, an overlap therefore implies an overlapping adjacent
+            // pair in start-offset order. Keep the observations in place.
+            let mut ranges: Vec<_> = self.ranges.iter().map(|o| o.range).collect();
+            ranges.sort_unstable_by_key(|&r| (window(r), r.offset));
+            ranges.windows(2).any(|pair| overlaps(pair[0], pair[1]))
+        };
+        if overlap {
+            return Err(InputError::OverlappingRanges);
         }
         Ok(())
     }
@@ -565,6 +609,7 @@ pub enum InputError {
 /// An observation is borrowed, not manufactured from missing or failed input.
 pub trait ByteView {
     /// An already-established layout fact; never acquire bytes to answer it.
+    /// Must remain stable across a single evaluation pass.
     fn flat_memory(&self, _family: crate::rev::Family) -> Option<bool> {
         None
     }
@@ -572,8 +617,15 @@ pub trait ByteView {
     /// The observation that covers `range`, when the view holds one.
     fn get(&self, range: Range) -> Option<&RangeObservation>;
 
+    /// Lookup assuming the caller has already validated the view with
+    /// [`Self::validate_view`]. External implementors inherit [`Self::get`].
+    fn get_validated(&self, range: Range) -> Option<&RangeObservation> {
+        self.get(range)
+    }
+
     /// Validate view-wide provenance before extracting any field. Custom views
-    /// may override this to reject crossed mutation/validity boundaries.
+    /// may override this to reject crossed mutation/validity boundaries; the
+    /// validity outcome must remain stable across a single evaluation pass.
     fn validate_view(&self) -> Result<(), InputError> {
         Ok(())
     }
@@ -608,6 +660,13 @@ impl ByteView for Snapshot {
         }
         self.ranges.iter().find(|o| o.range.contains(range))
     }
+
+    fn get_validated(&self, range: Range) -> Option<&RangeObservation> {
+        if range.validate().is_err() {
+            return None;
+        }
+        self.ranges.iter().find(|o| o.range.contains(range))
+    }
 }
 
 /// Extract supplied bytes, checking validity even for third-party ByteViews.
@@ -620,6 +679,28 @@ pub fn supplied_bytes(
 ) -> Result<Vec<u8>, InputError> {
     range.validate()?;
     view.validate_view()?;
+    supplied_bytes_validated(view, range, generation, epoch)
+}
+
+/// Extract supplied bytes from a view already checked by `view.validate_view()`.
+pub(crate) fn supplied_bytes_validated(
+    view: &impl ByteView,
+    range: Range,
+    generation: ModuleGeneration,
+    epoch: CacheEpoch,
+) -> Result<Vec<u8>, InputError> {
+    range.validate()?;
+    let whole = view
+        .get_validated(range)
+        .ok_or(InputError::InsufficientInput { range })
+        .and_then(|observation| observation_bytes(observation, range, generation, epoch));
+    match whole {
+        Ok(data) => return Ok(data.to_vec()),
+        Err(error) if range.len == 1 => return Err(error),
+        Err(_) => (),
+    }
+    // A view need not serve wide lookups, and a field may straddle multiple
+    // observations. Fall back to reporting the first unavailable byte.
     let mut bytes = Vec::with_capacity(usize::from(range.len));
     for offset in u32::from(range.offset)..range.end() {
         let byte_range = Range {
@@ -628,22 +709,32 @@ pub fn supplied_bytes(
             ..range
         };
         let observation = view
-            .get(byte_range)
+            .get_validated(byte_range)
             .ok_or(InputError::InsufficientInput { range: byte_range })?;
-        observation.range.validate()?;
-        observation.stamp.validate(generation, epoch)?;
-        if observation.stamp.freshness != Freshness::Fresh {
-            return Err(InputError::StaleObservation);
-        }
-        if !observation.range.contains(byte_range) {
-            return Err(InputError::InvalidRange(observation.range));
-        }
-        let data = observation
-            .bytes()
-            .ok_or(InputError::InsufficientInput { range: byte_range })?;
-        bytes.push(data[usize::from(byte_range.offset - observation.range.offset)]);
+        bytes.push(observation_bytes(observation, byte_range, generation, epoch)?[0]);
     }
     Ok(bytes)
+}
+
+fn observation_bytes(
+    observation: &RangeObservation,
+    range: Range,
+    generation: ModuleGeneration,
+    epoch: CacheEpoch,
+) -> Result<&[u8], InputError> {
+    observation.range.validate()?;
+    observation.stamp.validate(generation, epoch)?;
+    if observation.stamp.freshness != Freshness::Fresh {
+        return Err(InputError::StaleObservation);
+    }
+    if !observation.range.contains(range) {
+        return Err(InputError::InvalidRange(observation.range));
+    }
+    let data = observation
+        .bytes()
+        .ok_or(InputError::InsufficientInput { range })?;
+    let start = usize::from(range.offset - observation.range.offset);
+    Ok(&data[start..start + usize::from(range.len)])
 }
 
 /// Schema-derived identity locations supplied by the family layer. Core does

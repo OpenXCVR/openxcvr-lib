@@ -28,7 +28,7 @@ type CmisPage16hNetworkPath struct {
 	ReplaceHpSignalTxSupported bool
 	ReplaceHpSignalRxSupported bool
 	MuxGranularity             []int
-	MuxStructsSupported        []int
+	MuxStructsSupported        []uint64
 	ExtAppDescriptor           []bool
 }
 
@@ -58,7 +58,7 @@ func DecodeCmisPage16hNetworkPath(buf []byte) (*CmisPage16hNetworkPath, error) {
 		ReplaceHpSignalTxSupported: (buf[98]>>1)&0x1 != 0,
 		ReplaceHpSignalRxSupported: (buf[98]>>0)&0x1 != 0,
 		MuxGranularity:             []int{int(buf[100]), int(buf[101]), int(buf[102]), int(buf[103])},
-		MuxStructsSupported:        []int{int(binary.BigEndian.Uint32(buf[104:108])), int(binary.BigEndian.Uint32(buf[108:112])), int(binary.BigEndian.Uint32(buf[112:116])), int(binary.BigEndian.Uint32(buf[116:120]))},
+		MuxStructsSupported:        []uint64{uint64(binary.BigEndian.Uint32(buf[104:108])), uint64(binary.BigEndian.Uint32(buf[108:112])), uint64(binary.BigEndian.Uint32(buf[112:116])), uint64(binary.BigEndian.Uint32(buf[116:120]))},
 		ExtAppDescriptor:           []bool{(buf[121]>>1)&0x1 != 0, (buf[121]>>2)&0x1 != 0, (buf[121]>>3)&0x1 != 0, (buf[121]>>4)&0x1 != 0, (buf[121]>>5)&0x1 != 0, (buf[121]>>6)&0x1 != 0, (buf[121]>>7)&0x1 != 0, (buf[120]>>0)&0x1 != 0, (buf[120]>>1)&0x1 != 0, (buf[120]>>2)&0x1 != 0, (buf[120]>>3)&0x1 != 0, (buf[120]>>4)&0x1 != 0, (buf[120]>>5)&0x1 != 0, (buf[120]>>6)&0x1 != 0, (buf[120]>>7)&0x1 != 0},
 	}, nil
 }
@@ -521,7 +521,7 @@ func SetCmisPage16hNetworkPathMuxGranularity(buf []byte, index int, value int) {
 	}
 }
 
-func SetCmisPage16hNetworkPathMuxStructsSupported(buf []byte, index int, value int) {
+func SetCmisPage16hNetworkPathMuxStructsSupported(buf []byte, index int, value uint64) {
 	switch index {
 	case 0:
 		binary.BigEndian.PutUint32(buf[104:], uint32(value))

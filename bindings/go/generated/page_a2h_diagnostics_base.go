@@ -6,7 +6,7 @@ import (
 	"fmt"
 )
 
-type page_a2h_diagnostics_base struct {
+type PageA2hDiagnosticsBase struct {
 	TemperatureThreshold                     []int
 	SupplyVoltageThreshold                   []int
 	TxBiasThreshold                          []int
@@ -15,14 +15,14 @@ type page_a2h_diagnostics_base struct {
 	OptionalLaserTemperatureThreshold        []int
 	OptionalTecCurrentThreshold              []int
 	ExternalCalibrationConstants             []byte
-	RxPowerCoefficient                       []int
+	RxPowerCoefficient                       []uint32
 	ExternalCalibrationLinearTerm            []int
 	EnhancedControlsAdvertisement            int
 	EnhancedFlagsAdvertisement               int
-	SignalIntegrityControlAdvertisement      int
+	SignalIntegrityControlAdvertisement      uint64
 	MaxPowerConsumption                      int
 	SecondaryExtendedSpecificationCompliance int
-	EnhancedControlRegisters                 int
+	EnhancedControlRegisters                 uint64
 	ReservedCalibrationOrEnhancedTail        []byte
 	CcDmi                                    int
 	Temperature                              int
@@ -60,11 +60,11 @@ type page_a2h_diagnostics_base struct {
 	PagedRegionVendorSpecificTail            []byte
 }
 
-func Decodepage_a2h_diagnostics_base(buf []byte) (*page_a2h_diagnostics_base, error) {
+func DecodePageA2hDiagnosticsBase(buf []byte) (*PageA2hDiagnosticsBase, error) {
 	if len(buf) < 256 {
 		return nil, fmt.Errorf("expected >=256 bytes, got %d", len(buf))
 	}
-	return &page_a2h_diagnostics_base{
+	return &PageA2hDiagnosticsBase{
 		TemperatureThreshold:                     []int{int(int16(binary.BigEndian.Uint16(buf[0:2]))), int(int16(binary.BigEndian.Uint16(buf[2:4]))), int(int16(binary.BigEndian.Uint16(buf[4:6]))), int(int16(binary.BigEndian.Uint16(buf[6:8])))},
 		SupplyVoltageThreshold:                   []int{int(binary.BigEndian.Uint16(buf[8:10])), int(binary.BigEndian.Uint16(buf[10:12])), int(binary.BigEndian.Uint16(buf[12:14])), int(binary.BigEndian.Uint16(buf[14:16]))},
 		TxBiasThreshold:                          []int{int(binary.BigEndian.Uint16(buf[16:18])), int(binary.BigEndian.Uint16(buf[18:20])), int(binary.BigEndian.Uint16(buf[20:22])), int(binary.BigEndian.Uint16(buf[22:24]))},
@@ -73,14 +73,14 @@ func Decodepage_a2h_diagnostics_base(buf []byte) (*page_a2h_diagnostics_base, er
 		OptionalLaserTemperatureThreshold:        []int{int(int16(binary.BigEndian.Uint16(buf[40:42]))), int(int16(binary.BigEndian.Uint16(buf[42:44]))), int(int16(binary.BigEndian.Uint16(buf[44:46]))), int(int16(binary.BigEndian.Uint16(buf[46:48])))},
 		OptionalTecCurrentThreshold:              []int{int(int16(binary.BigEndian.Uint16(buf[48:50]))), int(int16(binary.BigEndian.Uint16(buf[50:52]))), int(int16(binary.BigEndian.Uint16(buf[52:54]))), int(int16(binary.BigEndian.Uint16(buf[54:56])))},
 		ExternalCalibrationConstants:             append([]byte(nil), buf[56:92]...),
-		RxPowerCoefficient:                       []int{int(binary.BigEndian.Uint32(buf[72:76])), int(binary.BigEndian.Uint32(buf[68:72])), int(binary.BigEndian.Uint32(buf[64:68])), int(binary.BigEndian.Uint32(buf[60:64])), int(binary.BigEndian.Uint32(buf[56:60]))},
+		RxPowerCoefficient:                       []uint32{binary.BigEndian.Uint32(buf[72:76]), binary.BigEndian.Uint32(buf[68:72]), binary.BigEndian.Uint32(buf[64:68]), binary.BigEndian.Uint32(buf[60:64]), binary.BigEndian.Uint32(buf[56:60])},
 		ExternalCalibrationLinearTerm:            []int{int(binary.BigEndian.Uint16(buf[76:78])), int(binary.BigEndian.Uint16(buf[78:80])), int(binary.BigEndian.Uint16(buf[80:82])), int(binary.BigEndian.Uint16(buf[82:84])), int(binary.BigEndian.Uint16(buf[84:86])), int(binary.BigEndian.Uint16(buf[86:88])), int(binary.BigEndian.Uint16(buf[88:90])), int(binary.BigEndian.Uint16(buf[90:92]))},
 		EnhancedControlsAdvertisement:            int(binary.BigEndian.Uint16(buf[56:58])),
 		EnhancedFlagsAdvertisement:               int(binary.BigEndian.Uint16(buf[58:60])),
-		SignalIntegrityControlAdvertisement:      int(buf[60])<<40 | int(buf[61])<<32 | int(buf[62])<<24 | int(buf[63])<<16 | int(buf[64])<<8 | int(buf[65]),
+		SignalIntegrityControlAdvertisement:      uint64(buf[60])<<40 | uint64(buf[61])<<32 | uint64(buf[62])<<24 | uint64(buf[63])<<16 | uint64(buf[64])<<8 | uint64(buf[65]),
 		MaxPowerConsumption:                      int(buf[66]),
 		SecondaryExtendedSpecificationCompliance: int(buf[67]),
-		EnhancedControlRegisters:                 int(binary.BigEndian.Uint32(buf[71:75])),
+		EnhancedControlRegisters:                 uint64(binary.BigEndian.Uint32(buf[71:75])),
 		ReservedCalibrationOrEnhancedTail:        append([]byte(nil), buf[75:95]...),
 		CcDmi:                                    int(buf[95]),
 		Temperature:                              int(int16(binary.BigEndian.Uint16(buf[96:98]))),
@@ -119,7 +119,7 @@ func Decodepage_a2h_diagnostics_base(buf []byte) (*page_a2h_diagnostics_base, er
 	}, nil
 }
 
-func Recomputepage_a2h_diagnostics_baseChecksums(buf []byte) {
+func RecomputePageA2hDiagnosticsBaseChecksums(buf []byte) {
 	{
 		var c byte
 		for _, b := range buf[0:95] {

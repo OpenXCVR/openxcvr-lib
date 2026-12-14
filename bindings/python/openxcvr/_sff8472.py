@@ -194,14 +194,15 @@ def evaluate_sff8472_thresholds(pages: dict[str, bytes]) -> dict[str, Any]:
     sets (§ 9.4, Table 9-5) — the counterpart of the Rust
     ``Sff8472Module::evaluate_thresholds`` pure decision.
 
-    Measurements are calibrated exactly as the Rust module accessors:
-    internally calibrated modules read the raw A2h monitors through their
+    Measurements and thresholds use the same calibration:
+    internally calibrated modules convert the raw A2h words through their
     LSB scales, externally calibrated modules apply the linear calibration
     terms (A2h:76-91, slope/256·raw + offset) and the RX-power polynomial
     (A2h:56-75). A0h:92 setting neither calibration bit is an error, never
     a silently uncalibrated decision. Threshold sets the module does not
     implement (all-zero) keep their monitor within bounds."""
     _reject_unknown_page_keys("sff-8472", pages, _SFF8472_KEY_SET)
+    import math as _math
     import struct as _struct
 
     a0h_mod = _load_generated("page_a0h_base_memory").page_a0h_base_memory
@@ -224,36 +225,52 @@ def evaluate_sff8472_thresholds(pages: dict[str, bytes]) -> dict[str, Any]:
             slope = _struct.unpack_from(">H", cal, 76 - 56 + 4 * i)[0]
             offset = _struct.unpack_from(">h", cal, 78 - 56 + 4 * i)[0]
             linear.append((slope / 256.0, float(offset)))
-        poly = [_struct.unpack_from(">f", cal, 4 * i)[0] for i in range(5)]
+        for i in range(5):
+            coeff = _struct.unpack_from(">f", cal, 4 * i)[0]
+            if not _math.isfinite(coeff):
+                raise ValueError(
+                    f"sff-8472 A2h:56-75: non-finite Rx power calibration coefficient {i}"
+                )
+            poly.append(coeff)
 
     def lin(raw: int, i: int) -> float:
         if not external:
             return float(raw)
         return linear[i][0] * raw + linear[i][1]
 
-    rx_raw = float(a2h.rx_power)
-    if not external:
-        rx_power = rx_raw
-    else:
-        rx_power = (
-            poly[0] * rx_raw**4 + poly[1] * rx_raw**3 + poly[2] * rx_raw**2 + poly[3] * rx_raw + poly[4]
+    def rx(raw: int) -> float:
+        r = float(raw)
+        if not external:
+            return r
+        return (
+            poly[0] * r * r * r * r
+            + poly[1] * r * r * r
+            + poly[2] * r * r
+            + poly[3] * r
+            + poly[4]
         )
 
+    def evaluate_checked(raw: int, bounds: list[int], scale: float, calibrate) -> dict[str, bool]:
+        measurement = calibrate(raw) * scale
+        resolved = _threshold_bounds(bounds, scale, calibrate)
+        if not _math.isfinite(measurement) or any(
+            bound is not None and not _math.isfinite(bound) for bound in resolved
+        ):
+            raise ValueError("sff-8472: non-finite calibrated threshold comparison")
+        return _threshold_evaluation(measurement, resolved)
+
     return {
-        "temperature": _threshold_evaluation(
-            lin(a2h.temperature, 2) / 256.0, _threshold_bounds(a2h.temperature_threshold, 1.0 / 256.0)
+        "temperature": evaluate_checked(
+            a2h.temperature, a2h.temperature_threshold, 1.0 / 256.0, lambda v: lin(v, 2)
         ),
-        "supply_voltage": _threshold_evaluation(
-            lin(a2h.supply_voltage, 3) * 0.0001,
-            _threshold_bounds(a2h.supply_voltage_threshold, 0.0001),
+        "supply_voltage": evaluate_checked(
+            a2h.supply_voltage, a2h.supply_voltage_threshold, 0.0001, lambda v: lin(v, 3)
         ),
-        "tx_bias": _threshold_evaluation(
-            lin(a2h.tx_bias, 0) * 0.002, _threshold_bounds(a2h.tx_bias_threshold, 0.002)
+        "tx_bias": evaluate_checked(
+            a2h.tx_bias, a2h.tx_bias_threshold, 0.002, lambda v: lin(v, 0)
         ),
-        "tx_power": _threshold_evaluation(
-            lin(a2h.tx_power, 1) * 0.0001, _threshold_bounds(a2h.tx_power_threshold, 0.0001)
+        "tx_power": evaluate_checked(
+            a2h.tx_power, a2h.tx_power_threshold, 0.0001, lambda v: lin(v, 1)
         ),
-        "rx_power": _threshold_evaluation(
-            rx_power * 0.0001, _threshold_bounds(a2h.rx_power_threshold, 0.0001)
-        ),
+        "rx_power": evaluate_checked(a2h.rx_power, a2h.rx_power_threshold, 0.0001, rx),
     }

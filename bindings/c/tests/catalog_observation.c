@@ -151,6 +151,45 @@ static void catalog_resolution(void) {
     CHECK(openxcvr_catalog_table(OPENXCVR_SPEC_CMIS)->row_count > 500);
 }
 
+static void catalog_glob_regression(void) {
+    static const char name[] = "simultaneous_host_and_media_side_loopbacks_supported";
+    openxcvr_field_query_t query = {name, OPENXCVR_LANE_UNSPECIFIED, 0, "13h", 0};
+    openxcvr_resolved_field_t out;
+    size_t count = 0;
+    CHECK(openxcvr_catalog_resolve(OPENXCVR_SPEC_CMIS, 5, 3, &query, &out, 1, &count) == OPENXCVR_OK);
+    CHECK(count == 1 && strcmp(out.row->name, name) == 0);
+
+    /* '*' can consume zero bytes, including several trailing stars. */
+    query.pattern = "simultaneou?_host**and*loopbacks_supported**";
+    CHECK(openxcvr_catalog_resolve(OPENXCVR_SPEC_CMIS, 5, 3, &query, &out, 1, &count) == OPENXCVR_OK);
+    CHECK(count == 1 && strcmp(out.row->name, name) == 0);
+    query.pattern = "simultaneous_host_and_media_side_loopbacks_supported?";
+    CHECK(openxcvr_catalog_resolve(OPENXCVR_SPEC_CMIS, 5, 3, &query, &out, 1, &count)
+        == OPENXCVR_ERR_NO_MATCH);
+
+    /* Many possible wildcard splits, but no field name ends in '!'. */
+    query.pattern = "*?*?*?*?*?*?*?*?" "*?*?*?*?*?*?*?*?*!";
+    CHECK(openxcvr_catalog_resolve(OPENXCVR_SPEC_CMIS, 5, 3, &query, &out, 1, &count)
+        == OPENXCVR_ERR_NO_MATCH);
+}
+
+static void catalog_invalid_lane_regression(void) {
+    const openxcvr_field_query_t query = {
+        "optical_power_tx", (openxcvr_lane_selection_t)99, 1, NULL, 0
+    };
+    /* Advertise one slot, but reserve space for all eight lane writes so a
+     * regression is caught by the canary without corrupting the test stack. */
+    openxcvr_resolved_field_t out[8];
+    unsigned char canary[sizeof(out)];
+    memset(out, 0xa5, sizeof(out));
+    memset(canary, 0xa5, sizeof(canary));
+    size_t count = 777;
+    const openxcvr_status status = openxcvr_catalog_resolve(OPENXCVR_SPEC_CMIS, 5, 3, &query, out, 1, &count);
+    CHECK(memcmp(out, canary, sizeof(out)) == 0);
+    CHECK(count == 777);
+    CHECK(status == OPENXCVR_ERR_INVALID_ARGUMENT);
+}
+
 /* ─── CMIS basic observations parity ────────────────────────────────────── */
 
 static void cmis_observations(void) {
@@ -1095,6 +1134,8 @@ static void address_bound_regression(void) {
 
 int main(void) {
     catalog_resolution();
+    catalog_glob_regression();
+    catalog_invalid_lane_regression();
     cmis_observations();
     sff8636_observations();
     sff8472_observations();

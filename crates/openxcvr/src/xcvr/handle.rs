@@ -47,7 +47,7 @@ impl Xcvr {
         let captured = matches!(source, Source::Capture(_));
         let mut acquisition = Acquisition::new(
             operation.family(),
-            |v: &Snapshot, progress: &mut media::Progress| {
+            |v: &Snapshot, progress: &mut PlanningProgress| {
                 operation.plan_with_layout(v, flat, extent, captured, progress)
             },
         );
@@ -383,7 +383,7 @@ impl Operation {
         }
     }
     fn plan(self, view: &Snapshot) -> Result<pure::ReadPlan, XcvrError> {
-        self.plan_with_layout(view, None, None, false, &mut media::Progress::default())
+        self.plan_with_layout(view, None, None, false, &mut PlanningProgress::default())
     }
     fn plan_with_layout(
         self,
@@ -391,7 +391,7 @@ impl Operation {
         flat: Option<bool>,
         capture: Option<&[Page]>,
         captured: bool,
-        progress: &mut media::Progress,
+        progress: &mut PlanningProgress,
     ) -> Result<pure::ReadPlan, XcvrError> {
         match self {
             Self::Open(_) => Ok(pure::standard_plan(view)),
@@ -401,9 +401,16 @@ impl Operation {
                 view,
                 flat,
                 captured,
-                (a == Area::Media && media::later(s)).then_some(progress),
+                (a == Area::Media && media::later(s)).then_some(&mut progress.applications),
             ),
-            Self::Summary(s) => summary::plan(s, view, flat, captured, progress),
+            Self::Summary(s) => summary::plan(
+                s,
+                view,
+                flat,
+                captured,
+                &mut progress.summary,
+                &mut progress.applications,
+            ),
             Self::LatchedFlags(s) => status::plan(
                 s,
                 pure::Request::Area(Area::LatchedFlags),
@@ -418,7 +425,8 @@ impl Operation {
                 view,
                 flat,
                 captured,
-                (c == Concept::Applications && media::later(s)).then_some(progress),
+                (c == Concept::Applications && media::later(s))
+                    .then_some(&mut progress.applications),
             ),
             Self::Supports(s, c) => pure::capability_plan_with_layout(
                 s,
@@ -585,7 +593,7 @@ pub struct Step {
     capture: Option<std::rc::Rc<[Page]>>,
     field_subject: Option<String>,
 }
-type Planner = dyn Fn(&Snapshot, &mut media::Progress) -> Result<pure::ReadPlan, XcvrError>;
+type Planner = dyn Fn(&Snapshot, &mut PlanningProgress) -> Result<pure::ReadPlan, XcvrError>;
 impl Step {
     /// Begin an open with caller-supplied reads.
     pub fn open(options: OpenOptions) -> Self {
@@ -636,6 +644,9 @@ impl Step {
                     self.capture.as_deref(),
                     |_| false,
                 ));
+                if self.result.as_ref().is_some_and(Result::is_err) {
+                    self.acquisition.progress = PlanningProgress::default();
+                }
                 Ok(None)
             }
             Err(error) => {
@@ -718,22 +729,31 @@ fn internal(message: &str) -> XcvrError {
     )
 }
 
+#[derive(Default)]
+struct PlanningProgress {
+    applications: media::Progress,
+    summary: summary::Progress,
+}
+
 struct Acquisition<P> {
     view: Snapshot,
+    provenance: (ModuleGeneration, CacheEpoch),
     family: Option<Family>,
     plan: P,
     reads: VecDeque<Range>,
     outstanding: Option<(Range, ReadRequest)>,
     rounds: usize,
-    applications: media::Progress,
+    progress: PlanningProgress,
 }
-impl<P: Fn(&Snapshot, &mut media::Progress) -> Result<pure::ReadPlan, XcvrError>> Acquisition<P> {
+impl<P: Fn(&Snapshot, &mut PlanningProgress) -> Result<pure::ReadPlan, XcvrError>> Acquisition<P> {
     fn new(family: Option<Family>, plan: P) -> Self {
+        let provenance = (ModuleGeneration(0), CacheEpoch(0));
         Self {
+            provenance,
             view: Snapshot {
                 validity_interval: (MonoTime(0), MonoTime(0)),
-                generation: ModuleGeneration(0),
-                epoch: CacheEpoch(0),
+                generation: provenance.0,
+                epoch: provenance.1,
                 ranges: Vec::new(),
             },
             family,
@@ -741,10 +761,29 @@ impl<P: Fn(&Snapshot, &mut media::Progress) -> Result<pure::ReadPlan, XcvrError>
             reads: VecDeque::new(),
             outstanding: None,
             rounds: 0,
-            applications: media::Progress::default(),
+            progress: PlanningProgress::default(),
         }
     }
+    fn ensure_current(&mut self) -> Result<(), XcvrError> {
+        if (self.view.generation, self.view.epoch) != self.provenance {
+            // This acquisition cannot re-stamp outstanding work or reuse
+            // completed plans across a fence. Start a new operation instead.
+            self.progress = PlanningProgress::default();
+            self.reads.clear();
+            self.outstanding = None;
+            return Err(pure::input(InputError::StaleObservation));
+        }
+        Ok(())
+    }
     fn next(&mut self) -> Result<Option<ReadRequest>, XcvrError> {
+        let result = self.next_request();
+        if result.is_err() {
+            self.progress = PlanningProgress::default();
+        }
+        result
+    }
+    fn next_request(&mut self) -> Result<Option<ReadRequest>, XcvrError> {
+        self.ensure_current()?;
         if let Some((_, request)) = self.outstanding {
             return Ok(Some(request));
         }
@@ -753,8 +792,8 @@ impl<P: Fn(&Snapshot, &mut media::Progress) -> Result<pure::ReadPlan, XcvrError>
                 return Err(internal("planner exceeded the round limit"));
             }
             self.rounds += 1;
-            let before = self.applications.records;
-            self.reads = (self.plan)(&self.view, &mut self.applications)?
+            let before = self.progress.applications.records;
+            self.reads = (self.plan)(&self.view, &mut self.progress)?
                 .reads
                 .into_iter()
                 .map(|r| r.range)
@@ -762,7 +801,7 @@ impl<P: Fn(&Snapshot, &mut media::Progress) -> Result<pure::ReadPlan, XcvrError>
             // A committed application slot proves progress within the schema
             // bound. Keep the original round guard for stalled plans and all
             // other operations, not as an accidental limit on the NAD array.
-            if self.applications.records > before {
+            if self.progress.applications.records > before {
                 self.rounds = 0;
             }
             if self.reads.is_empty() {
@@ -822,6 +861,7 @@ impl<P: Fn(&Snapshot, &mut media::Progress) -> Result<pure::ReadPlan, XcvrError>
         });
     }
     fn answer_prefix(&mut self, bytes: &[u8]) -> Result<(), XcvrError> {
+        self.ensure_current()?;
         let (range, _) = self
             .outstanding
             .take()
@@ -832,6 +872,7 @@ impl<P: Fn(&Snapshot, &mut media::Progress) -> Result<pure::ReadPlan, XcvrError>
             self.record(Range { len, ..range }, RangeOutcome::Bytes(bytes.to_vec()));
         }
         if len < range.len {
+            self.progress = PlanningProgress::default();
             // A coalesced capture read can contain complete fields followed
             // by missing bytes. Keep the supplied prefix without padding it.
             self.record(
@@ -856,10 +897,11 @@ impl<P: Fn(&Snapshot, &mut media::Progress) -> Result<pure::ReadPlan, XcvrError>
         }
         self.answer_prefix(bytes)
     }
-    fn failure(&self, message: Option<&str>) -> Result<XcvrError, XcvrError> {
+    fn failure(&mut self, message: Option<&str>) -> Result<XcvrError, XcvrError> {
         let (range, _) = self
             .outstanding
             .ok_or_else(|| invalid("No outstanding read."))?;
+        self.progress = PlanningProgress::default();
         let subject = format!(
             "address=0x{:02x} bank={} page=0x{:02x} offset={} length={}",
             range.address, range.bank, range.page, range.offset, range.len
@@ -876,7 +918,8 @@ pub(super) fn acquire(
     family: Option<Family>,
     plan: impl Fn(&Snapshot) -> Result<pure::ReadPlan, XcvrError>,
 ) -> Result<Snapshot, XcvrError> {
-    let mut acquisition = Acquisition::new(family, |v: &Snapshot, _: &mut media::Progress| plan(v));
+    let mut acquisition =
+        Acquisition::new(family, |v: &Snapshot, _: &mut PlanningProgress| plan(v));
     drive(source, &mut acquisition, false)?;
     Ok(acquisition.view)
 }
@@ -890,7 +933,7 @@ fn device_underneath_refused() -> XcvrError {
 
 #[cfg(all(target_os = "linux", feature = "linux-i2c"))]
 fn qualified_kmod_field<
-    P: Fn(&Snapshot, &mut media::Progress) -> Result<pure::ReadPlan, XcvrError>,
+    P: Fn(&Snapshot, &mut PlanningProgress) -> Result<pure::ReadPlan, XcvrError>,
 >(
     operation: Operation,
     bound: &mut Option<super::kmod::RevisionCompanion>,
@@ -937,7 +980,7 @@ fn qualified_kmod_field<
     Ok(())
 }
 
-fn drive<P: Fn(&Snapshot, &mut media::Progress) -> Result<pure::ReadPlan, XcvrError>>(
+fn drive<P: Fn(&Snapshot, &mut PlanningProgress) -> Result<pure::ReadPlan, XcvrError>>(
     source: &mut Source,
     acquisition: &mut Acquisition<P>,
     redact: bool,
@@ -1029,6 +1072,94 @@ mod tests {
     }
 
     #[test]
+    fn summary_cursor_preserves_fixture_goldens() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests");
+        for stem in [
+            "cmis/synthetic-cmis-5-2-qsfp-dd",
+            "sff-8636/synthetic-sff8636-rev2-8",
+            "sff-8472/synthetic-sfp28-25g-sr",
+        ] {
+            let mut handle =
+                open_path(root.join("fixtures").join(stem), OpenOptions::default()).unwrap();
+            let actual = json::summary(&handle.summary().unwrap()).unwrap();
+            let golden = std::fs::read_to_string(
+                root.join("golden/unified")
+                    .join(format!("{stem}.summary.json")),
+            )
+            .unwrap();
+            assert_eq!(actual, golden.trim_end(), "{stem}");
+        }
+    }
+
+    fn summary_with_completed_identity() -> (Step, ReadRequest) {
+        let stem = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../tests/fixtures/cmis/synthetic-cmis-5-2-qsfp-dd");
+        let handle = open_path(stem, OpenOptions::default()).unwrap();
+        let mut step = handle.begin_summary();
+        let Some(Source::Capture(capture)) = handle.source else {
+            panic!("expected a capture source");
+        };
+        loop {
+            let read = step
+                .next_read()
+                .unwrap()
+                .expect("summary must issue further reads");
+            if step.acquisition.progress.summary.next_area_idx > 0 {
+                return (step, read);
+            }
+            step.supply(capture.prefix(read)).unwrap();
+        }
+    }
+
+    #[test]
+    fn summary_cursor_resets_after_failure_and_partial_read() {
+        let (mut step, read) = summary_with_completed_identity();
+        step.supply(&vec![0; read.len - 1]).unwrap_err();
+        assert!(
+            step.acquisition.progress.summary.next_area_idx > 0,
+            "retryable misuse changed the cursor"
+        );
+        assert_eq!(step.next_read().unwrap(), Some(read));
+        step.supply_failure(Some("read failed")).unwrap();
+        assert_eq!(step.acquisition.progress.summary.next_area_idx, 0);
+        assert_eq!(step.next_read().unwrap(), None);
+        assert_eq!(
+            step.finish_json().unwrap().unwrap_err().kind(),
+            ErrorKind::Transport
+        );
+
+        let (mut step, _) = summary_with_completed_identity();
+        // A capture can supply only a prefix; the public Step requires exact lengths.
+        step.acquisition.answer_prefix(&[]).unwrap();
+        assert_eq!(step.acquisition.progress.summary.next_area_idx, 0);
+    }
+
+    #[test]
+    fn summary_cursor_cannot_cross_a_generation_or_epoch_fence() {
+        for generation_changed in [true, false] {
+            let (mut step, read) = summary_with_completed_identity();
+            let before = step.acquisition.view.ranges.len();
+            if generation_changed {
+                step.acquisition.view.generation = ModuleGeneration(1);
+                assert_eq!(step.next_read().unwrap(), None);
+                assert_eq!(
+                    step.finish_json().unwrap().unwrap_err(),
+                    pure::input(InputError::StaleObservation)
+                );
+            } else {
+                step.acquisition.view.epoch = CacheEpoch(1);
+                assert_eq!(
+                    step.supply(&vec![0; read.len]).unwrap_err(),
+                    pure::input(InputError::StaleObservation)
+                );
+            }
+            assert_eq!(step.acquisition.progress.summary.next_area_idx, 0);
+            assert_eq!(step.acquisition.view.ranges.len(), before);
+            assert!(step.acquisition.outstanding.is_none());
+        }
+    }
+
+    #[test]
     fn round_limit_counts_plans_not_reads() {
         let range = Range {
             address: 0x50,
@@ -1037,7 +1168,7 @@ mod tests {
             offset: 0,
             len: 1,
         };
-        let mut acquisition = Acquisition::new(None, |v: &Snapshot, _: &mut media::Progress| {
+        let mut acquisition = Acquisition::new(None, |v: &Snapshot, _: &mut PlanningProgress| {
             let mut p = plan(Range {
                 page: v.ranges.len() as u8,
                 bank: (v.ranges.len() / 256) as u8,
@@ -1082,7 +1213,7 @@ mod tests {
             offset: 0,
             len: 2,
         };
-        let mut acquisition = Acquisition::new(None, |_: &Snapshot, _: &mut media::Progress| {
+        let mut acquisition = Acquisition::new(None, |_: &Snapshot, _: &mut PlanningProgress| {
             let mut p = plan(range);
             p.reads.extend(
                 plan(Range {
@@ -1097,7 +1228,7 @@ mod tests {
         assert_eq!(acquisition.next().unwrap().unwrap().slave_addr, 0x50);
         acquisition.supply(&[3, 0]).unwrap();
         assert_eq!(acquisition.next().unwrap().unwrap().slave_addr, 0xa0);
-        let mut invalid = Acquisition::new(None, |_: &Snapshot, _: &mut media::Progress| {
+        let mut invalid = Acquisition::new(None, |_: &Snapshot, _: &mut PlanningProgress| {
             Ok(plan(Range {
                 offset: 255,
                 len: 2,

@@ -3,13 +3,13 @@
 declare(strict_types=1);
 namespace Openxcvr\Generated;
 
-readonly class page_a2h_diagnostics_base
+readonly class PageA2hDiagnosticsBase
 {
     public static function decode(string $buf): self
     {
         if (strlen($buf) < 256) {
             throw new \InvalidArgumentException(
-                'page_a2h_diagnostics_base::decode requires 256 bytes, got ' . strlen($buf)
+                'PageA2hDiagnosticsBase::decode requires 256 bytes, got ' . strlen($buf)
             );
         }
         return new self(

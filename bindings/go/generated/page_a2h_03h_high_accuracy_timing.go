@@ -6,7 +6,7 @@ import (
 	"fmt"
 )
 
-type page_a2h_03h_high_accuracy_timing struct {
+type PageA2h03hHighAccuracyTiming struct {
 	FormatId                        int
 	TimingFormatVersion             int
 	CalibrationDateYear             int
@@ -23,27 +23,27 @@ type page_a2h_03h_high_accuracy_timing struct {
 	RxPowerDelayCoefficient         [][]byte
 	TemperatureDetuneOffset         int
 	TemperatureDetuneSlope          int
-	DeltaRxMax                      int
-	DeltaTxMax                      int
-	AverageRxLaneDelay              int
-	AverageTxLaneDelay              int
+	DeltaRxMax                      uint32
+	DeltaTxMax                      uint32
+	AverageRxLaneDelay              uint32
+	AverageTxLaneDelay              uint32
 	ReservedOpticalCalibrationTail  []byte
-	LoopbackCalibrationInaccuracy   int
+	LoopbackCalibrationInaccuracy   uint32
 	ReservedLoopback154             []byte
-	LoopbackTxToRxDelay             int
+	LoopbackTxToRxDelay             uint32
 	ReservedLoopback159             []byte
-	LoopbackTxToMonDelay            int
+	LoopbackTxToMonDelay            uint32
 	ReservedLoopback164             []byte
-	LoopbackRxToMonDelay            int
+	LoopbackRxToMonDelay            uint32
 	ReservedLoopbackCalibrationTail []byte
 	CcCalib                         int
 }
 
-func Decodepage_a2h_03h_high_accuracy_timing(buf []byte) (*page_a2h_03h_high_accuracy_timing, error) {
+func DecodePageA2h03hHighAccuracyTiming(buf []byte) (*PageA2h03hHighAccuracyTiming, error) {
 	if len(buf) < 256 {
 		return nil, fmt.Errorf("expected >=256 bytes, got %d", len(buf))
 	}
-	return &page_a2h_03h_high_accuracy_timing{
+	return &PageA2h03hHighAccuracyTiming{
 		FormatId:                        int(binary.BigEndian.Uint16(buf[128:130])),
 		TimingFormatVersion:             int(buf[130]),
 		CalibrationDateYear:             int(buf[131]),
@@ -60,24 +60,24 @@ func Decodepage_a2h_03h_high_accuracy_timing(buf []byte) (*page_a2h_03h_high_acc
 		RxPowerDelayCoefficient:         [][]byte{append([]byte(nil), buf[152:155]...), append([]byte(nil), buf[155:158]...), append([]byte(nil), buf[158:161]...), append([]byte(nil), buf[161:164]...), append([]byte(nil), buf[164:167]...)},
 		TemperatureDetuneOffset:         int(int16(binary.BigEndian.Uint16(buf[167:169]))),
 		TemperatureDetuneSlope:          int(int16(binary.BigEndian.Uint16(buf[169:171]))),
-		DeltaRxMax:                      int(binary.BigEndian.Uint32(buf[171:175])),
-		DeltaTxMax:                      int(binary.BigEndian.Uint32(buf[175:179])),
-		AverageRxLaneDelay:              int(binary.BigEndian.Uint32(buf[179:183])),
-		AverageTxLaneDelay:              int(binary.BigEndian.Uint32(buf[183:187])),
+		DeltaRxMax:                      binary.BigEndian.Uint32(buf[171:175]),
+		DeltaTxMax:                      binary.BigEndian.Uint32(buf[175:179]),
+		AverageRxLaneDelay:              binary.BigEndian.Uint32(buf[179:183]),
+		AverageTxLaneDelay:              binary.BigEndian.Uint32(buf[183:187]),
 		ReservedOpticalCalibrationTail:  append([]byte(nil), buf[187:255]...),
-		LoopbackCalibrationInaccuracy:   int(binary.BigEndian.Uint32(buf[150:154])),
+		LoopbackCalibrationInaccuracy:   binary.BigEndian.Uint32(buf[150:154]),
 		ReservedLoopback154:             append([]byte(nil), buf[154:155]...),
-		LoopbackTxToRxDelay:             int(binary.BigEndian.Uint32(buf[155:159])),
+		LoopbackTxToRxDelay:             binary.BigEndian.Uint32(buf[155:159]),
 		ReservedLoopback159:             append([]byte(nil), buf[159:160]...),
-		LoopbackTxToMonDelay:            int(binary.BigEndian.Uint32(buf[160:164])),
+		LoopbackTxToMonDelay:            binary.BigEndian.Uint32(buf[160:164]),
 		ReservedLoopback164:             append([]byte(nil), buf[164:165]...),
-		LoopbackRxToMonDelay:            int(binary.BigEndian.Uint32(buf[165:169])),
+		LoopbackRxToMonDelay:            binary.BigEndian.Uint32(buf[165:169]),
 		ReservedLoopbackCalibrationTail: append([]byte(nil), buf[169:255]...),
 		CcCalib:                         int(buf[255]),
 	}, nil
 }
 
-func Recomputepage_a2h_03h_high_accuracy_timingChecksums(buf []byte) {
+func RecomputePageA2h03hHighAccuracyTimingChecksums(buf []byte) {
 	{
 		var c byte
 		for _, b := range buf[128:255] {

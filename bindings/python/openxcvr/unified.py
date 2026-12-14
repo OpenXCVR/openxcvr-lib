@@ -234,8 +234,20 @@ class _PageInput(C.Structure):
     _fields_ = [("label", C.c_char_p), ("bytes", _Bytes)]
 
 
+_LIBRARIES = {}
+_LIBRARY_LOCK = threading.Lock()
+
+
 def _load():
-    path = os.environ.get("OPENXCVR_UNIFIED_LIBRARY")
+    key = (os.environ.get("OPENXCVR_UNIFIED_LIBRARY"),)
+    with _LIBRARY_LOCK:
+        if key not in _LIBRARIES:
+            # Cache only a successfully loaded and fully bound library.
+            _LIBRARIES[key] = _load_library(key[0])
+        return _LIBRARIES[key]
+
+
+def _load_library(path):
     if path is None:
         from ctypes.util import find_library
         path = find_library("openxcvr_unified")

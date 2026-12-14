@@ -32,8 +32,10 @@ use crate::field_catalog::{
 };
 use crate::rev::Rev;
 use crate::types::management::{
-    supplied_bytes, ByteView, CacheEpoch, InputError, ModuleGeneration, Range, ReadEffect,
+    supplied_bytes, supplied_bytes_validated, ByteView, CacheEpoch, InputError, ModuleGeneration,
+    Range, ReadEffect,
 };
+use std::cell::Cell;
 
 /// A decoded value: either a scaled quantity or the raw code.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -427,31 +429,43 @@ fn presence_read_effect_with(
     range: Range,
     refuse_unknown: bool,
 ) -> Option<ReadEffect> {
-    catalog
-        .rows
-        .iter()
-        .filter(|r| crate::field_catalog::row_in_window(r, rev))
-        .filter(|r| r.address == range.address && r.page == range.page)
-        .filter(|r| {
-            let overlaps = |offset: u16| {
-                u32::from(offset) < range.end()
-                    && u32::from(range.offset) < u32::from(offset) + u32::from(r.len)
-            };
-            overlaps(r.offset)
-                || r.instances
-                    .as_ref()
-                    .is_some_and(|d| d.offsets.iter().any(|&o| overlaps(o)))
-        })
-        .find_map(|r| {
-            [
-                ReadEffect::WriteOnly,
-                ReadEffect::ClearOnRead,
-                ReadEffect::AcknowledgeStartupInterrupt,
-                ReadEffect::Unknown,
-            ]
-            .into_iter()
-            .find(|e| (*e != ReadEffect::Unknown || refuse_unknown) && r.read_effects.contains(e))
-        })
+    let check_row = |r: &crate::field_catalog::CatalogRow| -> Option<ReadEffect> {
+        if !crate::field_catalog::row_in_window(r, rev)
+            || r.address != range.address
+            || r.page != range.page
+        {
+            return None;
+        }
+        let overlaps = |offset: u16| {
+            u32::from(offset) < range.end()
+                && u32::from(range.offset) < u32::from(offset) + u32::from(r.len)
+        };
+        let hits = overlaps(r.offset)
+            || r.instances
+                .as_ref()
+                .is_some_and(|d| d.offsets.iter().any(|&o| overlaps(o)));
+        if !hits {
+            return None;
+        }
+        [
+            ReadEffect::WriteOnly,
+            ReadEffect::ClearOnRead,
+            ReadEffect::AcknowledgeStartupInterrupt,
+            ReadEffect::Unknown,
+        ]
+        .into_iter()
+        .find(|e| (*e != ReadEffect::Unknown || refuse_unknown) && r.read_effects.contains(e))
+    };
+
+    if let Some(index) = crate::field_catalog::rows_index(catalog.rows) {
+        let indices = index
+            .effect_rows_by_page
+            .get(&(range.address, range.page))?;
+        return indices
+            .iter()
+            .find_map(|&idx| check_row(&catalog.rows[idx]));
+    }
+    catalog.rows.iter().find_map(check_row)
 }
 /// Evaluate page and field presence recursively over supplied bytes only.
 /// Each Need is a passive prerequisite; the caller may acquire it and repeat.
@@ -508,6 +522,8 @@ fn evaluate_presence_with_policy(
         generation,
         epoch,
         refuse_unknown,
+        view_valid: Cell::new(None),
+        flat_cache: Cell::new(None),
     };
     if entry.flat_memory == Some(true) && entry.row.page != 0 {
         return PresenceOutcome::NotAdvertised;
@@ -540,6 +556,8 @@ pub fn evaluate_page_presence(
         generation,
         epoch,
         refuse_unknown: false,
+        view_valid: Cell::new(None),
+        flat_cache: Cell::new(None),
     }
     .page(
         entry.row.address,
@@ -556,8 +574,35 @@ struct PresenceEvaluator<'a, V> {
     generation: ModuleGeneration,
     epoch: CacheEpoch,
     refuse_unknown: bool,
+    view_valid: Cell<Option<bool>>,
+    flat_cache: Cell<Option<Option<bool>>>,
 }
 impl<V: ByteView> PresenceEvaluator<'_, V> {
+    fn ensure_view_valid(&self) -> Result<(), PresenceOutcome> {
+        let ok = match self.view_valid.get() {
+            Some(ok) => ok,
+            None => {
+                let ok = self.view.validate_view().is_ok();
+                self.view_valid.set(Some(ok));
+                ok
+            }
+        };
+        if ok {
+            Ok(())
+        } else {
+            Err(PresenceOutcome::Invalid)
+        }
+    }
+
+    fn cached_flat_memory(&self) -> Option<bool> {
+        if let Some(flat) = self.flat_cache.get() {
+            return flat;
+        }
+        let flat = self.view.flat_memory(self.rev.family);
+        self.flat_cache.set(Some(flat));
+        flat
+    }
+
     fn scalar(
         &self,
         p: &PrerequisiteEquals,
@@ -570,14 +615,33 @@ impl<V: ByteView> PresenceEvaluator<'_, V> {
         }
         let bank = if p.banked { bank } else { 0 };
         if let Some(catalog) = self.catalog {
-            if let Some(row) = catalog.rows.iter().find(|r| {
-                crate::field_catalog::row_in_window(r, self.rev)
-                    && r.address == p.loc.address
-                    && r.page == p.loc.page
-                    && r.offset == p.loc.offset
-                    && r.bit_offset == p.bit_offset
-                    && r.bit_width == p.bit_width
-            }) {
+            let matching_row = if let Some(index) = crate::field_catalog::rows_index(catalog.rows) {
+                index
+                    .by_loc
+                    .get(&(
+                        p.loc.address,
+                        p.loc.page,
+                        p.loc.offset,
+                        p.bit_offset,
+                        p.bit_width,
+                    ))
+                    .and_then(|indices| {
+                        indices
+                            .iter()
+                            .map(|&idx| &catalog.rows[idx])
+                            .find(|r| crate::field_catalog::row_in_window(r, self.rev))
+                    })
+            } else {
+                catalog.rows.iter().find(|r| {
+                    crate::field_catalog::row_in_window(r, self.rev)
+                        && r.address == p.loc.address
+                        && r.page == p.loc.page
+                        && r.offset == p.loc.offset
+                        && r.bit_offset == p.bit_offset
+                        && r.bit_width == p.bit_width
+                })
+            };
+            if let Some(row) = matching_row {
                 let e = FieldEntry {
                     row,
                     rev: self.rev,
@@ -607,11 +671,13 @@ impl<V: ByteView> PresenceEvaluator<'_, V> {
                 return Err(Effect(effect));
             }
         }
-        let bytes = supplied_bytes(self.view, p.loc.range(bank), self.generation, self.epoch)
-            .map_err(|e| match e {
-                InputError::InsufficientInput { .. } => Need(p.loc.range(bank)),
-                _ => Invalid,
-            })?;
+        self.ensure_view_valid()?;
+        let bytes =
+            supplied_bytes_validated(self.view, p.loc.range(bank), self.generation, self.epoch)
+                .map_err(|e| match e {
+                    InputError::InsufficientInput { .. } => Need(p.loc.range(bank)),
+                    _ => Invalid,
+                })?;
         prerequisite_raw_code(p, &bytes).ok_or(Invalid)
     }
     fn condition(
@@ -716,7 +782,7 @@ impl<V: ByteView> PresenceEvaluator<'_, V> {
             return Advertised;
         };
         // Never acquire byte 2 here. Unknown layout relies on schema conditions.
-        if page != 0 && self.view.flat_memory(self.rev.family) == Some(true) {
+        if page != 0 && self.cached_flat_memory() == Some(true) {
             return NotAdvertised;
         }
         let selected = catalog.pages.iter().find(|p| {

@@ -12,7 +12,7 @@ type CmisPage12hTunableLaser struct {
 	FineTuningEnableTx                    []bool
 	ChannelNumberTx                       []int
 	FineTuningOffsetTx                    []int
-	CurrentLaserFrequencyTx               []int
+	CurrentLaserFrequencyTx               []uint32
 	TargetOutputPowerTx                   []int
 	OutputPowerTxHiAlarmRelThr            int
 	OutputPowerTxHiWarnRelThr             int
@@ -45,7 +45,7 @@ func DecodeCmisPage12hTunableLaser(buf []byte) (*CmisPage12hTunableLaser, error)
 		FineTuningEnableTx:                    []bool{(buf[0]>>0)&0x1 != 0, (buf[1]>>0)&0x1 != 0, (buf[2]>>0)&0x1 != 0, (buf[3]>>0)&0x1 != 0, (buf[4]>>0)&0x1 != 0, (buf[5]>>0)&0x1 != 0, (buf[6]>>0)&0x1 != 0, (buf[7]>>0)&0x1 != 0},
 		ChannelNumberTx:                       []int{int(int16(binary.BigEndian.Uint16(buf[8:10]))), int(int16(binary.BigEndian.Uint16(buf[10:12]))), int(int16(binary.BigEndian.Uint16(buf[12:14]))), int(int16(binary.BigEndian.Uint16(buf[14:16]))), int(int16(binary.BigEndian.Uint16(buf[16:18]))), int(int16(binary.BigEndian.Uint16(buf[18:20]))), int(int16(binary.BigEndian.Uint16(buf[20:22]))), int(int16(binary.BigEndian.Uint16(buf[22:24])))},
 		FineTuningOffsetTx:                    []int{int(int16(binary.BigEndian.Uint16(buf[24:26]))), int(int16(binary.BigEndian.Uint16(buf[26:28]))), int(int16(binary.BigEndian.Uint16(buf[28:30]))), int(int16(binary.BigEndian.Uint16(buf[30:32]))), int(int16(binary.BigEndian.Uint16(buf[32:34]))), int(int16(binary.BigEndian.Uint16(buf[34:36]))), int(int16(binary.BigEndian.Uint16(buf[36:38]))), int(int16(binary.BigEndian.Uint16(buf[38:40])))},
-		CurrentLaserFrequencyTx:               []int{int(binary.BigEndian.Uint32(buf[40:44])), int(binary.BigEndian.Uint32(buf[44:48])), int(binary.BigEndian.Uint32(buf[48:52])), int(binary.BigEndian.Uint32(buf[52:56])), int(binary.BigEndian.Uint32(buf[56:60])), int(binary.BigEndian.Uint32(buf[60:64])), int(binary.BigEndian.Uint32(buf[64:68])), int(binary.BigEndian.Uint32(buf[68:72]))},
+		CurrentLaserFrequencyTx:               []uint32{binary.BigEndian.Uint32(buf[40:44]), binary.BigEndian.Uint32(buf[44:48]), binary.BigEndian.Uint32(buf[48:52]), binary.BigEndian.Uint32(buf[52:56]), binary.BigEndian.Uint32(buf[56:60]), binary.BigEndian.Uint32(buf[60:64]), binary.BigEndian.Uint32(buf[64:68]), binary.BigEndian.Uint32(buf[68:72])},
 		TargetOutputPowerTx:                   []int{int(int16(binary.BigEndian.Uint16(buf[72:74]))), int(int16(binary.BigEndian.Uint16(buf[74:76]))), int(int16(binary.BigEndian.Uint16(buf[76:78]))), int(int16(binary.BigEndian.Uint16(buf[78:80]))), int(int16(binary.BigEndian.Uint16(buf[80:82]))), int(int16(binary.BigEndian.Uint16(buf[82:84]))), int(int16(binary.BigEndian.Uint16(buf[84:86]))), int(int16(binary.BigEndian.Uint16(buf[86:88])))},
 		OutputPowerTxHiAlarmRelThr:            int((buf[88] >> 4) & 0xF),
 		OutputPowerTxHiWarnRelThr:             int(buf[88] & 0xF),
