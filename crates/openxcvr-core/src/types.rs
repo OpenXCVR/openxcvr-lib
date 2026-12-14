@@ -167,12 +167,11 @@ pub struct ChecksumEntry {
     pub valid: bool,
 }
 
-/// Checksum validation for the code blocks the spec defines. `None` for a
-/// block the family does not have (SFF-8472 DMI) or that was not supplied.
+/// SFF code-block checksum validation. `None` for an unavailable or
+/// unsupported code block; CMIS page checksums are reported separately.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct ChecksumStatus {
-    /// Base code-block checksum (SFF-8472 A0h:63; SFF-8636 Lower:191;
-    /// CMIS Lower:95).
+    /// Base code-block checksum (SFF-8472 A0h:63; SFF-8636 Page 00h:191).
     pub cc_base: Option<ChecksumEntry>,
     /// Extended/upper code-block checksum, when the family defines one.
     pub cc_ext: Option<ChecksumEntry>,

@@ -95,8 +95,7 @@ pub struct Observable {
     /// The lane the instance belongs to (0 = module-wide).
     pub lane: u8,
     /// The observable type of the matching descriptor instance (Pages 20h-23h
-    /// odd byte); 0 means the instance is not active and the sample is
-    /// ignored per the spec.
+    /// odd byte). Inactive instances (type 0) do not produce a sample.
     pub observable_type: u8,
     /// The raw 16-bit big-endian register value exactly as read.
     pub raw_value: u16,
@@ -165,12 +164,12 @@ pub fn list_observables<T: CmisTransport>(transport: &mut T) -> Result<Vec<u8>, 
 /// selects the descriptor/sample page pair (20h+group / 24h+group), local =
 /// id % 64 the instance within the group. Reading a group the module does not
 /// advertise fails closed with [`VdmError::GroupNotAdvertised`]; the
-/// descriptor's observable type is always re-read from the module rather
-/// than assumed.
+/// descriptor supplies both the observable type and lane. The legacy `lane`
+/// argument is ignored; inactive slots and reserved resources fail closed.
 pub fn read_observable<T: CmisTransport>(
     transport: &mut T,
     observable_id: u8,
-    lane: u8,
+    _lane: u8,
 ) -> Result<Observable, VdmError> {
     let advertised = advertised_group_count(transport)?;
     let group = observable_id / 64;
@@ -186,15 +185,23 @@ pub fn read_observable<T: CmisTransport>(
     }
 
     // The descriptor's observable type selects the sample storage type.
-    let mut type_buf = [0u8; 1];
+    let mut descriptor = [0u8; 2];
     transport.read(
         I2C_ADDR_MODULE,
         DESCRIPTOR_BASE_PAGE + group,
         0,
-        128 + 2 * local + 1,
-        &mut type_buf,
+        128 + 2 * local,
+        &mut descriptor,
     )?;
-    let observable_type = type_buf[0];
+    let observable_type = descriptor[1];
+    if observable_type == 0 {
+        return Err(VdmError::InvalidObservableId(observable_id));
+    }
+    let lane = match descriptor[0] & 0x0f {
+        resource @ 0..=7 => resource + 1,
+        0x0f => 0,
+        _ => return Err(VdmError::InvalidObservableId(observable_id)),
+    };
 
     let mut buf = [0u8; 2];
     transport.read(
@@ -357,6 +364,7 @@ mod tests {
 
     struct MockTransport {
         pages: [[u8; 256]; 16],
+        reject_sample_reads: bool,
     }
 
     impl Default for MockTransport {
@@ -364,7 +372,10 @@ mod tests {
             let mut pages = [[0u8; 256]; 16];
             // Page 2Fh byte 128 bits 1-0: advertise groups 1-2 by default.
             pages[(PAGE_2FH - 0x20) as usize][VDM_SUPPORT_BYTE as usize] = 0x01;
-            Self { pages }
+            Self {
+                pages,
+                reject_sample_reads: false,
+            }
         }
     }
 
@@ -380,6 +391,7 @@ mod tests {
             assert_eq!(slave_addr, I2C_ADDR_MODULE);
             assert_eq!(bank, 0);
             assert!((0x20..=0x2f).contains(&page));
+            assert!(!self.reject_sample_reads || !(0x24..=0x27).contains(&page));
             let start = offset as usize;
             buf.copy_from_slice(&self.pages[(page - 0x20) as usize][start..start + buf.len()]);
             Ok(())
@@ -464,15 +476,33 @@ mod tests {
     }
 
     #[test]
+    fn read_observable_refuses_unused_slots_and_reserved_resources() {
+        let mut t = MockTransport {
+            reject_sample_reads: true,
+            ..MockTransport::default()
+        };
+        assert!(matches!(
+            read_observable(&mut t, 0, 0),
+            Err(VdmError::InvalidObservableId(0))
+        ));
+        t.pages[page_index(0x20)][128..130].copy_from_slice(&[0x08, 1]);
+        assert!(matches!(
+            read_observable(&mut t, 0, 0),
+            Err(VdmError::InvalidObservableId(0))
+        ));
+    }
+
+    #[test]
     fn test_read_observable_dispatches_f16be() {
         let mut transport = MockTransport::default();
         // Instance 1 of group 0: descriptor byte 129 declares observable type
         // 0x09 (pre-FEC BER minimum, F16), sample at 24h:128-129.
+        transport.pages[page_index(0x20)][128] = 0xa2; // resource 2 is lane 3
         transport.pages[page_index(0x20)][129] = 0x09;
         transport.pages[page_index(0x24)][128] = 0xc0;
         transport.pages[page_index(0x24)][129] = 0x01;
 
-        let obs = read_observable(&mut transport, 0, 3).unwrap();
+        let obs = read_observable(&mut transport, 0, 8).unwrap();
         assert_eq!(obs.observable_type, 0x09);
         assert_eq!(obs.raw_value, 0xc001);
         // F16 m * 10^(s-24) with m=1, s=24 decodes to 1.0.
@@ -484,7 +514,7 @@ mod tests {
     fn test_read_observable_dispatches_u16_and_i16() {
         let mut transport = MockTransport::default();
         // Instance 2 of group 0: laser age (type 1, U16), sample 0xABCD.
-        transport.pages[page_index(0x20)][133] = 0x01;
+        transport.pages[page_index(0x20)][130..132].copy_from_slice(&[0x0f, 0x01]);
         transport.pages[page_index(0x24)][130] = 0xAB;
         transport.pages[page_index(0x24)][131] = 0xCD;
         // Instance 3 of group 0 (local index 2): TEC current (type 2, S16),
@@ -493,7 +523,8 @@ mod tests {
         transport.pages[page_index(0x24)][132] = 0x80;
         transport.pages[page_index(0x24)][133] = 0x00;
 
-        let age = read_observable(&mut transport, 1, 0).unwrap();
+        let age = read_observable(&mut transport, 1, 7).unwrap();
+        assert_eq!(age.lane, 0);
         assert_eq!(age.value, VdmSampleValue::U16(0xABCD));
 
         let tec = read_observable(&mut transport, 2, 0).unwrap();

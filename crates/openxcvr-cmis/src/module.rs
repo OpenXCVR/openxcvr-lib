@@ -5,7 +5,7 @@ use openxcvr_core::{
     module::Module,
     rev::Rev,
     transport::{Transport, I2C_ADDR_MODULE},
-    types::{ChecksumStatus, LaneFlags, LaneStatus, ModuleFlags, VendorInfo},
+    types::{ChecksumEntry, ChecksumStatus, LaneFlags, LaneStatus, ModuleFlags, VendorInfo},
 };
 
 use crate::adapter::{Cdb, CdbCommand};
@@ -313,6 +313,17 @@ pub trait CmisTransport: Transport {}
 // that crate), so the single-line marker impl lives here next to the trait.
 impl CmisTransport for openxcvr_core::transport::BufTransport {}
 
+/// Checksum comparisons for the CMIS unbanked pages.
+#[derive(Debug, Clone, Default)]
+pub struct CmisPageChecksums {
+    /// Administrative Page 00h, present on both flat and paged modules.
+    pub page_00h: Option<ChecksumEntry>,
+    /// Advertising Page 01h; absent on flat-memory modules.
+    pub page_01h: Option<ChecksumEntry>,
+    /// Thresholds Page 02h; absent on flat-memory modules.
+    pub page_02h: Option<ChecksumEntry>,
+}
+
 /// A revision-frozen CMIS module handle over any [`CmisTransport`].
 pub struct CmisModule<T: CmisTransport> {
     transport: RefCell<T>,
@@ -320,15 +331,13 @@ pub struct CmisModule<T: CmisTransport> {
 }
 
 impl<T: CmisTransport> CmisModule<T> {
-    /// Build a module handle, reading the 128-byte Lower memory page once via
-    /// `Transport::read`, then freezing the detected rev for the lifetime of
-    /// the handle. Returns [`openxcvr_core::DetectError`] when the rev byte
-    /// (Lower:1, CMIS 5.3 § 8.2.1) is missing or unknown; the `?` on the read
-    /// propagates `ModuleError` into `DetectError::Transport` via `#[from]`.
+    /// Build a module handle, reading only the revision byte (Lower:1) and
+    /// freezing it for the lifetime of the handle. This does not read any
+    /// clear-on-read flags.
     pub fn new(mut transport: T) -> Result<Self, openxcvr_core::DetectError> {
-        let mut buf = [0u8; 128];
-        transport.read(I2C_ADDR_MODULE, 0x00, 0, 0, &mut buf)?;
-        let ctx = Ctx::from_lower_memory(&buf)?;
+        let mut header = [0u8; 2];
+        transport.read(I2C_ADDR_MODULE, 0, 0, 1, &mut header[1..])?;
+        let ctx = Ctx::from_lower_memory(&header)?;
         Ok(Self::with_ctx(transport, ctx))
     }
 
@@ -373,15 +382,9 @@ impl<T: CmisTransport> CmisModule<T> {
         )?)
     }
 
-    /// Private read of the 128-byte Lower page, decoded by the
-    /// revision-specialised generated reader for the frozen
-    /// `ctx.detected_rev` and projected onto the ten fields this module
-    /// consumes. The decoder is resolved — or refused — BEFORE the data
-    /// read, so an unadmitted context never touches the Transport; the
-    /// constructor's detect-once gate remains the public unknown-revision
-    /// boundary. Acquisition footprint is unchanged: exactly one 128-byte
-    /// Lower read per call.
-    fn read_lower(&self) -> Result<LowerCommon, ModuleError> {
+    /// Decode the requested Lower spans with the frozen revision's generated
+    /// decoder. Only fields contained in the supplied spans may be used.
+    fn read_lower(&self, spans: &[(u8, usize)]) -> Result<LowerCommon, ModuleError> {
         use Rev as R;
         // Resolve the revision's decoder before any I/O. Each arm is a
         // non-capturing closure over that revision's generated reader,
@@ -397,9 +400,11 @@ impl<T: CmisTransport> CmisModule<T> {
             _ => return Err(ModuleError::Unsupported),
         };
         let mut buf = [0u8; 128];
-        self.transport
-            .borrow_mut()
-            .read(I2C_ADDR_MODULE, 0x00, 0, 0, &mut buf)?;
+        let mut transport = self.transport.borrow_mut();
+        for &(offset, len) in spans {
+            let start = usize::from(offset);
+            transport.read(I2C_ADDR_MODULE, 0, 0, offset, &mut buf[start..start + len])?;
+        }
         Ok(decode(&buf))
     }
 
@@ -565,10 +570,63 @@ impl<T: CmisTransport> CmisModule<T> {
         })
     }
 
+    fn is_flat_memory(&self) -> Result<bool, ModuleError> {
+        Ok(self.read_lower(&[(2, 1)])?.memory_model)
+    }
+
+    fn monitor_supported(&self, mask: u8) -> Result<bool, ModuleError> {
+        if self.is_flat_memory()? {
+            return Ok(false);
+        }
+        // CMIS module monitor advertisement (Page 01h byte 159).
+        let mut support = [0];
+        self.transport
+            .borrow_mut()
+            .read(I2C_ADDR_MODULE, 1, 0, 159, &mut support)?;
+        Ok(support[0] & mask != 0)
+    }
+
+    /// Compare the stored and recomputed checksums for the CMIS unbanked
+    /// pages. Flat-memory modules only expose Page 00h. A failed read is
+    /// reported as an error, not as a missing checksum.
+    pub fn page_checksums(&self) -> Result<CmisPageChecksums, ModuleError> {
+        use crate::generated::union::{CmisPage00hAdministrative, CmisPage01hAdvertising};
+        use crate::generated::CmisPage02hThresholds;
+
+        let flat = self.is_flat_memory()?;
+        let mut transport = self.transport.borrow_mut();
+        let mut compare = |page, offset: usize, recompute: fn(&mut [u8; 128])| {
+            let mut buf = [0; 128];
+            transport.read(I2C_ADDR_MODULE, page, 0, 128, &mut buf[..=offset])?;
+            let stored = buf[offset];
+            recompute(&mut buf);
+            let computed = buf[offset];
+            Ok::<_, ModuleError>(Some(ChecksumEntry {
+                stored,
+                computed,
+                valid: stored == computed,
+            }))
+        };
+        let page_00h = compare(0, 222 - 128, CmisPage00hAdministrative::recompute_checksums)?;
+        let (page_01h, page_02h) = if flat {
+            (None, None)
+        } else {
+            (
+                compare(1, 255 - 128, CmisPage01hAdvertising::recompute_checksums)?,
+                compare(2, 255 - 128, CmisPage02hThresholds::recompute_checksums)?,
+            )
+        };
+        Ok(CmisPageChecksums {
+            page_00h,
+            page_01h,
+            page_02h,
+        })
+    }
+
     /// CMIS revision compliance byte (lower memory offset 1).
     /// High nibble = major version, low nibble = minor (e.g. 0x52 = CMIS 5.2).
     pub fn cmis_revision(&self) -> Result<u8, ModuleError> {
-        Ok(self.read_lower()?.cmis_revision)
+        Ok(self.read_lower(&[(1, 1)])?.cmis_revision)
     }
 }
 
@@ -576,7 +634,8 @@ impl<T: CmisTransport> CmisModule<T> {
 /// complete EEPROM dump in memory (unit tests, offline fixture decode).
 /// sysfs/HIL callers continue using `new` with their own transport.
 impl CmisModule<openxcvr_core::transport::BufTransport> {
-    /// Build a module handle from a complete 128-byte lower-memory dump.
+    /// Build a module handle over an EEPROM image. Opening only needs the
+    /// revision byte; later calls need the bytes for the requested fields.
     pub fn from_bytes(buf: &[u8]) -> Result<Self, openxcvr_core::DetectError> {
         Self::new(openxcvr_core::transport::BufTransport::from_slice(buf))
     }
@@ -599,18 +658,19 @@ impl<T: CmisTransport> Module for CmisModule<T> {
             date_code: ascii_trim(&date_bytes),
             // Byte 0 is not part of this read; see VendorInfo::identifier.
             identifier: None,
-            // The ctx-detected revision is exposed via `detected_rev()`;
-            // this construction site does not duplicate it (W1 cascade).
-            spec_rev: None,
+            spec_rev: Some(self.detected_rev()),
         })
     }
 
     fn identifier(&self) -> Result<u8, ModuleError> {
-        Ok(self.read_lower()?.sff8024_identifier.repr())
+        Ok(self.read_lower(&[(0, 1)])?.sff8024_identifier.repr())
     }
 
     fn temperature_celsius(&self) -> Result<Option<f32>, ModuleError> {
-        let raw = self.read_lower()?.temp_mon_value;
+        if !self.monitor_supported(0x01)? {
+            return Ok(None);
+        }
+        let raw = self.read_lower(&[(14, 2)])?.temp_mon_value;
         // CMIS 5.4 Table 7-8 reserves the minimum signed sample for unavailable data.
         if self.detected_rev() == Rev::CMIS_5_4 && raw == i16::MIN {
             return Ok(None);
@@ -619,7 +679,10 @@ impl<T: CmisTransport> Module for CmisModule<T> {
     }
 
     fn supply_voltage_v(&self) -> Result<Option<f32>, ModuleError> {
-        let raw = self.read_lower()?.vcc_mon_voltage;
+        if !self.monitor_supported(0x02)? {
+            return Ok(None);
+        }
+        let raw = self.read_lower(&[(16, 2)])?.vcc_mon_voltage;
         // The same table assigns zero to unavailable Vcc, not to temperature.
         if self.detected_rev() == Rev::CMIS_5_4 && raw == 0 {
             return Ok(None);
@@ -627,18 +690,21 @@ impl<T: CmisTransport> Module for CmisModule<T> {
         Ok(Some(raw as f32 * 0.0001))
     }
 
+    /// Number of implemented near-end media lanes on a paged module.
+    /// [`Self::lanes`] still returns all eight Page 11h status slots.
     fn lane_count(&self) -> Result<u8, ModuleError> {
-        // Page 11h reports a full 8-lane status block; flat-memory modules
-        // (no banked upper memory, CMIS 5.3 § 8.2.2) expose no per-lane view.
-        if self.read_lower()?.memory_model {
+        if self.is_flat_memory()? {
             return Err(ModuleError::Unsupported);
         }
-        Ok(8)
+        let mut unsupported = [0u8];
+        self.transport
+            .borrow_mut()
+            .read(I2C_ADDR_MODULE, 0, 0, 210, &mut unsupported)?;
+        Ok(8 - unsupported[0].count_ones() as u8)
     }
 
     fn lanes(&self) -> Result<Vec<LaneStatus>, ModuleError> {
-        let lower = self.read_lower()?;
-        if lower.memory_model {
+        if self.is_flat_memory()? {
             // Flat-memory: no banked Page 11h, so no per-lane status.
             return Err(ModuleError::Unsupported);
         }
@@ -709,12 +775,12 @@ impl<T: CmisTransport> Module for CmisModule<T> {
     }
 
     fn flags(&self) -> Result<ModuleFlags, ModuleError> {
-        let lower = self.read_lower()?;
-        if lower.memory_model {
+        if self.is_flat_memory()? {
             // Flat-memory: the per-lane flag tree lives on Page 11h, which is
             // absent. Keep `flags` null at the JSON layer (parity contract).
             return Err(ModuleError::Unsupported);
         }
+        let lower = self.read_lower(&[(3, 1), (9, 1)])?;
         let p11 = self.read_page_11h()?;
         // Remap CMIS source flags to the contract's per-lane keys: tx_power ←
         // OpticalPower*Tx, tx_bias ← LaserBias*Tx, rx_power ← OpticalPower*Rx
@@ -747,7 +813,7 @@ impl<T: CmisTransport> Module for CmisModule<T> {
     }
 
     fn checksums(&self) -> Result<ChecksumStatus, ModuleError> {
-        // CMIS has no identity-byte checksum (unlike SFF-8472/SFF-8636).
+        // CMIS page checksums are exposed separately by `page_checksums`.
         Ok(ChecksumStatus::default())
     }
 
@@ -858,6 +924,7 @@ mod tests {
     /// image are served as zeroes so upper-page consumers stay deterministic.
     struct CountingTransport {
         image: [u8; 256],
+        monitor_support: u8,
         log: OpLog,
     }
 
@@ -869,6 +936,7 @@ mod tests {
             (
                 Self {
                     image,
+                    monitor_support: 0x03,
                     log: Rc::clone(&log),
                 },
                 log,
@@ -888,6 +956,10 @@ mod tests {
             self.log
                 .borrow_mut()
                 .push(("read", page, offset, buf.len()));
+            if (page, offset, buf.len()) == (1, 159, 1) {
+                buf[0] = self.monitor_support;
+                return Ok(());
+            }
             let start = if offset < 128 {
                 offset as usize
             } else {
@@ -961,6 +1033,7 @@ mod tests {
             let shared_image = Rc::new(RefCell::new(image));
             let log = Rc::new(RefCell::new(Vec::new()));
             let inner = CountingTransport {
+                monitor_support: 0x03,
                 image,
                 log: Rc::clone(&log),
             };
@@ -1149,7 +1222,7 @@ mod tests {
             let m = module_from_fixture(stem);
             assert_eq!(m.detected_rev(), rev, "{stem}: frozen rev from Lower:1");
             let _ = take_decoded_lower_types(); // isolate this read's record
-            m.read_lower()
+            m.read_lower(&[(0, 128)])
                 .unwrap_or_else(|e| panic!("{stem}: read_lower: {e:?}"));
             let recorded = take_decoded_lower_types();
             assert_eq!(
@@ -1188,7 +1261,7 @@ mod tests {
                 detected_rev: Rev::parse_cmis("5.5").expect("parse 5.5"),
             },
         };
-        match m.read_lower() {
+        match m.read_lower(&[(0, 128)]) {
             Err(ModuleError::Unsupported) => {}
             other => panic!("expected Err(ModuleError::Unsupported), got {other:?}"),
         }
@@ -1200,7 +1273,7 @@ mod tests {
     }
 
     /// Unknown rev byte 0x55 (CMIS 5.5): construction performs exactly the
-    /// required detection read (one 128-byte Lower read) and refuses with no
+    /// required detection read (Lower byte 1) and refuses with no
     /// later reads and no writes. Not "before any I/O" — the detection read
     /// happens.
     #[test]
@@ -1219,7 +1292,7 @@ mod tests {
         }
         assert_eq!(
             *log.borrow(),
-            vec![("read", 0x00, 0, 128)],
+            vec![("read", 0x00, 1, 1)],
             "exactly the detection read; nothing after the refusal"
         );
     }
@@ -1233,7 +1306,7 @@ mod tests {
             let bytes = fixture_lower(stem);
             let m = module_from_fixture(stem);
             let lower = m
-                .read_lower()
+                .read_lower(&[(0, 128)])
                 .unwrap_or_else(|e| panic!("{stem}: read_lower: {e:?}"));
             match rev {
                 Rev::CMIS_3_0 => assert_common_fields!(
@@ -1318,8 +1391,17 @@ mod tests {
             }
             assert_eq!(
                 *log.borrow(),
-                vec![("read", 0x00, 0, 128); 4],
-                "{stem}: exactly one 128-byte Lower read per public call"
+                [
+                    ("read", 0, 0, 1),
+                    ("read", 0, 1, 1),
+                    ("read", 0, 2, 1),
+                    ("read", 1, 159, 1),
+                    ("read", 0, 14, 2),
+                    ("read", 0, 2, 1),
+                    ("read", 1, 159, 1),
+                    ("read", 0, 16, 2),
+                ],
+                "{stem}: only the required fields are read"
             );
         }
     }
@@ -1344,7 +1426,17 @@ mod tests {
                 expected,
                 "{stem}"
             );
-            assert_eq!(*log.borrow(), vec![("read", 0, 0, 128); 2]);
+            assert_eq!(
+                *log.borrow(),
+                [
+                    ("read", 0, 2, 1),
+                    ("read", 1, 159, 1),
+                    ("read", 0, 14, 2),
+                    ("read", 0, 2, 1),
+                    ("read", 1, 159, 1),
+                    ("read", 0, 16, 2)
+                ]
+            );
         }
     }
 
@@ -1362,42 +1454,59 @@ mod tests {
         assert_eq!(m.supply_voltage_v().unwrap(), None);
     }
 
-    /// Acquisition footprint preserved: each Lower-reading public method
-    /// performs exactly one 128-byte Lower read (page 0x00, offset 0) and no
-    /// writes, on every admitted revision.
     #[test]
-    fn lower_reading_public_methods_keep_one_128_byte_lower_read_per_call() {
-        for (stem, _rev) in REV_FIXTURES {
-            let (m, log) = counted_module(fixture_lower(stem));
-            log.borrow_mut().clear(); // drop the constructor's detection read
-            let _ = m.cmis_revision();
-            assert_eq!(
-                *log.borrow(),
-                vec![("read", 0x00, 0, 128)],
-                "{stem}: cmis_revision"
-            );
-            log.borrow_mut().clear();
-            let _ = m.identifier();
-            assert_eq!(
-                *log.borrow(),
-                vec![("read", 0x00, 0, 128)],
-                "{stem}: identifier"
-            );
-            log.borrow_mut().clear();
-            let _ = m.temperature_celsius();
-            assert_eq!(
-                *log.borrow(),
-                vec![("read", 0x00, 0, 128)],
-                "{stem}: temperature_celsius"
-            );
-            log.borrow_mut().clear();
-            let _ = m.supply_voltage_v();
-            assert_eq!(
-                *log.borrow(),
-                vec![("read", 0x00, 0, 128)],
-                "{stem}: supply_voltage_v"
-            );
-        }
+    fn opening_and_passive_reads_do_not_consume_lower_latches() {
+        let mut lower = fixture_lower("fboss-cmis-4-0-qsfpdd-400g-dr4");
+        lower[8..14].fill(0xff);
+        lower[14..18].copy_from_slice(&[0x19, 0, 0x80, 0xe8]);
+        let (mut t, log) = CountingTransport::new(lower);
+        t.image[210] = 0xf0; // four unsupported media lanes
+        let m = CmisModule::new(t).unwrap();
+        assert_eq!(m.temperature_celsius().unwrap(), Some(25.0));
+        assert!((m.supply_voltage_v().unwrap().unwrap() - 3.3).abs() < 0.00001);
+        assert_eq!(m.lane_count().unwrap(), 4);
+        assert_eq!(
+            *log.borrow(),
+            [
+                ("read", 0, 1, 1),
+                ("read", 0, 2, 1),
+                ("read", 1, 159, 1),
+                ("read", 0, 14, 2),
+                ("read", 0, 2, 1),
+                ("read", 1, 159, 1),
+                ("read", 0, 16, 2),
+                ("read", 0, 2, 1),
+                ("read", 0, 210, 1),
+            ]
+        );
+    }
+
+    #[test]
+    fn flat_memory_has_no_module_monitor_samples() {
+        let mut lower = [0; 128];
+        lower[1] = 0x53;
+        lower[2] = 0x80;
+        lower[14..18].fill(0xff);
+        let (m, log) = counted_module(lower);
+        assert_eq!(m.temperature_celsius().unwrap(), None);
+        assert_eq!(m.supply_voltage_v().unwrap(), None);
+        assert_eq!(
+            *log.borrow(),
+            [("read", 0, 1, 1), ("read", 0, 2, 1), ("read", 0, 2, 1)]
+        );
+    }
+
+    #[test]
+    fn paged_monitors_honor_independent_support_bits() {
+        let mut lower = [0; 128];
+        lower[1] = 0x53;
+        lower[14..18].copy_from_slice(&[0x19, 0, 0x80, 0xe8]);
+        let (mut t, log) = CountingTransport::new(lower);
+        t.monitor_support = 0x02; // Vcc only
+        let m = CmisModule::new(t).unwrap();
+        assert_eq!(m.temperature_celsius().unwrap(), None);
+        assert!((m.supply_voltage_v().unwrap().unwrap() - 3.3).abs() < 0.00001);
+        assert!(!log.borrow().contains(&("read", 0, 14, 2)));
     }
 
     /// CMIS 4.0: byte 2 bit 6 is reserved in 4.0 (`stepped_config_only`
@@ -1757,6 +1866,7 @@ mod tests {
             );
             assert_eq!(info.date_code, "260415L1", "{stem}: date_code");
             assert_eq!(info.identifier, None, "{stem}: identifier must be None");
+            assert_eq!(info.spec_rev, Some(rev), "{stem}: detected revision");
         }
     }
 

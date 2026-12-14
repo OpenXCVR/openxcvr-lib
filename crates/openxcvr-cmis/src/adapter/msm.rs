@@ -1,6 +1,6 @@
 use std::{error::Error, fmt};
 
-use openxcvr_core::field_catalog::{self, FieldQuery, LaneSelection};
+use openxcvr_core::field_catalog::{self, AccessKind, FieldQuery, LaneSelection};
 use openxcvr_core::fsm::{
     FsmEvent, FsmScalar, FsmSideEffect, FsmStateChangeOp, FsmTable, FsmTimerDuration,
     FsmTransition, GuardContext,
@@ -247,7 +247,8 @@ impl Msm {
     /// trigger: the matched edge's destination plus its side effects,
     /// resolved to a [`PlannedEffect`] plan the caller may execute through
     /// the transport it owns. Nothing here reads, writes, starts or cancels
-    /// anything — the plan is data.
+    /// anything — the plan is data. Read-only state changes are omitted; use
+    /// [`Self::step_checked`] to include them as observations, not writes.
     ///
     /// The trigger and the guard facts are caller-supplied
     /// ([`FsmEvent`], [`GuardContext`]): guards depend on live module facts
@@ -271,9 +272,33 @@ impl Msm {
                 let effects = transition
                     .side_effects
                     .iter()
-                    .map(|effect| resolve_effect(rev, effect))
+                    .filter_map(|effect| resolve_effect(rev, effect).transpose())
                     .collect::<Result<Vec<_>, _>>()?;
                 Ok(StepTransition::Advance { to, effects })
+            }
+        }
+    }
+
+    /// Step the revision's behavior table and distinguish host writes from
+    /// state changes the module performs itself. Like
+    /// [`Self::step_transition_for_rev`], this is pure and refuses the whole
+    /// plan if any effect cannot be resolved.
+    pub fn step_checked(
+        rev: Rev,
+        current: CmisModuleStateSpace,
+        event: FsmEvent<'_>,
+        ctx: &dyn GuardContext,
+    ) -> Result<CheckedStepTransition, MsmError> {
+        let table = Self::fsm_for_rev(rev).ok_or(MsmError::UnsupportedRevision(rev))?;
+        match table.evaluate(current, event, ctx) {
+            openxcvr_core::fsm::FsmStep::NoMatch => Ok(CheckedStepTransition::NoMatch),
+            openxcvr_core::fsm::FsmStep::Advance { to, transition } => {
+                let effects = transition
+                    .side_effects
+                    .iter()
+                    .map(|effect| resolve_effect_checked(rev, effect))
+                    .collect::<Result<Vec<_>, _>>()?;
+                Ok(CheckedStepTransition::Advance { to, effects })
             }
         }
     }
@@ -447,43 +472,123 @@ pub enum StepTransition {
     },
 }
 
-/// Resolve one schema-recorded side effect to a planned effect at `rev`.
-/// Fail closed: an unresolvable effect refuses the whole step, never a
-/// partial plan.
-fn resolve_effect(rev: Rev, effect: &FsmSideEffect) -> Result<PlannedEffect, MsmError> {
-    match effect {
+/// One catalog-resolved module-state transition effect. An observed state
+/// change describes what the module reports, not what the host may write.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PlannedMsmEffect {
+    /// A host write to a read-write field.
+    HostRegisterWrite(PlannedRegisterWrite),
+    /// A module-owned change to a read-only field. Never write these bits.
+    ObservedStateChange {
+        /// The schema-qualified field name.
+        target: &'static str,
+        /// Seven-bit I2C address of the page window.
+        address: u8,
+        /// Page selector of the window.
+        page: u8,
+        /// Bank selector of the window.
+        bank: u8,
+        /// Byte offset within the window.
+        offset: u8,
+        /// Mask of bits that represent the field.
+        mask: u8,
+        /// Expected field value, positioned within the byte.
+        value: u8,
+    },
+    /// Start the named timer with the recorded duration source.
+    StartTimer {
+        /// The timer's schema name.
+        timer: &'static str,
+        /// The schema-recorded duration source.
+        duration: FsmTimerDuration,
+    },
+    /// Cancel the named timer.
+    CancelTimer {
+        /// The timer's schema name.
+        timer: &'static str,
+    },
+    /// Log the recorded event.
+    LogEvent {
+        /// The schema-recorded event id.
+        event_id: &'static str,
+    },
+    /// Spawn the named machine.
+    SpawnMachine {
+        /// The machine's schema id.
+        machine: &'static str,
+    },
+    /// Terminate the named machine.
+    TerminateMachine {
+        /// The machine's schema id.
+        machine: &'static str,
+    },
+}
+
+/// A checked transition plan, including module-owned state changes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CheckedStepTransition {
+    /// No edge matches the observed trigger and guard facts.
+    NoMatch,
+    /// The matching edge and its catalog-resolved effects.
+    Advance {
+        /// The edge's destination in machine space.
+        to: CmisModuleStateSpace,
+        /// The effects, in schema order.
+        effects: Vec<PlannedMsmEffect>,
+    },
+}
+
+/// Legacy plans omit observed state changes. See [`Msm::step_checked`]
+/// to obtain them separately from host writes.
+fn resolve_effect(rev: Rev, effect: &FsmSideEffect) -> Result<Option<PlannedEffect>, MsmError> {
+    Ok(Some(match resolve_effect_checked(rev, effect)? {
+        PlannedMsmEffect::ObservedStateChange { .. } => return Ok(None),
+        PlannedMsmEffect::HostRegisterWrite(write) => PlannedEffect::RegisterWrite(write),
+        PlannedMsmEffect::LogEvent { event_id } => PlannedEffect::LogEvent { event_id },
+        PlannedMsmEffect::StartTimer { timer, duration } => {
+            PlannedEffect::StartTimer { timer, duration }
+        }
+        PlannedMsmEffect::CancelTimer { timer } => PlannedEffect::CancelTimer { timer },
+        PlannedMsmEffect::SpawnMachine { machine } => PlannedEffect::SpawnMachine { machine },
+        PlannedMsmEffect::TerminateMachine { machine } => {
+            PlannedEffect::TerminateMachine { machine }
+        }
+    }))
+}
+
+fn resolve_effect_checked(rev: Rev, effect: &FsmSideEffect) -> Result<PlannedMsmEffect, MsmError> {
+    Ok(match effect {
         FsmSideEffect::StateChange {
             target,
             operation,
             value,
         } => {
-            let write = resolve_state_change(rev, target, *operation, value.as_ref())?;
-            Ok(PlannedEffect::RegisterWrite(write))
+            return resolve_state_change(rev, target, *operation, value.as_ref());
         }
-        FsmSideEffect::LogEvent { event_id } => Ok(PlannedEffect::LogEvent { event_id }),
-        FsmSideEffect::StartTimer { timer, duration } => Ok(PlannedEffect::StartTimer {
+        FsmSideEffect::LogEvent { event_id } => PlannedMsmEffect::LogEvent { event_id },
+        FsmSideEffect::StartTimer { timer, duration } => PlannedMsmEffect::StartTimer {
             timer,
             duration: *duration,
-        }),
-        FsmSideEffect::CancelTimer { timer } => Ok(PlannedEffect::CancelTimer { timer }),
-        FsmSideEffect::SpawnMachine { machine } => Ok(PlannedEffect::SpawnMachine { machine }),
+        },
+        FsmSideEffect::CancelTimer { timer } => PlannedMsmEffect::CancelTimer { timer },
+        FsmSideEffect::SpawnMachine { machine } => PlannedMsmEffect::SpawnMachine { machine },
         FsmSideEffect::TerminateMachine { machine } => {
-            Ok(PlannedEffect::TerminateMachine { machine })
+            PlannedMsmEffect::TerminateMachine { machine }
         }
-    }
+    })
 }
 
-/// Resolve a recorded `state_change` effect into a planned register write
+/// Resolve a recorded `state_change` effect
 /// through the schema-derived field catalog: the target's path
 /// names a lower-memory field (the only register surface this machine's
 /// effects address), and the catalog supplies the window, byte offset and
 /// bit placement — nothing is hand-pasted.
 fn resolve_state_change(
     rev: Rev,
-    target: &str,
+    target: &'static str,
     operation: FsmStateChangeOp,
     value: Option<&FsmScalar>,
-) -> Result<PlannedRegisterWrite, MsmError> {
+) -> Result<PlannedMsmEffect, MsmError> {
     let unresolved = |detail: String| MsmError::UnresolvedEffect { detail };
     let Some(field) = target.strip_prefix("lower_memory.") else {
         return Err(unresolved(format!(
@@ -503,13 +608,13 @@ fn resolve_state_change(
     let width = entry.width_bits();
     if width == 0 || width > 8 {
         return Err(unresolved(format!(
-            "field {target} is {width} bits wide; a single-byte planned write cannot carry it"
+            "field {target} is {width} bits wide; a single-byte effect cannot carry it"
         )));
     }
     let bit_offset = u32::from(entry.bit_offset);
     if bit_offset + u32::from(width) > 8 {
         return Err(unresolved(format!(
-            "field {target} spans bits {bit_offset}..{} of its byte; a planned write cannot cross a byte boundary",
+            "field {target} spans bits {bit_offset}..{} of its byte; an effect cannot cross a byte boundary",
             bit_offset + u32::from(width)
         )));
     }
@@ -540,7 +645,7 @@ fn resolve_state_change(
                 })?;
                 let reported = state.reported().ok_or_else(|| {
                     unresolved(format!(
-                        "symbolic value {name} names an unreported state; a state register write cannot carry it"
+                        "symbolic value {name} names an unreported state; the state register cannot carry it"
                     ))
                 })?;
                 let repr = reported.repr();
@@ -567,14 +672,36 @@ fn resolve_state_change(
         }
     };
     let mask = (((1u16 << width) - 1) as u8) << bit_offset;
-    Ok(PlannedRegisterWrite {
-        address: range.address,
-        page: range.page,
-        bank: range.bank,
-        offset: range.offset,
-        mask,
-        value: raw_bits << bit_offset,
-    })
+    let Range {
+        address,
+        page,
+        bank,
+        offset,
+        ..
+    } = range;
+    let value = raw_bits << bit_offset;
+    match entry.row.access {
+        AccessKind::Rw => Ok(PlannedMsmEffect::HostRegisterWrite(PlannedRegisterWrite {
+            address,
+            page,
+            bank,
+            offset,
+            mask,
+            value,
+        })),
+        AccessKind::Ro | AccessKind::RoCor => Ok(PlannedMsmEffect::ObservedStateChange {
+            target,
+            address,
+            page,
+            bank,
+            offset,
+            mask,
+            value,
+        }),
+        access => Err(unresolved(format!(
+            "field {target} has {access:?} access; cannot plan a masked host write"
+        ))),
+    }
 }
 
 /// The packed MajorRevision byte for a catalog CMIS revision, or
@@ -919,8 +1046,8 @@ mod tests {
     #[test]
     fn step_transition_plans_the_matched_edge_as_data() {
         // Host clears LowPwrRequestSW with the hardware allow bit cleared:
-        // LowPwr -> PwrUp, planned as a byte-3 state-register write plus the
-        // PwrUp timer and log event — never executed here.
+        // LowPwr -> PwrUp, with a module-owned state change plus the PwrUp
+        // timer and log event. The legacy plan must omit the state change.
         let ctx = StepCtx {
             allow_hw: Some(false),
             request_sw: None,
@@ -940,20 +1067,9 @@ mod tests {
         else {
             panic!("expected an advance to ModulePwrUp, got {outcome:?}");
         };
-        // The state-register write is resolved from the schema catalog:
-        // lower page, offset 3, bits 3:1 = 0b1110, value ModulePwrUp (2)
-        // shifted into place. Read-modify-write data, never a whole byte.
-        assert!(
-            effects.contains(&PlannedEffect::RegisterWrite(PlannedRegisterWrite {
-                address: I2C_ADDR_MODULE,
-                page: 0,
-                bank: 0,
-                offset: MODULE_STATE_OFFSET,
-                mask: 0x0E,
-                value: 0x04,
-            })),
-            "effects: {effects:?}"
-        );
+        assert!(!effects
+            .iter()
+            .any(|effect| matches!(effect, PlannedEffect::RegisterWrite(_))));
         assert!(effects.contains(&PlannedEffect::StartTimer {
             timer: "ModulePwrUpMaxDuration",
             duration: openxcvr_core::fsm::FsmTimerDuration::AdvertisedField(
@@ -963,13 +1079,50 @@ mod tests {
         assert!(effects.contains(&PlannedEffect::LogEvent {
             event_id: "msm_power_up_started"
         }));
+        assert_eq!(effects.len(), 2);
+    }
+
+    #[test]
+    fn checked_step_preserves_read_only_state_as_observation() {
+        let ctx = StepCtx {
+            allow_hw: Some(false),
+            request_sw: None,
+        };
+        let outcome = Msm::step_checked(
+            Rev::CMIS_5_3,
+            CmisModuleStateSpace::ModuleLowPwr,
+            FsmEvent::RegisterWrite {
+                register: "lower_memory.low_pwr_request_sw",
+            },
+            &ctx,
+        )
+        .unwrap();
+        let CheckedStepTransition::Advance {
+            to: CmisModuleStateSpace::ModulePwrUp,
+            effects,
+        } = outcome
+        else {
+            panic!("expected power-up edge, got {outcome:?}");
+        };
+        assert!(effects.contains(&PlannedMsmEffect::ObservedStateChange {
+            target: "lower_memory.module_state",
+            address: I2C_ADDR_MODULE,
+            page: 0,
+            bank: 0,
+            offset: MODULE_STATE_OFFSET,
+            mask: 0x0e,
+            value: 0x04,
+        }));
+        assert!(!effects
+            .iter()
+            .any(|e| matches!(e, PlannedMsmEffect::HostRegisterWrite(_))));
         assert_eq!(effects.len(), 3);
     }
 
     #[test]
     fn step_transition_plans_the_mgmt_init_exit() {
         // The MgmtInit exit edge to ModuleLowPwr: its recorded state-change
-        // effect resolves to the byte-3 write carrying ModuleLowPwr (1).
+        // effect resolves to the byte-3 observed ModuleLowPwr value (1).
         // The edge is selected from the table directly because several
         // internal edges leave MgmtInit and `FsmEvent::Internal` alone
         // cannot discriminate their recorded conditions — the caller
@@ -984,20 +1137,19 @@ mod tests {
         let effects = edge
             .side_effects
             .iter()
-            .map(|effect| resolve_effect(Rev::CMIS_5_3, effect))
+            .map(|effect| resolve_effect_checked(Rev::CMIS_5_3, effect))
             .collect::<Result<Vec<_>, _>>()
             .expect("the recorded effects resolve at 5.3");
         assert_eq!(edge.to, CmisModuleStateSpace::ModuleLowPwr);
-        assert!(
-            effects.contains(&PlannedEffect::RegisterWrite(PlannedRegisterWrite {
-                address: I2C_ADDR_MODULE,
-                page: 0,
-                bank: 0,
-                offset: MODULE_STATE_OFFSET,
-                mask: 0x0E,
-                value: 0x02,
-            }))
-        );
+        assert!(effects.contains(&PlannedMsmEffect::ObservedStateChange {
+            target: "lower_memory.module_state",
+            address: I2C_ADDR_MODULE,
+            page: 0,
+            bank: 0,
+            offset: MODULE_STATE_OFFSET,
+            mask: 0x0E,
+            value: 0x02,
+        }));
     }
 
     #[test]
@@ -1135,14 +1287,14 @@ mod tests {
         .expect("byte 26 bit 4 is a 1-bit lower-memory field");
         assert_eq!(
             planned,
-            PlannedEffect::RegisterWrite(PlannedRegisterWrite {
+            Some(PlannedEffect::RegisterWrite(PlannedRegisterWrite {
                 address: I2C_ADDR_MODULE,
                 page: 0,
                 bank: 0,
                 offset: 26,
                 mask: 0x10,
                 value: 0x10,
-            })
+            }))
         );
     }
 

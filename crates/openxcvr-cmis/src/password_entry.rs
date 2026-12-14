@@ -81,7 +81,7 @@ impl PasswordEntryPlan {
     pub fn revision(&self) -> Rev {
         Rev::CMIS_4_0
     }
-    /// The password-entry byte range (page 9Fh 128..=131).
+    /// The password-entry byte range (Lower page 00h, bytes 122–125).
     pub fn write(&self) -> Range {
         password_entry_range()
     }

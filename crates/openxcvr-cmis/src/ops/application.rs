@@ -93,85 +93,93 @@ pub struct Application {
     pub host_lane_assignment_options: u8,
 }
 
-impl Application {
-    /// Build an `Application` from one Page 01h application-descriptor slot.
-    /// The descriptor's base fields (host interface id, host/media lane counts)
-    /// are rev-invariant, so the caller passes the values it already extracted
-    /// from the rev-specific `CmisPage01hAdvertising`; the remaining two bytes
-    /// are read straight from the raw page buffer. Each 4-byte descriptor
-    /// starts at buf[95 + 4*idx] per CMIS 5.3 § 8.4.7.
-    fn from_slot(
-        host_if: Sff8024HostElectricalInterface,
-        host_lane_count: u8,
-        media_lane_count: u8,
-        buf: &[u8; 128],
-        idx: usize,
-    ) -> Option<Self> {
-        if host_if == Sff8024HostElectricalInterface::Undefined {
-            return None;
+type DescriptorFields<const N: usize> = ([Sff8024HostElectricalInterface; N], [u8; N], [u8; N]);
+type DescriptorDecoder<const N: usize> = fn(&[u8; 128]) -> DescriptorFields<N>;
+
+/// Append valid descriptors; return whether the list can continue on Page 01h.
+fn append_slots<const N: usize>(
+    apps: &mut Vec<Application>,
+    first_slot: u8,
+    bytes: &[u8],
+    (host_ids, host_lanes, media_lanes): DescriptorFields<N>,
+) -> bool {
+    for (i, slot) in bytes.chunks_exact(4).enumerate() {
+        let host_id = host_ids[i];
+        if host_id == Sff8024HostElectricalInterface::EndOfList {
+            return false;
         }
-        Some(Self {
-            app_sel_code: (idx + 1) as u8,
-            host_interface_code: host_if.repr(),
-            // media_interface_id_app and host_lane_assignment_options_app are
-            // variable-length/skipped by codegen; read directly from the raw buf.
-            media_interface_code: buf[96 + 4 * idx],
-            host_lane_count,
-            media_lane_count,
-            host_lane_assignment_options: buf[98 + 4 * idx],
-        })
+        if host_id != Sff8024HostElectricalInterface::Undefined {
+            apps.push(Application {
+                app_sel_code: first_slot + i as u8,
+                host_interface_code: host_id.repr(),
+                media_interface_code: slot[1],
+                host_lane_count: host_lanes[i],
+                media_lane_count: media_lanes[i],
+                host_lane_assignment_options: slot[3],
+            });
+        }
     }
+    true
 }
 
-/// Decode Page 01h's application-descriptor arrays through the per-rev
-/// generated module set selected by `rev`.
-/// Returns the `(host_interface_id, host_lane_count, media_lane_count)` arrays
-/// for the seven descriptor slots.
-///
-/// The descriptor base fields consumed here are rev-invariant across
-/// CMIS 3.0–5.3 (CMIS 5.3 § 8.4.7), so every arm extracts the identical triple
-/// and this dispatch has no behavioral divergence today. It exists to honor the
-/// ADR-0029 contract that decode flows through the detected-rev module set, so
-/// that a future rev which *does* relocate these descriptors decodes correctly
-/// without touching this call site.
-fn decode_app_descriptors(
-    rev: Rev,
-    buf: &[u8; 128],
-) -> ([Sff8024HostElectricalInterface; 7], [u8; 7], [u8; 7]) {
-    use crate::generated::{v3_0, v4_0, v5_0, v5_1, v5_2, v5_3};
-    macro_rules! extract {
-        ($m:ident) => {{
-            let p = $m::CmisPage01hAdvertising::decode(buf);
-            (
-                p.host_interface_id_app,
-                p.host_lane_count_app,
-                p.media_lane_count_app,
-            )
-        }};
-    }
-    match rev {
-        r if r == Rev::CMIS_3_0 => extract!(v3_0),
-        r if r == Rev::CMIS_4_0 => extract!(v4_0),
-        r if r == Rev::CMIS_5_0 => extract!(v5_0),
-        r if r == Rev::CMIS_5_1 => extract!(v5_1),
-        r if r == Rev::CMIS_5_2 => extract!(v5_2),
-        _ => extract!(v5_3),
-    }
-}
-
-/// Read Page 01h upper page and return all non-sentinel application descriptors,
-/// decoding through the module's detected CMIS revision.
+/// Read the Application Descriptors from Lower memory (slots 1–8) and,
+/// on paged modules, the continuation on Page 01h (slots 9–15).
 pub fn list_advertised<T: CmisTransport>(
     transport: &mut T,
     rev: Rev,
 ) -> Result<Vec<Application>, AppError> {
-    let mut buf = [0u8; 128];
-    transport.read(I2C_ADDR_MODULE, 0x01, 0, 128, &mut buf)?;
+    Ok(read_advertised(transport, rev)?.0)
+}
 
-    let (host_if, host_lanes, media_lanes) = decode_app_descriptors(rev, &buf);
-    Ok((0..7)
-        .filter_map(|i| Application::from_slot(host_if[i], host_lanes[i], media_lanes[i], &buf, i))
-        .collect())
+fn read_advertised<T: CmisTransport>(
+    transport: &mut T,
+    rev: Rev,
+) -> Result<(Vec<Application>, bool), AppError> {
+    use crate::generated::{v3_0, v4_0, v5_0, v5_1, v5_2, v5_3, v5_4};
+    macro_rules! decode {
+        ($m:ident, $page:ident) => {
+            |buf| {
+                let p = $m::$page::decode(buf);
+                (
+                    p.host_interface_id_app,
+                    p.host_lane_count_app,
+                    p.media_lane_count_app,
+                )
+            }
+        };
+    }
+    macro_rules! decoders {
+        ($m:ident) => {
+            (
+                decode!($m, CmisLowerMemory),
+                decode!($m, CmisPage01hAdvertising),
+            )
+        };
+    }
+    let (decode_lower, decode_upper): (DescriptorDecoder<8>, DescriptorDecoder<7>) = match rev {
+        Rev::CMIS_3_0 => decoders!(v3_0),
+        Rev::CMIS_4_0 => decoders!(v4_0),
+        Rev::CMIS_5_0 => decoders!(v5_0),
+        Rev::CMIS_5_1 => decoders!(v5_1),
+        Rev::CMIS_5_2 => decoders!(v5_2),
+        Rev::CMIS_5_3 => decoders!(v5_3),
+        Rev::CMIS_5_4 => decoders!(v5_4),
+        _ => return Err(ModuleError::Unsupported.into()),
+    };
+
+    let mut layout = [0u8];
+    transport.read(I2C_ADDR_MODULE, 0, 0, 2, &mut layout)?;
+    let flat = layout[0] & 0x80 != 0;
+    let mut apps = Vec::new();
+    let mut lower = [0; 128];
+    transport.read(I2C_ADDR_MODULE, 0, 0, 85, &mut lower[85..118])?;
+    let continued = append_slots(&mut apps, 1, &lower[86..118], decode_lower(&lower));
+    if !flat && continued {
+        let mut upper = [0; 128];
+        transport.read(I2C_ADDR_MODULE, 1, 0, 223, &mut upper[95..123])?;
+        append_slots(&mut apps, 9, &upper[95..123], decode_upper(&upper));
+    }
+    Ok((apps, flat))
 }
 
 /// Whether an unused host lane can be provisioned without a preceding
@@ -197,15 +205,15 @@ pub fn can_provision_unused_lane(
         && !explicit_control
 }
 
-/// Activate the application identified by `app_sel_code` (a Page 01h
-/// Application Descriptor number, 1-based) on the data path whose first host
-/// lane is `dp_id` (0-based).
+/// Activate the application identified by `app_sel_code` (1–15) on the data
+/// path whose first host lane is `dp_id` (0-based). Requires paged memory.
 ///
 /// Stages SCS0 DPConfigLane (AppSelCode in bits 7-4, DataPathID in bits 3-1,
 /// ExplicitControl preserved) for every host lane of the data path, then
 /// triggers SCS0::ApplyDPInitLane with the full lane mask — CMIS requires the
 /// Apply trigger to hit all lanes of a data path simultaneously (CMIS 5.3
-/// § 6.3.2.1) — and waits for the DPSM to reach DPInitialized.
+/// § 6.3.2.1) — then polls the revision-qualified DPSM for DPActivated or,
+/// for revisions with that state, DPInitialized.
 pub fn activate<T: CmisTransport>(
     transport: &mut T,
     rev: Rev,
@@ -213,7 +221,11 @@ pub fn activate<T: CmisTransport>(
     dp_id: u8,
     max_polls: u32,
 ) -> Result<(), AppError> {
-    let app = list_advertised(transport, rev)?
+    let (apps, flat) = read_advertised(transport, rev)?;
+    if flat {
+        return Err(ModuleError::Unsupported.into());
+    }
+    let app = apps
         .into_iter()
         .find(|app| app.app_sel_code == app_sel_code)
         .ok_or(AppError::AppCodeNotAdvertised(app_sel_code))?;
@@ -242,8 +254,15 @@ pub fn activate<T: CmisTransport>(
         &[lane_mask],
     )?;
 
-    Dpsm::wait_for(transport, dp_id, DpState::Initialized, max_polls)?;
-    Ok(())
+    for _ in 0..max_polls {
+        if matches!(
+            Dpsm::state_for_rev(transport, rev, dp_id)?,
+            DpState::Activated | DpState::Initialized
+        ) {
+            return Ok(());
+        }
+    }
+    Err(DpsmError::Timeout.into())
 }
 
 #[cfg(test)]
@@ -256,6 +275,8 @@ mod tests {
     const PAGE_11H: u8 = 0x11;
 
     struct MockTransport {
+        lower: [u8; 128],
+        reads: Vec<(u8, u8, usize)>,
         page_01h: [u8; 128],
         page_10h: [u8; 256],
         page_10h_writes: Vec<(u8, u8, Vec<u8>)>,
@@ -265,6 +286,8 @@ mod tests {
     impl Default for MockTransport {
         fn default() -> Self {
             Self {
+                lower: [0u8; 128],
+                reads: Vec::new(),
                 page_01h: [0u8; 128],
                 page_10h: [0u8; 256],
                 page_10h_writes: Vec::new(),
@@ -276,8 +299,8 @@ mod tests {
     impl MockTransport {
         fn with_application(host_interface_code: u8) -> Self {
             let mut transport = Self::default();
-            // CMIS 5.3 § 8.4.7: descriptor slot 1 at Page 01h byte 223 = buf[95]
-            transport.page_01h[95..99].copy_from_slice(&[
+            // CMIS 5.3 § 8.2.13: descriptor slot 1 at Lower byte 86.
+            transport.lower[86..90].copy_from_slice(&[
                 host_interface_code, // host_interface_id (SFF-8024 code)
                 0x01,                // media_interface_code
                 0x44,                // host_lane_count=4 | media_lane_count=4
@@ -287,8 +310,8 @@ mod tests {
         }
 
         fn with_second_application(mut self, host_interface_code: u8) -> Self {
-            // Descriptor slot 2 at Page 01h byte 227 = buf[99].
-            self.page_01h[99..103].copy_from_slice(&[
+            // Descriptor slot 9 at Page 01h byte 223 = buf[95].
+            self.page_01h[95..99].copy_from_slice(&[
                 host_interface_code,
                 0x01,
                 0x22, // host_lane_count=2 | media_lane_count=2
@@ -313,8 +336,11 @@ mod tests {
             buf: &mut [u8],
         ) -> Result<(), ModuleError> {
             assert_eq!(slave_addr, I2C_ADDR_MODULE);
+            self.reads.push((page, offset, buf.len()));
             match (page, bank, offset, buf.len()) {
-                (PAGE_01H, 0, 128, 128) => buf.copy_from_slice(&self.page_01h),
+                (0, 0, 2, 1) => buf[0] = self.lower[2],
+                (0, 0, 85, 33) => buf.copy_from_slice(&self.lower[85..118]),
+                (PAGE_01H, 0, 223, 28) => buf.copy_from_slice(&self.page_01h[95..123]),
                 (PAGE_10H, 0, offset, 1) => buf[0] = self.page_10h[offset as usize],
                 (PAGE_11H, 0, 128, 4) => buf.copy_from_slice(&self.page_11h_state),
                 _ => panic!(
@@ -366,10 +392,7 @@ mod tests {
         );
     }
 
-    /// The Page 01h application descriptors are rev-invariant (CMIS 5.3
-    /// § 8.4.7), so decoding the same buffer through every per-rev module set
-    /// must yield identical results. This guards the rev-dispatch
-    /// wiring in `decode_app_descriptors`.
+    /// Both descriptor ranges decode through every admitted revision.
     #[test]
     fn test_list_advertised_all_revs() {
         let expected = vec![Application {
@@ -387,14 +410,95 @@ mod tests {
             Rev::CMIS_5_1,
             Rev::CMIS_5_2,
             Rev::CMIS_5_3,
+            Rev::CMIS_5_4,
         ] {
-            let mut transport = MockTransport::with_application(0x1A);
+            let mut transport = MockTransport::with_application(0x1A).with_second_application(0x21);
+            let mut both = expected.clone();
+            both.push(Application {
+                app_sel_code: 9,
+                host_interface_code: 0x21,
+                media_interface_code: 1,
+                host_lane_count: 2,
+                media_lane_count: 2,
+                host_lane_assignment_options: 3,
+            });
             assert_eq!(
                 list_advertised(&mut transport, rev).unwrap(),
-                expected.clone(),
+                both,
                 "rev {rev:?} dispatch diverged"
             );
         }
+    }
+
+    #[test]
+    fn advertised_slots_keep_their_numbers_across_both_pages() {
+        let mut t = MockTransport::with_application(0x1a).with_second_application(0x21);
+        t.lower[114..118].copy_from_slice(&[0x1b, 2, 0x11, 0x80]);
+        t.page_01h[119..123].copy_from_slice(&[0x22, 3, 0x22, 0x40]);
+        let slots = |apps: Vec<Application>| {
+            apps.into_iter()
+                .map(|app| app.app_sel_code)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            slots(list_advertised(&mut t, Rev::CMIS_5_4).unwrap()),
+            [1, 8, 9, 15]
+        );
+        assert_eq!(t.reads, [(0, 2, 1), (0, 85, 33), (1, 223, 28)]);
+        t.lower[2] = 0x80;
+        t.reads.clear();
+        assert_eq!(
+            slots(list_advertised(&mut t, Rev::CMIS_5_4).unwrap()),
+            [1, 8]
+        );
+        assert_eq!(t.reads, [(0, 2, 1), (0, 85, 33)]);
+    }
+
+    #[test]
+    fn end_of_list_in_lower_memory_prevents_a_continuation_read() {
+        let mut t = MockTransport::with_application(0x1a).with_second_application(0x21);
+        t.lower[90] = 0xff;
+        let apps = list_advertised(&mut t, Rev::CMIS_5_3).unwrap();
+        assert_eq!(apps.len(), 1);
+        assert_eq!(t.reads, [(0, 2, 1), (0, 85, 33)]);
+    }
+
+    #[test]
+    fn list_advertised_refuses_unknown_revisions_before_io() {
+        let mut t = MockTransport::default();
+        assert!(list_advertised(&mut t, Rev::parse_cmis("5.5").unwrap()).is_err());
+        assert!(t.reads.is_empty());
+    }
+
+    #[test]
+    fn activate_accepts_tx_enabled_terminal_state() {
+        for rev in [Rev::CMIS_3_0, Rev::CMIS_5_4] {
+            let mut t = MockTransport::with_application(0x1a);
+            t.page_11h_state[0] = 0x04; // DPActivated
+            activate(&mut t, rev, 1, 0, 1).unwrap();
+            assert_eq!(t.page_10h_writes.last(), Some(&(0, 143, vec![0x0f])));
+        }
+    }
+
+    #[test]
+    fn activate_refuses_banked_control_on_flat_memory() {
+        let mut t = MockTransport::with_application(0x1a);
+        t.lower[2] = 0x80;
+        assert!(matches!(
+            activate(&mut t, Rev::CMIS_5_3, 1, 0, 1),
+            Err(AppError::Transport(ModuleError::Unsupported))
+        ));
+        assert!(t.page_10h_writes.is_empty());
+        assert_eq!(t.reads, [(0, 2, 1), (0, 85, 33)]);
+    }
+
+    #[test]
+    fn activate_does_not_treat_reserved_cmis_3_0_state_as_initialized() {
+        let mut t = MockTransport::with_application(0x1a).with_initialized_dpsm();
+        assert!(matches!(
+            activate(&mut t, Rev::CMIS_3_0, 1, 0, 1),
+            Err(AppError::DpsmFailed(DpsmError::Timeout))
+        ));
     }
 
     #[test]
@@ -425,14 +529,14 @@ mod tests {
         // dp 2 initialized: nibble 2 = low nibble of byte 131 (buf[1]).
         transport.page_11h_state[1] = 0x07;
 
-        assert!(activate(&mut transport, Rev::CMIS_5_3, 2, 2, 100).is_ok());
+        assert!(activate(&mut transport, Rev::CMIS_5_3, 9, 2, 100).is_ok());
 
-        // AppSelCode 0x2 (slot) | DataPathID 0x2 (first lane, 0-based).
+        // AppSelCode 0x9 (slot) | DataPathID 0x2 (first lane, 0-based).
         assert_eq!(
             transport.page_10h_writes,
             vec![
-                (0, 147, vec![0x24]),
-                (0, 148, vec![0x24]),
+                (0, 147, vec![0x94]),
+                (0, 148, vec![0x94]),
                 (0, 143, vec![0x0C]),
             ]
         );
