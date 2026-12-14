@@ -233,6 +233,36 @@ openxcvr_status openxcvr_decode_sff8636_lower_memory_pcie_assigned_supplied(cons
     return OPENXCVR_OK;
 }
 
+/* wire-value reader: no variant interpretation, no calibration */
+openxcvr_status openxcvr_decode_sff8636_lower_memory_near_end_implementation_supplied(const uint8_t *buf, size_t offset, size_t len, uint8_t *out) {
+    if (buf == NULL || out == NULL || offset > 256 || len > 256 - offset) return OPENXCVR_ERR_INVALID_ARGUMENT;
+    if (offset > 113) return OPENXCVR_ERR_INSUFFICIENT_INPUT;
+    size_t start = 113 - offset;
+    if (start > len || 1 > len - start) return OPENXCVR_ERR_INSUFFICIENT_INPUT;
+    *out = (uint8_t)((buf[start] >> 0) & 0xFu);
+    return OPENXCVR_OK;
+}
+
+/* wire-value reader: no variant interpretation, no calibration */
+openxcvr_status openxcvr_decode_sff8636_lower_memory_password_change_entry_supplied(const uint8_t *buf, size_t offset, size_t len, uint32_t *out) {
+    if (buf == NULL || out == NULL || offset > 256 || len > 256 - offset) return OPENXCVR_ERR_INVALID_ARGUMENT;
+    if (offset > 119) return OPENXCVR_ERR_INSUFFICIENT_INPUT;
+    size_t start = 119 - offset;
+    if (start > len || 4 > len - start) return OPENXCVR_ERR_INSUFFICIENT_INPUT;
+    *out = ((uint32_t)buf[start] << 24) | ((uint32_t)buf[start + 1] << 16) | ((uint32_t)buf[start + 2] << 8) | ((uint32_t)buf[start + 3] << 0);
+    return OPENXCVR_OK;
+}
+
+/* wire-value reader: no variant interpretation, no calibration */
+openxcvr_status openxcvr_decode_sff8636_lower_memory_password_entry_supplied(const uint8_t *buf, size_t offset, size_t len, uint32_t *out) {
+    if (buf == NULL || out == NULL || offset > 256 || len > 256 - offset) return OPENXCVR_ERR_INVALID_ARGUMENT;
+    if (offset > 123) return OPENXCVR_ERR_INSUFFICIENT_INPUT;
+    size_t start = 123 - offset;
+    if (start > len || 4 > len - start) return OPENXCVR_ERR_INSUFFICIENT_INPUT;
+    *out = ((uint32_t)buf[start] << 24) | ((uint32_t)buf[start + 1] << 16) | ((uint32_t)buf[start + 2] << 8) | ((uint32_t)buf[start + 3] << 0);
+    return OPENXCVR_OK;
+}
+
 openxcvr_status openxcvr_decode_sff8636_lower_memory_reserved_lower_15_21_supplied(const uint8_t *buf, size_t offset, size_t len, uint8_t *out) {
     if (buf == NULL || out == NULL || offset > 256 || len > 256 - offset) return OPENXCVR_ERR_INVALID_ARGUMENT;
     if (offset > 15) return OPENXCVR_ERR_INSUFFICIENT_INPUT;

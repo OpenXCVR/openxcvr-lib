@@ -75,9 +75,17 @@ openxcvr_status openxcvr_decode_cmis_page00h_administrative_date_code_lot_code_s
 #define OPENXCVR_CMIS_PAGE00H_ADMINISTRATIVE_CLEI_CODE_OFFSET 190
 #define OPENXCVR_CMIS_PAGE00H_ADMINISTRATIVE_CLEI_CODE_LEN 10
 openxcvr_status openxcvr_decode_cmis_page00h_administrative_clei_code_supplied(const uint8_t *buf, size_t offset, size_t len, char *out);
+#define OPENXCVR_CMIS_PAGE00H_ADMINISTRATIVE_RESERVED_MODULE_POWER_CHARACTERISTICS_OFFSET 200
+#define OPENXCVR_CMIS_PAGE00H_ADMINISTRATIVE_RESERVED_MODULE_POWER_CHARACTERISTICS_LEN 1
+/* wire-value reader: no variant interpretation, no calibration */
+openxcvr_status openxcvr_decode_cmis_page00h_administrative_reserved_module_power_characteristics_supplied(const uint8_t *buf, size_t offset, size_t len, uint8_t *out);
 #define OPENXCVR_CMIS_PAGE00H_ADMINISTRATIVE_RESERVED_COPPER_CABLE_ATTENUATION_OFFSET 209
 #define OPENXCVR_CMIS_PAGE00H_ADMINISTRATIVE_RESERVED_COPPER_CABLE_ATTENUATION_LEN 1
 openxcvr_status openxcvr_decode_cmis_page00h_administrative_reserved_copper_cable_attenuation_supplied(const uint8_t *buf, size_t offset, size_t len, uint8_t *out);
+#define OPENXCVR_CMIS_PAGE00H_ADMINISTRATIVE_RESERVED_CABLE_ASSEMBLY_INFORMATION_OFFSET 211
+#define OPENXCVR_CMIS_PAGE00H_ADMINISTRATIVE_RESERVED_CABLE_ASSEMBLY_INFORMATION_LEN 1
+/* wire-value reader: no variant interpretation, no calibration */
+openxcvr_status openxcvr_decode_cmis_page00h_administrative_reserved_cable_assembly_information_supplied(const uint8_t *buf, size_t offset, size_t len, uint8_t *out);
 #define OPENXCVR_CMIS_PAGE00H_ADMINISTRATIVE_RESERVED_MCI_RELATED_ADVERTISEMENT_OFFSET 214
 #define OPENXCVR_CMIS_PAGE00H_ADMINISTRATIVE_RESERVED_MCI_RELATED_ADVERTISEMENT_LEN 1
 openxcvr_status openxcvr_decode_cmis_page00h_administrative_reserved_mci_related_advertisement_supplied(const uint8_t *buf, size_t offset, size_t len, uint8_t *out);

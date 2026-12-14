@@ -107,6 +107,46 @@ void openxcvr_page_a2h_diagnostics_base_recompute_checksums(uint8_t *buf) {
     { uint8_t c = 0; for (size_t i = 0; i < 95; i++) c += buf[i]; buf[95] = c; }
 }
 
+/* wire-value reader: no variant interpretation, no calibration */
+openxcvr_status openxcvr_decode_page_a2h_diagnostics_base_enhanced_controls_advertisement_supplied(const uint8_t *buf, size_t offset, size_t len, uint16_t *out) {
+    if (buf == NULL || out == NULL || offset > 256 || len > 256 - offset) return OPENXCVR_ERR_INVALID_ARGUMENT;
+    if (offset > 56) return OPENXCVR_ERR_INSUFFICIENT_INPUT;
+    size_t start = 56 - offset;
+    if (start > len || 2 > len - start) return OPENXCVR_ERR_INSUFFICIENT_INPUT;
+    *out = ((uint16_t)buf[start] << 8) | ((uint16_t)buf[start + 1] << 0);
+    return OPENXCVR_OK;
+}
+
+/* wire-value reader: no variant interpretation, no calibration */
+openxcvr_status openxcvr_decode_page_a2h_diagnostics_base_enhanced_flags_advertisement_supplied(const uint8_t *buf, size_t offset, size_t len, uint16_t *out) {
+    if (buf == NULL || out == NULL || offset > 256 || len > 256 - offset) return OPENXCVR_ERR_INVALID_ARGUMENT;
+    if (offset > 58) return OPENXCVR_ERR_INSUFFICIENT_INPUT;
+    size_t start = 58 - offset;
+    if (start > len || 2 > len - start) return OPENXCVR_ERR_INSUFFICIENT_INPUT;
+    *out = ((uint16_t)buf[start] << 8) | ((uint16_t)buf[start + 1] << 0);
+    return OPENXCVR_OK;
+}
+
+/* wire-value reader: no variant interpretation, no calibration */
+openxcvr_status openxcvr_decode_page_a2h_diagnostics_base_signal_integrity_control_advertisement_supplied(const uint8_t *buf, size_t offset, size_t len, uint64_t *out) {
+    if (buf == NULL || out == NULL || offset > 256 || len > 256 - offset) return OPENXCVR_ERR_INVALID_ARGUMENT;
+    if (offset > 60) return OPENXCVR_ERR_INSUFFICIENT_INPUT;
+    size_t start = 60 - offset;
+    if (start > len || 6 > len - start) return OPENXCVR_ERR_INSUFFICIENT_INPUT;
+    *out = ((uint64_t)buf[start] << 40) | ((uint64_t)buf[start + 1] << 32) | ((uint64_t)buf[start + 2] << 24) | ((uint64_t)buf[start + 3] << 16) | ((uint64_t)buf[start + 4] << 8) | ((uint64_t)buf[start + 5] << 0);
+    return OPENXCVR_OK;
+}
+
+/* wire-value reader: no variant interpretation, no calibration */
+openxcvr_status openxcvr_decode_page_a2h_diagnostics_base_enhanced_control_registers_supplied(const uint8_t *buf, size_t offset, size_t len, uint32_t *out) {
+    if (buf == NULL || out == NULL || offset > 256 || len > 256 - offset) return OPENXCVR_ERR_INVALID_ARGUMENT;
+    if (offset > 71) return OPENXCVR_ERR_INSUFFICIENT_INPUT;
+    size_t start = 71 - offset;
+    if (start > len || 4 > len - start) return OPENXCVR_ERR_INSUFFICIENT_INPUT;
+    *out = ((uint32_t)buf[start] << 24) | ((uint32_t)buf[start + 1] << 16) | ((uint32_t)buf[start + 2] << 8) | ((uint32_t)buf[start + 3] << 0);
+    return OPENXCVR_OK;
+}
+
 openxcvr_status openxcvr_decode_page_a2h_diagnostics_base_reserved_calibration_or_enhanced_tail_supplied(const uint8_t *buf, size_t offset, size_t len, uint8_t *out) {
     if (buf == NULL || out == NULL || offset > 256 || len > 256 - offset) return OPENXCVR_ERR_INVALID_ARGUMENT;
     if (offset > 75) return OPENXCVR_ERR_INSUFFICIENT_INPUT;

@@ -1,8 +1,7 @@
 /*
- * Additive generated supplied readers (design R2/R3 lane C-a): wire-value
- * readers for SFF scalar (U16Be/I16Be), whole-byte Bitmap and instanced
- * lane-nibble fields. Values are checked against fixture bytes; every
- * failure path must leave the output untouched.
+ * Additive generated supplied readers for SFF scalar and bitmap wire values.
+ * Check fixture values and synthetic supplied windows; failure paths must
+ * leave the output untouched.
  */
 #include "openxcvr/openxcvr.h"
 #include "pages/page_a0h_base_memory.h"
@@ -129,6 +128,60 @@ static int run_negative_i16be(void) {
     return 0;
 }
 
+static void run_fixed_scalar_and_bitmap_values(void) {
+    const uint8_t advertisement[] = {0x89, 0x23, 0x45, 0x67, 0xCD, 0xEF, 0xAA, 0xBB};
+    uint64_t signal_integrity = 0;
+    CHECK(OPENXCVR_PAGE_A2H_DIAGNOSTICS_BASE_SIGNAL_INTEGRITY_CONTROL_ADVERTISEMENT_OFFSET == 60 &&
+          OPENXCVR_PAGE_A2H_DIAGNOSTICS_BASE_SIGNAL_INTEGRITY_CONTROL_ADVERTISEMENT_LEN == 6,
+          "signal integrity advertisement offset and length");
+    CHECK(openxcvr_decode_page_a2h_diagnostics_base_signal_integrity_control_advertisement_supplied(
+              advertisement, 60, sizeof(advertisement), &signal_integrity) == OPENXCVR_OK,
+          "signal integrity advertisement with sentinels status");
+    CHECK(signal_integrity == UINT64_C(0x89234567CDEF),
+          "signal integrity advertisement included trailing sentinels or lost bits");
+    signal_integrity = 0;
+    CHECK(openxcvr_decode_page_a2h_diagnostics_base_signal_integrity_control_advertisement_supplied(
+              advertisement, 60, 6, &signal_integrity) == OPENXCVR_OK,
+          "exact six-byte signal integrity advertisement status");
+    CHECK(signal_integrity == UINT64_C(0x89234567CDEF), "exact six-byte advertisement value");
+    signal_integrity = UINT64_C(0xA5);
+    CHECK(openxcvr_decode_page_a2h_diagnostics_base_signal_integrity_control_advertisement_supplied(
+              advertisement, 60, 5, &signal_integrity) == OPENXCVR_ERR_INSUFFICIENT_INPUT,
+          "truncated signal integrity advertisement status");
+    CHECK(signal_integrity == UINT64_C(0xA5), "output touched on truncated advertisement");
+
+    const uint8_t registers[] = {0xAA, 0x81, 0x23, 0x45, 0x67, 0xBB};
+    uint32_t enhanced_control = 0;
+    CHECK(OPENXCVR_PAGE_A2H_DIAGNOSTICS_BASE_ENHANCED_CONTROL_REGISTERS_OFFSET == 71 &&
+          OPENXCVR_PAGE_A2H_DIAGNOSTICS_BASE_ENHANCED_CONTROL_REGISTERS_LEN == 4,
+          "enhanced control registers offset and length");
+    CHECK(openxcvr_decode_page_a2h_diagnostics_base_enhanced_control_registers_supplied(
+              registers, 70, sizeof(registers), &enhanced_control) == OPENXCVR_OK,
+          "enhanced control registers status");
+    CHECK(enhanced_control == UINT32_C(0x81234567), "enhanced control registers value");
+
+    const uint8_t controls[] = {0x89, 0xAB};
+    uint16_t enhanced_controls = 0;
+    CHECK(openxcvr_decode_page_a2h_diagnostics_base_enhanced_controls_advertisement_supplied(
+              controls, 56, sizeof(controls), &enhanced_controls) == OPENXCVR_OK,
+          "enhanced controls advertisement status");
+    CHECK(enhanced_controls == UINT16_C(0x89AB), "enhanced controls advertisement value");
+
+    const uint8_t password[] = {0xFE, 0xDC, 0xBA, 0x98};
+    uint32_t password_entry = 0;
+    CHECK(openxcvr_decode_sff8636_lower_memory_password_entry_supplied(
+              password, 123, sizeof(password), &password_entry) == OPENXCVR_OK,
+          "u32be password entry status");
+    CHECK(password_entry == UINT32_C(0xFEDCBA98), "u32be password entry value");
+
+    const uint8_t implementation[] = {0xA5};
+    uint8_t near_end = 0;
+    CHECK(openxcvr_decode_sff8636_lower_memory_near_end_implementation_supplied(
+              implementation, 113, sizeof(implementation), &near_end) == OPENXCVR_OK,
+          "near-end implementation status");
+    CHECK(near_end == 5, "near-end implementation did not mask the high nibble");
+}
+
 static int run_failure_paths(void) {
     uint8_t page[256];
     memset(page, 0xAB, sizeof(page));
@@ -173,6 +226,7 @@ static int run_failure_paths(void) {
 int main(void) {
     run_fixture_values();
     run_negative_i16be();
+    run_fixed_scalar_and_bitmap_values();
     run_failure_paths();
     if (failures != 0) {
         fprintf(stderr, "supplied readers: %d failure(s)\n", failures);

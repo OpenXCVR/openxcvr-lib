@@ -253,9 +253,8 @@ fn supplied_fields(schema: &PageSchema, header: bool) -> String {
 }
 
 /// Fixed-offset supplied readers. Ascii/Bytes keep the identity-API shape
-/// byte-identical; U16Be/I16Be (variants included — variants are
-/// interpretation, not location) and whole-byte Bitmap are additive wire-value
-/// readers for the SFF aggregate JSON decoders.
+/// byte-identical. Scalars and bitmaps expose wire values without changing
+/// the page structs or interpreting variants.
 fn supplied_fixed_reader(f: &PageField, suffix: &str, header: bool) -> String {
     if f.offset.is_none() || f.offset_expr.is_some() {
         return String::new();
@@ -268,7 +267,10 @@ fn supplied_fixed_reader(f: &PageField, suffix: &str, header: bool) -> String {
         Bytes(usize),
         U16,
         I16,
+        U16Le,
+        BigEndian { size: usize, signed: bool },
         Bitmap1,
+        BitmapBits { shift: u32, width: u32 },
     }
     let kind = match &f.ty {
         FieldType::Ascii if f.variants.is_none() => match f.size_bytes {
@@ -281,7 +283,26 @@ fn supplied_fixed_reader(f: &PageField, suffix: &str, header: bool) -> String {
         },
         FieldType::U16Be if f.size_bytes == Some(2) && f.bit_offset.is_none() => Out::U16,
         FieldType::I16Be if f.size_bytes == Some(2) && f.bit_offset.is_none() => Out::I16,
-        FieldType::Bitmap if f.size_bytes == Some(1) && f.bit_offset.is_none() => Out::Bitmap1,
+        FieldType::U16Le if f.size_bytes == Some(2) && f.bit_offset.is_none() => Out::U16Le,
+        FieldType::U32Be | FieldType::I32Be
+            if f.size_bytes == Some(4) && f.bit_offset.is_none() =>
+        {
+            Out::BigEndian {
+                size: 4,
+                signed: f.ty == FieldType::I32Be,
+            }
+        }
+        FieldType::Bitmap => match (f.size_bytes, f.bit_offset, f.bit_width) {
+            (Some(1), None, _) => Out::Bitmap1,
+            (Some(size @ 2..=8), None, _) => Out::BigEndian {
+                size: size as usize,
+                signed: false,
+            },
+            (None | Some(1), Some(shift), Some(width @ 1..=7)) if shift <= 8 - width => {
+                Out::BitmapBits { shift, width }
+            }
+            _ => return String::new(),
+        },
         _ => return String::new(),
     };
 
@@ -310,17 +331,55 @@ fn supplied_fixed_reader(f: &PageField, suffix: &str, header: bool) -> String {
             2,
             "*out = (int16_t)(((uint16_t)buf[start] << 8) | (uint16_t)buf[start + 1]);".to_string(),
         ),
+        Out::U16Le => (
+            "uint16_t",
+            2,
+            "*out = (uint16_t)((uint16_t)buf[start] | ((uint16_t)buf[start + 1] << 8));"
+                .to_string(),
+        ),
+        Out::BigEndian { size, signed } => {
+            let wire_ty = match size {
+                2 => "uint16_t",
+                3 | 4 => "uint32_t",
+                _ => "uint64_t",
+            };
+            let terms: Vec<_> = (0..size)
+                .map(|i| {
+                    let index = if i == 0 {
+                        "start".to_string()
+                    } else {
+                        format!("start + {i}")
+                    };
+                    let shift = 8 * (size - 1 - i);
+                    format!("(({wire_ty})buf[{index}] << {shift})")
+                })
+                .collect();
+            let expression = terms.join(" | ");
+            if signed {
+                ("int32_t", size, format!("*out = (int32_t)({expression});"))
+            } else {
+                (wire_ty, size, format!("*out = {expression};"))
+            }
+        }
         Out::Bitmap1 => ("uint8_t", 1, "*out = buf[start];".to_string()),
+        Out::BitmapBits { shift, width } => {
+            let mask = (1u32 << width) - 1;
+            (
+                "uint8_t",
+                1,
+                format!("*out = (uint8_t)((buf[start] >> {shift}) & 0x{mask:X}u);"),
+            )
+        }
     };
 
     let function = format!("openxcvr_decode_{suffix}_{name}_supplied");
     let signature = format!(
         "openxcvr_status {function}(const uint8_t *buf, size_t offset, size_t len, {ty} *out)"
     );
-    let wire_comment = if matches!(kind, Out::U16 | Out::I16 | Out::Bitmap1) {
-        format!("{SUPPLIED_WIRE_READER_COMMENT}\n")
-    } else {
+    let wire_comment = if matches!(kind, Out::Ascii(_) | Out::Bytes(_)) {
         String::new()
+    } else {
+        format!("{SUPPLIED_WIRE_READER_COMMENT}\n")
     };
     if header {
         let macro_name = format!("OPENXCVR_{suffix}_{name}").to_uppercase();
@@ -1022,6 +1081,117 @@ mod tests {
                 >= 1,
             "per-field insufficient-input guard missing in source:\n{c}"
         );
+    }
+
+    #[test]
+    fn supplied_fixed_scalar_readers() {
+        for (field_type, size, c_type, decode) in [
+            (
+                FieldType::U32Be,
+                4,
+                "uint32_t",
+                "*out = ((uint32_t)buf[start] << 24) | ((uint32_t)buf[start + 1] << 16) | ((uint32_t)buf[start + 2] << 8) | ((uint32_t)buf[start + 3] << 0);",
+            ),
+            (
+                FieldType::I32Be,
+                4,
+                "int32_t",
+                "*out = (int32_t)(((uint32_t)buf[start] << 24) | ((uint32_t)buf[start + 1] << 16) | ((uint32_t)buf[start + 2] << 8) | ((uint32_t)buf[start + 3] << 0));",
+            ),
+            (
+                FieldType::U16Le,
+                2,
+                "uint16_t",
+                "*out = (uint16_t)((uint16_t)buf[start] | ((uint16_t)buf[start + 1] << 8));",
+            ),
+        ] {
+            let mut scalar = field("scalar", 60, field_type);
+            scalar.size_bytes = Some(size);
+            let header = supplied_fixed_reader(&scalar, "test_page", true);
+            assert_eq!(
+                header,
+                format!("#define OPENXCVR_TEST_PAGE_SCALAR_OFFSET 60\n#define OPENXCVR_TEST_PAGE_SCALAR_LEN {size}\n{SUPPLIED_WIRE_READER_COMMENT}\nopenxcvr_status openxcvr_decode_test_page_scalar_supplied(const uint8_t *buf, size_t offset, size_t len, {c_type} *out);\n")
+            );
+            let source = supplied_fixed_reader(&scalar, "test_page", false);
+            assert!(source.contains(decode), "{source}");
+
+            scalar.size_bytes = Some(size - 1);
+            assert!(supplied_fixed_reader(&scalar, "test_page", true).is_empty());
+            scalar.size_bytes = Some(size);
+            scalar.bit_offset = Some(0);
+            assert!(supplied_fixed_reader(&scalar, "test_page", true).is_empty());
+        }
+    }
+
+    #[test]
+    fn supplied_fixed_whole_byte_bitmap_readers() {
+        let mut bitmap = field("bitmap", 60, FieldType::Bitmap);
+        for (size, c_type, high_shift) in [
+            (2, "uint16_t", 8),
+            (3, "uint32_t", 16),
+            (4, "uint32_t", 24),
+            (5, "uint64_t", 32),
+            (6, "uint64_t", 40),
+            (7, "uint64_t", 48),
+            (8, "uint64_t", 56),
+        ] {
+            bitmap.size_bytes = Some(size);
+            let header = supplied_fixed_reader(&bitmap, "test_page", true);
+            assert_eq!(
+                header,
+                format!("#define OPENXCVR_TEST_PAGE_BITMAP_OFFSET 60\n#define OPENXCVR_TEST_PAGE_BITMAP_LEN {size}\n{SUPPLIED_WIRE_READER_COMMENT}\nopenxcvr_status openxcvr_decode_test_page_bitmap_supplied(const uint8_t *buf, size_t offset, size_t len, {c_type} *out);\n")
+            );
+            let source = supplied_fixed_reader(&bitmap, "test_page", false);
+            assert!(
+                source.contains(&format!("{size} > len - start")),
+                "{source}"
+            );
+            assert!(
+                source.contains(&format!("*out = (({c_type})buf[start] << {high_shift})")),
+                "{source}"
+            );
+            assert!(
+                source.contains(&format!("(({c_type})buf[start + {}] << 0);", size - 1)),
+                "{source}"
+            );
+        }
+        bitmap.size_bytes = Some(9);
+        assert!(supplied_fixed_reader(&bitmap, "test_page", true).is_empty());
+    }
+
+    #[test]
+    fn supplied_fixed_sub_byte_bitmap_reader() {
+        let mut bitmap = field("nibble", 113, FieldType::Bitmap);
+        bitmap.bit_offset = Some(4);
+        bitmap.bit_width = Some(4);
+        for size in [None, Some(1)] {
+            bitmap.size_bytes = size;
+            let header = supplied_fixed_reader(&bitmap, "test_page", true);
+            assert_eq!(
+                header,
+                format!("#define OPENXCVR_TEST_PAGE_NIBBLE_OFFSET 113\n#define OPENXCVR_TEST_PAGE_NIBBLE_LEN 1\n{SUPPLIED_WIRE_READER_COMMENT}\nopenxcvr_status openxcvr_decode_test_page_nibble_supplied(const uint8_t *buf, size_t offset, size_t len, uint8_t *out);\n")
+            );
+            let source = supplied_fixed_reader(&bitmap, "test_page", false);
+            assert!(source.contains("1 > len - start"), "{source}");
+            assert!(
+                source.contains("*out = (uint8_t)((buf[start] >> 4) & 0xFu);"),
+                "{source}"
+            );
+        }
+
+        for (size, shift, width) in [
+            (1, 5, Some(4)),
+            (1, u32::MAX, Some(1)),
+            (1, 0, Some(0)),
+            (1, 0, Some(8)),
+            (1, 0, None),
+            (2, 0, Some(4)),
+        ] {
+            bitmap.size_bytes = Some(size);
+            bitmap.bit_offset = Some(shift);
+            bitmap.bit_width = width;
+            assert!(supplied_fixed_reader(&bitmap, "test_page", true).is_empty());
+        }
     }
 
     /// Instanced sub-byte Bitmap fields (SFF-8636 lower-memory lane
