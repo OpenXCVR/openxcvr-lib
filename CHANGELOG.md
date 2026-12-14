@@ -43,7 +43,8 @@ breaking item so each claim can be traced to its landed change.
   header read. `Xcvr::verify_standard` runs the same check on request.
   This is not continuity tracking: a replacement whose identifier routes to
   the same family with the same revision, or a swap during a query's
-  transfers, goes undetected (`a8ccb5a4`, `f1b318c8`, `c01116b7`).
+  transfers, goes undetected (`a8ccb5a4`, `f1b318c8`, `c01116b7`,
+  `1d7ba6fd`).
 - `open_path` refuses files that are not regular files, such as FIFOs and
   device nodes, and files larger than 2 MiB. `open_eeprom` and the kernel
   EEPROM fallback open read-only; use `open_eeprom_transport` for a
