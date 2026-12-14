@@ -13,10 +13,12 @@ const CDB_LPL_OFFSET: u8 = 136;
 const CDB_STATUS_OFFSET: u8 = 37;
 const CDB_IS_BUSY: u8 = 0x80;
 const CDB_FAILURE_START: u8 = 0x40;
-pub(crate) const MAX_REQUEST_LPL_LEN: usize = 118;
+const MAX_PAGE_LPL_LEN: usize = 120;
+// schemas/cmis/page-9fh-cdb-message.yaml (CMIS 5.3 § 8.23, Tables 8-178 &
+// 8-180, pp. 282-283): LPLLength covers 0..=120 bytes at Page 9Fh:136..=255.
+pub(crate) const MAX_REQUEST_LPL_LEN: usize = MAX_PAGE_LPL_LEN;
 pub(crate) const FIRMWARE_START_FIXED_LPL_LEN: usize = 8;
 const FIRMWARE_START_VENDOR_DATA_CAP: usize = 112;
-const MAX_PAGE_LPL_LEN: usize = 120;
 
 #[derive(Debug)]
 #[non_exhaustive]
@@ -1870,5 +1872,38 @@ mod tests {
             ));
             page[i] ^= 1;
         }
+    }
+
+    #[test]
+    fn test_send_accepts_full_120_byte_lpl_and_rejects_121() {
+        struct RawLplCmd;
+        impl CdbCommand for RawLplCmd {
+            type Request = Vec<u8>;
+            type Response = ();
+            const CMD_ID: u16 = 0x0402;
+            fn encode_lpl(req: &Self::Request) -> Vec<u8> {
+                req.clone()
+            }
+            fn decode_reply(_status: u8, _lpl: &[u8]) -> Result<Self::Response, CdbError> {
+                Ok(())
+            }
+        }
+
+        let mut transport = MockTransport::new();
+        let ok_payload = vec![0x5Au8; 120];
+        Cdb::send::<RawLplCmd, _>(&mut transport, &ok_payload, 1).unwrap();
+        assert_eq!(transport.write_log.len(), 2);
+        assert_eq!(transport.write_log[0].3, 130);
+        assert_eq!(transport.write_log[0].4.len(), 6 + 120);
+        assert_eq!(transport.write_log[0].4[2], 120);
+        assert_eq!(transport.write_log[1].3, 128);
+
+        let mut transport = MockTransport::new();
+        let oversized = vec![0x5Au8; 121];
+        assert!(matches!(
+            Cdb::send::<RawLplCmd, _>(&mut transport, &oversized, 1),
+            Err(CdbError::LplTooLong)
+        ));
+        assert!(transport.write_log.is_empty());
     }
 }

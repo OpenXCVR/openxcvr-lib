@@ -69,8 +69,8 @@ pub struct DownloadOutcome {
 
 const DEFAULT_CHUNK_SIZE: usize = 110;
 const MAX_LPL_BLOCK_SIZE: usize = MAX_REQUEST_LPL_LEN - size_of::<u32>();
-// Start has eight fixed LPL bytes. The send limit is stricter than the
-// codec's 112-byte vendor-data field, so 111–112 bytes cannot be sent here.
+// Start has eight fixed LPL bytes (image_size + reserved 140..=143), leaving
+// 112 bytes at 144..=255 per schemas/cmis/cdb-commands/0101-firmware-download-start.yaml.
 const MAX_START_PAYLOAD_SIZE: usize = MAX_REQUEST_LPL_LEN - FIRMWARE_START_FIXED_LPL_LEN;
 
 /// Download firmware image to module via CDB commands.
@@ -86,8 +86,8 @@ pub fn download<T: CmisTransport>(
 
 /// Download firmware, sending the first `start_payload_size` image bytes in
 /// the Start command. Block addresses are relative to the remaining bytes.
-/// The header must fit both the image and the Start request's 110-byte budget
-/// for vendor data (118 LPL bytes minus eight fixed bytes).
+/// The header must fit both the image and the Start request's 112-byte budget
+/// for vendor data (120 LPL bytes minus eight fixed bytes).
 pub fn download_with_header<T: CmisTransport>(
     transport: &mut T,
     image: &[u8],
@@ -313,25 +313,25 @@ mod tests {
     #[test]
     fn test_download_with_header_can_send_entire_image_in_start() {
         let mut transport = MockTransport::new();
-        let image = [0xA5; 110];
+        let image = [0xA5; 112];
         let outcome = download_with_header(&mut transport, &image, image.len(), None, 1).unwrap();
         assert_eq!(
             outcome,
             DownloadOutcome {
                 chunks_written: 0,
-                total_bytes: 110
+                total_bytes: 112
             }
         );
         assert_eq!(transport.written_commands(), [0x0101, 0x0107]);
         let start = &transport.commands[0].1;
-        assert_eq!(start.len(), 118);
-        assert_eq!(&start[..8], &[0, 0, 0, 110, 0, 0, 0, 0]);
+        assert_eq!(start.len(), 120);
+        assert_eq!(&start[..8], &[0, 0, 0, 112, 0, 0, 0, 0]);
         assert_eq!(&start[8..], &image);
     }
 
     #[test]
     fn test_download_with_header_rejects_header_larger_than_image_or_request() {
-        for (image_len, header_len) in [(3, 4), (114, 113), (114, 112), (114, 111)] {
+        for (image_len, header_len) in [(3, 4), (116, 113), (120, 114)] {
             let mut transport = MockTransport::new();
             assert!(matches!(
                 download_with_header(&mut transport, &vec![0; image_len], header_len, None, 1),
@@ -343,20 +343,20 @@ mod tests {
     }
 
     #[test]
-    fn test_download_accepts_114_byte_chunks() {
+    fn test_download_accepts_116_byte_chunks() {
         let mut transport = MockTransport::new();
-        let image = [0xA5; 114];
-        let outcome = download(&mut transport, &image, Some(114), 1).unwrap();
+        let image = [0xA5; 116];
+        let outcome = download(&mut transport, &image, Some(116), 1).unwrap();
         assert_eq!(
             outcome,
             DownloadOutcome {
                 chunks_written: 1,
-                total_bytes: 114
+                total_bytes: 116
             }
         );
         assert_eq!(transport.written_commands(), [0x0101, 0x0103, 0x0107]);
         let block = &transport.commands[1].1;
-        assert_eq!(block.len(), 118);
+        assert_eq!(block.len(), 120);
         assert_eq!(&block[..4], &[0, 0, 0, 0]);
         assert_eq!(&block[4..], &image);
     }
