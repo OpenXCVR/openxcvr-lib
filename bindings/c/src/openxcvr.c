@@ -791,16 +791,16 @@ static void append_lanes_flags(
     openxcvr_cmis_data_path_state_projection projection
 ) {
     const openxcvr_cmis_page11h_lane_status *p = &pages->page11h;
-    const uint8_t *lower = pages->lower_raw;
+    const openxcvr_cmis_lower_memory *lower = &pages->lower;
 
     /* ── module flags (CMIS 5.3 § 8.2.4, lower memory) ──────────────────────── */
     jw_lit(w, "\"flags\":{");
     jw_lit(w, "\"data_not_ready\":null,");
-    jw_fmt(w, "\"interrupt_asserted\":%s,", (lower[3] & 0x01u) == 0 ? "true" : "false");
-    jw_fmt(w, "\"temp_high_alarm\":%s,", (lower[9] & 0x01u) ? "true" : "false");
-    jw_fmt(w, "\"temp_low_alarm\":%s,", (lower[9] & 0x02u) ? "true" : "false");
-    jw_fmt(w, "\"supply_high_alarm\":%s,", (lower[9] & 0x10u) ? "true" : "false");
-    jw_fmt(w, "\"supply_low_alarm\":%s,", (lower[9] & 0x20u) ? "true" : "false");
+    jw_fmt(w, "\"interrupt_asserted\":%s,", lower->interrupt_deasserted ? "false" : "true");
+    jw_fmt(w, "\"temp_high_alarm\":%s,", lower->temp_mon_high_alarm_flag ? "true" : "false");
+    jw_fmt(w, "\"temp_low_alarm\":%s,", lower->temp_mon_low_alarm_flag ? "true" : "false");
+    jw_fmt(w, "\"supply_high_alarm\":%s,", lower->vcc_mon_high_alarm_flag ? "true" : "false");
+    jw_fmt(w, "\"supply_low_alarm\":%s,", lower->vcc_mon_low_alarm_flag ? "true" : "false");
 
     /* ── per-lane latching flags ────────────────────────────────────────────── */
     jw_lit(w, "\"lanes\":[");
