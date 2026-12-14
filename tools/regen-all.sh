@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Regenerate all nine binding language surfaces and the Markdown reference.
 # Usage: tools/regen-all.sh [spec...]
-#   spec: cmis | sff-8636 | sff-8472 | cmis-lt-1.0 | unified | (omit for the binding trio plus unified)
+#   spec: cmis | sff-8636 | sff-8472 | cmis-lt-1.0 | unified | (omit for all)
 # With no spec names, Markdown renders every schemas/*/_index.yaml namespace.
-# Binding languages stay on CMIS, SFF-8636 and SFF-8472.
+# CMIS-LT has non-Rust bindings only.
 # Regenerating any of those families also refreshes the shared C volatility table.
 # `unified` is never forwarded to a family loop. It runs one unified step:
 # the Rust surface, then the c, python, go and php emitters, then the
@@ -17,7 +17,7 @@ REQUESTED=("${@}")
 FAMILIES=()
 DO_UNIFIED=0
 if [[ ${#REQUESTED[@]} -eq 0 ]]; then
-    FAMILIES=(cmis sff-8636 sff-8472)
+    FAMILIES=(cmis sff-8636 sff-8472 cmis-lt-1.0)
     DO_UNIFIED=1
 else
     for spec in "${REQUESTED[@]}"; do

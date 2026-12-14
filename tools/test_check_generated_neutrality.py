@@ -480,6 +480,29 @@ class ScopeTests(unittest.TestCase):
             with self.subTest(text=text), self.assertRaises(gn.NeutralityError):
                 gn._shell_recipe(text, 'tools/regen-all.sh')
 
+    def test_exact_file_rule_excludes_siblings_and_refuses_symlinks(self):
+        path = 'bindings/c/include/openxcvr/unified.h'
+        rules = self.scope()['output_rules'] + [dict(root=path, rule='exact-file')]
+        self.write(path, 'generated')
+        self.write('bindings/c/include/openxcvr/other.h', 'handwritten')
+        base = self.commit()
+        worktree = gn.filesystem_manifest(self.repo, rules)
+        self.assertEqual([e['path'] for e in worktree['manifest']], [path])
+        self.assertEqual(gn.git_manifest(self.repo, base, rules), worktree)
+        self.assertNotIn('bindings/c/include/openxcvr/other.h',
+                         gn._worktree_executable_modes(self.repo, rules))
+        self.assertEqual(gn._git_executable_modes(self.repo, base, rules), {path: False})
+        self.assertFalse(gn._in_domain(path + '/child', rules))
+        (self.repo / path).unlink()
+        (self.repo / path).symlink_to('other.h')
+        self.assertRaises(gn.NeutralityError, gn.filesystem_manifest, self.repo, rules)
+        self.assertRaises(gn.NeutralityError, gn.git_manifest, self.repo, self.commit(), rules)
+        (self.repo / path).unlink()
+        shutil.rmtree((self.repo / path).parent)
+        (self.repo / path).parent.symlink_to('missing')
+        self.assertRaises(gn.NeutralityError, gn.filesystem_manifest, self.repo, rules)
+        self.assertRaises(gn.NeutralityError, gn.git_manifest, self.repo, self.commit(), rules)
+
     def test_code_delta_includes_mode_and_kind_with_equal_bytes(self):
         path = self.write('handwritten', 'same-bytes')
         base = self.commit()
@@ -4906,14 +4929,69 @@ class QualificationSuiteEnvironmentTests(unittest.TestCase):
 @unittest.skipUnless(os.environ.get('KCR_NEUTRALITY_SMOKE') == '1',
                      'optional real-domain smoke; set KCR_NEUTRALITY_SMOKE=1')
 class RealDomainSmoke(unittest.TestCase):
-    def test_real_domains_are_nonempty(self):
-        scope = gn.derive_scope(HELPER.parent.parent)
-        self.assertGreater(len(scope['output_rules']), 0)
-        for rule in scope['output_rules']:
-            print('DOMAIN ' + rule['root'])
-        for source in scope['scope_sources']:
-            if source['path'] == MAIN or source['path'].startswith('crates/openxcvr-codegen/src/emitters/'):
-                print('AUDITED EMITTER ' + source['path'])
+    def test_real_domains_have_exact_boundaries(self):
+        repo = HELPER.parent.parent
+        scope = gn.derive_scope(repo)
+        rules = scope['output_rules']
+        for path in (*gn.NINE_PATHS,
+                     'bindings/c/include/openxcvr/unified.h',
+                     'bindings/c/unified-ffi/src/generated.rs',
+                     'bindings/typescript/generated/openapi/cmis.ts',
+                     'bindings/go/unified/types_generated.go',
+                     'bindings/php/src/Unified/Generated/Health.php',
+                     'crates/openxcvr/src/generated/unified/mod.rs',
+                     'docs/reference/index.md',
+                     'docs/reference/cmis-lt-1.0/pages/cmis_lt_page08h_general.md',
+                     'docs/reference/unified/support-matrix.md',
+                     'tests/golden/unified/cmis/control.reset.json'):
+            with self.subTest(owned=path):
+                self.assertTrue(gn._in_domain(path, rules))
+        for path in ('bindings/c/CMakeLists.txt',
+                     'bindings/c/unified-ffi/src/lib.rs',
+                     'bindings/go/unified/unified.go',
+                     'bindings/typescript/generated/openapi/other.ts',
+                     'docs/reference/README.md',
+                     'docs/reference/unified/README.md',
+                     'docs/reference/cmis-lt-1.0/pages/notes.txt',
+                     'docs/reference/not-a-namespace/pages/page.md',
+                     'tests/golden/unified/README.md'):
+            with self.subTest(handwritten=path):
+                self.assertFalse(gn._in_domain(path, rules))
+        sources = {item['path'] for item in scope['scope_sources']}
+        self.assertTrue({p.relative_to(repo).as_posix() for p in repo.glob('tools/regen-*.sh')}
+                        <= sources)
+
+    def test_real_unified_emitter_cannot_reassign_a_mixed_root_file(self):
+        repo = HELPER.parent.parent
+        source = 'crates/openxcvr-codegen/src/emitters/c/unified.rs'
+        read = gn.Sources.read
+
+        def replace_output(sources, path):
+            text = read(sources, path)
+            if path == source:
+                return text.replace('include/openxcvr/unified.h', 'include/openxcvr/other.h')
+            return text
+
+        with patch.object(gn.Sources, 'read', replace_output):
+            with self.assertRaisesRegex(gn.NeutralityError, 'unqualified unified output'):
+                gn.derive_scope(repo)
+
+    def test_real_recipe_changes_do_not_inherit_qualification(self):
+        repo = HELPER.parent.parent
+        for name, original, replacement in (
+            ('regen-all.sh', 'OUT="$REPO_ROOT/bindings/c"',
+             'OUT="$REPO_ROOT/bindings"'),
+            ('regen-rust.sh', 'rustfmt --edition', 'exec rustfmt --edition'),
+            ('regen-typescript.sh', 'npm run gen:types', 'npm run build'),
+            ('regen-markdown.sh', 'import sys', 'import os, sys'),
+            ('regen-unified-goldens.sh', 'OPENXCVR_UNIFIED_GOLDENS=write',
+             'OPENXCVR_UNIFIED_GOLDENS=check'),
+        ):
+            path = 'tools/' + name
+            text = (repo / path).read_text()
+            self.assertIn(original, text)
+            with self.subTest(recipe=name), self.assertRaises(gn.NeutralityError):
+                gn._shell_recipe(text.replace(original, replacement), path)
 
 
 if __name__ == '__main__':

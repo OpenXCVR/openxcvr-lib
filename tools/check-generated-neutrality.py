@@ -211,8 +211,70 @@ def _inert_echo(line: str) -> bool:
     return rest[close + 1:] in ('', ' >&2') and _inert_echo_text(rest[:close])
 
 
-def _shell_recipe(text: str, source: str) -> tuple[list[tuple[str, str]], list[str]]:
-    """Return (language, dedicated root) declarations and child recipe names."""
+_ALL_RECIPE = 'tools/regen-all.sh'
+_GOLDEN_RECIPE = 'tools/regen-unified-goldens.sh'
+_MARKDOWN_RECIPE = 'tools/regen-markdown.sh'
+_TS_RECIPE = 'tools/regen-typescript.sh'
+_RUST_RECIPE = 'tools/regen-rust.sh'
+_TS_PACKAGE = 'bindings/typescript/package.json'
+_UNIFIED_C = ('bindings/c/include/openxcvr/unified.h',
+              'bindings/c/unified-ffi/src/generated.rs')
+_UNIFIED_GO = 'bindings/go/unified/types_generated.go'
+_UNIFIED_RUST = 'crates/openxcvr/src/generated/unified/mod.rs'
+_UNIFIED_MARKDOWN = 'docs/reference/unified/support-matrix.md'
+
+# Qualify complete command sequences where the simple recipe grammar cannot
+# prove the argument flow. In order: default/family/unified dispatch plus
+# volatility and gofmt; Markdown discovery and its embedded Python; the Rust
+# function calls and rustfmt; npm setup and invocation; the goldens test's
+# write/check modes. Any change to one of these sequences needs qualification,
+# not a catch-all for unfamiliar shell syntax. Both default family selections
+# are qualified so the checker can also read the pre-CMIS-LT baseline.
+_RECIPE_SHA256 = {
+    _ALL_RECIPE: (
+        '87c34edc762505ec63af970faa1ccb236a72d0bd589785de0beb608b1c313cb0',
+        '0f5c7c36bdc625b46f7568c3f3b0a7d914204e6481208bb0a9d690c1f7063e9f',
+    ),
+    _MARKDOWN_RECIPE: ('2429248ef322360127641d538fc6b8d146adebfdbc08c7de06648393ff6bd2b1',),
+    _RUST_RECIPE: ('0de2d0c0fd9e4915c385865c3275bb7a75b9abb6fe884ebb0f9ff0b304b8bb36',),
+    _TS_RECIPE: ('565fc991e5af0cd63df2e0dc4a517d0410cf2633a937444601abf18933691028',),
+    _GOLDEN_RECIPE: ('57a58b13f3a7c982f764422b5fca16e9c163331a6ceef2bd9559bcf7fc6d1abf',),
+}
+
+
+def _shell_recipe(text: str, source: str) -> tuple[list[tuple[str | None, str, str]], list[str]]:
+    """Return (language, root, ownership rule) declarations and child recipes."""
+    if sha256(text.encode('utf-8')) in _RECIPE_SHA256.get(source, ()):
+        if source == _ALL_RECIPE:
+            # Unified Python shares the ordinary Python root; Rust is delegated
+            # to regen-rust; Markdown's support matrix belongs to its recipe.
+            return ([('c', 'bindings/c/generated', 'recursive-files'),
+                     ('go', 'bindings/go/generated', 'recursive-files'),
+                     ('php', 'bindings/php/src/Generated', 'recursive-files'),
+                     ('php', 'bindings/php/src/Unified/Generated', 'recursive-files'),
+                     ('go', _UNIFIED_GO, 'exact-file')]
+                    + [('c', path, 'exact-file') for path in _UNIFIED_C],
+                    [f'tools/regen-{lang}.sh' for lang in
+                     ('rust', 'python', 'typescript', 'java', 'csharp', 'openapi', 'markdown')])
+        if source == _RUST_RECIPE:
+            return ([('rust', f'crates/{crate}/src/generated', 'recursive-files') for crate in
+                     ('openxcvr-cmis', 'openxcvr-sff8636', 'openxcvr-sff8472')]
+                    + [('rust', _UNIFIED_RUST, 'exact-file')], [])
+        if source == _TS_RECIPE:
+            return ([('typescript', 'bindings/typescript/generated', 'flat-ts'),
+                     ('typescript', 'bindings/typescript/generated/enums', 'flat-ts'),
+                     ('typescript', 'bindings/typescript/generated/openapi/cmis.ts', 'exact-file')], [])
+        if source == _MARKDOWN_RECIPE:
+            return ([('markdown', 'docs/reference/index.md', 'exact-file'),
+                     ('markdown', _UNIFIED_MARKDOWN, 'exact-file')], [])
+        if source == _GOLDEN_RECIPE:
+            # Standalone equality recipe, not a regen-all child or CLI language.
+            return ([(None, f'tests/golden/unified/{spec}', 'flat-json') for spec in
+                     ('cmis', 'sff-8472', 'sff-8636')], [])
+    return _simple_shell_recipe(text, source)
+
+
+def _simple_shell_recipe(text: str, source: str) -> tuple[list[tuple[str, str, str]], list[str]]:
     lines = re.sub(r"\\\n[ \t]*", " ", text).splitlines()
     declarations, children, loops, invocations = [], [], [], []
     rust_template = None
@@ -325,7 +387,7 @@ def _shell_recipe(text: str, source: str) -> tuple[list[tuple[str, str]], list[s
             raise NeutralityError(f"ambiguous language ownership: {source}")
     if invocations != expected:
         raise NeutralityError(f"output declarations do not bind invocation: {source}")
-    return declarations, children
+    return [(language, root, 'recursive-files') for language, root in declarations], children
 
 
 def _balanced(text: str, start: int) -> tuple[str, int]:
@@ -391,6 +453,60 @@ def _rust_path(expression: str) -> None:
         rest = rest[end:].strip()
 
 
+_CODEGEN_SRC = 'crates/openxcvr-codegen/src/'
+# The general path recognizer handles simple joins. These reviewed functions
+# use additional constructs (dispatch, checked UnifiedFile paths, schema-owned
+# Markdown dirs, or gofmt on stdin/stdout). Bind each exception to the exact
+# function, not its name alone, and still audit the rest of the source file.
+_QUALIFIED_WRITERS = {
+    _CODEGEN_SRC + 'main.rs': {
+        'main': '5758747f53d1ece73c9713a939d110f7d396539208590317cebee9c9cf161a44',
+        'write_c_umbrella': 'dd042f0cf7dacadf2f9dc1302acd2abfaa4e62383ca131c81bed0fbf96d0d6fc',
+        'write_unified_files': '78f036a22a574beae6124a79e504e445788e090bfe406ccc99b58295e720c8e6',
+        'generate_volatility': '50db4c569a035fb945c7f660af7c7afde6176bd7eb4970117bdc1d068c6f98ed',
+    },
+    _CODEGEN_SRC + 'emitters/markdown/mod.rs': {
+        'emit_tree': '5f6e3ba3cdbfbc723344d4e2311db31a88efe10e004316740fae77dbf845e848',
+    },
+    _CODEGEN_SRC + 'emitters/go/mod.rs': {
+        'format_go': 'c2fda8f134a8efffffd5d21df9634fe7cf51cf86b46a608b4cf8ac3dce38b96e',
+    },
+}
+_RUST_LEXEME = re.compile(
+    r'(?P<raw>\br(\#*)".*?"\2)|(?P<literal>"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\\n])\')'
+    r'|(?P<comment>/\*.*?\*/|//[^\n]*)', re.S)
+
+
+def _rust_mask(text: str, *, comments_only: bool = False) -> str:
+    def mask(match):
+        value = match[0]
+        if comments_only and match.lastgroup != 'comment':
+            return value
+        return re.sub(r'[^\n]', ' ', value)
+    return _RUST_LEXEME.sub(mask, text)
+
+
+def _audited_rust_regions(text: str, source: str) -> tuple[str, list[str]]:
+    tokens = _rust_mask(text)
+    spans, declarations = [], []
+    # Test fixture writers cannot run in the codegen binary. Only skip the
+    # balanced module that carries this exact cfg, never the rest of the file.
+    for match in re.finditer(r'^#\[cfg\(test\)\]\s+mod tests\s*\{', tokens, re.M):
+        _, end = _balanced(tokens, match.end() - 1)
+        spans.append((match.start(), end))
+    for name, digest in _QUALIFIED_WRITERS.get(source, {}).items():
+        match = re.search(r'^(?:pub(?:\(crate\))? )?fn ' + name + r'\([^\{]*\{', tokens, re.M)
+        if not match:
+            continue
+        _, end = _balanced(tokens, match.end() - 1)
+        if sha256(text[match.start():end].encode('utf-8')) == digest:
+            spans.append((match.start(), end))
+            declarations.append(f'qualified {name} ({digest})')
+    for start, end in sorted(spans, reverse=True):
+        text = text[:start] + '\n' + text[end:]
+    return text, declarations
+
+
 def _audit_emitter(text: str, source: str) -> list[str]:
     """Validate every filesystem declaration and the variables feeding writes.
 
@@ -398,23 +514,26 @@ def _audit_emitter(text: str, source: str) -> list[str]:
     filesystem APIs or destination syntax are rejected, even if existing writes
     still parse. This includes newly introduced writers in other emitter files.
     """
-    text = re.sub(r'"(?:\\.|[^"\\])*"|/\*.*?\*/|//[^\n]*',
-                  lambda m: m[0] if m[0].startswith('"') else ' ', text, flags=re.S)
+    text, declarations = _audited_rust_regions(text, source)
+    text = _rust_mask(text, comments_only=True)
     # Mask literals before token checks: generated code strings are not APIs.
-    tokens = re.sub(r'"(?:\\.|[^"\\])*"', lambda m: ' ' * len(m[0]), text, flags=re.S)
+    tokens = _rust_mask(text)
     if re.search(r'\b(?:Command|File|OpenOptions|TcpStream|UdpSocket|UnixStream|UnixDatagram)\b'
                  r'|\b(?:process|libc|unsafe)\b|\buse\s+std::(?:io|net|os)\b', tokens):
         raise NeutralityError(f"unresolved non-fs write channel: {source}")
-    declarations = []
-    calls = list(re.finditer(r'(?:std::)?fs::([A-Za-z_]+)\s*\(', text))
+    calls = list(re.finditer(r'(?:std::)?fs::([A-Za-z_]+)\s*\(', tokens))
     if re.search(r'\b(?:File|OpenOptions)\s*::|\b(?:std::)?fs\s*::\s*\{'
-                 r'|\buse\s+(?:std::)?fs\b|\buse\s+std::io\b', text):
+                 r'|\buse\s+(?:std::)?fs\b|\buse\s+std::io\b', tokens):
         raise NeutralityError(f"unresolved filesystem API: {source}")
-    if len(calls) != len(re.findall(r'\bfs\s*::', text)):
+    if len(calls) != len(re.findall(r'\bfs\s*::', tokens)):
         raise NeutralityError(f"unresolved filesystem declaration: {source}")
+    # These are read-only and may refer to either schema inputs or output
+    # directories. They do not declare generated ownership.
+    calls = [call for call in calls if call[1] not in ('read_dir', 'read_to_string')]
+    path_declarations = []
     for call in calls:
         operation = call[1]
-        if operation not in ('write', 'create_dir_all', 'read_dir'):
+        if operation not in ('write', 'create_dir_all'):
             raise NeutralityError(f"unresolved filesystem API {operation}: {source}")
         body, _ = _balanced(text, call.end() - 1)
         # First argument's separator is outside nested parentheses/strings.
@@ -454,7 +573,7 @@ def _audit_emitter(text: str, source: str) -> list[str]:
                     raise NeutralityError(f"unresolved out_file branches: {source}")
         else:
             _rust_path(destination)
-        declarations.append(f'{operation}({destination})')
+        path_declarations.append(f'{operation}({destination})')
     # Audit aliases rather than assuming a variable called dir is inside out.
     if calls:
         # Only filesystem-owning functions use out/out_dir as paths. Other
@@ -514,7 +633,7 @@ def _audit_emitter(text: str, source: str) -> list[str]:
             raise NeutralityError(f"rebound emitter destination: {source}")
         aliases = re.findall(r'let dir = (.*?);', text, flags=re.S)
         if any('dir' == re.sub(r'^&', '', d.split('(', 1)[1]).split('.', 1)[0]
-               for d in declarations) and not aliases:
+               for d in path_declarations) and not aliases:
             raise NeutralityError(f"unresolved dir binding: {source}")
         if len(aliases) > 1:
             raise NeutralityError(f"ambiguous dir binding: {source}")
@@ -531,27 +650,55 @@ def _audit_emitter(text: str, source: str) -> list[str]:
         if '&header_rel' in text and not re.search(
                 r'let header_rel = format!\("pages/\{file_stem\}\.h"\);', text):
             raise NeutralityError(f"unresolved header_rel binding: {source}")
-    return declarations
+    return declarations + path_declarations
+
+
+_FLAT_SUFFIX = {'flat-ts': '.ts', 'flat-md': '.md', 'flat-json': '.json'}
+_NAMESPACE = r'[a-z0-9][a-z0-9.-]*'
+
+
+def _owns(rule: dict, path: str) -> bool:
+    root, kind = rule['root'], rule['rule']
+    if kind == 'exact-file':
+        return path == root
+    if not path.startswith(root + '/'):
+        return False
+    relative = path[len(root) + 1:]
+    return kind == 'recursive-files' or (
+        '/' not in relative and relative.endswith(_FLAT_SUFFIX[kind]))
 
 
 def validate_rules(rules: list[dict]) -> None:
-    roots = []
+    if not rules:
+        raise NeutralityError("empty generated scope")
+    prior = []
     for rule in rules:
-        root = relative_path(rule['root'])
+        root, kind = relative_path(rule['root']), rule['rule']
         if any(char in root for char in '$`*?{}[]'):
             raise NeutralityError(f"unresolved generated root: {root}")
-        if rule['rule'] != 'recursive-files':
+        if kind == 'recursive-files':
+            if PurePosixPath(root).name not in ('generated', '_generated', 'Generated'):
+                raise NeutralityError(f"not a dedicated generated root: {root}")
+            if root.startswith(('docs/reference/', 'bindings/typescript/generated/')):
+                raise NeutralityError(f"not a recursive generated root: {root}")
+        elif kind == 'flat-ts':
+            if root not in ('bindings/typescript/generated', 'bindings/typescript/generated/enums'):
+                raise NeutralityError(f"unknown TypeScript output directory: {root}")
+        elif kind == 'flat-md':
+            if not re.fullmatch(rf'docs/reference/{_NAMESPACE}/(?:pages|enums)', root):
+                raise NeutralityError(f"unknown Markdown output directory: {root}")
+        elif kind == 'flat-json':
+            if root not in {f'tests/golden/unified/{s}' for s in ('cmis', 'sff-8472', 'sff-8636')}:
+                raise NeutralityError(f"unknown goldens output directory: {root}")
+        elif kind != 'exact-file':
             raise NeutralityError(f"unknown ownership rule: {rule}")
-        # These recipes explicitly select dedicated generated directories, not
-        # broad bindings/crates roots. No handwritten exception is declared.
-        if PurePosixPath(root).name not in ('generated', '_generated', 'Generated'):
-            raise NeutralityError(f"not a dedicated generated root: {root}")
-        if any(root == old or root.startswith(old + '/') or old.startswith(root + '/')
-               for old in roots):
-            raise NeutralityError(f"duplicate/overlapping generated ownership: {root}")
-        roots.append(root)
-    if not roots:
-        raise NeutralityError("empty generated scope")
+        for old in prior:
+            other = old['root']
+            if (root == other or _owns(old, root) or _owns(rule, other)
+                    or (kind == 'exact-file' and other.startswith(root + '/'))
+                    or (old['rule'] == 'exact-file' and root.startswith(other + '/'))):
+                raise NeutralityError(f"duplicate/overlapping generated ownership: {root}")
+        prior.append(rule)
 
 
 def _emitter_language_guard(text: str) -> set[str] | None:
@@ -605,21 +752,73 @@ def _emitter_language_guard(text: str) -> set[str] | None:
     return languages
 
 
+_UNIFIED_PATHS = {
+    'c': ('bindings/c', _UNIFIED_C),
+    'go': ('bindings/go/unified', (_UNIFIED_GO,)),
+    'rust': ('crates/openxcvr/src/generated/unified', (_UNIFIED_RUST,)),
+    'markdown': ('docs/reference', (_UNIFIED_MARKDOWN,)),
+}
+
+
+def _audit_unified_paths(text: str, source: str, rules: list[dict]) -> list[str]:
+    for language, (root, paths) in _UNIFIED_PATHS.items():
+        if source == f'{_CODEGEN_SRC}emitters/{language}/unified.rs':
+            break
+    else:
+        return []
+    if not any(_in_domain(path, rules) for path in paths):
+        return []  # Simple recipes need not support a unified surface.
+    runtime, _ = _audited_rust_regions(text, source)
+    runtime = _rust_mask(runtime, comments_only=True)
+    emitted = []
+    for entry in re.finditer(r'\bUnifiedFile\s*\{', _rust_mask(runtime)):
+        literal = re.match(r'\s*path:\s*(?:"([^"\\]+)"\.into\(\)'
+                           r'|PathBuf::from\("([^"\\]+)"\)),', runtime[entry.end():])
+        if literal is None:
+            raise NeutralityError(f'unqualified unified output expression: {source}')
+        emitted.append(f'{root}/{relative_path(literal[1] or literal[2])}')
+    if sorted(emitted) != sorted(paths) or not all(_in_domain(path, rules) for path in emitted):
+        raise NeutralityError(f'unqualified unified output paths: {source}: {emitted}')
+    return [f'UnifiedFile({path})' for path in emitted]
+
+
 def derive_scope(repo: Path, revision: str | None = None) -> dict:
     """Derive complete domains and auditable source hashes without generating."""
     sources = Sources(repo, revision)
     scripts = sources.paths('tools/regen-*.sh')
-    if 'tools/regen-all.sh' not in scripts:
+    if _ALL_RECIPE not in scripts:
         raise NeutralityError("missing tools/regen-all.sh; stage-1 requires current recipes")
     rules, children, languages = [], [], set()
     for source in scripts:
         declarations, child_scripts = _shell_recipe(sources.read(source), source)
         children.extend(child_scripts)
-        for language, root in declarations:
-            languages.add(language)
-            rules.append({'root': root, 'rule': 'recursive-files', 'source': source,
+        if sources.hashes[source] in _RECIPE_SHA256.get(source, ()):
+            if source == _TS_RECIPE:
+                sources.read(_TS_PACKAGE)
+                if sources.hashes[_TS_PACKAGE] != (
+                        'b50f8ad8798f5550a9453f03d258c9dae3712e512a69cbfcdb440b7888d5158c'):
+                    raise NeutralityError('unqualified npm package recipe for generated OpenAPI types')
+            if source == _MARKDOWN_RECIPE:
+                for index in sources.paths('schemas/*/_index.yaml'):
+                    parts = PurePosixPath(index).parts
+                    if len(parts) != 3 or parts[0] != 'schemas':
+                        continue
+                    namespace = parts[1]
+                    if not re.fullmatch(_NAMESPACE, namespace) or namespace == 'unified':
+                        raise NeutralityError(f'unqualified Markdown namespace: {namespace}')
+                    sources.read(index)
+                    root = f'docs/reference/{namespace}'
+                    declarations.extend([('markdown', f'{root}/index.md', 'exact-file'),
+                                         ('markdown', f'{root}/pages', 'flat-md'),
+                                         ('markdown', f'{root}/enums', 'flat-md')])
+            if source == _ALL_RECIPE and _GOLDEN_RECIPE not in scripts:
+                raise NeutralityError(f'missing standalone equality recipe: {_GOLDEN_RECIPE}')
+        for language, root, kind in declarations:
+            if language is not None:
+                languages.add(language)
+            rules.append({'root': root, 'rule': kind, 'source': source,
                           'source_sha256': sources.hashes[source]})
-    if sorted(children) != sorted(set(scripts) - {'tools/regen-all.sh'}):
+    if sorted(children) != sorted(set(scripts) - {_ALL_RECIPE, _GOLDEN_RECIPE}):
         raise NeutralityError("regen-all child coverage differs from declared recipes")
     validate_rules(rules)
     main = 'crates/openxcvr-codegen/src/main.rs'
@@ -632,7 +831,9 @@ def derive_scope(repo: Path, revision: str | None = None) -> dict:
         raise NeutralityError(f"missing emitter source: {rust_pages}")
     destinations = []
     for source in [main, *emitters]:
-        declarations = _audit_emitter(text if source == main else sources.read(source), source)
+        emitter = text if source == main else sources.read(source)
+        declarations = _audit_emitter(emitter, source)
+        declarations.extend(_audit_unified_paths(emitter, source, rules))
         destinations.extend({'source': source, 'declaration': declaration}
                             for declaration in declarations)
         if source in (main, rust_pages) and not declarations:
@@ -667,32 +868,44 @@ def _manifest(entries: list[dict]) -> dict:
     return {'manifest': entries, 'manifest_sha256': canonical_digest(entries)}
 
 
-def filesystem_manifest(repo: Path, rules: list[dict]) -> dict:
-    """Enumerate actual files, regardless of git tracked/ignored status."""
-    repo = Path(repo).resolve(strict=True)
+def _filesystem_scope_files(repo: Path, rules: list[dict]):
+    """Yield owned files and modes; never traverse mixed output roots recursively."""
     validate_rules(rules)
-    entries = []
 
-    def visit(path: Path) -> None:
+    def visit(path: Path, recursive: bool):
         mode = path.lstat().st_mode
-        relative = path.relative_to(repo).as_posix()
-        relative_path(relative)
+        relative = relative_path(path.relative_to(repo).as_posix())
         if stat.S_ISREG(mode):
-            entries.append({'path': relative, 'kind': 'file',
-                            'sha256': sha256(path.read_bytes())})
-        elif stat.S_ISDIR(mode):
+            yield relative, mode
+        elif stat.S_ISDIR(mode) and recursive:
             for child in sorted(path.iterdir()):
-                visit(child)
+                yield from visit(child, True)
         else:
             raise NeutralityError(f"symlink/non-regular generated output: {relative}")
 
     for rule in rules:
-        path = checked_path(repo, rule['root'])
-        if path.exists():
-            if not path.is_dir():
-                raise NeutralityError(f"generated root is not a directory: {rule['root']}")
-            visit(path)
-    return _manifest(entries)
+        root, kind = rule['root'], rule['rule']
+        path = checked_path(repo, root)
+        try:
+            mode = path.lstat().st_mode
+        except FileNotFoundError:
+            continue
+        if kind == 'exact-file':
+            yield from visit(path, False)
+        elif not stat.S_ISDIR(mode):
+            raise NeutralityError(f"generated root is not a directory: {root}")
+        else:
+            for child in sorted(path.iterdir()):
+                if _owns(rule, child.relative_to(repo).as_posix()):
+                    yield from visit(child, kind == 'recursive-files')
+
+
+def filesystem_manifest(repo: Path, rules: list[dict]) -> dict:
+    """Enumerate actual files, regardless of git tracked/ignored status."""
+    repo = Path(repo).resolve(strict=True)
+    return _manifest([{'path': path, 'kind': 'file',
+                       'sha256': sha256((repo / path).read_bytes())}
+                      for path, _ in _filesystem_scope_files(repo, rules)])
 
 
 def _git_entries(repo: Path, revision: str) -> dict:
@@ -708,20 +921,30 @@ def _git_entries(repo: Path, revision: str) -> dict:
     return entries
 
 
-def git_manifest(repo: Path, revision: str, rules: list[dict]) -> dict:
-    """Recover the clean baseline from git objects, not working-tree dirt."""
+def _git_scope_files(repo: Path, revision: str, rules: list[dict]):
     validate_rules(rules)
-    entries = []
-    for path, (mode, kind, oid) in _git_entries(Path(repo), revision).items():
-        if any(path == rule['root'] or path.startswith(rule['root'] + '/')
-               or rule['root'].startswith(path + '/') for rule in rules):
+    for path, (mode, kind, oid) in _git_entries(repo, revision).items():
+        owned = False
+        for rule in rules:
+            root, policy = rule['root'], rule['rule']
+            if root.startswith(path + '/') or (root == path and policy != 'exact-file'):
+                raise NeutralityError(f"generated root/ancestor is a git file: {path}")
+            if path.startswith(root + '/') and policy != 'recursive-files':
+                direct_child = root + '/' + path[len(root) + 1:].split('/', 1)[0]
+                if policy == 'exact-file' or (direct_child != path and _owns(rule, direct_child)):
+                    raise NeutralityError(f"generated file is a git directory: {path}")
+            owned |= _owns(rule, path)
+        if owned:
             if mode not in ('100644', '100755') or kind != 'blob':
                 raise NeutralityError(f"symlink/non-file generated git object: {path}")
-            if any(rule['root'] == path or rule['root'].startswith(path + '/') for rule in rules):
-                raise NeutralityError(f"generated root/ancestor is a git file: {path}")
-            entries.append({'path': path, 'kind': 'file',
-                            'sha256': sha256(_git(Path(repo), 'cat-file', 'blob', oid))})
-    return _manifest(entries)
+            yield path, mode, oid
+
+
+def git_manifest(repo: Path, revision: str, rules: list[dict]) -> dict:
+    """Recover the clean baseline from git objects, not working-tree dirt."""
+    return _manifest([{'path': path, 'kind': 'file',
+                       'sha256': sha256(_git(Path(repo), 'cat-file', 'blob', oid))}
+                      for path, _, oid in _git_scope_files(Path(repo), revision, rules)])
 
 
 # Parent evidence adapters, schema v1. Qualification receipts use the caller's
@@ -1862,42 +2085,14 @@ def _git_executable_modes(repo: Path, revision: str, rules: list[dict]) -> dict:
     receipt or accepted binding must not be issued when the generated bytes
     match but the executable mode does not.
     """
-    modes = {}
-    for path, (mode, kind, _) in _git_entries(Path(repo), revision).items():
-        if not any(path == rule['root'] or path.startswith(rule['root'] + '/')
-                   for rule in rules):
-            continue
-        require(mode in ('100644', '100755') and kind == 'blob',
-                f'symlink/non-file generated git object: {path}')
-        modes[path] = mode == '100755'
-    return modes
+    return {path: mode == '100755'
+            for path, mode, _ in _git_scope_files(Path(repo), revision, rules)}
 
 
 def _worktree_executable_modes(repo: Path, rules: list[dict]) -> dict:
     """The same generated file set's executable bits in the current tree."""
-    repo = Path(repo).resolve(strict=True)
-    validate_rules(rules)
-    modes = {}
-
-    def visit(path: Path) -> None:
-        mode = path.lstat().st_mode
-        relative = path.relative_to(repo).as_posix()
-        relative_path(relative)
-        if stat.S_ISREG(mode):
-            modes[relative] = _git_executable(mode)
-        elif stat.S_ISDIR(mode):
-            for child in sorted(path.iterdir()):
-                visit(child)
-        else:
-            raise NeutralityError(f'symlink/non-regular generated output: {relative}')
-
-    for rule in rules:
-        path = checked_path(repo, rule['root'])
-        if path.exists():
-            if not path.is_dir():
-                raise NeutralityError(f'generated root is not a directory: {rule["root"]}')
-            visit(path)
-    return modes
+    return {path: _git_executable(mode)
+            for path, mode in _filesystem_scope_files(Path(repo).resolve(strict=True), rules)}
 
 
 def _require_executable_modes(repo: Path, revision: str, rules: list[dict], label: str) -> None:
@@ -2126,7 +2321,7 @@ NINE_PATHS = (
 
 
 def _in_domain(path: str, rules: list[dict]) -> bool:
-    return any(path.startswith(r['root'] + '/') for r in rules)
+    return any(_owns(rule, path) for rule in rules)
 
 
 def _nine_selection(admitted: dict) -> tuple[list[str], dict | None]:
@@ -2823,7 +3018,7 @@ def validate_binding(binding: dict, evidence: Evidence, run_id: str, task: str) 
     for change in actual_delta:
         p = change['path']
         owned = p in mandatory or any(p == d or p.startswith(d + '/') for d in declared)
-        owned = owned or p.startswith('schemas/') or any(p.startswith(r['root'] + '/') for r in rules)
+        owned = owned or p.startswith('schemas/') or _in_domain(p, rules)
         require(not owned or change in receipt['code_delta'], f'unaccounted task change: {p}')
     for change in receipt['code_delta']:
         path = relative_path(change['path'])
