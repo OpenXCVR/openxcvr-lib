@@ -1,10 +1,10 @@
 # Fuzzing
 
-cargo-fuzz targets for the hottest decode entry points. The bounded
+cargo-fuzz targets for decoding, capture parsing, and catalog resolution. The bounded
 property suites in `crates/*/tests/property_generated_surface.rs` and
 `crates/openxcvr-cmis/tests/property_cdb_reply.rs` run inside plain
 `cargo test` (no nightly, no libFuzzer); the targets here hand the same
-surfaces arbitrary unbounded byte streams under coverage-guided fuzzing.
+surfaces and additional public entry points arbitrary byte streams under coverage-guided fuzzing.
 
 ## Targets
 
@@ -14,6 +14,8 @@ surfaces arbitrary unbounded byte streams under coverage-guided fuzzing.
 | `sff8636_page_decode` | all 7 SFF-8636 page decoders (lower memory, upper pages, PAM4 monitoring, high-accuracy timing) |
 | `sff8472_page_decode` | all 6 SFF-8472 page decoders (A0h base memory, A2h diagnostics, user EEPROM, tunability, timing) |
 | `cdb_reply_parse` | `Cdb::send` for CMIS CDB 0x0040 over a scripted transport (status / reply length / reply checksum / reply LPL all attacker-controlled) plus `decode_reply` for five representative commands |
+| `ethtool_capture_parse` | `open_bytes` for flat captures and `open_path` for saved linear and per-page `ethtool -m` hex dumps |
+| `catalog_glob_resolve` | `field_catalog::resolve` with arbitrary UTF-8 patterns, including `*` and `?`, across catalog families, revision selections, and lane modes |
 
 Revision-specialised pages (`generated::v3_0` … `v5_4`, `v1_3` … `v2_12`,
 `v9_3` … `v12_5`) share the union decoders' shapes and are exercised by the
@@ -29,6 +31,8 @@ cargo fuzz run cmis_page_decode -- -max_total_time=60
 cargo fuzz run sff8636_page_decode -- -max_total_time=60
 cargo fuzz run sff8472_page_decode -- -max_total_time=60
 cargo fuzz run cdb_reply_parse -- -max_total_time=60
+cargo fuzz run ethtool_capture_parse -- -max_total_time=60 -timeout=20
+cargo fuzz run catalog_glob_resolve -- -max_total_time=60 -timeout=20
 ```
 
 `cargo fuzz` builds with `-Zsanitizer=address` implicitly; a nightly
@@ -43,7 +47,7 @@ cd fuzz && cargo check --bins
 
 ## What counts as a finding
 
-A target finding is a panic, abort, or hang in a decode or CDB reply path.
+A target finding is a panic, abort, or hang in a library path under test.
 Non-panic outcomes (`Ok` or typed `Err` such as `SpanError::InvalidIndex`,
 `CdbError::ChecksumMismatch`) are by design. Fix defects at the root cause
 (generated code comes from `openxcvr-codegen`; schemas are the source of

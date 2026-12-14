@@ -52,11 +52,16 @@ if [[ ${#SPECS[@]} -eq 0 ]]; then
 fi
 
 cd "$REPO_ROOT"
+CODEGEN=(cargo run -q -p openxcvr-codegen --)
+if [[ -f "${OPENXCVR_CODEGEN_BIN:-}" && -x "$OPENXCVR_CODEGEN_BIN" ]]; then
+    CODEGEN=("$OPENXCVR_CODEGEN_BIN")
+    [[ "$OPENXCVR_CODEGEN_BIN" == */* ]] || CODEGEN=("./$OPENXCVR_CODEGEN_BIN")
+fi
 for spec in "${SPECS[@]}"; do
     case "$spec" in
         cmis|sff-8636|sff-8472|cmis-lt-1.0)
             echo "→ $spec → $OUT"
-            cargo run -q -p openxcvr-codegen -- generate \
+            "${CODEGEN[@]}" generate \
                 --spec "$spec" \
                 --lang typescript \
                 --out "$OUT"

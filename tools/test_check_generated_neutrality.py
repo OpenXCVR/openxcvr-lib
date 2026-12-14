@@ -385,6 +385,20 @@ class ScopeTests(unittest.TestCase):
                 self.write('tools/regen-python.sh', text)
                 self.assertRefused()
 
+    def test_standalone_codegen_selector_preserves_scope(self):
+        path = 'tools/regen-python.sh'
+        recipe = (HELPER.parent / 'regen-python.sh').read_text()
+        self.assertEqual(gn._shell_recipe(recipe, path), gn._shell_recipe(PYTHON, path))
+        for changed in (recipe.replace('CODEGEN=(cargo run', 'CODEGEN=(other run'),
+                        recipe.replace('CODEGEN=("$OPENXCVR_CODEGEN_BIN")',
+                                       'CODEGEN=("$OTHER_BIN")'),
+                        recipe.replace('"${CODEGEN[@]}" generate',
+                                       '"${OTHER[@]}" generate')):
+            with self.subTest(changed=changed), self.assertRaises(gn.NeutralityError):
+                gn._shell_recipe(changed, path)
+        with patch.dict(os.environ, {'OPENXCVR_CODEGEN_BIN': '/caller/bin/codegen'}):
+            self.assertNotIn('OPENXCVR_CODEGEN_BIN', gn._cargo_environment())
+
     def test_bounded_language_list_recognizer(self):
         # R1: the emitter language guard is read as bounded tokens. The
         # canonical emitter form and the supported whitespace/order variants

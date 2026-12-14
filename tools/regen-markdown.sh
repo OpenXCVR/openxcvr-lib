@@ -104,13 +104,18 @@ PY
     )
 fi
 cd "$REPO_ROOT"
+CODEGEN=(cargo run -q -p openxcvr-codegen --)
+if [[ -f "${OPENXCVR_CODEGEN_BIN:-}" && -x "$OPENXCVR_CODEGEN_BIN" ]]; then
+    CODEGEN=("$OPENXCVR_CODEGEN_BIN")
+    [[ "$OPENXCVR_CODEGEN_BIN" == */* ]] || CODEGEN=("./$OPENXCVR_CODEGEN_BIN")
+fi
 if [[ ${#SPECS[@]} -gt 0 ]]; then
     for spec in "${SPECS[@]}"; do
-        cargo run -q -p openxcvr-codegen -- generate \
+        "${CODEGEN[@]}" generate \
             --schemas "$SCHEMAS" --spec "$spec" --lang markdown --out "$OUT"
     done
 fi
 if [[ "$DO_UNIFIED" -eq 1 ]]; then
-    cargo run -q -p openxcvr-codegen -- generate \
+    "${CODEGEN[@]}" generate \
         --schemas "$SCHEMAS" --spec unified --lang markdown --out "$OUT"
 fi

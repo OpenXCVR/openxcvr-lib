@@ -8,6 +8,8 @@
 # `unified` is never forwarded to a family loop. It runs one unified step:
 # the Rust surface, then the c, python, go and php emitters, then the
 # Markdown support matrix (`--lang markdown --spec unified`).
+# OPENXCVR_CODEGEN_BIN can point to an already built executable (paths are
+# resolved from the repository root).
 set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 
@@ -33,6 +35,23 @@ fi
 echo "regen-all families: ${FAMILIES[*]:-<none>}; unified step: $DO_UNIFIED"
 
 cd "$REPO_ROOT"
+if [[ -z ${OPENXCVR_CODEGEN_BIN:-} ]]; then
+    target_dir="${CARGO_TARGET_DIR:-${CARGO_BUILD_TARGET_DIR:-target}}"
+    cargo build --release -p openxcvr-codegen --target-dir "$target_dir"
+    OPENXCVR_CODEGEN_BIN="$target_dir/release/openxcvr-codegen"
+    if [[ ! -x "$OPENXCVR_CODEGEN_BIN" && -x "$OPENXCVR_CODEGEN_BIN.exe" ]]; then
+        OPENXCVR_CODEGEN_BIN+=.exe
+    fi
+fi
+if [[ "$OPENXCVR_CODEGEN_BIN" != */* ]]; then
+    OPENXCVR_CODEGEN_BIN="./$OPENXCVR_CODEGEN_BIN"
+fi
+if [[ ! -f "$OPENXCVR_CODEGEN_BIN" || ! -x "$OPENXCVR_CODEGEN_BIN" ]]; then
+    echo "Not an executable OPENXCVR_CODEGEN_BIN: $OPENXCVR_CODEGEN_BIN" >&2
+    exit 1
+fi
+export OPENXCVR_CODEGEN_BIN
+
 if [[ ${#FAMILIES[@]} -gt 0 ]]; then
     # typescript also refreshes bindings/typescript/generated/openapi/cmis.ts
     # (openapi-typescript). That file is not a cargo --lang typescript output.
@@ -52,7 +71,7 @@ if [[ ${#FAMILIES[@]} -gt 0 ]]; then
                 php) OUT="$REPO_ROOT/bindings/php/src/Generated" ;;
             esac
             echo "→ $spec ($lang) → $OUT"
-            cargo run -q -p openxcvr-codegen -- generate \
+            "$OPENXCVR_CODEGEN_BIN" generate \
                 --spec "$spec" \
                 --lang "$lang" \
                 --out "$OUT"
@@ -65,7 +84,7 @@ if [[ ${#FAMILIES[@]} -gt 0 ]]; then
         case "$spec" in
             cmis|sff-8636|sff-8472)
                 echo "→ volatility (c, all three families) → $REPO_ROOT/bindings/c/generated/volatility"
-                cargo run -q -p openxcvr-codegen -- generate-volatility \
+                "$OPENXCVR_CODEGEN_BIN" generate-volatility \
                     --out "$REPO_ROOT/bindings/c/generated"
                 break
                 ;;
@@ -83,7 +102,7 @@ if [[ $DO_UNIFIED -eq 1 ]]; then
             php) OUT="$REPO_ROOT/bindings/php/src/Unified/Generated" ;;
         esac
         echo "→ unified ($lang) → $OUT"
-        cargo run -q -p openxcvr-codegen -- generate \
+        "$OPENXCVR_CODEGEN_BIN" generate \
             --schemas "$REPO_ROOT/schemas" \
             --spec unified \
             --lang "$lang" \
@@ -93,7 +112,7 @@ if [[ $DO_UNIFIED -eq 1 ]]; then
         fi
     done
     echo "→ unified (markdown) → $REPO_ROOT/docs/reference"
-    cargo run -q -p openxcvr-codegen -- generate \
+    "$OPENXCVR_CODEGEN_BIN" generate \
         --schemas "$REPO_ROOT/schemas" \
         --spec unified \
         --lang markdown \
