@@ -6,18 +6,6 @@ use crate::ir::pages::{page_base, FieldType, InstancesDesc, PageField, PageSchem
 
 // ─── helpers ──────────────────────────────────────────────────────────────────
 
-fn bit_width(ty: &FieldType) -> u32 {
-    match ty {
-        FieldType::U2 => 2,
-        FieldType::U3 => 3,
-        FieldType::U4 => 4,
-        FieldType::U5 => 5,
-        FieldType::U6 => 6,
-        FieldType::U7 => 7,
-        _ => 8,
-    }
-}
-
 /// Rust type for a scalar field (Some) or None if special handling needed.
 fn scalar_rust_type(f: &PageField) -> Option<&str> {
     if f.enum_ref.is_some() {
@@ -101,9 +89,11 @@ fn decode_at(
         }
         FieldType::U2 | FieldType::U3 | FieldType::U4
         | FieldType::U5 | FieldType::U6 | FieldType::U7 => {
-            let bits = bit_width(&f.ty);
+            let bits = f.effective_bit_width();
             let mask = (1u32 << bits) - 1;
-            if bit_offset == 0 {
+            if bits == 8 && bit_offset == 0 {
+                format!("buf[{o}]")
+            } else if bit_offset == 0 {
                 format!("buf[{o}] & {mask:#04x}")
             } else {
                 format!("(buf[{o}] >> {bit_offset}) & {mask:#04x}")
@@ -151,9 +141,11 @@ fn raw_numeric_at(f: &PageField, offset: i64, bit_offset: i64) -> String {
         | FieldType::U5
         | FieldType::U6
         | FieldType::U7 => {
-            let bits = bit_width(&f.ty);
+            let bits = f.effective_bit_width();
             let mask = (1u32 << bits) - 1;
-            if bit_offset == 0 {
+            if bits == 8 && bit_offset == 0 {
+                format!("buf[{o}]")
+            } else if bit_offset == 0 {
                 format!("buf[{o}] & {mask:#04x}")
             } else {
                 format!("(buf[{o}] >> {bit_offset}) & {mask:#04x}")
@@ -202,11 +194,15 @@ fn encode_at(f: &PageField, offset: i64, bit_offset: i64) -> String {
                 | FieldType::U5
                 | FieldType::U6
                 | FieldType::U7 => {
-                    let bits = bit_width(&f.ty);
+                    let bits = f.effective_bit_width();
                     let mask = (1u32 << bits) - 1;
-                    format!(
-                        "buf[{o}] = (buf[{o}] & !({mask:#04x}u8 << {bit_offset})) | (((value.repr() as u8) & {mask:#04x}) << {bit_offset});"
-                    )
+                    if bits == 8 && bit_offset == 0 {
+                        format!("buf[{o}] = value.repr() as u8;")
+                    } else {
+                        format!(
+                            "buf[{o}] = (buf[{o}] & !({mask:#04x}u8 << {bit_offset})) | (((value.repr() as u8) & {mask:#04x}) << {bit_offset});"
+                        )
+                    }
                 }
                 _ => format!("buf[{o}] = value.repr() as u8;"),
             },
@@ -223,11 +219,15 @@ fn encode_at(f: &PageField, offset: i64, bit_offset: i64) -> String {
         | FieldType::U5
         | FieldType::U6
         | FieldType::U7 => {
-            let bits = bit_width(&f.ty);
+            let bits = f.effective_bit_width();
             let mask = (1u32 << bits) - 1;
-            format!(
-                "buf[{o}] = (buf[{o}] & !({mask:#04x}u8 << {bit_offset})) | ((value & {mask:#04x}) << {bit_offset});"
-            )
+            if bits == 8 && bit_offset == 0 {
+                format!("buf[{o}] = value;")
+            } else {
+                format!(
+                    "buf[{o}] = (buf[{o}] & !({mask:#04x}u8 << {bit_offset})) | ((value & {mask:#04x}) << {bit_offset});"
+                )
+            }
         }
         FieldType::U8 => format!("buf[{o}] = value;"),
         FieldType::I8 => format!("buf[{o}] = value as u8;"),

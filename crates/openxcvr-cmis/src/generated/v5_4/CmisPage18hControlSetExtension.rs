@@ -40,24 +40,10 @@ impl CmisPage18hControlSetExtension {
     pub fn decode(buf: &[u8; 128]) -> Self {
         Self {
             scs0_nad_block_index: [
-                buf[0] & 0x0f,
-                buf[1] & 0x0f,
-                buf[2] & 0x0f,
-                buf[3] & 0x0f,
-                buf[4] & 0x0f,
-                buf[5] & 0x0f,
-                buf[6] & 0x0f,
-                buf[7] & 0x0f,
+                buf[0], buf[1], buf[2], buf[3], buf[4], buf[5], buf[6], buf[7],
             ],
             scs1_nad_block_index: [
-                buf[8] & 0x0f,
-                buf[9] & 0x0f,
-                buf[10] & 0x0f,
-                buf[11] & 0x0f,
-                buf[12] & 0x0f,
-                buf[13] & 0x0f,
-                buf[14] & 0x0f,
-                buf[15] & 0x0f,
+                buf[8], buf[9], buf[10], buf[11], buf[12], buf[13], buf[14], buf[15],
             ],
             scs0_versatile_control_set_parameter_space: <[u8; 56]>::try_from(&buf[16..72]).unwrap(),
             scs1_versatile_control_set_parameter_space: <[u8; 56]>::try_from(&buf[72..128])
@@ -72,35 +58,35 @@ impl CmisPage18hControlSetExtension {
     ) -> Result<(), openxcvr_core::supplied::SpanError> {
         match index {
             0 => {
-                buf[0] = (buf[0] & !(0x0fu8 << 0)) | ((value & 0x0f) << 0);
+                buf[0] = value;
                 Ok(())
             }
             1 => {
-                buf[1] = (buf[1] & !(0x0fu8 << 0)) | ((value & 0x0f) << 0);
+                buf[1] = value;
                 Ok(())
             }
             2 => {
-                buf[2] = (buf[2] & !(0x0fu8 << 0)) | ((value & 0x0f) << 0);
+                buf[2] = value;
                 Ok(())
             }
             3 => {
-                buf[3] = (buf[3] & !(0x0fu8 << 0)) | ((value & 0x0f) << 0);
+                buf[3] = value;
                 Ok(())
             }
             4 => {
-                buf[4] = (buf[4] & !(0x0fu8 << 0)) | ((value & 0x0f) << 0);
+                buf[4] = value;
                 Ok(())
             }
             5 => {
-                buf[5] = (buf[5] & !(0x0fu8 << 0)) | ((value & 0x0f) << 0);
+                buf[5] = value;
                 Ok(())
             }
             6 => {
-                buf[6] = (buf[6] & !(0x0fu8 << 0)) | ((value & 0x0f) << 0);
+                buf[6] = value;
                 Ok(())
             }
             7 => {
-                buf[7] = (buf[7] & !(0x0fu8 << 0)) | ((value & 0x0f) << 0);
+                buf[7] = value;
                 Ok(())
             }
             _ => Err(openxcvr_core::supplied::SpanError::InvalidIndex(
@@ -116,35 +102,35 @@ impl CmisPage18hControlSetExtension {
     ) -> Result<(), openxcvr_core::supplied::SpanError> {
         match index {
             0 => {
-                buf[8] = (buf[8] & !(0x0fu8 << 0)) | ((value & 0x0f) << 0);
+                buf[8] = value;
                 Ok(())
             }
             1 => {
-                buf[9] = (buf[9] & !(0x0fu8 << 0)) | ((value & 0x0f) << 0);
+                buf[9] = value;
                 Ok(())
             }
             2 => {
-                buf[10] = (buf[10] & !(0x0fu8 << 0)) | ((value & 0x0f) << 0);
+                buf[10] = value;
                 Ok(())
             }
             3 => {
-                buf[11] = (buf[11] & !(0x0fu8 << 0)) | ((value & 0x0f) << 0);
+                buf[11] = value;
                 Ok(())
             }
             4 => {
-                buf[12] = (buf[12] & !(0x0fu8 << 0)) | ((value & 0x0f) << 0);
+                buf[12] = value;
                 Ok(())
             }
             5 => {
-                buf[13] = (buf[13] & !(0x0fu8 << 0)) | ((value & 0x0f) << 0);
+                buf[13] = value;
                 Ok(())
             }
             6 => {
-                buf[14] = (buf[14] & !(0x0fu8 << 0)) | ((value & 0x0f) << 0);
+                buf[14] = value;
                 Ok(())
             }
             7 => {
-                buf[15] = (buf[15] & !(0x0fu8 << 0)) | ((value & 0x0f) << 0);
+                buf[15] = value;
                 Ok(())
             }
             _ => Err(openxcvr_core::supplied::SpanError::InvalidIndex(

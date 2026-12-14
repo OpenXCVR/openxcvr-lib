@@ -82,7 +82,7 @@ fn render(model: &UnifiedModel) -> anyhow::Result<String> {
     render_unit_enum(&mut out, model, &names)?;
     render_operation_enum(&mut out, model, &names)?;
     render_role_enum(&mut out, model, &names)?;
-    render_concept(&mut out, &concepts, &names)?;
+    render_concept(&mut out, &concepts, &names);
     render_binding_types(&mut out);
     render_tables(&mut out, model, &names)?;
     render_enumerations(&mut out, model, &names)?;
@@ -562,7 +562,54 @@ fn render_role_enum(out: &mut String, model: &UnifiedModel, names: &Names) -> an
     Ok(())
 }
 
-fn render_concept(out: &mut String, concepts: &[FlatConcept], names: &Names) -> anyhow::Result<()> {
+// The same vocabulary order defines the enum discriminants, ALL, and the rows.
+const CONCEPT_META_FIELDS: &[(&str, &str, &str)] = &[
+    (
+        "name",
+        "&'static str",
+        "Concept name, including the record prefix.",
+    ),
+    ("area", "Area", "Area that declares the concept."),
+    ("kind", "ConceptKind", "Value kind."),
+    (
+        "cardinality",
+        "Cardinality",
+        "Module or lane. Record members inherit the record's cardinality.",
+    ),
+    ("unit", "Option<Unit>", "Declared unit, for a quantity."),
+    (
+        "record",
+        "Option<Concept>",
+        "Record this member belongs to.",
+    ),
+    (
+        "health_reading",
+        "Option<Concept>",
+        "Live readings concept evaluated by this health record.",
+    ),
+    (
+        "members",
+        "&'static [Concept]",
+        "Members of a record concept, in vocabulary order.",
+    ),
+    (
+        "composite",
+        "Option<Operation>",
+        "Combining operation, when the concept is composite.",
+    ),
+    (
+        "enumeration",
+        "Option<&'static str>",
+        "Unified enumeration name, for an enumeration concept.",
+    ),
+    (
+        "is_list",
+        "bool",
+        "Whether the value is a list of the kind.",
+    ),
+];
+
+fn render_concept(out: &mut String, concepts: &[FlatConcept], names: &Names) {
     out.push_str("/// Identifier of a unified concept, including record members.\n");
     out.push_str("#[non_exhaustive]\n");
     out.push_str("#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]\n");
@@ -571,7 +618,11 @@ fn render_concept(out: &mut String, concepts: &[FlatConcept], names: &Names) -> 
         push_doc(out, &concept.description, 1);
         out.push_str(&format!("    {},\n", names.concept[&concept.full_name]));
     }
-    out.push_str("}\n\nimpl Concept {\n");
+    out.push_str("}\n\n");
+    if !concepts.is_empty() {
+        render_concept_meta(out, concepts, names);
+    }
+    out.push_str("impl Concept {\n");
     out.push_str("    /// Every concept, in vocabulary order.\n");
     out.push_str("    pub const ALL: &'static [Concept] = &[\n");
     for concept in concepts {
@@ -581,14 +632,6 @@ fn render_concept(out: &mut String, concepts: &[FlatConcept], names: &Names) -> 
         ));
     }
     out.push_str("    ];\n\n");
-    render_concept_match(
-        out,
-        concepts,
-        names,
-        "name",
-        "&'static str",
-        |concept, _| format!("{:?}", concept.full_name),
-    )?;
     out.push_str("    /// Concept named `name`, if the vocabulary declares it.\n");
     out.push_str("    pub fn from_name(name: &str) -> Option<Concept> {\n        match name {\n");
     for concept in concepts {
@@ -597,176 +640,71 @@ fn render_concept(out: &mut String, concepts: &[FlatConcept], names: &Names) -> 
             concept.full_name, names.concept[&concept.full_name]
         ));
     }
-    out.push_str("            _ => None,\n        }\n    }\n\n");
-    render_concept_match(out, concepts, names, "area", "Area", |concept, names| {
-        format!("Area::{}", names.area[&concept.area])
-    })?;
-    render_concept_match(out, concepts, names, "kind", "ConceptKind", |concept, _| {
-        format!("ConceptKind::{}", kind_variant(&concept.kind))
-    })?;
-    render_concept_match(
-        out,
-        concepts,
-        names,
-        "cardinality",
-        "Cardinality",
-        |concept, _| {
-            format!(
-                "Cardinality::{}",
-                if concept.cardinality == "lane" {
-                    "Lane"
-                } else {
-                    "Module"
-                }
-            )
-        },
-    )?;
-    out.push_str("    /// Declared unit, for a quantity.\n");
-    out.push_str("    pub const fn unit(self) -> Option<Unit> {\n        match self {\n");
+    out.push_str("            _ => None,\n        }\n    }\n");
+    // Borrow the array before indexing so unoptimized builds do not copy it.
+    if !concepts.is_empty() {
+        out.push_str(
+            "\n    const fn meta(self) -> &'static ConceptMeta {\n        let table = &CONCEPT_META;\n        &table[self as usize]\n    }\n",
+        );
+    }
+    for &(method, ty, doc) in CONCEPT_META_FIELDS {
+        out.push_str(&format!(
+            "\n    /// {doc}\n    pub const fn {method}(self) -> {ty} {{\n"
+        ));
+        if concepts.is_empty() {
+            out.push_str("        match self {}\n");
+        } else {
+            out.push_str(&format!("        self.meta().{method}\n"));
+        }
+        out.push_str("    }\n");
+    }
+    out.push_str("}\n\n");
+}
+
+fn render_concept_meta(out: &mut String, concepts: &[FlatConcept], names: &Names) {
+    out.push_str("struct ConceptMeta {\n");
+    for &(field, ty, _) in CONCEPT_META_FIELDS {
+        out.push_str(&format!("    {field}: {ty},\n"));
+    }
+    out.push_str("}\n\n");
+    out.push_str("// One row per Concept discriminant, in vocabulary order.\n#[rustfmt::skip]\n");
+    out.push_str(&format!(
+        "const CONCEPT_META: [ConceptMeta; {}] = [\n",
+        concepts.len()
+    ));
+    let variant = |value: Option<&String>, ty, variants: &HashMap<String, String>| match value {
+        Some(name) => format!("Some({ty}::{})", variants[name]),
+        None => "None".to_string(),
+    };
     for concept in concepts {
-        let value = match concept.unit.as_deref() {
-            Some(unit) => format!("Some(Unit::{})", names.unit[unit]),
-            None => "None".to_string(),
+        let name = &concept.full_name;
+        let area = &names.area[&concept.area];
+        let kind = kind_variant(&concept.kind);
+        let cardinality = if concept.cardinality == "lane" {
+            "Lane"
+        } else {
+            "Module"
         };
-        out.push_str(&format!(
-            "            Concept::{} => {value},\n",
-            names.concept[&concept.full_name]
-        ));
-    }
-    close_empty_match(out, concepts);
-    out.push_str("    /// Record this member belongs to.\n");
-    out.push_str("    pub const fn record(self) -> Option<Concept> {\n        match self {\n");
-    for concept in concepts {
-        let Some(record) = &concept.record else {
-            continue;
-        };
-        out.push_str(&format!(
-            "            Concept::{} => Some(Concept::{}),\n",
-            names.concept[&concept.full_name], names.concept[record]
-        ));
-    }
-    close_partial_match(out, concepts, "None");
-    out.push_str("    /// Live readings concept evaluated by this health record.\n");
-    out.push_str(
-        "    pub const fn health_reading(self) -> Option<Concept> {\n        match self {\n",
-    );
-    for concept in concepts {
-        if let Some(reading) = &concept.reading {
-            out.push_str(&format!(
-                "            Concept::{} => Some(Concept::{}),\n",
-                names.concept[&concept.full_name], names.concept[reading]
-            ));
-        }
-    }
-    close_partial_match(out, concepts, "None");
-    out.push_str("    /// Members of a record concept, in vocabulary order.\n");
-    out.push_str("    pub const fn members(self) -> &'static [Concept] {\n        match self {\n");
-    for concept in concepts {
-        if concept.members.is_empty() {
-            continue;
-        }
-        out.push_str(&format!(
-            "            Concept::{} => &[",
-            names.concept[&concept.full_name]
-        ));
-        for (index, member) in concept.members.iter().enumerate() {
-            if index > 0 {
-                out.push_str(", ");
-            }
-            out.push_str(&format!("Concept::{}", names.concept[member]));
-        }
-        out.push_str("],\n");
-    }
-    close_partial_match(out, concepts, "&[]");
-    out.push_str("    /// Combining operation, when the concept is composite.\n");
-    out.push_str("    pub const fn composite(self) -> Option<Operation> {\n");
-    if concepts.is_empty() {
-        out.push_str("        match self {}\n    }\n\n");
-    } else if concepts.iter().any(|concept| concept.composite.is_some()) {
-        out.push_str("        match self {\n");
-        for concept in concepts {
-            let Some(operation) = &concept.composite else {
-                continue;
-            };
-            out.push_str(&format!(
-                "            Concept::{} => Some(Operation::{}),\n",
-                names.concept[&concept.full_name], names.operation[operation]
-            ));
-        }
-        out.push_str("            _ => None,\n        }\n    }\n\n");
-    } else {
-        out.push_str("        None\n    }\n\n");
-    }
-    out.push_str("    /// Unified enumeration name, for an enumeration concept.\n");
-    out.push_str(
-        "    pub const fn enumeration(self) -> Option<&'static str> {\n        match self {\n",
-    );
-    for concept in concepts {
-        let value = match concept.enumeration.as_ref() {
+        let unit = variant(concept.unit.as_ref(), "Unit", &names.unit);
+        let record = variant(concept.record.as_ref(), "Concept", &names.concept);
+        let reading = variant(concept.reading.as_ref(), "Concept", &names.concept);
+        let composite = variant(concept.composite.as_ref(), "Operation", &names.operation);
+        let enumeration = match &concept.enumeration {
             Some(name) => format!("Some({name:?})"),
             None => "None".to_string(),
         };
+        let members = concept
+            .members
+            .iter()
+            .map(|member| format!("Concept::{}", names.concept[member]))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let list = concept.list;
         out.push_str(&format!(
-            "            Concept::{} => {value},\n",
-            names.concept[&concept.full_name]
+            "    ConceptMeta {{ name: {name:?}, area: Area::{area}, kind: ConceptKind::{kind}, cardinality: Cardinality::{cardinality}, unit: {unit}, record: {record}, health_reading: {reading}, members: &[{members}], composite: {composite}, enumeration: {enumeration}, is_list: {list} }},\n"
         ));
     }
-    close_empty_match(out, concepts);
-    render_concept_match(out, concepts, names, "is_list", "bool", |concept, _| {
-        concept.list.to_string()
-    })?;
-    out.push_str("}\n\n");
-    Ok(())
-}
-
-fn close_empty_match(out: &mut String, _concepts: &[FlatConcept]) {
-    out.push_str("        }\n    }\n\n");
-}
-
-fn close_partial_match(out: &mut String, concepts: &[FlatConcept], fallback: &str) {
-    let header = "        match self {\n";
-    if concepts.is_empty() {
-        out.push_str("        }\n    }\n\n");
-        return;
-    }
-    if out.ends_with(header) {
-        out.truncate(out.len() - header.len());
-        out.push_str(&format!("        {fallback}\n    }}\n\n"));
-        return;
-    }
-    out.push_str(&format!(
-        "            _ => {fallback},\n        }}\n    }}\n\n"
-    ));
-}
-
-fn render_concept_match(
-    out: &mut String,
-    concepts: &[FlatConcept],
-    names: &Names,
-    method: &str,
-    ret: &str,
-    body: impl Fn(&FlatConcept, &Names) -> String,
-) -> anyhow::Result<()> {
-    let doc = match method {
-        "name" => "Concept name, including the record prefix.",
-        "area" => "Area that declares the concept.",
-        "kind" => "Value kind.",
-        "cardinality" => "Module or lane. Record members inherit the record's cardinality.",
-        "is_list" => "Whether the value is a list of the kind.",
-        other => bail!("unknown concept method {other}"),
-    };
-    out.push_str(&format!("    /// {doc}\n"));
-    out.push_str(&format!("    pub const fn {method}(self) -> {ret} {{\n"));
-    out.push_str("        match self {\n");
-    for concept in concepts {
-        out.push_str(&format!(
-            "            Concept::{} => {},\n",
-            names.concept[&concept.full_name],
-            body(concept, names)
-        ));
-    }
-    out.push_str("        }\n    }\n\n");
-    Ok(())
+    out.push_str("];\n\n");
 }
 
 fn kind_variant(kind: &str) -> &'static str {
