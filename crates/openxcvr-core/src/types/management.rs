@@ -609,6 +609,7 @@ pub enum InputError {
 /// An observation is borrowed, not manufactured from missing or failed input.
 pub trait ByteView {
     /// An already-established layout fact; never acquire bytes to answer it.
+    /// Must remain stable across a single evaluation pass.
     fn flat_memory(&self, _family: crate::rev::Family) -> Option<bool> {
         None
     }
@@ -623,7 +624,8 @@ pub trait ByteView {
     }
 
     /// Validate view-wide provenance before extracting any field. Custom views
-    /// may override this to reject crossed mutation/validity boundaries.
+    /// may override this to reject crossed mutation/validity boundaries; the
+    /// validity outcome must remain stable across a single evaluation pass.
     fn validate_view(&self) -> Result<(), InputError> {
         Ok(())
     }

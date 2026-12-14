@@ -38,6 +38,10 @@ func thresholdBounds(raw []int, scale float64, calibrate func(int) float64) [4]*
 	return out
 }
 
+func isFiniteFloat(v float64) bool {
+	return !math.IsNaN(v) && !math.IsInf(v, 0)
+}
+
 // thresholdEvaluation mirrors openxcvr-core's `threshold::evaluate`:
 // inclusive bounds (a measurement equal to a bound trips it, mirroring the
 // SFF latched-flag semantics) and disabled (nil) bounds never trip.
@@ -96,6 +100,9 @@ func EvaluateSff8472Thresholds(pages Sff8472Pages) (map[string]interface{}, erro
 		}
 		for i := range poly {
 			poly[i] = float64(math.Float32frombits(binary.BigEndian.Uint32(cal[4*i : 4*i+4])))
+			if !isFiniteFloat(poly[i]) {
+				return nil, fmt.Errorf("sff-8472 A2h:56-75: non-finite Rx power calibration coefficient %d", i)
+			}
 		}
 	}
 	linearAt := func(i int) func(int) float64 {
@@ -113,16 +120,47 @@ func EvaluateSff8472Thresholds(pages Sff8472Pages) (map[string]interface{}, erro
 		}
 		return poly[0]*r*r*r*r + poly[1]*r*r*r + poly[2]*r*r + poly[3]*r + poly[4]
 	}
-	evaluate := func(raw int, bounds []int, scale float64, calibrate func(int) float64) map[string]interface{} {
-		return thresholdEvaluation(calibrate(raw)*scale, thresholdBounds(bounds, scale, calibrate))
+	evaluate := func(raw int, bounds []int, scale float64, calibrate func(int) float64) (map[string]interface{}, error) {
+		measurement := calibrate(raw) * scale
+		if !isFiniteFloat(measurement) {
+			return nil, fmt.Errorf("sff-8472: non-finite calibrated threshold comparison")
+		}
+		resolved := thresholdBounds(bounds, scale, calibrate)
+		for _, b := range resolved {
+			if b != nil && !isFiniteFloat(*b) {
+				return nil, fmt.Errorf("sff-8472: non-finite calibrated threshold comparison")
+			}
+		}
+		return thresholdEvaluation(measurement, resolved), nil
+	}
+
+	temperature, err := evaluate(a2h.Temperature, a2h.TemperatureThreshold, 1.0/256.0, linearAt(2))
+	if err != nil {
+		return nil, err
+	}
+	supplyVoltage, err := evaluate(a2h.SupplyVoltage, a2h.SupplyVoltageThreshold, 0.0001, linearAt(3))
+	if err != nil {
+		return nil, err
+	}
+	txBias, err := evaluate(a2h.TxBias, a2h.TxBiasThreshold, 0.002, linearAt(0))
+	if err != nil {
+		return nil, err
+	}
+	txPower, err := evaluate(a2h.TxPower, a2h.TxPowerThreshold, 0.0001, linearAt(1))
+	if err != nil {
+		return nil, err
+	}
+	rxPower, err := evaluate(a2h.RxPower, a2h.RxPowerThreshold, 0.0001, rx)
+	if err != nil {
+		return nil, err
 	}
 
 	return map[string]interface{}{
-		"temperature":    evaluate(a2h.Temperature, a2h.TemperatureThreshold, 1.0/256.0, linearAt(2)),
-		"supply_voltage": evaluate(a2h.SupplyVoltage, a2h.SupplyVoltageThreshold, 0.0001, linearAt(3)),
-		"tx_bias":        evaluate(a2h.TxBias, a2h.TxBiasThreshold, 0.002, linearAt(0)),
-		"tx_power":       evaluate(a2h.TxPower, a2h.TxPowerThreshold, 0.0001, linearAt(1)),
-		"rx_power":       evaluate(a2h.RxPower, a2h.RxPowerThreshold, 0.0001, rx),
+		"temperature":    temperature,
+		"supply_voltage": supplyVoltage,
+		"tx_bias":        txBias,
+		"tx_power":       txPower,
+		"rx_power":       rxPower,
 	}, nil
 }
 

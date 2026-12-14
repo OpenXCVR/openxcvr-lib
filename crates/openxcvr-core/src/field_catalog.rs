@@ -875,12 +875,18 @@ pub(crate) fn rows_index(rows: &'static [CatalogRow]) -> Option<&'static RowsInd
     let ptr = rows.as_ptr() as usize;
     let len = rows.len();
 
+    let mut has_empty = false;
     for slot in &SLOTS {
         if let Some(entry) = slot.get() {
             if entry.ptr == ptr && entry.len == len {
                 return Some(&entry.index);
             }
+        } else {
+            has_empty = true;
         }
+    }
+    if !has_empty {
+        return None;
     }
 
     let mut pending = Some(RowSliceSlot {

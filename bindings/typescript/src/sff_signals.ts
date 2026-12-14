@@ -216,7 +216,13 @@ export function evaluateSff8472Thresholds(pages: Sff8472Pages): Sff8472Threshold
       });
     }
     for (let i = 0; i < 5; i++) {
-      poly.push(f32be(cal, 4 * i));
+      const coeff = f32be(cal, 4 * i);
+      if (!Number.isFinite(coeff)) {
+        throw new RangeError(
+          `sff-8472 A2h:56-75: non-finite Rx power calibration coefficient ${i}`,
+        );
+      }
+      poly.push(coeff);
     }
   }
   const lin = (raw: number, i: number): number => {
@@ -226,12 +232,25 @@ export function evaluateSff8472Thresholds(pages: Sff8472Pages): Sff8472Threshold
     return linear[i].slope * raw + linear[i].offset;
   };
   const rx = (raw: number): number => external
-    ? poly[0] * raw ** 4 + poly[1] * raw ** 3 + poly[2] * raw ** 2 + poly[3] * raw + poly[4]
+    ? poly[0] * raw * raw * raw * raw
+      + poly[1] * raw * raw * raw
+      + poly[2] * raw * raw
+      + poly[3] * raw
+      + poly[4]
     : raw;
   const evaluate = (
     raw: number, bounds: number[], scale: number, calibrate: (value: number) => number,
-  ): ThresholdEvaluation =>
-    thresholdEvaluation(calibrate(raw) * scale, thresholdBounds(bounds, scale, calibrate));
+  ): ThresholdEvaluation => {
+    const measurement = calibrate(raw) * scale;
+    const resolved = thresholdBounds(bounds, scale, calibrate);
+    if (
+      !Number.isFinite(measurement)
+      || resolved.some((bound) => bound !== null && !Number.isFinite(bound))
+    ) {
+      throw new RangeError("sff-8472: non-finite calibrated threshold comparison");
+    }
+    return thresholdEvaluation(measurement, resolved);
+  };
 
   return {
     temperature: evaluate(a2h.temperature, a2h.temperatureThreshold, 1.0 / 256.0, (v) => lin(v, 2)),

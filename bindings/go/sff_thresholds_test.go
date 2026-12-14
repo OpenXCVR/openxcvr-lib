@@ -1,6 +1,8 @@
 package openxcvr
 
 import (
+	"encoding/binary"
+	"math"
 	"path/filepath"
 	"testing"
 )
@@ -118,6 +120,69 @@ func TestEvaluateSff8472ThresholdsRefusesUncalibratedModule(t *testing.T) {
 	_, err := EvaluateSff8472Thresholds(Sff8472Pages{A0h: a0h, A2h: make([]byte, 256)})
 	if err == nil {
 		t.Fatal("expected calibration-mode error, got nil")
+	}
+}
+
+func TestEvaluateSff8472ThresholdsRejectsNonFiniteRxCoefficients(t *testing.T) {
+	dir := filepath.Join("..", "..", "tests", "fixtures", "sff-8472-thresholds")
+	baseA0 := readFile(t, filepath.Join(dir, "external-calibration.a0h.bin"))
+	baseA2 := readFile(t, filepath.Join(dir, "external-calibration.a2h.bin"))
+
+	for _, tc := range []struct {
+		offset int
+		bits   uint32
+	}{
+		{72, 0x7fc00000}, // c4 = qNaN
+		{56, 0x7f800000}, // c0 = +Inf
+		{56, 0xff800000}, // c0 = -Inf
+	} {
+		a2 := append([]byte(nil), baseA2...)
+		binary.BigEndian.PutUint32(a2[tc.offset:tc.offset+4], tc.bits)
+		if _, err := EvaluateSff8472Thresholds(Sff8472Pages{A0h: baseA0, A2h: a2}); err == nil {
+			t.Errorf("offset=%d bits=0x%08x: expected error for non-finite coefficient", tc.offset, tc.bits)
+		}
+	}
+
+	// Internal calibration ignores unused A2h:56-75 bytes even when 0xFF.
+	intA0 := append([]byte(nil), baseA0...)
+	intA0[92] = 0x20
+	intA2 := append([]byte(nil), baseA2...)
+	for i := 56; i < 76; i++ {
+		intA2[i] = 0xff
+	}
+	if _, err := EvaluateSff8472Thresholds(Sff8472Pages{A0h: intA0, A2h: intA2}); err != nil {
+		t.Fatalf("internal calibration with 0xFF in A2h:56-75 failed: %v", err)
+	}
+}
+
+func TestEvaluateSff8472ThresholdsLargeRxPolynomialParity(t *testing.T) {
+	for _, c0 := range []float32{1e20, 1e30} {
+		a0 := make([]byte, 256)
+		a0[92] = 0x10
+		a2 := make([]byte, 256)
+		for i, w := range []uint16{65535, 1, 65535, 1} {
+			binary.BigEndian.PutUint16(a2[32+2*i:34+2*i], w)
+		}
+		binary.BigEndian.PutUint32(a2[56:60], math.Float32bits(c0))
+
+		binary.BigEndian.PutUint16(a2[104:106], 65534)
+		below, err := EvaluateSff8472Thresholds(Sff8472Pages{A0h: a0, A2h: a2})
+		if err != nil {
+			t.Fatalf("c0=%g below: %v", c0, err)
+		}
+		if !withinBounds(below["rx_power"].(map[string]interface{})) {
+			t.Errorf("c0=%g below rx_power = %v, want within bounds", c0, below["rx_power"])
+		}
+
+		binary.BigEndian.PutUint16(a2[104:106], 65535)
+		atBound, err := EvaluateSff8472Thresholds(Sff8472Pages{A0h: a0, A2h: a2})
+		if err != nil {
+			t.Fatalf("c0=%g atBound: %v", c0, err)
+		}
+		rx := atBound["rx_power"].(map[string]interface{})
+		if !evalBool(t, rx, "high_alarm") || !evalBool(t, rx, "high_warning") || evalBool(t, rx, "low_alarm") || evalBool(t, rx, "low_warning") {
+			t.Errorf("c0=%g atBound rx_power = %v, want high alarm+warning only", c0, rx)
+		}
 	}
 }
 

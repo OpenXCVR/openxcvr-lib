@@ -3289,6 +3289,31 @@ mod unified_effect_tests {
                 windows.insert((address, missing));
             }
             windows.insert((0x7f, 0));
+            for row in catalog.rows {
+                // Pin the invariant that write_only_mask's EFFECT_WRITE_ONLY
+                // early exit relies on: every row and instance footprint's bit
+                // span stays inside its declared byte length.
+                assert!(
+                    u32::from(row.bit_offset) + u32::from(row.bit_width) <= u32::from(row.len) * 8,
+                    "{family:?} row {} bit span ({}+{}) exceeds {} bytes",
+                    row.name,
+                    row.bit_offset,
+                    row.bit_width,
+                    row.len
+                );
+                if let Some(dim) = &row.instances {
+                    for &bit in dim.bit_offsets {
+                        assert!(
+                            u32::from(bit) + u32::from(row.bit_width) <= u32::from(row.len) * 8,
+                            "{family:?} row {} instance bit span ({}+{}) exceeds {} bytes",
+                            row.name,
+                            bit,
+                            row.bit_width,
+                            row.len
+                        );
+                    }
+                }
+            }
             let mut saw_passive = false;
             let mut saw_unqualified = false;
             for &revision in catalog.supported_revs {
