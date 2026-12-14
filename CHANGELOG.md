@@ -33,9 +33,10 @@ breaking item so each claim can be traced to its landed change.
 - `Cdb::send` refuses a busy mailbox before writing, reads reply data only
   after success status `0x01`, and returns `CdbError::LplTooLong` for a
   request longer than the 120-byte LPL window (`e02005e8`).
-- The Python, Go and TypeScript unified loaders refuse a library whose
+- The Python and Go unified loaders refuse a library whose
   `openxcvr_unified_abi_version()` differs from the version they expect.
-  A library without that function still loads (`16b2698e`).
+  Python still loads a library without that function; Go requires it,
+  like every other entry point (`16b2698e`).
 
 ### Added
 
@@ -74,14 +75,18 @@ breaking item so each claim can be traced to its landed change.
 - `Memory` selects the requested page again after a lower-memory write
   (`0277380b`).
 - Opening a `CmisModule` reads only the revision byte and no clear-on-read
-  flags (`7fd135c9`). SFF-8636 and SFF-8472 adapters
-  read only the status and monitor bytes a query needs (`513fc5b2`).
+  flags (`7fd135c9`). `Sff8636Module::module_state` reads only the
+  startup status byte and the module alarm latches instead of the whole
+  lower page, SFF-8636 monitors check the advertised capability first, and
+  SFF-8472 base-diagnostics reads no longer reach the selected A2h upper
+  page (`513fc5b2`).
 - Generated Rust page bindings honour per-revision bit widths
   (`f36f6c77`). CMIS DPSM and NPSM state machines apply only from the
   revisions that define them (`196c9a0d`).
 - Schema loading rejects unresolved references and overflowing
   expressions (`920e79c0`), and a `renamed_from.old_name` that collides
-  with a current field in the same page (`dbfe7e79`).
+  with a current field in the same page, including its own name
+  (`dbfe7e79`, `f12a3e0a`).
 - CMIS attestation checks the status echo, certificate index and the
   64-byte signature length (`91d3d56c`).
 - Go exports generated SFF-8472 page types, decoders, setters, and checksum
