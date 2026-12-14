@@ -1,3 +1,4 @@
+use crate::emitters::rust::state_machines::STATE_MACHINE_SCHEMAS;
 use crate::parser::pages::ALLOWED_PAGE_SCHEMAS;
 use anyhow::{Context, Result};
 use serde::Deserialize;
@@ -39,6 +40,8 @@ pub struct SpecIdentity {
     #[serde(default)]
     pub parity_deferred: Option<bool>,
 }
+
+const ENUM_SCHEMAS: &[&str] = &["openxcvr.enum.v2"];
 
 /// A parsed `_index.yaml` document. Unknown keys are rejected: every key
 /// defined by ADRs or code is declared, so an unrecognized key fails loud
@@ -110,26 +113,20 @@ pub(crate) fn load_index_file_with_labels(
     Ok(index)
 }
 
-/// The `schema:` namespace a schema document declares, found by scanning for
-/// the first `schema:`-prefixed non-comment line and skipping anything passed
-/// on the way (blank lines, comments, a leading `---` document marker).
-/// Public so the strict-vocabulary guard test classifies with the same probe
-/// the index loader uses — one classifier, no drift between production and
-/// test.
+/// The `schema:` namespace a schema document declares. Use the same YAML
+/// syntax as the typed loaders, including quoted values and flow mappings.
 pub fn probe_schema_kind(path: &Path) -> Option<String> {
-    let content = std::fs::read_to_string(path).ok()?;
-    for line in content.lines() {
-        let trimmed = line.trim_start();
-        if trimmed.is_empty() || trimmed.starts_with('#') {
-            continue;
-        }
-        let Some(value) = trimmed.strip_prefix("schema:") else {
-            continue;
-        };
-        let value = value.trim().trim_matches('"').trim_matches('\'');
-        return (!value.is_empty()).then(|| value.to_string());
+    read_schema_kind(path).ok()
+}
+
+fn read_schema_kind(path: &Path) -> Result<String> {
+    #[derive(Deserialize)]
+    struct SchemaHeader {
+        schema: String,
     }
-    None
+    let content = std::fs::read_to_string(path)?;
+    let header: SchemaHeader = serde_norway::from_str(&content)?;
+    Ok(header.schema)
 }
 
 pub struct IndexLoader;
@@ -150,7 +147,7 @@ impl IndexLoader {
         schemas_root: &Path,
         spec_filter: Option<&str>,
     ) -> Result<Vec<PathBuf>> {
-        Self::collect_by_schema_kinds(schemas_root, spec_filter, &["openxcvr.enum.v2"])
+        Self::collect_by_schema_kinds(schemas_root, spec_filter, ENUM_SCHEMAS)
     }
 
     /// Collect paths to all state-machine schemas
@@ -168,7 +165,7 @@ impl IndexLoader {
         Self::collect_by_entry_source(
             schemas_root,
             spec_filter,
-            crate::emitters::rust::state_machines::STATE_MACHINE_SCHEMAS,
+            STATE_MACHINE_SCHEMAS,
             EntrySource::StateMachines,
         )
     }
@@ -301,10 +298,27 @@ impl IndexLoader {
                 schema_path.display(),
                 index_path.display()
             );
-            if probe_schema_kind(&schema_path)
-                .as_deref()
-                .map(|k| target_schemas.contains(&k))
-                .unwrap_or(false)
+            let namespace = read_schema_kind(&schema_path).with_context(|| {
+                format!(
+                    "cannot read schema namespace in {missing_kind} {} referenced by {}",
+                    schema_path.display(),
+                    index_path.display()
+                )
+            })?;
+            let recognized = match entry_source {
+                EntrySource::Includes => {
+                    ALLOWED_PAGE_SCHEMAS.contains(&namespace.as_str())
+                        || ENUM_SCHEMAS.contains(&namespace.as_str())
+                }
+                EntrySource::StateMachines => STATE_MACHINE_SCHEMAS.contains(&namespace.as_str()),
+            };
+            anyhow::ensure!(
+                recognized,
+                "unsupported schema namespace {namespace:?} in {missing_kind} {} referenced by {}",
+                schema_path.display(),
+                index_path.display()
+            );
+            if target_schemas.contains(&namespace.as_str())
                 && seen_schemas.insert(schema_path.clone())
             {
                 paths.push(schema_path);

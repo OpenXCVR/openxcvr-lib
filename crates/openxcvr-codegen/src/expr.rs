@@ -97,11 +97,15 @@ fn parse_expr(tokens: &[Token], pos: &mut usize, var: &str, val: i64) -> Result<
         match tokens.get(*pos) {
             Some(Token::Plus) => {
                 *pos += 1;
-                result += parse_term(tokens, pos, var, val)?;
+                result = result
+                    .checked_add(parse_term(tokens, pos, var, val)?)
+                    .ok_or("addition overflow")?;
             }
             Some(Token::Minus) => {
                 *pos += 1;
-                result -= parse_term(tokens, pos, var, val)?;
+                result = result
+                    .checked_sub(parse_term(tokens, pos, var, val)?)
+                    .ok_or("subtraction overflow")?;
             }
             _ => break,
         }
@@ -115,7 +119,9 @@ fn parse_term(tokens: &[Token], pos: &mut usize, var: &str, val: i64) -> Result<
         match tokens.get(*pos) {
             Some(Token::Star) => {
                 *pos += 1;
-                result *= parse_factor(tokens, pos, var, val)?;
+                result = result
+                    .checked_mul(parse_factor(tokens, pos, var, val)?)
+                    .ok_or("multiplication overflow")?;
             }
             Some(Token::Slash) => {
                 *pos += 1;
@@ -123,7 +129,7 @@ fn parse_term(tokens: &[Token], pos: &mut usize, var: &str, val: i64) -> Result<
                 if d == 0 {
                     return Err("division by zero".into());
                 }
-                result /= d;
+                result = result.checked_div(d).ok_or("division overflow")?;
             }
             Some(Token::Percent) => {
                 *pos += 1;
@@ -131,7 +137,7 @@ fn parse_term(tokens: &[Token], pos: &mut usize, var: &str, val: i64) -> Result<
                 if d == 0 {
                     return Err("modulo by zero".into());
                 }
-                result %= d;
+                result = result.checked_rem(d).ok_or("modulo overflow")?;
             }
             _ => break,
         }
@@ -143,7 +149,9 @@ fn parse_factor(tokens: &[Token], pos: &mut usize, var: &str, val: i64) -> Resul
     match tokens.get(*pos) {
         Some(Token::Minus) => {
             *pos += 1;
-            Ok(-parse_factor(tokens, pos, var, val)?)
+            parse_factor(tokens, pos, var, val)?
+                .checked_neg()
+                .ok_or_else(|| "negation overflow".to_string())
         }
         Some(Token::LParen) => {
             *pos += 1;

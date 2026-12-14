@@ -1,8 +1,7 @@
 use crate::ir::pages::{
     Access, FieldFlags, FieldMetadata, PageField, PageSchema, ReadEffectMetadata, ReadEffectScope,
 };
-use crate::ir::version::resolve_field_for_rev;
-use crate::ir::version::Rev;
+use crate::ir::version::{applicable_revs, family_revs_for_spec, resolve_field_for_rev, Rev};
 use anyhow::{Context, Result};
 use serde::Deserialize;
 use std::path::Path;
@@ -184,7 +183,7 @@ pub fn parse_page_schema(yaml: &str) -> Result<PageSchema, ParsePageError> {
     // Only v2 schemas carry version metadata, but the check is harmless on v1
     // since all Option fields will be None.
     capture_setter_policy(yaml, &mut parsed.fields)?;
-    prepare_fields(&mut parsed.fields)?;
+    prepare_fields(&mut parsed)?;
     Ok(parsed)
 }
 
@@ -252,7 +251,9 @@ fn validate_effects(field: &PageField) -> Result<(), ParsePageError> {
     Ok(())
 }
 
-fn prepare_fields(fields: &mut [PageField]) -> Result<(), ParsePageError> {
+fn prepare_fields(page: &mut PageSchema) -> Result<(), ParsePageError> {
+    let family_revs = family_revs_for_spec(page.spec.as_ref().map(|spec| spec.id.as_str()));
+    let fields = &mut page.fields;
     validate_all_field_revs(fields)?;
     for field in fields.iter_mut() {
         // Capture old output policy before legacy latching/template inheritance.
@@ -261,16 +262,16 @@ fn prepare_fields(fields: &mut [PageField]) -> Result<(), ParsePageError> {
         }
         field.normalize_legacy_access();
         validate_effects(field)?;
-        for rev in Rev::CMIS_ALL {
+        for rev in family_revs {
             validate_effects(&resolve_field_for_rev(field, *rev))?;
         }
     }
     // A physical byte effect cannot coexist with an explicit side-effect-free
     // assertion on another constituent of that same byte, at that revision.
-    for rev in Rev::CMIS_ALL {
+    for rev in family_revs {
         let applicable: Vec<_> = fields
             .iter()
-            .filter(|f| crate::ir::version::applicable_revs(f, Rev::CMIS_ALL).contains(rev))
+            .filter(|f| applicable_revs(f, family_revs).contains(rev))
             .map(|f| resolve_field_for_rev(f, *rev))
             .collect();
         for effect in &applicable {
@@ -409,6 +410,16 @@ fn inherit_templates(
         .map(|dir| dir.join("_index.yaml"))
         .find(|index| index.is_file())
     else {
+        if let Some((field, template)) = schema
+            .fields
+            .iter()
+            .find_map(|field| field.template.as_deref().map(|name| (&field.name, name)))
+        {
+            anyhow::bail!(
+                "field {field:?} in {}: unknown template {template:?} (no owning index)",
+                label(path)
+            );
+        }
         return Ok(());
     };
     // One strict index reader (Adv-C): the nearest owning index is loaded by
@@ -420,16 +431,22 @@ fn inherit_templates(
     // Every template in the index — referenced or not — is validated by
     // `load_index_file` itself (`validate_index_templates`); the field loop
     // below then re-reads the templates it inherits from.
-    let Some(templates) = &index_file.templates else {
-        return Ok(());
-    };
     for field in &mut schema.fields {
         let Some(template_name) = field.template.as_ref() else {
             continue;
         };
-        let Some(template) = templates.get(template_name.as_str()) else {
-            continue;
-        };
+        let template = index_file
+            .templates
+            .as_ref()
+            .and_then(|templates| templates.get(template_name))
+            .with_context(|| {
+                format!(
+                    "field {:?} in {}: unknown template {template_name:?} in {}",
+                    field.name,
+                    label(path),
+                    label(&index)
+                )
+            })?;
         let mut inherited: MetadataTemplate = serde_norway::from_value(template.clone())
             .with_context(|| {
                 format!(
@@ -556,7 +573,7 @@ pub(crate) fn load_page_schema_with_labels(
     // `field_includes` fragments are subject to the same fail-loud contract
     // as the inline body. § "Alternatives Considered".
     inherit_templates(&mut schema, path, label)?;
-    prepare_fields(&mut schema.fields)
+    prepare_fields(&mut schema)
         .map_err(anyhow::Error::from)
         .with_context(|| format!("rev validation failed for {}", label(path)))?;
 

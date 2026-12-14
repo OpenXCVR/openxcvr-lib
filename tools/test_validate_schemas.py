@@ -2135,6 +2135,20 @@ def check_cli_without_pyyaml_reports_skipped_checks():
     ), err
 
 
+def check_unknown_field_template_fails():
+    for index in ({}, {"_index.yaml": "kind: memory_map\n"},
+                  {"_index.yaml": "kind: memory_map\ntemplates: {known: {access: ro}}\n"}):
+        for fields in (
+            {"page.yaml": "kind: page\nfields: [{name: field, template: missing}]\n"},
+            {"page.yaml": "kind: page\nfield_includes: [fields/part.yaml]\n",
+             "fields/part.yaml": "fields: [{name: field, template: missing}]\n"},
+        ):
+            with _input_tree({**index, **fields}) as root:
+                rc, out = _run_tool(root)
+                assert rc == 1, out
+                assert "unknown template 'missing'" in out, out
+
+
 def check_cli_short_help_prints_usage():
     rc, out = _run_tool("-h")
     assert rc == 0, out

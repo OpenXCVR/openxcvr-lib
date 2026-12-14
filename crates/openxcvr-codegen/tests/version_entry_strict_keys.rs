@@ -11,11 +11,13 @@
 //! apply still parses and still lands on the resolved field, and that `note:`
 //! is accepted under `changed_in` without affecting resolution.
 
+use openxcvr_codegen::ir::enums::EnumSchema;
 use openxcvr_codegen::ir::pages::{
     Access, ChangeSourceMetadata, FieldType, ReadEffectMetadata, ReadEffectScope,
 };
 use openxcvr_codegen::ir::version::{resolve_field_for_rev, Rev};
 use openxcvr_codegen::parser::pages::{load_page_schema, parse_page_schema};
+use openxcvr_codegen::validator::{validate_page_enum_refs, validate_pages};
 use std::path::PathBuf;
 
 fn page(fields: &str) -> String {
@@ -240,37 +242,72 @@ fn aliased_to_and_renamed_from_keys_still_apply() {
     );
 }
 
-// ── PASS fixture gate: production loader must accept ok/ fixtures ───────────
-
 #[test]
-fn schema_v2_validation_ok_fixtures_pass_production_loader() {
-    let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    let ok_dir = manifest_dir.join("../../tests/schema-v2-validation/ok");
-    assert!(ok_dir.is_dir(), "missing fixture dir: {}", ok_dir.display());
+fn schema_v2_fixtures_match_production_validation() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/schema-v2-validation");
+    let cases = [
+        ("bad-aliased-rev", Some("aliased_to[].rev"), None),
+        (
+            "bad-enum-ref",
+            None,
+            Some("unknown enum_ref dpsm-state-missing"),
+        ),
+        ("bad-flow-rev", Some("since"), None),
+        // Rename collisions are not yet checked by the Rust validators.
+        // The Python fixture suite already requires this case to fail.
+        ("bad-rename", None, None),
+        ("bad-rev", Some("since"), None),
+        ("ok", None, None),
+        ("ok-comments-flow", None, None),
+    ];
+    let mut directories: Vec<_> = std::fs::read_dir(&root)
+        .unwrap()
+        .map(|entry| entry.unwrap())
+        .filter(|entry| entry.path().is_dir())
+        .map(|entry| entry.file_name().into_string().unwrap())
+        .collect();
+    directories.sort();
+    assert_eq!(directories, cases.map(|(name, _, _)| name));
 
-    let mut page_count = 0;
-    for entry in std::fs::read_dir(&ok_dir).expect("read ok dir") {
-        let entry = entry.expect("read entry");
-        let path = entry.path();
-        if path.extension().and_then(|s| s.to_str()) == Some("yaml") {
-            // As documented in tests/schema-v2-validation/README.md, enum fixtures
-            // are named enum-*.yaml and the page fixture is page.yaml.
-            // Page fixtures carry `schema: openxcvr.page.v2` / `kind: page`.
-            let content = std::fs::read_to_string(&path).expect("read fixture");
-            if content.contains("kind: page") {
-                load_page_schema(&path).unwrap_or_else(|err| {
-                    panic!(
-                        "failed to load production page fixture {}: {err:#}",
-                        path.display()
-                    )
-                });
-                page_count += 1;
-            }
+    for (name, parse_error, enum_error) in cases {
+        let fixture = root.join(name);
+        let page = load_page_schema(&fixture.join("page.yaml"));
+        if let Some(key) = parse_error {
+            let error = format!("{:#}", page.expect_err(name));
+            assert!(
+                error.contains("invalid rev string \"v") && error.contains(key),
+                "{name}: {error}"
+            );
+            continue;
+        }
+        let mut page = page.unwrap_or_else(|err| panic!("{name}: {err:#}"));
+        // The lint fixtures use zero-based offsets on upper pages. Give the
+        // validator a full address space without changing the field declarations.
+        page.size_bytes = Some(256);
+        let pages = [page];
+        let enums: Vec<_> = std::fs::read_dir(&fixture)
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .filter(|path| {
+                path.file_name()
+                    .unwrap()
+                    .to_string_lossy()
+                    .starts_with("enum-")
+            })
+            .map(|path| {
+                // The lint fixture enums omit the title required by the Rust IR.
+                let yaml = std::fs::read_to_string(path).unwrap();
+                serde_norway::from_str::<EnumSchema>(&format!("title: Fixture enum\n{yaml}"))
+                    .unwrap()
+            })
+            .collect();
+        validate_pages(&pages).unwrap_or_else(|err| panic!("{name}: {err:#}"));
+        let result = validate_page_enum_refs(&pages, &enums);
+        if let Some(expected) = enum_error {
+            let error = result.expect_err(name).to_string();
+            assert!(error.contains(expected), "{name}: {error}");
+        } else {
+            result.unwrap_or_else(|err| panic!("{name}: {err:#}"));
         }
     }
-    assert!(
-        page_count > 0,
-        "no page fixtures found in {}",
-        ok_dir.display()
-    );
 }

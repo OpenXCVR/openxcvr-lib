@@ -505,6 +505,25 @@ def _page_fields(path: Path, doc: dict, docs: dict | None = None) -> list[dict]:
     return fields
 
 
+def validate_template_refs(path: Path, doc: dict, failures: list[str], docs: dict) -> None:
+    if doc.get("kind") != "page":
+        return
+    refs = [field for field in _page_fields(path, doc, docs)
+            if field.get("template") is not None]
+    if not refs:
+        return
+    # Fragments inherit from the page's nearest index, not their own directory.
+    index = next((parent / "_index.yaml" for parent in path.parents
+                  if (parent / "_index.yaml").is_file()), None)
+    owner = _parsed_or_load(index, docs) if index is not None else None
+    templates = owner.get("templates") if isinstance(owner, dict) else None
+    for field in refs:
+        name = field["template"]
+        if not isinstance(name, str) or not isinstance(templates, dict) or name not in templates:
+            location = str(index) if index is not None else "no owning index"
+            failures.append(f"{path}: field {field.get('name', '?')}: unknown template {name!r} ({location})")
+
+
 def validate_page_offsets(
     path: Path,
     doc,
@@ -1879,6 +1898,7 @@ def main() -> int:
                 path, doc, warnings, advisories, report_gaps=report_gaps, docs=docs
             )
             validate_page_checksums(path, doc, failures, docs)
+            validate_template_refs(path, doc, failures, docs)
             # Only the Rust catalog families own page admission in this stage.
             if path.parent.name in ("cmis", "sff-8636", "sff-8472"):
                 validate_bank_limits(path, doc, failures)
