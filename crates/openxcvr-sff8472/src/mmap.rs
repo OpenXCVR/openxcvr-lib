@@ -3,13 +3,14 @@
 
 use openxcvr_core::{
     error::{IoError, ModuleError},
-    transport::Transport,
+    transport::{Transport, I2C_ADDR_MODULE, I2C_ADDR_SFF8472_BASE, I2C_ADDR_SFF8472_DIAG},
 };
 
 /// In-memory transport over captured SFF-8472 memory images: the 256-byte
 /// A0h base page and the 256-byte A2h diagnostics page, loaded once from
-/// files. Reads are served from the captured bytes; writes fail — a capture
-/// is immutable evidence, not a device.
+/// files. Discovery reads at the 7-bit module address (`0x50`) and SFP reads
+/// at `0xA0` use the same base image. Supported control writes affect only
+/// the in-memory diagnostics image, never the capture files.
 pub struct Sff8472MmapTransport {
     a0h: [u8; 256],
     a2h: [u8; 256],
@@ -81,8 +82,8 @@ impl Transport for Sff8472MmapTransport {
         buf: &mut [u8],
     ) -> Result<(), ModuleError> {
         let src: &[u8] = match slave_addr {
-            0xA0 => &self.a0h[offset as usize..],
-            0xA2 => &self.a2h[offset as usize..],
+            I2C_ADDR_MODULE | I2C_ADDR_SFF8472_BASE => &self.a0h[offset as usize..],
+            I2C_ADDR_SFF8472_DIAG => &self.a2h[offset as usize..],
             _ => {
                 return Err(ModuleError::Io(
                     format!("unknown SFF-8472 slave address: 0x{slave_addr:02x}").into(),

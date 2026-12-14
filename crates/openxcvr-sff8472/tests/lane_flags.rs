@@ -36,7 +36,8 @@ impl Transport for Pages {
     ) -> Result<(), ModuleError> {
         let src: &[u8] = match address {
             0xA0 => &self.a0h[offset as usize..],
-            0xA2 => &self.a2h[offset as usize..],
+            0xA2 if usize::from(offset) + out.len() <= 128 => &self.a2h[offset as usize..128],
+            0xA2 => panic!("base diagnostics must not read the upper window"),
             _ => return Err(ModuleError::Io("bad address".into())),
         };
         out.copy_from_slice(&src[..out.len()]);

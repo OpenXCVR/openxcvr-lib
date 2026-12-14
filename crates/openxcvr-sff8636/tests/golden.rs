@@ -155,7 +155,8 @@ fn golden_ftlc9551repm_100g_sr4() {
         fixture_path("tests/fixtures/sff-8636/finisar-ftlc9551repm-100g-sr4.page-03h.bin"),
     )
     .unwrap();
-    let m = Sff8636Module::new(t);
+    let m = Sff8636Module::open(t).unwrap();
+    assert_eq!(m.detected_rev(), Some(openxcvr_core::Rev::SFF8636_2_5));
     let g = golden("tests/golden/sff-8636/finisar-ftlc9551repm-100g-sr4.json");
 
     let vi = m.vendor_info().unwrap();
@@ -165,6 +166,10 @@ fn golden_ftlc9551repm_100g_sr4() {
     let temp = m.temperature_celsius().unwrap().unwrap();
     let g_temp = g["monitoring"]["module_temperature_c"].as_f64().unwrap() as f32;
     assert!((temp - g_temp).abs() < 0.001, "temp {temp} != {g_temp}");
+
+    let volt = m.supply_voltage_v().unwrap().unwrap();
+    let g_volt = g["monitoring"]["module_voltage_v"].as_f64().unwrap() as f32;
+    assert!((volt - g_volt).abs() < 0.0001, "voltage {volt} != {g_volt}");
 
     let cs = m.checksums().unwrap();
     assert!(cs.cc_base.unwrap().valid);

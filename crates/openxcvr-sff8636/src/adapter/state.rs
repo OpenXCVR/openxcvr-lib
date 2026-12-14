@@ -14,9 +14,9 @@ pub(super) fn module_state(lower: &LowerCommon) -> ModuleState {
     // Alarm/warning flags from Lower memory. ModuleState exposes a single
     // warning flag per parameter, so the high ([2]) and low ([3]) warning
     // bits are deliberately aggregated; [1] is the low alarm, not a warning.
-    let temp_alarm = lower.temp_mon_alarm_warning_flag[0];
+    let temp_alarm = lower.temp_mon_alarm_warning_flag[0] || lower.temp_mon_alarm_warning_flag[1];
     let temp_warning = lower.temp_mon_alarm_warning_flag[2] || lower.temp_mon_alarm_warning_flag[3];
-    let vcc_alarm = lower.vcc_mon_alarm_warning_flag[0];
+    let vcc_alarm = lower.vcc_mon_alarm_warning_flag[0] || lower.vcc_mon_alarm_warning_flag[1];
     let vcc_warning = lower.vcc_mon_alarm_warning_flag[2] || lower.vcc_mon_alarm_warning_flag[3];
 
     // Synthesize status string from flags

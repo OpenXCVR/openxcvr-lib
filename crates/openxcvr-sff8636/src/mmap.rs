@@ -8,8 +8,8 @@ use openxcvr_core::{
 
 /// In-memory transport over captured SFF-8636 memory images: the 128-byte
 /// lower page plus the 128-byte upper pages 00h-03h, loaded once from files.
-/// Reads are served from the captured bytes; writes fail — a capture is
-/// immutable evidence, not a device.
+/// Reads are served from the in-memory images. Writes confined to Lower
+/// memory update only the in-memory copy, never the capture files.
 pub struct Sff8636MmapTransport {
     lower: [u8; 128],
     page_00h: [u8; 128],

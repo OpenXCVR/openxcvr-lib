@@ -26,9 +26,12 @@ pub trait Module {
     /// Number of lanes the module exposes.
     fn lane_count(&self) -> Result<u8, ModuleError>;
     /// Per-lane status (RX/TX power, bias, signal flags; CMIS data-path
-    /// state via [`LaneStatus::dp_state`]).
+    /// state via [`LaneStatus::dp_state`]). May consume clear-on-read
+    /// per-lane signal and alarm latches; this is not a passive poll.
     fn lanes(&self) -> Result<Vec<LaneStatus>, ModuleError>;
-    /// Module-level status and alarm/warning flags.
+    /// Module-level status and alarm/warning flags. Depending on the
+    /// family, this may clear latched module and per-lane flags and
+    /// acknowledge an interrupt. Coordinate consumers of the same latches.
     fn flags(&self) -> Result<ModuleFlags, ModuleError>;
     /// Checksum validation for the code blocks the spec defines.
     fn checksums(&self) -> Result<ChecksumStatus, ModuleError>;

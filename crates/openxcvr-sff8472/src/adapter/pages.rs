@@ -142,13 +142,15 @@ pub(super) fn read_a0h(t: &mut dyn Transport, ctx: Option<Ctx>) -> Result<A0hCom
 /// Read and decode the A2h diagnostics base page through the
 /// revision-specialised reader selected by the frozen `ctx`.
 pub(super) fn read_a2h(t: &mut dyn Transport, ctx: Option<Ctx>) -> Result<A2hCommon, ModuleError> {
+    // The generated decoder takes a 256-byte image, but all projected
+    // fields are in the base window. Never consume optional upper-page latches.
     let mut buf = [0u8; 256];
     t.read(
         openxcvr_core::transport::I2C_ADDR_SFF8472_DIAG,
         0,
         0,
         0,
-        &mut buf,
+        &mut buf[..128],
     )?;
     use crate::generated as g;
     match ctx {

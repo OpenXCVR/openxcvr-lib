@@ -164,12 +164,18 @@ impl<T: Transport> Module for Sff8636Module<T> {
     }
 
     fn temperature_celsius(&self) -> Result<Option<f32>, ModuleError> {
+        if !monitoring::supports_temperature(&mut *self.transport.borrow_mut(), self.ctx)? {
+            return Ok(None);
+        }
         Ok(monitoring::temperature_celsius(
             &self.read_lower(&[lower::TEMPERATURE])?,
         ))
     }
 
     fn supply_voltage_v(&self) -> Result<Option<f32>, ModuleError> {
+        if !monitoring::supports_supply_voltage(&mut *self.transport.borrow_mut(), self.ctx)? {
+            return Ok(None);
+        }
         Ok(monitoring::supply_voltage_v(
             &self.read_lower(&[lower::SUPPLY_VOLTAGE])?,
         ))
@@ -204,8 +210,11 @@ impl<T: Transport> Module for Sff8636Module<T> {
         )?])
     }
 
+    /// Acknowledge the startup interrupt by reading Lower byte 2, and
+    /// consume the clear-on-read module alarm latches at bytes 6–7.
+    /// Per-lane latches are not read.
     fn module_state(&self) -> Result<ModuleState, ModuleError> {
-        Ok(state::module_state(&self.read_lower(&[(0, 128)])?))
+        Ok(state::module_state(&self.read_lower(&[(2, 1), (6, 2)])?))
     }
 
     fn detected_rev(&self) -> Option<Rev> {
@@ -366,6 +375,54 @@ mod dispatch_tests {
     }
 
     #[test]
+    fn module_state_reads_only_startup_status_and_module_alarm_latches() {
+        let mut lower = [0; 128];
+        lower[1] = 0x0a;
+        lower[2] = 0x02;
+        lower[6] = 0x40; // low temperature alarm
+        lower[7] = 0x40; // low voltage alarm
+        let module = Sff8636Module::open(TestTransport::with_lower(lower)).unwrap();
+        module.transport.borrow_mut().reads.clear();
+        let state = module.module_state().unwrap();
+        assert_eq!(
+            module.transport.borrow().reads,
+            [(0x50, 0, 0, 2, 1), (0x50, 0, 0, 6, 2)]
+        );
+        assert!(state.temp_alarm && state.vcc_alarm);
+        assert!(!state.temp_warning && !state.vcc_warning);
+    }
+
+    #[test]
+    fn monitor_capabilities_are_checked_only_at_revisions_2_11_and_2_12() {
+        use openxcvr_core::transport::I2C_ADDR_MODULE;
+        for (rev, capabilities, temp, vcc) in [
+            (0x09, 0x20, Some(0.0), None),
+            (0x0a, 0x10, None, Some(0.0)),
+            (0x07, 0x0c, Some(0.0), Some(0.0)),
+            (0x08, 0x0c, Some(0.0), Some(0.0)),
+        ] {
+            let mut lower = [0; 128];
+            lower[1] = rev;
+            let mut t = TestTransport::with_lower(lower);
+            t.buf[220] = capabilities;
+            let module = Sff8636Module::open(t).unwrap();
+            module.transport.borrow_mut().reads.clear();
+            assert_eq!(module.temperature_celsius().unwrap(), temp);
+            assert_eq!(module.supply_voltage_v().unwrap(), vcc);
+            let mut expected = Vec::new();
+            for (sample, offset) in [(temp, 22), (vcc, 26)] {
+                if rev >= 0x09 {
+                    expected.push((I2C_ADDR_MODULE, 0, 0, 220, 1));
+                }
+                if sample.is_some() {
+                    expected.push((I2C_ADDR_MODULE, 0, 0, offset, 2));
+                }
+            }
+            assert_eq!(module.transport.borrow().reads, expected);
+        }
+    }
+
+    #[test]
     fn scalar_monitors_use_two_byte_reads_without_consuming_flags() {
         for (compliance, reader) in [
             (0x0A, "generated::v2_12::"),
@@ -377,7 +434,8 @@ mod dispatch_tests {
             lower[3..22].fill(0xff); // latched interrupt flags, not monitor data
             lower[22..24].copy_from_slice(&(-320i16).to_be_bytes());
             lower[26..28].copy_from_slice(&33_000u16.to_be_bytes());
-            let transport = TestTransport::with_lower(lower);
+            let mut transport = TestTransport::with_lower(lower);
+            transport.buf[220] = 0x30;
             let mut expected = Vec::new();
             let module = if compliance == 0 {
                 Sff8636Module::new(transport)
@@ -392,7 +450,12 @@ mod dispatch_tests {
                 .unwrap()
                 .expect("voltage available");
             assert!((supply - 3.3).abs() < 0.00001);
-            expected.extend([(0x50, 0, 0, 22, 2), (0x50, 0, 0, 26, 2)]);
+            for offset in [22, 26] {
+                if compliance == 0x0a {
+                    expected.push((0x50, 0, 0, 220, 1));
+                }
+                expected.push((0x50, 0, 0, offset, 2));
+            }
             assert_eq!(module.transport.borrow().reads, expected);
             let types = take_decoded_lower_types();
             assert_eq!(types.len(), 2);
@@ -405,6 +468,7 @@ mod dispatch_tests {
         let mut lower = [0u8; 128];
         lower[1] = 0x0A;
         let mut transport = TestTransport::with_lower(lower);
+        transport.buf[220] = 0x20;
         transport.fail_at = Some(22);
         let module = Sff8636Module::open(transport).unwrap();
         assert!(matches!(
