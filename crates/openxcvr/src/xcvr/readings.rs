@@ -2,8 +2,8 @@
 use super::{pure, Area, Concept, Dbm, ErrorKind, Readings, Standard, Value, XcvrError};
 use crate::{
     catalog::{self, FieldEntry, FieldQuery, LaneSelection},
+    engine::PlannedRead,
     generated::unified::Binding,
-    observation::PlannedRead,
 };
 use openxcvr_core::{
     field_catalog::{CatalogRow, ExternalLinear, PrerequisiteEquals, Scaling, Unit},

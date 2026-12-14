@@ -2,12 +2,15 @@
 use super::{handle::Source, pure, ErrorKind, Page, Standard, Xcvr, XcvrError};
 use crate::{
     catalog::{self, FamilyCatalog, FieldEntry, FieldKind, FieldQuery, LaneSelection},
-    observation::{self, FieldAdmissionReason, FieldValue, ObservationState, PlannedRead},
+    engine::{self, FieldPlanRefusalReason, PlannedRead},
+    observation::{self, FieldAdmissionReason},
     CmisModule, ModuleError, Sff8472Module, Sff8636Module,
 };
 use openxcvr_core::{
     field_catalog::{row_in_window, CatalogPage, CatalogRow, FieldPresence},
-    observation::{evaluate_page_presence, evaluate_presence, PresenceOutcome},
+    observation::{
+        evaluate_page_presence, evaluate_presence, FieldValue, ObservationState, PresenceOutcome,
+    },
     transport::Transport,
     types::management::{
         supplied_bytes, ByteView, InputError, Range, RangeObservation, ReadEffect, Snapshot,
@@ -525,14 +528,10 @@ const FIELD_CLEARING: &str = "Use field_clearing(name, lane) instead.";
 const PAGE_CLEARING: &str = "Use raw_page_clearing(bank, page) instead.";
 const SET_CLEARING: &str = "family_pages_clearing()";
 
-fn effect_error(
-    subject: &str,
-    reason: observation::FieldPlanRefusalReason,
-    hint: &str,
-) -> XcvrError {
+fn effect_error(subject: &str, reason: FieldPlanRefusalReason, hint: &str) -> XcvrError {
     let e = pure::effect_error(
         reason,
-        if reason == observation::FieldPlanRefusalReason::WriteOnly {
+        if reason == FieldPlanRefusalReason::WriteOnly {
             "Write-only bits do not have a readable value."
         } else {
             hint
@@ -550,7 +549,7 @@ fn unknown_effect(subject: &str) -> XcvrError {
 }
 
 fn declared_effects(standard: Standard, range: Range) -> Vec<ReadEffect> {
-    observation::underneath_effects(catalog(standard), standard.decoded_revision, range)
+    engine::underneath_effects(catalog(standard), standard.decoded_revision, range)
 }
 
 fn require_passive(standard: Standard, range: Range, subject: &str) -> Result<(), XcvrError> {
@@ -608,7 +607,7 @@ pub(super) fn field_plan(
     if declared_effects(standard, entry.range()).contains(&ReadEffect::Unknown) {
         return Err(unknown_effect(subject));
     }
-    if let Some(reason) = observation::field_effect_refusal(catalog(standard), &entry, clearing) {
+    if let Some(reason) = engine::field_effect_refusal(catalog(standard), &entry, clearing) {
         return Err(effect_error(subject, reason, FIELD_CLEARING));
     }
     if selector_evidence_needed(&entry.row.presence) {
@@ -879,7 +878,7 @@ impl Window {
     fn can_read(&self, clearing: bool) -> bool {
         self.effects
             .iter()
-            .all(|&e| observation::clearing_consents(clearing, e))
+            .all(|&e| engine::clearing_consents(clearing, e))
     }
 
     fn withhold(self) -> LeftOut {
@@ -906,7 +905,7 @@ impl Window {
             payload.extend(bytes(view, range, &label)?);
             for offset in u32::from(range.offset)..range.end() {
                 let offset = offset as u8;
-                let mask = observation::write_only_mask(
+                let mask = engine::write_only_mask(
                     catalog(standard),
                     standard.decoded_revision,
                     Range {
@@ -1177,7 +1176,7 @@ fn page_check(
         PresenceOutcome::Effect(ReadEffect::Unknown) => Err(unknown_effect(&label)),
         PresenceOutcome::Effect(effect) => Err(effect_error(
             &label,
-            observation::effect_reason(effect),
+            engine::effect_reason(effect),
             "Page admission must remain passive.",
         )),
     }
@@ -1204,7 +1203,7 @@ pub(super) fn raw_page_plan(
         }
         return Err(effect_error(
             &label,
-            observation::effect_reason(window.effects[0]),
+            engine::effect_reason(window.effects[0]),
             PAGE_CLEARING,
         ));
     }
@@ -1345,7 +1344,7 @@ pub(super) fn with_effect_uncertainty(
     let mut effects = Vec::new();
     for range in attempted {
         for effect in
-            observation::state_changing_effects(catalog(standard), standard.decoded_revision, range)
+            engine::state_changing_effects(catalog(standard), standard.decoded_revision, range)
         {
             let name = effect_name(effect);
             if !effects.contains(&name) {
@@ -1636,9 +1635,9 @@ mod tests {
                         unsupported_selectors += 1;
                         continue;
                     }
-                    let effects = observation::restrictive_effects(catalog, rev, entry.range());
-                    let wo = observation::field_effect_refusal(catalog, &entry, true)
-                        == Some(observation::FieldPlanRefusalReason::WriteOnly);
+                    let effects = engine::restrictive_effects(catalog, rev, entry.range());
+                    let wo = engine::field_effect_refusal(catalog, &entry, true)
+                        == Some(FieldPlanRefusalReason::WriteOnly);
                     let changing = effects.iter().any(|e| {
                         matches!(
                             e,

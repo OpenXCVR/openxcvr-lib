@@ -552,7 +552,7 @@ pub(super) fn capability_reads<'a>(
     bindings: impl Iterator<Item = &'a Binding>,
     view: &Snapshot,
     flat_memory: Option<bool>,
-) -> Result<Vec<crate::observation::PlannedRead>, XcvrError> {
+) -> Result<Vec<crate::engine::PlannedRead>, XcvrError> {
     let mut bindings = bindings.filter(|b| is_binding(b)).peekable();
     if !qualified(standard) || bindings.peek().is_none() {
         return Ok(Vec::new());

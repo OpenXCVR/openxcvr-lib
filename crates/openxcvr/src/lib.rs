@@ -126,6 +126,7 @@ pub mod generated {
     pub mod unified;
 }
 pub mod catalog;
+pub(crate) mod engine;
 pub mod live;
 pub mod observation;
 pub mod prelude;

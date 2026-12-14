@@ -2,10 +2,10 @@
 //! view for planning and decoding. Neither calls a legacy page decoder.
 use super::{pure, Concept, ErrorKind, Standard, Value, XcvrError};
 use crate::catalog::{self, FieldEntry, FieldQuery, LaneSelection};
+use crate::engine::{coalesce_field_reads, range_is_qualified_passive, PlannedRead};
 use crate::generated::unified::{
     self, Binding, ComplianceName, ComplianceSource, EntryCode, EnumEntry,
 };
-use crate::observation::{coalesce_field_reads, range_is_qualified_passive, PlannedRead};
 use openxcvr_core::observation::{
     evaluate_page_presence, field_raw_code, prerequisite_raw_code, PresenceOutcome,
 };

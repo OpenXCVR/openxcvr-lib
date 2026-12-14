@@ -1,7 +1,7 @@
 //! Externally executed application selection for exactly reported CMIS 5.3.
 
 use super::{ErrorKind, Standard, StepAction, StepFailure, StepOutcome, Xcvr, XcvrError};
-use crate::observation::underneath_effects;
+use crate::engine::underneath_effects;
 use openxcvr_cmis::{
     adapter::dpsm::DpState,
     application_records::{application_records_from_ranges, ApplicationRange},

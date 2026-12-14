@@ -15,12 +15,14 @@ use super::{
     XcvrError,
 };
 use crate::catalog::{self, FieldEntry, FieldKind, FieldQuery, LaneSelection};
+use crate::engine::{
+    coalesce_field_reads, field_effect_refusal, field_read_prerequisites_with,
+    range_is_qualified_passive, restrictive_effect, FieldPlanRefusalReason, PlannedRead,
+};
 use crate::generated::unified::{self as tables, *};
 use crate::observation::{
-    self, coalesce_field_reads, field_effect_refusal, field_read_prerequisites_with,
-    field_read_remaining_decoded, range_is_qualified_passive, restrictive_effect,
-    BasicObservations, BasicPlanError, FieldAdmissionReason, FieldPlanRefusalReason,
-    ObservationError, PlannedRead,
+    self, field_read_remaining_decoded, BasicObservations, BasicPlanError, FieldAdmissionReason,
+    ObservationError,
 };
 use openxcvr_core::observation::{
     evaluate_presence_strict, evaluate_presence_with, field_raw_code, observe_field,
@@ -558,7 +560,7 @@ pub(super) fn check_area_passive(
 ) -> Result<(), XcvrError> {
     let catalog = catalog::family_catalog(standard.family).expect("validated standard");
     if let Some(effect) =
-        crate::observation::underneath_effects(catalog, standard.decoded_revision, range).first()
+        crate::engine::underneath_effects(catalog, standard.decoded_revision, range).first()
     {
         let hint = if *effect == openxcvr_core::types::management::ReadEffect::Unknown {
             "No clearing call can consent to an unknown effect."
@@ -1668,7 +1670,7 @@ pub(super) fn presence_support(outcome: PresenceOutcome) -> Result<Support, Xcvr
             ))
         }
         PresenceOutcome::Effect(effect) => Err(effect_error(
-            crate::observation::effect_reason(effect),
+            crate::engine::effect_reason(effect),
             "Use an explicitly authorized read instead.",
         )),
         PresenceOutcome::Invalid => Err(input("invalid presence prerequisite")),
@@ -2083,7 +2085,7 @@ fn evidence_value(
             }
             PresenceOutcome::Effect(effect) => {
                 return Err(effect_error(
-                    crate::observation::effect_reason(effect),
+                    crate::engine::effect_reason(effect),
                     "Use an explicitly authorized read instead.",
                 ))
             }

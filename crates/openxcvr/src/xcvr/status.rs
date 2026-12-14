@@ -3,8 +3,8 @@ use super::{
     pure::{self, ReadPlan, Reason, Request},
     Area, Concept, ErrorKind, Lane, LatchedFlags, Standard, Status, Value, XcvrError,
 };
+use crate::engine::{coalesce_field_reads, underneath_effects, PlannedRead};
 use crate::generated::unified::{Binding, Cardinality, ConceptKind};
-use crate::observation::{coalesce_field_reads, underneath_effects, PlannedRead};
 use openxcvr_core::{
     field_catalog::FieldEntry,
     observation::{field_raw_code, PresenceOutcome},

@@ -1046,7 +1046,7 @@ mod tests {
     use super::*;
     use crate::{
         core::transport::BufTransport,
-        observation::PlannedRead,
+        engine::PlannedRead,
         xcvr::{open_path, OpenOptions},
     };
 
@@ -1190,16 +1190,15 @@ mod tests {
                 ..range
             });
             if v.ranges.is_empty() {
-                p.reads
-                    .extend((1..300).map(|i| crate::observation::PlannedRead {
-                        range: Range {
-                            page: (i % 256) as u8,
-                            bank: (i / 256) as u8,
-                            ..range
-                        },
-                        purpose: "many reads",
-                        optional: false,
-                    }));
+                p.reads.extend((1..300).map(|i| PlannedRead {
+                    range: Range {
+                        page: (i % 256) as u8,
+                        bank: (i / 256) as u8,
+                        ..range
+                    },
+                    purpose: "many reads",
+                    optional: false,
+                }));
             }
             Ok(p)
         });
