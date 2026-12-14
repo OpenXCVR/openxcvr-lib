@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT
-//! Supplied-peer access evaluation for passive reads and vendor programming.
+//! Supplied-peer access evaluation, with no credentials, configuration, transport, or live state.
 //!
-//! This pure gate owns no credentials, configuration, transport, or live state.
-//! Reads need a resolved principal and the supplied read allow-list fact.
+//! [`evaluate_access_v2`] evaluates hierarchical access and classifies observation plans.
+//! The legacy [`evaluate_access`] keeps its passive read and vendor-programming contract:
+//! reads need a resolved principal and the supplied read allow-list fact.
 //! `get_operation` is read-only diagnostic access to an existing operation;
 //! the daemon must still enforce requester ownership and secret-free views.
 //! `get_audit` is read-only retrieval of secret-free durable audit metadata,
@@ -24,7 +25,7 @@
 //! Passive read-effect admission remains in observation planning. Vendor
 //! programming includes exact internal checksum/verify reads whose metadata
 //! includes Unknown, so its access decision explicitly does NOT claim None.
-//! Power, hold, readiness and CDB remain undelivered.
+//! Power, hold, readiness and CDB remain undelivered in the legacy evaluator.
 use crate::types::management::ReadEffect;
 
 /// The delivered operations this evaluation may grant.
@@ -218,6 +219,150 @@ pub fn evaluate_access(facts: &AccessFacts, operation: &str) -> AccessDecision {
         };
     }
     AccessDecision::ReadOnly
+}
+
+/// Trusted peer facts for the version 2 evaluator.
+///
+/// The caller resolves the principal and supplies allow-list membership. The
+/// evaluator applies the hierarchy: Admin includes Operate, which includes Read.
+/// No level implies write-group membership.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AccessFactsV2 {
+    /// Principal resolved from the platform credential, or `None` if unresolved.
+    pub principal: Option<AccessPrincipal>,
+    /// Match in the configured Read allow-list.
+    pub read_allowed: bool,
+    /// Match in the configured Operate allow-list.
+    pub operate_allowed: bool,
+    /// Match in the configured Admin allow-list. An empty list means `false`.
+    pub admin_allowed: bool,
+    /// Explicit group memberships established from complete, verified group facts.
+    pub write_groups: Vec<String>,
+}
+
+/// The caller's summary of the observation plan, not the requested freshness.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AccessPlanFacts {
+    /// The entire plan is served from cache with known static, no-effect bytes
+    /// and no transfer. Unknown classifications cannot set this flag.
+    pub cache_only: bool,
+    /// The plan performs a passive transfer.
+    pub passive_transfer: bool,
+    /// The plan needs exact raw access rather than a decoded observation.
+    pub exact_raw: bool,
+    /// The plan consumes clear-on-read bytes.
+    pub clear_on_read: bool,
+}
+
+/// The access level granted for an operation, or a typed refusal.
+///
+/// A grant authorizes a route, not the execution of a plan, the validity of a
+/// range, or ownership of an operation. Those checks remain with the caller.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AccessDecisionV2 {
+    /// A Read-level route: no transfer or actuation is authorized.
+    ReadOnly,
+    /// An Operate-level route that does not carry write-group authority.
+    Operate {
+        /// Whether the observation requires exact raw access.
+        exact_raw: bool,
+        /// Whether the observation consumes clear-on-read bytes.
+        clear_on_read: bool,
+    },
+    /// An Admin-level route. It does not carry write-group authority.
+    Admin,
+    /// An Operate-level route covered by a separate write-group grant.
+    Write {
+        /// The verified write group's name.
+        group: &'static str,
+        /// The conservative read effect of the write route's internal reads.
+        read_effect: ReadEffect,
+    },
+    /// Denied for the stated reason. `PrincipalNotAllowed` means the principal
+    /// lacks the required level; `FactsInsufficient` also covers missing plan facts.
+    Refuse(AccessRefusal),
+}
+
+/// Evaluate one operation against trusted peer facts and, for `observe`, its plan.
+///
+/// Only `observe` uses `plan`; without it, the required level cannot be established.
+/// An entirely cache-only plan with no transfer, exact raw access or clear-on-read
+/// consumption is Read; all other plans require Operate. The observation flags in
+/// the Operate grant describe the plan; they do not validate or widen its effects.
+/// Unknown operation names are refused before inspecting any peer facts.
+pub fn evaluate_access_v2(
+    facts: &AccessFactsV2,
+    operation: &str,
+    plan: Option<&AccessPlanFacts>,
+) -> AccessDecisionV2 {
+    use AccessDecisionV2::{Admin, Operate, ReadOnly, Refuse, Write};
+    use AccessRefusal::{
+        FactsInsufficient, OperationNotDelivered, PrincipalNotAllowed, WriteGroupNotAllowed,
+    };
+
+    let grant = match operation {
+        delivered::LIST_MODULES
+        | delivered::GET_STATUS
+        | delivered::GET_IDENTITY
+        | delivered::GET_CAPABILITIES
+        | delivered::GET_OPERATION
+        | delivered::SUBSCRIBE_EVENTS
+        | delivered::GET_AUDIT
+        | "wait_manageable"
+        | "get_monitoring_status" => ReadOnly,
+        delivered::OBSERVE => {
+            let Some(plan) = plan else {
+                return Refuse(FactsInsufficient);
+            };
+            if plan.cache_only && !plan.passive_transfer && !plan.exact_raw && !plan.clear_on_read {
+                ReadOnly
+            } else {
+                Operate {
+                    exact_raw: plan.exact_raw,
+                    clear_on_read: plan.clear_on_read,
+                }
+            }
+        }
+        "observe_basic"
+        | "observe_fields"
+        | "observe_applications"
+        | "read_raw"
+        | "read_raw_vec"
+        | "set_power"
+        | "set_lowpower_hold"
+        | "request_low_power"
+        | "release_low_power"
+        | "reset"
+        | "select_application"
+        | "run_cdb"
+        | "cancel_operation" => Operate {
+            exact_raw: false,
+            clear_on_read: false,
+        },
+        delivered::PROGRAM_FIELDS
+        | delivered::PASSWORD_ENTRY
+        | delivered::WRITE_MEMORY
+        | "write_raw" => Write {
+            group: delivered::VENDOR_PROGRAMMING,
+            read_effect: ReadEffect::Unknown,
+        },
+        "declare_boundary" | "set_monitoring_policy" => Admin,
+        _ => return Refuse(OperationNotDelivered),
+    };
+
+    if facts.principal.is_none() {
+        return Refuse(FactsInsufficient);
+    }
+    let operate_allowed = facts.operate_allowed || facts.admin_allowed;
+    match grant {
+        ReadOnly if !(facts.read_allowed || operate_allowed) => Refuse(PrincipalNotAllowed),
+        Operate { .. } | Write { .. } if !operate_allowed => Refuse(PrincipalNotAllowed),
+        Admin if !facts.admin_allowed => Refuse(PrincipalNotAllowed),
+        Write { group, .. } if !facts.write_groups.iter().any(|member| member == group) => {
+            Refuse(WriteGroupNotAllowed)
+        }
+        _ => grant,
+    }
 }
 
 #[cfg(test)]
