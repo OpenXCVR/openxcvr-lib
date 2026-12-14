@@ -70,10 +70,14 @@ fn revision_table_and_opt_in_are_exact() {
         (0x1e, 0x53, Family::Cmis, Rev::CMIS_5_3, false),
         (0x1e, 0x55, Family::Cmis, Rev::CMIS_5_4, true),
         (0x1e, 0x5f, Family::Cmis, Rev::CMIS_5_4, true),
+        (0x1e, 0x10, Family::Cmis, Rev::CMIS_3_0, true),
+        (0x1e, 0x20, Family::Cmis, Rev::CMIS_3_0, true),
+        (0x1e, 0x31, Family::Cmis, Rev::CMIS_3_0, true),
         // Known major 4 must stay at 4.0, not jump to the family's 5.4.
         (0x1e, 0x41, Family::Cmis, Rev::CMIS_4_0, true),
         (0x1e, 0x60, Family::Cmis, Rev::CMIS_5_4, true),
         (0x1e, 0x00, Family::Cmis, Rev::CMIS_5_4, true),
+        (0x1e, 0x05, Family::Cmis, Rev::CMIS_5_4, true),
         (0x11, 0x00, Family::Sff8636, Rev::SFF8636_2_12, true),
         (0x11, 0xff, Family::Sff8636, Rev::SFF8636_2_12, true),
         (0x11, 0x01, Family::Sff8636, Rev::SFF8636_2_12, true),
@@ -287,6 +291,7 @@ fn capture_cmis_identity_matches_family_adapter() {
     exercise_capture(&image, module, "osfp");
 }
 #[test]
+#[allow(deprecated)]
 fn capture_qsfp_identity_matches_family_adapter() {
     let stem = "sff-8636/finisar-ftlc9551repm-100g-sr4";
     let mut image = load(&format!("{stem}.lower.bin"));
@@ -303,6 +308,7 @@ fn capture_qsfp_identity_matches_family_adapter() {
     exercise_capture(&image, module, "qsfp28_sff8636");
 }
 #[test]
+#[allow(deprecated)]
 fn capture_sfp_identity_matches_family_adapter() {
     let stem = "sff-8472/finisar-ftlx8571d3bcl-mup0wb0";
     let image = load(&format!("{stem}.a0h.bin"));
@@ -1281,4 +1287,18 @@ fn classic_applications_refuse_missing_layout_and_inconsistent_supplied_input() 
             .kind(),
         ErrorKind::InvalidData
     );
+}
+
+#[test]
+fn curated_detection_and_transport_types_are_available_at_both_entry_points() {
+    use openxcvr::prelude as p;
+    use openxcvr::{detect, Detected, TransportErrorDetail, TransportErrorKind};
+
+    type Detect = fn(
+        &mut dyn openxcvr::core::transport::Transport,
+    ) -> Result<Detected, openxcvr::ModuleError>;
+    let _: [Detect; 2] = [detect, p::detect];
+    let _: Option<Detected> = None::<p::Detected>;
+    let _: Option<TransportErrorDetail> = None::<p::TransportErrorDetail>;
+    let _: TransportErrorKind = p::TransportErrorKind::Timeout;
 }

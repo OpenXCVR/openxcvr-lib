@@ -24,6 +24,7 @@ use openxcvr_core::{
     Family,
 };
 use openxcvr_sff8636::generated::Sff8024Identifier;
+use openxcvr_transports::bus::Address7;
 
 /// One-based lane across banks, or every lane in the advertised control banks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -109,20 +110,27 @@ impl ControlPlan {
                 let [byte] = bytes.as_slice() else {
                     return false;
                 };
-                let r = c.range;
+                let Some(range) = confirmation_range(c.range) else {
+                    return false;
+                };
                 raw_write::classify_readback(
-                    Range {
-                        address: r.slave_addr,
-                        bank: r.bank,
-                        page: r.page,
-                        offset: r.offset,
-                        len: 1,
-                    },
+                    range,
                     &[c.expected],
                     RawReadback::Bytes(&[byte & c.mask]),
                 ) == RawWriteVerdict::Stored
             })
     }
+}
+
+// ReadRequest uses transport addresses, but the pure readback uses catalog ranges.
+fn confirmation_range(request: ReadRequest) -> Option<Range> {
+    Some(Range {
+        address: Address7::from_legacy(request.slave_addr).ok()?.get(),
+        bank: request.bank,
+        page: request.page,
+        offset: request.offset,
+        len: 1,
+    })
 }
 
 /// The next passive acquisition round for a pure control request. An empty
@@ -1043,5 +1051,54 @@ impl Builder<'_> {
         }
         self.write_fields(plan, &staging)?;
         self.write_fields(plan, &trigger)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use openxcvr_core::Rev;
+
+    #[test]
+    fn sff8472_confirmation_checks_use_seven_bit_ranges() {
+        let confirmations = [(0xa0, 0x50), (0xa2, 0x51)].map(|(legacy, address)| {
+            let request = ReadRequest {
+                slave_addr: legacy,
+                bank: 0,
+                page: 0,
+                offset: 110,
+                len: 1,
+            };
+            assert_eq!(
+                confirmation_range(request).unwrap(),
+                Range {
+                    address,
+                    bank: request.bank,
+                    page: request.page,
+                    offset: request.offset,
+                    len: 1,
+                }
+            );
+            ControlConfirmation {
+                range: request,
+                mask: 0x40,
+                expected: 0x40,
+            }
+        });
+        let mut plan = ControlPlan {
+            standard: Standard {
+                family: Family::Sff8472,
+                reported_revision: 0x09,
+                decoded_revision: Rev::SFF8472_12_4,
+                assumed: false,
+            },
+            writes: Vec::new(),
+            confirmations: confirmations.into(),
+            distinguishable: true,
+        };
+        assert!(plan.check(&[vec![0x41], vec![0x40]]));
+        assert!(!plan.check(&[vec![0x41], vec![0]]));
+        plan.confirmations[0].range.slave_addr = 0xfe;
+        assert!(!plan.check(&[vec![0x41], vec![0x40]]));
     }
 }

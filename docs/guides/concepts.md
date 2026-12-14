@@ -83,10 +83,14 @@ revisions. Only the revision decision is configurable.
 Set `assume_nearest_revision` on an individual open to allow these fallbacks:
 
 - A newer CMIS minor in a known major uses the newest supported minor of
-  that major. An unrecognized minor that is not newer is still refused.
-- An unknown CMIS major, or an unknown SFF compliance byte, uses the newest
-  supported revision of that family. This includes unspecified or reserved
-  bytes that fall into these cases.
+  that major (`0x31` → 3.0, `0x41` → 4.0). An unrecognized minor that is not
+  newer is still refused.
+- A nonzero CMIS major below the earliest known major uses the earliest
+  supported revision (`0x10` and `0x20` → 3.0).
+- CMIS major zero or above the known range uses the newest supported CMIS
+  revision (`0x00`, `0x05`, and `0x60` → 5.4).
+- An unknown SFF compliance byte uses the newest supported revision of its
+  family, including when the byte is unspecified or reserved.
 
 Keep the `standard` record with whatever you display or store. It has the
 family, the reported revision byte, the decoded revision, and `assumed`.

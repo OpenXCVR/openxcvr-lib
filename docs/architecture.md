@@ -91,7 +91,14 @@ The front door is the [`Xcvr`](../crates/openxcvr/src/xcvr/handle.rs) handle:
    routes it to a family and reads that family's revision byte. The result
    is a `Standard`: family, reported byte, decoded revision and whether the
    revision was assumed. An unknown identifier is refused; an unknown
-   revision is refused unless the open sets `assume_nearest_revision`.
+   revision is refused unless the open sets `assume_nearest_revision`. With
+   that option, a newer CMIS minor uses the newest known minor of the same
+   major (for example, `0x31` → 3.0 and `0x41` → 4.0). An unknown minor that
+   is not newer is refused. A nonzero CMIS major below the earliest known
+   major uses the earliest known revision (3.0 for `0x10` or `0x20`).
+   CMIS major zero or above the known range uses the newest known revision
+   (5.4 for `0x00`, `0x05`, or `0x60`). An unknown SFF compliance byte uses
+   the newest known revision of its family.
 2. **Query.** `identity`, `readings`, `health`, `status`, `summary` and the
    named-field and raw-page reads plan the bytes the answer needs from the
    generated unified tables and catalogs for that `Standard`, read them
@@ -122,6 +129,7 @@ integrations and family-specific work:
    tables for the detected revision. The SFF memory-map constructors
    `open_sff8472_mmap` and `open_sff8636_mmap` skip detection and decode
    through the union of generated fields; `detected_rev()` is then `None`.
+   These constructors are deprecated in favor of the fail-closed open paths.
 
 ## Rules the design enforces
 
@@ -132,8 +140,7 @@ These are checked, not aspirational.
 - **Fail closed.** An unknown identifier, an unknown revision or an
   unspecified compliance code is an error. The only fallback is the unified
   open's opt-in `assume_nearest_revision`, which marks its result as
-  assumed; there is no assume-latest path, and the retained detection
-  entry points have no fallback at all.
+  assumed. The retained detection entry points have no fallback at all.
 - **Parse and decide, never act.** No routine opens a device, retries, sleeps,
   keeps a resident cache or schedules I/O on its own initiative. Live module
   authority belongs to the caller. The bundled transports are caller-directed

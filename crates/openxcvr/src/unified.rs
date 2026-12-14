@@ -212,6 +212,9 @@ impl UnifiedModule {
     /// that can read Lower:1 should prefer
     /// [`Sff8636Module::open`](openxcvr_sff8636::adapter::Sff8636Module::open)
     /// via [`Self::open_custom`].
+    #[deprecated(
+        note = "Use Xcvr::open_path or Sff8636Module::open / Sff8472Module::open for fail-closed revision detection."
+    )]
     pub fn open_sff8636_mmap(
         lower: impl AsRef<std::path::Path>,
         page_00h: impl AsRef<std::path::Path>,
@@ -228,6 +231,9 @@ impl UnifiedModule {
     /// that can read A0h:94 should prefer
     /// [`Sff8472Module::open`](openxcvr_sff8472::adapter::Sff8472Module::open)
     /// via [`Self::open_custom`].
+    #[deprecated(
+        note = "Use Xcvr::open_path or Sff8636Module::open / Sff8472Module::open for fail-closed revision detection."
+    )]
     pub fn open_sff8472_mmap(
         a0h: impl AsRef<std::path::Path>,
         a2h: impl AsRef<std::path::Path>,

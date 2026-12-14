@@ -95,6 +95,7 @@
 //! ```no_run
 //! use openxcvr::{Module, UnifiedModule};
 //!
+//! # #[allow(deprecated)]
 //! # fn main() -> Result<(), Box<dyn std::error::Error>> {
 //! let module = UnifiedModule::open_sff8636_mmap(
 //!     "tests/fixtures/sff-8636/finisar-ftl410qe3c-40g-sr4.lower.bin",
@@ -155,7 +156,7 @@ pub use xcvr::{
 
 // Advanced layer: the unified any-version detection entry points and the
 // positional `UnifiedModule` constructors.
-pub use unified::{dispatch_identifier, SpecKind, UnifiedModule};
+pub use unified::{detect, dispatch_identifier, Detected, SpecKind, UnifiedModule};
 
 // Curated re-exports: the most consumer-facing types from openxcvr-core promoted to crate root.
 // Power users can still reach everything via `openxcvr::core::*`.
@@ -176,7 +177,7 @@ pub use openxcvr_sff8636::adapter::Sff8636Module;
 
 // Transport failure classification works on both XcvrError and ModuleError.
 // Re-export it so callers need no extra dependency.
-pub use openxcvr_transports::classify;
+pub use openxcvr_transports::{classify, ErrorKind as TransportErrorKind};
 
 // Power-user access to the full openxcvr-core surface.
 pub use openxcvr_core as core;

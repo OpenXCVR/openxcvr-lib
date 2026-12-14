@@ -1,4 +1,5 @@
 //! Stable errors of the unified API.
+use openxcvr_core::{error::ModuleError, DetectError};
 use openxcvr_transports::{classify, Error as TransportError};
 use std::{error::Error, fmt, sync::Arc};
 
@@ -143,7 +144,35 @@ impl XcvrError {
     pub fn transport_detail(&self) -> Option<&TransportErrorDetail> {
         self.transport_detail.as_ref()
     }
+
+    /// Convert an adapter error while retaining its classification and diagnostic message.
+    pub fn from_module_error(error: ModuleError) -> Self {
+        let (kind, message) = match &error {
+            ModuleError::Detection(cause) => {
+                let kind = match cause.as_ref() {
+                    DetectError::UnsupportedRev { .. } => ErrorKind::UnknownRevision,
+                    DetectError::Transport(_) => ErrorKind::Transport,
+                    _ => ErrorKind::InvalidData,
+                };
+                (kind, format!("{error}: {cause}"))
+            }
+            ModuleError::UnknownIdentifier(_) => (ErrorKind::UnknownIdentifier, error.to_string()),
+            ModuleError::Io(_) => (ErrorKind::Transport, error.to_string()),
+            ModuleError::Unsupported | ModuleError::UnsupportedField { .. } => {
+                (ErrorKind::Unsupported, error.to_string())
+            }
+            ModuleError::Decode(_) => (ErrorKind::InvalidData, error.to_string()),
+            _ => (ErrorKind::InvalidData, error.to_string()),
+        };
+        let unified = Self::new(kind, None, message);
+        if kind == ErrorKind::Transport {
+            unified.with_transport_cause(&error, None)
+        } else {
+            unified
+        }
+    }
 }
+
 impl fmt::Display for XcvrError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.message)
@@ -185,6 +214,68 @@ mod tests {
             unified()
                 .with_transport_source(TransportError::new(TransportKind::Busy, "a").uncertain())
         );
+    }
+
+    #[test]
+    fn module_errors_map_to_unified_kinds() {
+        use openxcvr_core::error::FieldSite;
+
+        let site = FieldSite::new("00h", 0x50, 14, "temperature");
+        for (error, kind, detail) in [
+            (
+                DetectError::UnsupportedRev {
+                    detected_byte: 0x60,
+                    known_revs: &[],
+                }
+                .into(),
+                ErrorKind::UnknownRevision,
+                "0x60",
+            ),
+            (
+                ModuleError::UnknownIdentifier(0xff),
+                ErrorKind::UnknownIdentifier,
+                "0xff",
+            ),
+            (
+                ModuleError::Io("bus gone".into()),
+                ErrorKind::Transport,
+                "bus gone",
+            ),
+            (
+                ModuleError::Unsupported,
+                ErrorKind::Unsupported,
+                "not exposed",
+            ),
+            (
+                ModuleError::unsupported_field(site.clone()),
+                ErrorKind::Unsupported,
+                "temperature",
+            ),
+            (
+                ModuleError::decode_at(site, "invalid checksum"),
+                ErrorKind::InvalidData,
+                "invalid checksum",
+            ),
+        ] {
+            let error = XcvrError::from_module_error(error);
+            assert_eq!(error.kind(), kind);
+            assert!(error.message().contains(detail), "{error}");
+        }
+    }
+
+    #[test]
+    fn detection_transport_error_keeps_typed_transport_detail() {
+        use openxcvr_core::error::IoError;
+
+        let cause = TransportError::new(TransportKind::Timeout, "probe timed out").uncertain();
+        let io = ModuleError::Io(IoError::with_source(cause.to_string(), cause));
+        let error = XcvrError::from_module_error(ModuleError::from(DetectError::Transport(io)));
+        assert_eq!(error.kind(), ErrorKind::Transport);
+        assert!(error.message().contains("probe timed out"));
+        let detail = error.transport_detail().unwrap();
+        assert_eq!(detail.kind, TransportKind::Timeout);
+        assert!(detail.write_may_have_applied);
+        assert!(classify::is_timeout(&error));
     }
 
     #[test]

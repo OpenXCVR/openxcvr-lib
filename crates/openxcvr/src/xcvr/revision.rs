@@ -63,6 +63,9 @@ pub(crate) fn decide(
                 // Only a newer minor is promised for a known major.
                 return (minor > newest.minor).then_some(*newest);
             }
+            if major > 0 && known.first().is_some_and(|earliest| major < earliest.major) {
+                return known.first().copied();
+            }
         }
         known.last().copied()
     }).ok_or_else(|| {

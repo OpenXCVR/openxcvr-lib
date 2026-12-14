@@ -70,8 +70,8 @@ pub use crate::xcvr::{
     Bytes, Concept, Connector, DataPathState, Dbm, ErrorKind, FamilyAccess, FamilyModule,
     FieldData, FieldLocation, FieldReading, Health, HealthVerdict, I2cSource, Identity, Lane,
     LatchedFlags, LeftOut, Media, MediaType, NamedValue, OpenOptions, Page, PageSet, RawPage,
-    ReadRequest, Readings, Standard, Status, Step, Summary, TrippedBound, UnresolvedPage,
-    UnresolvedReason, Value, WriteOnlyBits, Xcvr, XcvrError,
+    ReadRequest, Readings, Standard, Status, Step, Summary, TransportErrorDetail, TrippedBound,
+    UnresolvedPage, UnresolvedReason, Value, WriteOnlyBits, Xcvr, XcvrError,
 };
 pub use openxcvr_core::error::{DecodeError, FieldSite, IoError, ModuleError};
 pub use openxcvr_core::module::Module;
@@ -86,3 +86,4 @@ pub use openxcvr_core::types::{
     VendorInfo,
 };
 pub use openxcvr_core::Rev;
+pub use openxcvr_transports::ErrorKind as TransportErrorKind;
