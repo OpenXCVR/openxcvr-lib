@@ -99,48 +99,63 @@ fn open_image(image: Image) -> (Xcvr, Rc<RefCell<Image>>) {
 }
 
 type Query = fn(&mut Xcvr) -> Result<(), XcvrError>;
-const QUERIES: &[(&str, Query)] = &[
+const REVISION_GATED_QUERIES: &[(&str, Query)] = &[
+    ("verify_standard", |x| x.verify_standard()),
     ("identity", |x| x.identity().map(drop)),
-    ("status", |x| x.status().map(drop)),
     ("summary", |x| x.summary().map(drop)),
     ("readings", |x| x.readings().map(drop)),
     ("media", |x| x.media().map(drop)),
     ("health", |x| x.health().map(drop)),
-    ("latched_flags", |x| x.latched_flags().map(drop)),
-    ("field_clearing", |x| {
-        x.field_clearing("lower.module_state_changed_flag", None)
-            .map(drop)
-    }),
-    ("raw_page_clearing", |x| {
-        x.raw_page_clearing(0, openxcvr::Page::Lower).map(drop)
-    }),
 ];
 
 fn assert_cmis_swap(header: [u8; 2]) {
     let (mut handle, image) = open_image(Image::cmis());
     assert_eq!(handle.standard().reported_revision, 0x40);
     image.borrow_mut().pages.get_mut(&(0, 0)).unwrap()[..2].copy_from_slice(&header);
-    for &(name, query) in QUERIES {
+    for &(name, query) in REVISION_GATED_QUERIES {
         image.borrow_mut().reads.clear();
         let result = query(&mut handle);
         let image = image.borrow();
+        let is_passive_lower = |r: &ReadRequest| {
+            let end = usize::from(r.offset) + r.len;
+            r.slave_addr == 0x50
+                && r.page == 0
+                && r.bank == 0
+                && end <= 128
+                // Neither CMIS (8..=13, 37..=38) nor SFF-8636 (3..=21) clearing ranges.
+                && !(usize::from(r.offset) <= 21 && end > 3)
+                && !(usize::from(r.offset) <= 38 && end > 37)
+        };
         assert!(
-            !image.reads.is_empty()
-                && image.reads.iter().all(|r| {
-                    r.slave_addr == 0x50
-                        && r.page == 0
-                        && r.bank == 0
-                        && usize::from(r.offset) + r.len <= 2
-                }),
-            "{name} (result: {result:?}) must only read the passive header after a swap: {:?}",
+            !image.reads.is_empty() && image.reads.iter().all(is_passive_lower),
+            "{name} (result: {result:?}) must stop before upper-page or clearing reads after a swap: {:?}",
             image.reads
         );
+        if name == "verify_standard" {
+            assert!(
+                image
+                    .reads
+                    .iter()
+                    .all(|r| usize::from(r.offset) + r.len <= 2),
+                "verify_standard must only read bytes 0..=1: {:?}",
+                image.reads
+            );
+        }
         assert_eq!(result.unwrap_err().kind(), ErrorKind::InvalidData, "{name}");
     }
+    // raw_page_clearing(0, Lower) reads Lower and rejects contradicting header bytes before returning.
+    image.borrow_mut().reads.clear();
+    assert_eq!(
+        handle
+            .raw_page_clearing(0, openxcvr::Page::Lower)
+            .unwrap_err()
+            .kind(),
+        ErrorKind::InvalidData
+    );
 }
 
 #[test]
-fn identity_reuses_the_live_header_without_changing_the_open_probe() {
+fn verify_standard_and_identity_preserve_step_io_discipline() {
     let (mut handle, image) = open_image(Image::cmis());
     let probe = ReadRequest {
         slave_addr: 0x50,
@@ -151,11 +166,23 @@ fn identity_reuses_the_live_header_without_changing_the_open_probe() {
     };
     assert_eq!(image.borrow().reads, [probe]);
     image.borrow_mut().reads.clear();
+    assert!(handle.verify_standard().is_ok());
+    assert_eq!(image.borrow().reads, [probe]);
+
+    image.borrow_mut().reads.clear();
     assert!(handle.identity().is_ok());
     let image = image.borrow();
-    assert_eq!(image.reads.first(), Some(&probe));
+    assert_eq!(
+        image.reads.first(),
+        Some(&ReadRequest {
+            slave_addr: 0x50,
+            page: 0,
+            bank: 0,
+            offset: 1,
+            len: 1,
+        })
+    );
     assert!(image.reads[1..].iter().any(|r| r.offset >= 128));
-    assert!(image.reads[1..].iter().all(|r| r.offset >= 2));
 }
 
 #[test]
@@ -169,20 +196,24 @@ fn live_cmis_to_qsfp28_swap_stops_before_upper_page_or_clearing_reads() {
 }
 
 #[test]
-fn clearing_uncertainty_starts_only_after_the_header_is_verified() {
+fn clearing_uncertainty_distinguishes_passive_verify_from_clearing_read() {
     let (mut handle, image) = open_image(Image::cmis());
-    for (offset, may_clear) in [(0, false), (8, true)] {
-        image.borrow_mut().fail_at = Some(offset);
-        let error = handle
-            .field_clearing("lower.module_state_changed_flag", None)
-            .unwrap_err();
-        assert_eq!(error.kind(), ErrorKind::Transport, "{error}");
-        assert_eq!(
-            error.message().contains("may have caused: clear_on_read"),
-            may_clear
-        );
-        assert!(!error.message().contains("fixture transport failure"));
-    }
+    image.borrow_mut().fail_at = Some(0);
+    let verify_err = handle.verify_standard().unwrap_err();
+    assert_eq!(verify_err.kind(), ErrorKind::Transport, "{verify_err}");
+    assert!(!verify_err
+        .message()
+        .contains("may have caused: clear_on_read"));
+
+    image.borrow_mut().fail_at = Some(8);
+    let clear_err = handle
+        .field_clearing("lower.module_state_changed_flag", None)
+        .unwrap_err();
+    assert_eq!(clear_err.kind(), ErrorKind::Transport, "{clear_err}");
+    assert!(clear_err
+        .message()
+        .contains("may have caused: clear_on_read"));
+    assert!(!clear_err.message().contains("fixture transport failure"));
 }
 
 #[test]
@@ -193,11 +224,13 @@ fn live_sfp_uses_a0h_compliance_byte_not_byte_one() {
     let (mut handle, image) = open_image(Image::from_lower(bytes));
     assert_eq!(handle.standard().family, Family::Sff8472);
     image.borrow_mut().pages.get_mut(&(0, 0)).unwrap()[1] = 0xff;
+    assert!(handle.verify_standard().is_ok());
     assert!(handle.identity().is_ok());
+
     image.borrow_mut().pages.get_mut(&(0, 0)).unwrap()[94] = 0x09;
     image.borrow_mut().reads.clear();
     assert_eq!(
-        handle.identity().unwrap_err().kind(),
+        handle.verify_standard().unwrap_err().kind(),
         ErrorKind::InvalidData
     );
     let probe = ReadRequest {
@@ -217,13 +250,25 @@ fn live_sfp_uses_a0h_compliance_byte_not_byte_one() {
             }
         ]
     );
+    image.borrow_mut().reads.clear();
+    assert_eq!(
+        handle.identity().unwrap_err().kind(),
+        ErrorKind::InvalidData
+    );
+    assert_eq!(
+        image.borrow().reads,
+        [ReadRequest {
+            offset: 94,
+            ..probe
+        }]
+    );
 
     let mut image_mut = image.borrow_mut();
     image_mut.pages.get_mut(&(0, 0)).unwrap()[0] = 0x11;
     image_mut.reads.clear();
     drop(image_mut);
     assert_eq!(
-        handle.identity().unwrap_err().kind(),
+        handle.verify_standard().unwrap_err().kind(),
         ErrorKind::InvalidData
     );
     assert_eq!(image.borrow().reads, [probe]);

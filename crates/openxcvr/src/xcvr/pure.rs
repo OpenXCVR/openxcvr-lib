@@ -243,8 +243,9 @@ pub(crate) fn verify_standard_if_present(
     }
 }
 
-/// The live query's passive prelude. Verify the SFP family before addressing
-/// the non-adjacent A0h compliance byte. Reuse both observations in the query.
+/// Passive identity and revision verification plan for `Xcvr::verify_standard`.
+/// Verifies the SFP family byte before addressing the non-adjacent A0h
+/// compliance byte.
 pub(super) fn standard_verification_plan(
     standard: Standard,
     view: &Snapshot,

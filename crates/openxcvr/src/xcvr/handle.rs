@@ -21,12 +21,14 @@ pub(crate) enum Source {
 /// An opened module. Queries use fresh observations, never writes or a cache.
 /// A step-opened handle has no transport; use its `begin_*` operations instead.
 ///
-/// Live queries first recheck the reported family and revision, except for the
-/// qualified one-byte kernel CMIS revision read. This catches family or revision
-/// changes between queries, not replacements reporting the same family and
-/// revision, or changes during the transfers of a query. Supplied-byte steps
-/// do not read from the handle. Callers using supplied steps or a borrowed
-/// native adapter are responsible for module continuity.
+/// Live queries verify observed identifier and revision bytes against the
+/// opened `Standard` before dependent upper-page or clearing reads (whenever
+/// the plan acquires the revision prerequisite first) and before decoding,
+/// while preserving exact `Step` read-plan equivalence and zero-read refusals.
+/// This catches family or revision changes reflected in those observed bytes,
+/// not replacements reporting the same family and revision, or changes during
+/// a query's transfers. Callers using supplied steps or a borrowed native
+/// adapter are responsible for module continuity across hot-plug events.
 pub struct Xcvr {
     pub(crate) source: Option<Source>,
     pub(crate) standard: Standard,
@@ -53,6 +55,7 @@ impl Xcvr {
         let captured = matches!(source, Source::Capture(_));
         let mut acquisition = Acquisition::new(
             operation.family(),
+            (!captured).then_some(self.standard),
             |v: &Snapshot, progress: &mut PlanningProgress| {
                 operation.plan_with_layout(v, flat, extent, captured, progress)
             },
@@ -64,10 +67,7 @@ impl Xcvr {
             }
             #[cfg(all(target_os = "linux", not(feature = "linux-i2c")))]
             Source::Device(_) if operation.underneath() => Err(device_underneath_refused()),
-            _ => {
-                acquisition.verify = (!captured).then_some(self.standard);
-                drive(source, &mut acquisition, operation.underneath())
-            }
+            _ => drive(source, &mut acquisition, operation.underneath()),
         };
         attempt
             .and_then(|()| {
@@ -84,6 +84,28 @@ impl Xcvr {
                 }
             })
     }
+    /// Passively recheck that the module still reports the opened family and
+    /// revision without touching clearing registers or upper pages.
+    ///
+    /// Call this on a long-lived direct transport handle across hot-plug
+    /// boundaries (for example before a clearing read or when no daemon owns
+    /// module generation tracking). Returns `Ok(())` when the live header
+    /// matches [`Self::standard`], or [`ErrorKind::InvalidData`] if the module
+    /// family or revision changed.
+    pub fn verify_standard(&mut self) -> Result<(), XcvrError> {
+        let standard = self.standard;
+        let source = self.source.as_mut().ok_or_else(|| {
+            invalid("No transport; use a begin_* operation and supply its reads.")
+        })?;
+        let mut acquisition = Acquisition::new(
+            Some(standard.family),
+            None,
+            |v: &Snapshot, _: &mut PlanningProgress| pure::standard_verification_plan(standard, v),
+        );
+        drive(source, &mut acquisition, false)?;
+        pure::verify_standard(standard, &acquisition.view)
+    }
+
     fn capture_pages(&self) -> Option<Vec<Page>> {
         match &self.source {
             Some(Source::Capture(capture)) => Some(capture.pages().collect()),
@@ -372,7 +394,7 @@ impl Operation {
             _ => error,
         }
     }
-    fn family(self) -> Option<Family> {
+    fn standard(self) -> Option<Standard> {
         match self {
             Self::Open(_) => None,
             Self::Area(s, _)
@@ -383,8 +405,11 @@ impl Operation {
             | Self::Capabilities(s)
             | Self::Field(s, ..)
             | Self::RawPage(s, ..)
-            | Self::PageSet(s, ..) => Some(s.family),
+            | Self::PageSet(s, ..) => Some(s),
         }
+    }
+    fn family(self) -> Option<Family> {
+        self.standard().map(|s| s.family)
     }
     fn plan(self, view: &Snapshot) -> Result<pure::ReadPlan, XcvrError> {
         self.plan_with_layout(view, None, None, false, &mut PlanningProgress::default())
@@ -623,6 +648,7 @@ impl Step {
             operation,
             acquisition: Acquisition::new(
                 operation.family(),
+                None,
                 Box::new(move |v, progress| {
                     operation.plan_with_layout(v, flat_memory, extent.as_deref(), false, progress)
                 }),
@@ -753,7 +779,7 @@ struct Acquisition<P> {
     progress: PlanningProgress,
 }
 impl<P: Fn(&Snapshot, &mut PlanningProgress) -> Result<pure::ReadPlan, XcvrError>> Acquisition<P> {
-    fn new(family: Option<Family>, plan: P) -> Self {
+    fn new(family: Option<Family>, verify: Option<Standard>, plan: P) -> Self {
         let provenance = (ModuleGeneration(0), CacheEpoch(0));
         Self {
             provenance,
@@ -765,7 +791,7 @@ impl<P: Fn(&Snapshot, &mut PlanningProgress) -> Result<pure::ReadPlan, XcvrError
             },
             family,
             plan,
-            verify: None,
+            verify,
             reads: VecDeque::new(),
             outstanding: None,
             rounds: 0,
@@ -796,23 +822,19 @@ impl<P: Fn(&Snapshot, &mut PlanningProgress) -> Result<pure::ReadPlan, XcvrError
             return Ok(Some(request));
         }
         if self.reads.is_empty() {
+            if let Some(standard) = self.verify {
+                pure::verify_standard_if_present(standard, &self.view)?;
+            }
             if self.rounds == 256 {
                 return Err(internal("planner exceeded the round limit"));
             }
             self.rounds += 1;
             let before = self.progress.applications.records;
-            let verification = self
-                .verify
-                .map(|standard| pure::standard_verification_plan(standard, &self.view))
-                .transpose()?;
-            let plan = match verification {
-                Some(plan) if !plan.reads.is_empty() => plan,
-                _ => {
-                    self.verify = None;
-                    (self.plan)(&self.view, &mut self.progress)?
-                }
-            };
-            self.reads = plan.reads.into_iter().map(|r| r.range).collect();
+            self.reads = (self.plan)(&self.view, &mut self.progress)?
+                .reads
+                .into_iter()
+                .map(|r| r.range)
+                .collect();
             // A committed application slot proves progress within the schema
             // bound. Keep the original round guard for stalled plans and all
             // other operations, not as an accidental limit on the NAD array.
@@ -934,7 +956,9 @@ pub(super) fn acquire(
     plan: impl Fn(&Snapshot) -> Result<pure::ReadPlan, XcvrError>,
 ) -> Result<Snapshot, XcvrError> {
     let mut acquisition =
-        Acquisition::new(family, |v: &Snapshot, _: &mut PlanningProgress| plan(v));
+        Acquisition::new(family, None, |v: &Snapshot, _: &mut PlanningProgress| {
+            plan(v)
+        });
     drive(source, &mut acquisition, false)?;
     Ok(acquisition.view)
 }
@@ -1183,25 +1207,26 @@ mod tests {
             offset: 0,
             len: 1,
         };
-        let mut acquisition = Acquisition::new(None, |v: &Snapshot, _: &mut PlanningProgress| {
-            let mut p = plan(Range {
-                page: v.ranges.len() as u8,
-                bank: (v.ranges.len() / 256) as u8,
-                ..range
+        let mut acquisition =
+            Acquisition::new(None, None, |v: &Snapshot, _: &mut PlanningProgress| {
+                let mut p = plan(Range {
+                    page: v.ranges.len() as u8,
+                    bank: (v.ranges.len() / 256) as u8,
+                    ..range
+                });
+                if v.ranges.is_empty() {
+                    p.reads.extend((1..300).map(|i| PlannedRead {
+                        range: Range {
+                            page: (i % 256) as u8,
+                            bank: (i / 256) as u8,
+                            ..range
+                        },
+                        purpose: "many reads",
+                        optional: false,
+                    }));
+                }
+                Ok(p)
             });
-            if v.ranges.is_empty() {
-                p.reads.extend((1..300).map(|i| PlannedRead {
-                    range: Range {
-                        page: (i % 256) as u8,
-                        bank: (i / 256) as u8,
-                        ..range
-                    },
-                    purpose: "many reads",
-                    optional: false,
-                }));
-            }
-            Ok(p)
-        });
         for _ in 0..300 {
             acquisition.next().unwrap().unwrap();
             acquisition.supply(&[0]).unwrap();
@@ -1227,22 +1252,23 @@ mod tests {
             offset: 0,
             len: 2,
         };
-        let mut acquisition = Acquisition::new(None, |_: &Snapshot, _: &mut PlanningProgress| {
-            let mut p = plan(range);
-            p.reads.extend(
-                plan(Range {
-                    offset: 94,
-                    len: 1,
-                    ..range
-                })
-                .reads,
-            );
-            Ok(p)
-        });
+        let mut acquisition =
+            Acquisition::new(None, None, |_: &Snapshot, _: &mut PlanningProgress| {
+                let mut p = plan(range);
+                p.reads.extend(
+                    plan(Range {
+                        offset: 94,
+                        len: 1,
+                        ..range
+                    })
+                    .reads,
+                );
+                Ok(p)
+            });
         assert_eq!(acquisition.next().unwrap().unwrap().slave_addr, 0x50);
         acquisition.supply(&[3, 0]).unwrap();
         assert_eq!(acquisition.next().unwrap().unwrap().slave_addr, 0xa0);
-        let mut invalid = Acquisition::new(None, |_: &Snapshot, _: &mut PlanningProgress| {
+        let mut invalid = Acquisition::new(None, None, |_: &Snapshot, _: &mut PlanningProgress| {
             Ok(plan(Range {
                 offset: 255,
                 len: 2,

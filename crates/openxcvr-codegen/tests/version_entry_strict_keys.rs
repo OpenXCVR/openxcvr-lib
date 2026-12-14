@@ -246,19 +246,23 @@ fn aliased_to_and_renamed_from_keys_still_apply() {
 fn schema_v2_fixtures_match_production_validation() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/schema-v2-validation");
     let cases = [
-        ("bad-aliased-rev", Some("aliased_to[].rev"), None),
+        ("bad-aliased-rev", Some("aliased_to[].rev"), None, None),
         (
             "bad-enum-ref",
             None,
+            None,
             Some("unknown enum_ref dpsm-state-missing"),
         ),
-        ("bad-flow-rev", Some("since"), None),
-        // Rename collisions are not yet checked by the Rust validators.
-        // The Python fixture suite already requires this case to fail.
-        ("bad-rename", None, None),
-        ("bad-rev", Some("since"), None),
-        ("ok", None, None),
-        ("ok-comments-flow", None, None),
+        ("bad-flow-rev", Some("since"), None, None),
+        (
+            "bad-rename",
+            None,
+            Some("collides with a current field name"),
+            None,
+        ),
+        ("bad-rev", Some("since"), None, None),
+        ("ok", None, None, None),
+        ("ok-comments-flow", None, None, None),
     ];
     let mut directories: Vec<_> = std::fs::read_dir(&root)
         .unwrap()
@@ -267,9 +271,9 @@ fn schema_v2_fixtures_match_production_validation() {
         .map(|entry| entry.file_name().into_string().unwrap())
         .collect();
     directories.sort();
-    assert_eq!(directories, cases.map(|(name, _, _)| name));
+    assert_eq!(directories, cases.map(|(name, _, _, _)| name));
 
-    for (name, parse_error, enum_error) in cases {
+    for (name, parse_error, page_error, enum_error) in cases {
         let fixture = root.join(name);
         let page = load_page_schema(&fixture.join("page.yaml"));
         if let Some(key) = parse_error {
@@ -301,7 +305,13 @@ fn schema_v2_fixtures_match_production_validation() {
                     .unwrap()
             })
             .collect();
-        validate_pages(&pages).unwrap_or_else(|err| panic!("{name}: {err:#}"));
+        let page_result = validate_pages(&pages);
+        if let Some(expected) = page_error {
+            let error = format!("{:#}", page_result.expect_err(name));
+            assert!(error.contains(expected), "{name}: {error}");
+            continue;
+        }
+        page_result.unwrap_or_else(|err| panic!("{name}: {err:#}"));
         let result = validate_page_enum_refs(&pages, &enums);
         if let Some(expected) = enum_error {
             let error = result.expect_err(name).to_string();

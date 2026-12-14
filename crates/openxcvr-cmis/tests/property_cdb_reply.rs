@@ -35,10 +35,30 @@ const LPL: (u8, u8) = (0x9F, 136);
 /// deterministically from `fill` so the total-input property drives every
 /// framing branch even where the script does not line up.
 struct ScriptedModule {
+    preflight_status: Option<u8>,
     status: u8,
     header: [u8; 2],
     lpl: Vec<u8>,
     fill: u8,
+    writes: usize,
+}
+
+impl ScriptedModule {
+    fn new(status: u8, header: [u8; 2], lpl: Vec<u8>, fill: u8) -> Self {
+        Self {
+            preflight_status: None,
+            status,
+            header,
+            lpl,
+            fill,
+            writes: 0,
+        }
+    }
+
+    fn with_preflight(mut self, preflight_status: u8) -> Self {
+        self.preflight_status = Some(preflight_status);
+        self
+    }
 }
 
 impl openxcvr_core::transport::Transport for ScriptedModule {
@@ -57,7 +77,11 @@ impl openxcvr_core::transport::Transport for ScriptedModule {
         let o = offset;
         let src: &[u8] = match (page, o) {
             (p, 37) if p == STATUS.0 => {
-                buf[0] = self.status;
+                buf[0] = if self.writes == 0 {
+                    self.preflight_status.unwrap_or(self.status)
+                } else {
+                    self.status
+                };
                 return Ok(());
             }
             (p, 134) if p == REPLY_HEADER.0 => {
@@ -88,6 +112,7 @@ impl openxcvr_core::transport::Transport for ScriptedModule {
         _offset: u8,
         _data: &[u8],
     ) -> Result<(), ModuleError> {
+        self.writes += 1;
         Ok(())
     }
 }
@@ -117,33 +142,41 @@ proptest! {
         lpl in prop::collection::vec(any::<u8>(), 0..=130),
         fill in any::<u8>(),
     ) {
-        let mut m = ScriptedModule { status, header, lpl, fill };
+        let mut m = ScriptedModule::new(status, header, lpl, fill);
         match send(&mut m) {
             Ok(_) => {}
             Err(e) => drop(e), // typed error; a panic fails the property
         }
     }
 
-    /// Busy-forever status yields `Timeout`; failure statuses yield
-    /// `Failed { status }`; completion statuses proceed to the reply.
+    /// Already-busy preflight status yields `Busy` without writing; post-write
+    /// busy-forever status yields `Timeout`; only exact `0x01` completion
+    /// succeeds and all other non-busy statuses yield `Failed { status }`.
     #[test]
     fn status_semantics_per_spec(
         lpl in prop::collection::vec(any::<u8>(), 36..=120),
     ) {
         let header = [lpl.len() as u8, chkcode(&lpl)];
-        // Busy never clears -> Timeout (0x80 set on every poll).
-        let mut m = ScriptedModule { status: 0x80, header, lpl: lpl.clone(), fill: 0 };
+        // Already busy before staging -> Busy with zero writes.
+        let mut m = ScriptedModule::new(0x80, header, lpl.clone(), 0);
+        prop_assert!(matches!(send(&mut m), Err(CdbError::Busy)));
+        prop_assert_eq!(m.writes, 0);
+        // Idle at preflight, then busy never clears -> Timeout.
+        let mut m = ScriptedModule::new(0x80, header, lpl.clone(), 0).with_preflight(0x01);
         prop_assert!(matches!(send(&mut m), Err(CdbError::Timeout)));
-        // 0x40..=0x7F is the failure range once not busy.
-        for status in [0x40u8, 0x41, 0x55, 0x7F] {
-            let mut m = ScriptedModule { status, header, lpl: lpl.clone(), fill: 0 };
-            prop_assert!(matches!(send(&mut m), Err(CdbError::Failed { .. })), "status {status:02x}");
+        prop_assert!(m.writes > 0);
+        // Any non-busy status other than exact 0x01 (including 0x00, 0x03
+        // aborted, 0x3F, and 0x40..=0x7F failures) yields Failed { status }.
+        for status in [0x00u8, 0x03, 0x3F, 0x40, 0x41, 0x55, 0x7F] {
+            let mut m = ScriptedModule::new(status, header, lpl.clone(), 0).with_preflight(0x01);
+            prop_assert!(
+                matches!(send(&mut m), Err(CdbError::Failed { status: s }) if s == status),
+                "status {status:02x}"
+            );
         }
-        // A completion status below 0x40 decodes the reply.
-        for status in [0x00u8, 0x01, 0x3F] {
-            let mut m = ScriptedModule { status, header, lpl: lpl.clone(), fill: 0 };
-            prop_assert!(send(&mut m).is_ok(), "status {status:02x}");
-        }
+        // Exact 0x01 completion decodes the reply.
+        let mut m = ScriptedModule::new(0x01, header, lpl.clone(), 0);
+        prop_assert!(send(&mut m).is_ok());
     }
 
     /// Table 8-179: a present reply body must carry the one's-complement
@@ -154,13 +187,13 @@ proptest! {
     ) {
         let len = lpl.len() as u8;
         let good = chkcode(&lpl);
-        let mut m = ScriptedModule { status: 0x01, header: [len, good], lpl: lpl.clone(), fill: 0 };
+        let mut m = ScriptedModule::new(0x01, [len, good], lpl.clone(), 0);
         prop_assert!(send(&mut m).is_ok());
         let bad = good.wrapping_add(1);
-        let mut m = ScriptedModule { status: 0x01, header: [len, bad], lpl: lpl.clone(), fill: 0 };
+        let mut m = ScriptedModule::new(0x01, [len, bad], lpl.clone(), 0);
         prop_assert!(matches!(send(&mut m), Err(CdbError::ChecksumMismatch)));
         // Empty body: RPLChkCode 0 is accepted (nothing to verify).
-        let mut m = ScriptedModule { status: 0x01, header: [0, 0], lpl: vec![], fill: 0 };
+        let mut m = ScriptedModule::new(0x01, [0, 0], vec![], 0);
         // 0x0040 requires 36 reply bytes, so a declared-empty reply is a
         // truncation, not a checksum case; use it to pin that ordering too.
         let r = send(&mut m);
@@ -174,17 +207,17 @@ proptest! {
     fn reply_length_per_spec(
         lpl in prop::collection::vec(any::<u8>(), 36..=120),
     ) {
-        let mut m = ScriptedModule { status: 0x01, header: [121, 0], lpl: vec![], fill: 0 };
+        let mut m = ScriptedModule::new(0x01, [121, 0], vec![], 0);
         prop_assert!(matches!(send(&mut m), Err(CdbError::LplTooLong)));
         for short in [0u8, 1, 17, 35] {
-            let mut m = ScriptedModule { status: 0x01, header: [short, 0], lpl: vec![0; short as usize], fill: 0 };
+            let mut m = ScriptedModule::new(0x01, [short, 0], vec![0; short as usize], 0);
             prop_assert!(
                 matches!(send(&mut m), Err(CdbError::TruncatedReply { expected: 36, actual }) if actual == short as usize),
                 "short {short}"
             );
         }
         let header = [lpl.len() as u8, chkcode(&lpl)];
-        let mut m = ScriptedModule { status: 0x01, header, lpl, fill: 0 };
+        let mut m = ScriptedModule::new(0x01, header, lpl, 0);
         prop_assert!(send(&mut m).is_ok());
     }
 

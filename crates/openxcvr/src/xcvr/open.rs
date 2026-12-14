@@ -1013,7 +1013,7 @@ mod live_tests {
             temp.value,
             super::super::underneath::FieldData::Scaled(49.03515625)
         );
-        assert_eq!(*transfers.borrow(), [read(0, 2), read(14, 2)]);
+        assert_eq!(*transfers.borrow(), [read(1, 1), read(14, 2)]);
         let limit = caller.field("module_temp_max", None).unwrap();
         assert_eq!(limit.raw, [image[256 + 146 - 128]]);
         assert!(transfers.borrow().contains(&Transfer::Write(at(1, 126, 2))));
