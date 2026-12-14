@@ -34,9 +34,9 @@ pub fn open_transport(
 
 /// Open a flat image or labelled page set, copied into one in-memory source.
 pub fn open_bytes(bytes: Bytes<'_>, options: OpenOptions) -> Result<Xcvr, XcvrError> {
-    let mut pages = BTreeMap::new();
-    match bytes {
+    let capture = match bytes {
         Bytes::Pages(parts) => {
+            let mut pages = BTreeMap::new();
             for &(label, data) in parts {
                 let key =
                     page_key(label).ok_or_else(|| invalid(label, "Unknown capture page label"))?;
@@ -70,30 +70,20 @@ pub fn open_bytes(bytes: Bytes<'_>, options: OpenOptions) -> Result<Xcvr, XcvrEr
                     ));
                 }
             }
+            Capture::Pages(pages)
         }
         Bytes::Flat(image) => {
-            // Reuse BufTransport's documented dense paged layout. The existing
-            // SFF-8472 mmap source instead has independent A0h/A2h windows
-            // (sff8472/src/mmap.rs); concatenate those for its flat image.
-            if header_family(image) == Some(Family::Sff8472) {
-                for (index, chunk) in image.chunks(256).take(2).enumerate() {
-                    pages.insert(if index == 0 { Page::A0 } else { Page::A2 }, chunk.to_vec());
-                }
-            } else {
-                for (index, chunk) in image.chunks(128).take(257).enumerate() {
-                    pages.insert(
-                        if index == 0 {
-                            Page::Lower
-                        } else {
-                            Page::Upper((index - 1) as u8)
-                        },
-                        chunk.to_vec(),
-                    );
-                }
+            // Keep the dense image in one allocation. Each request borrows
+            // the window and byte extent it needs, without copying a page.
+            let sfp = header_family(image) == Some(Family::Sff8472);
+            let limit = if sfp { 2 * 256 } else { 257 * 128 };
+            Capture::Flat {
+                image: image[..image.len().min(limit)].to_vec(),
+                sfp,
             }
         }
-    }
-    super::handle::open_owned(Source::Capture(Capture { pages }), options)
+    };
+    super::handle::open_owned(Source::Capture(capture), options)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -152,16 +142,47 @@ fn page_key(label: &str) -> Option<Page> {
     }
 }
 
-pub(crate) struct Capture {
-    pages: BTreeMap<Page, Vec<u8>>,
+pub(crate) enum Capture {
+    Pages(BTreeMap<Page, Vec<u8>>),
+    Flat { image: Vec<u8>, sfp: bool },
 }
 
 impl Capture {
     pub(crate) fn pages(&self) -> impl Iterator<Item = Page> + '_ {
-        self.pages
-            .iter()
+        let (labelled, count, sfp) = match self {
+            Self::Pages(pages) => (Some(pages), 0, false),
+            Self::Flat { image, sfp } => (
+                None,
+                image.len().div_ceil(if *sfp { 256 } else { 128 }),
+                *sfp,
+            ),
+        };
+        labelled
+            .into_iter()
+            .flatten()
             .filter(|(_, bytes)| !bytes.is_empty())
             .map(|(&p, _)| p)
+            .chain((0..count).map(move |index| match (sfp, index) {
+                (true, 0) => Page::A0,
+                (true, _) => Page::A2,
+                (false, 0) => Page::Lower,
+                (false, index) => Page::Upper((index - 1) as u8),
+            }))
+    }
+
+    fn page(&self, key: Page) -> Option<&[u8]> {
+        let (image, sfp) = match self {
+            Self::Pages(pages) => return pages.get(&key).map(Vec::as_slice),
+            Self::Flat { image, sfp } => (image, *sfp),
+        };
+        let (start, len) = match (sfp, key) {
+            (true, Page::A0) => (0, 256),
+            (true, Page::A2) => (256, 256),
+            (false, Page::Lower) => (0, 128),
+            (false, Page::Upper(page)) => (128 + usize::from(page) * 128, 128),
+            _ => return None,
+        };
+        (start < image.len()).then(|| &image[start..(start + len).min(image.len())])
     }
 
     // Locate the captured prefix of a request using only page keys and lengths.
@@ -173,20 +194,20 @@ impl Capture {
         let (key, start, limit) = match read.slave_addr {
             // The identifier probe uses 0x50 even for SFF-8472, matching
             // unified::detect. Subsequent SFP reads use the adapter's A0/A2.
-            0x50 if self.pages.contains_key(&Page::A0) => (Page::A0, offset, 256),
+            0x50 if self.page(Page::A0).is_some() => (Page::A0, offset, 256),
             0xa0 if read.page == 0 => (Page::A0, offset, 256),
             0xa2 if read.page == 0 => (Page::A2, offset, 256),
             0x50 if read.page == 0 && offset < 128 => (Page::Lower, offset, 128),
             0x50 if offset >= 128 => (Page::Upper(read.page), offset - 128, 128),
             _ => return None,
         };
-        let end = start + read.len;
+        let end = start.checked_add(read.len)?;
         if end > limit {
             return None;
         }
-        let page = self.pages.get(&key)?;
+        let page = self.page(key)?;
         let end = end.min(page.len());
-        (start <= end).then_some((page.as_slice(), start..end))
+        (start <= end).then_some((page, start..end))
     }
 
     pub(crate) fn supplies(&self, read: ReadRequest) -> bool {
@@ -1203,6 +1224,89 @@ mod dense_sfp_tests {
     impl Drop for Temp {
         fn drop(&mut self) {
             fs::remove_dir_all(&self.0).unwrap();
+        }
+    }
+
+    #[test]
+    fn flat_reads_match_labelled_windows_at_truncated_boundaries() {
+        use super::{Bytes, Capture, Page};
+        for sfp in [false, true] {
+            let (width, windows): (usize, &[_]) = if sfp {
+                (256, &[("a0h", Page::A0), ("a2h", Page::A2)])
+            } else {
+                (
+                    128,
+                    &[
+                        ("lower", Page::Lower),
+                        ("page-00h", Page::Upper(0)),
+                        ("page-01h", Page::Upper(1)),
+                    ],
+                )
+            };
+            let mut image = (0..width * windows.len())
+                .map(|i| (i ^ (i / 128)) as u8)
+                .collect::<Vec<_>>();
+            image[0] = if sfp { 0x03 } else { 0x18 };
+            image[1] = 0x52;
+            image[94] = 0x0a;
+            for size in [0, 1, 2, 94, 95, 127, 128, 129, 255, 256, 257, image.len()] {
+                let image = &image[..size];
+                let parts = windows
+                    .iter()
+                    .zip(image.chunks(width))
+                    .map(|(&(label, _), bytes)| (label, bytes))
+                    .collect::<Vec<_>>();
+                let flat = super::open_bytes(Bytes::Flat(image), OpenOptions::default());
+                let labelled = super::open_bytes(Bytes::Pages(&parts), OpenOptions::default());
+                assert_eq!(
+                    flat.as_ref().err(),
+                    labelled.as_ref().err(),
+                    "sfp={sfp}, size={size}"
+                );
+                let (Ok(flat), Ok(labelled)) = (flat, labelled) else {
+                    continue;
+                };
+                assert_eq!(flat.standard(), labelled.standard());
+                let (Some(Source::Capture(flat)), Some(Source::Capture(labelled))) =
+                    (flat.source, labelled.source)
+                else {
+                    panic!("expected capture sources")
+                };
+                let Capture::Flat { image, .. } = &flat else {
+                    panic!("expected dense storage")
+                };
+                assert_eq!(
+                    flat.pages().collect::<Vec<_>>(),
+                    labelled.pages().collect::<Vec<_>>()
+                );
+                for slave_addr in [0x50, 0xa0, 0xa2] {
+                    for page in [0, 1, 255] {
+                        for offset in [0, 126, 127, 128, 129, 254, 255] {
+                            for len in [1, 2, 16, 128, 256] {
+                                for bank in [0, 1] {
+                                    let r = ReadRequest {
+                                        slave_addr,
+                                        page,
+                                        bank,
+                                        offset,
+                                        len,
+                                    };
+                                    let prefix = flat.prefix(r);
+                                    assert_eq!(
+                                        prefix,
+                                        labelled.prefix(r),
+                                        "sfp={sfp}, size={size}, {r:?}"
+                                    );
+                                    assert_eq!(flat.supplies(r), labelled.supplies(r));
+                                    if !prefix.is_empty() {
+                                        assert!(image.as_ptr_range().contains(&prefix.as_ptr()));
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 

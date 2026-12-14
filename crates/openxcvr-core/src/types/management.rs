@@ -372,7 +372,7 @@ impl Snapshot {
         self.validity_interval
             .1
             .checked_duration_since(self.validity_interval.0)?;
-        for (index, observation) in self.ranges.iter().enumerate() {
+        for observation in &self.ranges {
             observation.range.validate()?;
             observation.stamp.validate(self.generation, self.epoch)?;
             if observation.stamp.started_at < self.validity_interval.0
@@ -386,18 +386,30 @@ impl Snapshot {
                     return Err(InputError::InvalidLength(observation.range));
                 }
             }
-            for previous in &self.ranges[..index] {
-                let a = previous.range;
-                let b = observation.range;
-                if a.address == b.address
-                    && a.bank == b.bank
-                    && a.page == b.page
-                    && u32::from(a.offset) < b.end()
-                    && u32::from(b.offset) < a.end()
-                {
-                    return Err(InputError::OverlappingRanges);
-                }
-            }
+        }
+
+        fn window(r: Range) -> (u8, u8, u8) {
+            (r.address, r.bank, r.page)
+        }
+        fn overlaps(a: Range, b: Range) -> bool {
+            window(a) == window(b) && u32::from(a.offset) < b.end() && u32::from(b.offset) < a.end()
+        }
+        let overlap = if self.ranges.len() <= 8 {
+            self.ranges.iter().enumerate().any(|(index, observation)| {
+                self.ranges[..index]
+                    .iter()
+                    .any(|previous| overlaps(previous.range, observation.range))
+            })
+        } else {
+            // After range validation, every span is nonempty. In each
+            // window, an overlap therefore implies an overlapping adjacent
+            // pair in start-offset order. Keep the observations in place.
+            let mut ranges: Vec<_> = self.ranges.iter().map(|o| o.range).collect();
+            ranges.sort_unstable_by_key(|&r| (window(r), r.offset));
+            ranges.windows(2).any(|pair| overlaps(pair[0], pair[1]))
+        };
+        if overlap {
+            return Err(InputError::OverlappingRanges);
         }
         Ok(())
     }
@@ -620,6 +632,17 @@ pub fn supplied_bytes(
 ) -> Result<Vec<u8>, InputError> {
     range.validate()?;
     view.validate_view()?;
+    let whole = view
+        .get(range)
+        .ok_or(InputError::InsufficientInput { range })
+        .and_then(|observation| observation_bytes(observation, range, generation, epoch));
+    match whole {
+        Ok(data) => return Ok(data.to_vec()),
+        Err(error) if range.len == 1 => return Err(error),
+        Err(_) => (),
+    }
+    // A view need not serve wide lookups, and a field may straddle multiple
+    // observations. Fall back to reporting the first unavailable byte.
     let mut bytes = Vec::with_capacity(usize::from(range.len));
     for offset in u32::from(range.offset)..range.end() {
         let byte_range = Range {
@@ -630,20 +653,30 @@ pub fn supplied_bytes(
         let observation = view
             .get(byte_range)
             .ok_or(InputError::InsufficientInput { range: byte_range })?;
-        observation.range.validate()?;
-        observation.stamp.validate(generation, epoch)?;
-        if observation.stamp.freshness != Freshness::Fresh {
-            return Err(InputError::StaleObservation);
-        }
-        if !observation.range.contains(byte_range) {
-            return Err(InputError::InvalidRange(observation.range));
-        }
-        let data = observation
-            .bytes()
-            .ok_or(InputError::InsufficientInput { range: byte_range })?;
-        bytes.push(data[usize::from(byte_range.offset - observation.range.offset)]);
+        bytes.push(observation_bytes(observation, byte_range, generation, epoch)?[0]);
     }
     Ok(bytes)
+}
+
+fn observation_bytes(
+    observation: &RangeObservation,
+    range: Range,
+    generation: ModuleGeneration,
+    epoch: CacheEpoch,
+) -> Result<&[u8], InputError> {
+    observation.range.validate()?;
+    observation.stamp.validate(generation, epoch)?;
+    if observation.stamp.freshness != Freshness::Fresh {
+        return Err(InputError::StaleObservation);
+    }
+    if !observation.range.contains(range) {
+        return Err(InputError::InvalidRange(observation.range));
+    }
+    let data = observation
+        .bytes()
+        .ok_or(InputError::InsufficientInput { range })?;
+    let start = usize::from(range.offset - observation.range.offset);
+    Ok(&data[start..start + usize::from(range.len)])
 }
 
 /// Schema-derived identity locations supplied by the family layer. Core does

@@ -2467,6 +2467,51 @@ fn bit_mask(offset: u16, bit: u8, width: u16, byte: u8) -> u8 {
     }
 }
 
+fn passive_row(row: &crate::catalog::CatalogRow) -> bool {
+    use crate::catalog::AccessKind;
+    matches!(
+        row.access,
+        AccessKind::Ro | AccessKind::Rw | AccessKind::Rww
+    ) && row.read_effects == [ReadEffect::None]
+}
+
+type PassiveWindows = std::collections::HashMap<(Rev, u8, u8), [bool; 256]>;
+
+fn passive_windows(catalog: &crate::catalog::FamilyCatalog) -> PassiveWindows {
+    let mut masks = std::collections::HashMap::new();
+    for &revision in catalog.supported_revs {
+        for row in catalog
+            .rows
+            .iter()
+            .filter(|row| row_in_window(row, revision))
+        {
+            let (covered, blocked) = masks
+                .entry((revision, row.address, row.page))
+                .or_insert(([0u8; 256], [false; 256]));
+            let passive = passive_row(row);
+            for (offset, bit) in footprints(row) {
+                let end = (u32::from(offset) + u32::from(row.len)).min(256);
+                for byte in u32::from(offset)..end {
+                    if passive {
+                        covered[byte as usize] |= bit_mask(offset, bit, row.bit_width, byte as u8);
+                    } else {
+                        blocked[byte as usize] = true;
+                    }
+                }
+            }
+        }
+    }
+    masks
+        .into_iter()
+        .map(|(key, (covered, blocked))| {
+            (
+                key,
+                std::array::from_fn(|i| covered[i] == u8::MAX && !blocked[i]),
+            )
+        })
+        .collect()
+}
+
 /// True only if every bit of the physical read is classified passive and
 /// no applicable alias or instance carries incomplete or conflicting metadata.
 pub(crate) fn range_is_qualified_passive(
@@ -2474,7 +2519,42 @@ pub(crate) fn range_is_qualified_passive(
     revision: Rev,
     range: Range,
 ) -> bool {
-    use openxcvr_core::field_catalog::AccessKind;
+    use std::sync::OnceLock;
+    static CMIS: OnceLock<PassiveWindows> = OnceLock::new();
+    static SFF8636: OnceLock<PassiveWindows> = OnceLock::new();
+    static SFF8472: OnceLock<PassiveWindows> = OnceLock::new();
+
+    if range.validate().is_err() {
+        return false;
+    }
+    // Compare against the known statics, never a cache key from a borrowed
+    // address. Rows have a banked flag, but no bank-specific layout.
+    if catalog.supported_revs.contains(&revision)
+        && family_catalog(catalog.family).is_some_and(|builtin| std::ptr::eq(catalog, builtin))
+    {
+        let cache = match catalog.family {
+            Family::Cmis => &CMIS,
+            Family::Sff8636 => &SFF8636,
+            Family::Sff8472 => &SFF8472,
+            Family::CCmis | Family::Elsfp => return scan_passive_range(catalog, revision, range),
+        };
+        return cache
+            .get_or_init(|| passive_windows(catalog))
+            .get(&(revision, range.address, range.page))
+            .is_some_and(|bytes| {
+                bytes[usize::from(range.offset)..range.end() as usize]
+                    .iter()
+                    .all(|&passive| passive)
+            });
+    }
+    scan_passive_range(catalog, revision, range)
+}
+
+fn scan_passive_range(
+    catalog: &crate::catalog::FamilyCatalog,
+    revision: Rev,
+    range: Range,
+) -> bool {
     (u32::from(range.offset)..range.end()).all(|byte| {
         let mut covered = 0;
         for row in catalog.rows.iter().filter(|row| {
@@ -2484,11 +2564,7 @@ pub(crate) fn range_is_qualified_passive(
                 if byte < u32::from(offset) || byte >= u32::from(offset) + u32::from(row.len) {
                     continue;
                 }
-                if !matches!(
-                    row.access,
-                    AccessKind::Ro | AccessKind::Rw | AccessKind::Rww
-                ) || row.read_effects != [ReadEffect::None]
-                {
+                if !passive_row(row) {
                     return false;
                 }
                 covered |= bit_mask(offset, bit, row.bit_width, byte as u8);
@@ -3091,6 +3167,93 @@ mod compliance_location_tests {
 #[cfg(test)]
 mod unified_effect_tests {
     use super::*;
+
+    #[test]
+    fn passive_windows_match_row_scan_for_all_built_in_revisions_and_bytes() {
+        use std::collections::BTreeSet;
+        for family in [
+            Family::Cmis,
+            Family::Sff8636,
+            Family::Sff8472,
+            Family::CCmis,
+            Family::Elsfp,
+        ] {
+            let Some(catalog) = family_catalog(family) else {
+                continue;
+            };
+            let mut windows: BTreeSet<_> = catalog
+                .pages
+                .iter()
+                .map(|p| (p.address, p.page))
+                .chain(catalog.rows.iter().map(|r| (r.address, r.page)))
+                .collect();
+            for address in windows
+                .iter()
+                .map(|&(address, _)| address)
+                .collect::<BTreeSet<_>>()
+            {
+                let missing = (0..=u8::MAX)
+                    .find(|&page| !windows.contains(&(address, page)))
+                    .unwrap();
+                windows.insert((address, missing));
+            }
+            windows.insert((0x7f, 0));
+            let mut saw_passive = false;
+            let mut saw_unqualified = false;
+            for &revision in catalog.supported_revs {
+                for &(address, page) in &windows {
+                    for offset in 0..=u8::MAX {
+                        let range = Range {
+                            address,
+                            page,
+                            bank: 0,
+                            offset,
+                            len: 1,
+                        };
+                        let expected = scan_passive_range(catalog, revision, range);
+                        saw_passive |= expected;
+                        saw_unqualified |= !expected;
+                        assert_eq!(
+                            range_is_qualified_passive(catalog, revision, range),
+                            expected,
+                            "{revision:?}, {range:?}"
+                        );
+                        assert_eq!(
+                            range_is_qualified_passive(
+                                catalog,
+                                revision,
+                                Range { bank: 1, ..range }
+                            ),
+                            expected
+                        );
+                        if address == 0x7f {
+                            assert!(!expected);
+                        }
+                    }
+                }
+            }
+            assert!(saw_passive && saw_unqualified, "{family:?}");
+        }
+    }
+
+    #[test]
+    fn synthetic_catalog_does_not_share_its_familys_passive_windows() {
+        let builtin = family_catalog(Family::Cmis).unwrap();
+        let revision = Rev::CMIS_5_3;
+        let range = Range {
+            address: 0x50,
+            page: 0,
+            bank: 0,
+            offset: 1,
+            len: 1,
+        };
+        assert!(range_is_qualified_passive(builtin, revision, range));
+        let mut synthetic = builtin.clone();
+        assert!(range_is_qualified_passive(&synthetic, revision, range));
+        synthetic.rows = &[];
+        assert!(!range_is_qualified_passive(&synthetic, revision, range));
+        assert!(range_is_qualified_passive(builtin, revision, range));
+    }
 
     #[test]
     fn overlapping_effects_are_order_independent_and_revision_bounded() {
