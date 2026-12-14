@@ -754,7 +754,7 @@ fn live_shaped_page_set_never_selects_an_unadvertised_window() {
             .iter()
             .map(|r| (r.page, r.offset, r.len))
             .collect::<Vec<_>>(),
-        [(0, 2, 1), (0, 128, 128)]
+        [(0, 2, 1), (0, 0, 2), (0, 128, 128)]
     );
     let clearing = h.family_pages_clearing().unwrap();
     assert_eq!(
@@ -987,8 +987,14 @@ fn assert_sff8636_layout_refusal(
     let mut step_reads = Vec::new();
     let supplied = finish_recording(step, &script.0.borrow(), &mut step_reads);
     let expected = [qsfp_read(0, 195, 1)];
-    assert_eq!(step_reads, direct_reads);
-    assert_eq!(direct_reads, expected, "PAM4 advertised={pam4}");
+    assert_eq!(step_reads, expected, "PAM4 advertised={pam4}");
+    // The advertisement probe is upper memory, so a live handle checks the
+    // header first; supplied steps carry no header transfer.
+    assert_eq!(
+        direct_reads,
+        [qsfp_read(0, 0, 2), expected[0]],
+        "PAM4 advertised={pam4}"
+    );
     let error = result.unwrap_err();
     assert_eq!(supplied.unwrap_err(), error);
     assert_eq!(error.kind(), ErrorKind::Unsupported);
@@ -1030,9 +1036,12 @@ fn sff8636_unknown_layout_page_sets_only_select_base_windows() {
             let mut step_reads = Vec::new();
             let supplied = finish_recording(step, &script.0.borrow(), &mut step_reads).unwrap();
             assert_eq!(step_reads, expected_reads);
+            // Upper 00h is upper memory: a live handle checks the header
+            // first, and a clearing lower window skips the answered bytes.
+            expected_reads.insert(0, qsfp_read(0, 0, 2));
             if allow_clearing {
                 expected_reads.pop();
-                expected_reads.extend([qsfp_read(0, 0, 2), qsfp_read(0, 2, 126)]);
+                expected_reads.push(qsfp_read(0, 2, 126));
             }
             assert_eq!(
                 direct_reads, expected_reads,
@@ -1111,9 +1120,10 @@ fn sff8636_capture_extent_still_scopes_advertised_pages() {
 fn unresolved_does_not_hide_failed_passive_or_clearing_transfers() {
     let passive = Recording::load(QSFP);
     let (mut h, script) = Script::open(Recording::load(QSFP), OpenOptions::default());
-    // Byte 195 is the page advertisement, 128 is passive payload, and 0
-    // starts the passive header. Only a failure on the remaining lower
-    // memory (starting at byte 2) could have consumed either effect.
+    // The passive header (byte 0) comes first because the advertisement
+    // (byte 195) and payload (128) are upper memory. Only a failure on the
+    // remaining lower memory (starting at byte 2) could have consumed either
+    // effect.
     for offset in [195, 128, 0, 2] {
         script.0.borrow_mut().fail_at = Some(offset);
         let e = h.family_pages_clearing().unwrap_err();
@@ -1135,7 +1145,8 @@ fn unresolved_does_not_hide_failed_passive_or_clearing_transfers() {
             continue;
         }
         let mut step = h.begin_family_pages_clearing();
-        let passive_prefix = &reads[..reads.len() - if offset == 2 { 2 } else { 1 }];
+        assert_eq!(reads[0], qsfp_read(0, 0, 2));
+        let passive_prefix = &reads[1..reads.len() - 1];
         for &r in passive_prefix {
             assert_eq!(step.next_read().unwrap(), Some(r));
             step.supply(passive.serve(r).unwrap()).unwrap();

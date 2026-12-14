@@ -21,17 +21,20 @@ breaking item so each claim can be traced to its landed change.
   grants permission. An uncertain selection of CMIS 5.3 unbanked Page 01h
   can proceed to verification, but does not confirm a bank (`4ee19456`).
 - Live `Xcvr` queries that would make a hazardous transfer now check the
-  module header first. Hazardous means an upper-page read on
-  CMIS or SFF-8636, a read with a clearing, acknowledge, unknown or
-  write-only effect, or an SFF-8472 read that is not qualified passive.
+  module header first. Hazardous means a read of CMIS or SFF-8636 upper
+  memory (offsets 128 and above, Upper 00h included), a read with a
+  clearing, acknowledge, unknown or write-only effect, or an SFF-8472 read
+  that is not qualified passive.
   This covers `latched_flags`, `field_clearing`, `raw_page_clearing`, upper
-  `raw_page`, and `get` or `field` on such a target. After static admission,
+  `raw_page`, `field` on such a target, and `get` on such a target when its
+  plan does not already read the revision byte. After static admission,
   the query reads CMIS or SFF-8636 Lower bytes 0 and 1, or SFF-8472 A0h
   byte 0 and then byte 94. It returns `InvalidData` before the hazardous
   transfer if the identifier no longer routes to the opened family or the
   revision differs. The header bytes are not read again: a clearing Lower
-  window, for example, now reads bytes 0–1 and then 2–127. Update mocks that
-  script exact live read sequences for these operations.
+  window, for example, now reads bytes 0–1 and then 2–127, and
+  `field("vendor_name")` reads bytes 0–1 where it read byte 1. Update mocks
+  that script exact live read sequences for these operations.
   Unchanged: static refusals still read nothing; `identity`, `summary`,
   `readings`, `media`, `health`, `status`, `get(Concept::Applications)` and
   other passive plans that already read the revision byte keep their traces,

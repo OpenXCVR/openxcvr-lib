@@ -24,8 +24,8 @@ pub(crate) enum Source {
 ///
 /// Live direct queries check observed identifier and revision bytes against
 /// the opened `Standard`. After static admission, queries targeting hazardous
-/// reads verify the header before those reads: nonzero pages on CMIS and
-/// SFF-8636, clearing, acknowledge-on-read, unknown or write-only effects,
+/// reads verify the header before those reads: upper memory (offsets 128 and
+/// above, Upper 00h included) on CMIS and SFF-8636, clearing, acknowledge-on-read, unknown or write-only effects,
 /// and SFF-8472 ranges outside the header that are not qualified passive.
 /// This covers admitted latched flags, hazardous named fields or concepts,
 /// and raw windows and page sets when they would make such a transfer.
@@ -502,7 +502,7 @@ impl Operation {
             Self::Field(_, entry, _) => {
                 (entry.range().page == 0 || can_page) && hazardous(entry.range())
             }
-            Self::RawPage(_, _, Page::Upper(page), _) => page != 0 && can_page,
+            Self::RawPage(_, _, Page::Upper(page), _) => page == 0 || can_page,
             Self::Get(_, concept) => {
                 let mut bindings = pure::bound(standard)?
                     .iter()
@@ -886,7 +886,9 @@ fn hazardous_read(standard: Standard, catalog: &catalog::FamilyCatalog, range: R
             && range != pure::revision_range(standard.family)
             && !engine::range_is_qualified_passive(catalog, revision, range)
     } else {
+        // Upper memory (offset 128 and above) of any page, Upper 00h included.
         range.page != 0
+            || usize::from(range.offset) + usize::from(range.len) > 128
             || engine::restrictive_effect(catalog, revision, range).is_some()
             || engine::underneath_effects(catalog, revision, range).contains(&ReadEffect::Unknown)
     }

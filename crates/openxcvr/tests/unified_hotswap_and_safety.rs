@@ -15,6 +15,7 @@ use std::{
 };
 
 const CMIS: &str = "cmis/fboss-cmis-4-0-qsfpdd-400g-dr4";
+const SFF8636: &str = "sff-8636/synthetic-sff8636-rev2-12";
 const CLEAR_FIELD: &str = "lower.module_state_changed_flag";
 const UPPER_FIELD: &str = "output_disable_tx";
 
@@ -46,23 +47,34 @@ impl Image {
         }
     }
 
-    fn cmis() -> Self {
+    fn load(fixture: &str, pages: &[u8]) -> Self {
         let stem = Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../tests/fixtures")
-            .join(CMIS);
+            .join(fixture);
         let mut image = Self::default();
         image
             .pages
             .insert((0, 0), fs::read(stem.with_extension("lower.bin")).unwrap());
-        for page in [
-            0, 1, 2, 0x10, 0x11, 0x13, 0x14, 0x20, 0x21, 0x24, 0x25, 0x2f,
-        ] {
+        for &page in pages {
             image.pages.insert(
                 (page, 128),
                 fs::read(stem.with_extension(format!("page-{page:02x}h.bin"))).unwrap(),
             );
         }
         image
+    }
+
+    fn cmis() -> Self {
+        Self::load(
+            CMIS,
+            &[
+                0, 1, 2, 0x10, 0x11, 0x13, 0x14, 0x20, 0x21, 0x24, 0x25, 0x2f,
+            ],
+        )
+    }
+
+    fn sff8636() -> Self {
+        Self::load(SFF8636, &[0, 1, 2, 3])
     }
 }
 
@@ -177,6 +189,15 @@ const HAZARDOUS_QUERIES: &[(&str, Query)] = &[
     ("raw_page upper", |x| {
         x.raw_page(0, Page::Upper(1)).map(drop)
     }),
+    ("raw_page upper 00h", |x| {
+        x.raw_page(0, Page::Upper(0)).map(drop)
+    }),
+    ("raw_page_clearing upper 00h", |x| {
+        x.raw_page_clearing(0, Page::Upper(0)).map(drop)
+    }),
+    ("field upper 00h", |x| {
+        x.field("vendor_name", None).map(drop)
+    }),
     ("raw_page_clearing upper", |x| {
         x.raw_page_clearing(0, Page::Upper(1)).map(drop)
     }),
@@ -269,6 +290,67 @@ fn live_cmis_hazardous_queries_read_only_the_header_and_remaining_plan() {
     let field = handle.field(UPPER_FIELD, Some(1)).unwrap();
     assert_eq!(field.value, FieldData::Raw(1));
     assert_trace(&[cmis_read(0, 2, 1), cmis_read(0x10, 130, 1)]);
+
+    for upper in [Xcvr::raw_page, Xcvr::raw_page_clearing] {
+        let page = upper(&mut handle, 0, Page::Upper(0)).unwrap();
+        assert_eq!(page.bytes, image.borrow().pages[&(0, 128)]);
+        assert_trace(&[cmis_read(0, 128, 128)]);
+    }
+
+    let vendor = handle.field("vendor_name", None).unwrap();
+    assert_eq!(vendor.raw, image.borrow().pages[&(0, 128)][1..17]);
+    assert_trace(&[cmis_read(0, 129, 16)]);
+}
+
+#[test]
+fn live_sff8636_hazardous_queries_stop_at_the_header_after_a_swap() {
+    const QUERIES: &[(&str, Query)] = &[
+        ("latched_flags", |x| x.latched_flags().map(drop)),
+        ("raw_page upper 00h", |x| {
+            x.raw_page(0, Page::Upper(0)).map(drop)
+        }),
+        ("raw_page_clearing upper 00h", |x| {
+            x.raw_page_clearing(0, Page::Upper(0)).map(drop)
+        }),
+        ("field upper 00h", |x| {
+            x.field("vendor_name", None).map(drop)
+        }),
+    ];
+    let layout = cmis_read(0, 2, 1);
+    // A revision change, a CMIS identifier keeping byte 1, and CMIS 4.0.
+    for header in [[0x0d, 0x08], [0x18, 0x0a], [0x18, 0x40]] {
+        for &(name, query) in QUERIES {
+            let (mut handle, image) = open_image(Image::sff8636());
+            assert_eq!(handle.standard().family, Family::Sff8636);
+            image.borrow_mut().pages.get_mut(&(0, 0)).unwrap()[..2].copy_from_slice(&header);
+            image.borrow_mut().reads.clear();
+            let result = query(&mut handle);
+            let reads = image.borrow().reads.clone();
+            // Only passive layout evidence may precede the header check.
+            assert_eq!(
+                reads.last(),
+                Some(&CMIS_HEADER),
+                "{name} with {header:02x?}: {reads:?} {result:?}"
+            );
+            assert!(
+                reads[..reads.len() - 1].iter().all(|r| *r == layout),
+                "{name} with {header:02x?}: {reads:?}"
+            );
+            assert_eq!(
+                result.unwrap_err().kind(),
+                ErrorKind::InvalidData,
+                "{name} with {header:02x?}"
+            );
+        }
+        // Without an established layout an upper page past 00h is refused
+        // statically, so it reads nothing at all.
+        let (mut handle, image) = open_image(Image::sff8636());
+        image.borrow_mut().pages.get_mut(&(0, 0)).unwrap()[..2].copy_from_slice(&header);
+        image.borrow_mut().reads.clear();
+        let result = handle.raw_page(0, Page::Upper(3));
+        assert_eq!(result.unwrap_err().kind(), ErrorKind::Unsupported);
+        assert!(image.borrow().reads.is_empty());
+    }
 }
 
 #[test]

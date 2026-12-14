@@ -400,10 +400,12 @@ fn live_page_set_plan(mut planned: Vec<BusRead>, family: Family, clearing: bool)
         }
         Family::Sff8636 if clearing => {
             // Without established layout only the base windows are admitted.
+            // Upper 00h is upper memory, so the header check comes first.
             assert_eq!(planned.pop(), Some(lower(0, 128)));
-            planned.extend([lower(0, 2), lower(2, 126)]);
+            planned.insert(0, lower(0, 2));
+            planned.push(lower(2, 126));
         }
-        Family::Sff8636 => {}
+        Family::Sff8636 => planned.insert(0, lower(0, 2)),
         Family::Sff8472 => {
             // Keep the two 128-byte windows, omitting the answered A0h bytes.
             assert_eq!(planned, [a0(0, 128), a0(128, 128)]);
@@ -574,6 +576,11 @@ fn passive_calls_do_not_read_state_changing_bytes() {
         if standard.family == Family::Sff8472 {
             assert_eq!(planned, [a0(94, 1), a0(20, 16)]);
             planned.insert(0, a0(0, 1));
+        } else {
+            // Upper 00h is upper memory: the live header check replaces the
+            // supplied plan's revision read.
+            assert_eq!(planned[0], lower(1, 1));
+            planned[0] = lower(0, 2);
         }
         assert_matches_plan(&actual, &planned, &format!("{stem} field vendor_name"));
         assert_no_state_changing(&actual, &derived, &format!("{stem} field vendor_name"));
