@@ -45,6 +45,17 @@ fn rejects_inline_collision_with_a_later_field() {
 }
 
 #[test]
+fn rejects_a_rename_from_its_own_current_name() {
+    // A self-rename is a no-op at every revision; tools/validate-schemas.py
+    // rejects it as a collision too.
+    assert_collision(
+        &PAGE.replace("old_name: old_field", "old_name: renamed_field"),
+        "InlineRename",
+        "renamed_field",
+    );
+}
+
+#[test]
 fn allows_an_old_name_on_another_page() {
     let first = parse_page_schema(PAGE).unwrap();
     let second = parse_page_schema(

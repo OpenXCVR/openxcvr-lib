@@ -59,7 +59,7 @@ pub fn validate_pages(schemas: &[PageSchema]) -> anyhow::Result<()> {
         for field in &schema.fields {
             if let Some(rename) = &field.renamed_from {
                 ensure!(
-                    rename.old_name == field.name || !field_names.contains(rename.old_name.as_str()),
+                    !field_names.contains(rename.old_name.as_str()),
                     "{}.{}: renamed_from.old_name {:?} collides with a current field name in the same page",
                     schema.id,
                     field.name,
