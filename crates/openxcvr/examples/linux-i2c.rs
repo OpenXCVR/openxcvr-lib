@@ -38,6 +38,7 @@
 //! [`page_select_hold`]: openxcvr_core::transports::linux_i2c::page_select_hold
 
 #[cfg(all(feature = "linux-i2c", target_os = "linux"))]
+#[allow(deprecated)] // Exercise the legacy transport directly.
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     use openxcvr::unified::{dispatch_identifier, SpecKind};
     use openxcvr_core::transport::{Transport, I2C_ADDR_MODULE};

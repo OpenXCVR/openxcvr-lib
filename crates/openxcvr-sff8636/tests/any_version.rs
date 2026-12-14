@@ -137,6 +137,7 @@ fn open_fails_closed_on_unspecified_and_legacy_codes() {
 /// string; the undetected union path reports `spec_rev: None`, never a
 /// guess.
 #[test]
+#[allow(deprecated)]
 fn vendor_info_carries_spec_rev_and_keeping_hardware_rev_separate() {
     let module = Sff8636Module::open(RwTransport::with_lower(lower_with_rev(0x09), [0; 128]))
         .expect("2.11 opens");
@@ -258,6 +259,7 @@ fn lanes_carry_per_lane_signal_flags() {
 /// `since: "2.0"`): a pre-2.0 module never borrows a later-revision
 /// reading of the reserved bits — the flag reads `None`, not false.
 #[test]
+#[allow(deprecated)]
 fn lanes_do_not_borrow_pre_2_0_adaptive_eq_flag() {
     let mut lower = lower_with_rev(0x03); // rev 1.3
     lower[4] = 0b1000_0000; // bit 7 — reserved at this revision

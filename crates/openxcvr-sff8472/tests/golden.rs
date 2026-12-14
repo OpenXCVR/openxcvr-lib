@@ -28,6 +28,7 @@ fn parse_hex(s: &str) -> u8 {
 }
 
 #[test]
+#[allow(deprecated)]
 fn golden_ftlx8571d3bcl_mup0wb0() {
     let t = Sff8472MmapTransport::from_files(
         fixture_path("tests/fixtures/sff-8472/finisar-ftlx8571d3bcl-mup0wb0.a0h.bin"),
@@ -159,6 +160,7 @@ fn golden_ftlx8571d3bcl_mup0wb0() {
 }
 
 #[test]
+#[allow(deprecated)]
 fn golden_ftlx8571d3bcl_muq1bzb() {
     let t = Sff8472MmapTransport::from_files(
         fixture_path("tests/fixtures/sff-8472/finisar-ftlx8571d3bcl-muq1bzb.a0h.bin"),

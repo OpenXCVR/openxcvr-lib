@@ -296,10 +296,14 @@ fn complete(done: u32, expected: u32) -> io::Result<()> {
 /// let mut buf = [0u8; 16];
 /// t.read(I2C_ADDR_SFF8472_BASE, 0, 0, 20, &mut buf)?;  // vendor name
 /// ```
+#[deprecated(
+    note = "Use openxcvr_transports::i2cdev::I2cDevBus with openxcvr_transports::paged::Memory instead."
+)]
 pub struct LinuxI2cTransport {
     dev: I2cDev,
 }
 
+#[allow(deprecated)]
 impl LinuxI2cTransport {
     /// Open the i2c-dev character device at `path` (e.g. `/dev/i2c-1`).
     ///
@@ -352,6 +356,7 @@ fn to_7bit(addr: u8) -> u8 {
     }
 }
 
+#[allow(deprecated)]
 impl Transport for LinuxI2cTransport {
     fn read(
         &mut self,

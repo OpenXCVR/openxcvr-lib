@@ -16,8 +16,8 @@ export interface components {
          */
         CmisDecodeResult: components["schemas"]["CmisDecodeOk"] | components["schemas"]["CmisDecodeRejected"];
         /**
-         * @description Successful CMIS decode: every page-derived field is present
-         *     (applications/lanes/flags may be null for flat-memory modules).
+         * @description Successful CMIS decode: applications/lanes/flags may be null for
+         *     flat-memory modules. The VDM block is optional.
          */
         CmisDecodeOk: components["schemas"]["CmisDecodeFields"] & {
             /**
@@ -25,6 +25,7 @@ export interface components {
              * @constant
              */
             decode_status: "ok";
+            vdm?: components["schemas"]["CmisVdmBlock"];
         } & {
             /**
              * @description discriminator enum property added by openapi-typescript
@@ -64,7 +65,7 @@ export interface components {
             monitoring?: components["schemas"]["CmisMonitoring"];
             /** @description Application descriptors. null for flat-memory modules (no paged upper memory). */
             applications?: null | components["schemas"]["CmisApplication"][];
-            /** @description v0.1: always null. Future versions will populate checksum validation results. */
+            /** @description Always null: CMIS has no identity-byte checksum. */
             checksums?: null;
             /** @description Per-lane status from CMIS Page 11h. null for flat-memory modules (no Page 11h) and rejected decodes. */
             lanes?: null | components["schemas"]["CmisLaneStatus"][];
@@ -200,6 +201,73 @@ export interface components {
             tx_power_high_warning: boolean;
             tx_power_low_warning: boolean;
         };
+        /**
+         * @description Versatile Diagnostics Monitoring (VDM). Emitted only with the complete
+         *     Page 20h–2Fh input set (2Eh excluded). The Page 2Fh advertisement
+         *     gates the groups used for descriptor and sample decoding.
+         */
+        CmisVdmBlock: {
+            support: components["schemas"]["CmisVdmSupport"];
+            /** @description Active descriptors and their samples, in instance order. */
+            observables: components["schemas"]["CmisVdmObservable"][];
+            /** @description Threshold sets with at least one nonzero word. */
+            threshold_quads: components["schemas"]["CmisVdmThresholdQuad"][];
+            /** @description Instances with at least one threshold-crossing flag set. */
+            tc_flags: components["schemas"]["CmisVdmTcEntry"][];
+            /** @description Instances with at least one threshold-crossing mask bit set. */
+            tc_masks: components["schemas"]["CmisVdmTcEntry"][];
+        };
+        /** @description VDM advertisement, controls and status from Page 2Fh. */
+        CmisVdmSupport: {
+            vdm_support: number;
+            vdm_support_name: string;
+            groups_advertised: number;
+            duty_cycle_support: boolean;
+            power_saving_support: boolean;
+            fine_interval_length_0p1ms: number;
+            freeze_request: boolean;
+            power_saving_mode: boolean;
+            monitoring_duty_cycle_k: number;
+            freeze_done: boolean;
+            unfreeze_done: boolean;
+        };
+        CmisVdmObservable: {
+            instance: number;
+            group: number;
+            threshold_set_id: number;
+            global_threshold_set_id: number;
+            monitored_resource: number;
+            observable_type: number;
+            /** @description Inactive descriptors are omitted. */
+            active: boolean;
+            sample_raw: components["schemas"]["CmisVdmHexWord"];
+            sample: components["schemas"]["CmisVdmSample"];
+        };
+        CmisVdmSample: {
+            /**
+             * @description Wire storage selected by the observable type.
+             * @enum {string}
+             */
+            storage: "u16" | "i16" | "f16";
+            /** @description Decoded numeric value (integer for u16 and i16). */
+            value: number;
+        };
+        CmisVdmThresholdQuad: {
+            page: string;
+            set: number;
+            high_alarm: components["schemas"]["CmisVdmHexWord"];
+            low_alarm: components["schemas"]["CmisVdmHexWord"];
+            high_warning: components["schemas"]["CmisVdmHexWord"];
+            low_warning: components["schemas"]["CmisVdmHexWord"];
+        };
+        CmisVdmTcEntry: {
+            instance: number;
+            high_alarm: boolean;
+            low_alarm: boolean;
+            high_warning: boolean;
+            low_warning: boolean;
+        };
+        CmisVdmHexWord: string;
         /** @description Rejection details when a CMIS major revision is not recognized. */
         CmisRejection: {
             /** @description Short machine-readable rejection reason (e.g. 'unknown_major_revision: 0x05'). */

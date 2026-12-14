@@ -130,6 +130,7 @@ fn zero_threshold_sets_disable_the_decisions() {
 /// The decision is pure: the same capture evaluates identically through
 /// the mmap transport and the shared transport, detected or not.
 #[test]
+#[allow(deprecated)]
 fn evaluation_is_independent_of_the_transport_and_detection() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .parent()
@@ -230,6 +231,7 @@ fn rejects_non_finite_external_rx_power_coefficients() {
 }
 
 #[test]
+#[allow(deprecated)]
 fn evaluates_large_external_rx_polynomial_in_f64_without_f32_overflow() {
     // Regression: c0=1e20f (intermediate overflows f32) and c0=1e30f (scaled
     // value also overflows f32) must match Go, Python, and TypeScript f64

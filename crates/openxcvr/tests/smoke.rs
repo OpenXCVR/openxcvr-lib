@@ -11,6 +11,7 @@ fn fixture_root() -> std::path::PathBuf {
 }
 
 #[test]
+#[allow(deprecated)]
 fn quick_start_paths_open_committed_sff8636_fixture() {
     let root = fixture_root();
     let m = UnifiedModule::open_sff8636_mmap(
@@ -37,6 +38,7 @@ fn quick_start_paths_open_committed_sff8636_fixture() {
 }
 
 #[test]
+#[allow(deprecated)]
 fn opens_sff8472_fixture() {
     let root = fixture_root();
     let m = UnifiedModule::open_sff8472_mmap(

@@ -43,6 +43,7 @@ impl<T: Transport> Sff8472Module<T> {
     /// Rev-agnostic construction: decode through the union view of every
     /// generated field. Callers that can read A0h:94 should prefer
     /// [`Self::open`], which decodes through the module's actual revision.
+    #[deprecated(note = "Use Sff8472Module::open for fail-closed revision detection.")]
     pub fn new(transport: T) -> Self {
         Self {
             transport: RefCell::new(transport),
@@ -95,8 +96,9 @@ impl<T: Transport> Sff8472Module<T> {
     /// Set the Soft RS(1) Select bit (A2h byte 118 bit 3, Table 10-1):
     /// writing '1' selects full speed Tx operation; the bit is OR'd with
     /// the hard RS(1) pin value. Read-modify-write: only bit 3 changes.
+    /// Detected revisions before 11.4 are refused without transport I/O.
     pub fn set_rate_select_rs1(&self, full_speed: bool) -> Result<(), ModuleError> {
-        control::set_rate_select_rs1(&mut *self.transport.borrow_mut(), full_speed)
+        control::set_rate_select_rs1(&mut *self.transport.borrow_mut(), self.ctx, full_speed)
     }
 
     /// Evaluate the five base monitors (temperature, supply voltage, TX
@@ -230,6 +232,7 @@ mod dispatch_tests {
     /// reader on the real read paths - never the union, never an assumed
     /// latest revision. The undetected path decodes the union view.
     #[test]
+    #[allow(deprecated)]
     fn per_revision_reads_dispatch_to_the_matching_compiled_reader() {
         for (byte, label) in [
             (0x01u8, "v9_3"),
@@ -281,6 +284,7 @@ mod dispatch_tests {
     /// The rev-aware path reports the detected revision in
     /// `vendor_info().spec_rev`; the undetected path never guesses.
     #[test]
+    #[allow(deprecated)]
     fn vendor_info_carries_detected_spec_rev() {
         let module = Sff8472Module::open(transport_with(0x07)).expect("11.4 opens");
         assert_eq!(module.detected_rev(), Some(Rev::SFF8472_11_4));

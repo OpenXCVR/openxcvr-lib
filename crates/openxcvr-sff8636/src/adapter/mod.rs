@@ -59,6 +59,7 @@ impl<T: Transport> Sff8636Module<T> {
     /// Rev-agnostic construction: decode through the union view of every
     /// generated field. Callers that can read Lower:1 should prefer
     /// [`Self::open`], which decodes through the module's actual revision.
+    #[deprecated(note = "Use Sff8636Module::open for fail-closed revision detection.")]
     pub fn new(transport: T) -> Self {
         Self {
             transport: RefCell::new(transport),
@@ -333,6 +334,7 @@ mod dispatch_tests {
     /// page is `generated::v{rev}`, never the union and never a
     /// latest-revision fallback. The union path (`new`) decodes the union.
     #[test]
+    #[allow(deprecated)]
     fn per_revision_reads_dispatch_to_the_matching_compiled_reader() {
         for (byte, label) in [
             (0x03u8, "v1_3"),
@@ -423,6 +425,7 @@ mod dispatch_tests {
     }
 
     #[test]
+    #[allow(deprecated)]
     fn scalar_monitors_use_two_byte_reads_without_consuming_flags() {
         for (compliance, reader) in [
             (0x0A, "generated::v2_12::"),

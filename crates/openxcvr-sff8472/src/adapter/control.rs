@@ -11,7 +11,8 @@
 //! and each write touches exactly one bit, read-modify-write, so sibling
 //! bits in the byte survive.
 
-use openxcvr_core::{error::ModuleError, transport::Transport};
+use super::Ctx;
+use openxcvr_core::{error::ModuleError, transport::Transport, Rev};
 
 /// A2h byte holding the optional status/control bits (Table 9-16).
 const STATUS_CONTROL_BYTE: u8 = 110;
@@ -73,12 +74,15 @@ pub(super) fn set_rate_select_rs0(
 
 /// Set the Soft RS(1) Select bit (A2h:118.3, Table 10-1). Writing '1'
 /// selects full speed Tx operation; the bit is OR'd with the hard RS(1)
-/// pin value. The bit is defined from Rev 11.4; a module that does not
-/// implement it ignores the value (per the table), so the write is
-/// delivered regardless of the detected revision.
+/// pin value. The bit is defined from Rev 11.4; undetected handles
+/// retain the revision-agnostic write behavior.
 pub(super) fn set_rate_select_rs1(
     t: &mut dyn Transport,
+    ctx: Option<Ctx>,
     full_speed: bool,
 ) -> Result<(), ModuleError> {
+    if ctx.is_some_and(|ctx| ctx.detected_rev < Rev::SFF8472_11_4) {
+        return Err(ModuleError::Unsupported);
+    }
     rmw_bit(t, EXTENDED_CONTROL_BYTE, SOFT_RATE_SELECT_RS1, full_speed)
 }

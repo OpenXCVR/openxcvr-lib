@@ -28,6 +28,7 @@ fn parse_hex(s: &str) -> u8 {
 }
 
 #[test]
+#[allow(deprecated)]
 fn golden_ftl410qe3c_40g_sr4() {
     let t = Sff8636MmapTransport::from_files(
         fixture_path("tests/fixtures/sff-8636/finisar-ftl410qe3c-40g-sr4.lower.bin"),
@@ -193,6 +194,7 @@ fn golden_ftlc9551repm_100g_sr4() {
 /// JSON lane records — and the consumer test kit's `assert_lanes` accepts
 /// one-based expectations for those indexes.
 #[test]
+#[allow(deprecated)]
 fn lanes_indexes_are_one_based_and_assert_lanes_matches() {
     let t = Sff8636MmapTransport::from_files(
         fixture_path("tests/fixtures/sff-8636/finisar-ftl410qe3c-40g-sr4.lower.bin"),

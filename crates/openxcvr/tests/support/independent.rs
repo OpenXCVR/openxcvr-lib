@@ -315,6 +315,7 @@ impl Fixture {
         }
     }
 
+    #[allow(deprecated)]
     fn adapter(&self, unspecified: bool, context: &str) -> Box<dyn Module> {
         match self.family {
             Family::Cmis => Box::new(

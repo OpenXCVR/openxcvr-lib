@@ -213,8 +213,9 @@ impl UnifiedModule {
     /// [`Sff8636Module::open`](openxcvr_sff8636::adapter::Sff8636Module::open)
     /// via [`Self::open_custom`].
     #[deprecated(
-        note = "Use Xcvr::open_path or Sff8636Module::open / Sff8472Module::open for fail-closed revision detection."
+        note = "Use openxcvr::open_path or Sff8636Module::open / Sff8472Module::open for fail-closed revision detection."
     )]
+    #[allow(deprecated)]
     pub fn open_sff8636_mmap(
         lower: impl AsRef<std::path::Path>,
         page_00h: impl AsRef<std::path::Path>,
@@ -232,8 +233,9 @@ impl UnifiedModule {
     /// [`Sff8472Module::open`](openxcvr_sff8472::adapter::Sff8472Module::open)
     /// via [`Self::open_custom`].
     #[deprecated(
-        note = "Use Xcvr::open_path or Sff8636Module::open / Sff8472Module::open for fail-closed revision detection."
+        note = "Use openxcvr::open_path or Sff8636Module::open / Sff8472Module::open for fail-closed revision detection."
     )]
+    #[allow(deprecated)]
     pub fn open_sff8472_mmap(
         a0h: impl AsRef<std::path::Path>,
         a2h: impl AsRef<std::path::Path>,
@@ -915,6 +917,7 @@ mod custom_tests {
     /// agree, with no guessing or re-detection. A rev-agnostic adapter
     /// keeps returning `None`.
     #[test]
+    #[allow(deprecated)]
     fn adapter_backed_custom_retains_the_proven_revision() {
         // SFF-8636 2.11: Lower:1 compliance code 0x09.
         let mut bytes = [0u8; 128];

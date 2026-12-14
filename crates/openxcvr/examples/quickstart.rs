@@ -57,6 +57,7 @@ fn resolve_paths() -> Result<(PathBuf, PathBuf), Box<dyn std::error::Error>> {
     }
 }
 
+#[allow(deprecated)]
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let (a0h_path, a2h_path) = resolve_paths()?;
 

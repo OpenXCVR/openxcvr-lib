@@ -295,6 +295,7 @@ fn assert_vendor(identity: &Identity, vendor: &VendorInfo, form: &str) {
 }
 
 #[test]
+#[allow(deprecated)]
 fn fixture_identities_and_standards_match_family_adapters() {
     for (stem, family, rev, form) in [
         (CMIS, Family::Cmis, Rev::CMIS_5_3, "osfp"),
@@ -338,6 +339,7 @@ fn fixture_identities_and_standards_match_family_adapters() {
 }
 
 #[test]
+#[allow(deprecated)]
 fn flat_transport_preserves_sfp_identity_but_refuses_diagnostics() {
     let stem = "sff-8472/synthetic-sfp28-25g-sr";
     let capture = UnifiedModule::open_sff8472_mmap(file(stem, "a0h"), file(stem, "a2h")).unwrap();

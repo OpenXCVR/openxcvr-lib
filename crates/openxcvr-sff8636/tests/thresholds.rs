@@ -77,6 +77,7 @@ fn evaluates_rev_detected_fixture_page_03h() {
 /// fixture's lanes 3-4 bias (15.224 / 18.304 mA) exceed its 15 mA
 /// high-alarm bound while lanes 1-2 stay within.
 #[test]
+#[allow(deprecated)]
 fn evaluates_union_path_fixture_page_03h() {
     let t = fixture_transport("finisar-ftl410qe3c-40g-sr4");
     let module = Sff8636Module::new(t);
@@ -111,6 +112,7 @@ fn evaluates_union_path_fixture_page_03h() {
 /// threshold sets are all zero) stays within bounds on every monitor —
 /// never a spurious alarm from a zero high-alarm bound.
 #[test]
+#[allow(deprecated)]
 fn all_zero_threshold_sets_stay_within_bounds() {
     let t = fixture_transport("synthetic-qsfp-dac-40g-passive-cu");
     let module = Sff8636Module::new(t);
@@ -243,6 +245,7 @@ fn synthetic_page_03h_decisions_are_pure_and_exact() {
 /// writes at all (no page-select to fetch Page 03h — the bytes were
 /// supplied), verified through a shared write-counting transport.
 #[test]
+#[allow(deprecated)]
 fn evaluation_issues_no_writes() {
     use std::cell::{Cell, RefCell};
     use std::rc::Rc;

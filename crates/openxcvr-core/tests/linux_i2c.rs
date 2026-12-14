@@ -27,6 +27,7 @@
 //! file is skipped, so the absence of i2c-stub is not a build break.
 
 #![cfg(all(feature = "linux-i2c", target_os = "linux"))]
+#![allow(deprecated)] // Exercise the legacy transport directly.
 
 use openxcvr_core::transport::{
     Transport, I2C_ADDR_MODULE, I2C_ADDR_SFF8472_BASE, I2C_ADDR_SFF8472_DIAG,

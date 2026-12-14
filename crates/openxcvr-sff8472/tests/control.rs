@@ -7,8 +7,9 @@
 use openxcvr_core::error::ModuleError;
 use openxcvr_core::module::Module;
 use openxcvr_core::transport::Transport;
+use openxcvr_core::Rev;
 use openxcvr_sff8472::{adapter::Sff8472Module, mmap::Sff8472MmapTransport};
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 fn fixture(name: &str) -> std::path::PathBuf {
@@ -32,6 +33,8 @@ const A2H: &str = "finisar-ftlx8571d3bcl-mup0wb0.a2h.bin";
 #[derive(Clone)]
 struct SharedTransport {
     pages: Rc<RefCell<([u8; 256], [u8; 256])>>, // (A0h, A2h)
+    reads: Rc<Cell<usize>>,
+    writes: Rc<Cell<usize>>,
 }
 
 impl SharedTransport {
@@ -46,6 +49,8 @@ impl SharedTransport {
         pages.1.copy_from_slice(&a2);
         Self {
             pages: Rc::new(RefCell::new(pages)),
+            reads: Rc::default(),
+            writes: Rc::default(),
         }
     }
 }
@@ -59,6 +64,7 @@ impl Transport for SharedTransport {
         offset: u8,
         out: &mut [u8],
     ) -> Result<(), ModuleError> {
+        self.reads.set(self.reads.get() + 1);
         let pages = self.pages.borrow();
         let src: &[u8] = match address {
             0xA0 => &pages.0[offset as usize..],
@@ -76,6 +82,7 @@ impl Transport for SharedTransport {
         offset: u8,
         data: &[u8],
     ) -> Result<(), ModuleError> {
+        self.writes.set(self.writes.get() + 1);
         let mut pages = self.pages.borrow_mut();
         let dst: &mut [u8] = match address {
             0xA0 => &mut pages.0[offset as usize..],
@@ -91,7 +98,7 @@ impl Transport for SharedTransport {
 }
 
 #[test]
-fn control_writes_soft_tx_disable_and_rate_selects() {
+fn control_writes_soft_tx_disable_and_rate_select_rs0() {
     let shared = SharedTransport::from_fixture(A0H, A2H);
     let module = Sff8472Module::open(shared.clone()).unwrap();
     // This capture declares SFF-8472 10.2 compliance (A0h:94 = 0x03).
@@ -116,12 +123,48 @@ fn control_writes_soft_tx_disable_and_rate_selects() {
     assert_eq!(byte(110), 0x1A, "0x12 | 0x08");
     module.set_rate_select_rs0(false).unwrap();
     assert_eq!(byte(110), 0x12);
+}
 
-    // Soft RS(1) Select is A2h:118.3 (Table 10-1); byte 118 was 0x00.
-    module.set_rate_select_rs1(true).unwrap();
-    assert_eq!(byte(118), 0x08, "only bit 3 of byte 118 changes");
-    module.set_rate_select_rs1(false).unwrap();
-    assert_eq!(byte(118), 0x00);
+#[test]
+fn rs1_refuses_detected_11_3_without_io() {
+    let shared = SharedTransport::from_fixture(A0H, A2H);
+    shared.pages.borrow_mut().0[94] = 0x06;
+    let module = Sff8472Module::open(shared.clone()).unwrap();
+    assert_eq!(module.detected_rev(), Some(Rev::SFF8472_11_3));
+    let reads_after_detection = shared.reads.get();
+
+    assert!(matches!(
+        module.set_rate_select_rs1(true),
+        Err(ModuleError::Unsupported)
+    ));
+    assert_eq!(shared.reads.get(), reads_after_detection);
+    assert_eq!(shared.writes.get(), 0);
+}
+
+#[test]
+#[allow(deprecated)]
+fn rs1_preserves_sibling_bits_at_11_4_and_later_or_without_detection() {
+    for (compliance, rev) in [
+        (0x07, Some(Rev::SFF8472_11_4)),
+        (0x0A, Some(Rev::SFF8472_12_5)),
+        (0x06, None),
+    ] {
+        let shared = SharedTransport::from_fixture(A0H, A2H);
+        shared.pages.borrow_mut().0[94] = compliance;
+        shared.pages.borrow_mut().1[118] = 0x41;
+        let module = if rev.is_some() {
+            Sff8472Module::open(shared.clone()).unwrap()
+        } else {
+            Sff8472Module::new(shared.clone())
+        };
+        assert_eq!(module.detected_rev(), rev);
+
+        module.set_rate_select_rs1(true).unwrap();
+        assert_eq!(shared.pages.borrow().1[118], 0x49);
+        module.set_rate_select_rs1(false).unwrap();
+        assert_eq!(shared.pages.borrow().1[118], 0x41);
+        assert_eq!(shared.writes.get(), 2);
+    }
 }
 
 #[test]
@@ -169,6 +212,7 @@ fn mmap_write_is_confined_to_the_control_bytes() {
 }
 
 #[test]
+#[allow(deprecated)]
 fn data_not_ready_decodes_from_the_schema_field() {
     // The capture has A2h:110 = 0x12, so Data_Not_Ready (bit 0) is clear.
     let module = Sff8472Module::new(SharedTransport::from_fixture(A0H, A2H));

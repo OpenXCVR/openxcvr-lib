@@ -74,6 +74,7 @@ fn lanes_carry_adaptive_input_eq_fail_flag_at_12_5() {
 }
 
 #[test]
+#[allow(deprecated)]
 fn pre_12_5_revisions_do_not_borrow_the_adaptive_eq_flag() {
     // Same bit pattern at rev 9.3 (A0h:94 = 0x01): the flag bit is not
     // modeled there, so it reads `None` — never a borrowed 12.5 meaning.

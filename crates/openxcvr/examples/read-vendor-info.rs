@@ -8,6 +8,7 @@
 
 use openxcvr::{Module, UnifiedModule};
 
+#[allow(deprecated)]
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let module = UnifiedModule::open_sff8472_mmap(
         "tests/fixtures/sff-8472/finisar-ftlx8571d3bcl-mup0wb0.a0h.bin",

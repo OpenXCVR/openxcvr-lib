@@ -18,6 +18,7 @@
 
 use openxcvr::{dispatch_identifier, ModuleError, UnifiedModule};
 
+#[allow(deprecated)]
 fn main() {
     // 1) Io error: open a file that does not exist.
     match UnifiedModule::open_sff8472_mmap("does-not-exist.a0h.bin", "does-not-exist.a2h.bin") {
