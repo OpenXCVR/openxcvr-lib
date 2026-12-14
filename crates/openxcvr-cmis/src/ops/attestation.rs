@@ -19,6 +19,18 @@ const MAX_CERTIFICATE_LEN: usize = 16 * 1024;
 pub enum AttestationError {
     /// The CDB attestation command failed; the original error is the source.
     Cdb(CdbError),
+    /// The module rejected the request in the command's reply payload.
+    CommandRejected {
+        /// The raw attestation return or result status.
+        status: u16,
+    },
+    /// The module returned a reply for a different segment.
+    SegmentMismatch {
+        /// The segment requested by the caller.
+        expected: u8,
+        /// The segment echoed by the module.
+        actual: u8,
+    },
     /// The assembled certificate exceeds the 16 KiB budget.
     CertificateTooLarge,
     /// The signature length is not 64 bytes (ECDSA P-256).
@@ -32,6 +44,15 @@ impl fmt::Display for AttestationError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Cdb(err) => write!(f, "attestation CDB error: {err}"),
+            Self::CommandRejected { status } => {
+                write!(f, "attestation command rejected with status 0x{status:04x}")
+            }
+            Self::SegmentMismatch { expected, actual } => {
+                write!(
+                    f,
+                    "attestation segment mismatch: requested {expected}, got {actual}"
+                )
+            }
             Self::CertificateTooLarge => write!(f, "attestation certificate exceeds 16 KiB"),
             Self::InvalidSignatureLength => write!(f, "attestation signature length is invalid"),
             Self::Transport(err) => write!(f, "attestation transport error: {err}"),
@@ -42,6 +63,7 @@ impl fmt::Display for AttestationError {
 impl Error for AttestationError {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
+            Self::Cdb(err) => Some(err),
             Self::Transport(err) => Some(err),
             _ => None,
         }
@@ -72,6 +94,11 @@ pub fn get_device_id_cert<T: CmisTransport>(
             max_polls,
         )?;
 
+        check_segment(
+            response.return_status,
+            segment_index,
+            response.segment_index,
+        )?;
         if response.certificate_segment.is_empty() {
             return Ok(certificate);
         }
@@ -93,17 +120,32 @@ pub fn set_digest_to_sign<T: CmisTransport>(
     digest: &[u8; 32],
     max_polls: u32,
 ) -> Result<(), AttestationError> {
-    Cdb::send::<CmisCdbSetDigestToSignLpl, _>(
+    let response = Cdb::send::<CmisCdbSetDigestToSignLpl, _>(
         transport,
         &CmisCdbSetDigestToSignLplRequest {
             digest_data: digest.to_vec(),
         },
         max_polls,
     )?;
+    check_status(response.result_status)
+}
+
+fn check_status(status: u16) -> Result<(), AttestationError> {
+    if status != 0 {
+        return Err(AttestationError::CommandRejected { status });
+    }
     Ok(())
 }
 
-/// Read the signature of the previously supplied digest, segment by segment.
+fn check_segment(status: u16, expected: u8, actual: u8) -> Result<(), AttestationError> {
+    check_status(status)?;
+    if actual != expected {
+        return Err(AttestationError::SegmentMismatch { expected, actual });
+    }
+    Ok(())
+}
+
+/// Read the 64-byte ECDSA P-256 signature of the previously supplied digest.
 pub fn get_signature<T: CmisTransport>(
     transport: &mut T,
     max_polls: u32,
@@ -114,7 +156,8 @@ pub fn get_signature<T: CmisTransport>(
         max_polls,
     )?;
 
-    if response.signature_segment.is_empty() {
+    check_segment(response.return_status, 0, response.segment_index)?;
+    if response.signature_segment.len() != 64 {
         return Err(AttestationError::InvalidSignatureLength);
     }
 

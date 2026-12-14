@@ -1,11 +1,19 @@
 use std::{error::Error, fmt};
 
-use openxcvr_core::{error::ModuleError, transport::I2C_ADDR_MODULE};
+use openxcvr_core::{error::ModuleError, transport::I2C_ADDR_MODULE, Rev};
 
 use crate::{
-    adapter::npsm::{NpState, Npsm, NpsmError, MAX_NP_ID},
+    adapter::npsm::{
+        read_cmis_lane_state, validate_npsm_rev, NpState, Npsm, NpsmError, HOST_LANES_PER_BANK,
+        MAX_NP_ID,
+    },
+    generated::{union::CmisPage16hNetworkPath, CmisNetworkPathState},
     module::CmisTransport,
 };
+
+const NP_PAGE: u8 = 0x16;
+const SCS0_NP_CONFIG_OFFSET: u8 = 128;
+const SCS0_APPLY_NP_INIT_OFFSET: u8 = 176;
 
 /// Why a network-path operation failed.
 #[derive(Debug)]
@@ -13,6 +21,10 @@ use crate::{
 pub enum NetworkPathError {
     /// The NPSM state machine failed; the original error is the source.
     Npsm(NpsmError),
+    /// The network path ID is outside the supported range.
+    InvalidNpId(u8),
+    /// The lane mask selects no host lanes.
+    EmptyLaneMask,
     /// The module does not support network-path provisioning.
     Unsupported,
     /// The transport read or write failed; the original `ModuleError` is
@@ -39,6 +51,10 @@ impl fmt::Display for NetworkPathError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Npsm(err) => write!(f, "network path NPSM error: {err}"),
+            Self::InvalidNpId(id) => write!(f, "invalid network path id {id}"),
+            Self::EmptyLaneMask => {
+                write!(f, "network path lane mask must select at least one lane")
+            }
             Self::Unsupported => write!(f, "network path provisioning is unsupported"),
             Self::Transport(err) => write!(f, "network path transport error: {err}"),
         }
@@ -48,6 +64,7 @@ impl fmt::Display for NetworkPathError {
 impl Error for NetworkPathError {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
+            Self::Npsm(err) => Some(err),
             Self::Transport(err) => Some(err),
             _ => None,
         }
@@ -70,8 +87,9 @@ pub struct NetworkPathStatus {
     pub state: NpState,
 }
 
-/// Stage the config byte for one network path. Call [`activate`] separately.
-/// `max_polls` is retained for compatibility; provisioning does not poll.
+/// Stage one raw configuration byte in bank 0, without applying or polling it.
+/// Call [`activate`] separately; `_max_polls` is retained for compatibility.
+#[deprecated(note = "Use provision_lanes with explicit revision, bank, and lane_mask.")]
 pub fn provision<T: CmisTransport>(
     transport: &mut T,
     np_id: u8,
@@ -79,15 +97,85 @@ pub fn provision<T: CmisTransport>(
     _max_polls: u32,
 ) -> Result<(), NetworkPathError> {
     if np_id >= MAX_NP_ID {
-        return Err(NpsmError::InvalidNpId(np_id).into());
+        return Err(NetworkPathError::InvalidNpId(np_id));
     }
-
-    Npsm::check_supported(transport).map_err(NetworkPathError::from)?;
-    transport
-        .write(I2C_ADDR_MODULE, 0x16, 0, 128 + np_id, &[config.config_byte])
-        .map_err(NetworkPathError::from)?;
-
+    Npsm::check_supported(transport)?;
+    transport.write(
+        I2C_ADDR_MODULE,
+        NP_PAGE,
+        0,
+        SCS0_NP_CONFIG_OFFSET + np_id,
+        &[config.config_byte],
+    )?;
     Ok(())
+}
+
+/// Stage and apply one network path's configuration in `bank` on CMIS 5.1–5.4.
+/// Mask bit `n` selects zero-based host lane `n`. The caller supplies the
+/// NPID and lane mask for the module's topology and serializes provisioning.
+/// Polls the selected lanes up to `max_polls` times for Activated or Initialized.
+pub fn provision_lanes<T: CmisTransport>(
+    transport: &mut T,
+    rev: Rev,
+    bank: u8,
+    np_id: u8,
+    lane_mask: u8,
+    max_polls: u32,
+) -> Result<(), NetworkPathError> {
+    let rev_byte = validate_npsm_rev(rev)?;
+    if np_id >= HOST_LANES_PER_BANK {
+        return Err(NetworkPathError::InvalidNpId(np_id));
+    }
+    if lane_mask == 0 {
+        return Err(NetworkPathError::EmptyLaneMask);
+    }
+    Npsm::check_supported(transport)?;
+
+    let lanes = (0..HOST_LANES_PER_BANK).filter(|lane| lane_mask & (1 << lane) != 0);
+    let mut page = [0; 128];
+    transport.read(
+        I2C_ADDR_MODULE,
+        NP_PAGE,
+        bank,
+        SCS0_NP_CONFIG_OFFSET,
+        &mut page[..usize::from(HOST_LANES_PER_BANK)],
+    )?;
+    for lane in lanes.clone() {
+        let index = usize::from(lane);
+        CmisPage16hNetworkPath::set_scs0_npid_lane(&mut page, index, np_id)
+            .and_then(|()| CmisPage16hNetworkPath::set_scs0_np_in_use_lane(&mut page, index, true))
+            .map_err(|_| NpsmError::InvalidLane(lane))?;
+        transport.write(
+            I2C_ADDR_MODULE,
+            NP_PAGE,
+            bank,
+            SCS0_NP_CONFIG_OFFSET + lane,
+            &[page[index]],
+        )?;
+    }
+    // This is a write-only trigger; do not read or replay other lane bits.
+    transport.write(
+        I2C_ADDR_MODULE,
+        NP_PAGE,
+        bank,
+        SCS0_APPLY_NP_INIT_OFFSET,
+        &[lane_mask],
+    )?;
+
+    for _ in 0..max_polls {
+        let mut ready = true;
+        for lane in lanes.clone() {
+            let state = read_cmis_lane_state(transport, rev_byte, bank, lane)?;
+            ready &= matches!(
+                state,
+                CmisNetworkPathState::NpActivated | CmisNetworkPathState::NpInitialized
+            );
+        }
+        if ready {
+            return Ok(());
+        }
+    }
+    Err(NpsmError::Timeout.into())
 }
 
 /// Activate one network path and wait for it to report Activated.
@@ -190,6 +278,7 @@ mod tests {
     impl crate::module::CmisTransport for MockTransport {}
 
     #[test]
+    #[allow(deprecated)]
     fn test_provision_unsupported() {
         let mut mock = MockTransport::default();
         let config = NetworkPathConfig { config_byte: 0x80 };
@@ -201,6 +290,7 @@ mod tests {
     }
 
     #[test]
+    #[allow(deprecated)]
     fn test_provision_stages_only_the_scs0_lane_byte() {
         for np_id in 0..8 {
             let mut mock = MockTransport::default();
@@ -215,13 +305,14 @@ mod tests {
     }
 
     #[test]
+    #[allow(deprecated)]
     fn test_provision_rejects_invalid_np_id() {
         let mut mock = MockTransport::default();
         let config = NetworkPathConfig { config_byte: 0xA5 };
         for np_id in [8, u8::MAX] {
             assert!(matches!(
                 provision(&mut mock, np_id, &config, 1),
-                Err(NetworkPathError::Npsm(NpsmError::InvalidNpId(id))) if id == np_id
+                Err(NetworkPathError::InvalidNpId(id)) if id == np_id
             ));
         }
         assert_eq!(mock.page_16h, [0; 256]);

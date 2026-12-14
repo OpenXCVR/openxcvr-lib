@@ -19,6 +19,7 @@ const NPSM_STATE_OFFSET: u8 = 200;
 const NPSM_DEACTIVATE_OFFSET: u8 = 160;
 const NPSM_ACTIVATE_OFFSET: u8 = 176;
 pub(crate) const MAX_NP_ID: u8 = 8;
+pub(crate) const HOST_LANES_PER_BANK: u8 = 8;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 /// One network path's state-machine state (nibble code).
 pub enum NpState {
@@ -115,6 +116,8 @@ pub enum NpsmError {
     Unsupported,
     /// The network path ID is outside 0..=7.
     InvalidNpId(u8),
+    /// The zero-based host lane is outside 0..=7.
+    InvalidLane(u8),
     /// The network path is not in one of the required states.
     WrongState {
         /// The states the operation requires.
@@ -124,10 +127,8 @@ pub enum NpsmError {
     },
     /// The poll budget expired before the target state arrived.
     Timeout,
-    /// The revision context is not one of the CMIS catalog revisions
-    /// (3.0, 4.0, 5.0, 5.1, 5.2, 5.3, 5.4). Every revision-qualified NPSM
-    /// entry point fails closed with this before any transport I/O rather
-    /// than silently borrowing a catalog state machine.
+    /// The revision is unsupported for the requested NPSM operation.
+    /// Transport-backed revision-qualified operations require CMIS 5.1–5.4.
     UnsupportedRevision(Rev),
     /// The requested target state cannot be reached from the current state
     /// through the revision's generated behaviour table. Pure plan refusal;
@@ -145,6 +146,7 @@ impl fmt::Display for NpsmError {
             Self::Transport(err) => write!(f, "NPSM transport error: {err}"),
             Self::Unsupported => write!(f, "NPSM unsupported"),
             Self::InvalidNpId(np_id) => write!(f, "invalid NPSM network path id {np_id}"),
+            Self::InvalidLane(lane) => write!(f, "invalid NPSM host lane {lane}"),
             Self::WrongState { required, actual } => {
                 write!(
                     f,
@@ -213,43 +215,41 @@ impl Npsm {
             })
     }
 
-    /// [`current_state`](Self::current_state), gated on a catalog revision
-    /// context: a non-catalog revision fails closed with
-    /// [`NpsmError::UnsupportedRevision`] before any transport I/O, and the
-    /// decode runs through [`NpState::from_nibble_for_rev`] so a revision
-    /// the schema does not name never borrows a catalog state.
+    /// [`current_state`](Self::current_state) for CMIS 5.1–5.4.
+    /// Unsupported revisions fail before any transport I/O. This retains the
+    /// legacy bank-0 ID range and projects the result onto [`NpState`].
     pub fn current_state_for_rev<T: CmisTransport>(
         transport: &mut T,
         rev: Rev,
         np_id: u8,
     ) -> Result<NpState, NpsmError> {
-        validate_catalog_cmis_rev(rev)?;
+        let rev_byte = validate_npsm_rev(rev)?;
         if np_id >= MAX_NP_ID {
             return Err(NpsmError::InvalidNpId(np_id));
         }
         Self::check_supported(transport)?;
-        let mut buf = [0u8; 4];
-        transport.read(
-            I2C_ADDR_MODULE,
-            NPSM_STATE_PAGE,
-            NPSM_STATE_BANK,
-            NPSM_STATE_OFFSET,
-            &mut buf,
-        )?;
-        let byte = buf[(np_id / 2) as usize];
-        let nibble = if np_id % 2 == 0 {
-            byte & 0x0F
-        } else {
-            (byte >> 4) & 0x0F
-        };
-        Ok(NpState::from_nibble_for_rev(nibble, rev))
+        read_cmis_lane_state(transport, rev_byte, NPSM_STATE_BANK, np_id).map(NpState::from)
     }
 
-    /// [`wait_for`](Self::wait_for), gated on a catalog revision context.
-    /// The gate runs at entry — before the poll loop — so a non-catalog
-    /// revision fails closed with [`NpsmError::UnsupportedRevision`] with
-    /// zero I/O even when `max_polls == 0`, never falling through to
-    /// `Timeout`.
+    /// Read the generated state of a zero-based host `lane` (0–7) in `bank`.
+    /// Requires CMIS 5.1–5.4 and advertised network-path support. Unlike
+    /// [`Self::current_state_for_rev`], this retains every named CMIS state.
+    pub fn current_cmis_state_for_rev<T: CmisTransport>(
+        transport: &mut T,
+        rev: Rev,
+        bank: u8,
+        lane: u8,
+    ) -> Result<CmisNetworkPathState, NpsmError> {
+        let rev_byte = validate_npsm_rev(rev)?;
+        if lane >= HOST_LANES_PER_BANK {
+            return Err(NpsmError::InvalidLane(lane));
+        }
+        Self::check_supported(transport)?;
+        read_cmis_lane_state(transport, rev_byte, bank, lane)
+    }
+
+    /// [`wait_for`](Self::wait_for) for CMIS 5.1–5.4. Unsupported revisions
+    /// fail before any transport I/O, even when `max_polls == 0`.
     pub fn wait_for_state_for_rev<T: CmisTransport>(
         transport: &mut T,
         rev: Rev,
@@ -257,7 +257,7 @@ impl Npsm {
         target: NpState,
         max_polls: u32,
     ) -> Result<(), NpsmError> {
-        validate_catalog_cmis_rev(rev)?;
+        validate_npsm_rev(rev)?;
         for _ in 0..max_polls {
             if Self::current_state_for_rev(transport, rev, np_id)? == target {
                 return Ok(());
@@ -386,19 +386,33 @@ impl Npsm {
         Self::wait_for(transport, np_id, NpState::Deactivated, max_polls)
     }
 }
-/// The packed MajorRevision byte for a catalog CMIS revision, or
-/// `UnsupportedRevision`. Shared gate for every revision-qualified NPSM
-/// entry point: the context must be CMIS-family and round-trip through
-/// `Rev::from_major_byte_cmis` exactly, so a non-catalog context (3.1,
-/// 5.5, a foreign family) fails closed before any I/O.
-fn validate_catalog_cmis_rev(rev: Rev) -> Result<u8, NpsmError> {
-    if rev.family == Family::Cmis && rev.major <= 15 && rev.minor <= 15 {
-        let byte = (rev.major << 4) | rev.minor;
-        if Rev::from_major_byte_cmis(byte) == Some(rev) {
-            return Ok(byte);
+/// Gate the Page 16h transport helpers before any I/O.
+pub(crate) fn validate_npsm_rev(rev: Rev) -> Result<u8, NpsmError> {
+    match rev {
+        Rev::CMIS_5_1 | Rev::CMIS_5_2 | Rev::CMIS_5_3 | Rev::CMIS_5_4 => {
+            Ok((rev.major << 4) | rev.minor)
         }
+        _ => Err(NpsmError::UnsupportedRevision(rev)),
     }
-    Err(NpsmError::UnsupportedRevision(rev))
+}
+
+/// Read a lane after the caller has qualified the revision and capability.
+pub(crate) fn read_cmis_lane_state<T: CmisTransport>(
+    transport: &mut T,
+    rev_byte: u8,
+    bank: u8,
+    lane: u8,
+) -> Result<CmisNetworkPathState, NpsmError> {
+    let mut status = [0];
+    transport.read(
+        I2C_ADDR_MODULE,
+        NPSM_STATE_PAGE,
+        bank,
+        NPSM_STATE_OFFSET + lane / 2,
+        &mut status,
+    )?;
+    let nibble = (status[0] >> ((lane % 2) * 4)) & 0x0F;
+    Ok(CmisNetworkPathState::from_rev(rev_byte, nibble))
 }
 
 #[cfg(test)]
@@ -554,17 +568,20 @@ mod tests {
                         &self.page_01h[offset as usize..offset as usize + buf.len()],
                     );
                 }
-                (NPSM_STATE_PAGE, NPSM_STATE_OFFSET) => {
-                    assert_eq!(buf.len(), 4);
-                    let start = offset as usize;
-                    buf.copy_from_slice(&self.page_16h[start..start + 4]);
-                    let state_byte = if self.poll_count >= self.advance_after {
-                        self.target_np_state_byte
-                    } else {
-                        self.page_16h[offset as usize]
-                    };
-                    self.poll_count += 1;
-                    buf[0] = state_byte;
+                (NPSM_STATE_PAGE, o) if (NPSM_STATE_OFFSET..NPSM_STATE_OFFSET + 4).contains(&o) => {
+                    // Legacy reads take all four state bytes; per-lane reads take one.
+                    let start = o as usize;
+                    assert!(start + buf.len() <= usize::from(NPSM_STATE_OFFSET) + 4);
+                    buf.copy_from_slice(&self.page_16h[start..start + buf.len()]);
+                    if o == NPSM_STATE_OFFSET {
+                        let state_byte = if self.poll_count >= self.advance_after {
+                            self.target_np_state_byte
+                        } else {
+                            self.page_16h[start]
+                        };
+                        self.poll_count += 1;
+                        buf[0] = state_byte;
+                    }
                 }
                 (NPSM_STATE_PAGE, NPSM_DEACTIVATE_OFFSET) => {
                     buf[0] = self.page_16h[offset as usize]
