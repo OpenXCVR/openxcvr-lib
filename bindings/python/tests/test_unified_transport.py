@@ -131,5 +131,5 @@ def test_labelled_bytes_and_clearing_callback_provenance():
         with pytest.raises(u.XcvrError, match='may have caused') as raised:
             h.field_clearing('module_state_changed_flag')
         assert raised.value.__cause__ is t.failure
-        assert t.reads == [(1, 1), (8, 1)]
+        assert t.reads == [(0, 2), (8, 1)]
         assert t.writes == []

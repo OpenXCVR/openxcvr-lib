@@ -317,7 +317,7 @@ fn each_view_requires_its_own_write_and_wait_reports() {
 }
 
 #[test]
-fn capabilities_read_only_layout_and_advertisements() {
+fn capabilities_read_only_layout_header_and_advertisements() {
     struct Advertisement {
         flat: bool,
         phase: usize,
@@ -342,12 +342,16 @@ fn capabilities_read_only_layout_and_advertisements() {
                     out[0] = if self.flat { 0x80 } else { 0 };
                 }
                 2 if !self.flat => {
+                    assert_eq!((p, offset, out.len()), (0, 0, 2));
+                    out.copy_from_slice(&[0x18, 0x53]);
+                }
+                3 if !self.flat => {
                     assert_eq!((p, offset, out.len()), (1, 142, 1));
                     // Advertising VDM must not trigger its separate Page 2Fh
                     // read while checking one diagnostics concept.
                     out[0] = 0x60;
                 }
-                3 if !self.flat => {
+                4 if !self.flat => {
                     assert_eq!((p, offset, out.len()), (0x13, 130, 1));
                     out[0] = 0x10;
                 }

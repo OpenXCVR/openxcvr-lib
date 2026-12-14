@@ -123,7 +123,7 @@ func TestOpenTransportRecording(t *testing.T) {
 	if !errors.Is(err, rec.failure) {
 		t.Fatalf("clearing failure lost its cause: %v", err)
 	}
-	if fmt.Sprint(rec.reads) != "[[1 1] [8 1]]" {
+	if fmt.Sprint(rec.reads) != "[[0 2] [8 1]]" {
 		t.Fatalf("clearing reads: %v", rec.reads)
 	}
 	rec.failAt8 = false

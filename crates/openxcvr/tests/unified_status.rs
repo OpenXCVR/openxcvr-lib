@@ -132,7 +132,7 @@ fn qsfp_passive_operations_never_acknowledge_or_clear() {
             .filter(|&&(_, _, _, start, _)| start < 22)
             .copied()
             .collect::<Vec<_>>(),
-        [(0x50, 0, 0, 1, 1), (0x50, 0, 0, 3, 5), (0x50, 0, 0, 9, 6)]
+        [(0x50, 0, 0, 0, 2), (0x50, 0, 0, 3, 5), (0x50, 0, 0, 9, 6)]
     );
 
     // An all-latched SFF-8636 module (no passive low_power or tx_disabled)
@@ -349,9 +349,16 @@ fn assumed_sff8636_edition_does_not_admit_unverified_status_or_flags() {
     assert!(h.standard().assumed);
     trace.borrow_mut().clear();
     assert_eq!(h.status().unwrap_err().kind(), ErrorKind::Unsupported);
+    let passive_status_reads = std::mem::take(&mut *trace.borrow_mut());
     assert_eq!(
         h.latched_flags().unwrap_err().kind(),
         ErrorKind::Unsupported
+    );
+    // The prelude confirms the reported revision; it does not qualify
+    // latched flags whose bindings need a supported revision.
+    assert_eq!(
+        std::mem::take(&mut *trace.borrow_mut()),
+        [(0x50, 0, 0, 0, 2)]
     );
     assert_eq!(
         h.get(Concept::LowPower).unwrap_err().kind(),
@@ -364,6 +371,7 @@ fn assumed_sff8636_edition_does_not_admit_unverified_status_or_flags() {
     assert!(trace
         .borrow()
         .iter()
+        .chain(&passive_status_reads)
         .all(|&(_, _, _, start, len)| start == 1 && len == 1));
 }
 

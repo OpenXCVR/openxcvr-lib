@@ -4,6 +4,7 @@ use super::{
     FieldReading, Firmware, Health, Identity, LatchedFlags, Media, Monitoring, NamedValue,
     OpenOptions, Page, PageSet, RawPage, Readings, Standard, Status, Summary, XcvrError,
 };
+use crate::{catalog, engine};
 use openxcvr_core::{
     field_catalog::FieldEntry, transport::Transport, types::management::*, Family,
 };
@@ -21,14 +22,23 @@ pub(crate) enum Source {
 /// An opened module. Queries use fresh observations, never writes or a cache.
 /// A step-opened handle has no transport; use its `begin_*` operations instead.
 ///
-/// Live queries verify observed identifier and revision bytes against the
-/// opened `Standard` before dependent upper-page or clearing reads (whenever
-/// the plan acquires the revision prerequisite first) and before decoding,
-/// while preserving exact `Step` read-plan equivalence and zero-read refusals.
-/// This catches family or revision changes reflected in those observed bytes,
-/// not replacements reporting the same family and revision, or changes during
-/// a query's transfers. Callers using supplied steps or a borrowed native
-/// adapter are responsible for module continuity across hot-plug events.
+/// Live direct queries check observed identifier and revision bytes against
+/// the opened `Standard`. After static admission, queries targeting hazardous
+/// reads verify the header before those reads: nonzero pages on CMIS and
+/// SFF-8636, clearing, acknowledge-on-read, unknown or write-only effects,
+/// and SFF-8472 ranges outside the header that are not qualified passive.
+/// This covers admitted latched flags, hazardous named fields or concepts,
+/// and raw windows and page sets when they would make such a transfer.
+/// The passive `identity`, `summary`, `readings`, `media`, `health` and
+/// `status` methods and `get(Concept::Applications)` retain their existing
+/// traces, as do passive area, concept and capability plans that already
+/// stage a revision read. Captured sources and caller-driven `begin_*` steps
+/// get no prelude. Static refusals still perform no reads.
+///
+/// This is a family and revision check, not module continuity tracking. A
+/// replacement reporting the same identifier and revision, or even a different
+/// identifier that routes to the same family, can pass. A swap during a query's
+/// transfers can also go undetected. Continuity is the caller's responsibility.
 pub struct Xcvr {
     pub(crate) source: Option<Source>,
     pub(crate) standard: Standard,
@@ -53,11 +63,39 @@ impl Xcvr {
         let flat = self.flat_memory;
         let extent = extent.as_deref();
         let captured = matches!(source, Source::Capture(_));
+        let guarded = match source {
+            Source::Capture(_) => false,
+            #[cfg(target_os = "linux")]
+            Source::Device(_) if operation.underneath() => false,
+            _ => true,
+        };
+        let standard = self.standard;
         let mut acquisition = Acquisition::new(
             operation.family(),
-            (!captured).then_some(self.standard),
+            (!captured).then_some(standard),
             |v: &Snapshot, progress: &mut PlanningProgress| {
-                operation.plan_with_layout(v, flat, extent, captured, progress)
+                // Once started, finish the SFF-8472 two-stage prelude before
+                // re-entering the operation planner. Its bytes share this view.
+                if progress.header == HeaderPrelude::Reading {
+                    let header = pure::standard_verification_plan(standard, v)?;
+                    if !header.reads.is_empty() {
+                        return Ok(header);
+                    }
+                    progress.header = HeaderPrelude::Verified;
+                }
+                let plan = operation.plan_with_layout(v, flat, extent, captured, progress)?;
+                if guarded
+                    && progress.header == HeaderPrelude::NotStarted
+                    && operation.needs_header(standard, &plan, v, flat)?
+                {
+                    let header = pure::standard_verification_plan(standard, v)?;
+                    if !header.reads.is_empty() {
+                        progress.header = HeaderPrelude::Reading;
+                        return Ok(header);
+                    }
+                    progress.header = HeaderPrelude::Verified;
+                }
+                Ok(plan)
             },
         );
         let attempt = match source {
@@ -87,11 +125,14 @@ impl Xcvr {
     /// Passively recheck that the module still reports the opened family and
     /// revision without touching clearing registers or upper pages.
     ///
-    /// Call this on a long-lived direct transport handle across hot-plug
-    /// boundaries (for example before a clearing read or when no daemon owns
-    /// module generation tracking). Returns `Ok(())` when the live header
-    /// matches [`Self::standard`], or [`ErrorKind::InvalidData`] if the module
-    /// family or revision changed.
+    /// Reads CMIS/SFF-8636 lower bytes 0–1, or SFF-8472 A0h byte 0 followed
+    /// by byte 94. Returns [`ErrorKind::InvalidData`] if the identifier no
+    /// longer routes to the opened family or the reported revision differs.
+    /// Admitted hazardous live queries use this same check as described on
+    /// [`Xcvr`]; the passive methods listed there retain their ordinary traces.
+    /// A successful check does not distinguish modules reporting the same
+    /// identifier and revision (or different identifiers in the same family
+    /// with the same revision), nor fence subsequent transfers.
     pub fn verify_standard(&mut self) -> Result<(), XcvrError> {
         let standard = self.standard;
         let source = self.source.as_mut().ok_or_else(|| {
@@ -410,6 +451,79 @@ impl Operation {
     }
     fn family(self) -> Option<Family> {
         self.standard().map(|s| s.family)
+    }
+    fn needs_header(
+        self,
+        standard: Standard,
+        plan: &pure::ReadPlan,
+        view: &Snapshot,
+        flat: Option<bool>,
+    ) -> Result<bool, XcvrError> {
+        if plan.reads.is_empty() {
+            return Ok(false);
+        }
+        // These passive queries retain their established, supplied-step trace.
+        if matches!(
+            self,
+            Self::Summary(_)
+                | Self::Get(_, Concept::Applications)
+                | Self::Area(
+                    _,
+                    Area::Identity | Area::Media | Area::Readings | Area::Health | Area::Status
+                )
+        ) {
+            return Ok(false);
+        }
+        let catalog = catalog::family_catalog(standard.family).expect("opened family catalog");
+        let hazardous = |range| hazardous_read(standard, catalog, range);
+        let revision = pure::revision_range(standard.family);
+        // Passive area, concept and capability queries that already stage
+        // the shared revision check retain their plans. Underneath and
+        // clearing queries do not qualify for this exception.
+        if matches!(
+            self,
+            Self::Area(..) | Self::Get(..) | Self::Supports(..) | Self::Capabilities(..)
+        ) && (view.get(revision).is_some()
+            || plan.reads.iter().any(|read| read.range == revision))
+        {
+            return Ok(false);
+        }
+        if plan.reads.iter().any(|read| hazardous(read.range)) {
+            return Ok(true);
+        }
+        // A named hazardous target can first need a passive layout,
+        // advertisement or revision read. Guard it before that staging, but
+        // only after its ordinary planner gives a nonempty, admitted plan.
+        // On SFF-8636 with unestablished layout, an upper target can only
+        // probe base advertisements; it cannot transfer the upper payload.
+        let can_page = standard.family != Family::Sff8636 || flat == Some(false);
+        Ok(match self {
+            Self::LatchedFlags(_) => true,
+            Self::Field(_, entry, _) => {
+                (entry.range().page == 0 || can_page) && hazardous(entry.range())
+            }
+            Self::RawPage(_, _, Page::Upper(page), _) => page != 0 && can_page,
+            Self::Get(_, concept) => {
+                let mut bindings = pure::bound(standard)?
+                    .iter()
+                    .filter(|b| b.concept == concept);
+                if let Some(first) = bindings.next() {
+                    let hazardous_target = |binding| {
+                        pure::entries(standard, binding).is_ok_and(|entries| {
+                            !entries.is_empty()
+                                && entries.iter().all(|entry| {
+                                    let range = entry.range();
+                                    (range.page == 0 || can_page) && hazardous(range)
+                                })
+                        })
+                    };
+                    hazardous_target(first) && bindings.all(hazardous_target)
+                } else {
+                    false
+                }
+            }
+            _ => false,
+        })
     }
     fn plan(self, view: &Snapshot) -> Result<pure::ReadPlan, XcvrError> {
         self.plan_with_layout(view, None, None, false, &mut PlanningProgress::default())
@@ -761,10 +875,36 @@ fn internal(message: &str) -> XcvrError {
     )
 }
 
+fn hazardous_read(standard: Standard, catalog: &catalog::FamilyCatalog, range: Range) -> bool {
+    let revision = standard.decoded_revision;
+    if standard.family == Family::Sff8472 {
+        let identifier = Range {
+            offset: 0,
+            ..pure::revision_range(standard.family)
+        };
+        range != identifier
+            && range != pure::revision_range(standard.family)
+            && !engine::range_is_qualified_passive(catalog, revision, range)
+    } else {
+        range.page != 0
+            || engine::restrictive_effect(catalog, revision, range).is_some()
+            || engine::underneath_effects(catalog, revision, range).contains(&ReadEffect::Unknown)
+    }
+}
+
+#[derive(Default, PartialEq, Eq)]
+enum HeaderPrelude {
+    #[default]
+    NotStarted,
+    Reading,
+    Verified,
+}
+
 #[derive(Default)]
 struct PlanningProgress {
     applications: media::Progress,
     summary: summary::Progress,
+    header: HeaderPrelude,
 }
 
 struct Acquisition<P> {
@@ -822,7 +962,12 @@ impl<P: Fn(&Snapshot, &mut PlanningProgress) -> Result<pure::ReadPlan, XcvrError
             return Ok(Some(request));
         }
         if self.reads.is_empty() {
-            if let Some(standard) = self.verify {
+            // The staged prelude checks its own evidence with the full
+            // verifier, including SFF-8472's identifier-before-compliance gate.
+            if let Some(standard) = self
+                .verify
+                .filter(|_| self.progress.header != HeaderPrelude::Reading)
+            {
                 pure::verify_standard_if_present(standard, &self.view)?;
             }
             if self.rounds == 256 {

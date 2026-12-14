@@ -2,7 +2,8 @@ use openxcvr::{
     core::{transport::Transport, types::management::*, Family},
     open_path, open_transport,
     xcvr::pure,
-    ErrorKind, ModuleError, OpenOptions, ReadRequest, Xcvr, XcvrError,
+    Concept, ErrorKind, FieldData, ModuleError, OpenOptions, Page, ReadRequest, Value, Xcvr,
+    XcvrError,
 };
 use std::{
     cell::RefCell,
@@ -14,12 +15,27 @@ use std::{
 };
 
 const CMIS: &str = "cmis/fboss-cmis-4-0-qsfpdd-400g-dr4";
+const CLEAR_FIELD: &str = "lower.module_state_changed_flag";
+const UPPER_FIELD: &str = "output_disable_tx";
+
+const fn cmis_read(page: u8, offset: u8, len: usize) -> ReadRequest {
+    ReadRequest {
+        slave_addr: 0x50,
+        page,
+        bank: 0,
+        offset,
+        len,
+    }
+}
+
+const CMIS_HEADER: ReadRequest = cmis_read(0, 0, 2);
 
 #[derive(Default)]
 struct Image {
     pages: BTreeMap<(u8, u8), Vec<u8>>,
     reads: Vec<ReadRequest>,
     fail_at: Option<u8>,
+    sfp_diagnostics: Vec<u8>,
 }
 
 impl Image {
@@ -74,10 +90,15 @@ impl Transport for MutableTransport {
         }
         let base = if offset < 128 { 0 } else { 128 };
         let start = usize::from(offset - base);
-        let data = image
-            .pages
-            .get(&(page, base))
-            .and_then(|p| p.get(start..start + buf.len()));
+        let data = if slave_addr == 0xa2 {
+            let offset = usize::from(offset);
+            image.sfp_diagnostics.get(offset..offset + buf.len())
+        } else {
+            image
+                .pages
+                .get(&(page, base))
+                .and_then(|p| p.get(start..start + buf.len()))
+        };
         buf.copy_from_slice(data.ok_or_else(|| ModuleError::Io("missing fixture bytes".into()))?);
         Ok(())
     }
@@ -143,15 +164,111 @@ fn assert_cmis_swap(header: [u8; 2]) {
         }
         assert_eq!(result.unwrap_err().kind(), ErrorKind::InvalidData, "{name}");
     }
-    // raw_page_clearing(0, Lower) reads Lower and rejects contradicting header bytes before returning.
+}
+
+const HAZARDOUS_QUERIES: &[(&str, Query)] = &[
+    ("latched_flags", |x| x.latched_flags().map(drop)),
+    ("field_clearing", |x| {
+        x.field_clearing(CLEAR_FIELD, None).map(drop)
+    }),
+    ("raw_page_clearing lower", |x| {
+        x.raw_page_clearing(0, Page::Lower).map(drop)
+    }),
+    ("raw_page upper", |x| {
+        x.raw_page(0, Page::Upper(1)).map(drop)
+    }),
+    ("raw_page_clearing upper", |x| {
+        x.raw_page_clearing(0, Page::Upper(1)).map(drop)
+    }),
+    ("get upper", |x| x.get(Concept::TxDisabled).map(drop)),
+    ("field upper", |x| x.field(UPPER_FIELD, Some(1)).map(drop)),
+];
+
+#[test]
+fn live_cmis_hazardous_queries_stop_at_the_header_after_a_swap() {
+    for header in [[0x18, 0x53], [0x11, 0x08], [0x11, 0x40]] {
+        for &(name, query) in HAZARDOUS_QUERIES {
+            let (mut handle, image) = open_image(hazardous_cmis_image());
+            assert_eq!(handle.standard().reported_revision, 0x40);
+            image.borrow_mut().pages.get_mut(&(0, 0)).unwrap()[..2].copy_from_slice(&header);
+            image.borrow_mut().reads.clear();
+            let result = query(&mut handle);
+            assert_eq!(
+                image.borrow().reads,
+                [CMIS_HEADER],
+                "{name} with {header:02x?}: {result:?}"
+            );
+            assert_eq!(
+                result.unwrap_err().kind(),
+                ErrorKind::InvalidData,
+                "{name} with {header:02x?}"
+            );
+        }
+    }
+}
+
+fn hazardous_cmis_image() -> Image {
+    let mut image = Image::cmis();
+    let lower = image.pages.get_mut(&(0, 0)).unwrap();
+    lower[8] |= 1; // Module state changed.
+    lower[9] |= 1; // Temperature high alarm.
+    image.pages.get_mut(&(1, 128)).unwrap()[155 - 128] |= 2; // Tx disable supported.
+    image.pages.get_mut(&(0x10, 128)).unwrap()[130 - 128] = 1; // Lane 1 disabled.
+    image
+}
+
+#[test]
+fn live_cmis_hazardous_queries_read_only_the_header_and_remaining_plan() {
+    let (mut handle, image) = open_image(hazardous_cmis_image());
     image.borrow_mut().reads.clear();
-    assert_eq!(
-        handle
-            .raw_page_clearing(0, openxcvr::Page::Lower)
-            .unwrap_err()
-            .kind(),
-        ErrorKind::InvalidData
-    );
+    let assert_trace = |remaining: &[ReadRequest]| {
+        let actual = std::mem::take(&mut image.borrow_mut().reads);
+        assert_eq!(actual, [&[CMIS_HEADER], remaining].concat());
+    };
+
+    let flags = handle.latched_flags().unwrap();
+    assert_eq!(flags.temperature_high_alarm_flag, Some(true));
+    assert_trace(&[
+        cmis_read(0, 2, 1),
+        cmis_read(1, 157, 4),
+        cmis_read(1, 142, 1),
+        cmis_read(0, 9, 2),
+        cmis_read(0x11, 135, 3),
+        cmis_read(0x11, 139, 14),
+    ]);
+
+    let flag = handle.field_clearing(CLEAR_FIELD, None).unwrap();
+    assert_eq!(flag.value, FieldData::Raw(1));
+    assert_trace(&[cmis_read(0, 8, 1)]);
+
+    let lower = handle.raw_page_clearing(0, Page::Lower).unwrap();
+    assert_eq!(lower.bytes, image.borrow().pages[&(0, 0)]);
+    assert_trace(&[cmis_read(0, 2, 126)]);
+
+    for upper in [Xcvr::raw_page, Xcvr::raw_page_clearing] {
+        let page = upper(&mut handle, 0, Page::Upper(1)).unwrap();
+        assert_eq!(page.bytes, image.borrow().pages[&(1, 128)]);
+        assert_trace(&[cmis_read(0, 2, 1), cmis_read(1, 128, 128)]);
+    }
+
+    let named = handle.get(Concept::TxDisabled).unwrap();
+    let Value::Lanes(lanes) = named.value else {
+        panic!("expected per-lane disable flags");
+    };
+    assert_eq!(lanes.len(), 8);
+    for lane in lanes {
+        assert_eq!(lane.value, Value::Flag(lane.lane == 1));
+    }
+    assert_trace(&[
+        cmis_read(0, 2, 1),
+        cmis_read(1, 155, 1),
+        cmis_read(1, 142, 1),
+        cmis_read(0x10, 130, 1),
+    ]);
+
+    let field = handle.field(UPPER_FIELD, Some(1)).unwrap();
+    assert_eq!(field.value, FieldData::Raw(1));
+    assert_trace(&[cmis_read(0, 2, 1), cmis_read(0x10, 130, 1)]);
 }
 
 #[test]
@@ -205,10 +322,12 @@ fn clearing_uncertainty_distinguishes_passive_verify_from_clearing_read() {
         .message()
         .contains("may have caused: clear_on_read"));
 
+    let prelude_err = handle.field_clearing(CLEAR_FIELD, None).unwrap_err();
+    assert_eq!(prelude_err.kind(), ErrorKind::Transport, "{prelude_err}");
+    assert!(!prelude_err.message().contains("may have caused"));
+
     image.borrow_mut().fail_at = Some(8);
-    let clear_err = handle
-        .field_clearing("lower.module_state_changed_flag", None)
-        .unwrap_err();
+    let clear_err = handle.field_clearing(CLEAR_FIELD, None).unwrap_err();
     assert_eq!(clear_err.kind(), ErrorKind::Transport, "{clear_err}");
     assert!(clear_err
         .message()
@@ -272,6 +391,58 @@ fn live_sfp_uses_a0h_compliance_byte_not_byte_one() {
         ErrorKind::InvalidData
     );
     assert_eq!(image.borrow().reads, [probe]);
+}
+
+#[test]
+fn live_sfp_unqualified_a2_field_checks_a0h_compliance_before_any_a2h_transfer() {
+    let mut bytes = vec![0; 128];
+    bytes[0] = 0x03;
+    bytes[92] = 0x40; // Diagnostics implemented.
+    bytes[94] = 0x0a;
+    let (mut handle, image) = open_image(Image {
+        sfp_diagnostics: vec![0x5a; 256],
+        ..Image::from_lower(bytes)
+    });
+    assert_eq!(handle.standard().family, Family::Sff8472);
+    let identifier = ReadRequest {
+        slave_addr: 0xa0,
+        ..cmis_read(0, 0, 1)
+    };
+    let header = [
+        identifier,
+        ReadRequest {
+            offset: 94,
+            ..identifier
+        },
+    ];
+
+    let query = |handle: &mut Xcvr| handle.field_clearing("power_level_operation_state", None);
+    image.borrow_mut().reads.clear();
+    assert_eq!(query(&mut handle).unwrap().value, FieldData::Raw(1));
+    assert_eq!(
+        image.borrow().reads,
+        [
+            header[0],
+            header[1],
+            ReadRequest {
+                slave_addr: 0xa2,
+                offset: 118,
+                ..identifier
+            }
+        ]
+    );
+
+    image.borrow_mut().pages.get_mut(&(0, 0)).unwrap()[94] = 0x09;
+    image.borrow_mut().reads.clear();
+    let result = query(&mut handle);
+    assert_eq!(image.borrow().reads, header);
+    assert_eq!(result.unwrap_err().kind(), ErrorKind::InvalidData);
+
+    image.borrow_mut().pages.get_mut(&(0, 0)).unwrap()[0] = 0x11;
+    image.borrow_mut().reads.clear();
+    let result = query(&mut handle);
+    assert_eq!(image.borrow().reads, [identifier]);
+    assert_eq!(result.unwrap_err().kind(), ErrorKind::InvalidData);
 }
 
 fn snapshot(offset: u8, bytes: &[u8]) -> Snapshot {

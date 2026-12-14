@@ -233,7 +233,7 @@ fn clearing_cmis_returns_original_byte_and_never_reads_neighboring_latches() {
             .iter()
             .map(|r| (r.offset, r.len))
             .collect::<Vec<_>>(),
-        [(1, 1), (8, 1)]
+        [(0, 2), (8, 1)]
     );
     let lower = h.raw_page_clearing(0, Page::Lower).unwrap();
     assert!(lower.bytes == CMIS[0].1);
@@ -245,7 +245,7 @@ fn clearing_cmis_returns_original_byte_and_never_reads_neighboring_latches() {
             .iter()
             .map(|r| (r.offset, r.len))
             .collect::<Vec<_>>(),
-        [(0, 128)]
+        [(0, 2), (2, 126)]
     );
     let masks: BTreeMap<_, _> = lower
         .write_only
@@ -340,6 +340,7 @@ fn field_and_raw_page_map_the_same_bytes_across_families() {
     ] {
         let (mut h, script) = Script::open(Recording::load(parts), OpenOptions::default());
         let field = h.field("vendor_name", None).unwrap();
+        script.take_reads();
         let raw = h.raw_page(0, page).unwrap();
         assert_eq!(field.location.page, page);
         assert_eq!(field.standard, raw.standard);
@@ -354,11 +355,17 @@ fn field_and_raw_page_map_the_same_bytes_across_families() {
         if page == Page::A0 {
             let reads = script.take_reads();
             assert_eq!(
-                reads[reads.len() - 2..]
+                reads
                     .iter()
                     .map(|r| (r.slave_addr, r.offset, r.len))
                     .collect::<Vec<_>>(),
-                [(0xa0, 0, 128), (0xa0, 128, 128)]
+                [
+                    (0xa0, 0, 1),
+                    (0xa0, 94, 1),
+                    (0xa0, 1, 93),
+                    (0xa0, 95, 33),
+                    (0xa0, 128, 128)
+                ]
             );
             // The A2h alarm/warning row declares Unknown at this revision.
             let a2 = h.raw_page_clearing(0, Page::A2).unwrap_err();
@@ -666,7 +673,7 @@ fn invalid_requests_and_missing_pages_are_distinguished() {
 #[test]
 fn clearing_error_names_possible_effect_only_after_attempting_the_read() {
     let (mut h, script) = Script::open(Recording::load(CMIS), OpenOptions::default());
-    script.0.borrow_mut().fail_at = Some(1);
+    script.0.borrow_mut().fail_at = Some(0);
     let e = h
         .field_clearing("module_state_changed_flag", None)
         .unwrap_err();
@@ -1022,7 +1029,11 @@ fn sff8636_unknown_layout_page_sets_only_select_base_windows() {
             }
             let mut step_reads = Vec::new();
             let supplied = finish_recording(step, &script.0.borrow(), &mut step_reads).unwrap();
-            assert_eq!(step_reads, direct_reads);
+            assert_eq!(step_reads, expected_reads);
+            if allow_clearing {
+                expected_reads.pop();
+                expected_reads.extend([qsfp_read(0, 0, 2), qsfp_read(0, 2, 126)]);
+            }
             assert_eq!(
                 direct_reads, expected_reads,
                 "PAM4 advertised={pam4}, clearing={allow_clearing}"
@@ -1100,9 +1111,10 @@ fn sff8636_capture_extent_still_scopes_advertised_pages() {
 fn unresolved_does_not_hide_failed_passive_or_clearing_transfers() {
     let passive = Recording::load(QSFP);
     let (mut h, script) = Script::open(Recording::load(QSFP), OpenOptions::default());
-    // Byte 195 is the page advertisement; offset 128 is a passive page;
-    // only a failure on lower memory could have consumed either effect.
-    for offset in [195, 128, 0] {
+    // Byte 195 is the page advertisement, 128 is passive payload, and 0
+    // starts the passive header. Only a failure on the remaining lower
+    // memory (starting at byte 2) could have consumed either effect.
+    for offset in [195, 128, 0, 2] {
         script.0.borrow_mut().fail_at = Some(offset);
         let e = h.family_pages_clearing().unwrap_err();
         assert_eq!(e.kind(), ErrorKind::Transport);
@@ -1110,28 +1122,46 @@ fn unresolved_does_not_hide_failed_passive_or_clearing_transfers() {
         let failed = *reads.last().unwrap();
         assert_eq!(failed.offset, offset);
         assert!(reads[..reads.len() - 1].iter().all(|r| !covers(r, 2)));
-        if offset == 0 {
-            assert!(e
-                .message()
-                .contains("may have caused: clear_on_read, acknowledge_on_read"));
+        let effects = "may have caused: clear_on_read, acknowledge_on_read";
+        if offset == 2 {
+            assert!(e.message().contains(effects));
         } else {
             assert!(!e.message().contains("may have caused"));
         }
 
+        if offset == 0 {
+            // Supplied steps never have a separate header transfer to fail.
+            assert_eq!(failed, qsfp_read(0, 0, 2));
+            continue;
+        }
         let mut step = h.begin_family_pages_clearing();
-        for &r in &reads[..reads.len() - 1] {
+        let passive_prefix = &reads[..reads.len() - if offset == 2 { 2 } else { 1 }];
+        for &r in passive_prefix {
             assert_eq!(step.next_read().unwrap(), Some(r));
             step.supply(passive.serve(r).unwrap()).unwrap();
         }
-        assert_eq!(step.next_read().unwrap(), Some(failed));
+        let step_failed = if offset == 2 {
+            qsfp_read(0, 0, 128)
+        } else {
+            failed
+        };
+        assert_eq!(step.next_read().unwrap(), Some(step_failed));
         assert_eq!(
-            step.supply(&vec![0; failed.len - 1]).unwrap_err().kind(),
+            step.supply(&vec![0; step_failed.len - 1])
+                .unwrap_err()
+                .kind(),
             ErrorKind::InvalidRequest
         );
-        assert_eq!(step.next_read().unwrap(), Some(failed));
+        assert_eq!(step.next_read().unwrap(), Some(step_failed));
         step.supply_failure(Some("synthetic sentinel")).unwrap();
         assert_eq!(step.next_read().unwrap(), None);
-        assert_eq!(step.finish_json().unwrap().unwrap_err(), e);
+        let step_error = step.finish_json().unwrap().unwrap_err();
+        if offset == 2 {
+            assert_eq!(step_error.kind(), ErrorKind::Transport);
+            assert!(step_error.message().contains(effects));
+        } else {
+            assert_eq!(step_error, e);
+        }
     }
 }
 

@@ -374,6 +374,46 @@ fn empty_view() -> Snapshot {
     }
 }
 
+const fn lower(offset: u8, len: usize) -> BusRead {
+    BusRead {
+        slave: 0x50,
+        page: 0,
+        bank: 0,
+        offset,
+        len,
+    }
+}
+
+const fn a0(offset: u8, len: usize) -> BusRead {
+    BusRead {
+        slave: 0xa0,
+        ..lower(offset, len)
+    }
+}
+
+fn live_page_set_plan(mut planned: Vec<BusRead>, family: Family, clearing: bool) -> Vec<BusRead> {
+    match family {
+        Family::Cmis => {
+            assert_eq!(planned[0], lower(2, 1)); // Layout before the first paged transfer.
+            assert_ne!(planned[1].page, 0);
+            planned.insert(1, lower(0, 2));
+        }
+        Family::Sff8636 if clearing => {
+            // Without established layout only the base windows are admitted.
+            assert_eq!(planned.pop(), Some(lower(0, 128)));
+            planned.extend([lower(0, 2), lower(2, 126)]);
+        }
+        Family::Sff8636 => {}
+        Family::Sff8472 => {
+            // Keep the two 128-byte windows, omitting the answered A0h bytes.
+            assert_eq!(planned, [a0(0, 128), a0(128, 128)]);
+            return vec![a0(0, 1), a0(94, 1), a0(1, 93), a0(95, 33), a0(128, 128)];
+        }
+        _ => unreachable!(),
+    }
+    planned
+}
+
 fn assert_matches_plan(actual: &[BusRead], planned: &[BusRead], what: &str) {
     assert_eq!(actual, planned, "{what}");
 }
@@ -442,11 +482,34 @@ fn concept_reads_stay_inside_the_planned_ranges() {
         for area in Area::ALL {
             for concept in area.concepts() {
                 let what = format!("{stem} {} {}", area.name(), concept.name());
-                let planned = planned_reads(handle.begin_get(*concept), &image);
+                let mut planned = planned_reads(handle.begin_get(*concept), &image);
                 assert_pure_prefix(handle.standard(), *concept, &planned);
                 let actual = recorded(&trace, &mut handle, |handle| {
                     let _ = handle.get(*concept);
                 });
+                // These fixture concepts do not stage a revision read. The
+                // ordinary plan is unchanged for the supplied-step caller.
+                match (handle.standard().family, *concept) {
+                    (
+                        Family::Cmis,
+                        Concept::LowPower
+                        | Concept::RxLos
+                        | Concept::TxLos
+                        | Concept::TxFault
+                        | Concept::RxCdrLol
+                        | Concept::TxCdrLol
+                        | Concept::TxDisabled
+                        | Concept::DataPathState,
+                    ) => planned.insert(0, lower(0, 2)),
+                    (Family::Cmis, Concept::VdmObservables) => {
+                        assert_eq!(planned[0], lower(2, 1));
+                        planned.insert(1, lower(0, 2));
+                    }
+                    (Family::Sff8472, Concept::RxLos | Concept::TxFault | Concept::TxDisabled) => {
+                        planned.splice(..0, [a0(0, 1), a0(94, 1)]);
+                    }
+                    _ => {}
+                }
                 assert_matches_plan(&actual, &planned, &what);
                 assert_no_state_changing(&actual, &derived, &what);
             }
@@ -497,7 +560,7 @@ fn passive_calls_do_not_read_state_changing_bytes() {
         assert_matches_plan(&actual, &planned, &format!("{stem} summary"));
         assert_no_state_changing(&actual, &derived, &format!("{stem} summary"));
 
-        let planned = planned_reads(
+        let mut planned = planned_reads(
             handle
                 .begin_field("vendor_name", None)
                 .unwrap_or_else(|error| panic!("{stem} begin vendor_name: {error}")),
@@ -508,6 +571,10 @@ fn passive_calls_do_not_read_state_changing_bytes() {
                 .field("vendor_name", None)
                 .unwrap_or_else(|error| panic!("{stem} vendor_name: {error}"));
         });
+        if standard.family == Family::Sff8472 {
+            assert_eq!(planned, [a0(94, 1), a0(20, 16)]);
+            planned.insert(0, a0(0, 1));
+        }
         assert_matches_plan(&actual, &planned, &format!("{stem} field vendor_name"));
         assert_no_state_changing(&actual, &derived, &format!("{stem} field vendor_name"));
 
@@ -520,6 +587,7 @@ fn passive_calls_do_not_read_state_changing_bytes() {
         let actual = recorded(&trace, &mut handle, |handle| {
             let _ = handle.family_pages();
         });
+        let planned = live_page_set_plan(planned, standard.family, false);
         assert_matches_plan(&actual, &planned, &format!("{stem} family_pages"));
         assert_no_state_changing(&actual, &derived, &format!("{stem} family_pages"));
 
@@ -626,11 +694,20 @@ fn clearing_calls_read_state_changing_bytes_and_passive_bytes_only() {
         let derived = Derived::from_catalog(handle.standard());
         let standard = handle.standard();
 
-        let planned = planned_reads(handle.begin_latched_flags(), &image);
+        let mut planned = planned_reads(handle.begin_latched_flags(), &image);
         let mut outcome = None;
         let actual = recorded(&trace, &mut handle, |handle| {
             outcome = Some(handle.latched_flags());
         });
+        match standard.family {
+            Family::Cmis => planned.insert(0, lower(0, 2)),
+            Family::Sff8636 => {
+                assert_eq!(planned[0], lower(1, 1));
+                planned[0] = lower(0, 2);
+            }
+            Family::Sff8472 => assert!(planned.is_empty()),
+            _ => unreachable!(),
+        }
         assert_matches_plan(&actual, &planned, &format!("{stem} latched_flags"));
         assert_no_state_changing_unknown(&actual, &derived, &format!("{stem} latched_flags"));
         each_byte(&actual, |id| {
@@ -667,7 +744,12 @@ fn clearing_calls_read_state_changing_bytes_and_passive_bytes_only() {
                     .field_clearing(CMIS_BYTE8_FLAG, None)
                     .unwrap_or_else(|error| panic!("{stem} field_clearing byte 8: {error}"));
             });
-            assert_matches_plan(&actual, &planned, &format!("{stem} field_clearing byte 8"));
+            assert_eq!(planned, [lower(1, 1), lower(8, 1)]);
+            assert_matches_plan(
+                &actual,
+                &[lower(0, 2), lower(8, 1)],
+                &format!("{stem} field_clearing byte 8"),
+            );
             assert!(
                 touches(&actual, byte8),
                 "{stem} field_clearing did not read CMIS lower byte 8: {actual:?}"
@@ -692,9 +774,10 @@ fn clearing_calls_read_state_changing_bytes_and_passive_bytes_only() {
                     .raw_page_clearing(0, Page::Lower)
                     .unwrap_or_else(|error| panic!("{stem} raw_page_clearing lower: {error}"));
             });
+            assert_eq!(planned, [lower(0, 128)]);
             assert_matches_plan(
                 &actual,
-                &planned,
+                &[lower(0, 2), lower(2, 126)],
                 &format!("{stem} raw_page_clearing lower"),
             );
             assert!(
@@ -725,9 +808,10 @@ fn clearing_calls_read_state_changing_bytes_and_passive_bytes_only() {
                     .unwrap_or_else(|error| panic!("{stem} raw_page_clearing lower: {error}"));
             });
             // `recorded` already asserts `assert_no_handle_write(&trace)` on the counting transport.
+            assert_eq!(planned, [lower(0, 128)]);
             assert_matches_plan(
                 &actual,
-                &planned,
+                &[lower(0, 2), lower(2, 126)],
                 &format!("{stem} raw_page_clearing lower"),
             );
             assert!(
@@ -750,6 +834,7 @@ fn clearing_calls_read_state_changing_bytes_and_passive_bytes_only() {
         let actual = recorded(&trace, &mut handle, |handle| {
             let _ = handle.family_pages_clearing();
         });
+        let planned = live_page_set_plan(planned, standard.family, true);
         assert_matches_plan(&actual, &planned, &format!("{stem} family_pages_clearing"));
         // Spec section 6: _clearing consents to clear-on-read and acknowledge-on-read, never unknown effects.
         each_byte(&actual, |id| {

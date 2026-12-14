@@ -90,6 +90,7 @@ fn vdm_reads_only_advertised_group_and_active_registers() {
         *trace.borrow(),
         [
             (0, 2, 1),
+            (0, 0, 2),
             (1, 142, 1),
             (0x2f, 128, 1),
             (0x20, 128, 128),
@@ -109,7 +110,7 @@ fn flat_or_unadvertised_vdm_never_selects_a_vdm_page() {
             if flat {
                 vec![(0, 2, 1)]
             } else {
-                vec![(0, 2, 1), (1, 142, 1)]
+                vec![(0, 2, 1), (0, 0, 2), (1, 142, 1)]
             }
         );
     }
@@ -168,13 +169,13 @@ fn incomplete_vdm_capture_does_not_publish_partial_observables() {
 fn qualified_memory_model_does_not_admit_unadvertised_areas() {
     let (mut handle, trace) = module(0x50, false, |_| {});
     assert_eq!(handle.vdm().unwrap_err().kind(), ErrorKind::Unsupported);
-    assert_eq!(*trace.borrow(), [(0, 2, 1), (1, 142, 1)]);
+    assert_eq!(*trace.borrow(), [(0, 2, 1), (0, 0, 2), (1, 142, 1)]);
     trace.borrow_mut().clear();
     assert_eq!(
         handle.supports(Concept::VdmObservables).unwrap(),
         Support::Unsupported(Reason::NotAdvertised)
     );
-    assert_eq!(*trace.borrow(), [(0, 2, 1), (1, 142, 1)]);
+    assert_eq!(*trace.borrow(), [(0, 2, 1), (0, 0, 2), (1, 142, 1)]);
 }
 
 #[test]
