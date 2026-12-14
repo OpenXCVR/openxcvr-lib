@@ -1,6 +1,7 @@
 //! Compile the Rust readers for every companion page schema, without keeping
 //! a second copy of the generated source in the repository.
 
+use std::collections::BTreeSet;
 use std::ffi::OsString;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -54,24 +55,22 @@ fn companion_codegen_compile() -> Result<()> {
     fs::write(output.path().join("lib.rs"), lib)?;
 
     // Indexed setters use the real openxcvr_core::supplied::SpanError.
-    let core = core_rlib()?;
+    let core = core_compile_inputs()?;
     let mut extern_core = OsString::from("openxcvr_core=");
-    extern_core.push(&core);
-    let mut deps = OsString::from("dependency=");
-    deps.push(
-        core.parent()
-            .context("locate Cargo's profile directory")?
-            .join("deps"),
-    );
-    let compile = Command::new("rustc")
-        .current_dir(output.path())
+    extern_core.push(&core.rlib);
+    let rustc = std::env::var_os("RUSTC").unwrap_or_else(|| OsString::from("rustc"));
+    let mut cmd = Command::new(rustc);
+    cmd.current_dir(output.path())
+        .env_remove("CARGO_BUILD_TARGET")
         .args(["--edition", "2021", "--crate-type", "lib", "lib.rs"])
         .arg("--extern")
-        .arg(extern_core)
-        .arg("-L")
-        .arg(deps)
-        .output()
-        .context("run rustc on all companion readers")?;
+        .arg(extern_core);
+    for dir in &core.dependency_dirs {
+        let mut dep_arg = OsString::from("dependency=");
+        dep_arg.push(dir);
+        cmd.arg("-L").arg(dep_arg);
+    }
+    let compile = cmd.output().context("run rustc on all companion readers")?;
     ensure!(
         compile.status.success(),
         "companion readers failed to compile ({}):\n{}",
@@ -84,15 +83,23 @@ fn companion_codegen_compile() -> Result<()> {
     Ok(())
 }
 
-fn core_rlib() -> Result<PathBuf> {
-    // Ask Cargo for the exact artifact; a shared target directory can contain
-    // several openxcvr_core libraries from other features or from clippy.
+struct CoreCompileInputs {
+    rlib: PathBuf,
+    dependency_dirs: BTreeSet<PathBuf>,
+}
+
+fn core_compile_inputs() -> Result<CoreCompileInputs> {
+    // Ask Cargo for the exact openxcvr_core rlib and every transitive
+    // dependency artifact directory. Newer Cargo build-dir layouts place each
+    // dependency in its own per-unit output directory rather than a shared
+    // `<profile>/deps` folder.
     let target = Path::new(env!("CARGO_TARGET_TMPDIR"))
         .parent()
         .context("locate the Cargo target directory")?;
     let build = Command::new(env!("CARGO"))
         .current_dir(env!("CARGO_MANIFEST_DIR"))
         .env("CARGO_TARGET_DIR", target)
+        .env_remove("CARGO_BUILD_TARGET")
         .args([
             "build",
             "-p",
@@ -109,24 +116,39 @@ fn core_rlib() -> Result<PathBuf> {
         build.status,
         String::from_utf8_lossy(&build.stderr)
     );
+    let mut rlib = None;
+    let mut dependency_dirs = BTreeSet::new();
     for line in String::from_utf8(build.stdout)?.lines() {
         let message: serde_json::Value = serde_json::from_str(line)?;
-        if message["reason"] == "compiler-artifact" && message["target"]["name"] == "openxcvr_core"
+        if message["reason"] != "compiler-artifact" {
+            continue;
+        }
+        let target_name = message["target"]["name"].as_str();
+        let is_openxcvr_core = target_name == Some("openxcvr_core");
+        for filename in message["filenames"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(serde_json::Value::as_str)
         {
-            if let Some(path) = message["filenames"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter_map(serde_json::Value::as_str)
-                .map(Path::new)
-                .find(|path| path.extension().is_some_and(|ext| ext == "rlib"))
+            let path = Path::new(filename);
+            let ext = path.extension().and_then(|e| e.to_str());
+            if is_openxcvr_core && ext == Some("rlib") {
+                rlib = Some(path.to_path_buf());
+            } else if !is_openxcvr_core
+                && matches!(ext, Some("rlib" | "rmeta" | "so" | "dylib" | "dll"))
             {
-                // Cargo reports the un-hashed library in the profile directory.
-                return Ok(path.to_owned());
+                if let Some(parent) = path.parent() {
+                    dependency_dirs.insert(parent.to_path_buf());
+                }
             }
         }
     }
-    bail!("Cargo did not report an openxcvr-core rlib")
+    let rlib = rlib.context("Cargo did not report an openxcvr-core rlib")?;
+    Ok(CoreCompileInputs {
+        rlib,
+        dependency_dirs,
+    })
 }
 
 fn emit_namespace(root: &Path, namespace: &str, output: &Path) -> Result<usize> {
