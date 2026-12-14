@@ -30,8 +30,8 @@ use openxcvr_core::field_catalog::{resolve, CatalogError, FieldQuery, LaneSelect
 use openxcvr_core::rev::{Family, Rev};
 use openxcvr_core::supplied::{field_bytes, SpanError};
 use openxcvr_core::types::management::{
-    generation_valid, CacheEpoch, Freshness, ModuleGeneration, MonoDuration, MonoTime,
-    ObservationStamp, ReadEffect,
+    lifecycle::sff_readiness::{self, ObservationGate, Refusal, Window},
+    CacheEpoch, ModuleGeneration, MonoDuration, MonoTime, ObservationStamp, ReadEffect,
 };
 
 use crate::generated::catalog::CATALOG;
@@ -252,13 +252,16 @@ pub fn planned_read(revision: Rev) -> Result<Sff8472PlannedRead, Sff8472Readines
     })
 }
 
-/// The rules a readiness policy must satisfy, shared by
-/// [`readiness_begin`] and every [`readiness_step`] call (a zero poll
-/// interval would schedule `PollAt { at: now }` and spin the caller).
-fn policy_is_valid(policy: &Sff8472ReadinessPolicy) -> bool {
-    policy.poll_interval.0 != 0
-        && policy.data_ready_span.0 != 0
-        && policy.poll_interval <= policy.data_ready_span
+impl From<Refusal> for Sff8472ReadinessError {
+    fn from(value: Refusal) -> Self {
+        match value {
+            Refusal::UnsupportedRevision(revision) => Self::UnsupportedRevision(revision),
+            Refusal::InvalidPolicy => Self::InvalidPolicy,
+            Refusal::TimeOverflow => Self::TimeOverflow,
+            Refusal::ReversedTime => Self::ReversedTime,
+            Refusal::StaleObservation => Self::StaleObservation,
+        }
+    }
 }
 
 /// Begin a readiness walk at `now` for a catalog SFF-8472 revision whose
@@ -275,21 +278,14 @@ pub fn readiness_begin(
     now: MonoTime,
     policy: Sff8472ReadinessPolicy,
 ) -> Result<Sff8472ReadinessState, Sff8472ReadinessError> {
-    if !Rev::known_for(Family::Sff8472).contains(&revision) {
-        return Err(Sff8472ReadinessError::UnsupportedRevision(revision));
-    }
+    sff_readiness::validate_revision(revision, Family::Sff8472)?;
     if !diagnostics_implemented {
         return Err(Sff8472ReadinessError::DiagnosticsNotImplemented);
     }
-    if !policy_is_valid(&policy) {
-        return Err(Sff8472ReadinessError::InvalidPolicy);
-    }
-    // Resolve the plan now: a walk whose planned read the catalog cannot
-    // describe never begins.
+    sff_readiness::validate_policy(policy.poll_interval, policy.data_ready_span)?;
+    // Refuse a walk whose read plan the catalog cannot describe.
     planned_read(revision)?;
-    let deadline = now
-        .checked_add(policy.data_ready_span)
-        .map_err(|_| Sff8472ReadinessError::TimeOverflow)?;
+    let deadline = sff_readiness::deadline(now, policy.data_ready_span)?;
     Ok(Sff8472ReadinessState {
         revision,
         generation,
@@ -317,53 +313,44 @@ pub fn readiness_step(
     now: MonoTime,
     policy: Sff8472ReadinessPolicy,
 ) -> Result<(Sff8472ReadinessState, Sff8472ReadinessDecision), Sff8472ReadinessError> {
-    if !Rev::known_for(Family::Sff8472).contains(&previous.revision) {
-        return Err(Sff8472ReadinessError::UnsupportedRevision(
-            previous.revision,
-        ));
-    }
-    if !policy_is_valid(&policy) {
-        return Err(Sff8472ReadinessError::InvalidPolicy);
-    }
-    now.checked_duration_since(previous.started_at)
-        .map_err(|_| Sff8472ReadinessError::ReversedTime)?;
-    if let Some(terminal) = previous.terminal {
+    sff_readiness::validate_revision(previous.revision, Family::Sff8472)?;
+    sff_readiness::validate_policy(policy.poll_interval, policy.data_ready_span)?;
+    let window = Window {
+        generation: previous.generation,
+        epoch: previous.epoch,
+        started_at: previous.started_at,
+        deadline: previous.deadline,
+    };
+    if let Some(terminal) = window.replay(now, previous.terminal)? {
         return Ok((*previous, terminal));
     }
     let read = planned_read(previous.revision)?;
     let mut state = *previous;
-    if let Some(observation) = observation {
-        let stamp = &observation.stamp;
-        stamp
-            .completed_at
-            .checked_duration_since(stamp.started_at)
-            .map_err(|_| Sff8472ReadinessError::ReversedTime)?;
-        if !generation_valid(
-            stamp.generation,
-            stamp.epoch,
-            previous.generation,
-            previous.epoch,
-        ) || stamp.freshness != Freshness::Fresh
-            || stamp.started_at < previous.started_at
-            || stamp.completed_at > now
-        {
-            return Err(Sff8472ReadinessError::StaleObservation);
-        }
-    }
-    if let Some(Sff8472ReadinessSample::BridgeLost) = observation.map(|o| o.sample) {
-        let decision = Sff8472ReadinessDecision::BridgeLost;
+    let sample = observation.map(|o| o.sample);
+    let terminal = match window.gate_observation(
+        now,
+        observation.map(|o| &o.stamp),
+        matches!(sample, Some(Sff8472ReadinessSample::BridgeLost)),
+    )? {
+        ObservationGate::BridgeLost => Some(Sff8472ReadinessDecision::BridgeLost),
+        ObservationGate::Expired => Some(Sff8472ReadinessDecision::Timeout { last: state.last }),
+        ObservationGate::Observe => None,
+    };
+    if let Some(decision) = terminal {
         state.terminal = Some(decision);
         return Ok((state, decision));
     }
-    // A late observation is not decoded or published.
-    if now > previous.deadline {
-        let decision = Sff8472ReadinessDecision::Timeout {
-            last: previous.last,
-        };
-        state.terminal = Some(decision);
-        return Ok((state, decision));
-    }
-    let decision = match observation.map(|o| o.sample) {
+    let poll = |last| {
+        Ok::<_, Sff8472ReadinessError>(match window.next_poll(now, policy.poll_interval)? {
+            Some(at) => Sff8472ReadinessDecision::PollAt {
+                at,
+                deadline: window.deadline,
+                read,
+            },
+            None => Sff8472ReadinessDecision::Timeout { last },
+        })
+    };
+    let decision = match sample {
         Some(Sff8472ReadinessSample::Supplied { bytes, offset }) => {
             let byte = field_bytes(bytes, offset, STATUS_BYTE_OFFSET, 1)?[0];
             let data_not_ready = byte & 1 != 0;
@@ -371,14 +358,12 @@ pub fn readiness_step(
             if !data_not_ready {
                 Sff8472ReadinessDecision::Ready
             } else {
-                poll_decision(&state, now, policy, read)?
+                poll(state.last)?
             }
         }
         // A retryable exchange failure is transient; it never renews the
         // anchor.
-        Some(Sff8472ReadinessSample::TransientError) | None => {
-            poll_decision(&state, now, policy, read)?
-        }
+        Some(Sff8472ReadinessSample::TransientError) | None => poll(state.last)?,
         Some(Sff8472ReadinessSample::BridgeLost) => unreachable!("handled above"),
     };
     if !matches!(decision, Sff8472ReadinessDecision::PollAt { .. }) {
@@ -387,33 +372,11 @@ pub fn readiness_step(
     Ok((state, decision))
 }
 
-/// The next poll time: `now + cadence`, clamped to the deadline; at the
-/// deadline exactly, the walk is out of time rather than scheduled.
-fn poll_decision(
-    state: &Sff8472ReadinessState,
-    now: MonoTime,
-    policy: Sff8472ReadinessPolicy,
-    read: Sff8472PlannedRead,
-) -> Result<Sff8472ReadinessDecision, Sff8472ReadinessError> {
-    if now >= state.deadline {
-        return Ok(Sff8472ReadinessDecision::Timeout { last: state.last });
-    }
-    let at = now
-        .checked_add(policy.poll_interval)
-        .map_err(|_| Sff8472ReadinessError::TimeOverflow)?
-        .min(state.deadline);
-    Ok(Sff8472ReadinessDecision::PollAt {
-        at,
-        deadline: state.deadline,
-        read,
-    })
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::generated::v12_5::PageA2hDiagnosticsBase;
-    use openxcvr_core::types::management::ObservationSource;
+    use openxcvr_core::types::management::{Freshness, ObservationSource};
 
     fn stamp(generation: ModuleGeneration, epoch: CacheEpoch, at: MonoTime) -> ObservationStamp {
         ObservationStamp {

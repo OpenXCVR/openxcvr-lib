@@ -265,6 +265,111 @@ pub fn probe_due(since_last_probe: MonoDuration, policy: ProbePolicy) -> bool {
     since_last_probe.0 >= policy.interval.0
 }
 
+/// Shared implementation details for the SFF readiness reducers. The
+/// adapters own their public states, errors, and register interpretations.
+#[doc(hidden)]
+pub mod sff_readiness {
+    use super::super::{
+        generation_valid, CacheEpoch, Freshness, ModuleGeneration, ObservationStamp,
+    };
+    use super::{MonoDuration, MonoTime};
+    use crate::rev::{Family, Rev};
+
+    pub enum Refusal {
+        UnsupportedRevision(Rev),
+        InvalidPolicy,
+        TimeOverflow,
+        ReversedTime,
+        StaleObservation,
+    }
+
+    pub fn validate_revision(revision: Rev, family: Family) -> Result<(), Refusal> {
+        if !Rev::known_for(family).contains(&revision) {
+            return Err(Refusal::UnsupportedRevision(revision));
+        }
+        Ok(())
+    }
+
+    pub fn validate_policy(interval: MonoDuration, span: MonoDuration) -> Result<(), Refusal> {
+        if interval.0 == 0 || interval > span {
+            return Err(Refusal::InvalidPolicy);
+        }
+        Ok(())
+    }
+
+    pub fn deadline(started_at: MonoTime, span: MonoDuration) -> Result<MonoTime, Refusal> {
+        started_at
+            .checked_add(span)
+            .map_err(|_| Refusal::TimeOverflow)
+    }
+
+    // The validity anchor is caller-owned; no live state is kept here.
+    pub struct Window {
+        pub generation: ModuleGeneration,
+        pub epoch: CacheEpoch,
+        pub started_at: MonoTime,
+        pub deadline: MonoTime,
+    }
+
+    pub enum ObservationGate {
+        Observe,
+        BridgeLost,
+        Expired,
+    }
+
+    impl Window {
+        // A terminal decision replays without resolving a read or looking at
+        // newly supplied observations, but still rejects reversed time.
+        pub fn replay<D>(&self, now: MonoTime, terminal: Option<D>) -> Result<Option<D>, Refusal> {
+            now.checked_duration_since(self.started_at)
+                .map_err(|_| Refusal::ReversedTime)?;
+            Ok(terminal)
+        }
+
+        pub fn gate_observation(
+            &self,
+            now: MonoTime,
+            stamp: Option<&ObservationStamp>,
+            bridge_lost: bool,
+        ) -> Result<ObservationGate, Refusal> {
+            if let Some(stamp) = stamp {
+                stamp
+                    .completed_at
+                    .checked_duration_since(stamp.started_at)
+                    .map_err(|_| Refusal::ReversedTime)?;
+                if !generation_valid(stamp.generation, stamp.epoch, self.generation, self.epoch)
+                    || stamp.freshness != Freshness::Fresh
+                    || stamp.started_at < self.started_at
+                    || stamp.completed_at > now
+                {
+                    return Err(Refusal::StaleObservation);
+                }
+            }
+            // A valid bridge-loss report takes precedence over expiry.
+            Ok(if bridge_lost {
+                ObservationGate::BridgeLost
+            } else if now > self.deadline {
+                ObservationGate::Expired
+            } else {
+                ObservationGate::Observe
+            })
+        }
+
+        // An observation at the deadline can still be Ready, but it cannot
+        // schedule another poll. A late observation is never decoded above.
+        pub fn next_poll(
+            &self,
+            now: MonoTime,
+            interval: MonoDuration,
+        ) -> Result<Option<MonoTime>, Refusal> {
+            if now >= self.deadline {
+                return Ok(None);
+            }
+            Ok(Some(deadline(now, interval)?.min(self.deadline)))
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
