@@ -442,13 +442,16 @@ pub(super) fn discriminator_entries(
     .map_err(input)
 }
 pub(super) fn unavailable(view: &Snapshot, range: Range) -> bool {
-    (u32::from(range.offset)..range.end()).any(|offset| {
-        view.get(Range {
-            offset: offset as u8,
-            len: 1,
-            ..range
-        })
-        .is_some_and(|observation| observation.bytes().is_none())
+    if range.validate().is_err() || view.validate().is_err() {
+        return false;
+    }
+    view.ranges.iter().any(|observation| {
+        observation.bytes().is_none()
+            && observation.range.address == range.address
+            && observation.range.bank == range.bank
+            && observation.range.page == range.page
+            && u32::from(observation.range.offset) < range.end()
+            && u32::from(range.offset) < observation.range.end()
     })
 }
 /// Refuse passive raw reads that overlap a restrictive schema read effect.

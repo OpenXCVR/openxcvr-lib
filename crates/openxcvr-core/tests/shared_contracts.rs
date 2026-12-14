@@ -180,11 +180,11 @@ fn supplied_bytes_matches_single_byte_views_and_adjacent_observations() {
 
 #[test]
 fn snapshot_overlap_checks_keep_windows_and_validation_precedence() {
-    for count in [8, 200] {
-        // Reverse order and repeat the same offsets in distinct windows.
-        let mut view = snapshot(
-            (0..count)
-                .rev()
+    for sorted in [false, true] {
+        for count in [8, 32, 64, 200] {
+            // Exercise both the sorted fast path and all unsorted branches
+            // (<=8 pairwise, <=64 stack sort, >64 heap sort) across windows.
+            let mut ranges: Vec<_> = (0..count)
                 .map(|i| {
                     observation(
                         Range {
@@ -196,24 +196,43 @@ fn snapshot_overlap_checks_keep_windows_and_validation_precedence() {
                         RangeOutcome::Bytes(vec![0, 0]),
                     )
                 })
-                .collect(),
-        );
-        assert_eq!(view.validate(), Ok(()));
-        let mut overlap = view.ranges[0].clone();
-        overlap.range.offset += 1;
-        *view.ranges.last_mut().unwrap() = overlap;
-        assert_eq!(view.validate(), Err(InputError::OverlappingRanges));
-        let bad = view.ranges.last_mut().unwrap();
-        bad.outcome = RangeOutcome::Bytes(vec![0]);
-        let invalid_len = bad.range;
-        assert_eq!(view.validate(), Err(InputError::InvalidLength(invalid_len)));
-        view.ranges.last_mut().unwrap().stamp.freshness = Freshness::Historical;
-        assert_eq!(view.validate(), Err(InputError::StaleObservation));
-        view.ranges.last_mut().unwrap().range.len = 0;
-        assert_eq!(
-            view.validate(),
-            Err(InputError::InvalidRange(view.ranges.last().unwrap().range))
-        );
+                .collect();
+            if sorted {
+                ranges.sort_by_key(|o| {
+                    (
+                        (o.range.address, o.range.bank, o.range.page),
+                        o.range.offset,
+                    )
+                });
+            } else {
+                ranges.reverse();
+            }
+            let mut view = snapshot(ranges);
+            assert_eq!(view.validate(), Ok(()));
+            if sorted {
+                // Adjacent overlap while keeping sorted order.
+                let mut adj = view.clone();
+                let mut overlap = adj.ranges[0].clone();
+                overlap.range.offset += 1;
+                adj.ranges[1] = overlap;
+                assert_eq!(adj.validate(), Err(InputError::OverlappingRanges));
+            }
+            let mut overlap = view.ranges[0].clone();
+            overlap.range.offset += 1;
+            *view.ranges.last_mut().unwrap() = overlap;
+            assert_eq!(view.validate(), Err(InputError::OverlappingRanges));
+            let bad = view.ranges.last_mut().unwrap();
+            bad.outcome = RangeOutcome::Bytes(vec![0]);
+            let invalid_len = bad.range;
+            assert_eq!(view.validate(), Err(InputError::InvalidLength(invalid_len)));
+            view.ranges.last_mut().unwrap().stamp.freshness = Freshness::Historical;
+            assert_eq!(view.validate(), Err(InputError::StaleObservation));
+            view.ranges.last_mut().unwrap().range.len = 0;
+            assert_eq!(
+                view.validate(),
+                Err(InputError::InvalidRange(view.ranges.last().unwrap().range))
+            );
+        }
     }
 }
 

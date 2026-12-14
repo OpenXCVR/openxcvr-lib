@@ -2356,6 +2356,19 @@ pub(crate) fn restrictive_effects(
     revision: Rev,
     range: Range,
 ) -> Vec<ReadEffect> {
+    if let Some(flags) = range_effect_flags(catalog, revision, range) {
+        let mut found = Vec::new();
+        if flags & EFFECT_WRITE_ONLY != 0 {
+            found.push(ReadEffect::WriteOnly);
+        }
+        if flags & EFFECT_CLEAR_ON_READ != 0 {
+            found.push(ReadEffect::ClearOnRead);
+        }
+        if flags & EFFECT_ACK_STARTUP != 0 {
+            found.push(ReadEffect::AcknowledgeStartupInterrupt);
+        }
+        return found;
+    }
     effects_in_rows(catalog.rows, revision, range)
 }
 
@@ -2408,6 +2421,17 @@ pub(crate) fn restrictive_effect(
     revision: Rev,
     range: Range,
 ) -> Option<FieldPlanRefusalReason> {
+    if let Some(flags) = range_effect_flags(catalog, revision, range) {
+        return if flags & EFFECT_WRITE_ONLY != 0 {
+            Some(effect_reason(ReadEffect::WriteOnly))
+        } else if flags & EFFECT_CLEAR_ON_READ != 0 {
+            Some(effect_reason(ReadEffect::ClearOnRead))
+        } else if flags & EFFECT_ACK_STARTUP != 0 {
+            Some(effect_reason(ReadEffect::AcknowledgeStartupInterrupt))
+        } else {
+            None
+        };
+    }
     restrictive_effects(catalog, revision, range)
         .first()
         .copied()
@@ -2432,6 +2456,19 @@ pub(crate) fn underneath_effects(
     revision: Rev,
     range: Range,
 ) -> Vec<ReadEffect> {
+    if let Some(flags) = range_effect_flags(catalog, revision, range) {
+        let mut found = Vec::new();
+        if flags & EFFECT_CLEAR_ON_READ != 0 {
+            found.push(ReadEffect::ClearOnRead);
+        }
+        if flags & EFFECT_ACK_STARTUP != 0 {
+            found.push(ReadEffect::AcknowledgeStartupInterrupt);
+        }
+        if flags & EFFECT_UNKNOWN != 0 {
+            found.push(ReadEffect::Unknown);
+        }
+        return found;
+    }
     effects_in_rows_matching(
         catalog.rows,
         revision,
@@ -2475,58 +2512,72 @@ fn passive_row(row: &crate::catalog::CatalogRow) -> bool {
     ) && row.read_effects == [ReadEffect::None]
 }
 
-type PassiveWindows = std::collections::HashMap<(Rev, u8, u8), [bool; 256]>;
+const EFFECT_PASSIVE: u8 = 1 << 0;
+const EFFECT_WRITE_ONLY: u8 = 1 << 1;
+const EFFECT_CLEAR_ON_READ: u8 = 1 << 2;
+const EFFECT_ACK_STARTUP: u8 = 1 << 3;
+const EFFECT_UNKNOWN: u8 = 1 << 4;
 
-fn passive_windows(catalog: &crate::catalog::FamilyCatalog) -> PassiveWindows {
-    let mut masks = std::collections::HashMap::new();
+type EffectWindows = std::collections::HashMap<(Rev, u8, u8), [u8; 256]>;
+
+fn effect_windows(catalog: &crate::catalog::FamilyCatalog) -> EffectWindows {
+    let mut state = std::collections::HashMap::new();
     for &revision in catalog.supported_revs {
         for row in catalog
             .rows
             .iter()
             .filter(|row| row_in_window(row, revision))
         {
-            let (covered, blocked) = masks
+            let (covered, blocked, flags) = state
                 .entry((revision, row.address, row.page))
-                .or_insert(([0u8; 256], [false; 256]));
+                .or_insert(([0u8; 256], [false; 256], [0u8; 256]));
             let passive = passive_row(row);
+            let mut row_flags = 0u8;
+            for &effect in row.read_effects {
+                match effect {
+                    ReadEffect::WriteOnly => row_flags |= EFFECT_WRITE_ONLY,
+                    ReadEffect::ClearOnRead => row_flags |= EFFECT_CLEAR_ON_READ,
+                    ReadEffect::AcknowledgeStartupInterrupt => row_flags |= EFFECT_ACK_STARTUP,
+                    ReadEffect::Unknown => row_flags |= EFFECT_UNKNOWN,
+                    ReadEffect::None | ReadEffect::Uncovered => {}
+                }
+            }
             for (offset, bit) in footprints(row) {
                 let end = (u32::from(offset) + u32::from(row.len)).min(256);
                 for byte in u32::from(offset)..end {
+                    let b = byte as usize;
+                    flags[b] |= row_flags;
                     if passive {
-                        covered[byte as usize] |= bit_mask(offset, bit, row.bit_width, byte as u8);
+                        covered[b] |= bit_mask(offset, bit, row.bit_width, byte as u8);
                     } else {
-                        blocked[byte as usize] = true;
+                        blocked[b] = true;
                     }
                 }
             }
         }
     }
-    masks
+    state
         .into_iter()
-        .map(|(key, (covered, blocked))| {
-            (
-                key,
-                std::array::from_fn(|i| covered[i] == u8::MAX && !blocked[i]),
-            )
+        .map(|(key, (covered, blocked, mut flags))| {
+            for i in 0..256 {
+                if covered[i] == u8::MAX && !blocked[i] {
+                    flags[i] |= EFFECT_PASSIVE;
+                }
+            }
+            (key, flags)
         })
         .collect()
 }
 
-/// True only if every bit of the physical read is classified passive and
-/// no applicable alias or instance carries incomplete or conflicting metadata.
-pub(crate) fn range_is_qualified_passive(
+fn builtin_effect_windows(
     catalog: &crate::catalog::FamilyCatalog,
     revision: Rev,
-    range: Range,
-) -> bool {
+) -> Option<&'static EffectWindows> {
     use std::sync::OnceLock;
-    static CMIS: OnceLock<PassiveWindows> = OnceLock::new();
-    static SFF8636: OnceLock<PassiveWindows> = OnceLock::new();
-    static SFF8472: OnceLock<PassiveWindows> = OnceLock::new();
+    static CMIS: OnceLock<EffectWindows> = OnceLock::new();
+    static SFF8636: OnceLock<EffectWindows> = OnceLock::new();
+    static SFF8472: OnceLock<EffectWindows> = OnceLock::new();
 
-    if range.validate().is_err() {
-        return false;
-    }
     // Compare against the known statics, never a cache key from a borrowed
     // address. Rows have a banked flag, but no bank-specific layout.
     if catalog.supported_revs.contains(&revision)
@@ -2536,15 +2587,49 @@ pub(crate) fn range_is_qualified_passive(
             Family::Cmis => &CMIS,
             Family::Sff8636 => &SFF8636,
             Family::Sff8472 => &SFF8472,
-            Family::CCmis | Family::Elsfp => return scan_passive_range(catalog, revision, range),
+            Family::CCmis | Family::Elsfp => return None,
         };
-        return cache
-            .get_or_init(|| passive_windows(catalog))
+        return Some(cache.get_or_init(|| effect_windows(catalog)));
+    }
+    None
+}
+
+fn range_effect_flags(
+    catalog: &crate::catalog::FamilyCatalog,
+    revision: Rev,
+    range: Range,
+) -> Option<u8> {
+    if range.validate().is_err() {
+        return None;
+    }
+    let windows = builtin_effect_windows(catalog, revision)?;
+    let Some(bytes) = windows.get(&(revision, range.address, range.page)) else {
+        return Some(0);
+    };
+    let mut combined = 0u8;
+    for &b in &bytes[usize::from(range.offset)..range.end() as usize] {
+        combined |= b;
+    }
+    Some(combined)
+}
+
+/// True only if every bit of the physical read is classified passive and
+/// no applicable alias or instance carries incomplete or conflicting metadata.
+pub(crate) fn range_is_qualified_passive(
+    catalog: &crate::catalog::FamilyCatalog,
+    revision: Rev,
+    range: Range,
+) -> bool {
+    if range.validate().is_err() {
+        return false;
+    }
+    if let Some(windows) = builtin_effect_windows(catalog, revision) {
+        return windows
             .get(&(revision, range.address, range.page))
             .is_some_and(|bytes| {
                 bytes[usize::from(range.offset)..range.end() as usize]
                     .iter()
-                    .all(|&passive| passive)
+                    .all(|&flags| flags & EFFECT_PASSIVE != 0)
             });
     }
     scan_passive_range(catalog, revision, range)
@@ -2579,6 +2664,12 @@ pub(crate) fn write_only_mask(
     revision: Rev,
     at: Range,
 ) -> u8 {
+    let one_byte = Range { len: 1, ..at };
+    if let Some(flags) = range_effect_flags(catalog, revision, one_byte) {
+        if flags & EFFECT_WRITE_ONLY == 0 {
+            return 0;
+        }
+    }
     catalog
         .rows
         .iter()
@@ -3225,6 +3316,53 @@ mod unified_effect_tests {
                                 Range { bank: 1, ..range }
                             ),
                             expected
+                        );
+                        assert_eq!(
+                            restrictive_effects(catalog, revision, range),
+                            effects_in_rows(catalog.rows, revision, range),
+                            "restrictive_effects mismatch {revision:?}, {range:?}"
+                        );
+                        assert_eq!(
+                            restrictive_effect(catalog, revision, range),
+                            effects_in_rows(catalog.rows, revision, range)
+                                .first()
+                                .copied()
+                                .map(effect_reason),
+                            "restrictive_effect mismatch {revision:?}, {range:?}"
+                        );
+                        assert_eq!(
+                            underneath_effects(catalog, revision, range),
+                            effects_in_rows_matching(
+                                catalog.rows,
+                                revision,
+                                range,
+                                &[
+                                    ReadEffect::ClearOnRead,
+                                    ReadEffect::AcknowledgeStartupInterrupt,
+                                    ReadEffect::Unknown,
+                                ]
+                            ),
+                            "underneath_effects mismatch {revision:?}, {range:?}"
+                        );
+                        let expected_wo = catalog
+                            .rows
+                            .iter()
+                            .filter(|row| {
+                                row.address == range.address
+                                    && row.page == range.page
+                                    && row_in_window(row, revision)
+                                    && row.read_effects.contains(&ReadEffect::WriteOnly)
+                            })
+                            .flat_map(|row| {
+                                footprints(row).map(move |(offset, bit)| {
+                                    bit_mask(offset, bit, row.bit_width, range.offset)
+                                })
+                            })
+                            .fold(0, |mask, bits| mask | bits);
+                        assert_eq!(
+                            write_only_mask(catalog, revision, range),
+                            expected_wo,
+                            "write_only_mask mismatch {revision:?}, {range:?}"
                         );
                         if address == 0x7f {
                             assert!(!expected);
