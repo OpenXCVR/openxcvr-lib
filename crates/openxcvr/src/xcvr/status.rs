@@ -366,6 +366,7 @@ pub(super) fn status(
     view: &Snapshot,
     flat: Option<bool>,
 ) -> Result<Status, XcvrError> {
+    pure::verify_standard_if_present(standard, view)?;
     Status::from_values(
         standard,
         values(standard, Request::Area(Area::Status), view, flat, false)?,
@@ -378,6 +379,7 @@ pub(super) fn latched_flags(
     view: &Snapshot,
     flat: Option<bool>,
 ) -> Result<LatchedFlags, XcvrError> {
+    pure::verify_standard_if_present(standard, view)?;
     LatchedFlags::from_values(
         standard,
         values(

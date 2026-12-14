@@ -199,6 +199,75 @@ pub fn standard(view: &Snapshot, options: OpenOptions) -> Result<Standard, XcvrE
     let byte = bytes(view, revision_range(family))?[0];
     revision::decide(family, byte, options)
 }
+fn verify_identifier(standard: Standard, identifier: u8) -> Result<(), XcvrError> {
+    // Routing depends on the identifier alone, not on byte 1.
+    if revision::family(identifier, 0) != Ok(standard.family) {
+        return Err(input(format_args!(
+            "identifier 0x{identifier:02X} does not route to {:?}",
+            standard.family
+        )));
+    }
+    Ok(())
+}
+
+fn verify_revision(standard: Standard, reported: u8) -> Result<(), XcvrError> {
+    if reported != standard.reported_revision {
+        return Err(input(format_args!(
+            "reported revision 0x{reported:02X} differs from the opened revision 0x{:02X}",
+            standard.reported_revision
+        )));
+    }
+    Ok(())
+}
+
+pub(super) fn verify_standard(standard: Standard, view: &Snapshot) -> Result<(), XcvrError> {
+    verify_identifier(standard, bytes(view, range(0, 1))?[0])?;
+    verify_revision(standard, bytes(view, revision_range(standard.family))?[0])
+}
+
+pub(crate) fn verify_standard_if_present(
+    standard: Standard,
+    view: &Snapshot,
+) -> Result<(), XcvrError> {
+    match bytes(view, range(0, 1)) {
+        Ok(identifier) => verify_identifier(standard, identifier[0])?,
+        Err(e) if e.kind() == ErrorKind::NotSupplied => (),
+        Err(e) => return Err(e),
+    }
+    match bytes(view, revision_range(standard.family)) {
+        Ok(reported) => verify_revision(standard, reported[0]),
+        Err(e) if e.kind() == ErrorKind::NotSupplied => Ok(()),
+        Err(e) => Err(e),
+    }
+}
+
+/// The live query's passive prelude. Verify the SFP family before addressing
+/// the non-adjacent A0h compliance byte. Reuse both observations in the query.
+pub(super) fn standard_verification_plan(
+    standard: Standard,
+    view: &Snapshot,
+) -> Result<ReadPlan, XcvrError> {
+    let sfp = standard.family == Family::Sff8472;
+    let mut reads = unanswered(
+        [read(
+            range(0, if sfp { 1 } else { 2 }),
+            "identifier and revision",
+        )],
+        view,
+    );
+    if reads.is_empty() && sfp {
+        verify_identifier(standard, bytes(view, range(0, 1))?[0])?;
+        reads = unanswered([read(revision_range(standard.family), "revision")], view);
+    }
+    if reads.is_empty() {
+        verify_standard(standard, view)?;
+    }
+    Ok(ReadPlan {
+        standard: Some(standard),
+        reads,
+    })
+}
+
 pub(super) fn bound(standard: Standard) -> Result<&'static [Binding], XcvrError> {
     if standard.family != standard.decoded_revision.family {
         return Err(XcvrError::new(
@@ -2551,6 +2620,7 @@ pub(crate) fn identity_with_layout(
     view: &Snapshot,
     flat_memory: Option<bool>,
 ) -> Result<Identity, XcvrError> {
+    verify_standard_if_present(standard, view)?;
     let values = area_values(Area::Identity, standard, view, flat_memory)?;
     Identity::from_values(standard, values).map_err(|e| invalid(e.concept, e.detail))
 }
@@ -2559,6 +2629,7 @@ pub(crate) fn media_with_layout(
     view: &Snapshot,
     flat_memory: Option<bool>,
 ) -> Result<Media, XcvrError> {
+    verify_standard_if_present(standard, view)?;
     let values = area_values(Area::Media, standard, view, flat_memory)?;
     Media::from_values(standard, values).map_err(|e| invalid(e.concept, e.detail))
 }
@@ -2572,6 +2643,7 @@ pub(crate) fn readings_with_layout(
     view: &Snapshot,
     flat_memory: Option<bool>,
 ) -> Result<Readings, XcvrError> {
+    verify_standard_if_present(standard, view)?;
     super::readings::decode(
         standard,
         area_values(Area::Readings, standard, view, flat_memory)?,
@@ -2587,7 +2659,7 @@ pub(crate) fn health_with_layout(
     view: &Snapshot,
     flat_memory: Option<bool>,
 ) -> Result<Health, XcvrError> {
-    view.validate().map_err(input)?;
+    verify_standard_if_present(standard, view)?;
     health::Query::new(standard, view, flat_memory).area()
 }
 
@@ -2598,15 +2670,29 @@ pub fn status(standard: Standard, view: &Snapshot) -> Result<Status, XcvrError> 
 
 /// Decode passive VDM observables and their thresholds from supplied bytes.
 pub fn vdm(standard: Standard, view: &Snapshot) -> Result<Monitoring, XcvrError> {
+    monitoring_with_layout(standard, view, None)
+}
+pub(super) fn monitoring_with_layout(
+    standard: Standard,
+    view: &Snapshot,
+    flat_memory: Option<bool>,
+) -> Result<Monitoring, XcvrError> {
+    verify_standard_if_present(standard, view)?;
     bound(standard)?;
-    view.validate().map_err(input)?;
-    monitoring::Query::new(standard, view, None).area()
+    monitoring::Query::new(standard, view, flat_memory).area()
 }
 
 /// Decode passive firmware registers from supplied bytes. No CDB is issued.
 pub fn firmware(standard: Standard, view: &Snapshot) -> Result<Firmware, XcvrError> {
-    view.validate().map_err(input)?;
-    firmware::decode(standard, view, None)
+    firmware_with_layout(standard, view, None)
+}
+pub(super) fn firmware_with_layout(
+    standard: Standard,
+    view: &Snapshot,
+    flat_memory: Option<bool>,
+) -> Result<Firmware, XcvrError> {
+    verify_standard_if_present(standard, view)?;
+    firmware::decode(standard, view, flat_memory)
 }
 
 /// Decode already-completed CMIS 5.3 firmware CDB outcomes supplied by the

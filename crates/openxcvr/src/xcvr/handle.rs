@@ -1,14 +1,13 @@
 //! Caller-directed acquisition, shared by transport handles and supplied-byte steps.
 use super::{
-    firmware, json, media, monitoring, open::Capture, pure, status, summary, underneath, Area,
-    Concept, ErrorKind, FieldReading, Firmware, Health, Identity, LatchedFlags, Media, Monitoring,
-    NamedValue, OpenOptions, Page, PageSet, RawPage, Readings, Standard, Status, Summary,
-    XcvrError,
+    json, media, open::Capture, pure, status, summary, underneath, Area, Concept, ErrorKind,
+    FieldReading, Firmware, Health, Identity, LatchedFlags, Media, Monitoring, NamedValue,
+    OpenOptions, Page, PageSet, RawPage, Readings, Standard, Status, Summary, XcvrError,
 };
 use openxcvr_core::{
     field_catalog::FieldEntry, transport::Transport, types::management::*, Family,
 };
-use std::collections::VecDeque;
+use std::{collections::VecDeque, sync::Arc};
 
 const REDACTED_READ_FAILURE: &str = "caller transport did not supply the requested read";
 
@@ -21,6 +20,13 @@ pub(crate) enum Source {
 
 /// An opened module. Queries use fresh observations, never writes or a cache.
 /// A step-opened handle has no transport; use its `begin_*` operations instead.
+///
+/// Live queries first recheck the reported family and revision, except for the
+/// qualified one-byte kernel CMIS revision read. This catches family or revision
+/// changes between queries, not replacements reporting the same family and
+/// revision, or changes during the transfers of a query. Supplied-byte steps
+/// do not read from the handle. Callers using supplied steps or a borrowed
+/// native adapter are responsible for module continuity.
 pub struct Xcvr {
     pub(crate) source: Option<Source>,
     pub(crate) standard: Standard,
@@ -51,20 +57,18 @@ impl Xcvr {
                 operation.plan_with_layout(v, flat, extent, captured, progress)
             },
         );
-        #[cfg(all(target_os = "linux", feature = "linux-i2c"))]
-        let attempt = if operation.underneath() && matches!(source, Source::Device(_)) {
-            qualified_kmod_field(operation, &mut self.kmod_revision, &mut acquisition)
-        } else {
-            drive(source, &mut acquisition, operation.underneath())
+        let attempt = match source {
+            #[cfg(all(target_os = "linux", feature = "linux-i2c"))]
+            Source::Device(_) if operation.underneath() => {
+                qualified_kmod_field(operation, &mut self.kmod_revision, &mut acquisition)
+            }
+            #[cfg(all(target_os = "linux", not(feature = "linux-i2c")))]
+            Source::Device(_) if operation.underneath() => Err(device_underneath_refused()),
+            _ => {
+                acquisition.verify = (!captured).then_some(self.standard);
+                drive(source, &mut acquisition, operation.underneath())
+            }
         };
-        #[cfg(all(target_os = "linux", not(feature = "linux-i2c")))]
-        let attempt = if operation.underneath() && matches!(source, Source::Device(_)) {
-            Err(device_underneath_refused())
-        } else {
-            drive(source, &mut acquisition, operation.underneath())
-        };
-        #[cfg(not(target_os = "linux"))]
-        let attempt = drive(source, &mut acquisition, operation.underneath());
         attempt
             .and_then(|()| {
                 operation.decode_with_layout(&acquisition.view, flat, extent, |range| {
@@ -476,11 +480,11 @@ impl Operation {
             Self::Area(s, Area::Status) => {
                 status::status(s, view, flat).map(|v| Output::Status(Box::new(v)))
             }
-            Self::Area(s, Area::Monitoring) => monitoring::Query::new(s, view, flat)
-                .area()
-                .map(|v| Output::Monitoring(Box::new(v))),
+            Self::Area(s, Area::Monitoring) => {
+                pure::monitoring_with_layout(s, view, flat).map(|v| Output::Monitoring(Box::new(v)))
+            }
             Self::Area(s, Area::Firmware) => {
-                firmware::decode(s, view, flat).map(|v| Output::Firmware(Box::new(v)))
+                pure::firmware_with_layout(s, view, flat).map(|v| Output::Firmware(Box::new(v)))
             }
             Self::Summary(s) => {
                 summary::decode(s, view, flat).map(|v| Output::Summary(Box::new(v)))
@@ -581,7 +585,8 @@ impl ReadRequest {
 }
 
 /// An independent open or query in progress. Owns its plan and observations,
-/// never a transport or a borrowed handle. Errors of the operation are terminal
+/// never a transport or a borrowed handle, and can be sent to another thread.
+/// Errors of the operation are terminal
 /// outcomes: `next_read` returns None, and the matching finish returns the error.
 /// Misuse errors leave the operation unchanged. Finishing never frees the step.
 pub struct Step {
@@ -590,10 +595,11 @@ pub struct Step {
     result: Option<Result<Output, XcvrError>>,
     finished: bool,
     flat_memory: Option<bool>,
-    capture: Option<std::rc::Rc<[Page]>>,
+    capture: Option<Arc<[Page]>>,
     field_subject: Option<String>,
 }
-type Planner = dyn Fn(&Snapshot, &mut PlanningProgress) -> Result<pure::ReadPlan, XcvrError>;
+type Planner =
+    dyn Fn(&Snapshot, &mut PlanningProgress) -> Result<pure::ReadPlan, XcvrError> + Send + Sync;
 impl Step {
     /// Begin an open with caller-supplied reads.
     pub fn open(options: OpenOptions) -> Self {
@@ -610,7 +616,7 @@ impl Step {
         flat_memory: Option<bool>,
         capture: Option<Vec<Page>>,
     ) -> Self {
-        let capture = capture.map(std::rc::Rc::<[Page]>::from);
+        let capture = capture.map(Arc::<[Page]>::from);
         let extent = capture.clone();
         Self {
             flat_memory,
@@ -740,6 +746,7 @@ struct Acquisition<P> {
     provenance: (ModuleGeneration, CacheEpoch),
     family: Option<Family>,
     plan: P,
+    verify: Option<Standard>,
     reads: VecDeque<Range>,
     outstanding: Option<(Range, ReadRequest)>,
     rounds: usize,
@@ -758,6 +765,7 @@ impl<P: Fn(&Snapshot, &mut PlanningProgress) -> Result<pure::ReadPlan, XcvrError
             },
             family,
             plan,
+            verify: None,
             reads: VecDeque::new(),
             outstanding: None,
             rounds: 0,
@@ -793,11 +801,18 @@ impl<P: Fn(&Snapshot, &mut PlanningProgress) -> Result<pure::ReadPlan, XcvrError
             }
             self.rounds += 1;
             let before = self.progress.applications.records;
-            self.reads = (self.plan)(&self.view, &mut self.progress)?
-                .reads
-                .into_iter()
-                .map(|r| r.range)
-                .collect();
+            let verification = self
+                .verify
+                .map(|standard| pure::standard_verification_plan(standard, &self.view))
+                .transpose()?;
+            let plan = match verification {
+                Some(plan) if !plan.reads.is_empty() => plan,
+                _ => {
+                    self.verify = None;
+                    (self.plan)(&self.view, &mut self.progress)?
+                }
+            };
+            self.reads = plan.reads.into_iter().map(|r| r.range).collect();
             // A committed application slot proves progress within the schema
             // bound. Keep the original round guard for stalled plans and all
             // other operations, not as an accidental limit on the NAD array.

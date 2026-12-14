@@ -7,6 +7,8 @@ use openxcvr_core::error::ModuleError;
 use openxcvr_core::{transport::Transport, Family};
 use std::{
     collections::{BTreeMap, BTreeSet},
+    fs::{self, File},
+    io::Read,
     ops::Range,
     path::{Path, PathBuf},
 };
@@ -235,8 +237,46 @@ pub(super) fn os_error(path: &Path, error: impl std::fmt::Display) -> XcvrError 
         format!("{}: {error}", path.display()),
     )
 }
+// Allow ample room for saved text dumps as well as dense binary captures.
+const MAX_CAPTURE_BYTES: u64 = 2 * 1024 * 1024;
+
 fn read_file(path: &Path) -> Result<Vec<u8>, XcvrError> {
-    std::fs::read(path).map_err(|e| os_error(path, e))
+    let not_regular = || os_error(path, "Expected a regular capture file");
+    // Reject named pipes before opening; their blocking open needs a writer.
+    if !fs::metadata(path).map_err(|e| os_error(path, e))?.is_file() {
+        return Err(not_regular());
+    }
+    let mut open = File::options();
+    open.read(true);
+    #[cfg(all(target_os = "linux", feature = "linux-i2c"))]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        // Keep a FIFO substituted after the type check from blocking the open.
+        open.custom_flags(libc::O_NONBLOCK);
+    }
+    let file = open.open(path).map_err(|e| os_error(path, e))?;
+    let metadata = file.metadata().map_err(|e| os_error(path, e))?;
+    if !metadata.is_file() {
+        return Err(not_regular());
+    }
+    let too_large = || {
+        invalid(
+            path.display().to_string(),
+            &format!("Capture file is too large (limit {MAX_CAPTURE_BYTES} bytes)"),
+        )
+    };
+    if metadata.len() > MAX_CAPTURE_BYTES {
+        return Err(too_large());
+    }
+    let mut bytes = Vec::new();
+    // Bound the actual read as well: the file can grow after metadata is read.
+    file.take(MAX_CAPTURE_BYTES + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|e| os_error(path, e))?;
+    if bytes.len() as u64 > MAX_CAPTURE_BYTES {
+        return Err(too_large());
+    }
+    Ok(bytes)
 }
 
 // (stem, label, pair layout) from exactly the fixture suffix grammar.
@@ -311,7 +351,8 @@ fn open_unlabelled(path: &Path, options: OpenOptions) -> Result<Xcvr, XcvrError>
 ///
 /// A labelled file selects its whole sibling set. Any other existing file is
 /// a dense image or ethtool text. A missing path can still name a stem.
-/// Files are loaded once; queries thereafter read the in-memory capture.
+/// Each capture file must be regular and no larger than 2 MiB. Files are
+/// loaded once; queries thereafter read the in-memory capture.
 pub fn open_path(path: impl AsRef<Path>, options: OpenOptions) -> Result<Xcvr, XcvrError> {
     let supplied_path = path.as_ref();
     let absolute = if supplied_path.is_absolute() {
@@ -358,7 +399,10 @@ pub fn open_path(path: impl AsRef<Path>, options: OpenOptions) -> Result<Xcvr, X
             None => open_unlabelled(capture, options),
         };
     }
-    if metadata.is_some() {
+    if let Some(metadata) = metadata {
+        if !metadata.is_file() {
+            return Err(os_error(path, "Expected a regular capture file"));
+        }
         if let Some((stem, _, pair)) = labelled(path) {
             let dir = path
                 .parent()
@@ -502,8 +546,8 @@ pub fn open_eeprom_transport(
 }
 
 /// Open a live Linux kernel `eeprom` file. Its flat map exposes bank 0 only
-/// (32896 bytes for paged CMIS/QSFP, 512 bytes for SFP). Opening and handle
-/// queries never write the file. Revision options match [`open_transport`].
+/// (32896 bytes for paged CMIS/QSFP, 512 bytes for SFP). The file is opened
+/// read-only. Revision options match [`open_transport`].
 /// This open does not use i2c-dev or libc. On non-Linux platforms it returns
 /// [`ErrorKind::Unsupported`].
 pub fn open_eeprom(path: impl AsRef<Path>, options: OpenOptions) -> Result<Xcvr, XcvrError> {
@@ -512,7 +556,7 @@ pub fn open_eeprom(path: impl AsRef<Path>, options: OpenOptions) -> Result<Xcvr,
         let path = path.as_ref();
         open_eeprom_source(
             path,
-            openxcvr_transports::eeprom_file::EepromFile::open(path),
+            openxcvr_transports::eeprom_file::EepromFile::open_read_only(path),
             options,
         )
     }
@@ -969,7 +1013,7 @@ mod live_tests {
             temp.value,
             super::super::underneath::FieldData::Scaled(49.03515625)
         );
-        assert_eq!(*transfers.borrow(), [read(1, 1), read(14, 2)]);
+        assert_eq!(*transfers.borrow(), [read(0, 2), read(14, 2)]);
         let limit = caller.field("module_temp_max", None).unwrap();
         assert_eq!(limit.raw, [image[256 + 146 - 128]]);
         assert!(transfers.borrow().contains(&Transfer::Write(at(1, 126, 2))));
