@@ -46,32 +46,48 @@ mod native {
         f(api)
     }
 
+    /// Metadata from HID enumeration, without an open device handle.
     #[derive(Debug, Clone)]
     pub struct Device {
+        /// Device path accepted by [`NativeHid::open_path`].
         pub path: CString,
+        /// Vendor identifier.
         pub vendor_id: u16,
+        /// Product identifier.
         pub product_id: u16,
+        /// HID usage page.
         pub usage_page: u16,
+        /// HID usage within the usage page.
         pub usage: u16,
+        /// Interface number, or -1 when unavailable.
         pub interface: i32,
+        /// Serial number, when available.
         pub serial: Option<String>,
     }
 
     /// Owned bus classification, independent of hidapi's public types.
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     pub enum HeldBusType {
+        /// The bus type could not be determined.
         Unknown,
+        /// USB.
         Usb,
+        /// Bluetooth.
         Bluetooth,
+        /// I2C.
         I2c,
+        /// SPI.
         Spi,
     }
 
     /// Platform facts observable about this held handle, not opener defaults.
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     pub enum HeldPlatformFacts {
+        /// Facts reported for a held macOS handle.
         Macos {
+            /// Device location identifier.
             location_id: u32,
+            /// Whether this handle was opened exclusively.
             open_exclusive: bool,
         },
         /// This platform cannot observe the macOS location/seize facts.
@@ -84,26 +100,42 @@ mod native {
     /// serial and unknown bus/interface conventions.
     #[derive(Debug, Clone)]
     pub struct HeldInfo {
+        /// Path reported for this device.
         pub path: CString,
+        /// Vendor identifier.
         pub vendor_id: u16,
+        /// Product identifier.
         pub product_id: u16,
+        /// Device release number.
         pub release_number: u16,
+        /// HID usage page.
         pub usage_page: u16,
+        /// HID usage within the usage page.
         pub usage: u16,
+        /// Interface number, or -1 when unavailable.
         pub interface: i32,
+        /// Serial number, when available.
         pub serial: Option<String>,
+        /// Bus classification of the held device.
         pub bus_type: HeldBusType,
+        /// Platform-specific facts about the held handle.
         pub platform: HeldPlatformFacts,
     }
 
+    /// Enumeration filters. Each supplied field is matched exactly.
     #[derive(Debug, Clone, Copy, Default)]
     pub struct Filter {
+        /// Vendor identifier to match.
         pub vendor_id: Option<u16>,
+        /// Product identifier to match.
         pub product_id: Option<u16>,
+        /// HID usage page to match.
         pub usage_page: Option<u16>,
+        /// HID usage to match.
         pub usage: Option<u16>,
     }
 
+    /// Refresh the HID device list and return the entries matching `filter`.
     pub fn enumerate(filter: Filter) -> Result<Vec<Device>> {
         with_hid_api(|api| {
             api.reset_devices().map_err(convert)?;
@@ -135,14 +167,18 @@ mod native {
     }
 
     /// A HID handle holding the device's advisory [`DeviceLock`] for its
-    /// lifetime: a second cooperating open reports [`ErrorKind::Busy`], never
-    /// [`ErrorKind::Io`], on every OS.
+    /// lifetime. A second cooperating open in the same lock namespace
+    /// reports [`ErrorKind::Busy`]. On Unix the namespace is per effective
+    /// UID under `/tmp`; processes with different effective UIDs or isolated
+    /// `/tmp` namespaces (such as separate `PrivateTmp` environments) do not
+    /// contend.
     pub struct NativeHid {
         device: hidapi::HidDevice,
         _lock: DeviceLock,
     }
 
     impl NativeHid {
+        /// Open the device at `path` while holding its advisory lock.
         pub fn open_path(path: &CStr) -> Result<Self> {
             let _lock = DeviceLock::acquire(&lock_key(path))?;
             #[cfg(target_os = "linux")]
@@ -873,7 +909,7 @@ mod native {
         #[cfg(unix)]
         #[test]
         fn second_open_of_a_held_path_reports_busy() {
-            let path = CStr::from_bytes_with_nul(b"/dev/openxcvr-hid-lock-test\0").unwrap();
+            let path = c"/dev/openxcvr-hid-lock-test";
             let held = DeviceLock::acquire(&lock_key(path)).expect("first lock");
             let error = match NativeHid::open_path(path) {
                 Err(error) => error,
@@ -898,7 +934,7 @@ mod native {
         #[cfg(target_os = "linux")]
         #[test]
         fn open_of_an_absent_node_is_disconnected() {
-            let path = CStr::from_bytes_with_nul(b"/dev/openxcvr-hid-absent-test\0").unwrap();
+            let path = c"/dev/openxcvr-hid-absent-test";
             match NativeHid::open_path(path) {
                 Err(error) => assert_eq!(error.kind, ErrorKind::Disconnected, "{error}"),
                 Ok(_) => panic!("open of an absent node must fail"),
@@ -931,7 +967,7 @@ mod native {
         #[test]
         fn node_classification_does_not_depend_on_hidapi_text() {
             use std::os::unix::ffi::OsStrExt;
-            let absent = CStr::from_bytes_with_nul(b"/dev/openxcvr-hid-absent-test\0").unwrap();
+            let absent = c"/dev/openxcvr-hid-absent-test";
             assert_eq!(
                 classify_node(absent).unwrap_err().kind,
                 ErrorKind::Disconnected

@@ -337,6 +337,50 @@ fn short_read_and_missing_file_keep_os_error_in_source_chain() {
 }
 
 #[test]
+fn explicit_read_only_open_never_grants_write_access() {
+    use openxcvr_transports::{Error, ErrorKind};
+    use std::os::unix::fs::FileExt;
+
+    let fixture = sfp_fixture();
+    let temp = TempFile::create("sfp-explicit-ro", &fixture);
+    fs::set_permissions(temp.path(), fs::Permissions::from_mode(0o644)).unwrap();
+    assert!(OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open(temp.path())
+        .is_ok());
+
+    let mut transport = EepromFile::open_read_only(temp.path()).unwrap();
+    let mut byte = [0];
+    transport
+        .read(I2C_ADDR_SFF8472_BASE, 0, 0, 5, &mut byte)
+        .unwrap();
+    assert_eq!(byte, [fixture[5]]);
+    let error = transport
+        .write(I2C_ADDR_SFF8472_BASE, 0, 0, 5, &[0x99])
+        .unwrap_err();
+    let inner = error
+        .source()
+        .and_then(|s| s.source())
+        .and_then(|s| s.downcast_ref::<Error>())
+        .unwrap();
+    assert_eq!(inner.kind, ErrorKind::PermissionDenied);
+    assert!(inner.detail.contains("read-only"));
+    assert!(!inner.write_may_have_applied);
+
+    // The descriptor itself must deny writes, not just the transport method.
+    assert_eq!(
+        transport
+            .into_inner()
+            .write_at(&[0x99], 5)
+            .unwrap_err()
+            .raw_os_error(),
+        Some(9)
+    ); // EBADF
+    assert_eq!(fs::read(temp.path()).unwrap(), fixture);
+}
+
+#[test]
 fn read_only_file_allows_probe_and_read_but_fails_write_with_os_error() {
     if running_as_root() {
         return;

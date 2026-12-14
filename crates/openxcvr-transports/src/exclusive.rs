@@ -1,8 +1,8 @@
 //! Advisory cross-process exclusivity for device opens.
 //!
 //! One lock per key (a HID device path, an i2c adapter node). Held for the
-//! lifetime of the device handle, so a second open of a held device reports
-//! [`ErrorKind::Busy`], never [`ErrorKind::Io`], on every backend.
+//! lifetime of the device handle, so a second cooperating open in the same
+//! lock namespace reports [`ErrorKind::Busy`], never [`ErrorKind::Io`].
 //!
 //! The lock binds cooperating processes only: a foreign program that ignores
 //! the lock file can still open the device (Windows shares hidraw-style device
@@ -22,7 +22,11 @@ use std::path::{Path, PathBuf};
 
 use crate::{Error, ErrorKind, Result};
 
-/// An advisory per-key lock, released when the handle is dropped.
+/// An advisory per-key lock.
+///
+/// On Unix the lock namespace is per effective UID under `/tmp`. Processes
+/// with different effective UIDs or isolated `/tmp` namespaces (such as
+/// separate `PrivateTmp` environments) do not contend for this lock.
 ///
 /// On Unix, the lock's lifetime follows the underlying open file description:
 /// the lock persists as long as any open descriptor refers to that description,
@@ -40,7 +44,7 @@ pub struct DeviceLock {
 
 impl DeviceLock {
     /// Takes the advisory lock for `key`. Reports `Busy` when another
-    /// cooperating process already holds it.
+    /// cooperating process in the same lock namespace already holds it.
     pub fn acquire(key: &OsStr) -> Result<Self> {
         let path = lock_path(key)?;
         let file = OpenOptions::new()

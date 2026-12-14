@@ -52,6 +52,8 @@
 //!   [`crate::Error::write_may_have_applied`] (the crate's write-boundary
 //!   contract), with the OS error text in its detail; a short count is
 //!   [`crate::ErrorKind::ShortTransfer`] naming the confirmed byte count.
+//! - [`EepromFile::open_read_only`] refuses writes before submission, with
+//!   [`crate::ErrorKind::PermissionDenied`] and no write uncertainty.
 //! - Layout, bank, page, slave-address, and range-overflow rejections wrap
 //!   [`crate::Error`] ([`crate::ErrorKind::Invalid`] or
 //!   [`crate::ErrorKind::Unsupported`]) in the `Error::source` chain.
@@ -94,6 +96,7 @@ pub enum EepromLayout {
 pub struct EepromFile {
     file: File,
     layout: EepromLayout,
+    read_only: bool,
 }
 
 impl EepromFile {
@@ -126,6 +129,22 @@ impl EepromFile {
         Self::from_file(file)
     }
 
+    /// Open a kernel `eeprom` file strictly read-only, even when writable.
+    /// Infers the flat layout as in [`Self::open`]. Writes are refused before
+    /// reaching the file.
+    pub fn open_read_only(path: impl AsRef<Path>) -> Result<Self, ModuleError> {
+        let path = path.as_ref();
+        let file = File::open(path).map_err(|err| {
+            os_error(
+                format!("opening eeprom file {}: {err}", path.display()),
+                err,
+            )
+        })?;
+        let mut transport = Self::from_file(file)?;
+        transport.read_only = true;
+        Ok(transport)
+    }
+
     /// Wrap an already-opened `eeprom` [`File`] and infer its flat layout from
     /// its length (`32896` for paged QSFP/CMIS, `512` for SFP). Nothing is
     /// written.
@@ -145,7 +164,11 @@ impl EepromFile {
                 ));
             }
         };
-        Ok(Self { file, layout })
+        Ok(Self {
+            file,
+            layout,
+            read_only: false,
+        })
     }
 
     /// The flat layout detected when this file was opened.
@@ -280,6 +303,12 @@ impl Transport for EepromFile {
         offset: u8,
         data: &[u8],
     ) -> Result<(), ModuleError> {
+        if self.read_only {
+            return Err(transport_error(
+                crate::ErrorKind::PermissionDenied,
+                "eeprom file was opened read-only".into(),
+            ));
+        }
         let file_offset = self.map_offset(slave_addr, page, bank, offset, data.len())?;
         // Exactly one positional write: the remainder of a short write is never resubmitted.
         finish_write(

@@ -67,9 +67,9 @@ pub struct Timing {
 /// - Every write boundary is marked: a failed select write, a data write issued
 ///   after earlier data already applied, and a failure after a settle all carry
 ///   `write_may_have_applied`, and nothing is ever retried.
-/// - A failed select, a failed data transfer on the bus, and any write whose
-///   range covers the selector bytes drop the remembered selection so the next
-///   dependent access re-selects rather than trusting an unknown page.
+/// - A failed select, a failed data transfer on the bus, and any write that
+///   touches lower memory drop the remembered selection, so the next dependent
+///   access re-selects rather than trusting an unknown page.
 /// - A read publishes nothing on failure: `out` is unchanged unless the whole
 ///   transfer succeeded.
 pub struct Memory<B> {
@@ -112,6 +112,12 @@ impl<B: I2cBus> Memory<B> {
             timing,
             selection: None,
         })
+    }
+
+    /// Forget the confirmed page and bank without issuing any bus traffic.
+    /// The next access that needs a selection will publish it again.
+    pub fn invalidate_selection(&mut self) {
+        self.selection = None;
     }
 
     /// Release the bus, dropping the remembered selection.
@@ -312,9 +318,9 @@ impl<B: I2cBus> Memory<B> {
     }
 
     /// Compatibility with the C API on writes: select first, then write the
-    /// 256-byte window without reselecting between chunks, including across
-    /// the selector bytes (which drops the remembered selection). Every
-    /// write boundary is marked `write_may_have_applied` on failure.
+    /// 256-byte window without reselecting between chunks. A write touching
+    /// lower memory drops the remembered selection. Every write boundary
+    /// is marked `write_may_have_applied` on failure.
     pub fn write_window(
         &mut self,
         address: u8,
@@ -327,7 +333,7 @@ impl<B: I2cBus> Memory<B> {
     }
 
     /// Write inside one 128-byte window: the canonical page and bank must be
-    /// supplied for lower memory, a write covering the selector bytes drops
+    /// supplied for lower memory, a write to lower memory drops
     /// the remembered selection, and every write boundary is marked
     /// `write_may_have_applied` on failure — never retried.
     pub fn write_memory(
@@ -352,16 +358,17 @@ impl<B: I2cBus> Memory<B> {
     ) -> Result<()> {
         let address = self.validate(address, page, bank, offset, data.len(), window)?;
         let deadline = Instant::now() + self.timing.timeout;
-        if window || offset >= 128 {
+        if offset < 128 {
+            // Lower writes can change selectors directly or reset the module.
+            // Forget the cache before any transfer, but preserve the initial
+            // select-first behavior of window writes without committing it.
+            let previous = self.selection.take();
+            if window && previous != Some((address, page, bank)) {
+                self.write_selection(address, page, bank, deadline)
+                    .map_err(Error::uncertain)?;
+            }
+        } else {
             self.select(address, page, bank, deadline)?;
-        }
-        // Bytes 126 and 127 of the lower window are the module's own selector
-        // registers, so a write whose range covers them changes the selection
-        // itself - possibly only in part, if the write fails. The confirmed
-        // selection stops being trustworthy before the first packet, not after
-        // the last one.
-        if usize::from(offset) < 128 && usize::from(offset) + data.len() > 126 {
-            self.selection = None;
         }
         let mut done = 0;
         while done < data.len() {

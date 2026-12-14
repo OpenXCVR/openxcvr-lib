@@ -44,6 +44,11 @@ impl I2cBus for Bus {
                 return Err(if submitted { error.uncertain() } else { error });
             }
         }
+        // Model the module losing its page and bank on SoftwareReset.
+        if matches!(bytes, [26, 0x08] | [93, 0x80]) {
+            self.page = 0;
+            self.bank = 0;
+        }
         if bytes[0] == 126 {
             self.bank = bytes[1];
             if bytes.len() == 3 {
@@ -461,6 +466,75 @@ fn failed_select_on_the_write_path_is_uncertain_and_the_next_write_reselects() {
     );
 }
 
+fn cmis_reset_reselects(write_window: bool) {
+    let mut m = Memory::new(Bus::default(), Layout::Cmis { flat: false }, timing()).unwrap();
+    let mut out = [0];
+    m.read_memory(0x50, 0x11, 0, 128, &mut out).unwrap();
+    assert_eq!(out, [0x61]);
+
+    if write_window {
+        // Select-first compatibility permits a noncanonical page for lower memory.
+        m.write_window(0x50, 0x11, 0, 26, &[0x08]).unwrap();
+    } else {
+        m.write_memory(0x50, 0, 0, 26, &[0x08]).unwrap();
+    }
+    m.read_memory(0x50, 0, 0, 3, &mut out).unwrap();
+    assert_eq!(out, [0x50]);
+    m.read_memory(0x50, 0x11, 0, 128, &mut out).unwrap();
+    assert_eq!(out, [0x61], "SoftwareReset returned the module to page 00h");
+    assert_eq!(
+        m.into_inner().writes,
+        vec![
+            (0x50, vec![126, 0, 0x11]),
+            (0x50, vec![26, 0x08]),
+            (0x50, vec![126, 0, 0x11]),
+        ]
+    );
+}
+
+#[test]
+fn cmis_reset_via_write_memory_reselects() {
+    cmis_reset_reselects(false);
+}
+
+#[test]
+fn cmis_reset_via_write_window_reselects() {
+    cmis_reset_reselects(true);
+}
+
+#[test]
+fn sff8636_reset_reselects() {
+    let mut m = Memory::new(Bus::default(), Layout::Sff8636 { flat: false }, timing()).unwrap();
+    let mut out = [0];
+    m.read_memory(0x50, 3, 0, 128, &mut out).unwrap();
+    assert_eq!(out, [0x53]);
+    m.write_memory(0x50, 0, 0, 93, &[0x80]).unwrap();
+    m.read_memory(0x50, 3, 0, 128, &mut out).unwrap();
+    assert_eq!(out, [0x53], "SoftwareReset returned the module to page 00h");
+    assert_eq!(
+        m.into_inner().writes,
+        vec![
+            (0x50, vec![127, 3]),
+            (0x50, vec![93, 0x80]),
+            (0x50, vec![127, 3]),
+        ]
+    );
+}
+
+#[test]
+fn rejected_lower_writes_leave_the_confirmed_selection_intact() {
+    let mut m = Memory::new(Bus::default(), Layout::Cmis { flat: false }, timing()).unwrap();
+    m.read_memory(0x50, 0x11, 0, 128, &mut [0]).unwrap();
+    let error = m.write_memory(0x50, 0x11, 0, 26, &[0x08]).unwrap_err();
+    assert_eq!(error.kind, ErrorKind::Invalid);
+    assert!(!error.write_may_have_applied);
+    let error = m.write_window(0x50, 0x11, 0, 26, &[]).unwrap_err();
+    assert_eq!(error.kind, ErrorKind::Invalid);
+    assert!(!error.write_may_have_applied);
+    m.read_memory(0x50, 0x11, 0, 128, &mut [0]).unwrap();
+    assert_eq!(m.into_inner().writes, vec![(0x50, vec![126, 0, 0x11])]);
+}
+
 #[test]
 fn window_write_over_selector_bytes_invalidates_the_selection() {
     let mut m = Memory::new(Bus::default(), Layout::Cmis { flat: false }, timing()).unwrap();
@@ -488,6 +562,16 @@ fn confirmed_selection_is_not_rewritten_for_the_same_page_and_bank() {
     let bus = m.into_inner();
     assert_eq!(bus.writes, vec![(0x50, vec![126, 1, 0x10])]);
     assert_eq!(bus.reads, 2);
+}
+
+#[test]
+fn explicit_invalidation_reselects_on_the_next_upper_read() {
+    let mut m = Memory::new(Bus::default(), Layout::Cmis { flat: false }, timing()).unwrap();
+    m.read_memory(0x50, 0x11, 1, 128, &mut [0]).unwrap();
+    m.invalidate_selection();
+    m.read_memory(0x50, 0, 0, 3, &mut [0]).unwrap();
+    m.read_memory(0x50, 0x11, 1, 128, &mut [0]).unwrap();
+    assert_eq!(m.into_inner().writes, vec![(0x50, vec![126, 1, 0x11]); 2]);
 }
 
 /// Reads two bytes of the selected window, asserting the selection was published.
