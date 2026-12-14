@@ -4,15 +4,9 @@ import { decodeSff8636LowerMemory, isSff8636RevisionByteSupported } from "../gen
 import { decodeSff8636Page00hUpperAdministrative } from "../generated/sff8636_page00h_upper_administrative.js";
 import { Sff8024IdentifierLabel } from "../generated/enums/sff8024_identifier.js";
 import { Sff8024ConnectorTypeLabel } from "../generated/enums/sff8024_connector_type.js";
+import { Sff8024ExtendedSpecComplianceLabel } from "../generated/enums/sff8024_extended_spec_compliance.js";
 import { Sff8024EncodingLabel } from "../generated/enums/sff8024_encoding.js";
 import { Sff8636DeviceTechnologyLabel } from "../generated/enums/sff8636_device_technology.js";
-
-// SFF-8636 Page 00h byte 192 (buffer offset 64) extended specification
-// compliance labels; mirrors _SFF8636_EXT_SPEC in
-// bindings/python/openxcvr/_common.py ("unknown" for unmapped values).
-const EXT_SPEC_LABELS: Record<number, string> = {
-  0x02: "base_100g_sr4_or_25g_sr",
-};
 
 export interface Sff8636Pages {
   lower: Uint8Array;
@@ -48,7 +42,7 @@ function decode(pages: Sff8636Pages, strict: boolean): Sff8636DecodeResult {
 
   const extSpec = page00h.extSpecCompliance !== 0
     ? {
-        name: EXT_SPEC_LABELS[page00h.extSpecCompliance] ?? "unknown",
+        name: Sff8024ExtendedSpecComplianceLabel(page00h.extSpecCompliance),
         raw: hex(page00h.extSpecCompliance),
       }
     : null;

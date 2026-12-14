@@ -456,3 +456,40 @@ def test_ascii_member_decodes_by_direct_read():
     )
     assert probe.values.vendor_name == "VendorNameExacts"
     assert probe.present.vendor_name is True
+
+
+def test_public_checked_decoders_cover_each_family():
+    from openxcvr import (
+        CmisLowerMemoryChecked,
+        Sff8472PageA0hBaseMemoryChecked,
+        Sff8636LowerMemoryChecked,
+    )
+
+    cmis = bytearray(128)
+    cmis[1] = 0x54
+    assert CmisLowerMemoryChecked.decode_for_revision(0x54, bytes(cmis)).cmis_rev_byte == 0x54
+
+    qsfp = bytearray(128)
+    qsfp[1] = 0x0A
+    assert Sff8636LowerMemoryChecked.decode_for_revision(0x0A, bytes(qsfp)).rev_compliance_byte == 0x0A
+
+    sfp = bytearray(256)
+    sfp[94] = 0x0A
+    assert Sff8472PageA0hBaseMemoryChecked.decode_for_revision(0x0A, bytes(sfp)).rev_compliance_byte == 0x0A
+    with pytest.raises(ValueError, match=r"buf\[94\]"):
+        Sff8472PageA0hBaseMemoryChecked.decode_for_revision(0x09, bytes(sfp))
+
+
+@pytest.mark.parametrize("code, name", [
+    (0x02, "base_100g_sr4_or_25g_sr"),
+    (0x03, "base_100g_lr4_or_25g_lr"),
+    (0xFE, "unknown"),
+])
+def test_sff8636_extended_compliance_label(code, name):
+    from openxcvr import decode_sff8636
+
+    lower, upper = bytearray(128), bytearray(128)
+    lower[1] = 0x0A
+    upper[64] = code
+    result = decode_sff8636({"lower": bytes(lower), "00h": bytes(upper)})
+    assert result["compliance"]["ext_spec_byte_192"] == {"name": name, "raw": f"0x{code:02X}"}

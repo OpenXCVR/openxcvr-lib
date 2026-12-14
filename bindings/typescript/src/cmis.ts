@@ -9,7 +9,7 @@ import type {
   CmisMonitoring,
   CmisPages,
 } from "./types.js";
-import { checkPage, hex, joinDateCode, oui } from "./common.js";
+import { checkPage, hex, joinDateCode, oui, roundTo } from "./common.js";
 import { decodeCmisLowerMemory, isCmisRevisionByteSupported } from "../generated/cmis_lower_memory.js";
 import { decodeCmisPage00hAdministrative } from "../generated/cmis_page00h_administrative.js";
 import { decodeCmisPage01hAdvertising } from "../generated/cmis_page01h_advertising.js";
@@ -414,9 +414,9 @@ export function decodeCmis(pages: CmisPages): CmisDecodeOk {
         // both from the generated Page 11h decoder.
         rx_los: p11.losFlagRx[i],
         tx_fault: p11.failureFlagTx[i],
-        rx_power_mw: p11.opticalPowerRx[i] / 10000,
-        tx_bias_ma: mult !== undefined ? (p11.laserBiasTx[i] * 2 * mult) / 1000 : null,
-        tx_power_mw: p11.opticalPowerTx[i] / 10000,
+        rx_power_mw: roundTo(p11.opticalPowerRx[i] * 0.0001, 4),
+        tx_bias_ma: mult !== undefined ? roundTo(p11.laserBiasTx[i] * 0.002 * mult, 3) : null,
+        tx_power_mw: roundTo(p11.opticalPowerTx[i] * 0.0001, 4),
       });
 
       laneFlags.push({

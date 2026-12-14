@@ -11,9 +11,21 @@ canonical-map adapters, aggregate decode, SFF lane-signal flags, and SFF
 threshold decisions.
 
 `generated/` is codegen (one module per page, `enums/<name>.ts`, and
-`generated/openapi/cmis.ts`). `index.ts` re-exports that surface plus
-`src/cmis.ts`, `src/sff8636.ts`, `src/sff8472.ts`, `src/sff_signals.ts`, and
-`src/canonical.ts`. Do not edit `generated/`.
+`generated/openapi/cmis.ts`). `index.ts` re-exports every generated page
+and enum module plus the hand-written facades and their types. The raw
+OpenAPI type module is internal. Do not edit `generated/`.
+
+Generated 64-bit counters, including the CMIS Page 14h diagnostic bit and
+error counts, return `bigint`, not `number`. This preserves every unsigned
+value through `2n ** 64n - 1n`. `JSON.stringify` throws on `bigint` by
+default; when serializing raw page values, use a replacer to turn them into
+exact decimal strings, for example:
+
+```typescript
+JSON.stringify(page, (_, value) => typeof value === "bigint" ? value.toString() : value);
+```
+
+This applies to raw page decoders, not the aggregate JSON contract.
 
 ## Installation
 

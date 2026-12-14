@@ -3,6 +3,7 @@ package openxcvr
 import (
 	"fmt"
 	"math"
+	"strings"
 
 	"github.com/OpenXCVR/openxcvr-lib/bindings/go/generated"
 	genums "github.com/OpenXCVR/openxcvr-lib/bindings/go/generated/enums"
@@ -66,22 +67,6 @@ func DecodeCmis(pages Pages) (map[string]interface{}, error) {
 		memoryModel = "flat"
 	}
 
-	// Module state name: matches Python CmisModuleState enum name → CamelCase
-	// e.g. RESERVED_0 → Reserved0, MODULE_LOW_PWR → ModuleLowPwr
-	moduleStateNames := map[int]string{
-		0x00: "Reserved0",
-		0x01: "ModuleLowPwr",
-		0x02: "ModulePwrUp",
-		0x03: "ModuleReady",
-		0x04: "ModulePwrDn",
-		0x05: "ModuleFault",
-	}
-	moduleStateName, ok := moduleStateNames[lower.ModuleState]
-	if !ok {
-		// Python: f"Unknown{raw_state}" (decimal)
-		moduleStateName = fmt.Sprintf("Unknown%d", lower.ModuleState)
-	}
-
 	identID := lower.Sff8024Identifier
 	connID := page00h.ConnectorType
 
@@ -96,7 +81,7 @@ func DecodeCmis(pages Pages) (map[string]interface{}, error) {
 			"raw":  fmt.Sprintf("0x%02X", identID),
 		},
 		"memory_model": memoryModel,
-		"module_state": moduleStateName,
+		"module_state": cmisModuleStateName(genums.CmisModuleState(lower.ModuleState)),
 		"module_type":  nil,
 	}
 
@@ -144,7 +129,7 @@ func DecodeCmis(pages Pages) (map[string]interface{}, error) {
 		if p, ok := genums.CmisDataPathStateForRevision(byte(cmisByte)); ok {
 			projection = p
 		}
-		l, f, err := decodeLanesFlags(pages.Lower, pages.Page01h, pages.Page11h, projection)
+		l, f, err := decodeLanesFlags(lower, pages.Page01h, pages.Page11h, projection)
 		if err != nil {
 			return nil, err
 		}
@@ -183,6 +168,19 @@ func DecodeCmis(pages Pages) (map[string]interface{}, error) {
 	return result, nil
 }
 
+// Preserve the aggregate JSON's CamelCase spelling of the generated labels.
+func cmisModuleStateName(state genums.CmisModuleState) string {
+	label := state.Label()
+	if label == "unknown" {
+		return fmt.Sprintf("Unknown%d", state)
+	}
+	words := strings.Split(label, "_")
+	for i, word := range words {
+		words[i] = strings.ToUpper(word[:1]) + word[1:]
+	}
+	return strings.Join(words, "")
+}
+
 // decodeLanesFlags builds the per-lane `lanes` array and the module/per-lane
 // `flags` tree from CMIS Page 11h (issue #105). It leans on the generated
 // Page 11h decoder for all offset/bit math and applies only scaling, dp_state
@@ -190,7 +188,7 @@ func DecodeCmis(pages Pages) (map[string]interface{}, error) {
 // (OpticalPower*Tx→tx_power, LaserBias*Tx→tx_bias, OpticalPower*Rx→rx_power).
 // `projection` is the generated name projection bound once by the caller for
 // the module's revision byte; unnamed raws render as Unknown<n>.
-func decodeLanesFlags(lower, page01h, page11h []byte, projection genums.CmisDataPathStateProjection) (interface{}, interface{}, error) {
+func decodeLanesFlags(lower *generated.CmisLowerMemory, page01h, page11h []byte, projection genums.CmisDataPathStateProjection) (interface{}, interface{}, error) {
 	p11, err := generated.DecodeCmisPage11hLaneStatus(page11h)
 	if err != nil {
 		return nil, nil, fmt.Errorf("page11h: %w", err)
@@ -263,11 +261,11 @@ func decodeLanesFlags(lower, page01h, page11h []byte, projection genums.CmisData
 
 	flags := map[string]interface{}{
 		"data_not_ready":     nil,
-		"interrupt_asserted": lower[3]&(1<<0) == 0,
-		"temp_high_alarm":    lower[9]&(1<<0) != 0,
-		"temp_low_alarm":     lower[9]&(1<<1) != 0,
-		"supply_high_alarm":  lower[9]&(1<<4) != 0,
-		"supply_low_alarm":   lower[9]&(1<<5) != 0,
+		"interrupt_asserted": !lower.InterruptDeasserted,
+		"temp_high_alarm":    lower.TempMonHighAlarmFlag,
+		"temp_low_alarm":     lower.TempMonLowAlarmFlag,
+		"supply_high_alarm":  lower.VccMonHighAlarmFlag,
+		"supply_low_alarm":   lower.VccMonLowAlarmFlag,
 		"lanes":              laneFlags,
 	}
 	return lanes, flags, nil

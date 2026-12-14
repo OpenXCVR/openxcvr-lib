@@ -3,9 +3,9 @@ from __future__ import annotations
 from typing import Any
 
 from ._common import (
-    _SFF8636_EXT_SPEC,
     _SFF8636_KEY_SET,
     _checksum,
+    _enum_label,
     _hex,
     _hex_bytes,
     _hex_nibble,
@@ -41,7 +41,10 @@ def _decode_sff8636(pages: dict[str, bytes], *, strict: bool) -> dict[str, Any]:
     ext_spec = None
     if page00h.ext_spec_compliance:
         ext_spec = {
-            "name": _SFF8636_EXT_SPEC.get(page00h.ext_spec_compliance, "unknown"),
+            "name": _enum_label(
+                "sff8024_extended_spec_compliance", "Sff8024ExtendedSpecCompliance",
+                page00h.ext_spec_compliance,
+            ),
             "raw": _hex(page00h.ext_spec_compliance),
         }
 

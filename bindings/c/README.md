@@ -35,7 +35,29 @@ lane-flag entry point, no threshold-evaluation entry point, and no canonical
 key map. Python, Go, and TypeScript own that contract; see
 [../README.md](../README.md#consumer-facade-contract). Callers pass loaded
 `openxcvr_cmis_pages` / `openxcvr_sff8636_pages` / `openxcvr_sff8472_pages`
-structs and receive JSON plus an `openxcvr_status`.
+structs and receive JSON plus an `openxcvr_status`. The CMIS normalizer
+admits major revisions 3, 4, and 5, emits `"rejected"` for other majors,
+and uses `Unknown<n>` DPSM labels for non-catalog minors. The SFF normalizers
+use the union view without exact revision admission. SFF-8636
+`ext_spec_byte_192` is null for zero, names `0x02`, and labels other nonzero
+codes `unknown`.
+
+## C-specific supplied-input surfaces
+
+These surfaces are separate from the JSON aggregate and the Rust-backed
+unified C library. They describe behavior or work on caller-supplied bytes;
+they do not run a state machine against a live module.
+
+- [`generated/fsm/`](generated/fsm/) contains revision-aware CMIS module,
+  data-path, and network-path state machine tables. Consumers compile the
+  needed generated C sources; the tables are not linked into `libopenxcvr_c`.
+- [`openxcvr/catalog.h`](include/openxcvr/catalog.h) resolves fields and
+  exposes the generated family catalogs. [`openxcvr/observation.h`](include/openxcvr/observation.h)
+  observes supplied values and plans the reads needed to fill a snapshot.
+  Both are linked into `libopenxcvr_c`.
+- [`generated/volatility/`](generated/volatility/) contains generated read
+  volatility and side-effect tables for the three families. They are
+  source-level data for consumers, not a live cache or acquisition service.
 
 Do not edit `generated/`.
 

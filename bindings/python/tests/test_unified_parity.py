@@ -1,9 +1,9 @@
-"""Unified golden parity: typed identity and media equal the Rust core's bytes.
+"""Unified golden parity: typed results equal the Rust core's bytes.
 
 The corpus under ``tests/golden/unified/`` is generated from the Rust core by
 ``tools/regen-unified-goldens.sh`` and never edited. Each case opens the same
-capture through this wrapper, serializes the typed results (identity and
-media, or the typed open error) back to canonical JSON and compares bytes —
+capture through this wrapper, serializes the typed results or open error
+back to canonical JSON and compares bytes —
 a wrapper that drops, renames or reinterprets a member fails. Opening needs
 the native library (the ``library`` fixture); the count vectors are pure Python.
 
@@ -84,7 +84,7 @@ def test_golden_parity(family, stem, library):
         assert error.kind == "unknown_revision"
         assert_golden(refusal, error_json(error))
         assert not os.path.lexists(identity) and not os.path.lexists(media)
-        for area in ("status", "latched_flags", "monitoring", "firmware", "summary"):
+        for area in ("status", "latched_flags", "monitoring", "firmware", "summary", "readings", "health"):
             assert not os.path.lexists(GOLDEN / family / f"{stem}.{area}.json")
         return
 
@@ -105,15 +105,19 @@ def test_golden_parity(family, stem, library):
             ("status", "status", t.Status), ("latched_flags", "latched_flags", t.LatchedFlags),
             ("monitoring", "vdm", t.Monitoring), ("firmware", "firmware", t.Firmware),
             ("summary", "summary", u.Summary),
+            ("readings", "readings", t.Readings), ("health", "health", t.Health),
         ):
+            path = GOLDEN / family / f"{stem}.{area}.json"
+            if area in {"readings", "health"} and not path.exists():
+                continue
             try:
                 result = getattr(handle, call)()
                 assert isinstance(result, result_type)
                 value = result.to_json()
             except u.XcvrError as error:
-                assert error.kind in {"unsupported", "not_supplied", "state_changing_read", "invalid_data"}
+                assert error.kind in {"unsupported", "not_supplied", "state_changing_read", "invalid_data", "not_ready"}
                 value = error_json(error)
-            assert_golden(GOLDEN / family / f"{stem}.{area}.json", value)
+            assert_golden(path, value)
 
 
 def test_advertised_max_power(library):

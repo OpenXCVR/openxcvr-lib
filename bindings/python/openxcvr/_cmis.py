@@ -13,6 +13,7 @@ from ._common import (
     _parse_app_descriptors,
     _reject_unknown_page_keys,
 )
+from ._generated.cmis_lower_memory import CmisLowerMemory
 
 _BIAS_MULT = {0: 1, 1: 2, 2: 4}  # Page 01h:160 bits 4-3; 0b11 reserved
 
@@ -204,7 +205,7 @@ def _decode_vdm(pages: dict[str, bytes]) -> dict:
 
 
 def _decode_lanes_flags(
-    lower_buf,
+    lower: CmisLowerMemory,
     page01h_buf,
     page11h_buf,
     projection: Optional[Callable[[int], Optional[str]]],
@@ -266,11 +267,11 @@ def _decode_lanes_flags(
 
     flags = {
         "data_not_ready": None,
-        "interrupt_asserted": not bool(lower_buf[3] & (1 << 0)),
-        "temp_high_alarm": bool(lower_buf[9] & (1 << 0)),
-        "temp_low_alarm": bool(lower_buf[9] & (1 << 1)),
-        "supply_high_alarm": bool(lower_buf[9] & (1 << 4)),
-        "supply_low_alarm": bool(lower_buf[9] & (1 << 5)),
+        "interrupt_asserted": not lower.interrupt_deasserted,
+        "temp_high_alarm": lower.temp_mon_high_alarm_flag,
+        "temp_low_alarm": lower.temp_mon_low_alarm_flag,
+        "supply_high_alarm": lower.vcc_mon_high_alarm_flag,
+        "supply_low_alarm": lower.vcc_mon_low_alarm_flag,
         "lanes": lane_flags,
     }
     return lanes, flags
@@ -290,7 +291,7 @@ def decode_cmis(pages: dict[str, bytes]) -> dict[str, Any]:
     page01h_buf = pages.get("01h")
     page11h_buf = pages.get("11h")
 
-    lower = _load_generated("cmis_lower_memory").CmisLowerMemory.decode(lower_buf)
+    lower = CmisLowerMemory.decode(lower_buf)
     cmis_byte = lower.cmis_revision
     if not _load_generated("cmis_lower_memory_revision").is_revision_byte_supported(cmis_byte):
         raise ValueError(f"unsupported CMIS revision byte 0x{cmis_byte:02X}")
@@ -349,7 +350,7 @@ def decode_cmis(pages: dict[str, bytes]) -> dict[str, Any]:
         projection = _load_generated(
             "enums/cmis_data_path_state"
         ).cmis_data_path_state_for_revision(cmis_byte)
-        lanes, flags = _decode_lanes_flags(lower_buf, page01h_buf, page11h_buf, projection)
+        lanes, flags = _decode_lanes_flags(lower, page01h_buf, page11h_buf, projection)
     else:
         lanes = None
         flags = None

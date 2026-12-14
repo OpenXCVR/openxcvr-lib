@@ -32,12 +32,8 @@ func decodeSff8636(pages Sff8636Pages, strict bool) (map[string]interface{}, err
 
 	extSpec := interface{}(nil)
 	if page00h.ExtSpecCompliance != 0 {
-		name, ok := sff8636ExtendedSpec[page00h.ExtSpecCompliance]
-		if !ok {
-			name = "unknown"
-		}
 		extSpec = map[string]interface{}{
-			"name": name,
+			"name": lookupExtendedSpecCompliance(page00h.ExtSpecCompliance),
 			"raw":  fmt.Sprintf("0x%02X", page00h.ExtSpecCompliance),
 		}
 	}

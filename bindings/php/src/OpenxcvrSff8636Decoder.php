@@ -2,15 +2,12 @@
 declare(strict_types=1);
 namespace Openxcvr;
 
+use Openxcvr\Generated\Enums\Sff8024ExtendedSpecCompliance;
 use Openxcvr\Generated\Sff8636LowerMemory;
 use Openxcvr\Generated\Sff8636Page00hUpperAdministrative;
 
 trait OpenxcvrSff8636Decoder
 {
-    private static array $SFF8636_EXT_SPEC = [
-        0x02 => 'base_100g_sr4_or_25g_sr',
-    ];
-
     public static function decodeSff8636(string $lower, string $page00h): array
     {
         $lowerDecoded = Sff8636LowerMemory::decode($lower);
@@ -19,7 +16,7 @@ trait OpenxcvrSff8636Decoder
         $extSpec = null;
         if ($page00hDecoded->extSpecCompliance !== 0) {
             $extSpec = [
-                'name' => self::$SFF8636_EXT_SPEC[$page00hDecoded->extSpecCompliance] ?? 'unknown',
+                'name' => Sff8024ExtendedSpecCompliance::tryFrom($page00hDecoded->extSpecCompliance)?->label() ?? 'unknown',
                 'raw'  => self::hexByte($page00hDecoded->extSpecCompliance),
             ];
         }

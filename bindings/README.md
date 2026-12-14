@@ -127,8 +127,8 @@ before that pad can run.
   returns an error and a nil document, TypeScript throws `RangeError`. The
   accepted bytes are generated from the schemas and match
   `Rev::from_major_byte_cmis` and `Rev::from_compliance_byte_sff8636` /
-  `_sff8472` for all 256 values. Older `rejected` documents remain readable as
-  historical JSON but are no longer produced.
+  `_sff8472` for all 256 values. These three facades do not produce
+  `rejected` documents.
 - The SFF union-view operations decode a capture whose revision byte is
   unspecified or unrecognized through every generated field, with the same
   result shape and no revision claim. CMIS has no union view.
@@ -156,12 +156,25 @@ own `Module` code without hardware. It returns stored values only.
 
 ### Remainder
 
-Not aligned to this contract yet:
+The C, Java, C#, and PHP aggregate JSON normalizers are separate from the
+strict page-map facade. They admit CMIS by major revision (3, 4, or 5),
+emit `decode_status: "rejected"` for other majors, and use `Unknown<n>` for
+lane DPSM states when the reported minor is not in the revision catalog.
+Their SFF decoders use the union view without exact revision admission.
+Python, Go, TypeScript, and PHP use the generated SFF-8024 labels for
+SFF-8636 `ext_spec_byte_192`. The C, Java, and C# JSON normalizers still use
+narrow lookup tables: name code `0x02` and return `unknown` for other nonzero
+codes. All seven return null for zero.
+
+The following differences are outside the strict page-map contract:
 
 - **C** — `openxcvr_decode_cmis_json`, `openxcvr_decode_sff8636_json`,
   `openxcvr_decode_sff8472_json` take loaded structs and a status code plus
   an output buffer. No lane-flag or threshold-evaluation entry points, and
-  no canonical page map.
+  no canonical page map. Its C-specific supplied-input SDK also provides
+  generated CMIS behavior tables and field catalogs, plus volatility tables
+  and catalog-based observation and planning. See the
+  [C SDK surfaces](c/README.md#c-specific-supplied-input-surfaces).
 - **C#** — `OpenXcvr.Decoder.DecodeCmis` / `DecodeSff8636` / `DecodeSff8472`
   take positional `byte[]` arguments. No lane-flag or threshold entry points.
 - **Java** — `com.openxcvr.Openxcvr.decodeCmis` / `decodeSff8636` /

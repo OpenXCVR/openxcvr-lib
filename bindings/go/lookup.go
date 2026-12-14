@@ -6,12 +6,6 @@ import (
 	genums "github.com/OpenXCVR/openxcvr-lib/bindings/go/generated/enums"
 )
 
-// ─── SFF-8024 lookup tables ───────────────────────────────────────────────────
-
-var sff8636ExtendedSpec = map[int]string{
-	0x02: "base_100g_sr4_or_25g_sr",
-}
-
 // ─── lookup helpers ───────────────────────────────────────────────────────────
 
 func lookupIdentifier(id int) string {
@@ -28,6 +22,10 @@ func lookupEncoding(id int) string {
 
 func lookupHostInterface(id int) string {
 	return genums.Sff8024HostElectricalInterface(id).Label()
+}
+
+func lookupExtendedSpecCompliance(code int) string {
+	return genums.Sff8024ExtendedSpecCompliance(code).Label()
 }
 
 func lookupDeviceTechnology(id int) string {

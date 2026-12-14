@@ -170,7 +170,7 @@ trait OpenxcvrCmisDecoder
         if (strlen($page11h) >= 128 && !$lowerDecoded->memoryModel) {
             $projection = CmisDataPathState::forRevision($cmisByte);
             [$lanes, $flags] = self::decodeCmisLanesFlags(
-                $lower,
+                $lowerDecoded,
                 $page01h,
                 $page11h,
                 $projection
@@ -439,7 +439,7 @@ trait OpenxcvrCmisDecoder
      * @return array{0: list<array<string,mixed>>, 1: array<string,mixed>}
      */
     private static function decodeCmisLanesFlags(
-        string $lower,
+        CmisLowerMemory $lower,
         string $page01h,
         string $page11h,
         ?\Closure $projection
@@ -500,11 +500,11 @@ trait OpenxcvrCmisDecoder
 
         $flags = [
             'data_not_ready'     => null,
-            'interrupt_asserted' => (ord($lower[3]) & (1 << 0)) === 0,
-            'temp_high_alarm'    => (ord($lower[9]) & (1 << 0)) !== 0,
-            'temp_low_alarm'     => (ord($lower[9]) & (1 << 1)) !== 0,
-            'supply_high_alarm'  => (ord($lower[9]) & (1 << 4)) !== 0,
-            'supply_low_alarm'   => (ord($lower[9]) & (1 << 5)) !== 0,
+            'interrupt_asserted' => !$lower->interruptDeasserted,
+            'temp_high_alarm'    => $lower->tempMonHighAlarmFlag,
+            'temp_low_alarm'     => $lower->tempMonLowAlarmFlag,
+            'supply_high_alarm'  => $lower->vccMonHighAlarmFlag,
+            'supply_low_alarm'   => $lower->vccMonLowAlarmFlag,
             'lanes'              => $laneFlags,
         ];
 

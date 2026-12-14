@@ -42,6 +42,31 @@ pip install ./bindings/python
 pip install -e ./bindings/python
 ```
 
+## Checked per-revision page decoders
+
+Use the `*Checked` classes exported by `openxcvr` when you need individual
+page fields rather than the aggregate result. The exports cover CMIS,
+SFF-8636, and SFF-8472 pages with generated revision-aware decoders. Call
+`decode_for_revision(revision_byte, page_bytes)` with the exact reported
+revision as an `int` and the supplied buffer as `bytes`. The result has
+`values` and a `present` record; check the presence bit before using a value
+because a default value can mean the field does not exist at that revision.
+An unknown revision, too-short buffer, or mismatch on a page with an
+embedded revision is a `ValueError`. There is no nearest-revision fallback.
+
+```python
+from openxcvr import CmisLowerMemoryChecked
+
+lower = bytes([0x18, 0x54]) + bytes(126)
+checked = CmisLowerMemoryChecked.decode_for_revision(0x54, lower)
+if checked.present.temp_mon_value:
+    print(checked.values.temp_mon_value)
+```
+
+Other examples are `CmisPage14hDiagnosticsResultsChecked`,
+`Sff8636LowerMemoryChecked`, and `Sff8472PageA0hBaseMemoryChecked`.
+These standalone decoders do not load the native library.
+
 ## Page decoder example
 
 The retained page-map facade is available without the native library.
