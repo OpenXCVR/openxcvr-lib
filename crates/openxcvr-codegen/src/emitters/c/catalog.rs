@@ -4,10 +4,8 @@
 //! headers can be included together.
 use std::collections::BTreeMap;
 
-use crate::emitters::rust::catalog::{
-    derive_rows, spec_family, CatalogPageInfo, EmittedLoc, EmittedScaling,
-};
 use crate::ir::pages::PageSchema;
+use crate::lower::{derive_rows, spec_family, CatalogPageInfo, EmittedLoc, EmittedScaling};
 use crate::presence::{EmittedPresence, Settling};
 
 fn file_stem(spec: &str) -> String {
@@ -356,7 +354,7 @@ pub fn emit_catalog_c_header(
 }
 
 fn scaling_initializer(scaling: &EmittedScaling) -> String {
-    let scaled_init = |scaled: &crate::emitters::rust::catalog::EmittedScaled| {
+    let scaled_init = |scaled: &crate::lower::EmittedScaled| {
         let note = scaled
             .note
             .as_ref()

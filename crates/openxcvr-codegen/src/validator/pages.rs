@@ -48,7 +48,6 @@ pub fn validate_pages(schemas: &[PageSchema]) -> anyhow::Result<()> {
         );
 
         let mut field_names = HashSet::new();
-        use crate::ir::version::{applicable_revs, resolve_field_for_rev};
         for field in &schema.fields {
             ensure!(
                 field_names.insert(field.name.as_str()),
@@ -56,6 +55,19 @@ pub fn validate_pages(schemas: &[PageSchema]) -> anyhow::Result<()> {
                 schema.id,
                 field.name
             );
+        }
+        for field in &schema.fields {
+            if let Some(rename) = &field.renamed_from {
+                ensure!(
+                    rename.old_name == field.name || !field_names.contains(rename.old_name.as_str()),
+                    "{}.{}: renamed_from.old_name {:?} collides with a current field name in the same page",
+                    schema.id,
+                    field.name,
+                    rename.old_name
+                );
+            }
+        }
+        for field in &schema.fields {
             let revisions = applicable_revs(field, family_revs);
             ensure!(
                 !revisions.is_empty(),

@@ -303,9 +303,9 @@ pub fn emit_unified(model: &UnifiedModel) -> anyhow::Result<Vec<UnifiedFile>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::emitters::rust::catalog::{page_catalog_info, CatalogPageInfo, SPEC_FAMILIES};
     use crate::ir::enums::EnumSchema;
     use crate::ir::pages::PageSchema;
+    use crate::lower::{page_catalog_info, CatalogPageInfo, SPEC_FAMILIES};
     use crate::parser::enums::load_enum_schema;
     use crate::parser::index::IndexLoader;
     use crate::parser::pages::load_page_schema;

@@ -2,10 +2,6 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 use anyhow::{bail, ensure, Context};
 
-use crate::emitters::rust::catalog::{
-    check_span_prerequisite, derive_rows, page_locations, parse_lsb_wide, spec_family,
-    CatalogPageInfo, DerivedRow, EmittedBindingLsb, EmittedScaled, EmittedScaling,
-};
 use crate::ir::enums::{EntryValue, EnumEntry, EnumSchema, UnifiedCounterpart};
 use crate::ir::pages::{CmisSmfLengthSpec, EnumNameBefore, PageField, PageSchema};
 use crate::ir::unified::{
@@ -16,6 +12,10 @@ use crate::ir::unified::{
     UnifiedConcept, UnifiedModel,
 };
 use crate::ir::version::{applicable_revs, applicable_revs_for_entry, resolve_field_for_rev, Rev};
+use crate::lower::{
+    check_span_prerequisite, derive_rows, page_locations, parse_lsb_wide, spec_family,
+    CatalogPageInfo, DerivedRow, EmittedBindingLsb, EmittedScaled, EmittedScaling,
+};
 use crate::parser::unified::UnifiedSchemas;
 use crate::presence::{classify_binding_presence, scalar_code_kind, EmittedPresence};
 

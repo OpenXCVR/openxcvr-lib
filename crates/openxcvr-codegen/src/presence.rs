@@ -2,14 +2,14 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-pub use crate::emitters::rust::catalog::EmittedLoc;
-use crate::emitters::rust::catalog::{
-    bit_width_of, field_kind, field_offset, page_locations, CatalogPageInfo, PageLocation,
-    SpecFamily,
-};
 use crate::expr::compute;
 use crate::ir::pages::{ContentSwitchDesc, PageField, PageSchema};
 use crate::ir::version::{applicable_revs, Rev};
+pub use crate::lower::EmittedLoc;
+use crate::lower::{
+    bit_width_of, field_kind, field_offset, page_locations, CatalogPageInfo, PageLocation,
+    SpecFamily,
+};
 
 /// How a content switch settles, per the revision the decode runs at.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1191,7 +1191,7 @@ fn validate_presence_with_context(
     spec: &str,
     context: &PresenceContext<'_>,
 ) -> Result<(), String> {
-    let family = crate::emitters::rust::catalog::spec_family(spec)
+    let family = crate::lower::spec_family(spec)
         .ok_or_else(|| format!("presence classification does not know spec {spec:?}"))?;
     let pages = page_locations(schemas, spec, context.info)?;
     classify_presence_with_context(&pages, family, context)?;
@@ -1230,7 +1230,7 @@ pub(crate) fn validate_presence_by_namespace_with_labels(
     }
 
     for (namespace, schemas) in &by_namespace {
-        if crate::emitters::rust::catalog::spec_family(namespace).is_some() {
+        if crate::lower::spec_family(namespace).is_some() {
             let owned: Vec<PageSchema> = schemas.iter().map(|s| (*s).clone()).collect();
             validate_presence_with_context(&owned, namespace, &context)?;
             continue;
