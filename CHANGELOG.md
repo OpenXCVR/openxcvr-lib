@@ -20,9 +20,70 @@ breaking item so each claim can be traced to its landed change.
   that step. Never split the write or read upper memory before the core
   grants permission. An uncertain selection of CMIS 5.3 unbanked Page 01h
   can proceed to verification, but does not confirm a bank (`4ee19456`).
+- Live `Xcvr` queries read the identifier and reported-revision bytes
+  (bytes 0 and 1) before planning any other read. If they differ from the
+  opened standard, the query returns `InvalidData` before any upper-page or
+  clear-on-read access (`a8ccb5a4`, `f1b318c8`). Live read traces now begin
+  with that header read; update mocks that script exact read sequences.
+  `Xcvr::verify_standard` performs the same check on request.
+- `open_path` refuses files that are not regular files, such as FIFOs and
+  device nodes, and files larger than 2 MiB. `open_eeprom` and the kernel
+  EEPROM fallback open read-only; use `open_eeprom_transport` for a
+  writable handle (`a8ccb5a4`).
+- `Cdb::send` refuses a busy mailbox before writing, reads reply data only
+  after success status `0x01`, and returns `CdbError::LplTooLong` for a
+  request longer than the 120-byte LPL window (`e02005e8`).
+- The Python, Go and TypeScript unified loaders refuse a library whose
+  `openxcvr_unified_abi_version()` differs from the version they expect.
+  A library without that function still loads (`16b2698e`).
+
+### Added
+
+- `openxcvr_unified_abi_version()` in the unified C ABI, returning 1
+  (`16b2698e`).
+- `Xcvr::verify_standard`. `Step` is `Send` (`a8ccb5a4`).
+- CMIS: `network_path::provision_lanes` provisions a bank and host-lane
+  mask on CMIS 5.1–5.4 and polls the selected lanes;
+  `Npsm::current_cmis_state_for_rev` reads one host lane's state
+  (`91d3d56c`). `firmware::abort_download`, the CDB abort commands and
+  `CmisCdbPmModuleEpl::read_records` for EPL replies (`e02005e8`).
+  `Msm::step_checked` separates host writes from state changes the module
+  makes itself; `CmisModule::page_checksums` (`7fd135c9`).
+- Transports: `EepromFile::open_read_only` and
+  `Memory::invalidate_selection` (`0277380b`). The i2c-dev bus falls back
+  to SMBus I2C block transfers on adapters without raw I2C
+  (`I2cDev::smbus_read_i2c_block`, `I2cDev::smbus_write_i2c_block`,
+  `SMBUS_I2C_BLOCK_MAX`) (`16aba6f6`).
+- `openxcvr::detect`, `Detected`, `TransportErrorKind` and
+  `XcvrError::from_module_error` (`edf87020`). Python and TypeScript
+  expose the generated page decoders (`449d7eaf`).
+
+### Deprecated
+
+- `network_path::provision`: use `provision_lanes` with an explicit
+  revision, bank and lane mask (`91d3d56c`).
+- `Sff8636Module::new`, `Sff8472Module::new` and
+  `openxcvr_core::transports::LinuxI2cTransport`: use the family `open`
+  constructors, or `openxcvr_transports::i2cdev::I2cDevBus` with
+  `paged::Memory` (`88e93e4d`). `UnifiedModule::open_sff8636_mmap` and
+  `UnifiedModule::open_sff8472_mmap`: use `openxcvr::open_path` or the
+  family `open` constructors (`edf87020`).
 
 ### Fixed
 
+- `Memory` selects the requested page again after a lower-memory write
+  (`0277380b`).
+- Opening a `CmisModule` reads only the revision byte and no clear-on-read
+  flags (`7fd135c9`). SFF-8636 and SFF-8472 adapters
+  read only the status and monitor bytes a query needs (`513fc5b2`).
+- Generated Rust page bindings honour per-revision bit widths
+  (`f36f6c77`). CMIS DPSM and NPSM state machines apply only from the
+  revisions that define them (`196c9a0d`).
+- Schema loading rejects unresolved references and overflowing
+  expressions (`920e79c0`), and a `renamed_from.old_name` that collides
+  with a current field in the same page (`dbfe7e79`).
+- CMIS attestation checks the status echo, certificate index and the
+  64-byte signature length (`91d3d56c`).
 - Go exports generated SFF-8472 page types, decoders, setters, and checksum
   helpers in PascalCase (for example, `DecodePageA0hBaseMemory`). Generated
   PHP SFF-8472 classes use matching PascalCase names and PSR-4 filenames
