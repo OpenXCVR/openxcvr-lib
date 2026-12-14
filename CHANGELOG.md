@@ -20,12 +20,27 @@ breaking item so each claim can be traced to its landed change.
   that step. Never split the write or read upper memory before the core
   grants permission. An uncertain selection of CMIS 5.3 unbanked Page 01h
   can proceed to verification, but does not confirm a bank (`4ee19456`).
-- Live `Xcvr` queries read the identifier and reported-revision bytes
-  (bytes 0 and 1) before planning any other read. If they differ from the
-  opened standard, the query returns `InvalidData` before any upper-page or
-  clear-on-read access (`a8ccb5a4`, `f1b318c8`). Live read traces now begin
-  with that header read; update mocks that script exact read sequences.
-  `Xcvr::verify_standard` performs the same check on request.
+- Live `Xcvr` queries that would make a hazardous transfer now check the
+  module header first. Hazardous means an upper-page read on
+  CMIS or SFF-8636, a read with a clearing, acknowledge, unknown or
+  write-only effect, or an SFF-8472 read that is not qualified passive.
+  This covers `latched_flags`, `field_clearing`, `raw_page_clearing`, upper
+  `raw_page`, and `get` or `field` on such a target. After static admission,
+  the query reads CMIS or SFF-8636 Lower bytes 0 and 1, or SFF-8472 A0h
+  byte 0 and then byte 94. It returns `InvalidData` before the hazardous
+  transfer if the identifier no longer routes to the opened family or the
+  revision differs. The header bytes are not read again: a clearing Lower
+  window, for example, now reads bytes 0–1 and then 2–127. Update mocks that
+  script exact live read sequences for these operations.
+  Unchanged: static refusals still read nothing; `identity`, `summary`,
+  `readings`, `media`, `health`, `status`, `get(Concept::Applications)` and
+  other passive plans that already read the revision byte keep their traces,
+  which are checked against the revision byte and against the identifier
+  only when the plan reads it; `begin_*` steps and captured sources get no
+  header read. `Xcvr::verify_standard` runs the same check on request.
+  This is not continuity tracking: a replacement whose identifier routes to
+  the same family with the same revision, or a swap during a query's
+  transfers, goes undetected (`a8ccb5a4`, `f1b318c8`, `c01116b7`).
 - `open_path` refuses files that are not regular files, such as FIFOs and
   device nodes, and files larger than 2 MiB. `open_eeprom` and the kernel
   EEPROM fallback open read-only; use `open_eeprom_transport` for a
