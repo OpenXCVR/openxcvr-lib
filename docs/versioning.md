@@ -33,6 +33,18 @@ Deliberately versionless, because the version comes from a VCS tag:
 
 The fuzz crate stays `0.0.0`. It is a test target, not a distributable.
 
+## Aggregate JSON schema
+
+The aggregate decoder [OpenAPI document](../bindings/openapi/openxcvr.openapi.yaml)
+versions the JSON shape independently in `info.version`. Its `0.4.0` is not
+required to match the workspace's `0.3.0` and does not version the Rust API or
+any binding package.
+
+Update `info.version` when the emitted JSON shape changes. While it is pre-1.0,
+bump the minor version for breaking shape changes, such as adding a required
+key or populating a previously null-only field. Describing an existing emitted
+shape, such as the optional `vdm` block, does not change that wire version.
+
 ## What a checkout is
 
 Depend on the Rust crates by path. The language bindings are built from

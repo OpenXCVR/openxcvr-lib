@@ -14,23 +14,18 @@ info:
     fixtures in tests/golden/. It is validated against every discovered
     golden (cmis, sff-8636, sff-8472) via tools/validate-golden-schema.py.
 
-    SFF results are ok-only: every aggregate SFF decoder emits decode_status
-    "ok"; there is no rejected document. The CMIS and SFF-8636 paths are
-    fail-closed on length: a missing page, a page of the wrong type, or a
-    page under 128 bytes raises an input error. SFF-8472 instead zero-pads
-    an A0h or A2h page shorter than 256 bytes, exactly like the Python
-    _pad_page helper; only a missing or wrong-type page raises an input
-    error there. CmisDecodeResult is the only schema with a rejected arm,
-    and is a discriminated union on decode_status.
-
-    These decoders reproduce the existing aggregate golden contract. Like
-    Python/Go/PHP, they admit CMIS by major revision and decode flat-union
-    page fields. This is not the revision-qualified facade of,
-    which stays outstanding; no PR or doc may claim otherwise.
+    SFF results are ok-only: successful calls emit decode_status "ok";
+    input errors are not rejected documents. Python, Go and TypeScript
+    require exact generated revision bytes for CMIS and SFF. C, Java, C#
+    and PHP use an SFF union view and admit CMIS major revisions 3, 4 and 5,
+    returning a "rejected" document for other CMIS majors. On admitted
+    CMIS majors with an unrecognized minor, their lane DPSM labels are
+    "Unknown<n>". CmisDecodeResult is discriminated on decode_status.
 
     v0.4 scope: CmisLaneStatus requires `rx_los` and `tx_fault` (Page 11h
     lane signal latches). Adding required keys is breaking for a consumer
-    that validated the previous lane object.
+    that validated the previous lane object. The schema also describes the
+    optional `vdm` block already emitted by the decoders.
 
     v0.3 scope: adds the SFF-8636 and SFF-8472 ok-only result schemas and
     restructures CmisDecodeResult from if/then/else into a oneOf union with
@@ -69,8 +64,8 @@ components:
 
     CmisDecodeOk:
       description: |
-        Successful CMIS decode: every page-derived field is present
-        (applications/lanes/flags may be null for flat-memory modules).
+        Successful CMIS decode: applications/lanes/flags may be null for
+        flat-memory modules. The VDM block is optional.
       allOf:
         - $ref: '#/components/schemas/CmisDecodeFields'
         - type: object
@@ -88,6 +83,8 @@ components:
               type: string
               const: ok
               description: "'ok' on successful decode."
+            vdm:
+              $ref: '#/components/schemas/CmisVdmBlock'
 
     CmisDecodeRejected:
       description: Rejected CMIS decode (unrecognized major revision).
@@ -131,7 +128,7 @@ components:
                 $ref: '#/components/schemas/CmisApplication'
         checksums:
           type: "null"
-          description: "v0.1: always null. Future versions will populate checksum validation results."
+          description: "Always null: CMIS has no identity-byte checksum."
         lanes:
           description: "Per-lane status from CMIS Page 11h. null for flat-memory modules (no Page 11h) and rejected decodes."
           oneOf:
@@ -396,6 +393,131 @@ components:
         tx_power_low_alarm: { type: boolean }
         tx_power_high_warning: { type: boolean }
         tx_power_low_warning: { type: boolean }
+
+    CmisVdmBlock:
+      type: object
+      description: |
+        Versatile Diagnostics Monitoring (VDM). Emitted only with the complete
+        Page 20h–2Fh input set (2Eh excluded). The Page 2Fh advertisement
+        gates the groups used for descriptor and sample decoding.
+      required: [support, observables, threshold_quads, tc_flags, tc_masks]
+      properties:
+        support:
+          $ref: '#/components/schemas/CmisVdmSupport'
+        observables:
+          type: array
+          description: Active descriptors and their samples, in instance order.
+          items:
+            $ref: '#/components/schemas/CmisVdmObservable'
+        threshold_quads:
+          type: array
+          description: Threshold sets with at least one nonzero word.
+          items:
+            $ref: '#/components/schemas/CmisVdmThresholdQuad'
+        tc_flags:
+          type: array
+          description: Instances with at least one threshold-crossing flag set.
+          items:
+            $ref: '#/components/schemas/CmisVdmTcEntry'
+        tc_masks:
+          type: array
+          description: Instances with at least one threshold-crossing mask bit set.
+          items:
+            $ref: '#/components/schemas/CmisVdmTcEntry'
+
+    CmisVdmSupport:
+      type: object
+      description: VDM advertisement, controls and status from Page 2Fh.
+      required:
+        - vdm_support
+        - vdm_support_name
+        - groups_advertised
+        - duty_cycle_support
+        - power_saving_support
+        - fine_interval_length_0p1ms
+        - freeze_request
+        - power_saving_mode
+        - monitoring_duty_cycle_k
+        - freeze_done
+        - unfreeze_done
+      properties:
+        vdm_support: { type: integer, minimum: 0, maximum: 3 }
+        vdm_support_name: { type: string }
+        groups_advertised: { type: integer, minimum: 1, maximum: 4 }
+        duty_cycle_support: { type: boolean }
+        power_saving_support: { type: boolean }
+        fine_interval_length_0p1ms: { type: integer, minimum: 0, maximum: 65535 }
+        freeze_request: { type: boolean }
+        power_saving_mode: { type: boolean }
+        monitoring_duty_cycle_k: { type: integer, minimum: 0, maximum: 15 }
+        freeze_done: { type: boolean }
+        unfreeze_done: { type: boolean }
+
+    CmisVdmObservable:
+      type: object
+      required:
+        - instance
+        - group
+        - threshold_set_id
+        - global_threshold_set_id
+        - monitored_resource
+        - observable_type
+        - active
+        - sample_raw
+        - sample
+      properties:
+        instance: { type: integer, minimum: 1, maximum: 256 }
+        group: { type: integer, minimum: 1, maximum: 4 }
+        threshold_set_id: { type: integer, minimum: 0, maximum: 15 }
+        global_threshold_set_id: { type: integer, minimum: 1, maximum: 64 }
+        monitored_resource: { type: integer, minimum: 0, maximum: 15 }
+        observable_type: { type: integer, minimum: 1, maximum: 255 }
+        active: { type: boolean, description: Inactive descriptors are omitted. }
+        sample_raw:
+          $ref: '#/components/schemas/CmisVdmHexWord'
+        sample:
+          $ref: '#/components/schemas/CmisVdmSample'
+
+    CmisVdmSample:
+      type: object
+      required: [storage, value]
+      properties:
+        storage:
+          type: string
+          enum: [u16, i16, f16]
+          description: Wire storage selected by the observable type.
+        value:
+          type: number
+          description: Decoded numeric value (integer for u16 and i16).
+
+    CmisVdmThresholdQuad:
+      type: object
+      required: [page, set, high_alarm, low_alarm, high_warning, low_warning]
+      properties:
+        page: { type: string, pattern: '^2[89AB]h$' }
+        set: { type: integer, minimum: 1, maximum: 16 }
+        high_alarm:
+          $ref: '#/components/schemas/CmisVdmHexWord'
+        low_alarm:
+          $ref: '#/components/schemas/CmisVdmHexWord'
+        high_warning:
+          $ref: '#/components/schemas/CmisVdmHexWord'
+        low_warning:
+          $ref: '#/components/schemas/CmisVdmHexWord'
+
+    CmisVdmTcEntry:
+      type: object
+      required: [instance, high_alarm, low_alarm, high_warning, low_warning]
+      properties:
+        instance: { type: integer, minimum: 1, maximum: 256 }
+        high_alarm: { type: boolean }
+        low_alarm: { type: boolean }
+        high_warning: { type: boolean }
+        low_warning: { type: boolean }
+
+    CmisVdmHexWord:
+      type: string
+      pattern: '^0x[0-9A-F]{4}$'
 
     CmisRejection:
       type: object

@@ -24,7 +24,7 @@ Expected after a full regen: one schema per page in `generated/pages/` and one p
 python3 tools/validate-golden-schema.py
 ```
 
-This validates every discovered golden fixture in `tests/golden/cmis/`, `tests/golden/sff-8636/` and `tests/golden/sff-8472/` (currently 18 + 5 + 5) against the `CmisDecodeResult`, `Sff8636DecodeResult` and `Sff8472DecodeResult` components in `openxcvr.openapi.yaml`, skipping `_`-prefixed files. Its probe-set self-test is `python3 -m unittest tools.test_validate_golden_schema`.
+This validates every discovered golden fixture in `tests/golden/cmis/`, `tests/golden/sff-8636/` and `tests/golden/sff-8472/` (currently 19 + 5 + 5) against the `CmisDecodeResult`, `Sff8636DecodeResult` and `Sff8472DecodeResult` components in `openxcvr.openapi.yaml`, skipping `_`-prefixed files. Its probe-set self-test is `python3 -m unittest tools.test_validate_golden_schema`.
 
 Dependencies: `pip install "jsonschema[format-filter]>=4.18" pyyaml`
 
@@ -42,7 +42,11 @@ CmisDecodeResult                      (discriminated union on decode_status)
   │   ├── monitoring (CmisMonitoring)
   │   │   └── module_temperature_c, module_voltage_v
   │   ├── applications: null | [ CmisApplication, ... ]
-  │   └── checksums, lanes, flags: null (v0.1)
+  │   ├── checksums: null
+  │   ├── lanes: null | [ CmisLaneStatus, ... ]
+  │   ├── flags: null | CmisModuleFlags
+  │   └── vdm (optional CmisVdmBlock)
+  │       └── support, observables, threshold_quads, tc_flags, tc_masks
   └── CmisDecodeRejected              (decode_status: const "rejected")
       └── rejection (CmisRejection)
           └── reason, detail
@@ -60,12 +64,19 @@ Sff8472DecodeResult                   (ok-only: const "ok")
   └── compliance (Sff8472Compliance)  └── checksums: cc_base, cc_dmi, cc_ext
 ```
 
-SFF results are ok-only: every aggregate SFF decoder emits `decode_status
-"ok"`; there is no rejected document. The CMIS and SFF-8636 paths are
-fail-closed on length: a missing page, a page of the wrong type, or a page
-under 128 bytes raises an input error. SFF-8472 instead zero-pads an A0h or
-A2h page shorter than 256 bytes, exactly like the Python `_pad_page` helper;
-only a missing or wrong-type page raises an input error there.
+SFF results are ok-only: successful calls emit `decode_status: "ok"`.
+Revision and input errors in the strict facades are language errors, not
+rejected documents. Only the aggregate CMIS normalizers that admit by major
+emit `decode_status: "rejected"` for an unrecognized major. See the
+[facade contract](../README.md#result-and-error-shape) for admission rules.
+
+The optional CMIS `vdm` block is omitted unless all VDM pages are supplied
+(20h–2Fh, excluding 2Eh). Page 2Fh reports support and gates which descriptor
+and sample groups are decoded. Each active observable includes the raw hex
+word and a typed `u16`, `i16`, or `f16` sample. Threshold quads keep their
+raw hex words; threshold-crossing flags and masks are sparse boolean records
+keyed by instance. The [synthetic CMIS 5.4 VDM golden](../../tests/golden/cmis/synthetic-cmis-5-4-qsfp-dd-vdm.json)
+shows the emitted shape.
 
 ### Generated page schemas (`generated/pages/`)
 
@@ -82,11 +93,10 @@ the DSL are omitted (they cannot be expressed as single integer constants).
 
 ## Versioning
 
-`openxcvr.openapi.yaml` is versioned at `info.version` (currently `"0.4.0"`) and must be
-updated manually when the decode output shape changes. A required-key addition is
-breaking: 0.4.0 records `rx_los` and `tx_fault` as required on `CmisLaneStatus`.
-Populating a previously null field (`lanes`, `flags`, or `checksums`) is also a
-shape change and needs a bump.
+`openxcvr.openapi.yaml` uses its own `info.version` (`0.4.0`), not the
+workspace version. See the [schema-shape version policy](../../docs/versioning.md#aggregate-json-schema).
+Version 0.4.0 records `rx_los` and `tx_fault` as required on `CmisLaneStatus`;
+the optional VDM block documents the shape the decoders already emit.
 
 Generated schemas are regenerated from CMIS schemas on every codegen run;
 the committed files in `generated/` are the canonical generated output.
