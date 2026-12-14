@@ -23,6 +23,7 @@ use i2cdev::core::{I2CDevice, I2CMessage, I2CTransfer};
 use i2cdev::linux::{LinuxI2CDevice, LinuxI2CError, LinuxI2CMessage};
 
 use std::io;
+use std::os::fd::{AsRawFd, RawFd};
 use std::path::Path;
 use std::time::{Duration, Instant};
 
@@ -167,28 +168,15 @@ where
     }
 }
 
-/// Linux `/dev/i2c-N` transport.
-///
-/// Opens an i2c-dev character device once and switches between slave
-/// addresses per call (caching the last-set address to elide redundant
-/// `I2C_SLAVE` ioctls when consecutive calls target the same slave).
-///
-/// # Example
-///
-/// ```ignore
-/// use openxcvr_core::transports::LinuxI2cTransport;
-/// use openxcvr_core::transport::{Transport, I2C_ADDR_SFF8472_BASE};
-///
-/// let mut t = LinuxI2cTransport::new("/dev/i2c-1")?;
-/// let mut buf = [0u8; 16];
-/// t.read(I2C_ADDR_SFF8472_BASE, 0, 0, 20, &mut buf)?;  // vendor name
-/// ```
+/// Maximum data bytes in an SMBus I2C block, excluding the command byte.
+pub const SMBUS_I2C_BLOCK_MAX: usize = 32;
+
 /// The i2c-dev access layer shared by [`LinuxI2cTransport`] and
 /// `openxcvr_transports::i2cdev::I2cDevBus`: one open adapter node, the
 /// address claimed with plain `I2C_SLAVE` (never `I2C_SLAVE_FORCE`, so an
 /// address a kernel driver owns fails with `EBUSY` instead of being taken),
-/// and raw `I2C_RDWR` transfers. Errors keep their OS errno so callers can
-/// classify them.
+/// with raw `I2C_RDWR` and SMBus I2C block transfers. Errors keep their OS
+/// errno so callers can classify them.
 pub struct I2cDev {
     dev: LinuxI2CDevice,
     /// Last 7-bit address claimed. `None` until the first claim.
@@ -233,6 +221,53 @@ impl I2cDev {
         let done = self.dev.transfer(&mut messages).map_err(io::Error::from)?;
         complete(done, 2)
     }
+
+    /// Write a register and 1 to 32 data bytes to the claimed address in
+    /// one SMBus I2C block write. No count byte is transmitted on the bus.
+    pub fn smbus_write_i2c_block(&mut self, register: u8, data: &[u8]) -> io::Result<()> {
+        check_block_len(data.len())?;
+        self.dev
+            .smbus_write_i2c_block_data(register, data)
+            .map_err(io::Error::from)
+    }
+
+    /// Send a register with a repeated-start read of 1 to 32 bytes at the
+    /// claimed address in one SMBus I2C block read. `out` is unchanged on failure.
+    pub fn smbus_read_i2c_block(&mut self, register: u8, out: &mut [u8]) -> io::Result<()> {
+        check_block_len(out.len())?;
+        let data = self
+            .dev
+            .smbus_read_i2c_block_data(register, out.len() as u8)?;
+        if data.len() != out.len() {
+            return Err(io::Error::new(
+                io::ErrorKind::UnexpectedEof,
+                format!(
+                    "i2c-dev I2C block read returned {} of {} bytes",
+                    data.len(),
+                    out.len()
+                ),
+            ));
+        }
+        out.copy_from_slice(&data);
+        Ok(())
+    }
+}
+
+impl AsRawFd for I2cDev {
+    fn as_raw_fd(&self) -> RawFd {
+        self.dev.as_raw_fd()
+    }
+}
+
+fn check_block_len(len: usize) -> io::Result<()> {
+    if (1..=SMBUS_I2C_BLOCK_MAX).contains(&len) {
+        Ok(())
+    } else {
+        Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "invalid SMBus I2C block length",
+        ))
+    }
 }
 
 fn complete(done: u32, expected: u32) -> io::Result<()> {
@@ -248,6 +283,19 @@ fn complete(done: u32, expected: u32) -> io::Result<()> {
 
 /// Page-blind Linux i2c-dev transport. Callers select pages and observe
 /// [`PAGE_SELECT_HOLD`] themselves; this mechanism only addresses bytes.
+/// For page- and bank-aware access use `openxcvr_transports::i2cdev::I2cDevBus`
+/// with `openxcvr_transports::paged::Memory` instead.
+///
+/// # Example
+///
+/// ```ignore
+/// use openxcvr_core::transports::LinuxI2cTransport;
+/// use openxcvr_core::transport::{Transport, I2C_ADDR_SFF8472_BASE};
+///
+/// let mut t = LinuxI2cTransport::new("/dev/i2c-1")?;
+/// let mut buf = [0u8; 16];
+/// t.read(I2C_ADDR_SFF8472_BASE, 0, 0, 20, &mut buf)?;  // vendor name
+/// ```
 pub struct LinuxI2cTransport {
     dev: I2cDev,
 }
