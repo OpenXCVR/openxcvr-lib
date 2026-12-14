@@ -4,7 +4,8 @@ use openxcvr_core::error::ModuleError;
 
 use crate::{
     adapter::cdb::{
-        Cdb, CdbError, CmisCdbFirmwareDownloadComplete, CmisCdbFirmwareDownloadCompleteRequest,
+        Cdb, CdbError, CmisCdbFirmwareDownloadAbort, CmisCdbFirmwareDownloadAbortRequest,
+        CmisCdbFirmwareDownloadComplete, CmisCdbFirmwareDownloadCompleteRequest,
         CmisCdbFirmwareDownloadStart, CmisCdbFirmwareDownloadStartRequest,
         CmisCdbFirmwareWriteBlockLpl, CmisCdbFirmwareWriteBlockLplRequest,
         FIRMWARE_START_FIXED_LPL_LEN, MAX_REQUEST_LPL_LEN,
@@ -18,6 +19,8 @@ use crate::{
 pub enum FirmwareError {
     /// The CDB firmware command failed; the original error is the source.
     Cdb(CdbError),
+    /// The module does not advertise Abort Firmware Download.
+    AbortUnsupported,
     /// The image to download is empty.
     ImageEmpty,
     /// A download chunk exceeds the CDB LPL window.
@@ -33,6 +36,7 @@ impl fmt::Display for FirmwareError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Cdb(err) => write!(f, "firmware CDB error: {err}"),
+            Self::AbortUnsupported => write!(f, "firmware download abort is not advertised"),
             Self::ImageEmpty => write!(f, "firmware image is empty"),
             Self::ChunkTooLarge => write!(f, "firmware chunk size is too large"),
             Self::InvalidHeaderSize => {
@@ -46,6 +50,7 @@ impl fmt::Display for FirmwareError {
 impl Error for FirmwareError {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
+            Self::Cdb(err) => Some(err),
             Self::Transport(err) => Some(err),
             _ => None,
         }
@@ -72,6 +77,26 @@ const MAX_LPL_BLOCK_SIZE: usize = MAX_REQUEST_LPL_LEN - size_of::<u32>();
 // Start has eight fixed LPL bytes (image_size + reserved 140..=143), leaving
 // 112 bytes at 144..=255 per schemas/cmis/cdb-commands/0101-firmware-download-start.yaml.
 const MAX_START_PAYLOAD_SIZE: usize = MAX_REQUEST_LPL_LEN - FIRMWARE_START_FIXED_LPL_LEN;
+
+/// Abort an incomplete firmware download through an idle CDB mailbox.
+/// `abort_cmd_supported` must come from this module's Firmware Management
+/// Features (CMD 0041h, byte 137 bit 0). This is a separate operation from
+/// [`download`], which returns the original failure without attempting abort.
+pub fn abort_download<T: CmisTransport>(
+    transport: &mut T,
+    abort_cmd_supported: bool,
+    max_polls: u32,
+) -> Result<(), FirmwareError> {
+    if !abort_cmd_supported {
+        return Err(FirmwareError::AbortUnsupported);
+    }
+    Cdb::send::<CmisCdbFirmwareDownloadAbort, _>(
+        transport,
+        &CmisCdbFirmwareDownloadAbortRequest,
+        max_polls,
+    )?;
+    Ok(())
+}
 
 /// Download firmware image to module via CDB commands.
 /// Steps: CDB 0x0101 (Start) -> CDB 0x0103 per chunk -> CDB 0x0107 (Complete)

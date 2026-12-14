@@ -12,21 +12,24 @@ const CDB_REPLY_HEADER_OFFSET: u8 = 134;
 const CDB_LPL_OFFSET: u8 = 136;
 const CDB_STATUS_OFFSET: u8 = 37;
 const CDB_IS_BUSY: u8 = 0x80;
-const CDB_FAILURE_START: u8 = 0x40;
+const CDB_SUCCESS: u8 = 0x01;
 const MAX_PAGE_LPL_LEN: usize = 120;
 // schemas/cmis/page-9fh-cdb-message.yaml (CMIS 5.3 § 8.23, Tables 8-178 &
 // 8-180, pp. 282-283): LPLLength covers 0..=120 bytes at Page 9Fh:136..=255.
 pub(crate) const MAX_REQUEST_LPL_LEN: usize = MAX_PAGE_LPL_LEN;
 pub(crate) const FIRMWARE_START_FIXED_LPL_LEN: usize = 8;
-const FIRMWARE_START_VENDOR_DATA_CAP: usize = 112;
+const EPL_REPLY_MIN: u8 = 0xF0;
+const EPL_FIRST_PAGE: u8 = 0xA0;
+const EPL_PAGE_OFFSET: u8 = 128;
+const EPL_PAGE_LEN: usize = 128;
 
 #[derive(Debug)]
 #[non_exhaustive]
 /// Why a typed CDB exchange failed.
 pub enum CdbError {
-    /// The module stayed busy past the caller's poll budget.
+    /// The mailbox was already busy before the command could be sent.
     Busy,
-    /// The module returned a CDB error completion status.
+    /// The module completed with a status other than Success (0x01).
     Failed {
         /// The raw completion status byte.
         status: u8,
@@ -47,6 +50,15 @@ pub enum CdbError {
         /// The exact reply length the codec requires.
         expected: usize,
         /// The reply length actually received.
+        actual: usize,
+    },
+    /// An EPL reply was received for a command that does not decode EPL.
+    UnexpectedEplReply,
+    /// The EPL page count does not match the size of the command's reply.
+    InvalidEplPageCount {
+        /// The number of pages needed for the command's reply payload.
+        expected: usize,
+        /// The number of pages declared by RPLLength.
         actual: usize,
     },
     /// The request's LPL payload exceeds the CDB LPL window.
@@ -105,6 +117,11 @@ impl fmt::Display for CdbError {
             Self::InvalidReplyLength { expected, actual } => write!(
                 f,
                 "CDB reply length: expected exactly {expected} bytes, got {actual}"
+            ),
+            Self::UnexpectedEplReply => write!(f, "unexpected CDB EPL reply"),
+            Self::InvalidEplPageCount { expected, actual } => write!(
+                f,
+                "CDB EPL reply: expected {expected} pages, got {actual}"
             ),
             Self::LplTooLong => write!(f, "CDB LPL payload is too long"),
             Self::Transport(err) => write!(f, "CDB transport error: {err}"),
@@ -514,10 +531,32 @@ pub trait CdbCommand {
     /// layout keep the default of 0.
     const MIN_REPLY_LPL_LEN: usize = 0;
 
-    /// Encode the request into its LPL payload bytes.
+    /// Validate the request before encoding or accessing the mailbox.
+    fn validate_request(_req: &Self::Request) -> Result<(), CdbError> {
+        Ok(())
+    }
+
+    /// Encode the request into its LPL payload bytes. Call
+    /// [`Self::validate_request`] first when using the codec directly.
     fn encode_lpl(req: &Self::Request) -> Vec<u8>;
     /// Decode a reply from its completion status and LPL bytes.
     fn decode_reply(status: u8, lpl: &[u8]) -> Result<Self::Response, CdbError>;
+
+    /// Number of EPL bytes used by the reply. Override when the command
+    /// defines a payload shorter than the declared pages (e.g. PM records).
+    fn epl_reply_payload_len(_req: &Self::Request, page_count: usize) -> usize {
+        page_count * EPL_PAGE_LEN
+    }
+
+    /// Decode the verified EPL payload, without any unused page padding.
+    fn decode_epl_reply(_status: u8, _epl: &[u8]) -> Result<Self::Response, CdbError> {
+        Err(CdbError::UnexpectedEplReply)
+    }
+}
+
+enum ReplyPayload {
+    Lpl(Vec<u8>),
+    Epl(Vec<u8>),
 }
 
 /// The CDB framing helper: send typed commands over any CMIS transport.
@@ -525,7 +564,9 @@ pub struct Cdb;
 
 impl Cdb {
     /// Send a typed CDB command and return the decoded response.
-    /// Polls max_polls times with no sleep (caller is responsible for timing).
+    /// Rejects an already-busy mailbox before writing. The caller must
+    /// serialize mailbox access and is responsible for timing; this helper
+    /// polls up to `max_polls` times after the write, with no sleep.
     pub fn send<C, T>(
         transport: &mut T,
         request: &C::Request,
@@ -535,9 +576,24 @@ impl Cdb {
         C: CdbCommand,
         T: CmisTransport,
     {
+        match Self::exchange::<C, T>(transport, request, max_polls)? {
+            ReplyPayload::Lpl(lpl) => C::decode_reply(CDB_SUCCESS, &lpl),
+            ReplyPayload::Epl(epl) => C::decode_epl_reply(CDB_SUCCESS, &epl),
+        }
+    }
+
+    fn exchange<C: CdbCommand, T: CmisTransport>(
+        transport: &mut T,
+        request: &C::Request,
+        max_polls: u32,
+    ) -> Result<ReplyPayload, CdbError> {
+        C::validate_request(request)?;
         let lpl = C::encode_lpl(request);
         if lpl.len() > MAX_REQUEST_LPL_LEN {
             return Err(CdbError::LplTooLong);
+        }
+        if read_status(transport)? & CDB_IS_BUSY != 0 {
+            return Err(CdbError::Busy);
         }
 
         let cmd_msb = (C::CMD_ID >> 8) as u8;
@@ -565,31 +621,23 @@ impl Cdb {
             &[cmd_msb, cmd_lsb],
         )?;
 
-        let mut status = 0;
-        let mut completed = false;
         for _ in 0..max_polls {
-            let mut status_buf = [0u8; 1];
-            transport.read(
-                I2C_ADDR_MODULE,
-                LOWER_PAGE,
-                0,
-                CDB_STATUS_OFFSET,
-                &mut status_buf,
-            )?;
-            status = status_buf[0];
-            if status & CDB_IS_BUSY == 0 {
-                completed = true;
-                break;
+            let status = read_status(transport)?;
+            if status & CDB_IS_BUSY != 0 {
+                continue;
             }
+            if status != CDB_SUCCESS {
+                return Err(CdbError::Failed { status });
+            }
+            return Self::read_reply::<C, T>(transport, request);
         }
+        Err(CdbError::Timeout)
+    }
 
-        if !completed {
-            return Err(CdbError::Timeout);
-        }
-        if status >= CDB_FAILURE_START {
-            return Err(CdbError::Failed { status });
-        }
-
+    fn read_reply<C: CdbCommand, T: CmisTransport>(
+        transport: &mut T,
+        request: &C::Request,
+    ) -> Result<ReplyPayload, CdbError> {
         let mut reply_header = [0u8; 2];
         transport.read(
             I2C_ADDR_MODULE,
@@ -598,8 +646,35 @@ impl Cdb {
             CDB_REPLY_HEADER_OFFSET,
             &mut reply_header,
         )?;
-        let reply_len = reply_header[0] as usize;
-        let reply_checksum = reply_header[1];
+        let [rpl_length, reply_checksum] = reply_header;
+        if rpl_length >= EPL_REPLY_MIN {
+            let page_count = usize::from(rpl_length - EPL_REPLY_MIN + 1);
+            let used = C::epl_reply_payload_len(request, page_count);
+            let expected = used.div_ceil(EPL_PAGE_LEN);
+            if expected != page_count {
+                return Err(CdbError::InvalidEplPageCount {
+                    expected,
+                    actual: page_count,
+                });
+            }
+
+            let mut epl = vec![0; page_count * EPL_PAGE_LEN];
+            for (index, page) in epl.chunks_exact_mut(EPL_PAGE_LEN).enumerate() {
+                transport.read(
+                    I2C_ADDR_MODULE,
+                    EPL_FIRST_PAGE + index as u8,
+                    CDB_BANK,
+                    EPL_PAGE_OFFSET,
+                    page,
+                )?;
+            }
+            // Table 8-179 covers used bytes, not unused padding on the last page.
+            epl.truncate(used);
+            validate_reply_checksum(&epl, reply_checksum)?;
+            return Ok(ReplyPayload::Epl(epl));
+        }
+
+        let reply_len = usize::from(rpl_length);
         validate_reply_length::<C>(reply_len)?;
 
         let mut reply_lpl = vec![0u8; reply_len];
@@ -617,7 +692,7 @@ impl Cdb {
         // of reply LPL bytes 136..(136+RPLLength-1); it is 0 only when there is
         // no reply message body, so verify exactly when a body is present.
         validate_reply_checksum(&reply_lpl, reply_checksum)?;
-        C::decode_reply(status, &reply_lpl)
+        Ok(ReplyPayload::Lpl(reply_lpl))
     }
 
     /// Like [`send`](Self::send) but first verifies the command is defined in
@@ -651,6 +726,18 @@ impl Cdb {
     }
 }
 
+fn read_status(transport: &mut impl CmisTransport) -> Result<u8, CdbError> {
+    let mut status = [0];
+    transport.read(
+        I2C_ADDR_MODULE,
+        LOWER_PAGE,
+        0,
+        CDB_STATUS_OFFSET,
+        &mut status,
+    )?;
+    Ok(status[0])
+}
+
 /// Pure common reply framing checks; callers still own status/correlation.
 pub(crate) fn validate_reply_length<C: CdbCommand>(len: usize) -> Result<(), CdbError> {
     if len > MAX_PAGE_LPL_LEN {
@@ -664,8 +751,8 @@ pub(crate) fn validate_reply_length<C: CdbCommand>(len: usize) -> Result<(), Cdb
     }
     Ok(())
 }
-pub(crate) fn validate_reply_checksum(lpl: &[u8], checksum: u8) -> Result<(), CdbError> {
-    if !lpl.is_empty() && chkcode(&[], lpl) != checksum {
+pub(crate) fn validate_reply_checksum(payload: &[u8], checksum: u8) -> Result<(), CdbError> {
+    if !payload.is_empty() && chkcode(&[], payload) != checksum {
         return Err(CdbError::ChecksumMismatch);
     }
     Ok(())
@@ -710,8 +797,15 @@ fn put_fixed_vec(buf: &mut Vec<u8>, offset: usize, size: usize, bytes: &[u8]) {
     buf[at..at + copy_len].copy_from_slice(&bytes[..copy_len]);
 }
 
-fn put_variable_vec(buf: &mut Vec<u8>, offset: usize, max_size: usize, bytes: &[u8]) {
-    let copy_len = max_size.min(bytes.len());
+fn validate_variable_vec(offset: usize, bytes: &[u8]) -> Result<(), CdbError> {
+    if bytes.len() > MAX_REQUEST_LPL_LEN - rel(offset) {
+        return Err(CdbError::LplTooLong);
+    }
+    Ok(())
+}
+
+fn put_variable_vec(buf: &mut Vec<u8>, offset: usize, bytes: &[u8]) {
+    let copy_len = (MAX_REQUEST_LPL_LEN - rel(offset)).min(bytes.len());
     put_bytes(buf, offset, &bytes[..copy_len]);
 }
 
@@ -783,6 +877,27 @@ macro_rules! empty_response {
     };
 }
 
+/// CDB 0004h (Abort Processing) codec identity.
+/// This codec does not bypass the busy preflight in [`Cdb::send`].
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct CmisCdbAbortProcessing;
+empty_request!(CmisCdbAbortProcessingRequest);
+empty_response!(CmisCdbAbortProcessingResponse);
+
+impl CdbCommand for CmisCdbAbortProcessing {
+    type Request = CmisCdbAbortProcessingRequest;
+    type Response = CmisCdbAbortProcessingResponse;
+    const CMD_ID: u16 = 0x0004;
+
+    fn encode_lpl(_req: &Self::Request) -> Vec<u8> {
+        Vec::new()
+    }
+
+    fn decode_reply(_status: u8, _lpl: &[u8]) -> Result<Self::Response, CdbError> {
+        Ok(CmisCdbAbortProcessingResponse)
+    }
+}
+
 /// CDB 0040h (Get Module Features) codec identity.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct CmisCdbModuleFeatures;
@@ -798,7 +913,7 @@ pub struct CmisCdbModuleFeaturesResponse {
     pub reserved_137: Vec<u8>,
     /// Supported-commands bitmap for opcodes 0000h-00FFh (bytes 138..169).
     pub supported_cmds_0000_00ff: Vec<u8>,
-    /// Advertised maximum completion time, 100 ms units.
+    /// Advertised maximum completion time, 1 ms units.
     pub max_completion_time: u16,
 }
 
@@ -917,21 +1032,41 @@ impl CdbCommand for CmisCdbFirmwareDownloadStart {
     type Response = CmisCdbFirmwareDownloadStartResponse;
     const CMD_ID: u16 = 0x0101;
 
+    fn validate_request(req: &Self::Request) -> Result<(), CdbError> {
+        validate_variable_vec(144, &req.vendor_data)
+    }
+
     fn encode_lpl(req: &Self::Request) -> Vec<u8> {
         let mut lpl = Vec::new();
         put_u32be(&mut lpl, 136, req.image_size);
         lpl.resize(FIRMWARE_START_FIXED_LPL_LEN, 0);
-        put_variable_vec(
-            &mut lpl,
-            144,
-            FIRMWARE_START_VENDOR_DATA_CAP,
-            &req.vendor_data,
-        );
+        put_variable_vec(&mut lpl, 144, &req.vendor_data);
         lpl
     }
 
     fn decode_reply(_status: u8, _lpl: &[u8]) -> Result<Self::Response, CdbError> {
         Ok(CmisCdbFirmwareDownloadStartResponse)
+    }
+}
+
+/// CDB 0102h (Abort Firmware Download) codec identity.
+/// Use only when the module advertises the firmware abort capability.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct CmisCdbFirmwareDownloadAbort;
+empty_request!(CmisCdbFirmwareDownloadAbortRequest);
+empty_response!(CmisCdbFirmwareDownloadAbortResponse);
+
+impl CdbCommand for CmisCdbFirmwareDownloadAbort {
+    type Request = CmisCdbFirmwareDownloadAbortRequest;
+    type Response = CmisCdbFirmwareDownloadAbortResponse;
+    const CMD_ID: u16 = 0x0102;
+
+    fn encode_lpl(_req: &Self::Request) -> Vec<u8> {
+        Vec::new()
+    }
+
+    fn decode_reply(_status: u8, _lpl: &[u8]) -> Result<Self::Response, CdbError> {
+        Ok(CmisCdbFirmwareDownloadAbortResponse)
     }
 }
 
@@ -954,10 +1089,14 @@ impl CdbCommand for CmisCdbFirmwareWriteBlockLpl {
     type Response = CmisCdbFirmwareWriteBlockLplResponse;
     const CMD_ID: u16 = 0x0103;
 
+    fn validate_request(req: &Self::Request) -> Result<(), CdbError> {
+        validate_variable_vec(140, &req.firmware_block)
+    }
+
     fn encode_lpl(req: &Self::Request) -> Vec<u8> {
         let mut lpl = Vec::new();
         put_u32be(&mut lpl, 136, req.block_address);
-        put_variable_vec(&mut lpl, 140, 116, &req.firmware_block);
+        put_variable_vec(&mut lpl, 140, &req.firmware_block);
         lpl
     }
 
@@ -1064,8 +1203,49 @@ impl CdbCommand for CmisCdbPmModuleEpl {
     }
 
     fn decode_reply(_status: u8, _lpl: &[u8]) -> Result<Self::Response, CdbError> {
-        // EPL response decoding needs the extended payload pages, not the LPL window.
         Ok(CmisCdbPmModuleEplResponse)
+    }
+
+    fn epl_reply_payload_len(req: &Self::Request, _page_count: usize) -> usize {
+        // Table 9-34: one 6- or 8-byte record for each selected observable;
+        // only bits 0 through 4 are defined.
+        let observables = req.observables.first().copied().unwrap_or(0) & 0x1F;
+        let record_len = if req.record_type { 8 } else { 6 };
+        observables.count_ones() as usize * record_len
+    }
+
+    fn decode_epl_reply(_status: u8, _epl: &[u8]) -> Result<Self::Response, CdbError> {
+        // Preserve the existing unit response. Use read_records for the bytes.
+        Ok(CmisCdbPmModuleEplResponse)
+    }
+}
+
+impl CmisCdbPmModuleEpl {
+    /// Read the raw PM records in observable order, excluding EPL page padding.
+    /// Uses the same status and checksum checks as [`Cdb::send`].
+    pub fn read_records<T: CmisTransport>(
+        transport: &mut T,
+        request: &CmisCdbPmModuleEplRequest,
+        max_polls: u32,
+    ) -> Result<Vec<u8>, CdbError> {
+        match Cdb::exchange::<Self, T>(transport, request, max_polls)? {
+            ReplyPayload::Epl(epl) => Ok(epl),
+            ReplyPayload::Lpl(lpl) if !lpl.is_empty() => Err(CdbError::InvalidReplyLength {
+                expected: 0,
+                actual: lpl.len(),
+            }),
+            ReplyPayload::Lpl(lpl) => {
+                let expected = Self::epl_reply_payload_len(request, 0).div_ceil(EPL_PAGE_LEN);
+                if expected == 0 {
+                    Ok(lpl)
+                } else {
+                    Err(CdbError::InvalidEplPageCount {
+                        expected,
+                        actual: 0,
+                    })
+                }
+            }
+        }
     }
 }
 
@@ -1318,9 +1498,13 @@ impl CdbCommand for CmisCdbSetDigestToSignLpl {
     const CMD_ID: u16 = 0x0402;
     const MIN_REPLY_LPL_LEN: usize = 2;
 
+    fn validate_request(req: &Self::Request) -> Result<(), CdbError> {
+        validate_variable_vec(136, &req.digest_data)
+    }
+
     fn encode_lpl(req: &Self::Request) -> Vec<u8> {
         let mut lpl = Vec::new();
-        put_variable_vec(&mut lpl, 136, 120, &req.digest_data);
+        put_variable_vec(&mut lpl, 136, &req.digest_data);
         lpl
     }
 
@@ -1428,10 +1612,10 @@ mod tests {
             assert_eq!(bank, 0);
             if page == LOWER_PAGE && offset == CDB_STATUS_OFFSET {
                 self.read_call_count += 1;
-                let status = if self.lower[37] == 0x81 && self.read_call_count > 1 {
-                    0x01
-                } else {
-                    self.lower[37]
+                let status = match (self.lower[37], self.read_call_count) {
+                    (0x81, 1) => 0,
+                    (0x81, 3..) => 0x01,
+                    (status, _) => status,
                 };
                 buf[0] = status;
                 return Ok(());
@@ -1525,7 +1709,7 @@ mod tests {
         let response =
             Cdb::send::<CmisCdbModuleFeatures, _>(&mut transport, &CmisCdbModuleFeaturesRequest, 2);
         assert!(response.is_ok());
-        assert_eq!(transport.read_call_count, 2);
+        assert_eq!(transport.read_call_count, 3);
     }
 
     #[test]
