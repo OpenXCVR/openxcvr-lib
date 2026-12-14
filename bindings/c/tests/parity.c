@@ -476,6 +476,23 @@ static int run_page_read_error(const char *fixture_dir) {
     if (!failed) {
         puts("C SFF-8472 loader: read error fails, short page pads OK");
     }
+
+    openxcvr_cmis_pages cmis;
+    status = openxcvr_cmis_pages_load(fixture_dir, "optional-missing", &cmis);
+    if (status != OPENXCVR_OK || cmis.has_page01h) {
+        fprintf(stderr, "CMIS missing Page 01h: expected OK with no page, got %s\n",
+                openxcvr_status_string(status));
+        failed = 1;
+    }
+    status = openxcvr_cmis_pages_load(fixture_dir, "optional-error", &cmis);
+    if (status != OPENXCVR_ERR_IO) {
+        fprintf(stderr, "CMIS Page 01h open error: expected ERR_IO, got %s\n",
+                openxcvr_status_string(status));
+        failed = 1;
+    }
+    if (!failed) {
+        puts("C CMIS loader: missing optional page is absent, open error fails");
+    }
     return failed ? 1 : 0;
 }
 

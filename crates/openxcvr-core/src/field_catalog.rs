@@ -695,16 +695,30 @@ impl<'a> FieldEntry<'a> {
     }
 }
 
-fn glob_match(pattern: &[u8], name: &[u8]) -> bool {
-    match (pattern.first(), name.first()) {
-        (None, None) => true,
-        (Some(b'*'), _) => {
-            glob_match(&pattern[1..], name) || (!name.is_empty() && glob_match(pattern, &name[1..]))
+fn glob_match(mut pattern: &[u8], mut name: &[u8]) -> bool {
+    // Retry only the latest '*', extending its match by one byte each time.
+    let mut star: Option<(&[u8], &[u8])> = None;
+    while let Some((&byte, rest)) = name.split_first() {
+        match pattern.split_first() {
+            Some((b'*', tail)) => {
+                pattern = tail;
+                star = Some((pattern, name));
+            }
+            Some((&p, tail)) if p == b'?' || p == byte => {
+                pattern = tail;
+                name = rest;
+            }
+            _ => match star {
+                Some((tail, retry_name)) => {
+                    pattern = tail;
+                    name = &retry_name[1..];
+                    star = Some((pattern, name));
+                }
+                None => return false,
+            },
         }
-        (Some(b'?'), Some(_)) => glob_match(&pattern[1..], &name[1..]),
-        (Some(p), Some(n)) => p == n && glob_match(&pattern[1..], &name[1..]),
-        _ => false,
     }
+    pattern.iter().all(|&p| p == b'*')
 }
 
 /// Whether `row`'s revision window includes `rev`.
@@ -846,4 +860,32 @@ pub fn resolve<'a>(
         entries.extend(expand(catalog, row, rev, query.bank, query.lane)?);
     }
     Ok(entries)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::glob_match;
+
+    #[test]
+    fn glob_match_bytes_and_wildcards() {
+        assert!(glob_match(b"name", b"name"));
+        assert!(!glob_match(b"name", b"names"));
+        assert!(glob_match(b"", b""));
+        assert!(!glob_match(b"", b"a"));
+        assert!(!glob_match(b"?", b""));
+        assert!(glob_match(b"**", b""));
+        assert!(!glob_match(b"*a", b""));
+        assert!(glob_match(b"n?m**e*", b"name"));
+        assert!(glob_match(b"a*b?c", b"abxbzc"));
+        assert!(!glob_match(b"n?me?", b"name"));
+        assert!(glob_match(b"??", "é".as_bytes()));
+        assert!(!glob_match(b"?", "é".as_bytes()));
+    }
+
+    #[test]
+    fn glob_match_many_stars_with_missing_suffix() {
+        let name = [b'a'; 40];
+        assert!(!glob_match(b"*a*a*a*a*a*a*a*a*a*a*a*a*b", &name));
+        assert!(glob_match(b"*a*a*a*a*a*a*a*a*a*a*a*a*", &name));
+    }
 }

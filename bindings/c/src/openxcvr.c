@@ -3,6 +3,7 @@
 #include "enums/cmis_media_interface.h"
 #include "openxcvr/observation.h"
 
+#include <errno.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
@@ -105,7 +106,7 @@ static openxcvr_status read_page_file(
 
     FILE *file = fopen(path, "rb");
     if (file == NULL) {
-        if (!required) {
+        if (!required && errno == ENOENT) {
             if (present != NULL) {
                 *present = 0;
             }

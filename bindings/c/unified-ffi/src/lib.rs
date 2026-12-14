@@ -406,7 +406,8 @@ fn leaf<T>(owner: &mut Owned<T>, concept: Concept, value: Value) -> Result<Leaf>
                 .into_iter()
                 .map(|lane| {
                     let value = match lane.value {
-                        value @ (Value::Quantity(_)
+                        value @ (Value::Count(_)
+                        | Value::Quantity(_)
                         | Value::Dbm(_)
                         | Value::Flag(_)
                         | Value::Enumeration { .. }) => leaf(owner, concept, value)?,

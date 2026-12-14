@@ -65,6 +65,16 @@ def prepare_read_errors(root, directory):
         (directory / f"short.{page}.bin").write_bytes(data)
     shutil.copyfile(directory / "short.a0h.bin", directory / "a2h-err.a0h.bin")
 
+    for stem in ("optional-missing", "optional-error"):
+        for page in ("lower", "page-00h"):
+            (directory / f"{stem}.{page}.bin").write_bytes(bytes(128))
+    optional = directory / "optional-error.page-01h.bin"
+    if sys.platform == "win32":
+        optional.mkdir()
+    else:
+        # A self-loop fails at fopen with ELOOP, even when running as root.
+        optional.symlink_to(optional.name)
+
 
 def run(executable, root):
     metadata = families(executable, root)
