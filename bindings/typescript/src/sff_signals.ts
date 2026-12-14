@@ -42,11 +42,15 @@ export interface Sff8472LaneSignalFlag {
 const SFF8636_COMPLIANCE_ADMITTED = new Set([0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a]);
 const SFF8472_COMPLIANCE_ADMITTED = new Set([0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a]);
 
-function thresholdBounds(raw: number[], scale: number): Array<number | null> {
+function thresholdBounds(
+  raw: number[],
+  scale: number,
+  calibrate: (value: number) => number = (value) => value,
+): Array<number | null> {
   if (raw.every((value) => value === 0)) {
     return [null, null, null, null];
   }
-  return raw.map((value) => value * scale);
+  return raw.map((value) => calibrate(value) * scale);
 }
 
 function thresholdEvaluation(measurement: number, bounds: Array<number | null>): ThresholdEvaluation {
@@ -182,8 +186,9 @@ function f32be(buf: Uint8Array, offset: number): number {
 
 /**
  * Evaluate the five SFF-8472 base monitors against A2h alarm/warning
+ * thresholds. External calibration applies to both measurements and
  * thresholds. Neither calibration bit set on A0h:92 is an error. An
- * all-zero threshold set does not trip.
+ * all-zero raw threshold set does not trip.
  */
 export function evaluateSff8472Thresholds(pages: Sff8472Pages): Sff8472ThresholdResult {
   if (!pages || typeof pages !== "object") {
@@ -220,25 +225,19 @@ export function evaluateSff8472Thresholds(pages: Sff8472Pages): Sff8472Threshold
     }
     return linear[i].slope * raw + linear[i].offset;
   };
-  const rxRaw = a2h.rxPower;
-  const rxPower = external
-    ? poly[0] * rxRaw ** 4 + poly[1] * rxRaw ** 3 + poly[2] * rxRaw ** 2 + poly[3] * rxRaw + poly[4]
-    : rxRaw;
+  const rx = (raw: number): number => external
+    ? poly[0] * raw ** 4 + poly[1] * raw ** 3 + poly[2] * raw ** 2 + poly[3] * raw + poly[4]
+    : raw;
+  const evaluate = (
+    raw: number, bounds: number[], scale: number, calibrate: (value: number) => number,
+  ): ThresholdEvaluation =>
+    thresholdEvaluation(calibrate(raw) * scale, thresholdBounds(bounds, scale, calibrate));
 
   return {
-    temperature: thresholdEvaluation(
-      lin(a2h.temperature, 2) / 256.0,
-      thresholdBounds(a2h.temperatureThreshold, 1.0 / 256.0),
-    ),
-    supply_voltage: thresholdEvaluation(
-      lin(a2h.supplyVoltage, 3) * 0.0001,
-      thresholdBounds(a2h.supplyVoltageThreshold, 0.0001),
-    ),
-    tx_bias: thresholdEvaluation(lin(a2h.txBias, 0) * 0.002, thresholdBounds(a2h.txBiasThreshold, 0.002)),
-    tx_power: thresholdEvaluation(
-      lin(a2h.txPower, 1) * 0.0001,
-      thresholdBounds(a2h.txPowerThreshold, 0.0001),
-    ),
-    rx_power: thresholdEvaluation(rxPower * 0.0001, thresholdBounds(a2h.rxPowerThreshold, 0.0001)),
+    temperature: evaluate(a2h.temperature, a2h.temperatureThreshold, 1.0 / 256.0, (v) => lin(v, 2)),
+    supply_voltage: evaluate(a2h.supplyVoltage, a2h.supplyVoltageThreshold, 0.0001, (v) => lin(v, 3)),
+    tx_bias: evaluate(a2h.txBias, a2h.txBiasThreshold, 0.002, (v) => lin(v, 0)),
+    tx_power: evaluate(a2h.txPower, a2h.txPowerThreshold, 0.0001, (v) => lin(v, 1)),
+    rx_power: evaluate(a2h.rxPower, a2h.rxPowerThreshold, 0.0001, rx),
   };
 }

@@ -1,7 +1,6 @@
 package openxcvr
 
 import (
-	"encoding/binary"
 	"path/filepath"
 	"testing"
 )
@@ -80,34 +79,35 @@ func TestEvaluateSff8472ThresholdsZeroSetsStayWithinBounds(t *testing.T) {
 	}
 }
 
-// External calibration changes the measurement: with slope ×2 linear
-// terms the temperature reading doubles, so a 40 °C high-alarm bound trips
-// under calibration while the raw 32 °C reading would stay within. This is
-// the discriminating case the Rust module accessors define.
+// These synthetic pages also feed the unified Rust health test.
 func TestEvaluateSff8472ThresholdsAppliesExternalCalibration(t *testing.T) {
-	a0h := make([]byte, 256)
-	a0h[92] = 0x10 // externally calibrated
-	a2h := make([]byte, 256)
-	// Linear terms at A2h:76-91: slope 512 (×2), offset 0 on every pair.
-	for i := 0; i < 4; i++ {
-		binary.BigEndian.PutUint16(a2h[76+4*i:], 512)
-		binary.BigEndian.PutUint16(a2h[78+4*i:], 0)
+	dir := filepath.Join("..", "..", "tests", "fixtures", "sff-8472-thresholds")
+	pages := Sff8472Pages{
+		A0h: readFile(t, filepath.Join(dir, "external-calibration.a0h.bin")),
+		A2h: readFile(t, filepath.Join(dir, "external-calibration.a2h.bin")),
 	}
-	// Temperature monitor: raw 8192 → uncalibrated 32 °C, calibrated 64 °C.
-	binary.BigEndian.PutUint16(a2h[96:], 8192)
-	// High alarm at 40 °C (raw 10240), everything else zero.
-	binary.BigEndian.PutUint16(a2h[0:], 10240)
-
-	result, err := EvaluateSff8472Thresholds(Sff8472Pages{A0h: a0h, A2h: a2h})
-	if err != nil {
-		t.Fatalf("EvaluateSff8472Thresholds: %v", err)
+	want := map[string][4]bool{
+		"temperature":    {false, false, true, false},
+		"supply_voltage": {},
+		"tx_bias":        {true, false, true, false},
+		"tx_power":       {false, true, false, true},
+		"rx_power":       {false, false, false, true},
 	}
-	temp := result["temperature"].(map[string]interface{})
-	if !evalBool(t, temp, "high_alarm") {
-		t.Errorf("temperature = %v, want calibrated 64 °C to trip the 40 °C high alarm", temp)
-	}
-	if withinBounds(temp) {
-		t.Errorf("temperature must not be within bounds under calibration")
+	for _, disabled := range []bool{false, true} {
+		if disabled {
+			clear(pages.A2h[:40])
+		}
+		result, err := EvaluateSff8472Thresholds(pages)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for name, bounds := range want {
+			for i, key := range []string{"high_alarm", "low_alarm", "high_warning", "low_warning"} {
+				if got := evalBool(t, result[name].(map[string]interface{}), key); got != (!disabled && bounds[i]) {
+					t.Errorf("%s %s (disabled=%v) = %v", name, key, disabled, got)
+				}
+			}
+		}
 	}
 }
 

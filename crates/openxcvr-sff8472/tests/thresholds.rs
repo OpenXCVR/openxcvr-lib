@@ -150,3 +150,40 @@ fn evaluation_is_independent_of_the_transport_and_detection() {
     .unwrap();
     assert_eq!(undetected, detected);
 }
+
+#[test]
+fn applies_external_calibration_to_all_five_threshold_sets() {
+    // These exact pages also feed openxcvr's pure health test and the bindings.
+    let a0h =
+        *include_bytes!("../../../tests/fixtures/sff-8472-thresholds/external-calibration.a0h.bin");
+    let a2h =
+        *include_bytes!("../../../tests/fixtures/sff-8472-thresholds/external-calibration.a2h.bin");
+    let t = SharedTransport {
+        pages: Rc::new(RefCell::new((a0h, a2h))),
+    };
+    let module = Sff8472Module::open(t.clone()).unwrap();
+    for disabled in [false, true] {
+        if disabled {
+            t.pages.borrow_mut().1[..40].fill(0);
+        }
+        let e = module.evaluate_thresholds().unwrap();
+        for (monitor, actual, expected) in [
+            ("temperature", e.temperature, [false, false, true, false]),
+            ("supply voltage", e.supply_voltage, [false; 4]),
+            ("Tx bias", e.tx_bias, [true, false, true, false]),
+            ("Tx power", e.tx_power, [false, true, false, true]),
+            ("Rx power", e.rx_power, [false, false, false, true]),
+        ] {
+            assert_eq!(
+                [
+                    actual.high_alarm,
+                    actual.low_alarm,
+                    actual.high_warning,
+                    actual.low_warning
+                ],
+                if disabled { [false; 4] } else { expected },
+                "{monitor} (disabled={disabled})"
+            );
+        }
+    }
+}

@@ -295,3 +295,103 @@ fn cmis_live_health_excludes_latched_flags_and_54_na_samples() {
         "{trace:?}"
     );
 }
+
+#[test]
+fn sff8472_health_matches_family_external_threshold_fixture() {
+    use openxcvr::core::{
+        types::management::{
+            CacheEpoch, Freshness, ModuleGeneration, MonoTime, ObservationSource, ObservationStamp,
+            Range, RangeObservation, RangeOutcome, ReadRequester, Snapshot,
+        },
+        Family, Rev,
+    };
+    use openxcvr::xcvr::{pure::health, Standard};
+
+    // The same bytes are exercised by the Rust, Python, Go and TypeScript family facades.
+    let a0h =
+        include_bytes!("../../../tests/fixtures/sff-8472-thresholds/external-calibration.a0h.bin");
+    let a2h =
+        include_bytes!("../../../tests/fixtures/sff-8472-thresholds/external-calibration.a2h.bin");
+    let stamp = ObservationStamp {
+        generation: ModuleGeneration(1),
+        epoch: CacheEpoch(1),
+        started_at: MonoTime(0),
+        completed_at: MonoTime(1),
+        source: ObservationSource::Supplied,
+        freshness: Freshness::Fresh,
+        consumed_effects: vec![],
+    };
+    let view = Snapshot {
+        generation: stamp.generation,
+        epoch: stamp.epoch,
+        validity_interval: (stamp.started_at, stamp.completed_at),
+        ranges: [(0x50, a0h), (0x51, a2h)]
+            .into_iter()
+            .map(|(address, bytes)| RangeObservation {
+                range: Range {
+                    address,
+                    bank: 0,
+                    page: 0,
+                    offset: 0,
+                    len: bytes.len() as u16,
+                },
+                outcome: RangeOutcome::Bytes(bytes.to_vec()),
+                stamp: stamp.clone(),
+                requester: ReadRequester::PassiveInspection,
+            })
+            .collect(),
+    };
+    let result = health(
+        Standard {
+            family: Family::Sff8472,
+            reported_revision: a0h[94],
+            decoded_revision: Rev::SFF8472_12_5,
+            assumed: false,
+        },
+        &view,
+    )
+    .unwrap();
+
+    let temp = result.temperature_c_health.unwrap();
+    let voltage = result.supply_voltage_v_health.unwrap();
+    let bias = &result.tx_bias_ma_health.unwrap()[0].value;
+    let tx = &result.tx_power_dbm_health.unwrap()[0].value;
+    let rx = &result.rx_power_dbm_health.unwrap()[0].value;
+    for (verdict, tripped, want_verdict, want_bound) in [
+        (
+            &temp.verdict,
+            &temp.tripped_bound,
+            HealthVerdict::Warning,
+            Some(TrippedBound::HighWarning),
+        ),
+        (
+            &voltage.verdict,
+            &voltage.tripped_bound,
+            HealthVerdict::Ok,
+            None,
+        ),
+        (
+            &bias.verdict,
+            &bias.tripped_bound,
+            HealthVerdict::Alarm,
+            Some(TrippedBound::HighAlarm),
+        ),
+        (
+            &tx.verdict,
+            &tx.tripped_bound,
+            HealthVerdict::Alarm,
+            Some(TrippedBound::LowAlarm),
+        ),
+        (
+            &rx.verdict,
+            &rx.tripped_bound,
+            HealthVerdict::Warning,
+            Some(TrippedBound::LowWarning),
+        ),
+    ] {
+        assert_eq!(verdict.as_ref().unwrap().value, Some(want_verdict));
+        assert_eq!(tripped.as_ref().and_then(|bound| bound.value), want_bound);
+    }
+    // A zero word in a non-zero set is still a bound, including its offset.
+    assert_eq!(voltage.low_alarm, Some(0.05));
+}

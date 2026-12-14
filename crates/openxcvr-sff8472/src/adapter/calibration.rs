@@ -35,22 +35,28 @@ pub(super) fn linear_constants(t: &mut dyn Transport) -> Result<[(u16, i16); 4],
     Ok(out)
 }
 
-pub(super) fn apply_linear(raw: u16, slope: u16, offset: i16) -> f32 {
-    (slope as f32 / 256.0) * raw as f32 + offset as f32
+pub(super) fn apply_linear(raw: impl Into<f32>, slope: u16, offset: i16) -> f32 {
+    (slope as f32 / 256.0) * raw.into() + offset as f32
 }
 
-/// Rx power polynomial: A2h bytes 56-75 (5 x 4-byte IEEE 754 f32 BE)
-/// coefficients[0] = degree 4 term, coefficients[4] = degree 0 term.
-pub(super) fn rx_power_polynomial(t: &mut dyn Transport, raw: u16) -> Result<f32, ModuleError> {
+/// Rx power polynomial coefficients at A2h bytes 56-75, highest degree first.
+pub(super) fn rx_power_coefficients(t: &mut dyn Transport) -> Result<[f32; 5], ModuleError> {
     let mut buf = [0u8; 20];
     t.read(0xA2, 0, 0, 56, &mut buf)?;
-    let coeffs: [f32; 5] = std::array::from_fn(|i| {
+    Ok(std::array::from_fn(|i| {
         f32::from_be_bytes([buf[i * 4], buf[i * 4 + 1], buf[i * 4 + 2], buf[i * 4 + 3]])
-    });
+    }))
+}
+
+pub(super) fn apply_rx_power_polynomial(raw: u16, coeffs: [f32; 5]) -> f32 {
     let r = raw as f32;
-    Ok(coeffs[0] * r * r * r * r
+    coeffs[0] * r * r * r * r
         + coeffs[1] * r * r * r
         + coeffs[2] * r * r
         + coeffs[3] * r
-        + coeffs[4])
+        + coeffs[4]
+}
+
+pub(super) fn rx_power_polynomial(t: &mut dyn Transport, raw: u16) -> Result<f32, ModuleError> {
+    Ok(apply_rx_power_polynomial(raw, rx_power_coefficients(t)?))
 }

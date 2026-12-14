@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import importlib.util
 import sys
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -149,15 +150,17 @@ def _make_app_entry(code: int, hif: int, mif: int, hlc: int, mlc: int, hlao: int
     }
 
 
-def _threshold_bounds(raw: list[int], scale: float) -> list[float | None]:
+def _threshold_bounds(
+    raw: list[int], scale: float, calibrate: Callable[[int], float] = float
+) -> list[float | None]:
     """Convert one raw threshold set (severity order high_alarm, low_alarm,
-    high_warning, low_warning) through a scale to physical units. An
-    all-zero raw set is the not-implemented encoding — every bound disabled
+    high_warning, low_warning) through calibration and scaling to physical
+    units. An all-zero raw set is the not-implemented encoding — every bound disabled
     (`None`) — because a zero high-alarm bound would spuriously trip on
     every reading. Mirrors openxcvr-core's ``Thresholds::default()``."""
     if all(v == 0 for v in raw):
         return [None, None, None, None]
-    return [v * scale for v in raw]
+    return [calibrate(v) * scale for v in raw]
 
 
 def _threshold_evaluation(measurement: float, bounds: list[float | None]) -> dict[str, bool]:

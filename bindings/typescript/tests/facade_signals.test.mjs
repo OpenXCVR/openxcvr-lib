@@ -2,9 +2,11 @@
 // public facade. Requires `npm run build` first (npm test does that).
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import {
   decodeSff8472LaneSignalFlags,
   decodeSff8636LaneSignalFlags,
+  evaluateSff8472Thresholds,
   evaluateSff8636Thresholds,
   sff8472PagesFromCanonical,
   sff8636PagesFromCanonical,
@@ -89,4 +91,27 @@ test("synthetic SFF-8472 lane flags omit unmodeled adaptive EQ", () => {
   const pages = sff8472PagesFromCanonical({ a0h, a2h });
   const lanes = decodeSff8472LaneSignalFlags(pages);
   assert.deepEqual(lanes, [{ index: 1, rx_los: true, tx_disable: false, tx_fault: false }]);
+});
+
+test("SFF-8472 external calibration applies to threshold words", () => {
+  // The same synthetic pages feed the unified Rust health test.
+  const dir = new URL("../../../tests/fixtures/sff-8472-thresholds/", import.meta.url);
+  const a0h = readFileSync(new URL("external-calibration.a0h.bin", dir));
+  const a2h = readFileSync(new URL("external-calibration.a2h.bin", dir));
+  const expected = {
+    temperature: ["high_warning"],
+    supply_voltage: [],
+    tx_bias: ["high_alarm", "high_warning"],
+    tx_power: ["low_alarm", "low_warning"],
+    rx_power: ["low_warning"],
+  };
+  for (const disabled of [false, true]) {
+    if (disabled) a2h.fill(0, 0, 40);
+    const result = evaluateSff8472Thresholds({ a0h, a2h });
+    assert.deepEqual(Object.keys(result).sort(), Object.keys(expected).sort());
+    for (const [monitor, bounds] of Object.entries(result)) {
+      const tripped = Object.keys(bounds).filter((key) => bounds[key]);
+      assert.deepEqual(tripped, disabled ? [] : expected[monitor], monitor);
+    }
+  }
 });
