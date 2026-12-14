@@ -4,6 +4,7 @@
 #[allow(unused_imports)]
 use std::os::raw::c_char;
 
+pub const OPENXCVR_UNIFIED_ABI_VERSION: u32 = 1;
 #[allow(non_camel_case_types)]
 pub type openxcvr_unified_family = i32;
 pub const OPENXCVR_UNIFIED_FAMILY_CMIS: i32 = 1;

@@ -10,6 +10,8 @@ package unified
 #include <stdlib.h>
 #include <dlfcn.h>
 // Self-contained ABI declarations: no sibling checkout or link-time library.
+#define OPENXCVR_UNIFIED_ABI_VERSION 1u
+static uint32_t call_abi_version(void *fn) { return ((uint32_t (*)(void))fn)(); }
 typedef struct { size_t size; bool assume_nearest_revision; bool acknowledge_startup_interrupt; } options;
 typedef int32_t (*callback)(void*,uint8_t,uint8_t,uint8_t,uint8_t,uint8_t*,size_t);
 typedef struct { size_t size; void *ctx; callback read; callback write; } transport;
@@ -104,7 +106,9 @@ func loadLibrary() error {
 			return
 		}
 		functions := map[string]unsafe.Pointer{}
-		names := []string{"open_path", "open_bytes", "open_transport", "close", "get_standard_json", "read_summary_json", "list_capabilities_json", "check_support_json", "get_value_json", "error_to_json", "error_free", "string_free",
+		// Identify the library by its original open symbol, then check the ABI
+		// version before binding the rest of the entry points.
+		names := []string{"open_path", "abi_version", "open_bytes", "open_transport", "close", "get_standard_json", "read_summary_json", "list_capabilities_json", "check_support_json", "get_value_json", "error_to_json", "error_free", "string_free",
 			"open_pages", "open_eeprom", "open_i2c", "open_i2c_path", "open_kmod",
 			"open_eeprom_transport", "open_i2c_transport", "open_i2c_path_transport",
 			"transport_read", "transport_write", "transport_close", "read_field_json",
@@ -134,6 +138,15 @@ func loadLibrary() error {
 				fail(msg)
 				C.dlclose(lib)
 				return
+			}
+			if name == "abi_version" {
+				const expected = C.OPENXCVR_UNIFIED_ABI_VERSION
+				if actual := C.call_abi_version(p); actual != expected {
+					fail(fmt.Sprintf("ABI version mismatch: expected %d, got %d", expected, actual))
+					C.dlclose(lib)
+					return
+				}
+				continue
 			}
 			functions[name] = p
 		}

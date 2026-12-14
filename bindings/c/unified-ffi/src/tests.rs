@@ -1,5 +1,11 @@
 use super::*;
 
+#[test]
+fn abi_version_matches_generated_constant() {
+    let version: extern "C" fn() -> u32 = openxcvr_unified_abi_version;
+    assert_eq!(version(), OPENXCVR_UNIFIED_ABI_VERSION);
+}
+
 fn image() -> Vec<u8> {
     include_bytes!("../../../../tests/fixtures/sff-8472/finisar-ftlx8571d3bcl-mup0wb0.a0h.bin")
         .to_vec()

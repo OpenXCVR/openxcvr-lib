@@ -31,6 +31,11 @@ use std::{
 #[cfg(unix)]
 use std::os::unix::ffi::OsStrExt;
 
+#[no_mangle]
+pub extern "C" fn openxcvr_unified_abi_version() -> u32 {
+    OPENXCVR_UNIFIED_ABI_VERSION
+}
+
 type Result<T> = std::result::Result<T, XcvrError>;
 fn invalid(message: &str) -> XcvrError {
     XcvrError::new(ErrorKind::InvalidRequest, None, message)

@@ -19,6 +19,7 @@
 extern "C" {
 #endif
 
+#define OPENXCVR_UNIFIED_ABI_VERSION 1u
 typedef int32_t openxcvr_unified_family;
 #define OPENXCVR_UNIFIED_FAMILY_CMIS 1
 #define OPENXCVR_UNIFIED_FAMILY_SFF_8636 2
@@ -1571,6 +1572,9 @@ typedef int32_t openxcvr_unified_procedure_report_kind;
 #define OPENXCVR_UNIFIED_PROCEDURE_REPORT_KIND_READ 2
 #define OPENXCVR_UNIFIED_PROCEDURE_REPORT_KIND_WAITED 3
 #define OPENXCVR_UNIFIED_PROCEDURE_REPORT_KIND_FAILED 4
+
+/* Return the loaded library's ABI version before using other entry points. */
+uint32_t openxcvr_unified_abi_version(void);
 
 /* All fallible calls return 0 or a fixed error-kind code. Optional err is set
  * to NULL on success, otherwise to an owned error. Every non-NULL output slot

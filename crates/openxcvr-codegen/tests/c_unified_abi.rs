@@ -106,7 +106,11 @@ fn codes_are_vocabulary_identities_not_positions() {
     // Literal vocabulary identities from the synthetic YAML above and fixed
     // carrier ABI identities, including the procedure report discriminants.
     // Do not derive this oracle from the model, emitter, or emitted header.
+    assert!(header
+        .lines()
+        .any(|line| line == "uint32_t openxcvr_unified_abi_version(void);"));
     let expected = BTreeMap::from([
+        ("ABI_VERSION", 1),
         ("ERROR_KIND_UNSUPPORTED", 1),
         ("ERROR_KIND_UNKNOWN_REVISION", 2),
         ("ERROR_KIND_UNKNOWN_IDENTIFIER", 3),
@@ -174,6 +178,11 @@ fn codes_are_vocabulary_identities_not_positions() {
                 continue; // Include guard, not an ABI constant.
             }
             let (name, value) = rest.split_once(' ').unwrap();
+            let value = if name == "ABI_VERSION" {
+                value.strip_suffix('u').expect("unsigned C ABI version")
+            } else {
+                value
+            };
             assert!(
                 constants
                     .insert(name, value.parse::<i32>().unwrap())
@@ -188,10 +197,15 @@ fn codes_are_vocabulary_identities_not_positions() {
     );
     for (name, value) in &expected {
         let name = format!("OPENXCVR_UNIFIED_{name}");
+        let suffix = if name == "OPENXCVR_UNIFIED_ABI_VERSION" {
+            "u"
+        } else {
+            ""
+        };
         assert!(
             header
                 .lines()
-                .any(|line| line == format!("#define {name} {value}")),
+                .any(|line| line == format!("#define {name} {value}{suffix}")),
             "wrong C constant {name}: {value}"
         );
         let ty = if name.ends_with("_VERSION") {

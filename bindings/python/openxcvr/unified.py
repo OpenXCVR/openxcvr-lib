@@ -2,6 +2,8 @@
 
 Build with ``cargo build -p openxcvr-unified --release`` or install the rich
 CMake binding, then set OPENXCVR_UNIFIED_LIBRARY to the shared library path.
+Libraries built before the ABI handshake are still accepted if they provide
+all required symbols; libraries that report an incompatible version are rejected.
 """
 from __future__ import annotations
 
@@ -20,6 +22,7 @@ from ._generated.unified_types import (
 )
 
 
+EXPECTED_ABI_VERSION = 1
 _SUMMARY_AREAS = ("identity", "media", "readings", "health", "status")
 
 
@@ -262,6 +265,15 @@ def _load_library(path):
             "OPENXCVR_UNIFIED_LIBRARY at target/release/libopenxcvr_unified.so; "
             "or use the CMake install with -DOPENXCVR_C_RICH=ON."
         ) from error
+    if hasattr(lib, "openxcvr_unified_abi_version"):
+        abi_version = lib.openxcvr_unified_abi_version
+        abi_version.argtypes, abi_version.restype = [], C.c_uint32
+        actual = abi_version()
+        if actual != EXPECTED_ABI_VERSION:
+            raise LibraryNotFoundError(
+                f"Cannot load openxcvr_unified ({path!r}): ABI version mismatch: "
+                f"expected {EXPECTED_ABI_VERSION}, got {actual}."
+            )
     ptr, size, integer = C.c_void_p, C.c_size_t, C.c_int32
     output = [C.POINTER(ptr), C.POINTER(size)]
     opened = [C.POINTER(_Options), C.POINTER(ptr), C.POINTER(ptr)]
