@@ -59,6 +59,14 @@ breaking item so each claim can be traced to its landed change.
 
 ### Added
 
+- CMIS 5.0–5.2 and 5.4 use edition-qualified tables for observation and
+  readiness, and support password entry, named vendor programming and
+  managed CDB information queries. Raw preflight and write planning cover
+  qualified upper and banked ranges on CMIS 4.0, 5.0–5.2 and 5.4. The owner
+  still proves module support and establishes selection before transfer;
+  5.4 can address up to 32 lane banks when advertised. Unknown effects,
+  clearing reads and password bytes are not admitted by raw preflight
+  (`d7b934b7`).
 - CMIS 4.0/5.3: positively screen observation reads in lower memory and
   Pages 00h, 01h and 11h; export bootstrap windows, reads-only Page 00h
   confirmation, selector layout, the scoped Page 01h footprint and
