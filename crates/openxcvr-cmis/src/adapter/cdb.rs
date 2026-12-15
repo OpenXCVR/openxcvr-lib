@@ -1,18 +1,21 @@
-use std::{error::Error, fmt};
+use std::{borrow::Borrow, error::Error, fmt, marker::PhantomData};
 
-use openxcvr_core::{error::ModuleError, transport::I2C_ADDR_MODULE, Family, Rev};
+use openxcvr_core::{error::ModuleError, Family, Rev};
 
+use crate::generated::CmisCdbStatus;
 use crate::module::CmisTransport;
+use crate::operation::{drive, range, TransferResult, TransferStep, Walk};
 
+// Mailbox framing: schemas/cmis/page-9fh-cdb-message.yaml:37–247.
 const CDB_PAGE: u8 = 0x9F;
 const CDB_BANK: u8 = 0;
 const LOWER_PAGE: u8 = 0x00;
 const CDB_CMD_OFFSET: u8 = 128;
 const CDB_REPLY_HEADER_OFFSET: u8 = 134;
 const CDB_LPL_OFFSET: u8 = 136;
+// CdbStatus1: schemas/cmis/fields/lower-memory-part-07.yaml:136.
 const CDB_STATUS_OFFSET: u8 = 37;
 const CDB_IS_BUSY: u8 = 0x80;
-const CDB_SUCCESS: u8 = 0x01;
 const MAX_PAGE_LPL_LEN: usize = 120;
 // schemas/cmis/page-9fh-cdb-message.yaml (CMIS 5.3 § 8.23, Tables 8-178 &
 // 8-180, pp. 282-283): LPLLength covers 0..=120 bytes at Page 9Fh:136..=255.
@@ -560,6 +563,186 @@ enum ReplyPayload {
     Epl(Vec<u8>),
 }
 
+enum ExchangePhase {
+    Idle,
+    Stage,
+    Trigger,
+    Poll,
+    Header,
+    Lpl {
+        len: u8,
+        checksum: u8,
+    },
+    Epl {
+        used: usize,
+        checksum: u8,
+        bytes: Vec<u8>,
+    },
+}
+
+/// One typed CDB mailbox exchange. `R` holds the codec's request (by value
+/// or by reference), including any request facts needed for EPL reply sizing.
+/// This is a protocol mechanism, not the managed CDB admission/audit plan.
+/// The owner must qualify the backend's framing and completion semantics,
+/// enforce mailbox exclusion, schedule polls, and fence ambiguous failures.
+pub struct CdbPlan<C, R> {
+    request: R,
+    codec: PhantomData<fn() -> C>,
+    cmd: [u8; 2],
+    staged: Vec<u8>,
+    phase: ExchangePhase,
+    remaining: u32,
+}
+
+impl<C: CdbCommand, R: Borrow<C::Request>> CdbPlan<C, R> {
+    pub(crate) fn prepare(request: R, max_polls: u32) -> Result<Self, CdbError> {
+        C::validate_request(request.borrow())?;
+        let lpl = C::encode_lpl(request.borrow());
+        if lpl.len() > MAX_REQUEST_LPL_LEN {
+            return Err(CdbError::LplTooLong);
+        }
+        let cmd = C::CMD_ID.to_be_bytes();
+        let len = lpl.len() as u8;
+        let request_checksum = chkcode(&[cmd[0], cmd[1], 0, 0, len], &lpl);
+        let mut staged = Vec::with_capacity(6 + lpl.len());
+        staged.extend_from_slice(&[0, 0, len, request_checksum, 0, 0]);
+        staged.extend_from_slice(&lpl);
+        Ok(Self {
+            request,
+            codec: PhantomData,
+            cmd,
+            staged,
+            phase: ExchangePhase::Idle,
+            remaining: max_polls,
+        })
+    }
+
+    /// The exact next mailbox transfer. The parameters must be staged before
+    /// the CMDID trigger; the plan never offers both writes at once.
+    pub fn action(&self) -> TransferStep<'_> {
+        let status = || range(LOWER_PAGE, 0, CDB_STATUS_OFFSET, 1);
+        match &self.phase {
+            ExchangePhase::Idle => TransferStep::Read(status()),
+            ExchangePhase::Stage => {
+                TransferStep::write(CDB_PAGE, CDB_BANK, CDB_CMD_OFFSET + 2, &self.staged)
+            }
+            ExchangePhase::Trigger => {
+                TransferStep::write(CDB_PAGE, CDB_BANK, CDB_CMD_OFFSET, &self.cmd)
+            }
+            ExchangePhase::Poll => TransferStep::Poll {
+                range: status(),
+                remaining: self.remaining,
+            },
+            ExchangePhase::Header => {
+                TransferStep::Read(range(CDB_PAGE, CDB_BANK, CDB_REPLY_HEADER_OFFSET, 2))
+            }
+            ExchangePhase::Lpl { len, .. } => {
+                TransferStep::Read(range(CDB_PAGE, CDB_BANK, CDB_LPL_OFFSET, u16::from(*len)))
+            }
+            ExchangePhase::Epl { bytes, .. } => TransferStep::Read(range(
+                EPL_FIRST_PAGE + (bytes.len() / EPL_PAGE_LEN) as u8,
+                CDB_BANK,
+                EPL_PAGE_OFFSET,
+                EPL_PAGE_LEN as u16,
+            )),
+        }
+    }
+
+    /// Consume the result of the offered transfer. The response is decoded
+    /// only after successful status and reply framing/checksum validation.
+    pub fn step(
+        self,
+        result: Result<TransferResult<'_>, ModuleError>,
+    ) -> Result<Walk<Self, C::Response>, CdbError> {
+        match self.exchange_step(result)? {
+            Walk::Next(plan) => Ok(Walk::Next(plan)),
+            Walk::Complete(ReplyPayload::Lpl(lpl)) => {
+                C::decode_reply(CmisCdbStatus::Success.repr(), &lpl).map(Walk::Complete)
+            }
+            Walk::Complete(ReplyPayload::Epl(epl)) => {
+                C::decode_epl_reply(CmisCdbStatus::Success.repr(), &epl).map(Walk::Complete)
+            }
+        }
+    }
+
+    fn exchange_step(
+        mut self,
+        result: Result<TransferResult<'_>, ModuleError>,
+    ) -> Result<Walk<Self, ReplyPayload>, CdbError> {
+        let received = self.action().accept(result)?;
+        self.phase = match self.phase {
+            ExchangePhase::Idle => {
+                if received[0] & CDB_IS_BUSY != 0 {
+                    return Err(CdbError::Busy);
+                }
+                ExchangePhase::Stage
+            }
+            ExchangePhase::Stage => ExchangePhase::Trigger,
+            ExchangePhase::Trigger => ExchangePhase::Poll,
+            ExchangePhase::Poll => {
+                let status = received[0];
+                if status & CDB_IS_BUSY != 0 {
+                    self.remaining -= 1;
+                    ExchangePhase::Poll
+                } else if CmisCdbStatus::from(status) != CmisCdbStatus::Success {
+                    return Err(CdbError::Failed { status });
+                } else {
+                    ExchangePhase::Header
+                }
+            }
+            ExchangePhase::Header => {
+                let len = received[0];
+                let checksum = received[1];
+                if len >= EPL_REPLY_MIN {
+                    let actual = usize::from(len - EPL_REPLY_MIN + 1);
+                    let used = C::epl_reply_payload_len(self.request.borrow(), actual);
+                    let expected = used.div_ceil(EPL_PAGE_LEN);
+                    if expected != actual {
+                        return Err(CdbError::InvalidEplPageCount { expected, actual });
+                    }
+                    ExchangePhase::Epl {
+                        used,
+                        checksum,
+                        bytes: Vec::with_capacity(actual * EPL_PAGE_LEN),
+                    }
+                } else {
+                    validate_reply_length::<C>(usize::from(len))?;
+                    if len == 0 {
+                        return Ok(Walk::Complete(ReplyPayload::Lpl(Vec::new())));
+                    }
+                    ExchangePhase::Lpl { len, checksum }
+                }
+            }
+            ExchangePhase::Lpl { checksum, .. } => {
+                validate_reply_checksum(received, checksum)?;
+                return Ok(Walk::Complete(ReplyPayload::Lpl(received.to_vec())));
+            }
+            ExchangePhase::Epl {
+                used,
+                checksum,
+                mut bytes,
+            } => {
+                bytes.extend_from_slice(received);
+                if bytes.len() >= used {
+                    // Table 8-179 covers used bytes, not padding on the last page.
+                    bytes.truncate(used);
+                    validate_reply_checksum(&bytes, checksum)?;
+                    return Ok(Walk::Complete(ReplyPayload::Epl(bytes)));
+                }
+                ExchangePhase::Epl {
+                    used,
+                    checksum,
+                    bytes,
+                }
+            }
+        };
+        if matches!(self.phase, ExchangePhase::Poll) && self.remaining == 0 {
+            return Err(CdbError::Timeout);
+        }
+        Ok(Walk::Next(self))
+    }
+}
+
 /// The CDB framing helper: send typed commands over any CMIS transport.
 pub struct Cdb;
 
@@ -577,123 +760,27 @@ impl Cdb {
         C: CdbCommand,
         T: CmisTransport,
     {
-        match Self::exchange::<C, T>(transport, request, max_polls)? {
-            ReplyPayload::Lpl(lpl) => C::decode_reply(CDB_SUCCESS, &lpl),
-            ReplyPayload::Epl(epl) => C::decode_epl_reply(CDB_SUCCESS, &epl),
-        }
+        let plan = CdbPlan::<C, _>::prepare(request, max_polls)?;
+        drive(transport, plan, CdbPlan::action, CdbPlan::step)
     }
 
-    fn exchange<C: CdbCommand, T: CmisTransport>(
-        transport: &mut T,
-        request: &C::Request,
+    /// Plan a typed, bounded exchange using the revision checks of
+    /// [`Self::send_checked`]. The codec does not authorize the opcode or
+    /// establish backend qualification for production managed CDB.
+    pub fn plan_checked<C, R>(
+        request: R,
+        detected: Rev,
         max_polls: u32,
-    ) -> Result<ReplyPayload, CdbError> {
-        C::validate_request(request)?;
-        let lpl = C::encode_lpl(request);
-        if lpl.len() > MAX_REQUEST_LPL_LEN {
-            return Err(CdbError::LplTooLong);
+    ) -> Result<CdbPlan<C, R>, CdbError>
+    where
+        C: CdbCommand,
+        R: Borrow<C::Request>,
+    {
+        validate_catalog_cmis_rev(detected)?;
+        if let Some(op) = CdbOp::from_opcode(C::CMD_ID) {
+            op.check_rev(detected)?;
         }
-        if read_status(transport)? & CDB_IS_BUSY != 0 {
-            return Err(CdbError::Busy);
-        }
-
-        let cmd_msb = (C::CMD_ID >> 8) as u8;
-        let cmd_lsb = C::CMD_ID as u8;
-        let header_without_checksum = [cmd_msb, cmd_lsb, 0, 0, lpl.len() as u8];
-        let request_checksum = chkcode(&header_without_checksum, &lpl);
-
-        // Stage the request before writing CMDID, which triggers execution
-        // even when the transport splits the staged bytes across writes.
-        let mut staged = Vec::with_capacity(6 + lpl.len());
-        staged.extend_from_slice(&[0, 0, lpl.len() as u8, request_checksum, 0, 0]);
-        staged.extend_from_slice(&lpl);
-        transport.write(
-            I2C_ADDR_MODULE,
-            CDB_PAGE,
-            CDB_BANK,
-            CDB_CMD_OFFSET + 2,
-            &staged,
-        )?;
-        transport.write(
-            I2C_ADDR_MODULE,
-            CDB_PAGE,
-            CDB_BANK,
-            CDB_CMD_OFFSET,
-            &[cmd_msb, cmd_lsb],
-        )?;
-
-        for _ in 0..max_polls {
-            let status = read_status(transport)?;
-            if status & CDB_IS_BUSY != 0 {
-                continue;
-            }
-            if status != CDB_SUCCESS {
-                return Err(CdbError::Failed { status });
-            }
-            return Self::read_reply::<C, T>(transport, request);
-        }
-        Err(CdbError::Timeout)
-    }
-
-    fn read_reply<C: CdbCommand, T: CmisTransport>(
-        transport: &mut T,
-        request: &C::Request,
-    ) -> Result<ReplyPayload, CdbError> {
-        let mut reply_header = [0u8; 2];
-        transport.read(
-            I2C_ADDR_MODULE,
-            CDB_PAGE,
-            CDB_BANK,
-            CDB_REPLY_HEADER_OFFSET,
-            &mut reply_header,
-        )?;
-        let [rpl_length, reply_checksum] = reply_header;
-        if rpl_length >= EPL_REPLY_MIN {
-            let page_count = usize::from(rpl_length - EPL_REPLY_MIN + 1);
-            let used = C::epl_reply_payload_len(request, page_count);
-            let expected = used.div_ceil(EPL_PAGE_LEN);
-            if expected != page_count {
-                return Err(CdbError::InvalidEplPageCount {
-                    expected,
-                    actual: page_count,
-                });
-            }
-
-            let mut epl = vec![0; page_count * EPL_PAGE_LEN];
-            for (index, page) in epl.chunks_exact_mut(EPL_PAGE_LEN).enumerate() {
-                transport.read(
-                    I2C_ADDR_MODULE,
-                    EPL_FIRST_PAGE + index as u8,
-                    CDB_BANK,
-                    EPL_PAGE_OFFSET,
-                    page,
-                )?;
-            }
-            // Table 8-179 covers used bytes, not unused padding on the last page.
-            epl.truncate(used);
-            validate_reply_checksum(&epl, reply_checksum)?;
-            return Ok(ReplyPayload::Epl(epl));
-        }
-
-        let reply_len = usize::from(rpl_length);
-        validate_reply_length::<C>(reply_len)?;
-
-        let mut reply_lpl = vec![0u8; reply_len];
-        if reply_len > 0 {
-            transport.read(
-                I2C_ADDR_MODULE,
-                CDB_PAGE,
-                CDB_BANK,
-                CDB_LPL_OFFSET,
-                &mut reply_lpl,
-            )?;
-        }
-
-        // CMIS 5.3 Table 8-179: RPLChkCode is the one's complement of the sum
-        // of reply LPL bytes 136..(136+RPLLength-1); it is 0 only when there is
-        // no reply message body, so verify exactly when a body is present.
-        validate_reply_checksum(&reply_lpl, reply_checksum)?;
-        Ok(ReplyPayload::Lpl(reply_lpl))
+        CdbPlan::prepare(request, max_polls)
     }
 
     /// Like [`send`](Self::send) but first verifies the command is defined in
@@ -719,24 +806,9 @@ impl Cdb {
         C: CdbCommand,
         T: CmisTransport,
     {
-        validate_catalog_cmis_rev(detected)?;
-        if let Some(op) = CdbOp::from_opcode(C::CMD_ID) {
-            op.check_rev(detected)?;
-        }
-        Self::send::<C, T>(transport, request, max_polls)
+        let plan = Self::plan_checked::<C, _>(request, detected, max_polls)?;
+        drive(transport, plan, CdbPlan::action, CdbPlan::step)
     }
-}
-
-fn read_status(transport: &mut impl CmisTransport) -> Result<u8, CdbError> {
-    let mut status = [0];
-    transport.read(
-        I2C_ADDR_MODULE,
-        LOWER_PAGE,
-        0,
-        CDB_STATUS_OFFSET,
-        &mut status,
-    )?;
-    Ok(status[0])
 }
 
 /// Pure common reply framing checks; callers still own status/correlation.
@@ -1229,7 +1301,8 @@ impl CmisCdbPmModuleEpl {
         request: &CmisCdbPmModuleEplRequest,
         max_polls: u32,
     ) -> Result<Vec<u8>, CdbError> {
-        match Cdb::exchange::<Self, T>(transport, request, max_polls)? {
+        let plan = CdbPlan::<Self, _>::prepare(request, max_polls)?;
+        match drive(transport, plan, CdbPlan::action, CdbPlan::exchange_step)? {
             ReplyPayload::Epl(epl) => Ok(epl),
             ReplyPayload::Lpl(lpl) if !lpl.is_empty() => Err(CdbError::InvalidReplyLength {
                 expected: 0,
@@ -1563,6 +1636,9 @@ impl CdbCommand for CmisCdbGetDigestSignatureLpl {
 mod tests {
     use super::*;
     use openxcvr_core::transport::Transport;
+    use openxcvr_core::transport::I2C_ADDR_MODULE;
+
+    use crate::operation::tests::{assert_same_trace, Transfer};
 
     struct MockTransport {
         lower: [u8; 128],
@@ -1571,6 +1647,8 @@ mod tests {
         read_call_count: u32,
         pending_reply: Vec<u8>,
         reply_checksum_override: Option<u8>,
+        pending_epl_header: Option<[u8; 2]>,
+        page_a0: [u8; 128],
     }
 
     impl MockTransport {
@@ -1584,6 +1662,8 @@ mod tests {
                 read_call_count: 0,
                 pending_reply: Vec::new(),
                 reply_checksum_override: None,
+                pending_epl_header: None,
+                page_a0: [0; 128],
             }
         }
 
@@ -1627,6 +1707,8 @@ mod tests {
                 buf.copy_from_slice(&self.lower[start..start + buf.len()]);
             } else if page == CDB_PAGE {
                 buf.copy_from_slice(&self.page_9f[start..start + buf.len()]);
+            } else if page == 0xa0 {
+                buf.copy_from_slice(&self.page_a0[start - 128..start - 128 + buf.len()]);
             } else {
                 return Err(ModuleError::Io(
                     format!("unexpected page 0x{page:02x}").into(),
@@ -1648,17 +1730,19 @@ mod tests {
             let start = offset as usize;
             if page == CDB_PAGE {
                 self.page_9f[start..start + data.len()].copy_from_slice(data);
-                if offset == CDB_CMD_OFFSET && !self.pending_reply.is_empty() {
-                    // The module executed the command: publish the reply
-                    // header and payload (the staged request already
-                    // overwrote that range).
-                    let reply = std::mem::take(&mut self.pending_reply);
-                    self.page_9f[134] = reply.len() as u8;
-                    self.page_9f[135] = self
-                        .reply_checksum_override
-                        .take()
-                        .unwrap_or_else(|| chkcode(&[], &reply));
-                    self.page_9f[136..136 + reply.len()].copy_from_slice(&reply);
+                if offset == CDB_CMD_OFFSET {
+                    // The trigger publishes the reply header and any LPL body.
+                    if let Some(header) = self.pending_epl_header.take() {
+                        self.page_9f[134..136].copy_from_slice(&header);
+                    } else if !self.pending_reply.is_empty() {
+                        let reply = std::mem::take(&mut self.pending_reply);
+                        self.page_9f[134] = reply.len() as u8;
+                        self.page_9f[135] = self
+                            .reply_checksum_override
+                            .take()
+                            .unwrap_or_else(|| chkcode(&[], &reply));
+                        self.page_9f[136..136 + reply.len()].copy_from_slice(&reply);
+                    }
                 }
                 Ok(())
             } else {
@@ -1674,6 +1758,78 @@ mod tests {
     }
 
     impl CmisTransport for MockTransport {}
+
+    #[test]
+    fn cdb_driver_and_plan_have_identical_trace() {
+        let request = CmisCdbRmonStatisticsRequest {
+            clear_on_read: true,
+            monitor_location: false,
+            data_path_id: 1,
+        };
+        assert_same_trace(
+            || {
+                let mut fake = MockTransport::new();
+                fake.set_cdb_status(0x81);
+                fake.stage_reply(&[0xab; 120]);
+                fake
+            },
+            |fake| Cdb::send_checked::<CmisCdbRmonStatistics, _>(fake, &request, Rev::CMIS_5_3, 2),
+            Cdb::plan_checked::<CmisCdbRmonStatistics, _>(&request, Rev::CMIS_5_3, 2).unwrap(),
+            CdbPlan::action,
+            CdbPlan::step,
+            (
+                CmisCdbRmonStatisticsResponse {
+                    rmon_u48_counters: vec![0xab; 72],
+                    rmon_u32_counters: vec![0xab; 48],
+                },
+                &[
+                    Transfer::read(0, 0, 37, &[0]),
+                    Transfer::write(0x9f, 0, 130, &[0, 0, 2, 0x5a, 0, 0, 0x80, 1]),
+                    Transfer::write(0x9f, 0, 128, &[0x02, 0x20]),
+                    Transfer::read(0, 0, 37, &[0x81]),
+                    Transfer::read(0, 0, 37, &[0x01]),
+                    Transfer::read(0x9f, 0, 134, &[120, 0xd7]),
+                    Transfer::read(0x9f, 0, 136, &[0xab; 120]),
+                ],
+            ),
+        );
+    }
+
+    #[test]
+    fn cdb_epl_matches_base_wire_trace() {
+        let request = CmisCdbPmModuleEplRequest {
+            observables: vec![1],
+            ..Default::default()
+        };
+        let mut page = [0xde; 128];
+        // One six-byte PM record; checksum excludes the padding read with it.
+        page[..6].copy_from_slice(&[1, 2, 3, 4, 5, 6]);
+        assert_same_trace(
+            || {
+                let mut fake = MockTransport::new();
+                fake.set_cdb_status(0x81);
+                fake.pending_epl_header = Some([0xf0, 0xea]);
+                fake.page_a0 = page;
+                fake
+            },
+            |fake| Cdb::send_checked::<CmisCdbPmModuleEpl, _>(fake, &request, Rev::CMIS_5_3, 2),
+            Cdb::plan_checked::<CmisCdbPmModuleEpl, _>(&request, Rev::CMIS_5_3, 2).unwrap(),
+            CdbPlan::action,
+            CdbPlan::step,
+            (
+                CmisCdbPmModuleEplResponse,
+                &[
+                    Transfer::read(0, 0, 37, &[0]),
+                    Transfer::write(0x9f, 0, 130, &[0, 0, 5, 0xe6, 0, 0, 0, 1, 0, 0, 0]),
+                    Transfer::write(0x9f, 0, 128, &[0x02, 0x11]),
+                    Transfer::read(0, 0, 37, &[0x81]),
+                    Transfer::read(0, 0, 37, &[0x01]),
+                    Transfer::read(0x9f, 0, 134, &[0xf0, 0xea]),
+                    Transfer::read(0xa0, 0, 128, &page),
+                ],
+            ),
+        );
+    }
 
     #[test]
     fn test_module_features_success() {

@@ -1,13 +1,16 @@
 use std::{error::Error, fmt};
 
-use openxcvr_core::{error::ModuleError, transport::I2C_ADDR_MODULE, Family, Rev};
+use openxcvr_core::{error::ModuleError, Family, Rev};
 
 use openxcvr_core::fsm::{FsmTable, FsmTransition};
 
 use crate::generated::fsm::cmis_data_path_state_machine;
 use crate::generated::CmisDataPathState;
 use crate::module::CmisTransport;
+use crate::operation::{drive, range, TransferResult, TransferStep, Walk};
 
+// DPDeinit and DPState: schemas/cmis/fields/page-10h-lane-control-part-01.yaml:7
+// and schemas/cmis/fields/page-11h-lane-status-part-01.yaml:8.
 const DPSM_CONTROL_PAGE: u8 = 0x10;
 const DPSM_STATE_PAGE: u8 = 0x11;
 const DPSM_STATE_OFFSET: u8 = 128;
@@ -355,6 +358,151 @@ impl From<ModuleError> for DpsmError {
     }
 }
 
+enum Target {
+    Exact(DpState),
+    Terminal {
+        tx_disabled: bool,
+        dp_init_pending: bool,
+    },
+    ApplicationActive,
+}
+
+enum Phase {
+    DeinitRead,
+    ControlWrite { offset: u8, value: u8 },
+    Poll,
+}
+
+/// Caller-driven DPSM control and bounded state polling. Uses the same
+/// generated state decode as [`Dpsm::state_for_rev`] on revision-qualified walks.
+pub struct DpsmPlan {
+    rev: Option<Rev>,
+    dp_id: u8,
+    remaining: u32,
+    target: Target,
+    phase: Phase,
+}
+
+fn state_range(dp_id: u8) -> openxcvr_core::types::management::Range {
+    range(DPSM_STATE_PAGE, dp_id / 8, DPSM_STATE_OFFSET, 4)
+}
+
+fn raw_nibble(dp_id: u8, bytes: &[u8]) -> u8 {
+    let lane = dp_id % 8;
+    (bytes[usize::from(lane / 2)] >> (4 * (lane % 2))) & 0x0f
+}
+
+impl DpsmPlan {
+    fn new(
+        rev: Option<Rev>,
+        dp_id: u8,
+        remaining: u32,
+        target: Target,
+        phase: Phase,
+    ) -> Result<Self, DpsmError> {
+        if let Some(rev) = rev {
+            validate_catalog_cmis_rev(rev)?;
+        }
+        if dp_id >= MAX_DP_ID {
+            return Err(DpsmError::InvalidDpId(dp_id));
+        }
+        if matches!(phase, Phase::Poll) && remaining == 0 {
+            return Err(DpsmError::Timeout);
+        }
+        Ok(Self {
+            rev,
+            dp_id,
+            remaining,
+            target,
+            phase,
+        })
+    }
+
+    pub(crate) fn application_wait(rev: Rev, dp_id: u8, remaining: u32) -> Result<Self, DpsmError> {
+        Self::new(
+            Some(rev),
+            dp_id,
+            remaining,
+            Target::ApplicationActive,
+            Phase::Poll,
+        )
+    }
+
+    /// The next read, write or poll; no bus or clock access.
+    pub fn action(&self) -> TransferStep<'_> {
+        let bank = self.dp_id / 8;
+        match &self.phase {
+            Phase::DeinitRead => {
+                TransferStep::Read(range(DPSM_CONTROL_PAGE, bank, DPSM_DEACTIVATE_OFFSET, 1))
+            }
+            Phase::ControlWrite { offset, value } => TransferStep::write(
+                DPSM_CONTROL_PAGE,
+                bank,
+                *offset,
+                std::slice::from_ref(value),
+            ),
+            Phase::Poll => TransferStep::Poll {
+                range: state_range(self.dp_id),
+                remaining: self.remaining,
+            },
+        }
+    }
+
+    /// Consume the result of this plan's action, offering the next step or
+    /// returning the reached state. Invalid or failed results end the walk.
+    pub fn step(
+        mut self,
+        result: Result<TransferResult<'_>, ModuleError>,
+    ) -> Result<Walk<Self, DpState>, DpsmError> {
+        let bytes = self.action().accept(result)?;
+        match self.phase {
+            Phase::DeinitRead => {
+                self.phase = Phase::ControlWrite {
+                    offset: DPSM_DEACTIVATE_OFFSET,
+                    value: bytes[0] | (1 << (self.dp_id % 8)),
+                };
+            }
+            Phase::ControlWrite { .. } => self.phase = Phase::Poll,
+            Phase::Poll => {
+                let raw = raw_nibble(self.dp_id, bytes);
+                let state = match self.rev {
+                    Some(rev) => DpState::from_nibble_for_rev(raw, rev),
+                    None => DpState::from_nibble(raw),
+                };
+                let reached = match self.target {
+                    Target::Exact(target) => state == target,
+                    Target::ApplicationActive => {
+                        matches!(state, DpState::Activated | DpState::Initialized)
+                    }
+                    Target::Terminal {
+                        tx_disabled,
+                        dp_init_pending,
+                    } => state.is_terminal_for_rev(
+                        self.rev.expect("terminal waits are revision-qualified"),
+                        tx_disabled,
+                        dp_init_pending,
+                    )?,
+                };
+                if reached {
+                    return Ok(Walk::Complete(state));
+                }
+                self.remaining -= 1;
+            }
+        }
+        if matches!(self.phase, Phase::Poll) && self.remaining == 0 {
+            return Err(DpsmError::Timeout);
+        }
+        Ok(Walk::Next(self))
+    }
+}
+
+fn apply_init(dp_id: u8) -> Phase {
+    Phase::ControlWrite {
+        offset: DPSM_ACTIVATE_OFFSET,
+        value: 1 << (dp_id % 8),
+    }
+}
+
 /// Data-path state-machine helper over any CMIS transport.
 pub struct Dpsm;
 
@@ -372,25 +520,10 @@ impl Dpsm {
             return Err(DpsmError::InvalidDpId(dp_id));
         }
 
-        // Pages 10h/11h are lane-banked in groups of 8 lanes: bank k covers
-        // lanes 8k+1..=8k+8 (CMIS 5.3 § 8.2), so dp 0..7 all live in bank 0.
-        let bank = dp_id / 8;
+        let r = state_range(dp_id);
         let mut buf = [0u8; 4];
-        transport.read(
-            I2C_ADDR_MODULE,
-            DPSM_STATE_PAGE,
-            bank,
-            DPSM_STATE_OFFSET,
-            &mut buf,
-        )?;
-
-        let nibble_pos = dp_id % 8;
-        let byte = buf[(nibble_pos / 2) as usize];
-        Ok(if nibble_pos % 2 == 0 {
-            byte & 0x0F
-        } else {
-            (byte >> 4) & 0x0F
-        })
+        transport.read(r.address, r.page, r.bank, r.offset, &mut buf)?;
+        Ok(raw_nibble(dp_id, &buf))
     }
 
     /// Decode the current Data Path State for `dp_id`, assuming the canonical
@@ -443,13 +576,12 @@ impl Dpsm {
         target: DpState,
         max_polls: u32,
     ) -> Result<(), DpsmError> {
-        for _ in 0..max_polls {
-            if Self::current_state(transport, dp_id)? == target {
-                return Ok(());
-            }
+        // Legacy zero-budget waits never validate the lane.
+        if max_polls == 0 {
+            return Err(DpsmError::Timeout);
         }
-
-        Err(DpsmError::Timeout)
+        let plan = DpsmPlan::new(None, dp_id, max_polls, Target::Exact(target), Phase::Poll)?;
+        drive(transport, plan, DpsmPlan::action, DpsmPlan::step).map(|_| ())
     }
 
     /// Poll the revision-qualified Data Path State for `dp_id` until it is
@@ -481,19 +613,9 @@ impl Dpsm {
         dp_init_pending: bool,
         max_polls: u32,
     ) -> Result<DpState, DpsmError> {
-        validate_catalog_cmis_rev(rev)?;
-        if dp_id >= MAX_DP_ID {
-            return Err(DpsmError::InvalidDpId(dp_id));
-        }
-
-        for _ in 0..max_polls {
-            let state = Self::state_for_rev(transport, rev, dp_id)?;
-            if state.is_terminal_for_rev(rev, tx_disabled, dp_init_pending)? {
-                return Ok(state);
-            }
-        }
-
-        Err(DpsmError::Timeout)
+        let plan =
+            Self::plan_wait_for_terminal(rev, dp_id, tx_disabled, dp_init_pending, max_polls)?;
+        drive(transport, plan, DpsmPlan::action, DpsmPlan::step)
     }
 
     /// Write the SCS0 ApplyDPInit lane mask for `dp_id` (Page 10h bank of
@@ -519,26 +641,9 @@ impl Dpsm {
         dp_init_pending: bool,
         max_polls: u32,
     ) -> Result<DpState, DpsmError> {
-        validate_catalog_cmis_rev(rev)?;
-        if dp_id >= MAX_DP_ID {
-            return Err(DpsmError::InvalidDpId(dp_id));
-        }
-
-        transport.write(
-            I2C_ADDR_MODULE,
-            DPSM_CONTROL_PAGE,
-            dp_id / 8,
-            DPSM_ACTIVATE_OFFSET,
-            &[1u8 << (dp_id % 8)],
-        )?;
-        Self::wait_for_terminal(
-            transport,
-            rev,
-            dp_id,
-            tx_disabled,
-            dp_init_pending,
-            max_polls,
-        )
+        let plan =
+            Self::plan_activate_for_rev(rev, dp_id, tx_disabled, dp_init_pending, max_polls)?;
+        drive(transport, plan, DpsmPlan::action, DpsmPlan::step)
     }
 
     /// Write the SCS0 ApplyDPInit lane mask for `dp_id` and wait for
@@ -554,18 +659,14 @@ impl Dpsm {
         dp_id: u8,
         max_polls: u32,
     ) -> Result<(), DpsmError> {
-        if dp_id >= MAX_DP_ID {
-            return Err(DpsmError::InvalidDpId(dp_id));
-        }
-
-        transport.write(
-            I2C_ADDR_MODULE,
-            DPSM_CONTROL_PAGE,
-            dp_id / 8,
-            DPSM_ACTIVATE_OFFSET,
-            &[1u8 << (dp_id % 8)],
+        let plan = DpsmPlan::new(
+            None,
+            dp_id,
+            max_polls,
+            Target::Exact(DpState::Initialized),
+            apply_init(dp_id),
         )?;
-        Self::wait_for(transport, dp_id, DpState::Initialized, max_polls)
+        drive(transport, plan, DpsmPlan::action, DpsmPlan::step).map(|_| ())
     }
 
     /// Deactivate one data path and wait for it to return to Deactivated.
@@ -574,32 +675,77 @@ impl Dpsm {
         dp_id: u8,
         max_polls: u32,
     ) -> Result<(), DpsmError> {
-        if dp_id >= MAX_DP_ID {
-            return Err(DpsmError::InvalidDpId(dp_id));
-        }
-
-        let bank = dp_id / 8;
-        let mut deinit = [0u8; 1];
-        transport.read(
-            I2C_ADDR_MODULE,
-            DPSM_CONTROL_PAGE,
-            bank,
-            DPSM_DEACTIVATE_OFFSET,
-            &mut deinit,
+        let plan = DpsmPlan::new(
+            None,
+            dp_id,
+            max_polls,
+            Target::Exact(DpState::Deactivated),
+            Phase::DeinitRead,
         )?;
-        deinit[0] |= 1u8 << (dp_id % 8);
-        transport.write(
-            I2C_ADDR_MODULE,
-            DPSM_CONTROL_PAGE,
-            bank,
-            DPSM_DEACTIVATE_OFFSET,
-            &deinit,
-        )?;
-        Self::wait_for(transport, dp_id, DpState::Deactivated, max_polls)
+        drive(transport, plan, DpsmPlan::action, DpsmPlan::step).map(|_| ())
     }
 }
 
 impl Dpsm {
+    /// Plan revision-qualified terminal polling with up to `max_polls` reads.
+    /// The supplied Tx/pending facts have the same meaning as in
+    /// [`Self::wait_for_terminal`].
+    pub fn plan_wait_for_terminal(
+        rev: Rev,
+        dp_id: u8,
+        tx_disabled: bool,
+        dp_init_pending: bool,
+        max_polls: u32,
+    ) -> Result<DpsmPlan, DpsmError> {
+        DpsmPlan::new(
+            Some(rev),
+            dp_id,
+            max_polls,
+            Target::Terminal {
+                tx_disabled,
+                dp_init_pending,
+            },
+            Phase::Poll,
+        )
+    }
+
+    /// Plan one ApplyDPInit lane write followed by revision-qualified polling.
+    /// Like [`Self::activate_for_rev`], a zero budget still offers the write.
+    pub fn plan_activate_for_rev(
+        rev: Rev,
+        dp_id: u8,
+        tx_disabled: bool,
+        dp_init_pending: bool,
+        max_polls: u32,
+    ) -> Result<DpsmPlan, DpsmError> {
+        DpsmPlan::new(
+            Some(rev),
+            dp_id,
+            max_polls,
+            Target::Terminal {
+                tx_disabled,
+                dp_init_pending,
+            },
+            apply_init(dp_id),
+        )
+    }
+
+    /// Plan a DPDeinit lane read/modify/write followed by revision-qualified
+    /// polling for Deactivated. A zero budget still offers the control RMW.
+    pub fn plan_deactivate_for_rev(
+        rev: Rev,
+        dp_id: u8,
+        max_polls: u32,
+    ) -> Result<DpsmPlan, DpsmError> {
+        DpsmPlan::new(
+            Some(rev),
+            dp_id,
+            max_polls,
+            Target::Exact(DpState::Deactivated),
+            Phase::DeinitRead,
+        )
+    }
+
     /// The generated behaviour table for `rev`, or
     /// `None` for any non-catalog or non-CMIS revision context. Fail closed:
     /// callers must refuse to plan under an unsupported revision, never
@@ -654,9 +800,85 @@ mod tests {
     use super::*;
     use std::collections::VecDeque;
 
-    use openxcvr_core::transport::Transport;
+    use openxcvr_core::transport::{Transport, I2C_ADDR_MODULE};
+
+    use crate::operation::tests::{assert_same_trace, Transfer};
 
     // ── Generated-enum dedup + revision-aware planning ──
+
+    #[test]
+    fn dpsm_driver_and_plan_have_identical_trace() {
+        assert_same_trace(
+            || {
+                let mut fake = MockTransport::new();
+                fake.poll_sequence
+                    .extend([[0x70, 0, 0, 0], [0x40, 0, 0, 0]]);
+                fake
+            },
+            |fake| Dpsm::activate_for_rev(fake, Rev::CMIS_3_0, 1, false, false, 2),
+            Dpsm::plan_activate_for_rev(Rev::CMIS_3_0, 1, false, false, 2).unwrap(),
+            DpsmPlan::action,
+            DpsmPlan::step,
+            (
+                DpState::Activated,
+                &[
+                    Transfer::write(0x10, 0, 143, &[0x02]),
+                    Transfer::read(0x11, 0, 128, &[0x70, 0, 0, 0]),
+                    Transfer::read(0x11, 0, 128, &[0x40, 0, 0, 0]),
+                ],
+            ),
+        );
+    }
+
+    #[test]
+    fn dpsm_deactivate_matches_base_wire_trace() {
+        assert_same_trace(
+            || {
+                let mut fake = MockTransport::new();
+                fake.page_10h_control[0][128] = 0x81;
+                fake.poll_sequence
+                    .extend([[0, 0x30, 0, 0], [0, 0x10, 0, 0]]);
+                fake
+            },
+            // The legacy driver reports unit only once Deactivated is reached.
+            |fake| Dpsm::deactivate(fake, 3, 2).map(|()| DpState::Deactivated),
+            Dpsm::plan_deactivate_for_rev(Rev::CMIS_5_3, 3, 2).unwrap(),
+            DpsmPlan::action,
+            DpsmPlan::step,
+            (
+                DpState::Deactivated,
+                &[
+                    Transfer::read(0x10, 0, 128, &[0x81]),
+                    Transfer::write(0x10, 0, 128, &[0x89]),
+                    Transfer::read(0x11, 0, 128, &[0, 0x30, 0, 0]),
+                    Transfer::read(0x11, 0, 128, &[0, 0x10, 0, 0]),
+                ],
+            ),
+        );
+    }
+
+    #[test]
+    fn dpsm_terminal_wait_matches_base_wire_trace() {
+        assert_same_trace(
+            || {
+                let mut fake = MockTransport::new();
+                fake.poll_sequence
+                    .extend([[0, 0, 0x02, 0], [0, 0, 0x07, 0]]);
+                fake
+            },
+            |fake| Dpsm::wait_for_terminal(fake, Rev::CMIS_5_3, 4, false, true, 2),
+            Dpsm::plan_wait_for_terminal(Rev::CMIS_5_3, 4, false, true, 2).unwrap(),
+            DpsmPlan::action,
+            DpsmPlan::step,
+            (
+                DpState::Initialized,
+                &[
+                    Transfer::read(0x11, 0, 128, &[0, 0, 0x02, 0]),
+                    Transfer::read(0x11, 0, 128, &[0, 0, 0x07, 0]),
+                ],
+            ),
+        );
+    }
 
     #[test]
     fn dpstate_conversions_are_lossless_on_raw_values() {

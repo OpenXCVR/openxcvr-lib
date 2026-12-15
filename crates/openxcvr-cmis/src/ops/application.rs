@@ -1,13 +1,15 @@
 use std::{error::Error, fmt};
 
-use openxcvr_core::{error::ModuleError, transport::I2C_ADDR_MODULE, Rev};
+use openxcvr_core::{error::ModuleError, Rev};
 
 use crate::{
-    adapter::dpsm::{DpState, Dpsm, DpsmError},
+    adapter::dpsm::{DpsmError, DpsmPlan},
     generated::Sff8024HostElectricalInterface,
     module::CmisTransport,
+    operation::{drive, range, TransferResult, TransferStep, Walk},
 };
 
+// SCS0 layout: schemas/cmis/fields/page-10h-lane-control-part-02.yaml:33,82–130.
 const STAGED_CONTROL_PAGE: u8 = 0x10;
 /// SCS0::ApplyDPInitLane trigger (CMIS 5.3 § 8.9.3.1, Table 8-70).
 const SCS0_APPLY_DP_INIT_OFFSET: u8 = 143;
@@ -128,58 +130,105 @@ pub fn list_advertised<T: CmisTransport>(
     transport: &mut T,
     rev: Rev,
 ) -> Result<Vec<Application>, AppError> {
-    Ok(read_advertised(transport, rev)?.0)
+    drive(
+        transport,
+        AdvertisementPlan::new(rev)?,
+        AdvertisementPlan::action,
+        AdvertisementPlan::step,
+    )
+    .map(|(apps, _)| apps)
 }
 
-fn read_advertised<T: CmisTransport>(
-    transport: &mut T,
-    rev: Rev,
-) -> Result<(Vec<Application>, bool), AppError> {
-    use crate::generated::{v3_0, v4_0, v5_0, v5_1, v5_2, v5_3, v5_4};
-    macro_rules! decode {
-        ($m:ident, $page:ident) => {
-            |buf| {
-                let p = $m::$page::decode(buf);
+enum AdvertisementPhase {
+    Layout,
+    Lower { flat: bool },
+    Upper(Vec<Application>),
+}
+
+struct AdvertisementPlan {
+    decode_lower: DescriptorDecoder<8>,
+    decode_upper: DescriptorDecoder<7>,
+    phase: AdvertisementPhase,
+}
+
+impl AdvertisementPlan {
+    fn new(rev: Rev) -> Result<Self, AppError> {
+        use crate::generated::{v3_0, v4_0, v5_0, v5_1, v5_2, v5_3, v5_4};
+        macro_rules! decode {
+            ($m:ident, $page:ident) => {
+                |buf| {
+                    let p = $m::$page::decode(buf);
+                    (
+                        p.host_interface_id_app,
+                        p.host_lane_count_app,
+                        p.media_lane_count_app,
+                    )
+                }
+            };
+        }
+        macro_rules! decoders {
+            ($m:ident) => {
                 (
-                    p.host_interface_id_app,
-                    p.host_lane_count_app,
-                    p.media_lane_count_app,
+                    decode!($m, CmisLowerMemory),
+                    decode!($m, CmisPage01hAdvertising),
                 )
+            };
+        }
+        let (decode_lower, decode_upper): (DescriptorDecoder<8>, DescriptorDecoder<7>) = match rev {
+            Rev::CMIS_3_0 => decoders!(v3_0),
+            Rev::CMIS_4_0 => decoders!(v4_0),
+            Rev::CMIS_5_0 => decoders!(v5_0),
+            Rev::CMIS_5_1 => decoders!(v5_1),
+            Rev::CMIS_5_2 => decoders!(v5_2),
+            Rev::CMIS_5_3 => decoders!(v5_3),
+            Rev::CMIS_5_4 => decoders!(v5_4),
+            _ => return Err(ModuleError::Unsupported.into()),
+        };
+
+        Ok(Self {
+            decode_lower,
+            decode_upper,
+            phase: AdvertisementPhase::Layout,
+        })
+    }
+
+    fn action(&self) -> TransferStep<'_> {
+        TransferStep::Read(match self.phase {
+            AdvertisementPhase::Layout => range(0, 0, 2, 1),
+            AdvertisementPhase::Lower { .. } => range(0, 0, 85, 33),
+            AdvertisementPhase::Upper(_) => range(1, 0, 223, 28),
+        })
+    }
+
+    fn step(
+        mut self,
+        result: Result<TransferResult<'_>, ModuleError>,
+    ) -> Result<Walk<Self, (Vec<Application>, bool)>, AppError> {
+        let bytes = self.action().accept(result)?;
+        self.phase = match self.phase {
+            AdvertisementPhase::Layout => AdvertisementPhase::Lower {
+                flat: bytes[0] & 0x80 != 0,
+            },
+            AdvertisementPhase::Lower { flat } => {
+                let mut lower = [0; 128];
+                lower[85..118].copy_from_slice(bytes);
+                let mut apps = Vec::new();
+                let continued =
+                    append_slots(&mut apps, 1, &lower[86..118], (self.decode_lower)(&lower));
+                if flat || !continued {
+                    return Ok(Walk::Complete((apps, flat)));
+                }
+                AdvertisementPhase::Upper(apps)
+            }
+            AdvertisementPhase::Upper(mut apps) => {
+                let mut upper = [0; 128];
+                upper[95..123].copy_from_slice(bytes);
+                append_slots(&mut apps, 9, &upper[95..123], (self.decode_upper)(&upper));
+                return Ok(Walk::Complete((apps, false)));
             }
         };
+        Ok(Walk::Next(self))
     }
-    macro_rules! decoders {
-        ($m:ident) => {
-            (
-                decode!($m, CmisLowerMemory),
-                decode!($m, CmisPage01hAdvertising),
-            )
-        };
-    }
-    let (decode_lower, decode_upper): (DescriptorDecoder<8>, DescriptorDecoder<7>) = match rev {
-        Rev::CMIS_3_0 => decoders!(v3_0),
-        Rev::CMIS_4_0 => decoders!(v4_0),
-        Rev::CMIS_5_0 => decoders!(v5_0),
-        Rev::CMIS_5_1 => decoders!(v5_1),
-        Rev::CMIS_5_2 => decoders!(v5_2),
-        Rev::CMIS_5_3 => decoders!(v5_3),
-        Rev::CMIS_5_4 => decoders!(v5_4),
-        _ => return Err(ModuleError::Unsupported.into()),
-    };
-
-    let mut layout = [0u8];
-    transport.read(I2C_ADDR_MODULE, 0, 0, 2, &mut layout)?;
-    let flat = layout[0] & 0x80 != 0;
-    let mut apps = Vec::new();
-    let mut lower = [0; 128];
-    transport.read(I2C_ADDR_MODULE, 0, 0, 85, &mut lower[85..118])?;
-    let continued = append_slots(&mut apps, 1, &lower[86..118], decode_lower(&lower));
-    if !flat && continued {
-        let mut upper = [0; 128];
-        transport.read(I2C_ADDR_MODULE, 1, 0, 223, &mut upper[95..123])?;
-        append_slots(&mut apps, 9, &upper[95..123], decode_upper(&upper));
-    }
-    Ok((apps, flat))
 }
 
 /// Whether an unused host lane can be provisioned without a preceding
@@ -221,54 +270,153 @@ pub fn activate<T: CmisTransport>(
     dp_id: u8,
     max_polls: u32,
 ) -> Result<(), AppError> {
-    let (apps, flat) = read_advertised(transport, rev)?;
-    if flat {
-        return Err(ModuleError::Unsupported.into());
-    }
-    let app = apps
-        .into_iter()
-        .find(|app| app.app_sel_code == app_sel_code)
-        .ok_or(AppError::AppCodeNotAdvertised(app_sel_code))?;
+    let plan = plan_activate(rev, app_sel_code, dp_id, max_polls)?;
+    drive(
+        transport,
+        plan,
+        ApplicationPlan::action,
+        ApplicationPlan::step,
+    )
+}
 
-    let lane_count = app.host_lane_count;
-    if lane_count == 0 || dp_id >= MAX_HOST_LANES || lane_count > MAX_HOST_LANES - dp_id {
-        return Err(AppError::InvalidLaneRange { dp_id, lane_count });
-    }
+enum Phase {
+    Advertising(AdvertisementPlan),
+    ReadConfig(u8),
+    WriteConfig { lane: u8, config: u8 },
+    Apply(u8),
+    Wait(DpsmPlan),
+}
 
-    // Pages 10h are lane-banked 8 lanes per bank (CMIS 5.3 § 8.2); the lane
-    // range guard above confines this data path to bank 0.
-    let lane_mask = (((1u16 << lane_count) - 1) << dp_id) as u8;
-    for lane in dp_id..dp_id + lane_count {
-        let offset = SCS0_DP_CONFIG_FIRST_OFFSET + lane;
-        let mut config = [0u8; 1];
-        transport.read(I2C_ADDR_MODULE, STAGED_CONTROL_PAGE, 0, offset, &mut config)?;
-        config[0] = (config[0] & 0x01) | (app_sel_code << 4) | (dp_id << 1);
-        transport.write(I2C_ADDR_MODULE, STAGED_CONTROL_PAGE, 0, offset, &config)?;
-    }
+/// One APP_SELECT walk, from advertising reads through SCS0 and DPSM polls.
+/// This is the [`activate`] protocol, not permission to change an occupied
+/// data path. The owner must establish lane/operation admission before writing.
+pub struct ApplicationPlan {
+    rev: Rev,
+    app_sel_code: u8,
+    dp_id: u8,
+    max_polls: u32,
+    lane_count: u8,
+    phase: Phase,
+}
 
-    transport.write(
-        I2C_ADDR_MODULE,
-        STAGED_CONTROL_PAGE,
-        0,
-        SCS0_APPLY_DP_INIT_OFFSET,
-        &[lane_mask],
-    )?;
+/// Plan the same APP_SELECT transfers as [`activate`]. The descriptor and
+/// lane range are validated before any staging write is offered.
+pub fn plan_activate(
+    rev: Rev,
+    app_sel_code: u8,
+    dp_id: u8,
+    max_polls: u32,
+) -> Result<ApplicationPlan, AppError> {
+    Ok(ApplicationPlan {
+        rev,
+        app_sel_code,
+        dp_id,
+        max_polls,
+        lane_count: 0,
+        phase: Phase::Advertising(AdvertisementPlan::new(rev)?),
+    })
+}
 
-    for _ in 0..max_polls {
-        if matches!(
-            Dpsm::state_for_rev(transport, rev, dp_id)?,
-            DpState::Activated | DpState::Initialized
-        ) {
-            return Ok(());
+impl ApplicationPlan {
+    /// The exact next transfer. Polling has no implicit delay.
+    pub fn action(&self) -> TransferStep<'_> {
+        match &self.phase {
+            Phase::Advertising(plan) => plan.action(),
+            Phase::ReadConfig(lane) => TransferStep::Read(range(
+                STAGED_CONTROL_PAGE,
+                0,
+                SCS0_DP_CONFIG_FIRST_OFFSET + lane,
+                1,
+            )),
+            Phase::WriteConfig { lane, config } => TransferStep::write(
+                STAGED_CONTROL_PAGE,
+                0,
+                SCS0_DP_CONFIG_FIRST_OFFSET + lane,
+                std::slice::from_ref(config),
+            ),
+            Phase::Apply(mask) => TransferStep::write(
+                STAGED_CONTROL_PAGE,
+                0,
+                SCS0_APPLY_DP_INIT_OFFSET,
+                std::slice::from_ref(mask),
+            ),
+            Phase::Wait(plan) => plan.action(),
         }
     }
-    Err(DpsmError::Timeout.into())
+
+    /// Reduce the corresponding transfer outcome. No further effects are
+    /// offered on a transfer failure, bad receipt, refusal or timeout.
+    pub fn step(
+        mut self,
+        result: Result<TransferResult<'_>, ModuleError>,
+    ) -> Result<Walk<Self, ()>, AppError> {
+        self.phase = match self.phase {
+            Phase::Advertising(plan) => match plan.step(result)? {
+                Walk::Next(next) => Phase::Advertising(next),
+                Walk::Complete((apps, flat)) => {
+                    if flat {
+                        return Err(ModuleError::Unsupported.into());
+                    }
+                    let app = apps
+                        .into_iter()
+                        .find(|app| app.app_sel_code == self.app_sel_code)
+                        .ok_or(AppError::AppCodeNotAdvertised(self.app_sel_code))?;
+                    let lane_count = app.host_lane_count;
+                    let dp_id = self.dp_id;
+                    if lane_count == 0
+                        || dp_id >= MAX_HOST_LANES
+                        || lane_count > MAX_HOST_LANES - dp_id
+                    {
+                        return Err(AppError::InvalidLaneRange { dp_id, lane_count });
+                    }
+                    self.lane_count = lane_count;
+                    Phase::ReadConfig(dp_id)
+                }
+            },
+            Phase::ReadConfig(lane) => {
+                let old = self.action().accept(result)?[0];
+                Phase::WriteConfig {
+                    lane,
+                    config: (old & 0x01) | (self.app_sel_code << 4) | (self.dp_id << 1),
+                }
+            }
+            Phase::WriteConfig { lane, .. } => {
+                self.action().accept(result)?;
+                if lane + 1 < self.dp_id + self.lane_count {
+                    Phase::ReadConfig(lane + 1)
+                } else {
+                    Phase::Apply((((1u16 << self.lane_count) - 1) << self.dp_id) as u8)
+                }
+            }
+            Phase::Apply(_) => {
+                self.action().accept(result)?;
+                if self.max_polls == 0 {
+                    return Err(DpsmError::Timeout.into());
+                }
+                Phase::Wait(DpsmPlan::application_wait(
+                    self.rev,
+                    self.dp_id,
+                    self.max_polls,
+                )?)
+            }
+            Phase::Wait(plan) => match plan.step(result)? {
+                Walk::Next(next) => Phase::Wait(next),
+                Walk::Complete(_) => return Ok(Walk::Complete(())),
+            },
+        };
+        Ok(Walk::Next(self))
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use openxcvr_core::{error::ModuleError, transport::Transport};
+    use openxcvr_core::{
+        error::ModuleError,
+        transport::{Transport, I2C_ADDR_MODULE},
+    };
+
+    use crate::operation::tests::{assert_same_trace, Transfer};
 
     const PAGE_01H: u8 = 0x01;
     const PAGE_10H: u8 = 0x10;
@@ -281,6 +429,7 @@ mod tests {
         page_10h: [u8; 256],
         page_10h_writes: Vec<(u8, u8, Vec<u8>)>,
         page_11h_state: [u8; 4],
+        first_poll: Option<[u8; 4]>,
     }
 
     impl Default for MockTransport {
@@ -292,6 +441,7 @@ mod tests {
                 page_10h: [0u8; 256],
                 page_10h_writes: Vec::new(),
                 page_11h_state: [0u8; 4],
+                first_poll: None,
             }
         }
     }
@@ -342,7 +492,9 @@ mod tests {
                 (0, 0, 85, 33) => buf.copy_from_slice(&self.lower[85..118]),
                 (PAGE_01H, 0, 223, 28) => buf.copy_from_slice(&self.page_01h[95..123]),
                 (PAGE_10H, 0, offset, 1) => buf[0] = self.page_10h[offset as usize],
-                (PAGE_11H, 0, 128, 4) => buf.copy_from_slice(&self.page_11h_state),
+                (PAGE_11H, 0, 128, 4) => {
+                    buf.copy_from_slice(&self.first_poll.take().unwrap_or(self.page_11h_state));
+                }
                 _ => panic!(
                     "unexpected read page=0x{page:02x} bank={bank} offset={offset} len={}",
                     buf.len()
@@ -372,6 +524,44 @@ mod tests {
     }
 
     impl CmisTransport for MockTransport {}
+
+    #[test]
+    fn application_driver_and_plan_have_identical_trace() {
+        let mut lower = [0; 33];
+        lower[1..5].copy_from_slice(&[0x1a, 0x01, 0x44, 0x01]);
+        let mut upper = [0; 28];
+        upper[..4].copy_from_slice(&[0x06, 0x01, 0x22, 0x03]);
+        assert_same_trace(
+            || {
+                let mut fake = MockTransport::with_application(0x1a)
+                    .with_second_application(0x06)
+                    .with_initialized_dpsm();
+                fake.page_10h[145] = 0xa1;
+                fake.page_10h[146] = 0xfe;
+                fake.first_poll = Some([0x02, 0, 0, 0]);
+                fake
+            },
+            |fake| activate(fake, Rev::CMIS_5_3, 9, 0, 2),
+            plan_activate(Rev::CMIS_5_3, 9, 0, 2).unwrap(),
+            ApplicationPlan::action,
+            ApplicationPlan::step,
+            (
+                (),
+                &[
+                    Transfer::read(0, 0, 2, &[0]),
+                    Transfer::read(0, 0, 85, &lower),
+                    Transfer::read(1, 0, 223, &upper),
+                    Transfer::read(0x10, 0, 145, &[0xa1]),
+                    Transfer::write(0x10, 0, 145, &[0x91]),
+                    Transfer::read(0x10, 0, 146, &[0xfe]),
+                    Transfer::write(0x10, 0, 146, &[0x90]),
+                    Transfer::write(0x10, 0, 143, &[0x03]),
+                    Transfer::read(0x11, 0, 128, &[0x02, 0, 0, 0]),
+                    Transfer::read(0x11, 0, 128, &[0x07, 0, 0, 0]),
+                ],
+            ),
+        );
+    }
 
     #[test]
     fn test_list_advertised() {

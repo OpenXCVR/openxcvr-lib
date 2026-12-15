@@ -26,6 +26,8 @@ pub mod generated;
 pub mod managed_cdb;
 /// The revision-frozen module handle over any CmisTransport.
 pub mod module;
+/// Pure transfer effects and results for externally driven CMIS walks.
+pub mod operation;
 /// Transport-level typed CDB operations (attestation, firmware, loopback,
 /// network paths, RMON, tunable laser, VDM).
 pub mod ops;

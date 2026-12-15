@@ -83,6 +83,11 @@ breaking item so each claim can be traced to its landed change.
   three retries after a matching SFF plug-in's identifier read fails. It uses
   regular presence samples and its own attempt count. Recovery calls for a
   status change, not a second insertion (`1fdc086a`).
+- CMIS: `application::plan_activate`, revision-qualified DPSM control and
+  poll plans, `Cdb::plan_checked`, and firmware download and abort plans.
+  Each plan returns exact transfers and reduces supplied results without I/O.
+  Existing transport helpers drive the same steps. The plans do not expand
+  production managed-CDB admission (`c23b6edf`).
 - `openxcvr_unified_abi_version()` in the unified C ABI, returning 1
   (`5564d1b4`).
 - `Xcvr::verify_standard`. `Step` is `Send` (`205a8d2f`).
