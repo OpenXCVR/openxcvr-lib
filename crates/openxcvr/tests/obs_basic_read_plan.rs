@@ -791,7 +791,10 @@ fn pure_basic_observation_matches_both_engine_stages_and_decode() {
         (Rev::CMIS_5_3, cmis("cmis/fboss-cmis-5-3-osfp-800g-zr")),
         (
             Rev::SFF8636_2_11,
-            snapshot(&[(0x50, 0, 0, 0, fixture(qsfp, "lower"))]),
+            snapshot(&[
+                (0x50, 0, 0, 0, fixture(qsfp, "lower")),
+                (0x50, 0, 0, 220, vec![0x04]),
+            ]),
         ),
         (
             Rev::SFF8472_12_5,
@@ -852,11 +855,24 @@ fn pure_basic_observation_matches_both_engine_stages_and_decode() {
         }
         let remaining = pure::basic_observation_plan(standard, &only_prelude).unwrap();
         assert_eq!(remaining.standard, Some(standard));
-        assert_eq!(
-            remaining.reads,
-            basic_read_remaining(family, revision, &only_prelude, GENERATION, EPOCH).unwrap(),
-            "{standard:?}"
-        );
+        let mut expected =
+            basic_read_remaining(family, revision, &only_prelude, GENERATION, EPOCH).unwrap();
+        if family == Family::Sff8636 {
+            // The management plan, unlike the low-level field observer, needs TX power evidence.
+            expected.retain(|read| read.purpose != "tx_power_lane");
+            expected.push(PlannedRead {
+                range: Range {
+                    address: 0x50,
+                    bank: 0,
+                    page: 0,
+                    offset: 220,
+                    len: 1,
+                },
+                purpose: "tx_power_monitoring_implemented",
+                optional: true,
+            });
+        }
+        assert_eq!(remaining.reads, expected, "{standard:?}");
         // The full fixture can resolve presence gates and produce a second
         // set of monitor ranges; check those too, even if already answered.
         let full_plan = basic_read_remaining(family, revision, &full, GENERATION, EPOCH).unwrap();
@@ -1416,4 +1432,186 @@ fn overlaps(row: &openxcvr_core::field_catalog::CatalogRow, range: Range) -> boo
     let range_start = u32::from(range.offset);
     let range_end = range.end();
     row_start < range_end && range_start < row_end
+}
+
+// Kernel parity reference: 2f24ef92. The SFF-8636 monitor
+// advertisement must be known and bit 2 must be set to report TX power.
+#[test]
+fn pure_sff8636_tx_power_needs_positive_advertisement_even_with_supplied_data() {
+    let standard = Standard {
+        family: Family::Sff8636,
+        decoded_revision: Rev::SFF8636_2_11,
+        reported_revision: 0x09,
+        assumed: false,
+    };
+    for (advertisement, expected) in [
+        (None, ObservationState::NotSupplied),
+        (Some(0x02), ObservationState::NotAdvertised),
+        (Some(0x04), ObservationState::Valid),
+    ] {
+        let mut view = snapshot(&[(0x50, 0, 0, 1, vec![0x09]), (0x50, 0, 0, 34, vec![1; 16])]);
+        if let Some(adv) = advertisement {
+            view.ranges
+                .extend(snapshot(&[(0x50, 0, 0, 220, vec![adv])]).ranges);
+        }
+        let plan = pure::basic_observation_plan(standard, &view).unwrap();
+        assert_eq!(
+            plan.reads.iter().any(|r| r.range.offset == 220),
+            advertisement.is_none()
+        );
+        assert_eq!(
+            plan.reads.iter().any(|r| r.range.offset == 50),
+            advertisement == Some(0x04)
+        );
+        view.ranges
+            .extend(snapshot(&[(0x50, 0, 0, 50, vec![1; 8])]).ranges);
+        let measured = pure::basic_observation(standard, &view).unwrap();
+        assert_eq!(measured.lanes.len(), 4);
+        for lane in measured.lanes {
+            assert_eq!(lane.tx_power.state, expected);
+            assert_eq!(
+                lane.tx_power.value.is_some(),
+                expected == ObservationState::Valid
+            );
+            assert_eq!(lane.tx_bias.state, ObservationState::Valid);
+            assert_eq!(lane.rx_power.state, ObservationState::Valid);
+        }
+    }
+}
+
+#[test]
+fn pure_sff8472_ddm_never_plans_direct_a2_when_address_change_is_required() {
+    let standard = Standard {
+        family: Family::Sff8472,
+        decoded_revision: Rev::SFF8472_12_5,
+        reported_revision: 0x0a,
+        assumed: false,
+    };
+    for (advertisement, direct) in [(0x60, true), (0x64, false), (0x20, false)] {
+        let view = snapshot(&[
+            (0x50, 0, 0, 92, vec![advertisement]),
+            (0x50, 0, 0, 94, vec![0x0a]),
+        ]);
+        let plan = pure::basic_observation_plan(standard, &view).unwrap();
+        assert_eq!(plan.reads.iter().any(|r| r.range.address == 0x51), direct);
+    }
+}
+
+#[test]
+fn pure_sff8472_decodes_ddm_supplied_after_legacy_address_change() {
+    let standard = Standard {
+        family: Family::Sff8472,
+        decoded_revision: Rev::SFF8472_12_5,
+        reported_revision: 0x0a,
+        assumed: false,
+    };
+    let partial = snapshot(&[(0x50, 0, 0, 92, vec![0x64]), (0x50, 0, 0, 94, vec![0x0a])]);
+    let plan = pure::basic_observation_plan(standard, &partial).unwrap();
+    assert!(plan.reads.iter().all(|read| read.range.address != 0x51));
+
+    // Byte 92 bits 6/5 advertise DDM and internal calibration; bit 2
+    // (address_change_required) changes acquisition, not decoding.
+    let legacy = sff8472_full_snapshot(0x64, 0x0a, false);
+    let direct = sff8472_full_snapshot(0x60, 0x0a, false);
+    let observed = pure::basic_observation(standard, &legacy).unwrap();
+    assert_eq!(observed.lanes.len(), 1);
+    for field in [
+        &observed.temperature,
+        &observed.supply_voltage,
+        &observed.lanes[0].tx_bias,
+        &observed.lanes[0].tx_power,
+        &observed.lanes[0].rx_power,
+    ] {
+        assert_eq!(field.state, ObservationState::Valid);
+        assert!(field.value.is_some());
+    }
+    assert_eq!(
+        observed,
+        pure::basic_observation(standard, &direct).unwrap()
+    );
+}
+
+#[test]
+fn sff_identity_and_capability_plans_use_existing_pure_requests() {
+    use openxcvr::xcvr::Concept;
+    use pure::Request;
+    for (
+        revision,
+        reported,
+        family_id,
+        compliance_offset,
+        fixture_name,
+        identity_part,
+        vendor_offset,
+        cap_offset,
+    ) in [
+        (
+            Rev::SFF8636_2_11,
+            0x09,
+            0x11,
+            1,
+            "sff-8636/synthetic-sff8636-rev2-11",
+            "page-00h",
+            148,
+            220,
+        ),
+        (
+            Rev::SFF8472_12_5,
+            0x0a,
+            0x03,
+            94,
+            "sff-8472/synthetic-sff8472-rev12-5",
+            "a0h",
+            20,
+            92,
+        ),
+    ] {
+        let standard = Standard {
+            family: revision.family,
+            decoded_revision: revision,
+            reported_revision: reported,
+            assumed: false,
+        };
+        let mut view = snapshot(&[
+            (0x50, 0, 0, 0, vec![family_id]),
+            (0x50, 0, 0, compliance_offset, vec![reported]),
+        ]);
+        let identity =
+            pure::read_plan(standard, Request::Concept(Concept::VendorName), &view).unwrap();
+        assert!(identity.reads.iter().all(|step| step.range.address == 0x50
+            && step.range.bank == 0
+            && step.range.page == 0));
+        assert!(identity
+            .reads
+            .iter()
+            .any(|step| step.range.offset <= vendor_offset
+                && step.range.end() >= u32::from(vendor_offset) + 16));
+        let request = Some(Request::Concept(Concept::TxPowerDbm));
+        let cap = pure::capability_plan(standard, request, &view).unwrap();
+        assert_eq!(
+            cap.reads
+                .iter()
+                .map(|step| (step.range.address, step.range.offset, step.range.len))
+                .collect::<Vec<_>>(),
+            [(0x50, cap_offset, 1)]
+        );
+        let first_byte = if identity_part == "a0h" { 0 } else { 128 };
+        let data = fixture(fixture_name, identity_part);
+        view.ranges = snapshot(&[(0x50, 0, 0, first_byte, data)]).ranges;
+        if first_byte != 0 {
+            view.ranges
+                .extend(snapshot(&[(0x50, 0, 0, 0, vec![family_id, reported])]).ranges);
+        }
+        assert!(
+            pure::read_plan(standard, Request::Concept(Concept::VendorName), &view)
+                .unwrap()
+                .reads
+                .is_empty()
+        );
+        assert!(pure::identity(standard, &view).is_ok());
+        assert!(pure::capability_plan(standard, request, &view)
+            .unwrap()
+            .reads
+            .is_empty());
+    }
 }

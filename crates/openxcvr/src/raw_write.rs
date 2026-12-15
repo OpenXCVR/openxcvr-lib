@@ -20,6 +20,8 @@
 //! Every write has a covered-range invalidation and an unconfirmed step is
 //! terminal-uncertain, not retried. Payloads stay borrowed; Debug exposes only
 //! counts for the opaque bytes.
+//! SFF writes stay at one address in unselected memory and have no
+//! `ConfirmSelection` step.
 //!
 //! # Execution boundary
 //!
@@ -53,7 +55,7 @@
 use crate::raw::{Purpose, RawDescription, TargetDescription, WriteBytes};
 use openxcvr_cmis::generated::catalog::read_classification_table;
 use openxcvr_core::{
-    rev::Rev,
+    rev::{Family, Rev},
     types::management::{
         operations::RetryDecision, ActuationOutcome, Invalidation, Range, ReadEffect,
         ReadRequester, ReadStep, Selection,
@@ -97,6 +99,7 @@ pub struct RawWritePlan<'a> {
     pub revision: Rev,
     /// The initial selection required by the first step. Subsequent
     /// `ConfirmSelection` steps name any further prerequisites.
+    /// For SFF this names unselected memory at the one admitted address.
     pub required_selection: Selection,
     /// The ordered effects to execute.
     pub steps: Vec<RawWriteStep<'a>>,
@@ -176,6 +179,7 @@ fn cmis_selector_read_step(revision: Rev, address: u8) -> ReadStep {
     }
 }
 
+/// Same-range verify read using the metadata the preflight already admitted.
 fn verify_read_step(target: &TargetDescription) -> ReadStep {
     ReadStep {
         physical_range: target.target().range,
@@ -199,7 +203,7 @@ fn cmis_require_selection<'a>(
     previous: &mut Option<Selection>,
     steps: &mut Vec<RawWriteStep<'a>>,
 ) {
-    if *previous != Some(selection) {
+    if revision.family == Family::Cmis && *previous != Some(selection) {
         steps.push(RawWriteStep::ConfirmSelection {
             read: cmis_selector_read_step(revision, selection.address),
             expected: [selection.bank, selection.page],

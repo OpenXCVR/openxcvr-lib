@@ -372,7 +372,7 @@ fn footprints(row: &crate::catalog::CatalogRow) -> impl Iterator<Item = (u16, u8
 
 // Sub-byte schema rows use LSB numbering. Multi-byte fields occupy their
 // declared span (whole bytes); a read's bank does not change the bit layout.
-fn bit_mask(offset: u16, bit: u8, width: u16, byte: u8) -> u8 {
+pub(crate) fn bit_mask(offset: u16, bit: u8, width: u16, byte: u8) -> u8 {
     let first = u32::from(offset) * 8 + u32::from(bit);
     let base = u32::from(byte) * 8;
     let start = first.max(base);

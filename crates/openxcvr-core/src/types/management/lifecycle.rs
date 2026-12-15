@@ -18,6 +18,7 @@
 //! not invented here.
 
 use super::{MonoDuration, MonoTime};
+use crate::rev::Family;
 
 /// One presence observation as the caller classified it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -214,6 +215,174 @@ pub fn reclassify_step(
         } else {
             (next, ReclassifyDecision::Continue)
         }
+    }
+}
+
+/// Caller-owned SFF identifier retry state for one insertion, separate from
+/// [`ReclassifyHistory`] and from the regular presence poll budget.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct SffRetryHistory {
+    /// Byte zero from the failed detection; only this exact ID may retry.
+    pub retry_id: Option<u8>,
+    /// Matching SFF retries started this insertion (not the initial probe).
+    pub attempts: u8,
+}
+
+impl SffRetryHistory {
+    /// kmod `55004abc` per-insertion limit, matching [`ReclassifyPolicy::DONOR`].
+    pub const MAX_ATTEMPTS: u8 = ReclassifyPolicy::DONOR.max_attempts as u8;
+}
+
+/// Eligibility for an SFF retry on the current regular presence sample.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SffRetryContext<'a> {
+    /// The current insertion is present.
+    pub present: bool,
+    /// A class is already bound.
+    pub bound: bool,
+    /// Regular probing is active.
+    pub probe_active: bool,
+    /// The class-detect-failure status is active.
+    pub class_detect_fail: bool,
+    /// A live CDB operation defers optional reads.
+    pub cdb_deferred: bool,
+    /// A write fence prevents optional reads.
+    pub write_fenced: bool,
+    /// The module's domain is busy.
+    pub domain_busy: bool,
+    /// Configured plug-in name, if any. Only an exact match permits a retry.
+    pub class_override: Option<&'a str>,
+}
+
+/// Result of the matching SFF plug-in's retry probe, not its bind.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SffRetryProbeOutcome {
+    /// A transport/read error; keep the ID armed within the remaining budget.
+    ReadError,
+    /// The probe read a readable mismatch; disarm this retry.
+    ReadableMismatch,
+    /// The plug-in accepted the identifier; disarm before attempting bind.
+    Matched,
+}
+
+/// A caller-supplied SFF retry lifecycle event.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SffRetryEvent<'a> {
+    /// Initial class detection completed.
+    DetectionFinished {
+        /// Byte zero latched by presence detection.
+        ident: u8,
+        /// The module is already bound.
+        bound: bool,
+        /// Family of the SFF plug-in whose probe failed with a read error,
+        /// only if no class claimed the module. `None` for other outcomes,
+        /// including a readable mismatch or a successful probe followed by
+        /// a failed bind.
+        unclaimed_read_error: Option<Family>,
+    },
+    /// Byte zero obtained on a regular in-band sample or within the existing
+    /// out-of-band read budget. This event does not schedule sampling.
+    PresenceSample {
+        /// Identifier read on this sample.
+        ident: u8,
+        /// Current eligibility to run the matching probe.
+        context: SffRetryContext<'a>,
+    },
+    /// The probe requested by this step finished for the current insertion.
+    ProbeFinished {
+        /// The ID on which the retry was authorized, not the probe's new read.
+        ident: u8,
+        /// The matching plug-in's result.
+        outcome: SffRetryProbeOutcome,
+    },
+    /// Removal or replacement retired the insertion's retry state.
+    RemovedOrReplaced,
+}
+
+/// An effect for the caller to execute; the library does not probe or bind.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SffRetryDecision {
+    /// Retry only the matching SFF plug-in's normal compatibility probe.
+    Probe(Family),
+    /// Try binding the matching SFF class. Only successful recovery reports
+    /// a status change, never another INSERT. Bind failure does not re-arm.
+    BindAndReportStatusChangeOnSuccess(Family),
+}
+
+/// Reduce the SFF identifier retry rules from kmod `55004abc`.
+///
+/// The caller supplies regular presence samples and serializes detection for
+/// the current insertion. Apply the returned attempt count only when starting
+/// the probe (after obtaining admission and finding the plug-in). Revalidate
+/// insertion identity and bind eligibility before applying a completed probe;
+/// stale results do not belong to the current insertion. Neither CMIS history
+/// nor poll cadence/budget is part of this step.
+pub fn sff_retry_step(
+    mut history: SffRetryHistory,
+    event: SffRetryEvent<'_>,
+) -> (SffRetryHistory, Option<SffRetryDecision>) {
+    use SffRetryEvent::*;
+
+    let decision = match event {
+        DetectionFinished {
+            ident,
+            bound,
+            unclaimed_read_error,
+        } => {
+            history.retry_id = sff_retry_plugin(ident)
+                .filter(|&(family, _)| !bound && unclaimed_read_error == Some(family))
+                .map(|_| ident);
+            None
+        }
+        PresenceSample { ident, context }
+            if history.retry_id == Some(ident)
+                && history.attempts < SffRetryHistory::MAX_ATTEMPTS
+                && context.present
+                && !context.bound
+                && context.probe_active
+                && context.class_detect_fail
+                && !context.cdb_deferred
+                && !context.write_fenced
+                && !context.domain_busy =>
+        {
+            sff_retry_plugin(ident)
+                .filter(|&(_, name)| context.class_override.is_none_or(|class| class == name))
+                .map(|(family, _)| {
+                    history.attempts += 1;
+                    SffRetryDecision::Probe(family)
+                })
+        }
+        ProbeFinished { ident, outcome }
+            if history.retry_id == Some(ident) && history.attempts != 0 =>
+        {
+            match outcome {
+                SffRetryProbeOutcome::ReadError => None,
+                SffRetryProbeOutcome::ReadableMismatch => {
+                    history.retry_id = None;
+                    None
+                }
+                SffRetryProbeOutcome::Matched => {
+                    history.retry_id = None;
+                    sff_retry_plugin(ident).map(|(family, _)| {
+                        SffRetryDecision::BindAndReportStatusChangeOnSuccess(family)
+                    })
+                }
+            }
+        }
+        RemovedOrReplaced => return (SffRetryHistory::default(), None),
+        _ => None,
+    };
+    (history, decision)
+}
+
+fn sff_retry_plugin(ident: u8) -> Option<(Family, &'static str)> {
+    // This is the subset claimed by the retryable plug-ins at kmod
+    // 55004abc, not general identifier routing. Assignments: SFF-8024
+    // identifier-values.yaml:24,64,80 (SFP, QSFP+, QSFP28 respectively).
+    match ident {
+        0x03 => Some((Family::Sff8472, "sff-8472")),
+        0x0d | 0x11 => Some((Family::Sff8636, "sff-8636")),
+        _ => None,
     }
 }
 

@@ -95,12 +95,7 @@ fn support_matrix_explicitly_refuses_other_models_families_and_revisions() {
         support_cell(Rev::CMIS_4_0, AddressModel::Cmis, 0, 0),
         Ok(())
     );
-    for family in [
-        Family::Sff8472,
-        Family::Sff8636,
-        Family::CCmis,
-        Family::Elsfp,
-    ] {
+    for family in [Family::CCmis, Family::Elsfp] {
         let rev = Rev {
             family,
             major: 4,

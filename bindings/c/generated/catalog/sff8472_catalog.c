@@ -11,97 +11,101 @@ static const char *const openxcvr_sff8472_tags_4[3] = { "CapabilityAdvertisement
 static const char *const openxcvr_sff8472_tags_5[3] = { "CapabilityAdvertisement", "CapabilityFlag", "Monitor::Capability" };
 static const uint16_t openxcvr_sff8472_offsets_6[8] = { 93, 93, 93, 93, 93, 93, 93, 93 };
 static const uint8_t openxcvr_sff8472_bit_offsets_6[8] = { 7, 6, 5, 4, 3, 2, 1, 0 };
-static const char *const openxcvr_sff8472_tags_7[2] = { "SupplementDefined", "CapabilityAdvertisement" };
-static const char *const openxcvr_sff8472_tags_8[2] = { "SupplementDefined", "CapabilityAdvertisement" };
-static const char *const openxcvr_sff8472_tags_9[3] = { "SupplementDefined", "Control", "Control::Frequency" };
-static const char *const openxcvr_sff8472_tags_10[2] = { "Flag", "SupplementDefined" };
-static const uint16_t openxcvr_sff8472_offsets_11[16] = { 174, 174, 174, 174, 174, 174, 174, 174, 175, 175, 175, 175, 175, 175, 175, 175 };
-static const uint8_t openxcvr_sff8472_bit_offsets_11[16] = { 7, 6, 5, 4, 3, 2, 1, 0, 7, 6, 5, 4, 3, 2, 1, 0 };
-static const char *const openxcvr_sff8472_tags_12[3] = { "Flag", "AlarmFlag", "Monitor::RPM" };
-static const char *const openxcvr_sff8472_tags_13[2] = { "Status", "Monitor::ErrorCount" };
-static const char *const openxcvr_sff8472_tags_14[2] = { "Status", "Monitor::BitsCount" };
+static const char *const openxcvr_sff8472_tags_7[1] = { "Information" };
+static const char *const openxcvr_sff8472_tags_8[1] = { "Information" };
+static const char *const openxcvr_sff8472_tags_9[2] = { "SupplementDefined", "CapabilityAdvertisement" };
+static const char *const openxcvr_sff8472_tags_10[2] = { "SupplementDefined", "CapabilityAdvertisement" };
+static const char *const openxcvr_sff8472_tags_11[3] = { "SupplementDefined", "Control", "Control::Frequency" };
+static const char *const openxcvr_sff8472_tags_12[2] = { "Flag", "SupplementDefined" };
+static const uint16_t openxcvr_sff8472_offsets_13[16] = { 174, 174, 174, 174, 174, 174, 174, 174, 175, 175, 175, 175, 175, 175, 175, 175 };
+static const uint8_t openxcvr_sff8472_bit_offsets_13[16] = { 7, 6, 5, 4, 3, 2, 1, 0, 7, 6, 5, 4, 3, 2, 1, 0 };
+static const char *const openxcvr_sff8472_tags_14[3] = { "Flag", "AlarmFlag", "Monitor::RPM" };
 static const char *const openxcvr_sff8472_tags_15[2] = { "Status", "Monitor::ErrorCount" };
-static const char *const openxcvr_sff8472_tags_16[2] = { "Status", "Monitor::ErrorCount" };
-static const uint16_t openxcvr_sff8472_offsets_17[5] = { 152, 155, 158, 161, 164 };
-static const uint8_t openxcvr_sff8472_bit_offsets_17[5] = { 0, 0, 0, 0, 0 };
-static const char *const openxcvr_sff8472_tags_18[2] = { "Information", "Monitor::OpticalPower" };
-static const char *const openxcvr_sff8472_tags_19[2] = { "Information", "Monitor::Frequency" };
-static const char *const openxcvr_sff8472_tags_20[2] = { "Information", "Monitor::Frequency" };
-static const char *const openxcvr_sff8472_tags_21[2] = { "OperationalParameter", "Monitor::Timing" };
-static const char *const openxcvr_sff8472_tags_22[2] = { "OperationalParameter", "Monitor::Timing" };
+static const char *const openxcvr_sff8472_tags_16[2] = { "Status", "Monitor::BitsCount" };
+static const char *const openxcvr_sff8472_tags_17[2] = { "Status", "Monitor::ErrorCount" };
+static const char *const openxcvr_sff8472_tags_18[2] = { "Status", "Monitor::ErrorCount" };
+static const uint16_t openxcvr_sff8472_offsets_19[5] = { 152, 155, 158, 161, 164 };
+static const uint8_t openxcvr_sff8472_bit_offsets_19[5] = { 0, 0, 0, 0, 0 };
+static const char *const openxcvr_sff8472_tags_20[2] = { "Information", "Monitor::OpticalPower" };
+static const char *const openxcvr_sff8472_tags_21[2] = { "Information", "Monitor::Frequency" };
+static const char *const openxcvr_sff8472_tags_22[2] = { "Information", "Monitor::Frequency" };
 static const char *const openxcvr_sff8472_tags_23[2] = { "OperationalParameter", "Monitor::Timing" };
 static const char *const openxcvr_sff8472_tags_24[2] = { "OperationalParameter", "Monitor::Timing" };
 static const char *const openxcvr_sff8472_tags_25[2] = { "OperationalParameter", "Monitor::Timing" };
 static const char *const openxcvr_sff8472_tags_26[2] = { "OperationalParameter", "Monitor::Timing" };
 static const char *const openxcvr_sff8472_tags_27[2] = { "OperationalParameter", "Monitor::Timing" };
 static const char *const openxcvr_sff8472_tags_28[2] = { "OperationalParameter", "Monitor::Timing" };
-static const uint16_t openxcvr_sff8472_offsets_29[4] = { 0, 2, 4, 6 };
-static const uint8_t openxcvr_sff8472_bit_offsets_29[4] = { 0, 0, 0, 0 };
-static const char *const openxcvr_sff8472_tags_30[3] = { "AlarmThreshold", "AlarmThresholdValue", "Monitor::Temperature" };
+static const char *const openxcvr_sff8472_tags_29[2] = { "OperationalParameter", "Monitor::Timing" };
+static const char *const openxcvr_sff8472_tags_30[2] = { "OperationalParameter", "Monitor::Timing" };
 static const uint16_t openxcvr_sff8472_offsets_31[4] = { 0, 2, 4, 6 };
 static const uint8_t openxcvr_sff8472_bit_offsets_31[4] = { 0, 0, 0, 0 };
 static const char *const openxcvr_sff8472_tags_32[3] = { "AlarmThreshold", "AlarmThresholdValue", "Monitor::Temperature" };
-static const uint16_t openxcvr_sff8472_offsets_33[4] = { 8, 10, 12, 14 };
+static const uint16_t openxcvr_sff8472_offsets_33[4] = { 0, 2, 4, 6 };
 static const uint8_t openxcvr_sff8472_bit_offsets_33[4] = { 0, 0, 0, 0 };
-static const char *const openxcvr_sff8472_tags_34[3] = { "AlarmThreshold", "AlarmThresholdValue", "Monitor::Voltage" };
+static const char *const openxcvr_sff8472_tags_34[3] = { "AlarmThreshold", "AlarmThresholdValue", "Monitor::Temperature" };
 static const uint16_t openxcvr_sff8472_offsets_35[4] = { 8, 10, 12, 14 };
 static const uint8_t openxcvr_sff8472_bit_offsets_35[4] = { 0, 0, 0, 0 };
 static const char *const openxcvr_sff8472_tags_36[3] = { "AlarmThreshold", "AlarmThresholdValue", "Monitor::Voltage" };
-static const uint16_t openxcvr_sff8472_offsets_37[4] = { 16, 18, 20, 22 };
+static const uint16_t openxcvr_sff8472_offsets_37[4] = { 8, 10, 12, 14 };
 static const uint8_t openxcvr_sff8472_bit_offsets_37[4] = { 0, 0, 0, 0 };
-static const char *const openxcvr_sff8472_tags_38[3] = { "AlarmThreshold", "AlarmThresholdValue", "Monitor::BiasCurrent" };
+static const char *const openxcvr_sff8472_tags_38[3] = { "AlarmThreshold", "AlarmThresholdValue", "Monitor::Voltage" };
 static const uint16_t openxcvr_sff8472_offsets_39[4] = { 16, 18, 20, 22 };
 static const uint8_t openxcvr_sff8472_bit_offsets_39[4] = { 0, 0, 0, 0 };
 static const char *const openxcvr_sff8472_tags_40[3] = { "AlarmThreshold", "AlarmThresholdValue", "Monitor::BiasCurrent" };
-static const uint16_t openxcvr_sff8472_offsets_41[4] = { 24, 26, 28, 30 };
+static const uint16_t openxcvr_sff8472_offsets_41[4] = { 16, 18, 20, 22 };
 static const uint8_t openxcvr_sff8472_bit_offsets_41[4] = { 0, 0, 0, 0 };
-static const char *const openxcvr_sff8472_tags_42[3] = { "AlarmThreshold", "AlarmThresholdValue", "Monitor::OpticalPower" };
+static const char *const openxcvr_sff8472_tags_42[3] = { "AlarmThreshold", "AlarmThresholdValue", "Monitor::BiasCurrent" };
 static const uint16_t openxcvr_sff8472_offsets_43[4] = { 24, 26, 28, 30 };
 static const uint8_t openxcvr_sff8472_bit_offsets_43[4] = { 0, 0, 0, 0 };
 static const char *const openxcvr_sff8472_tags_44[3] = { "AlarmThreshold", "AlarmThresholdValue", "Monitor::OpticalPower" };
-static const uint16_t openxcvr_sff8472_offsets_45[4] = { 32, 34, 36, 38 };
+static const uint16_t openxcvr_sff8472_offsets_45[4] = { 24, 26, 28, 30 };
 static const uint8_t openxcvr_sff8472_bit_offsets_45[4] = { 0, 0, 0, 0 };
 static const char *const openxcvr_sff8472_tags_46[3] = { "AlarmThreshold", "AlarmThresholdValue", "Monitor::OpticalPower" };
 static const uint16_t openxcvr_sff8472_offsets_47[4] = { 32, 34, 36, 38 };
 static const uint8_t openxcvr_sff8472_bit_offsets_47[4] = { 0, 0, 0, 0 };
 static const char *const openxcvr_sff8472_tags_48[3] = { "AlarmThreshold", "AlarmThresholdValue", "Monitor::OpticalPower" };
-static const uint16_t openxcvr_sff8472_offsets_49[4] = { 40, 42, 44, 46 };
+static const uint16_t openxcvr_sff8472_offsets_49[4] = { 32, 34, 36, 38 };
 static const uint8_t openxcvr_sff8472_bit_offsets_49[4] = { 0, 0, 0, 0 };
-static const char *const openxcvr_sff8472_tags_50[4] = { "AlarmThreshold", "AlarmThresholdValue", "Monitor::Temperature", "Monitor::Frequency" };
-static const uint16_t openxcvr_sff8472_offsets_51[4] = { 48, 50, 52, 54 };
+static const char *const openxcvr_sff8472_tags_50[3] = { "AlarmThreshold", "AlarmThresholdValue", "Monitor::OpticalPower" };
+static const uint16_t openxcvr_sff8472_offsets_51[4] = { 40, 42, 44, 46 };
 static const uint8_t openxcvr_sff8472_bit_offsets_51[4] = { 0, 0, 0, 0 };
-static const char *const openxcvr_sff8472_tags_52[3] = { "AlarmThreshold", "AlarmThresholdValue", "Monitor::Current" };
-static const uint16_t openxcvr_sff8472_offsets_53[5] = { 72, 68, 64, 60, 56 };
-static const uint8_t openxcvr_sff8472_bit_offsets_53[5] = { 0, 0, 0, 0, 0 };
-static const char *const openxcvr_sff8472_tags_54[2] = { "Information", "Monitor::OpticalPower" };
+static const char *const openxcvr_sff8472_tags_52[4] = { "AlarmThreshold", "AlarmThresholdValue", "Monitor::Temperature", "Monitor::Frequency" };
+static const uint16_t openxcvr_sff8472_offsets_53[4] = { 48, 50, 52, 54 };
+static const uint8_t openxcvr_sff8472_bit_offsets_53[4] = { 0, 0, 0, 0 };
+static const char *const openxcvr_sff8472_tags_54[3] = { "AlarmThreshold", "AlarmThresholdValue", "Monitor::Current" };
 static const uint16_t openxcvr_sff8472_offsets_55[5] = { 72, 68, 64, 60, 56 };
 static const uint8_t openxcvr_sff8472_bit_offsets_55[5] = { 0, 0, 0, 0, 0 };
 static const char *const openxcvr_sff8472_tags_56[2] = { "Information", "Monitor::OpticalPower" };
-static const uint16_t openxcvr_sff8472_offsets_57[8] = { 76, 78, 80, 82, 84, 86, 88, 90 };
-static const uint8_t openxcvr_sff8472_bit_offsets_57[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
-static const char *const openxcvr_sff8472_tags_58[2] = { "Information", "Monitor::Calibration" };
+static const uint16_t openxcvr_sff8472_offsets_57[5] = { 72, 68, 64, 60, 56 };
+static const uint8_t openxcvr_sff8472_bit_offsets_57[5] = { 0, 0, 0, 0, 0 };
+static const char *const openxcvr_sff8472_tags_58[2] = { "Information", "Monitor::OpticalPower" };
 static const uint16_t openxcvr_sff8472_offsets_59[8] = { 76, 78, 80, 82, 84, 86, 88, 90 };
 static const uint8_t openxcvr_sff8472_bit_offsets_59[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
 static const char *const openxcvr_sff8472_tags_60[2] = { "Information", "Monitor::Calibration" };
-static const char *const openxcvr_sff8472_tags_61[2] = { "Monitor", "Monitor::Temperature" };
-static const char *const openxcvr_sff8472_tags_62[2] = { "Monitor", "Monitor::Temperature" };
-static const char *const openxcvr_sff8472_tags_63[2] = { "Monitor", "Monitor::Voltage" };
-static const char *const openxcvr_sff8472_tags_64[2] = { "Monitor", "Monitor::Voltage" };
-static const char *const openxcvr_sff8472_tags_65[2] = { "Monitor", "Monitor::BiasCurrent" };
-static const char *const openxcvr_sff8472_tags_66[2] = { "Monitor", "Monitor::BiasCurrent" };
-static const char *const openxcvr_sff8472_tags_67[2] = { "Monitor", "Monitor::OpticalPower" };
-static const char *const openxcvr_sff8472_tags_68[2] = { "Monitor", "Monitor::OpticalPower" };
-static const char *const openxcvr_sff8472_tags_69[2] = { "Monitor", "Monitor::OpticalPower" };
-static const char *const openxcvr_sff8472_tags_70[2] = { "Monitor", "Monitor::OpticalPower" };
-static const char *const openxcvr_sff8472_tags_71[3] = { "Monitor", "Monitor::Temperature", "Monitor::Frequency" };
-static const char *const openxcvr_sff8472_tags_72[2] = { "Monitor", "Monitor::Current" };
-static const uint16_t openxcvr_sff8472_offsets_73[32] = { 112, 112, 112, 112, 112, 112, 112, 112, 113, 113, 113, 113, 113, 113, 113, 113, 116, 116, 116, 116, 116, 116, 116, 116, 117, 117, 117, 117, 117, 117, 117, 117 };
-static const uint8_t openxcvr_sff8472_bit_offsets_73[32] = { 7, 6, 5, 4, 3, 2, 1, 0, 7, 6, 5, 4, 3, 2, 1, 0, 7, 6, 5, 4, 3, 2, 1, 0, 7, 6, 5, 4, 3, 2, 1, 0 };
-static const char *const openxcvr_sff8472_tags_74[2] = { "Flag", "AlarmFlag" };
+static const uint16_t openxcvr_sff8472_offsets_61[8] = { 76, 78, 80, 82, 84, 86, 88, 90 };
+static const uint8_t openxcvr_sff8472_bit_offsets_61[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
+static const char *const openxcvr_sff8472_tags_62[2] = { "Information", "Monitor::Calibration" };
+static const char *const openxcvr_sff8472_tags_63[1] = { "Information" };
+static const char *const openxcvr_sff8472_tags_64[1] = { "Information" };
+static const char *const openxcvr_sff8472_tags_65[2] = { "Monitor", "Monitor::Temperature" };
+static const char *const openxcvr_sff8472_tags_66[2] = { "Monitor", "Monitor::Temperature" };
+static const char *const openxcvr_sff8472_tags_67[2] = { "Monitor", "Monitor::Voltage" };
+static const char *const openxcvr_sff8472_tags_68[2] = { "Monitor", "Monitor::Voltage" };
+static const char *const openxcvr_sff8472_tags_69[2] = { "Monitor", "Monitor::BiasCurrent" };
+static const char *const openxcvr_sff8472_tags_70[2] = { "Monitor", "Monitor::BiasCurrent" };
+static const char *const openxcvr_sff8472_tags_71[2] = { "Monitor", "Monitor::OpticalPower" };
+static const char *const openxcvr_sff8472_tags_72[2] = { "Monitor", "Monitor::OpticalPower" };
+static const char *const openxcvr_sff8472_tags_73[2] = { "Monitor", "Monitor::OpticalPower" };
+static const char *const openxcvr_sff8472_tags_74[2] = { "Monitor", "Monitor::OpticalPower" };
+static const char *const openxcvr_sff8472_tags_75[3] = { "Monitor", "Monitor::Temperature", "Monitor::Frequency" };
+static const char *const openxcvr_sff8472_tags_76[2] = { "Monitor", "Monitor::Current" };
+static const uint16_t openxcvr_sff8472_offsets_77[32] = { 112, 112, 112, 112, 112, 112, 112, 112, 113, 113, 113, 113, 113, 113, 113, 113, 116, 116, 116, 116, 116, 116, 116, 116, 117, 117, 117, 117, 117, 117, 117, 117 };
+static const uint8_t openxcvr_sff8472_bit_offsets_77[32] = { 7, 6, 5, 4, 3, 2, 1, 0, 7, 6, 5, 4, 3, 2, 1, 0, 7, 6, 5, 4, 3, 2, 1, 0, 7, 6, 5, 4, 3, 2, 1, 0 };
+static const char *const openxcvr_sff8472_tags_78[2] = { "Flag", "AlarmFlag" };
 
 static const openxcvr_rev_t openxcvr_sff8472_supported_revs[10] = { { .major = 9, .minor = 3 }, { .major = 9, .minor = 5 }, { .major = 10, .minor = 2 }, { .major = 10, .minor = 4 }, { .major = 11, .minor = 0 }, { .major = 11, .minor = 3 }, { .major = 11, .minor = 4 }, { .major = 12, .minor = 3 }, { .major = 12, .minor = 4 }, { .major = 12, .minor = 5 } };
 
-const openxcvr_catalog_row_t openxcvr_sff8472_rows[185] = {
+const openxcvr_catalog_row_t openxcvr_sff8472_rows[186] = {
     {
         .name = "sff8024_identifier",
         .display_name = "Identifier",
@@ -1297,7 +1301,7 @@ const openxcvr_catalog_row_t openxcvr_sff8472_rows[185] = {
         .until_major = 12, .until_minor = 3, .has_until = 1,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = NULL, .tags_len = 0,
+        .tags = openxcvr_sff8472_tags_7, .tags_len = 1,
         .category = NULL,
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -1322,7 +1326,7 @@ const openxcvr_catalog_row_t openxcvr_sff8472_rows[185] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = NULL, .tags_len = 0,
+        .tags = openxcvr_sff8472_tags_8, .tags_len = 1,
         .category = NULL,
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -1522,7 +1526,7 @@ const openxcvr_catalog_row_t openxcvr_sff8472_rows[185] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_sff8472_tags_7, .tags_len = 2,
+        .tags = openxcvr_sff8472_tags_9, .tags_len = 2,
         .category = "SupplementDefined",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -1722,7 +1726,7 @@ const openxcvr_catalog_row_t openxcvr_sff8472_rows[185] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_sff8472_tags_8, .tags_len = 2,
+        .tags = openxcvr_sff8472_tags_10, .tags_len = 2,
         .category = "SupplementDefined",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -1747,7 +1751,7 @@ const openxcvr_catalog_row_t openxcvr_sff8472_rows[185] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_sff8472_tags_9, .tags_len = 3,
+        .tags = openxcvr_sff8472_tags_11, .tags_len = 3,
         .category = "SupplementDefined",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -1772,7 +1776,7 @@ const openxcvr_catalog_row_t openxcvr_sff8472_rows[185] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_sff8472_tags_10, .tags_len = 2,
+        .tags = openxcvr_sff8472_tags_12, .tags_len = 2,
         .category = "Flag",
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -1792,12 +1796,12 @@ const openxcvr_catalog_row_t openxcvr_sff8472_rows[185] = {
         .access = OPENXCVR_ACCESS_RO_COR,
         .read_effect_mask = 2,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "bit", .first = 0, .last = 15, .offsets = openxcvr_sff8472_offsets_11, .bit_offsets = openxcvr_sff8472_bit_offsets_11, .count = 16 },
+        .has_instances = 1, .instances = { .index = "bit", .first = 0, .last = 15, .offsets = openxcvr_sff8472_offsets_13, .bit_offsets = openxcvr_sff8472_bit_offsets_13, .count = 16 },
         .since_major = 12, .since_minor = 5, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_sff8472_tags_12, .tags_len = 3,
+        .tags = openxcvr_sff8472_tags_14, .tags_len = 3,
         .category = NULL,
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -1922,7 +1926,7 @@ const openxcvr_catalog_row_t openxcvr_sff8472_rows[185] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_sff8472_tags_13, .tags_len = 2,
+        .tags = openxcvr_sff8472_tags_15, .tags_len = 2,
         .category = NULL,
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -1947,7 +1951,7 @@ const openxcvr_catalog_row_t openxcvr_sff8472_rows[185] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_sff8472_tags_14, .tags_len = 2,
+        .tags = openxcvr_sff8472_tags_16, .tags_len = 2,
         .category = NULL,
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -1972,7 +1976,7 @@ const openxcvr_catalog_row_t openxcvr_sff8472_rows[185] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_sff8472_tags_15, .tags_len = 2,
+        .tags = openxcvr_sff8472_tags_17, .tags_len = 2,
         .category = NULL,
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -1997,7 +2001,7 @@ const openxcvr_catalog_row_t openxcvr_sff8472_rows[185] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_sff8472_tags_16, .tags_len = 2,
+        .tags = openxcvr_sff8472_tags_18, .tags_len = 2,
         .category = NULL,
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -2621,12 +2625,12 @@ const openxcvr_catalog_row_t openxcvr_sff8472_rows[185] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "degree", .first = 0, .last = 4, .offsets = openxcvr_sff8472_offsets_17, .bit_offsets = openxcvr_sff8472_bit_offsets_17, .count = 5 },
+        .has_instances = 1, .instances = { .index = "degree", .first = 0, .last = 4, .offsets = openxcvr_sff8472_offsets_19, .bit_offsets = openxcvr_sff8472_bit_offsets_19, .count = 5 },
         .since_major = 12, .since_minor = 5, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_sff8472_tags_18, .tags_len = 2,
+        .tags = openxcvr_sff8472_tags_20, .tags_len = 2,
         .category = NULL,
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_EQUALS,
@@ -2653,7 +2657,7 @@ const openxcvr_catalog_row_t openxcvr_sff8472_rows[185] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_sff8472_tags_19, .tags_len = 2,
+        .tags = openxcvr_sff8472_tags_21, .tags_len = 2,
         .category = NULL,
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_EQUALS,
@@ -2680,7 +2684,7 @@ const openxcvr_catalog_row_t openxcvr_sff8472_rows[185] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_sff8472_tags_20, .tags_len = 2,
+        .tags = openxcvr_sff8472_tags_22, .tags_len = 2,
         .category = NULL,
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_EQUALS,
@@ -2707,7 +2711,7 @@ const openxcvr_catalog_row_t openxcvr_sff8472_rows[185] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_sff8472_tags_21, .tags_len = 2,
+        .tags = openxcvr_sff8472_tags_23, .tags_len = 2,
         .category = NULL,
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_EQUALS,
@@ -2734,7 +2738,7 @@ const openxcvr_catalog_row_t openxcvr_sff8472_rows[185] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_sff8472_tags_22, .tags_len = 2,
+        .tags = openxcvr_sff8472_tags_24, .tags_len = 2,
         .category = NULL,
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_EQUALS,
@@ -2761,7 +2765,7 @@ const openxcvr_catalog_row_t openxcvr_sff8472_rows[185] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_sff8472_tags_23, .tags_len = 2,
+        .tags = openxcvr_sff8472_tags_25, .tags_len = 2,
         .category = NULL,
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_EQUALS,
@@ -2788,7 +2792,7 @@ const openxcvr_catalog_row_t openxcvr_sff8472_rows[185] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_sff8472_tags_24, .tags_len = 2,
+        .tags = openxcvr_sff8472_tags_26, .tags_len = 2,
         .category = NULL,
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_EQUALS,
@@ -2842,7 +2846,7 @@ const openxcvr_catalog_row_t openxcvr_sff8472_rows[185] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_sff8472_tags_25, .tags_len = 2,
+        .tags = openxcvr_sff8472_tags_27, .tags_len = 2,
         .category = NULL,
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_EQUALS,
@@ -2896,7 +2900,7 @@ const openxcvr_catalog_row_t openxcvr_sff8472_rows[185] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_sff8472_tags_26, .tags_len = 2,
+        .tags = openxcvr_sff8472_tags_28, .tags_len = 2,
         .category = NULL,
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_EQUALS,
@@ -2950,7 +2954,7 @@ const openxcvr_catalog_row_t openxcvr_sff8472_rows[185] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_sff8472_tags_27, .tags_len = 2,
+        .tags = openxcvr_sff8472_tags_29, .tags_len = 2,
         .category = NULL,
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_EQUALS,
@@ -3004,7 +3008,7 @@ const openxcvr_catalog_row_t openxcvr_sff8472_rows[185] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_sff8472_tags_28, .tags_len = 2,
+        .tags = openxcvr_sff8472_tags_30, .tags_len = 2,
         .category = NULL,
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_EQUALS,
@@ -3078,12 +3082,12 @@ const openxcvr_catalog_row_t openxcvr_sff8472_rows[185] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "severity", .first = 0, .last = 3, .offsets = openxcvr_sff8472_offsets_29, .bit_offsets = openxcvr_sff8472_bit_offsets_29, .count = 4 },
+        .has_instances = 1, .instances = { .index = "severity", .first = 0, .last = 3, .offsets = openxcvr_sff8472_offsets_31, .bit_offsets = openxcvr_sff8472_bit_offsets_31, .count = 4 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 12, .until_minor = 3, .has_until = 1,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_sff8472_tags_30, .tags_len = 3,
+        .tags = openxcvr_sff8472_tags_32, .tags_len = 3,
         .category = NULL,
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_EQUALS,
@@ -3105,36 +3109,9 @@ const openxcvr_catalog_row_t openxcvr_sff8472_rows[185] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 1,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "severity", .first = 0, .last = 3, .offsets = openxcvr_sff8472_offsets_31, .bit_offsets = openxcvr_sff8472_bit_offsets_31, .count = 4 },
+        .has_instances = 1, .instances = { .index = "severity", .first = 0, .last = 3, .offsets = openxcvr_sff8472_offsets_33, .bit_offsets = openxcvr_sff8472_bit_offsets_33, .count = 4 },
         .since_major = 12, .since_minor = 3, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
-        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
-        .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_sff8472_tags_32, .tags_len = 3,
-        .category = NULL,
-        .unit = NULL,
-        .presence_kind = OPENXCVR_PRESENCE_EQUALS,
-        .presence_equals = { .field = "page_a0h_base_memory.digital_diagnostics_implemented", .loc = { 80, 0, 92, 1 }, .banked = 0, .kind = OPENXCVR_FIELD_BOOL, .bit_offset = 6, .bit_width = 1, .expected = 1, .has_content_switch = 0 },
-
-    },
-    {
-        .name = "supply_voltage_threshold",
-        .display_name = "Vcc<severity>Threshold",
-        .page_id = "page_a2h_diagnostics_base",
-        .page_label = "A2h",
-        .address = 81, .page = 0, .banked = 0,
-        .offset = 8, .len = 2,
-        .bit_offset = 0, .bit_width = 16,
-        .kind = OPENXCVR_FIELD_U16BE,
-        .enum_ref = NULL,
-        .scaling = { OPENXCVR_SCALING_SCALED, { 0, 1, 10000, OPENXCVR_UNIT_VOLT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
-        .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
-        .access = OPENXCVR_ACCESS_RO,
-        .read_effect_mask = 0,
-        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "severity", .first = 0, .last = 3, .offsets = openxcvr_sff8472_offsets_33, .bit_offsets = openxcvr_sff8472_bit_offsets_33, .count = 4 },
-        .since_major = 0, .since_minor = 0, .has_since = 0,
-        .until_major = 12, .until_minor = 3, .has_until = 1,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
         .tags = openxcvr_sff8472_tags_34, .tags_len = 3,
@@ -3157,11 +3134,11 @@ const openxcvr_catalog_row_t openxcvr_sff8472_rows[185] = {
         .scaling = { OPENXCVR_SCALING_SCALED, { 0, 1, 10000, OPENXCVR_UNIT_VOLT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
         .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
         .access = OPENXCVR_ACCESS_RO,
-        .read_effect_mask = 1,
+        .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
         .has_instances = 1, .instances = { .index = "severity", .first = 0, .last = 3, .offsets = openxcvr_sff8472_offsets_35, .bit_offsets = openxcvr_sff8472_bit_offsets_35, .count = 4 },
-        .since_major = 12, .since_minor = 3, .has_since = 1,
-        .until_major = 0, .until_minor = 0, .has_until = 0,
+        .since_major = 0, .since_minor = 0, .has_since = 0,
+        .until_major = 12, .until_minor = 3, .has_until = 1,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
         .tags = openxcvr_sff8472_tags_36, .tags_len = 3,
@@ -3172,23 +3149,23 @@ const openxcvr_catalog_row_t openxcvr_sff8472_rows[185] = {
 
     },
     {
-        .name = "tx_bias_threshold",
-        .display_name = "TxBias<severity>Threshold",
+        .name = "supply_voltage_threshold",
+        .display_name = "Vcc<severity>Threshold",
         .page_id = "page_a2h_diagnostics_base",
         .page_label = "A2h",
         .address = 81, .page = 0, .banked = 0,
-        .offset = 16, .len = 2,
+        .offset = 8, .len = 2,
         .bit_offset = 0, .bit_width = 16,
         .kind = OPENXCVR_FIELD_U16BE,
         .enum_ref = NULL,
-        .scaling = { OPENXCVR_SCALING_SCALED, { 0, 1, 500000, OPENXCVR_UNIT_AMPERE, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
+        .scaling = { OPENXCVR_SCALING_SCALED, { 0, 1, 10000, OPENXCVR_UNIT_VOLT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
         .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
         .access = OPENXCVR_ACCESS_RO,
-        .read_effect_mask = 0,
+        .read_effect_mask = 1,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
         .has_instances = 1, .instances = { .index = "severity", .first = 0, .last = 3, .offsets = openxcvr_sff8472_offsets_37, .bit_offsets = openxcvr_sff8472_bit_offsets_37, .count = 4 },
-        .since_major = 0, .since_minor = 0, .has_since = 0,
-        .until_major = 12, .until_minor = 3, .has_until = 1,
+        .since_major = 12, .since_minor = 3, .has_since = 1,
+        .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
         .tags = openxcvr_sff8472_tags_38, .tags_len = 3,
@@ -3211,11 +3188,11 @@ const openxcvr_catalog_row_t openxcvr_sff8472_rows[185] = {
         .scaling = { OPENXCVR_SCALING_SCALED, { 0, 1, 500000, OPENXCVR_UNIT_AMPERE, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
         .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
         .access = OPENXCVR_ACCESS_RO,
-        .read_effect_mask = 1,
+        .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
         .has_instances = 1, .instances = { .index = "severity", .first = 0, .last = 3, .offsets = openxcvr_sff8472_offsets_39, .bit_offsets = openxcvr_sff8472_bit_offsets_39, .count = 4 },
-        .since_major = 12, .since_minor = 3, .has_since = 1,
-        .until_major = 0, .until_minor = 0, .has_until = 0,
+        .since_major = 0, .since_minor = 0, .has_since = 0,
+        .until_major = 12, .until_minor = 3, .has_until = 1,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
         .tags = openxcvr_sff8472_tags_40, .tags_len = 3,
@@ -3226,23 +3203,23 @@ const openxcvr_catalog_row_t openxcvr_sff8472_rows[185] = {
 
     },
     {
-        .name = "tx_power_threshold",
-        .display_name = "TxPower<severity>Threshold",
+        .name = "tx_bias_threshold",
+        .display_name = "TxBias<severity>Threshold",
         .page_id = "page_a2h_diagnostics_base",
         .page_label = "A2h",
         .address = 81, .page = 0, .banked = 0,
-        .offset = 24, .len = 2,
+        .offset = 16, .len = 2,
         .bit_offset = 0, .bit_width = 16,
         .kind = OPENXCVR_FIELD_U16BE,
         .enum_ref = NULL,
-        .scaling = { OPENXCVR_SCALING_SCALED, { 0, 1, 10000000, OPENXCVR_UNIT_WATT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
+        .scaling = { OPENXCVR_SCALING_SCALED, { 0, 1, 500000, OPENXCVR_UNIT_AMPERE, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
         .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
         .access = OPENXCVR_ACCESS_RO,
-        .read_effect_mask = 0,
+        .read_effect_mask = 1,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
         .has_instances = 1, .instances = { .index = "severity", .first = 0, .last = 3, .offsets = openxcvr_sff8472_offsets_41, .bit_offsets = openxcvr_sff8472_bit_offsets_41, .count = 4 },
-        .since_major = 0, .since_minor = 0, .has_since = 0,
-        .until_major = 12, .until_minor = 3, .has_until = 1,
+        .since_major = 12, .since_minor = 3, .has_since = 1,
+        .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
         .tags = openxcvr_sff8472_tags_42, .tags_len = 3,
@@ -3265,11 +3242,11 @@ const openxcvr_catalog_row_t openxcvr_sff8472_rows[185] = {
         .scaling = { OPENXCVR_SCALING_SCALED, { 0, 1, 10000000, OPENXCVR_UNIT_WATT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
         .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
         .access = OPENXCVR_ACCESS_RO,
-        .read_effect_mask = 1,
+        .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
         .has_instances = 1, .instances = { .index = "severity", .first = 0, .last = 3, .offsets = openxcvr_sff8472_offsets_43, .bit_offsets = openxcvr_sff8472_bit_offsets_43, .count = 4 },
-        .since_major = 12, .since_minor = 3, .has_since = 1,
-        .until_major = 0, .until_minor = 0, .has_until = 0,
+        .since_major = 0, .since_minor = 0, .has_since = 0,
+        .until_major = 12, .until_minor = 3, .has_until = 1,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
         .tags = openxcvr_sff8472_tags_44, .tags_len = 3,
@@ -3280,23 +3257,23 @@ const openxcvr_catalog_row_t openxcvr_sff8472_rows[185] = {
 
     },
     {
-        .name = "rx_power_threshold",
-        .display_name = "RxPower<severity>Threshold",
+        .name = "tx_power_threshold",
+        .display_name = "TxPower<severity>Threshold",
         .page_id = "page_a2h_diagnostics_base",
         .page_label = "A2h",
         .address = 81, .page = 0, .banked = 0,
-        .offset = 32, .len = 2,
+        .offset = 24, .len = 2,
         .bit_offset = 0, .bit_width = 16,
         .kind = OPENXCVR_FIELD_U16BE,
         .enum_ref = NULL,
         .scaling = { OPENXCVR_SCALING_SCALED, { 0, 1, 10000000, OPENXCVR_UNIT_WATT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
         .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
         .access = OPENXCVR_ACCESS_RO,
-        .read_effect_mask = 0,
+        .read_effect_mask = 1,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
         .has_instances = 1, .instances = { .index = "severity", .first = 0, .last = 3, .offsets = openxcvr_sff8472_offsets_45, .bit_offsets = openxcvr_sff8472_bit_offsets_45, .count = 4 },
-        .since_major = 0, .since_minor = 0, .has_since = 0,
-        .until_major = 12, .until_minor = 3, .has_until = 1,
+        .since_major = 12, .since_minor = 3, .has_since = 1,
+        .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
         .tags = openxcvr_sff8472_tags_46, .tags_len = 3,
@@ -3319,14 +3296,41 @@ const openxcvr_catalog_row_t openxcvr_sff8472_rows[185] = {
         .scaling = { OPENXCVR_SCALING_SCALED, { 0, 1, 10000000, OPENXCVR_UNIT_WATT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
         .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
         .access = OPENXCVR_ACCESS_RO,
-        .read_effect_mask = 1,
+        .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
         .has_instances = 1, .instances = { .index = "severity", .first = 0, .last = 3, .offsets = openxcvr_sff8472_offsets_47, .bit_offsets = openxcvr_sff8472_bit_offsets_47, .count = 4 },
+        .since_major = 0, .since_minor = 0, .has_since = 0,
+        .until_major = 12, .until_minor = 3, .has_until = 1,
+        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
+        .aliased_to = NULL, .aliased_to_len = 0,
+        .tags = openxcvr_sff8472_tags_48, .tags_len = 3,
+        .category = NULL,
+        .unit = NULL,
+        .presence_kind = OPENXCVR_PRESENCE_EQUALS,
+        .presence_equals = { .field = "page_a0h_base_memory.digital_diagnostics_implemented", .loc = { 80, 0, 92, 1 }, .banked = 0, .kind = OPENXCVR_FIELD_BOOL, .bit_offset = 6, .bit_width = 1, .expected = 1, .has_content_switch = 0 },
+
+    },
+    {
+        .name = "rx_power_threshold",
+        .display_name = "RxPower<severity>Threshold",
+        .page_id = "page_a2h_diagnostics_base",
+        .page_label = "A2h",
+        .address = 81, .page = 0, .banked = 0,
+        .offset = 32, .len = 2,
+        .bit_offset = 0, .bit_width = 16,
+        .kind = OPENXCVR_FIELD_U16BE,
+        .enum_ref = NULL,
+        .scaling = { OPENXCVR_SCALING_SCALED, { 0, 1, 10000000, OPENXCVR_UNIT_WATT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
+        .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
+        .access = OPENXCVR_ACCESS_RO,
+        .read_effect_mask = 1,
+        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
+        .has_instances = 1, .instances = { .index = "severity", .first = 0, .last = 3, .offsets = openxcvr_sff8472_offsets_49, .bit_offsets = openxcvr_sff8472_bit_offsets_49, .count = 4 },
         .since_major = 12, .since_minor = 3, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_sff8472_tags_48, .tags_len = 3,
+        .tags = openxcvr_sff8472_tags_50, .tags_len = 3,
         .category = NULL,
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_EQUALS,
@@ -3348,12 +3352,12 @@ const openxcvr_catalog_row_t openxcvr_sff8472_rows[185] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "severity", .first = 0, .last = 3, .offsets = openxcvr_sff8472_offsets_49, .bit_offsets = openxcvr_sff8472_bit_offsets_49, .count = 4 },
+        .has_instances = 1, .instances = { .index = "severity", .first = 0, .last = 3, .offsets = openxcvr_sff8472_offsets_51, .bit_offsets = openxcvr_sff8472_bit_offsets_51, .count = 4 },
         .since_major = 11, .since_minor = 4, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_sff8472_tags_50, .tags_len = 4,
+        .tags = openxcvr_sff8472_tags_52, .tags_len = 4,
         .category = NULL,
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNSUPPORTED,
@@ -3374,12 +3378,12 @@ const openxcvr_catalog_row_t openxcvr_sff8472_rows[185] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "severity", .first = 0, .last = 3, .offsets = openxcvr_sff8472_offsets_51, .bit_offsets = openxcvr_sff8472_bit_offsets_51, .count = 4 },
+        .has_instances = 1, .instances = { .index = "severity", .first = 0, .last = 3, .offsets = openxcvr_sff8472_offsets_53, .bit_offsets = openxcvr_sff8472_bit_offsets_53, .count = 4 },
         .since_major = 11, .since_minor = 4, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_sff8472_tags_52, .tags_len = 3,
+        .tags = openxcvr_sff8472_tags_54, .tags_len = 3,
         .category = NULL,
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNSUPPORTED,
@@ -3452,12 +3456,12 @@ const openxcvr_catalog_row_t openxcvr_sff8472_rows[185] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "degree", .first = 0, .last = 4, .offsets = openxcvr_sff8472_offsets_53, .bit_offsets = openxcvr_sff8472_bit_offsets_53, .count = 5 },
+        .has_instances = 1, .instances = { .index = "degree", .first = 0, .last = 4, .offsets = openxcvr_sff8472_offsets_55, .bit_offsets = openxcvr_sff8472_bit_offsets_55, .count = 5 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 12, .until_minor = 3, .has_until = 1,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_sff8472_tags_54, .tags_len = 2,
+        .tags = openxcvr_sff8472_tags_56, .tags_len = 2,
         .category = NULL,
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNSUPPORTED,
@@ -3478,35 +3482,9 @@ const openxcvr_catalog_row_t openxcvr_sff8472_rows[185] = {
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 1,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "degree", .first = 0, .last = 4, .offsets = openxcvr_sff8472_offsets_55, .bit_offsets = openxcvr_sff8472_bit_offsets_55, .count = 5 },
+        .has_instances = 1, .instances = { .index = "degree", .first = 0, .last = 4, .offsets = openxcvr_sff8472_offsets_57, .bit_offsets = openxcvr_sff8472_bit_offsets_57, .count = 5 },
         .since_major = 12, .since_minor = 3, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
-        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
-        .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_sff8472_tags_56, .tags_len = 2,
-        .category = NULL,
-        .unit = NULL,
-        .presence_kind = OPENXCVR_PRESENCE_UNSUPPORTED,
-        .presence_expr = "All([Equals(EmittedEquals { field: \"page_a0h_base_memory.digital_diagnostics_implemented\", loc: EmittedLoc { address: 80, page: 0, offset: 92, len: 1 }, banked: false, kind: \"Bool\", bit_offset: 6, bit_width: 1, expected: 1, content_switch: None, applicable: {Sff8472_9_3, Sff8472_9_5, Sff8472_10_2, Sff8472_10_4, Sff8472_11_0, Sff8472_11_3, Sff8472_11_4, Sff8472_12_3, Sff8472_12_4, Sff8472_12_5} }), Equals(EmittedEquals { field: \"page_a0h_base_memory.externally_calibrated\", loc: EmittedLoc { address: 80, page: 0, offset: 92, len: 1 }, banked: false, kind: \"Bool\", bit_offset: 4, bit_width: 1, expected: 1, content_switch: None, applicable: {Sff8472_9_3, Sff8472_9_5, Sff8472_10_2, Sff8472_10_4, Sff8472_11_0, Sff8472_11_3, Sff8472_11_4, Sff8472_12_3, Sff8472_12_4, Sff8472_12_5} })])",
-    },
-    {
-        .name = "external_calibration_linear_term",
-        .display_name = "ExternalCal<parameter><term>",
-        .page_id = "page_a2h_diagnostics_base",
-        .page_label = "A2h",
-        .address = 81, .page = 0, .banked = 0,
-        .offset = 76, .len = 2,
-        .bit_offset = 0, .bit_width = 16,
-        .kind = OPENXCVR_FIELD_U16BE,
-        .enum_ref = NULL,
-        .scaling = { OPENXCVR_SCALING_OTHER, { 0, 0, 0, OPENXCVR_UNIT_COUNT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, "external_calibration_slope_or_offset" },
-        .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
-        .access = OPENXCVR_ACCESS_RO,
-        .read_effect_mask = 0,
-        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
-        .has_instances = 1, .instances = { .index = "term", .first = 0, .last = 7, .offsets = openxcvr_sff8472_offsets_57, .bit_offsets = openxcvr_sff8472_bit_offsets_57, .count = 8 },
-        .since_major = 0, .since_minor = 0, .has_since = 0,
-        .until_major = 12, .until_minor = 3, .has_until = 1,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
         .tags = openxcvr_sff8472_tags_58, .tags_len = 2,
@@ -3528,14 +3506,40 @@ const openxcvr_catalog_row_t openxcvr_sff8472_rows[185] = {
         .scaling = { OPENXCVR_SCALING_OTHER, { 0, 0, 0, OPENXCVR_UNIT_COUNT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, "external_calibration_slope_or_offset" },
         .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
         .access = OPENXCVR_ACCESS_RO,
-        .read_effect_mask = 1,
+        .read_effect_mask = 0,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
         .has_instances = 1, .instances = { .index = "term", .first = 0, .last = 7, .offsets = openxcvr_sff8472_offsets_59, .bit_offsets = openxcvr_sff8472_bit_offsets_59, .count = 8 },
+        .since_major = 0, .since_minor = 0, .has_since = 0,
+        .until_major = 12, .until_minor = 3, .has_until = 1,
+        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
+        .aliased_to = NULL, .aliased_to_len = 0,
+        .tags = openxcvr_sff8472_tags_60, .tags_len = 2,
+        .category = NULL,
+        .unit = NULL,
+        .presence_kind = OPENXCVR_PRESENCE_UNSUPPORTED,
+        .presence_expr = "All([Equals(EmittedEquals { field: \"page_a0h_base_memory.digital_diagnostics_implemented\", loc: EmittedLoc { address: 80, page: 0, offset: 92, len: 1 }, banked: false, kind: \"Bool\", bit_offset: 6, bit_width: 1, expected: 1, content_switch: None, applicable: {Sff8472_9_3, Sff8472_9_5, Sff8472_10_2, Sff8472_10_4, Sff8472_11_0, Sff8472_11_3, Sff8472_11_4, Sff8472_12_3, Sff8472_12_4, Sff8472_12_5} }), Equals(EmittedEquals { field: \"page_a0h_base_memory.externally_calibrated\", loc: EmittedLoc { address: 80, page: 0, offset: 92, len: 1 }, banked: false, kind: \"Bool\", bit_offset: 4, bit_width: 1, expected: 1, content_switch: None, applicable: {Sff8472_9_3, Sff8472_9_5, Sff8472_10_2, Sff8472_10_4, Sff8472_11_0, Sff8472_11_3, Sff8472_11_4, Sff8472_12_3, Sff8472_12_4, Sff8472_12_5} })])",
+    },
+    {
+        .name = "external_calibration_linear_term",
+        .display_name = "ExternalCal<parameter><term>",
+        .page_id = "page_a2h_diagnostics_base",
+        .page_label = "A2h",
+        .address = 81, .page = 0, .banked = 0,
+        .offset = 76, .len = 2,
+        .bit_offset = 0, .bit_width = 16,
+        .kind = OPENXCVR_FIELD_U16BE,
+        .enum_ref = NULL,
+        .scaling = { OPENXCVR_SCALING_OTHER, { 0, 0, 0, OPENXCVR_UNIT_COUNT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, "external_calibration_slope_or_offset" },
+        .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
+        .access = OPENXCVR_ACCESS_RO,
+        .read_effect_mask = 1,
+        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_STATIC,
+        .has_instances = 1, .instances = { .index = "term", .first = 0, .last = 7, .offsets = openxcvr_sff8472_offsets_61, .bit_offsets = openxcvr_sff8472_bit_offsets_61, .count = 8 },
         .since_major = 12, .since_minor = 3, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_sff8472_tags_60, .tags_len = 2,
+        .tags = openxcvr_sff8472_tags_62, .tags_len = 2,
         .category = NULL,
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNSUPPORTED,
@@ -3770,10 +3774,35 @@ const openxcvr_catalog_row_t openxcvr_sff8472_rows[185] = {
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
         .has_instances = 0, .instances = { .index = NULL, .first = 0, .last = 0, .offsets = NULL, .bit_offsets = NULL, .count = 0 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
+        .until_major = 12, .until_minor = 3, .has_until = 1,
+        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
+        .aliased_to = NULL, .aliased_to_len = 0,
+        .tags = openxcvr_sff8472_tags_63, .tags_len = 1,
+        .category = NULL,
+        .unit = NULL,
+        .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
+    },
+    {
+        .name = "cc_dmi",
+        .display_name = "CC_DMI",
+        .page_id = "page_a2h_diagnostics_base",
+        .page_label = "A2h",
+        .address = 81, .page = 0, .banked = 0,
+        .offset = 95, .len = 1,
+        .bit_offset = 0, .bit_width = 8,
+        .kind = OPENXCVR_FIELD_U8,
+        .enum_ref = NULL,
+        .scaling = { OPENXCVR_SCALING_OTHER, { 0, 0, 0, OPENXCVR_UNIT_COUNT, NULL }, { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, "checksum" },
+        .has_discriminator = 0, .discriminator = { .field = NULL, .loc = { 0, 0, 0, 0 }, .bit = 0 },
+        .access = OPENXCVR_ACCESS_RO,
+        .read_effect_mask = 1,
+        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
+        .has_instances = 0, .instances = { .index = NULL, .first = 0, .last = 0, .offsets = NULL, .bit_offsets = NULL, .count = 0 },
+        .since_major = 12, .since_minor = 3, .has_since = 1,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = NULL, .tags_len = 0,
+        .tags = openxcvr_sff8472_tags_64, .tags_len = 1,
         .category = NULL,
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
@@ -3798,7 +3827,7 @@ const openxcvr_catalog_row_t openxcvr_sff8472_rows[185] = {
         .until_major = 12, .until_minor = 3, .has_until = 1,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_sff8472_tags_61, .tags_len = 2,
+        .tags = openxcvr_sff8472_tags_65, .tags_len = 2,
         .category = NULL,
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_EQUALS,
@@ -3825,114 +3854,6 @@ const openxcvr_catalog_row_t openxcvr_sff8472_rows[185] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_sff8472_tags_62, .tags_len = 2,
-        .category = NULL,
-        .unit = NULL,
-        .presence_kind = OPENXCVR_PRESENCE_EQUALS,
-        .presence_equals = { .field = "page_a0h_base_memory.digital_diagnostics_implemented", .loc = { 80, 0, 92, 1 }, .banked = 0, .kind = OPENXCVR_FIELD_BOOL, .bit_offset = 6, .bit_width = 1, .expected = 1, .has_content_switch = 0 },
-
-    },
-    {
-        .name = "supply_voltage",
-        .display_name = "Vcc",
-        .page_id = "page_a2h_diagnostics_base",
-        .page_label = "A2h",
-        .address = 81, .page = 0, .banked = 0,
-        .offset = 98, .len = 2,
-        .bit_offset = 0, .bit_width = 16,
-        .kind = OPENXCVR_FIELD_U16BE,
-        .enum_ref = NULL,
-        .scaling = { OPENXCVR_SCALING_LINEAR, { 0, 1, 10000, OPENXCVR_UNIT_VOLT, NULL }, { .slope = { 81, 0, 88, 2 }, .offset = { 81, 0, 90, 2 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
-        .has_discriminator = 1, .discriminator = { .field = "page_a0h_base_memory.externally_calibrated", .loc = { 80, 0, 92, 1 }, .bit = 4 },
-        .access = OPENXCVR_ACCESS_RO,
-        .read_effect_mask = 0,
-        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 0, .instances = { .index = NULL, .first = 0, .last = 0, .offsets = NULL, .bit_offsets = NULL, .count = 0 },
-        .since_major = 0, .since_minor = 0, .has_since = 0,
-        .until_major = 12, .until_minor = 3, .has_until = 1,
-        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
-        .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_sff8472_tags_63, .tags_len = 2,
-        .category = NULL,
-        .unit = NULL,
-        .presence_kind = OPENXCVR_PRESENCE_EQUALS,
-        .presence_equals = { .field = "page_a0h_base_memory.digital_diagnostics_implemented", .loc = { 80, 0, 92, 1 }, .banked = 0, .kind = OPENXCVR_FIELD_BOOL, .bit_offset = 6, .bit_width = 1, .expected = 1, .has_content_switch = 0 },
-
-    },
-    {
-        .name = "supply_voltage",
-        .display_name = "Vcc",
-        .page_id = "page_a2h_diagnostics_base",
-        .page_label = "A2h",
-        .address = 81, .page = 0, .banked = 0,
-        .offset = 98, .len = 2,
-        .bit_offset = 0, .bit_width = 16,
-        .kind = OPENXCVR_FIELD_U16BE,
-        .enum_ref = NULL,
-        .scaling = { OPENXCVR_SCALING_LINEAR, { 0, 1, 10000, OPENXCVR_UNIT_VOLT, NULL }, { .slope = { 81, 0, 88, 2 }, .offset = { 81, 0, 90, 2 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
-        .has_discriminator = 1, .discriminator = { .field = "page_a0h_base_memory.externally_calibrated", .loc = { 80, 0, 92, 1 }, .bit = 4 },
-        .access = OPENXCVR_ACCESS_RO,
-        .read_effect_mask = 1,
-        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 0, .instances = { .index = NULL, .first = 0, .last = 0, .offsets = NULL, .bit_offsets = NULL, .count = 0 },
-        .since_major = 12, .since_minor = 3, .has_since = 1,
-        .until_major = 0, .until_minor = 0, .has_until = 0,
-        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
-        .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_sff8472_tags_64, .tags_len = 2,
-        .category = NULL,
-        .unit = NULL,
-        .presence_kind = OPENXCVR_PRESENCE_EQUALS,
-        .presence_equals = { .field = "page_a0h_base_memory.digital_diagnostics_implemented", .loc = { 80, 0, 92, 1 }, .banked = 0, .kind = OPENXCVR_FIELD_BOOL, .bit_offset = 6, .bit_width = 1, .expected = 1, .has_content_switch = 0 },
-
-    },
-    {
-        .name = "tx_bias",
-        .display_name = "TxBias",
-        .page_id = "page_a2h_diagnostics_base",
-        .page_label = "A2h",
-        .address = 81, .page = 0, .banked = 0,
-        .offset = 100, .len = 2,
-        .bit_offset = 0, .bit_width = 16,
-        .kind = OPENXCVR_FIELD_U16BE,
-        .enum_ref = NULL,
-        .scaling = { OPENXCVR_SCALING_LINEAR, { 0, 1, 500000, OPENXCVR_UNIT_AMPERE, NULL }, { .slope = { 81, 0, 76, 2 }, .offset = { 81, 0, 78, 2 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
-        .has_discriminator = 1, .discriminator = { .field = "page_a0h_base_memory.externally_calibrated", .loc = { 80, 0, 92, 1 }, .bit = 4 },
-        .access = OPENXCVR_ACCESS_RO,
-        .read_effect_mask = 0,
-        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 0, .instances = { .index = NULL, .first = 0, .last = 0, .offsets = NULL, .bit_offsets = NULL, .count = 0 },
-        .since_major = 0, .since_minor = 0, .has_since = 0,
-        .until_major = 12, .until_minor = 3, .has_until = 1,
-        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
-        .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_sff8472_tags_65, .tags_len = 2,
-        .category = NULL,
-        .unit = NULL,
-        .presence_kind = OPENXCVR_PRESENCE_EQUALS,
-        .presence_equals = { .field = "page_a0h_base_memory.digital_diagnostics_implemented", .loc = { 80, 0, 92, 1 }, .banked = 0, .kind = OPENXCVR_FIELD_BOOL, .bit_offset = 6, .bit_width = 1, .expected = 1, .has_content_switch = 0 },
-
-    },
-    {
-        .name = "tx_bias",
-        .display_name = "TxBias",
-        .page_id = "page_a2h_diagnostics_base",
-        .page_label = "A2h",
-        .address = 81, .page = 0, .banked = 0,
-        .offset = 100, .len = 2,
-        .bit_offset = 0, .bit_width = 16,
-        .kind = OPENXCVR_FIELD_U16BE,
-        .enum_ref = NULL,
-        .scaling = { OPENXCVR_SCALING_LINEAR, { 0, 1, 500000, OPENXCVR_UNIT_AMPERE, NULL }, { .slope = { 81, 0, 76, 2 }, .offset = { 81, 0, 78, 2 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
-        .has_discriminator = 1, .discriminator = { .field = "page_a0h_base_memory.externally_calibrated", .loc = { 80, 0, 92, 1 }, .bit = 4 },
-        .access = OPENXCVR_ACCESS_RO,
-        .read_effect_mask = 1,
-        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 0, .instances = { .index = NULL, .first = 0, .last = 0, .offsets = NULL, .bit_offsets = NULL, .count = 0 },
-        .since_major = 12, .since_minor = 3, .has_since = 1,
-        .until_major = 0, .until_minor = 0, .has_until = 0,
-        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
-        .aliased_to = NULL, .aliased_to_len = 0,
         .tags = openxcvr_sff8472_tags_66, .tags_len = 2,
         .category = NULL,
         .unit = NULL,
@@ -3941,16 +3862,16 @@ const openxcvr_catalog_row_t openxcvr_sff8472_rows[185] = {
 
     },
     {
-        .name = "tx_power",
-        .display_name = "TxPower",
+        .name = "supply_voltage",
+        .display_name = "Vcc",
         .page_id = "page_a2h_diagnostics_base",
         .page_label = "A2h",
         .address = 81, .page = 0, .banked = 0,
-        .offset = 102, .len = 2,
+        .offset = 98, .len = 2,
         .bit_offset = 0, .bit_width = 16,
         .kind = OPENXCVR_FIELD_U16BE,
         .enum_ref = NULL,
-        .scaling = { OPENXCVR_SCALING_LINEAR, { 0, 1, 10000000, OPENXCVR_UNIT_WATT, NULL }, { .slope = { 81, 0, 80, 2 }, .offset = { 81, 0, 82, 2 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
+        .scaling = { OPENXCVR_SCALING_LINEAR, { 0, 1, 10000, OPENXCVR_UNIT_VOLT, NULL }, { .slope = { 81, 0, 88, 2 }, .offset = { 81, 0, 90, 2 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
         .has_discriminator = 1, .discriminator = { .field = "page_a0h_base_memory.externally_calibrated", .loc = { 80, 0, 92, 1 }, .bit = 4 },
         .access = OPENXCVR_ACCESS_RO,
         .read_effect_mask = 0,
@@ -3968,6 +3889,114 @@ const openxcvr_catalog_row_t openxcvr_sff8472_rows[185] = {
 
     },
     {
+        .name = "supply_voltage",
+        .display_name = "Vcc",
+        .page_id = "page_a2h_diagnostics_base",
+        .page_label = "A2h",
+        .address = 81, .page = 0, .banked = 0,
+        .offset = 98, .len = 2,
+        .bit_offset = 0, .bit_width = 16,
+        .kind = OPENXCVR_FIELD_U16BE,
+        .enum_ref = NULL,
+        .scaling = { OPENXCVR_SCALING_LINEAR, { 0, 1, 10000, OPENXCVR_UNIT_VOLT, NULL }, { .slope = { 81, 0, 88, 2 }, .offset = { 81, 0, 90, 2 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
+        .has_discriminator = 1, .discriminator = { .field = "page_a0h_base_memory.externally_calibrated", .loc = { 80, 0, 92, 1 }, .bit = 4 },
+        .access = OPENXCVR_ACCESS_RO,
+        .read_effect_mask = 1,
+        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
+        .has_instances = 0, .instances = { .index = NULL, .first = 0, .last = 0, .offsets = NULL, .bit_offsets = NULL, .count = 0 },
+        .since_major = 12, .since_minor = 3, .has_since = 1,
+        .until_major = 0, .until_minor = 0, .has_until = 0,
+        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
+        .aliased_to = NULL, .aliased_to_len = 0,
+        .tags = openxcvr_sff8472_tags_68, .tags_len = 2,
+        .category = NULL,
+        .unit = NULL,
+        .presence_kind = OPENXCVR_PRESENCE_EQUALS,
+        .presence_equals = { .field = "page_a0h_base_memory.digital_diagnostics_implemented", .loc = { 80, 0, 92, 1 }, .banked = 0, .kind = OPENXCVR_FIELD_BOOL, .bit_offset = 6, .bit_width = 1, .expected = 1, .has_content_switch = 0 },
+
+    },
+    {
+        .name = "tx_bias",
+        .display_name = "TxBias",
+        .page_id = "page_a2h_diagnostics_base",
+        .page_label = "A2h",
+        .address = 81, .page = 0, .banked = 0,
+        .offset = 100, .len = 2,
+        .bit_offset = 0, .bit_width = 16,
+        .kind = OPENXCVR_FIELD_U16BE,
+        .enum_ref = NULL,
+        .scaling = { OPENXCVR_SCALING_LINEAR, { 0, 1, 500000, OPENXCVR_UNIT_AMPERE, NULL }, { .slope = { 81, 0, 76, 2 }, .offset = { 81, 0, 78, 2 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
+        .has_discriminator = 1, .discriminator = { .field = "page_a0h_base_memory.externally_calibrated", .loc = { 80, 0, 92, 1 }, .bit = 4 },
+        .access = OPENXCVR_ACCESS_RO,
+        .read_effect_mask = 0,
+        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
+        .has_instances = 0, .instances = { .index = NULL, .first = 0, .last = 0, .offsets = NULL, .bit_offsets = NULL, .count = 0 },
+        .since_major = 0, .since_minor = 0, .has_since = 0,
+        .until_major = 12, .until_minor = 3, .has_until = 1,
+        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
+        .aliased_to = NULL, .aliased_to_len = 0,
+        .tags = openxcvr_sff8472_tags_69, .tags_len = 2,
+        .category = NULL,
+        .unit = NULL,
+        .presence_kind = OPENXCVR_PRESENCE_EQUALS,
+        .presence_equals = { .field = "page_a0h_base_memory.digital_diagnostics_implemented", .loc = { 80, 0, 92, 1 }, .banked = 0, .kind = OPENXCVR_FIELD_BOOL, .bit_offset = 6, .bit_width = 1, .expected = 1, .has_content_switch = 0 },
+
+    },
+    {
+        .name = "tx_bias",
+        .display_name = "TxBias",
+        .page_id = "page_a2h_diagnostics_base",
+        .page_label = "A2h",
+        .address = 81, .page = 0, .banked = 0,
+        .offset = 100, .len = 2,
+        .bit_offset = 0, .bit_width = 16,
+        .kind = OPENXCVR_FIELD_U16BE,
+        .enum_ref = NULL,
+        .scaling = { OPENXCVR_SCALING_LINEAR, { 0, 1, 500000, OPENXCVR_UNIT_AMPERE, NULL }, { .slope = { 81, 0, 76, 2 }, .offset = { 81, 0, 78, 2 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
+        .has_discriminator = 1, .discriminator = { .field = "page_a0h_base_memory.externally_calibrated", .loc = { 80, 0, 92, 1 }, .bit = 4 },
+        .access = OPENXCVR_ACCESS_RO,
+        .read_effect_mask = 1,
+        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
+        .has_instances = 0, .instances = { .index = NULL, .first = 0, .last = 0, .offsets = NULL, .bit_offsets = NULL, .count = 0 },
+        .since_major = 12, .since_minor = 3, .has_since = 1,
+        .until_major = 0, .until_minor = 0, .has_until = 0,
+        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
+        .aliased_to = NULL, .aliased_to_len = 0,
+        .tags = openxcvr_sff8472_tags_70, .tags_len = 2,
+        .category = NULL,
+        .unit = NULL,
+        .presence_kind = OPENXCVR_PRESENCE_EQUALS,
+        .presence_equals = { .field = "page_a0h_base_memory.digital_diagnostics_implemented", .loc = { 80, 0, 92, 1 }, .banked = 0, .kind = OPENXCVR_FIELD_BOOL, .bit_offset = 6, .bit_width = 1, .expected = 1, .has_content_switch = 0 },
+
+    },
+    {
+        .name = "tx_power",
+        .display_name = "TxPower",
+        .page_id = "page_a2h_diagnostics_base",
+        .page_label = "A2h",
+        .address = 81, .page = 0, .banked = 0,
+        .offset = 102, .len = 2,
+        .bit_offset = 0, .bit_width = 16,
+        .kind = OPENXCVR_FIELD_U16BE,
+        .enum_ref = NULL,
+        .scaling = { OPENXCVR_SCALING_LINEAR, { 0, 1, 10000000, OPENXCVR_UNIT_WATT, NULL }, { .slope = { 81, 0, 80, 2 }, .offset = { 81, 0, 82, 2 } }, { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } }, NULL },
+        .has_discriminator = 1, .discriminator = { .field = "page_a0h_base_memory.externally_calibrated", .loc = { 80, 0, 92, 1 }, .bit = 4 },
+        .access = OPENXCVR_ACCESS_RO,
+        .read_effect_mask = 0,
+        .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
+        .has_instances = 0, .instances = { .index = NULL, .first = 0, .last = 0, .offsets = NULL, .bit_offsets = NULL, .count = 0 },
+        .since_major = 0, .since_minor = 0, .has_since = 0,
+        .until_major = 12, .until_minor = 3, .has_until = 1,
+        .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
+        .aliased_to = NULL, .aliased_to_len = 0,
+        .tags = openxcvr_sff8472_tags_71, .tags_len = 2,
+        .category = NULL,
+        .unit = NULL,
+        .presence_kind = OPENXCVR_PRESENCE_EQUALS,
+        .presence_equals = { .field = "page_a0h_base_memory.digital_diagnostics_implemented", .loc = { 80, 0, 92, 1 }, .banked = 0, .kind = OPENXCVR_FIELD_BOOL, .bit_offset = 6, .bit_width = 1, .expected = 1, .has_content_switch = 0 },
+
+    },
+    {
         .name = "tx_power",
         .display_name = "TxPower",
         .page_id = "page_a2h_diagnostics_base",
@@ -3987,7 +4016,7 @@ const openxcvr_catalog_row_t openxcvr_sff8472_rows[185] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_sff8472_tags_68, .tags_len = 2,
+        .tags = openxcvr_sff8472_tags_72, .tags_len = 2,
         .category = NULL,
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_EQUALS,
@@ -4014,7 +4043,7 @@ const openxcvr_catalog_row_t openxcvr_sff8472_rows[185] = {
         .until_major = 12, .until_minor = 3, .has_until = 1,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_sff8472_tags_69, .tags_len = 2,
+        .tags = openxcvr_sff8472_tags_73, .tags_len = 2,
         .category = NULL,
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_EQUALS,
@@ -4041,7 +4070,7 @@ const openxcvr_catalog_row_t openxcvr_sff8472_rows[185] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_sff8472_tags_70, .tags_len = 2,
+        .tags = openxcvr_sff8472_tags_74, .tags_len = 2,
         .category = NULL,
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_EQUALS,
@@ -4068,7 +4097,7 @@ const openxcvr_catalog_row_t openxcvr_sff8472_rows[185] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_sff8472_tags_71, .tags_len = 3,
+        .tags = openxcvr_sff8472_tags_75, .tags_len = 3,
         .category = NULL,
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNSUPPORTED,
@@ -4094,7 +4123,7 @@ const openxcvr_catalog_row_t openxcvr_sff8472_rows[185] = {
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_sff8472_tags_72, .tags_len = 2,
+        .tags = openxcvr_sff8472_tags_76, .tags_len = 2,
         .category = NULL,
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNSUPPORTED,
@@ -4431,12 +4460,12 @@ const openxcvr_catalog_row_t openxcvr_sff8472_rows[185] = {
         .access = OPENXCVR_ACCESS_UNKNOWN,
         .read_effect_mask = 8,
         .has_change_source = 1, .change_source = OPENXCVR_CHANGE_DYNAMIC,
-        .has_instances = 1, .instances = { .index = "bit", .first = 0, .last = 31, .offsets = openxcvr_sff8472_offsets_73, .bit_offsets = openxcvr_sff8472_bit_offsets_73, .count = 32 },
+        .has_instances = 1, .instances = { .index = "bit", .first = 0, .last = 31, .offsets = openxcvr_sff8472_offsets_77, .bit_offsets = openxcvr_sff8472_bit_offsets_77, .count = 32 },
         .since_major = 0, .since_minor = 0, .has_since = 0,
         .until_major = 0, .until_minor = 0, .has_until = 0,
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
-        .tags = openxcvr_sff8472_tags_74, .tags_len = 2,
+        .tags = openxcvr_sff8472_tags_78, .tags_len = 2,
         .category = NULL,
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_EQUALS,
@@ -4854,5 +4883,5 @@ const openxcvr_family_catalog_t openxcvr_sff8472_catalog = {
     .supported_rev_count = 10,
     \
 .rows = openxcvr_sff8472_rows,
-    .row_count = 185,
+    .row_count = 186,
 };

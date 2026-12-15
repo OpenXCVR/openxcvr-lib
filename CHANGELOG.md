@@ -71,6 +71,18 @@ breaking item so each claim can be traced to its landed change.
   Pages 00h, 01h and 11h; export bootstrap windows, reads-only Page 00h
   confirmation, selector layout, the scoped Page 01h footprint and
   typed prerequisite receipts without changing their JSON (`963dc642`).
+- Raw preflight recognizes SFF-8636 and the separate SFF-8472 A0h (`0x50`)
+  and A2h (`0x51`) targets for schema-qualified page-00h ranges. SFF write
+  plans keep the exact writes and readback at one address in unselected
+  memory. Preflight is not permission to write a register (`4d33e118`).
+- Pure SFF basic observations need a positive SFF-8636 TX power advertisement
+  before acquiring or reporting TX power. SFF-8472 plans do not perform a
+  legacy A2h address change. Identity and capability reads use the existing
+  pure requests (`4d33e118`).
+- `openxcvr::core::types::management::lifecycle::sff_retry_step` plans up to
+  three retries after a matching SFF plug-in's identifier read fails. It uses
+  regular presence samples and its own attempt count. Recovery calls for a
+  status change, not a second insertion (`1fdc086a`).
 - `openxcvr_unified_abi_version()` in the unified C ABI, returning 1
   (`5564d1b4`).
 - `Xcvr::verify_standard`. `Step` is `Send` (`205a8d2f`).
@@ -103,6 +115,10 @@ breaking item so each claim can be traced to its landed change.
 
 ### Fixed
 
+- SFF-8472 `basic_observation` preserves DDM decoded from caller-supplied
+  A2h bytes even when reaching A2h required the legacy address change.
+  `basic_observation_plan` still does not request direct A2h reads in that
+  case (`1fdc086a`).
 - `Memory` selects the requested page again after a lower-memory write
   (`7e10f891`).
 - Opening a `CmisModule` reads only the revision byte and no clear-on-read

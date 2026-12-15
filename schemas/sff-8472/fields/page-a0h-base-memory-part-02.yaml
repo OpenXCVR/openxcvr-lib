@@ -188,6 +188,7 @@ fields:
     type: enum_ref
     enum_ref: Sff8472ComplianceCode
     template: informational
+    tags: [Information]
     scope: { module: true }
     provenance: { section: "SFF-8472 v12.5a § 8.11", pdf_page: 34, table: "Table 8-8", quote: "SFF-8472 Compliance" }
 

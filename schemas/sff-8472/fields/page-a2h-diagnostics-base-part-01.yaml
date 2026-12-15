@@ -265,12 +265,17 @@ fields:
     provenance: { section: "SFF-8472 v12.5a §§ 9.5-9.6", pdf_page: 42, tables: ["Table 9-6", "Table 9-11"], quote: "Reserved" }
 
   - name: cc_dmi
+    changed_in:
+      - rev: "12.3"
+        read_effect: none
+        read_effect_provenance: { source: "SFF-8472 Rev 12.3, Rev 12.4 and Rev 12.5a", section: "Rev 12.3 §9.6; Rev 12.4/12.5a §9.7", basis: "CC_DMI is the check code for the base diagnostic fields. Readback retrieves the check code; it is not a latched flag or a control. The module may update the value independently." }
     display_name: CC_DMI
     offset: 95
     size_bytes: 1
     type: u8
     encoding: { kind: checksum, covers: "A2h bytes 0-94", covers_range: [0, 94], algorithm: sum8 }
     template: informational
+    tags: [Information]
     scope: { module: true }
     # Classify conservatively even without the calibration mode or revision.
     change_source: dynamic

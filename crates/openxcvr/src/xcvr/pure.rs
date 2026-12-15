@@ -330,13 +330,53 @@ fn check_basic_standard(standard: Standard) -> Result<(), XcvrError> {
     Ok(())
 }
 
+// These qualifiers apply at the pure management seam. The older catalog
+// observer (also mirrored by the C facade) remains a low-level field decoder.
+fn basic_sff_advertisement(standard: Standard, name: &'static str) -> Option<FieldEntry<'static>> {
+    let page = match standard.family {
+        Family::Sff8636 => "Sff8636Page00hUpperAdministrative",
+        Family::Sff8472 => "page_a0h_base_memory",
+        _ => return None,
+    };
+    let query = FieldQuery {
+        pattern: name,
+        lane: LaneSelection::Unspecified,
+        page: Some(page),
+        bank: 0,
+    };
+    let mut entries = catalog::resolve(standard.decoded_revision, &query).ok()?;
+    (entries.len() == 1).then(|| entries.remove(0))
+}
+
+fn supplied_flag(entry: &FieldEntry<'_>, view: &Snapshot) -> Option<bool> {
+    field_raw_code(&bytes(view, entry.range()).ok()?, entry).map(|code| code != 0)
+}
+
+// SFF-8636 §§6.2.5 and 6.3.27, Table 6-24. The capability row and
+// its passive qualification are in page-00h-upper-administrative-part-04.yaml.
+// kmod 2f24ef92 is the parity reference: unknown is not disabled, nor enabled.
+fn sff8636_tx_power_advertisement(standard: Standard) -> Option<FieldEntry<'static>> {
+    let entry = basic_sff_advertisement(standard, "tx_power_monitoring_implemented")?;
+    let catalog = catalog::family_catalog(standard.family)?;
+    range_is_qualified_passive(catalog, standard.decoded_revision, entry.range()).then_some(entry)
+}
+
+// SFF-8472 §8.8, Table 8-5 (page-a0h-base-memory-part-02.yaml):
+// a module requiring the legacy address change cannot use this direct plan.
+fn sff8472_direct_ddm(standard: Standard, view: &Snapshot) -> Option<bool> {
+    let entry = basic_sff_advertisement(standard, "address_change_required")?;
+    supplied_flag(&entry, view).map(|required| !required)
+}
+
 /// Plan the next acquisition round for the lossless per-field view returned by
 /// [`basic_observation`], not the normalized view returned by [`readings`].
 ///
 /// Request unanswered ranges from [`observation::basic_read_prelude`] first.
 /// Once the prelude is answered, use [`observation::basic_read_remaining`]
 /// to plan the unanswered monitor ranges. Already answered ranges (including
-/// unavailable bytes) are not retried. This function does not perform I/O.
+/// unavailable bytes) are not retried. SFF-8636 TX power requires a positive
+/// advertisement; SFF-8472 DDM only plans reads for direct A2h addressing.
+/// This function does not perform I/O.
 ///
 /// As with other pure calls, the supplied standard must be a consistent
 /// revision decision. Unlike [`readings`], this call preserves the observation
@@ -360,17 +400,38 @@ pub fn basic_observation_plan(standard: Standard, view: &Snapshot) -> Result<Rea
         view,
     );
     if reads.is_empty() {
-        reads = unanswered(
-            observation::basic_read_remaining(
-                standard.family,
-                standard.decoded_revision,
-                view,
-                view.generation,
-                view.epoch,
-            )
-            .map_err(map_error)?,
+        let mut remaining = observation::basic_read_remaining(
+            standard.family,
+            standard.decoded_revision,
             view,
-        );
+            view.generation,
+            view.epoch,
+        )
+        .map_err(map_error)?;
+        match standard.family {
+            Family::Sff8636 => {
+                let advertisement = sff8636_tx_power_advertisement(standard);
+                if advertisement
+                    .as_ref()
+                    .and_then(|entry| supplied_flag(entry, view))
+                    != Some(true)
+                {
+                    remaining.retain(|read| read.purpose != "tx_power_lane");
+                    if let Some(entry) = advertisement {
+                        remaining.push(PlannedRead {
+                            range: entry.range(),
+                            purpose: entry.row.name,
+                            optional: true,
+                        });
+                    }
+                }
+            }
+            Family::Sff8472 if sff8472_direct_ddm(standard, view) != Some(true) => {
+                remaining.clear()
+            }
+            _ => {}
+        }
+        reads = unanswered(remaining, view);
     }
     Ok(ReadPlan {
         standard: Some(standard),
@@ -393,7 +454,7 @@ pub fn basic_observation(
     // Refuse an invalid view for every family, as basic_observation_plan does;
     // the SFF decode paths would otherwise report each field Invalid instead.
     view.validate().map_err(input)?;
-    observation::observe_basic(
+    let mut result = observation::observe_basic(
         standard.family,
         standard.decoded_revision,
         view,
@@ -409,7 +470,31 @@ pub fn basic_observation(
             _ => ErrorKind::InvalidData,
         };
         basic_error(standard, kind, error)
-    })
+    })?;
+    // SFF-8472 address-change requirements gate acquisition in the plan,
+    // not decoding of A2h data already supplied by the caller.
+    if standard.family == Family::Sff8636 {
+        let state = match sff8636_tx_power_advertisement(standard) {
+            None => Some(ObservationState::UnsupportedField),
+            Some(entry) => match supplied_flag(&entry, view) {
+                None => Some(ObservationState::NotSupplied),
+                Some(false) => Some(ObservationState::NotAdvertised),
+                Some(true) => None,
+            },
+        };
+        if let Some(state) = state {
+            for lane in &mut result.lanes {
+                let field = &mut lane.tx_power;
+                if !matches!(field.state, ObservationState::UnsupportedRevision(_)) {
+                    field.state = state;
+                    field.value = None;
+                    field.note = None;
+                    field.presence_reasons.clear();
+                }
+            }
+        }
+    }
+    Ok(result)
 }
 
 fn refuse_plan_only(area: Area) -> Result<(), XcvrError> {

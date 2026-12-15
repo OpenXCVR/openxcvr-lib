@@ -271,7 +271,7 @@ fn inadmissible_requests_refuse_before_any_plan_or_action() {
         })
         .unwrap_err()
         .reason(),
-        RefusalReason::Unsupported(UnsupportedCell::Family)
+        RefusalReason::Unsupported(UnsupportedCell::AddressModel)
     );
     // Bank != 0 and page != 00h.
     let mut banked = target(128, 1);
