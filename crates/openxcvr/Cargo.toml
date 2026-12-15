@@ -14,7 +14,9 @@ categories = ["hardware-support", "encoding", "parser-implementations"]
 publish = false
 
 [dev-dependencies]
+serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+serde_norway = "0.9"
 
 [features]
 # Default Linux builds keep i2c-dev (Task 27). `--no-default-features` drops

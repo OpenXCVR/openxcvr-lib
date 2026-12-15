@@ -639,10 +639,9 @@ pub const CMIS_MODULE_STATE_OFFSET: u8 = 3;
 /// footprint table or an unqualified byte never yields a guessed plan.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PollIntentRefusal {
-    /// The revision has no delivered read-classification footprint
-    /// (CMIS 3.0's reserved-bit authority is unresolved; 5.0–5.2 and
-    /// 5.4/0x54 tables are not delivered on this path): no admissible
-    /// managed poll exists for it, and none is guessed.
+    /// No managed poll is inferred for a revision without a delivered footprint.
+    /// CMIS 4.0 and 5.0–5.4 have tables; 3.0 remains refused because its
+    /// reserved-bit authority is unresolved.
     UnsupportedRevision(Rev),
     /// The footprint's own generated classification refuses the passive
     /// read: the byte and the typed reason name exactly what failed

@@ -12,6 +12,12 @@ breaking item so each claim can be traced to its landed change.
 
 ## [Unreleased]
 
+### Added
+
+- A read-only Rust parity runner for all nine shared synthetic fixture kinds.
+  Set `OPENXCVR_PARITY_FIXTURES` to require the hub corpus; isolated builds still
+  run the in-memory fail-closed checks.
+
 ### Breaking changes
 
 - Exhaustive matches on `openxcvr_core::selector::SelectorStep` must handle
