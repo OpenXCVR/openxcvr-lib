@@ -7,6 +7,18 @@ fields:
     type: bool
     access: ro
     changed_in:
+      - rev: "4.0"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS4p0_Third_Party_Spec"
+          section: "§8.4.6"
+          table: "Table 8-30"
+          row: "151 bit 7"
+          pdf_page: [104, 105]
+          basis: "These are plain RO module characteristics; no read-triggered action is specified."
+      - rev: "5.0"
+        read_effect: null
+        read_effect_provenance: null
       - rev: "5.3"
         read_effect: none
         read_effect_provenance:
@@ -48,6 +60,18 @@ fields:
     type: u2
     access: ro
     changed_in:
+      - rev: "4.0"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS4p0_Third_Party_Spec"
+          section: "§8.4.6"
+          table: "Table 8-30"
+          row: "151 bits 6–5"
+          pdf_page: [104, 105]
+          basis: "These are plain RO module characteristics; no read-triggered action is specified."
+      - rev: "5.0"
+        read_effect: null
+        read_effect_provenance: null
       - rev: "5.3"
         read_effect: none
         read_effect_provenance:
@@ -80,6 +104,18 @@ fields:
     type: bool
     access: ro
     changed_in:
+      - rev: "4.0"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS4p0_Third_Party_Spec"
+          section: "§8.4.6"
+          table: "Table 8-30"
+          row: "151 bit 4"
+          pdf_page: [104, 105]
+          basis: "These are plain RO module characteristics; no read-triggered action is specified."
+      - rev: "5.0"
+        read_effect: null
+        read_effect_provenance: null
       - rev: "5.3"
         read_effect: none
         read_effect_provenance:
@@ -112,6 +148,18 @@ fields:
     type: bool
     access: ro
     changed_in:
+      - rev: "4.0"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS4p0_Third_Party_Spec"
+          section: "§8.4.6"
+          table: "Table 8-30"
+          row: "151 bit 3"
+          pdf_page: [104, 105]
+          basis: "These are plain RO module characteristics; no read-triggered action is specified."
+      - rev: "5.0"
+        read_effect: null
+        read_effect_provenance: null
       - rev: "5.3"
         read_effect: none
         read_effect_provenance:
@@ -144,6 +192,18 @@ fields:
     type: bool
     access: ro
     changed_in:
+      - rev: "4.0"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS4p0_Third_Party_Spec"
+          section: "§8.4.6"
+          table: "Table 8-30"
+          row: "151 bit 2"
+          pdf_page: [104, 105]
+          basis: "These are plain RO module characteristics; no read-triggered action is specified."
+      - rev: "5.0"
+        read_effect: null
+        read_effect_provenance: null
       - rev: "5.3"
         read_effect: none
         read_effect_provenance:
@@ -176,6 +236,18 @@ fields:
     type: bool
     access: ro
     changed_in:
+      - rev: "4.0"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS4p0_Third_Party_Spec"
+          section: "§8.4.6"
+          table: "Table 8-30"
+          row: "151 bit 1"
+          pdf_page: [104, 105]
+          basis: "These are plain RO module characteristics; no read-triggered action is specified."
+      - rev: "5.0"
+        read_effect: null
+        read_effect_provenance: null
       - rev: "5.3"
         read_effect: none
         read_effect_provenance:
@@ -208,6 +280,18 @@ fields:
     type: bool
     access: ro
     changed_in:
+      - rev: "4.0"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS4p0_Third_Party_Spec"
+          section: "§8.4.6"
+          table: "Table 8-30"
+          row: "151 bit 0"
+          pdf_page: [104, 105]
+          basis: "These are plain RO module characteristics; no read-triggered action is specified."
+      - rev: "5.0"
+        read_effect: null
+        read_effect_provenance: null
       - rev: "5.3"
         read_effect: none
         read_effect_provenance:

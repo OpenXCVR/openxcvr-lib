@@ -723,6 +723,26 @@ mod tests {
         }
     }
 
+    #[test]
+    fn revision_can_end_a_read_effect_assertion_with_its_citation() {
+        use crate::ir::pages::ReadEffectMetadata;
+        let field: PageField = serde_norway::from_str(
+            "name: voltage\noffset: 16\ntype: u16be\naccess: ro\nchanged_in:\n  - { rev: '4.0', read_effect: none, read_effect_provenance: '4.0 source' }\n  - { rev: '5.0', read_effect: null, read_effect_provenance: null }\n  - { rev: '5.3', read_effect: none, read_effect_provenance: '5.3 source' }\n",
+        ).unwrap();
+        for rev in [Rev::V4_0, Rev::V5_3] {
+            assert_eq!(
+                resolve_field_for_rev(&field, rev).read_effects(),
+                [ReadEffectMetadata::None]
+            );
+        }
+        for rev in [Rev::V3_0, Rev::V5_0, Rev::V5_1, Rev::V5_2] {
+            assert!(
+                resolve_field_for_rev(&field, rev).read_effects().is_empty(),
+                "{rev:?}"
+            );
+        }
+    }
+
     /// Window matching is family-qualified: a since/until naming another
     /// family's revision yields an empty set over this family's domain,
     /// never a cross-family overlap.

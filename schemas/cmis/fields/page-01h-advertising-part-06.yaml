@@ -318,6 +318,18 @@ fields:
     type: bool
     access: ro
     changed_in:
+      - rev: "4.0"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS4p0_Third_Party_Spec"
+          section: "§8.4.9"
+          table: "Table 8-33"
+          row: "159 bit 5"
+          pdf_page: 106
+          basis: "The bit is a required RO implementation advertisement, not a flag latch."
+      - rev: "5.0"
+        read_effect: null
+        read_effect_provenance: null
       - rev: "5.3"
         read_effect: none
         read_effect_provenance:

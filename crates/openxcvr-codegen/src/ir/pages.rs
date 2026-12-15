@@ -284,7 +284,17 @@ impl FieldMetadata {
         if later.emit_value.is_some() {
             self.emit_value = later.emit_value;
         }
-        if later.read_effect.is_some() {
+        // An explicit null citation ends an inherited no-effect assertion
+        // unless the override supplies a replacement effect. A citation
+        // reset alone must not erase a restrictive effect. This preserves
+        // unmarked metadata outside a source-qualified revision window.
+        if later.read_effect.is_some()
+            || (self.read_effect == Some(ReadEffectMetadata::None)
+                && later
+                    .read_effect_provenance
+                    .as_ref()
+                    .is_some_and(serde_norway::Value::is_null))
+        {
             self.read_effect = later.read_effect;
         }
         if later.read_effect_scope.is_some() {

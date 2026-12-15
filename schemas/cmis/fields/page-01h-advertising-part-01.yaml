@@ -9,6 +9,18 @@ fields:
     since: "4.0"
     access: ro
     changed_in:
+      - rev: "4.0"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS4p0_Third_Party_Spec"
+          section: "§8.4.1"
+          table: "Table 8-26"
+          row: "128 Inactive Module firmware major revision"
+          pdf_page: 101
+          basis: "The inactive revision may change in the module; its read is plain RO and does not trigger any action."
+      - rev: "5.0"
+        read_effect: null
+        read_effect_provenance: null
       - rev: "5.3"
         read_effect: none
         read_effect_provenance:
@@ -41,6 +53,18 @@ fields:
     since: "4.0"
     access: ro
     changed_in:
+      - rev: "4.0"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS4p0_Third_Party_Spec"
+          section: "§8.4.1"
+          table: "Table 8-26"
+          row: "129 Inactive Module firmware minor revision"
+          pdf_page: 101
+          basis: "The inactive revision may change in the module; its read is plain RO and does not trigger any action."
+      - rev: "5.0"
+        read_effect: null
+        read_effect_provenance: null
       - rev: "5.3"
         read_effect: none
         read_effect_provenance:

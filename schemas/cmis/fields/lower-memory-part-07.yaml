@@ -201,6 +201,18 @@ fields:
     type: u8
     access: ro
     changed_in:
+      - rev: "4.0"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS4p0_Third_Party_Spec"
+          section: "§8.2.8"
+          table: "Table 8-11"
+          row: "39 Active Module firmware major revision"
+          pdf_page: 90
+          basis: "These complete bytes are plain RO firmware revision values, with no read-triggered action."
+      - rev: "5.0"
+        read_effect: null
+        read_effect_provenance: null
       - rev: "5.3"
         read_effect: none
         read_effect_provenance:
@@ -242,6 +254,18 @@ fields:
     type: u8
     access: ro
     changed_in:
+      - rev: "4.0"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS4p0_Third_Party_Spec"
+          section: "§8.2.8"
+          table: "Table 8-11"
+          row: "40 Active Module firmware minor revision"
+          pdf_page: 90
+          basis: "These complete bytes are plain RO firmware revision values, with no read-triggered action."
+      - rev: "5.0"
+        read_effect: null
+        read_effect_provenance: null
       - rev: "5.3"
         read_effect: none
         read_effect_provenance:

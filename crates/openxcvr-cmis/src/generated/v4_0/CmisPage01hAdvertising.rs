@@ -780,9 +780,24 @@ impl CmisPage01hAdvertising {
     pub fn read_classifications() -> [openxcvr_core::types::management::ByteClassification; 128] {
         use openxcvr_core::types::management::{ByteClassification, ChangeSource, ReadEffect};
         std::array::from_fn(|index| match index {
-            0..=3 => {
-                ByteClassification::from_masks(0x00, 0xff, 0x00, 0x00, &[], ChangeSource::Static)
-            }
+            0 => ByteClassification::from_masks(
+                0xff,
+                0x00,
+                0x00,
+                0x00,
+                &[ReadEffect::None],
+                ChangeSource::Static,
+            ),
+            1 => ByteClassification::from_masks(
+                0xff,
+                0x00,
+                0x00,
+                0x00,
+                &[ReadEffect::None],
+                ChangeSource::Static,
+            ),
+            2 => ByteClassification::from_masks(0x00, 0xff, 0x00, 0x00, &[], ChangeSource::Static),
+            3 => ByteClassification::from_masks(0x00, 0xff, 0x00, 0x00, &[], ChangeSource::Static),
             4..=8 => ByteClassification::from_masks(
                 0xff,
                 0x00,
@@ -821,13 +836,31 @@ impl CmisPage01hAdvertising {
             15 => ByteClassification::from_masks(0x00, 0xff, 0x00, 0x00, &[], ChangeSource::Static),
             16 => ByteClassification::from_masks(0x00, 0xff, 0x00, 0x00, &[], ChangeSource::Static),
             17 => ByteClassification::from_masks(0x00, 0xe7, 0x18, 0x00, &[], ChangeSource::Static),
-            18..=27 => {
+            18..=22 => {
+                ByteClassification::from_masks(0x00, 0xff, 0x00, 0x00, &[], ChangeSource::Static)
+            }
+            23 => ByteClassification::from_masks(
+                0xff,
+                0x00,
+                0x00,
+                0x00,
+                &[ReadEffect::None],
+                ChangeSource::Static,
+            ),
+            24..=27 => {
                 ByteClassification::from_masks(0x00, 0xff, 0x00, 0x00, &[], ChangeSource::Static)
             }
             28 => ByteClassification::from_masks(0x00, 0x07, 0xf8, 0x00, &[], ChangeSource::Static),
             29 => ByteClassification::from_masks(0x00, 0x0f, 0xf0, 0x00, &[], ChangeSource::Static),
             30 => ByteClassification::from_masks(0x00, 0x06, 0xf9, 0x00, &[], ChangeSource::Static),
-            31 => ByteClassification::from_masks(0x00, 0x3f, 0xc0, 0x00, &[], ChangeSource::Static),
+            31 => ByteClassification::from_masks(
+                0xff,
+                0x00,
+                0x00,
+                0x00,
+                &[ReadEffect::None],
+                ChangeSource::Static,
+            ),
             32 => ByteClassification::from_masks(
                 0xff,
                 0x00,

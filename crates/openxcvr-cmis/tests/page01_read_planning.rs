@@ -27,10 +27,11 @@ fn byte142_is_completely_qualified_without_expanding_legacy_planner_scope() {
         let offset = 128 + index;
         assert_eq!(
             byte.is_qualified_none(),
-            // Table 8-27: fibre lengths 132–136 (byte 137 is reserved in 4.0);
-            // Table 8-29: wavelength 138–139; Table 8-28: banks 142;
-            // Table 8-33: monitor advertisement 160.
-            matches!(offset, 132..=136 | 138..=139 | 142 | 160),
+            // Tables 8-26/27/28/29: inactive firmware, fibre lengths,
+            // banks and wavelength. Byte 137 is reserved; Table 8-30
+            // qualifies the characteristics byte 151; Table 8-33 gives
+            // the module and lane monitor advertisement bytes 159–160.
+            matches!(offset, 128..=129 | 132..=136 | 138..=139 | 142 | 151 | 159..=160),
             "4.0 byte {offset}"
         );
     }
@@ -247,7 +248,7 @@ const CAPABILITY_BYTES: &[u8] = &[
 ];
 
 #[test]
-fn capabilities_are_complete_passive_physical_bytes_only_at_53() {
+fn scoped_capabilities_are_complete_at_53_with_revision_specific_40_coverage() {
     let metadata = CmisPage01hAdvertising::read_classifications();
     let old = openxcvr_cmis::generated::v4_0::CmisPage01hAdvertising::read_classifications();
     let footprint = CmisPage01ReadFootprint::for_revision(Rev::CMIS_5_3).unwrap();
@@ -262,7 +263,7 @@ fn capabilities_are_complete_passive_physical_bytes_only_at_53() {
         .copied()
         .filter(|offset| old[usize::from(*offset - 128)].is_qualified_none())
         .collect();
-    assert_eq!(v40_qualified, vec![160]);
+    assert_eq!(v40_qualified, vec![128, 129, 151, 159, 160]);
     let v40_byte160 = &old[160 - 128];
     assert!(v40_byte160.is_qualified_none());
     assert_eq!(v40_byte160.readable_mask, 0xff);
@@ -331,25 +332,18 @@ fn capability_gaps_are_not_passive_and_cannot_be_bridged() {
 }
 
 #[test]
-fn active_firmware_bytes_are_passive_only_at_53() {
-    for offset in [39, 40] {
-        let requested = Range {
-            page: 0,
-            ..range(offset, 1)
-        };
-        assert!(
-            openxcvr_cmis::generated::union::CmisLowerMemory::read_classifications()
-                [usize::from(offset)]
-            .is_qualified_none()
-        );
-        assert!(
-            !openxcvr_cmis::generated::v4_0::CmisLowerMemory::read_classifications()
-                [usize::from(offset)]
-            .is_qualified_none()
-        );
-        assert!(matches!(
-            CmisReadPlanner::cmis_5_3().classify_range(Rev::CMIS_5_3, requested),
-            Ok(RangeClassified::Passive { .. })
-        ));
+fn active_firmware_bytes_are_passive_at_both_delivered_revisions() {
+    for revision in [Rev::CMIS_4_0, Rev::CMIS_5_3] {
+        let planner = CmisReadPlanner::for_revision(revision).unwrap();
+        for offset in [39, 40] {
+            let requested = Range {
+                page: 0,
+                ..range(offset, 1)
+            };
+            assert!(matches!(
+                planner.classify_range(revision, requested),
+                Ok(RangeClassified::Passive { .. })
+            ));
+        }
     }
 }

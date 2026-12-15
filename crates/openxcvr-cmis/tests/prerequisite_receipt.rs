@@ -669,3 +669,56 @@ fn byte3_is_qualified_without_changing_admission_or_detection_footprints() {
         ReceiptError::Grant(ReceiptRefusal::OutsideFootprint { .. })
     ));
 }
+
+#[test]
+fn typed_receipt_carries_the_full_contract_serialized_by_the_json_api() {
+    use openxcvr_cmis::prerequisite_receipt::{
+        footprint_ranges, receipt_for_revision, receipt_json_for_revision, GrantOrDenial,
+    };
+    use openxcvr_core::Rev;
+    for revision in [Rev::CMIS_4_0, Rev::CMIS_5_3] {
+        for review in [None, Some("an independent review")] {
+            let receipt = receipt_for_revision(revision, "library", "connector", review).unwrap();
+            assert_eq!(receipt.library_revision, "library");
+            assert_eq!(receipt.connector_revision, "connector");
+            assert_eq!(receipt.delivered, review.is_some());
+            assert_eq!(receipt.review_reference.as_deref(), review);
+            let registry = footprint_ranges(revision).unwrap();
+            assert_eq!(receipt.footprints.len(), registry.len() + 1);
+            for (row, &(name, expected)) in receipt.footprints.iter().zip(registry) {
+                assert_eq!(row.footprint, name);
+                assert_eq!(row.ranges.as_ref().unwrap().len(), expected.len());
+                for (typed, range) in row.ranges.as_ref().unwrap().iter().zip(expected) {
+                    assert_eq!(
+                        (
+                            typed.device_address,
+                            typed.bank,
+                            typed.page,
+                            typed.offset,
+                            typed.length
+                        ),
+                        (
+                            range.address,
+                            range.bank,
+                            range.page,
+                            range.offset.into(),
+                            range.len
+                        )
+                    );
+                }
+            }
+            assert!(receipt.footprints.last().unwrap().ranges.is_none());
+            assert_eq!(receipt.grants.len(), 5);
+            assert!(
+                matches!(&receipt.grants[0], GrantOrDenial::Grant(grant) if grant.step == "detection")
+            );
+            assert!(
+                matches!(&receipt.grants[4], GrantOrDenial::Denial(denial) if denial.step == "duration-acquisition" && !denial.denied.is_empty())
+            );
+            assert_eq!(
+                receipt_json_for_revision(revision, "library", "connector", review).unwrap(),
+                format!("{}\n", serde_json::to_string_pretty(&receipt).unwrap())
+            );
+        }
+    }
+}

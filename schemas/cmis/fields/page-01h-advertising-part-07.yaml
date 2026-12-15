@@ -7,6 +7,18 @@ fields:
     type: bool
     access: ro
     changed_in:
+      - rev: "4.0"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS4p0_Third_Party_Spec"
+          section: "§8.4.9"
+          table: "Table 8-33"
+          row: "159 bit 4"
+          pdf_page: [106, 107]
+          basis: "The bit is a required RO implementation advertisement, not a flag latch."
+      - rev: "5.0"
+        read_effect: null
+        read_effect_provenance: null
       - rev: "5.3"
         read_effect: none
         read_effect_provenance:
@@ -38,6 +50,18 @@ fields:
     type: bool
     access: ro
     changed_in:
+      - rev: "4.0"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS4p0_Third_Party_Spec"
+          section: "§8.4.9"
+          table: "Table 8-33"
+          row: "159 bit 3"
+          pdf_page: [106, 107]
+          basis: "The bit is a required RO implementation advertisement, not a flag latch."
+      - rev: "5.0"
+        read_effect: null
+        read_effect_provenance: null
       - rev: "5.3"
         read_effect: none
         read_effect_provenance:
@@ -69,6 +93,18 @@ fields:
     type: bool
     access: ro
     changed_in:
+      - rev: "4.0"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS4p0_Third_Party_Spec"
+          section: "§8.4.9"
+          table: "Table 8-33"
+          row: "159 bit 2"
+          pdf_page: [106, 107]
+          basis: "The bit is a required RO implementation advertisement, not a flag latch."
+      - rev: "5.0"
+        read_effect: null
+        read_effect_provenance: null
       - rev: "5.3"
         read_effect: none
         read_effect_provenance:
@@ -100,6 +136,18 @@ fields:
     type: bool
     access: ro
     changed_in:
+      - rev: "4.0"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS4p0_Third_Party_Spec"
+          section: "§8.4.9"
+          table: "Table 8-33"
+          row: "159 bit 1"
+          pdf_page: [106, 107]
+          basis: "The bit is a required RO implementation advertisement, not a flag latch."
+      - rev: "5.0"
+        read_effect: null
+        read_effect_provenance: null
       - rev: "5.3"
         read_effect: none
         read_effect_provenance:
@@ -131,6 +179,18 @@ fields:
     type: bool
     access: ro
     changed_in:
+      - rev: "4.0"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS4p0_Third_Party_Spec"
+          section: "§8.4.9"
+          table: "Table 8-33"
+          row: "159 bit 0"
+          pdf_page: [106, 107]
+          basis: "The bit is a required RO implementation advertisement, not a flag latch."
+      - rev: "5.0"
+        read_effect: null
+        read_effect_provenance: null
       - rev: "5.3"
         read_effect: none
         read_effect_provenance:
@@ -394,6 +454,34 @@ fields:
       section: "CMIS 5.3 § 8.4.10"
       pdf_page: 177
       quote: "Tx Input Eq Freeze supported"
+
+  - name: reserved_byte159_bits7_6_cmis40
+    display_name: ReservedByte159Bits7To6Cmis40
+    offset: 159
+    bit_offset: 6
+    bit_width: 2
+    since: "4.0"
+    until: "5.0"
+    type: bitmap
+    emit_value: false
+    access: ro
+    read_effect: none
+    read_effect_provenance:
+      source: "CMIS4p0_Third_Party_Spec"
+      section: "§8.1.3.2; §8.4.9"
+      table: "Table 8-33"
+      row: "159 bits 7–6 Reserved"
+      pdf_page: [80, 106]
+      basis: "Table 8-33 specifically marks these constituents RO Reserved, with no read-triggered function. This does not qualify an otherwise unmarked reserved byte."
+    field_type: Reserved
+    tags: [Reserved]
+    scope: { module: true }
+    flags:
+      is_required: false
+      is_readable: true
+      is_writable: false
+      is_ever_writable: false
+      is_dynamic: false
 
   - name: reserved_byte159_bits7_6_cmis53
     display_name: ReservedByte159Bits7To6Cmis53

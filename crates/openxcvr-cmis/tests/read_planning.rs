@@ -363,7 +363,7 @@ fn generated_lower_memory_static_passive_bytes_are_revision_specific() {
     let v53 = v5_3::CmisLowerMemory::read_classifications();
     assert_eq!(v53, union::CmisLowerMemory::read_classifications());
     for (revision, classes, firmware_qualified) in [
-        ("4.0", v4_0::CmisLowerMemory::read_classifications(), false),
+        ("4.0", v4_0::CmisLowerMemory::read_classifications(), true),
         ("5.0", v5_0::CmisLowerMemory::read_classifications(), false),
         ("5.1", v5_1::CmisLowerMemory::read_classifications(), false),
         ("5.2", v5_2::CmisLowerMemory::read_classifications(), false),
@@ -430,4 +430,18 @@ fn cmis4_d4_whole_status_byte_is_dynamic_and_does_not_acquire_flags() {
             change_source: ChangeSource::Dynamic
         })
     );
+}
+
+#[test]
+fn cmis4_module_monitor_words_are_positively_passive() {
+    let revision = Rev::CMIS_4_0;
+    let planner = CmisReadPlanner::for_revision(revision).unwrap();
+    for (offset, len) in [(14, 2), (16, 2), (14, 4)] {
+        assert_eq!(
+            planner.classify_range(revision, range(offset, len)),
+            Ok(RangeClassified::Passive {
+                change_source: ChangeSource::Dynamic,
+            })
+        );
+    }
 }

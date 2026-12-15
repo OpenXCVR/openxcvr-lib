@@ -10,9 +10,19 @@ fields:
         present_when: *paged_monitor
         # CMIS 5.4 §7.10.2, Table 7-8 assigns a pseudo-NA code.
         omit_raw: [0]
-    # Earlier editions decode from captures; leave their physical-read
-    # qualification unchanged until the entire acquisition is qualified.
     changed_in:
+      - rev: "4.0"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS4p0_Third_Party_Spec"
+          section: "§8.2.4"
+          table: "Table 8-6"
+          row: "16–17 Module Monitor 2"
+          pdf_page: 86
+          basis: "The live monitor word is plain RO optional, not a clear-on-read alarm flag."
+      - rev: "5.0"
+        read_effect: null
+        read_effect_provenance: null
       - rev: "5.3"
         read_effect: none
         read_effect_provenance:

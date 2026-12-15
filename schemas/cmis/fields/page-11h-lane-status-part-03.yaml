@@ -212,6 +212,18 @@ fields:
         - "page_01h_advertising.tx_bias_mon_supported == true"
         - "page_01h_advertising.tx_bias_current_scaling_factor <= 2"
     changed_in:
+      - rev: "4.0"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS4p0_Third_Party_Spec"
+          section: "§8.8.3; §5.4.2"
+          table: "Table 8-62"
+          row: "170–185 Tx1 Bias MSB through Tx8 Bias LSB"
+          pdf_page: [26, 143, 144]
+          basis: "Plain RO live 16-bit samples, not latched status. The coherent measurement is read as one word."
+      - rev: "5.0"
+        read_effect: null
+        read_effect_provenance: null
       - rev: "5.3"
         read_effect: none
         read_effect_provenance:
@@ -260,6 +272,18 @@ fields:
         - "page_01h_advertising.rx_optical_power_mon_supported == true"
         - "page_01h_advertising.rx_power_measurement_type == true"
     changed_in:
+      - rev: "4.0"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS4p0_Third_Party_Spec"
+          section: "§8.8.3; §5.4.2"
+          table: "Table 8-62"
+          row: "186–201 Rx1 Power MSB through Rx8 Power LSB"
+          pdf_page: [26, 143, 144]
+          basis: "Plain RO live 16-bit samples, not latched status. The coherent measurement is read as one word."
+      - rev: "5.0"
+        read_effect: null
+        read_effect_provenance: null
       - rev: "5.3"
         read_effect: none
         read_effect_provenance:

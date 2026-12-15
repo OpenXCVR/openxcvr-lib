@@ -36,7 +36,7 @@
 //! supplies, never guessed here; the committed receipt next to the crate tests
 //! records the exact command that produced it.
 
-use crate::read_planning::CmisReadPlanner;
+use crate::read_planning::{CmisReadPlanner, BOOTSTRAP_READ_WINDOWS};
 use openxcvr_core::rev::Rev;
 use openxcvr_core::types::management::{InputError, NonPassiveReason, Range, RangeClassified};
 use serde::Serialize;
@@ -55,8 +55,8 @@ pub const IDENTITY_FOOTPRINT: &str = "cmis-5.3-lower-page00h-identity";
 const MODULE_STATE_FOOTPRINT: &str = "cmis-5.3-lower-module-state";
 
 /// The duration acquisition's window: the page-01h advertised-duration
-/// bytes, which the library's classification (bank 0, page 00h) does not
-/// cover.
+/// bytes, which the scoped prerequisite planner (bank 0, page 00h) does
+/// not cover. Observation classification does not qualify prerequisite grants.
 const DURATION_FOOTPRINT: &str = "cmis-page-01h-duration";
 
 /// The unresolved per-bit readiness/detection marking the daemon names
@@ -87,9 +87,9 @@ const READINESS_BOOTSTRAP_DENIED: &str = "the module-state byte at lower page 00
     (footprint cmis-5.3-lower-module-state) is passive, but this contract does not issue a CMIS 5.3 readiness-bootstrap grant";
 
 /// Why the library denies `duration-acquisition`: the advertised-duration
-/// bytes lie on page 01h, outside the classification coverage of this
-/// revision's tables, so the paged selector plan the step needs is not
-/// qualified.
+/// bytes lie on page 01h, outside the prerequisite planner's coverage,
+/// so the paged selector plan the step needs is not qualified. The denial
+/// text is part of the existing JSON contract.
 const DURATION_ACQUISITION_DENIED: &str =
     "the advertised-duration bytes at bank 0 page 01h offset \
     166 lie outside the library's classification coverage (footprint \
@@ -115,7 +115,11 @@ const fn window(page: u8, offset: u8, len: u16) -> Range {
 const FOOTPRINT_RANGES: &[(&str, &[Range])] = &[
     (
         IDENTITY_FOOTPRINT,
-        &[window(0, 0, 3), window(0, 126, 2), window(0, 129, 61)],
+        &[
+            BOOTSTRAP_READ_WINDOWS[0],
+            BOOTSTRAP_READ_WINDOWS[1],
+            window(0, 129, 61),
+        ],
     ),
     (MODULE_STATE_FOOTPRINT, &[window(0, 3, 1)]),
     (DURATION_FOOTPRINT, &[window(1, 166, 2)]),
@@ -129,14 +133,20 @@ pub const CMIS4_MODULE_STATE_FOOTPRINT: &str = "cmis-4.0-lower-module-state";
 const FOOTPRINT_RANGES_40: &[(&str, &[Range])] = &[
     (
         CMIS4_IDENTITY_FOOTPRINT,
-        &[window(0, 0, 3), window(0, 126, 2), window(0, 129, 61)],
+        &[
+            BOOTSTRAP_READ_WINDOWS[0],
+            BOOTSTRAP_READ_WINDOWS[1],
+            window(0, 129, 61),
+        ],
     ),
-    ("cmis-4.0-detection", &[window(0, 0, 3)]),
+    ("cmis-4.0-detection", &[BOOTSTRAP_READ_WINDOWS[0]]),
     (CMIS4_MODULE_STATE_FOOTPRINT, &[window(0, 3, 1)]),
     (DURATION_FOOTPRINT, &[window(1, 166, 2)]),
 ];
 
-fn footprint_ranges(
+/// Physical byte windows for the scoped prerequisite receipt, in receipt order.
+/// The range-less [`C2_1_FOOTPRINT`] marking appears only in the full receipt.
+pub fn footprint_ranges(
     revision: Rev,
 ) -> Result<&'static [(&'static str, &'static [Range])], InputError> {
     match revision {
@@ -401,24 +411,32 @@ impl From<ReceiptRefusal> for ReceiptError {
 /// One byte range of a footprint: the qualification covers exactly these
 /// bytes, at this device address, bank, page, offset and length.
 #[derive(Debug, Serialize)]
-struct RangeRow {
-    device_address: u8,
-    bank: u8,
-    page: u8,
-    offset: u16,
-    length: u16,
+pub struct RangeRow {
+    /// The seven-bit management device address.
+    pub device_address: u8,
+    /// The bank selector.
+    pub bank: u8,
+    /// The page selector.
+    pub page: u8,
+    /// The absolute byte offset within the memory window.
+    pub offset: u16,
+    /// The number of bytes in the range.
+    pub length: u16,
 }
 
 /// One row of the receipt's `footprints` member: the footprint's computed
 /// qualification and the byte ranges that qualification covers (the
 /// marking identifier [`C2_1_FOOTPRINT`] carries no ranges, so its `ranges`
 /// member is omitted).
-#[derive(Serialize)]
-struct FootprintRow {
-    footprint: &'static str,
-    qualification: &'static str,
+#[derive(Debug, Serialize)]
+pub struct FootprintRow {
+    /// The library's identifier for the footprint.
+    pub footprint: &'static str,
+    /// The library's qualification in the existing receipt vocabulary.
+    pub qualification: &'static str,
+    /// The exact qualified or refused windows, absent for C2.1.
     #[serde(skip_serializing_if = "Option::is_none")]
-    ranges: Option<Vec<RangeRow>>,
+    pub ranges: Option<Vec<RangeRow>>,
 }
 
 /// One grant of the receipt's `grants` member: the accepted plan one
@@ -439,18 +457,22 @@ pub struct Grant {
 /// One explicit denial in the receipt's `grants` member: the library's
 /// recorded answer that a step is unsupported, with its non-empty reason and
 /// no other member — a denial carries no footprint, no plan and no budget.
-#[derive(Serialize)]
-struct Denial {
-    step: &'static str,
-    denied: &'static str,
+#[derive(Debug, Serialize)]
+pub struct Denial {
+    /// The prerequisite step this denial answers.
+    pub step: &'static str,
+    /// The library's reason the step is unsupported.
+    pub denied: &'static str,
 }
 
 /// One entry of the `grants` member: a granted step or an explicit denial,
 /// exactly as the daemon's parser admits either shape.
-#[derive(Serialize)]
+#[derive(Debug, Serialize)]
 #[serde(untagged)]
-enum GrantOrDenial {
+pub enum GrantOrDenial {
+    /// A positively qualified, bounded prerequisite plan.
     Grant(Grant),
+    /// An explicitly unsupported prerequisite step.
     Denial(Denial),
 }
 
@@ -626,25 +648,34 @@ pub fn read_grant_for_revision(
 
 /// The whole § 12 member: the contract the daemon's admissions document
 /// carries as its `prerequisite` member.
-#[derive(Serialize)]
-struct Receipt {
-    kind: &'static str,
-    version: &'static str,
-    owner: &'static str,
-    repository: &'static str,
-    capability: &'static str,
-    library_revision: String,
-    connector_revision: String,
+#[derive(Debug, Serialize)]
+pub struct Receipt {
+    /// The prerequisite contract kind.
+    pub kind: &'static str,
+    /// The prerequisite contract format version.
+    pub version: &'static str,
+    /// The library receipt issuer.
+    pub owner: &'static str,
+    /// The library repository.
+    pub repository: &'static str,
+    /// The capability this receipt describes.
+    pub capability: &'static str,
+    /// The caller-supplied library pin, recorded verbatim.
+    pub library_revision: String,
+    /// The caller-supplied connector pin, recorded verbatim.
+    pub connector_revision: String,
     /// The independent review reference, present only on a delivered receipt:
     /// a draft omits the member entirely instead of carrying a placeholder.
     #[serde(skip_serializing_if = "Option::is_none")]
-    review_reference: Option<String>,
+    pub review_reference: Option<String>,
     /// True only when the receipt is delivered: a committed receipt is a
     /// draft (`false`) until it is regenerated from the landed revision
     /// with a real review reference.
-    delivered: bool,
-    footprints: Vec<FootprintRow>,
-    grants: Vec<GrantOrDenial>,
+    pub delivered: bool,
+    /// The library's footprint answers, in receipt order.
+    pub footprints: Vec<FootprintRow>,
+    /// One answer per prerequisite step, in receipt order.
+    pub grants: Vec<GrantOrDenial>,
 }
 
 /// Generate the prerequisite-I/O receipt for CMIS 5.3 at this revision, as
@@ -687,18 +718,38 @@ pub fn receipt_json(
     )
 }
 
-/// Scoped prerequisite receipt for the actual CMIS 4.0 or 5.3 revision.
-/// At 4.0, detection reads qualified bytes 0-2 and 126-127, identity
-/// pre-read is separate, and readiness-bootstrap grants one byte-3 read per
-/// generation. Further polling requires a separately bounded scoped grant,
-/// not reuse beyond that budget. Hold/duration/full helper rows remain denied.
-/// Draft/review and clean-HEAD obligations are identical to [`receipt_json`].
+/// Serialize [`receipt_for_revision`] as the existing pretty-printed § 12 JSON
+/// with a trailing newline.
 pub fn receipt_json_for_revision(
     revision: Rev,
     library_revision: &str,
     connector_revision: &str,
     review_reference: Option<&str>,
 ) -> Result<String, ReceiptError> {
+    let receipt = receipt_for_revision(
+        revision,
+        library_revision,
+        connector_revision,
+        review_reference,
+    )?;
+    let mut json = serde_json::to_string_pretty(&receipt)
+        .expect("the receipt's own types serialize; this is a programming error otherwise");
+    json.push('\n');
+    Ok(json)
+}
+
+/// Scoped prerequisite receipt for the actual CMIS 4.0 or 5.3 revision.
+/// At 4.0, detection reads qualified bytes 0-2 and 126-127, identity
+/// pre-read is separate, and readiness-bootstrap grants one byte-3 read per
+/// generation. Further polling requires a separately bounded scoped grant,
+/// not reuse beyond that budget. Hold/duration/full helper rows remain denied.
+/// Draft/review and clean-HEAD obligations are identical to [`receipt_json`].
+pub fn receipt_for_revision(
+    revision: Rev,
+    library_revision: &str,
+    connector_revision: &str,
+    review_reference: Option<&str>,
+) -> Result<Receipt, ReceiptError> {
     let ranges = footprint_ranges(revision).map_err(ReceiptError::Classification)?;
     let (review_reference, delivered) = match review_reference {
         Some(reference) if reference.trim().is_empty() => {
@@ -752,11 +803,11 @@ pub fn receipt_json_for_revision(
         &[
             PlannedRead {
                 footprint: identity_footprint,
-                range: window(0, 0, 3),
+                range: BOOTSTRAP_READ_WINDOWS[0],
             },
             PlannedRead {
                 footprint: identity_footprint,
-                range: window(0, 126, 2),
+                range: BOOTSTRAP_READ_WINDOWS[1],
             },
         ],
     )?);
@@ -789,7 +840,7 @@ pub fn receipt_json_for_revision(
             denied: READINESS_BOOTSTRAP_DENIED,
         })
     };
-    let receipt = Receipt {
+    Ok(Receipt {
         kind: KIND,
         version: VERSION,
         owner: OWNER,
@@ -818,9 +869,5 @@ pub fn receipt_json_for_revision(
                 denied: DURATION_ACQUISITION_DENIED,
             }),
         ],
-    };
-    let mut json = serde_json::to_string_pretty(&receipt)
-        .expect("the receipt's own types serialize; this is a programming error otherwise");
-    json.push('\n');
-    Ok(json)
+    })
 }
