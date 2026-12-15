@@ -88,6 +88,10 @@ breaking item so each claim can be traced to its landed change.
   Each plan returns exact transfers and reduces supplied results without I/O.
   Existing transport helpers drive the same steps. The plans do not expand
   production managed-CDB admission (`c23b6edf`).
+- `tools/gen-parity-header.py` generates a deterministic, dual-licensed C test
+  header and JSON manifest from shared synthetic parity fixtures. It keeps
+  independent expectations separate from donor results and verifies vendored
+  copies against the fixture digests.
 - `openxcvr_unified_abi_version()` in the unified C ABI, returning 1
   (`5564d1b4`).
 - `Xcvr::verify_standard`. `Step` is `Send` (`205a8d2f`).
