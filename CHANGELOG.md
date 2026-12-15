@@ -86,6 +86,10 @@ the public Git history are recorded in the initial public snapshot
   before acquiring or reporting TX power. SFF-8472 plans do not perform a
   legacy A2h address change. Identity and capability reads use the existing
   pure requests (`ab25f9e3`).
+- `openxcvr::core::types::management::lifecycle::probe_next_interval`
+  (`ProbeCadencePolicy`, `PROBE_BACKOFF_SHIFT_MAX`) computes adaptive
+  present-cage cadence and absent-cage geometric backoff from supplied
+  policy facts (`644cd581`).
 - `openxcvr::core::types::management::lifecycle::sff_retry_step` plans up to
   three retries after a matching SFF plug-in's identifier read fails. It uses
   regular presence samples and its own attempt count. Recovery calls for a
