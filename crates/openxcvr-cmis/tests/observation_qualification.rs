@@ -176,7 +176,7 @@ fn bootstrap_and_page01_exports_keep_the_exact_consumer_windows() {
         }
     }
     assert_eq!(
-        cmis_selector_layout(Rev::CMIS_5_2),
+        cmis_selector_layout(Rev::CMIS_3_0),
         Err(SelectorRefusal::UnsupportedLayout)
     );
     let footprint = CmisPage01ReadFootprint::for_revision(Rev::CMIS_5_3).unwrap();

@@ -1,4 +1,4 @@
-//! Pure named preflight for the existing CMIS 4.0 vendor-password admission.
+//! Pure named preflight for edition-qualified CMIS vendor-password programming.
 //!
 //! This is NOT standard permission to write RO identity fields. The caller
 //! supplies the reported revision, operation-scoped password and current page
@@ -154,7 +154,7 @@ pub fn plan_named_vendor_programming(
     proposals: &[(&str, FieldValue<'_>)],
 ) -> Result<NamedProgrammingPlan, ProgrammingRefusal> {
     use ProgrammingRefusal as Refusal;
-    if revision != Rev::CMIS_4_0 {
+    if !openxcvr_cmis::vendor_programming::supports_vendor_programming(revision) {
         return Err(Refusal::UnsupportedRevision(revision));
     }
     let mut encoded_page: [u8; 128] = current_page
@@ -496,12 +496,23 @@ impl PreparedNamedProgramming {
         self,
         scope: VendorProgrammingScope,
     ) -> Result<ProgrammingComparisonPrelude, ProgrammingContinuationRefusal> {
-        use openxcvr_cmis::{generated::v4_0::CmisLowerMemory, read_planning::CmisReadPlanner};
+        use openxcvr_cmis::{
+            generated::catalog::read_classification_table, read_planning::CmisReadPlanner,
+        };
         use ProgrammingContinuationRefusal as Refusal;
         validate_programming_scope(scope, scope)?;
         let planner = CmisReadPlanner::for_revision(self.revision).map_err(Refusal::Input)?;
-        let lower = CmisLowerMemory::read_classifications();
-        let upper = Page::read_classifications();
+        let table = |id| {
+            read_classification_table(self.revision, id)
+                .map(|classify| classify())
+                .ok_or(Refusal::Input(
+                    openxcvr_core::types::management::InputError::UnsupportedRevision(
+                        self.revision,
+                    ),
+                ))
+        };
+        let lower = table("CmisLowerMemory")?;
+        let upper = table("CmisPage00hAdministrative")?;
         let mut reads = Vec::with_capacity(3);
         for range in [
             programming_range(1, 1),

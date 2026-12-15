@@ -398,10 +398,6 @@ fn sff_page_only_never_reads_or_writes_bank_126() {
 fn unsupported_revisions_layouts_and_unqualified_readbacks_are_refused() {
     for revision in [
         Rev::CMIS_3_0,
-        Rev::CMIS_5_0,
-        Rev::CMIS_5_1,
-        Rev::CMIS_5_2,
-        Rev::CMIS_5_4,
         Rev {
             family: Family::Sff8472,
             major: 1,

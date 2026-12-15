@@ -1211,22 +1211,24 @@ fn cmis_52_undefined_operand_wins_over_passive_unknown() {
 
 #[test]
 fn unknown_effects_are_not_consented_to_or_used_as_prerequisites() {
-    // The qualified 5.2 layout byte may be read. Consent to the known byte-8
-    // latch does not waive Unknown at byte 3, even for whole-window reads.
+    // Byte 8's known latch does not waive Unknown on the unqualified 5.4
+    // auxiliary monitor, even for whole-window reads with effect consent.
+    let mut lower = CMIS_52_LOWER.to_vec();
+    lower[1] = 0x54;
     let (mut h, script) = Script::open(
-        Recording::load(&[("lower", CMIS_52_LOWER)]),
+        Recording::load(&[("lower", &lower)]),
         OpenOptions::default(),
     );
     for e in [
         h.raw_page_clearing(0, Page::Lower).unwrap_err(),
-        h.field_clearing("module_state", None).unwrap_err(),
+        h.field_clearing("aux2_mon_value", None).unwrap_err(),
     ] {
         assert_eq!(e.kind(), ErrorKind::StateChangingRead);
         assert!(e.message().contains("unknown read effect"));
         assert!(!e.message().contains("instead"));
     }
     assert!(script.take_reads().is_empty());
-    let mut h = capture(&[("lower", CMIS_52_LOWER)]);
+    let mut h = capture(&[("lower", &lower)]);
     let passive = h.family_pages().unwrap();
     let clearing = h.family_pages_clearing().unwrap();
     assert_clearing_delta(&passive, &clearing);

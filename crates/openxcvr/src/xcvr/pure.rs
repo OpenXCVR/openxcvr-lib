@@ -3661,21 +3661,22 @@ mod tests {
 
     #[test]
     fn firmware_payload_with_declared_unknown_effect_is_not_supported() {
-        // Map a firmware leaf to the still-unqualified 5.0 ModuleState byte
-        // to exercise the gate without changing the standards-backed bindings.
+        // Bind a firmware leaf to the explicitly Unknown CMIS 3.0 host
+        // interface advertisement without inventing production metadata.
         let binding = Binding {
             concept: Concept::RunningFirmwareMajor,
-            field: "module_state",
+            field: "host_interface_id_app",
+            instance: Some((1, 0)),
             discriminator: None,
             variants: &[],
             ..MEDIA_INTERFACE
         };
         let standard = Standard {
-            reported_revision: 0x50,
-            decoded_revision: Rev::CMIS_5_0,
+            reported_revision: 0x30,
+            decoded_revision: Rev::CMIS_3_0,
             ..standard()
         };
-        let snapshot = view(&[(1, &[0x50])]);
+        let snapshot = view(&[(1, &[0x30])]);
         let entry = entries(standard, &binding).unwrap().remove(0);
         let err = check_area_passive(standard, Area::Firmware, entry.range()).unwrap_err();
         assert_eq!(err.kind(), ErrorKind::StateChangingRead);

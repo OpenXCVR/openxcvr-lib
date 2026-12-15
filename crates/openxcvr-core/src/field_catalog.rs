@@ -479,6 +479,30 @@ pub struct CatalogPage {
     pub presence: PagePresence,
 }
 
+impl CatalogPage {
+    /// Whether this bank could exist at this page's revision span. This is
+    /// not evidence of a module's actual advertisement, page presence or
+    /// selector state. Generated code has already filtered the codes and
+    /// escape field via the schema's `since`/`until` spans.
+    #[doc(hidden)]
+    pub fn contains_schema_bank(&self, bank: u8) -> bool {
+        if !self.banked {
+            return bank == 0;
+        }
+        let Some(limits) = &self.bank_limits else {
+            return false;
+        };
+        let max_code = |width: u16| (1u16 << width.min(9)) - 1;
+        if limits.count {
+            return u16::from(bank) < max_code(limits.prerequisite.bit_width);
+        }
+        limits.codes.iter().any(|&(_, max)| bank <= max)
+            || limits.extended.as_ref().is_some_and(|(_, extra)| {
+                extra.bit_width > 0 && u16::from(bank) <= max_code(extra.bit_width)
+            })
+    }
+}
+
 /// Where a family's devices report their own revision, schema-derived.
 /// The core decoder cannot depend on generated family crates, so the
 /// generated family catalog carries the probe and resolved entries expose

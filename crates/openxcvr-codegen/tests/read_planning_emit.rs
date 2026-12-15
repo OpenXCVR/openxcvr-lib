@@ -177,7 +177,7 @@ fn module_state_supplied_accessor_is_emitted_for_real_cmis4_schema() {
 }
 
 #[test]
-fn cmis4_status_requires_each_source_qualified_constituent_and_resets_at_50() {
+fn cmis4_status_requires_each_source_qualified_constituent() {
     use openxcvr_codegen::ir::{pages::ReadEffectMetadata, version::resolve_field_for_rev};
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../schemas");
     let schema =
@@ -201,17 +201,6 @@ fn cmis4_status_requires_each_source_qualified_constituent_and_resets_at_50() {
             provenance.contains("CMIS4p0_Third_Party_Spec"),
             "{name}: {provenance}"
         );
-        if name != "reserved_module_status_cmis4" {
-            let reset = resolve_field_for_rev(field, Rev::V5_0);
-            assert_eq!(
-                reset.metadata.read_effect,
-                Some(ReadEffectMetadata::Unknown)
-            );
-            assert_eq!(
-                reset.metadata.read_effect_provenance,
-                Some(serde_norway::Value::Null)
-            );
-        }
         let mut unknown = schema.clone();
         let uncertain = unknown.fields.iter_mut().find(|f| f.name == name).unwrap();
         uncertain.changed_in = None;
@@ -335,11 +324,9 @@ fn page01_byte142_requires_whole_byte_evidence_from_the_resolved_edition() {
     assert!(output.contains("CMIS 4.0 per-byte classification"));
     // Byte 142 is qualified in the existing 4.0 table, not a grant for 141 or 143.
     assert!(output.contains("14 => ByteClassification::from_masks(0xff, 0x00, 0x00, 0x00, &[ReadEffect::None], ChangeSource::Static)"));
-    for revision in [Rev::V3_0, Rev::V5_0, Rev::V5_1, Rev::V5_2] {
-        assert!(
-            !emit_page_per_rev(&schema, revision).contains("pub fn read_classifications()"),
-            "{revision:?}"
-        );
+    assert!(!emit_page_per_rev(&schema, Rev::V3_0).contains("pub fn read_classifications()"));
+    for revision in [Rev::V5_0, Rev::V5_1, Rev::V5_2, Rev::V5_4] {
+        assert!(emit_page_per_rev(&schema, revision).contains("pub fn read_classifications()"));
     }
 }
 
@@ -392,6 +379,9 @@ fn page01_capability_and_firmware_effects_have_edition_provenance() {
                             field.name
                         );
                         let (source, table) = match (page, offset, revision) {
+                            ("page-01h-advertising.yaml", 128 | 129, Rev::V5_4) => {
+                                ("OIF-CMIS-05.4", "Table 8-44")
+                            }
                             ("page-01h-advertising.yaml", 151, Rev::V5_4) => {
                                 ("OIF-CMIS-05.4", "Table 8-50")
                             }
@@ -424,6 +414,29 @@ fn page01_capability_and_firmware_effects_have_edition_provenance() {
                                 field.name
                             );
                         }
+                    } else if matches!(offset, 39 | 40 | 128 | 129) {
+                        let (source, table) = match (page, revision) {
+                            ("lower-memory.yaml", Rev::V5_0) => {
+                                ("CMIS5p0_Third_Party_Spec", "Table 8-14")
+                            }
+                            ("lower-memory.yaml", Rev::V5_1) => {
+                                ("CMIS5p1_Third_Party_Spec", "Table 8-14")
+                            }
+                            ("lower-memory.yaml", Rev::V5_2) => ("OIF-CMIS-05.2", "Table 8-15"),
+                            (_, Rev::V5_0) => ("CMIS5p0_Third_Party_Spec", "Table 8-37"),
+                            (_, Rev::V5_1) => ("CMIS5p1_Third_Party_Spec", "Table 8-37"),
+                            (_, Rev::V5_2) => ("OIF-CMIS-05.2", "Table 8-38"),
+                            _ => unreachable!("firmware rows start at 4.0"),
+                        };
+                        assert_eq!(
+                            resolved.metadata.read_effect,
+                            Some(ReadEffectMetadata::None)
+                        );
+                        let provenance = format!("{:?}", resolved.metadata.read_effect_provenance);
+                        assert!(
+                            provenance.contains(source) && provenance.contains(table),
+                            "{provenance}"
+                        );
                     } else {
                         assert_ne!(
                             resolved.metadata.read_effect,
@@ -583,11 +596,9 @@ fn page01_capability_and_firmware_effects_have_edition_provenance() {
     assert!(output_v40.contains(
         "33 => ByteClassification::from_masks(0x00, 0x7f, 0x80, 0x00, &[], ChangeSource::Static)"
     ));
-    for revision in [Rev::V3_0, Rev::V5_0, Rev::V5_1, Rev::V5_2, Rev::V5_4] {
-        assert!(
-            !emit_page_per_rev(&page01, revision).contains("pub fn read_classifications()"),
-            "{revision:?}"
-        );
+    assert!(!emit_page_per_rev(&page01, Rev::V3_0).contains("pub fn read_classifications()"));
+    for revision in [Rev::V5_0, Rev::V5_1, Rev::V5_2, Rev::V5_4] {
+        assert!(emit_page_per_rev(&page01, revision).contains("pub fn read_classifications()"));
     }
 }
 
@@ -635,17 +646,6 @@ fn cmis53_status_qualification_is_revision_isolated_and_requires_all_constituent
                 resolve_field_for_rev(field, Rev::V4_0).metadata.read_effect,
                 Some(ReadEffectMetadata::None)
             );
-            for rev in [Rev::V5_0, Rev::V5_1, Rev::V5_2] {
-                let reset = resolve_field_for_rev(field, rev);
-                assert_eq!(
-                    reset.metadata.read_effect,
-                    Some(ReadEffectMetadata::Unknown)
-                );
-                assert_eq!(
-                    reset.metadata.read_effect_provenance,
-                    Some(serde_norway::Value::Null)
-                );
-            }
         }
         // Low-bit None cannot fake absent high-bit coverage: deleting any
         // one constituent must deny the physical byte.
@@ -663,11 +663,35 @@ fn cmis53_status_qualification_is_revision_isolated_and_requires_all_constituent
             " 3 => ByteClassification::from_masks(0xff, 0x00, 0x00, 0x00, &[ReadEffect::None]"
         ));
     }
-    for rev in [Rev::V5_0, Rev::V5_1, Rev::V5_2] {
+    for (rev, source, table) in [
+        (Rev::V5_0, "CMIS5p0_Third_Party_Spec", "Table 8-5"),
+        (Rev::V5_1, "CMIS5p1_Third_Party_Spec", "Table 8-5"),
+        (Rev::V5_2, "OIF-CMIS-05.2", "Table 8-6"),
+        (Rev::V5_4, "OIF-CMIS-05.4", "Table 8-6"),
+    ] {
+        let reserved = if rev < Rev::V5_3 {
+            "reserved_module_status_cmis50_to52"
+        } else {
+            names[0]
+        };
+        for name in [reserved, names[1], names[2]] {
+            let field = schema.fields.iter().find(|f| f.name == name).unwrap();
+            let resolved = resolve_field_for_rev(field, rev);
+            assert_eq!(
+                resolved.metadata.read_effect,
+                Some(ReadEffectMetadata::None)
+            );
+            let provenance = format!("{:?}", resolved.metadata.read_effect_provenance);
+            assert!(
+                provenance.contains(source)
+                    && provenance.contains(table.trim_start_matches("Table ")),
+                "{rev:?} {name}: {provenance}"
+            );
+        }
         let output = emit_page_per_rev(&schema, rev);
         assert!(output.contains(
-            "3..=7 => ByteClassification::from_masks(0x00, 0x0f, 0xf0, 0x00, &[], ChangeSource::Dynamic)"
-        ), "{rev:?}: {output}");
+            "3 => ByteClassification::from_masks(0xff, 0x00, 0x00, 0x00, &[ReadEffect::None], ChangeSource::Dynamic)"
+        ));
     }
     let output = emit_page(&schema);
     assert!(!output.contains("pub reserved_module_status_cmis53:"));

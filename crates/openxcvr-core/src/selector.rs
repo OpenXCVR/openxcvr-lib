@@ -79,7 +79,7 @@ impl SelectorLayout {
     /// Only the reported CMIS revision's own metadata may qualify 126-127.
     /// This does not qualify any upper-page data footprint.
     pub fn cmis_banked(revision: Rev, footprint: &ReadFootprint) -> Result<Self, SelectorRefusal> {
-        if !matches!(revision, Rev::CMIS_4_0 | Rev::CMIS_5_3) {
+        if !revision.has_cmis_read_planning() {
             return Err(SelectorRefusal::UnsupportedLayout);
         }
         if footprint.revision != revision || footprint.address != 0x50 {

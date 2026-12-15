@@ -28,10 +28,10 @@ fn raw_codec_and_revision_are_exact() {
     );
     assert_eq!(
         CdbOp::FirmwareManagementFeatures.available_since(),
-        Rev::CMIS_5_3
+        Rev::CMIS_5_0
     );
     assert!(CdbOp::FirmwareManagementFeatures
-        .check_rev(Rev::CMIS_5_2)
+        .check_rev(Rev::CMIS_4_0)
         .is_err());
 }
 

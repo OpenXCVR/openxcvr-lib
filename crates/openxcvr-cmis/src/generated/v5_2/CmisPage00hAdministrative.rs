@@ -370,6 +370,27 @@ impl CmisPage00hAdministrative {
         Ok(<[u8; 2]>::try_from(&buf[0..2]).unwrap())
     }
 
+    /// CMIS 5.2 per-byte classification, generated from access and read-effect metadata.
+    /// Indices are page-relative; missing/unknown assertions never qualify as None.
+    /// Unknown change-source metadata is conservatively dynamic (not cache-static).
+    pub fn read_classifications() -> [openxcvr_core::types::management::ByteClassification; 128] {
+        use openxcvr_core::types::management::{ByteClassification, ChangeSource, ReadEffect};
+        std::array::from_fn(|index| match index {
+            0..=94 => ByteClassification::from_masks(
+                0xff,
+                0x00,
+                0x00,
+                0x00,
+                &[ReadEffect::None],
+                ChangeSource::Static,
+            ),
+            95..=127 => {
+                ByteClassification::from_masks(0x00, 0xff, 0x00, 0x00, &[], ChangeSource::Static)
+            }
+            _ => unreachable!("array index"),
+        })
+    }
+
     pub fn set_sff8024_identifier_copy(buf: &mut [u8; 128], value: Sff8024Identifier) {
         buf[0] = value.repr() as u8;
     }

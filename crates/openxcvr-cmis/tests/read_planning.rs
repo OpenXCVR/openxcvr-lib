@@ -362,30 +362,22 @@ fn generated_lower_memory_static_passive_bytes_are_revision_specific() {
 
     let v53 = v5_3::CmisLowerMemory::read_classifications();
     assert_eq!(v53, union::CmisLowerMemory::read_classifications());
-    for (revision, classes, firmware_qualified) in [
-        ("4.0", v4_0::CmisLowerMemory::read_classifications(), true),
-        ("5.0", v5_0::CmisLowerMemory::read_classifications(), false),
-        ("5.1", v5_1::CmisLowerMemory::read_classifications(), false),
-        ("5.2", v5_2::CmisLowerMemory::read_classifications(), false),
-        ("5.3", v53, true),
-        ("5.4", v5_4::CmisLowerMemory::read_classifications(), true),
+    for (revision, classes) in [
+        ("4.0", v4_0::CmisLowerMemory::read_classifications()),
+        ("5.0", v5_0::CmisLowerMemory::read_classifications()),
+        ("5.1", v5_1::CmisLowerMemory::read_classifications()),
+        ("5.2", v5_2::CmisLowerMemory::read_classifications()),
+        ("5.3", v53),
+        ("5.4", v5_4::CmisLowerMemory::read_classifications()),
     ] {
         for (offset, class) in classes.iter().enumerate() {
-            let expected = matches!(offset, 0..=2 | 85..=117)
-                || (firmware_qualified && matches!(offset, 39..=40));
+            // Byte 3 and CdbStatus1 are not cache-static even when passive.
+            let expected = matches!(offset, 0..=2 | 39..=40 | 85..=117);
             assert_eq!(
                 class.change_source == ChangeSource::Static && class.is_qualified_none(),
                 expected,
                 "CMIS {revision} lower byte {offset}: {class:?}"
             );
-        }
-        if !firmware_qualified {
-            for offset in [39, 40] {
-                assert_eq!(
-                    classes[offset].unknown_mask, 0xff,
-                    "CMIS {revision} byte {offset}"
-                );
-            }
         }
     }
 }
@@ -442,6 +434,59 @@ fn cmis4_module_monitor_words_are_positively_passive() {
             Ok(RangeClassified::Passive {
                 change_source: ChangeSource::Dynamic,
             })
+        );
+    }
+}
+
+#[test]
+fn cmis5_editions_plan_bootstrap_and_classify_banked_state() {
+    use openxcvr_cmis::read_planning::{cmis_selector_layout, BOOTSTRAP_READ_WINDOWS};
+    for rev in [Rev::CMIS_5_0, Rev::CMIS_5_1, Rev::CMIS_5_2, Rev::CMIS_5_4] {
+        let planner = CmisReadPlanner::for_revision(rev).unwrap();
+        for window in BOOTSTRAP_READ_WINDOWS {
+            assert!(planner
+                .plan_observation(&request(rev, vec![window]))
+                .is_ok());
+        }
+        assert!(cmis_selector_layout(rev).is_ok());
+        assert_eq!(
+            planner.classify_range(rev, range(3, 1)),
+            Ok(RangeClassified::Passive {
+                change_source: ChangeSource::Dynamic
+            })
+        );
+        let lane = Range {
+            bank: 3,
+            page: 0x11,
+            ..range(128, 4)
+        };
+        assert_eq!(
+            planner.classify_observation_range(rev, lane),
+            Ok(RangeClassified::Passive {
+                change_source: ChangeSource::Dynamic
+            })
+        );
+        assert_eq!(
+            planner.classify_observation_range(rev, Range { bank: 32, ..lane }),
+            Ok(RangeClassified::Uncovered)
+        );
+        let extended = planner
+            .classify_observation_range(rev, Range { bank: 31, ..lane })
+            .unwrap();
+        assert_eq!(
+            matches!(extended, RangeClassified::Passive { .. }),
+            rev == Rev::CMIS_5_4
+        );
+        assert_eq!(
+            planner.classify_observation_range(
+                rev,
+                Range {
+                    bank: 1,
+                    page: 1,
+                    ..range(128, 1)
+                }
+            ),
+            Ok(RangeClassified::Uncovered)
         );
     }
 }

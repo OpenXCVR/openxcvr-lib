@@ -1,4 +1,4 @@
-//! Bounded, passive CMIS 4.0 / 5.3 read planning over generated schema metadata.
+//! Bounded, passive CMIS 4.0 and 5.x read planning over generated schema metadata.
 //!
 //! `CmisReadPlanner` preserves address 0x50 lower memory and bank-0 page 00h.
 //! `CmisPage01ReadFootprint` separately qualifies CMIS 5.3 page-01h data and
@@ -7,9 +7,9 @@
 //! extending prerequisite grants or authorizing a selector change.
 //! Unknown/missing effects stay refused: RO alone never proves no effect.
 use crate::generated::{
-    catalog::CATALOG,
-    union::{CmisLowerMemory, CmisPage00hAdministrative},
-    v4_0, v5_3,
+    catalog::{read_classification_table, CATALOG},
+    union::CmisLowerMemory,
+    v5_3,
 };
 use openxcvr_core::{
     rev::Rev,
@@ -36,19 +36,15 @@ impl CmisReadPlanner {
 
     /// Bind the delivered lower-memory + bank-0 page-00h footprint to one
     /// revision. Both tables use that revision's source-qualified metadata;
-    /// no 5.3 read-effect authority is substituted for 4.0.
+    /// no other edition’s table supplies read-effect authority.
     pub fn for_revision(revision: Rev) -> Result<Self, InputError> {
-        let (lower, upper_page00) = match revision {
-            Rev::CMIS_4_0 => (
-                v4_0::CmisLowerMemory::read_classifications(),
-                v4_0::CmisPage00hAdministrative::read_classifications(),
-            ),
-            Rev::CMIS_5_3 => (
-                CmisLowerMemory::read_classifications(),
-                CmisPage00hAdministrative::read_classifications(),
-            ),
-            _ => return Err(InputError::UnsupportedRevision(revision)),
+        let table = |page_id| {
+            read_classification_table(revision, page_id)
+                .map(|classify| classify())
+                .ok_or(InputError::UnsupportedRevision(revision))
         };
+        let lower = table("CmisLowerMemory")?;
+        let upper_page00 = table("CmisPage00hAdministrative")?;
         Ok(Self {
             footprint: ReadFootprint {
                 revision,
@@ -97,17 +93,15 @@ impl CmisReadPlanner {
         if range.offset < 128 {
             return Ok(RangeClassified::Uncovered);
         }
-        let bytes = match (revision, range.page, range.bank) {
-            (Rev::CMIS_4_0, 1, 0) => v4_0::CmisPage01hAdvertising::read_classifications(),
-            (Rev::CMIS_5_3, 1, 0) => v5_3::CmisPage01hAdvertising::read_classifications(),
-            (Rev::CMIS_4_0, 0x11, bank) if page11_bank_in_schema(revision, bank) => {
-                v4_0::CmisPage11hLaneStatus::read_classifications()
-            }
-            (Rev::CMIS_5_3, 0x11, bank) if page11_bank_in_schema(revision, bank) => {
-                v5_3::CmisPage11hLaneStatus::read_classifications()
-            }
+        let page_id = match range.page {
+            1 if range.bank == 0 => "CmisPage01hAdvertising",
+            0x11 if page11_bank_in_schema(revision, range.bank) => "CmisPage11hLaneStatus",
             _ => return Ok(RangeClassified::Uncovered),
         };
+        let Some(classify) = read_classification_table(revision, page_id) else {
+            return Ok(RangeClassified::Uncovered);
+        };
+        let bytes = classify();
         Ok(classify_upper(&bytes, range))
     }
 
@@ -126,16 +120,13 @@ impl CmisReadPlanner {
     }
 }
 
-// These two revisions use a bank-relative layout with fixed, inclusive
-// maxima. Check possible banks, not the bank count of any particular module.
+// Check possible banks, not the advertised count of any particular module.
 fn page11_bank_in_schema(revision: Rev, bank: u8) -> bool {
     CATALOG.pages.iter().any(|page| {
         page.page == 0x11
             && page.since.is_none_or(|since| revision >= since)
             && page.until.is_none_or(|until| revision < until)
-            && page.bank_limits.as_ref().is_some_and(|limits| {
-                !limits.count && limits.codes.iter().any(|&(_, max)| bank <= max)
-            })
+            && page.contains_schema_bank(bank)
     })
 }
 
@@ -166,7 +157,7 @@ const fn byte_window(page: u8, offset: u8, len: u16) -> Range {
     }
 }
 
-/// The ordered detection reads shared by CMIS 4.0 and 5.3: identity through
+/// The ordered detection reads shared by CMIS 4.0 and 5.x: identity through
 /// the memory-model byte, then BankSelect/PageSelect for paged modules only.
 /// These are exact windows, not permission to combine or widen them.
 pub const BOOTSTRAP_READ_WINDOWS: [Range; 2] = [

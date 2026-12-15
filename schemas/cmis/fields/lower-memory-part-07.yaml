@@ -141,6 +141,33 @@ fields:
     composite_ref: CmisCdbStatus
     access: ro
     changed_in:
+      - rev: "5.0"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS5p0_Third_Party_Spec"
+          section: "§8.1.3.6; §8.2.8"
+          table: "Tables 8-12 and 8-13"
+          row: "37 CdbStatus1 bits 7-0"
+          pdf_page: 115
+          basis: "The whole byte is plain RO Adv. and may be polled in background mode; it reports module-updated status, not clear-on-read flags."
+      - rev: "5.1"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS5p1_Third_Party_Spec"
+          section: "§8.1.3.6; §8.2.8"
+          table: "Tables 8-12 and 8-13"
+          row: "37 CdbStatus1 bits 7-0"
+          pdf_page: 131
+          basis: "The whole byte is plain RO Adv. and may be polled in background mode; it reports module-updated status, not clear-on-read flags."
+      - rev: "5.2"
+        read_effect: none
+        read_effect_provenance:
+          source: "OIF-CMIS-05.2"
+          section: "§8.1.3.6; §8.2.8"
+          table: "Tables 8-13 and 8-14"
+          row: "37 CdbStatus1 bits 7-0"
+          pdf_page: 134
+          basis: "The whole byte is plain RO Adv. and may be polled in background mode; it reports module-updated status, not clear-on-read flags."
       - rev: "5.3"
         read_effect: none
         read_effect_provenance:
@@ -151,6 +178,15 @@ fields:
           pdf_page: [138, 151]
           access: "RO Adv."
           basis: "Table 8-13 defines the entire physical byte as plain RO status, not RO/COR (Table 8-3). Section 8.2.8 permits polling the current status during background execution; reading has no specified action. Table 8-14 covers busy, failed and result bits. The module updates this status: change source stays Dynamic, never Static. Qualification is CMIS 5.3 only."
+      - rev: "5.4"
+        read_effect: none
+        read_effect_provenance:
+          source: "OIF-CMIS-05.4"
+          section: "§8.1.3.6; §8.2.8"
+          table: "Tables 8-13 and 8-14"
+          row: "37 CdbStatus1 bits 7-0"
+          pdf_page: 177
+          basis: "The whole byte is plain RO Adv. and may be polled in background mode; it reports module-updated status, not clear-on-read flags."
     field_type: Status
     tags: [Status]
     scope: { module: true }
@@ -211,8 +247,32 @@ fields:
           pdf_page: 90
           basis: "These complete bytes are plain RO firmware revision values, with no read-triggered action."
       - rev: "5.0"
-        read_effect: null
-        read_effect_provenance: null
+        read_effect: none
+        read_effect_provenance: &active_fw_5_0
+          source: "CMIS5p0_Third_Party_Spec"
+          section: "§8.1.3.6; §8.2.9"
+          table: "Table 8-14"
+          row: "Bytes 39–40, active firmware major/minor revision"
+          pdf_page: 117
+          basis: "Both bytes are plain RO Rqd., not RO/COR."
+      - rev: "5.1"
+        read_effect: none
+        read_effect_provenance: &active_fw_5_1
+          source: "CMIS5p1_Third_Party_Spec"
+          section: "§8.1.3.6; §8.2.9"
+          table: "Table 8-14"
+          row: "Bytes 39–40, active firmware major/minor revision"
+          pdf_page: 133
+          basis: "Both bytes are plain RO Rqd., not RO/COR."
+      - rev: "5.2"
+        read_effect: none
+        read_effect_provenance: &active_fw_5_2
+          source: "OIF-CMIS-05.2"
+          section: "§8.1.3.6; §8.2.9"
+          table: "Table 8-15"
+          row: "Bytes 39–40, active firmware major/minor revision"
+          pdf_page: 136
+          basis: "Both bytes are plain RO Rqd., not RO/COR."
       - rev: "5.3"
         read_effect: none
         read_effect_provenance:
@@ -264,8 +324,14 @@ fields:
           pdf_page: 90
           basis: "These complete bytes are plain RO firmware revision values, with no read-triggered action."
       - rev: "5.0"
-        read_effect: null
-        read_effect_provenance: null
+        read_effect: none
+        read_effect_provenance: *active_fw_5_0
+      - rev: "5.1"
+        read_effect: none
+        read_effect_provenance: *active_fw_5_1
+      - rev: "5.2"
+        read_effect: none
+        read_effect_provenance: *active_fw_5_2
       - rev: "5.3"
         read_effect: none
         read_effect_provenance:

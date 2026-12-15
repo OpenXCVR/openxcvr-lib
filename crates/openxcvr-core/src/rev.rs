@@ -79,6 +79,14 @@ impl Rev {
         minor: 4,
     };
 
+    // The family supplies edition-specific effect metadata; 3.0 still has
+    // no observation/selector planner, and future revisions are not guessed.
+    pub(crate) fn has_cmis_read_planning(self) -> bool {
+        self.family == Family::Cmis
+            && self != Self::CMIS_3_0
+            && Self::known_for(Family::Cmis).contains(&self)
+    }
+
     // SFF-8636 compliance codes (Table 6-4); admission domain of the
     // family: a compliance byte maps to the earliest baseline it can
     // prove (0x07 covers 2.5–2.7, 0x08 covers 2.8–2.10).

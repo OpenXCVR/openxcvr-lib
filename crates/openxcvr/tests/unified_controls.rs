@@ -587,15 +587,15 @@ fn cmis_reset_requires_nondefault_evidence_and_a_resettable_state() {
 }
 
 #[test]
-fn refuses_unknown_effect_and_broadcast_before_touching_banked_controls() {
+fn cmis52_reset_reads_qualified_state_and_broadcast_still_blocks_banked_controls() {
     let mut module = cmis();
-    module.put(0x50, 0, 0, 1, &[0x52]); // Byte 3 (ModuleState) still has unknown read effects.
+    module.put(0x50, 0, 0, 1, &[0x52]);
+    module.put(0x50, 0, 0, 26, &[0x70]); // Non-default LowPwrRequestSW.
     let (module, mut xcvr) = handle(module);
-    let refusal = xcvr.plan_reset().unwrap_err();
-    assert_eq!(refusal.kind(), openxcvr::ErrorKind::StateChangingRead);
-    assert!(refusal.message().contains("Unknown"));
-    // Revision and the qualified memory-model byte are read, but byte 3 is not.
-    assert_eq!(module.borrow().reads, [(0x50, 0, 0, 1), (0x50, 0, 0, 2)]);
+    let plan = xcvr.plan_reset().unwrap();
+    assert_writes(&plan, &[((0x50, 0, 0, 26), &[0x78])]);
+    assert!(module.borrow().reads.contains(&(0x50, 0, 0, 3)));
+    assert!(!module.borrow().reads.contains(&(0x50, 0, 0, 8)));
 
     let mut module = cmis();
     module.put(0x50, 0, 0, 26, &[0x80]); // BankBroadcastEnable

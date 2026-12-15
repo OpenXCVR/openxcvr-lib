@@ -46,10 +46,10 @@ fn exact_one_write_with_generated_big_endian_encoding_and_nothing_else() {
 }
 
 #[test]
-fn only_reported_cmis40_is_admitted() {
+fn only_explicitly_admitted_revision_bytes_reach_password_entry() {
     for revision in 0..=255 {
         let result = plan_password_entry(Family::Cmis, revision, Some(&SENTINEL));
-        if revision == 0x40 {
+        if matches!(revision, 0x40 | 0x50 | 0x51 | 0x52 | 0x54) {
             assert!(result.is_ok());
         } else {
             assert_eq!(
@@ -179,18 +179,12 @@ fn every_diagnostic_surface_is_secret_free() {
 }
 
 #[test]
-fn revision_typed_entry_admits_only_cmis40_and_matches_the_byte_form() {
+fn revision_typed_entry_matches_the_byte_form_and_refuses_unadmitted_revisions() {
     let by_rev = plan_password_entry_for_revision(Rev::CMIS_4_0, Some(&SENTINEL)).unwrap();
     let by_byte = prepare();
     assert_eq!(by_rev.plan(), by_byte.plan());
     assert_eq!(by_rev.secret().as_bytes(), by_byte.secret().as_bytes());
-    for revision in [
-        Rev::CMIS_3_0,
-        Rev::CMIS_5_0,
-        Rev::CMIS_5_1,
-        Rev::CMIS_5_2,
-        Rev::CMIS_5_3,
-    ] {
+    for revision in [Rev::CMIS_3_0, Rev::CMIS_5_3] {
         assert_eq!(
             plan_password_entry_for_revision(revision, Some(&SENTINEL)).unwrap_err(),
             PasswordEntryRefusal::UnsupportedRevisionOf(revision)

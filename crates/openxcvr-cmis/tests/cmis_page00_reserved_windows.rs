@@ -66,7 +66,7 @@ fn exact_per_revision_member_counts() {
 }
 
 #[test]
-fn absence_of_member_setter_and_catalog_row_at_208_213_in_30_and_50_52() {
+fn cmis30_leaves_gaps_and_cmis50_to52_add_only_reserved_read_metadata() {
     let subject_names = [
         "attenuation_at_53p1ghz",
         "mci_flow_control_duration_encoding",
@@ -74,6 +74,8 @@ fn absence_of_member_setter_and_catalog_row_at_208_213_in_30_and_50_52() {
         "reserved_administrative_208_cmis4",
         "reserved_administrative_213_bit7_cmis4",
         "reserved_administrative_213_bits6_0_cmis4",
+        "reserved_administrative_208_cmis50_to52",
+        "reserved_administrative_213_cmis50_to52",
     ];
 
     let rev_sources = [
@@ -105,11 +107,20 @@ fn absence_of_member_setter_and_catalog_row_at_208_213_in_30_and_50_52() {
                     && r.until.is_none_or(|u| rev < u)
             })
             .collect();
-        assert!(
-            active_at_208_213.is_empty(),
-            "{rev_name} must have no catalog rows at offset 208 or 213, but found: {:?}",
-            active_at_208_213.iter().map(|r| r.name).collect::<Vec<_>>()
-        );
+        if rev == Rev::CMIS_3_0 {
+            assert!(active_at_208_213.is_empty());
+        } else {
+            assert_eq!(active_at_208_213.len(), 2, "{rev_name}");
+            for offset in [208, 213] {
+                let row = active_at_208_213
+                    .iter()
+                    .find(|r| r.offset == offset)
+                    .unwrap();
+                assert_eq!(row.category, Some("Reserved"));
+                assert_eq!(row.read_effects, &[ReadEffect::None]);
+                assert_eq!((row.bit_offset, row.bit_width), (0, 8));
+            }
+        }
     }
 }
 

@@ -165,6 +165,19 @@ impl CmisPage1ChNormalizedApplicationDescriptors {
         }
     }
 
+    /// CMIS 5.0 per-byte classification, generated from access and read-effect metadata.
+    /// Indices are page-relative; missing/unknown assertions never qualify as None.
+    /// Unknown change-source metadata is conservatively dynamic (not cache-static).
+    pub fn read_classifications() -> [openxcvr_core::types::management::ByteClassification; 128] {
+        use openxcvr_core::types::management::{ByteClassification, ChangeSource, ReadEffect};
+        std::array::from_fn(|index| match index {
+            0..=127 => {
+                ByteClassification::from_masks(0x00, 0xff, 0x00, 0x00, &[], ChangeSource::Static)
+            }
+            _ => unreachable!("array index"),
+        })
+    }
+
     pub fn set_host_interface_id_nad(
         buf: &mut [u8; 128],
         index: usize,

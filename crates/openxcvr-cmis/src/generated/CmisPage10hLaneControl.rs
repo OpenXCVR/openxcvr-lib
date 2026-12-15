@@ -978,6 +978,69 @@ impl CmisPage10hLaneControl {
         }
     }
 
+    /// CMIS 5.3 per-byte classification, generated from access and read-effect metadata.
+    /// Indices are page-relative; missing/unknown assertions never qualify as None.
+    /// Unknown change-source metadata is conservatively dynamic (not cache-static).
+    pub fn read_classifications() -> [openxcvr_core::types::management::ByteClassification; 128] {
+        use openxcvr_core::types::management::{ByteClassification, ChangeSource, ReadEffect};
+        std::array::from_fn(|index| match index {
+            0 => ByteClassification::from_masks(0x00, 0xff, 0x00, 0x00, &[], ChangeSource::Dynamic),
+            1 => ByteClassification::from_masks(0x00, 0xff, 0x00, 0x00, &[], ChangeSource::Dynamic),
+            2 => ByteClassification::from_masks(
+                0xff,
+                0x00,
+                0x00,
+                0x00,
+                &[ReadEffect::None],
+                ChangeSource::Dynamic,
+            ),
+            3 => ByteClassification::from_masks(0x00, 0xff, 0x00, 0x00, &[], ChangeSource::Dynamic),
+            4 => ByteClassification::from_masks(0x00, 0xff, 0x00, 0x00, &[], ChangeSource::Dynamic),
+            5 => ByteClassification::from_masks(0x00, 0x00, 0xff, 0x00, &[], ChangeSource::Static),
+            6 => ByteClassification::from_masks(0x00, 0xff, 0x00, 0x00, &[], ChangeSource::Dynamic),
+            7 => ByteClassification::from_masks(0x00, 0x00, 0x00, 0xff, &[], ChangeSource::Dynamic),
+            8 => ByteClassification::from_masks(0x00, 0x00, 0x00, 0xff, &[], ChangeSource::Dynamic),
+            9..=11 => {
+                ByteClassification::from_masks(0x00, 0xff, 0x00, 0x00, &[], ChangeSource::Dynamic)
+            }
+            12..=14 => {
+                ByteClassification::from_masks(0x00, 0x00, 0xff, 0x00, &[], ChangeSource::Static)
+            }
+            15 => {
+                ByteClassification::from_masks(0x00, 0x00, 0x00, 0xff, &[], ChangeSource::Dynamic)
+            }
+            16 => {
+                ByteClassification::from_masks(0x00, 0x00, 0x00, 0xff, &[], ChangeSource::Dynamic)
+            }
+            17..=45 => {
+                ByteClassification::from_masks(0x00, 0xff, 0x00, 0x00, &[], ChangeSource::Dynamic)
+            }
+            46 => ByteClassification::from_masks(0x00, 0x00, 0xff, 0x00, &[], ChangeSource::Static),
+            47 => ByteClassification::from_masks(0x00, 0x00, 0xff, 0x00, &[], ChangeSource::Static),
+            48..=51 => {
+                ByteClassification::from_masks(0x00, 0x00, 0x00, 0xff, &[], ChangeSource::Dynamic)
+            }
+            52..=80 => {
+                ByteClassification::from_masks(0x00, 0xff, 0x00, 0x00, &[], ChangeSource::Dynamic)
+            }
+            81 => ByteClassification::from_masks(0x00, 0x00, 0xff, 0x00, &[], ChangeSource::Static),
+            82 => ByteClassification::from_masks(0x00, 0x00, 0xff, 0x00, &[], ChangeSource::Static),
+            83 => {
+                ByteClassification::from_masks(0x00, 0x00, 0x00, 0xff, &[], ChangeSource::Dynamic)
+            }
+            84 => {
+                ByteClassification::from_masks(0x00, 0x00, 0x00, 0xff, &[], ChangeSource::Dynamic)
+            }
+            85..=104 => {
+                ByteClassification::from_masks(0x00, 0xff, 0x00, 0x00, &[], ChangeSource::Dynamic)
+            }
+            105..=127 => {
+                ByteClassification::from_masks(0x00, 0x00, 0xff, 0x00, &[], ChangeSource::Static)
+            }
+            _ => unreachable!("array index"),
+        })
+    }
+
     pub fn set_dp_deinit_lane(
         buf: &mut [u8; 128],
         index: usize,

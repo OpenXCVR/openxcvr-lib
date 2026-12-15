@@ -1,9 +1,12 @@
-//! Pure CMIS 4.0 vendor-password programming plans, not standard RO permission.
+//! Pure CMIS vendor-password programming plans, not standard RO permission.
 //!
 //! Plans contain no password bytes. The executor supplies the original
 //! operation-scoped password only at `PasswordEntry`, confirms that transfer
 //! without readback, then discards it. Nothing here owns transport or unlock state.
-use crate::generated::v4_0::{CmisLowerMemory, CmisPage00hAdministrative};
+use crate::generated::{
+    catalog::{read_classification_table, CATALOG},
+    v4_0::CmisPage00hAdministrative,
+};
 use openxcvr_core::{
     types::management::{
         operations::RetryDecision, ActuationOutcome, Capabilities, Invalidation, Range,
@@ -38,7 +41,7 @@ pub enum VendorProgrammingStep {
     },
     /// Write the original password; transport-confirmed ONLY, never read back.
     PasswordEntry {
-        /// The password-entry byte range (page 9Fh 128..=131).
+        /// The password-entry byte range (lower memory bytes 122–125).
         range: Range,
     },
     /// Write supplied bytes or the computed checksum.
@@ -156,14 +159,37 @@ fn range(offset: u8, len: u16) -> Range {
     }
 }
 
-// Shared embedded/standalone CMIS 4.0 entry contract. Keep the footprint and
+// Shared embedded/standalone CMIS entry contract. Keep the footprint and
 // generated encoding here so the standalone path cannot drift into change-entry.
 pub(crate) fn password_entry_range() -> Range {
     range(122, 4)
 }
 
-pub(crate) fn encode_password_entry(buffer: &mut [u8; 128], value: u32) {
-    CmisLowerMemory::set_password_entry_area(buffer, value);
+// The entry operation is not permission to use the password against any
+// standard field. Admit only the delivered editions with this exact WO entry
+// footprint, not all revisions whose decoders happen to expose the field.
+pub(crate) fn supports_password_entry(revision: Rev) -> bool {
+    use openxcvr_core::field_catalog::AccessKind;
+    matches!(
+        revision,
+        Rev::CMIS_4_0 | Rev::CMIS_5_0 | Rev::CMIS_5_1 | Rev::CMIS_5_2 | Rev::CMIS_5_4
+    ) && CATALOG.rows.iter().any(|row| {
+        let range = password_entry_range();
+        row.name == "password_entry_area"
+            && row.page_label == "lower"
+            && row.offset == u16::from(range.offset)
+            && row.len == range.len
+            && row.access == AccessKind::Wo
+            && row.tags.contains(&"BlindControl::Password")
+            && row.since.is_none_or(|since| revision >= since)
+            && row.until.is_none_or(|until| revision < until)
+    })
+}
+
+/// Internal edition gate shared with the named-programming facade.
+#[doc(hidden)]
+pub fn supports_vendor_programming(revision: Rev) -> bool {
+    supports_password_entry(revision)
 }
 
 pub(crate) fn password_entry_invalidations() -> [Invalidation; 2] {
@@ -173,18 +199,16 @@ pub(crate) fn password_entry_invalidations() -> [Invalidation; 2] {
     ]
 }
 
-fn read(r: Range) -> ReadStep {
-    let lower = CmisLowerMemory::read_classifications();
-    let upper = CmisPage00hAdministrative::read_classifications();
-    let classifications = (u32::from(r.offset)..r.end())
-        .map(|offset| {
-            if offset < 128 {
-                lower[offset as usize].clone()
-            } else {
-                upper[(offset - 128) as usize].clone()
-            }
-        })
-        .collect();
+fn read(revision: Rev, r: Range) -> ReadStep {
+    let page_id = if r.offset < 128 {
+        "CmisLowerMemory"
+    } else {
+        "CmisPage00hAdministrative"
+    };
+    let table = read_classification_table(revision, page_id)
+        .expect("programming revision has generated classifications")();
+    let start = usize::from(r.offset % 128);
+    let classifications = table[start..start + usize::from(r.len)].to_vec();
     ReadStep {
         physical_range: r,
         requester: ReadRequester::ExplicitClient,
@@ -223,7 +247,7 @@ pub fn plan_vendor_programming(
 ) -> Result<VendorProgrammingPlan, VendorProgrammingRefusal> {
     use VendorProgrammingRefusal as Refusal;
     use VendorProgrammingStep as Step;
-    if revision != Rev::CMIS_4_0 {
+    if !supports_vendor_programming(revision) {
         return Err(Refusal::UnsupportedRevision(revision));
     }
     if password.is_none() {
@@ -250,7 +274,7 @@ pub fn plan_vendor_programming(
     }
     let mut steps = vec![
         Step::ConfirmPage00 {
-            read: read(range(126, 2)),
+            read: read(revision, range(126, 2)),
             expected: [0, 0],
         },
         Step::PasswordEntry {
@@ -264,7 +288,7 @@ pub fn plan_vendor_programming(
         });
     }
     steps.extend([
-        Step::FreshRead(read(range(128, 94))),
+        Step::FreshRead(read(revision, range(128, 94))),
         Step::Checksum {
             covers: range(128, 94),
             target: range(222, 1),
@@ -276,12 +300,12 @@ pub fn plan_vendor_programming(
     ]);
     for (r, bytes) in ranges {
         steps.push(Step::VerifyRead {
-            read: read(*r),
+            read: read(revision, *r),
             expected: ProgrammingValue::Supplied(bytes.clone()),
         });
     }
     steps.push(Step::VerifyRead {
-        read: read(range(222, 1)),
+        read: read(revision, range(222, 1)),
         expected: ProgrammingValue::Checksum,
     });
     let [entry_covered, entry_password] = password_entry_invalidations();
@@ -298,7 +322,11 @@ pub fn plan_vendor_programming(
         .collect();
     Ok(VendorProgrammingPlan {
         revision,
-        admission: ADMISSION,
+        admission: if revision == Rev::CMIS_4_0 {
+            ADMISSION
+        } else {
+            "Vendor-specific programming of RO identity fields; the password register is modeled, but this is not permission for standard CMIS writes."
+        },
         steps,
         invalidations,
         unconfirmed_step_retries,
@@ -551,7 +579,7 @@ pub fn plan_vendor_programming_with_options(
     let finish_reads = if no_change {
         vec![]
     } else {
-        vec![read(range(128, 95))]
+        vec![read(revision, range(128, 95))]
     };
     let finish_read_retries = finish_reads
         .iter()

@@ -201,6 +201,7 @@ fn unsupported_revisions_refuse_before_any_traffic() {
             (5, 2),
             (5, 3),
             (5, 4),
+            (5, 5),
             (6, 0),
             (255, 255),
         ] {
@@ -209,7 +210,7 @@ fn unsupported_revisions_refuse_before_any_traffic() {
                 major,
                 minor,
             };
-            if revision == Rev::CMIS_5_3 {
+            if revision.family == openxcvr_core::rev::Family::Cmis && major == 5 && minor <= 4 {
                 continue;
             }
             for op in [0x40, 0x41, 0x100, 0x380, 0xffff] {

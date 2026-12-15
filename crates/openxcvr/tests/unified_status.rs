@@ -376,7 +376,7 @@ fn assumed_sff8636_edition_does_not_admit_unverified_status_or_flags() {
 }
 
 #[test]
-fn live_cmis_52_refuses_unknown_status_but_allows_qualified_prerequisites() {
+fn live_cmis_52_allows_qualified_status_and_prerequisites() {
     let trace = Trace::default();
     let mut lower = [0; 256];
     lower[..4].copy_from_slice(&[0x18, 0x52, 0x00, 0x06]);
@@ -384,24 +384,26 @@ fn live_cmis_52_refuses_unknown_status_but_allows_qualified_prerequisites() {
     let mut h = open_transport(
         Pages {
             trace: trace.clone(),
-            images: vec![(0x50, 0, 0, lower)],
+            images: vec![
+                (0x50, 0, 0, lower),
+                (0x50, 1, 0, [0; 256]),
+                (0x50, 0x11, 0, [0; 256]),
+            ],
             fail_at: None,
         },
         OpenOptions::default(),
     )
     .unwrap();
     trace.borrow_mut().clear();
-    for err in [
-        h.get(Concept::ModuleState).unwrap_err(),
-        h.status().unwrap_err(),
-    ] {
-        assert_eq!(err.kind(), ErrorKind::StateChangingRead);
-        assert!(err.message().contains("unknown"));
-    }
-    assert!(trace.borrow().is_empty());
+    h.get(Concept::ModuleState).unwrap();
+    h.status().unwrap();
+    assert!(trace
+        .borrow()
+        .iter()
+        .any(|&(_, _, page, start, len)| { page == 0 && (start..start + len).contains(&3) }));
     assert_eq!(h.get(Concept::LowPower).unwrap().value, Value::Flag(true));
     assert!(trace
         .borrow()
         .iter()
-        .all(|&(_, _, page, start, len)| { page == 0 && !(start..start + len).contains(&3) }));
+        .all(|&(_, _, page, start, len)| { page != 0 || !(start..start + len).contains(&8) }));
 }

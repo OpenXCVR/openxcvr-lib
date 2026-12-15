@@ -19,8 +19,32 @@ fields:
           pdf_page: 101
           basis: "The inactive revision may change in the module; its read is plain RO and does not trigger any action."
       - rev: "5.0"
-        read_effect: null
-        read_effect_provenance: null
+        read_effect: none
+        read_effect_provenance: &inactive_fw_5_0
+          source: "CMIS5p0_Third_Party_Spec"
+          section: "§8.4; §8.4.1"
+          table: "Table 8-37"
+          row: "Bytes 128–129, inactive firmware major/minor revision"
+          pdf_page: 129
+          basis: "The inactive firmware revision fields are plain RO, with no assigned read-triggered action."
+      - rev: "5.1"
+        read_effect: none
+        read_effect_provenance: &inactive_fw_5_1
+          source: "CMIS5p1_Third_Party_Spec"
+          section: "§8.4; §8.4.1"
+          table: "Table 8-37"
+          row: "Bytes 128–129, inactive firmware major/minor revision"
+          pdf_page: 145
+          basis: "The inactive firmware revision fields are plain RO, with no assigned read-triggered action."
+      - rev: "5.2"
+        read_effect: none
+        read_effect_provenance: &inactive_fw_5_2
+          source: "OIF-CMIS-05.2"
+          section: "§8.4; §8.4.1"
+          table: "Table 8-38"
+          row: "Bytes 128–129, inactive firmware major/minor revision"
+          pdf_page: 148
+          basis: "The inactive firmware revision fields are plain RO, with no assigned read-triggered action."
       - rev: "5.3"
         read_effect: none
         read_effect_provenance:
@@ -30,6 +54,15 @@ fields:
           row: "128 ModuleInactiveFirmwareMajorRevision"
           pdf_page: [168, 169]
           basis: "§8.4 states all Page 01h fields are read-only and static; Table 8-43 defines this field as plain RO with no read-triggered action. Qualification is CMIS 5.3 only."
+      - rev: "5.4"
+        read_effect: none
+        read_effect_provenance: &inactive_fw_5_4
+          source: "OIF-CMIS-05.4"
+          section: "§8.4; §8.4.1"
+          table: "Table 8-44"
+          row: "Bytes 128–129, inactive firmware major/minor revision"
+          pdf_page: 196
+          basis: "The inactive firmware revision fields are plain RO, with no assigned read-triggered action."
     field_type: Informational
     tags: [Information]
     scope: { module: true }
@@ -63,8 +96,14 @@ fields:
           pdf_page: 101
           basis: "The inactive revision may change in the module; its read is plain RO and does not trigger any action."
       - rev: "5.0"
-        read_effect: null
-        read_effect_provenance: null
+        read_effect: none
+        read_effect_provenance: *inactive_fw_5_0
+      - rev: "5.1"
+        read_effect: none
+        read_effect_provenance: *inactive_fw_5_1
+      - rev: "5.2"
+        read_effect: none
+        read_effect_provenance: *inactive_fw_5_2
       - rev: "5.3"
         read_effect: none
         read_effect_provenance:
@@ -74,6 +113,9 @@ fields:
           row: "129 ModuleInactiveFirmwareMinorRevision"
           pdf_page: [168, 169]
           basis: "§8.4 states all Page 01h fields are read-only and static; Table 8-43 defines this field as plain RO with no read-triggered action. Qualification is CMIS 5.3 only."
+      - rev: "5.4"
+        read_effect: none
+        read_effect_provenance: *inactive_fw_5_4
     field_type: Informational
     tags: [Information]
     scope: { module: true }

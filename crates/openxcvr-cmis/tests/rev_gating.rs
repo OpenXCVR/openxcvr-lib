@@ -158,8 +158,8 @@ fn schema_available_since() -> BTreeMap<u16, (Rev, Option<Rev>)> {
 #[test]
 fn cdb_op_available_since_matches_schema_annotations() {
     let schema = schema_available_since();
-    // 0041h is qualified from the 5.3 table only, without earlier-layout inference.
-    assert_eq!(schema.get(&0x0041), Some(&(Rev::CMIS_5_3, None)));
+    // The 0041h zero-request/18-byte-reply layout is qualified from 5.0.
+    assert_eq!(schema.get(&0x0041), Some(&(Rev::CMIS_5_0, None)));
     assert_eq!(
         CdbOp::from_opcode(0x0041),
         Some(CdbOp::FirmwareManagementFeatures)

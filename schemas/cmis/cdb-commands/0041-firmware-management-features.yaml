@@ -13,8 +13,10 @@ provenance:
   pdf_pages: [296, 297]
   table: Table 9-9
 cmd_id: 0x0041
-# This layout is qualified only against 5.3; no earlier revision is inferred.
-available_since: "5.3"
+# Verified zero-byte request / 18-byte reply: CMIS 5.0 Table 9-9 (PDF pp. 228–229),
+# 5.1 Table 9-9 (PDF pp. 257–258), 5.2 Table 9-9 (PDF pp. 263–264),
+# and 5.4 Table 9-11 (PDF pp. 336–337). No 4.0 qualification is inferred.
+available_since: "5.0"
 cmd_id_group: capabilities_inquiry
 command_class: required
 description: >
@@ -32,10 +34,10 @@ cmd:
     fields: []
 reply:
   status_codes:
-    - { value: 0x01, name: success, meaning: "Operation successful", since: "5.3" }
-    - { value: 0x40, name: failed_no_specific, meaning: "Failed, no specific failure", since: "5.3" }
-    - { value: 0x42, name: parameter_range_error, meaning: "Parameter range error or not supported", since: "5.3" }
-    - { value: 0x45, name: cdb_chk_code_error, meaning: "CdbChkCode error", since: "5.3" }
+    - { value: 0x01, name: success, meaning: "Operation successful", since: "5.0" }
+    - { value: 0x40, name: failed_no_specific, meaning: "Failed, no specific failure", since: "5.0" }
+    - { value: 0x42, name: parameter_range_error, meaning: "Parameter range error or not supported", since: "5.0" }
+    - { value: 0x45, name: cdb_chk_code_error, meaning: "CdbChkCode error", since: "5.0" }
   lpl:
     length: 18
     fields:

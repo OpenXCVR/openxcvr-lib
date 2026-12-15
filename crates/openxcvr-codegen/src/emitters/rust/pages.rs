@@ -411,24 +411,32 @@ pub fn emit_page(schema: &PageSchema) -> String {
     emit_page_inner(schema, Some(crate::ir::version::Rev::V5_3), None)
 }
 
-// Lower memory has revision-specific evidence for CMIS 4.0 and 5.x.
-// Preserve the existing revision gates for every upper page.
-pub(super) fn emit_page_for_revision(schema: &PageSchema, rev: crate::ir::version::Rev) -> String {
+// Only these CMIS windows have a delivered classification surface. Methods
+// describe every byte, including unknown bits and restrictive read effects;
+// emitting a table does not grant read or write permission.
+pub(super) fn has_read_classifications(id: &str, rev: crate::ir::version::Rev) -> bool {
     use crate::ir::version::Rev;
+    rev != Rev::V3_0
+        && (matches!(
+            id,
+            "CmisLowerMemory"
+                | "CmisPage00hAdministrative"
+                | "CmisPage01hAdvertising"
+                | "CmisPage02hThresholds"
+                | "CmisPage0ChModuleManagement"
+                | "CmisPage10hLaneControl"
+                | "CmisPage11hLaneStatus"
+                | "CmisPage12hTunableLaser"
+                | "CmisPage13hDiagnosticsControl"
+                | "CmisPage14hDiagnosticsResults"
+                | "CmisPage1ChNormalizedApplicationDescriptors"
+        ) || (id == "CmisPage9FhCdbMessage" && rev == Rev::V5_3))
+}
 
+pub(super) fn emit_page_for_revision(schema: &PageSchema, rev: crate::ir::version::Rev) -> String {
     emit_page_inner(
         schema,
-        (rev == Rev::V4_0
-            || (schema.id == "CmisLowerMemory"
-                && matches!(
-                    rev,
-                    Rev::V5_0 | Rev::V5_1 | Rev::V5_2 | Rev::V5_3 | Rev::V5_4
-                ))
-            || (matches!(
-                schema.id.as_str(),
-                "CmisPage01hAdvertising" | "CmisPage9FhCdbMessage" | "CmisPage11hLaneStatus"
-            ) && rev == Rev::V5_3))
-            .then_some(rev),
+        Some(rev),
         // A per-revision page always decodes its enum fields through
         // `Enum::from_rev(rev_byte, ..)` — including the specializations
         // that do not emit read_classifications.
@@ -610,15 +618,7 @@ fn emit_page_inner(
             }
         }
     }
-    if let Some(revision) = read_revision.filter(|revision| {
-        matches!(
-            schema.id.as_str(),
-            "CmisLowerMemory"
-                | "CmisPage00hAdministrative"
-                | "CmisPage01hAdvertising"
-                | "CmisPage11hLaneStatus"
-        ) || (schema.id == "CmisPage9FhCdbMessage" && *revision == crate::ir::version::Rev::V5_3)
-    }) {
+    if let Some(revision) = read_revision.filter(|&rev| has_read_classifications(&schema.id, rev)) {
         out.push_str(&emit_read_classifications(schema, revision));
     }
     // encode: per-field setters for writable fields (read-modify-write for
@@ -946,7 +946,7 @@ mod tests {
     }
 
     #[test]
-    fn lower_cdb_qualification_is_source_bound_and_changes_no_earlier_revision() {
+    fn lower_cdb_qualification_is_edition_bound() {
         use crate::ir::{
             pages::{ReadEffectMetadata, ReadEffectScope},
             version::{resolve_field_for_rev, Rev},
@@ -954,79 +954,58 @@ mod tests {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../schemas/cmis");
         let source =
             crate::parser::pages::load_page_schema(&root.join("lower-memory.yaml")).unwrap();
-        let mut previous = source.clone();
-        for field in previous
+        let flag = source
             .fields
-            .iter_mut()
-            .filter(|f| matches!(f.offset, Some(8 | 37)))
-        {
-            field.changed_in = None;
-        }
+            .iter()
+            .find(|f| f.name == "module_state_changed_flag")
+            .unwrap();
+        let status = source
+            .fields
+            .iter()
+            .find(|f| f.name == "cdb_status_1")
+            .unwrap();
         for &revision in Rev::CMIS_ALL {
-            if revision < Rev::V5_3 {
-                // Compare the complete byte tables, not only target bytes.
+            let resolved_flag = resolve_field_for_rev(flag, revision);
+            if revision >= Rev::V5_3 {
                 assert_eq!(
-                    emit_read_classifications(&source, revision),
-                    emit_read_classifications(&previous, revision),
-                    "{revision:?}"
+                    resolved_flag.metadata.read_effect,
+                    Some(ReadEffectMetadata::ClearOnRead)
                 );
-            }
-            // The two 5.3-qualified subjects of this test. Byte 8 also
-            // carries the since-5.4 AbnormalFwIndicationFlag; its 5.4
-            // changed_in annotation is out of scope here — it is qualified
-            // by its own OIF-CMIS-05.4 citation and must resolve to no
-            // effect before 5.4, which the else branch asserts.
-            for field in source.fields.iter().filter(|f| {
-                matches!(
-                    f.name.as_str(),
-                    "module_state_changed_flag" | "cdb_status_1"
-                )
-            }) {
-                let resolved = resolve_field_for_rev(field, revision);
-                // The 5.3 annotations propagate forward to 5.4 unchanged;
-                // only revisions before 5.3 stay unqualified.
-                if revision >= Rev::V5_3 {
-                    let effect = if field.offset == Some(8) {
-                        ReadEffectMetadata::ClearOnRead
-                    } else {
-                        ReadEffectMetadata::None
-                    };
-                    assert_eq!(
-                        resolved.metadata.read_effect,
-                        Some(effect),
-                        "{}",
-                        field.name
-                    );
-                    if field.offset == Some(8) {
-                        assert_eq!(
-                            resolved.metadata.read_effect_scope,
-                            Some(ReadEffectScope::Byte)
-                        );
-                    }
-                    let citation = format!("{:?}", resolved.metadata.read_effect_provenance);
-                    for required in [
-                        "OIF-CMIS-05.3",
-                        "Table 8-3",
-                        "138",
-                        if field.offset == Some(8) {
-                            "146"
-                        } else {
-                            "151"
-                        },
-                    ] {
-                        assert!(citation.contains(required), "{}: {citation}", field.name);
-                    }
-                } else {
-                    // Before 5.3 — and for any field not applicable at this
-                    // revision — no read-effect annotation may resolve.
-                    assert_eq!(
-                        resolved.metadata.read_effect, None,
-                        "{} at {revision:?}",
-                        field.name
-                    );
-                    assert_eq!(resolved.metadata.read_effect_scope, None);
+                assert_eq!(
+                    resolved_flag.metadata.read_effect_scope,
+                    Some(ReadEffectScope::Byte)
+                );
+                let citation = format!("{:?}", resolved_flag.metadata.read_effect_provenance);
+                for required in ["OIF-CMIS-05.3", "Table 8-3", "138", "146"] {
+                    assert!(citation.contains(required), "{citation}");
                 }
+            } else {
+                assert_eq!(resolved_flag.metadata.read_effect, None);
+                assert_eq!(resolved_flag.metadata.read_effect_scope, None);
+                assert_eq!(resolved_flag.metadata.read_effect_provenance, None);
             }
+            let resolved_status = resolve_field_for_rev(status, revision);
+            let (edition, page) = match revision {
+                Rev::V5_0 => ("CMIS5p0_Third_Party_Spec", "115"),
+                Rev::V5_1 => ("CMIS5p1_Third_Party_Spec", "131"),
+                Rev::V5_2 => ("OIF-CMIS-05.2", "134"),
+                Rev::V5_3 => ("OIF-CMIS-05.3", "151"),
+                Rev::V5_4 => ("OIF-CMIS-05.4", "177"),
+                _ => {
+                    assert_eq!(resolved_status.metadata.read_effect, None);
+                    assert_eq!(resolved_status.metadata.read_effect_provenance, None);
+                    continue;
+                }
+            };
+            assert_eq!(
+                resolved_status.metadata.read_effect,
+                Some(ReadEffectMetadata::None)
+            );
+            let citation = format!("{:?}", resolved_status.metadata.read_effect_provenance);
+            assert!(
+                citation.contains(edition) && citation.contains(page),
+                "{citation}"
+            );
         }
         let cdb = crate::parser::pages::load_page_schema(&root.join("page-9fh-cdb-message.yaml"))
             .unwrap();

@@ -29,17 +29,17 @@ pub mod module;
 /// Transport-level typed CDB operations (attestation, firmware, loopback,
 /// network paths, RMON, tunable laser, VDM).
 pub mod ops;
-/// Pure CMIS 4.0 vendor-password entry plans.
+/// Pure CMIS vendor-password entry plans.
 pub mod password_entry;
 /// Prerequisite-read receipts for plan/observation contracts.
 pub mod prerequisite_receipt;
 /// Read planning over the schema footprint.
 pub mod read_planning;
-/// Pure CMIS 4.0/5.3 management-readiness poll walks.
+/// Pure revision-aware management-readiness poll walks.
 pub mod readiness;
 /// File-backed test/offline transport for captured pages.
 pub mod transport;
-/// Pure CMIS 4.0 vendor-password programming plans.
+/// Pure CMIS vendor-password programming plans.
 pub mod vendor_programming;
 
 pub use adapter::{Cdb, CdbError, CdbOp};

@@ -1002,6 +1002,61 @@ impl CmisPage13hDiagnosticsControl {
         }
     }
 
+    /// CMIS 5.3 per-byte classification, generated from access and read-effect metadata.
+    /// Indices are page-relative; missing/unknown assertions never qualify as None.
+    /// Unknown change-source metadata is conservatively dynamic (not cache-static).
+    pub fn read_classifications() -> [openxcvr_core::types::management::ByteClassification; 128] {
+        use openxcvr_core::types::management::{ByteClassification, ChangeSource, ReadEffect};
+        std::array::from_fn(|index| match index {
+            0 => ByteClassification::from_masks(0x00, 0x7f, 0x80, 0x00, &[], ChangeSource::Static),
+            1 => ByteClassification::from_masks(0x00, 0xfc, 0x03, 0x00, &[], ChangeSource::Static),
+            2 => ByteClassification::from_masks(0x00, 0xf3, 0x0c, 0x00, &[], ChangeSource::Static),
+            3..=11 => {
+                ByteClassification::from_masks(0x00, 0xff, 0x00, 0x00, &[], ChangeSource::Static)
+            }
+            12 => ByteClassification::from_masks(0x00, 0xef, 0x10, 0x00, &[], ChangeSource::Static),
+            13 => ByteClassification::from_masks(0x00, 0xff, 0x00, 0x00, &[], ChangeSource::Static),
+            14 => ByteClassification::from_masks(0x00, 0xff, 0x00, 0x00, &[], ChangeSource::Static),
+            15 => ByteClassification::from_masks(0x00, 0x00, 0xff, 0x00, &[], ChangeSource::Static),
+            16..=48 => {
+                ByteClassification::from_masks(0x00, 0xff, 0x00, 0x00, &[], ChangeSource::Dynamic)
+            }
+            49 => {
+                ByteClassification::from_masks(0x00, 0xbf, 0x40, 0x00, &[], ChangeSource::Dynamic)
+            }
+            50 => {
+                ByteClassification::from_masks(0x00, 0x0f, 0xf0, 0x00, &[], ChangeSource::Dynamic)
+            }
+            51 => ByteClassification::from_masks(0x00, 0x00, 0xff, 0x00, &[], ChangeSource::Static),
+            52..=55 => {
+                ByteClassification::from_masks(0x00, 0xff, 0x00, 0x00, &[], ChangeSource::Dynamic)
+            }
+            56..=63 => {
+                ByteClassification::from_masks(0x00, 0xff, 0x00, 0x00, &[], ChangeSource::Static)
+            }
+            64..=67 => {
+                ByteClassification::from_masks(0x00, 0x00, 0xff, 0x00, &[], ChangeSource::Static)
+            }
+            68..=77 => {
+                ByteClassification::from_masks(0x00, 0xff, 0x00, 0x00, &[], ChangeSource::Dynamic)
+            }
+            78 => {
+                ByteClassification::from_masks(0x00, 0x80, 0x7f, 0x00, &[], ChangeSource::Dynamic)
+            }
+            79 => ByteClassification::from_masks(0x00, 0x00, 0xff, 0x00, &[], ChangeSource::Static),
+            80..=85 => {
+                ByteClassification::from_masks(0x00, 0xff, 0x00, 0x00, &[], ChangeSource::Dynamic)
+            }
+            86..=95 => {
+                ByteClassification::from_masks(0x00, 0x00, 0xff, 0x00, &[], ChangeSource::Static)
+            }
+            96..=127 => {
+                ByteClassification::from_masks(0x00, 0xff, 0x00, 0x00, &[], ChangeSource::Static)
+            }
+            _ => unreachable!("array index"),
+        })
+    }
+
     pub fn set_host_side_generator_enable(
         buf: &mut [u8; 128],
         index: usize,

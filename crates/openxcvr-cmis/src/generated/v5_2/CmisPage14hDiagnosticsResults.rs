@@ -625,6 +625,43 @@ impl CmisPage14hDiagnosticsResults {
         }
     }
 
+    /// CMIS 5.2 per-byte classification, generated from access and read-effect metadata.
+    /// Indices are page-relative; missing/unknown assertions never qualify as None.
+    /// Unknown change-source metadata is conservatively dynamic (not cache-static).
+    pub fn read_classifications() -> [openxcvr_core::types::management::ByteClassification; 128] {
+        use openxcvr_core::types::management::{ByteClassification, ChangeSource, ReadEffect};
+        std::array::from_fn(|index| match index {
+            0 => ByteClassification::from_masks(0x00, 0xff, 0x00, 0x00, &[], ChangeSource::Dynamic),
+            1 => ByteClassification::from_masks(0x00, 0x00, 0xff, 0x00, &[], ChangeSource::Static),
+            2 => ByteClassification::from_masks(0x00, 0xff, 0x00, 0x00, &[], ChangeSource::Dynamic),
+            3 => ByteClassification::from_masks(0x00, 0xff, 0x00, 0x00, &[], ChangeSource::Dynamic),
+            4 => ByteClassification::from_masks(
+                0x80,
+                0x00,
+                0x7f,
+                0x00,
+                &[ReadEffect::ClearOnRead],
+                ChangeSource::Dynamic,
+            ),
+            5 => ByteClassification::from_masks(0x00, 0x00, 0xff, 0x00, &[], ChangeSource::Static),
+            6..=11 => ByteClassification::from_masks(
+                0xff,
+                0x00,
+                0x00,
+                0x00,
+                &[ReadEffect::ClearOnRead],
+                ChangeSource::Dynamic,
+            ),
+            12..=63 => {
+                ByteClassification::from_masks(0x00, 0x00, 0xff, 0x00, &[], ChangeSource::Static)
+            }
+            64..=127 => {
+                ByteClassification::from_masks(0x00, 0xff, 0x00, 0x00, &[], ChangeSource::Dynamic)
+            }
+            _ => unreachable!("array index"),
+        })
+    }
+
     pub fn set_diagnostics_selector(buf: &mut [u8; 128], value: CmisDiagnosticsSelector) {
         buf[0] = value.repr() as u8;
     }

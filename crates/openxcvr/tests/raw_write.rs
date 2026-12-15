@@ -281,7 +281,7 @@ fn inadmissible_requests_refuse_before_any_plan_or_action() {
         RefusalReason::Unsupported(UnsupportedCell::Bank)
     );
     let mut paged = target(128, 1);
-    paged.range.page = 1;
+    paged.range.page = 0xff;
     assert_eq!(
         refused_reason(&[paged], &[&[0]]),
         RefusalReason::Unsupported(UnsupportedCell::Page)

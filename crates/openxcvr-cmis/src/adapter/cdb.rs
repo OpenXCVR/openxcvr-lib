@@ -394,7 +394,7 @@ impl CdbOp {
     /// gated on issue #185). Lockstep with the schema is enforced by the
     /// `cdb_op_available_since_matches_schema_annotations` drift test — that
     /// test proves code↔schema agreement, not schema↔spec truth.
-    /// The 0041h layout is qualified only against 5.3; this is not a claim
+    /// The 0041h layout is qualified from 5.0; this is not a claim
     /// that the opcode first appeared in that revision.
     pub fn available_since(self) -> Rev {
         match self {
@@ -404,10 +404,11 @@ impl CdbOp {
             | CdbOp::CheckFirmwareActivationOptions
             | CdbOp::StoreFirmwareLoadTag
             | CdbOp::RetrieveFirmwareLoadTag => Rev::CMIS_5_4,
+            // Verified in the CMIS 5.x command tables (schema 0041h).
+            CdbOp::FirmwareManagementFeatures => Rev::CMIS_5_0,
             // Added in CMIS 5.3 (5.3 revision history 'CDB Messages
             // Changes': 0050h, 0051h; E42: 0232h-0233h).
-            CdbOp::FirmwareManagementFeatures
-            | CdbOp::GetApplicationAttributes
+            CdbOp::GetApplicationAttributes
             | CdbOp::GetInterfaceCodeDescription
             | CdbOp::GetMaxFecSymbolErrorWeight
             | CdbOp::RmonStatistics

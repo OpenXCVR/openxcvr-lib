@@ -64,7 +64,12 @@ fn admission_is_closed_and_independent_of_0100() {
     for n in 0..11 {
         let mut r = request(0x41);
         match n {
-            0 => r.revision = Rev::CMIS_5_2,
+            0 => {
+                r.revision = Rev {
+                    minor: 5,
+                    ..Rev::CMIS_5_4
+                }
+            }
             1 => r.revision = Rev::CMIS_4_0,
             2 => r.address = 0x51,
             3 => r.instance = 0,
@@ -478,7 +483,18 @@ fn all_target_octets_and_epl_lengths_are_closed_before_plan() {
             Err(CdbRefusal::RequestNotAdmitted)
         );
     }
-    for revision in [Rev::CMIS_3_0, Rev::CMIS_5_0, Rev::CMIS_5_1] {
+    for revision in [
+        Rev::CMIS_3_0,
+        Rev {
+            minor: 5,
+            ..Rev::CMIS_5_4
+        },
+        Rev {
+            major: 6,
+            minor: 0,
+            ..Rev::CMIS_5_4
+        },
+    ] {
         let mut r = request(0x41);
         r.revision = revision;
         assert_eq!(

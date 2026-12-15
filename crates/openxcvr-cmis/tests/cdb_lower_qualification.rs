@@ -1,4 +1,4 @@
-//! Source qualification is CMIS 5.3-only, not permission to consume flags passively.
+//! CDB read effects are qualified by edition, never permission to consume flags passively.
 use openxcvr_cmis::{generated::union::CmisLowerMemory, read_planning::CmisReadPlanner};
 use openxcvr_core::{types::management::*, Rev};
 
@@ -74,11 +74,20 @@ fn byte37_plain_ro_status_is_passive_but_never_cache_static() {
     let plan = planner.plan_observation(&input(37)).unwrap();
     assert_eq!(plan.steps.len(), 1);
     assert_eq!(plan.steps[0].physical_range, range(37));
-    for revision in [Rev::CMIS_3_0, Rev::CMIS_5_0, Rev::CMIS_5_1, Rev::CMIS_5_2] {
-        assert!(
-            matches!(CmisReadPlanner::for_revision(revision), Err(InputError::UnsupportedRevision(r)) if r == revision)
+    for revision in [Rev::CMIS_5_0, Rev::CMIS_5_1, Rev::CMIS_5_2, Rev::CMIS_5_4] {
+        let planner = CmisReadPlanner::for_revision(revision).unwrap();
+        assert_eq!(
+            planner.classify_range(revision, range(37)),
+            Ok(RangeClassified::Passive {
+                change_source: ChangeSource::Dynamic,
+            }),
+            "{revision:?}"
         );
     }
+    assert!(matches!(
+        CmisReadPlanner::for_revision(Rev::CMIS_3_0),
+        Err(InputError::UnsupportedRevision(Rev::CMIS_3_0))
+    ));
     let earlier = openxcvr_cmis::generated::v4_0::CmisLowerMemory::read_classifications();
     assert_eq!(
         earlier[8],

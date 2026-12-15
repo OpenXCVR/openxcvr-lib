@@ -292,14 +292,12 @@ fn sff_status_read_effects_only_qualify_witnessed_editions() {
 
 #[test]
 fn family_catalog_table_lookup() {
-    assert_eq!(
-        family_catalog(Family::Cmis).map(|c| c.rows.len()),
-        Some(openxcvr_cmis::generated::catalog::CATALOG.rows.len())
-    );
-    // The static read qualifications coalesce 14 Page 00h revision spans
-    // and one Page 01h host lane assignment span without removing fields.
-    // CMIS 4.0 read-effect windows split the affected fields by revision.
-    assert_eq!(family_catalog(Family::Cmis).unwrap().rows.len(), 1056);
+    // Row counts can change when equivalent revision spans are coalesced.
+    // The family lookup must return the actual generated catalog, not a subset.
+    assert!(std::ptr::eq(
+        family_catalog(Family::Cmis).unwrap(),
+        &openxcvr_cmis::generated::catalog::CATALOG
+    ));
     // Census from the regenerated per-rev span catalogs (see
     // crates/openxcvr-sff8636/src/generated/catalog.rs: one row per field
     // revision span, including the tier-2 legacy SFF-8079 rows and the 9

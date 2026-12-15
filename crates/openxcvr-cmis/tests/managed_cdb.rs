@@ -148,9 +148,10 @@ fn admission_tuple_and_missing_facts_refused() {
     for revision in [
         Rev::CMIS_3_0,
         Rev::CMIS_4_0,
-        Rev::CMIS_5_0,
-        Rev::CMIS_5_1,
-        Rev::CMIS_5_2,
+        Rev {
+            minor: 5,
+            ..Rev::CMIS_5_4
+        },
         Rev {
             family: openxcvr_core::rev::Family::Sff8636,
             major: 5,
@@ -164,7 +165,10 @@ fn admission_tuple_and_missing_facts_refused() {
     ] {
         let mut r = request(0x100);
         r.revision = revision;
-        assert!(admit_get_firmware_info(r, &facts(), bounds(), MonoTime(0)).is_err());
+        assert_eq!(
+            admit_get_firmware_info(r, &facts(), bounds(), MonoTime(0)).err(),
+            Some(CdbRefusal::RequestNotAdmitted)
+        );
     }
     for n in 0..6 {
         let mut r = request(0x100);
@@ -1249,3 +1253,55 @@ mod features_0041;
 
 #[path = "support/managed_0040.rs"]
 mod features_0040;
+
+#[test]
+fn managed_queries_bind_the_reported_cmis5_edition() {
+    for (rev, byte) in [
+        (Rev::CMIS_5_0, 0x50),
+        (Rev::CMIS_5_1, 0x51),
+        (Rev::CMIS_5_2, 0x52),
+        (Rev::CMIS_5_4, 0x54),
+    ] {
+        let mut reviewed = facts();
+        reviewed.revision_byte = byte;
+        let firmware = || CdbRequest {
+            revision: rev,
+            ..request(0x0100)
+        };
+        assert!(
+            admit_get_firmware_info(firmware(), &reviewed, bounds(), MonoTime(0)).is_ok(),
+            "{rev:?}"
+        );
+        assert_eq!(
+            admit_get_firmware_info(firmware(), &facts(), bounds(), MonoTime(0)).err(),
+            Some(CdbRefusal::MissingOrStaleFacts)
+        );
+        assert_eq!(
+            classify_managed_cdb_query(rev, 0x0040),
+            Ok(ManagedCdbQuery::ModuleFeatures)
+        );
+        reviewed.qualification.reads.last_mut().unwrap().0.len = 122;
+        let classes = &mut reviewed.qualification.reads.last_mut().unwrap().1;
+        classes.resize(122, classes[0].clone());
+        assert!(admit_module_features(
+            CdbRequest {
+                revision: rev,
+                ..request(0x0040)
+            },
+            &reviewed,
+            bounds(),
+            MonoTime(0)
+        )
+        .is_ok());
+        let features = admit_firmware_management_features(
+            CdbRequest {
+                revision: rev,
+                ..request(0x0041)
+            },
+            &reviewed,
+            bounds(),
+            MonoTime(0),
+        );
+        assert!(features.is_ok(), "{rev:?}: {:?}", features.err());
+    }
+}

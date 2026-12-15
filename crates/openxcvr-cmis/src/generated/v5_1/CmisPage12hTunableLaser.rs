@@ -360,6 +360,45 @@ impl CmisPage12hTunableLaser {
         }
     }
 
+    /// CMIS 5.1 per-byte classification, generated from access and read-effect metadata.
+    /// Indices are page-relative; missing/unknown assertions never qualify as None.
+    /// Unknown change-source metadata is conservatively dynamic (not cache-static).
+    pub fn read_classifications() -> [openxcvr_core::types::management::ByteClassification; 128] {
+        use openxcvr_core::types::management::{ByteClassification, ChangeSource, ReadEffect};
+        std::array::from_fn(|index| match index {
+            0..=7 => {
+                ByteClassification::from_masks(0x00, 0xf1, 0x0e, 0x00, &[], ChangeSource::Dynamic)
+            }
+            8..=87 => {
+                ByteClassification::from_masks(0x00, 0xff, 0x00, 0x00, &[], ChangeSource::Dynamic)
+            }
+            88..=93 => {
+                ByteClassification::from_masks(0x00, 0x00, 0xff, 0x00, &[], ChangeSource::Static)
+            }
+            94..=101 => {
+                ByteClassification::from_masks(0x00, 0x03, 0xfc, 0x00, &[], ChangeSource::Dynamic)
+            }
+            102 => {
+                ByteClassification::from_masks(0x00, 0xff, 0x00, 0x00, &[], ChangeSource::Dynamic)
+            }
+            103..=110 => ByteClassification::from_masks(
+                0x3f,
+                0x00,
+                0xc0,
+                0x00,
+                &[ReadEffect::ClearOnRead],
+                ChangeSource::Dynamic,
+            ),
+            111..=118 => {
+                ByteClassification::from_masks(0x00, 0x3f, 0xc0, 0x00, &[], ChangeSource::Dynamic)
+            }
+            119..=127 => {
+                ByteClassification::from_masks(0x00, 0x00, 0xff, 0x00, &[], ChangeSource::Static)
+            }
+            _ => unreachable!("array index"),
+        })
+    }
+
     pub fn set_grid_spacing_tx(
         buf: &mut [u8; 128],
         index: usize,

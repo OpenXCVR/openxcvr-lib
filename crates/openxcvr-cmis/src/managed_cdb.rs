@@ -1,4 +1,4 @@
-//! Externally driven, singleton CMIS **5.3** CDB 0040h, 0041h or 0100h operation.
+//! Externally driven, singleton CMIS 5.x CDB 0040h, 0041h or 0100h operation.
 //!
 //! This module owns no transport, clock, scheduler, audit sink or selector writes.
 //! The owner must durably serialize each returned state *before* dispatching its
@@ -21,7 +21,7 @@ use openxcvr_core::{
 };
 
 /// Closed raw-query identity, not execution admission or discovery permission.
-/// CMIS 5.3 §9.4.1 Table 9-8 (PDF p.295) is the sole admitted query.
+/// Get Module Features (e.g. CMIS 5.3 §9.4.1, Table 9-8) is the sole admitted query.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ManagedCdbQuery {
     /// CDB 0040h (Get Module Features), the sole admitted raw query.
@@ -49,17 +49,20 @@ pub enum CdbQueryRefusal {
     #[error("opcode is not admitted at this revision")]
     NotAdmittedAtRevision,
 }
+// Restrict the managed reducer to its qualified 5.x mailbox contract and
+// the command's modeled revision span, not lower-bound applicability alone.
+fn managed_command_at(revision: Rev, op: CdbOp) -> bool {
+    revision.major == 5 && op.check_rev(revision).is_ok()
+}
+
 /// Pure classification BEFORE capability acquisition, selection or mailbox I/O.
-/// Revision refusal takes precedence: only CMIS 5.3 is qualified here. At 5.3,
-/// 0100h..011Fh is firmware management (Table 9-1, PDF p.287); 0041h remains
-/// exclusive to its existing information path. Unknown/control/security/vendor
-/// opcodes fail closed. Schema side_effects and lower-bound revision metadata
-/// are deliberately not admission authority.
+/// Revision refusal takes precedence. Unknown/control/security/vendor opcodes
+/// fail closed. 0041h remains exclusive to its existing information path.
 pub fn classify_managed_cdb_query(
     revision: Rev,
     opcode: u16,
 ) -> Result<ManagedCdbQuery, CdbQueryRefusal> {
-    if revision != Rev::CMIS_5_3 {
+    if !managed_command_at(revision, CdbOp::ModuleFeatures) {
         return Err(CdbQueryRefusal::NotAdmittedAtRevision);
     }
     match opcode {
@@ -164,7 +167,7 @@ pub struct CdbQualification {
 pub struct CdbFacts {
     /// The identity the facts were established under.
     pub identity: CdbIdentity,
-    /// The module's reported revision byte (0x53 for CMIS 5.3).
+    /// The module’s reported revision byte (must match the request edition).
     pub revision_byte: u8,
     /// Qualified, fresh, exact Page 01h bytes 163..166 from this instance.
     pub capabilities: RangeObservation,
@@ -962,7 +965,7 @@ pub fn admit_get_firmware_info(
     bounds: CdbBounds,
     now: MonoTime,
 ) -> Result<(ManagedCdbPlan, ManagedCdbState), CdbRefusal> {
-    if request.revision != Rev::CMIS_5_3
+    if !managed_command_at(request.revision, CdbOp::GetFirmwareInfo)
         || request.opcode != 0x0100
         || request.address != 0x50
         || request.instance != 1
@@ -976,7 +979,7 @@ pub fn admit_get_firmware_info(
     admit_command(request, facts, bounds, now, CommandDescriptor::FirmwareInfo)
 }
 
-/// Strict CMIS 5.3 0041h admission; does not widen 0100h admission or trigger
+/// Strict 0041h admission for the modeled 5.x reply contract; does not widen 0100h admission or trigger
 /// prerequisite discovery. All qualification/identity/bounds facts are supplied.
 pub fn admit_firmware_management_features(
     request: CdbRequest<'_>,
@@ -984,7 +987,7 @@ pub fn admit_firmware_management_features(
     bounds: CdbBounds,
     now: MonoTime,
 ) -> Result<(ManagedCdbPlan, ManagedCdbState), CdbRefusal> {
-    if request.revision != Rev::CMIS_5_3
+    if !managed_command_at(request.revision, CdbOp::FirmwareManagementFeatures)
         || request.opcode != 0x0041
         || request.address != 0x50
         || request.instance != 1
@@ -1004,7 +1007,7 @@ pub fn admit_firmware_management_features(
     )
 }
 
-/// Strict CMIS 5.3 0040h admission through the shared managed reducer.
+/// Strict CMIS 5.x 0040h admission through the shared managed reducer.
 /// Classification is not sufficient: every backend/owner fact is still required.
 /// Full possible reply capacity (134..255) must be qualified up front, but only
 /// the header and actual received length are read. No prerequisite is acquired.
@@ -1043,7 +1046,7 @@ fn admit_command(
 ) -> Result<(ManagedCdbPlan, ManagedCdbState), CdbRefusal> {
     let q = &facts.qualification;
     let caps = &facts.capabilities;
-    if facts.revision_byte != 0x53
+    if Rev::from_major_byte_cmis(facts.revision_byte) != Some(request.revision)
         || facts.identity.module.is_empty()
         || q.identity != facts.identity
         || q.reference.is_empty()

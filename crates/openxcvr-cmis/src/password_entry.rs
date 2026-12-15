@@ -1,9 +1,9 @@
-//! Standalone CMIS **4.0** entry: one write, transport evidence only.
+//! Standalone CMIS password entry: one write, transport evidence only.
 //!
 //! No I/O, permit, retry, selector, probe, readback, checksum or unlock state
 //! is owned here. Supplied facts must come from the exclusive operation owner.
 use crate::vendor_programming::{
-    encode_password_entry, password_entry_invalidations, password_entry_range,
+    password_entry_invalidations, password_entry_range, supports_password_entry,
 };
 use openxcvr_core::{
     rev::Family,
@@ -19,7 +19,7 @@ pub enum PasswordEntryRefusal {
     UnsupportedFamily(Family),
     /// The raw revision byte does not carry the password function.
     UnsupportedRevision(u8),
-    /// The revision-typed entry point's refusal of a non-4.0 CMIS revision.
+    /// The revision-typed entry point's refusal of an unsupported CMIS revision.
     UnsupportedRevisionOf(Rev),
     /// No secret was supplied.
     MissingSecret,
@@ -29,7 +29,7 @@ pub enum PasswordEntryRefusal {
 
 /// An original operation-scoped input, not a cache or reusable unlock token.
 /// No Clone, Copy or serialization. The buffer exists only to call the exact
-/// generated 4.0 setter, whose mutator contract is the lower-memory page's
+/// generated setter, whose mutator contract is the lower-memory page's
 /// fixed-size `&mut [u8; 128]`; only its entry bytes can be borrowed for
 /// submission. The caller must separately wipe its original input and any
 /// transport copies.
@@ -74,12 +74,13 @@ impl Drop for PasswordEntrySecret {
 /// Immutable, secret-free description. Its only transfer is `write()`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PasswordEntryPlan {
+    revision: Rev,
     invalidations: [Invalidation; 2],
 }
 impl PasswordEntryPlan {
-    /// The revision this plan is valid at (always CMIS 4.0).
+    /// The revision this plan is valid at.
     pub fn revision(&self) -> Rev {
-        Rev::CMIS_4_0
+        self.revision
     }
     /// The password-entry byte range (Lower page 00h, bytes 122–125).
     pub fn write(&self) -> Range {
@@ -134,7 +135,7 @@ impl PasswordEntryOperation {
     }
 }
 
-/// Admit only the reported family and raw revision byte CMIS/0x40. Do not
+/// Admit only a supported reported CMIS family and raw revision byte. Do not
 /// choose a revision for the device. No partial plan escapes a refusal.
 /// Input bytes are the four-byte big-endian representation, not native endian.
 pub fn plan_password_entry(
@@ -145,15 +146,15 @@ pub fn plan_password_entry(
     if family != Family::Cmis {
         return Err(PasswordEntryRefusal::UnsupportedFamily(family));
     }
-    if reported_revision != 0x40 {
-        return Err(PasswordEntryRefusal::UnsupportedRevision(reported_revision));
-    }
-    plan_cmis40(secret)
+    let revision = Rev::from_major_byte_cmis(reported_revision)
+        .filter(|&rev| supports_password_entry(rev))
+        .ok_or(PasswordEntryRefusal::UnsupportedRevision(reported_revision))?;
+    plan_entry(revision, secret)
 }
 
 /// The same admission for an owner that holds the detected revision as a
 /// library [`Rev`], as the sibling programming and read planners take it.
-/// Only `Rev::CMIS_4_0` is admitted; the plan is identical to the byte form's.
+/// The plan is identical to the byte form's.
 pub fn plan_password_entry_for_revision(
     revision: Rev,
     secret: Option<&[u8]>,
@@ -161,21 +162,34 @@ pub fn plan_password_entry_for_revision(
     if revision.family != Family::Cmis {
         return Err(PasswordEntryRefusal::UnsupportedFamily(revision.family));
     }
-    if revision != Rev::CMIS_4_0 {
+    if !supports_password_entry(revision) {
         return Err(PasswordEntryRefusal::UnsupportedRevisionOf(revision));
     }
-    plan_cmis40(secret)
+    plan_entry(revision, secret)
 }
 
-fn plan_cmis40(secret: Option<&[u8]>) -> Result<PasswordEntryOperation, PasswordEntryRefusal> {
+fn plan_entry(
+    revision: Rev,
+    secret: Option<&[u8]>,
+) -> Result<PasswordEntryOperation, PasswordEntryRefusal> {
     let bytes: &[u8; 4] = secret
         .ok_or(PasswordEntryRefusal::MissingSecret)?
         .try_into()
         .map_err(|_| PasswordEntryRefusal::InvalidSecretWidth)?;
     let mut secret = PasswordEntrySecret { buffer: [0; 128] };
-    encode_password_entry(&mut secret.buffer, u32::from_be_bytes(*bytes));
+    use crate::generated::{v4_0, v5_0, v5_1, v5_2, v5_4};
+    let encode = match revision {
+        Rev::CMIS_4_0 => v4_0::CmisLowerMemory::set_password_entry_area,
+        Rev::CMIS_5_0 => v5_0::CmisLowerMemory::set_password_entry_area,
+        Rev::CMIS_5_1 => v5_1::CmisLowerMemory::set_password_entry_area,
+        Rev::CMIS_5_2 => v5_2::CmisLowerMemory::set_password_entry_area,
+        Rev::CMIS_5_4 => v5_4::CmisLowerMemory::set_password_entry_area,
+        _ => return Err(PasswordEntryRefusal::UnsupportedRevisionOf(revision)),
+    };
+    encode(&mut secret.buffer, u32::from_be_bytes(*bytes));
     Ok(PasswordEntryOperation {
         plan: PasswordEntryPlan {
+            revision,
             invalidations: password_entry_invalidations(),
         },
         secret,

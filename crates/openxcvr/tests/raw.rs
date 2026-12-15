@@ -127,9 +127,6 @@ fn support_matrix_explicitly_refuses_other_models_families_and_revisions() {
     }
     for rev in [
         Rev::CMIS_3_0,
-        Rev::CMIS_5_0,
-        Rev::CMIS_5_1,
-        Rev::CMIS_5_2,
         Rev::CMIS_5_3,
         Rev {
             family: Family::Cmis,
@@ -170,14 +167,19 @@ fn support_matrix_explicitly_refuses_other_models_families_and_revisions() {
 }
 
 #[test]
-fn every_other_bank_page_cell_is_unsupported_including_cdb() {
+fn cmis4_schema_cells_are_bounded_and_cdb_is_unsupported() {
     for bank in 0..=u8::MAX {
         for page in 0..=u8::MAX {
             let cell = support_cell(Rev::CMIS_4_0, AddressModel::Cmis, bank, page);
-            assert_eq!(cell.is_ok(), bank == 0 && page == 0);
+            assert_eq!(
+                cell.is_ok(),
+                (bank == 0 && matches!(page, 0..=2))
+                    || (bank <= 3 && (0x10..=0x14).contains(&page)),
+                "bank={bank} page={page:#x}"
+            );
         }
     }
-    for (bank, page) in [(1, 0), (255, 0), (0, 1), (0, 0x9f), (0, 255)] {
+    for (bank, page) in [(1, 0), (255, 0), (0, 3), (0, 0x9f), (0, 255)] {
         let mut t = target(128, 1);
         t.range.bank = bank;
         t.range.page = page;

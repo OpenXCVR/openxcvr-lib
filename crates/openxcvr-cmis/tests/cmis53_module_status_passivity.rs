@@ -77,13 +77,15 @@ fn unsupported_revisions_families_and_addressing_stay_closed() {
     let planner = CmisReadPlanner::for_revision(Rev::CMIS_5_3).unwrap();
     for revision in [
         Rev::CMIS_3_0,
-        Rev::CMIS_5_0,
-        Rev::CMIS_5_1,
-        Rev::CMIS_5_2,
         Rev {
             family: Family::Cmis,
             major: 5,
-            minor: 4,
+            minor: 5,
+        },
+        Rev {
+            family: Family::Cmis,
+            major: 6,
+            minor: 0,
         },
         Rev {
             family: Family::Sff8636,
@@ -372,18 +374,18 @@ fn existing_status_query_identity_permission_and_decode_are_preserved() {
 }
 
 #[test]
-fn cmis53_status_catalog_effects_match_the_qualified_schema() {
+fn cmis_status_catalog_effects_match_the_qualified_schema() {
     use openxcvr_cmis::generated::catalog::CATALOG;
     use openxcvr_core::field_catalog::resolve;
-    // Required accepted contract: metadata exposed by the catalog must agree
-    // with the schema's 5.3 qualification, not just the live planner's table.
-    // Projection must preserve earlier revision resets, not just repair 5.3.
+    // Catalog projection must agree with each edition's qualification,
+    // independently of the planner's physical-byte table.
     for (revision, effect) in [
         (Rev::CMIS_4_0, ReadEffect::None),
-        (Rev::CMIS_5_0, ReadEffect::Unknown),
-        (Rev::CMIS_5_1, ReadEffect::Unknown),
-        (Rev::CMIS_5_2, ReadEffect::Unknown),
+        (Rev::CMIS_5_0, ReadEffect::None),
+        (Rev::CMIS_5_1, ReadEffect::None),
+        (Rev::CMIS_5_2, ReadEffect::None),
         (Rev::CMIS_5_3, ReadEffect::None),
+        (Rev::CMIS_5_4, ReadEffect::None),
     ] {
         for name in ["module_state", "interrupt_deasserted"] {
             let entries = resolve(&CATALOG, revision, &query(name)).unwrap();

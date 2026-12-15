@@ -713,35 +713,37 @@ mod poll_intent_tests {
 
     #[test]
     fn every_requester_gets_the_exact_byte3_footprint_with_its_own_tag() {
-        for requester in requesters() {
-            let intent =
-                cmis_readiness_poll_intent(Rev::CMIS_5_3, requester).expect("5.3 delivers");
-            assert_eq!(intent.requester, requester);
-            assert_eq!(
-                intent.exact_ranges,
-                vec![Range {
-                    address: 0x50,
-                    bank: 0,
-                    page: 0,
-                    offset: 3,
-                    len: 1
-                }]
-            );
-            // Effect-free only: a readiness poll never acknowledges.
-            assert_eq!(intent.allowed_effects, vec![ReadEffect::None]);
+        for &revision in Rev::known_for(Family::Cmis)
+            .iter()
+            .filter(|&&rev| rev != Rev::CMIS_3_0)
+        {
+            for requester in requesters() {
+                let intent = cmis_readiness_poll_intent(revision, requester).unwrap();
+                assert_eq!(intent.requester, requester);
+                assert_eq!(
+                    intent.exact_ranges,
+                    vec![Range {
+                        address: 0x50,
+                        bank: 0,
+                        page: 0,
+                        offset: 3,
+                        len: 1
+                    }]
+                );
+                assert_eq!(intent.allowed_effects, vec![ReadEffect::None]);
+            }
         }
-        // 4.0's own footprint qualifies its byte 3 as well.
-        assert!(cmis_readiness_poll_intent(Rev::CMIS_4_0, ReadRequester::Monitoring).is_ok());
     }
 
     #[test]
     fn revisions_without_a_delivered_footprint_fail_closed() {
         for revision in [
             Rev::CMIS_3_0,
-            Rev::CMIS_5_0,
-            Rev::CMIS_5_1,
-            Rev::CMIS_5_2,
-            Rev::CMIS_5_4,
+            Rev {
+                family: Family::Cmis,
+                major: 5,
+                minor: 5,
+            },
         ] {
             assert_eq!(
                 cmis_readiness_poll_intent(revision, ReadRequester::Monitoring),
@@ -753,7 +755,7 @@ mod poll_intent_tests {
 
     #[test]
     fn an_unqualified_footprint_refuses_with_the_typed_reason() {
-        // The real delivered tables qualify byte 3 for 4.0/5.3, so the
+        // The real delivered tables qualify byte 3 for 4.0 and 5.x, so the
         // refusal path is exercised the way the shared classifications
         // themselves are: by feeding the planner's classification shape
         // synthetic unqualified bytes through the shared

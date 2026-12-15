@@ -78,6 +78,26 @@ fields:
     - rev: '4.0'
       emit_value: true
 
+  - name: reserved_administrative_208_cmis50_to52
+    offset: 208
+    size_bytes: 1
+    type: u8
+    access: ro
+    since: "5.0"
+    until: "5.3"
+    emit_value: false
+    read_effect: none
+    read_effect_provenance:
+      source: "CMIS5p0_Third_Party_Spec, CMIS5p1_Third_Party_Spec, OIF-CMIS-05.2"
+      section: "§8.3.6"
+      table: "5.0/5.1: 8-30; 5.2: 8-31"
+      row: "208–209 Reserved"
+      basis: "Static RO reserved cable-characteristic bytes."
+    field_type: Reserved
+    tags: [Reserved]
+    scope: { module: true }
+    flags: { is_required: false, is_readable: true, is_writable: false, is_ever_writable: false, is_dynamic: false }
+
   - name: attenuation_at_53p1ghz
     display_name: AttenuationAt53p1GHz
     offset: 208

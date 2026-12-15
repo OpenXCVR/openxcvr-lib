@@ -1117,9 +1117,7 @@ pub fn plan_observation(
     footprint: &ReadFootprint,
     input: &PlanObservationInput,
 ) -> Result<ReadPlan, PlanRefusal> {
-    if !matches!(input.revision, Rev::CMIS_4_0 | Rev::CMIS_5_3)
-        || input.revision != footprint.revision
-    {
+    if !input.revision.has_cmis_read_planning() || input.revision != footprint.revision {
         return Err(PlanRefusal::UnsupportedRevision(input.revision));
     }
     if input.ranges.is_empty() {

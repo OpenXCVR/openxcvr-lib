@@ -324,14 +324,13 @@ fn live_sff8636_summary_never_acknowledges_or_clears() {
 }
 
 #[test]
-fn live_cmis_52_summary_refuses_unknown_byte_without_reading_it() {
+fn live_cmis_52_summary_reads_qualified_status_without_consuming_flags() {
     let mut bytes = vec![0; 256];
     bytes[..4].copy_from_slice(&[0x18, 0x52, 0x80, 0x06]); // Flat memory.
     let (mut h, counts) = live(BTreeMap::from([(0, bytes)]));
-    let error = h.summary().unwrap_err();
-    assert_eq!(error.kind(), ErrorKind::StateChangingRead);
-    assert!(error.message().contains("unknown"));
-    assert!(!counts.borrow().contains_key(&(0, 3)));
+    h.summary().unwrap();
+    assert!(counts.borrow().contains_key(&(0, 3)));
+    assert!(!counts.borrow().contains_key(&(0, 8)));
 }
 
 #[test]
