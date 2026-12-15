@@ -59,6 +59,10 @@ breaking item so each claim can be traced to its landed change.
 
 ### Added
 
+- CMIS 4.0/5.3: positively screen observation reads in lower memory and
+  Pages 00h, 01h and 11h; export bootstrap windows, reads-only Page 00h
+  confirmation, selector layout, the scoped Page 01h footprint and
+  typed prerequisite receipts without changing their JSON (`963dc642`).
 - `openxcvr_unified_abi_version()` in the unified C ABI, returning 1
   (`5564d1b4`).
 - `Xcvr::verify_standard`. `Step` is `Send` (`205a8d2f`).
