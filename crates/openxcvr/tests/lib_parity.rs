@@ -1181,6 +1181,7 @@ fn dispatch(kind: &str, routine: &str) -> Check<Handler> {
             "openxcvr_core::types::management::lifecycle::presence_step"
             | "openxcvr_core::types::management::lifecycle::reclassify_step"
             | "openxcvr_core::types::management::lifecycle::probe_due"
+            | "openxcvr_core::types::management::lifecycle::probe_next_interval"
             | "openxcvr_core::types::management::lifecycle::in_write_cycle",
         ) => Handler::Library(lifecycle),
         (
@@ -1733,8 +1734,11 @@ fn observation_input(c: &Value, rev: Rev, target: m::Range) -> Check<m::PlanObse
 fn classifier(c: &Value) -> Check<Value> {
     let i = &c["inputs"];
     let rev = revision(c)?;
+    let full_routine = text(c, "routine")?;
     let route = leaf(c);
-    let planner = if route == "classify_range" && rev.family == Family::Cmis {
+    let supplied_only =
+        full_routine == "openxcvr_core::types::management::ReadFootprint::classify_range";
+    let planner = if !supplied_only && route == "classify_range" && rev.family == Family::Cmis {
         match CmisReadPlanner::for_revision(rev) {
             Ok(planner) => Some(planner),
             Err(m::InputError::UnsupportedRevision(_)) => return Ok(refusal("UnsupportedRev")),
@@ -1744,7 +1748,7 @@ fn classifier(c: &Value) -> Check<Value> {
         None
     };
     let r = range(i)?.validate().map_err(|e| e.to_string())?;
-    let footprint = if route == "plan_observation" || rev.family != Family::Cmis {
+    let footprint = if supplied_only || route == "plan_observation" || rev.family != Family::Cmis {
         supplied_footprint(rev, r, &c["physical_footprint"])?
     } else {
         cmis_footprint(rev)?
@@ -2252,10 +2256,22 @@ fn lifecycle(c: &Value) -> Check<Value> {
             let active = life::in_write_cycle(time(i,"last_write_ms")?, time(&c["time_anchors"],"now_ms")?, life::WriteCyclePolicy { guard: duration(i,"guard_window_ms")? });
             actual["write_guard"] = json!({"active":active});
         }
+        "probe_next_interval" => {
+            let next = life::probe_next_interval(
+                life::ProbeCadencePolicy {
+                    base: duration(i, "base_ms")?,
+                    ceiling: duration(i, "ceiling_ms")?,
+                    absent_cap: duration(i, "absent_cap_ms")?,
+                },
+                take(i, "consecutive_absent")?,
+                take(i, "busy")?,
+            );
+            actual["next_interval_ms"] = json!(next.0 / 1_000_000);
+        }
         // probe_due consumes an already chosen cadence and returns only a
         // boolean. The fixture provides policy inputs, not such a cadence or
         // elapsed interval, and expects the next cadence as output.
-        "probe_due" => return Err("fixture asks probe_due for next_interval_ms, but the library only compares supplied elapsed time and interval; no probe_next_interval is available".into()),
+        "probe_due" => return Err("fixture asks probe_due for next_interval_ms; bind routine to lifecycle::probe_next_interval instead".into()),
         other => return Err(format!("no lifecycle handler for {other}")),
     }
     Ok(value(actual))

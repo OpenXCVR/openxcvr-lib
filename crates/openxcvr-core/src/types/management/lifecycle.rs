@@ -434,6 +434,47 @@ pub fn probe_due(since_last_probe: MonoDuration, policy: ProbePolicy) -> bool {
     since_last_probe.0 >= policy.interval.0
 }
 
+/// Upper bound on the geometric-backoff shift applied to an absent cage's
+/// probe interval (`base << 16` dwarfs any practical absent cap).
+pub const PROBE_BACKOFF_SHIFT_MAX: u32 = 16;
+
+/// Policy for adaptive present-cage and absent-cage presence-probe cadence.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ProbeCadencePolicy {
+    /// Operator base interval between probes.
+    pub base: MonoDuration,
+    /// Hard detection-latency ceiling for a present or transitional cage.
+    pub ceiling: MonoDuration,
+    /// Maximum interval for an absent cage's geometric backoff; zero disables backoff.
+    pub absent_cap: MonoDuration,
+}
+
+/// Compute the next presence-probe delay from supplied cadence facts.
+///
+/// Pure function with no clocks or I/O:
+/// - Absent cage (`consecutive_absent > 0`): geometric backoff
+///   `base << min(consecutive_absent, PROBE_BACKOFF_SHIFT_MAX)` capped at
+///   `absent_cap` and floored at `base` (so `absent_cap == 0` disables backoff
+///   and returns `base`).
+/// - Present or transitional cage (`consecutive_absent == 0`): `ceiling` when
+///   `busy`, `base` when idle, bounded below by `base` and above by `ceiling`
+///   so the hard detection-latency ceiling wins even if `base > ceiling`.
+pub fn probe_next_interval(
+    policy: ProbeCadencePolicy,
+    consecutive_absent: u32,
+    busy: bool,
+) -> MonoDuration {
+    let base = policy.base.0;
+    if consecutive_absent > 0 {
+        let shift = consecutive_absent.min(PROBE_BACKOFF_SHIFT_MAX);
+        let grown = u128::from(base) << shift;
+        let capped = grown.min(u128::from(policy.absent_cap.0)) as u64;
+        return MonoDuration(capped.max(base));
+    }
+    let iv = if busy { policy.ceiling.0 } else { base };
+    MonoDuration(iv.max(base).min(policy.ceiling.0))
+}
+
 /// Shared implementation details for the SFF readiness reducers. The
 /// adapters own their public states, errors, and register interpretations.
 #[doc(hidden)]
@@ -662,5 +703,37 @@ mod tests {
         assert!(!probe_due(MonoDuration(199_999_999), ProbePolicy::DONOR));
         assert!(probe_due(MonoDuration(200_000_000), ProbePolicy::DONOR));
         assert!(probe_due(MonoDuration(1_000_000_000), ProbePolicy::DONOR));
+    }
+
+    #[test]
+    fn probe_next_interval_matches_present_cadence_and_absent_backoff() {
+        let ms = |n: u64| MonoDuration(n * 1_000_000);
+        let policy = ProbeCadencePolicy {
+            base: ms(100),
+            ceiling: ms(200),
+            absent_cap: ms(500),
+        };
+        assert_eq!(probe_next_interval(policy, 0, false), ms(100));
+        assert_eq!(probe_next_interval(policy, 0, true), ms(200));
+        assert_eq!(probe_next_interval(policy, 1, false), ms(200));
+        assert_eq!(probe_next_interval(policy, 2, false), ms(400));
+        assert_eq!(probe_next_interval(policy, 3, false), ms(500));
+        assert_eq!(probe_next_interval(policy, u32::MAX, true), ms(500));
+
+        // Zero absent_cap disables backoff and collapses to base.
+        let disabled = ProbeCadencePolicy {
+            absent_cap: MonoDuration(0),
+            ..policy
+        };
+        assert_eq!(probe_next_interval(disabled, 4, false), ms(100));
+
+        // Ceiling wins even when base exceeds ceiling on a present cage.
+        let clamped = ProbeCadencePolicy {
+            base: ms(300),
+            ceiling: ms(200),
+            absent_cap: ms(800),
+        };
+        assert_eq!(probe_next_interval(clamped, 0, false), ms(200));
+        assert_eq!(probe_next_interval(clamped, 0, true), ms(200));
     }
 }
