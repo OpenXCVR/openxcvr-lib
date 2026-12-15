@@ -284,7 +284,7 @@ fn scoped_capabilities_are_complete_at_53_with_revision_specific_40_coverage() {
         );
         assert_eq!(
             old[usize::from(offset - 128)].is_qualified_none(),
-            offset == 160,
+            matches!(offset, 128 | 129 | 151 | 159 | 160),
             "4.0 byte {offset}"
         );
         assert!(matches!(

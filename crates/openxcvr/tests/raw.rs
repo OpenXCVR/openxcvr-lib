@@ -437,9 +437,9 @@ fn read_effects_are_not_silently_consumed() {
         .contains(&ReadEffect::ClearOnRead));
     for purpose in [Purpose::Read, Purpose::Write] {
         assert_eq!(reason(t, purpose), RefusalReason::ReadEffectNotAdmitted);
-        // A Monitor tag proves semantics, not the missing v4_0 read effect.
+        // A Monitor tag does not qualify the still-unmarked Aux1 sample.
         assert_eq!(
-            reason(target(14, 2), purpose),
+            reason(target(18, 2), purpose),
             RefusalReason::ReadEffectNotAdmitted
         );
     }

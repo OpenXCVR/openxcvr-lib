@@ -427,7 +427,7 @@ fn cmis53_two_word_area_does_not_coalesce_payloads() {
 }
 
 #[test]
-fn cmis40_paged_steps_refuse_unqualified_advertisement() {
+fn cmis40_paged_steps_read_qualified_module_monitors() {
     let lower =
         include_bytes!("../../../tests/fixtures/cmis/fboss-cmis-4-0-osfp-2x400g-dr4.lower.bin");
     let page1 =
@@ -441,9 +441,14 @@ fn cmis40_paged_steps_refuse_unqualified_advertisement() {
     .unwrap();
     assert_eq!(xcvr.standard().decoded_revision, Rev::CMIS_4_0);
     assert!(xcvr.readings().unwrap().temperature_c.is_some());
-    let (reads, result) = drive(xcvr.begin_read_area(Area::Readings), &[(0x50, 0, 0, lower)]);
-    assert!(reads.iter().all(|r| r.page == 0 && r.offset <= 2));
-    assert_eq!(result, Err(ErrorKind::Unsupported));
+    let (reads, result) = drive(
+        xcvr.begin_read_area(Area::Readings),
+        &[(0x50, 0, 0, lower), (0x50, 1, 128, page1)],
+    );
+    assert!(reads.contains(&read(0x50, 1, 159, 1)));
+    assert!(reads.contains(&read(0x50, 0, 14, 2)));
+    assert!(reads.contains(&read(0x50, 0, 16, 2)));
+    assert!(result.unwrap()["values"]["temperature_c"].is_number());
 }
 
 #[test]

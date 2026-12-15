@@ -712,7 +712,9 @@ const EXPECTED_DELTAS: &[ClassificationDelta] = &[
 fn v4_read_classification_exact_transformation() {
     use openxcvr_cmis::{generated::v4_0::CmisLowerMemory, read_planning::CmisReadPlanner};
     use openxcvr_core::{
-        types::management::{ChangeSource, NonPassiveReason, Range, RangeClassified},
+        types::management::{
+            ByteClassification, ChangeSource, NonPassiveReason, Range, RangeClassified, ReadEffect,
+        },
         Rev,
     };
 
@@ -724,6 +726,20 @@ fn v4_read_classification_exact_transformation() {
     // 1. Strict comparison across all 128 bytes covering EVERY ByteClassification member:
     // readable_mask, write_only_mask, known_effects, unknown_mask, uncovered_mask, change_source.
     for i in 0..128 {
+        if matches!(i, 14..=17 | 39..=40) {
+            // New, independent CMIS 4.0 evidence (Tables 8-6 and 8-11).
+            let source = if i < 18 {
+                ChangeSource::Dynamic
+            } else {
+                ChangeSource::Static
+            };
+            assert_eq!(
+                head[i],
+                ByteClassification::from_masks(0xff, 0, 0, 0, &[ReadEffect::None], source),
+                "byte {i}"
+            );
+            continue;
+        }
         let delta = EXPECTED_DELTAS.iter().find(|d| d.byte == i);
         let mask = delta.map(|d| d.unknown_to_uncovered).unwrap_or(0);
 
