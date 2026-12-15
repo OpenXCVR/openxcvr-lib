@@ -298,7 +298,8 @@ fn family_catalog_table_lookup() {
     );
     // The static read qualifications coalesce 14 Page 00h revision spans
     // and one Page 01h host lane assignment span without removing fields.
-    assert_eq!(family_catalog(Family::Cmis).unwrap().rows.len(), 1017);
+    // CMIS 4.0 read-effect windows split the affected fields by revision.
+    assert_eq!(family_catalog(Family::Cmis).unwrap().rows.len(), 1056);
     // Census from the regenerated per-rev span catalogs (see
     // crates/openxcvr-sff8636/src/generated/catalog.rs: one row per field
     // revision span, including the tier-2 legacy SFF-8079 rows and the 9
