@@ -260,23 +260,64 @@ fn present_value<'de, D: Deserializer<'de>>(d: D) -> Result<Option<serde_norway:
     serde_norway::Value::deserialize(d).map(Some)
 }
 
+// Explicit `read_effect: null` clears an inherited no-effect assertion rather
+// than meaning "omitted" (which inherits the prior revision's effect).
+fn present_opt_read_effect<'de, D: Deserializer<'de>>(
+    d: D,
+) -> Result<Option<Option<ReadEffectMetadata>>, D::Error> {
+    Option::<ReadEffectMetadata>::deserialize(d).map(Some)
+}
+
+#[derive(Deserialize)]
+struct FieldMetadataDe {
+    #[serde(default)]
+    emit_value: Option<bool>,
+    #[serde(default, deserialize_with = "present_opt_read_effect")]
+    read_effect: Option<Option<ReadEffectMetadata>>,
+    #[serde(default)]
+    read_effect_scope: Option<ReadEffectScope>,
+    #[serde(default, deserialize_with = "present_value")]
+    read_effect_provenance: Option<serde_norway::Value>,
+    #[serde(default)]
+    change_source: Option<ChangeSourceMetadata>,
+    #[serde(default, deserialize_with = "present_value")]
+    authority: Option<serde_norway::Value>,
+}
+
 #[derive(Debug, Clone, Default, Deserialize)]
+#[serde(from = "FieldMetadataDe")]
 pub struct FieldMetadata {
     /// Value-surface policy only: false suppresses generated decoded members,
     /// getters/setters and serialization properties. Omitted/true preserves
     /// legacy emission. Never changes catalog discovery or physical authority.
-    #[serde(default)]
     pub emit_value: Option<bool>,
-    #[serde(default)]
     pub read_effect: Option<ReadEffectMetadata>,
-    #[serde(default)]
+    /// True only when YAML explicitly wrote `read_effect: null`, not when the
+    /// key was omitted.
+    pub(crate) read_effect_cleared: bool,
     pub read_effect_scope: Option<ReadEffectScope>,
-    #[serde(default, deserialize_with = "present_value")]
     pub read_effect_provenance: Option<serde_norway::Value>,
-    #[serde(default)]
     pub change_source: Option<ChangeSourceMetadata>,
-    #[serde(default, deserialize_with = "present_value")]
     pub authority: Option<serde_norway::Value>,
+}
+
+impl From<FieldMetadataDe> for FieldMetadata {
+    fn from(raw: FieldMetadataDe) -> Self {
+        let (read_effect, read_effect_cleared) = match raw.read_effect {
+            None => (None, false),
+            Some(None) => (None, true),
+            Some(Some(effect)) => (Some(effect), false),
+        };
+        Self {
+            emit_value: raw.emit_value,
+            read_effect,
+            read_effect_cleared,
+            read_effect_scope: raw.read_effect_scope,
+            read_effect_provenance: raw.read_effect_provenance,
+            change_source: raw.change_source,
+            authority: raw.authority,
+        }
+    }
 }
 
 impl FieldMetadata {
@@ -284,18 +325,23 @@ impl FieldMetadata {
         if later.emit_value.is_some() {
             self.emit_value = later.emit_value;
         }
-        // An explicit null citation ends an inherited no-effect assertion
-        // unless the override supplies a replacement effect. A citation
-        // reset alone must not erase a restrictive effect. This preserves
-        // unmarked metadata outside a source-qualified revision window.
-        if later.read_effect.is_some()
-            || (self.read_effect == Some(ReadEffectMetadata::None)
-                && later
-                    .read_effect_provenance
-                    .as_ref()
-                    .is_some_and(serde_norway::Value::is_null))
-        {
+        // Only an explicit `read_effect: null` with a null citation ends an
+        // inherited no-effect assertion (preserving unmarked metadata outside a
+        // source-qualified revision window). Clearing provenance while omitting
+        // `read_effect` leaves `None` in place so the parser fails closed on
+        // uncited `none`, and a null override never erases a restrictive effect.
+        if later.read_effect.is_some() {
             self.read_effect = later.read_effect;
+            self.read_effect_cleared = false;
+        } else if later.read_effect_cleared
+            && self.read_effect == Some(ReadEffectMetadata::None)
+            && later
+                .read_effect_provenance
+                .as_ref()
+                .is_some_and(serde_norway::Value::is_null)
+        {
+            self.read_effect = None;
+            self.read_effect_cleared = true;
         }
         if later.read_effect_scope.is_some() {
             self.read_effect_scope = later.read_effect_scope;

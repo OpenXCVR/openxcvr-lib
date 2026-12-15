@@ -371,8 +371,19 @@ fn page01_capability_and_firmware_effects_have_edition_provenance() {
                 .collect();
             assert!(!fields.is_empty(), "{page}: {offset}");
             for field in fields {
+                let active_revs = applicable_revs(field, Rev::CMIS_ALL);
                 for &revision in Rev::CMIS_ALL {
+                    if !active_revs.contains(&revision) {
+                        continue;
+                    }
                     let resolved = resolve_field_for_rev(field, revision);
+                    let cmis4_table = match (page, offset) {
+                        ("page-01h-advertising.yaml", 128 | 129) => Some(("§8.4.1", "Table 8-26")),
+                        ("page-01h-advertising.yaml", 151) => Some(("§8.4.6", "Table 8-30")),
+                        ("page-01h-advertising.yaml", 159) => Some(("§8.4.9", "Table 8-33")),
+                        ("lower-memory.yaml", 39 | 40) => Some(("§8.2.8", "Table 8-11")),
+                        _ => None,
+                    };
                     if revision >= Rev::V5_3 {
                         assert_eq!(
                             resolved.metadata.read_effect,
@@ -394,6 +405,22 @@ fn page01_capability_and_firmware_effects_have_edition_provenance() {
                             assert!(
                                 provenance.contains(citation),
                                 "{}: {provenance}",
+                                field.name
+                            );
+                        }
+                    } else if let (Rev::V4_0, Some((sec4, tbl4))) = (revision, cmis4_table) {
+                        assert_eq!(
+                            resolved.metadata.read_effect,
+                            Some(ReadEffectMetadata::None),
+                            "{} at {revision:?}",
+                            field.name
+                        );
+                        let provenance = format!("{:?}", resolved.metadata.read_effect_provenance);
+                        for citation in ["CMIS4p0_Third_Party_Spec", sec4, tbl4, "row", "pdf_page"]
+                        {
+                            assert!(
+                                provenance.contains(citation),
+                                "{} at {revision:?}: {provenance}",
                                 field.name
                             );
                         }
@@ -550,7 +577,7 @@ fn page01_capability_and_firmware_effects_have_edition_provenance() {
     }
     let output_v40 = emit_page_per_rev(&page01, Rev::V4_0);
     assert!(output_v40.contains(
-        "31 => ByteClassification::from_masks(0x00, 0x3f, 0xc0, 0x00, &[], ChangeSource::Static)"
+        "31 => ByteClassification::from_masks(0xff, 0x00, 0x00, 0x00, &[ReadEffect::None], ChangeSource::Static)"
     ));
     assert!(output_v40.contains("32 => ByteClassification::from_masks(0xff, 0x00, 0x00, 0x00, &[ReadEffect::None], ChangeSource::Static)"));
     assert!(output_v40.contains(

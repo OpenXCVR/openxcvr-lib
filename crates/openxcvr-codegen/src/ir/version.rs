@@ -741,6 +741,25 @@ mod tests {
                 "{rev:?}"
             );
         }
+
+        // Clearing provenance while omitting `read_effect` must leave `None`
+        // inherited so page parsing rejects the uncited `none`.
+        let uncited: PageField = serde_norway::from_str(
+            "name: cleared\noffset: 0\ntype: u8\naccess: ro\nread_effect: none\nread_effect_provenance: 'base'\nchanged_in:\n  - { rev: '5.3', read_effect_provenance: null }\n",
+        ).unwrap();
+        assert_eq!(
+            resolve_field_for_rev(&uncited, Rev::V5_3).read_effects(),
+            [ReadEffectMetadata::None]
+        );
+
+        // Explicit null must never erase a restrictive read effect.
+        let restrictive: PageField = serde_norway::from_str(
+            "name: latched\noffset: 4\ntype: u8\naccess: ro\nread_effect: clear_on_read\nchanged_in:\n  - { rev: '5.0', read_effect: null, read_effect_provenance: null }\n",
+        ).unwrap();
+        assert_eq!(
+            resolve_field_for_rev(&restrictive, Rev::V5_0).read_effects(),
+            [ReadEffectMetadata::ClearOnRead]
+        );
     }
 
     /// Window matching is family-qualified: a since/until naming another
