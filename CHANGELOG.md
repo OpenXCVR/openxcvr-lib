@@ -5,18 +5,12 @@ All notable changes to `openxcvr-lib` are documented here. The format follows
 Cargo semver, so while the workspace is pre-1.0 every breaking change bumps
 the minor version.
 
-`0.2.0` is the first versioned release. The repository has no earlier release
-tag, so this entry covers the full history since the library split from
-`openxcvr-meta` (`014d217`, 2026-06-10). Commit hashes are cited for every
-breaking item so each claim can be traced to its landed change.
+`0.2.0` is the first versioned release. This changelog covers the history
+since the library split from `openxcvr-meta` on 2026-06-10. Changes before
+the public Git history are recorded in the initial public snapshot
+(`8f6b2ff6`); later citations refer to individual landed commits where listed.
 
 ## [Unreleased]
-
-### Added
-
-- A read-only Rust parity runner for all nine shared synthetic fixture kinds.
-  Set `OPENXCVR_PARITY_FIXTURES` to require the hub corpus; isolated builds still
-  run the in-memory fail-closed checks.
 
 ### Breaking changes
 
@@ -65,6 +59,13 @@ breaking item so each claim can be traced to its landed change.
 
 ### Added
 
+- A read-only Rust parity runner for all nine shared synthetic fixture kinds.
+  Set `OPENXCVR_PARITY_FIXTURES` to require the hub corpus; isolated builds still
+  run the in-memory fail-closed checks.
+- Linux: `I2cDevBus::open_verified` refuses final symlinks and lets callers
+  verify the locked adapter's descriptor metadata before any bus ioctl.
+  The bus exposes `metadata` and `AsRawFd`; `I2cDev` adds `open_nofollow`
+  and `metadata`. `I2cDevBus::open` still follows symlinks (`05be1e47`).
 - CMIS 5.0–5.2 and 5.4 use edition-qualified tables for observation and
   readiness, and support password entry, named vendor programming and
   managed CDB information queries. Raw preflight and write planning cover
@@ -80,20 +81,20 @@ breaking item so each claim can be traced to its landed change.
 - Raw preflight recognizes SFF-8636 and the separate SFF-8472 A0h (`0x50`)
   and A2h (`0x51`) targets for schema-qualified page-00h ranges. SFF write
   plans keep the exact writes and readback at one address in unselected
-  memory. Preflight is not permission to write a register (`4d33e118`).
+  memory. Preflight is not permission to write a register (`ab25f9e3`).
 - Pure SFF basic observations need a positive SFF-8636 TX power advertisement
   before acquiring or reporting TX power. SFF-8472 plans do not perform a
   legacy A2h address change. Identity and capability reads use the existing
-  pure requests (`4d33e118`).
+  pure requests (`ab25f9e3`).
 - `openxcvr::core::types::management::lifecycle::sff_retry_step` plans up to
   three retries after a matching SFF plug-in's identifier read fails. It uses
   regular presence samples and its own attempt count. Recovery calls for a
-  status change, not a second insertion (`1fdc086a`).
+  status change, not a second insertion (`ab25f9e3`).
 - CMIS: `application::plan_activate`, revision-qualified DPSM control and
   poll plans, `Cdb::plan_checked`, and firmware download and abort plans.
   Each plan returns exact transfers and reduces supplied results without I/O.
   Existing transport helpers drive the same steps. The plans do not expand
-  production managed-CDB admission (`c23b6edf`).
+  production managed-CDB admission (`4c32077e`).
 - `tools/gen-parity-header.py` generates a deterministic, dual-licensed C test
   header and JSON manifest from shared synthetic parity fixtures. It keeps
   independent expectations separate from donor results and verifies vendored
@@ -130,10 +131,13 @@ breaking item so each claim can be traced to its landed change.
 
 ### Fixed
 
+- `I2cDevBus` checks plain `I2C_SLAVE` before each transfer, even at the
+  same address. If a kernel driver has bound the address, it reports
+  `Busy` with `write_may_have_applied == false` (`05be1e47`).
 - SFF-8472 `basic_observation` preserves DDM decoded from caller-supplied
   A2h bytes even when reaching A2h required the legacy address change.
   `basic_observation_plan` still does not request direct A2h reads in that
-  case (`1fdc086a`).
+  case (`ab25f9e3`).
 - `Memory` selects the requested page again after a lower-memory write
   (`7e10f891`).
 - Opening a `CmisModule` reads only the revision byte and no clear-on-read
@@ -444,30 +448,29 @@ breaking item so each claim can be traced to its landed change.
 
 ## [0.2.0] — 2026-11-11
 
+The initial public snapshot (`8f6b2ff6`) preserves this release and its
+original attribution; the individual development commits predate public Git
+history.
+
 ### Specification coverage
 
-Seven specification namespaces landed or advanced, integrated as
-`integration/specs-rollout` (`4939653`):
+Seven specification namespaces landed or advanced:
 
-- **CMIS 5.4** — CDB command deltas CDB-01..12 (`e8a6b3e`), VDM deltas with
-  repaired VDM since windows VDM-01..03 (`0109e2e`), VDM enumeration gated on
-  advertised groups (`6b9d786`), synthetic VDM/threshold/mask fixtures and
-  golden (`4741e95`).
-- **C-CMIS 1.5** — new namespace for OIF-C-CMIS-01.5 (`a51d2e8`), registered
-  as a companion spec in codegen (`67da12e`), markdown reference surface
-  (`a8762d9`).
-- **CMIS VCS 1.1** — new namespace for OIF-CMIS-VCS-01.1 (`8a3fb86`), codegen
-  registration (`98a56ad`), reference render (`f14f546`).
-- **CMIS FF 1.0** — new namespace for OIF-CMIS-FF-01.0 page 05h (`9f80672`),
-  codegen registration (`1788e23`).
-- **CMIS LT 1.0** — new namespace for OIF-CMIS-LT-01.0 pages 08h, 50h-53h
-  (`edefebf`), tools registration (`9b30830`), bindings and markdown surfaces
-  (`f0c7ea0`).
-- **SFF-8024 4.14** — registry advanced to Rev 4.14 (`cf71f72`), emitter
-  expectations pinned (`d668bc0`), all surfaces regenerated (`2fd3d9b`).
+- **CMIS 5.4** — CDB command deltas CDB-01..12, VDM deltas with repaired VDM
+  since windows VDM-01..03, VDM enumeration gated on advertised groups,
+  synthetic VDM/threshold/mask fixtures and golden.
+- **C-CMIS 1.5** — new namespace for OIF-C-CMIS-01.5, registered as a
+  companion spec in codegen, markdown reference surface.
+- **CMIS VCS 1.1** — new namespace for OIF-CMIS-VCS-01.1, codegen
+  registration, reference render.
+- **CMIS FF 1.0** — new namespace for OIF-CMIS-FF-01.0 page 05h, codegen
+  registration.
+- **CMIS LT 1.0** — new namespace for OIF-CMIS-LT-01.0 pages 08h, 50h-53h,
+  tools registration, bindings and markdown surfaces.
+- **SFF-8024 4.14** — registry advanced to Rev 4.14, emitter expectations
+  pinned, all surfaces regenerated.
 - **SFF-8636 2.12** — namespace advanced to Rev 2.12 with optional page 22h
-  (High Accuracy Timing) (`a56d095`), revision domain registration
-  (`4ef2921`).
+  (High Accuracy Timing), revision domain registration.
 
 ### Any-version unified interface
 
@@ -477,50 +480,45 @@ caller pre-picking a typed API:
 - `openxcvr::unified::detect(transport)`: pure two-byte family routing plus
   the family's revision byte, failing closed (`DetectError::UnsupportedRev`)
   on unknown identifiers or unspecified revisions — never an assume-latest
-  fallback (`967a03d`).
-- `open_auto` any-version factory over every family (`967a03d`).
-- Any-version SFF layout detection through the detect machinery (`edd3bca`,
-  merge `c07c403`).
+  fallback.
+- `open_auto` any-version factory over every family.
+- Any-version SFF layout detection through the detect machinery.
 - SFF adapters: detect-once `Ctx`, per-revision compiled dispatch, canonical
-  projection (`8f19d52`).
+  projection.
 - Schema revision-lineage windows (`since:`) with per-revision generated
-  decoders on every surface (`cfc5da0`).
+  decoders on every surface.
 - Family-aware revision domain (SFF-8636 + SFF-8472) with CMIS parity
-  preserved (`f87d876`); SFF field-catalog per-rev spans, family-domain
-  checked pages, tier-2 legacy SFF-8079 application-select windows
-  (`1d8ef1d`, `a97adb0`).
+  preserved; SFF field-catalog per-rev spans, family-domain checked pages,
+  tier-2 legacy SFF-8079 application-select windows.
 
 ### Stateful runtime (generated FSMs and pillars)
 
 The library's runtime-management surface: pure decisions over caller-supplied
 observations, generated from the schema, with no autonomous I/O.
 
-- Pure generic FSM runtime types and evaluators (`7469bba`).
-- CMIS adapters consume the generated FSMs: dedup, revision gating, planners
-  (`2053d7b`).
+- Pure generic FSM runtime types and evaluators.
+- CMIS adapters consume the generated FSMs: dedup, revision gating, planners.
 - FSM v2: Resetting/Reset/MgmtInit modelled as unreported states (schema v2 +
-  machine-space emission) (`ae6b3e4`), `step_transition` and family readiness
-  (`9911dc3`).
+  machine-space emission), `step_transition` and family readiness.
 - Runtime-management pillar slices: thermal, lifecycle, cache, retry, CDB
-  fencing (`a93be13`), deepened scheduling/cache/operations contracts
-  (`6f33646`), scheduling/admission remainder, operations/cache plans,
-  MgmtInit→ModuleReady edge, readiness poll facade (`ef0a7cf`).
+  fencing, deepened scheduling/cache/operations contracts,
+  scheduling/admission remainder, operations/cache plans, MgmtInit→ModuleReady
+  edge, readiness poll facade.
 - SFF readiness: sff-8636/sff-8472 pure monitor-data readiness walks (DNR
-  predicate + poll plan) (`e4330f1`), byte-2 startup-interrupt acknowledge
-  read effect (`b18c017`), sff8636 Page 03h threshold evaluation
-  (`c4ed9ce`), LaneStatus per-lane signal flags and sff8472 adaptive-EQ
-  (`a157a43`).
-- C behaviour-table emitter for the generated state machines
- with runtime compile gate (`b8a4806`).
+  predicate + poll plan), byte-2 startup-interrupt acknowledge read effect,
+  sff8636 Page 03h threshold evaluation, LaneStatus per-lane signal flags and
+  sff8472 adaptive-EQ.
+- C behaviour-table emitter for the generated state machines with runtime
+  compile gate.
 
 ### Error/mutator hardening — BREAKING
 
 - Generated mutators now take the page's fixed-size `&mut [u8; N]` (N =
   declared page size) instead of raw slices: a short buffer is a compile
   error, never a runtime panic; instanced/indexed setters validate the index
-  and return `Result` (`54ca395`).
-- Typed error causes preserved through `ModuleError` and the CMIS error
-  enums (`d4625c0`); integration adaptations (`4eb0be1`), merge (`6e4a24f`).
+  and return `Result`.
+- Typed error causes preserved through `ModuleError` and the CMIS error enums,
+  with integration adaptations.
 
 ### API ergonomics — BREAKING
 
@@ -528,47 +526,42 @@ observations, generated from the schema, with no autonomous I/O.
   defaults and the empty `DataPathState`/`CdbCommand`/`CdbReply` stub types:
   they advertised a capability nothing implements; the typed CDB API is the
   `CmisModule` `cdb_send` path and data-path state is exposed via `lanes()`
-  and the DPSM (`80a8b61`).
+  and the DPSM.
 - Error types made usable and extensible: programming refusal errors carry
-  nested sources and a current CDB claim (`1da1e9d`), public refusal types
-  implement `Display`/`std::error::Error` (`d903a2a`), nested error sources
-  preserved and extensible public errors marked `#[non_exhaustive]`
-  (`0b2c692`).
+  nested sources and a current CDB claim, public refusal types implement
+  `Display`/`std::error::Error`, nested error sources preserved and extensible
+  public errors marked `#[non_exhaustive]`.
 - Non-breaking additions from the same wave: `UnifiedModule::Custom` boxed
-  `dyn-Module` route for user transports (`4495fc1`), `missing_docs`
-  completed and enabled across core/sff/transports (`a5d3b4e`, `0beb4db`),
-  `must_use` on pure decisions (`4688fd1`); merge (`89c366e`).
+  `dyn-Module` route for user transports, `missing_docs` completed and enabled
+  across core/sff/transports, `must_use` on pure decisions.
 
 ### Bindings VDM parity
 
-VDM facades over CMIS Pages 20h-2Fh with golden parity in every binding
-(merge `f24f2bc`):
+VDM facades over CMIS Pages 20h-2Fh with golden parity in every binding:
 
-- C (`89fd977`), C# (`530f874`), Java (`1b1fa69`), PHP (`443ddd9`),
-  TypeScript (`92e5867`), Python (`11f50ce`), Go (`a364d48`); earlier
-  Python/Go VDM parity wave merge (`fdd6401`).
+- C, C#, Java, PHP, TypeScript, Python, Go; earlier Python/Go VDM parity work.
 
 ### Onboarding
 
-Quickstart and per-language onboarding docs (merge `d18ed1b`): runnable
-`openxcvr` example and repo-root precondition (`a3356cc`), Python public
-facade/install route/page dictionary keys (`0634c16`), TypeScript
-`decodeCmis` quickstart and local distribution route (`da43018`), Go README
-with input struct conventions (`93ede71`).
+Quickstart and per-language onboarding docs: runnable
+`openxcvr` example and repo-root precondition, Python public
+facade/install route/page dictionary keys, TypeScript
+`decodeCmis` quickstart and local distribution route, Go README
+with input struct conventions.
 
 ### CI and fuzzing
 
-- Supply-chain gates: cargo-deny (licenses/advisories/bans/sources, `deny.toml`)
-  and cargo-semver-checks armed on the first release tag (`5037f42`).
-- MSRV job for `rust-version = 1.75` with MSRV-aware lockfile resolution
-  (`9e53833`). Non-blocking when that commit landed; it is not the live gate.
-  The live job is blocking `rust-version = 1.82` (`publish-check.yml` job
-  `msrv`); see `docs/versioning.md`.
-- Standalone docs reference-scope validation job (`8ec603c`); `go vet` in
-  the parity matrix (`73d18fe`).
+- Supply-chain gates: cargo-deny (licenses/advisories/bans/sources,
+  `deny.toml`) and cargo-semver-checks armed on the first release tag.
+- MSRV job for `rust-version = 1.75` with MSRV-aware lockfile resolution (non-
+  blocking when introduced; it is not the live gate). The live job is blocking
+  `rust-version = 1.82` (`publish-check.yml` job `msrv`); see
+  `docs/versioning.md`.
+- Standalone docs reference-scope validation job; `go vet` in the parity
+  matrix.
 - Property/fuzz: proptest suites for every generated page decoder family and
-  the CMIS CDB reply parser (`c5c83eb`, `7e418b2`), cargo-fuzz targets for
-  the hottest decode entry points (`56d30c8`); merge (`0b34364`).
-- Regeneration equality gate, clean-by-default and fail-closed snapshotting
-  (`4410e69`, `7ed5e6c`); registered CTest suite for the C binding
-  (`e38f738`); workflow token permissions limited to read (`c9c2902`).
+  the CMIS CDB reply parser, and cargo-fuzz targets for the hottest decode
+  entry points.
+- Regeneration equality gate, clean-by-default and fail-closed snapshotting;
+  registered CTest suite for the C binding; workflow token permissions limited
+  to read.
