@@ -1,4 +1,4 @@
-//! Linux `/dev/i2c-N` transport via the `i2cdev` userspace ioctl wrapper.
+//! Linux `/dev/i2c-N` transport via the i2c-dev ioctls.
 //!
 //! Cfg-gated to `feature = "linux-i2c"` and `target_os = "linux"`.
 //!
@@ -19,11 +19,10 @@
 use crate::error::{IoError, ModuleError};
 use crate::transport::Transport;
 
-use i2cdev::core::{I2CDevice, I2CMessage, I2CTransfer};
-use i2cdev::linux::{LinuxI2CDevice, LinuxI2CError, LinuxI2CMessage};
-
+use std::fs::{File, Metadata, OpenOptions};
 use std::io;
 use std::os::fd::{AsRawFd, RawFd};
+use std::os::unix::fs::OpenOptionsExt;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
@@ -103,21 +102,9 @@ enum ProbeOutcome {
 /// is found to report an unhealable fault as some *other* errno, add it to the
 /// abort set rather than aborting by default.
 ///
-/// errno values are positive in userspace (`i2cdev` stores them via
-/// `nix::Error as i32`); the kernel module uses the negated forms. Values
-/// from `asm-generic/errno-base.h` (ENODEV, EINVAL) and `asm-generic/errno.h`
-/// (EOPNOTSUPP). This module is `cfg(target_os = "linux")`, so they are fixed.
-fn classify_probe_error(e: &LinuxI2CError) -> ProbeOutcome {
-    const ENODEV: i32 = 19;
-    const EINVAL: i32 = 22;
-    const EOPNOTSUPP: i32 = 95;
-
-    let errno = match e {
-        LinuxI2CError::Errno(n) => Some(*n),
-        LinuxI2CError::Io(io) => io.raw_os_error(),
-    };
-    match errno {
-        Some(n) if n == ENODEV || n == EOPNOTSUPP || n == EINVAL => ProbeOutcome::HardError,
+fn classify_probe_error(e: &io::Error) -> ProbeOutcome {
+    match e.raw_os_error() {
+        Some(libc::ENODEV | libc::EOPNOTSUPP | libc::EINVAL) => ProbeOutcome::HardError,
         _ => ProbeOutcome::Nacked,
     }
 }
@@ -178,17 +165,82 @@ pub const SMBUS_I2C_BLOCK_MAX: usize = 32;
 /// with raw `I2C_RDWR` and SMBus I2C block transfers. Errors keep their OS
 /// errno so callers can classify them.
 pub struct I2cDev {
-    dev: LinuxI2CDevice,
-    /// Last 7-bit address claimed. `None` until the first claim.
+    file: File,
+    /// Last successful 7-bit claim. Cleared when a claim fails.
     claimed: Option<u8>,
 }
 
+// Linux i2c-dev.h and i2c.h UAPI. Keep the opened File directly: i2cdev
+// 0.6 cannot adopt an existing descriptor, and LinuxI2CDevice::new issues
+// ioctls before returning.
+const I2C_SLAVE: u16 = 0x0703;
+const I2C_RDWR: u16 = 0x0707;
+const I2C_PEC: u16 = 0x0708;
+const I2C_SMBUS: u16 = 0x0720;
+const I2C_M_RD: u16 = 0x0001;
+const I2C_SMBUS_WRITE: u8 = 0;
+const I2C_SMBUS_READ: u8 = 1;
+const I2C_SMBUS_I2C_BLOCK_DATA: u32 = 8;
+
+#[repr(C)]
+struct I2cMsg {
+    addr: u16,
+    flags: u16,
+    len: u16,
+    buf: *mut u8,
+}
+
+#[repr(C)]
+struct I2cRdwr {
+    msgs: *mut I2cMsg,
+    nmsgs: u32,
+}
+
+// Block member of union i2c_smbus_data, aligned for the union's u16 member.
+#[repr(C, align(2))]
+struct SmbusBlock([u8; SMBUS_I2C_BLOCK_MAX + 2]);
+
+#[repr(C)]
+struct I2cSmbus {
+    read_write: u8,
+    command: u8,
+    size: u32,
+    data: *mut SmbusBlock,
+}
+
 impl I2cDev {
-    /// Opens the adapter node at `path` (e.g. `/dev/i2c-1`). The kernel wants
-    /// an address at open; `0x00` is a placeholder until the first claim.
+    /// Opens the adapter node at `path` (e.g. `/dev/i2c-1`), following symlinks.
+    /// Performs the legacy initialization: claim placeholder address `0x00`
+    /// and disable SMBus packet error checking (PEC).
     pub fn open<P: AsRef<Path>>(path: P) -> io::Result<Self> {
-        let dev = LinuxI2CDevice::new(path.as_ref(), 0x00).map_err(io::Error::from)?;
-        Ok(Self { dev, claimed: None })
+        let node = Self::open_with_flags(path.as_ref(), 0)?;
+        node.ioctl_set(I2C_SLAVE, 0)?;
+        node.ioctl_set(I2C_PEC, 0)?;
+        Ok(node)
+    }
+
+    /// Opens `path` read/write with close-on-exec, refusing a symlink in the
+    /// final path component. Issues no ioctls; callers can verify the opened
+    /// descriptor with [`Self::metadata`] before using it as an i2c-dev node.
+    pub fn open_nofollow(path: impl AsRef<Path>) -> io::Result<Self> {
+        Self::open_with_flags(path.as_ref(), libc::O_NOFOLLOW)
+    }
+
+    fn open_with_flags(path: &Path, flags: libc::c_int) -> io::Result<Self> {
+        let file = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .custom_flags(flags | libc::O_CLOEXEC)
+            .open(path)?;
+        Ok(Self {
+            file,
+            claimed: None,
+        })
+    }
+
+    /// Returns metadata for this open descriptor (`fstat`), not the path.
+    pub fn metadata(&self) -> io::Result<Metadata> {
+        self.file.metadata()
     }
 
     /// Claims the 7-bit `address` with `I2C_SLAVE`, skipping the ioctl when
@@ -198,65 +250,133 @@ impl I2cDev {
         if self.claimed == Some(address) {
             return Ok(false);
         }
-        self.claimed = None;
-        self.dev
-            .set_slave_address(u16::from(address))
-            .map_err(io::Error::from)?;
+        self.claim_uncached(address)
+    }
+
+    /// Issues plain `I2C_SLAVE` even for the last claimed address, so a
+    /// kernel driver that has since bound it can cause `EBUSY`. Nothing
+    /// reaches the bus. On success returns whether the address changed;
+    /// on failure forgets the last claim.
+    pub fn claim_uncached(&mut self, address: u8) -> io::Result<bool> {
+        let changed = self.claimed.take() != Some(address);
+        self.ioctl_set(I2C_SLAVE, address.into())?;
         self.claimed = Some(address);
-        Ok(true)
+        Ok(changed)
+    }
+
+    fn ioctl_set(&self, request: u16, value: libc::c_ulong) -> io::Result<()> {
+        // SAFETY: the descriptor is owned; I2C_SLAVE and I2C_PEC take an unsigned long.
+        let rc = unsafe { libc::ioctl(self.as_raw_fd(), request.into(), value) };
+        ioctl_result(rc).map(|_| ())
     }
 
     /// One `I2C_RDWR` write message to the claimed address. A transfer the
     /// kernel reports as incomplete is `UnexpectedEof`.
     pub fn transfer_write(&mut self, bytes: &[u8]) -> io::Result<()> {
-        let mut messages = [LinuxI2CMessage::write(bytes)];
-        let done = self.dev.transfer(&mut messages).map_err(io::Error::from)?;
-        complete(done, 1)
+        self.transfer(bytes, None)
     }
 
     /// A write of `prefix` followed by a repeated-start read into `out`, as
     /// one `I2C_RDWR` call with no STOP between them.
     pub fn transfer_write_read(&mut self, prefix: &[u8], out: &mut [u8]) -> io::Result<()> {
-        let mut messages = [LinuxI2CMessage::write(prefix), LinuxI2CMessage::read(out)];
-        let done = self.dev.transfer(&mut messages).map_err(io::Error::from)?;
-        complete(done, 2)
+        self.transfer(prefix, Some(out))
+    }
+
+    fn transfer(&self, bytes: &[u8], out: Option<&mut [u8]>) -> io::Result<()> {
+        let addr = u16::from(self.claimed.ok_or_else(|| {
+            io::Error::new(io::ErrorKind::InvalidInput, "i2c-dev address not claimed")
+        })?);
+        let len = |len| {
+            u16::try_from(len).map_err(|_| {
+                io::Error::new(io::ErrorKind::InvalidInput, "i2c-dev message too long")
+            })
+        };
+        let mut write = I2cMsg {
+            addr,
+            flags: 0,
+            len: len(bytes.len())?,
+            buf: bytes.as_ptr().cast_mut(),
+        };
+        let mut pair;
+        let (msgs, nmsgs) = if let Some(out) = out {
+            pair = [
+                write,
+                I2cMsg {
+                    addr,
+                    flags: I2C_M_RD,
+                    len: len(out.len())?,
+                    buf: out.as_mut_ptr(),
+                },
+            ];
+            (pair.as_mut_ptr(), 2)
+        } else {
+            (&mut write as *mut I2cMsg, 1)
+        };
+        let mut args = I2cRdwr { msgs, nmsgs };
+        // SAFETY: the descriptor is owned. `args` describes one or two valid
+        // messages with live buffers; the kernel only writes to I2C_M_RD buffers.
+        let rc = unsafe { libc::ioctl(self.as_raw_fd(), I2C_RDWR.into(), &mut args) };
+        complete(ioctl_result(rc)?, nmsgs)
     }
 
     /// Write a register and 1 to 32 data bytes to the claimed address in
     /// one SMBus I2C block write. No count byte is transmitted on the bus.
     pub fn smbus_write_i2c_block(&mut self, register: u8, data: &[u8]) -> io::Result<()> {
         check_block_len(data.len())?;
-        self.dev
-            .smbus_write_i2c_block_data(register, data)
-            .map_err(io::Error::from)
+        let mut block = SmbusBlock([0; SMBUS_I2C_BLOCK_MAX + 2]);
+        block.0[0] = data.len() as u8;
+        block.0[1..=data.len()].copy_from_slice(data);
+        self.smbus_block(I2C_SMBUS_WRITE, register, &mut block)
     }
 
     /// Send a register with a repeated-start read of 1 to 32 bytes at the
     /// claimed address in one SMBus I2C block read. `out` is unchanged on failure.
     pub fn smbus_read_i2c_block(&mut self, register: u8, out: &mut [u8]) -> io::Result<()> {
         check_block_len(out.len())?;
-        let data = self
-            .dev
-            .smbus_read_i2c_block_data(register, out.len() as u8)?;
-        if data.len() != out.len() {
+        let block = self.read_smbus_block(register, out.len() as u8)?;
+        if usize::from(block.0[0]) != out.len() {
             return Err(io::Error::new(
                 io::ErrorKind::UnexpectedEof,
                 format!(
                     "i2c-dev I2C block read returned {} of {} bytes",
-                    data.len(),
+                    block.0[0],
                     out.len()
                 ),
             ));
         }
-        out.copy_from_slice(&data);
+        out.copy_from_slice(&block.0[1..=out.len()]);
         Ok(())
+    }
+
+    fn read_smbus_block(&self, register: u8, len: u8) -> io::Result<SmbusBlock> {
+        let mut block = SmbusBlock([0; SMBUS_I2C_BLOCK_MAX + 2]);
+        block.0[0] = len;
+        self.smbus_block(I2C_SMBUS_READ, register, &mut block)?;
+        Ok(block)
+    }
+
+    fn smbus_block(&self, read_write: u8, command: u8, data: &mut SmbusBlock) -> io::Result<()> {
+        let mut args = I2cSmbus {
+            read_write,
+            command,
+            size: I2C_SMBUS_I2C_BLOCK_DATA,
+            data,
+        };
+        // SAFETY: the descriptor is owned and `args` points to a live block
+        // buffer of the size and alignment of the kernel's SMBus data union.
+        let rc = unsafe { libc::ioctl(self.as_raw_fd(), I2C_SMBUS.into(), &mut args) };
+        ioctl_result(rc).map(|_| ())
     }
 }
 
 impl AsRawFd for I2cDev {
     fn as_raw_fd(&self) -> RawFd {
-        self.dev.as_raw_fd()
+        self.file.as_raw_fd()
     }
+}
+
+fn ioctl_result(rc: libc::c_int) -> io::Result<u32> {
+    u32::try_from(rc).map_err(|_| io::Error::last_os_error())
 }
 
 fn check_block_len(len: usize) -> io::Result<()> {
@@ -307,9 +427,8 @@ pub struct LinuxI2cTransport {
 impl LinuxI2cTransport {
     /// Open the i2c-dev character device at `path` (e.g. `/dev/i2c-1`).
     ///
-    /// The kernel requires a slave address at open time; we pass `0x00`
-    /// as a placeholder and switch to the real address on the first
-    /// `read` / `write` / `probe` call.
+    /// The legacy open claims `0x00` as a placeholder and switches to the
+    /// real address on the first `read` / `write` / `probe` call.
     pub fn new<P: AsRef<Path>>(path: P) -> Result<Self, ModuleError> {
         let dev = I2cDev::open(path.as_ref()).map_err(|e| {
             ModuleError::Io(IoError::with_source(
@@ -378,26 +497,17 @@ impl Transport for LinuxI2cTransport {
         // = 3 B, lane status = 1 B) fit in one call.
         let mut filled = 0usize;
         while filled < buf.len() {
-            let chunk_len = (buf.len() - filled).min(32) as u8;
+            let chunk_len = (buf.len() - filled).min(SMBUS_I2C_BLOCK_MAX);
             let chunk_offset = chunk_offset(offset, filled).ok_or_else(|| {
                 ModuleError::Io(
                     format!("linux-i2c: read offset overflow at filled={filled}, offset={offset}")
                         .into(),
                 )
             })?;
-            let chunk = self
-                .dev
-                .dev
-                .smbus_read_i2c_block_data(chunk_offset, chunk_len)
+            self.dev
+                .smbus_read_i2c_block(chunk_offset, &mut buf[filled..filled + chunk_len])
                 .map_err(|e| io_err("smbus_read_i2c_block_data", e))?;
-            if chunk.len() != usize::from(chunk_len) {
-                return Err(ModuleError::Io(format!(
-                    "linux-i2c: short read at offset 0x{chunk_offset:02x}: requested {chunk_len}, got {}",
-                    chunk.len()
-                ).into()));
-            }
-            buf[filled..filled + chunk.len()].copy_from_slice(&chunk);
-            filled += chunk.len();
+            filled += chunk_len;
             // Inter-chunk tBuf for back-to-back SMBus block reads —
             // skip after the last chunk.
             if filled < buf.len() {
@@ -422,7 +532,7 @@ impl Transport for LinuxI2cTransport {
         // atomically. Same 32-byte cap as read.
         let mut sent = 0usize;
         while sent < data.len() {
-            let chunk_len = (data.len() - sent).min(32);
+            let chunk_len = (data.len() - sent).min(SMBUS_I2C_BLOCK_MAX);
             let chunk_offset = chunk_offset(offset, sent).ok_or_else(|| {
                 ModuleError::Io(
                     format!("linux-i2c: write offset overflow at sent={sent}, offset={offset}")
@@ -430,8 +540,7 @@ impl Transport for LinuxI2cTransport {
                 )
             })?;
             self.dev
-                .dev
-                .smbus_write_i2c_block_data(chunk_offset, &data[sent..sent + chunk_len])
+                .smbus_write_i2c_block(chunk_offset, &data[sent..sent + chunk_len])
                 .map_err(|e| io_err("smbus_write_i2c_block_data", e))?;
             sent += chunk_len;
 
@@ -447,9 +556,8 @@ impl Transport for LinuxI2cTransport {
             // next op. The write already committed, so a timeout is advisory
             // (no error), exactly as the kernel module treats it.
             let start = Instant::now();
-            let dev = &mut self.dev.dev;
             let _acked = wait_write_cycle(
-                || match dev.smbus_read_i2c_block_data(chunk_offset, 1) {
+                || match self.dev.read_smbus_block(chunk_offset, 1) {
                     Ok(_) => ProbeOutcome::Acked,
                     Err(e) => classify_probe_error(&e),
                 },
@@ -506,7 +614,7 @@ fn check_range(offset: u8, len: usize) -> Result<(), ModuleError> {
         })
 }
 
-fn io_err(context: &str, e: LinuxI2CError) -> ModuleError {
+fn io_err(context: &str, e: io::Error) -> ModuleError {
     ModuleError::Io(IoError::with_source(format!("linux-i2c {context}: {e}"), e))
 }
 
@@ -514,6 +622,35 @@ fn io_err(context: &str, e: LinuxI2CError) -> ModuleError {
 mod tests {
     use super::*;
     use std::cell::Cell;
+
+    #[test]
+    fn nofollow_opens_without_ioctls_and_uncached_claim_rechecks_the_same_address() {
+        // This real descriptor permits open and fstat but rejects i2c-dev ioctls.
+        let mut node = I2cDev::open_nofollow("/dev/null").unwrap();
+        // SAFETY: the descriptor is owned, and these fcntl queries take no third argument.
+        let (status, fd_flags) = unsafe {
+            (
+                libc::fcntl(node.as_raw_fd(), libc::F_GETFL),
+                libc::fcntl(node.as_raw_fd(), libc::F_GETFD),
+            )
+        };
+        assert!(status >= 0 && fd_flags >= 0);
+        assert_eq!(status & libc::O_ACCMODE, libc::O_RDWR);
+        assert_ne!(status & libc::O_NOFOLLOW, 0);
+        assert_ne!(fd_flags & libc::FD_CLOEXEC, 0);
+
+        node.claimed = Some(0x50); // Model a previously successful claim.
+        assert!(!node.claim(0x50).unwrap(), "legacy claim skips the ioctl");
+        assert_eq!(
+            node.claim_uncached(0x50).unwrap_err().raw_os_error(),
+            Some(libc::ENOTTY)
+        );
+        assert_eq!(node.claimed, None);
+        assert_eq!(
+            node.claim(0x50).unwrap_err().raw_os_error(),
+            Some(libc::ENOTTY)
+        );
+    }
 
     #[test]
     fn to_7bit_passes_through_7bit_values() {
@@ -701,33 +838,29 @@ mod tests {
     /// against accidental widening of the abort set.
     #[test]
     fn classify_probe_error_partitions_errnos() {
-        use std::io::Error as IoError;
-
-        // Keep-polling errnos: EIO(5), EREMOTEIO(121), EAGAIN(11), ENXIO(6),
-        // ETIMEDOUT(110) — all "could still be a NACK".
-        for n in [5, 121, 11, 6, 110] {
+        for n in [
+            libc::EIO,
+            libc::EREMOTEIO,
+            libc::EAGAIN,
+            libc::ENXIO,
+            libc::ETIMEDOUT,
+        ] {
             assert_eq!(
-                classify_probe_error(&LinuxI2CError::Errno(n)),
+                classify_probe_error(&io::Error::from_raw_os_error(n)),
                 ProbeOutcome::Nacked,
                 "errno {n} should be Nacked"
             );
         }
-        // Unhealable faults: ENODEV(19), EOPNOTSUPP(95), EINVAL(22).
-        for n in [19, 95, 22] {
+        for n in [libc::ENODEV, libc::EOPNOTSUPP, libc::EINVAL] {
             assert_eq!(
-                classify_probe_error(&LinuxI2CError::Errno(n)),
+                classify_probe_error(&io::Error::from_raw_os_error(n)),
                 ProbeOutcome::HardError,
                 "errno {n} should be HardError"
             );
         }
-        // Io arm: errno read via raw_os_error(); EIO keeps polling, ENODEV aborts.
         assert_eq!(
-            classify_probe_error(&LinuxI2CError::Io(IoError::from_raw_os_error(5))),
+            classify_probe_error(&io::Error::other("no errno")),
             ProbeOutcome::Nacked
-        );
-        assert_eq!(
-            classify_probe_error(&LinuxI2CError::Io(IoError::from_raw_os_error(19))),
-            ProbeOutcome::HardError
         );
     }
 }

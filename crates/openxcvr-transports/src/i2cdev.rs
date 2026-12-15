@@ -4,7 +4,8 @@
 //! with `openxcvr_core`'s page-blind [`LinuxI2cTransport`], and joins the same
 //! `I2cBus` → `paged::Memory` path HID uses. The address is claimed with plain
 //! `I2C_SLAVE` per transfer — `I2C_SLAVE_FORCE` is never used, so an address
-//! owned by a kernel driver fails as `EBUSY` instead of being stolen — and
+//! owned by a kernel driver at claim time fails as `EBUSY` instead of being
+//! stolen. The claim is a check, not a reservation against later binding.
 //! `I2C_RDWR` carries write and repeated-start write_read pairs on adapters
 //! with raw I2C support. Otherwise the adapter must support SMBus I2C block
 //! reads and writes, which use a one-byte register and up to 32 data bytes.
@@ -12,7 +13,9 @@
 //! [`LinuxI2cTransport`]: openxcvr_core::transports::LinuxI2cTransport
 
 use std::cell::RefCell;
-use std::os::fd::AsRawFd;
+use std::fs::Metadata;
+use std::io;
+use std::os::fd::{AsRawFd, RawFd};
 use std::path::Path;
 use std::rc::Rc;
 use std::time::Instant;
@@ -32,19 +35,66 @@ pub struct I2cDevBus {
 }
 
 impl I2cDevBus {
-    /// Opens `path` (e.g. `/dev/i2c-1`) and takes its advisory lock.
-    /// Returns [`ErrorKind::Unsupported`] if neither transfer mode is available.
+    /// Opens `path` (e.g. `/dev/i2c-1`) under its advisory lock, following
+    /// symlinks. Returns [`ErrorKind::Unsupported`] if neither transfer mode
+    /// is available.
     pub fn open(path: impl AsRef<Path>) -> Result<Self> {
         let path = path.as_ref();
         let lock = DeviceLock::acquire(path.as_os_str())?;
         let node = I2cDev::open(path).map_err(|e| map(e, Phase::Open))?;
-        let mode = TransferMode::for_functions(
-            adapter_functions(&node).map_err(|e| map(e, Phase::Open))?,
-        )?;
+        Self::finish_open(lock, node, adapter_functions)
+    }
+
+    /// Takes the advisory lock and opens `path` without following a final
+    /// symlink. Calls `verify` with metadata from the opened descriptor before
+    /// any bus ioctl. `verify` decides whether this is the expected adapter.
+    /// On success, capabilities and transfers use that same descriptor.
+    pub fn open_verified<F>(path: impl AsRef<Path>, verify: F) -> Result<Self>
+    where
+        F: FnOnce(&Metadata) -> Result<()>,
+    {
+        Self::open_verified_with(
+            path.as_ref(),
+            |path| I2cDev::open_nofollow(path),
+            verify,
+            adapter_functions,
+        )
+    }
+
+    fn open_verified_with(
+        path: &Path,
+        open_node: impl FnOnce(&Path) -> io::Result<I2cDev>,
+        verify: impl FnOnce(&Metadata) -> Result<()>,
+        functions: impl FnOnce(&I2cDev) -> io::Result<libc::c_ulong>,
+    ) -> Result<Self> {
+        let lock = DeviceLock::acquire(path.as_os_str())?;
+        let node = open_node(path).map_err(|e| map(e, Phase::Open))?;
+        let metadata = node.metadata().map_err(|e| map(e, Phase::Open))?;
+        verify(&metadata)?;
+        Self::finish_open(lock, node, functions)
+    }
+
+    fn finish_open(
+        lock: DeviceLock,
+        node: I2cDev,
+        functions: impl FnOnce(&I2cDev) -> io::Result<libc::c_ulong>,
+    ) -> Result<Self> {
+        let mode = TransferMode::for_functions(functions(&node).map_err(|e| map(e, Phase::Open))?)?;
         Ok(Self {
             adapter: Adapter { node, mode },
             _lock: lock,
         })
+    }
+
+    /// Returns metadata for the open adapter descriptor, not its original path.
+    pub fn metadata(&self) -> io::Result<Metadata> {
+        self.adapter.node.metadata()
+    }
+}
+
+impl AsRawFd for I2cDevBus {
+    fn as_raw_fd(&self) -> RawFd {
+        self.adapter.node.as_raw_fd()
     }
 }
 
@@ -163,7 +213,7 @@ trait Node {
 
 impl Node for I2cDev {
     fn claim(&mut self, address: u8) -> std::io::Result<bool> {
-        I2cDev::claim(self, address)
+        self.claim_uncached(address)
     }
     fn transfer_write(&mut self, bytes: &[u8]) -> std::io::Result<()> {
         I2cDev::transfer_write(self, bytes)
@@ -244,8 +294,9 @@ fn transfer_via<N: Node>(
     transfer: impl FnOnce(&mut N) -> std::io::Result<()>,
 ) -> Result<()> {
     remaining(deadline)?;
-    // Claim fails before anything is sent. Both kinds of transfer write
-    // bytes (at least the pointer), so errors after submission are uncertain.
+    // Recheck the address even if the last transfer used it. A failed claim
+    // sends nothing; errors after submission are uncertain because both
+    // kinds of transfer write bytes (at least the pointer).
     node.claim(address.get())
         .map_err(|e| map(e, Phase::Claim))?;
     transfer(node).map_err(|e| map(e, Phase::Transfer).uncertain())
@@ -444,9 +495,171 @@ impl I2cBus for SimulatedI2cDev {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
+    use std::os::unix::fs::{symlink, MetadataExt};
+    use std::path::PathBuf;
+    use std::sync::atomic::{AtomicUsize, Ordering};
 
-    fn err(errno: i32) -> std::io::Error {
-        std::io::Error::from_raw_os_error(errno)
+    fn err(errno: i32) -> io::Error {
+        io::Error::from_raw_os_error(errno)
+    }
+
+    struct TestDir(PathBuf);
+
+    impl TestDir {
+        fn new() -> Self {
+            static NEXT: AtomicUsize = AtomicUsize::new(0);
+            loop {
+                let path = std::env::temp_dir().join(format!(
+                    "openxcvr-verified-i2c-{}-{}",
+                    std::process::id(),
+                    NEXT.fetch_add(1, Ordering::Relaxed),
+                ));
+                match fs::create_dir(&path) {
+                    Ok(()) => return Self(path),
+                    Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
+                    Err(error) => panic!("create i2c-dev fixture: {error}"),
+                }
+            }
+        }
+    }
+
+    impl Drop for TestDir {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn identity(meta: &Metadata) -> (u64, u64, u64) {
+        (meta.dev(), meta.ino(), meta.rdev())
+    }
+
+    #[test]
+    fn verified_open_refuses_symlink_but_both_opens_respect_its_target_lock() {
+        let _guard = crate::test_guard();
+        let dir = TestDir::new();
+        let path = dir.0.join("node");
+        let alias = dir.0.join("alias");
+        fs::write(&path, []).unwrap();
+        symlink(&path, &alias).unwrap();
+
+        let held = DeviceLock::acquire(path.as_os_str()).unwrap();
+        let do_verified = || I2cDevBus::open_verified(&alias, |_| panic!("verify on symlink"));
+        for result in [I2cDevBus::open(&alias), do_verified()] {
+            let error = result.err().unwrap();
+            assert_eq!(error.kind, ErrorKind::Busy);
+            assert!(!error.write_may_have_applied);
+        }
+        drop(held);
+
+        let error = do_verified().err().unwrap();
+        assert_eq!(error.kind, ErrorKind::Io);
+        assert!(error.detail.ends_with(&err(libc::ELOOP).to_string()));
+        assert!(!error.write_may_have_applied);
+        drop(DeviceLock::acquire(path.as_os_str()).expect("released after ELOOP"));
+
+        let error = I2cDevBus::open(&alias).err().unwrap();
+        assert!(error.detail.ends_with(&err(libc::ENOTTY).to_string()));
+        DeviceLock::acquire(path.as_os_str()).expect("released after legacy open failure");
+    }
+
+    #[test]
+    fn verified_open_checks_retained_fd_after_path_swap_and_can_refuse_before_ioctls() {
+        let _guard = crate::test_guard();
+        let dir = TestDir::new();
+        let path = dir.0.join("node");
+        let saved = dir.0.join("original");
+        fs::write(&path, []).unwrap();
+        let expected = identity(&fs::metadata(&path).unwrap());
+
+        for accept in [false, true] {
+            let mut opened_fd = None;
+            let result = I2cDevBus::open_verified_with(
+                &path,
+                |path| {
+                    let node = I2cDev::open_nofollow(path)?;
+                    opened_fd = Some(node.as_raw_fd());
+                    // Replace the path before metadata is collected, keeping the
+                    // original linked so the fixture also works on virtiofs.
+                    fs::rename(path, &saved)?;
+                    fs::write(path, [])?;
+                    Ok(node)
+                },
+                |meta| {
+                    assert_eq!(identity(meta), expected);
+                    assert_ne!(identity(&fs::metadata(&path).unwrap()), expected);
+                    assert_eq!(
+                        DeviceLock::acquire(path.as_os_str()).unwrap_err().kind,
+                        ErrorKind::Busy,
+                    );
+                    if accept {
+                        Ok(())
+                    } else {
+                        Err(Error::new(ErrorKind::Invalid, "verification refused"))
+                    }
+                },
+                |node| {
+                    assert!(accept, "queried I2C_FUNCS after verification refused");
+                    assert_eq!(identity(&node.metadata().unwrap()), expected);
+                    Ok(I2C_FUNC_I2C)
+                },
+            );
+            if accept {
+                let bus = result.unwrap();
+                assert_eq!(Some(bus.as_raw_fd()), opened_fd);
+                assert_eq!(identity(&bus.metadata().unwrap()), expected);
+                assert_eq!(
+                    DeviceLock::acquire(path.as_os_str()).unwrap_err().kind,
+                    ErrorKind::Busy
+                );
+                drop(bus);
+            } else {
+                let error = result.err().unwrap();
+                assert_eq!(error.kind, ErrorKind::Invalid);
+                assert_eq!(error.detail, "verification refused");
+                assert!(!error.write_may_have_applied);
+            }
+            DeviceLock::acquire(path.as_os_str()).expect("released after verifier refusal or drop");
+            fs::rename(&saved, &path).unwrap();
+        }
+    }
+
+    #[test]
+    fn verified_open_releases_lock_on_missing_node_and_capability_failures() {
+        let _guard = crate::test_guard();
+        let dir = TestDir::new();
+        let path = dir.0.join("node");
+        let error = I2cDevBus::open_verified(&path, |_| panic!("verify on absent node"))
+            .err()
+            .unwrap();
+        assert_eq!(error.kind, ErrorKind::Disconnected);
+        drop(DeviceLock::acquire(path.as_os_str()).expect("released after missing node"));
+
+        // The real I2C_FUNCS on a regular file fails, but only after verify succeeds.
+        fs::write(&path, []).unwrap();
+        let mut verified = false;
+        let error = I2cDevBus::open_verified(&path, |_| {
+            verified = true;
+            Ok(())
+        })
+        .err()
+        .unwrap();
+        assert!(verified);
+        assert_eq!(error.kind, ErrorKind::Io);
+        assert!(error.detail.ends_with(&err(libc::ENOTTY).to_string()));
+        assert!(!error.write_may_have_applied);
+        drop(DeviceLock::acquire(path.as_os_str()).expect("released after I2C_FUNCS failure"));
+
+        let error = I2cDevBus::open_verified_with(
+            &path,
+            |path| I2cDev::open_nofollow(path),
+            |_| Ok(()),
+            |_| Ok(0),
+        )
+        .err()
+        .unwrap();
+        assert_eq!(error.kind, ErrorKind::Unsupported);
+        DeviceLock::acquire(path.as_os_str()).expect("released after unsupported capability mask");
     }
 
     #[test]
@@ -633,29 +846,40 @@ mod tests {
         assert_eq!(kind_for(&error, Phase::Transfer), ErrorKind::ShortTransfer);
     }
 
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    enum Call {
+        Claim(u8),
+        Write,
+        WriteRead,
+    }
+
     /// A node that fails where the test says, recording what it was asked.
     #[derive(Default)]
     struct FakeNode {
         claim_errno: Option<i32>,
         transfer_error: Option<std::io::Error>,
-        claims: Vec<u8>,
-        transfers: usize,
+        calls: Vec<Call>,
+        claimed: Option<u8>,
     }
 
     impl Node for FakeNode {
         fn claim(&mut self, address: u8) -> std::io::Result<bool> {
-            self.claims.push(address);
+            self.calls.push(Call::Claim(address));
+            let changed = self.claimed.take() != Some(address);
             match self.claim_errno {
                 Some(errno) => Err(err(errno)),
-                None => Ok(true),
+                None => {
+                    self.claimed = Some(address);
+                    Ok(changed)
+                }
             }
         }
         fn transfer_write(&mut self, _bytes: &[u8]) -> std::io::Result<()> {
-            self.transfers += 1;
+            self.calls.push(Call::Write);
             self.transfer_error.take().map_or(Ok(()), Err)
         }
         fn transfer_write_read(&mut self, _prefix: &[u8], out: &mut [u8]) -> std::io::Result<()> {
-            self.transfers += 1;
+            self.calls.push(Call::WriteRead);
             match self.transfer_error.take() {
                 Some(e) => Err(e),
                 None => {
@@ -663,6 +887,12 @@ mod tests {
                     Ok(())
                 }
             }
+        }
+        fn smbus_write(&mut self, _register: u8, data: &[u8]) -> io::Result<()> {
+            self.transfer_write(data)
+        }
+        fn smbus_read(&mut self, register: u8, out: &mut [u8]) -> io::Result<()> {
+            self.transfer_write_read(&[register], out)
         }
     }
 
@@ -672,6 +902,40 @@ mod tests {
 
     fn addr() -> Address7 {
         Address7::new(0x50).unwrap()
+    }
+
+    #[test]
+    fn consecutive_same_address_transfers_recheck_claim_and_refuse_a_newly_busy_address() {
+        for mode in [TransferMode::Raw, TransferMode::Smbus] {
+            for (is_read, call) in [(false, Call::Write), (true, Call::WriteRead)] {
+                let mut bus = Adapter {
+                    node: FakeNode::default(),
+                    mode,
+                };
+                let mut out = [0];
+                let transfer = |bus: &mut Adapter<FakeNode>, out: &mut [u8]| {
+                    if is_read {
+                        bus.write_read(addr(), &[0], out, deadline())
+                    } else {
+                        bus.write(addr(), &[0, 0xa5], deadline())
+                    }
+                };
+                transfer(&mut bus, &mut out).unwrap();
+                transfer(&mut bus, &mut out).unwrap();
+                assert_eq!(
+                    bus.node.calls,
+                    [Call::Claim(0x50), call, Call::Claim(0x50), call]
+                );
+                bus.node.calls.clear();
+                bus.node.claim_errno = Some(libc::EBUSY);
+                out.fill(0);
+                let error = transfer(&mut bus, &mut out).unwrap_err();
+                assert_eq!(error.kind, ErrorKind::Busy);
+                assert!(!error.write_may_have_applied);
+                assert_eq!(bus.node.calls, [Call::Claim(0x50)]);
+                assert_eq!(out, [0]);
+            }
+        }
     }
 
     #[test]
@@ -698,7 +962,7 @@ mod tests {
                 !e.write_may_have_applied,
                 "claim failed before any transfer"
             );
-            assert_eq!(node.transfers, 0);
+            assert_eq!(node.calls, [Call::Claim(0x50)]);
             let mut out = [0u8; 2];
             let e = write_read_via(
                 TransferMode::Raw,
@@ -711,7 +975,7 @@ mod tests {
             .unwrap_err();
             assert_eq!(e.kind, kind);
             assert!(!e.write_may_have_applied);
-            assert_eq!(node.transfers, 0);
+            assert_eq!(node.calls, [Call::Claim(0x50), Call::Claim(0x50)]);
         }
     }
 
@@ -748,7 +1012,7 @@ mod tests {
                 e.write_may_have_applied,
                 "a submitted write may have applied"
             );
-            assert_eq!((node.claims.as_slice(), node.transfers), (&[0x50][..], 1));
+            assert_eq!(node.calls, [Call::Claim(0x50), Call::Write]);
 
             let again = match raw {
                 Some(errno) => err(errno),
@@ -780,7 +1044,7 @@ mod tests {
         let e = write_via(TransferMode::Raw, &mut node, addr(), &[0x00], past).unwrap_err();
         assert_eq!(e.kind, ErrorKind::Timeout);
         assert!(!e.write_may_have_applied);
-        assert_eq!((node.claims.len(), node.transfers), (0, 0));
+        assert!(node.calls.is_empty());
         let mut out = [0x11u8; 2];
         let e = write_read_via(
             TransferMode::Raw,
@@ -793,7 +1057,7 @@ mod tests {
         .unwrap_err();
         assert_eq!(e.kind, ErrorKind::Timeout);
         assert!(!e.write_may_have_applied);
-        assert_eq!((node.claims.len(), node.transfers), (0, 0));
+        assert!(node.calls.is_empty());
         assert_eq!(out, [0x11; 2], "nothing was read");
     }
 
@@ -811,7 +1075,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(out, [0xa5; 3]);
-        assert_eq!((node.claims.as_slice(), node.transfers), (&[0x50][..], 1));
+        assert_eq!(node.calls, [Call::Claim(0x50), Call::WriteRead]);
     }
 
     #[test]
