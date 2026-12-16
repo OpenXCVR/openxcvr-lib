@@ -22,8 +22,11 @@ if unified_only:
     configure = root / "configure"
     driver_args = []
     if toolchain:
-        (target,) = toolchain
-        driver_args = ["-G", "Ninja", f"-DCMAKE_C_COMPILER_TARGET={target}"]
+        if any(arg.startswith("-") for arg in toolchain):
+            driver_args = list(toolchain)
+        else:
+            (target,) = toolchain
+            driver_args = ["-G", "Ninja", f"-DCMAKE_C_COMPILER_TARGET={target}"]
     result = subprocess.run(
         [cmake, "-S", source, "-B", str(configure), *driver_args,
          f"-DCMAKE_C_COMPILER={compiler}", "-DCMAKE_BUILD_TYPE=Release",

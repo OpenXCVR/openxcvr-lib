@@ -33,15 +33,14 @@ name: artifacts
 #      pkg-config file, linked statically and shared, printing the identity
 #      from a fixture capture and requiring the two identities to match.
 #
-# Rich component: `-DOPENXCVR_C_RICH=ON` only on the Linux baseline leg,
-# which keeps that build and its CTest suite in addition to the unified
-# package check. bindings/c/cmake/rich.cmake fails closed (FATAL_ERROR)
-# off native 64-bit GNU/Linux with GCC/Clang — that refusal is a designed
-# ABI qualification gate, not a bug, so the macOS/Windows legs never
-# configure rich: their standalone C SDK builds use the default, and the
-# unified package check configures -DOPENXCVR_C_UNIFIED=ON
-# -DOPENXCVR_C_RICH=OFF so rich.cmake's Linux-only checks never run there.
-# Their manifests record rich_component: false.
+# Rich vs unified components: `-DOPENXCVR_C_RICH=ON` runs only on the Linux
+# baseline leg (bindings/c/cmake/rich.cmake fails closed off native 64-bit
+# GNU/Linux with GCC/Clang, and includes unified.cmake). Every leg builds,
+# tests, and packages the shipped unified library (`-DOPENXCVR_C_UNIFIED=ON`)
+# with SOVERSION 0 in its distributable tarball alongside `openxcvr_c`.
+# macOS and Windows legs configure `-DOPENXCVR_C_UNIFIED=ON -DOPENXCVR_C_RICH=OFF`
+# so rich.cmake's Linux-only checks never run there, and record
+# `rich_component: false`, `unified_component: true` in manifest.json.
 #
 # macOS x86_64 approach and its evidence: GitHub retired the Intel
 # (macos-13) runner image, so the only hosted macOS runners are arm64
@@ -91,7 +90,7 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: ${{ runner.os }}-cargo-artifacts-${{ hashFiles('**/Cargo.lock') }}
+          key: ${{ runner.os }}-cargo-artifacts-${{ hashFiles('**/Cargo.toml') }}
       # R2: `emitters::go::tests::test_format_go` asserts gofmt-formatted
       # output, and `format_go()` falls back to the raw code when gofmt is
       # absent from PATH. Install the same Go toolchain parity.yml uses on
@@ -175,6 +174,7 @@ jobs:
               "cmake": os.environ["CMAKE_CAPTION"],
               "c_compiler": os.environ["C_CAPTION"],
               "rich_component": True,
+              "unified_component": True,
               "rust_rlibs_included": False,
               "notes": "Rich component built per bindings/c/cmake/rich.cmake "
                        "and installed by its install rules; libopenxcvr_unified.a "
@@ -202,11 +202,17 @@ jobs:
           # path: normalize before asserting the prefix resolves to the
           # unpacked package root.
           test "$(cd "$(pkg-config --variable=prefix openxcvr-c)" && pwd)" = "$PKG"
+          test "$(cd "$(pkg-config --variable=prefix openxcvr-unified)" && pwd)" = "$PKG"
           cc -Wall -Wextra -Werror -o smoke bindings/c/tests/package_smoke.c \
             -Wl,-rpath,"$PKG/lib" $(pkg-config --cflags --libs openxcvr-c)
           file smoke | grep -q "ELF 64-bit LSB .* x86-64"
-          file "$PKG/lib/libopenxcvr_c.so" | grep -q "ELF 64-bit LSB .* x86-64"
-          ldd smoke | grep -q "libopenxcvr_c.so => $PKG/lib/libopenxcvr_c.so"
+          test -L "$PKG/lib/libopenxcvr_c.so"
+          test -L "$PKG/lib/libopenxcvr_c.so.0"
+          file -L "$PKG/lib/libopenxcvr_c.so" | grep -q "ELF 64-bit LSB .* x86-64"
+          ldd smoke | grep -q "libopenxcvr_c\.so\.0 => $PKG/lib/libopenxcvr_c\.so\.0"
+          test -L "$PKG/lib/libopenxcvr_unified.so"
+          test -L "$PKG/lib/libopenxcvr_unified.so.0"
+          file -L "$PKG/lib/libopenxcvr_unified.so" | grep -q "ELF 64-bit LSB .* x86-64"
           ./smoke bindings/c/tests/dispatch_table.txt
       # The Linux leg keeps its -DOPENXCVR_C_RICH=ON build and CTest suite
       # above; this check separately configures the shipped unified core
@@ -240,7 +246,7 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: ${{ runner.os }}-cargo-artifacts-arm64-${{ hashFiles('**/Cargo.lock') }}
+          key: ${{ runner.os }}-cargo-artifacts-arm64-${{ hashFiles('**/Cargo.toml') }}
       # R2: same pinned Go toolchain as the linux leg (macOS images ship no
       # gofmt, and `format_go()` silently falls back to unformatted output).
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5 (v5.6.0)
@@ -261,17 +267,24 @@ jobs:
       - name: Workspace tests
         run: cargo test --workspace
       # rich.cmake fails closed off native GNU/Linux, so macOS legs build the
-      # standalone C SDK (rich=OFF, the default).
-      - name: C SDK build + CTest + install
+      # C SDK with the portable unified library (UNIFIED=ON, RICH=OFF).
+      - name: C SDK build + CTest + install (unified)
         run: |
           set -euxo pipefail
-          cmake -S bindings/c -B build-c -DCMAKE_BUILD_TYPE=Release
+          cmake -S bindings/c -B build-c -DCMAKE_BUILD_TYPE=Release \
+            -DOPENXCVR_C_UNIFIED=ON -DOPENXCVR_C_RICH=OFF
           cmake --build build-c --parallel
           ctest --test-dir build-c --output-on-failure
           cmake --install build-c --prefix "$PWD/pkgroot"
           test "$(lipo -archs build-c/openxcvr_c_checked_linkage_cpp | tr -d '[:space:]')" = "$ARCH"
+          test -L "$PWD/pkgroot/lib/libopenxcvr_c.dylib"
+          test -L "$PWD/pkgroot/lib/libopenxcvr_c.0.dylib"
           test "$(lipo -archs "$PWD/pkgroot/lib/libopenxcvr_c.dylib" | tr -d '[:space:]')" = "$ARCH"
           test "$(lipo -archs "$PWD/pkgroot/lib/libopenxcvr_c.a" | tr -d '[:space:]')" = "$ARCH"
+          test -L "$PWD/pkgroot/lib/libopenxcvr_unified.dylib"
+          test -L "$PWD/pkgroot/lib/libopenxcvr_unified.0.dylib"
+          test "$(lipo -archs "$PWD/pkgroot/lib/libopenxcvr_unified.dylib" | tr -d '[:space:]')" = "$ARCH"
+          test "$(lipo -archs "$PWD/pkgroot/lib/libopenxcvr_unified.a" | tr -d '[:space:]')" = "$ARCH"
       - name: Stage defined package
         run: |
           set -euxo pipefail
@@ -285,11 +298,12 @@ jobs:
             sed "s|^prefix=.*|prefix=\${pcfiledir}/../..|" "$pc" > "$pc_tmp/pc"
             mv "$pc_tmp/pc" "$pc"
           done
-          # Relocatable dylib: the installed id (absolute staging prefix)
-          # becomes @rpath/... so the unpacked package loads wherever the
-          # consumer's rpath points.
-          install_name_tool -id "@rpath/libopenxcvr_c.dylib" \
-            dist/"$DIST"/lib/libopenxcvr_c.dylib
+          # Relocatable dylibs: the installed SOVERSION ids become @rpath/...
+          # so the unpacked package loads wherever the consumer's rpath points.
+          install_name_tool -id "@rpath/libopenxcvr_c.0.dylib" \
+            dist/"$DIST"/lib/libopenxcvr_c.0.dylib
+          install_name_tool -id "@rpath/libopenxcvr_unified.0.dylib" \
+            dist/"$DIST"/lib/libopenxcvr_unified.0.dylib
           echo "DIST=$DIST" >> "$GITHUB_ENV"
       - name: Write manifest.json
         run: |
@@ -325,8 +339,10 @@ jobs:
               "cmake": os.environ["CMAKE_CAPTION"],
               "c_compiler": os.environ["C_CAPTION"],
               "rich_component": False,
+              "unified_component": True,
               "rust_rlibs_included": False,
-              "notes": "Standalone C SDK; the rich component is not built "
+              "notes": "C SDK plus portable openxcvr-unified library (static "
+                       "and SOVERSION 0 dylib); the rich component is not built "
                        "(bindings/c/cmake/rich.cmake qualifies it for native "
                        "GNU/Linux only). No Rust rlibs packaged: core Rust "
                        "crates are source-consumed per docs/versioning.md.",
@@ -350,16 +366,21 @@ jobs:
           # See the linux-x86_64 leg: normalize pkg-config's ${pcfiledir}
           # expansion before the prefix assert.
           test "$(cd "$(pkg-config --variable=prefix openxcvr-c)" && pwd)" = "$PKG"
+          test "$(cd "$(pkg-config --variable=prefix openxcvr-unified)" && pwd)" = "$PKG"
           cc -Wall -Wextra -Werror -arch "$ARCH" -o smoke \
             bindings/c/tests/package_smoke.c -Wl,-rpath,"$PKG/lib" \
             $(pkg-config --cflags --libs openxcvr-c)
           test "$(lipo -archs smoke | tr -d '[:space:]')" = "$ARCH"
           test "$(lipo -archs "$PKG/lib/libopenxcvr_c.dylib" | tr -d '[:space:]')" = "$ARCH"
           test "$(lipo -archs "$PKG/lib/libopenxcvr_c.a" | tr -d '[:space:]')" = "$ARCH"
+          test "$(lipo -archs "$PKG/lib/libopenxcvr_unified.dylib" | tr -d '[:space:]')" = "$ARCH"
+          test "$(lipo -archs "$PKG/lib/libopenxcvr_unified.a" | tr -d '[:space:]')" = "$ARCH"
           file smoke | grep -q "Mach-O 64-bit .* $ARCH"
-          file "$PKG/lib/libopenxcvr_c.dylib" | grep -q "Mach-O 64-bit .* $ARCH"
-          otool -D "$PKG/lib/libopenxcvr_c.dylib" | grep -q "@rpath/libopenxcvr_c.dylib"
-          otool -L smoke | grep -q "@rpath/libopenxcvr_c.dylib"
+          file -L "$PKG/lib/libopenxcvr_c.dylib" | grep -q "Mach-O 64-bit .* $ARCH"
+          file -L "$PKG/lib/libopenxcvr_unified.dylib" | grep -q "Mach-O 64-bit .* $ARCH"
+          otool -D "$PKG/lib/libopenxcvr_c.dylib" | grep -q "@rpath/libopenxcvr_c.0.dylib"
+          otool -D "$PKG/lib/libopenxcvr_unified.dylib" | grep -q "@rpath/libopenxcvr_unified.0.dylib"
+          otool -L smoke | grep -q "@rpath/libopenxcvr_c.0.dylib"
           ./smoke bindings/c/tests/dispatch_table.txt
       # Native arm64: the script configures the shipped unified core with
       # -DOPENXCVR_C_UNIFIED=ON -DOPENXCVR_C_RICH=OFF (never rich.cmake).
@@ -394,7 +415,7 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: ${{ runner.os }}-cargo-artifacts-x86_64-${{ hashFiles('**/Cargo.lock') }}
+          key: ${{ runner.os }}-cargo-artifacts-x86_64-${{ hashFiles('**/Cargo.toml') }}
       # R2: same pinned Go toolchain as the linux leg (macOS images ship no
       # gofmt, and `format_go()` silently falls back to unformatted output).
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5 (v5.6.0)
@@ -478,9 +499,11 @@ jobs:
             > "$PWD/cc-x86_64/c++"
           chmod +x "$PWD/cc-x86_64/cc" "$PWD/cc-x86_64/c++"
           cmake -S bindings/c -B build-c -DCMAKE_BUILD_TYPE=Release \
+            -DOPENXCVR_C_UNIFIED=ON -DOPENXCVR_C_RICH=OFF \
             "-DCMAKE_OSX_ARCHITECTURES=$ARCH" \
             "-DCMAKE_C_COMPILER=$PWD/cc-x86_64/cc" \
-            "-DCMAKE_CXX_COMPILER=$PWD/cc-x86_64/c++"
+            "-DCMAKE_CXX_COMPILER=$PWD/cc-x86_64/c++" \
+            "-DOPENXCVR_RICH_RUST_TARGET=$RUST_TARGET"
           grep -F "CMAKE_C_COMPILER" build-c/CMakeCache.txt | grep -F "$PWD/cc-x86_64/cc"
           grep -F "CMAKE_CXX_COMPILER" build-c/CMakeCache.txt | grep -F "$PWD/cc-x86_64/c++"
           # The host-arch default must be overridden, not merely shadowed.
@@ -493,9 +516,17 @@ jobs:
           echo "archs: cpp smoke = $(lipo -archs build-c/openxcvr_c_checked_linkage_cpp)"
           echo "archs: dylib     = $(lipo -archs "$PWD/pkgroot/lib/libopenxcvr_c.dylib")"
           echo "archs: archive   = $(lipo -archs "$PWD/pkgroot/lib/libopenxcvr_c.a")"
+          echo "archs: unified d = $(lipo -archs "$PWD/pkgroot/lib/libopenxcvr_unified.dylib")"
+          echo "archs: unified a = $(lipo -archs "$PWD/pkgroot/lib/libopenxcvr_unified.a")"
+          test -L "$PWD/pkgroot/lib/libopenxcvr_c.dylib"
+          test -L "$PWD/pkgroot/lib/libopenxcvr_c.0.dylib"
+          test -L "$PWD/pkgroot/lib/libopenxcvr_unified.dylib"
+          test -L "$PWD/pkgroot/lib/libopenxcvr_unified.0.dylib"
           test "$(lipo -archs build-c/openxcvr_c_checked_linkage_cpp | tr -d '[:space:]')" = "$ARCH"
           test "$(lipo -archs "$PWD/pkgroot/lib/libopenxcvr_c.dylib" | tr -d '[:space:]')" = "$ARCH"
           test "$(lipo -archs "$PWD/pkgroot/lib/libopenxcvr_c.a" | tr -d '[:space:]')" = "$ARCH"
+          test "$(lipo -archs "$PWD/pkgroot/lib/libopenxcvr_unified.dylib" | tr -d '[:space:]')" = "$ARCH"
+          test "$(lipo -archs "$PWD/pkgroot/lib/libopenxcvr_unified.a" | tr -d '[:space:]')" = "$ARCH"
       - name: Stage defined package
         run: |
           set -euxo pipefail
@@ -509,8 +540,10 @@ jobs:
             sed "s|^prefix=.*|prefix=\${pcfiledir}/../..|" "$pc" > "$pc_tmp/pc"
             mv "$pc_tmp/pc" "$pc"
           done
-          install_name_tool -id "@rpath/libopenxcvr_c.dylib" \
-            dist/"$DIST"/lib/libopenxcvr_c.dylib
+          install_name_tool -id "@rpath/libopenxcvr_c.0.dylib" \
+            dist/"$DIST"/lib/libopenxcvr_c.0.dylib
+          install_name_tool -id "@rpath/libopenxcvr_unified.0.dylib" \
+            dist/"$DIST"/lib/libopenxcvr_unified.0.dylib
           echo "DIST=$DIST" >> "$GITHUB_ENV"
       - name: Write manifest.json
         run: |
@@ -546,15 +579,17 @@ jobs:
               "cmake": os.environ["CMAKE_CAPTION"],
               "c_compiler": os.environ["C_CAPTION"],
               "rich_component": False,
+              "unified_component": True,
               "rust_rlibs_included": False,
               "notes": "Cross-built x86_64 on an arm64 macOS runner with the "
                        "Xcode toolchain (Intel runners are retired; macOS "
                        "runners have no container runtime, so the Docker-based "
                        "cross tool cannot run there). Binaries execute under "
-                       "Rosetta 2. CMake-driven builds, configure probes and "
-                       "CTest invocations go through the forced-arch cc/c++ "
-                       "wrappers; the package-verify consumer is compiled with "
-                       "the system compiler plus an explicit -arch flag for "
+                       "Rosetta 2. Includes portable openxcvr-unified (static "
+                       "and SOVERSION 0 dylib). CMake-driven builds, configure "
+                       "probes and CTest invocations go through the forced-arch "
+                       "cc/c++ wrappers; the package-verify consumer is compiled "
+                       "with the system compiler plus an explicit -arch flag for "
                        "the leg's architecture. The rich component is not built "
                        "(Linux-only qualification, bindings/c/cmake/rich.cmake). "
                        "No Rust rlibs packaged: core Rust crates are source-consumed "
@@ -582,19 +617,26 @@ jobs:
           # See the linux-x86_64 leg: normalize pkg-config's ${pcfiledir}
           # expansion before the prefix assert.
           test "$(cd "$(pkg-config --variable=prefix openxcvr-c)" && pwd)" = "$PKG"
+          test "$(cd "$(pkg-config --variable=prefix openxcvr-unified)" && pwd)" = "$PKG"
           cc -Wall -Wextra -Werror -arch "$ARCH" -o smoke \
             bindings/c/tests/package_smoke.c -Wl,-rpath,"$PKG/lib" \
             $(pkg-config --cflags --libs openxcvr-c)
           echo "archs: smoke     = $(lipo -archs smoke)"
           echo "archs: dylib     = $(lipo -archs "$PKG/lib/libopenxcvr_c.dylib")"
           echo "archs: archive   = $(lipo -archs "$PKG/lib/libopenxcvr_c.a")"
+          echo "archs: unified d = $(lipo -archs "$PKG/lib/libopenxcvr_unified.dylib")"
+          echo "archs: unified a = $(lipo -archs "$PKG/lib/libopenxcvr_unified.a")"
           test "$(lipo -archs smoke | tr -d '[:space:]')" = "$ARCH"
           test "$(lipo -archs "$PKG/lib/libopenxcvr_c.dylib" | tr -d '[:space:]')" = "$ARCH"
           test "$(lipo -archs "$PKG/lib/libopenxcvr_c.a" | tr -d '[:space:]')" = "$ARCH"
+          test "$(lipo -archs "$PKG/lib/libopenxcvr_unified.dylib" | tr -d '[:space:]')" = "$ARCH"
+          test "$(lipo -archs "$PKG/lib/libopenxcvr_unified.a" | tr -d '[:space:]')" = "$ARCH"
           file smoke | grep -q "Mach-O 64-bit .* $ARCH"
-          file "$PKG/lib/libopenxcvr_c.dylib" | grep -q "Mach-O 64-bit .* $ARCH"
-          otool -D "$PKG/lib/libopenxcvr_c.dylib" | grep -q "@rpath/libopenxcvr_c.dylib"
-          otool -L smoke | grep -q "@rpath/libopenxcvr_c.dylib"
+          file -L "$PKG/lib/libopenxcvr_c.dylib" | grep -q "Mach-O 64-bit .* $ARCH"
+          file -L "$PKG/lib/libopenxcvr_unified.dylib" | grep -q "Mach-O 64-bit .* $ARCH"
+          otool -D "$PKG/lib/libopenxcvr_c.dylib" | grep -q "@rpath/libopenxcvr_c.0.dylib"
+          otool -D "$PKG/lib/libopenxcvr_unified.dylib" | grep -q "@rpath/libopenxcvr_unified.0.dylib"
+          otool -L smoke | grep -q "@rpath/libopenxcvr_c.0.dylib"
           ./smoke bindings/c/tests/dispatch_table.txt
       # Cross leg: the script configures the shipped unified core with
       # -DOPENXCVR_C_UNIFIED=ON -DOPENXCVR_C_RICH=OFF (never rich.cmake),
@@ -681,7 +723,7 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: ${{ runner.os }}-cargo-artifacts-${{ hashFiles('**/Cargo.lock') }}
+          key: ${{ runner.os }}-cargo-artifacts-${{ hashFiles('**/Cargo.toml') }}
       # R2: same pinned Go toolchain as the linux leg, so the gofmt the Go
       # emitter golden is asserted against exists here too.
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5 (v5.6.0)
@@ -744,6 +786,7 @@ jobs:
           }
           Write-Host "C SDK target: $triple; dynamic MSVC CRT: MultiThreadedDLL (/MD-equivalent)"
           cmake -S bindings/c -B build-c -G Ninja -DCMAKE_BUILD_TYPE=Release `
+            -DOPENXCVR_C_UNIFIED=ON -DOPENXCVR_C_RICH=OFF `
             "-DCMAKE_C_COMPILER=$clang" "-DCMAKE_CXX_COMPILER=$clangxx" `
             "-DCMAKE_C_COMPILER_TARGET=$env:RUST_TARGET" "-DCMAKE_CXX_COMPILER_TARGET=$env:RUST_TARGET" `
             -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreadedDLL `
@@ -780,7 +823,7 @@ jobs:
       # structurally Unix-oriented. The package-verify step below performs
       # the equivalent installed-consumer proof on Windows itself.
       - name: C SDK tests
-        run: ctest --test-dir build-c -C Release --output-on-failure -E "openxcvr_c_installed_shared_link|openxcvr_c_installed_f16_consumer|openxcvr_c_checked_page_portability|openxcvr_c_installed_checked_consumer"
+        run: ctest --test-dir build-c -C Release --output-on-failure -E "openxcvr_c_installed_shared_link|openxcvr_c_installed_f16_consumer|openxcvr_c_checked_page_portability|openxcvr_c_installed_checked_consumer|openxcvr_unified_installed"
       - name: C SDK install to staging prefix
         run: cmake --install build-c --config Release --prefix pkgroot
       - name: Stage defined package
@@ -791,6 +834,11 @@ jobs:
           test -f pkgroot/bin/openxcvr_c.dll
           test -f pkgroot/lib/openxcvr_c.lib
           test -f pkgroot/lib/openxcvr_c_static.lib
+          test -f pkgroot/bin/openxcvr_unified.dll
+          test -f pkgroot/lib/openxcvr_unified.lib
+          test -f pkgroot/lib/openxcvr_unified_static.lib
+          test -f pkgroot/include/openxcvr/unified.h
+          test -f pkgroot/lib/pkgconfig/openxcvr-unified.pc
           mkdir -p "dist/$DIST"
           mv pkgroot/include "dist/$DIST/include"
           mv pkgroot/lib "dist/$DIST/lib"
@@ -857,16 +905,19 @@ jobs:
               "cmake": os.environ["CMAKE_CAPTION"],
               "c_compiler": compiler,
               "rich_component": False,
+              "unified_component": True,
               "rust_rlibs_included": False,
               "notes": "Clang GNU-driver build with MSVC ABI and dynamic MSVC CRT; "
                        "staged-package consumers validated separately with cl /W4 /MD. "
                        "The Windows runner is Windows Server (see "
                        "runner_os_caption), not native Windows 11. "
-                       "lib/openxcvr_c.lib is the DLL import library; the "
-                       "static archive is built/installed as lib/openxcvr_c_static.lib. "
-                       "The DLL's exports come "
+                       "lib/openxcvr_c.lib and lib/openxcvr_unified.lib are the "
+                       "DLL import libraries; the static archives are installed "
+                       "as lib/openxcvr_c_static.lib and "
+                       "lib/openxcvr_unified_static.lib. The DLL's exports come "
                        "from CMAKE_WINDOWS_EXPORT_ALL_SYMBOLS=ON (the C SDK "
-                       "declares no dllexport): function symbols only, so "
+                       "declares no dllexport; openxcvr_unified uses an explicit "
+                       ".def allowlist): function symbols only, so "
                        "public data symbols such as "
                        "openxcvr_cmis_vdm_page_tags are reachable through "
                        "the static archive, not the DLL. The rich component is not "
@@ -901,6 +952,7 @@ jobs:
           copy /y "fresh\%DIST%\bin\openxcvr_c.dll" . >nul || exit /b 1
           dumpbin /headers smoke.exe | findstr /c:"machine (x64)" || exit /b 1
           dumpbin /headers "fresh\%DIST%\bin\openxcvr_c.dll" | findstr /c:"machine (x64)" || exit /b 1
+          dumpbin /headers "fresh\%DIST%\bin\openxcvr_unified.dll" | findstr /c:"machine (x64)" || exit /b 1
           dumpbin /dependents smoke.exe | findstr /c:"openxcvr_c.dll" || exit /b 1
           smoke.exe bindings\c\tests\dispatch_table.txt || exit /b 1
           cl /nologo /W4 /MD /I "fresh\%DIST%\include" bindings\c\tests\package_smoke.c /Fe:smoke_static.exe /link /LIBPATH:"fresh\%DIST%\lib" openxcvr_c_static.lib || exit /b 1

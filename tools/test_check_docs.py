@@ -1484,6 +1484,76 @@ class InventoryHeaderTest(CheckDocsTestCase):
         self.assertIn("--scope reference --write-inventory", header)
         self.assertNotIn("--workspace", header)
 
+    def test_external_manifest_path_omits_openxcvr_lib_prefix_and_host_path(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            checkdocs.ROOT = root
+            checkdocs.ACTIVE_SCOPE = "workspace"
+            # Manifest in a sibling checkout under ROOT: render workspace-relative,
+            # never prefixed with openxcvr-lib/.
+            sibling_manifest = root / "openxcvr" / "lib" / "docs" / "fixture-manifest.toml"
+            checkdocs.MANIFEST_PATH = sibling_manifest
+            text = checkdocs.inventory([], [], [], [], [])
+            self.assertIn(
+                "## Entry points (single source: openxcvr/lib/docs/fixture-manifest.toml)",
+                text,
+            )
+            self.assertNotIn("openxcvr-lib/" + str(sibling_manifest), text)
+            # Manifest outside ROOT entirely: render basename only, never host path.
+            with tempfile.TemporaryDirectory() as ext:
+                ext_manifest = Path(ext) / "external-manifest.toml"
+                checkdocs.MANIFEST_PATH = ext_manifest
+                text_ext = checkdocs.inventory([], [], [], [], [])
+                self.assertIn(
+                    "## Entry points (single source: external-manifest.toml)",
+                    text_ext,
+                )
+                self.assertNotIn(str(ext), text_ext)
+                self.assertNotIn("openxcvr-lib/", "\n".join(
+                    line for line in text_ext.splitlines() if line.startswith("## Entry points")
+                ))
+
+
+class MountScopeFilterTest(CheckDocsTestCase):
+    """Unrelated mounts must not fail closed for scopes that omit both repos."""
+
+    def test_unrelated_missing_mount_ignored_in_other_scope(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "sample-driver").mkdir()
+            (root / "sample-driver" / "README.md").write_text("# driver\n", encoding="utf-8")
+            checkdocs.ROOT = root
+            checkdocs.ACTIVE_SCOPE = "sample-driver"
+            checkdocs.ACTIVE_REPOS = ("sample-driver",)
+            checkdocs.MANIFEST = {
+                "mounts": {
+                    "links": [
+                        {"path": "openxcvr-lib/notes", "source": "openxcvr/lib/notes"},
+                    ]
+                }
+            }
+            files, problems = checkdocs.doc_files()
+            self.assertEqual(problems, [])
+            self.assertEqual(files, [root / "sample-driver" / "README.md"])
+
+    def test_in_scope_missing_mount_still_fails_closed(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "openxcvr-lib").mkdir()
+            (root / "openxcvr-lib" / "README.md").write_text("# lib\n", encoding="utf-8")
+            checkdocs.ROOT = root
+            checkdocs.ACTIVE_SCOPE = "library"
+            checkdocs.ACTIVE_REPOS = ("openxcvr-lib",)
+            checkdocs.MANIFEST = {
+                "mounts": {
+                    "links": [
+                        {"path": "openxcvr-lib/notes", "source": "openxcvr/lib/notes"},
+                    ]
+                }
+            }
+            _files, problems = checkdocs.doc_files()
+            self.assertTrue(any("missing mount source" in p.message for p in problems))
+
 
 
 _TOOL_SRC = Path(__file__).resolve().parent / (Path(_SPEC.origin).name)

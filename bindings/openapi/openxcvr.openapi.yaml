@@ -38,6 +38,8 @@ info:
     keep `lanes` and `flags` null, as do rejected decodes. `checksums` is
     still always null (CMIS has no identity-byte checksum). Applications may
     be null for flat-memory modules.
+  # Independent wire-schema version (see docs/versioning.md#aggregate-json-schema),
+  # not the workspace crate version.
   version: "0.4.0"
   contact:
     name: openxcvr

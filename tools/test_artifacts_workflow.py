@@ -54,18 +54,32 @@ class ArtifactsWorkflowTests(unittest.TestCase):
         pkgroot = workdir / "pkgroot"
         (pkgroot / "include" / "openxcvr").mkdir(parents=True)
         (pkgroot / "include" / "openxcvr" / "openxcvr.h").write_text("/* h */\n", encoding="utf-8")
+        (pkgroot / "include" / "openxcvr" / "unified.h").write_text("/* unified */\n", encoding="utf-8")
         pc_dir = pkgroot / "lib" / "pkgconfig"
         pc_dir.mkdir(parents=True)
 
         if platform == "macos":
-            (pkgroot / "lib" / "libopenxcvr_c.dylib").write_bytes(b"dylib")
+            (pkgroot / "lib" / "libopenxcvr_c.0.3.0.dylib").write_bytes(b"dylib")
+            (pkgroot / "lib" / "libopenxcvr_c.0.dylib").symlink_to("libopenxcvr_c.0.3.0.dylib")
+            (pkgroot / "lib" / "libopenxcvr_c.dylib").symlink_to("libopenxcvr_c.0.dylib")
+            (pkgroot / "lib" / "libopenxcvr_unified.0.3.0.dylib").write_bytes(b"udylib")
+            (pkgroot / "lib" / "libopenxcvr_unified.0.dylib").symlink_to("libopenxcvr_unified.0.3.0.dylib")
+            (pkgroot / "lib" / "libopenxcvr_unified.dylib").symlink_to("libopenxcvr_unified.0.dylib")
         elif platform == "windows":
             (pkgroot / "bin").mkdir(parents=True)
             (pkgroot / "bin" / "openxcvr_c.dll").write_bytes(b"dll")
             (pkgroot / "lib" / "openxcvr_c.lib").write_bytes(b"imp")
             (pkgroot / "lib" / "openxcvr_c_static.lib").write_bytes(b"stat")
+            (pkgroot / "bin" / "openxcvr_unified.dll").write_bytes(b"udll")
+            (pkgroot / "lib" / "openxcvr_unified.lib").write_bytes(b"uimp")
+            (pkgroot / "lib" / "openxcvr_unified_static.lib").write_bytes(b"ustat")
         else:
-            (pkgroot / "lib" / "libopenxcvr_c.so").write_bytes(b"so")
+            (pkgroot / "lib" / "libopenxcvr_c.so.0.3.0").write_bytes(b"so")
+            (pkgroot / "lib" / "libopenxcvr_c.so.0").symlink_to("libopenxcvr_c.so.0.3.0")
+            (pkgroot / "lib" / "libopenxcvr_c.so").symlink_to("libopenxcvr_c.so.0")
+            (pkgroot / "lib" / "libopenxcvr_unified.so.0.3.0").write_bytes(b"uso")
+            (pkgroot / "lib" / "libopenxcvr_unified.so.0").symlink_to("libopenxcvr_unified.so.0.3.0")
+            (pkgroot / "lib" / "libopenxcvr_unified.so").symlink_to("libopenxcvr_unified.so.0")
 
         if include_pc:
             (pc_dir / "openxcvr-c.pc").write_text(
@@ -83,6 +97,14 @@ class ArtifactsWorkflowTests(unittest.TestCase):
                 "libdir=${exec_prefix}/lib\n"
                 "Name: openxcvr-c-rich\n"
                 "Libs: -L${libdir} -lopenxcvr_c_rich\n",
+                encoding="utf-8",
+            )
+            (pc_dir / "openxcvr-unified.pc").write_text(
+                "prefix=/tmp/ci-prefix/pkgroot\n"
+                "exec_prefix=${prefix}\n"
+                "libdir=${exec_prefix}/lib\n"
+                "Name: openxcvr-unified\n"
+                "Libs: -L${libdir} -lopenxcvr_unified\n",
                 encoding="utf-8",
             )
 
@@ -190,6 +212,14 @@ class ArtifactsWorkflowTests(unittest.TestCase):
                         "Name: openxcvr-c-rich\n"
                         "Libs: -L${libdir} -lopenxcvr_c_rich\n",
                     )
+                    self.assertEqual(
+                        (pc_dir / "openxcvr-unified.pc").read_text(encoding="utf-8"),
+                        "prefix=${pcfiledir}/../..\n"
+                        "exec_prefix=${prefix}\n"
+                        "libdir=${exec_prefix}/lib\n"
+                        "Name: openxcvr-unified\n"
+                        "Libs: -L${libdir} -lopenxcvr_unified\n",
+                    )
                     self.assertIn(f"DIST=openxcvr-c-{platform}-{arch}\n", github_env.read_text(encoding="utf-8"))
                     self.assertEqual(list(step_tmp.iterdir()), [], f"{job_id} leaked temp files in TMPDIR")
 
@@ -227,7 +257,7 @@ class ArtifactsWorkflowTests(unittest.TestCase):
                     env["ARCH"] = arch
                     env["SPY_SED_FAIL_PARTIAL"] = "1"
                     before = {p.name: p.read_bytes() for p in (workdir / "pkgroot" / "lib" / "pkgconfig").glob("*.pc")}
-                    self.assertEqual(len(before), 2)
+                    self.assertEqual(len(before), 3)
                     proc = subprocess.run(
                         ["bash", "-c", script],
                         cwd=workdir,
@@ -262,6 +292,35 @@ class ArtifactsWorkflowTests(unittest.TestCase):
                     self.assertNotEqual(proc.returncode, 0)
                     self.assertEqual(github_env.read_text(encoding="utf-8"), "")
                     self.assertEqual(list(step_tmp.iterdir()), [])
+
+    def test_workflows_hygiene_and_unified_shipping(self):
+        workflows_dir = REPO_ROOT / ".github" / "workflows"
+        for wf in sorted(workflows_dir.glob("*.yml")):
+            text = wf.read_text(encoding="utf-8")
+            yaml.safe_load(text)
+            self.assertNotIn(
+                "hashFiles('**/Cargo.lock')",
+                text,
+                f"{wf.name} uses gitignored Cargo.lock in cache key",
+            )
+        publish_text = (workflows_dir / "publish-check.yml").read_text(encoding="utf-8")
+        self.assertIn("SPDX-License-Identifier:.*GPL", publish_text)
+        supply_text = (workflows_dir / "supply-chain.yml").read_text(encoding="utf-8")
+        self.assertIn("--baseline-rev", supply_text)
+        artifacts = yaml.safe_load(WORKFLOW_PATH.read_text(encoding="utf-8"))
+        for job_id, platform, _arch in LEGS:
+            joined = "\n".join(s.get("run", "") for s in artifacts["jobs"][job_id]["steps"])
+            self.assertIn('"unified_component": True', joined, job_id)
+            if platform == "linux":
+                self.assertIn("-DOPENXCVR_C_RICH=ON", joined, job_id)
+                self.assertIn("libopenxcvr_c\\.so\\.0", joined, job_id)
+            elif platform == "macos":
+                self.assertIn("-DOPENXCVR_C_UNIFIED=ON", joined, job_id)
+                self.assertIn("@rpath/libopenxcvr_c.0.dylib", joined, job_id)
+                self.assertIn("@rpath/libopenxcvr_unified.0.dylib", joined, job_id)
+            else:
+                self.assertIn("-DOPENXCVR_C_UNIFIED=ON", joined, job_id)
+                self.assertIn("openxcvr_unified.dll", joined, job_id)
 
 
 if __name__ == "__main__":

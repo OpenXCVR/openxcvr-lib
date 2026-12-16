@@ -348,6 +348,11 @@ if(BUILD_TESTING)
                        openxcvr_unified_controls openxcvr_unified_steppers)
             set_property(TARGET ${target} PROPERTY MSVC_RUNTIME_LIBRARY MultiThreadedDLL)
         endforeach()
+    elseif(APPLE AND OPENXCVR_RICH_RUST_TARGET)
+        set(unified_configure_args "-DOPENXCVR_RICH_RUST_TARGET=${OPENXCVR_RICH_RUST_TARGET}")
+        if(CMAKE_OSX_ARCHITECTURES)
+            list(APPEND unified_configure_args "-DCMAKE_OSX_ARCHITECTURES=${CMAKE_OSX_ARCHITECTURES}")
+        endif()
     endif()
     # The rich shared library does not exist yet when rich.cmake is still
     # creating it, so the combined export check stays in rich.cmake.
@@ -361,7 +366,7 @@ if(BUILD_TESTING)
             COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/rich_configure_refusals.py
                 --unified-only
                 "${CMAKE_COMMAND}" "${CMAKE_CURRENT_SOURCE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}"
-                "${CMAKE_C_COMPILER}" ${unified_test_toolchain})
+                "${CMAKE_C_COMPILER}" ${unified_test_toolchain} ${unified_configure_args})
     endif()
     add_test(NAME openxcvr_unified_installed
         COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/installed_unified.py

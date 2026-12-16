@@ -53,8 +53,10 @@ jobs:
       - name: Detect baseline (latest release tag)
         id: baseline
         run: |
-          if [ -n "$(git tag -l)" ]; then
+          tag="$(git tag --list --sort=-v:refname | head -n 1)"
+          if [ -n "$tag" ]; then
             echo "have_tag=true" >> "$GITHUB_OUTPUT"
+            echo "baseline_tag=$tag" >> "$GITHUB_OUTPUT"
           else
             echo "No release tags exist yet: cargo-semver-checks has no baseline"
             echo "to compare against, so this run skips. It arms automatically"
@@ -65,4 +67,4 @@ jobs:
         run: cargo install cargo-semver-checks --locked
       - name: "Semver check (baseline = latest tag)"
         if: steps.baseline.outputs.have_tag == 'true'
-        run: cargo semver-checks --workspace
+        run: cargo semver-checks --workspace --baseline-rev "${{ steps.baseline.outputs.baseline_tag }}"

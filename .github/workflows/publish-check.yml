@@ -32,7 +32,7 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: ${{ runner.os }}-cargo-clippy-${{ hashFiles('**/Cargo.lock') }}
+          key: ${{ runner.os }}-cargo-clippy-${{ hashFiles('**/Cargo.toml') }}
       - run: cargo clippy --workspace --all-targets -- -D warnings
 
   # MSRV gate for the declared rust-version = 1.82 (workspace Cargo.toml).
@@ -79,7 +79,7 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: ${{ runner.os }}-cargo-linux-i2c-${{ hashFiles('**/Cargo.lock') }}
+          key: ${{ runner.os }}-cargo-linux-i2c-${{ hashFiles('**/Cargo.toml') }}
       - name: Build with --features linux-i2c
         run: cargo build -p openxcvr-core --features linux-i2c
       - name: Compile-check linux-i2c integration tests
@@ -162,13 +162,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - name: Generate C binding (all three specs, so the build exercises
-          the freshly regenerated full surface — the committed generated pages
-          included)
+      - name: Generate C binding (all three specs + volatility tables, so the
+          build exercises the freshly regenerated full surface — the committed
+          generated pages included)
         run: |
           cargo run -p openxcvr-codegen -- generate --lang c --spec cmis --out bindings/c/generated
           cargo run -p openxcvr-codegen -- generate --lang c --spec sff-8636 --out bindings/c/generated
           cargo run -p openxcvr-codegen -- generate --lang c --spec sff-8472 --out bindings/c/generated
+          cargo run -p openxcvr-codegen -- generate-volatility --out bindings/c/generated
+      - name: Reject GPL SPDX headers under bindings/c/generated
+        run: |
+          if grep -rn 'SPDX-License-Identifier:.*GPL' bindings/c/generated/; then
+            echo "ERROR: GPL SPDX header found under bindings/c/generated/" >&2
+            exit 1
+          fi
       - name: Configure C binding
         run: cmake -S bindings/c -B /tmp/openxcvr-c-build
       - name: Build C binding
@@ -194,13 +201,19 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: ${{ runner.os }}-cargo-regen-${{ hashFiles('**/Cargo.lock') }}
+          key: ${{ runner.os }}-cargo-regen-${{ hashFiles('**/Cargo.toml') }}
       - name: Run regeneration equality unit tests
         run: python3 -m unittest tools.test_check_regen_equality -v
       - name: Run documentation generator unit tests
         run: python3 -m unittest tools.test_gen_docs -v
       - name: Verify regeneration equality
         run: ./tools/check-regen-equality.sh --require-clean
+      - name: Reject GPL SPDX headers under bindings/c/generated
+        run: |
+          if grep -rn 'SPDX-License-Identifier:.*GPL' bindings/c/generated/; then
+            echo "ERROR: GPL SPDX header found under bindings/c/generated/" >&2
+            exit 1
+          fi
 
   # NOTE: a `publish-dry-run` job was removed here. It ran `cargo publish
   # --dry-run` against the six workspace crates, but every one is deliberately

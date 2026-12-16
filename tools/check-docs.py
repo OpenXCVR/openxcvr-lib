@@ -528,6 +528,8 @@ def doc_files(scandir=os.scandir) -> tuple[list[Path], list[Problem]]:
         files.extend(found)
         problems.extend(failures)
     for position, source, physical in _mounts():
+        if position.parts[0] not in ACTIVE_REPOS and source.parts[0] not in ACTIVE_REPOS:
+            continue
         if physical is None or not physical.exists():
             problems.append(Problem(
                 physical if physical is not None else ROOT / source, 0,
@@ -1090,6 +1092,17 @@ def _scope_flag() -> str:
     return f"--scope {ACTIVE_SCOPE}"
 
 
+def _manifest_display_path() -> str:
+    if MANIFEST_PATH.is_relative_to(TOOL_REPO_ROOT):
+        return f"openxcvr-lib/{MANIFEST_PATH.relative_to(TOOL_REPO_ROOT)}"
+    loc = _locate(MANIFEST_PATH)
+    if loc is not None:
+        return str(Path(loc[0], *loc[1].parts))
+    if MANIFEST_PATH.is_relative_to(ROOT):
+        return str(MANIFEST_PATH.relative_to(ROOT))
+    return MANIFEST_PATH.name
+
+
 def inventory(files, name_probs, orphan_probs, anchor_probs, link_probs) -> str:
     scope_flag = _scope_flag()
     lines = [
@@ -1110,7 +1123,7 @@ def inventory(files, name_probs, orphan_probs, anchor_probs, link_probs) -> str:
             or (loc is None and (path == base or base in path.parents))
         )
         lines.append(f"- `{repo}`: {count} documentation files")
-    lines += ["", f"## Entry points (single source: openxcvr-lib/{MANIFEST_PATH.relative_to(TOOL_REPO_ROOT) if MANIFEST_PATH.is_relative_to(TOOL_REPO_ROOT) else MANIFEST_PATH})", ""]
+    lines += ["", f"## Entry points (single source: {_manifest_display_path()})", ""]
     lines += [f"- `{p}`" for p in (str(e) for e in ENTRY_POINTS)]
     lines += [
         "",

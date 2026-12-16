@@ -142,13 +142,17 @@ export OPENXCVR_UNIFIED_LIBRARY="$PWD/target/release/$native_library"
 run 'Locate unified binding test library' test -f "$OPENXCVR_UNIFIED_LIBRARY"
 run 'Go vet and tests' bash -c 'cd bindings/go && go vet ./... && go test ./...'
 run 'Python binding tests' bash -c 'cd bindings/python && pytest'
-run 'C binding configure' cmake -S bindings/c -B build/openxcvr-c -DCMAKE_BUILD_TYPE=Release
+if [[ $(uname -s) == Linux ]]; then
+    run 'C binding configure (rich + unified)' cmake -S bindings/c -B build/openxcvr-c -DCMAKE_BUILD_TYPE=Release -DOPENXCVR_C_RICH=ON -DOPENXCVR_C_UNIFIED=ON
+else
+    run 'C binding configure (unified)' cmake -S bindings/c -B build/openxcvr-c -DCMAKE_BUILD_TYPE=Release -DOPENXCVR_C_UNIFIED=ON -DOPENXCVR_C_RICH=OFF
+fi
 run 'C binding build' cmake --build build/openxcvr-c
 run 'C binding CTest' ctest --test-dir build/openxcvr-c --output-on-failure
 run 'Cargo deny' cargo deny check
-tags=$(git tag --list)
-if [[ -n $tags ]]; then
-    run 'Cargo semver checks' cargo semver-checks --workspace
+baseline_tag=$(git tag --list --sort=-v:refname | head -n 1)
+if [[ -n $baseline_tag ]]; then
+    run "Cargo semver checks (baseline $baseline_tag)" cargo semver-checks --workspace --baseline-rev "$baseline_tag"
 else
     printf 'SKIP: Cargo semver checks (no release tag baseline)\n'
 fi
