@@ -265,60 +265,39 @@ macro_rules! project_page_11_flags {
     }};
 }
 
+macro_rules! cmis_rev_page_decoder {
+    ($rev:expr, $page:ident, $project:ident, $out:ty) => {{
+        use Rev as R;
+        let decode: fn(&[u8; 128]) -> $out = match $rev {
+            R::CMIS_3_0 => |buf| $project!(buf, crate::generated::v3_0::$page),
+            R::CMIS_4_0 => |buf| $project!(buf, crate::generated::v4_0::$page),
+            R::CMIS_5_0 => |buf| $project!(buf, crate::generated::v5_0::$page),
+            R::CMIS_5_1 => |buf| $project!(buf, crate::generated::v5_1::$page),
+            R::CMIS_5_2 => |buf| $project!(buf, crate::generated::v5_2::$page),
+            R::CMIS_5_3 => |buf| $project!(buf, crate::generated::v5_3::$page),
+            R::CMIS_5_4 => |buf| $project!(buf, crate::generated::v5_4::$page),
+            _ => return Err(ModuleError::Unsupported),
+        };
+        Ok::<fn(&[u8; 128]) -> $out, ModuleError>(decode)
+    }};
+}
+
 fn page11_lane_decoder(rev: Rev) -> Result<fn(&[u8; 128]) -> Page11LaneFields, ModuleError> {
-    use Rev as R;
-    Ok(match rev {
-        R::CMIS_3_0 => {
-            |buf| project_page_11_lanes!(buf, crate::generated::v3_0::CmisPage11hLaneStatus)
-        }
-        R::CMIS_4_0 => {
-            |buf| project_page_11_lanes!(buf, crate::generated::v4_0::CmisPage11hLaneStatus)
-        }
-        R::CMIS_5_0 => {
-            |buf| project_page_11_lanes!(buf, crate::generated::v5_0::CmisPage11hLaneStatus)
-        }
-        R::CMIS_5_1 => {
-            |buf| project_page_11_lanes!(buf, crate::generated::v5_1::CmisPage11hLaneStatus)
-        }
-        R::CMIS_5_2 => {
-            |buf| project_page_11_lanes!(buf, crate::generated::v5_2::CmisPage11hLaneStatus)
-        }
-        R::CMIS_5_3 => {
-            |buf| project_page_11_lanes!(buf, crate::generated::v5_3::CmisPage11hLaneStatus)
-        }
-        R::CMIS_5_4 => {
-            |buf| project_page_11_lanes!(buf, crate::generated::v5_4::CmisPage11hLaneStatus)
-        }
-        _ => return Err(ModuleError::Unsupported),
-    })
+    cmis_rev_page_decoder!(
+        rev,
+        CmisPage11hLaneStatus,
+        project_page_11_lanes,
+        Page11LaneFields
+    )
 }
 
 fn page11_flag_decoder(rev: Rev) -> Result<fn(&[u8; 128]) -> Page11FlagFields, ModuleError> {
-    use Rev as R;
-    Ok(match rev {
-        R::CMIS_3_0 => {
-            |buf| project_page_11_flags!(buf, crate::generated::v3_0::CmisPage11hLaneStatus)
-        }
-        R::CMIS_4_0 => {
-            |buf| project_page_11_flags!(buf, crate::generated::v4_0::CmisPage11hLaneStatus)
-        }
-        R::CMIS_5_0 => {
-            |buf| project_page_11_flags!(buf, crate::generated::v5_0::CmisPage11hLaneStatus)
-        }
-        R::CMIS_5_1 => {
-            |buf| project_page_11_flags!(buf, crate::generated::v5_1::CmisPage11hLaneStatus)
-        }
-        R::CMIS_5_2 => {
-            |buf| project_page_11_flags!(buf, crate::generated::v5_2::CmisPage11hLaneStatus)
-        }
-        R::CMIS_5_3 => {
-            |buf| project_page_11_flags!(buf, crate::generated::v5_3::CmisPage11hLaneStatus)
-        }
-        R::CMIS_5_4 => {
-            |buf| project_page_11_flags!(buf, crate::generated::v5_4::CmisPage11hLaneStatus)
-        }
-        _ => return Err(ModuleError::Unsupported),
-    })
+    cmis_rev_page_decoder!(
+        rev,
+        CmisPage11hLaneStatus,
+        project_page_11_flags,
+        Page11FlagFields
+    )
 }
 
 /// Project the single Page 01h (Advertising) field this module consumes —
@@ -459,20 +438,15 @@ impl<T: CmisTransport> CmisModule<T> {
     /// Decode the requested Lower spans with the frozen revision's generated
     /// decoder. Only fields contained in the supplied spans may be used.
     fn read_lower(&self, spans: &[(u8, usize)]) -> Result<LowerCommon, ModuleError> {
-        use Rev as R;
         // Resolve the revision's decoder before any I/O. Each arm is a
         // non-capturing closure over that revision's generated reader,
         // coerced to a fn pointer; no latest-revision fallback exists.
-        let decode: fn(&[u8; 128]) -> LowerCommon = match self.ctx.detected_rev {
-            R::CMIS_3_0 => |buf| project_lower!(buf, crate::generated::v3_0::CmisLowerMemory),
-            R::CMIS_4_0 => |buf| project_lower!(buf, crate::generated::v4_0::CmisLowerMemory),
-            R::CMIS_5_0 => |buf| project_lower!(buf, crate::generated::v5_0::CmisLowerMemory),
-            R::CMIS_5_1 => |buf| project_lower!(buf, crate::generated::v5_1::CmisLowerMemory),
-            R::CMIS_5_2 => |buf| project_lower!(buf, crate::generated::v5_2::CmisLowerMemory),
-            R::CMIS_5_3 => |buf| project_lower!(buf, crate::generated::v5_3::CmisLowerMemory),
-            R::CMIS_5_4 => |buf| project_lower!(buf, crate::generated::v5_4::CmisLowerMemory),
-            _ => return Err(ModuleError::Unsupported),
-        };
+        let decode: fn(&[u8; 128]) -> LowerCommon = cmis_rev_page_decoder!(
+            self.ctx.detected_rev,
+            CmisLowerMemory,
+            project_lower,
+            LowerCommon
+        )?;
         let mut buf = [0u8; 128];
         let mut transport = self.transport.borrow_mut();
         for &(offset, len) in spans {
@@ -495,34 +469,15 @@ impl<T: CmisTransport> CmisModule<T> {
     /// Non-identity Page00 fields and legacy 128-byte upper-read acquisition
     /// collateral (bytes 223..255) remain uncertified/open.
     fn read_page_00h(&self) -> Result<Page00Common, ModuleError> {
-        use Rev as R;
         // Resolve the revision's decoder before any I/O. Each arm is a
         // non-capturing closure over that revision's generated reader,
         // coerced to a fn pointer; no latest-revision fallback exists.
-        let decode: fn(&[u8; 128]) -> Page00Common = match self.ctx.detected_rev {
-            R::CMIS_3_0 => {
-                |buf| project_page_00!(buf, crate::generated::v3_0::CmisPage00hAdministrative)
-            }
-            R::CMIS_4_0 => {
-                |buf| project_page_00!(buf, crate::generated::v4_0::CmisPage00hAdministrative)
-            }
-            R::CMIS_5_0 => {
-                |buf| project_page_00!(buf, crate::generated::v5_0::CmisPage00hAdministrative)
-            }
-            R::CMIS_5_1 => {
-                |buf| project_page_00!(buf, crate::generated::v5_1::CmisPage00hAdministrative)
-            }
-            R::CMIS_5_2 => {
-                |buf| project_page_00!(buf, crate::generated::v5_2::CmisPage00hAdministrative)
-            }
-            R::CMIS_5_3 => {
-                |buf| project_page_00!(buf, crate::generated::v5_3::CmisPage00hAdministrative)
-            }
-            R::CMIS_5_4 => {
-                |buf| project_page_00!(buf, crate::generated::v5_4::CmisPage00hAdministrative)
-            }
-            _ => return Err(ModuleError::Unsupported),
-        };
+        let decode: fn(&[u8; 128]) -> Page00Common = cmis_rev_page_decoder!(
+            self.ctx.detected_rev,
+            CmisPage00hAdministrative,
+            project_page_00,
+            Page00Common
+        )?;
         let mut buf = [0u8; 128];
         self.transport
             .borrow_mut()
@@ -597,34 +552,15 @@ impl<T: CmisTransport> CmisModule<T> {
     /// 128-byte upper-page acquisition qualification remains separate from
     /// this decoder type dispatch.
     fn tx_bias_multiplier(&self) -> Result<Option<f32>, ModuleError> {
-        use Rev as R;
         // Resolve the revision's decoder before any I/O. Each arm is a
         // non-capturing closure over that revision's generated reader,
         // coerced to a fn pointer; no latest-revision fallback exists.
-        let decode_factor: fn(&[u8; 128]) -> u8 = match self.ctx.detected_rev {
-            R::CMIS_3_0 => {
-                |buf| project_page_01_bias!(buf, crate::generated::v3_0::CmisPage01hAdvertising)
-            }
-            R::CMIS_4_0 => {
-                |buf| project_page_01_bias!(buf, crate::generated::v4_0::CmisPage01hAdvertising)
-            }
-            R::CMIS_5_0 => {
-                |buf| project_page_01_bias!(buf, crate::generated::v5_0::CmisPage01hAdvertising)
-            }
-            R::CMIS_5_1 => {
-                |buf| project_page_01_bias!(buf, crate::generated::v5_1::CmisPage01hAdvertising)
-            }
-            R::CMIS_5_2 => {
-                |buf| project_page_01_bias!(buf, crate::generated::v5_2::CmisPage01hAdvertising)
-            }
-            R::CMIS_5_3 => {
-                |buf| project_page_01_bias!(buf, crate::generated::v5_3::CmisPage01hAdvertising)
-            }
-            R::CMIS_5_4 => {
-                |buf| project_page_01_bias!(buf, crate::generated::v5_4::CmisPage01hAdvertising)
-            }
-            _ => return Err(ModuleError::Unsupported),
-        };
+        let decode_factor: fn(&[u8; 128]) -> u8 = cmis_rev_page_decoder!(
+            self.ctx.detected_rev,
+            CmisPage01hAdvertising,
+            project_page_01_bias,
+            u8
+        )?;
         let mut buf = [0u8; 128];
         self.transport
             .borrow_mut()
@@ -739,7 +675,12 @@ impl<T: CmisTransport> Module for CmisModule<T> {
         }
         let raw = self.read_lower(&[(14, 2)])?.temp_mon_value;
         // CMIS 5.4 Table 7-8 reserves the minimum signed sample for unavailable data.
-        if self.detected_rev() == Rev::CMIS_5_4 && raw == i16::MIN {
+        if self
+            .detected_rev()
+            .cmis_capabilities()
+            .is_some_and(|cap| cap.dom_sentinel_unknowns)
+            && raw == i16::MIN
+        {
             return Ok(None);
         }
         Ok(Some(raw as f32 / 256.0))
@@ -751,7 +692,12 @@ impl<T: CmisTransport> Module for CmisModule<T> {
         }
         let raw = self.read_lower(&[(16, 2)])?.vcc_mon_voltage;
         // The same table assigns zero to unavailable Vcc, not to temperature.
-        if self.detected_rev() == Rev::CMIS_5_4 && raw == 0 {
+        if self
+            .detected_rev()
+            .cmis_capabilities()
+            .is_some_and(|cap| cap.dom_sentinel_unknowns)
+            && raw == 0
+        {
             return Ok(None);
         }
         Ok(Some(raw as f32 * 0.0001))

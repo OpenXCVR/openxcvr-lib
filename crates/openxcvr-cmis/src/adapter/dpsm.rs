@@ -1,6 +1,6 @@
 use std::{error::Error, fmt};
 
-use openxcvr_core::{error::ModuleError, Family, Rev};
+use openxcvr_core::{error::ModuleError, Rev};
 
 use openxcvr_core::fsm::{FsmTable, FsmTransition};
 
@@ -93,13 +93,10 @@ impl DpState {
     /// conversion is never the string authority: rendering is the generated
     /// projection's job.
     pub fn from_nibble_for_rev(raw: u8, rev: Rev) -> Self {
-        if rev.family == Family::Cmis && rev.major <= 15 && rev.minor <= 15 {
-            let byte = (rev.major << 4) | rev.minor;
-            if Rev::from_major_byte_cmis(byte) == Some(rev) {
-                if let Some(project) = crate::generated::CmisDataPathState::for_revision(byte) {
-                    if raw != 0 && project(raw).is_some() {
-                        return Self::from_nibble(raw);
-                    }
+        if let Some(byte) = rev.to_major_byte_cmis() {
+            if let Some(project) = crate::generated::CmisDataPathState::for_revision(byte) {
+                if raw != 0 && project(raw).is_some() {
+                    return Self::from_nibble(raw);
                 }
             }
         }
@@ -235,11 +232,8 @@ impl DpState {
 /// [`DpsmError::UnsupportedRevision`] so a revision-qualified entry point
 /// never borrows a catalog state machine it was not given.
 fn validate_catalog_cmis_rev(rev: Rev) -> Result<u8, DpsmError> {
-    if rev.family == Family::Cmis && rev.major <= 15 && rev.minor <= 15 {
-        let byte = (rev.major << 4) | rev.minor;
-        if Rev::from_major_byte_cmis(byte) == Some(rev)
-            && crate::generated::CmisDataPathState::for_revision(byte).is_some()
-        {
+    if let Some(byte) = rev.to_major_byte_cmis() {
+        if crate::generated::CmisDataPathState::for_revision(byte).is_some() {
             return Ok(byte);
         }
     }
@@ -784,6 +778,7 @@ pub fn project_v3_to_canonical(raw: u8) -> u8 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use openxcvr_core::Family;
     use std::collections::VecDeque;
 
     use openxcvr_core::transport::{Transport, I2C_ADDR_MODULE};

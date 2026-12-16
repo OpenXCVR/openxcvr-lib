@@ -408,10 +408,10 @@ fn validate_family(
         }
     };
     let revisions: Vec<((u8, u8), Rev)> = spec_family
-        .revs
+        .rev_domain()
         .iter()
         .copied()
-        .zip(spec_family.rev_domain())
+        .map(|rev| (rev.parts(), rev))
         .collect();
     let ctx = FamilyCtx {
         spec: family.spec,

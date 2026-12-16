@@ -146,14 +146,12 @@ macro_rules! fields {
     }};
 }
 
-/// Supported application-record revisions, driven from the generated CMIS
-/// catalog (`supported_revs`) excluding CMIS 3.0 (whose application descriptor
-/// bytes are unqualified).
+/// Supported application-record revisions, driven from the canonical CMIS
+/// capability matrix (`Rev::CMIS_CAPABILITIES`), excluding CMIS 3.0 (whose
+/// application descriptor bytes are unqualified).
 pub(crate) fn is_supported_revision(rev: Rev) -> bool {
-    crate::generated::catalog::CATALOG
-        .supported_revs
-        .contains(&rev)
-        && rev != Rev::CMIS_3_0
+    rev.cmis_capabilities()
+        .is_some_and(|cap| cap.application_records)
 }
 
 fn lower_fields(rev: Rev, buf: &[u8; 128]) -> (CmisMediaType, Fields<8>) {

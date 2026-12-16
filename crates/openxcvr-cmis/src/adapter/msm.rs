@@ -6,7 +6,7 @@ use openxcvr_core::fsm::{
     FsmTransition, GuardContext,
 };
 use openxcvr_core::types::management::Range;
-use openxcvr_core::{error::ModuleError, transport::I2C_ADDR_MODULE, Family, Rev};
+use openxcvr_core::{error::ModuleError, transport::I2C_ADDR_MODULE, Rev};
 
 use crate::generated::fsm::cmis_module_state_machine::{self, CmisModuleStateSpace};
 use crate::generated::CmisModuleState;
@@ -58,11 +58,8 @@ impl ModuleState {
     /// state field preserved losslessly.
     pub fn from_register_for_rev(raw: u8, rev: Rev) -> Self {
         let field = (raw >> 1) & 0x07;
-        if rev.family == Family::Cmis && rev.major <= 15 && rev.minor <= 15 {
-            let byte = (rev.major << 4) | rev.minor;
-            if Rev::from_major_byte_cmis(byte) == Some(rev) {
-                return CmisModuleState::from_rev(byte, field).into();
-            }
+        if let Some(byte) = rev.to_major_byte_cmis() {
+            return CmisModuleState::from_rev(byte, field).into();
         }
         Self::Unknown(field)
     }
@@ -710,19 +707,15 @@ fn resolve_state_change(
 /// `Rev::from_major_byte_cmis` exactly, so a non-catalog context (3.1,
 /// 5.5, a foreign family) fails closed before any I/O.
 fn validate_catalog_cmis_rev(rev: Rev) -> Result<u8, MsmError> {
-    if rev.family == Family::Cmis && rev.major <= 15 && rev.minor <= 15 {
-        let byte = (rev.major << 4) | rev.minor;
-        if Rev::from_major_byte_cmis(byte) == Some(rev) {
-            return Ok(byte);
-        }
-    }
-    Err(MsmError::UnsupportedRevision(rev))
+    rev.to_major_byte_cmis()
+        .ok_or(MsmError::UnsupportedRevision(rev))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use openxcvr_core::fsm::FsmValue;
+    use openxcvr_core::Family;
     use openxcvr_core::{error::ModuleError, transport::Transport};
 
     struct MockTransport {

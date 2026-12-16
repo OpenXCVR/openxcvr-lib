@@ -1286,19 +1286,10 @@ fn rust_rev(
     major: u8,
     minor: u8,
 ) -> anyhow::Result<String> {
-    let index = spec
-        .revs
-        .iter()
-        .position(|&(found_major, found_minor)| found_major == major && found_minor == minor)
+    let rev = spec
+        .find_rev(major, minor)
         .with_context(|| format!("revision {major}.{minor} is not in family {}", spec.spec))?;
-    if !spec.rev_consts.is_empty() {
-        Ok(spec.rev_consts[index].to_string())
-    } else {
-        Ok(format!(
-            "Rev {{ family: {}, major: {major}, minor: {minor} }}",
-            spec.family_const
-        ))
-    }
+    Ok(spec.rust_rev_expr(rev))
 }
 
 fn render_enumerations(

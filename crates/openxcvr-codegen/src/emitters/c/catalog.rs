@@ -691,17 +691,20 @@ pub fn emit_catalog_c_source(
         row_inits.push_str(&init);
     }
     let revs_name = format!("openxcvr_{stem}_supported_revs");
-    let revs = family
-        .revs
+    let rev_domain = family.rev_domain();
+    let revs = rev_domain
         .iter()
-        .map(|(major, minor)| format!("{{ .major = {major}, .minor = {minor} }}"))
+        .map(|rev| {
+            let (major, minor) = rev.parts();
+            format!("{{ .major = {major}, .minor = {minor} }}")
+        })
         .collect::<Vec<_>>()
         .join(", ");
     out.push_str(&statics);
     out.push('\n');
     out.push_str(&format!(
         "static const openxcvr_rev_t {revs_name}[{count}] = {{ {revs} }};\n\n",
-        count = family.revs.len(),
+        count = rev_domain.len(),
     ));
     out.push_str(&format!(
         "const openxcvr_catalog_row_t openxcvr_{stem}_rows[{count}] = {{\n{row_inits}}};\n\n",
@@ -714,7 +717,7 @@ pub fn emit_catalog_c_source(
 .rows = openxcvr_{stem}_rows,\n    .row_count = {row_count},\n}};\n",
         upper = family.spec.replace('-', "_").to_uppercase(),
         family_value = family_value,
-        rev_count = family.revs.len(),
+        rev_count = rev_domain.len(),
         row_count = rows.len(),
     ));
     Ok(out)

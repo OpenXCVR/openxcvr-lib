@@ -1,5 +1,5 @@
 use openxcvr_core::fsm::{FsmTable, FsmTransition};
-use openxcvr_core::{error::ModuleError, transport::I2C_ADDR_MODULE, Family, Rev};
+use openxcvr_core::{error::ModuleError, transport::I2C_ADDR_MODULE, Rev};
 
 use crate::generated::fsm::cmis_network_path_state_machine;
 use crate::generated::CmisNetworkPathState;
@@ -57,11 +57,8 @@ impl NpState {
     /// borrows a catalog decode and returns `Unknown(nibble)`.
     pub fn from_nibble_for_rev(raw: u8, rev: Rev) -> Self {
         let nibble = raw & 0x0F;
-        if rev.family == Family::Cmis && rev.major <= 15 && rev.minor <= 15 {
-            let byte = (rev.major << 4) | rev.minor;
-            if Rev::from_major_byte_cmis(byte) == Some(rev) {
-                return CmisNetworkPathState::from_rev(byte, nibble).into();
-            }
+        if let Some(byte) = rev.to_major_byte_cmis() {
+            return CmisNetworkPathState::from_rev(byte, nibble).into();
         }
         Self::Unknown(nibble)
     }
@@ -388,12 +385,10 @@ impl Npsm {
 }
 /// Gate the Page 16h transport helpers before any I/O.
 pub(crate) fn validate_npsm_rev(rev: Rev) -> Result<u8, NpsmError> {
-    match rev {
-        Rev::CMIS_5_1 | Rev::CMIS_5_2 | Rev::CMIS_5_3 | Rev::CMIS_5_4 => {
-            Ok((rev.major << 4) | rev.minor)
-        }
-        _ => Err(NpsmError::UnsupportedRevision(rev)),
-    }
+    rev.cmis_capabilities()
+        .filter(|cap| cap.npsm)
+        .map(|cap| cap.wire_byte)
+        .ok_or(NpsmError::UnsupportedRevision(rev))
 }
 
 /// Read a lane after the caller has qualified the revision and capability.
@@ -419,6 +414,7 @@ pub(crate) fn read_cmis_lane_state<T: CmisTransport>(
 mod tests {
     use super::*;
     use openxcvr_core::transport::Transport;
+    use openxcvr_core::Family;
 
     // ── Generated-enum dedup + revision-aware planning ──
 

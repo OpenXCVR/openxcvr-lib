@@ -92,6 +92,248 @@ pub enum Rev {
     Sff8472_12_5,
 }
 
+/// Canonical per-revision metadata entry; single source of truth for
+/// family membership, `(major, minor)` parts, dotted spelling, directory
+/// suffix, wire byte, and `openxcvr_core::Rev` constant name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct RevMeta {
+    rev: Rev,
+    family: Family,
+    parts: (u8, u8),
+    as_str: &'static str,
+    dirname: &'static str,
+    wire_byte: u8,
+    core_const: Option<&'static str>,
+}
+
+const REV_TABLE: &[RevMeta] = &[
+    RevMeta {
+        rev: Rev::V3_0,
+        family: Family::Cmis,
+        parts: (3, 0),
+        as_str: "3.0",
+        dirname: "3_0",
+        wire_byte: 0x30,
+        core_const: Some("Rev::CMIS_3_0"),
+    },
+    RevMeta {
+        rev: Rev::V4_0,
+        family: Family::Cmis,
+        parts: (4, 0),
+        as_str: "4.0",
+        dirname: "4_0",
+        wire_byte: 0x40,
+        core_const: Some("Rev::CMIS_4_0"),
+    },
+    RevMeta {
+        rev: Rev::V5_0,
+        family: Family::Cmis,
+        parts: (5, 0),
+        as_str: "5.0",
+        dirname: "5_0",
+        wire_byte: 0x50,
+        core_const: Some("Rev::CMIS_5_0"),
+    },
+    RevMeta {
+        rev: Rev::V5_1,
+        family: Family::Cmis,
+        parts: (5, 1),
+        as_str: "5.1",
+        dirname: "5_1",
+        wire_byte: 0x51,
+        core_const: Some("Rev::CMIS_5_1"),
+    },
+    RevMeta {
+        rev: Rev::V5_2,
+        family: Family::Cmis,
+        parts: (5, 2),
+        as_str: "5.2",
+        dirname: "5_2",
+        wire_byte: 0x52,
+        core_const: Some("Rev::CMIS_5_2"),
+    },
+    RevMeta {
+        rev: Rev::V5_3,
+        family: Family::Cmis,
+        parts: (5, 3),
+        as_str: "5.3",
+        dirname: "5_3",
+        wire_byte: 0x53,
+        core_const: Some("Rev::CMIS_5_3"),
+    },
+    RevMeta {
+        rev: Rev::V5_4,
+        family: Family::Cmis,
+        parts: (5, 4),
+        as_str: "5.4",
+        dirname: "5_4",
+        wire_byte: 0x54,
+        core_const: Some("Rev::CMIS_5_4"),
+    },
+    RevMeta {
+        rev: Rev::Sff8636_1_3,
+        family: Family::Sff8636,
+        parts: (1, 3),
+        as_str: "1.3",
+        dirname: "1_3",
+        wire_byte: 0x03,
+        core_const: None,
+    },
+    RevMeta {
+        rev: Rev::Sff8636_1_4,
+        family: Family::Sff8636,
+        parts: (1, 4),
+        as_str: "1.4",
+        dirname: "1_4",
+        wire_byte: 0x04,
+        core_const: None,
+    },
+    RevMeta {
+        rev: Rev::Sff8636_1_5,
+        family: Family::Sff8636,
+        parts: (1, 5),
+        as_str: "1.5",
+        dirname: "1_5",
+        wire_byte: 0x05,
+        core_const: None,
+    },
+    RevMeta {
+        rev: Rev::Sff8636_2_0,
+        family: Family::Sff8636,
+        parts: (2, 0),
+        as_str: "2.0",
+        dirname: "2_0",
+        wire_byte: 0x06,
+        core_const: None,
+    },
+    RevMeta {
+        rev: Rev::Sff8636_2_5,
+        family: Family::Sff8636,
+        parts: (2, 5),
+        as_str: "2.5",
+        dirname: "2_5",
+        wire_byte: 0x07,
+        core_const: None,
+    },
+    RevMeta {
+        rev: Rev::Sff8636_2_8,
+        family: Family::Sff8636,
+        parts: (2, 8),
+        as_str: "2.8",
+        dirname: "2_8",
+        wire_byte: 0x08,
+        core_const: None,
+    },
+    RevMeta {
+        rev: Rev::Sff8636_2_11,
+        family: Family::Sff8636,
+        parts: (2, 11),
+        as_str: "2.11",
+        dirname: "2_11",
+        wire_byte: 0x09,
+        core_const: None,
+    },
+    RevMeta {
+        rev: Rev::Sff8636_2_12,
+        family: Family::Sff8636,
+        parts: (2, 12),
+        as_str: "2.12",
+        dirname: "2_12",
+        wire_byte: 0x0A,
+        core_const: None,
+    },
+    RevMeta {
+        rev: Rev::Sff8472_9_3,
+        family: Family::Sff8472,
+        parts: (9, 3),
+        as_str: "9.3",
+        dirname: "9_3",
+        wire_byte: 0x01,
+        core_const: None,
+    },
+    RevMeta {
+        rev: Rev::Sff8472_9_5,
+        family: Family::Sff8472,
+        parts: (9, 5),
+        as_str: "9.5",
+        dirname: "9_5",
+        wire_byte: 0x02,
+        core_const: None,
+    },
+    RevMeta {
+        rev: Rev::Sff8472_10_2,
+        family: Family::Sff8472,
+        parts: (10, 2),
+        as_str: "10.2",
+        dirname: "10_2",
+        wire_byte: 0x03,
+        core_const: None,
+    },
+    RevMeta {
+        rev: Rev::Sff8472_10_4,
+        family: Family::Sff8472,
+        parts: (10, 4),
+        as_str: "10.4",
+        dirname: "10_4",
+        wire_byte: 0x04,
+        core_const: None,
+    },
+    RevMeta {
+        rev: Rev::Sff8472_11_0,
+        family: Family::Sff8472,
+        parts: (11, 0),
+        as_str: "11.0",
+        dirname: "11_0",
+        wire_byte: 0x05,
+        core_const: None,
+    },
+    RevMeta {
+        rev: Rev::Sff8472_11_3,
+        family: Family::Sff8472,
+        parts: (11, 3),
+        as_str: "11.3",
+        dirname: "11_3",
+        wire_byte: 0x06,
+        core_const: None,
+    },
+    RevMeta {
+        rev: Rev::Sff8472_11_4,
+        family: Family::Sff8472,
+        parts: (11, 4),
+        as_str: "11.4",
+        dirname: "11_4",
+        wire_byte: 0x07,
+        core_const: None,
+    },
+    RevMeta {
+        rev: Rev::Sff8472_12_3,
+        family: Family::Sff8472,
+        parts: (12, 3),
+        as_str: "12.3",
+        dirname: "12_3",
+        wire_byte: 0x08,
+        core_const: None,
+    },
+    RevMeta {
+        rev: Rev::Sff8472_12_4,
+        family: Family::Sff8472,
+        parts: (12, 4),
+        as_str: "12.4",
+        dirname: "12_4",
+        wire_byte: 0x09,
+        core_const: None,
+    },
+    RevMeta {
+        rev: Rev::Sff8472_12_5,
+        family: Family::Sff8472,
+        parts: (12, 5),
+        as_str: "12.5",
+        dirname: "12_5",
+        wire_byte: 0x0A,
+        core_const: None,
+    },
+];
+
 impl Rev {
     pub const CMIS_ALL: &[Rev] = &[
         Rev::V3_0,
@@ -125,62 +367,24 @@ impl Rev {
         Rev::Sff8472_12_5,
     ];
 
+    const fn meta(self) -> &'static RevMeta {
+        &REV_TABLE[self as usize]
+    }
+
     /// Numeric `(major, minor)` pair for this revision.
     pub const fn parts(self) -> (u8, u8) {
-        match self {
-            Rev::V3_0 => (3, 0),
-            Rev::V4_0 => (4, 0),
-            Rev::V5_0 => (5, 0),
-            Rev::V5_1 => (5, 1),
-            Rev::V5_2 => (5, 2),
-            Rev::V5_3 => (5, 3),
-            Rev::V5_4 => (5, 4),
-            Rev::Sff8636_1_3 => (1, 3),
-            Rev::Sff8636_1_4 => (1, 4),
-            Rev::Sff8636_1_5 => (1, 5),
-            Rev::Sff8636_2_0 => (2, 0),
-            Rev::Sff8636_2_5 => (2, 5),
-            Rev::Sff8636_2_8 => (2, 8),
-            Rev::Sff8636_2_11 => (2, 11),
-            Rev::Sff8636_2_12 => (2, 12),
-            Rev::Sff8472_9_3 => (9, 3),
-            Rev::Sff8472_9_5 => (9, 5),
-            Rev::Sff8472_10_2 => (10, 2),
-            Rev::Sff8472_10_4 => (10, 4),
-            Rev::Sff8472_11_0 => (11, 0),
-            Rev::Sff8472_11_3 => (11, 3),
-            Rev::Sff8472_11_4 => (11, 4),
-            Rev::Sff8472_12_3 => (12, 3),
-            Rev::Sff8472_12_4 => (12, 4),
-            Rev::Sff8472_12_5 => (12, 5),
-        }
+        self.meta().parts
     }
 
     /// The family this revision belongs to.
-    pub fn family(self) -> Family {
-        match self {
-            Rev::V3_0 | Rev::V4_0 | Rev::V5_0 | Rev::V5_1 | Rev::V5_2 | Rev::V5_3 | Rev::V5_4 => {
-                Family::Cmis
-            }
-            Rev::Sff8636_1_3
-            | Rev::Sff8636_1_4
-            | Rev::Sff8636_1_5
-            | Rev::Sff8636_2_0
-            | Rev::Sff8636_2_5
-            | Rev::Sff8636_2_8
-            | Rev::Sff8636_2_11
-            | Rev::Sff8636_2_12 => Family::Sff8636,
-            Rev::Sff8472_9_3
-            | Rev::Sff8472_9_5
-            | Rev::Sff8472_10_2
-            | Rev::Sff8472_10_4
-            | Rev::Sff8472_11_0
-            | Rev::Sff8472_11_3
-            | Rev::Sff8472_11_4
-            | Rev::Sff8472_12_3
-            | Rev::Sff8472_12_4
-            | Rev::Sff8472_12_5 => Family::Sff8472,
-        }
+    pub const fn family(self) -> Family {
+        self.meta().family
+    }
+
+    /// Named `openxcvr_core::Rev` constant for this revision, when the core
+    /// crate defines one (CMIS family).
+    pub const fn core_const_name(self) -> Option<&'static str> {
+        self.meta().core_const
     }
 
     /// Parse a revision string, returning an error for unrecognised values.
@@ -193,103 +397,25 @@ impl Rev {
     /// (e.g. SFF-8636 "1.9", "2.10") are rejected: annotations snap to
     /// the nearest admitted revision instead of naming an unemitted one.
     pub fn parse(s: &str) -> Result<Rev, InvalidRevError> {
-        let rev = match s {
-            "3.0" => Rev::V3_0,
-            "4.0" => Rev::V4_0,
-            "5.0" => Rev::V5_0,
-            "5.1" => Rev::V5_1,
-            "5.2" => Rev::V5_2,
-            "5.3" => Rev::V5_3,
-            "5.4" => Rev::V5_4,
-            "1.3" => Rev::Sff8636_1_3,
-            "1.4" => Rev::Sff8636_1_4,
-            "1.5" => Rev::Sff8636_1_5,
-            "2.0" => Rev::Sff8636_2_0,
-            "2.5" => Rev::Sff8636_2_5,
-            "2.8" => Rev::Sff8636_2_8,
-            "2.11" => Rev::Sff8636_2_11,
-            "2.12" => Rev::Sff8636_2_12,
-            "9.3" => Rev::Sff8472_9_3,
-            "9.5" => Rev::Sff8472_9_5,
-            "10.2" => Rev::Sff8472_10_2,
-            "10.4" => Rev::Sff8472_10_4,
-            "11.0" => Rev::Sff8472_11_0,
-            "11.3" => Rev::Sff8472_11_3,
-            "11.4" => Rev::Sff8472_11_4,
-            "12.3" => Rev::Sff8472_12_3,
-            "12.4" => Rev::Sff8472_12_4,
-            "12.5" => Rev::Sff8472_12_5,
-            other => {
-                return Err(InvalidRevError {
-                    value: other.to_string(),
-                })
-            }
-        };
-        Ok(rev)
+        REV_TABLE
+            .iter()
+            .find(|entry| entry.as_str == s)
+            .map(|entry| entry.rev)
+            .ok_or_else(|| InvalidRevError {
+                value: s.to_string(),
+            })
     }
 
     /// Canonical spec revision string ("5.3", "2.11", "12.5"); inverse of
     /// [`Rev::parse`].
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Rev::V3_0 => "3.0",
-            Rev::V4_0 => "4.0",
-            Rev::V5_0 => "5.0",
-            Rev::V5_1 => "5.1",
-            Rev::V5_2 => "5.2",
-            Rev::V5_3 => "5.3",
-            Rev::V5_4 => "5.4",
-            Rev::Sff8636_1_3 => "1.3",
-            Rev::Sff8636_1_4 => "1.4",
-            Rev::Sff8636_1_5 => "1.5",
-            Rev::Sff8636_2_0 => "2.0",
-            Rev::Sff8636_2_5 => "2.5",
-            Rev::Sff8636_2_8 => "2.8",
-            Rev::Sff8636_2_11 => "2.11",
-            Rev::Sff8636_2_12 => "2.12",
-            Rev::Sff8472_9_3 => "9.3",
-            Rev::Sff8472_9_5 => "9.5",
-            Rev::Sff8472_10_2 => "10.2",
-            Rev::Sff8472_10_4 => "10.4",
-            Rev::Sff8472_11_0 => "11.0",
-            Rev::Sff8472_11_3 => "11.3",
-            Rev::Sff8472_11_4 => "11.4",
-            Rev::Sff8472_12_3 => "12.3",
-            Rev::Sff8472_12_4 => "12.4",
-            Rev::Sff8472_12_5 => "12.5",
-        }
+    pub const fn as_str(self) -> &'static str {
+        self.meta().as_str
     }
 
     /// Suffix of the per-revision output directory / module (`v{dirname}`):
     /// "5_3" for `generated/v5_3/` and `pub mod v5_3`.
-    pub fn dirname(self) -> &'static str {
-        match self {
-            Rev::V3_0 => "3_0",
-            Rev::V4_0 => "4_0",
-            Rev::V5_0 => "5_0",
-            Rev::V5_1 => "5_1",
-            Rev::V5_2 => "5_2",
-            Rev::V5_3 => "5_3",
-            Rev::V5_4 => "5_4",
-            Rev::Sff8636_1_3 => "1_3",
-            Rev::Sff8636_1_4 => "1_4",
-            Rev::Sff8636_1_5 => "1_5",
-            Rev::Sff8636_2_0 => "2_0",
-            Rev::Sff8636_2_5 => "2_5",
-            Rev::Sff8636_2_8 => "2_8",
-            Rev::Sff8636_2_11 => "2_11",
-            Rev::Sff8636_2_12 => "2_12",
-            Rev::Sff8472_9_3 => "9_3",
-            Rev::Sff8472_9_5 => "9_5",
-            Rev::Sff8472_10_2 => "10_2",
-            Rev::Sff8472_10_4 => "10_4",
-            Rev::Sff8472_11_0 => "11_0",
-            Rev::Sff8472_11_3 => "11_3",
-            Rev::Sff8472_11_4 => "11_4",
-            Rev::Sff8472_12_3 => "12_3",
-            Rev::Sff8472_12_4 => "12_4",
-            Rev::Sff8472_12_5 => "12_5",
-        }
+    pub const fn dirname(self) -> &'static str {
+        self.meta().dirname
     }
 
     /// The family-specific hardware revision byte this revision decodes
@@ -299,47 +425,18 @@ impl Rev {
     /// factories dispatch on exactly these bytes; the consumer side decodes
     /// them with `openxcvr_core::Rev::from_major_byte_cmis` /
     /// `from_compliance_byte_sff8636` / `from_compliance_byte_sff8472`.
-    pub fn family_rev_byte(self) -> u8 {
-        match self {
-            Rev::V3_0 | Rev::V4_0 | Rev::V5_0 | Rev::V5_1 | Rev::V5_2 | Rev::V5_3 | Rev::V5_4 => {
-                self.major_byte_cmis()
-            }
-            Rev::Sff8636_1_3 => 0x03,
-            Rev::Sff8636_1_4 => 0x04,
-            Rev::Sff8636_1_5 => 0x05,
-            Rev::Sff8636_2_0 => 0x06,
-            Rev::Sff8636_2_5 => 0x07,
-            Rev::Sff8636_2_8 => 0x08,
-            Rev::Sff8636_2_11 => 0x09,
-            Rev::Sff8636_2_12 => 0x0A,
-            Rev::Sff8472_9_3 => 0x01,
-            Rev::Sff8472_9_5 => 0x02,
-            Rev::Sff8472_10_2 => 0x03,
-            Rev::Sff8472_10_4 => 0x04,
-            Rev::Sff8472_11_0 => 0x05,
-            Rev::Sff8472_11_3 => 0x06,
-            Rev::Sff8472_11_4 => 0x07,
-            Rev::Sff8472_12_3 => 0x08,
-            Rev::Sff8472_12_4 => 0x09,
-            Rev::Sff8472_12_5 => 0x0A,
-        }
+    pub const fn family_rev_byte(self) -> u8 {
+        self.meta().wire_byte
     }
 
     /// The packed-BCD revision byte this revision decodes from — major in the
     /// high nibble, minor in the low nibble (CMIS 5.3 § 8.2.1), e.g. `0x51`
     /// for 5.1. This is the same mapping `openxcvr_core::Rev::from_major_byte_cmis`
     /// decodes on the consumer side; generated revision-bound projection
-    /// factories accept exactly these bytes. Derived from [`Rev::as_str`],
-    /// not a hand-pasted table.
+    /// factories accept exactly these bytes.
     pub fn major_byte_cmis(self) -> u8 {
         debug_assert!(matches!(self.family(), Family::Cmis));
-        let s = self.as_str();
-        let (major, minor) = s
-            .split_once('.')
-            .expect("Rev::as_str is always major.minor");
-        let major: u8 = major.parse().expect("major nibble is numeric");
-        let minor: u8 = minor.parse().expect("minor nibble is numeric");
-        (major << 4) | minor
+        self.meta().wire_byte
     }
 }
 

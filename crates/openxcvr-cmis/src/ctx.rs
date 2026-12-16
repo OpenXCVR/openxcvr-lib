@@ -5,7 +5,7 @@
 //! at construction time and read by the rev-aware adapter dispatch in
 //! `adapter::dispatch`.
 
-use openxcvr_core::Rev;
+use openxcvr_core::{Family, Rev};
 
 /// A frozen detect-once revision context.
 #[derive(Debug, Clone, Copy)]
@@ -20,32 +20,17 @@ impl Ctx {
     /// CMIS 5.2). Returns [`openxcvr_core::DetectError::UnsupportedRev`] when the byte is
     /// missing or does not map to a known [`Rev`].
     pub fn from_lower_memory(buf: &[u8]) -> Result<Self, openxcvr_core::DetectError> {
+        let known_revs = Rev::known_for(Family::Cmis);
         let b = *buf
             .get(1)
             .ok_or(openxcvr_core::DetectError::UnsupportedRev {
                 detected_byte: 0,
-                known_revs: &[
-                    Rev::CMIS_3_0,
-                    Rev::CMIS_4_0,
-                    Rev::CMIS_5_0,
-                    Rev::CMIS_5_1,
-                    Rev::CMIS_5_2,
-                    Rev::CMIS_5_3,
-                    Rev::CMIS_5_4,
-                ],
+                known_revs,
             })?;
         let rev =
             Rev::from_major_byte_cmis(b).ok_or(openxcvr_core::DetectError::UnsupportedRev {
                 detected_byte: b,
-                known_revs: &[
-                    Rev::CMIS_3_0,
-                    Rev::CMIS_4_0,
-                    Rev::CMIS_5_0,
-                    Rev::CMIS_5_1,
-                    Rev::CMIS_5_2,
-                    Rev::CMIS_5_3,
-                    Rev::CMIS_5_4,
-                ],
+                known_revs,
             })?;
         Ok(Ctx { detected_rev: rev })
     }

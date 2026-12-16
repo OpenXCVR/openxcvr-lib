@@ -17,19 +17,8 @@ fn rust_rev(family: &SpecFamily, rev: Option<(u8, u8)>) -> String {
     match rev {
         None => "None".to_string(),
         Some((major, minor)) => {
-            if !family.rev_consts.is_empty() {
-                let index = family
-                    .revs
-                    .iter()
-                    .position(|&(m, n)| m == major && n == minor)
-                    .expect("rev in family table");
-                format!("Some({})", family.rev_consts[index])
-            } else {
-                format!(
-                    "Some(Rev {{ family: {}, major: {major}, minor: {minor} }})",
-                    family.family_const
-                )
-            }
+            let rev = family.find_rev(major, minor).expect("rev in family table");
+            format!("Some({})", family.rust_rev_expr(rev))
         }
     }
 }
@@ -408,28 +397,13 @@ pub fn emit_catalog(
         "revision_probe: {},\n",
         rust_revision_probe(schemas, spec)?
     ));
-    if family.rev_consts.is_empty() {
-        let revs = family
-            .revs
-            .iter()
-            .map(|(major, minor)| {
-                format!(
-                    "Rev {{ family: {}, major: {major}, minor: {minor} }}",
-                    family.family_const
-                )
-            })
-            .collect::<Vec<_>>()
-            .join(", ");
-        out.push_str(&format!("supported_revs: &[{revs}],\n"));
-    } else {
-        let revs = family
-            .rev_consts
-            .iter()
-            .map(|constant| constant.to_string())
-            .collect::<Vec<_>>()
-            .join(", ");
-        out.push_str(&format!("supported_revs: &[{revs}],\n"));
-    }
+    let revs = family
+        .rev_domain()
+        .iter()
+        .map(|&rev| family.rust_rev_expr(rev))
+        .collect::<Vec<_>>()
+        .join(", ");
+    out.push_str(&format!("supported_revs: &[{revs}],\n"));
     out.push_str("pages: PAGES,\n");
     out.push_str("rows: &[\n");
     for row in &rows {

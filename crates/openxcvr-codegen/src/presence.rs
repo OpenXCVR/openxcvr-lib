@@ -1137,7 +1137,7 @@ fn finish_equals(
     let applicable = if family.single_rev() {
         BTreeSet::new()
     } else {
-        applicable_revs(&resolved.field, &family.rev_domain())
+        applicable_revs(&resolved.field, family.rev_domain())
     };
     Ok(EmittedPresence::Equals(EmittedEquals {
         field: path.to_string(),

@@ -435,6 +435,13 @@ pub fn cmis_identity_layout(
         }};
     }
 
+    if !revision
+        .cmis_capabilities()
+        .is_some_and(|cap| cap.identity_layout)
+    {
+        return Err(InputError::UnsupportedRevision(revision));
+    }
+
     let layout = match revision {
         Rev::CMIS_3_0 => layout_for!(openxcvr_cmis::generated::v3_0::CmisPage00hAdministrative),
         Rev::CMIS_4_0 => layout_for!(openxcvr_cmis::generated::v4_0::CmisPage00hAdministrative),

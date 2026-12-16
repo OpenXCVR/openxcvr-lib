@@ -35,6 +35,34 @@ pub struct Rev {
     pub minor: u8,
 }
 
+/// Canonical per-revision CMIS metadata and capability flags.
+///
+/// Single source of truth for the CMIS revisions modeled by this library:
+/// every wire-byte lookup, revision allowlist, module label, and feature gate
+/// derives from [`Rev::CMIS_CAPABILITIES`] instead of repeating hardcoded
+/// revision tables.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CmisCapabilities {
+    /// The family-qualified revision value.
+    pub rev: Rev,
+    /// Packed-BCD `MajorRevision` wire byte at Lower:1 (e.g. `0x53` for 5.3).
+    pub wire_byte: u8,
+    /// Per-revision generated module label (e.g. `"v5_3"`).
+    pub module_label: &'static str,
+    /// Whether this revision has qualified passive read-planning metadata (4.0+).
+    pub read_planning: bool,
+    /// Whether this revision has qualified application-descriptor records (4.0+).
+    pub application_records: bool,
+    /// Whether this revision defines the Network Path State Machine (Page 16h, 5.1+).
+    pub npsm: bool,
+    /// Whether this revision supports the CMIS 5.x managed CDB mailbox contract (5.0+).
+    pub managed_cdb: bool,
+    /// Whether this revision has a certified supplied-identity layout (`3.0..=5.3`).
+    pub identity_layout: bool,
+    /// Whether CMIS 5.4 sentinel values apply to DOM temperature/voltage monitors.
+    pub dom_sentinel_unknowns: bool,
+}
+
 impl Rev {
     /// CMIS revision 3.0.
     pub const CMIS_3_0: Rev = Rev {
@@ -79,12 +107,109 @@ impl Rev {
         minor: 4,
     };
 
+    /// Canonical CMIS revision capability matrix, in chronological order.
+    pub const CMIS_CAPABILITIES: &'static [CmisCapabilities] = &[
+        CmisCapabilities {
+            rev: Self::CMIS_3_0,
+            wire_byte: 0x30,
+            module_label: "v3_0",
+            read_planning: false,
+            application_records: false,
+            npsm: false,
+            managed_cdb: false,
+            identity_layout: true,
+            dom_sentinel_unknowns: false,
+        },
+        CmisCapabilities {
+            rev: Self::CMIS_4_0,
+            wire_byte: 0x40,
+            module_label: "v4_0",
+            read_planning: true,
+            application_records: true,
+            npsm: false,
+            managed_cdb: false,
+            identity_layout: true,
+            dom_sentinel_unknowns: false,
+        },
+        CmisCapabilities {
+            rev: Self::CMIS_5_0,
+            wire_byte: 0x50,
+            module_label: "v5_0",
+            read_planning: true,
+            application_records: true,
+            npsm: false,
+            managed_cdb: true,
+            identity_layout: true,
+            dom_sentinel_unknowns: false,
+        },
+        CmisCapabilities {
+            rev: Self::CMIS_5_1,
+            wire_byte: 0x51,
+            module_label: "v5_1",
+            read_planning: true,
+            application_records: true,
+            npsm: true,
+            managed_cdb: true,
+            identity_layout: true,
+            dom_sentinel_unknowns: false,
+        },
+        CmisCapabilities {
+            rev: Self::CMIS_5_2,
+            wire_byte: 0x52,
+            module_label: "v5_2",
+            read_planning: true,
+            application_records: true,
+            npsm: true,
+            managed_cdb: true,
+            identity_layout: true,
+            dom_sentinel_unknowns: false,
+        },
+        CmisCapabilities {
+            rev: Self::CMIS_5_3,
+            wire_byte: 0x53,
+            module_label: "v5_3",
+            read_planning: true,
+            application_records: true,
+            npsm: true,
+            managed_cdb: true,
+            identity_layout: true,
+            dom_sentinel_unknowns: false,
+        },
+        CmisCapabilities {
+            rev: Self::CMIS_5_4,
+            wire_byte: 0x54,
+            module_label: "v5_4",
+            read_planning: true,
+            application_records: true,
+            npsm: true,
+            managed_cdb: true,
+            identity_layout: false,
+            dom_sentinel_unknowns: true,
+        },
+    ];
+
+    /// Look up the canonical capability record for a known CMIS revision;
+    /// returns `None` for unknown/future CMIS revisions and foreign families.
+    pub fn cmis_capabilities(self) -> Option<&'static CmisCapabilities> {
+        Self::CMIS_CAPABILITIES.iter().find(|cap| cap.rev == self)
+    }
+
+    /// True if `self` is in the canonical known CMIS revision domain.
+    pub fn is_known_cmis(self) -> bool {
+        self.cmis_capabilities().is_some()
+    }
+
+    /// Packed-BCD `MajorRevision` byte (Lower:1) for a known CMIS revision;
+    /// `None` outside the known CMIS revision domain.
+    pub fn to_major_byte_cmis(self) -> Option<u8> {
+        self.cmis_capabilities().map(|cap| cap.wire_byte)
+    }
+
     // The family supplies edition-specific effect metadata; 3.0 still has
     // no observation/selector planner, and future revisions are not guessed.
     pub(crate) fn has_cmis_read_planning(self) -> bool {
-        self.family == Family::Cmis
-            && self != Self::CMIS_3_0
-            && Self::known_for(Family::Cmis).contains(&self)
+        self.cmis_capabilities()
+            .is_some_and(|cap| cap.read_planning)
     }
 
     // SFF-8636 compliance codes (Table 6-4); admission domain of the
@@ -265,16 +390,10 @@ impl Rev {
     /// CMIS lower-memory byte 1 (BCD major/minor in the nibbles):
     /// `0x53` → 5.3, and so on; `None` outside the known domain.
     pub fn from_major_byte_cmis(b: u8) -> Option<Rev> {
-        match b {
-            0x30 => Some(Self::CMIS_3_0),
-            0x40 => Some(Self::CMIS_4_0),
-            0x50 => Some(Self::CMIS_5_0),
-            0x51 => Some(Self::CMIS_5_1),
-            0x52 => Some(Self::CMIS_5_2),
-            0x53 => Some(Self::CMIS_5_3),
-            0x54 => Some(Self::CMIS_5_4),
-            _ => None,
-        }
+        Self::CMIS_CAPABILITIES
+            .iter()
+            .find(|cap| cap.wire_byte == b)
+            .map(|cap| cap.rev)
     }
 
     /// SFF-8636 Lower Memory byte 1 (revision compliance, Table 6-4).
@@ -318,6 +437,48 @@ impl Rev {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cmis_capabilities_is_canonical_single_source_of_truth() {
+        let known = Rev::known_for(Family::Cmis);
+        let from_caps: Vec<Rev> = Rev::CMIS_CAPABILITIES.iter().map(|c| c.rev).collect();
+        assert_eq!(from_caps, known);
+
+        for cap in Rev::CMIS_CAPABILITIES {
+            assert_eq!(cap.rev.family, Family::Cmis);
+            assert!(cap.rev.is_known_cmis());
+            assert_eq!(cap.rev.cmis_capabilities(), Some(cap));
+            assert_eq!(cap.wire_byte, (cap.rev.major << 4) | cap.rev.minor);
+            assert_eq!(cap.rev.to_major_byte_cmis(), Some(cap.wire_byte));
+            assert_eq!(Rev::from_major_byte_cmis(cap.wire_byte), Some(cap.rev));
+            assert_eq!(
+                cap.module_label,
+                format!("v{}_{}", cap.rev.major, cap.rev.minor)
+            );
+            assert_eq!(cap.rev.has_cmis_read_planning(), cap.read_planning);
+        }
+
+        // Non-catalog CMIS revisions and foreign families fail closed.
+        for bad in [
+            Rev {
+                family: Family::Cmis,
+                major: 4,
+                minor: 1,
+            },
+            Rev {
+                family: Family::Cmis,
+                major: 5,
+                minor: 5,
+            },
+            Rev::SFF8636_2_12,
+            Rev::SFF8472_12_5,
+        ] {
+            assert!(!bad.is_known_cmis());
+            assert_eq!(bad.cmis_capabilities(), None);
+            assert_eq!(bad.to_major_byte_cmis(), None);
+            assert!(!bad.has_cmis_read_planning());
+        }
+    }
 
     #[test]
     fn parse_cmis_roundtrip() {

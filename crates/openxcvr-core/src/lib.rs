@@ -38,5 +38,5 @@ pub mod version_error;
 pub mod transports;
 
 pub use cmis_f16::CmisF16;
-pub use rev::{Family, Rev};
+pub use rev::{CmisCapabilities, Family, Rev};
 pub use version_error::{DetectError, EncodeError, MgmtError};

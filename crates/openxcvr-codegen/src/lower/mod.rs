@@ -12,7 +12,7 @@ use crate::ir::pages::{
     Access, ChangeSourceMetadata, FieldType, PageField, PageSchema, ReadEffectMetadata,
     ReservedInstanceRange,
 };
-use crate::ir::version::{applicable_revs, resolve_field_for_rev, Rev};
+use crate::ir::version::{applicable_revs, resolve_field_for_rev, Family, Rev};
 use crate::presence::EmittedPresence;
 
 /// Raw page-schema facts the IR does not carry: the `banking:` block's
@@ -28,85 +28,66 @@ pub struct CatalogPageInfo {
     pub path: Option<String>,
 }
 
-/// Spec identity for catalog emission.
+/// Spec identity for catalog emission. Revision domains and constant names
+/// derive directly from [`crate::ir::version::Family::revs`] and
+/// [`Rev::core_const_name`] instead of duplicating per-family revision tables.
 pub struct SpecFamily {
     pub spec: &'static str,
+    /// Modeled revision-domain family in `ir::version`.
+    pub family: Family,
     /// Rust constant fragments for the family, e.g. `Family::Cmis`.
     pub family_const: &'static str,
-    /// Core `Rev` constant names in family order (CMIS only; SFF families
-    /// use struct literals).
-    pub rev_consts: &'static [&'static str],
-    /// (major, minor) of every supported revision, in order.
-    pub revs: &'static [(u8, u8)],
 }
 
 pub const SPEC_FAMILIES: &[SpecFamily] = &[
     SpecFamily {
         spec: "cmis",
+        family: Family::Cmis,
         family_const: "Family::Cmis",
-        rev_consts: &[
-            "Rev::CMIS_3_0",
-            "Rev::CMIS_4_0",
-            "Rev::CMIS_5_0",
-            "Rev::CMIS_5_1",
-            "Rev::CMIS_5_2",
-            "Rev::CMIS_5_3",
-            "Rev::CMIS_5_4",
-        ],
-        revs: &[(3, 0), (4, 0), (5, 0), (5, 1), (5, 2), (5, 3), (5, 4)],
     },
     SpecFamily {
         spec: "sff-8636",
+        family: Family::Sff8636,
         family_const: "Family::Sff8636",
-        rev_consts: &[],
-        revs: &[
-            (1, 3),
-            (1, 4),
-            (1, 5),
-            (2, 0),
-            (2, 5),
-            (2, 8),
-            (2, 11),
-            (2, 12),
-        ],
     },
     SpecFamily {
         spec: "sff-8472",
+        family: Family::Sff8472,
         family_const: "Family::Sff8472",
-        rev_consts: &[],
-        revs: &[
-            (9, 3),
-            (9, 5),
-            (10, 2),
-            (10, 4),
-            (11, 0),
-            (11, 3),
-            (11, 4),
-            (12, 3),
-            (12, 4),
-            (12, 5),
-        ],
     },
 ];
 
 impl SpecFamily {
-    /// The family's revision domain, parsed from [`SpecFamily::revs`] in
-    /// family order. Every family table mirrors a `Rev::…_ALL` domain;
-    /// this is the single derivation point for span-row machinery that
-    /// predates the SFF families gaining full domains.
-    pub fn rev_domain(&self) -> Vec<Rev> {
-        self.revs
-            .iter()
-            .map(|(major, minor)| {
-                Rev::parse(&format!("{major}.{minor}")).expect("family rev table")
-            })
-            .collect()
+    /// The family's canonical revision domain from `ir::version::Family::revs`.
+    pub fn rev_domain(&self) -> &'static [Rev] {
+        self.family.revs()
     }
 
     /// Single-revision families have no span model: every field emits one
     /// unbounded row (no since/until boundaries are observable).
     pub fn single_rev(&self) -> bool {
-        self.revs.len() <= 1
+        self.rev_domain().len() <= 1
+    }
+
+    /// Look up the revision matching `(major, minor)` in this family's domain.
+    pub fn find_rev(&self, major: u8, minor: u8) -> Option<Rev> {
+        self.rev_domain()
+            .iter()
+            .copied()
+            .find(|rev| rev.parts() == (major, minor))
+    }
+
+    /// Render a revision in this family as a Rust `openxcvr_core::Rev` expression.
+    pub fn rust_rev_expr(&self, rev: Rev) -> String {
+        if let Some(constant) = rev.core_const_name() {
+            constant.to_string()
+        } else {
+            let (major, minor) = rev.parts();
+            format!(
+                "Rev {{ family: {}, major: {major}, minor: {minor} }}",
+                self.family_const
+            )
+        }
     }
 }
 
@@ -740,7 +721,7 @@ pub(crate) fn derive_field_rows(
         return Ok(vec![derive_row(page, field, pages, &presence)?]);
     }
     let revisions = family.rev_domain();
-    let applicable = applicable_revs(field, &revisions);
+    let applicable = applicable_revs(field, revisions);
     let mut rows: Vec<DerivedRow> = Vec::new();
     for (index, &rev) in revisions.iter().enumerate() {
         if !applicable.contains(&rev) {
@@ -751,13 +732,14 @@ pub(crate) fn derive_field_rows(
         let mut row = derive_row(page, &resolved, pages, &presence)?;
         // Compare all emitted metadata before adding span boundaries. Equal
         // names alone cannot coalesce different permissions/effects/types.
-        let since = (index != 0).then_some(family.revs[index]);
-        let until = family.revs.get(index + 1).copied();
+        let rev_parts = rev.parts();
+        let since = (index != 0).then_some(rev_parts);
+        let until = revisions.get(index + 1).map(|next| next.parts());
         if let Some(last) = rows.last_mut() {
             let mut unbounded = last.clone();
             unbounded.since = None;
             unbounded.until = None;
-            if last.until == Some(family.revs[index]) && unbounded == row {
+            if last.until == Some(rev_parts) && unbounded == row {
                 last.until = until;
                 continue;
             }
@@ -1235,14 +1217,15 @@ pub fn derive_pages(
                 }
                 None
             };
+            let revisions = family.rev_domain();
             let next = DerivedPage {
                 id: p.schema.id.clone(),
                 label: p.schema.page_address.clone(),
                 address: p.address,
                 page: p.page,
                 banked: p.banked,
-                since: (index != 0).then_some(family.revs[index]),
-                until: family.revs.get(index + 1).copied(),
+                since: (index != 0).then_some(revisions[index].parts()),
+                until: revisions.get(index + 1).map(|next| next.parts()),
                 presence,
                 limits,
             };
