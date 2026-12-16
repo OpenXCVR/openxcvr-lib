@@ -574,12 +574,20 @@ class TestOpenApiTypeScriptRegenGate(unittest.TestCase):
         text = (repo / "tools" / "regen-typescript.sh").read_text(encoding="utf-8")
         self.assertIn("npm run gen:types", text)
         self.assertIn("OPENXCVR_REGEN_TYPESCRIPT_OPENAPI_ONLY", text)
+        self.assertIn("OPENXCVR_TS_INSTALL_DEPS", text)
+        self.assertIn("--install-deps", text)
         all_text = (repo / "tools" / "regen-all.sh").read_text(encoding="utf-8")
         self.assertIn("OPENXCVR_REGEN_TYPESCRIPT_OPENAPI_ONLY=1 tools/regen-typescript.sh", all_text)
         self.assertIn("openxcvr-codegen -- generate", all_text)
 
     def test_optional_openapi_field_fails_equality_until_cmis_ts_regenerates(self):
         repo = Path(__file__).resolve().parents[1]
+        ts_bin = repo / "bindings" / "typescript" / "node_modules" / ".bin" / "openapi-typescript"
+        self.assertTrue(
+            ts_bin.is_file(),
+            "Install bindings/typescript dependencies first: "
+            "(cd bindings/typescript && npm install --no-audit --no-fund --no-package-lock)",
+        )
         schema_src = (repo / "bindings" / "openapi" / "openxcvr.openapi.yaml").read_text(
             encoding="utf-8"
         )

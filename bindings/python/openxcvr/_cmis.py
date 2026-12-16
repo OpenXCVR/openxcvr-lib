@@ -221,10 +221,12 @@ def _decode_lanes_flags(
     """
     p11 = _load_generated("cmis_page11h_lane_status").CmisPage11hLaneStatus.decode(page11h_buf)
 
-    # LaserBiasTx multiplier from Page 01h:160 bits 4-3 (CMIS 5.3 Table 8-52).
+    # LaserBiasTx multiplier from generated Page 01h advertising decoder
+    # (CMIS 5.3 Table 8-52, TxBiasCurrentScalingFactor).
     if page01h_buf is None:
         raise ValueError("Page 11h present but Page 01h missing (needed for Tx-bias multiplier)")
-    code = (page01h_buf[160 - 128] >> 3) & 0x03
+    p01 = _load_generated("cmis_page01h_advertising").CmisPage01hAdvertising.decode(page01h_buf)
+    code = p01.tx_bias_current_scaling_factor
     # Reserved 0b11 (CMIS 5.3 Table 8-52): the multiplier is undefined, so
     # tx_bias_ma is unrepresentable. mult is None → emit null for it on every
     # lane and keep the rest of the lane block intact.

@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
 # Regenerate TypeScript bindings for one or all specs, then the hand-authored
 # OpenAPI document's TypeScript types.
-# Usage: tools/regen-typescript.sh [spec...]
-#   spec: cmis | sff-8636 | sff-8472 | (omit for all three)
+# Usage: tools/regen-typescript.sh [--install-deps] [spec...]
+#   spec: cmis | sff-8636 | sff-8472 | cmis-lt-1.0 (omit for the binding trio)
+#   --install-deps: opt in to installing bindings/typescript devDependencies
+#     when node_modules/.bin/openapi-typescript is missing (also enabled by
+#     OPENXCVR_TS_INSTALL_DEPS=1).
 #
 # Page and enum files come from openxcvr-codegen --lang typescript.
 # Codegen also refreshes bindings/typescript/index.ts from the packaged trio's
@@ -12,12 +15,11 @@
 # tools/regen-all.sh calls this script, so tools/check-regen-equality.sh fails
 # when that artifact is stale.
 #
-# If node_modules/.bin/openapi-typescript is missing and npm is on PATH, this
-# script runs `npm install --no-audit --no-fund` in bindings/typescript.
-# npm absent is a hard failure: skipping the generator would let a stale
-# cmis.ts pass regeneration equality. The codegen-equality CI job must provide
-# Node.js and npm (GitHub-hosted ubuntu images do); this script installs the
-# pinned devDependency itself.
+# By default, this script fails closed if node_modules/.bin/openapi-typescript
+# is missing rather than performing an implicit network/mutating `npm install`.
+# Pre-install dependencies explicitly (or pass --install-deps /
+# OPENXCVR_TS_INSTALL_DEPS=1, which uses `npm ci` when a lockfile is present or
+# `npm install --no-package-lock` otherwise).
 #
 # Test overrides, not an operator mode: OPENXCVR_REGEN_TYPESCRIPT_OPENAPI_ONLY=1
 # skips cargo emission. OPENXCVR_OPENAPI_SCHEMA and OPENXCVR_TS_OPENAPI_OUT
@@ -27,28 +29,56 @@ REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 
 OUT="$REPO_ROOT/bindings/typescript/generated"
 
+INSTALL_DEPS="${OPENXCVR_TS_INSTALL_DEPS:-0}"
+SPECS=()
+for arg in "$@"; do
+    case "$arg" in
+        --install-deps) INSTALL_DEPS=1 ;;
+        *) SPECS+=("$arg") ;;
+    esac
+done
+
 refresh_openapi_typescript_types() {
     local ts_dir="$REPO_ROOT/bindings/typescript"
     local bin="$ts_dir/node_modules/.bin/openapi-typescript"
     if [[ ! -x "$bin" ]]; then
-        if ! command -v npm >/dev/null 2>&1; then
-            echo "error: npm is required to regenerate bindings/typescript/generated/openapi/cmis.ts (openapi-typescript)." >&2
-            echo "Install Node.js and npm. codegen-equality must have both; this script then runs npm install in bindings/typescript." >&2
+        if [[ "$INSTALL_DEPS" != "1" ]]; then
+            echo "error: openapi-typescript is not installed at $bin." >&2
+            echo "Implicit npm install is disabled during regeneration; install dependencies explicitly with:" >&2
+            echo "  (cd bindings/typescript && npm install --no-audit --no-fund --no-package-lock)" >&2
+            echo "or re-run with --install-deps (or OPENXCVR_TS_INSTALL_DEPS=1)." >&2
             exit 1
         fi
-        echo "→ npm install (bindings/typescript) — openapi-typescript is not installed"
-        ( cd "$ts_dir" && npm install --no-audit --no-fund )
+        if ! command -v npm >/dev/null 2>&1; then
+            echo "error: npm is required to regenerate bindings/typescript/generated/openapi/cmis.ts (openapi-typescript)." >&2
+            echo "Install Node.js and npm before running TypeScript regeneration." >&2
+            exit 1
+        fi
+        if [[ -f "$ts_dir/package-lock.json" ]]; then
+            echo "→ npm ci (bindings/typescript) — openapi-typescript is not installed"
+            ( cd "$ts_dir" && npm ci --no-audit --no-fund )
+        else
+            echo "→ npm install --no-package-lock (bindings/typescript) — openapi-typescript is not installed"
+            ( cd "$ts_dir" && npm install --no-audit --no-fund --no-package-lock )
+        fi
+    elif ! command -v npm >/dev/null 2>&1; then
+        echo "error: npm is required to regenerate bindings/typescript/generated/openapi/cmis.ts (openapi-typescript)." >&2
+        echo "Install Node.js and npm before running TypeScript regeneration." >&2
+        exit 1
     fi
     echo "→ openapi-typescript → ${OPENXCVR_TS_OPENAPI_OUT:-$ts_dir/generated/openapi/cmis.ts}"
     ( cd "$ts_dir" && npm run gen:types )
 }
 
 if [[ "${OPENXCVR_REGEN_TYPESCRIPT_OPENAPI_ONLY:-}" == "1" ]]; then
+    if [[ ${#SPECS[@]} -ne 0 ]]; then
+        echo "Unknown argument in OPENXCVR_REGEN_TYPESCRIPT_OPENAPI_ONLY mode: ${SPECS[*]}" >&2
+        exit 1
+    fi
     refresh_openapi_typescript_types
     exit 0
 fi
 
-SPECS=("${@}")
 if [[ ${#SPECS[@]} -eq 0 ]]; then
     SPECS=(cmis sff-8636 sff-8472)
 fi

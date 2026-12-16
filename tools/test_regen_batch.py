@@ -9,7 +9,7 @@ import unittest
 
 
 REPO = Path(__file__).resolve().parents[1]
-SCRIPTS = ("all", "c", "go", "php", "typescript")
+SCRIPTS = ("all", "c", "go", "php", "python", "typescript")
 
 
 class RegenBatchTest(unittest.TestCase):
@@ -62,6 +62,7 @@ class RegenBatchTest(unittest.TestCase):
             self.runner_var: str(tools / "runner"),
         }
         self.env.pop("OPENXCVR_REGEN_TYPESCRIPT_OPENAPI_ONLY", None)
+        self.env.pop("OPENXCVR_TS_INSTALL_DEPS", None)
         self.schemas()
 
     @staticmethod
@@ -102,19 +103,27 @@ class RegenBatchTest(unittest.TestCase):
             encoding="utf-8",
         )
 
-    def run_script(self, name, *specs):
+    def run_script_raw(self, name, *args, env_overrides=None):
         self.log.unlink(missing_ok=True)
+        env = dict(self.env)
+        if env_overrides:
+            env.update(env_overrides)
         result = subprocess.run(
-            [str(self.root / f"tools/regen-{name}.sh"), *specs],
+            [str(self.root / f"tools/regen-{name}.sh"), *args],
             # Calling from outside the checkout must still target the fixture.
             cwd=self.root.parent,
-            env=self.env,
+            env=env,
             capture_output=True,
             text=True,
             check=False,
         )
+        events = self.log.read_text(encoding="utf-8").splitlines() if self.log.exists() else []
+        return result, events
+
+    def run_script(self, name, *specs):
+        result, events = self.run_script_raw(name, *specs)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        return self.log.read_text(encoding="utf-8").splitlines()
+        return events
 
     def assert_one_codegen(self, events, flags):
         calls = [line for line in events if line.startswith("codegen ")]
@@ -159,6 +168,7 @@ class RegenBatchTest(unittest.TestCase):
             ("c", "bindings/c/generated/pages/sff8472_sample.h", "bindings/c/unified-ffi/src/generated.rs"),
             ("go", "bindings/go/generated/sff8472_sample.go", "bindings/go/unified"),
             ("php", "bindings/php/src/Generated/Sff8472Sample.php", "bindings/php/src/Unified/Generated"),
+            ("python", "bindings/python/openxcvr/_generated/sff8472_sample.py", "bindings/python/openxcvr/_generated/unified_types.py"),
         ):
             with self.subTest(lang=lang):
                 events = self.run_script(lang, "sff-8472", "unified")
@@ -166,6 +176,59 @@ class RegenBatchTest(unittest.TestCase):
                 self.assertTrue((self.root / family).is_file())
                 self.assertTrue((self.root / unified).exists())
                 self.assertFalse(any(line.startswith("npm ") for line in events))
+
+    def test_regen_typescript_fails_closed_without_implicit_npm_install(self):
+        ts_bin = self.root / "bindings/typescript/node_modules/.bin/openapi-typescript"
+        ts_bin.unlink()
+        for label, args, extra_env in (
+            ("openapi-only", (), {"OPENXCVR_REGEN_TYPESCRIPT_OPENAPI_ONLY": "1"}),
+            ("full", ("sff-8472",), {}),
+        ):
+            with self.subTest(mode=label):
+                result, events = self.run_script_raw("typescript", *args, env_overrides=extra_env)
+                self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn("Implicit npm install is disabled", result.stderr)
+                self.assertIn("--install-deps", result.stderr)
+                self.assertFalse(any(line.startswith("npm ") for line in events), events)
+
+    def test_regen_typescript_skips_install_when_openapi_typescript_present(self):
+        result, events = self.run_script_raw(
+            "typescript",
+            "--install-deps",
+            env_overrides={"OPENXCVR_REGEN_TYPESCRIPT_OPENAPI_ONLY": "1"},
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(events, ["npm run gen:types"])
+
+    def test_regen_typescript_explicit_install_respects_lockfile_presence(self):
+        ts_dir = self.root / "bindings/typescript"
+        ts_bin = ts_dir / "node_modules/.bin/openapi-typescript"
+        ts_bin.unlink()
+
+        result, events = self.run_script_raw(
+            "typescript",
+            "--install-deps",
+            env_overrides={"OPENXCVR_REGEN_TYPESCRIPT_OPENAPI_ONLY": "1"},
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(
+            events,
+            ["npm install --no-audit --no-fund --no-package-lock", "npm run gen:types"],
+        )
+
+        (ts_dir / "package-lock.json").write_text("{}\n", encoding="utf-8")
+        result, events = self.run_script_raw(
+            "typescript",
+            env_overrides={
+                "OPENXCVR_REGEN_TYPESCRIPT_OPENAPI_ONLY": "1",
+                "OPENXCVR_TS_INSTALL_DEPS": "1",
+            },
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(
+            events,
+            ["npm ci --no-audit --no-fund", "npm run gen:types"],
+        )
 
 
 if __name__ == "__main__":

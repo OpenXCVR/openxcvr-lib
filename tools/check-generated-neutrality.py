@@ -154,7 +154,7 @@ _SHELL_BOILERPLATE = [
     r'SPECS=\([a-z0-9 -]+\)', r'fi', r'done', r'esac', r'case "\$(?:spec|lang)" in',
     re.escape('cd "$REPO_ROOT"'), re.escape('for spec in "${SPECS[@]}"; do'),
     r'for lang in [a-z ]+; do',
-    r'cmis\|sff-8636\|sff-8472(?:\|cmis-lt-1\.0)?\)(?: ;;)?', r'\*\)',
+    r'cmis\|sff-8636\|sff-8472(?:\|cmis-lt-1\.0)?(?:\|unified)?\)(?: ;;)?', r'\*\)',
     r'\*\) echo "Unknown spec: \$spec" >&2; exit 1 ;;',
     r'exit 1', r';;',
     r'regen_spec\(\) \{', r'\}', re.escape('local spec="$1" crate="$2"'),

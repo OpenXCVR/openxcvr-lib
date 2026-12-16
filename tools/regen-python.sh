@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Regenerate Python bindings for one or all specs.
 # Usage: tools/regen-python.sh [spec...]
-#   spec: cmis | sff-8636 | sff-8472 | (omit for all three)
+#   spec: cmis | sff-8636 | sff-8472 | cmis-lt-1.0 | unified (omit for the binding trio)
 set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 
@@ -20,7 +20,7 @@ if [[ -f "${OPENXCVR_CODEGEN_BIN:-}" && -x "$OPENXCVR_CODEGEN_BIN" ]]; then
 fi
 for spec in "${SPECS[@]}"; do
     case "$spec" in
-        cmis|sff-8636|sff-8472|cmis-lt-1.0)
+        cmis|sff-8636|sff-8472|cmis-lt-1.0|unified)
             echo "→ $spec → $OUT"
             "${CODEGEN[@]}" generate \
                 --spec "$spec" \

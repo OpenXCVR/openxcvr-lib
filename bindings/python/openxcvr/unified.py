@@ -2,8 +2,9 @@
 
 Set OPENXCVR_UNIFIED_LIBRARY to select a specific library. Otherwise, look
 in the package's _native directory, then use platform library discovery.
-Libraries built before the ABI handshake are still accepted if they provide
-all required symbols; libraries that report an incompatible version are rejected.
+Libraries must export openxcvr_unified_abi_version() returning the expected
+ABI version; libraries missing the handshake or reporting an incompatible
+version are rejected.
 """
 from __future__ import annotations
 
@@ -326,14 +327,18 @@ def _check_dyld_file(lib, path):
 
 
 def _bind_library(lib):
-    if hasattr(lib, "openxcvr_unified_abi_version"):
+    try:
         abi_version = lib.openxcvr_unified_abi_version
-        abi_version.argtypes, abi_version.restype = [], C.c_uint32
-        actual = abi_version()
-        if actual != EXPECTED_ABI_VERSION:
-            raise OSError(
-                f"ABI version mismatch: expected {EXPECTED_ABI_VERSION}, got {actual}."
-            )
+    except AttributeError as error:
+        raise OSError(
+            "missing required symbol openxcvr_unified_abi_version"
+        ) from error
+    abi_version.argtypes, abi_version.restype = [], C.c_uint32
+    actual = abi_version()
+    if actual != EXPECTED_ABI_VERSION:
+        raise OSError(
+            f"ABI version mismatch: expected {EXPECTED_ABI_VERSION}, got {actual}."
+        )
     ptr, size, integer = C.c_void_p, C.c_size_t, C.c_int32
     output = [C.POINTER(ptr), C.POINTER(size)]
     opened = [C.POINTER(_Options), C.POINTER(ptr), C.POINTER(ptr)]

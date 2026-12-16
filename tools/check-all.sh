@@ -192,6 +192,9 @@ run_regen() {
     require_tools cargo python3 rustfmt node npm
     prepare_stage
     cd "$stage"
+    if [[ -f bindings/typescript/package.json && ! -x bindings/typescript/node_modules/.bin/openapi-typescript ]]; then
+        ( cd bindings/typescript && npm install --no-audit --no-fund --no-package-lock )
+    fi
     tools/check-regen-equality.sh --allow-dirty
 }
 

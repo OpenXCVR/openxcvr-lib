@@ -5,6 +5,8 @@ namespace Openxcvr\Unified;
 /** Lazy, sticky native loader and ownership helpers. No FFI callbacks exist. */
 final class Native
 {
+    public const EXPECTED_ABI_VERSION = 1;
+    private const ABI_DECLARATION = 'uint32_t openxcvr_unified_abi_version(void);';
     private static ?\FFI $library = null;
     private static ?LibraryNotFoundError $failure = null;
     public static function library(): \FFI
@@ -33,6 +35,10 @@ final class Native
                             throw new \RuntimeException('expected a path to a regular library file');
                         }
                     }
+                    // Verify the ABI handshake before resolving remaining symbols.
+                    $handshake = \FFI::cdef(self::ABI_DECLARATION, $path);
+                    if ($file && PHP_OS_FAMILY === 'Darwin') { self::checkDyldFile($handshake, $path, 'openxcvr_unified_abi_version'); }
+                    self::checkAbiVersion($handshake);
                     // cdef resolves the declared symbols before returning.
                     $library = \FFI::cdef(self::DECLARATIONS . Generated\Types::DIRECT_AREA_DECLARATIONS, $path);
                     if ($file && PHP_OS_FAMILY === 'Darwin') { self::checkDyldFile($library, $path); }
@@ -70,13 +76,23 @@ final class Native
             yield [$name, false];
         }
     }
-    private static function checkDyldFile(\FFI $library, string $path): void
+    private static function checkAbiVersion(\FFI $library): void
+    {
+        $actual = $library->openxcvr_unified_abi_version();
+        if ($actual !== self::EXPECTED_ABI_VERSION) {
+            throw new \RuntimeException(
+                'ABI version mismatch: expected ' . self::EXPECTED_ABI_VERSION . ", got $actual."
+            );
+        }
+    }
+
+    private static function checkDyldFile(\FFI $library, string $path, string $symbolName = 'openxcvr_unified_open_path'): void
     {
         // DYLD_LIBRARY_PATH can substitute even for an absolute path.
         $loader = \FFI::cdef('typedef struct { const char *filename; void *base; const char *symbol; void *address; } image_info;
                             int dladdr(const void *, image_info *);');
         $info = $loader->new('image_info');
-        $symbol = \FFI::cast('void *', $library->openxcvr_unified_open_path);
+        $symbol = \FFI::cast('void *', $library->$symbolName);
         if (!$loader->dladdr($symbol, \FFI::addr($info))) {
             throw new \RuntimeException('cannot identify the library mapped by dyld');
         }
@@ -187,6 +203,7 @@ typedef struct openxcvr_unified_live_transport openxcvr_unified_live_transport;
 typedef struct { const uint8_t *data; size_t len; } openxcvr_unified_bytes;
 typedef struct { const char *label; openxcvr_unified_bytes bytes; } openxcvr_unified_page_input;
 typedef struct { size_t size; uint8_t slave_addr; uint8_t page; uint8_t bank; uint8_t offset; size_t len; } openxcvr_unified_read_request;
+uint32_t openxcvr_unified_abi_version(void);
 int32_t openxcvr_unified_open_path(const char *, const openxcvr_unified_options *, openxcvr_unified_xcvr **, openxcvr_unified_error **);
 int32_t openxcvr_unified_open_bytes(const uint8_t *, size_t, const openxcvr_unified_options *, openxcvr_unified_xcvr **, openxcvr_unified_error **);
 int32_t openxcvr_unified_open_pages(const openxcvr_unified_page_input *, size_t, const openxcvr_unified_options *, openxcvr_unified_xcvr **, openxcvr_unified_error **);
