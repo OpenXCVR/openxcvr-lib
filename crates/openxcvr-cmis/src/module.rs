@@ -15,12 +15,14 @@ use crate::error::CmisError;
 // Page 01h (Advertising) bias factor are VERSIONED surfaces: the flat
 // union types mix fields across CMIS 3.0..5.3 with no type-level say in
 // which is real for the module in hand. `read_lower`, `read_page_00h`,
-// `read_page_11h` and `tx_bias_multiplier` never decode the flat union
-// types (or raw byte shifts); instead they select the
+// `read_page_11h_lanes`, `read_page_11h_flags` and `tx_bias_multiplier` never
+// decode the flat union types (or raw byte shifts); instead they select the
 // revision-specialised generated reader for the frozen `ctx.detected_rev`
 // and project only the fields this module consumes — see
 // [`LowerCommon`]/`project_lower!`, [`Page00Common`]/`project_page_00!`,
-// [`Page11Common`]/`project_page_11!` and `project_page_01_bias!` below.
+// [`Page11LaneFields`]/`project_page_11_lanes!`,
+// [`Page11FlagFields`]/`project_page_11_flags!`, and
+// `project_page_01_bias!` below.
 // Physical 128-byte upper-page acquisition qualification remains separate
 // from this decoder type dispatch: dispatch decides WHICH generated reader
 // decodes a page, not how the page's bytes are acquired — non-identity
@@ -166,13 +168,19 @@ fn take_decoded_page00_types() -> Vec<&'static str> {
     DECODED_PAGE00_TYPES.with(|log| std::mem::take(&mut *log.borrow_mut()))
 }
 
-/// Private common projection of Page 11h (Lane Status): the eighteen raw
-/// Per-lane status and monitor fields consumed by [`Module::lanes`], projected
-/// strictly from the non-CoR / returned Page 11h spans `[(128, 4), (135, 4),
-/// (147, 2), (154, 48)]` of the revision-specialised generated reader
-/// (`generated::v{rev}::CmisPage11hLaneStatus`). Keeping lane fields separate
-/// from [`Page11FlagFields`] ensures `lanes()` cannot access unread alarm-flag
-/// bytes at compile time.
+/// Per-lane status, fault/LOS/LOL flag, and monitor fields consumed by
+/// [`Module::lanes`] (10 fields), projected strictly from Page 11h spans
+/// `[(128, 4), (135, 4), (147, 2), (154, 48)]` of the revision-specialised
+/// generated reader (`generated::v{rev}::CmisPage11hLaneStatus`).
+///
+/// Spans `(128, 4)` (data-path state) and `(154, 48)` (Tx/Rx optical power and
+/// laser bias monitors) are non-CoR; `(135, 4)` (Tx failure/LOS/LOL/EQ flags)
+/// and `(147, 2)` (Rx LOS/LOL flags at bytes `147..=148`) are CoR flags
+/// explicitly returned in [`LaneStatus`]. The separate alarm/warning CoR flag
+/// spans `[(139, 8), (149, 4)]` (bytes `139..=146` and `149..=152`, owned by
+/// [`Module::flags`]) and bytes `134`/`153` are skipped so `lanes()` never
+/// clears alarm flags. Keeping lane fields separate from [`Page11FlagFields`]
+/// ensures `lanes()` cannot access unread alarm-flag bytes at compile time.
 #[derive(Debug, PartialEq, Eq)]
 struct Page11LaneFields {
     dp_state_host_lane: [crate::generated::CmisDataPathState; 8],
@@ -527,11 +535,12 @@ impl<T: CmisTransport> CmisModule<T> {
     /// modules; flat-memory modules don't expose it. Page 11h is a
     /// versioned page (`dp_init_pending_lane`, the 11h:132-133/153
     /// output-status registers and bytes 235-239 gained `since: "5.0"`),
-    /// so this reader selects the revision-specialised generated reader
+    /// so [`read_page_11h_lanes`] and [`read_page_11h_flags`] select the
+    /// revision-specialised generated reader
     /// (`generated::v{rev}::CmisPage11hLaneStatus`) for the frozen
-    /// `ctx.detected_rev` and projects the sixteen fields consumed by
-    /// [`Module::lanes`] and [`Module::flags`] into [`Page11Common`] —
-    /// never the rev-agnostic union view.
+    /// `ctx.detected_rev` and project only the ten lane fields into
+    /// [`Page11LaneFields`] or the twelve alarm/warning flag fields into
+    /// [`Page11FlagFields`] — never the rev-agnostic union view.
     ///
     fn read_page_11h_spans(&self, spans: &[(u8, usize)]) -> Result<[u8; 128], ModuleError> {
         let mut buf = [0u8; 128];
@@ -2447,6 +2456,107 @@ mod fault_injection_tests {
                 decode_flags(&fill_with_poison(PAGE11_FLAG_SPANS, 0xFF)),
                 "Page11FlagFields read an unread gap byte at {rev:?}"
             );
+        }
+    }
+
+    #[test]
+    fn page11h_spans_match_catalog_offsets_across_all_cmis_revisions() {
+        use crate::generated::catalog::CATALOG;
+        use openxcvr_core::field_catalog::row_in_window;
+        use std::collections::BTreeSet;
+
+        const LANE_FIELDS: &[&str] = &[
+            "dp_state_host_lane",
+            "los_flag_tx",
+            "cdr_lol_flag_tx",
+            "adaptive_input_eq_fail_flag_tx",
+            "cdr_lol_flag_rx",
+            "optical_power_tx",
+            "optical_power_rx",
+            "laser_bias_tx",
+            "failure_flag_tx",
+            "los_flag_rx",
+        ];
+        const FLAG_FIELDS: &[&str] = &[
+            "optical_power_high_alarm_flag_tx",
+            "optical_power_low_alarm_flag_tx",
+            "optical_power_high_warning_flag_tx",
+            "optical_power_low_warning_flag_tx",
+            "optical_power_high_alarm_flag_rx",
+            "optical_power_low_alarm_flag_rx",
+            "optical_power_high_warning_flag_rx",
+            "optical_power_low_warning_flag_rx",
+            "laser_bias_high_alarm_flag_tx",
+            "laser_bias_low_alarm_flag_tx",
+            "laser_bias_high_warning_flag_tx",
+            "laser_bias_low_warning_flag_tx",
+        ];
+
+        let span_bytes = |spans: &[(u8, usize)]| -> BTreeSet<u16> {
+            spans
+                .iter()
+                .flat_map(|&(off, len)| u16::from(off)..u16::from(off) + len as u16)
+                .collect()
+        };
+        let lane_span_set = span_bytes(PAGE11_LANE_SPANS);
+        let flag_span_set = span_bytes(PAGE11_FLAG_SPANS);
+        assert!(
+            lane_span_set.is_disjoint(&flag_span_set),
+            "PAGE11_LANE_SPANS and PAGE11_FLAG_SPANS must not overlap"
+        );
+
+        let revs = [
+            Rev::CMIS_3_0,
+            Rev::CMIS_4_0,
+            Rev::CMIS_5_0,
+            Rev::CMIS_5_1,
+            Rev::CMIS_5_2,
+            Rev::CMIS_5_3,
+            Rev::CMIS_5_4,
+        ];
+        for rev in revs {
+            for (label, field_names, expected_bytes) in [
+                ("Page11LaneFields", LANE_FIELDS, &lane_span_set),
+                ("Page11FlagFields", FLAG_FIELDS, &flag_span_set),
+            ] {
+                let mut covered = BTreeSet::new();
+                for &name in field_names {
+                    let row = CATALOG
+                        .rows
+                        .iter()
+                        .find(|r| {
+                            r.page_id == "CmisPage11hLaneStatus"
+                                && r.name == name
+                                && row_in_window(r, rev)
+                        })
+                        .unwrap_or_else(|| {
+                            panic!("{label}.{name} missing from CMIS catalog at {rev:?}")
+                        });
+                    if let Some(inst) = &row.instances {
+                        for &off in inst.offsets {
+                            for b in off..off + row.len {
+                                assert!(
+                                    expected_bytes.contains(&b),
+                                    "{label}.{name} byte {b} at {rev:?} lies outside its Page 11h span"
+                                );
+                                covered.insert(b);
+                            }
+                        }
+                    } else {
+                        for b in row.offset..row.offset + row.len {
+                            assert!(
+                                expected_bytes.contains(&b),
+                                "{label}.{name} byte {b} at {rev:?} lies outside its Page 11h span"
+                            );
+                            covered.insert(b);
+                        }
+                    }
+                }
+                assert_eq!(
+                    &covered, expected_bytes,
+                    "{label} span bytes drifted from CMIS catalog at {rev:?}"
+                );
+            }
         }
     }
 

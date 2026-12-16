@@ -113,8 +113,8 @@ func loadLibrary() error {
 			"open_eeprom_transport", "open_i2c_transport", "open_i2c_path_transport",
 			"transport_read", "transport_write", "transport_close", "read_field_json",
 			"read_field_clearing_json", "read_raw_page_json", "read_raw_page_clearing_json",
-			"read_family_json", "read_family_clearing_json", "plan_control",
-			"control_plan_to_json", "control_plan_check", "control_plan_free",
+			"read_family_json", "read_family_clearing_json", "plan_control", "begin_control",
+			"control_plan_to_json", "control_plan_check", "control_plan_free", "step_free",
 			"begin_firmware_update", "begin_select_application", "begin_diagnostics",
 			"procedure_next_json", "procedure_report", "procedure_free"}
 		// Only callable, concept-bearing areas have an ABI entry point. A
@@ -285,6 +285,16 @@ func (n *nativeBackend) planControlRaw(concept int32, lane uint16, on uint8) err
 	}
 	if pointer != nil {
 		C.call_free(library.functions["control_plan_free"], pointer)
+	}
+	return err
+}
+
+func (n *nativeBackend) beginControlRaw(concept int32, lane uint16, on uint8) error {
+	var step, nativeErr unsafe.Pointer
+	status := C.call_plan(library.functions["begin_control"], n.handle, C.int32_t(concept), C.uint16_t(lane), C.uint8_t(on), &step, &nativeErr)
+	err := ownedError(status, nativeErr)
+	if step != nil {
+		C.call_free(library.functions["step_free"], step)
 	}
 	return err
 }

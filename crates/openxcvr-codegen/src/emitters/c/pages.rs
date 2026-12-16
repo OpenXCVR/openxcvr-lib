@@ -569,45 +569,51 @@ pub(super) const ASCII_HELPER: &str = concat!(
     "}\n\n",
 );
 
+fn max_checksum_page_size(schema: &PageSchema, recompute_base: i64) -> i64 {
+    if let Some(declared_size) = schema.size_bytes {
+        declared_size as i64
+    } else {
+        // Transceiver EEPROM pages are at most 256 bytes (flat 0..256);
+        // upper-only pages (recompute_base == 128) span at most 128 bytes.
+        (256 - recompute_base).max(0)
+    }
+}
+
 fn checksum_required_len(
     schema: &PageSchema,
     recompute_base: i64,
     chksum_fields: &[(u32, u32, u32)],
 ) -> i64 {
     let mut req = schema.size_bytes.unwrap_or(128) as i64;
+    let max_size = max_checksum_page_size(schema, recompute_base);
     for &(flat_offset, flat_start, flat_end) in chksum_fields {
         let chk_idx = flat_offset as i64 - recompute_base;
         let cov_start = flat_start as i64 - recompute_base;
         let cov_end = flat_end as i64 - recompute_base;
-        if let Some(declared_size) = schema.size_bytes {
-            let size = declared_size as i64;
-            assert!(
-                chk_idx >= 0
-                    && chk_idx < size
-                    && cov_start >= 0
-                    && cov_start <= cov_end
-                    && cov_end < size,
-                "{}: checksum at flat {} covering flat [{},{}] \
-                 out of bounds for recompute_base {recompute_base}, size {size}",
-                schema.id,
-                flat_offset,
-                flat_start,
-                flat_end,
-            );
-        } else {
-            assert!(
-                chk_idx >= 0 && cov_start >= 0 && cov_start <= cov_end,
-                "{}: checksum at flat {} covering flat [{},{}] \
-                 out of bounds for recompute_base {recompute_base}",
-                schema.id,
-                flat_offset,
-                flat_start,
-                flat_end,
-            );
-        }
+        assert!(
+            chk_idx >= 0
+                && chk_idx < max_size
+                && cov_start >= 0
+                && cov_start <= cov_end
+                && cov_end < max_size,
+            "{}: checksum at flat {} covering flat [{},{}] \
+             out of bounds for recompute_base {recompute_base}, max_size {max_size}",
+            schema.id,
+            flat_offset,
+            flat_start,
+            flat_end,
+        );
         req = req.max(chk_idx + 1).max(cov_end + 1);
     }
     req
+}
+
+fn validate_checksum_bounds(
+    schema: &PageSchema,
+    recompute_base: i64,
+    chksum_fields: &[(u32, u32, u32)],
+) {
+    let _ = checksum_required_len(schema, recompute_base, chksum_fields);
 }
 
 pub fn emit_page_header(schema: &PageSchema) -> String {
@@ -641,7 +647,7 @@ pub fn emit_page_header(schema: &PageSchema) -> String {
     let recompute_decl = if chksum_fields.is_empty() {
         String::new()
     } else {
-        let _req_len = checksum_required_len(schema, recompute_base, &chksum_fields);
+        validate_checksum_bounds(schema, recompute_base, &chksum_fields);
         format!(
             "openxcvr_status openxcvr_{type_suffix}_recompute_checksums(uint8_t *buf, size_t len);\n"
         )
@@ -1693,5 +1699,35 @@ mod tests {
             c.contains("if (len < 256)"),
             "size_bytes: None must guard against max(128, chk_idx+1, cov_end+1) == 256:\n{c}"
         );
+    }
+
+    #[test]
+    #[should_panic(expected = "out of bounds")]
+    fn checksum_none_size_rejects_excessive_covers_range() {
+        let mut chk = field("cc_bad", 255, FieldType::U8);
+        chk.encoding = Some(
+            serde_norway::from_str(
+                "kind: checksum\nalgorithm: sum8\ncovers_range: [128, 100000]\n",
+            )
+            .unwrap(),
+        );
+        let schema = PageSchema {
+            spec: None,
+            provenance: None,
+            schema: "openxcvr.page.v1".to_string(),
+            kind: "page".to_string(),
+            id: "TestExcessiveChecksumRange".to_string(),
+            title: "Test".to_string(),
+            page_address: "lower".to_string(),
+            size_bytes: None,
+            field_includes: vec![],
+            fields: vec![chk],
+            present_when: None,
+            banking: None,
+            bank_limits: None,
+            page_select: None,
+            page_select_field: None,
+        };
+        let _ = emit_page_source(&schema, "pages/test_excessive_checksum_range.h");
     }
 }

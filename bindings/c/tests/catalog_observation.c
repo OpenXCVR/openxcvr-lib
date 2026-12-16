@@ -1350,6 +1350,39 @@ static void invalid_bit_offset_fails_closed(void) {
         CHECK(obs.state == OPENXCVR_OBS_UNSUPPORTED_FIELD);
         CHECK(obs.has_value == 0);
     }
+
+    /* Also exercise prereq_raw() out-of-range bit_offset guards (including
+     * 2-byte ENUM_REF and 16/32/64-bit prerequisite kinds). */
+    const struct {
+        openxcvr_field_kind_t kind;
+        uint16_t len;
+        uint8_t bad_offset;
+    } prereq_cases[] = {
+        {OPENXCVR_FIELD_ENUM_REF, 2, 16},
+        {OPENXCVR_FIELD_ENUM_REF, 1, 8},
+        {OPENXCVR_FIELD_U16BE, 2, 16},
+        {OPENXCVR_FIELD_U32BE, 4, 32},
+        {OPENXCVR_FIELD_U64BE, 8, 64},
+    };
+    for (size_t i = 0; i < sizeof(prereq_cases) / sizeof(prereq_cases[0]); ++i) {
+        openxcvr_catalog_row_t prow = *entry.row;
+        prow.presence_kind = OPENXCVR_PRESENCE_EQUALS;
+        prow.presence_equals.field = "synthetic_prereq";
+        prow.presence_equals.loc = (openxcvr_field_loc_t){0x50, 0, 14, prereq_cases[i].len};
+        prow.presence_equals.banked = 0;
+        prow.presence_equals.kind = prereq_cases[i].kind;
+        prow.presence_equals.bit_offset = prereq_cases[i].bad_offset;
+        prow.presence_equals.bit_width = 8;
+        prow.presence_equals.expected = 0;
+        prow.presence_equals.has_content_switch = 0;
+        openxcvr_resolved_field_t bad = entry;
+        bad.row = &prow;
+        memset(&obs, 0xa5, sizeof(obs));
+        CHECK(openxcvr_observe_field(&bad, parts.obs, parts.count, &opts, &obs) == OPENXCVR_OK);
+        CHECK(obs.state == OPENXCVR_OBS_INVALID);
+        CHECK(obs.has_value == 0);
+        CHECK(obs.note != NULL && strcmp(obs.note, "presence prerequisite could not be decoded") == 0);
+    }
 }
 
 int main(void) {

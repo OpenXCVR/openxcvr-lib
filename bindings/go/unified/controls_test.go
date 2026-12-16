@@ -138,6 +138,8 @@ func TestNativeControlRejectsNonBooleanOnByte(t *testing.T) {
 	for _, badOn := range []uint8{2, 255} {
 		err := nb.planControlRaw(200, 2, badOn)
 		requireKind(t, err, "invalid_request")
+		err = nb.beginControlRaw(200, 2, badOn)
+		requireKind(t, err, "invalid_request")
 	}
 	if module.writes != 0 {
 		t.Fatalf("invalid on byte called Write %d times", module.writes)
