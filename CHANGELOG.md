@@ -196,6 +196,10 @@ the public Git history are recorded in the initial public snapshot
 - SFF-8636 raw read planning on older paged revisions without a supported
   selector layout reports unsupported page selection for upper reads, even
   on Page 00h.
+- The Rust parity runner replays occupied and sick parent admission, terminal
+  CDB removal with generation fencing, and thermal protection from the supplied
+  control byte. It reports the linked SFF-8472 plan gap separately from matches.
+
 - `I2cDevBus` checks plain `I2C_SLAVE` before each transfer, even at the
   same address. If a kernel driver has bound the address, it reports
   `Busy` with `write_may_have_applied == false` (`05be1e47`).
