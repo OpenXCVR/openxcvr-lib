@@ -119,6 +119,22 @@ def test_sff8472_300_byte_control_succeeds(decode) -> None:
 
 
 @pytest.mark.parametrize("decode", _SFF8472_DECODERS)
+def test_sff8472_short_buffer_protocol_array_rejected(decode) -> None:
+    import array
+
+    short = array.array("B", [0] * 50)
+    with pytest.raises(ValueError) as a0h_error:
+        decode({"a0h": short, "a2h": _a2h(256)})
+    assert str(a0h_error.value) == "sff-8472 a0h: expected >=128 bytes, got 50"
+    with pytest.raises(ValueError) as a2h_error:
+        decode({"a0h": _a0h(256), "a2h": short})
+    assert str(a2h_error.value) == "sff-8472 a2h: expected >=128 bytes, got 50"
+    # A non-buffer still raises TypeError.
+    with pytest.raises(TypeError):
+        decode({"a0h": "not-a-buffer", "a2h": _a2h(256)})  # type: ignore[dict-item]
+
+
+@pytest.mark.parametrize("decode", _SFF8472_DECODERS)
 def test_sff8472_missing_key_stays_key_error_and_non_buffer_stays_type_error(decode) -> None:
     with pytest.raises(KeyError):
         decode({"a2h": _a2h(256)})

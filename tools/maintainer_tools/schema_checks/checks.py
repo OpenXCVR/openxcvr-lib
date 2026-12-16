@@ -1710,7 +1710,11 @@ def main(root: Path, flags: list[str], cmis_revs: frozenset[str]) -> int:
     failures.extend(volatility_errors)
 
     for path in files:
-        text = path.read_text(encoding="utf-8")
+        try:
+            text = path.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as exc:
+            failures.append(f"{path}: failed to read UTF-8 text: {exc}")
+            continue
         lines = text.splitlines()
         file_lines[path] = lines
 
@@ -1725,11 +1729,12 @@ def main(root: Path, flags: list[str], cmis_revs: frozenset[str]) -> int:
         validate_page_v2(path, lines, failures, cmis_revs)
         validate_read_effect_text(path, "\n".join(lines), failures)
 
-    validate_unified_files(root, files, failures)
+    readable_files = list(file_lines)
+    validate_unified_files(root, readable_files, failures)
 
     # Wave 2a structural checks (PyYAML-backed; skipped if PyYAML is absent).
     if _yaml is not None:
-        for path in files:
+        for path in readable_files:
             doc = _load_yaml(path)
             validate_page_offsets(
                 path, doc, warnings, advisories, report_gaps=report_gaps
@@ -1738,7 +1743,7 @@ def main(root: Path, flags: list[str], cmis_revs: frozenset[str]) -> int:
             # Only the Rust catalog families own page admission in this stage.
             if path.parent.name in ("cmis", "sff-8636", "sff-8472"):
                 validate_bank_limits(path, doc, failures, cmis_revs)
-        validate_import_cycles(files, failures)
+        validate_import_cycles(readable_files, failures)
 
     # Opt-in D1 volatility gate (task 12); the default run is unchanged.
     if volatility_present:

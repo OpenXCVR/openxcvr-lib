@@ -229,3 +229,149 @@ impl<'a> DecodedField<'a> {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ir::pages::Access;
+
+    fn sample_field(ty: FieldType) -> PageField {
+        PageField {
+            name: "sample".into(),
+            display_name: None,
+            offset: Some(130),
+            offset_expr: None,
+            bit_offset: None,
+            bit_offset_expr: None,
+            bit_width: None,
+            size_bytes: None,
+            ty,
+            enum_ref: None,
+            composite_ref: None,
+            encoding: None,
+            unit: None,
+            access: Some(Access::Rw),
+            metadata: Default::default(),
+            setter_eligible: None,
+            explicit_access: None,
+            field_category: None,
+            tags: vec![],
+            flags: None,
+            description: None,
+            instances: None,
+            variants: None,
+            present_when: None,
+            content_switch: None,
+            enum_inline: None,
+            provenance: None,
+            scope: None,
+            behavior: None,
+            constraints: None,
+            default_value: None,
+            template: None,
+            supplement: None,
+            since: None,
+            until: None,
+            changed_in: None,
+            renamed_from: None,
+            aliased_to: None,
+            provides: None,
+        }
+    }
+
+    #[test]
+    fn coordinate_evaluate_uses_expression_or_recorded_fallback() {
+        let expr_coord = Coordinate {
+            recorded: Some(10),
+            expression: Some("128 + lane * 2"),
+        };
+        assert_eq!(expr_coord.evaluate("lane", 3).unwrap(), Some(134));
+
+        let empty_expr = Coordinate {
+            recorded: Some(42),
+            expression: Some(""),
+        };
+        assert_eq!(empty_expr.evaluate("lane", 0).unwrap(), Some(42));
+
+        let none_coord = Coordinate {
+            recorded: None,
+            expression: None,
+        };
+        assert_eq!(none_coord.evaluate("lane", 0).unwrap(), None);
+    }
+
+    #[test]
+    fn scalar_position_and_setter_position_respect_base_and_eligibility() {
+        let mut rw = sample_field(FieldType::U8);
+        let decoded = DecodedField::new(&rw, 128);
+        let pos = decoded.scalar_position().expect("scalar position");
+        assert_eq!(pos.flat_byte, 130);
+        assert_eq!(pos.byte, 2);
+        assert_eq!(pos.bit, None);
+        assert!(decoded.scalar_setter_position().is_some());
+
+        // Offset below page base has negative relative byte -> not setter-eligible.
+        rw.offset = Some(100);
+        let below = DecodedField::new(&rw, 128);
+        assert_eq!(below.scalar_position().unwrap().byte, -28);
+        assert!(below.scalar_setter_position().is_none());
+
+        // Read-only field is not setter-eligible.
+        rw.offset = Some(130);
+        rw.access = Some(Access::Ro);
+        let ro = DecodedField::new(&rw, 128);
+        assert!(ro.scalar_position().is_some());
+        assert!(ro.scalar_setter_position().is_none());
+
+        // Expression-addressed or instanced fields return None from scalar_position.
+        rw.offset_expr = Some("128 + i".into());
+        assert!(DecodedField::new(&rw, 128).scalar_position().is_none());
+    }
+
+    #[test]
+    fn instance_position_and_wire_shape_is_bit_slice() {
+        // Whole-byte instanced field stays unsliced (bit = None).
+        let mut whole = sample_field(FieldType::U16Be);
+        whole.offset = None;
+        whole.offset_expr = Some("154 + (lane - 1) * 2".into());
+        whole.instances = Some(InstancesDesc {
+            index: "lane".into(),
+            start: 1,
+            end: 8,
+        });
+        let whole_df = DecodedField::new(&whole, 128);
+        let whole_pos = whole_df.instance_position(2).unwrap();
+        assert_eq!(whole_pos.flat_byte, 156);
+        assert_eq!(whole_pos.byte, 28);
+        assert_eq!(whole_pos.bit, None);
+        assert!(!whole_df.wire.is_bit_slice(whole_pos));
+
+        // Sub-byte instanced field retains explicit bit shift (even when 0).
+        let mut nibble = sample_field(FieldType::U4);
+        nibble.offset = None;
+        nibble.offset_expr = Some("130 + (lane - 1) / 2".into());
+        nibble.bit_offset_expr = Some("((lane - 1) % 2) * 4".into());
+        nibble.instances = Some(InstancesDesc {
+            index: "lane".into(),
+            start: 1,
+            end: 4,
+        });
+        let nibble_df = DecodedField::new(&nibble, 128);
+        let lane1 = nibble_df.instance_position(1).unwrap();
+        assert_eq!(lane1.byte, 2);
+        assert_eq!(lane1.bit, Some(0));
+        assert!(nibble_df.wire.is_bit_slice(lane1));
+        let lane2 = nibble_df.instance_position(2).unwrap();
+        assert_eq!(lane2.byte, 2);
+        assert_eq!(lane2.bit, Some(4));
+        assert!(nibble_df.wire.is_bit_slice(lane2));
+
+        // Explicit bit_width marks even bit=None positions as bit slices.
+        let mut explicit_width = sample_field(FieldType::U8);
+        explicit_width.bit_width = Some(3);
+        let ew_df = DecodedField::new(&explicit_width, 128);
+        let ew_pos = ew_df.scalar_position().unwrap();
+        assert_eq!(ew_pos.bit, None);
+        assert!(ew_df.wire.is_bit_slice(ew_pos));
+    }
+}

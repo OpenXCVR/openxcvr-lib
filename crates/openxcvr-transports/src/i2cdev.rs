@@ -29,6 +29,11 @@ use crate::{remaining, Error, ErrorKind, Result};
 
 /// One i2c-dev adapter node under an advisory per-adapter-node lock, so a
 /// second cooperating open in the same lock namespace reports `Busy`.
+///
+/// Field declaration order is a load-bearing drop-order invariant: `adapter`
+/// MUST be declared before `_lock` so dropping `I2cDevBus` closes the adapter
+/// descriptor (releasing its FD-bound OFD lock) before `_lock` releases the
+/// advisory path lock.
 pub struct I2cDevBus {
     adapter: Adapter<I2cDev>,
     // Held for the lifetime of the node, like the HID per-path lock.

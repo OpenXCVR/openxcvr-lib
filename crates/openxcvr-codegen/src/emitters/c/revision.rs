@@ -100,6 +100,8 @@ pub fn plan_checked_page(
     let cmis_page = family == Family::Cmis;
     let plan = plan_checked_c_page(schema)?;
     let base = DecodedPage::new(schema).base;
+    // Omitted `size_bytes` defaults to 128 (including `page_address: lower`,
+    // which has `base == 0` and 128 bytes; 256-byte pages declare `size_bytes: 256`).
     let page_size: i64 = schema.size_bytes.unwrap_or(128).into();
     if (base != 0 && base != 128) || !matches!(page_size, 128 | 256) {
         return Err(format!(

@@ -315,6 +315,8 @@ fn default_expr(member: &PageField) -> Result<String, String> {
 /// [`crate::ir::checked::plan_checked_page`] over the same schema.
 pub fn emit_checked_page(schema: &PageSchema, plan: &CheckedPagePlan) -> Result<String, String> {
     let base = page_base(schema);
+    // Omitted `size_bytes` defaults to 128 (including `page_address: lower`,
+    // which has `base == 0` and 128 bytes; 256-byte pages declare `size_bytes: 256`).
     let page_size = schema.size_bytes.unwrap_or(128);
     let stem = camel_to_snake(&schema.id);
     let id = &schema.id;

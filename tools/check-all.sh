@@ -68,7 +68,8 @@ require_tools() {
 # an isolated snapshot of the current contents (not HEAD), including edits
 # and non-ignored new inputs. Keep it a Git checkout for the equality gate.
 prepare_stage() {
-    [[ -d $stage/.git ]] && return 0
+    [[ -f $stage/.ready ]] && return 0
+    rm -rf -- "$stage"
     require_tools git tar
     mkdir "$stage"
     git ls-files --cached --others --exclude-standard -z | while IFS= read -r -d '' path; do
@@ -76,6 +77,7 @@ prepare_stage() {
     done | tar -cf - --null -T - | tar -xf - -C "$stage"
     git -C "$stage" init -q
     git -C "$stage" add -f --all
+    : >"$stage/.ready"
 }
 
 run_rust() {
@@ -207,7 +209,7 @@ optional_reason() {
         python)
             if ! command -v python3 >/dev/null 2>&1; then
                 missing='python3/pytest '
-            elif [[ $(python3 -c 'import importlib.util; print(importlib.util.find_spec("pytest") is None)') == True ]]; then
+            elif [[ $(python3 -c 'import importlib.util; print(importlib.util.find_spec("pytest") is None)' 2>/dev/null) == True ]]; then
                 missing='pytest '
             fi ;;
         go)

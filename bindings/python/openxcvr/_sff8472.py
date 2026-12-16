@@ -38,15 +38,17 @@ def decode_sff8472_union_view(pages: dict[str, bytes]) -> dict[str, Any]:
 def _pad_sff8472_page(buf: bytes, name: str) -> bytes:
     """Apply the 128-byte floor, then the historical zero-pad to 256.
 
-    A bytes-like page of 0–127 bytes is an input error in the same shape as
-    other short pages (``sff-8472 <name>: expected >=128 bytes, got N``).
-    128–255 bytes are zero-padded to 256; 256 and longer pass through.
-    A missing key is the caller's KeyError. A non-buffer is left to
-    ``_pad_page``, which still raises TypeError.
+    Any bytes-like object (buffer protocol) of 0–127 bytes is an input error in
+    the same shape as other short pages
+    (``sff-8472 <name>: expected >=128 bytes, got N``). 128–255 bytes are
+    zero-padded to 256; 256 and longer pass through. A missing key is the
+    caller's KeyError. A non-buffer raises TypeError.
     """
-    if isinstance(buf, (bytes, bytearray, memoryview)) and len(buf) < 128:
-        raise ValueError(f"sff-8472 {name}: expected >=128 bytes, got {len(buf)}")
-    return _pad_page(buf, 256)
+    view = memoryview(buf).cast("B")
+    if len(view) < 128:
+        raise ValueError(f"sff-8472 {name}: expected >=128 bytes, got {len(view)}")
+    raw = buf if isinstance(buf, bytes) else view.tobytes()
+    return _pad_page(raw, 256)
 
 
 def _decode_sff8472(pages: dict[str, bytes], *, strict: bool) -> dict[str, Any]:

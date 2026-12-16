@@ -491,6 +491,18 @@ impl OwnedFdLock {
 }
 
 #[cfg(unix)]
+impl Drop for OwnedFdLock {
+    fn drop(&mut self) {
+        // Close-only release (matching `OfdLock`): dropping `self.fd` closes
+        // only this handle's descriptor without issuing an explicit unlock, so
+        // an inherited descriptor closed in a forked child never unlocks the
+        // parent's OFD lock, while closing the last descriptor for the open
+        // file description releases the lock automatically.
+        drop(self.fd.take());
+    }
+}
+
+#[cfg(unix)]
 impl AsFd for OwnedFdLock {
     fn as_fd(&self) -> BorrowedFd<'_> {
         self.fd
@@ -2129,6 +2141,20 @@ mod public_api_tests {
         try_lock_fd(fd2.as_fd()).expect("unlocked by into_inner");
         unlock_fd(fd2.as_fd()).unwrap();
         drop(returned_fd);
+
+        // 4. Plain drop(owned_lock) without into_inner closes fd and releases the lock.
+        let owned3 = OwnedFd::from(
+            OpenOptions::new()
+                .read(true)
+                .write(true)
+                .open(&path)
+                .unwrap(),
+        );
+        let owned_lock3 = OwnedFdLock::acquire(owned3).expect("acquire third OwnedFdLock");
+        assert_eq!(try_lock_fd(fd2.as_fd()).unwrap_err().kind, ErrorKind::Busy);
+        drop(owned_lock3);
+        try_lock_fd(fd2.as_fd()).expect("plain drop(OwnedFdLock) releases lock");
+        unlock_fd(fd2.as_fd()).unwrap();
     }
 
     #[cfg(target_os = "linux")]

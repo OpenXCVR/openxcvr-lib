@@ -8,6 +8,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from maintainer_tools.schema_checks import checks
 
+if len(sys.argv) < 3:
+    raise SystemExit("usage: schema_checks <schema-root> <cmis-revisions> [flags...]")
 root, revisions, *flags = sys.argv[1:]
 if not revisions or not all(revisions.split(",")):
     raise SystemExit("schema_checks requires the CMIS revision domain from codegen")

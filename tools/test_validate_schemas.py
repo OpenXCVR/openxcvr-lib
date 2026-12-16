@@ -2092,6 +2092,18 @@ def check_combined_cli_volatility_flags():
         assert rc != 0 and "missing_marking" in out, out
 
 
+def check_non_utf8_file_fails_cleanly():
+    with tempfile.TemporaryDirectory() as temp:
+        root = Path(temp)
+        bad = root / "bad.yaml"
+        bad.write_bytes(b"\xff\xfe\x00invalid-utf8")
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = vs.main(root, [], frozenset({"5.0"}))
+        assert rc == 1, rc
+        assert "failed to read UTF-8 text" in buf.getvalue(), buf.getvalue()
+
+
 def main() -> int:
     tests = [v for k, v in sorted(globals().items()) if k.startswith("check_")]
     for t in tests:
