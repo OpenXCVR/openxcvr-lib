@@ -96,6 +96,23 @@ the public Git history are recorded in the initial public snapshot
   invalidations and boundary effects. Password, vendor programming, CDB
   and CMIS byte-26 control remain separate procedures; raw-write and
   vendor-programming planners keep their existing contracts.
+- Managed CMIS CDB can admit additional library-planned 5.3 commands with
+  exact LPL and PM EPL reply footprints. New admissions bind a wall-valid,
+  per-identity review to fresh command facts without changing the original
+  0040h, 0041h and 0100h admissions. Abort Processing (0004h) is not admitted:
+  admission requires an idle mailbox, so it cannot recover an outstanding command.
+  Get Digest Signature (0404h) remains outside managed admission.
+- Managed firmware download selects LPL (0103h) or EPL (0104h) using a
+  successful 0041h advertisement and the Page 01h EPL capacity, matching the
+  kernel's mechanism and block-size rules. The EPL command stages the
+  lengths/checksum, LPL address, and EPL pages in that order before arming
+  completion and triggering. Every transfer is qualified and recorded;
+  offsets advance only on confirmed success, and uncertain writes are never
+  replayed. `begin_managed_download_from_exchange` also accepts a settled,
+  same-session 0041h rejection (0x41/0x42) for legacy 116-byte LPL blocks
+  with no header or Abort capability. Firmware Download Abort (0102h)
+  still requires a separate successful advertisement and does not imply
+  rollback. Run (0109h) and Commit (010Ah) stay outside the transaction.
 - A read-only Rust parity runner for all nine shared synthetic fixture kinds.
   Set `OPENXCVR_PARITY_FIXTURES` to require the hub corpus; isolated builds still
   run the in-memory fail-closed checks.

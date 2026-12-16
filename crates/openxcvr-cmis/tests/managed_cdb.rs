@@ -1305,3 +1305,6 @@ fn managed_queries_bind_the_reported_cmis5_edition() {
         assert!(features.is_ok(), "{rev:?}: {:?}", features.err());
     }
 }
+
+#[path = "support/managed_extended.rs"]
+mod extended;

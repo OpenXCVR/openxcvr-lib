@@ -1,4 +1,4 @@
-//! Externally driven, singleton CMIS 5.x CDB 0040h, 0041h or 0100h operation.
+//! Externally driven, singleton managed CMIS CDB operations.
 //!
 //! This module owns no transport, clock, scheduler, audit sink or selector writes.
 //! The owner must durably serialize each returned state *before* dispatching its
@@ -8,16 +8,23 @@
 //! Qualifications are supplied reviewed backend/profile evidence, not discovery
 //! permission. Production admission still requires the consumer's own acceptance.
 use crate::adapter::cdb::{
-    validate_reply_checksum, validate_reply_length, CdbCommand, CdbOp,
-    CmisCdbFirmwareManagementFeatures, CmisCdbFirmwareManagementFeaturesRequest,
-    CmisCdbFirmwareManagementFeaturesResponse, CmisCdbGetFirmwareInfo,
-    CmisCdbGetFirmwareInfoRequest, CmisCdbGetFirmwareInfoResponse, CmisCdbModuleFeatures,
-    CmisCdbModuleFeaturesRequest, CmisCdbModuleFeaturesResponse,
+    epl_capacity, request_parameters, validate_reply_checksum, validate_reply_length, CdbCommand,
+    CdbOp, CmisCdbFirmwareManagementFeatures, CmisCdbFirmwareManagementFeaturesResponse,
+    CmisCdbGetFirmwareInfo, CmisCdbGetFirmwareInfoResponse, CmisCdbModuleFeatures,
+    CmisCdbModuleFeaturesResponse, EPL_FIRST_PAGE, EPL_PAGE_LEN, EPL_PAGE_OFFSET,
 };
 use openxcvr_core::{
     selector::{SelectorInvalidation, SelectorKnowledge, SelectorState},
     types::management::*,
     Rev,
+};
+
+mod extended;
+pub(crate) use extended::{
+    admission_capabilities, admit_firmware_command, admit_firmware_epl_write, fresh_passive_bytes,
+};
+pub use extended::{
+    admit_cdb, CdbAdmission, CdbAdmissionFacts, CdbReview, ManagedCdbExchange, ManagedCdbReply,
 };
 
 /// Closed raw-query identity, not execution admission or discovery permission.
@@ -101,6 +108,14 @@ pub struct CdbIdentity {
     /// Stable identity within this generation/epoch, not a display name.
     pub module: String,
 }
+impl CdbIdentity {
+    pub(crate) fn precedes(&self, next: &Self) -> bool {
+        self.generation == next.generation
+            && self.epoch == next.epoch
+            && self.module == next.module
+            && self.operation < next.operation
+    }
+}
 /// One command request as the caller parsed it; every field must match the
 /// admitted closed contract exactly.
 #[derive(Debug)]
@@ -115,9 +130,9 @@ pub struct CdbRequest<'a> {
     pub instance: u8,
     /// The bank selector (0).
     pub bank: u8,
-    /// The request's LPL payload (must be empty for admitted commands).
+    /// The exact request LPL (empty for the three information admissions).
     pub lpl: &'a [u8],
-    /// The declared EPL length (must be 0 for admitted commands).
+    /// The declared EPL length (must be 0 for public raw admissions).
     pub epl_len: u16,
     /// Whether a credential was supplied (admitted commands take none).
     pub credential_supplied: bool,
@@ -315,6 +330,7 @@ enum CommandDescriptor {
     ModuleFeatures,
     FirmwareInfo,
     FirmwareManagementFeatures,
+    Extended(extended::Contract),
 }
 /// Only 0040h adopts CMIS 5.3 §9.2.4 (PDF p.288). Existing information
 /// commands retain their exact-length contracts.
@@ -329,6 +345,7 @@ impl CommandDescriptor {
             Self::ModuleFeatures => CmisCdbModuleFeatures::CMD_ID,
             Self::FirmwareInfo => CmisCdbGetFirmwareInfo::CMD_ID,
             Self::FirmwareManagementFeatures => CmisCdbFirmwareManagementFeatures::CMD_ID,
+            Self::Extended(c) => c.opcode,
         }
     }
     fn reply_len(self) -> usize {
@@ -338,27 +355,41 @@ impl CommandDescriptor {
             Self::FirmwareManagementFeatures => {
                 CmisCdbFirmwareManagementFeatures::MIN_REPLY_LPL_LEN
             }
+            Self::Extended(c) => usize::from(c.min),
         }
     }
     fn reply_length_policy(self) -> ReplyLengthPolicy {
         match self {
             Self::ModuleFeatures => ReplyLengthPolicy::KnownPrefix,
-            Self::FirmwareInfo | Self::FirmwareManagementFeatures => ReplyLengthPolicy::Exact,
+            Self::FirmwareInfo | Self::FirmwareManagementFeatures | Self::Extended(_) => {
+                ReplyLengthPolicy::Exact
+            }
         }
     }
     fn reply_capacity(self) -> usize {
+        if let Self::Extended(c) = self {
+            return if c.epl { 0 } else { usize::from(c.max) };
+        }
         match self.reply_length_policy() {
             ReplyLengthPolicy::Exact => self.reply_len(),
             ReplyLengthPolicy::KnownPrefix => 120,
         }
     }
     fn accepts_length(self, len: usize) -> bool {
+        if let Self::Extended(c) = self {
+            return if c.epl {
+                len == 0 && c.max == 0
+            } else {
+                len <= usize::from(c.max)
+            };
+        }
         self.reply_length_policy() == ReplyLengthPolicy::KnownPrefix || len == self.reply_len()
     }
-    fn parameters(self) -> [u8; 4] {
-        // EPLLength=0, LPLLength=0, one's complement of the two CMDID bytes.
-        let [high, low] = self.opcode().to_be_bytes();
-        [0, 0, 0, !high.wrapping_add(low)]
+    fn epl_len(self) -> Option<u16> {
+        match self {
+            Self::Extended(c) if c.epl && c.max != 0 => Some(c.max.into()),
+            _ => None,
+        }
     }
     fn validate_length(self, len: usize) -> bool {
         match self {
@@ -367,6 +398,7 @@ impl CommandDescriptor {
             Self::FirmwareManagementFeatures => {
                 validate_reply_length::<CmisCdbFirmwareManagementFeatures>(len).is_ok()
             }
+            Self::Extended(c) => c.epl || len >= usize::from(c.min),
         }
     }
     fn completed(self, body: &[u8], evidence: CdbEvidence) -> CdbOutcome {
@@ -389,7 +421,18 @@ impl CommandDescriptor {
                     .expect("validated fixed-length 0041h codec"),
                 evidence,
             },
+            Self::Extended(_) => unreachable!("separate extended reply"),
         }
+    }
+}
+
+#[derive(Clone, PartialEq, Eq)]
+struct RequestBytes(Vec<u8>);
+impl std::fmt::Debug for RequestBytes {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("RequestBytes")
+            .field("len", &self.0.len())
+            .finish()
     }
 }
 
@@ -400,6 +443,9 @@ pub struct ManagedCdbPlan {
     command: CommandDescriptor,
     audit: CdbAuditDescription,
     qualification: CdbQualification,
+    lpl: RequestBytes,
+    epl: RequestBytes,
+    epl_write_limit: usize,
     read_limit: u16,
     write_limit: u16,
 }
@@ -451,7 +497,7 @@ pub enum CdbReadPurpose {
 /// Why one write step exists in the operation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CdbWritePurpose {
-    /// Write the command parameters bytes (mailbox 130..133).
+    /// Write command parameters (mailbox 130..133), LPL (136 onward), or EPL (Pages A0h..AFh).
     Parameters,
     /// Seed the reply header bytes (mailbox 134..135).
     SeedReplyHeader,
@@ -701,7 +747,7 @@ pub enum CdbInvalidReply {
     UnexpectedLength,
     /// The reply length falls in a reserved range.
     ReservedLength,
-    /// The reply declares an EPL, which this surface does not support.
+    /// The reply declares EPL outside this command's qualified footprint.
     EplUnsupported,
     /// The transport supplied a different byte count than the read asked for.
     ByteCount,
@@ -860,6 +906,9 @@ pub enum CdbOutcome {
 enum Phase {
     Preflight,
     SelectStage,
+    SelectEplStage(usize),
+    SelectEplTrigger,
+    EplStage(usize),
     Stage(u8, usize),
     Arm,
     Recheck,
@@ -867,7 +916,9 @@ enum Phase {
     Flag,
     Status,
     SelectReply,
+    SelectEpl,
     Header,
+    EplBody,
     Body,
 }
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -902,8 +953,12 @@ pub struct ManagedCdbState {
     header: Vec<u8>,
     nack_wait: bool,
     terminal: Option<CdbOutcome>,
+    extended_success: bool,
 }
 impl ManagedCdbState {
+    fn is_terminal(&self) -> bool {
+        self.extended_success || self.terminal.is_some()
+    }
     /// The evidence accumulated so far.
     pub fn evidence(&self) -> &CdbEvidence {
         &self.evidence
@@ -915,7 +970,7 @@ impl ManagedCdbState {
     /// True only after the pre-dispatch latch was accepted, before its result.
     /// A terminal/boundary/cancel reduction always fences a prior offer.
     pub fn dispatch_authorized(&self, id: CdbStepId) -> bool {
-        self.terminal.is_none()
+        !self.is_terminal()
             && self
                 .pending
                 .as_ref()
@@ -976,7 +1031,14 @@ pub fn admit_get_firmware_info(
     {
         return Err(CdbRefusal::RequestNotAdmitted);
     }
-    admit_command(request, facts, bounds, now, CommandDescriptor::FirmwareInfo)
+    admit_command(
+        request,
+        facts,
+        bounds,
+        now,
+        CommandDescriptor::FirmwareInfo,
+        &[],
+    )
 }
 
 /// Strict 0041h admission for the modeled 5.x reply contract; does not widen 0100h admission or trigger
@@ -1004,6 +1066,7 @@ pub fn admit_firmware_management_features(
         bounds,
         now,
         CommandDescriptor::FirmwareManagementFeatures,
+        &[],
     )
 }
 
@@ -1034,6 +1097,7 @@ pub fn admit_module_features(
         bounds,
         now,
         CommandDescriptor::ModuleFeatures,
+        &[],
     )
 }
 
@@ -1043,6 +1107,7 @@ fn admit_command(
     bounds: CdbBounds,
     now: MonoTime,
     command: CommandDescriptor,
+    epl: &[u8],
 ) -> Result<(ManagedCdbPlan, ManagedCdbState), CdbRefusal> {
     let q = &facts.qualification;
     let caps = &facts.capabilities;
@@ -1066,11 +1131,20 @@ fn admit_command(
     if !matches!(cap[0] >> 6, 1 | 2) {
         return Err(CdbRefusal::UnsupportedInstances);
     }
-    if facts.operating_state == CdbOperatingState::UnknownOrRestricted {
+    if epl.len() > epl_capacity(cap[0]) {
+        return Err(CdbRefusal::RequestNotAdmitted);
+    }
+    if facts.operating_state == CdbOperatingState::UnknownOrRestricted
+        || (matches!(command, CommandDescriptor::Extended(_))
+            && facts.operating_state != CdbOperatingState::ModuleReady)
+    {
         return Err(CdbRefusal::OperatingState);
     }
     if q.backend_read_limit == 0
         || q.backend_write_limit == 0
+        // kmod cdb.c:663-688 stages 0104h's four-byte header and four-byte
+        // address in single transfers, then triggers with the full CMDID.
+        || (!epl.is_empty() && q.backend_write_limit < 4)
         || !q.stop_terminated_writes
         || !q.selector_authority_ready
         || !q.durable_audit_ready
@@ -1082,11 +1156,17 @@ fn admit_command(
             range(134, 2 + command.reply_capacity() as u16, 0x9f),
             false,
         )
-        || !(128..=135).all(|offset| {
-            q.writes
-                .iter()
-                .any(|r| r.validate().is_ok() && r.contains(range(offset, 1, 0x9f)))
+        || command.epl_len().is_some_and(|len| {
+            // CMIS 5.3 Table 8-54: codes 1..7 each advertise at least A0h.
+            !matches!(cap[0] & 0x0f, 1..=7) || !qualified_read(q, range(128, len, 0xa0), false)
         })
+        || !(128..128 + 8 + request.lpl.len())
+            .filter(|offset| epl.is_empty() || !matches!(offset, 134 | 135))
+            .all(|offset| {
+                q.writes
+                    .iter()
+                    .any(|r| r.validate().is_ok() && r.contains(range(offset as u8, 1, 0x9f)))
+            })
     {
         return Err(CdbRefusal::Qualification);
     }
@@ -1123,20 +1203,12 @@ fn admit_command(
         };
         Some(MonoDuration(ms * 1_000_000))
     };
-    // All closed descriptors use their existing empty request codecs.
-    debug_assert!(
-        match command {
-            CommandDescriptor::ModuleFeatures =>
-                CmisCdbModuleFeatures::encode_lpl(&CmisCdbModuleFeaturesRequest),
-            CommandDescriptor::FirmwareInfo =>
-                CmisCdbGetFirmwareInfo::encode_lpl(&CmisCdbGetFirmwareInfoRequest),
-            CommandDescriptor::FirmwareManagementFeatures =>
-                CmisCdbFirmwareManagementFeatures::encode_lpl(
-                    &CmisCdbFirmwareManagementFeaturesRequest
-                ),
-        }
-        .is_empty()
-    );
+    // Page 01h:164 (CMIS 5.3 Table 8-54, pp.178–179). Match kmod
+    // cdb.c:194-199,210-234,456-474: cap 8*(i+1) at the page size and
+    // the backend limit, then split at each page boundary.
+    let epl_write_limit = (8 * (1 + usize::from(cap[1])))
+        .min(EPL_PAGE_LEN)
+        .min(usize::from(q.backend_write_limit));
     let plan = ManagedCdbPlan {
         command,
         audit: CdbAuditDescription {
@@ -1144,7 +1216,10 @@ fn admit_command(
             opcode: command.opcode(),
             revision: request.revision,
             identity: facts.identity.clone(),
-            classification: "singleton-informational",
+            classification: match command {
+                CommandDescriptor::Extended(c) => c.classification,
+                _ => "singleton-informational",
+            },
             qualification_reference: q.reference.clone(),
             bounds,
             completion_source,
@@ -1161,9 +1236,17 @@ fn admit_command(
                 CdbTriggerMethod::IncludingCmdid
             },
             historical_0041: facts.historical_0041.clone(),
-            intended_writes: intended_writes(q.backend_write_limit.min(8)),
+            intended_writes: intended_writes(
+                q.backend_write_limit.min(8),
+                request.lpl.len() as u16,
+                epl.len(),
+                epl_write_limit,
+            ),
         },
         qualification: q.clone(),
+        lpl: RequestBytes(request.lpl.to_vec()),
+        epl: RequestBytes(epl.to_vec()),
+        epl_write_limit,
         read_limit: q.backend_read_limit.min(8),
         write_limit: q.backend_write_limit.min(8),
     };
@@ -1183,15 +1266,57 @@ fn admit_command(
         header: Vec::with_capacity(2),
         nack_wait: false,
         terminal: None,
+        extended_success: false,
     };
     Ok((plan, state))
 }
 
-fn intended_writes(limit: u16) -> Vec<CdbWriteDescription> {
+fn epl_page(done: usize) -> u8 {
+    EPL_FIRST_PAGE + (done / EPL_PAGE_LEN) as u8
+}
+
+fn epl_stage_range(done: usize, len: usize, limit: usize) -> Range {
+    let offset = done % EPL_PAGE_LEN;
+    let chunk = (len - done).min(EPL_PAGE_LEN - offset).min(limit);
+    range(EPL_PAGE_OFFSET + offset as u8, chunk as u16, epl_page(done))
+}
+
+fn intended_writes(
+    limit: u16,
+    lpl_len: u16,
+    epl_len: usize,
+    epl_limit: usize,
+) -> Vec<CdbWriteDescription> {
     let mut descriptions = Vec::new();
+    if epl_len != 0 {
+        for range in [range(130, 4, 0x9f), range(136, lpl_len, 0x9f)] {
+            descriptions.push(CdbWriteDescription {
+                range,
+                purpose: CdbWritePurpose::Parameters,
+                requester: ReadRequester::ExplicitClient,
+            });
+        }
+        let mut done = 0;
+        while done < epl_len {
+            let range = epl_stage_range(done, epl_len, epl_limit);
+            descriptions.push(CdbWriteDescription {
+                range,
+                purpose: CdbWritePurpose::Parameters,
+                requester: ReadRequester::ExplicitClient,
+            });
+            done += usize::from(range.len);
+        }
+        descriptions.push(CdbWriteDescription {
+            range: range(128, 2, 0x9f),
+            purpose: CdbWritePurpose::Trigger,
+            requester: ReadRequester::ExplicitClient,
+        });
+        return descriptions;
+    }
     for (offset, len, purpose) in [
         (130, 4, CdbWritePurpose::Parameters),
         (134, 2, CdbWritePurpose::SeedReplyHeader),
+        (136, lpl_len, CdbWritePurpose::Parameters),
         (128, 1, CdbWritePurpose::CmdidHigh),
         (129, 1, CdbWritePurpose::Trigger),
     ] {
@@ -1208,18 +1333,31 @@ fn intended_writes(limit: u16) -> Vec<CdbWriteDescription> {
     }
     descriptions
 }
+fn selection_target(phase: Phase) -> Selection {
+    let page = match phase {
+        Phase::SelectEplStage(done) | Phase::EplStage(done) => epl_page(done),
+        Phase::SelectEpl | Phase::EplBody => EPL_FIRST_PAGE,
+        _ => TARGET.page,
+    };
+    Selection { page, ..TARGET }
+}
 fn selection_valid(s: &ManagedCdbState, live: &CdbLiveFacts, id: CdbStepId) -> bool {
     live.selection.as_ref().is_some_and(|v| {
         v.for_step == id
             && v.core.pending().is_none()
             && v.core.knowledge(s.identity.generation, s.identity.epoch)
-                == SelectorKnowledge::Confirmed(TARGET)
+                == SelectorKnowledge::Confirmed(selection_target(s.phase))
     })
 }
 fn finish(s: &mut ManagedCdbState, effects: &mut Vec<CdbAction>, outcome: CdbOutcome) {
-    if s.terminal.is_some() {
+    if s.is_terminal() {
         return;
     }
+    finish_effects(s, effects);
+    s.terminal = Some(outcome.clone());
+    effects.push(CdbAction::Finish(Box::new(outcome)));
+}
+fn finish_effects(s: &mut ManagedCdbState, effects: &mut Vec<CdbAction>) {
     if s.evidence.issued.iter().any(|i| i.write_purpose.is_some()) {
         effects.push(CdbAction::InvalidateSelector(
             SelectorInvalidation::CdbCommand,
@@ -1232,11 +1370,9 @@ fn finish(s: &mut ManagedCdbState, effects: &mut Vec<CdbAction>, outcome: CdbOut
         });
     }
     s.selected = None;
-    s.terminal = Some(outcome.clone());
-    effects.push(CdbAction::Finish(Box::new(outcome)));
 }
 fn stop(s: &mut ManagedCdbState, effects: &mut Vec<CdbAction>, reason: CdbStopReason) {
-    if s.terminal.is_some() {
+    if s.is_terminal() {
         return;
     }
     // Unsubmitted offers are fenced, but every actually outstanding result stays
@@ -1260,13 +1396,15 @@ fn stop(s: &mut ManagedCdbState, effects: &mut Vec<CdbAction>, reason: CdbStopRe
     finish(s, effects, outcome);
 }
 fn timeout(s: &mut ManagedCdbState, effects: &mut Vec<CdbAction>) {
-    if s.terminal.is_some() {
+    if s.is_terminal() {
         return;
     }
     // Reply acquisition is no longer a busy/holdoff wait. Nor can an
     // unanswered first preflight read establish that the module was busy.
-    if matches!(s.phase, Phase::SelectReply | Phase::Header | Phase::Body)
-        || (!s.evidence.trigger_may_have_executed && (s.phase != Phase::Preflight || s.polls == 0))
+    if matches!(
+        s.phase,
+        Phase::SelectReply | Phase::SelectEpl | Phase::Header | Phase::Body | Phase::EplBody
+    ) || (!s.evidence.trigger_may_have_executed && (s.phase != Phase::Preflight || s.polls == 0))
     {
         stop(s, effects, CdbStopReason::DeadlineExpired);
         return;
@@ -1388,7 +1526,7 @@ fn offer(
     effects: &mut Vec<CdbAction>,
     now: MonoTime,
 ) -> Result<(), CdbInputError> {
-    if s.terminal.is_some() {
+    if s.is_terminal() {
         return Ok(());
     }
     if now >= deadline(plan, s) {
@@ -1407,7 +1545,12 @@ fn offer(
     }
     let upper = matches!(
         s.phase,
-        Phase::Stage(..) | Phase::Trigger | Phase::Header | Phase::Body
+        Phase::Stage(..)
+            | Phase::EplStage(_)
+            | Phase::Trigger
+            | Phase::Header
+            | Phase::Body
+            | Phase::EplBody
     );
     if upper && !s.selected.is_some_and(|id| selection_valid(s, live, id)) {
         stop(s, effects, CdbStopReason::SelectionLost);
@@ -1421,7 +1564,11 @@ fn offer(
                 offer_read(s, effects, range(37, 1, 0), CdbReadPurpose::Preflight);
             }
         }
-        Phase::SelectStage | Phase::SelectReply => {
+        Phase::SelectStage
+        | Phase::SelectEplStage(_)
+        | Phase::SelectEplTrigger
+        | Phase::SelectReply
+        | Phase::SelectEpl => {
             let id = next_id(s);
             s.pending = Some(Pending {
                 id,
@@ -1429,15 +1576,30 @@ fn offer(
                 dispatched: None,
             });
             s.evidence.selection_requests.push(id);
-            effects.push(CdbAction::RequireSelection { id, target: TARGET });
+            effects.push(CdbAction::RequireSelection {
+                id,
+                target: selection_target(s.phase),
+            });
+        }
+        Phase::EplStage(done) => {
+            let range = epl_stage_range(done, plan.epl.0.len(), plan.epl_write_limit);
+            offer_write(
+                s,
+                effects,
+                range,
+                plan.epl.0[done..done + usize::from(range.len)].to_vec(),
+                CdbWritePurpose::Parameters,
+            );
         }
         Phase::Stage(part, offset) => {
-            let parameters = plan.command.parameters();
+            let parameters =
+                request_parameters(plan.opcode(), &plan.lpl.0, plan.epl.0.len() as u16);
             let [high, _] = plan.opcode().to_be_bytes();
             let cmdid_high = [high];
             let (base, data, purpose): (u8, &[u8], _) = match part {
                 0 => (130, &parameters, CdbWritePurpose::Parameters),
                 1 => (134, &[0xff, 0], CdbWritePurpose::SeedReplyHeader),
+                2 => (136, &plan.lpl.0, CdbWritePurpose::Parameters),
                 _ => (128, &cmdid_high, CdbWritePurpose::CmdidHigh),
             };
             let len = (data.len() - offset).min(usize::from(plan.write_limit));
@@ -1451,13 +1613,21 @@ fn offer(
         }
         Phase::Arm => offer_read(s, effects, range(8, 1, 0), CdbReadPurpose::Arm),
         Phase::Recheck => offer_read(s, effects, range(37, 1, 0), CdbReadPurpose::RecheckIdle),
-        Phase::Trigger => offer_write(
-            s,
-            effects,
-            range(129, 1, 0x9f),
-            vec![plan.opcode().to_be_bytes()[1]],
-            CdbWritePurpose::Trigger,
-        ),
+        Phase::Trigger => {
+            let opcode = plan.opcode().to_be_bytes();
+            let (offset, bytes) = if plan.epl.0.is_empty() {
+                (129, &opcode[1..])
+            } else {
+                (128, &opcode[..])
+            };
+            offer_write(
+                s,
+                effects,
+                range(offset, bytes.len() as u16, 0x9f),
+                bytes.to_vec(),
+                CdbWritePurpose::Trigger,
+            );
+        }
         Phase::Flag => {
             if s.polls >= plan.audit.bounds.max_polls {
                 timeout(s, effects);
@@ -1487,13 +1657,17 @@ fn offer(
             ),
             CdbReadPurpose::ReplyHeader,
         ),
-        Phase::Body => {
-            let received = usize::from(s.header[0]); // validated descriptor policy
+        Phase::Body | Phase::EplBody => {
+            let (page, base, received) = if s.phase == Phase::EplBody {
+                (0xa0, 128, usize::from(plan.command.epl_len().unwrap()))
+            } else {
+                (0x9f, 136, usize::from(s.header[0]))
+            };
             let len = (received - s.reply.len()).min(usize::from(plan.read_limit));
             offer_read(
                 s,
                 effects,
-                range(136 + s.reply.len() as u8, len as u16, 0x9f),
+                range(base + s.reply.len() as u8, len as u16, page),
                 CdbReadPurpose::ReplyBody,
             );
         }
@@ -1546,7 +1720,7 @@ pub fn cdb_step(
         CdbEvent::Cancel | CdbEvent::BoundaryLost => {}
         CdbEvent::Drive => offer(plan, &mut s, live, &mut effects, now)?,
         CdbEvent::SelectionConfirmed { id } => {
-            if s.terminal.is_some() {
+            if s.is_terminal() {
                 return Ok(CdbReduction { state: s, effects });
             }
             let p = s.pending.as_ref().ok_or(CdbInputError::WrongStep)?;
@@ -1556,7 +1730,7 @@ pub fn cdb_step(
             if p.kind != PendingKind::Selection {
                 return Err(CdbInputError::WrongEvent);
             }
-            let reused = s.phase == Phase::SelectReply
+            let reused = s.phase != Phase::SelectStage
                 && live
                     .selection
                     .as_ref()
@@ -1567,15 +1741,17 @@ pub fn cdb_step(
                 s.selected = Some(id);
                 s.evidence.selections.push(live.selection.clone().unwrap());
                 s.pending = None;
-                s.phase = if s.phase == Phase::SelectStage {
-                    Phase::Stage(0, 0)
-                } else {
-                    Phase::Header
+                s.phase = match s.phase {
+                    Phase::SelectStage => Phase::Stage(0, 0),
+                    Phase::SelectEplStage(done) => Phase::EplStage(done),
+                    Phase::SelectEplTrigger => Phase::Arm,
+                    Phase::SelectEpl => Phase::EplBody,
+                    _ => Phase::Header,
                 };
             }
         }
         CdbEvent::Dispatched { id, at } => {
-            if s.terminal.is_some() {
+            if s.is_terminal() {
                 return Ok(CdbReduction { state: s, effects });
             }
             let p = s.pending.as_ref().ok_or(CdbInputError::WrongStep)?;
@@ -1667,7 +1843,7 @@ pub fn cdb_step(
             issued.outcome = Some(outcome.clone());
             s.pending = None;
             s.evidence.outstanding = None;
-            if s.terminal.is_none() {
+            if !s.is_terminal() {
                 // Unknown write failure is never evidence of module busy,
                 // even when its answer is delivered after a policy deadline.
                 if outcome != ActuationOutcome::Confirmed {
@@ -1677,16 +1853,36 @@ pub fn cdb_step(
                 } else if w.purpose == CdbWritePurpose::Trigger {
                     s.phase = Phase::Flag;
                     wait(plan, &mut s, &mut effects, now)?;
+                } else if let Phase::EplStage(done) = s.phase {
+                    let end = done + w.bytes.len();
+                    s.phase = if end == plan.epl.0.len() {
+                        Phase::SelectEplTrigger
+                    } else if epl_page(done) != epl_page(end) {
+                        Phase::SelectEplStage(end)
+                    } else {
+                        Phase::EplStage(end)
+                    };
                 } else if let Phase::Stage(part, offset) = s.phase {
                     let end = offset + w.bytes.len();
                     let total = match part {
                         0 => 4,
                         1 => 2,
+                        2 => plan.lpl.0.len(),
                         _ => 1,
                     };
                     s.phase = if end < total {
                         Phase::Stage(part, end)
-                    } else if part < 2 {
+                    } else if !plan.epl.0.is_empty() {
+                        // 0104h stages lengths/checksum, then the LPL address,
+                        // then EPL. Keep the legacy LPL-only envelope intact.
+                        match part {
+                            0 => Phase::Stage(2, 0),
+                            2 => Phase::SelectEplStage(0),
+                            _ => unreachable!("non-EPL staging part"),
+                        }
+                    } else if part == 1 && plan.lpl.0.is_empty() {
+                        Phase::Stage(3, 0)
+                    } else if part < 3 {
                         Phase::Stage(part + 1, 0)
                     } else {
                         Phase::Arm
@@ -1747,7 +1943,7 @@ pub fn cdb_step(
             }
             s.pending = None;
             s.evidence.outstanding = None;
-            if s.terminal.is_none() {
+            if !s.is_terminal() {
                 let qualified_nack = exchange == CdbReadExchange::QualifiedContinuityPreservingNack
                     && plan.qualification.read_nack_preserves_custody
                     && matches!(s.phase, Phase::Preflight | Phase::Flag | Phase::Status);
@@ -1860,6 +2056,7 @@ fn read_success(
             // Share the legacy adapter's minimum and LPL capacity validation.
             let length_valid = plan.command.validate_length(usize::from(len));
             let reason = match len {
+                0xf0 if plan.command.epl_len().is_some() => None,
                 0..=120 if !length_valid => Some(CdbInvalidReply::Truncated),
                 0..=120 if plan.command.accepts_length(usize::from(len)) => None,
                 0..=120 => Some(CdbInvalidReply::UnexpectedLength),
@@ -1868,26 +2065,44 @@ fn read_success(
             };
             if let Some(reason) = reason {
                 invalid(s, effects, reason);
+            } else if len == 0 {
+                complete_reply(plan, s, effects);
+            } else if plan.command.epl_len().is_some() {
+                s.phase = Phase::SelectEpl;
             } else {
                 s.phase = Phase::Body;
             }
         }
         CdbReadPurpose::ReplyBody => {
             s.reply.extend_from_slice(b);
-            if s.reply.len() == usize::from(s.header[0]) {
-                s.evidence.checksum_valid =
-                    Some(validate_reply_checksum(&s.reply, s.reply_checksum).is_ok());
-                if s.evidence.checksum_valid != Some(true) {
-                    invalid(s, effects, CdbInvalidReply::Checksum);
-                } else {
-                    s.evidence.mailbox_unresolved = false;
-                    let outcome = plan.command.completed(&s.reply, s.evidence.clone());
-                    finish(s, effects, outcome);
-                }
+            let len = plan.command.epl_len().unwrap_or(u16::from(s.header[0]));
+            if s.reply.len() == usize::from(len) {
+                complete_reply(plan, s, effects);
             }
         }
     }
     Ok(())
+}
+
+fn complete_reply(plan: &ManagedCdbPlan, s: &mut ManagedCdbState, effects: &mut Vec<CdbAction>) {
+    // CMIS 5.3 §8.23 Table 8-179: RPLChkCode=0 if no data are returned.
+    s.evidence.checksum_valid = Some(if s.reply.is_empty() {
+        s.reply_checksum == 0
+    } else {
+        validate_reply_checksum(&s.reply, s.reply_checksum).is_ok()
+    });
+    if s.evidence.checksum_valid != Some(true) {
+        invalid(s, effects, CdbInvalidReply::Checksum);
+    } else {
+        s.evidence.mailbox_unresolved = false;
+        if matches!(plan.command, CommandDescriptor::Extended(_)) {
+            finish_effects(s, effects);
+            s.extended_success = true;
+        } else {
+            let outcome = plan.command.completed(&s.reply, s.evidence.clone());
+            finish(s, effects, outcome);
+        }
+    }
 }
 
 /// Availability-aware view of a fully validated reply. Raw records are retained

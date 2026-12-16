@@ -82,6 +82,29 @@ const MAX_LPL_BLOCK_SIZE: usize = MAX_REQUEST_LPL_LEN - size_of::<u32>();
 // 112 bytes at 144..=255 per schemas/cmis/cdb-commands/0101-firmware-download-start.yaml.
 const MAX_START_PAYLOAD_SIZE: usize = MAX_REQUEST_LPL_LEN - FIRMWARE_START_FIXED_LPL_LEN;
 
+#[path = "firmware_managed.rs"]
+mod managed;
+pub use managed::{
+    abort_managed_download, begin_managed_download, begin_managed_download_from_exchange,
+    ManagedFirmwareCommand, ManagedFirmwareDownload, ManagedFirmwareError,
+    ManagedFirmwareTransition,
+};
+
+fn start_request(image_size: u32, header: &[u8]) -> CmisCdbFirmwareDownloadStartRequest {
+    CmisCdbFirmwareDownloadStartRequest {
+        image_size,
+        vendor_data: header.to_vec(),
+        ..Default::default()
+    }
+}
+
+fn lpl_request(block_address: u32, bytes: &[u8]) -> CmisCdbFirmwareWriteBlockLplRequest {
+    CmisCdbFirmwareWriteBlockLplRequest {
+        block_address,
+        firmware_block: bytes.to_vec(),
+    }
+}
+
 /// Abort an incomplete firmware download through an idle CDB mailbox.
 /// `abort_cmd_supported` must come from this module's Firmware Management
 /// Features (CMD 0041h, byte 137 bit 0). This is a separate operation from
@@ -242,11 +265,7 @@ impl<'a> DownloadPlan<'a> {
         let total_bytes = image.len() as u32;
         let (header, blocks) = image.split_at(start_payload_size);
         let command = DownloadCommand::Start(CdbPlan::prepare(
-            CmisCdbFirmwareDownloadStartRequest {
-                image_size: total_bytes,
-                vendor_data: header.to_vec(),
-                ..Default::default()
-            },
+            start_request(total_bytes, header),
             max_polls,
         )?);
         Ok(Self {

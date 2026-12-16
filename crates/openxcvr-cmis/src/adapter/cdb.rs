@@ -22,9 +22,22 @@ const MAX_PAGE_LPL_LEN: usize = 120;
 pub(crate) const MAX_REQUEST_LPL_LEN: usize = MAX_PAGE_LPL_LEN;
 pub(crate) const FIRMWARE_START_FIXED_LPL_LEN: usize = 8;
 const EPL_REPLY_MIN: u8 = 0xF0;
-const EPL_FIRST_PAGE: u8 = 0xA0;
-const EPL_PAGE_OFFSET: u8 = 128;
-const EPL_PAGE_LEN: usize = 128;
+// schemas/cmis/page-a0h-cdb-epl-segment-1.yaml, CMIS 5.3 §8.24,
+// Table 8-181 (p.286): contiguous 128-byte segments on Pages A0h-AFh.
+pub(crate) const EPL_FIRST_PAGE: u8 = 0xA0;
+pub(crate) const EPL_PAGE_OFFSET: u8 = 128;
+pub(crate) const EPL_PAGE_LEN: usize = 128;
+
+pub(crate) fn epl_capacity(capability_byte: u8) -> usize {
+    // schemas/cmis/fields/page-01h-advertising-part-09.yaml, CMIS 5.3
+    // §8.4.11 Table 8-54 (p.178), Page 01h:163 bits 3:0. Codes 8–15
+    // are unassigned; code 7 reaches the 2048-byte EPL limit.
+    [0, 1, 2, 3, 4, 8, 12, 16]
+        .get(usize::from(capability_byte & 0x0f))
+        .copied()
+        .unwrap_or(0)
+        * EPL_PAGE_LEN
+}
 
 #[derive(Debug)]
 #[non_exhaustive]
@@ -602,10 +615,9 @@ impl<C: CdbCommand, R: Borrow<C::Request>> CdbPlan<C, R> {
             return Err(CdbError::LplTooLong);
         }
         let cmd = C::CMD_ID.to_be_bytes();
-        let len = lpl.len() as u8;
-        let request_checksum = chkcode(&[cmd[0], cmd[1], 0, 0, len], &lpl);
         let mut staged = Vec::with_capacity(6 + lpl.len());
-        staged.extend_from_slice(&[0, 0, len, request_checksum, 0, 0]);
+        staged.extend_from_slice(&request_parameters(C::CMD_ID, &lpl, 0));
+        staged.extend_from_slice(&[0, 0]);
         staged.extend_from_slice(&lpl);
         Ok(Self {
             request,
@@ -829,6 +841,19 @@ pub(crate) fn validate_reply_checksum(payload: &[u8], checksum: u8) -> Result<()
         return Err(CdbError::ChecksumMismatch);
     }
     Ok(())
+}
+// CMIS 5.3 §8.23, Table 8-178: request CdbChkCode covers CMDID,
+// EPLLength, LPLLength and the request LPL, excluding bytes 9Fh:133–135.
+pub(crate) fn request_parameters(opcode: u16, lpl: &[u8], epl_len: u16) -> [u8; 4] {
+    let [hi, lo] = opcode.to_be_bytes();
+    let [epl_hi, epl_lo] = epl_len.to_be_bytes();
+    let len = lpl.len() as u8; // both plan builders cap LPL at 120 bytes
+    [
+        epl_hi,
+        epl_lo,
+        len,
+        chkcode(&[hi, lo, epl_hi, epl_lo, len], lpl),
+    ]
 }
 fn chkcode(header: &[u8], lpl: &[u8]) -> u8 {
     !header
@@ -1589,18 +1614,18 @@ impl CdbCommand for CmisCdbSetDigestToSignLpl {
     }
 }
 
-/// CDB 0403h (Get Digest Signature LPL) codec identity.
+/// CDB 0404h (Get Digest Signature LPL) codec identity.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct CmisCdbGetDigestSignatureLpl;
 
-/// 0403h request: which signature segment to fetch.
+/// 0404h request: which signature segment to fetch.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct CmisCdbGetDigestSignatureLplRequest {
     /// The segment index within the signature.
     pub segment_index: u8,
 }
 
-/// 0403h reply: one signature segment.
+/// 0404h reply: one signature segment.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct CmisCdbGetDigestSignatureLplResponse {
     /// The module's return status for the request.
@@ -2213,6 +2238,15 @@ mod tests {
             ));
             page[i] ^= 1;
         }
+    }
+
+    #[test]
+    fn digest_signature_request_is_one_segment_index_byte() {
+        // CMIS 5.3 §9.12.6, Table 9-56: one request LPL byte at 9Fh:136.
+        let lpl = CmisCdbGetDigestSignatureLpl::encode_lpl(&CmisCdbGetDigestSignatureLplRequest {
+            segment_index: 2,
+        });
+        assert_eq!(lpl, [2]);
     }
 
     #[test]
