@@ -52,113 +52,41 @@ double openxcvr_cmis_f16_to_double(uint16_t code) {
     return q + r / hi;
 }
 
-/* ─── Revision compliance reported by SFF snapshots ──────────────────────
- *
- * The SFF families carry no plain revision number: the module reports a
- * compliance code meaning "includes functionality described in revision X
- * of the standard". The tables mirror the schema enums
- * Sff8636RevisionCompliance and Sff8472ComplianceCode (meanings verbatim),
- * which cite SFF-8636 Rev 2.12 § 6.2.2 Table 6-4 (PDF p. 33) and SFF-8472
- * Rev 12.5a § 8.11 Table 8-8 (PDF p. 35); they must move with those enums.
- * `reports` is the single family revision the code names; codes naming
- * several revisions, SFF-8436 codes, unspecified and reserved codes name
- * none. A decode is admitted only where the reported code names exactly
- * the schema revision the catalog decodes (SFF-8636 0Ah = Rev 2.12;
- * SFF-8472 0Ah = Rev 12.5). */
-
+/* The reported revision is independent of when the code was introduced.
+ * Only an explicit reported revision matching the schema revision admits a
+ * decode. Named codes without one still have a display meaning. */
 typedef struct {
-    uint8_t code;
     const char *meaning;
     int has_reports;
     uint8_t reports_major;
     uint8_t reports_minor;
 } compliance_code_t;
 
-static const compliance_code_t SFF8636_COMPLIANCE[] = {
-    {0x00, "Revision not specified; not used for SFF-8636 rev 2.5 or higher", 0, 0, 0},
-    {0x01, "SFF-8436 Rev 4.8 or earlier", 0, 0, 0},
-    {0x02, "SFF-8436 Rev 4.8 or earlier except this byte and bytes 186-189 follow SFF-8636", 0, 0, 0},
-    {0x03, "SFF-8636 Rev 1.3 or earlier", 1, 1, 3},
-    {0x04, "SFF-8636 Rev 1.4", 1, 1, 4},
-    {0x05, "SFF-8636 Rev 1.5", 1, 1, 5},
-    {0x06, "SFF-8636 Rev 2.0", 1, 2, 0},
-    /* 07h and 08h each name several revisions (2.5-2.7, 2.8-2.10): none of
-     * them is the single revision the schema decodes. */
-    {0x07, "SFF-8636 Rev 2.5, 2.6, and 2.7", 0, 0, 0},
-    {0x08, "SFF-8636 Rev 2.8, 2.9, and 2.10", 0, 0, 0},
-    /* 09h names Rev 2.11: a named code in the schema enum, but not a
-     * revision this schema decodes. */
-    {0x09, "SFF-8636 Rev 2.11", 1, 2, 11},
-    /* 0Ah names Rev 2.12, the revision this schema decodes. */
-    {0x0a, "SFF-8636 Rev 2.12", 1, 2, 12},
-};
+#include "catalog/sff8636_compliance.inc"
+#include "catalog/sff8472_compliance.inc"
 
-static const compliance_code_t SFF8472_COMPLIANCE[] = {
-    {0x00, "SFF-8472 compliance not specified.", 0, 0, 0},
-    {0x01, "Complies with SFF-8472 Rev 9.3.", 1, 9, 3},
-    {0x02, "Complies with SFF-8472 Rev 9.5.", 1, 9, 5},
-    {0x03, "Complies with SFF-8472 Rev 10.2.", 1, 10, 2},
-    {0x04, "Complies with SFF-8472 Rev 10.4.", 1, 10, 4},
-    {0x05, "Complies with SFF-8472 Rev 11.0.", 1, 11, 0},
-    {0x06, "Complies with SFF-8472 Rev 11.3.", 1, 11, 3},
-    {0x07, "Complies with SFF-8472 Rev 11.4.", 1, 11, 4},
-    {0x08, "Complies with SFF-8472 Rev 12.3.", 1, 12, 3},
-    {0x09, "Complies with SFF-8472 Rev 12.4.", 1, 12, 4},
-    {0x0a, "Complies with SFF-8472 Rev 12.5.", 1, 12, 5},
-};
-
-/* Codes above the last named entry are the enums' reserved range. */
-static const char RESERVED_MEANING[] = "Reserved";
-
-static const compliance_code_t *compliance_table(
-    openxcvr_spec_kind_t family, size_t *count
-) {
+static const compliance_code_t *compliance_entry(openxcvr_spec_kind_t family, uint8_t code) {
     switch (family) {
     case OPENXCVR_SPEC_SFF8636:
-        *count = sizeof(SFF8636_COMPLIANCE) / sizeof(SFF8636_COMPLIANCE[0]);
-        return SFF8636_COMPLIANCE;
+        return &SFF8636_COMPLIANCE[code];
     case OPENXCVR_SPEC_SFF8472:
-        *count = sizeof(SFF8472_COMPLIANCE) / sizeof(SFF8472_COMPLIANCE[0]);
-        return SFF8472_COMPLIANCE;
+        return &SFF8472_COMPLIANCE[code];
     default:
-        *count = 0;
         return NULL;
     }
 }
 
-/* The meaning a reported code carries; reserved codes fall into the
- * reserved range. */
 static const char *compliance_meaning(openxcvr_spec_kind_t family, uint8_t code) {
-    size_t count = 0;
-    const compliance_code_t *table = compliance_table(family, &count);
-    if (table != NULL) {
-        for (size_t i = 0; i < count; ++i) {
-            if (table[i].code == code) {
-                return table[i].meaning;
-            }
-        }
-    }
-    return RESERVED_MEANING;
+    const compliance_code_t *entry = compliance_entry(family, code);
+    return entry != NULL && entry->meaning != NULL ? entry->meaning : "Reserved";
 }
 
-/* Whether a reported code establishes applicability to the (schema)
- * revision: it must name exactly that revision. */
 static int compliance_admits(
     openxcvr_spec_kind_t family, uint8_t code, uint8_t major, uint8_t minor
 ) {
-    size_t count = 0;
-    const compliance_code_t *table = compliance_table(family, &count);
-    if (table == NULL) {
-        return 0;
-    }
-    for (size_t i = 0; i < count; ++i) {
-        if (table[i].code == code) {
-            return table[i].has_reports
-                && table[i].reports_major == major
-                && table[i].reports_minor == minor;
-        }
-    }
-    return 0;
+    const compliance_code_t *entry = compliance_entry(family, code);
+    return entry != NULL && entry->has_reports
+        && entry->reports_major == major && entry->reports_minor == minor;
 }
 
 /* Where each SFF family's compliance byte lives (page id, field name); the

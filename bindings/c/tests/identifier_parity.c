@@ -110,10 +110,14 @@ static int check_line(const char *line, unsigned long lineno, unsigned long inde
 }
 
 static int check_null_out(void) {
-    openxcvr_status status = openxcvr_classify_identifier(0x03, 0x00, NULL);
-    if (status != OPENXCVR_ERR_INVALID_ARGUMENT) {
-        fprintf(stderr, "NULL out returned %s\n", openxcvr_status_string(status));
-        return 1;
+    /* All identifier bytes refuse a NULL out, including routable identifiers. */
+    for (unsigned identifier = 0; identifier <= 0xff; ++identifier) {
+        openxcvr_status status = openxcvr_classify_identifier((uint8_t)identifier, 0x30, NULL);
+        if (status != OPENXCVR_ERR_INVALID_ARGUMENT) {
+            fprintf(stderr, "identifier %02X with NULL out returned %s\n",
+                identifier, openxcvr_status_string(status));
+            return 1;
+        }
     }
     return 0;
 }

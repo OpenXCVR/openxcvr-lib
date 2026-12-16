@@ -125,6 +125,37 @@ impl Rev {
         Rev::Sff8472_12_5,
     ];
 
+    /// Numeric `(major, minor)` pair for this revision.
+    pub const fn parts(self) -> (u8, u8) {
+        match self {
+            Rev::V3_0 => (3, 0),
+            Rev::V4_0 => (4, 0),
+            Rev::V5_0 => (5, 0),
+            Rev::V5_1 => (5, 1),
+            Rev::V5_2 => (5, 2),
+            Rev::V5_3 => (5, 3),
+            Rev::V5_4 => (5, 4),
+            Rev::Sff8636_1_3 => (1, 3),
+            Rev::Sff8636_1_4 => (1, 4),
+            Rev::Sff8636_1_5 => (1, 5),
+            Rev::Sff8636_2_0 => (2, 0),
+            Rev::Sff8636_2_5 => (2, 5),
+            Rev::Sff8636_2_8 => (2, 8),
+            Rev::Sff8636_2_11 => (2, 11),
+            Rev::Sff8636_2_12 => (2, 12),
+            Rev::Sff8472_9_3 => (9, 3),
+            Rev::Sff8472_9_5 => (9, 5),
+            Rev::Sff8472_10_2 => (10, 2),
+            Rev::Sff8472_10_4 => (10, 4),
+            Rev::Sff8472_11_0 => (11, 0),
+            Rev::Sff8472_11_3 => (11, 3),
+            Rev::Sff8472_11_4 => (11, 4),
+            Rev::Sff8472_12_3 => (12, 3),
+            Rev::Sff8472_12_4 => (12, 4),
+            Rev::Sff8472_12_5 => (12, 5),
+        }
+    }
+
     /// The family this revision belongs to.
     pub fn family(self) -> Family {
         match self {

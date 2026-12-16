@@ -1,4 +1,5 @@
 pub mod calibration;
+pub use crate::lower as catalog;
 pub mod cdb_commands;
 pub mod checked;
 pub mod decoded_page;

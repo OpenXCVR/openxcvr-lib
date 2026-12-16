@@ -28,31 +28,34 @@ TypeScript, Java, and C# use those decoders, not the unified API. The
 From the repository root:
 
 ```sh
-tools/regen-all.sh                         # default families, full reference, unified
-tools/regen-all.sh unified                 # unified interface and support matrix
+tools/regen-all.sh                         # binding trio, all Markdown namespaces, and unified
 tools/regen-all.sh sff-8472                 # one family
 tools/regen-all.sh cmis sff-8636            # selected families, in this order
+tools/regen-all.sh unified                 # only unified surfaces and the support matrix
 ```
 
 [`tools/regen-all.sh`](../tools/regen-all.sh) accepts `cmis`, `sff-8636`,
-`sff-8472`, `cmis-lt-1.0` and `unified`. With no arguments it regenerates
-CMIS, SFF-8636 and SFF-8472, the full Markdown reference, and the unified
-Rust, C, Python, Go and PHP surfaces and support matrix. With explicit
-arguments, include `unified` to run that last step. Selecting any of the
-three default families also refreshes their shared C volatility tables.
+`sff-8472`, `cmis-lt-1.0` (a companion without a Rust crate), and `unified`.
+It runs `openxcvr-codegen` once with `generate --all` or `generate --spec-set`
+(a comma-separated list when calling the CLI directly). Selecting any of the
+three default families also refreshes their shared C volatility tables. Batch
+generation uses repository-relative destinations and cannot be combined with
+the single-target `--spec`, `--lang`, or `--out` flags. Invalid selections and
+destination collisions fail before generation writes files. Rendering or
+postprocessing failures do not roll back files already written.
 
-Unknown arguments stop the script before it generates anything. If a generator
-fails, the script stops but does not undo earlier output.
+The script then runs the existing formatting and, for family runs, refreshes
+the TypeScript types derived from the OpenAPI document. Per-crate `cargo fmt`
+can also format handwritten Rust source. The scripts resolve paths from their
+own location, so they also work when called by absolute path from outside the
+repository.
 
-The script runs the existing Rust, Python, TypeScript, Java, C#, OpenAPI, and
-Markdown regeneration scripts, then the codegen CLI for C, Go, and PHP per
-spec. Those last three outputs go to `bindings/c/generated`,
-`bindings/go/generated`, and `bindings/php/src/Generated`. Existing formatting
-is preserved, including Rust's per-crate `cargo fmt`, which can also format
-handwritten source. Paths are resolved from the script location, so invoking
-it by absolute path from outside the repository works too. Cargo and the
-existing Rust toolchain are required, as for the individual regeneration
-scripts.
+To regenerate only one binding, use [`tools/regen-c.sh`](../tools/regen-c.sh),
+[`tools/regen-go.sh`](../tools/regen-go.sh), or [`tools/regen-php.sh`](../tools/regen-php.sh).
+Each defaults to `cmis sff-8636 sff-8472` and accepts the same explicit spec
+names as `regen-all.sh`. Family files go to `bindings/c/generated`,
+`bindings/go/generated`, and `bindings/php/src/Generated`, respectively;
+`unified` refreshes that language's unified surface instead.
 
 This is a development regeneration convenience, not a qualification or
 capability-admission receipt. Run it in a clean, isolated worktree and review

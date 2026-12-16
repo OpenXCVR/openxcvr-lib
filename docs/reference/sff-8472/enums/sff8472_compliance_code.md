@@ -9,6 +9,7 @@ Source schema: `schemas/sff-8472/enums/sff-compliance-codes.yaml`
 - Provenance: spec: SFF-8472 v12.5a § 8.11 · table: Table 8-8 · pdf_pages: 35
 - Revision applicability: revision-qualified — entry revision windows are interpreted within the known SFF-8472 family domain (9.3, 9.5, 10.2, 10.4, 11.0, 11.3, 11.4, 12.3, 12.4, 12.5); entries without a window apply throughout that domain only, never outside it
 - Entry revision windows: `rev_9_3` since `9.3` · `rev_9_5` since `9.5` · `rev_10_2` since `10.2` · `rev_10_4` since `10.4` · `rev_11_0` since `11.0` · `rev_11_3` since `11.3` · `rev_11_4` since `11.4` · `rev_12_3` since `12.3` · `rev_12_4` since `12.4` · `rev_12_5` since `12.5`
+- Not rendered: entry `tags` (10 entries record them) — recorded in the source schema
 
 ## Entries
 

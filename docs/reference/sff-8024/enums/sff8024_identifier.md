@@ -8,6 +8,7 @@ Source schema: `schemas/sff-8024/identifier-values.yaml`
 - Spec: `sff-8024` revision `4.14`
 - Provenance: spec: SFF-8024 4.14 Table 4-1 · pdf_pages: 17
 - Revision applicability: not modeled — this enum is a canonical catalog, not a revision-qualified contract; the enum IR carries no revision metadata, and revision annotations in the source schema are not interpreted
+- Not rendered: entry `tags` (17 entries record them) — recorded in the source schema
 
 ## Entries
 

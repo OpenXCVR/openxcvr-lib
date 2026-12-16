@@ -9,6 +9,7 @@ Source schema: `schemas/sff-8636/enums/revision-compliance.yaml`
 - Provenance: spec: SFF-8636 v2.11 § 6.2.2 · table: Table 6-4 · pdf_pages: 31
 - Revision applicability: revision-qualified — entry revision windows are interpreted within the known SFF-8636 family domain (1.3, 1.4, 1.5, 2.0, 2.5, 2.8, 2.11, 2.12); entries without a window apply throughout that domain only, never outside it
 - Entry revision windows: `revision_not_specified` since `1.4` · `sff8436_rev_4_8_or_earlier` since `1.4` · `sff8436_rev_4_8_variant` since `1.4` · `sff8636_rev_1_3_or_earlier` since `1.4` · `sff8636_rev_1_4` since `1.4` · `sff8636_rev_1_5` since `1.5` · `sff8636_rev_2_0` since `2.0` · `sff8636_rev_2_5_to_2_7` since `2.5` · `sff8636_rev_2_8_to_2_10` since `2.8` · `sff8636_rev_2_11` since `2.11` · `sff8636_rev_2_12` since `2.12`
+- Not rendered: entry `tags` (6 entries record them) — recorded in the source schema
 
 ## Entries
 

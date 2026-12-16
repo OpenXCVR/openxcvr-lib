@@ -575,9 +575,8 @@ class TestOpenApiTypeScriptRegenGate(unittest.TestCase):
         self.assertIn("npm run gen:types", text)
         self.assertIn("OPENXCVR_REGEN_TYPESCRIPT_OPENAPI_ONLY", text)
         all_text = (repo / "tools" / "regen-all.sh").read_text(encoding="utf-8")
-        self.assertIn('tools/regen-$lang.sh', all_text)
-        self.assertIn("typescript", all_text)
-        self.assertIn("generated/openapi/cmis.ts", all_text)
+        self.assertIn("OPENXCVR_REGEN_TYPESCRIPT_OPENAPI_ONLY=1 tools/regen-typescript.sh", all_text)
+        self.assertIn("openxcvr-codegen -- generate", all_text)
 
     def test_optional_openapi_field_fails_equality_until_cmis_ts_regenerates(self):
         repo = Path(__file__).resolve().parents[1]
