@@ -16,11 +16,13 @@ class Library:
 
 
 @pytest.fixture
-def library(monkeypatch):
+def library(monkeypatch, tmp_path):
     lib = Library()
+    fake_file = tmp_path / "test-unified-library"
+    fake_file.write_bytes(b"")
     # _load caches by path; each test needs a fresh load of its own fake.
     monkeypatch.setattr(unified, "_LIBRARIES", {})
-    monkeypatch.setenv("OPENXCVR_UNIFIED_LIBRARY", "test-unified-library")
+    monkeypatch.setenv("OPENXCVR_UNIFIED_LIBRARY", str(fake_file))
     monkeypatch.setattr(ctypes, "CDLL", lambda path: lib)
     return lib
 
