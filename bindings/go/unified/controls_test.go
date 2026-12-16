@@ -123,3 +123,23 @@ func TestControlGoldens(t *testing.T) {
 		})
 	}
 }
+
+func TestNativeControlRejectsNonBooleanOnByte(t *testing.T) {
+	module := &controlModule{windows: map[[3]uint8]map[uint8]byte{
+		{0x50, 0, 0}: {0: 0x11, 1: 0x0a, 86: 0xa5, 93: 3, 195: 0x10, 221: 1},
+	}}
+	h, err := OpenTransport(module)
+	requireNoError(t, err)
+	defer h.Close()
+	nb, ok := h.native.(*nativeBackend)
+	if !ok {
+		t.Fatalf("expected *nativeBackend, got %T", h.native)
+	}
+	for _, badOn := range []uint8{2, 255} {
+		err := nb.planControlRaw(200, 2, badOn)
+		requireKind(t, err, "invalid_request")
+	}
+	if module.writes != 0 {
+		t.Fatalf("invalid on byte called Write %d times", module.writes)
+	}
+}

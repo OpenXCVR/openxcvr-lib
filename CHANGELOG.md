@@ -56,6 +56,10 @@ the public Git history are recorded in the initial public snapshot
   `openxcvr_unified_abi_version()` differs from the version they expect.
   Python still loads a library without that function; Go requires it,
   like every other entry point (`5564d1b4`).
+- `openxcvr_unified_plan_control` and `openxcvr_unified_begin_control` now take
+  `uint8_t on` (`0` or `1`, rejecting values `> 1` with `invalid_request`)
+  instead of C `bool` to avoid invalid-boolean UB across the FFI boundary
+  (pre-1.0 `0.3.0` / `SOVERSION 0`).
 
 ### Added
 

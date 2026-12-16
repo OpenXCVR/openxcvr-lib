@@ -1299,6 +1299,59 @@ static void cmis_54_admission(void) {
         == OPENXCVR_ERR_UNSUPPORTED_REVISION);
 }
 
+static void invalid_bit_offset_fails_closed(void) {
+    openxcvr_resolved_field_t entry;
+    openxcvr_field_query_t q = {"temp_mon_value", OPENXCVR_LANE_UNSPECIFIED, 0, "lower", 0};
+    size_t count = 0;
+    CHECK(openxcvr_catalog_resolve(
+        OPENXCVR_SPEC_CMIS, 5, 3, &q, &entry, 1, &count) == OPENXCVR_OK);
+    CHECK(count == 1);
+
+    uint8_t lower[24];
+    memset(lower, 0, sizeof(lower));
+    lower[0] = 0x18;
+    lower[1] = 0x53;
+    put_u16(&lower[14], 0x1900);
+    parts_t parts = {0};
+    add_part(&parts, 0x50, 0, 0, 0, lower, sizeof(lower));
+    openxcvr_observe_options_t opts = {0};
+    openxcvr_observation_t obs;
+
+    /* Hand-constructed caller entry with out-of-range bit_offset must fail closed
+     * without shifting by >= type width (UB). */
+    openxcvr_catalog_row_t row = *entry.row;
+    row.offset = 14;
+    row.presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL;
+
+    const struct {
+        openxcvr_field_kind_t kind;
+        uint16_t len;
+        uint8_t bad_offset;
+    } cases[] = {
+        {OPENXCVR_FIELD_U8, 1, 8},
+        {OPENXCVR_FIELD_U8, 1, 64},
+        {OPENXCVR_FIELD_ENUM_REF, 1, 8},
+        {OPENXCVR_FIELD_ENUM_REF, 2, 16},
+        {OPENXCVR_FIELD_I16BE, 2, 16},
+        {OPENXCVR_FIELD_U32BE, 4, 32},
+        {OPENXCVR_FIELD_U64BE, 8, 64},
+    };
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+        row.kind = cases[i].kind;
+        row.len = cases[i].len;
+        row.bit_offset = cases[i].bad_offset;
+        openxcvr_resolved_field_t bad = entry;
+        bad.row = &row;
+        bad.range.offset = 14;
+        bad.range.len = cases[i].len;
+        bad.bit_offset = cases[i].bad_offset;
+        memset(&obs, 0xa5, sizeof(obs));
+        CHECK(openxcvr_observe_field(&bad, parts.obs, parts.count, &opts, &obs) == OPENXCVR_OK);
+        CHECK(obs.state == OPENXCVR_OBS_UNSUPPORTED_FIELD);
+        CHECK(obs.has_value == 0);
+    }
+}
+
 int main(void) {
     catalog_resolution();
     catalog_glob_regression();
@@ -1315,6 +1368,7 @@ int main(void) {
     basic_read_plan();
     address_bound_regression();
     cmis_54_admission();
+    invalid_bit_offset_fails_closed();
     puts("catalog/observation C parity: all checks passed");
     return 0;
 }

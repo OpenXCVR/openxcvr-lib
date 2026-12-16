@@ -322,12 +322,12 @@ static int extract_raw(
         return 1;
     case OPENXCVR_FIELD_ENUM_REF:
         if (entry->row->len == 2) {
-            if (len < 2) {
+            if (len < 2 || entry->bit_offset >= 16) {
                 return 0;
             }
             *raw = read_u16be(bytes);
         } else {
-            if (len < 1) {
+            if (len < 1 || entry->bit_offset >= 8) {
                 return 0;
             }
             *raw = bytes[0];
@@ -337,26 +337,26 @@ static int extract_raw(
     case OPENXCVR_FIELD_F16BE:
     case OPENXCVR_FIELD_X16BE:
     case OPENXCVR_FIELD_I16BE:
-        if (len < 2) {
+        if (len < 2 || entry->bit_offset >= 16) {
             return 0;
         }
         *raw = read_u16be(bytes);
         return 1;
     case OPENXCVR_FIELD_U16LE:
-        if (len < 2) {
+        if (len < 2 || entry->bit_offset >= 16) {
             return 0;
         }
         *raw = read_u16le(bytes);
         return 1;
     case OPENXCVR_FIELD_U32BE:
     case OPENXCVR_FIELD_I32BE:
-        if (len < 4) {
+        if (len < 4 || entry->bit_offset >= 32) {
             return 0;
         }
         *raw = read_u32be(bytes);
         return 1;
     case OPENXCVR_FIELD_U64LE:
-        if (len < 8) {
+        if (len < 8 || entry->bit_offset >= 64) {
             return 0;
         }
         {
@@ -368,7 +368,7 @@ static int extract_raw(
         }
         return 1;
     case OPENXCVR_FIELD_U64BE:
-        if (len < 8) {
+        if (len < 8 || entry->bit_offset >= 64) {
             return 0;
         }
         {
@@ -681,6 +681,9 @@ static int prereq_raw(
          * non-two-byte enum ref is a sub-byte scalar exactly as Rust
          * raw_bits_at reads it: shifted and masked, never the raw byte. */
         if (len == 2) {
+            if (prereq->bit_offset >= 16) {
+                return 0;
+            }
             *raw = read_u16be(bytes);
             return 1;
         }
@@ -704,20 +707,20 @@ static int prereq_raw(
         /* The declared length must cover the two-byte read; a short
          * location (a malformed hand-built entry — the generator always
          * emits len 2 for 16-bit kinds) is refused, never read past. */
-        if (len < 2) {
+        if (len < 2 || prereq->bit_offset >= 16) {
             return 0;
         }
         *raw = (prereq->kind == OPENXCVR_FIELD_U16LE) ? read_u16le(bytes) : read_u16be(bytes);
         return 1;
     case OPENXCVR_FIELD_U32BE:
     case OPENXCVR_FIELD_I32BE:
-        if (len < 4) {
+        if (len < 4 || prereq->bit_offset >= 32) {
             return 0;
         }
         *raw = read_u32be(bytes);
         return 1;
     case OPENXCVR_FIELD_U64LE:
-        if (len < 8) {
+        if (len < 8 || prereq->bit_offset >= 64) {
             return 0;
         }
         {
@@ -729,7 +732,7 @@ static int prereq_raw(
         }
         return 1;
     case OPENXCVR_FIELD_U64BE:
-        if (len < 8) {
+        if (len < 8 || prereq->bit_offset >= 64) {
             return 0;
         }
         {

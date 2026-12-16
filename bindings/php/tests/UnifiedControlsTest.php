@@ -82,4 +82,48 @@ final class UnifiedControlsTest extends TestCase
         self::assertFalse($plan->check(["\x03"]));
     }
 
+    public function testNativeControlRejectsNonBooleanOnByte(): void
+    {
+        $ffi = \Openxcvr\Unified\Native::library();
+        $lower = str_pad("\x11\x0a", 128, "\x00");
+        $lower[86] = "\xa5";
+        $lower[93] = "\x03";
+        $upper = str_repeat("\x00", 128);
+        $upper[195 - 128] = "\x10";
+        $upper[221 - 128] = "\x01";
+        [$parts, $keep] = \Openxcvr\Unified\Native::pages($ffi, ['lower' => $lower, 'page-00h' => $upper]);
+        $handle = \Openxcvr\Unified\Native::openDirect($ffi, 'pages', [$parts, 2], false, false);
+        try {
+            $concept = \Openxcvr\Unified\Generated\Types::CONCEPT_CODES['tx_disable_control'];
+            foreach ([2, 255] as $badOn) {
+                $plan = $ffi->new('openxcvr_unified_control_plan *');
+                $error = $ffi->new('openxcvr_unified_error *');
+                $status = $ffi->openxcvr_unified_plan_control($handle, $concept, 2, $badOn, \FFI::addr($plan), \FFI::addr($error));
+                self::assertNotSame(0, $status);
+                self::assertTrue(\FFI::isNull($plan));
+                try {
+                    \Openxcvr\Unified\Native::check($ffi, $status, $error);
+                    self::fail("expected invalid_request for plan_control on=$badOn");
+                } catch (XcvrError $e) {
+                    self::assertSame('invalid_request', $e->kind);
+                }
+
+                $step = $ffi->new('openxcvr_unified_step *');
+                $error = $ffi->new('openxcvr_unified_error *');
+                $status = $ffi->openxcvr_unified_begin_control($handle, $concept, 2, $badOn, \FFI::addr($step), \FFI::addr($error));
+                self::assertNotSame(0, $status);
+                self::assertTrue(\FFI::isNull($step));
+                try {
+                    \Openxcvr\Unified\Native::check($ffi, $status, $error);
+                    self::fail("expected invalid_request for begin_control on=$badOn");
+                } catch (XcvrError $e) {
+                    self::assertSame('invalid_request', $e->kind);
+                }
+            }
+        } finally {
+            $ffi->openxcvr_unified_close($handle);
+            unset($keep);
+        }
+    }
+
 }

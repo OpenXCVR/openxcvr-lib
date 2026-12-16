@@ -150,7 +150,7 @@ fi
 run 'C binding build' cmake --build build/openxcvr-c
 run 'C binding CTest' ctest --test-dir build/openxcvr-c --output-on-failure
 run 'Cargo deny' cargo deny check
-baseline_tag=$(git tag --list --sort=-v:refname | head -n 1)
+baseline_tag=$(git tag --list 'v[0-9]*' --sort=-v:refname | head -n 1)
 if [[ -n $baseline_tag ]]; then
     run "Cargo semver checks (baseline $baseline_tag)" cargo semver-checks --workspace --baseline-rev "$baseline_tag"
 else

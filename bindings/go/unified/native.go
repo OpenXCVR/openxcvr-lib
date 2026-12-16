@@ -273,6 +273,22 @@ func (p *nativePlan) check(readback [][]byte) (bool, error) {
 	return bool(confirmed), ownedError(status, nativeErr)
 }
 
+func (n *nativeBackend) planControlRaw(concept int32, lane uint16, on uint8) error {
+	if n.adapter != nil {
+		n.adapter.pending = nil
+	}
+	var pointer, nativeErr unsafe.Pointer
+	status := C.call_plan(library.functions["plan_control"], n.handle, C.int32_t(concept), C.uint16_t(lane), C.uint8_t(on), &pointer, &nativeErr)
+	err := ownedError(status, nativeErr)
+	if pending := n.pending(err); pending != nil {
+		err = pending
+	}
+	if pointer != nil {
+		C.call_free(library.functions["control_plan_free"], pointer)
+	}
+	return err
+}
+
 func (n *nativeBackend) planControl(concept int32, lane uint16, on bool) (*ControlPlan, error) {
 	if n.adapter != nil {
 		n.adapter.pending = nil

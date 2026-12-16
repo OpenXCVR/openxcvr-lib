@@ -53,7 +53,7 @@ jobs:
       - name: Detect baseline (latest release tag)
         id: baseline
         run: |
-          tag="$(git tag --list --sort=-v:refname | head -n 1)"
+          tag="$(git tag --list 'v[0-9]*' --sort=-v:refname | head -n 1)"
           if [ -n "$tag" ]; then
             echo "have_tag=true" >> "$GITHUB_OUTPUT"
             echo "baseline_tag=$tag" >> "$GITHUB_OUTPUT"

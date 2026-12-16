@@ -59,3 +59,39 @@ def test_control_goldens(family):
     if family == 'sff-8636':
         assert not satisfied.check([b'\xa5'])  # Still works after the handle closes.
     assert module.writes == 0
+
+
+def test_native_control_rejects_non_boolean_on_byte():
+    import ctypes as C
+    from openxcvr._generated.unified_types import CONCEPT_CODES
+    from openxcvr.unified import _check
+
+    module = Module('sff-8636')
+    with open_transport(module) as handle:
+        lib = handle._lib
+        begin_control = lib.openxcvr_unified_begin_control
+        begin_control.argtypes = [
+            C.c_void_p, C.c_int32, C.c_uint16, C.c_uint8,
+            C.POINTER(C.c_void_p), C.POINTER(C.c_void_p),
+        ]
+        begin_control.restype = C.c_int32
+        concept = CONCEPT_CODES['tx_disable_control']
+        for bad_on in (2, 255):
+            plan, err = C.c_void_p(), C.c_void_p()
+            status = lib.openxcvr_unified_plan_control(
+                handle._handle, concept, 2, bad_on, C.byref(plan), C.byref(err))
+            assert status != 0
+            assert not plan.value
+            with pytest.raises(XcvrError) as caught:
+                _check(lib, status, err)
+            assert caught.value.kind == 'invalid_request'
+
+            step, err = C.c_void_p(), C.c_void_p()
+            status = begin_control(
+                handle._handle, concept, 2, bad_on, C.byref(step), C.byref(err))
+            assert status != 0
+            assert not step.value
+            with pytest.raises(XcvrError) as caught:
+                _check(lib, status, err)
+            assert caught.value.kind == 'invalid_request'
+    assert module.writes == 0

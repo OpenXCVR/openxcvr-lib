@@ -307,6 +307,9 @@ class ArtifactsWorkflowTests(unittest.TestCase):
         self.assertIn("SPDX-License-Identifier:.*GPL", publish_text)
         supply_text = (workflows_dir / "supply-chain.yml").read_text(encoding="utf-8")
         self.assertIn("--baseline-rev", supply_text)
+        self.assertIn("git tag --list 'v[0-9]*' --sort=-v:refname", supply_text)
+        pre_release_text = (REPO_ROOT / "tools" / "pre-release-verify.sh").read_text(encoding="utf-8")
+        self.assertIn("git tag --list 'v[0-9]*' --sort=-v:refname", pre_release_text)
         artifacts = yaml.safe_load(WORKFLOW_PATH.read_text(encoding="utf-8"))
         for job_id, platform, _arch in LEGS:
             joined = "\n".join(s.get("run", "") for s in artifacts["jobs"][job_id]["steps"])
