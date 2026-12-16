@@ -494,6 +494,7 @@ mod tests {
             id: id.to_string(),
             title: id.to_string(),
             page_address: "0x00".to_string(),
+            checked_c: false,
             size_bytes: Some(32),
             field_includes: vec![],
             fields,

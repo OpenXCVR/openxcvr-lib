@@ -20,7 +20,34 @@
 use std::collections::BTreeMap;
 
 use crate::ir::pages::{PageField, PageSchema};
-use crate::ir::version::{applicable_revs, family_revs_for_spec, resolve_field_for_rev, Rev};
+use crate::ir::version::{
+    applicable_revs, family_revs_for_spec, resolve_field_for_rev, Family, Rev,
+};
+
+/// C emits checked siblings only for the requested owning family. CMIS
+/// explicitly opts in; the SFF families keep their derived versioned set.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CheckedCSelection {
+    Required,
+    IfRepresentable,
+}
+
+pub fn select_checked_c(
+    requested: Option<&str>,
+    owner: Option<&str>,
+    schema: &PageSchema,
+) -> Option<CheckedCSelection> {
+    if requested != owner {
+        return None;
+    }
+    match Family::from_spec_id(owner?)? {
+        Family::Cmis if schema.checked_c => Some(CheckedCSelection::Required),
+        Family::Sff8636 | Family::Sff8472 if schema.is_versioned() => {
+            Some(CheckedCSelection::IfRepresentable)
+        }
+        _ => None,
+    }
+}
 
 /// The revision domain a page's checked plan resolves against: the family
 /// of the page's own `spec.id` (`cmis`, `sff-8636`, `sff-8472`). A schema
@@ -64,6 +91,24 @@ pub struct CheckedPagePlan {
 /// original member names and per-revision resolved-name collisions among
 /// emitting members.
 pub fn plan_checked_page(schema: &PageSchema) -> Result<CheckedPagePlan, String> {
+    plan_page(schema, false)
+}
+
+/// C writes into the raw struct: retain its original value candidates even
+/// if every resolved revision suppresses them. The renderer decides which
+/// candidates actually have a C destination and checks their representation.
+pub fn plan_checked_c_page(schema: &PageSchema) -> Result<CheckedPagePlan, String> {
+    let owner = schema.spec.as_ref().map_or("cmis", |spec| spec.id.as_str());
+    if select_checked_c(Some(owner), Some(owner), schema).is_none() {
+        return Err(format!(
+            "{}: not a checked page of a modeled family",
+            schema.id
+        ));
+    }
+    plan_page(schema, true)
+}
+
+fn plan_page(schema: &PageSchema, include_raw: bool) -> Result<CheckedPagePlan, String> {
     let domain = plan_domain(schema);
     // Pass 1: resolve every field for every family revision, in schema order.
     // resolved[i] is index-aligned with schema.fields; resolved[i][rev-slot]
@@ -83,7 +128,8 @@ pub fn plan_checked_page(schema: &PageSchema) -> Result<CheckedPagePlan, String>
     }
 
     // Pass 2: stable union membership — the original field emits a value in
-    // at least one applicable revision. Ordering follows schema order.
+    // at least one applicable revision (or has a candidate raw C member).
+    // Ordering follows schema order.
     let mut members: Vec<CheckedMember> = Vec::new();
     let mut member_of_field: Vec<Option<usize>> = Vec::with_capacity(schema.fields.len());
     let mut seen_names: BTreeMap<&str, usize> = BTreeMap::new();
@@ -92,7 +138,7 @@ pub fn plan_checked_page(schema: &PageSchema) -> Result<CheckedPagePlan, String>
             .iter()
             .flatten()
             .any(|f: &PageField| f.emits_value());
-        if !in_union {
+        if !(in_union || include_raw && original.emits_value()) {
             member_of_field.push(None);
             continue;
         }

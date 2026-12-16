@@ -1,20 +1,8 @@
-use crate::ir::pages::{FieldType, PageField};
+use crate::ir::decoded_page::{Position, WireShape};
+use crate::ir::pages::FieldType;
 
-fn bit_width(f: &PageField) -> u32 {
-    f.bit_width.unwrap_or(match f.ty {
-        FieldType::Bool => 1,
-        FieldType::U2 => 2,
-        FieldType::U3 => 3,
-        FieldType::U4 => 4,
-        FieldType::U5 => 5,
-        FieldType::U6 => 6,
-        FieldType::U7 => 7,
-        _ => 8,
-    })
-}
-
-pub(super) fn go_type(f: &PageField) -> Option<&'static str> {
-    match &f.ty {
+pub(super) fn go_type(f: WireShape<'_>, has_bit_offset: bool) -> Option<&'static str> {
+    match f.ty {
         FieldType::Bool => Some("bool"),
         FieldType::U2
         | FieldType::U3
@@ -32,7 +20,11 @@ pub(super) fn go_type(f: &PageField) -> Option<&'static str> {
         | FieldType::F16Be
         | FieldType::X16Be => Some("int"),
         FieldType::U32Be => Some("uint32"),
-        FieldType::Bitmap if !uses_bit_offset(f) && f.size_bytes.unwrap_or(1) >= 4 => {
+        FieldType::Bitmap
+            if !has_bit_offset
+                && f.declared_bit_width.is_none()
+                && f.size_bytes.unwrap_or(1) >= 4 =>
+        {
             Some("uint64")
         }
         FieldType::Bitmap => Some("int"),
@@ -42,7 +34,7 @@ pub(super) fn go_type(f: &PageField) -> Option<&'static str> {
     }
 }
 
-pub(super) fn needs_binary(f: &PageField) -> bool {
+pub(super) fn needs_binary(f: WireShape<'_>, has_bit_offset: bool, emits_setter: bool) -> bool {
     matches!(
         f.ty,
         FieldType::U16Be
@@ -55,36 +47,22 @@ pub(super) fn needs_binary(f: &PageField) -> bool {
             | FieldType::F16Be
             | FieldType::X16Be
     ) || (matches!(f.ty, FieldType::Bitmap)
-        && !uses_bit_offset(f)
+        && !has_bit_offset
+        && f.declared_bit_width.is_none()
         && (matches!(f.size_bytes, Some(2 | 4))
             // Eight-byte bitmaps decode byte by byte, but writable ones use PutUint64.
-            || (f.size_bytes == Some(8) && f.emits_setter())))
+            || (f.size_bytes == Some(8) && emits_setter)))
         // Two-byte enum_ref fields decode through encoding/binary (16-bit
         // BE enum value; see decode_scalar_go).
-        || (f.ty == FieldType::EnumRef && f.size_bytes == Some(2))
+        || (*f.ty == FieldType::EnumRef && f.size_bytes == Some(2))
 }
 
-pub(super) fn uses_bit_offset(f: &PageField) -> bool {
-    matches!(
-        f.ty,
-        FieldType::Bool
-            | FieldType::U2
-            | FieldType::U3
-            | FieldType::U4
-            | FieldType::U5
-            | FieldType::U6
-            | FieldType::U7
-    ) || f.bit_offset.is_some()
-        || f.bit_offset_expr.is_some()
-        || f.bit_width.is_some()
-}
+pub(super) fn decode_scalar_go(f: WireShape<'_>, pos: Position) -> String {
+    let o = pos.byte as usize;
+    let bit_offset = pos.bit_offset();
+    let bit_width = f.packed_bits();
 
-pub(super) fn decode_scalar_go(f: &PageField, file_offset: i64) -> String {
-    let o = file_offset as usize;
-    let bit_offset = f.bit_offset.unwrap_or(0);
-    let bit_width = bit_width(f);
-
-    match &f.ty {
+    match f.ty {
         FieldType::Bool => format!("(buf[{o}]>>{bit_offset})&0x1 != 0"),
         FieldType::U2
         | FieldType::U3
@@ -120,7 +98,7 @@ pub(super) fn decode_scalar_go(f: &PageField, file_offset: i64) -> String {
             format!("int(binary.BigEndian.Uint16(buf[{o}:{}]))", o + 2)
         }
         FieldType::Bitmap => {
-            if uses_bit_offset(f) {
+            if f.is_bit_slice(pos) {
                 let mask = (1u64 << bit_width) - 1;
                 if bit_offset == 0 {
                     format!("int(buf[{o}] & 0x{mask:X})")
@@ -132,7 +110,7 @@ pub(super) fn decode_scalar_go(f: &PageField, file_offset: i64) -> String {
                     1 => format!("int(buf[{o}])"),
                     2 => format!("int(binary.BigEndian.Uint16(buf[{o}:{}]))", o + 2),
                     4 => format!("uint64(binary.BigEndian.Uint32(buf[{o}:{}]))", o + 4),
-                    n => be_int_expr(o, n as usize, go_type(f).unwrap()),
+                    n => be_int_expr(o, n as usize, go_type(f, false).unwrap()),
                 }
             }
         }

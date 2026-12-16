@@ -1,5 +1,6 @@
 schema: openxcvr.page.v2
 kind: page
+checked_c: true
 id: CmisPage01hAdvertising
 title: CMIS Page 01h Advertising
 spec:

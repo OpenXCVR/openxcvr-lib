@@ -1,5 +1,6 @@
 schema: openxcvr.page.v1
 kind: page
+checked_c: true
 id: CmisPage11hLaneStatus
 title: CMIS Page 11h Lane Status and Data Path Status (banked)
 spec:

@@ -1463,3 +1463,81 @@ fn rejects_misspelled_binding_instance_key() {
     let error = format!("{:#}", load_page_schema(&page).unwrap_err());
     assert!(error.contains("instnce"), "{error}");
 }
+
+#[test]
+fn checked_c_accepts_only_an_unquoted_true_page_marker() {
+    use openxcvr_codegen::parser::pages::parse_page_schema;
+
+    let fields = "fields:\n  - { name: field, offset: 128, type: u8 }\n";
+    assert!(
+        !parse_page_schema(&format!("{PAGE_HEADER}{fields}"))
+            .unwrap()
+            .checked_c
+    );
+    assert!(
+        parse_page_schema(&format!("{PAGE_HEADER}checked_c: true\n{fields}"))
+            .unwrap()
+            .checked_c
+    );
+    for value in ["false", "'true'", "1", "yes", "null", "", "[]", "{}"] {
+        let err =
+            parse_page_schema(&format!("{PAGE_HEADER}checked_c: {value}\n{fields}")).unwrap_err();
+        assert!(err.to_string().contains("checked_c"), "{value:?}: {err}");
+    }
+    for key in ["checked_C", "check_c"] {
+        let err = parse_page_schema(&format!("{PAGE_HEADER}{key}: true\n{fields}")).unwrap_err();
+        assert!(err.to_string().contains(key), "{key}: {err}");
+    }
+    let err = parse_page_schema(&format!(
+        "{PAGE_HEADER}checked_c: true\nchecked_c: true\n{fields}"
+    ))
+    .unwrap_err();
+    assert!(
+        err.to_string().contains("duplicate field `checked_c`"),
+        "{err}"
+    );
+}
+
+#[test]
+fn checked_c_is_rejected_on_a_non_cmis_page() {
+    use openxcvr_codegen::{dispatch, parser::pages::parse_page_schema, validator::validate_pages};
+
+    let yaml = format!(
+        "{PAGE_HEADER}checked_c: true\nfields:\n  - {{ name: field, offset: 128, type: u8 }}\n"
+    );
+    let wrong_spec = format!("{yaml}spec: {{ id: sff-8636 }}\n");
+    assert!(parse_page_schema(&wrong_spec)
+        .unwrap_err()
+        .to_string()
+        .contains("checked_c requires a CMIS spec identity"));
+    let sff = serde_norway::from_str(&wrong_spec).unwrap();
+    assert!(validate_pages(&[sff])
+        .unwrap_err()
+        .to_string()
+        .contains("checked_c is only valid for pages owned by cmis"));
+
+    // Even with a CMIS spec claim, ownership comes from the schema path.
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().join("sff-8636");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("_index.yaml"),
+        "kind: memory_map\nincludes: [dummy.yaml, page.yaml]\n",
+    )
+    .unwrap();
+    std::fs::write(dir.join("dummy.yaml"), "schema: openxcvr.enum.v2\nkind: enum\nid: DummyEnum\ntitle: Dummy\nentries:\n  - { value: 0, name: zero }\n").unwrap();
+    std::fs::write(
+        dir.join("page.yaml"),
+        format!("{yaml}spec: {{ id: cmis }}\n"),
+    )
+    .unwrap();
+    let out = tmp.path().join("out");
+    let error = dispatch::generate(tmp.path(), Some("sff-8636"), &out, "c").unwrap_err();
+    assert!(
+        error
+            .to_string()
+            .contains("checked_c is only valid for pages owned by cmis"),
+        "{error}"
+    );
+    assert!(!out.exists());
+}

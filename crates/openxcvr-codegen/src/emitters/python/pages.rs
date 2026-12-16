@@ -1,23 +1,12 @@
-use crate::expr::compute;
-use crate::ir::pages::{page_base, FieldType, InstancesDesc, PageField, PageSchema};
+use crate::ir::decoded_page::{DecodedField, DecodedPage, InstanceLoop, Position, WireShape};
+#[cfg(test)]
+use crate::ir::pages::InstancesDesc;
+use crate::ir::pages::{FieldType, PageSchema};
 
 // ─── type helpers ─────────────────────────────────────────────────────────────
 
-fn bit_width(f: &PageField) -> u32 {
-    f.bit_width.unwrap_or(match f.ty {
-        FieldType::Bool => 1,
-        FieldType::U2 => 2,
-        FieldType::U3 => 3,
-        FieldType::U4 => 4,
-        FieldType::U5 => 5,
-        FieldType::U6 => 6,
-        FieldType::U7 => 7,
-        _ => 8,
-    })
-}
-
-pub(super) fn py_type(f: &PageField) -> Option<&'static str> {
-    match &f.ty {
+pub(super) fn py_type(f: WireShape<'_>) -> Option<&'static str> {
+    match f.ty {
         FieldType::Bool => Some("bool"),
         FieldType::U2 | FieldType::U3 | FieldType::U4
         | FieldType::U5 | FieldType::U6 | FieldType::U7
@@ -32,7 +21,7 @@ pub(super) fn py_type(f: &PageField) -> Option<&'static str> {
     }
 }
 
-pub(super) fn field_needs_struct(f: &PageField) -> bool {
+pub(super) fn field_needs_struct(f: WireShape<'_>) -> bool {
     matches!(
         f.ty,
         FieldType::I8
@@ -45,32 +34,17 @@ pub(super) fn field_needs_struct(f: &PageField) -> bool {
             | FieldType::U64Be
             | FieldType::F16Be
             | FieldType::X16Be
-    ) || (f.ty == FieldType::EnumRef && f.size_bytes == Some(2))
-}
-
-pub(super) fn uses_bit_offset(f: &PageField) -> bool {
-    matches!(
-        f.ty,
-        FieldType::Bool
-            | FieldType::U2
-            | FieldType::U3
-            | FieldType::U4
-            | FieldType::U5
-            | FieldType::U6
-            | FieldType::U7
-    ) || f.bit_offset.is_some()
-        || f.bit_offset_expr.is_some()
-        || f.bit_width.is_some()
+    ) || (*f.ty == FieldType::EnumRef && f.size_bytes == Some(2))
 }
 
 // ─── decode expression builders ───────────────────────────────────────────────
 
-pub(super) fn decode_scalar(f: &PageField, file_offset: i64) -> String {
-    let o = file_offset as usize;
-    let bit_offset = f.bit_offset.unwrap_or(0);
-    let bit_width = bit_width(f);
+pub(super) fn decode_scalar(f: WireShape<'_>, pos: Position) -> String {
+    let o = pos.byte as usize;
+    let bit_offset = pos.bit_offset();
+    let bit_width = f.packed_bits();
 
-    match &f.ty {
+    match f.ty {
         FieldType::Bool => {
             format!("bool((buf[{o}] >> {bit_offset}) & 0x1)")
         }
@@ -106,7 +80,7 @@ pub(super) fn decode_scalar(f: &PageField, file_offset: i64) -> String {
         FieldType::U64Be => format!("struct.unpack_from('>Q', buf, {o})[0]"),
         FieldType::F16Be | FieldType::X16Be => format!("struct.unpack_from('>H', buf, {o})[0]"),
         FieldType::Bitmap => {
-            if f.bit_offset.is_some() || f.bit_width.is_some() {
+            if f.is_bit_slice(pos) {
                 let mask = (1u64 << bit_width) - 1;
                 if bit_offset == 0 {
                     format!("buf[{o}] & 0x{mask:X}")
@@ -144,95 +118,57 @@ struct FieldEmit {
     init: String,           // value expression in cls(...)
 }
 
-fn emit_scalar_field(f: &PageField, base: i64) -> Option<FieldEmit> {
-    if f.offset.is_none() || f.offset_expr.is_some() || f.instances.is_some() {
-        return None;
-    }
+fn emit_scalar_field(f: DecodedField<'_>) -> Option<FieldEmit> {
+    let pos = f.scalar_position()?;
     // Raw byte-like and text fields need a known extent.
     if matches!(
-        f.ty,
+        f.wire.ty,
         FieldType::Ascii | FieldType::Bytes | FieldType::Composite
-    ) && f.size_bytes.is_none()
+    ) && f.wire.size_bytes.is_none()
     {
         return None;
     }
-    let py = py_type(f)?;
-    let flat = f.offset.unwrap() as i64;
-    let file_off = flat - base;
-    if file_off < 0 {
+    let py = py_type(f.wire)?;
+    if pos.byte < 0 {
         return None;
     }
-    let decode_expr = decode_scalar(f, file_off);
+    let decode_expr = decode_scalar(f.wire, pos);
 
     Some(FieldEmit {
-        decl: format!("{}: {py}", f.name),
+        decl: format!("{}: {py}", f.source.name),
         unpack: None,
         init: decode_expr,
     })
 }
 
-pub(super) fn resolve_offset(f: &PageField, inst: &InstancesDesc, i: i64) -> Option<i64> {
-    if let Some(expr) = &f.offset_expr {
-        if expr.is_empty() {
-            return f.offset.map(|o| o as i64);
-        }
-        compute(expr, &inst.index, i).ok()
-    } else {
-        f.offset.map(|o| o as i64)
-    }
-}
-
-pub(super) fn resolve_bit_offset(f: &PageField, inst: &InstancesDesc, i: i64) -> Option<i64> {
-    if let Some(expr) = &f.bit_offset_expr {
-        if expr.is_empty() {
-            return Some(f.bit_offset.unwrap_or(0) as i64);
-        }
-        compute(expr, &inst.index, i).ok()
-    } else {
-        Some(f.bit_offset.unwrap_or(0) as i64)
-    }
-}
-
 // ─── instanced array field ────────────────────────────────────────────────────
 
-fn emit_instanced_field(f: &PageField, inst: &InstancesDesc, base: i64) -> Option<FieldEmit> {
+fn emit_instanced_field(f: DecodedField<'_>, inst: InstanceLoop<'_>) -> Option<FieldEmit> {
     if matches!(
-        f.ty,
+        f.wire.ty,
         FieldType::Ascii | FieldType::Bytes | FieldType::Composite
-    ) && f.size_bytes.is_none()
+    ) && f.wire.size_bytes.is_none()
     {
         return None;
     }
-    let py = py_type(f)?;
-    let count = (inst.end - inst.start + 1) as usize;
+    let py = py_type(f.wire)?;
+    let count = inst.count() as usize;
 
     // Evaluate each element's decode expression
     let mut elems: Vec<String> = Vec::with_capacity(count);
-    for i in inst.start..=inst.end {
-        let flat = resolve_offset(f, inst, i)?;
-        let bit_offset = resolve_bit_offset(f, inst, i)?;
-        if bit_offset < 0 {
+    for i in inst.indices() {
+        let pos = f.instance_position(i).ok()?;
+        if pos.byte < 0 || pos.bit_offset() < 0 {
             return None;
         }
-        let file_off = flat - base;
-        if file_off < 0 {
-            return None;
-        }
-        let mut element = f.clone();
-        element.bit_offset = if uses_bit_offset(f) {
-            Some(bit_offset as u32)
-        } else {
-            None
-        };
-        element.bit_offset_expr = None;
-        elems.push(decode_scalar(&element, file_off));
+        elems.push(decode_scalar(f.wire, pos));
     }
 
     let list_literal = format!("[{}]", elems.join(", "));
-    let var = format!("{}_vals", f.name);
+    let var = format!("{}_vals", f.source.name);
 
     Some(FieldEmit {
-        decl: format!("{}: list[{py}]", f.name),
+        decl: format!("{}: list[{py}]", f.source.name),
         unpack: Some(format!("{var} = {list_literal}")),
         init: var,
     })
@@ -240,17 +176,13 @@ fn emit_instanced_field(f: &PageField, inst: &InstancesDesc, base: i64) -> Optio
 
 // ─── encode (per-field setters; spec D1) ───────────────────────────────────────
 
-fn is_writable(f: &PageField) -> bool {
-    f.emits_setter()
-}
-
 /// Encode statement(s) — inverse of `decode_scalar` — writing `value` into the
 /// mutable `buf` (a bytearray). Sub-byte fields use read-modify-write.
-fn encode_scalar(f: &PageField, file_offset: i64) -> String {
-    let o = file_offset as usize;
-    let bo = f.bit_offset.unwrap_or(0);
-    let bw = bit_width(f);
-    match &f.ty {
+fn encode_scalar(f: WireShape<'_>, pos: Position) -> String {
+    let o = pos.byte as usize;
+    let bo = pos.bit_offset();
+    let bw = f.packed_bits();
+    match f.ty {
         FieldType::Bool => {
             format!("buf[{o}] = (buf[{o}] & ~(1 << {bo})) | ((int(value) & 1) << {bo})")
         }
@@ -282,7 +214,7 @@ fn encode_scalar(f: &PageField, file_offset: i64) -> String {
         FieldType::U64Be => format!("struct.pack_into('>Q', buf, {o}, value)"),
         FieldType::F16Be | FieldType::X16Be => format!("struct.pack_into('>H', buf, {o}, value)"),
         FieldType::Bitmap => {
-            if f.bit_offset.is_some() || f.bit_width.is_some() {
+            if f.is_bit_slice(pos) {
                 let mask = (1u64 << bw) - 1;
                 format!("buf[{o}] = (buf[{o}] & ~(0x{mask:X} << {bo})) | ((value & 0x{mask:X}) << {bo})")
             } else {
@@ -312,57 +244,42 @@ fn encode_scalar(f: &PageField, file_offset: i64) -> String {
 }
 
 /// Emit a `set_<field>` @staticmethod for a writable, statically-placed field.
-fn emit_setter(f: &PageField, base: i64) -> Option<String> {
-    if !is_writable(f) {
+fn emit_setter(f: DecodedField<'_>) -> Option<String> {
+    if !f.setter_eligible {
         return None;
     }
-    let py = py_type(f)?;
+    let py = py_type(f.wire)?;
 
     // Scalar.
-    if f.offset_expr.is_none() && f.instances.is_none() {
+    if let Some(pos) = f.scalar_setter_position() {
         if matches!(
-            f.ty,
+            f.wire.ty,
             FieldType::Ascii | FieldType::Bytes | FieldType::Composite
-        ) && f.size_bytes.is_none()
+        ) && f.wire.size_bytes.is_none()
         {
             return None;
         }
-        let off = f.offset? as i64 - base;
-        if off < 0 {
-            return None;
-        }
-        let body = encode_scalar(f, off);
+        let body = encode_scalar(f.wire, pos);
         return Some(format!(
             "\n    @staticmethod\n    def set_{}(buf: bytearray, value: {py}) -> None:\n        {body}\n",
-            f.name
+            f.source.name
         ));
     }
 
     // Instanced.
-    if let Some(inst) = &f.instances {
+    if let Some(inst) = f.instances {
         let mut arms = String::new();
-        for (n, i) in (inst.start..=inst.end).enumerate() {
-            let off = resolve_offset(f, inst, i)? - base;
-            let bit_offset = resolve_bit_offset(f, inst, i)?;
-            if off < 0 || bit_offset < 0 {
-                return None;
-            }
-            let mut element = f.clone();
-            element.bit_offset = if uses_bit_offset(f) {
-                Some(bit_offset as u32)
-            } else {
-                None
-            };
-            element.bit_offset_expr = None;
+        for (n, i) in inst.indices().enumerate() {
+            let pos = f.instance_setter_position(i)?;
             let kw = if n == 0 { "if" } else { "elif" };
             arms.push_str(&format!(
                 "        {kw} index == {n}:\n            {}\n",
-                encode_scalar(&element, off)
+                encode_scalar(f.wire, pos)
             ));
         }
         return Some(format!(
             "\n    @staticmethod\n    def set_{}(buf: bytearray, index: int, value: {py}) -> None:\n{arms}",
-            f.name
+            f.source.name
         ));
     }
     None
@@ -371,7 +288,8 @@ fn emit_setter(f: &PageField, base: i64) -> Option<String> {
 // ─── main emitter ─────────────────────────────────────────────────────────────
 
 pub fn emit_page(schema: &PageSchema) -> String {
-    let base = page_base(schema);
+    let page = DecodedPage::new(schema);
+    let base = page.base;
     let class_name = &schema.id;
     let min_size = schema.size_bytes.unwrap_or(128);
 
@@ -380,11 +298,11 @@ pub fn emit_page(schema: &PageSchema) -> String {
     let mut inits = String::new();
     let mut needs_struct = false;
 
-    for f in schema.value_fields() {
-        let emit_opt = if let Some(instances) = &f.instances {
-            emit_instanced_field(f, instances, base)
+    for f in page.value_fields() {
+        let emit_opt = if let Some(instances) = f.instances {
+            emit_instanced_field(f, instances)
         } else {
-            emit_scalar_field(f, base)
+            emit_scalar_field(f)
         };
 
         if let Some(emit) = emit_opt {
@@ -392,12 +310,12 @@ pub fn emit_page(schema: &PageSchema) -> String {
             if let Some(u) = emit.unpack {
                 unpacks.push_str(&format!("        {u}\n"));
             }
-            inits.push_str(&format!("            {} = {},\n", f.name, emit.init));
-            if field_needs_struct(f) {
+            inits.push_str(&format!("            {} = {},\n", f.source.name, emit.init));
+            if field_needs_struct(f.wire) {
                 needs_struct = true;
             }
         } else {
-            panic!("{}: cannot emit field {}", schema.id, f.name);
+            panic!("{}: cannot emit field {}", schema.id, f.source.name);
         }
     }
 
@@ -407,8 +325,8 @@ pub fn emit_page(schema: &PageSchema) -> String {
 
     // encode: per-field setters for writable fields (RMW for bit-fields).
     let mut setters = String::new();
-    for f in schema.value_fields() {
-        if let Some(s) = emit_setter(f, base) {
+    for f in page.value_fields() {
+        if let Some(s) = emit_setter(f) {
             setters.push_str(&s);
         }
     }

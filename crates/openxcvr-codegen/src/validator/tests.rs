@@ -55,6 +55,7 @@ fn validates_fields_in_both_halves_of_256_byte_page() {
         id: "Sff8472A0hMemory".to_string(),
         title: "SFF-8472 A0h Memory".to_string(),
         page_address: "A0h".to_string(),
+        checked_c: false,
         size_bytes: Some(256),
         field_includes: vec![],
         fields: vec![field("lower_half", 0), field("upper_half", 200)],

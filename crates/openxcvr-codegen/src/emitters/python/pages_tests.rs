@@ -98,6 +98,7 @@ fn lower_schema() -> PageSchema {
         id: "CmisLowerMemory".to_string(),
         title: "Test".to_string(),
         page_address: "lower".to_string(),
+        checked_c: false,
         size_bytes: Some(128),
         field_includes: vec![],
         fields: vec![u8_field("identifier", 0), i16be_field("temp_mon_value", 14)],
@@ -118,6 +119,7 @@ fn upper_schema() -> PageSchema {
         id: "CmisPage00hAdministrative".to_string(),
         title: "Test".to_string(),
         page_address: "00h".to_string(),
+        checked_c: false,
         size_bytes: Some(128),
         field_includes: vec![],
         fields: vec![
@@ -152,6 +154,7 @@ fn instanced_expr_schema() -> PageSchema {
         id: "CmisPage10hLaneControl".to_string(),
         title: "Test".to_string(),
         page_address: "10h".to_string(),
+        checked_c: false,
         size_bytes: Some(128),
         field_includes: vec![],
         fields: vec![field],

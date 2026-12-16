@@ -1,9 +1,9 @@
-use crate::expr::compute;
+use crate::ir::decoded_page::{DecodedField, DecodedPage, InstanceLoop, Position, WireShape};
 use crate::ir::naming::{CNaming, NamingPolicy};
-use crate::ir::pages::{page_base, FieldType, InstancesDesc, PageField, PageSchema};
+use crate::ir::pages::{FieldType, PageSchema};
 
-pub(super) fn c_type(f: &PageField) -> Option<&'static str> {
-    match &f.ty {
+pub(super) fn c_type(f: WireShape<'_>) -> Option<&'static str> {
+    match f.ty {
         FieldType::Bool => Some("bool"),
         FieldType::U2
         | FieldType::U3
@@ -46,15 +46,15 @@ fn assemble_u64(file_offset: usize, little_endian: bool) -> String {
     format!("({})", terms.join(" | "))
 }
 
-fn decode_expr(f: &PageField, file_offset: i64) -> String {
-    let o = file_offset as usize;
-    let bit_offset = f.bit_offset.unwrap_or(0);
+fn decode_expr(f: WireShape<'_>, pos: Position) -> String {
+    let o = pos.byte as usize;
+    let bit_offset = pos.bit_offset();
     // Single width defaulting rule (shared with bit_coverage and the docs
     // emitter): recorded bit_width when present, else the wire-type implied
     // width. A byte-wide default leaked high bits for implicit-width U2..U7
     // fields such as CMIS Page 01h media_lane_count_app (raw 0xA5 -> 165).
-    let bit_width = f.effective_bit_width();
-    match &f.ty {
+    let bit_width = f.bit_width;
+    match f.ty {
         FieldType::Bool => format!("(((buf[{o}] >> {bit_offset}) & 0x1u) != 0)"),
         FieldType::U2
         | FieldType::U3
@@ -134,41 +134,38 @@ fn wire_type_comment(ty: &FieldType) -> &'static str {
 }
 
 fn emit_scalar_field(
-    f: &PageField,
-    base: i64,
+    f: DecodedField<'_>,
+    name: &str,
     page_size: i64,
     destination: &str,
 ) -> Option<FieldEmit> {
-    if f.offset.is_none()
-        || f.offset_expr.is_some()
-        || f.instances.is_some()
-        || f.variants.is_some()
+    let pos = f.scalar_position()?;
+    if f.source.variants.is_some() {
+        return None;
+    }
+    if matches!(f.wire.ty, FieldType::Bitmap | FieldType::Composite) {
+        return None;
+    }
+    if matches!(f.wire.ty, FieldType::Ascii | FieldType::Bytes)
+        && f.wire.size_bytes.is_none_or(|size| size == 0)
     {
         return None;
     }
-    if matches!(f.ty, FieldType::Bitmap | FieldType::Composite) {
-        return None;
-    }
-    if matches!(f.ty, FieldType::Ascii | FieldType::Bytes)
-        && f.size_bytes.is_none_or(|size| size == 0)
+    if matches!(f.wire.ty, FieldType::Bytes)
+        && (f.source.bit_offset.is_some()
+            || f.source.bit_offset_expr.is_some()
+            || f.source.bit_width.is_some())
     {
         return None;
     }
-    if matches!(f.ty, FieldType::Bytes)
-        && (f.bit_offset.is_some() || f.bit_offset_expr.is_some() || f.bit_width.is_some())
-    {
-        return None;
-    }
-    let ty = c_type(f)?;
-    let flat = f.offset.unwrap() as i64;
-    let file_off = flat - base;
+    let ty = c_type(f.wire)?;
+    let file_off = pos.byte;
     if file_off < 0 || page_size < 0 {
         return None;
     }
 
-    let name = &f.name;
-    if matches!(f.ty, FieldType::Ascii) {
-        let size = f.size_bytes.unwrap() as usize;
+    if matches!(f.wire.ty, FieldType::Ascii) {
+        let size = f.wire.size_bytes.unwrap() as usize;
         let end = (file_off as usize).checked_add(size)?;
         if end > page_size as usize {
             return None;
@@ -181,8 +178,8 @@ fn emit_scalar_field(
             needs_ascii_helper: true,
         });
     }
-    if matches!(f.ty, FieldType::Bytes) {
-        let size = f.size_bytes.unwrap() as usize;
+    if matches!(f.wire.ty, FieldType::Bytes) {
+        let size = f.wire.size_bytes.unwrap() as usize;
         let end = (file_off as usize).checked_add(size)?;
         if end > page_size as usize {
             return None;
@@ -196,99 +193,74 @@ fn emit_scalar_field(
         });
     }
 
-    let comment = wire_type_comment(&f.ty);
+    let comment = wire_type_comment(f.wire.ty);
     Some(FieldEmit {
         decl: format!("    {ty} {name};{comment}\n"),
-        assign: format!("    {destination}{name} = {};\n", decode_expr(f, file_off)),
+        assign: format!("    {destination}{name} = {};\n", decode_expr(f.wire, pos)),
         needs_ascii_helper: false,
     })
 }
 
-/// Resolve a field's per-instance bit offset, mirroring the Go/Rust/Python
-/// emitters (`go/pages.rs::resolve_bit_offset`). An empty `bit_offset_expr`
-/// falls back to the static `bit_offset`; a present expr is evaluated against
-/// the instance index; absence of both yields the static `bit_offset` (0).
-fn resolve_bit_offset(f: &PageField, inst: &InstancesDesc, i: i64) -> Option<i64> {
-    if let Some(expr) = &f.bit_offset_expr {
-        if expr.is_empty() {
-            return Some(f.bit_offset.unwrap_or(0) as i64);
-        }
-        compute(expr, &inst.index, i).ok()
-    } else {
-        Some(f.bit_offset.unwrap_or(0) as i64)
-    }
-}
-
 fn emit_instanced_field(
-    f: &PageField,
-    inst: &InstancesDesc,
-    base: i64,
+    f: DecodedField<'_>,
+    inst: InstanceLoop<'_>,
+    name: &str,
     page_size: i64,
     destination: &str,
 ) -> Option<FieldEmit> {
-    if f.variants.is_some()
+    if f.source.variants.is_some()
         || matches!(
-            f.ty,
+            f.wire.ty,
             FieldType::Ascii | FieldType::Bitmap | FieldType::Composite
         )
     {
         return None;
     }
-    if matches!(f.ty, FieldType::Bytes)
-        && (f.size_bytes.is_none_or(|size| size == 0)
-            || f.bit_offset.is_some()
-            || f.bit_offset_expr.is_some()
-            || f.bit_width.is_some())
+    if matches!(f.wire.ty, FieldType::Bytes)
+        && (f.wire.size_bytes.is_none_or(|size| size == 0)
+            || f.source.bit_offset.is_some()
+            || f.source.bit_offset_expr.is_some()
+            || f.source.bit_width.is_some())
     {
         return None;
     }
     if page_size < 0 {
         return None;
     }
-    let ty = c_type(f)?;
-    let count = (inst.end - inst.start + 1) as usize;
+    let ty = c_type(f.wire)?;
+    let count = inst.count() as usize;
     let mut assign = String::new();
-    for (slot, idx) in (inst.start..=inst.end).enumerate() {
-        let flat = if let Some(expr) = &f.offset_expr {
-            compute(expr, &inst.index, idx).ok()?
-        } else {
-            f.offset? as i64
-        };
-        let file_off = flat - base;
+    for (slot, idx) in inst.indices().enumerate() {
+        let pos = f.instance_position(idx).ok()?;
+        let file_off = pos.byte;
         if file_off < 0 {
             return None;
         }
-        if matches!(f.ty, FieldType::Bytes) {
-            let size = f.size_bytes.unwrap() as usize;
+        if matches!(f.wire.ty, FieldType::Bytes) {
+            let size = f.wire.size_bytes.unwrap() as usize;
             let end = (file_off as usize).checked_add(size)?;
             if end > page_size as usize {
                 return None;
             }
             assign.push_str(&format!(
-                "    {{ size_t i; for (i = 0; i < {size}; ++i) {{ {destination}{}[{slot}][i] = buf[{file_off} + i]; }} }}\n",
-                f.name
+                "    {{ size_t i; for (i = 0; i < {size}; ++i) {{ {destination}{name}[{slot}][i] = buf[{file_off} + i]; }} }}\n"
             ));
             continue;
         }
-        let bit_offset = resolve_bit_offset(f, inst, idx)?;
-        if bit_offset < 0 {
+        if pos.bit_offset() < 0 {
             return None;
         }
-        let mut element = f.clone();
-        element.bit_offset = Some(bit_offset as u32);
-        element.bit_offset_expr = None;
         assign.push_str(&format!(
-            "    {destination}{}[{slot}] = {};\n",
-            f.name,
-            decode_expr(&element, file_off)
+            "    {destination}{name}[{slot}] = {};\n",
+            decode_expr(f.wire, pos)
         ));
     }
-    let comment = wire_type_comment(&f.ty);
-    let decl = if matches!(f.ty, FieldType::Bytes) {
-        let size = f.size_bytes.unwrap() as usize;
-        format!("    {ty} {}[{count}][{size}];\n", f.name)
+    let comment = wire_type_comment(f.wire.ty);
+    let decl = if matches!(f.wire.ty, FieldType::Bytes) {
+        let size = f.wire.size_bytes.unwrap() as usize;
+        format!("    {ty} {name}[{count}][{size}];\n")
     } else {
-        format!("    {ty} {}[{count}];{comment}\n", f.name)
+        format!("    {ty} {name}[{count}];{comment}\n")
     };
     Some(FieldEmit {
         decl,
@@ -300,15 +272,15 @@ fn emit_instanced_field(
 /// Shared raw/checked extraction; the field name is the stable public member
 /// identity, while all other metadata may be revision-resolved.
 pub(super) fn emit_field_to(
-    f: &PageField,
-    base: i64,
+    f: DecodedField<'_>,
+    name: &str,
     page_size: i64,
     destination: &str,
 ) -> Option<FieldEmit> {
-    if let Some(inst) = &f.instances {
-        emit_instanced_field(f, inst, base, page_size, destination)
+    if let Some(inst) = f.instances {
+        emit_instanced_field(f, inst, name, page_size, destination)
     } else {
-        emit_scalar_field(f, base, page_size, destination)
+        emit_scalar_field(f, name, page_size, destination)
     }
 }
 
@@ -328,8 +300,8 @@ fn supplied_fields(schema: &PageSchema, header: bool) -> String {
     }
     let suffix = CNaming.type_name(&schema.id);
     let mut out = String::new();
-    for f in schema.value_fields() {
-        if let Some(inst) = &f.instances {
+    for f in DecodedPage::new(schema).value_fields() {
+        if let Some(inst) = f.instances {
             out.push_str(&supplied_instanced_reader(f, inst, &suffix, header));
             continue;
         }
@@ -341,12 +313,12 @@ fn supplied_fields(schema: &PageSchema, header: bool) -> String {
 /// Fixed-offset supplied readers. Ascii/Bytes keep the identity-API shape
 /// byte-identical. Scalars and bitmaps expose wire values without changing
 /// the page structs or interpreting variants.
-fn supplied_fixed_reader(f: &PageField, suffix: &str, header: bool) -> String {
-    if f.offset.is_none() || f.offset_expr.is_some() {
+fn supplied_fixed_reader(f: DecodedField<'_>, suffix: &str, header: bool) -> String {
+    let Some(pos) = f.scalar_position() else {
         return String::new();
-    }
-    let offset = f.offset.unwrap();
-    let name = &f.name;
+    };
+    let offset = pos.flat_byte;
+    let name = &f.source.name;
 
     enum Out {
         Ascii(usize),
@@ -358,27 +330,31 @@ fn supplied_fixed_reader(f: &PageField, suffix: &str, header: bool) -> String {
         Bitmap1,
         BitmapBits { shift: u32, width: u32 },
     }
-    let kind = match &f.ty {
-        FieldType::Ascii if f.variants.is_none() => match f.size_bytes {
+    let kind = match &f.wire.ty {
+        FieldType::Ascii if f.source.variants.is_none() => match f.wire.size_bytes {
             Some(size) => Out::Ascii(size as usize),
             None => return String::new(),
         },
-        FieldType::Bytes if f.variants.is_none() => match f.size_bytes {
+        FieldType::Bytes if f.source.variants.is_none() => match f.wire.size_bytes {
             Some(size) => Out::Bytes(size as usize),
             None => return String::new(),
         },
-        FieldType::U16Be if f.size_bytes == Some(2) && f.bit_offset.is_none() => Out::U16,
-        FieldType::I16Be if f.size_bytes == Some(2) && f.bit_offset.is_none() => Out::I16,
-        FieldType::U16Le if f.size_bytes == Some(2) && f.bit_offset.is_none() => Out::U16Le,
+        FieldType::U16Be if f.wire.size_bytes == Some(2) && pos.bit.is_none() => Out::U16,
+        FieldType::I16Be if f.wire.size_bytes == Some(2) && pos.bit.is_none() => Out::I16,
+        FieldType::U16Le if f.wire.size_bytes == Some(2) && pos.bit.is_none() => Out::U16Le,
         FieldType::U32Be | FieldType::I32Be
-            if f.size_bytes == Some(4) && f.bit_offset.is_none() =>
+            if f.wire.size_bytes == Some(4) && pos.bit.is_none() =>
         {
             Out::BigEndian {
                 size: 4,
-                signed: f.ty == FieldType::I32Be,
+                signed: *f.wire.ty == FieldType::I32Be,
             }
         }
-        FieldType::Bitmap => match (f.size_bytes, f.bit_offset, f.bit_width) {
+        FieldType::Bitmap => match (
+            f.wire.size_bytes,
+            pos.bit.and_then(|b| u32::try_from(b).ok()),
+            f.wire.declared_bit_width,
+        ) {
             (Some(1), None, _) => Out::Bitmap1,
             (Some(size @ 2..=8), None, _) => Out::BigEndian {
                 size: size as usize,
@@ -484,36 +460,33 @@ fn supplied_fixed_reader(f: &PageField, suffix: &str, header: bool) -> String {
 /// in instance order, into out[0..N). `_OFFSET` is the lowest byte of the
 /// field's footprint, `_LEN` its byte span, `_COUNT` the instance count.
 fn supplied_instanced_reader(
-    f: &PageField,
-    inst: &InstancesDesc,
+    f: DecodedField<'_>,
+    inst: InstanceLoop<'_>,
     suffix: &str,
     header: bool,
 ) -> String {
-    if !matches!(&f.ty, FieldType::Bitmap)
-        || f.bit_width.is_none()
-        || f.bit_width.unwrap() >= 8
-        || f.bit_width.unwrap() == 0
-        || f.variants.is_some()
+    if !matches!(&f.wire.ty, FieldType::Bitmap)
+        || f.wire.declared_bit_width.is_none()
+        || f.wire.declared_bit_width.unwrap() >= 8
+        || f.wire.declared_bit_width.unwrap() == 0
+        || f.source.variants.is_some()
     {
         return String::new();
     }
-    let width = f.bit_width.unwrap();
+    let width = f.wire.declared_bit_width.unwrap();
     let mask = (1u32 << width) - 1;
 
     let mut flats = Vec::new();
     let mut shifts = Vec::new();
-    for idx in inst.start..=inst.end {
-        let flat = match &f.offset_expr {
-            Some(expr) => match compute(expr, &inst.index, idx) {
-                Ok(v) => v,
-                Err(_) => return String::new(),
-            },
-            None => return String::new(),
+    for idx in inst.indices() {
+        if f.byte.expression.is_none() {
+            return String::new();
+        }
+        let Ok(pos) = f.instance_position(idx) else {
+            return String::new();
         };
-        let bit = match resolve_bit_offset(f, inst, idx) {
-            Some(v) => v,
-            None => return String::new(),
-        };
+        let flat = pos.flat_byte;
+        let bit = pos.bit_offset();
         if flat < 0 || bit < 0 {
             return String::new();
         }
@@ -525,7 +498,7 @@ fn supplied_instanced_reader(
     let span = highest - lowest + 1;
     let count = flats.len();
 
-    let name = &f.name;
+    let name = &f.source.name;
     let function = format!("openxcvr_decode_{suffix}_{name}_supplied");
     let signature = format!(
         "openxcvr_status {function}(const uint8_t *buf, size_t offset, size_t len, uint8_t *out)"
@@ -620,12 +593,12 @@ pub fn emit_page_header(schema: &PageSchema) -> String {
     let type_suffix = CNaming.type_name(&schema.id);
     let type_name = format!("openxcvr_{type_suffix}");
     let func_name = format!("openxcvr_decode_{type_suffix}");
-    let base = page_base(schema);
+    let page = DecodedPage::new(schema);
     let page_size = schema.size_bytes.unwrap_or(128) as i64;
 
     let mut decls = String::new();
-    for f in schema.value_fields() {
-        let emit = emit_field_to(f, base, page_size, "out->");
+    for f in page.value_fields() {
+        let emit = emit_field_to(f, &f.source.name, page_size, "out->");
         if let Some(field) = emit {
             decls.push_str(&field.decl);
         }
@@ -635,7 +608,7 @@ pub fn emit_page_header(schema: &PageSchema) -> String {
     }
 
     // checksum recompute declaration: emit for pages with ≥1 sum8 field.
-    let recompute_base = page_base(schema);
+    let recompute_base = page.base;
     let chksum_fields: Vec<_> = schema
         .value_fields()
         .filter_map(|f| {
@@ -692,13 +665,13 @@ pub fn emit_page_source(schema: &PageSchema, header_path: &str) -> String {
     let type_name = format!("openxcvr_{type_suffix}");
     let func_name = format!("openxcvr_decode_{type_suffix}");
     let min_size = schema.size_bytes.unwrap_or(128);
-    let base = page_base(schema);
+    let page = DecodedPage::new(schema);
     let page_size = min_size as i64;
 
     let mut assigns = String::new();
     let mut needs_ascii_helper = false;
-    for f in schema.value_fields() {
-        let emit = emit_field_to(f, base, page_size, "out->");
+    for f in page.value_fields() {
+        let emit = emit_field_to(f, &f.source.name, page_size, "out->");
         if let Some(field) = emit {
             needs_ascii_helper |= field.needs_ascii_helper;
             assigns.push_str(&field.assign);
@@ -708,7 +681,7 @@ pub fn emit_page_source(schema: &PageSchema, header_path: &str) -> String {
     let ascii_helper = if needs_ascii_helper { ASCII_HELPER } else { "" };
 
     // checksum recompute definition: emit for pages with ≥1 sum8 field.
-    let recompute_base = page_base(schema);
+    let recompute_base = page.base;
     let chksum_fields: Vec<_> = schema
         .value_fields()
         .filter_map(|f| {
@@ -841,6 +814,7 @@ mod tests {
             id: "CmisLowerMemory".to_string(),
             title: "Lower".to_string(),
             page_address: "lower".to_string(),
+            checked_c: false,
             size_bytes: Some(128),
             field_includes: vec![],
             fields: vec![field("identifier", 0, FieldType::U8), flag, temp, ascii],
@@ -879,6 +853,7 @@ mod tests {
             id: "Sff8472A0hMemory".to_string(),
             title: "SFF-8472 A0h Memory".to_string(),
             page_address: "A0h".to_string(),
+            checked_c: false,
             size_bytes: Some(256),
             field_includes: vec![],
             fields: vec![
@@ -920,6 +895,7 @@ mod tests {
             id: "CmisPage11hLaneStatus".to_string(),
             title: "Lane Status".to_string(),
             page_address: "0x11".to_string(),
+            checked_c: false,
             size_bytes: Some(128),
             field_includes: vec![],
             fields: vec![lane],
@@ -976,6 +952,7 @@ mod tests {
             id: "CmisPage11hLaneStatus".to_string(),
             title: "Lane Status".to_string(),
             page_address: "0x11".to_string(),
+            checked_c: false,
             size_bytes: Some(128),
             field_includes: vec![],
             fields: vec![nibble, flag],
@@ -1062,6 +1039,7 @@ mod tests {
             id: "CmisPage01hAdvertising".to_string(),
             title: "Page 01h Advertising".to_string(),
             page_address: "0x01".to_string(),
+            checked_c: false,
             size_bytes: Some(128),
             field_includes: vec![],
             fields: vec![u2, u3, u4, u5, u6, u7, explicit, instanced],
@@ -1155,6 +1133,7 @@ mod tests {
             id: "page_a2h_diagnostics_base".to_string(),
             title: "SFF-8472 A2h Diagnostics".to_string(),
             page_address: "A2h".to_string(),
+            checked_c: false,
             size_bytes: Some(256),
             field_includes: vec![],
             fields: vec![temperature, supply_voltage, status_control],
@@ -1233,19 +1212,19 @@ mod tests {
         ] {
             let mut scalar = field("scalar", 60, field_type);
             scalar.size_bytes = Some(size);
-            let header = supplied_fixed_reader(&scalar, "test_page", true);
+            let header = supplied_fixed_reader(DecodedField::new(&scalar, 0), "test_page", true);
             assert_eq!(
                 header,
                 format!("#define OPENXCVR_TEST_PAGE_SCALAR_OFFSET 60\n#define OPENXCVR_TEST_PAGE_SCALAR_LEN {size}\n{SUPPLIED_WIRE_READER_COMMENT}\nopenxcvr_status openxcvr_decode_test_page_scalar_supplied(const uint8_t *buf, size_t offset, size_t len, {c_type} *out);\n")
             );
-            let source = supplied_fixed_reader(&scalar, "test_page", false);
+            let source = supplied_fixed_reader(DecodedField::new(&scalar, 0), "test_page", false);
             assert!(source.contains(decode), "{source}");
 
             scalar.size_bytes = Some(size - 1);
-            assert!(supplied_fixed_reader(&scalar, "test_page", true).is_empty());
+            assert!(supplied_fixed_reader(DecodedField::new(&scalar, 0), "test_page", true).is_empty());
             scalar.size_bytes = Some(size);
             scalar.bit_offset = Some(0);
-            assert!(supplied_fixed_reader(&scalar, "test_page", true).is_empty());
+            assert!(supplied_fixed_reader(DecodedField::new(&scalar, 0), "test_page", true).is_empty());
         }
     }
 
@@ -1262,12 +1241,12 @@ mod tests {
             (8, "uint64_t", 56),
         ] {
             bitmap.size_bytes = Some(size);
-            let header = supplied_fixed_reader(&bitmap, "test_page", true);
+            let header = supplied_fixed_reader(DecodedField::new(&bitmap, 0), "test_page", true);
             assert_eq!(
                 header,
                 format!("#define OPENXCVR_TEST_PAGE_BITMAP_OFFSET 60\n#define OPENXCVR_TEST_PAGE_BITMAP_LEN {size}\n{SUPPLIED_WIRE_READER_COMMENT}\nopenxcvr_status openxcvr_decode_test_page_bitmap_supplied(const uint8_t *buf, size_t offset, size_t len, {c_type} *out);\n")
             );
-            let source = supplied_fixed_reader(&bitmap, "test_page", false);
+            let source = supplied_fixed_reader(DecodedField::new(&bitmap, 0), "test_page", false);
             assert!(
                 source.contains(&format!("{size} > len - start")),
                 "{source}"
@@ -1282,7 +1261,7 @@ mod tests {
             );
         }
         bitmap.size_bytes = Some(9);
-        assert!(supplied_fixed_reader(&bitmap, "test_page", true).is_empty());
+        assert!(supplied_fixed_reader(DecodedField::new(&bitmap, 0), "test_page", true).is_empty());
     }
 
     #[test]
@@ -1292,12 +1271,12 @@ mod tests {
         bitmap.bit_width = Some(4);
         for size in [None, Some(1)] {
             bitmap.size_bytes = size;
-            let header = supplied_fixed_reader(&bitmap, "test_page", true);
+            let header = supplied_fixed_reader(DecodedField::new(&bitmap, 0), "test_page", true);
             assert_eq!(
                 header,
                 format!("#define OPENXCVR_TEST_PAGE_NIBBLE_OFFSET 113\n#define OPENXCVR_TEST_PAGE_NIBBLE_LEN 1\n{SUPPLIED_WIRE_READER_COMMENT}\nopenxcvr_status openxcvr_decode_test_page_nibble_supplied(const uint8_t *buf, size_t offset, size_t len, uint8_t *out);\n")
             );
-            let source = supplied_fixed_reader(&bitmap, "test_page", false);
+            let source = supplied_fixed_reader(DecodedField::new(&bitmap, 0), "test_page", false);
             assert!(source.contains("1 > len - start"), "{source}");
             assert!(
                 source.contains("*out = (uint8_t)((buf[start] >> 4) & 0xFu);"),
@@ -1316,7 +1295,9 @@ mod tests {
             bitmap.size_bytes = Some(size);
             bitmap.bit_offset = Some(shift);
             bitmap.bit_width = width;
-            assert!(supplied_fixed_reader(&bitmap, "test_page", true).is_empty());
+            assert!(
+                supplied_fixed_reader(DecodedField::new(&bitmap, 0), "test_page", true).is_empty()
+            );
         }
     }
 
@@ -1345,6 +1326,7 @@ mod tests {
             id: "Sff8636LowerMemory".to_string(),
             title: "SFF-8636 Lower Memory".to_string(),
             page_address: "lower".to_string(),
+            checked_c: false,
             size_bytes: Some(128),
             field_includes: vec![],
             fields: vec![nibble],
@@ -1396,6 +1378,7 @@ mod tests {
             id: "Sff8636Page02hUserEeprom".to_string(),
             title: "SFF-8636 Page 02h".to_string(),
             page_address: "0x02".to_string(),
+            checked_c: false,
             size_bytes: Some(128),
             field_includes: vec![],
             fields: vec![rate, name],
@@ -1434,6 +1417,7 @@ mod tests {
             id: "Sff8636Page00hAdministrative".to_string(),
             title: "SFF-8636 Page 00h".to_string(),
             page_address: "0x00".to_string(),
+            checked_c: false,
             size_bytes: Some(128),
             field_includes: vec![],
             fields: vec![field("identifier", 128, FieldType::U8), chk],
@@ -1484,6 +1468,7 @@ mod tests {
             id: "CmisLowerMemory".to_string(),
             title: "Lower".to_string(),
             page_address: "lower".to_string(),
+            checked_c: false,
             size_bytes: Some(128),
             field_includes: vec![],
             fields: vec![f],
@@ -1521,6 +1506,7 @@ mod tests {
             id: "CmisLowerMemory".to_string(),
             title: "Lower".to_string(),
             page_address: "lower".to_string(),
+            checked_c: false,
             size_bytes: Some(128),
             field_includes: vec![],
             fields: vec![le, be],
@@ -1589,6 +1575,7 @@ mod tests {
             id: "CmisLowerMemory".to_string(),
             title: "Lower".to_string(),
             page_address: "lower".to_string(),
+            checked_c: false,
             size_bytes: Some(128),
             field_includes: vec![],
             fields: vec![
@@ -1678,6 +1665,7 @@ mod tests {
             id: "TestUnboundedSizePage".to_string(),
             title: "Test".to_string(),
             page_address: "lower".to_string(),
+            checked_c: false,
             size_bytes: None,
             field_includes: vec![],
             fields: vec![oob_scalar, bit_scalar, oob_inst, bit_inst, chk],
@@ -1719,6 +1707,7 @@ mod tests {
             id: "TestExcessiveChecksumRange".to_string(),
             title: "Test".to_string(),
             page_address: "lower".to_string(),
+            checked_c: false,
             size_bytes: None,
             field_includes: vec![],
             fields: vec![chk],

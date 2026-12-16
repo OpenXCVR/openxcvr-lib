@@ -98,6 +98,7 @@ fn lower_schema() -> PageSchema {
         id: "CmisLowerMemory".to_string(),
         title: "Test".to_string(),
         page_address: "lower".to_string(),
+        checked_c: false,
         size_bytes: Some(128),
         field_includes: vec![],
         fields: vec![
@@ -121,6 +122,7 @@ fn upper_schema() -> PageSchema {
         id: "CmisPage00hAdministrative".to_string(),
         title: "Test".to_string(),
         page_address: "00h".to_string(),
+        checked_c: false,
         size_bytes: Some(128),
         field_includes: vec![],
         fields: vec![
@@ -155,6 +157,7 @@ fn instanced_expr_schema() -> PageSchema {
         id: "CmisPage10hLaneControl".to_string(),
         title: "Test".to_string(),
         page_address: "10h".to_string(),
+        checked_c: false,
         size_bytes: Some(128),
         field_includes: vec![],
         fields: vec![field],
@@ -251,9 +254,17 @@ fn sff8472_bitmaps_and_u32be_do_not_depend_on_go_int_width() {
     let mut word = enhanced.clone();
     word.ty = FieldType::U32Be;
 
+    fn df(f: &PageField) -> DecodedField<'_> {
+        DecodedField::new(f, 0)
+    }
+    let pos = |byte: i64| Position {
+        flat_byte: byte,
+        byte,
+        bit: None,
+    };
     // 01 02 83 04 05 06 AA BB: keep the high bytes on 386 without reading AA BB.
     assert_eq!(
-        decode_scalar_go(&signal, 60),
+        decode_scalar_go(df(&signal).wire, pos(60)),
         concat!(
             "uint64(buf[60])<<40 | uint64(buf[61])<<32 | uint64(buf[62])<<24 | ",
             "uint64(buf[63])<<16 | uint64(buf[64])<<8 | uint64(buf[65])"
@@ -261,34 +272,42 @@ fn sff8472_bitmaps_and_u32be_do_not_depend_on_go_int_width() {
     );
     // 80 00 00 01 must be non-negative and have bit 31 set on 386.
     assert_eq!(
-        decode_scalar_go(&enhanced, 71),
+        decode_scalar_go(df(&enhanced).wire, pos(71)),
         "uint64(binary.BigEndian.Uint32(buf[71:75]))"
     );
     assert_eq!(
-        decode_scalar_go(&word, 71),
+        decode_scalar_go(df(&word).wire, pos(71)),
         "binary.BigEndian.Uint32(buf[71:75])"
     );
-    assert_eq!(go_type(&signal), Some("uint64"));
-    assert_eq!(go_type(&enhanced), Some("uint64"));
-    assert_eq!(go_type(&word), Some("uint32"));
+    assert_eq!(go_type(df(&signal).wire, false), Some("uint64"));
+    assert_eq!(go_type(df(&enhanced).wire, false), Some("uint64"));
+    assert_eq!(go_type(df(&word).wire, false), Some("uint32"));
     for n in [3, 5, 6, 7] {
         let mut f = signal.clone();
         f.size_bytes = Some(n);
-        assert!(!needs_binary(&f));
-        assert_eq!(encode_scalar_go(&f, 60), format!("\tfor i := 0; i < {n}; i++ {{\n\t\tbuf[60+i] = byte(value >> (({n} - 1 - i) * 8))\n\t}}"));
+        assert!(!needs_binary(df(&f).wire, false, df(&f).setter_eligible));
+        assert_eq!(encode_scalar_go(df(&f).wire, pos(60)), format!("\tfor i := 0; i < {n}; i++ {{\n\t\tbuf[60+i] = byte(value >> (({n} - 1 - i) * 8))\n\t}}"));
     }
 
     let mut eight = signal.clone();
     eight.size_bytes = Some(8);
-    assert!(decode_scalar_go(&eight, 60).starts_with("uint64(buf[60])<<56"));
-    assert!(decode_scalar_go(&eight, 60).ends_with("| uint64(buf[67])"));
-    assert!(needs_binary(&eight));
+    assert!(decode_scalar_go(df(&eight).wire, pos(60)).starts_with("uint64(buf[60])<<56"));
+    assert!(decode_scalar_go(df(&eight).wire, pos(60)).ends_with("| uint64(buf[67])"));
+    assert!(needs_binary(
+        df(&eight).wire,
+        false,
+        df(&eight).setter_eligible
+    ));
     assert_eq!(
-        encode_scalar_go(&eight, 60),
+        encode_scalar_go(df(&eight).wire, pos(60)),
         "\tbinary.BigEndian.PutUint64(buf[60:], value)"
     );
     eight.access = None;
-    assert!(!needs_binary(&eight));
+    assert!(!needs_binary(
+        df(&eight).wire,
+        false,
+        df(&eight).setter_eligible
+    ));
 
     let mut checksum = u8_field("cc_dmi", 95);
     checksum.encoding = Some(

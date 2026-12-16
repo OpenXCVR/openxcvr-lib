@@ -1,7 +1,7 @@
 //! Revision-checked C Page 01h/11h emission (checked-pages plan, Task 2).
 //!
 //! Covers the additive `*_revision.{h,c}` outputs: emission restricted to the
-//! CMIS family and the two target page IDs (SFF families emit none), real
+//! requested owning family and the marker-selected CMIS pages, real
 //! resolver/emitter coverage of since/until windows, compatible changed_in
 //! type/width overrides, rename/alias member stability, refusal of
 //! unrepresentable mappings (naming page/original field/revision), empty
@@ -10,10 +10,9 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-use openxcvr_codegen::emitters::c::revision::{
-    is_cmis_generation, plan_checked_page, CheckedPageOutput, CHECKED_PAGE_IDS,
-};
+use openxcvr_codegen::emitters::c::revision::{plan_checked_page, CheckedPageOutput};
 use openxcvr_codegen::emitters::c::CEmitter;
+use openxcvr_codegen::ir::checked::{select_checked_c, CheckedCSelection};
 use openxcvr_codegen::ir::version::{applicable_revs, Rev};
 use openxcvr_codegen::parser::pages::{load_page_schema, parse_page_schema};
 
@@ -107,7 +106,7 @@ fn page_yaml(id: &str, fields: &str) -> String {
         "01h"
     };
     format!(
-        "schema: openxcvr.page.v2\nkind: page\nid: {id}\ntitle: T\npage_address: \"{address}\"\nsize_bytes: 128\nfields:\n{fields}"
+        "schema: openxcvr.page.v2\nkind: page\nchecked_c: true\nid: {id}\ntitle: T\npage_address: \"{address}\"\nsize_bytes: 128\nfields:\n{fields}"
     )
 }
 
@@ -602,6 +601,7 @@ fn checked_page_cli_propagates_refusal_without_checked_outputs() {
         spec_dir.join("page.yaml"),
         r#"schema: openxcvr.page.v2
 kind: page
+checked_c: true
 id: CmisPage01hAdvertising
 title: T
 page_address: "01h"
@@ -639,20 +639,24 @@ fields:
     }
 }
 
-/// The spec gate: the curated CMIS checked list gates only the CMIS family
-/// (the c-cmis-1.4 supplement and no-spec union runs do not); the SFF
-/// families use the derived selection instead.
 #[test]
-fn checked_page_spec_gate_is_cmis_only() {
-    assert!(is_cmis_generation(Some("cmis")));
-    for spec in ["sff-8636", "sff-8472", "c-cmis-1.4", ""] {
-        assert!(!is_cmis_generation(Some(spec)), "{spec}");
-    }
-    assert!(!is_cmis_generation(None));
+fn checked_page_spec_gate_requires_owning_cmis_target_and_marker() {
+    let mut page = parse_page_schema(&page_yaml(
+        "SyntheticPage",
+        "  - { name: value, offset: 128, type: u8 }\n",
+    ))
+    .unwrap();
     assert_eq!(
-        CHECKED_PAGE_IDS,
-        &["CmisPage01hAdvertising", "CmisPage11hLaneStatus"]
+        select_checked_c(Some("cmis"), Some("cmis"), &page),
+        Some(CheckedCSelection::Required)
     );
+    for spec in [Some("sff-8636"), Some("sff-8472"), Some("c-cmis-1.4"), None] {
+        assert_eq!(select_checked_c(spec, Some("cmis"), &page), None);
+    }
+    page.id = "CmisPage01hAdvertising".into();
+    page.checked_c = false;
+    assert_eq!(select_checked_c(Some("cmis"), Some("cmis"), &page), None);
+    assert!(plan_checked_page(&page, "pages/no_revision.h").is_err());
 }
 
 fn load_real(name: &str) -> openxcvr_codegen::ir::pages::PageSchema {

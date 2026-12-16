@@ -1,3 +1,4 @@
+pub mod dispatch;
 pub mod emitters;
 pub mod expr;
 pub mod ir;

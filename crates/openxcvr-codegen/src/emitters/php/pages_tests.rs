@@ -98,6 +98,7 @@ fn lower_schema() -> PageSchema {
         id: "CmisLowerMemory".to_string(),
         title: "Test".to_string(),
         page_address: "lower".to_string(),
+        checked_c: false,
         size_bytes: Some(128),
         field_includes: vec![],
         fields: vec![
@@ -133,6 +134,7 @@ fn instanced_expr_schema() -> PageSchema {
         id: "CmisPage10hLaneControl".to_string(),
         title: "Test".to_string(),
         page_address: "10h".to_string(),
+        checked_c: false,
         size_bytes: Some(128),
         field_includes: vec![],
         fields: vec![field],
@@ -277,9 +279,14 @@ fn sff8472_bitmaps_use_exact_width_in_pascal_case_page() {
     enhanced.offset = Some(71);
     enhanced.size_bytes = Some(4);
 
+    let pos = |byte: i64| Position {
+        flat_byte: byte,
+        byte,
+        bit: None,
+    };
     // 01 02 83 04 05 06 AA BB reads exactly 6 bytes, excluding AA BB.
     assert_eq!(
-        decode_scalar_php(&signal, 60),
+        decode_scalar_php(DecodedField::new(&signal, 0).wire, pos(60)),
         concat!(
             "ord($buf[60]) << 40 | ord($buf[61]) << 32 | ord($buf[62]) << 24 | ",
             "ord($buf[63]) << 16 | ord($buf[64]) << 8 | ord($buf[65])"
@@ -287,13 +294,16 @@ fn sff8472_bitmaps_use_exact_width_in_pascal_case_page() {
     );
     // 80 00 00 01 is unpacked as unsigned big-endian.
     assert_eq!(
-        decode_scalar_php(&enhanced, 71),
+        decode_scalar_php(DecodedField::new(&enhanced, 0).wire, pos(71)),
         "unpack('N', substr($buf, 71, 4))[1]"
     );
     for n in [3, 5, 6, 7] {
         let mut f = signal.clone();
         f.size_bytes = Some(n);
-        assert_eq!(encode_scalar_php(&f, 60), format!("for ($i = 0; $i < {n}; $i++) {{ $buf[60 + $i] = chr(($value >> (({n} - 1 - $i) * 8)) & 0xFF); }}"));
+        assert_eq!(
+            encode_scalar_php(DecodedField::new(&f, 0).wire, pos(60)),
+            format!("for ($i = 0; $i < {n}; $i++) {{ $buf[60 + $i] = chr(($value >> (({n} - 1 - $i) * 8)) & 0xFF); }}")
+        );
     }
 
     let mut schema = lower_schema();
