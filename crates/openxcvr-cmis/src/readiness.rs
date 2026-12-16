@@ -29,7 +29,10 @@ impl Cmis4ReadinessPolicy {
         deadline_span: MonoDuration,
         poll_interval: MonoDuration,
     ) -> Result<Self, Cmis4ReadinessError> {
-        if deadline_span.0 == 0 || poll_interval.0 == 0 || poll_interval > deadline_span {
+        if deadline_span.as_nanos() == 0
+            || poll_interval.as_nanos() == 0
+            || poll_interval > deadline_span
+        {
             return Err(Cmis4ReadinessError::InvalidPolicy);
         }
         Ok(Self {
@@ -338,9 +341,13 @@ impl CmisReadinessPolicy {
     /// advertised page 01h durations supply them.
     pub fn schema_default() -> Self {
         Self {
-            poll_interval: MonoDuration(cmis_module_state_machine::HOST_POLICY_POLL_CADENCE_MS),
-            backstop: MonoDuration(cmis_module_state_machine::HOST_POLICY_READINESS_BACKSTOP_MS),
-            margin: MonoDuration(0),
+            poll_interval: MonoDuration::from_millis(
+                cmis_module_state_machine::HOST_POLICY_POLL_CADENCE_MS,
+            ),
+            backstop: MonoDuration::from_millis(
+                cmis_module_state_machine::HOST_POLICY_READINESS_BACKSTOP_MS,
+            ),
+            margin: MonoDuration::ZERO,
             advertised_pwr_up: None,
             advertised_pwr_dn: None,
         }
@@ -478,7 +485,9 @@ pub struct CmisReadinessState {
 /// a fresh policy per call, so it revalidates with these same rules
 /// instead of trusting the caller's begin-time validation.
 fn policy_is_valid(policy: &CmisReadinessPolicy) -> bool {
-    policy.poll_interval.0 != 0 && policy.backstop.0 != 0 && policy.poll_interval <= policy.backstop
+    policy.poll_interval.as_nanos() != 0
+        && policy.backstop.as_nanos() != 0
+        && policy.poll_interval <= policy.backstop
 }
 
 /// Begin a readiness walk at `now` for a catalog CMIS revision. The
@@ -562,6 +571,11 @@ pub fn readiness_step(
         {
             return Err(CmisReadinessError::StaleObservation);
         }
+        if matches!(observation.sample, CmisReadinessSample::BridgeLost) {
+            let decision = CmisReadinessDecision::BridgeLost;
+            state.terminal = Some(decision);
+            return Ok((state, decision));
+        }
     }
     // A late observation is not decoded or published.
     if now > previous.deadline {
@@ -580,6 +594,7 @@ pub fn readiness_step(
             // BCD encoding.
             let rev_byte = (previous.revision.major << 4) | previous.revision.minor;
             let decoded = CmisModuleState::from_rev(rev_byte, field);
+            state.last_state = Some(decoded);
             match decoded {
                 CmisModuleState::ModuleLowPwr | CmisModuleState::ModuleReady => {
                     CmisReadinessDecision::Manageable { state: decoded }
@@ -605,17 +620,12 @@ pub fn readiness_step(
             // transient; it never renews any anchor.
             poll_decision(&state, now, policy)?
         }
-        Some(CmisReadinessSample::BridgeLost) => CmisReadinessDecision::BridgeLost,
+        Some(CmisReadinessSample::BridgeLost) => unreachable!("handled before deadline"),
         None => poll_decision(&state, now, policy)?,
     };
     // Terminal decisions latch; transient ones name the next poll.
     if !matches!(decision, CmisReadinessDecision::PollAt { .. }) {
         state.terminal = Some(decision);
-    }
-    if let Some(CmisReadinessSample::Supplied { bytes, offset }) = observation.map(|o| o.sample) {
-        let byte = field_bytes(bytes, offset, usize::from(MODULE_STATE_OFFSET), 1)?[0];
-        let rev_byte = (previous.revision.major << 4) | previous.revision.minor;
-        state.last_state = Some(CmisModuleState::from_rev(rev_byte, (byte >> 1) & 0x07));
     }
     Ok((state, decision))
 }
@@ -830,13 +840,13 @@ mod family_readiness_tests {
         let now = MonoTime(1_000);
         let state = begin(Rev::CMIS_5_3, now).expect("catalog revision");
         let mut zero_interval = CmisReadinessPolicy::schema_default();
-        zero_interval.poll_interval = MonoDuration(0);
+        zero_interval.poll_interval = MonoDuration::ZERO;
         assert_eq!(
             readiness_step(&state, None, now, zero_interval).unwrap_err(),
             CmisReadinessError::InvalidPolicy
         );
         let mut inverted = CmisReadinessPolicy::schema_default();
-        inverted.backstop = MonoDuration(1);
+        inverted.backstop = MonoDuration::from_nanos(1);
         assert_eq!(
             readiness_step(&state, None, now, inverted).unwrap_err(),
             CmisReadinessError::InvalidPolicy
@@ -852,26 +862,26 @@ mod family_readiness_tests {
         // backstop, so the deadline moves).
         let bytes = byte3(2);
         let mut policy = CmisReadinessPolicy::schema_default();
-        policy.advertised_pwr_up = Some(MonoDuration(20_000));
+        policy.advertised_pwr_up = Some(MonoDuration::from_millis(20_000));
         let (state, decision) =
             readiness_step(&state, Some(&supplied(&bytes, now)), now, policy).expect("step");
         assert_eq!(
             decision,
             CmisReadinessDecision::PollAt {
-                at: MonoTime(1_050),
-                deadline: MonoTime(21_000), // start + 20 s advertised extension
+                at: MonoTime(1_000 + 50_000_000),
+                deadline: MonoTime(1_000 + 20_000_000_000), // start + 20 s advertised extension
             }
         );
         assert_eq!(state.first_seen_pwr_up, Some(now));
         // A repeat observation never extends the anchor.
-        let later = MonoTime(1_050);
+        let later = MonoTime(1_000 + 50_000_000);
         let (state, decision) =
             readiness_step(&state, Some(&supplied(&bytes, later)), later, policy).expect("step");
         assert_eq!(
             decision,
             CmisReadinessDecision::PollAt {
-                at: MonoTime(1_100),
-                deadline: MonoTime(21_000),
+                at: MonoTime(1_000 + 100_000_000),
+                deadline: MonoTime(1_000 + 20_000_000_000),
             }
         );
         assert_eq!(state.first_seen_pwr_up, Some(now));
@@ -888,8 +898,8 @@ mod family_readiness_tests {
         assert_eq!(
             decision,
             CmisReadinessDecision::PollAt {
-                at: MonoTime(1_050),
-                deadline: MonoTime(11_000), // the anchored 10 s backstop, never shortened
+                at: MonoTime(1_000 + 50_000_000),
+                deadline: MonoTime(1_000 + 10_000_000_000), // the anchored 10 s backstop, never shortened
             }
         );
         assert_eq!(plain.first_seen_pwr_up, Some(now));
@@ -913,7 +923,7 @@ mod family_readiness_tests {
         )
         .expect("step");
         assert!(matches!(decision, CmisReadinessDecision::PollAt { .. }));
-        assert_eq!(state.deadline, MonoTime(11_000));
+        assert_eq!(state.deadline, MonoTime(1_000 + 10_000_000_000));
         // ModuleFault is a typed fault.
         let fault_bytes = byte3(5);
         let fault = supplied(&fault_bytes, now);
@@ -966,18 +976,18 @@ mod family_readiness_tests {
         let (state, decision) = readiness_step(
             &state,
             None,
-            MonoTime(11_000),
+            MonoTime(1_000 + 10_000_000_000),
             CmisReadinessPolicy::schema_default(),
         )
         .expect("step");
         assert_eq!(decision, CmisReadinessDecision::Timeout { last: None });
         // A late manageable observation cannot rescue the expired walk.
         let ready_bytes = byte3(3);
-        let ready = supplied(&ready_bytes, MonoTime(11_001));
+        let ready = supplied(&ready_bytes, MonoTime(1_000 + 10_000_000_001));
         let (_, decision) = readiness_step(
             &state,
             Some(&ready),
-            MonoTime(11_002),
+            MonoTime(1_000 + 10_000_000_002),
             CmisReadinessPolicy::schema_default(),
         )
         .expect("step");
@@ -1059,14 +1069,14 @@ mod family_readiness_tests {
         );
         // Zero-cadence and inverted policies are invalid.
         let mut bad = CmisReadinessPolicy::schema_default();
-        bad.poll_interval = MonoDuration(0);
+        bad.poll_interval = MonoDuration::ZERO;
         assert_eq!(
             readiness_begin(Rev::CMIS_5_3, ModuleGeneration(1), CacheEpoch(1), now, bad)
                 .unwrap_err(),
             CmisReadinessError::InvalidPolicy
         );
         let mut inverted = CmisReadinessPolicy::schema_default();
-        inverted.backstop = MonoDuration(1);
+        inverted.backstop = MonoDuration::from_nanos(1);
         assert_eq!(
             readiness_begin(
                 Rev::CMIS_5_3,
@@ -1122,5 +1132,46 @@ mod family_readiness_tests {
         .expect("step");
         assert!(matches!(decision, CmisReadinessDecision::PollAt { .. }));
         assert_eq!(state.last_state, Some(CmisModuleState::ModulePwrUp));
+    }
+
+    #[test]
+    fn schema_default_uses_nanoseconds_for_poll_and_backstop() {
+        let policy = CmisReadinessPolicy::schema_default();
+        assert_eq!(
+            policy.poll_interval.as_nanos(),
+            cmis_module_state_machine::HOST_POLICY_POLL_CADENCE_MS * 1_000_000
+        );
+        assert_eq!(
+            policy.backstop.as_nanos(),
+            cmis_module_state_machine::HOST_POLICY_READINESS_BACKSTOP_MS * 1_000_000
+        );
+    }
+
+    #[test]
+    fn deadline_timeout_records_observed_transient_and_bridge_loss_beats_deadline() {
+        let start = MonoTime(1_000);
+        let policy = CmisReadinessPolicy::schema_default();
+        let state = begin(Rev::CMIS_5_3, start).expect("catalog revision");
+        let deadline = state.deadline;
+        // Transient observed right at deadline: Timeout carries that observed transient.
+        let pwr_up = byte3(2);
+        let (timed_out, decision) =
+            readiness_step(&state, Some(&supplied(&pwr_up, deadline)), deadline, policy)
+                .expect("step");
+        assert_eq!(
+            decision,
+            CmisReadinessDecision::Timeout {
+                last: Some(CmisModuleState::ModulePwrUp)
+            }
+        );
+        assert_eq!(timed_out.last_state, Some(CmisModuleState::ModulePwrUp));
+        // Bridge loss arriving after the deadline still reports BridgeLost.
+        let after = MonoTime(deadline.0 + 1);
+        let lost = CmisReadinessObservation {
+            stamp: stamp(ModuleGeneration(1), CacheEpoch(1), after),
+            sample: CmisReadinessSample::BridgeLost,
+        };
+        let (_, decision) = readiness_step(&state, Some(&lost), after, policy).expect("step");
+        assert_eq!(decision, CmisReadinessDecision::BridgeLost);
     }
 }

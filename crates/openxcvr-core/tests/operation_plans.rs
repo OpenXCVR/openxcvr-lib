@@ -582,8 +582,8 @@ fn bind_reconciliation_is_read_only_and_keeps_the_donor_guards() {
 fn soft_reset_plans_a_field_preserving_write_and_hard_reset_is_typed_unsupported() {
     let _bits = cmis_b26();
     let policy = ResetPolicy {
-        poll_interval: MonoDuration(50),
-        backstop: MonoDuration(10_000),
+        poll_interval: MonoDuration::from_nanos(50),
+        backstop: MonoDuration::from_nanos(10_000),
     };
     let inputs = |request: ResetRequest, policy: ResetPolicy| ResetInputs {
         request,
@@ -620,16 +620,16 @@ fn soft_reset_plans_a_field_preserving_write_and_hard_reset_is_typed_unsupported
     // beyond the backstop.
     for bad in [
         ResetPolicy {
-            poll_interval: MonoDuration(0),
-            backstop: MonoDuration(10_000),
+            poll_interval: MonoDuration::ZERO,
+            backstop: MonoDuration::from_nanos(10_000),
         },
         ResetPolicy {
-            poll_interval: MonoDuration(50),
-            backstop: MonoDuration(0),
+            poll_interval: MonoDuration::from_nanos(50),
+            backstop: MonoDuration::ZERO,
         },
         ResetPolicy {
-            poll_interval: MonoDuration(20_000),
-            backstop: MonoDuration(10_000),
+            poll_interval: MonoDuration::from_nanos(20_000),
+            backstop: MonoDuration::from_nanos(10_000),
         },
     ] {
         assert_eq!(

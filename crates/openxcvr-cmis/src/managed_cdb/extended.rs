@@ -56,7 +56,7 @@ impl CdbReview {
             .as_nanos();
         let duration = u64::try_from(nanos).ok()?;
         (duration != 0).then_some(())?;
-        now.checked_add(MonoDuration(duration)).ok()
+        now.checked_add(MonoDuration::from_nanos(duration)).ok()
     }
 }
 

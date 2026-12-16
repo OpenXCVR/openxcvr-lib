@@ -50,21 +50,33 @@ fn checked_ranges_and_common_origin_times() {
     }
     .validate()
     .is_err());
-    assert_eq!(MonoTime(1).checked_add(MonoDuration(2)), Ok(MonoTime(3)));
     assert_eq!(
-        MonoTime(3).checked_duration_since(MonoTime(1)),
-        Ok(MonoDuration(2))
+        MonoTime(1).checked_add(MonoDuration::from_nanos(2)),
+        Ok(MonoTime(3))
     );
     assert_eq!(
-        MonoTime(u64::MAX).checked_add(MonoDuration(1)),
+        MonoTime(3).checked_duration_since(MonoTime(1)),
+        Ok(MonoDuration::from_nanos(2))
+    );
+    assert_eq!(
+        MonoTime(u64::MAX).checked_add(MonoDuration::from_nanos(1)),
         Err(InputError::TimeOverflow)
     );
     assert_eq!(
         MonoTime(1).checked_duration_since(MonoTime(2)),
         Err(InputError::ReversedTime)
     );
-    assert!(MonoDuration(u64::MAX).checked_add(MonoDuration(1)).is_err());
-    assert!(MonoDuration(0).checked_sub(MonoDuration(1)).is_err());
+    assert!(MonoDuration::from_nanos(u64::MAX)
+        .checked_add(MonoDuration::from_nanos(1))
+        .is_err());
+    assert!(MonoDuration::ZERO
+        .checked_sub(MonoDuration::from_nanos(1))
+        .is_err());
+    assert_eq!(MonoDuration::from_millis(50).as_nanos(), 50_000_000);
+    assert_eq!(
+        MonoDuration::checked_from_millis(u64::MAX),
+        Err(InputError::TimeOverflow)
+    );
 }
 
 #[test]

@@ -116,8 +116,8 @@ fn bounds() -> CdbBounds {
     CdbBounds {
         operation_deadline: MonoTime(1000),
         preflight_deadline: MonoTime(100),
-        completion_budget: MonoDuration(500),
-        poll_interval: MonoDuration(5),
+        completion_budget: MonoDuration::from_nanos(500),
+        poll_interval: MonoDuration::from_nanos(5),
         max_polls: 20,
     }
 }
@@ -820,8 +820,8 @@ fn all_missing_facts_and_invalid_bounds_refuse_before_plan() {
         let mut b = bounds();
         match n {
             0 => b.max_polls = 0,
-            1 => b.poll_interval = MonoDuration(0),
-            2 => b.completion_budget = MonoDuration(0),
+            1 => b.poll_interval = MonoDuration::ZERO,
+            2 => b.completion_budget = MonoDuration::ZERO,
             3 => b.preflight_deadline = MonoTime(0),
             4 => b.preflight_deadline = MonoTime(1001),
             _ => b.operation_deadline = MonoTime(0),
@@ -837,8 +837,8 @@ fn all_missing_facts_and_invalid_bounds_refuse_before_plan() {
     let b = CdbBounds {
         operation_deadline: MonoTime(u64::MAX),
         preflight_deadline: MonoTime(u64::MAX),
-        completion_budget: MonoDuration(50),
-        poll_interval: MonoDuration(1),
+        completion_budget: MonoDuration::from_nanos(50),
+        poll_interval: MonoDuration::from_nanos(1),
         max_polls: 1,
     };
     assert_eq!(
@@ -856,13 +856,19 @@ fn foreground_holdoff_policy_and_advertised_completion_are_recorded() {
     ] {
         let mut f = facts();
         f.capabilities.outcome = RangeOutcome::Bytes(vec![0x40, 0, a, b]);
-        f.advertised_completion = Some((MonoDuration(300), "validated-0040-capture".into()));
+        f.advertised_completion = Some((
+            MonoDuration::from_nanos(300),
+            "validated-0040-capture".into(),
+        ));
         let (p, _) = admit_get_firmware_info(request(0x100), &f, bounds(), MonoTime(0)).unwrap();
         assert_eq!(
             p.audit_description().foreground_holdoff,
-            Some(MonoDuration(ns))
+            Some(MonoDuration::from_nanos(ns))
         );
-        assert_eq!(p.audit_description().completion_bound, MonoDuration(300));
+        assert_eq!(
+            p.audit_description().completion_bound,
+            MonoDuration::from_nanos(300)
+        );
     }
 }
 #[test]

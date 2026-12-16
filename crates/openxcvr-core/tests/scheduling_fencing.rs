@@ -796,8 +796,8 @@ fn the_governor_refills_admits_and_defers_with_a_fifo_reservation() {
     let policy = GovernorPolicy {
         burst: 4,
         refill_per_tick: 1,
-        tick: MonoDuration(10),
-        backoff: MonoDuration(100),
+        tick: MonoDuration::from_nanos(10),
+        backoff: MonoDuration::from_nanos(100),
     };
     let start = GovernorState {
         tokens: 4,

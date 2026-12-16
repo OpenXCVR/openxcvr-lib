@@ -386,8 +386,8 @@ mod tests {
 
     fn policy() -> Sff8636ReadinessPolicy {
         Sff8636ReadinessPolicy {
-            poll_interval: MonoDuration(50),
-            deadline_span: MonoDuration(10_000),
+            poll_interval: MonoDuration::from_nanos(50),
+            deadline_span: MonoDuration::from_nanos(10_000),
         }
     }
 
@@ -657,7 +657,7 @@ mod tests {
         ));
         // Invalid policies are refused at begin and at every step.
         let mut zero_interval = policy();
-        zero_interval.poll_interval = MonoDuration(0);
+        zero_interval.poll_interval = MonoDuration::ZERO;
         assert!(matches!(
             readiness_begin(
                 Rev::SFF8636_2_12,
@@ -674,7 +674,7 @@ mod tests {
             Sff8636ReadinessError::InvalidPolicy
         ));
         let mut inverted = policy();
-        inverted.deadline_span = MonoDuration(1);
+        inverted.deadline_span = MonoDuration::from_nanos(1);
         assert!(matches!(
             readiness_begin(
                 Rev::SFF8636_2_12,

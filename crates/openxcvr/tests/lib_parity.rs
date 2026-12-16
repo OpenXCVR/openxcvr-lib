@@ -1478,13 +1478,11 @@ fn selection_json(s: m::Selection) -> serde_json::Value {
 }
 
 fn duration(v: &Value, field: &str) -> Check<m::MonoDuration> {
-    take::<u64>(v, field)?
-        .checked_mul(1_000_000)
-        .map(m::MonoDuration)
-        .ok_or_else(|| format!("{field} overflows ns"))
+    m::MonoDuration::checked_from_millis(take::<u64>(v, field)?)
+        .map_err(|_| format!("{field} overflows ns"))
 }
 fn time(v: &Value, field: &str) -> Check<m::MonoTime> {
-    Ok(m::MonoTime(duration(v, field)?.0))
+    Ok(m::MonoTime(duration(v, field)?.as_nanos()))
 }
 
 fn stamp(c: &Value) -> Check<(m::ModuleGeneration, m::CacheEpoch)> {
@@ -2308,7 +2306,7 @@ fn lifecycle(c: &Value) -> Check<Value> {
                 take(i, "consecutive_absent")?,
                 take(i, "busy")?,
             );
-            actual["next_interval_ms"] = json!(next.0 / 1_000_000);
+            actual["next_interval_ms"] = json!(next.as_nanos() / 1_000_000);
         }
         // probe_due consumes an already chosen cadence and returns only a
         // boolean. The fixture provides policy inputs, not such a cadence or

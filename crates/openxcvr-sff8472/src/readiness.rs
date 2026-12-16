@@ -75,7 +75,7 @@ impl Sff8472ReadinessPolicy {
     pub fn for_t_data(poll_interval: MonoDuration) -> Self {
         Self {
             poll_interval,
-            data_ready_span: MonoDuration(T_DATA_MAX_MS),
+            data_ready_span: MonoDuration::from_millis(T_DATA_MAX_MS),
         }
     }
 }
@@ -392,8 +392,8 @@ mod tests {
 
     fn policy() -> Sff8472ReadinessPolicy {
         Sff8472ReadinessPolicy {
-            poll_interval: MonoDuration(100),
-            data_ready_span: MonoDuration(T_DATA_MAX_MS),
+            poll_interval: MonoDuration::from_nanos(100),
+            data_ready_span: MonoDuration::from_nanos(T_DATA_MAX_MS),
         }
     }
 
@@ -420,9 +420,13 @@ mod tests {
 
     #[test]
     fn for_t_data_derives_the_spec_span() {
-        let policy = Sff8472ReadinessPolicy::for_t_data(MonoDuration(100));
-        assert_eq!(policy.data_ready_span, MonoDuration(1_000));
-        assert_eq!(policy.poll_interval, MonoDuration(100));
+        let policy = Sff8472ReadinessPolicy::for_t_data(MonoDuration::from_millis(100));
+        assert_eq!(
+            policy.data_ready_span,
+            MonoDuration::from_millis(T_DATA_MAX_MS)
+        );
+        assert_eq!(policy.data_ready_span.as_nanos(), 1_000_000_000);
+        assert_eq!(policy.poll_interval, MonoDuration::from_millis(100));
     }
 
     #[test]
@@ -637,7 +641,7 @@ mod tests {
         ));
         // Invalid policies are refused at begin and at every step.
         let mut zero_interval = policy();
-        zero_interval.poll_interval = MonoDuration(0);
+        zero_interval.poll_interval = MonoDuration::ZERO;
         assert!(matches!(
             readiness_begin(
                 Rev::SFF8472_12_5,
@@ -655,7 +659,7 @@ mod tests {
             Sff8472ReadinessError::InvalidPolicy
         ));
         let mut inverted = policy();
-        inverted.data_ready_span = MonoDuration(1);
+        inverted.data_ready_span = MonoDuration::from_nanos(1);
         assert!(matches!(
             readiness_begin(
                 Rev::SFF8472_12_5,

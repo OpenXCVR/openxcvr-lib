@@ -1173,8 +1173,8 @@ fn admit_command(
     if bounds.operation_deadline <= now
         || bounds.preflight_deadline <= now
         || bounds.preflight_deadline > bounds.operation_deadline
-        || bounds.completion_budget.0 == 0
-        || bounds.poll_interval.0 == 0
+        || bounds.completion_budget.as_nanos() == 0
+        || bounds.poll_interval.as_nanos() == 0
         || bounds.max_polls == 0
         || now.checked_add(bounds.completion_budget).is_err()
         || now.checked_add(bounds.poll_interval).is_err()
@@ -1182,8 +1182,8 @@ fn admit_command(
         return Err(CdbRefusal::InvalidBounds);
     }
     let (completion_bound, completion_source) = match &facts.advertised_completion {
-        Some((d, source)) if d.0 > 0 && !source.is_empty() => (
-            MonoDuration(d.0.min(bounds.completion_budget.0)),
+        Some((d, source)) if d.as_nanos() > 0 && !source.is_empty() => (
+            (*d).min(bounds.completion_budget),
             format!("advertised-0040:{source};capped-by-policy"),
         ),
         Some(_) => return Err(CdbRefusal::InvalidBounds),
@@ -1201,7 +1201,7 @@ fn admit_command(
         } else {
             80 - u64::from((cap[3] & 127).min(80))
         };
-        Some(MonoDuration(ms * 1_000_000))
+        Some(MonoDuration::from_millis(ms))
     };
     // Page 01h:164 (CMIS 5.3 Table 8-54, pp.178–179). Match kmod
     // cdb.c:194-199,210-234,456-474: cap 8*(i+1) at the page size and

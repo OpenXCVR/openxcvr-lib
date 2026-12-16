@@ -6,7 +6,7 @@ use openxcvr_cmis::{
 use openxcvr_core::{supplied::SpanError, types::management::*, Rev};
 
 fn policy() -> Cmis4ReadinessPolicy {
-    Cmis4ReadinessPolicy::new(MonoDuration(100), MonoDuration(20)).unwrap()
+    Cmis4ReadinessPolicy::new(MonoDuration::from_nanos(100), MonoDuration::from_nanos(20)).unwrap()
 }
 fn begin() -> Cmis4Readiness {
     Cmis4Readiness::new(
@@ -227,7 +227,10 @@ fn exact_deadline_accepts_only_lowpwr_or_ready_and_can_expire_without_io() {
 fn policy_revision_and_time_fail_closed() {
     for (deadline, interval) in [(0, 1), (100, 0), (10, 11)] {
         assert_eq!(
-            Cmis4ReadinessPolicy::new(MonoDuration(deadline), MonoDuration(interval)),
+            Cmis4ReadinessPolicy::new(
+                MonoDuration::from_nanos(deadline),
+                MonoDuration::from_nanos(interval),
+            ),
             Err(Cmis4ReadinessError::InvalidPolicy)
         );
     }
@@ -267,7 +270,8 @@ fn policy_revision_and_time_fail_closed() {
         begin().step(MonoTime(9), None),
         Err(Cmis4ReadinessError::ReversedTime)
     );
-    let p = Cmis4ReadinessPolicy::new(MonoDuration(100), MonoDuration(100)).unwrap();
+    let p = Cmis4ReadinessPolicy::new(MonoDuration::from_nanos(100), MonoDuration::from_nanos(100))
+        .unwrap();
     let mut wait = Cmis4Readiness::new(
         Rev::CMIS_4_0,
         ModuleGeneration(1),
@@ -339,7 +343,8 @@ fn bridge_absence_is_distinct_immediate_terminal_not_a_startup_nack() {
 
 #[test]
 fn manageable_near_max_time_needs_no_next_poll_and_invalid_input_does_not_mutate() {
-    let p = Cmis4ReadinessPolicy::new(MonoDuration(100), MonoDuration(100)).unwrap();
+    let p = Cmis4ReadinessPolicy::new(MonoDuration::from_nanos(100), MonoDuration::from_nanos(100))
+        .unwrap();
     let at = u64::MAX - 100;
     let mut wait = Cmis4Readiness::new(
         Rev::CMIS_4_0,

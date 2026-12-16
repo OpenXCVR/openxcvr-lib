@@ -93,7 +93,15 @@ counter!(
     OperationId,
     PowerGeneration
 );
-counter!(MonoTime, MonoDuration);
+counter!(MonoTime);
+
+/// Opaque monotonic duration in **nanoseconds** (see module docs).
+///
+/// The raw tuple constructor is `pub(crate)` so external callers always pass
+/// an explicit unit via [`MonoDuration::from_nanos`], [`MonoDuration::from_millis`],
+/// [`MonoDuration::checked_from_millis`], or [`MonoDuration::ZERO`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct MonoDuration(pub(crate) u64);
 
 /// Whether a captured (generation, epoch) stamp still governs a publication.
 ///
@@ -131,6 +139,38 @@ impl MonoTime {
 }
 
 impl MonoDuration {
+    /// Zero duration.
+    pub const ZERO: Self = Self(0);
+
+    /// Construct a duration from a nanosecond count.
+    pub const fn from_nanos(nanos: u64) -> Self {
+        Self(nanos)
+    }
+
+    /// Construct a duration from a millisecond count (`millis * 1_000_000`).
+    ///
+    /// Panics if `millis * 1_000_000` overflows `u64`. Use
+    /// [`Self::checked_from_millis`] when converting untrusted values.
+    pub const fn from_millis(millis: u64) -> Self {
+        match millis.checked_mul(1_000_000) {
+            Some(nanos) => Self(nanos),
+            None => panic!("MonoDuration::from_millis overflow"),
+        }
+    }
+
+    /// Checked millisecond conversion, returning [`InputError::TimeOverflow`] on overflow.
+    pub const fn checked_from_millis(millis: u64) -> Result<Self, InputError> {
+        match millis.checked_mul(1_000_000) {
+            Some(nanos) => Ok(Self(nanos)),
+            None => Err(InputError::TimeOverflow),
+        }
+    }
+
+    /// Return the raw nanosecond count.
+    pub const fn as_nanos(self) -> u64 {
+        self.0
+    }
+
     /// Add two durations, refusing overflow rather than wrapping.
     pub fn checked_add(self, other: Self) -> Result<Self, InputError> {
         self.0

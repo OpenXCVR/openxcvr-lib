@@ -372,13 +372,13 @@ fn readiness_step_rejects_invalid_policy_per_call() {
     )
     .expect("5.3 is a catalog revision");
     let mut zero_interval = CmisReadinessPolicy::schema_default();
-    zero_interval.poll_interval = MonoDuration(0);
+    zero_interval.poll_interval = MonoDuration::ZERO;
     assert_eq!(
         readiness_step(&state, None, now, zero_interval).unwrap_err(),
         CmisReadinessError::InvalidPolicy
     );
     let mut inverted = CmisReadinessPolicy::schema_default();
-    inverted.backstop = MonoDuration(1);
+    inverted.backstop = MonoDuration::from_nanos(1);
     assert_eq!(
         readiness_step(&state, None, now, inverted).unwrap_err(),
         CmisReadinessError::InvalidPolicy
