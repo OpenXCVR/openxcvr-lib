@@ -332,11 +332,6 @@ fn field_and_raw_page_map_the_same_bytes_across_families() {
     for (parts, page, independent) in [
         (cmis_4, Page::Upper(0), cmis_4[1].1),
         (QSFP, Page::Upper(0), QSFP[1].1),
-        (
-            &[("a0h", a0.as_slice()), SFP[1]][..],
-            Page::A0,
-            a0.as_slice(),
-        ),
     ] {
         let (mut h, script) = Script::open(Recording::load(parts), OpenOptions::default());
         let field = h.field("vendor_name", None).unwrap();
@@ -352,43 +347,69 @@ fn field_and_raw_page_map_the_same_bytes_across_families() {
             .trim_end_matches([' ', '\0'])
             .to_owned();
         assert!(field.value == FieldData::Text(text));
-        if page == Page::A0 {
-            let reads = script.take_reads();
-            assert_eq!(
-                reads
-                    .iter()
-                    .map(|r| (r.slave_addr, r.offset, r.len))
-                    .collect::<Vec<_>>(),
-                [
-                    (0xa0, 0, 1),
-                    (0xa0, 94, 1),
-                    (0xa0, 1, 93),
-                    (0xa0, 95, 33),
-                    (0xa0, 128, 128)
-                ]
-            );
-            // The A2h alarm/warning row declares Unknown at this revision.
-            let a2 = h.raw_page_clearing(0, Page::A2).unwrap_err();
-            assert_eq!(a2.kind(), ErrorKind::StateChangingRead);
-            assert!(script.take_reads().is_empty());
-        }
+    }
+
+    // SFF-8472 passive fields in A0h 0..128 still read cleanly, while full
+    // Page::A0 (vendor-specific 128..255) and Page::A2 (byte 111) declare
+    // Unknown read effects and are refused without bus I/O.
+    let (mut h, script) = Script::open(
+        Recording::load(&[("a0h", a0.as_slice()), SFP[1]]),
+        OpenOptions::default(),
+    );
+    let field = h.field("vendor_name", None).unwrap();
+    assert_eq!(field.location.page, Page::A0);
+    let i = usize::from(field.location.offset);
+    let expected = &a0[i..i + usize::from(field.location.len)];
+    assert!(field.raw == expected);
+    script.take_reads();
+    for (page, clearing) in [
+        (Page::A0, false),
+        (Page::A0, true),
+        (Page::A2, false),
+        (Page::A2, true),
+    ] {
+        let err = if clearing {
+            h.raw_page_clearing(0, page).unwrap_err()
+        } else {
+            h.raw_page(0, page).unwrap_err()
+        };
+        assert_eq!(err.kind(), ErrorKind::StateChangingRead);
+        assert!(script.take_reads().is_empty());
     }
 }
 
 #[test]
 fn short_capture_is_not_padded_or_silently_omitted() {
-    let mut h = capture(SFP);
+    // A short passive upper page must fail NotSupplied rather than being
+    // padded or silently omitted, while fields inside the present prefix decode.
+    let short_qsfp = &QSFP[1].1[..64]; // Upper 00h stops before byte 192; vendor_name is 148..164.
+    let mut h = capture(&[QSFP[0], ("page-00h", short_qsfp)]);
     assert!(h.field("vendor_name", None).is_ok());
-    let e = h.raw_page(0, Page::A0).unwrap_err();
+    let e = h.raw_page(0, Page::Upper(0)).unwrap_err();
     assert_eq!(
         (e.kind(), e.subject()),
-        (ErrorKind::NotSupplied, Some("a0h"))
+        (ErrorKind::NotSupplied, Some("page-00h"))
     );
     assert_eq!(h.family_pages().unwrap_err().kind(), ErrorKind::NotSupplied);
     assert_eq!(
         h.family_pages_clearing().unwrap_err().kind(),
         ErrorKind::NotSupplied
     );
+
+    // SFF-8472 full pages declare Unknown read effects (A0h:128-255, A2h:111)
+    // and are left out before length checks; fields in the present prefix still work.
+    let mut h = capture(SFP);
+    assert!(h.field("vendor_name", None).is_ok());
+    assert_eq!(
+        h.raw_page(0, Page::A0).unwrap_err().kind(),
+        ErrorKind::StateChangingRead
+    );
+    let ps = h.family_pages().unwrap();
+    assert!(ps.pages.is_empty());
+    assert_eq!(ps.left_out.len(), 2);
+    let ps_c = h.family_pages_clearing().unwrap();
+    assert!(ps_c.pages.is_empty());
+    assert_eq!(ps_c.left_out.len(), 2);
 
     // A present but short advertisement is not opaque schema metadata.
     let short = &CMIS[2].1[..34]; // 5.3 Page 01h stops before byte 162.

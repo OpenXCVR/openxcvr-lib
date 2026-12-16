@@ -407,9 +407,11 @@ fn live_page_set_plan(mut planned: Vec<BusRead>, family: Family, clearing: bool)
         }
         Family::Sff8636 => planned.insert(0, lower(0, 2)),
         Family::Sff8472 => {
-            // Keep the two 128-byte windows, omitting the answered A0h bytes.
-            assert_eq!(planned, [a0(0, 128), a0(128, 128)]);
-            return vec![a0(0, 1), a0(94, 1), a0(1, 93), a0(95, 33), a0(128, 128)];
+            // SFF-8472 A0h:128-255 (vendor-specific) and A2h:111 declare
+            // Unknown read effects, so neither full page is admitted for
+            // passive or clearing family_pages reads.
+            assert!(planned.is_empty());
+            return Vec::new();
         }
         _ => unreachable!(),
     }

@@ -739,9 +739,11 @@ fn classify_window<'a>(
                     .as_ref()
                     .map_or(base.as_slice(), |i| i.offsets);
                 for (instance, &start) in offsets.iter().enumerate() {
-                    if row.instances.as_ref().is_some_and(|dim| {
-                        !row.has_instance(family, dim.first + instance as u16)
-                    }) {
+                    if row
+                        .instances
+                        .as_ref()
+                        .is_some_and(|dim| !row.has_instance(family, dim.first + instance as u16))
+                    {
                         continue;
                     }
                     if offset < u32::from(start) || offset >= u32::from(start) + u32::from(row.len)

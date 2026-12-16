@@ -1414,7 +1414,7 @@ fn rpm_table_12_6_sparse_catalog_and_physical_codec() {
     let rev = SFF8472_REV_12_5;
     let rev_12_4 = Rev { minor: 4, ..rev };
     let rows = family_catalog(rev.family).unwrap().rows;
-    assert_eq!(rows.len(), 155);
+    assert_eq!(rows.len(), 186);
     let rpm_flags = |revision| {
         rows.iter().filter(move |row| {
             row_in_window(row, revision)

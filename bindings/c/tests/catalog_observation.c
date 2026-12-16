@@ -1146,7 +1146,7 @@ static void rpm_table_12_6(void) {
     const openxcvr_family_catalog_t *table = openxcvr_catalog_table(family);
     const char *patterns[] = {"rpm_latched_alarm", "rpm_latched_alar?"};
     const openxcvr_catalog_row_t *row = NULL;
-    CHECK(table->row_count == 155);
+    CHECK(table->row_count == 186);
     for (size_t i = 0; i < table->row_count; ++i) {
         if (strcmp(table->rows[i].name, patterns[0]) == 0) {
             CHECK(row == NULL);
