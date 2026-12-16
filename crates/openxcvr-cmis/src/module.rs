@@ -474,7 +474,7 @@ impl<T: CmisTransport> CmisModule<T> {
     /// (page 0x11, bank 0, offset 128, len 128) per call. Physical
     /// 128-byte upper-page acquisition qualification remains separate from
     /// this decoder type dispatch.
-    fn read_page_11h(&self) -> Result<Page11Common, ModuleError> {
+    fn read_page_11h(&self, spans: &[(u8, usize)]) -> Result<Page11Common, ModuleError> {
         use Rev as R;
         // Resolve the revision's decoder before any I/O. Each arm is a
         // non-capturing closure over that revision's generated reader,
@@ -504,9 +504,17 @@ impl<T: CmisTransport> CmisModule<T> {
             _ => return Err(ModuleError::Unsupported),
         };
         let mut buf = [0u8; 128];
-        self.transport
-            .borrow_mut()
-            .read(I2C_ADDR_MODULE, 0x11, 0, 128, &mut buf)?;
+        let mut transport = self.transport.borrow_mut();
+        for &(offset, len) in spans {
+            let start = usize::from(offset - 128);
+            transport.read(
+                I2C_ADDR_MODULE,
+                0x11,
+                0,
+                offset,
+                &mut buf[start..start + len],
+            )?;
+        }
         Ok(decode(&buf))
     }
 
@@ -708,7 +716,11 @@ impl<T: CmisTransport> Module for CmisModule<T> {
             // Flat-memory: no banked Page 11h, so no per-lane status.
             return Err(ModuleError::Unsupported);
         }
-        let p11 = self.read_page_11h()?;
+        // Read only the Page 11h spans whose fields `lanes()` actually returns:
+        // DP state (128..132), Tx signal flags (135..139), Rx signal flags
+        // (147..149), and lane monitors (154..202). Avoids touching unreturned
+        // clear-on-read bytes 134, 139..147, and 149..153.
+        let p11 = self.read_page_11h(&[(128, 4), (135, 4), (147, 2), (154, 48)])?;
         let mult = self.tx_bias_multiplier()?;
         // Bind the schema-owned DPSM name projection ONCE from the frozen
         // detect-once context, before iteration: `read_lower` above already
@@ -781,7 +793,9 @@ impl<T: CmisTransport> Module for CmisModule<T> {
             return Err(ModuleError::Unsupported);
         }
         let lower = self.read_lower(&[(3, 1), (9, 1)])?;
-        let p11 = self.read_page_11h()?;
+        // Read only the Page 11h alarm/warning latch bytes `flags()` returns:
+        // Tx power/bias flags (139..147) and Rx power flags (149..153).
+        let p11 = self.read_page_11h(&[(139, 8), (149, 4)])?;
         // Remap CMIS source flags to the contract's per-lane keys: tx_power ←
         // OpticalPower*Tx, tx_bias ← LaserBias*Tx, rx_power ← OpticalPower*Rx
         // (LaserBias is Tx-only, so there are no rx_bias flags). Per.
@@ -2151,7 +2165,10 @@ mod tests {
             let _ = take_decoded_page01_types();
             // Private boundaries refuse directly.
             for (label, call) in [
-                ("read_page_11h", m.read_page_11h().map(|_: Page11Common| ())),
+                (
+                    "read_page_11h",
+                    m.read_page_11h(&[(128, 4)]).map(|_: Page11Common| ()),
+                ),
                 (
                     "tx_bias_multiplier",
                     m.tx_bias_multiplier().map(|_: Option<f32>| ()),
@@ -2285,5 +2302,61 @@ mod fault_injection_tests {
         assert!(matches!(m.lanes(), Err(ModuleError::Unsupported)));
         assert!(matches!(m.flags(), Err(ModuleError::Unsupported)));
         assert!(matches!(m.lane_count(), Err(ModuleError::Unsupported)));
+    }
+
+    #[test]
+    fn lanes_avoids_unreturned_page11h_cor_flag_bytes() {
+        use std::rc::Rc;
+        struct RecordingTransport {
+            inner: openxcvr_core::transport::BufTransport,
+            page11_reads: Rc<RefCell<Vec<(u8, usize)>>>,
+        }
+        impl Transport for RecordingTransport {
+            fn read(
+                &mut self,
+                slave_addr: u8,
+                page: u8,
+                bank: u8,
+                offset: u8,
+                buf: &mut [u8],
+            ) -> Result<(), ModuleError> {
+                if page == 0x11 {
+                    self.page11_reads.borrow_mut().push((offset, buf.len()));
+                }
+                self.inner.read(slave_addr, page, bank, offset, buf)
+            }
+            fn write(
+                &mut self,
+                slave_addr: u8,
+                page: u8,
+                bank: u8,
+                offset: u8,
+                data: &[u8],
+            ) -> Result<(), ModuleError> {
+                self.inner.write(slave_addr, page, bank, offset, data)
+            }
+            fn probe(&mut self) -> Result<(), ModuleError> {
+                self.inner.probe()
+            }
+        }
+        impl CmisTransport for RecordingTransport {}
+
+        let image = image_with_page11h(0x43);
+        let page11_reads = Rc::new(RefCell::new(Vec::new()));
+        let t = RecordingTransport {
+            inner: openxcvr_core::transport::BufTransport::from_slice(&image),
+            page11_reads: Rc::clone(&page11_reads),
+        };
+        let m = CmisModule::new(t).expect("CMIS 3.0 detect");
+        let _ = m.lanes().expect("lanes");
+        assert!(!page11_reads.borrow().is_empty());
+        for &(offset, len) in page11_reads.borrow().iter() {
+            for byte in offset as usize..(offset as usize + len) {
+                assert!(
+                    byte != 134 && !(139..=146).contains(&byte) && !(149..=152).contains(&byte),
+                    "lanes() touched unreturned Page 11h CoR flag byte {byte} (read {offset}..+{len})"
+                );
+            }
+        }
     }
 }

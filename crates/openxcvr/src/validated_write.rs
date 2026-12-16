@@ -527,7 +527,7 @@ fn selector_layout(rev: Rev) -> Result<SelectorLayout, ValidatedWriteRefusal> {
     // mapping register. SFF-8472 12.5a §4.3 explicitly directs the host to
     // read back A2h:127 to verify the mapping; that read does not change it.
     let address = match rev {
-        Rev::SFF8636_2_11 => 0x50,
+        Rev::SFF8636_2_11 | Rev::SFF8636_2_12 => 0x50,
         Rev::SFF8472_12_5 => 0x51,
         _ => return Err(ValidatedWriteRefusal::SelectorUnavailable),
     };

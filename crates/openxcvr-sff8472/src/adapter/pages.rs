@@ -27,6 +27,7 @@ pub(super) struct A0hCommon {
     pub signaling_rate_nominal: u8,
     pub connector_name: String,
     pub digital_diagnostics_implemented: bool,
+    pub address_change_required: bool,
 }
 
 /// Private common projection of the A2h diagnostics page (the fields the
@@ -77,6 +78,7 @@ macro_rules! project_a0h {
             signaling_rate_nominal: page.signaling_rate_nominal,
             connector_name: page.connector_type.name(),
             digital_diagnostics_implemented: page.digital_diagnostics_implemented,
+            address_change_required: page.address_change_required,
         }
     }};
 }

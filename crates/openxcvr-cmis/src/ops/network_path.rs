@@ -7,13 +7,14 @@ use crate::{
         read_cmis_lane_state, validate_npsm_rev, NpState, Npsm, NpsmError, HOST_LANES_PER_BANK,
         MAX_NP_ID,
     },
-    generated::{union::CmisPage16hNetworkPath, CmisNetworkPathState},
+    generated::{union::CmisPage16hNetworkPath, CmisNetworkPathConfigStatus, CmisNetworkPathState},
     module::CmisTransport,
 };
 
 const NP_PAGE: u8 = 0x16;
 const SCS0_NP_CONFIG_OFFSET: u8 = 128;
 const SCS0_APPLY_NP_INIT_OFFSET: u8 = 176;
+const NP_CONFIG_STATUS_OFFSET: u8 = 178;
 
 /// Why a network-path operation failed.
 #[derive(Debug)]
@@ -30,6 +31,14 @@ pub enum NetworkPathError {
     /// The transport read or write failed; the original `ModuleError` is
     /// preserved as the error source instead of being flattened to text.
     Transport(ModuleError),
+    /// The module rejected the staged Network Path configuration command in
+    /// `NPConfigStatusLane<lane>` (Page 16h:178–181).
+    ConfigRejected {
+        /// One-based host lane whose `NPConfigStatusLane` reported rejection.
+        lane: u8,
+        /// Decoded CMIS Network Path configuration status.
+        status: CmisNetworkPathConfigStatus,
+    },
 }
 
 impl From<NpsmError> for NetworkPathError {
@@ -57,6 +66,11 @@ impl fmt::Display for NetworkPathError {
             }
             Self::Unsupported => write!(f, "network path provisioning is unsupported"),
             Self::Transport(err) => write!(f, "network path transport error: {err}"),
+            Self::ConfigRejected { lane, status } => write!(
+                f,
+                "network path configuration rejected on host lane {lane}: {}",
+                status.name()
+            ),
         }
     }
 }
@@ -163,6 +177,35 @@ pub fn provision_lanes<T: CmisTransport>(
     )?;
 
     for _ in 0..max_polls {
+        let mut status_bytes = [0u8; 4];
+        transport.read(
+            I2C_ADDR_MODULE,
+            NP_PAGE,
+            bank,
+            NP_CONFIG_STATUS_OFFSET,
+            &mut status_bytes,
+        )?;
+        let mut config_ready = true;
+        for lane in lanes.clone() {
+            let raw = (status_bytes[usize::from(lane / 2)] >> ((lane % 2) * 4)) & 0x0f;
+            let status = CmisNetworkPathConfigStatus::from_rev(rev_byte, raw);
+            match status {
+                CmisNetworkPathConfigStatus::ConfigSuccess => {}
+                CmisNetworkPathConfigStatus::ConfigUndefined
+                | CmisNetworkPathConfigStatus::ConfigInProgress => {
+                    config_ready = false;
+                }
+                rejected => {
+                    return Err(NetworkPathError::ConfigRejected {
+                        lane: lane + 1,
+                        status: rejected,
+                    });
+                }
+            }
+        }
+        if !config_ready {
+            continue;
+        }
         let mut ready = true;
         for lane in lanes.clone() {
             let state = read_cmis_lane_state(transport, rev_byte, bank, lane)?;
@@ -339,6 +382,25 @@ mod tests {
                 np_id: 0,
                 state: NpState::Deactivated,
             }
+        );
+    }
+
+    #[test]
+    fn provision_lanes_rejects_failed_config_status_even_when_already_active() {
+        let mut mock = MockTransport::default();
+        mock.page_01h[142] = 0x80;
+        mock.page_16h[200] = 0x44; // lanes 0-1 already NpActivated
+        mock.page_16h[178] = 0x16; // lane 0 ConfigRejectedLanesInUse (0x6), lane 1 ConfigSuccess
+        let res = provision_lanes(&mut mock, Rev::CMIS_5_3, 0, 0, 0x03, 2);
+        assert!(
+            matches!(
+                res,
+                Err(NetworkPathError::ConfigRejected {
+                    lane: 1,
+                    status: CmisNetworkPathConfigStatus::ConfigRejectedLanesInUse
+                })
+            ),
+            "rejected NPConfigStatusLane must fail even if lanes are already active, got {res:?}"
         );
     }
 }

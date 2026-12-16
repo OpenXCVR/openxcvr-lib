@@ -128,17 +128,56 @@ fn module_state_uses_live_byte_110_even_without_option_flags() {
         (0x04, true, "fault"), // Tx fault, with neither LOS nor disable
         (0x02, true, "fault"), // Rx LOS alone
         (0x80, true, "tx_disabled"),
-        (0x87, false, "fault,tx_disabled,no_ddi"),
+        (0x87, true, "fault,tx_disabled"),
         (0x40, true, "operational"), // soft disable select, not the pin mirror
         (0x00, false, "no_ddi"),
+        (0x87, false, "no_ddi"), // A2h is not read when DDI is absent
     ] {
         let mut a2h = [0; 256];
         a2h[110] = status_byte;
         let state = rev_12_4_module(a2h, ddi, [0, 0]).module_state().unwrap();
         assert_eq!(state.status, expected, "A2h:110={status_byte:#04x}");
-        assert_eq!(state.data_not_ready, Some(status_byte == 0x87));
+        assert_eq!(state.data_not_ready, ddi.then_some(status_byte == 0x87));
         assert_eq!(state.interrupt_asserted, None);
     }
+}
+
+#[test]
+fn module_state_returns_no_ddi_without_touching_a2h() {
+    struct NoA2h {
+        a0h: [u8; 256],
+    }
+    impl Transport for NoA2h {
+        fn read(
+            &mut self,
+            addr: u8,
+            _page: u8,
+            _bank: u8,
+            offset: u8,
+            buf: &mut [u8],
+        ) -> Result<(), ModuleError> {
+            if addr == 0xA2 {
+                return Err(ModuleError::Io("NACK on 0xA2 (no DDM)".into()));
+            }
+            let start = offset as usize;
+            buf.copy_from_slice(&self.a0h[start..start + buf.len()]);
+            Ok(())
+        }
+        fn write(&mut self, _: u8, _: u8, _: u8, _: u8, _: &[u8]) -> Result<(), ModuleError> {
+            Err(ModuleError::Unsupported)
+        }
+        fn probe(&mut self) -> Result<(), ModuleError> {
+            Ok(())
+        }
+    }
+    let mut a0h = [0u8; 256];
+    a0h[0] = 0x03; // SFP
+    a0h[92] = 0x00; // digital_diagnostics_implemented = false
+    a0h[94] = 0x09; // SFF-8472 Rev 12.4
+    let module = Sff8472Module::open(NoA2h { a0h }).expect("opens without A2h");
+    let state = module.module_state().expect("no_ddi without touching A2h");
+    assert_eq!(state.status, "no_ddi");
+    assert_eq!(state.data_not_ready, None);
 }
 
 #[test]

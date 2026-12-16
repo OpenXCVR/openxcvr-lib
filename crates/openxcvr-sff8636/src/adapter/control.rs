@@ -67,7 +67,7 @@ pub(super) fn set_tx_disable_all(
     t: &mut dyn Transport,
     disable: [bool; 4],
 ) -> Result<(), ModuleError> {
-    let mut byte = 0u8;
+    let mut byte = read_byte(t, 86)? & !0x0f;
     for (i, &d) in disable.iter().enumerate() {
         if d {
             byte |= 1 << i;

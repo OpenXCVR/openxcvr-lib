@@ -542,4 +542,16 @@ mod dispatch_tests {
             );
         }
     }
+
+    #[test]
+    fn set_tx_disable_all_preserves_upper_nibble_of_byte_86() {
+        let mut lower = [0u8; 128];
+        lower[1] = 0x0A;
+        lower[86] = 0xA5;
+        let module = Sff8636Module::open(TestTransport::with_lower(lower)).unwrap();
+        module
+            .set_tx_disable_all([false, true, false, true])
+            .unwrap();
+        assert_eq!(module.transport.borrow().buf[86], 0xAA);
+    }
 }

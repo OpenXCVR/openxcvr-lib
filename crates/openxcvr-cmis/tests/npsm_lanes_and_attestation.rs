@@ -209,6 +209,9 @@ impl Transport for NetworkPathModule {
                 let start = usize::from(offset - 128);
                 buf.copy_from_slice(&self.stage[start..start + buf.len()]);
             }
+            (0x16, bank, 178..=181) if bank == self.bank => {
+                buf.fill(0x11); // ConfigSuccess on every lane
+            }
             (0x16, bank, 200..=203) if bank == self.bank => {
                 let start = usize::from(offset - 200);
                 buf.copy_from_slice(&self.states[start..start + buf.len()]);

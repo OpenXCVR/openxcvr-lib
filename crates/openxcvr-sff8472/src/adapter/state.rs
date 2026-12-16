@@ -22,6 +22,20 @@ pub(super) fn module_state(
     ctx: Option<Ctx>,
 ) -> Result<ModuleState, ModuleError> {
     let a0h = read_a0h(t, ctx)?;
+    if !a0h.digital_diagnostics_implemented {
+        return Ok(ModuleState {
+            status: "no_ddi".to_string(),
+            data_not_ready: None,
+            interrupt_asserted: None,
+            temp_alarm: false,
+            temp_warning: false,
+            vcc_alarm: false,
+            vcc_warning: false,
+        });
+    }
+    if a0h.address_change_required {
+        return Err(ModuleError::Unsupported);
+    }
     let a2h = read_a2h(t, ctx)?;
     let f = &a2h.alarm_warning_flag;
 
@@ -31,9 +45,6 @@ pub(super) fn module_state(
     }
     if a2h.tx_disable_state {
         status_parts.push("tx_disabled".to_string());
-    }
-    if !a0h.digital_diagnostics_implemented {
-        status_parts.push("no_ddi".to_string());
     }
     if status_parts.is_empty() {
         status_parts.push("operational".to_string());

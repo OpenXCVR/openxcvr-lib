@@ -79,13 +79,17 @@ fn application_walk_stages_lanes_before_one_trigger() {
     let Next(plan) = plan.step(Ok(Written)).unwrap() else {
         panic!()
     };
+    poll(plan.action(), 0x11, 202, 4, 2);
+    let Next(plan) = plan.step(Ok(Read(&[0, 0x11, 0, 0]))).unwrap() else {
+        panic!()
+    };
     poll(plan.action(), 0x11, 128, 4, 2);
-    let Next(plan) = plan.step(Ok(Read(&[0, 2, 0, 0]))).unwrap() else {
+    let Next(plan) = plan.step(Ok(Read(&[0, 0x22, 0, 0]))).unwrap() else {
         panic!()
     };
     poll(plan.action(), 0x11, 128, 4, 1);
     assert!(matches!(
-        plan.step(Ok(Read(&[0, 7, 0, 0]))),
+        plan.step(Ok(Read(&[0, 0x77, 0, 0]))),
         Ok(Complete(()))
     ));
 }

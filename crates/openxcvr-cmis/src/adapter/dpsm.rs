@@ -364,7 +364,6 @@ enum Target {
         tx_disabled: bool,
         dp_init_pending: bool,
     },
-    ApplicationActive,
 }
 
 enum Phase {
@@ -418,16 +417,6 @@ impl DpsmPlan {
         })
     }
 
-    pub(crate) fn application_wait(rev: Rev, dp_id: u8, remaining: u32) -> Result<Self, DpsmError> {
-        Self::new(
-            Some(rev),
-            dp_id,
-            remaining,
-            Target::ApplicationActive,
-            Phase::Poll,
-        )
-    }
-
     /// The next read, write or poll; no bus or clock access.
     pub fn action(&self) -> TransferStep<'_> {
         let bank = self.dp_id / 8;
@@ -471,9 +460,6 @@ impl DpsmPlan {
                 };
                 let reached = match self.target {
                     Target::Exact(target) => state == target,
-                    Target::ApplicationActive => {
-                        matches!(state, DpState::Activated | DpState::Initialized)
-                    }
                     Target::Terminal {
                         tx_disabled,
                         dp_init_pending,

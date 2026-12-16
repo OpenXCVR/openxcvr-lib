@@ -3,7 +3,7 @@ use std::{error::Error, fmt};
 use openxcvr_core::{error::ModuleError, Rev};
 
 use crate::{
-    adapter::dpsm::{DpsmError, DpsmPlan},
+    adapter::dpsm::{DpState, DpsmError},
     generated::Sff8024HostElectricalInterface,
     module::CmisTransport,
     operation::{drive, range, TransferResult, TransferStep, Walk},
@@ -16,6 +16,11 @@ const SCS0_APPLY_DP_INIT_OFFSET: u8 = 143;
 /// SCS0::DPConfigLane<lane> staged AppSelCode/DataPathID registers, one byte
 /// per in-bank lane starting at 145 (CMIS 5.3 § 8.9.3.2, Table 8-72).
 const SCS0_DP_CONFIG_FIRST_OFFSET: u8 = 145;
+const LANE_STATUS_PAGE: u8 = 0x11;
+/// DPStateHostLane<1..8> packed nibbles (CMIS 5.3 § 8.10.2, Table 8-85).
+const DP_STATE_OFFSET: u8 = 128;
+/// ConfigStatusLane<1..8> packed nibbles (CMIS 5.3 § 8.10.5, Table 8-90).
+const CONFIG_STATUS_OFFSET: u8 = 202;
 const MAX_HOST_LANES: u8 = 8;
 // Page 01h MediaLaneAssignmentOptionsApp<app>, CMIS 5.3 §8.4.14
 // (schemas/cmis/fields/page-01h-advertising-part-10.yaml).
@@ -70,6 +75,14 @@ pub enum AppError {
     },
     /// The data-path state machine failed; the original error is the source.
     DpsmFailed(DpsmError),
+    /// The module rejected the staged Data Path configuration command in
+    /// `ConfigStatusLane<lane>` (Page 11h:202–205).
+    ConfigRejected {
+        /// One-based host lane whose `ConfigStatusLane` reported rejection.
+        lane: u8,
+        /// Raw 4-bit CMIS `ConfigStatus` code (e.g. `0x02`..`0x0b`, `0x0d`..`0x0f`).
+        status: u8,
+    },
 }
 
 impl fmt::Display for AppError {
@@ -97,6 +110,10 @@ impl fmt::Display for AppError {
                 f, "application overlaps the reservation at host lane {first_host_lane}"
             ),
             Self::DpsmFailed(err) => write!(f, "application DPSM activation failed: {err}"),
+            Self::ConfigRejected { lane, status } => write!(
+                f,
+                "application configuration rejected on host lane {lane} (ConfigStatus 0x{status:x})"
+            ),
         }
     }
 }
@@ -105,6 +122,7 @@ impl Error for AppError {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
             Self::Transport(err) => Some(err),
+            Self::DpsmFailed(err) => Some(err),
             _ => None,
         }
     }
@@ -334,7 +352,8 @@ enum Phase {
     ReadConfig(u8),
     WriteConfig { lane: u8, config: u8 },
     Apply(u8),
-    Wait(DpsmPlan),
+    WaitConfigStatus { remaining: u32 },
+    WaitDpState { remaining: u32 },
 }
 
 /// Host and media lanes occupied by one data path in bank 0. Masks use bit
@@ -465,7 +484,14 @@ impl ApplicationPlan {
                 SCS0_APPLY_DP_INIT_OFFSET,
                 std::slice::from_ref(mask),
             ),
-            Phase::Wait(plan) => plan.action(),
+            Phase::WaitConfigStatus { remaining } => TransferStep::Poll {
+                range: range(LANE_STATUS_PAGE, 0, CONFIG_STATUS_OFFSET, 4),
+                remaining: *remaining,
+            },
+            Phase::WaitDpState { remaining } => TransferStep::Poll {
+                range: range(LANE_STATUS_PAGE, 0, DP_STATE_OFFSET, 4),
+                remaining: *remaining,
+            },
         }
     }
 
@@ -571,16 +597,55 @@ impl ApplicationPlan {
                 if self.max_polls == 0 {
                     return Err(DpsmError::Timeout.into());
                 }
-                Phase::Wait(DpsmPlan::application_wait(
-                    self.rev,
-                    self.dp_id,
-                    self.max_polls,
-                )?)
+                Phase::WaitConfigStatus {
+                    remaining: self.max_polls,
+                }
             }
-            Phase::Wait(plan) => match plan.step(result)? {
-                Walk::Next(next) => Phase::Wait(next),
-                Walk::Complete(_) => return Ok(Walk::Complete(())),
-            },
+            Phase::WaitConfigStatus { mut remaining } => {
+                let bytes = self.action().accept(result)?;
+                let mut all_succeeded = true;
+                for lane in self.dp_id..self.dp_id + self.lane_count {
+                    let raw = (bytes[usize::from(lane / 2)] >> ((lane % 2) * 4)) & 0x0f;
+                    match raw {
+                        0x01 => {}                            // ConfigSuccess
+                        0x00 | 0x0c => all_succeeded = false, // ConfigUndefined / ConfigInProgress
+                        status => {
+                            return Err(AppError::ConfigRejected {
+                                lane: lane + 1,
+                                status,
+                            });
+                        }
+                    }
+                }
+                if all_succeeded {
+                    Phase::WaitDpState {
+                        remaining: self.max_polls,
+                    }
+                } else {
+                    remaining -= 1;
+                    if remaining == 0 {
+                        return Err(DpsmError::Timeout.into());
+                    }
+                    Phase::WaitConfigStatus { remaining }
+                }
+            }
+            Phase::WaitDpState { mut remaining } => {
+                let bytes = self.action().accept(result)?;
+                let mut all_ready = true;
+                for lane in self.dp_id..self.dp_id + self.lane_count {
+                    let raw = (bytes[usize::from(lane / 2)] >> ((lane % 2) * 4)) & 0x0f;
+                    let state = DpState::from_nibble_for_rev(raw, self.rev);
+                    all_ready &= matches!(state, DpState::Activated | DpState::Initialized);
+                }
+                if all_ready {
+                    return Ok(Walk::Complete(()));
+                }
+                remaining -= 1;
+                if remaining == 0 {
+                    return Err(DpsmError::Timeout.into());
+                }
+                Phase::WaitDpState { remaining }
+            }
         };
         Ok(Walk::Next(self))
     }
@@ -611,6 +676,7 @@ mod tests {
         page_10h: [u8; 256],
         page_10h_writes: Vec<(u8, u8, Vec<u8>)>,
         page_11h_state: [u8; 4],
+        page_11h_config_status: [u8; 4],
         first_poll: Option<[u8; 4]>,
     }
 
@@ -623,6 +689,7 @@ mod tests {
                 page_10h: [0u8; 256],
                 page_10h_writes: Vec::new(),
                 page_11h_state: [0u8; 4],
+                page_11h_config_status: [0x11; 4],
                 first_poll: None,
             }
         }
@@ -653,7 +720,7 @@ mod tests {
         }
 
         fn with_initialized_dpsm(mut self) -> Self {
-            self.page_11h_state[0] = 0x07;
+            self.page_11h_state = [0x77; 4];
             self
         }
     }
@@ -677,6 +744,9 @@ mod tests {
                 (PAGE_10H, 0, offset, 1) => buf[0] = self.page_10h[offset as usize],
                 (PAGE_11H, 0, 128, 4) => {
                     buf.copy_from_slice(&self.first_poll.take().unwrap_or(self.page_11h_state));
+                }
+                (PAGE_11H, 0, 202, 4) => {
+                    buf.copy_from_slice(&self.page_11h_config_status);
                 }
                 _ => panic!(
                     "unexpected read page=0x{page:02x} bank={bank} offset={offset} len={}",
@@ -739,8 +809,9 @@ mod tests {
                     Transfer::read(0x10, 0, 146, &[0xfe]),
                     Transfer::write(0x10, 0, 146, &[0x90]),
                     Transfer::write(0x10, 0, 143, &[0x03]),
+                    Transfer::read(0x11, 0, 202, &[0x11, 0x11, 0x11, 0x11]),
                     Transfer::read(0x11, 0, 128, &[0x02, 0, 0, 0]),
-                    Transfer::read(0x11, 0, 128, &[0x07, 0, 0, 0]),
+                    Transfer::read(0x11, 0, 128, &[0x77, 0x77, 0x77, 0x77]),
                 ],
             ),
         );
@@ -847,7 +918,7 @@ mod tests {
     fn activate_accepts_tx_enabled_terminal_state() {
         for rev in [Rev::CMIS_3_0, Rev::CMIS_5_4] {
             let mut t = MockTransport::with_application(0x1a);
-            t.page_11h_state[0] = 0x04; // DPActivated
+            t.page_11h_state = [0x44; 4]; // DPActivated on all configured lanes
             activate(&mut t, rev, 1, 0, 1).unwrap();
             assert_eq!(t.page_10h_writes.last(), Some(&(0, 143, vec![0x0f])));
         }
@@ -922,6 +993,7 @@ mod tests {
                     (0, 85, 33),
                     (1, 176, 1),
                     (0x10, 144 + first, 1),
+                    (0x11, 202, 4),
                     (0x11, 128, 4)
                 ]
             );
@@ -1006,8 +1078,8 @@ mod tests {
             .with_second_application(0x21)
             .with_initialized_dpsm();
         transport.page_01h[98] = 0x04; // Advertise this placement.
-                                       // dp 2 initialized: nibble 2 = low nibble of byte 131 (buf[1]).
-        transport.page_11h_state[1] = 0x07;
+                                       // dp 2..=3 initialized: byte 130 (buf[1]) nibbles 2 and 3.
+        transport.page_11h_state[1] = 0x77;
 
         assert!(activate(&mut transport, Rev::CMIS_5_3, 9, 2, 100).is_ok());
 
@@ -1045,5 +1117,23 @@ mod tests {
             activate(&mut transport, Rev::CMIS_5_3, 0xFF, 0, 100),
             Err(AppError::AppCodeNotAdvertised(0xFF))
         ));
+    }
+
+    #[test]
+    fn activate_rejects_failed_config_status_on_already_active_path() {
+        let mut transport = MockTransport::with_application(0x1A);
+        transport.page_11h_state = [0x44, 0x44, 0, 0]; // lanes 0..4 already DPActivated
+        transport.page_11h_config_status = [0x16, 0x11, 0x11, 0x11]; // lane 0 ConfigRejectedLanesInUse
+        let res = activate(&mut transport, Rev::CMIS_5_3, 1, 0, 4);
+        assert!(
+            matches!(
+                res,
+                Err(AppError::ConfigRejected {
+                    lane: 1,
+                    status: 0x06
+                })
+            ),
+            "rejected ConfigStatusLane must fail even when DPState is already active, got {res:?}"
+        );
     }
 }
