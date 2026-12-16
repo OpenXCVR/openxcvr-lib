@@ -25,21 +25,9 @@
 //! files total. The unified area documents are controls, firmware, health,
 //! identity, media, monitoring, readings and status.
 //!
-//! The vocabulary declaration made every key the tree already
-//! writes a declared field; these tests pin the second half of the change:
-//! a key outside that vocabulary — a misspelling of a real one — fails loud
-//! with the key named in the error, and strictness cannot silently reject
-//! a real document. Documents are classified by the production probe
-//! (`parser::index::probe_schema_kind`), never a test-local copy, and the
-//! guards assert that every strict-namespace document found is loaded and
-//! every `_index.yaml` found is strictly loaded through IndexFile and has
-//! its templates validated — a silently skipped one fails. Fragment wrapper
-//! keys (`fields:` / `entries:`, the whole vocabulary gives a
-//! fragment) are gated by the same contract.
-//!
-//! Each rejection test has a paired control: the same document with the
-//! correctly spelled key must load, so a rejection caused by a missing
-//! required field cannot masquerade as strictness.
+//! The callable validator owns traversal and dispatch. These tests pin its
+//! coverage on the real tree and keep paired controls for strict loaders:
+//! the same document with a correctly spelled key must load.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -47,11 +35,13 @@ use std::path::{Path, PathBuf};
 use openxcvr_codegen::parser::calibration::load_calibration_schema;
 use openxcvr_codegen::parser::cdb_commands::load_cdb_command_schema;
 use openxcvr_codegen::parser::enums::load_enum_schema;
-use openxcvr_codegen::parser::index::{load_index_file, probe_schema_kind, IndexFile, IndexLoader};
-use openxcvr_codegen::parser::pages::{load_page_schema, validate_index_templates};
+use openxcvr_codegen::parser::index::{load_index_file, IndexLoader};
+use openxcvr_codegen::parser::pages::load_page_schema;
 use openxcvr_codegen::parser::state_machines::load_state_machine_schema;
 use openxcvr_codegen::parser::tom_messages::load_tom_message_schema;
-use openxcvr_codegen::parser::unified::{load_unified_area, load_unified_vocabulary};
+use openxcvr_codegen::parser::unified::load_unified_area;
+
+use openxcvr_codegen::validator::validate_schema_vocabulary;
 
 const PAGE_HEADER: &str =
     "schema: openxcvr.page.v1\nkind: page\nid: P\ntitle: P\npage_address: 00h\n";
@@ -63,213 +53,39 @@ fn schema_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../schemas")
 }
 
-fn walk_yaml(root: &Path) -> Vec<PathBuf> {
-    let mut out = Vec::new();
-    let mut stack = vec![root.to_path_buf()];
-    while let Some(dir) = stack.pop() {
-        let Ok(rd) = std::fs::read_dir(&dir) else {
-            continue;
-        };
-        for entry in rd.flatten() {
-            let path = entry.path();
-            if path.is_dir() {
-                stack.push(path);
-            } else if path.extension().is_some_and(|ext| ext == "yaml") {
-                out.push(path);
-            }
-        }
-    }
-    out.sort();
-    out
-}
-
 #[test]
 fn every_schema_document_loads_through_the_production_loaders() {
     let root = schema_root();
-    let files = walk_yaml(&root);
-    assert!(!files.is_empty(), "no YAML found under {}", root.display());
-    let mut strict_found = 0usize;
-    let mut loaded = 0usize;
-    let mut loaded_paths: Vec<PathBuf> = Vec::new();
-    let mut failures = Vec::new();
-    for path in &files {
-        // Classification is the production probe itself, not a test-local
-        // reimplementation: a divergent copy once skipped the two ELSFP
-        // pages that begin with a `---` document marker (review B1).
-        let kind = probe_schema_kind(path);
-        // The strict namespaces are the ones a production loader exists
-        // for. All 294 schema documents in the tree are covered here.
-        // The rest of the tree is covered by the other guards in this file:
-        // fragments are deserialized transitively by the strict documents
-        // that include them, and `_index.yaml` templates by the
-        // index-template guard below.
-        let strict = matches!(
-            kind.as_deref(),
-            Some("openxcvr.page.v1")
-                | Some("openxcvr.page.v2")
-                | Some("openxcvr.enum.v2")
-                | Some("openxcvr.state_machine.v1")
-                | Some("openxcvr.state_machine.v2")
-                | Some("openxcvr.cdb_command.v1")
-                | Some("openxcvr.tom_message.v1")
-                | Some("openxcvr.calibration.v1")
-                | Some("openxcvr.unified_vocabulary.v1")
-                | Some("openxcvr.unified_area.v1")
-        );
-        if !strict {
-            continue;
-        }
-        strict_found += 1;
-        let result = match kind.as_deref() {
-            Some("openxcvr.page.v1") | Some("openxcvr.page.v2") => {
-                load_page_schema(path).map(|_| ())
-            }
-            Some("openxcvr.enum.v2") => load_enum_schema(path).map(|_| ()),
-            Some("openxcvr.state_machine.v1") | Some("openxcvr.state_machine.v2") => {
-                load_state_machine_schema(path).map(|_| ())
-            }
-            Some("openxcvr.cdb_command.v1") => load_cdb_command_schema(path).map(|_| ()),
-            Some("openxcvr.tom_message.v1") => load_tom_message_schema(path).map(|_| ()),
-            Some("openxcvr.calibration.v1") => load_calibration_schema(path).map(|_| ()),
-            Some("openxcvr.unified_vocabulary.v1") => load_unified_vocabulary(path).map(|_| ()),
-            Some("openxcvr.unified_area.v1") => load_unified_area(path).map(|_| ()),
-            // Unreachable while the strict set above and this dispatch stay
-            // in sync: a namespace counted strict but not dispatched falls
-            // through here and trips the loaded == strict_found assertion.
-            _ => continue,
-        };
-        match result {
-            Ok(()) => {
-                loaded += 1;
-                loaded_paths.push(path.clone());
-            }
-            Err(err) => failures.push(format!("{}: {err:#}", path.display())),
-        }
-    }
-    // Floor, not a census: the corpus holds well over a hundred documents,
-    // and the test must fail rather than pass vacuously if the walk ever
-    // stops seeing them.
-    assert!(
-        loaded >= 100,
-        "only {loaded} schema documents loaded under {}; failures:\n{}",
-        root.display(),
-        failures.join("\n")
-    );
-    // Every strict-namespace document the classifier finds must be
-    // dispatched and loaded: `loaded == strict_found` is what turns a
-    // silently skipped document into a failure instead of a smaller
-    // passing number.
-    assert_eq!(
-        loaded,
-        strict_found,
-        "loaded {loaded} of {strict_found} strict-namespace documents found under {}; \
-         every document classified into a strict namespace must be loaded, \
-         a silently skipped one is the defect this guard exists to catch; \
-         failures:\n{}",
-        root.display(),
-        failures.join("\n")
-    );
-    assert!(
-        failures.is_empty(),
-        "{} schema document(s) failed to load through the production loaders:\n{}",
-        failures.len(),
-        failures.join("\n")
-    );
-    // Regression pin (review B1): the two ELSFP pages that begin with a
-    // YAML document marker (`---`) are strict-namespace documents and must
-    // be loaded, not skipped by a test-local classifier that gives up on
-    // the first non-`schema:` line while production keeps scanning.
+    let census = validate_schema_vocabulary(&root).expect("strict production schema census");
+    assert!(census.documents.len() >= 100);
+    // The leading `---` in the ELSFP pages must not hide either document.
     for rel in [
         "elsfp-1.0/page-1ah-lane-mgmt.yaml",
         "elsfp-1.0/page-1bh-lane-controls-monitors.yaml",
+        "unified/media.yaml",
     ] {
-        let path = root.join(rel);
         assert!(
-            loaded_paths.contains(&path),
-            "{} must be loaded by the guard: a leading `---` marker is not a \
-             reason to skip a schema document",
-            path.display()
+            census.documents.contains_key(&root.join(rel)),
+            "not loaded: {rel}"
         );
     }
-    let media = root.join("unified/media.yaml");
-    assert!(
-        loaded_paths.contains(&media),
-        "{} must be loaded by the guard: it is a strict unified_area document",
-        media.display()
-    );
 }
-
-// ── guard: every schema YAML file belongs to a covered bucket ──────────────
 
 #[test]
 fn every_schema_yaml_file_is_in_a_covered_bucket() {
-    let root = schema_root();
-    let files = walk_yaml(&root);
-
-    // Document namespaces covered by strict production loaders.
-    let covered_namespaces = [
-        "openxcvr.page.v1",
-        "openxcvr.page.v2",
-        "openxcvr.enum.v2",
-        "openxcvr.state_machine.v1",
-        "openxcvr.state_machine.v2",
-        "openxcvr.cdb_command.v1",
-        "openxcvr.tom_message.v1",
-        "openxcvr.calibration.v1",
-        "openxcvr.unified_vocabulary.v1",
-        "openxcvr.unified_area.v1",
-    ];
-
-    let mut docs = Vec::new();
-    let mut indexes = Vec::new();
-    let mut fragments = Vec::new();
-    let mut uncovered = Vec::new();
-    let mut kinds: BTreeMap<String, usize> = BTreeMap::new();
-
-    for path in &files {
-        if path.file_name().is_some_and(|n| n == "_index.yaml") {
-            indexes.push(path.clone());
-        } else if let Some(kind) = probe_schema_kind(path) {
-            if covered_namespaces.contains(&kind.as_str()) {
-                *kinds.entry(kind).or_default() += 1;
-                docs.push(path.clone());
-            } else {
-                uncovered.push((path.clone(), format!("uncovered namespace: {kind}")));
-            }
-        } else {
-            let content = std::fs::read_to_string(path)
-                .unwrap_or_else(|e| panic!("failed to read {}: {e}", path.display()));
-            let is_fragment = content
-                .lines()
-                .any(|l| l.starts_with("fields:") || l.starts_with("entries:"));
-            if is_fragment {
-                fragments.push(path.clone());
-            } else {
-                uncovered.push((
-                    path.clone(),
-                    "not an index, known document, or fragment".to_string(),
-                ));
-            }
-        }
-    }
-
-    assert!(
-        uncovered.is_empty(),
-        "{} schema file(s) are not in any covered bucket:\n{}",
-        uncovered.len(),
-        uncovered
-            .iter()
-            .map(|(p, reason)| format!("{}: {reason}", p.display()))
-            .collect::<Vec<_>>()
-            .join("\n")
-    );
+    let census =
+        validate_schema_vocabulary(&schema_root()).expect("strict production schema census");
     assert_eq!(
-        files.len(),
-        432,
-        "census mismatch: expected 432 schema YAML files under {}",
-        root.display()
+        census.documents.len() + census.indexes.len() + census.fragments.len(),
+        432
     );
-    assert_eq!(docs.len(), 298, "expected 298 covered schema documents");
+    assert_eq!(census.documents.len(), 298);
+    assert_eq!(census.indexes.len(), 16);
+    assert_eq!(census.fragments.len(), 118);
+    let mut kinds = BTreeMap::new();
+    for kind in census.documents.into_values() {
+        *kinds.entry(kind).or_default() += 1;
+    }
     assert_eq!(
         kinds,
         BTreeMap::from([
@@ -286,120 +102,42 @@ fn every_schema_yaml_file_is_in_a_covered_bucket() {
         ]),
         "strict-namespace category counts drifted"
     );
-    assert_eq!(indexes.len(), 16, "expected 16 index files");
-    assert_eq!(fragments.len(), 118, "expected 118 fragments");
-    assert_eq!(
-        docs.len() + indexes.len() + fragments.len(),
-        files.len(),
-        "bucket totality failed: docs ({}) + indexes ({}) + fragments ({}) != files ({})",
-        docs.len(),
-        indexes.len(),
-        fragments.len(),
-        files.len()
-    );
 }
 
-// ── guard: the templates of every _index.yaml load, whatever its kind ──────
-
-fn validate_real_index_file(path: &Path) -> anyhow::Result<IndexFile> {
-    let parsed = load_index_file(path)?;
-    if parsed.kind.is_none() {
-        anyhow::bail!("{}: real _index.yaml must declare `kind:`", path.display());
-    }
-    if parsed.schema.is_none() {
-        anyhow::bail!(
-            "{}: real _index.yaml must declare `schema:`",
-            path.display()
-        );
-    }
-    Ok(parsed)
-}
-
-/// Review B3: the templates of **every** `_index.yaml` under `schemas/` are
-/// deserialized, whatever the index's `kind:`. The page-load path validates
-/// only the nearest owning index of a page, so an index no page lives under
-/// was read by nothing — a typo in the `cdb_payload` template of the
-/// `cdb_command_registry` at `cmis/cdb-commands/_index.yaml` passed every
-/// gate. This guard walks the tree itself (no depth limit, unlike the
-/// loader's walker) and validates each index with the same production pass
-/// the loader calls, then runs the unfiltered loader over the whole tree so
-/// that path is exercised on the real corpus too.
 #[test]
 fn every_index_template_in_the_tree_loads() {
     let root = schema_root();
-    let indexes: Vec<PathBuf> = walk_yaml(&root)
-        .into_iter()
-        .filter(|path| path.file_name().is_some_and(|name| name == "_index.yaml"))
-        .collect();
-    assert!(
-        !indexes.is_empty(),
-        "no _index.yaml found under {}",
-        root.display()
-    );
-    // Floor, not a census: the tree holds 16 today.
-    assert!(
-        indexes.len() >= 5,
-        "only {} _index.yaml files found under {}",
-        indexes.len(),
-        root.display()
-    );
-    // Regression pin (review B3): the index no page lives under must be in
-    // the validated set — the page-load template pass cannot reach it.
-    let cdb_commands = root.join("cmis/cdb-commands/_index.yaml");
-    assert!(
-        indexes.contains(&cdb_commands),
-        "{} must be found by the index walk: an index no page lives under \
-         is exactly the one this guard exists to cover",
-        cdb_commands.display()
-    );
-    let mut failures = Vec::new();
-    let mut indexes_loaded = 0usize;
-    let mut templates_validated = 0usize;
-    // Adv-D & Adv-2 pin: every *real* `_index.yaml` declares `kind:` and `schema:`.
-    // Enforced here, not in the parser, because test fixtures author their own
-    // `_index.yaml` without `kind:` or `schema:` (15 fixture sites) — parser
-    // enforcement would break them, and the contract forbids editing fixtures
-    // to make this pass. Without the pin a missing `kind:` or `schema:` parses
-    // and fails far downstream; the pin moves the failure to the file that lacks it.
-    for index in &indexes {
-        match validate_real_index_file(index) {
-            Ok(_) => indexes_loaded += 1,
-            Err(err) => failures.push(format!("{}: {err:#}", index.display())),
-        }
-        match validate_index_templates(index) {
-            Ok(count) => templates_validated += count,
-            Err(err) => failures.push(format!("{}: {err:#}", index.display())),
-        }
+    let census = validate_schema_vocabulary(&root).expect("strict production schema census");
+    assert!(census.indexes.len() >= 5);
+    // This index owns no pages and would escape the page-load template pass.
+    assert!(census.indexes[&root.join("cmis/cdb-commands/_index.yaml")] > 0);
+    assert!(census.indexes.values().sum::<usize>() >= 30);
+    IndexLoader::collect_page_schemas(&root, None).expect("unfiltered production page loader");
+}
+
+#[test]
+fn census_rejects_empty_or_uncovered_input() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let err = validate_schema_vocabulary(root).unwrap_err();
+    assert!(err.to_string().contains("no production schema documents"));
+    std::fs::write(root.join("page.yaml"), format!("{PAGE_HEADER}fields: []\n")).unwrap();
+    for (bytes, expected) in [
+        (&b"\xff"[..], "failed to read schema input"),
+        (&b"fields: [\n"[..], "failed to parse schema input"),
+        (&b"fields: []\n"[..], "uncovered fragment"),
+        (
+            &b"schema: openxcvr.unknown.v1\n"[..],
+            "uncovered schema namespace",
+        ),
+    ] {
+        let path = root.join("extra.yml");
+        std::fs::write(&path, bytes).unwrap();
+        let err = format!("{:#}", validate_schema_vocabulary(root).unwrap_err());
+        assert!(err.contains("extra.yml") && err.contains(expected), "{err}");
+        std::fs::remove_file(path).unwrap();
     }
-    assert_eq!(
-        indexes_loaded,
-        indexes.len(),
-        "loaded {indexes_loaded} of {} _index.yaml files found under {}; \
-         every index document must load strictly through IndexFile; \
-         failures:\n{}",
-        indexes.len(),
-        root.display(),
-        failures.join("\n")
-    );
-    assert!(
-        failures.is_empty(),
-        "{} index file(s) failed strict loading or template validation:\n{}",
-        failures.len(),
-        failures.join("\n")
-    );
-    // Floor for the same reason as the document floor: a walk that stops
-    // seeing templates must fail instead of passing vacuously (the tree
-    // holds 36 today).
-    assert!(
-        templates_validated >= 30,
-        "only {templates_validated} index templates validated under {}",
-        root.display()
-    );
-    // The unfiltered production loader reads every index its walker reaches
-    // (all of them today) and now validates each one's templates on that
-    // path; it must also read the real tree cleanly.
-    IndexLoader::collect_page_schemas(&root, None)
-        .unwrap_or_else(|e| panic!("the production loader must read the tree cleanly: {e:#}"));
+    assert_eq!(validate_schema_vocabulary(root).unwrap().documents.len(), 1);
 }
 
 // ── misspelled keys must fail loud and be named ─────────────────────────────
@@ -1224,7 +962,7 @@ fn rejects_unknown_nested_key_in_calibration() {
 
 #[test]
 fn real_index_schema_pin_catches_missing_schema() {
-    let (_dir, cmis_index) = setup_cmis_fixture();
+    let (dir, cmis_index) = setup_cmis_fixture();
     let content = std::fs::read_to_string(&cmis_index).expect("read index");
     let bad = content
         .lines()
@@ -1235,7 +973,7 @@ fn real_index_schema_pin_catches_missing_schema() {
     std::fs::write(&cmis_index, bad).expect("write index");
 
     // Deleting `schema:` must be caught by the real-index validation pin!
-    let err = validate_real_index_file(&cmis_index)
+    let err = validate_schema_vocabulary(dir.path())
         .expect_err("deleting `schema:` from a copy of a real _index.yaml must be caught by the schema presence pin");
     let msg = format!("{err:#}");
     assert!(

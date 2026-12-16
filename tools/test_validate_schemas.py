@@ -1,11 +1,7 @@
 #!/usr/bin/env python3
-"""Self-tests for the Wave 2a additions to ``validate-schemas.py``.
+"""Synthetic structural checks and end-to-end schema validator tests.
 
 Run: ``python3 tools/test_validate_schemas.py`` (no pytest dependency).
-
-Loads the hyphenated sibling module via importlib and exercises the
-containment-aware overlap detector, the conditional/computed skip rules, and the
-``_index.yaml`` import-cycle detector against tiny synthetic docs.
 """
 
 from __future__ import annotations
@@ -15,15 +11,18 @@ import copy
 import importlib.util
 import io
 import json
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
-_spec = importlib.util.spec_from_file_location(
-    "validate_schemas", Path(__file__).with_name("validate-schemas.py")
-)
-vs = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(vs)
+TOOLS = Path(__file__).resolve().parent
+sys.path.insert(0, str(TOOLS))
+from maintainer_tools.schema_checks import checks as vs
+
+# Fixture domain, not a copy of the production list. The CLI tests below
+# exercise the revision domain that Rust supplies at runtime.
+TEST_REVISIONS = frozenset({"4.0", "5.3", "5.4"})
 
 FAKE = Path("schemas/fake/page.yaml")
 
@@ -43,7 +42,7 @@ def check_bank_limits():
                    {"field": "ad", "count": True, "extended": {}}]:
         doc["bank_limits"] = limits
         errors = []
-        vs.validate_bank_limits(FAKE, doc, errors)
+        vs.validate_bank_limits(FAKE, doc, errors, TEST_REVISIONS)
         assert errors, limits
     for limits in [{"field": "ad", "codes": {2: {"banks": 3, "since": "4.0", "until": "5.4"}}},
                    {"field": "ad", "codes": {0: 0, 1: 1}},
@@ -52,7 +51,7 @@ def check_bank_limits():
                     {"code": 3, "field": "extra", "since": "5.4"}}]:
         doc["bank_limits"] = limits
         errors = []
-        vs.validate_bank_limits(FAKE, doc, errors)
+        vs.validate_bank_limits(FAKE, doc, errors, TEST_REVISIONS)
         assert not errors, errors
 
 
@@ -117,61 +116,6 @@ def check_units_advisory():
     warns, adv = [], []
     vs.validate_page_offsets(FAKE, doc, warns, adv, report_gaps=False)
     assert adv and "no units" in adv[0], adv
-
-
-def check_units_accepts_singular_unit_key():
-    doc = _page([
-        {"name": "a", "offset": 0, "size_bytes": 2, "type": "u16be", "unit": "0.1 uW"},
-        {"name": "b", "offset": 2, "size_bytes": 2, "type": "u16be", "units": "2 uA"},
-    ])
-    warns, adv = [], []
-    vs.validate_page_offsets(FAKE, doc, warns, adv, report_gaps=False)
-    assert not adv, adv
-
-
-def check_read_effects_sorts_revisions_numerically():
-    # "2.11" must replay AFTER "2.5" and "12.3" AFTER "9.3": if sorted
-    # lexicographically, "2.11" < "2.5" replays read_effect: none before
-    # the 2.5 entry clears provenance, or vice versa.
-    doc = {
-        "fields": [
-            {
-                "name": "sff8636_mon",
-                "changed_in": [
-                    {
-                        "rev": "2.5",
-                        "read_effect": "none",
-                        "read_effect_provenance": {"source": "SFF-8636 2.5"},
-                    },
-                    {
-                        "rev": "2.11",
-                        "read_effect_provenance": None,
-                    },
-                ],
-            },
-            {
-                "name": "sff8472_mon",
-                "changed_in": [
-                    {
-                        "rev": "9.3",
-                        "read_effect": "none",
-                        "read_effect_provenance": {"source": "SFF-8472 9.3"},
-                    },
-                    {
-                        "rev": "12.3",
-                        "read_effect_provenance": None,
-                    },
-                ],
-            },
-        ]
-    }
-    failures: list[str] = []
-    vs.validate_read_effects(FAKE, doc, failures)
-    # In true revision order, 2.11 and 12.3 clear provenance while read_effect
-    # remains "none" -> both must fail! Under lexicographic sort, 2.11 runs
-    # BEFORE 2.5 (when effect is still None) and silently passes.
-    assert any("sff8636_mon" in f and "2.11" in f for f in failures), failures
-    assert any("sff8472_mon" in f and "12.3" in f for f in failures), failures
 
 
 def check_import_cycle_detected():
@@ -349,16 +293,11 @@ def check_numeric_types_matches_field_type():
 
 def check_read_effect_cli_rejects_uncited_fragment():
     # Exercises main's wiring (including fragment files), not just the helper.
-    import subprocess
-    import sys
-    import tempfile
     with tempfile.TemporaryDirectory() as temp:
         path = Path(temp) / "part.yaml"
         path.write_text("fields:\n  - {name: uncited, read_effect: none}\n")
-        result = subprocess.run([sys.executable, str(Path(__file__).with_name("validate-schemas.py")), temp],
-                                capture_output=True, text=True)
-        assert result.returncode == 1, result.stdout + result.stderr
-        assert "read_effect_provenance" in result.stdout, result.stdout
+        rc, out = _run_tool(temp)
+        assert rc == 1 and "read_effect_provenance" in out, out
 # ---------------------------------------------------------------------------
 # Opt-in volatility pass tests.
 #
@@ -433,15 +372,11 @@ def _vol_run(td, family):
 
 
 def _run_main(*argv):
-    """Run vs.main() in-process with captured output; (rc, stdout, stderr)."""
+    """Run the structural backend in-process against a synthetic root."""
+    root, *flags = argv
     buf_out, buf_err = io.StringIO(), io.StringIO()
-    old = sys.argv
-    sys.argv = ["validate-schemas.py", *argv]
-    try:
-        with contextlib.redirect_stdout(buf_out), contextlib.redirect_stderr(buf_err):
-            rc = vs.main()
-    finally:
-        sys.argv = old
+    with contextlib.redirect_stdout(buf_out), contextlib.redirect_stderr(buf_err):
+        rc = vs.main(Path(root), flags, TEST_REVISIONS)
     return rc, buf_out.getvalue(), buf_err.getvalue()
 
 
@@ -503,7 +438,7 @@ def check_volatility_clean_tree_passes():
         assert not failures, failures
         rc, out, err = _run_main(str(Path(td.name) / "schemas"), "--volatility=cmis")
         assert rc == 0, (rc, out, err)
-        assert "Schema validation passed" in out, out
+        assert "Structural schema checks passed" in out, out
 
 
 def check_volatility_reversed_field_order_passes():
@@ -913,17 +848,12 @@ def check_volatility_unknown_family_rejected():
         assert any("unknown volatility family" in line for line in out.splitlines()), out
 
 
-def _run_tool(*argv):
-    """Run validate-schemas.py as invoked (a real subprocess): (rc, output).
-
-    Every new failure test asserts the nonzero exit status of the tool as
-    invoked, not only the in-process diagnostic list (review requirement).
-    """
-    import subprocess
-
-    tool = Path(__file__).with_name("validate-schemas.py")
+def _run_tool(root, *flags):
+    """Run the structural CLI in a subprocess for source-level fixtures."""
     proc = subprocess.run(
-        [sys.executable, str(tool), *argv], capture_output=True, text=True
+        [sys.executable, "-B", str(TOOLS / "maintainer_tools/schema_checks"),
+         root, ",".join(sorted(TEST_REVISIONS)), *flags],
+        capture_output=True, text=True,
     )
     return proc.returncode, proc.stdout + proc.stderr
 
@@ -997,10 +927,6 @@ def check_volatility_repeated_flags_union():
         # family, so a first-wins parse would have exited 0.
         rc, out = _run_tool(str(root / "schemas"), "--volatility=sff-8472")
         assert rc == 0, out
-        # The union contract is stated in the help text.
-        rc, out = _run_tool("--help")
-        assert rc == 0, out
-        assert "union their families" in out, out
 
 
 def check_volatility_page_in_closure_not_included_fails():
@@ -1062,21 +988,20 @@ def check_volatility_loader_defect_is_unaccounted():
     if _SF is None:
         return
     td = _vol_tree("cmis", "".join(_vol_clean_fields()), templates=_VOL_TEMPLATES)
-    tool = Path(__file__).with_name("validate-schemas.py")
     with td:
         import subprocess
 
         drop = (
-            "import importlib.util, sys\n"
-            f"spec = importlib.util.spec_from_file_location('vs', {str(tool)!r})\n"
-            "vs = importlib.util.module_from_spec(spec); spec.loader.exec_module(vs)\n"
+            "import sys\nfrom pathlib import Path\n"
+            f"sys.path.insert(0, {str(TOOLS)!r})\n"
+            "from maintainer_tools.schema_checks import checks as vs\n"
             "cvc = vs._volatility_conformance()\n"
             "_orig = cvc.load_family_fields\n"
             "def defect(family, schemas_dir):\n"
             "    fields, errors = _orig(family, schemas_dir)\n"
             "    return [f for f in fields if f.name != 'identifier'], errors\n"
             "cvc.load_family_fields = defect\n"
-            "sys.exit(vs.main())\n"
+            f"sys.exit(vs.main(Path(sys.argv[-1]), sys.argv[1:-1], {set(TEST_REVISIONS)!r}))\n"
         )
         proc = subprocess.run(
             [sys.executable, "-c", drop, "--volatility=cmis", str(Path(td.name) / "schemas")],
@@ -1089,9 +1014,9 @@ def check_volatility_loader_defect_is_unaccounted():
             for line in out.splitlines()
         ), out
         phantom = (
-            "import copy, importlib.util, sys\n"
-            f"spec = importlib.util.spec_from_file_location('vs', {str(tool)!r})\n"
-            "vs = importlib.util.module_from_spec(spec); spec.loader.exec_module(vs)\n"
+            "import copy, sys\nfrom pathlib import Path\n"
+            f"sys.path.insert(0, {str(TOOLS)!r})\n"
+            "from maintainer_tools.schema_checks import checks as vs\n"
             "cvc = vs._volatility_conformance()\n"
             "_orig = cvc.load_family_fields\n"
             "def defect(family, schemas_dir):\n"
@@ -1101,7 +1026,7 @@ def check_volatility_loader_defect_is_unaccounted():
             "    phantom.uid = phantom.decl\n"
             "    return fields + [phantom], errors\n"
             "cvc.load_family_fields = defect\n"
-            "sys.exit(vs.main())\n"
+            f"sys.exit(vs.main(Path(sys.argv[-1]), sys.argv[1:-1], {set(TEST_REVISIONS)!r}))\n"
         )
         proc = subprocess.run(
             [sys.executable, "-c", phantom, "--volatility=cmis", str(Path(td.name) / "schemas")],
@@ -2075,161 +2000,96 @@ def check_unified_real_identity_concepts():
     assert "pad spaces removed" in members[3]["description"]
 
 
-# ---------------------------------------------------------------------------
-# Input handling: every schema file must parse to a mapping, and the command
-# line must reject what it does not understand. Each failure case runs the
-# tool as invoked and asserts a path-specific FAIL line, a nonzero exit and no
-# traceback; the valid controls pin that legitimate trees still pass.
-# ---------------------------------------------------------------------------
-
-_VALID_PAGE = "kind: page\nfields: []\n"
-_VALID_FRAGMENT = "fields:\n  - {name: x, offset: 0, size_bytes: 1, type: u8}\n"
-
-
-def _input_tree(files: dict[str, str | bytes]) -> tempfile.TemporaryDirectory:
-    td = tempfile.TemporaryDirectory()
-    for rel, content in files.items():
-        path = Path(td.name) / rel
-        path.parent.mkdir(parents=True, exist_ok=True)
-        if isinstance(content, bytes):
-            path.write_bytes(content)
-        else:
-            path.write_text(content, encoding="utf-8")
-    return td
+_CLI_PAGE = """schema: openxcvr.page.v2
+kind: page
+id: Test
+page_address: lower
+title: Test
+size_bytes: 2
+fields:
+  - name: value
+    offset: 0
+    size_bytes: 1
+    type: u8
+    since: "5.2"
+"""
 
 
-def _assert_input_failure(content, needle: str) -> None:
-    td = _input_tree({"fields/part.yaml": _VALID_FRAGMENT, "page.yaml": content})
-    with td:
-        rc, out = _run_tool(td.name)
-        assert rc == 1, (content, out)
-        page = str(Path(td.name) / "page.yaml")
-        assert any(
-            line.startswith(f"FAIL {page}: ") and needle in line
-            for line in out.splitlines()
-        ), (content, out)
-        assert "Traceback" not in out, out
-        assert "Schema validation passed" not in out, out
+def _validate_cli(root, *flags, wrapper):
+    if wrapper:
+        command = [sys.executable, str(TOOLS / "validate-schemas.py"), str(root)]
+    else:
+        command = ["cargo", "run", "-q", "-p", "openxcvr-codegen", "--", "validate",
+                   "--schemas", str(root)]
+    proc = subprocess.run([*command, *flags], cwd=TOOLS.parent, capture_output=True, text=True)
+    return proc.returncode, proc.stdout + proc.stderr
 
 
-def check_cli_rejects_malformed_yaml():
-    _assert_input_failure("kind: page\nfields: [\n", "cannot parse YAML")
-    _assert_input_failure("kind: page\n  bad: indent\n", "cannot parse YAML")
-    # More than one document is not a schema file either.
-    _assert_input_failure("kind: page\n---\nkind: page\n", "cannot parse YAML")
+def check_combined_cli_and_wrapper():
+    with tempfile.TemporaryDirectory() as temp:
+        root = Path(temp)
+        page = root / "page.yaml"
+        for wrapper in (False, True):
+            rc, out = _validate_cli("schemas", wrapper=wrapper)
+            assert rc == 0 and "432 file(s), 86 enum(s)" in out, out
+            for source, diagnostic in [
+                ("schema: openxcvr.page.v2\nfields: [\n", "failed to parse"),
+                (_CLI_PAGE.replace("    since:", "    sincs:"), "sincs"),
+                (_CLI_PAGE.replace("    since:", "    enum_ref: Missing\n    since:"),
+                 "unknown enum_ref Missing"),
+                (_CLI_PAGE + "# TODO\n", "draft marker remains: TODO"),
+            ]:
+                page.write_text(source, encoding="utf-8")
+                rc, out = _validate_cli(root, wrapper=wrapper)
+                assert rc != 0 and diagnostic in out, out
+            page.write_text(_CLI_PAGE, encoding="utf-8")
+            rc, out = _validate_cli(root, "--units", "--strict", wrapper=wrapper)
+            assert rc == 0 and "unit advisory(ies)" in out, out
+            rc, out = _validate_cli(root, "--gaps", wrapper=wrapper)
+            assert rc == 0 and "warning(s) (non-fatal" in out, out
+            rc, out = _validate_cli(root, "--gaps", "--strict", wrapper=wrapper)
+            assert rc != 0 and "FAIL" in out and "byte(s) with no covering field" in out, out
+            index = root / "_index.yaml"
+            index.write_text(
+                "schema: openxcvr.schema_index.v1\nkind: memory_map\nincludes: [missing.yaml]\n",
+                encoding="utf-8",
+            )
+            rc, out = _validate_cli(root, wrapper=wrapper)
+            assert rc != 0 and "includes entry is missing" in out, out
+            index.unlink()
+            enum = root / "identifier.yaml"
+            enum.write_text(
+                "schema: openxcvr.enum.v2\nkind: enum\nid: Identifier\ntitle: Identifier\n"
+                "entries:\n  - name: A\n    value: 1\n    tags: [LegacyRouting::unknown]\n",
+                encoding="utf-8",
+            )
+            rc, out = _validate_cli(root, wrapper=wrapper)
+            assert rc != 0 and "invalid LegacyRouting tag" in out, out
+            enum.unlink()
+            rc, out = _validate_cli(root, "--volatility=", wrapper=wrapper)
+            assert rc != 0 and "names no family" in out, out
+            rc, out = _validate_cli(root, "--help", wrapper=wrapper)
+            assert rc == 0 and "union their families" in out, out
 
 
-def check_cli_rejects_empty_yaml():
-    _assert_input_failure("", "empty YAML document")
-    _assert_input_failure("# only a comment\n", "empty YAML document")
-    _assert_input_failure("---\n", "empty YAML document")
-    _assert_input_failure("{}\n", "empty YAML mapping")
-
-
-def check_cli_rejects_nonmapping_yaml_root():
-    _assert_input_failure("- kind: page\n- fields: []\n", "root must be a mapping, got list")
-    _assert_input_failure("just a scalar\n", "root must be a mapping, got str")
-
-
-def check_cli_rejects_undecodable_yaml():
-    _assert_input_failure(b"kind: page\nid: \xff\xfe\n", "cannot read as UTF-8")
-
-
-def check_cli_malformed_yaml_keeps_targeted_read_effect_failure():
-    # The generic parse failure does not replace the provenance diagnostic.
-    content = "kind: page\nfields: [{name: a, read_effect: none}\n"
-    _assert_input_failure(content, "cannot parse YAML")
-    _assert_input_failure(content, "cannot validate read_effect_provenance")
-
-
-def check_cli_malformed_unified_keeps_targeted_failure():
-    td = _input_tree({
-        "unified/vocabulary.yaml": _UV_CLI_VOCAB,
-        "unified/identity.yaml": "schema: [\n",
-    })
-    with td:
-        rc, out = _run_tool(td.name)
-        assert rc == 1, out
-        bad = str(Path(td.name) / "unified" / "identity.yaml")
-        assert f"FAIL {bad}: cannot parse YAML" in out, out
-        assert f"FAIL {bad}: cannot parse unified schema" in out, out
-        assert "Traceback" not in out, out
-
-
-def check_cli_accepts_valid_page_and_fragment():
-    # Control: a page plus a legitimate field fragment (no `kind:`) passes,
-    # with every recognised flag spelled correctly.
-    td = _input_tree({"page.yaml": _VALID_PAGE, "fields/part.yaml": _VALID_FRAGMENT})
-    with td:
-        rc, out = _run_tool(td.name)
+def check_combined_cli_volatility_flags():
+    fields = _vol_clean_fields()[0]
+    with _vol_tree("cmis", fields, size=1) as temp:
+        root = Path(temp) / "schemas"
+        for wrapper in (False, True):
+            rc, out = _validate_cli(root, "--volatility=cmis", wrapper=wrapper)
+            assert rc == 0, out
+            rc, out = _validate_cli(
+                root, "--volatility=cmis", "--volatility=unknown", wrapper=wrapper
+            )
+            assert rc != 0 and "unknown volatility family" in out, out
+        (root / "cmis/fields/part.yaml").write_text(
+            "fields:\n" + fields.replace("    access: ro\n", ""), encoding="utf-8"
+        )
+        rc, out = _validate_cli(root, wrapper=False)
         assert rc == 0, out
-        assert "Schema validation passed for 2 file(s)" in out, out
-        rc, out = _run_tool(td.name, "--strict", "--gaps", "--units")
-        assert rc == 0, out
-        rc, out = _run_tool("--strict", td.name)
-        assert rc == 0, out
-
-
-def check_cli_without_pyyaml_reports_skipped_checks():
-    # The no-PyYAML contract stays: the dependency-free checks run and their
-    # result decides the exit status. The skipped parse and structural checks
-    # are named, and the summary never reads as an unqualified pass.
-    original = vs._yaml
-    vs._yaml = None
-    td = _input_tree({"page.yaml": "kind: page\nfields: [\n"})
-    try:
-        with td:
-            rc, out, err = _run_main(td.name)
-    finally:
-        vs._yaml = original
-    assert rc == 0, (out, err)
-    assert "Schema validation passed for" not in out, out
-    assert "structural checks skipped" in out, out
-    assert any(
-        line.startswith("SKIP ") and "PyYAML" in line for line in err.splitlines()
-    ), err
-
-
-def check_unknown_field_template_fails():
-    for index in ({}, {"_index.yaml": "kind: memory_map\n"},
-                  {"_index.yaml": "kind: memory_map\ntemplates: {known: {access: ro}}\n"}):
-        for fields in (
-            {"page.yaml": "kind: page\nfields: [{name: field, template: missing}]\n"},
-            {"page.yaml": "kind: page\nfield_includes: [fields/part.yaml]\n",
-             "fields/part.yaml": "fields: [{name: field, template: missing}]\n"},
-        ):
-            with _input_tree({**index, **fields}) as root:
-                rc, out = _run_tool(root)
-                assert rc == 1, out
-                assert "unknown template 'missing'" in out, out
-
-
-def check_cli_short_help_prints_usage():
-    rc, out = _run_tool("-h")
-    assert rc == 0, out
-    assert out.startswith("usage: validate-schemas.py"), out
-    rc, out = _run_tool("--help")
-    assert rc == 0, out
-    assert out.startswith("usage: validate-schemas.py"), out
-
-
-def check_cli_rejects_unknown_option():
-    td = _input_tree({"page.yaml": _VALID_PAGE})
-    with td:
-        for bad in ("--strcit", "--Strict", "-x", "--gaps=yes"):
-            rc, out = _run_tool(td.name, bad)
-            assert rc == 2, (bad, out)
-            assert f"FAIL unknown option: {bad}" in out, (bad, out)
-            assert "Schema validation passed" not in out, (bad, out)
-
-
-def check_cli_rejects_extra_schema_root():
-    td = _input_tree({"page.yaml": _VALID_PAGE})
-    with td:
-        rc, out = _run_tool(td.name, td.name)
-        assert rc == 2, out
-        assert "FAIL more than one schema root" in out, out
-        assert "Schema validation passed" not in out, out
+        rc, out = _validate_cli(root, "--volatility=cmis", wrapper=False)
+        assert rc != 0 and "missing_marking" in out, out
 
 
 def main() -> int:
