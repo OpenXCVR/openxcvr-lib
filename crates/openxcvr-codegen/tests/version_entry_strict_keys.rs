@@ -284,10 +284,7 @@ fn schema_v2_fixtures_match_production_validation() {
             );
             continue;
         }
-        let mut page = page.unwrap_or_else(|err| panic!("{name}: {err:#}"));
-        // The lint fixtures use zero-based offsets on upper pages. Give the
-        // validator a full address space without changing the field declarations.
-        page.size_bytes = Some(256);
+        let page = page.unwrap_or_else(|err| panic!("{name}: {err:#}"));
         let pages = [page];
         let enums: Vec<_> = std::fs::read_dir(&fixture)
             .unwrap()
@@ -299,10 +296,8 @@ fn schema_v2_fixtures_match_production_validation() {
                     .starts_with("enum-")
             })
             .map(|path| {
-                // The lint fixture enums omit the title required by the Rust IR.
                 let yaml = std::fs::read_to_string(path).unwrap();
-                serde_norway::from_str::<EnumSchema>(&format!("title: Fixture enum\n{yaml}"))
-                    .unwrap()
+                serde_norway::from_str::<EnumSchema>(&yaml).unwrap()
             })
             .collect();
         let page_result = validate_pages(&pages);
