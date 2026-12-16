@@ -15,7 +15,7 @@
 use std::cell::RefCell;
 use std::fs::Metadata;
 use std::io;
-use std::os::fd::{AsRawFd, RawFd};
+use std::os::fd::{AsRawFd, BorrowedFd, RawFd};
 use std::path::Path;
 use std::rc::Rc;
 use std::time::Instant;
@@ -24,6 +24,7 @@ use openxcvr_core::transports::linux_i2c::{I2cDev, SMBUS_I2C_BLOCK_MAX};
 
 use crate::bus::{Address7, I2cBus, Limits};
 use crate::exclusive::DeviceLock;
+use crate::ofd_lock;
 use crate::{remaining, Error, ErrorKind, Result};
 
 /// One i2c-dev adapter node under an advisory per-adapter-node lock, so a
@@ -79,11 +80,23 @@ impl I2cDevBus {
         node: I2cDev,
         functions: impl FnOnce(&I2cDev) -> io::Result<libc::c_ulong>,
     ) -> Result<Self> {
+        // Bind an OFD lock directly to the retained adapter descriptor as well,
+        // so cooperating callers holding an FD-bound OFD lock (even across
+        // isolated /tmp namespaces) contend before any bus ioctl runs.
+        // SAFETY: `node` owns the descriptor and outlives the borrowed view.
+        let fd = unsafe { BorrowedFd::borrow_raw(node.as_raw_fd()) };
+        ofd_lock::try_lock_fd(fd)?;
         let mode = TransferMode::for_functions(functions(&node).map_err(|e| map(e, Phase::Open))?)?;
         Ok(Self {
             adapter: Adapter { node, mode },
             _lock: lock,
         })
+    }
+
+    /// Returns `true` when called in the process that opened this bus.
+    #[must_use]
+    pub fn is_creator_process(&self) -> bool {
+        self._lock.is_creator_process()
     }
 
     /// Returns metadata for the open adapter descriptor, not its original path.
@@ -660,6 +673,52 @@ mod tests {
         .unwrap();
         assert_eq!(error.kind, ErrorKind::Unsupported);
         DeviceLock::acquire(path.as_os_str()).expect("released after unsupported capability mask");
+    }
+
+    #[test]
+    fn finish_open_contends_with_fd_bound_ofd_lock_before_ioctls() {
+        use std::os::fd::AsFd;
+
+        let _guard = crate::test_guard();
+        let dir = TestDir::new();
+        let path = dir.0.join("node");
+        fs::write(&path, []).unwrap();
+
+        let other = fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(&path)
+            .unwrap();
+        let fd_guard = ofd_lock::FdLockGuard::acquire(other.as_fd()).expect("external OFD lock");
+
+        let error = I2cDevBus::open_verified_with(
+            &path,
+            |path| I2cDev::open_nofollow(path),
+            |_| Ok(()),
+            |_| panic!("I2C_FUNCS must not run while FD-bound OFD lock is held"),
+        )
+        .err()
+        .unwrap();
+        assert_eq!(error.kind, ErrorKind::Busy);
+        assert!(!error.write_may_have_applied);
+
+        drop(fd_guard);
+        let bus = I2cDevBus::open_verified_with(
+            &path,
+            |path| I2cDev::open_nofollow(path),
+            |_| Ok(()),
+            |_| Ok(I2C_FUNC_I2C),
+        )
+        .expect("succeeds once FD-bound OFD lock drops");
+        assert!(bus.is_creator_process());
+        // While bus is open, an external FD-bound OFD lock on the same inode contends.
+        assert_eq!(
+            ofd_lock::try_lock_fd(other.as_fd()).unwrap_err().kind,
+            ErrorKind::Busy
+        );
+        drop(bus);
+        ofd_lock::try_lock_fd(other.as_fd()).expect("FD-bound OFD lock released when bus drops");
+        ofd_lock::unlock_fd(other.as_fd()).unwrap();
     }
 
     #[test]

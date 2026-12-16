@@ -13,18 +13,17 @@ publish = false
 
 [features]
 default = []
-# hid also takes libc: its host-state diagnosis checks node permission with access(2).
-hid = ["dep:hidapi", "dep:libc"]
+hid = ["dep:hidapi"]
 # Keep-bound Linux i2c-dev bus (openxcvr_transports::i2cdev::I2cDevBus) over
 # the I2cBus -> paged::Memory path. Linux-only; shares openxcvr-core's
 # pure-Rust i2c-dev access layer, so it also enables core's linux-i2c.
-linux-i2c = ["openxcvr-core/linux-i2c", "dep:libc"]
+linux-i2c = ["openxcvr-core/linux-i2c"]
 
 [dependencies]
 openxcvr-core = { version = "0.3.0", path = "../openxcvr-core" }
 hidapi = { version = "=2.6.7", optional = true, default-features = false, features = ["linux-static-hidraw", "windows-native"] }
 
-# Shared by `hid` (access(2)) and `linux-i2c`. Linux-only: every libc use is
-# `cfg(target_os = "linux")`, so other targets never build it.
-[target.'cfg(target_os = "linux")'.dependencies]
-libc = { version = "0.2", optional = true }
+# Used by `ofd_lock` on all Unix targets (and by `hid` / `linux-i2c` on Linux).
+# Non-Unix targets (such as Windows) never build libc.
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"

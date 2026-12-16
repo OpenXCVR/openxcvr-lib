@@ -37,18 +37,12 @@ pub mod hid;
 pub mod host_state;
 #[cfg(all(feature = "linux-i2c", target_os = "linux"))]
 pub mod i2cdev;
+pub mod ofd_lock;
 pub mod paged;
 // Experimental ioctl/dev_t layout is verified only for Linux x86_64.
 // `hid` alone never enables the i2c-dev-shaped pinned prototype.
 #[cfg(all(feature = "linux-i2c", target_os = "linux", target_arch = "x86_64"))]
 mod pinned;
-// Internal, unintegrated Linux x86_64 shared-inode OFD lock primitive.
-#[cfg(all(
-    any(feature = "hid", feature = "linux-i2c"),
-    target_os = "linux",
-    target_arch = "x86_64"
-))]
-mod ofd_lock;
 
 use std::{fmt, time::Instant};
 
