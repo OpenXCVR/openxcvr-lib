@@ -1,7 +1,8 @@
 """Private structural, hygiene and opt-in volatility checks for codegen validate.
 
 The Rust CLI owns vocabulary and IR validation and supplies the CMIS revision
-list. The structural checks retain their own advisory and warning severities.
+list. The structural checks retain their own advisory and warning severities
+and fail closed when PyYAML is unavailable.
 """
 
 from __future__ import annotations
@@ -11,9 +12,11 @@ import re
 import sys
 from pathlib import Path
 
-try: # Optional: the offset/units checks need a real YAML
-    import yaml as _yaml  # parser. The existing checks stay dependency-free; if
-except ImportError:  # PyYAML is absent we simply skip the structural pass.
+try:
+    import yaml as _yaml
+except ImportError:
+    # Kept importable so callers/tests can detect absence and fail closed
+    # instead of silently skipping structural checks.
     _yaml = None
 
 # Numeric primitive types, mirroring the numeric variants of `FieldType` in
@@ -110,6 +113,15 @@ def collect_list_values(lines: list[str], key: str) -> list[str]:
 
         if stripped == f"{key}: []":
             return values
+        if stripped.startswith(f"{key}:"):
+            rest = strip_inline_comment(stripped.split(":", 1)[1]).strip()
+            if rest.startswith("[") and rest.endswith("]"):
+                inner = rest[1:-1].strip()
+                if inner:
+                    values.extend(
+                        item for item in (scalar(part) for part in inner.split(",")) if item
+                    )
+                continue
         if stripped == f"{key}:":
             in_key = True
             key_indent = indent
@@ -234,13 +246,72 @@ def validate_enum(
         seen_values.add(value)
 
 
-def check_rev(path: Path, key: str, raw_value: str, failures: list[str], cmis_revs: frozenset[str]) -> None:
-    """Append a failure if `raw_value` is not a known CMIS rev string."""
+PAGE_SCHEMAS = frozenset({"openxcvr.page.v1", "openxcvr.page.v2"})
+
+# Modeled non-CMIS family revision domains, mirroring `Rev::SFF8636_ALL` and
+# `Rev::SFF8472_ALL` in `crates/openxcvr-codegen/src/ir/version.rs`.
+SFF8636_REVS = frozenset({"1.3", "1.4", "1.5", "2.0", "2.5", "2.8", "2.11", "2.12"})
+SFF8472_REVS = frozenset({
+    "9.3", "9.5", "10.2", "10.4", "11.0", "11.3", "11.4", "12.3", "12.4", "12.5",
+})
+
+
+def _page_spec_id(lines: list[str]) -> str | None:
+    """Extract top-level `spec.id` from page YAML lines (block or flow style)."""
+    in_spec = False
+    spec_indent = 0
+    for raw in lines:
+        if not raw.strip() or raw.lstrip().startswith("#"):
+            continue
+        indent = len(raw) - len(raw.lstrip(" "))
+        stripped = raw.strip()
+        if in_spec:
+            if indent <= spec_indent:
+                in_spec = False
+            elif stripped.startswith("id:"):
+                return scalar(stripped.split(":", 1)[1]) or None
+        if indent == 0 and stripped.startswith("spec:"):
+            rest = strip_inline_comment(stripped.split(":", 1)[1]).strip()
+            if rest.startswith("{"):
+                match = re.search(
+                    r"(?:^|[{,]\s*)id\s*:\s*(\"[^\"]*\"|'[^']*'|[^\s,}]+)",
+                    rest,
+                )
+                if match:
+                    return scalar(match.group(1)) or None
+            else:
+                in_spec = True
+                spec_indent = indent
+    return None
+
+
+def family_revs_for_spec(
+    spec_id: str | None, cmis_revs: frozenset[str]
+) -> frozenset[str]:
+    """Return the valid revision domain for a page's `spec.id`.
+
+    Mirrors `family_revs_for_spec` in `crates/openxcvr-codegen/src/ir/version.rs`:
+    modeled families resolve within their own domain; omitted or companion
+    specs fall back to `cmis_revs`.
+    """
+    if spec_id == "sff-8636":
+        return SFF8636_REVS
+    if spec_id == "sff-8472":
+        return SFF8472_REVS
+    return cmis_revs
+
+
+def check_rev(
+    path: Path, key: str, raw_value: str, failures: list[str], valid_revs: frozenset[str]
+) -> None:
+    """Append a failure if `raw_value` is not a known revision string for the family."""
+    if raw_value.startswith("#"):
+        return
     value = scalar(raw_value)
-    if value and value not in cmis_revs:
+    if value not in valid_revs:
         failures.append(
             f"{path}: invalid rev string {value!r} in {key} "
-            f"(expected one of {', '.join(sorted(cmis_revs))})"
+            f"(expected one of {', '.join(sorted(valid_revs, key=_rev_sort_key))})"
         )
 
 
@@ -266,19 +337,39 @@ def version_block_opener(stripped: str) -> str | None:
     return None
 
 
+def _lookup_fragment_lines(
+    path: Path, include: str, file_lines: dict[Path, list[str]]
+) -> tuple[Path, list[str]] | None:
+    direct = path.parent / include
+    if direct in file_lines:
+        return direct, file_lines[direct]
+    target = direct.resolve()
+    for candidate, candidate_lines in file_lines.items():
+        if candidate.resolve() == target:
+            return candidate, candidate_lines
+    return None
+
+
 def validate_page_v2(
-    path: Path, lines: list[str], failures: list[str], cmis_revs: frozenset[str]
+    path: Path,
+    lines: list[str],
+    failures: list[str],
+    cmis_revs: frozenset[str],
+    file_lines: dict[Path, list[str]] | None = None,
 ) -> None:
-    """Validate `openxcvr.page.v2` version-metadata keys.
+    """Validate version-metadata keys on page schemas (`page.v1` and `page.v2`).
 
-    Fires only on files that declare `schema: openxcvr.page.v2`. Checks:
+    Fires on any file declaring `schema: openxcvr.page.v1` or `openxcvr.page.v2`
+    (plus its `field_includes` fragments when `file_lines` is supplied),
+    dispatching against the family's revision domain from `spec.id` (mirroring
+    `family_revs_for_spec` in `crates/openxcvr-codegen/src/ir/version.rs`). Checks:
 
-    1. Every revision string is a known CMIS rev (mirrors `Rev::parse` in
-       `version.rs`): field-level `since:` / `until:`, and `rev:` inside a
-       `changed_in[]` / `renamed_from` / `aliased_to[]` block. Both block style
+    1. Every revision string is a known rev in the page's family domain:
+       `since:` / `until:`, and `rev:` inside a `changed_in[]` /
+       `renamed_from` / `aliased_to[]` block. Both block style
        (`since: "4.0"`) and flow style (`changed_in: [{ rev: "4.0", … }]`) are
        handled, inline `# comments` are ignored, and a `rev:` *outside* a
-       version-metadata block is left alone (it is not a CMIS rev string).
+       version-metadata block is left alone.
     2. `renamed_from.old_name` does not collide with a current field `name:` in
        the same page (a collision makes the per-rev resolved name ambiguous —
        at pre-rename revs two fields would resolve to the same name).
@@ -290,52 +381,71 @@ def validate_page_v2(
     that line parser; the serde_norway-based Rust validator is authoritative for
     those forms.)
     """
-    if "openxcvr.page.v2" not in collect_key_values(lines, "schema"):
+    if not (PAGE_SCHEMAS & set(collect_key_values(lines, "schema"))):
         return
 
-    # Rev-string validity (mirrors `Rev::parse` in version.rs).
+    valid_revs = family_revs_for_spec(_page_spec_id(lines), cmis_revs)
+    sources: list[tuple[Path, list[str]]] = [(path, lines)]
+    if file_lines is not None:
+        seen_sources = {path.resolve()}
+        for include in collect_list_values(lines, "field_includes"):
+            if not include or include.startswith("#"):
+                continue
+            found = _lookup_fragment_lines(path, include, file_lines)
+            if found is not None:
+                frag_canon = found[0].resolve()
+                if frag_canon not in seen_sources:
+                    seen_sources.add(frag_canon)
+                    sources.append(found)
+
+    # Rev-string validity (mirrors `Rev::parse` + `family_revs_for_spec` in version.rs).
     #
-    # `since:` / `until:` are reserved field-level keys, so every occurrence is a
+    # `since:` / `until:` are reserved version keys, so every occurrence is a
     # rev string and is checked wherever it appears (block or flow). `rev:` is
     # generic, so it is checked only while inside a `changed_in:` /
     # `renamed_from:` / `aliased_to:` block, tracked by the indentation at which
     # the block key was declared. Flow content on the block-opening line
     # (`changed_in: [{ rev: "4.0", … }]`) is scanned in place; block-style
     # entries are scanned on the following, more-indented lines.
-    block_indent: int | None = None
-    for raw in lines:
-        if not raw.strip() or raw.lstrip().startswith("#"):
-            continue
-        indent = len(raw) - len(raw.lstrip(" "))
-        stripped = raw.strip()
+    field_names: set[str] = set()
+    old_names: list[tuple[Path, str]] = []
+    for src_path, src_lines in sources:
+        block_indent: int | None = None
+        for raw in src_lines:
+            if not raw.strip() or raw.lstrip().startswith("#"):
+                continue
+            indent = len(raw) - len(raw.lstrip(" "))
+            stripped = raw.strip()
 
-        if block_indent is not None and indent <= block_indent:
-            block_indent = None
+            if block_indent is not None and indent <= block_indent:
+                block_indent = None
 
-        for key, value in rev_pairs(stripped, ("since", "until")):
-            check_rev(path, key, value, failures, cmis_revs)
+            for key, value in rev_pairs(stripped, ("since", "until")):
+                check_rev(src_path, key, value, failures, valid_revs)
 
-        opener = version_block_opener(stripped)
-        if opener is not None:
-            for key, value in rev_pairs(stripped.split(":", 1)[1], ("rev",)):
-                check_rev(path, key, value, failures, cmis_revs)
-            block_indent = indent
-            continue
+            opener = version_block_opener(stripped)
+            if opener is not None:
+                for key, value in rev_pairs(stripped.split(":", 1)[1], ("rev",)):
+                    check_rev(src_path, key, value, failures, valid_revs)
+                block_indent = indent
+                continue
 
-        if block_indent is not None:
-            for key, value in rev_pairs(stripped, ("rev",)):
-                check_rev(path, key, value, failures, cmis_revs)
+            if block_indent is not None:
+                for key, value in rev_pairs(stripped, ("rev",)):
+                    check_rev(src_path, key, value, failures, valid_revs)
 
-    # renamed_from.old_name collision with a current field name.
-    field_names = {
-        scalar(raw.strip()[len("- name:") :])
-        for raw in lines
-        if raw.strip().startswith("- name:")
-    }
-    for old_name in collect_key_values(lines, "old_name"):
+        # renamed_from.old_name collision with a current field name.
+        for raw in src_lines:
+            stripped = raw.strip()
+            if stripped.startswith("- name:"):
+                field_names.add(scalar(stripped[len("- name:") :]))
+        for old_name in collect_key_values(src_lines, "old_name"):
+            old_names.append((src_path, old_name))
+
+    for src_path, old_name in old_names:
         if old_name in field_names:
             failures.append(
-                f"{path}: renamed_from.old_name {old_name!r} collides with a "
+                f"{src_path}: renamed_from.old_name {old_name!r} collides with a "
                 f"current field name in the same page"
             )
 
@@ -426,7 +536,7 @@ def validate_read_effect_text(path: Path, text: str, failures: list[str]) -> Non
 
 def _load_yaml(path: Path):
     if _yaml is None:
-        return None
+        raise RuntimeError("PyYAML (yaml) is required to load YAML schemas")
     try:
         return _yaml.safe_load(path.read_text(encoding="utf-8"))
     except Exception:
@@ -437,7 +547,10 @@ def _page_fields(path: Path, doc: dict) -> list[dict]:
     """Aggregate a page's inline `fields:` plus every `field_includes:` fragment."""
     fields: list[dict] = [f for f in (doc.get("fields") or []) if isinstance(f, dict)]
     for inc in doc.get("field_includes") or []:
-        frag = _load_yaml(path.parent / inc)
+        frag_path = path.parent / inc
+        if not frag_path.is_file():
+            continue
+        frag = _load_yaml(frag_path)
         if isinstance(frag, dict):
             fields.extend(f for f in (frag.get("fields") or []) if isinstance(f, dict))
     return fields
@@ -632,40 +745,73 @@ def validate_page_checksums(path: Path, doc, failures: list[str]) -> None:
             failures.append(f"{path}: checksum '{name}' algorithm must be 'sum8'")
 
 
-def validate_import_cycles(files: list[Path], failures: list[str]) -> None:
-    """Detect cycles in `_index.yaml` `imports:` (the spec import graph)."""
+_INDEX_REF_KEYS = (
+    "imports",
+    "includes",
+    "cdb_commands",
+    "state_machines",
+    "tom_messages",
+)
+_FRAGMENT_REF_KEYS = ("field_includes", "entry_includes")
+
+
+def validate_import_cycles(
+    files: list[Path],
+    failures: list[str],
+    *,
+    docs: dict[Path, object] | None = None,
+) -> None:
+    """Detect cycles in top-level `_index.yaml` `imports:` and fragment includes."""
     if _yaml is None:
+        failures.append("PyYAML (yaml) is required to validate _index.yaml import cycles")
         return
-    graph: dict[str, list[str]] = {}
+
+    graph: dict[Path, list[Path]] = {}
+    labels: dict[Path, str] = {}
     for path in files:
-        if path.name != "_index.yaml":
-            continue
-        doc = _load_yaml(path)
+        canonical = path.resolve()
+        labels.setdefault(canonical, str(path))
+        graph.setdefault(canonical, [])
+        if docs is not None:
+            if path not in docs:
+                continue
+            doc = docs[path]
+        else:
+            doc = _load_yaml(path)
         if not isinstance(doc, dict):
             continue
-        spec = doc.get("spec") or {}
-        sid = spec.get("id") if isinstance(spec, dict) else None
-        if not sid:
-            continue
-        imports = spec.get("imports") if isinstance(spec, dict) else None
-        graph[sid] = list(imports or [])
+
+        ref_keys = _INDEX_REF_KEYS if path.name == "_index.yaml" else _FRAGMENT_REF_KEYS
+        edges = graph[canonical]
+        for key in ref_keys:
+            raw_refs = doc.get(key)
+            if raw_refs is None:
+                continue
+            if not isinstance(raw_refs, list):
+                failures.append(f"{path}: {key} must be a list of paths")
+                continue
+            for ref in raw_refs:
+                if not isinstance(ref, str) or not ref.strip():
+                    continue
+                edges.append((canonical.parent / ref).resolve())
 
     WHITE, GREY, BLACK = 0, 1, 2
     color = {n: WHITE for n in graph}
 
-    def visit(node: str, stack: list[str]) -> None:
+    def visit(node: Path, stack: list[Path]) -> None:
         color[node] = GREY
         for nxt in graph.get(node, []):
             if nxt not in graph:
                 continue
             if color.get(nxt) == GREY:
-                cycle = " -> ".join(stack[stack.index(nxt):] + [nxt])
-                failures.append(f"import cycle in _index.yaml imports: {cycle}")
+                cycle_nodes = stack[stack.index(nxt) :] + [nxt]
+                cycle = " -> ".join(labels.get(n, str(n)) for n in cycle_nodes)
+                failures.append(f"import cycle in schema references: {cycle}")
             elif color.get(nxt) == WHITE:
                 visit(nxt, stack + [nxt])
         color[node] = BLACK
 
-    for node in graph:
+    for node in sorted(graph):
         if color[node] == WHITE:
             visit(node, [node])
 
@@ -1726,24 +1872,42 @@ def main(root: Path, flags: list[str], cmis_revs: frozenset[str]) -> int:
         validate_indexes(path, lines, failures)
         validate_fragment_includes(path, lines, failures)
         validate_enum(path, lines, file_lines, enum_ids, failures)
-        validate_page_v2(path, lines, failures, cmis_revs)
+        validate_page_v2(path, lines, failures, cmis_revs, file_lines=file_lines)
         validate_read_effect_text(path, "\n".join(lines), failures)
 
     readable_files = list(file_lines)
     validate_unified_files(root, readable_files, failures)
 
-    # Wave 2a structural checks (PyYAML-backed; skipped if PyYAML is absent).
-    if _yaml is not None:
+    # Wave 2a structural checks require PyYAML; fail closed if unavailable.
+    if _yaml is None:
+        failures.append(
+            "PyYAML (yaml) is required for structural schema checks "
+            "(page offsets, checksums, bank limits, and import cycles)"
+        )
+    else:
+        parsed_docs: dict[Path, object] = {}
         for path in readable_files:
-            doc = _load_yaml(path)
+            try:
+                doc = _yaml.safe_load("\n".join(file_lines[path]))
+            except Exception as error:
+                failures.append(f"{path}: failed to parse YAML: {error}")
+                continue
+            parsed_docs[path] = doc
             validate_page_offsets(
                 path, doc, warnings, advisories, report_gaps=report_gaps
             )
             validate_page_checksums(path, doc, failures)
             # Only the Rust catalog families own page admission in this stage.
             if path.parent.name in ("cmis", "sff-8636", "sff-8472"):
-                validate_bank_limits(path, doc, failures, cmis_revs)
-        validate_import_cycles(readable_files, failures)
+                spec_id = (
+                    doc.get("spec", {}).get("id")
+                    if isinstance(doc, dict) and isinstance(doc.get("spec"), dict)
+                    else None
+                )
+                validate_bank_limits(
+                    path, doc, failures, family_revs_for_spec(spec_id, cmis_revs)
+                )
+        validate_import_cycles(readable_files, failures, docs=parsed_docs)
 
     # Opt-in D1 volatility gate (task 12); the default run is unchanged.
     if volatility_present:

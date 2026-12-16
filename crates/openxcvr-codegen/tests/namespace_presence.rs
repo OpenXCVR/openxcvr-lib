@@ -320,6 +320,53 @@ fn supplement_owned_present_when_is_rejected_naming_namespace_page_field() {
 }
 
 #[test]
+fn supplement_owned_page_present_when_is_rejected_naming_namespace_and_page() {
+    // Synthetic: a page-level `present_when` on a supplement-owned page
+    // (no field-level `present_when`). No SpecFamily exists for the namespace,
+    // so page-level presence conditions must also fail closed naming the
+    // namespace and page.
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().join("schemas");
+    write_spec(
+        &root,
+        "supplement-1.0",
+        "SuppProbeEnum",
+        "SuppPage",
+        &[],
+        PLAIN_FIELD,
+    );
+    let page_path = root.join("supplement-1.0").join("page.yaml");
+    let page_text = std::fs::read_to_string(&page_path).unwrap();
+    std::fs::write(
+        &page_path,
+        page_text.replace(
+            "page_address: lower\n",
+            "page_address: lower\npresent_when: \"plain == 1\"\n",
+        ),
+    )
+    .unwrap();
+    let out = tmp.path().join("out");
+    let (ok, _stdout, stderr) = run_generate(&root, Some("supplement-1.0"), "markdown", &out);
+    assert!(
+        !ok,
+        "page-level present_when in a family-less namespace must fail generation:\n{stderr}"
+    );
+    for token in [
+        "presence classification",
+        "supplement-1.0",
+        "supplement-1.0/page.yaml",
+        "SuppPage",
+        "not supported",
+        "present_when",
+    ] {
+        assert!(
+            stderr.contains(token),
+            "missing {token:?} in presence diagnostic:\n{stderr}"
+        );
+    }
+}
+
+#[test]
 fn supplement_without_present_when_generates() {
     // Synthetic: the same supplement namespace with no present_when
     // anywhere generates cleanly — declaring no conditions, it needs no

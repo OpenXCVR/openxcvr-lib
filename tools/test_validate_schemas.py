@@ -119,10 +119,11 @@ def check_units_advisory():
 
 
 def check_import_cycle_detected():
+    # Direct 2-node cycle via top-level `imports:` with relative paths.
     files = [Path("a/_index.yaml"), Path("b/_index.yaml")]
     docs = {
-        Path("a/_index.yaml"): {"spec": {"id": "a", "imports": ["b"]}},
-        Path("b/_index.yaml"): {"spec": {"id": "b", "imports": ["a"]}},
+        Path("a/_index.yaml"): {"spec": {"id": "a"}, "imports": ["../b/_index.yaml"]},
+        Path("b/_index.yaml"): {"spec": {"id": "b"}, "imports": ["../a/_index.yaml"]},
     }
     orig = vs._load_yaml
     vs._load_yaml = lambda p: docs.get(p)
@@ -133,12 +134,71 @@ def check_import_cycle_detected():
         vs._load_yaml = orig
     assert any("import cycle" in f for f in failures), failures
 
+    # End-to-end via main() on real files on disk.
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        for name, target in (("a", "../b/_index.yaml"), ("b", "../a/_index.yaml")):
+            d = root / name
+            d.mkdir()
+            (d / "_index.yaml").write_text(
+                f"schema: openxcvr.schema_index.v1\nspec:\n  id: {name}\n"
+                f"imports:\n  - {target}\nkind: memory_map\nincludes: []\n",
+                encoding="utf-8",
+            )
+        rc, out, _ = _run_main(str(root))
+        assert rc == 1 and "import cycle" in out, (rc, out)
+
+
+def check_import_cycle_three_node_detected():
+    # Indirect 3-node cycle a -> b -> c -> a via top-level `imports:`.
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        edges = [
+            ("a", "../b/_index.yaml"),
+            ("b", "../c/_index.yaml"),
+            ("c", "../a/_index.yaml"),
+        ]
+        for name, target in edges:
+            d = root / name
+            d.mkdir()
+            (d / "_index.yaml").write_text(
+                f"schema: openxcvr.schema_index.v1\nspec:\n  id: {name}\n"
+                f"imports:\n  - {target}\nkind: memory_map\nincludes: []\n",
+                encoding="utf-8",
+            )
+        rc, out, _ = _run_main(str(root))
+        assert rc == 1, (rc, out)
+        assert any(
+            "import cycle" in line
+            and "a/_index.yaml" in line
+            and "b/_index.yaml" in line
+            and "c/_index.yaml" in line
+            for line in out.splitlines()
+        ), out
+
+
+def check_import_cycle_fragment_detected():
+    # Cycle across `field_includes:` fragments fails closed too.
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        fields = root / "cmis" / "fields"
+        fields.mkdir(parents=True)
+        (fields / "f1.yaml").write_text("field_includes:\n  - f2.yaml\nfields: []\n", encoding="utf-8")
+        (fields / "f2.yaml").write_text("field_includes:\n  - f1.yaml\nfields: []\n", encoding="utf-8")
+        rc, out, _ = _run_main(str(root))
+        assert rc == 1 and "import cycle" in out, (rc, out)
+
 
 def check_no_cycle_when_acyclic():
-    files = [Path("a/_index.yaml"), Path("b/_index.yaml")]
+    # Acyclic diamond DAG: a -> b -> c and a -> c.
+    files = [Path("a/_index.yaml"), Path("b/_index.yaml"), Path("c/_index.yaml")]
     docs = {
-        Path("a/_index.yaml"): {"spec": {"id": "a", "imports": ["b"]}},
-        Path("b/_index.yaml"): {"spec": {"id": "b", "imports": []}},
+        Path("a/_index.yaml"): {
+            "spec": {"id": "a"},
+            "imports": ["../b/_index.yaml", "../c/_index.yaml"],
+        },
+        Path("b/_index.yaml"): {"spec": {"id": "b"}, "imports": ["../c/_index.yaml"]},
+        Path("c/_index.yaml"): {"spec": {"id": "c"}, "imports": []},
     }
     orig = vs._load_yaml
     vs._load_yaml = lambda p: docs.get(p)
@@ -147,6 +207,13 @@ def check_no_cycle_when_acyclic():
         vs.validate_import_cycles(files, failures)
     finally:
         vs._load_yaml = orig
+    assert not failures, failures
+
+
+def check_import_cycles_real_schemas_tree_passes():
+    root = _UV_ROOT / "schemas"
+    failures: list[str] = []
+    vs.validate_import_cycles(vs.iter_yaml_files(root), failures)
     assert not failures, failures
 
 
@@ -276,6 +343,141 @@ def check_read_effect_text_fails_closed_without_yaml():
         assert any("PyYAML required" in f for f in failures), failures
     finally:
         vs._yaml = original
+
+
+def check_main_fails_closed_without_yaml():
+    # Plain page without read_effect or unified/ used to exit 0 silently when
+    # PyYAML was absent. main() must fail closed with nonzero exit + clear error.
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        (root / "page.yaml").write_text(
+            "schema: openxcvr.page.v1\nkind: page\nid: Plain\ntitle: Plain\n"
+            "page_address: lower\nsize_bytes: 1\nfields:\n"
+            "  - { name: id_byte, offset: 0, size_bytes: 1, type: u8 }\n",
+            encoding="utf-8",
+        )
+        original = vs._yaml
+        vs._yaml = None
+        try:
+            rc, out, err = _run_main(str(root))
+            assert rc != 0, (rc, out, err)
+            assert "PyYAML" in out, (out, err)
+            assert "Schema validation passed" not in out, out
+            cycle_failures: list[str] = []
+            vs.validate_import_cycles([root / "page.yaml"], cycle_failures)
+            assert any("PyYAML" in f for f in cycle_failures), cycle_failures
+            try:
+                vs._load_yaml(root / "page.yaml")
+                assert False, "_load_yaml must fail closed when _yaml is None"
+            except RuntimeError as exc:
+                assert "PyYAML" in str(exc), exc
+        finally:
+            vs._yaml = original
+
+
+def check_main_rejects_malformed_yaml():
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        (root / "broken.yaml").write_text("schema: openxcvr.page.v1\nfields: [\n", encoding="utf-8")
+        rc, out, err = _run_main(str(root))
+        assert rc == 1 and "failed to parse YAML" in out, (rc, out, err)
+
+
+def check_page_v1_sff8636_valid_and_bad_revisions():
+    valid_page = (
+        "schema: openxcvr.page.v1\nkind: page\nid: Sff8636Test\ntitle: SFF-8636 Test\n"
+        "spec:\n  id: sff-8636\n  revision: '2.12'\npage_address: lower\nsize_bytes: 2\n"
+        "fields:\n"
+        "  - name: legacy\n    offset: 0\n    size_bytes: 1\n    type: u8\n"
+        "    since: '1.4'\n    until: '2.12'\n"
+        "  - name: modern\n    offset: 1\n    size_bytes: 1\n    type: u8\n"
+        "    since: '2.11'\n"
+        "    changed_in:\n"
+        "      - rev: '2.12'\n"
+        "        note: updated in 2.12\n"
+    )
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        page = root / "page.yaml"
+        page.write_text(valid_page, encoding="utf-8")
+        rc, out, err = _run_main(str(root))
+        assert rc == 0, (rc, out, err)
+
+        # Typo revision on SFF-8636 page.v1 must fail closed.
+        page.write_text(valid_page.replace("since: '2.11'", "since: 'v2.11'"), encoding="utf-8")
+        rc, out, err = _run_main(str(root))
+        assert rc == 1 and "invalid rev string 'v2.11'" in out, (rc, out, err)
+
+        # Cross-family CMIS revision ('5.3') on SFF-8636 page.v1 must fail closed.
+        page.write_text(valid_page.replace("since: '2.11'", "since: '5.3'"), encoding="utf-8")
+        rc, out, err = _run_main(str(root))
+        assert rc == 1 and "invalid rev string '5.3'" in out, (rc, out, err)
+
+
+def check_page_v1_sff8472_valid_and_bad_revisions_including_fragments():
+    page_yaml = (
+        "schema: openxcvr.page.v1\nkind: page\nid: Sff8472Test\ntitle: SFF-8472 Test\n"
+        "spec: { id: sff-8472, revision: '12.5a' }\npage_address: A0h\nsize_bytes: 2\n"
+        "field_includes:\n  - fields/part.yaml\nfields: []\n"
+    )
+    valid_frag = (
+        "fields:\n"
+        "  - name: f1\n    offset: 0\n    size_bytes: 1\n    type: u8\n"
+        "    since: '11.4'\n    until: '12.5'\n"
+        "  - name: f2\n    offset: 1\n    size_bytes: 1\n    type: u8\n"
+        "    since: '12.5'\n"
+        "    changed_in:\n"
+        "      - rev: '12.5'\n"
+        "        note: valid sff-8472 rev\n"
+    )
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        (root / "fields").mkdir()
+        (root / "page.yaml").write_text(page_yaml, encoding="utf-8")
+        frag = root / "fields" / "part.yaml"
+        frag.write_text(valid_frag, encoding="utf-8")
+        rc, out, err = _run_main(str(root))
+        assert rc == 0, (rc, out, err)
+
+        # Unmodeled/letter-suffixed rev ('12.5a') inside fragment must fail closed.
+        frag.write_text(valid_frag.replace("since: '12.5'", "since: '12.5a'"), encoding="utf-8")
+        rc, out, err = _run_main(str(root))
+        assert rc == 1 and "invalid rev string '12.5a'" in out, (rc, out, err)
+
+        # Cross-family CMIS rev ('4.0') inside SFF-8472 fragment must fail closed.
+        frag.write_text(valid_frag.replace("since: '11.4'", "since: '4.0'"), encoding="utf-8")
+        rc, out, err = _run_main(str(root))
+        assert rc == 1 and "invalid rev string '4.0'" in out, (rc, out, err)
+
+
+def check_page_v1_cmis_bad_revision_rejected():
+    page_yaml = (
+        "schema: openxcvr.page.v1\nkind: page\nid: CmisV1Test\ntitle: CMIS v1 Test\n"
+        "spec:\n  id: cmis\n  revision: '5.4'\npage_address: lower\nsize_bytes: 1\n"
+        "fields:\n"
+        "  - name: f1\n    offset: 0\n    size_bytes: 1\n    type: u8\n"
+        "    since: '2.11'\n"
+    )
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        (root / "page.yaml").write_text(page_yaml, encoding="utf-8")
+        rc, out, err = _run_main(str(root))
+        assert rc == 1 and "invalid rev string '2.11'" in out, (rc, out, err)
+
+
+def check_schema_v2_validation_fixtures():
+    fixtures = _UV_ROOT / "tests" / "schema-v2-validation"
+    cmis_all = frozenset({"3.0", "4.0", "5.0", "5.1", "5.2", "5.3", "5.4"})
+    for name in ("ok", "ok-comments-flow"):
+        buf_out, buf_err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(buf_out), contextlib.redirect_stderr(buf_err):
+            rc = vs.main(fixtures / name, [], cmis_all)
+        assert rc == 0, (name, rc, buf_out.getvalue(), buf_err.getvalue())
+    for name in ("bad-rev", "bad-aliased-rev", "bad-enum-ref", "bad-rename", "bad-flow-rev"):
+        buf_out, buf_err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(buf_out), contextlib.redirect_stderr(buf_err):
+            rc = vs.main(fixtures / name, [], cmis_all)
+        assert rc == 1, (name, rc, buf_out.getvalue(), buf_err.getvalue())
 
 
 def check_numeric_types_matches_field_type():

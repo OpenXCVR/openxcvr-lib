@@ -1198,16 +1198,16 @@ fn validate_presence_with_context(
     Ok(())
 }
 
-/// Validate field-level presence conditions for every loaded page schema,
-/// grouped by OWNING namespace — the spec directory that owns the file, not
-/// the requested `--spec`. A supplement run (e.g. `--spec c-cmis-1.4`)
+/// Validate page- and field-level presence conditions for every loaded page
+/// schema, grouped by OWNING namespace — the spec directory that owns the file,
+/// not the requested `--spec`. A supplement run (e.g. `--spec c-cmis-1.4`)
 /// imports `../cmis/_index.yaml`; those pages classify under their own
 /// family, with their own namespace's pages as the resolution context —
 /// the same input set a `--spec cmis` run classifies. A namespace without a
 /// [`SpecFamily`] has no revision model to classify against, so its pages
-/// may not declare `present_when` at all; a declaration is an explicit
-/// error naming the namespace, page and field. Runs with `--spec` omitted
-/// validate exactly the same way.
+/// may not declare page-level or field-level `present_when` at all; a
+/// declaration is an explicit error naming the namespace and page (and field,
+/// when field-level). Runs with `--spec` omitted validate exactly the same way.
 pub fn validate_presence_by_namespace(
     schemas_root: &Path,
     page_pairs: &[(std::path::PathBuf, PageSchema)],
@@ -1236,6 +1236,15 @@ pub(crate) fn validate_presence_by_namespace_with_labels(
             continue;
         }
         for schema in schemas {
+            if schema.present_when.is_some() {
+                let label = context.label(&schema.id);
+                return Err(format!(
+                    "namespace {namespace:?} has no presence family (SpecFamily), so \
+                     presence conditions are not supported for this namespace, but page \
+                     {} ({label}) declares present_when",
+                    schema.id
+                ));
+            }
             for field in &schema.fields {
                 if field.present_when.is_some() {
                     let label = context.label(&schema.id);
@@ -1250,4 +1259,90 @@ pub(crate) fn validate_presence_by_namespace_with_labels(
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::parser::pages::parse_page_schema;
+    use std::path::PathBuf;
+
+    fn page_info(path: &str) -> CatalogPageInfo {
+        CatalogPageInfo {
+            banked: false,
+            page_select: None,
+            path: Some(path.to_string()),
+        }
+    }
+
+    #[test]
+    fn non_spec_family_rejects_page_level_present_when() {
+        let page = parse_page_schema(
+            "schema: openxcvr.page.v1\n\
+             kind: page\n\
+             id: SuppGatedPage\n\
+             title: Supplement Gated Page\n\
+             page_address: 30h\n\
+             present_when: \"plain == 1\"\n\
+             fields:\n\
+               - { name: val, offset: 128, type: u8 }\n",
+        )
+        .unwrap();
+        let root = Path::new("schemas");
+        let path = PathBuf::from("schemas/supplement-1.0/page-30h.yaml");
+        let mut info = BTreeMap::new();
+        info.insert(
+            page.id.clone(),
+            page_info("schemas/supplement-1.0/page-30h.yaml"),
+        );
+
+        let err = validate_presence_by_namespace(root, &[(path, page)], &info)
+            .expect_err("page-level present_when on non-SpecFamily namespace must fail");
+        for token in [
+            "supplement-1.0",
+            "SuppGatedPage",
+            "schemas/supplement-1.0/page-30h.yaml",
+            "not supported",
+            "present_when",
+        ] {
+            assert!(err.contains(token), "missing {token:?} in error: {err}");
+        }
+    }
+
+    #[test]
+    fn spec_family_accepts_valid_page_level_present_when() {
+        let lower = parse_page_schema(
+            "schema: openxcvr.page.v1\n\
+             kind: page\n\
+             id: CmisLowerMemory\n\
+             title: Lower Memory\n\
+             page_address: lower\n\
+             fields:\n\
+               - { name: flat_mem, offset: 2, bit_offset: 7, bit_width: 1, type: bool }\n",
+        )
+        .unwrap();
+        let upper = parse_page_schema(
+            "schema: openxcvr.page.v1\n\
+             kind: page\n\
+             id: CmisUpperPage\n\
+             title: Upper Page\n\
+             page_address: 10h\n\
+             present_when: \"lower_memory.flat_mem == false\"\n\
+             fields:\n\
+               - { name: ctrl, offset: 128, type: u8 }\n",
+        )
+        .unwrap();
+        let root = Path::new("schemas");
+        let lower_path = PathBuf::from("schemas/cmis/lower-memory.yaml");
+        let upper_path = PathBuf::from("schemas/cmis/page-10h.yaml");
+        let mut info = BTreeMap::new();
+        info.insert(
+            lower.id.clone(),
+            page_info("schemas/cmis/lower-memory.yaml"),
+        );
+        info.insert(upper.id.clone(), page_info("schemas/cmis/page-10h.yaml"));
+
+        validate_presence_by_namespace(root, &[(lower_path, lower), (upper_path, upper)], &info)
+            .expect("valid SpecFamily page-level present_when must pass");
+    }
 }
