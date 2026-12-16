@@ -147,7 +147,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             high_warning: Some(70.0),
             low_warning: Some(0.0),
         },
-    );
+    )
+    .expect("finite measurement and thresholds");
     assert!(decision.is_within_bounds());
     let at_bound = evaluate(
         80.0,
@@ -155,7 +156,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             high_alarm: Some(80.0),
             ..Thresholds::default()
         },
-    );
+    )
+    .expect("finite measurement and thresholds");
     assert!(at_bound.high_alarm);
     Ok(())
 }

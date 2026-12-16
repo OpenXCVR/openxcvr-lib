@@ -56,7 +56,8 @@
 //!         high_alarm: Some(80.0),
 //!         ..Thresholds::default()
 //!     },
-//! );
+//! )
+//! .expect("finite measurement and thresholds");
 //! assert!(decision.is_within_bounds());
 //! # Ok(())
 //! # }

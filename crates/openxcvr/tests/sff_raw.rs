@@ -2,8 +2,8 @@
 use openxcvr::{
     core::{rev::Rev, types::management::Range},
     raw::{
-        classify_target, preflight, support_cell, AddressModel, Purpose, RawRegion, RawRequest,
-        RawTarget, RefusalReason, UnsupportedCell, WriteBytes,
+        classify_target, preflight, support_cell, AddressModel, ByteClass, Purpose, RawRegion,
+        RawRequest, RawTarget, RefusalReason, UnsupportedCell, WriteBytes,
     },
     raw_write::{plan_raw_write, RawWriteStep},
 };
@@ -368,7 +368,7 @@ fn sff8636_advertised_optional_pages_admit_no_raw_bytes() {
         for (page, offset, options, reason) in [
             (0x02, 128, 0x80, ReadEffectNotAdmitted),
             (0x20, 152, 0x01, ReadEffectNotAdmitted),
-            (0x21, 128, 0x01, UnknownCoverage),
+            (0x21, 128, 0x01, ReadEffectNotAdmitted),
         ] {
             let t = upper(page, offset, 2);
             assert_eq!(
@@ -436,22 +436,32 @@ fn sff8636_vector_keeps_lower_reads_independent_and_does_not_widen() {
 }
 
 #[test]
-fn sff8636_page_options_window_is_passive_but_not_raw_confidentiality_evidence() {
+fn sff8636_page_options_window_is_qualified_passive_read_only_at_2_11_and_2_12() {
     use openxcvr_sff8636::read_planning::UPPER_PAGE_OPTIONS_READ_WINDOW;
     let t = upper(0, 195, 1);
     assert_eq!(UPPER_PAGE_OPTIONS_READ_WINDOW, t.range);
     for rev in [Rev::SFF8636_2_11, Rev::SFF8636_2_12] {
         let classified = classify_target(rev, t).unwrap();
+        assert_eq!(classified.bytes()[0].class, ByteClass::OrdinaryReadable);
         assert!(classified.bytes()[0]
             .read
             .as_ref()
             .unwrap()
             .is_qualified_none());
+        let desc = preflight_for(rev, Purpose::Read, &[t]).unwrap();
+        assert_eq!(desc.targets().len(), 1);
         assert_eq!(
-            preflight_for(rev, Purpose::Read, &[t])
+            preflight_for(rev, Purpose::Write, &[t])
                 .unwrap_err()
                 .reason(),
-            RefusalReason::UnknownCoverage
+            RefusalReason::Unsupported(UnsupportedCell::Page)
         );
     }
+    // Earlier revisions without read_effect: none still fail closed.
+    assert_eq!(
+        preflight_for(Rev::SFF8636_2_8, Purpose::Read, &[t])
+            .unwrap_err()
+            .reason(),
+        RefusalReason::ReadEffectNotAdmitted
+    );
 }

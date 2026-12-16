@@ -4,7 +4,8 @@ A recipe from the [task cookbook](../cookbook.md), which states the
 conventions every recipe shares.
 
 **Goal.** Turn one measurement and one threshold set into alarm/warning
-booleans. Bounds are inclusive. A `None` / nil bound does not trip.
+booleans. Bounds are inclusive. A `None` / nil bound does not trip; non-finite
+(`NaN` or infinite) inputs fail closed and return `None`.
 
 ```rust
 use openxcvr::core::transport::BufTransport;
@@ -20,7 +21,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             high_warning: Some(75.0),
             low_warning: Some(0.0),
         },
-    );
+    )
+    .expect("finite measurement and thresholds");
     println!(
         "pure high_alarm={} high_warning={} within={}",
         decision.high_alarm, decision.high_warning, decision.is_within_bounds()

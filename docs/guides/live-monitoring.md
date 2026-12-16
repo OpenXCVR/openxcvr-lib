@@ -114,7 +114,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         low_warning: None,
     };
     // A good tick: evaluate the fresh reading against stored bounds.
-    let decision = evaluate(78.0, &thresholds);
+    let decision = evaluate(78.0, &thresholds).expect("finite measurement and thresholds");
     assert!(decision.high_warning);
     // A failed tick: classify the ModuleError the read returned.
     let timeout = Error::new(ErrorKind::Timeout, "deadline");
