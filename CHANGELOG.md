@@ -59,6 +59,19 @@ the public Git history are recorded in the initial public snapshot
 
 ### Added
 
+- Linux: `openxcvr_transports::gpiochip` (feature `linux-i2c`) verifies the
+  opened GPIO chip descriptor before ioctls and exposes GPIO v2 chip and line
+  information, exclusive line requests, logical values, and edge events.
+  Directions and any initial output values are configured at acquisition;
+  there is no direction-change API. `EBUSY` maps to `Busy` and is classified
+  as retryable for a single-line request with neither effective edge flag
+  set nor an effective nonzero debounce period, or an as-is request that sets
+  no direction. GPIO failures that set `write_may_have_applied` can have
+  changed line state. For gpiochip only, `ErrorKind::Invalid` no longer
+  guarantees nothing was applied: `EINVAL` can follow line configuration,
+  so callers must check `write_may_have_applied`.
+  Edge reads retry `EINTR`, but not short reads. The kernel releases the
+  lines when the last reference to the request descriptor closes.
 - A read-only Rust parity runner for all nine shared synthetic fixture kinds.
   Set `OPENXCVR_PARITY_FIXTURES` to require the hub corpus; isolated builds still
   run the in-memory fail-closed checks.

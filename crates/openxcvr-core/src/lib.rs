@@ -33,7 +33,7 @@ pub mod types;
 /// Version-detection and management error types shared across the families.
 pub mod version_error;
 
-/// Backend transport building blocks (Linux i2c-dev, feature-gated).
+/// Backend transport building blocks (Linux i2c-dev and GPIO v2, feature-gated).
 #[cfg(all(feature = "linux-i2c", target_os = "linux"))]
 pub mod transports;
 

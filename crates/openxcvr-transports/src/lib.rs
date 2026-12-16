@@ -3,15 +3,16 @@
 //! # Error contract
 //!
 //! [`Error`] is the one error type at this crate's transport boundary, so every
-//! backend — HID, Linux i2c-dev, or a test double — is classified once by the
-//! caller. The kinds name the condition a caller can act on, independently of
-//! the backend that reported it (`EBUSY` for i2c-dev, a bound kernel driver or a
-//! held advisory lock for HID, a message string on the pinned hidapi backend);
+//! backend — HID, Linux i2c-dev or gpiochip, or a test double — is classified
+//! once by the caller. The kinds name the condition a caller can act on,
+//! independently of the backend that reported it (`EBUSY` for i2c-dev or
+//! gpiochip, a bound driver or held advisory lock for HID, or a message string
+//! on the pinned hidapi backend);
 //! `detail` carries the backend's own text for logs and never decides control
 //! flow. [`Error::write_may_have_applied`] is the one piece of state a caller
-//! must respect: once set, the device may already hold the requested write, so
-//! the write is never replayed implicitly and the caller re-reads the affected
-//! bytes before deciding what to do next.
+//! must respect: once set, the device may already hold the requested write or
+//! line configuration. The operation is never replayed implicitly; the caller
+//! checks the affected state before deciding what to do next.
 //!
 //! [`bus::I2cBus`] and [`paged::Memory`] share this error type on the memory
 //! path: the bus maps its backend failures and marks the ones it cannot prove
@@ -29,6 +30,8 @@ pub mod classify;
 #[cfg(target_os = "linux")]
 pub mod eeprom_file;
 pub mod exclusive;
+#[cfg(all(feature = "linux-i2c", target_os = "linux"))]
+pub mod gpiochip;
 pub mod hid;
 #[cfg(any(feature = "hid", feature = "linux-i2c"))]
 pub mod host_state;
@@ -54,12 +57,15 @@ use std::{fmt, time::Instant};
 /// [`Error::detail`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ErrorKind {
-    /// A caller-supplied argument is out of range or self-contradictory; nothing was sent.
+    /// A caller-supplied argument is out of range or self-contradictory.
+    /// The built-in transports use this for validation before sending anything,
+    /// except gpiochip: a GPIO ioctl can return `EINVAL` after changing line
+    /// state. For gpiochip, check [`Error::write_may_have_applied`].
     Invalid,
     /// The address, page, bank, or operation does not exist for the supplied layout.
     Unsupported,
-    /// The device, address, or device node is owned by someone else (i2c-dev `EBUSY`,
-    /// a bound kernel driver, another process's lock, or an unpowered module).
+    /// The line, device, address, or device node is unavailable (i2c-dev or
+    /// gpiochip `EBUSY`, a bound driver, another process's lock, or no module power).
     Busy,
     /// The device exists but this process may not open or address it
     /// (i2c-dev `EACCES`/`EPERM`).
