@@ -137,8 +137,8 @@ fn second_open_of_a_held_path_is_busy() {
 
 /// A node that is not an i2c-dev adapter fails at open: `I2cDev::open` issues
 /// the plain `I2C_SLAVE` ioctl (placeholder address) when it opens the node, so
-/// a regular file reports ENOTTY as `Io` before any transfer, and nothing was
-/// sent, so the error is not marked uncertain.
+/// a regular file reports ENOTTY as `Unsupported` before any transfer, and
+/// nothing was sent, so the error is not marked uncertain.
 #[test]
 fn non_adapter_node_fails_at_open_without_uncertainty() {
     for profile in support::PROFILES {
@@ -154,7 +154,7 @@ fn non_adapter_node_fails_at_open_without_uncertainty() {
         };
         assert_eq!(
             error.kind,
-            ErrorKind::Io,
+            ErrorKind::Unsupported,
             "{}: {error}",
             profile.kernel_driver
         );

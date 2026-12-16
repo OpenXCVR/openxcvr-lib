@@ -183,10 +183,14 @@ fn native_hid_open_path_error_kinds() {
     }
 }
 
-/// `I2cDevBus::open` kinds: an absent node is `Disconnected`, an unpermitted
-/// node is `PermissionDenied`, a held advisory lock is `Busy`.
+/// `I2cDevBus::open` / `open_verified` kinds: an absent node is `Disconnected`,
+/// an unpermitted node or symlink (`ELOOP`) is `PermissionDenied`, a regular
+/// non-adapter file (`ENOTTY`) is `Unsupported`, and a held advisory lock is
+/// `Busy`.
 #[test]
 fn i2c_dev_bus_open_error_kinds() {
+    use std::os::unix::fs::symlink;
+
     for profile in support::PROFILES {
         let absent = temp_path("i2cdev", profile, "absent");
         match I2cDevBus::open(&absent) {
@@ -222,6 +226,32 @@ fn i2c_dev_bus_open_error_kinds() {
                 ),
             }
         }
+
+        let regular = temp_path("i2cdev", profile, "regular");
+        let alias = temp_path("i2cdev", profile, "alias");
+        let _ = std::fs::remove_file(&alias);
+        std::fs::write(&regular, b"").unwrap();
+        symlink(&regular, &alias).unwrap();
+        let non_adapter = I2cDevBus::open(&regular);
+        let symlink_open = I2cDevBus::open_verified(&alias, |_| Ok(()));
+        let _ = std::fs::remove_file(&alias);
+        let _ = std::fs::remove_file(&regular);
+        let err = non_adapter.err().expect("regular file is not an adapter");
+        assert_eq!(
+            err.kind,
+            ErrorKind::Unsupported,
+            "{}: {err}",
+            profile.kernel_driver
+        );
+        assert!(!err.write_may_have_applied);
+        let err = symlink_open.err().expect("symlink must be refused");
+        assert_eq!(
+            err.kind,
+            ErrorKind::PermissionDenied,
+            "{}: {err}",
+            profile.kernel_driver
+        );
+        assert!(!err.write_may_have_applied);
 
         let held_path = temp_path("i2cdev", profile, "held");
         let held = DeviceLock::acquire(held_path.as_os_str()).expect("first advisory lock");

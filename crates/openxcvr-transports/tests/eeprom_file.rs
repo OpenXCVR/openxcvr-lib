@@ -4,7 +4,6 @@
 
 use std::error::Error as _;
 use std::fs::{self, OpenOptions};
-use std::io::ErrorKind as IoErrorKind;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -14,9 +13,11 @@ use openxcvr_core::error::ModuleError;
 use openxcvr_core::transport::{
     Transport, I2C_ADDR_MODULE, I2C_ADDR_SFF8472_BASE, I2C_ADDR_SFF8472_DIAG,
 };
+use openxcvr_transports::classify;
 use openxcvr_transports::eeprom_file::{
     EepromFile, EepromLayout, PAGED_EEPROM_LEN, SFP_EEPROM_LEN,
 };
+use openxcvr_transports::ErrorKind;
 
 struct TempFile {
     path: PathBuf,
@@ -69,17 +70,21 @@ fn sfp_fixture() -> Vec<u8> {
     data
 }
 
-fn assert_io_err_with_std_kind(err: ModuleError, expected_kind: IoErrorKind) {
+fn assert_transport_err(err: ModuleError, expected_kind: ErrorKind) {
     assert!(
         matches!(err, ModuleError::Io(_)),
         "expected ModuleError::Io, got {err:?}"
     );
-    let io = err
-        .source()
-        .and_then(|s| s.source())
-        .and_then(|s| s.downcast_ref::<std::io::Error>())
-        .unwrap_or_else(|| panic!("expected preserved std::io::Error in source chain: {err:?}"));
-    assert_eq!(io.kind(), expected_kind, "unexpected io::ErrorKind: {io}");
+    let inner = classify::transport_failure(&err)
+        .unwrap_or_else(|| panic!("expected openxcvr_transports::Error in source chain: {err:?}"));
+    assert_eq!(
+        inner.kind, expected_kind,
+        "unexpected transport ErrorKind: {inner}"
+    );
+    assert!(
+        !inner.write_may_have_applied,
+        "open/read error must not mark write_may_have_applied: {inner}"
+    );
 }
 
 fn running_as_root() -> bool {
@@ -306,14 +311,21 @@ fn rejects_nonzero_bank_bad_page_bad_slave_and_view_overflows() {
 }
 
 #[test]
-fn short_read_and_missing_file_keep_os_error_in_source_chain() {
+fn short_read_and_missing_file_classify_through_transport_error() {
     let missing = std::env::temp_dir().join(format!(
         "openxcvr-eeprom-nonexistent-{}.bin",
         std::process::id()
     ));
     let _ = fs::remove_file(&missing);
     let open_err = EepromFile::open(&missing).unwrap_err();
-    assert_io_err_with_std_kind(open_err, IoErrorKind::NotFound);
+    assert_transport_err(open_err, ErrorKind::Disconnected);
+
+    if !running_as_root() {
+        let denied = TempFile::create("denied-ro", &sfp_fixture());
+        fs::set_permissions(denied.path(), fs::Permissions::from_mode(0o000)).unwrap();
+        let perm_err = EepromFile::open_read_only(denied.path()).unwrap_err();
+        assert_transport_err(perm_err, ErrorKind::PermissionDenied);
+    }
 
     // Truncate after open to force a short read via read_exact_at.
     let paged_temp = TempFile::create("paged-short-read", &paged_fixture());
@@ -328,12 +340,12 @@ fn short_read_and_missing_file_keep_os_error_in_source_chain() {
     let short_err = paged
         .read(I2C_ADDR_MODULE, 0x02, 0, 128, &mut buf)
         .unwrap_err();
-    assert_io_err_with_std_kind(short_err, IoErrorKind::UnexpectedEof);
+    assert_transport_err(short_err, ErrorKind::ShortTransfer);
 
-    // Truncate to 0 so probe() also observes UnexpectedEof.
+    // Truncate to 0 so probe() also observes ShortTransfer.
     truncator.set_len(0).unwrap();
     let probe_err = paged.probe().unwrap_err();
-    assert_io_err_with_std_kind(probe_err, IoErrorKind::UnexpectedEof);
+    assert_transport_err(probe_err, ErrorKind::ShortTransfer);
 }
 
 #[test]

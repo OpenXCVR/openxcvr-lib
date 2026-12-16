@@ -170,6 +170,74 @@ pub fn remaining(deadline: Instant) -> Result<std::time::Duration> {
         .ok_or_else(|| Error::new(ErrorKind::Timeout, "operation deadline expired"))
 }
 
+/// Centralized Unix `errno` → [`ErrorKind`] mapping shared by `i2cdev`,
+/// `eeprom_file`, and `ofd_lock` so identical OS conditions classify uniformly
+/// across backends (`ENOTTY`/`EOPNOTSUPP` → `Unsupported`, `ELOOP` →
+/// `PermissionDenied`, etc.).
+#[cfg(unix)]
+pub(crate) mod unix_errno {
+    use std::io;
+
+    use crate::ErrorKind;
+
+    /// Operation context for classifying Unix OS errors into [`ErrorKind`].
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    pub(crate) enum Context {
+        /// Opening or inspecting a device/file path before bus I/O:
+        /// `ENOENT` maps to [`ErrorKind::Disconnected`]; `ENXIO`/`EREMOTEIO`
+        /// stay [`ErrorKind::Io`].
+        Open,
+        /// Addressing/claiming a slave before submitting a bus transfer:
+        /// `ENOENT` and `ENXIO`/`EREMOTEIO` stay [`ErrorKind::Io`].
+        Claim,
+        /// Active bus or EEPROM read/write transfer:
+        /// `ENXIO`/`EREMOTEIO` map to [`ErrorKind::Nack`]; `ENOENT` stays
+        /// [`ErrorKind::Io`].
+        Transfer,
+        /// Opening or creating a private advisory lock directory/file:
+        /// `ENOTDIR` maps to [`ErrorKind::PermissionDenied`]; `ENOENT` stays
+        /// [`ErrorKind::Io`].
+        LockOpen,
+    }
+
+    /// Map a Unix `io::Error` (preferring its raw `errno`, falling back to
+    /// `io::ErrorKind` for synthetic non-OS errors) to [`ErrorKind`].
+    pub(crate) fn map_error_kind(error: &io::Error, context: Context) -> ErrorKind {
+        if matches!(
+            error.kind(),
+            io::ErrorKind::UnexpectedEof | io::ErrorKind::WriteZero
+        ) {
+            return ErrorKind::ShortTransfer;
+        }
+        if let Some(errno) = error.raw_os_error() {
+            // libc constants, not literals: errno numbers differ across Linux
+            // architectures (ETIMEDOUT is 110 on x86-64 but 145 on mips).
+            return match errno {
+                libc::EBUSY => ErrorKind::Busy,
+                libc::EACCES | libc::EPERM | libc::ELOOP => ErrorKind::PermissionDenied,
+                libc::ENOTDIR if context == Context::LockOpen => ErrorKind::PermissionDenied,
+                libc::ENODEV => ErrorKind::Disconnected,
+                libc::ENOENT if context == Context::Open => ErrorKind::Disconnected,
+                libc::ENXIO if context == Context::Transfer => ErrorKind::Nack,
+                #[cfg(target_os = "linux")]
+                libc::EREMOTEIO if context == Context::Transfer => ErrorKind::Nack,
+                libc::ETIMEDOUT => ErrorKind::Timeout,
+                libc::ENOTTY | libc::EOPNOTSUPP => ErrorKind::Unsupported,
+                _ => ErrorKind::Io,
+            };
+        }
+        // Fallback for synthetic `std::io::Error::new(kind, ...)` without an OS errno.
+        match error.kind() {
+            io::ErrorKind::PermissionDenied => ErrorKind::PermissionDenied,
+            io::ErrorKind::TimedOut => ErrorKind::Timeout,
+            io::ErrorKind::NotFound if context == Context::Open => ErrorKind::Disconnected,
+            io::ErrorKind::Unsupported => ErrorKind::Unsupported,
+            _ => ErrorKind::Io,
+        }
+    }
+}
+
 #[cfg(test)]
 pub(crate) fn test_guard() -> std::sync::MutexGuard<'static, ()> {
     use std::sync::{Mutex, PoisonError};

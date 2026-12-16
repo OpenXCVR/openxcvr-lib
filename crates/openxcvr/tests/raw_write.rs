@@ -463,3 +463,108 @@ fn plan_diagnostics_never_expose_payload_bytes() {
         );
     }
 }
+
+#[test]
+fn cmis_lower_memory_write_omits_confirm_selection_while_upper_00h_requires_it() {
+    // Lower-memory write (offset < 128, e.g. byte 0) needs no ConfirmSelection.
+    let lower_target = target(0, 1);
+    let lower_plan = planned(&[lower_target], &[&[0x18]]).unwrap();
+    assert_eq!(lower_plan.steps.len(), 2);
+    assert!(
+        !lower_plan
+            .steps
+            .iter()
+            .any(|s| matches!(s, RawWriteStep::ConfirmSelection { .. })),
+        "lower-memory CMIS write must not emit ConfirmSelection: {:?}",
+        lower_plan.steps
+    );
+    assert!(matches!(
+        lower_plan.steps.as_slice(),
+        [
+            RawWriteStep::Write { range, .. },
+            RawWriteStep::VerifyRead { read, .. }
+        ] if *range == lower_target.range && read.physical_range == lower_target.range
+    ));
+
+    // Upper Page 00h write (offset >= 128) MUST still emit ConfirmSelection
+    // (dec:upper-00h-is-upper-memory & dec:paired-selector).
+    let upper_target = target(128, 1);
+    let upper_plan = planned(&[upper_target], &[&[0x18]]).unwrap();
+    assert_eq!(upper_plan.steps.len(), 3);
+    match upper_plan.steps.as_slice() {
+        [RawWriteStep::ConfirmSelection { read, expected }, RawWriteStep::Write { range, .. }, RawWriteStep::VerifyRead { read: verify, .. }] =>
+        {
+            assert_eq!(read.physical_range, target(126, 2).range);
+            assert_eq!(*expected, [0, 0]);
+            assert_eq!(*range, upper_target.range);
+            assert_eq!(verify.physical_range, upper_target.range);
+        }
+        other => panic!("upper Page 00h write must confirm selection: {other:?}"),
+    }
+
+    // Mixed [lower (< 128), upper (>= 128)] emits ConfirmSelection ONLY before
+    // the upper-memory write, not before the lower-memory write, and does not
+    // suppress upper confirmation even though lower carries canonical bank/page 0/0.
+    let mixed = planned(&[lower_target, upper_target], &[&[0x18], &[0x19]]).unwrap();
+    assert_eq!(mixed.steps.len(), 5);
+    assert!(matches!(
+        mixed.steps.as_slice(),
+        [
+            RawWriteStep::Write { range: r0, .. },
+            RawWriteStep::ConfirmSelection { expected: [0, 0], .. },
+            RawWriteStep::Write { range: r1, .. },
+            RawWriteStep::VerifyRead { read: v0, .. },
+            RawWriteStep::VerifyRead { read: v1, .. },
+        ] if *r0 == lower_target.range
+            && *r1 == upper_target.range
+            && v0.physical_range == lower_target.range
+            && v1.physical_range == upper_target.range
+    ));
+
+    // Mixed [upper (>= 128), lower (< 128)] MUST invalidate the prior upper
+    // selection across the lower write so the subsequent upper verify read
+    // re-confirms [bank, page] (dec:paired-selector).
+    let upper_then_lower = planned(&[upper_target, lower_target], &[&[0x19], &[0x18]]).unwrap();
+    assert_eq!(upper_then_lower.steps.len(), 6);
+    assert!(matches!(
+        upper_then_lower.steps.as_slice(),
+        [
+            RawWriteStep::ConfirmSelection { expected: [0, 0], .. },
+            RawWriteStep::Write { range: r0, .. },
+            RawWriteStep::Write { range: r1, .. },
+            RawWriteStep::ConfirmSelection { expected: [0, 0], .. },
+            RawWriteStep::VerifyRead { read: v0, .. },
+            RawWriteStep::VerifyRead { read: v1, .. },
+        ] if *r0 == upper_target.range
+            && *r1 == lower_target.range
+            && v0.physical_range == upper_target.range
+            && v1.physical_range == lower_target.range
+    ));
+
+    // Mixed [upper_a, lower, upper_b] re-confirms before the second upper write.
+    let upper_b = target(129, 1);
+    let interleaved = planned(
+        &[upper_target, lower_target, upper_b],
+        &[&[0x19], &[0x18], &[0x1a]],
+    )
+    .unwrap();
+    assert_eq!(interleaved.steps.len(), 8);
+    assert!(matches!(
+        interleaved.steps.as_slice(),
+        [
+            RawWriteStep::ConfirmSelection { expected: [0, 0], .. },
+            RawWriteStep::Write { range: r0, .. },
+            RawWriteStep::Write { range: r1, .. },
+            RawWriteStep::ConfirmSelection { expected: [0, 0], .. },
+            RawWriteStep::Write { range: r2, .. },
+            RawWriteStep::VerifyRead { read: v0, .. },
+            RawWriteStep::VerifyRead { read: v1, .. },
+            RawWriteStep::VerifyRead { read: v2, .. },
+        ] if *r0 == upper_target.range
+            && *r1 == lower_target.range
+            && *r2 == upper_b.range
+            && v0.physical_range == upper_target.range
+            && v1.physical_range == lower_target.range
+            && v2.physical_range == upper_b.range
+    ));
+}

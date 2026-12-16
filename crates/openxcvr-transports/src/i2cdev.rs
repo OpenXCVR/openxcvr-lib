@@ -25,6 +25,7 @@ use openxcvr_core::transports::linux_i2c::{I2cDev, SMBUS_I2C_BLOCK_MAX};
 use crate::bus::{Address7, I2cBus, Limits};
 use crate::exclusive::DeviceLock;
 use crate::ofd_lock;
+use crate::unix_errno::{self, Context as ErrnoContext};
 use crate::{remaining, Error, ErrorKind, Result};
 
 /// One i2c-dev adapter node under an advisory per-adapter-node lock, so a
@@ -256,7 +257,7 @@ fn write_via(
 ) -> Result<()> {
     match mode {
         TransferMode::Raw => {
-            transfer_via(node, address, deadline, |node| node.transfer_write(bytes))
+            transfer_write_via(node, address, deadline, |node| node.transfer_write(bytes))
         }
         TransferMode::Smbus => {
             let [register, data @ ..] = bytes else {
@@ -265,7 +266,7 @@ fn write_via(
             if data.is_empty() || data.len() > SMBUS_I2C_BLOCK_MAX {
                 return Err(invalid_block());
             }
-            transfer_via(node, address, deadline, |node| {
+            transfer_write_via(node, address, deadline, |node| {
                 node.smbus_write(*register, data)
             })
         }
@@ -281,7 +282,7 @@ fn write_read_via(
     deadline: Instant,
 ) -> Result<()> {
     match mode {
-        TransferMode::Raw => transfer_via(node, address, deadline, |node| {
+        TransferMode::Raw => transfer_read_via(node, address, deadline, |node| {
             node.transfer_write_read(prefix, out)
         }),
         TransferMode::Smbus => {
@@ -291,7 +292,7 @@ fn write_read_via(
             if out.is_empty() || out.len() > SMBUS_I2C_BLOCK_MAX {
                 return Err(invalid_block());
             }
-            transfer_via(node, address, deadline, |node| {
+            transfer_read_via(node, address, deadline, |node| {
                 node.smbus_read(*register, out)
             })
         }
@@ -305,23 +306,48 @@ fn invalid_block() -> Error {
     )
 }
 
-fn transfer_via<N: Node>(
+fn claim_before_transfer<N: Node>(
+    node: &mut N,
+    address: Address7,
+    deadline: Instant,
+) -> Result<()> {
+    remaining(deadline)?;
+    // Recheck the address even if the last transfer used it. A failed claim
+    // sends nothing and never sets `write_may_have_applied`.
+    node.claim(address.get())
+        .map_err(|e| map(e, Phase::Claim))?;
+    Ok(())
+}
+
+/// Submit a data-write transfer: any error after claim is at or past the write
+/// boundary and is marked `.uncertain()`, so `Error::is_retryable()` stays false.
+fn transfer_write_via<N: Node>(
     node: &mut N,
     address: Address7,
     deadline: Instant,
     transfer: impl FnOnce(&mut N) -> std::io::Result<()>,
 ) -> Result<()> {
-    remaining(deadline)?;
-    // Recheck the address even if the last transfer used it. A failed claim
-    // sends nothing; errors after submission are uncertain because both
-    // kinds of transfer write bytes (at least the pointer).
-    node.claim(address.get())
-        .map_err(|e| map(e, Phase::Claim))?;
+    claim_before_transfer(node, address, deadline)?;
     transfer(node).map_err(|e| map(e, Phase::Transfer).uncertain())
 }
 
-/// Where a failure happened: `Open`/`Claim` prove nothing was sent, only
-/// `Transfer` is at or after a write boundary.
+/// Submit a read transfer (register-pointer prefix + read): a failed read did
+/// not submit a data write, so `write_may_have_applied` stays `false` and
+/// transient `Nack`/`Timeout`/`Busy` remain retryable via `Error::is_retryable()`
+/// (matching `hid.rs`). Clear-on-read / acknowledge-on-read hazards stay in the
+/// schema/catalog layer (see `classify::is_retryable`).
+fn transfer_read_via<N: Node>(
+    node: &mut N,
+    address: Address7,
+    deadline: Instant,
+    transfer: impl FnOnce(&mut N) -> std::io::Result<()>,
+) -> Result<()> {
+    claim_before_transfer(node, address, deadline)?;
+    transfer(node).map_err(|e| map(e, Phase::Transfer))
+}
+
+/// Where a failure happened: `Open`/`Claim` prove nothing was sent, and only a
+/// `Transfer` error on a write transfer marks `.uncertain()`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Phase {
     Open,
@@ -334,27 +360,18 @@ fn map(error: std::io::Error, phase: Phase) -> Error {
     Error::new(kind_for(&error, phase), detail)
 }
 
-/// The i2c-dev errno mapping from the design:
-/// `EBUSY` → `Busy`, `EACCES`/`EPERM` → `PermissionDenied`, `ENODEV` →
-/// `Disconnected`, `ENXIO`/`EREMOTEIO` on a transfer → `Nack`, `ETIMEDOUT` →
-/// `Timeout`, everything else → `Io`. Two named additions: an absent adapter
-/// node (`ENOENT` at open) is `Disconnected`, and a short `I2C_RDWR` is
-/// `ShortTransfer` — an actionable condition is never a generic I/O error.
+/// Classify an i2c-dev OS error via the crate's centralized Unix errno mapper:
+/// `EBUSY` → `Busy`, `EACCES`/`EPERM`/`ELOOP` → `PermissionDenied`,
+/// `ENODEV` (and `ENOENT` at open) → `Disconnected`, `ENXIO`/`EREMOTEIO` on a
+/// transfer → `Nack`, `ETIMEDOUT` → `Timeout`, `ENOTTY`/`EOPNOTSUPP` →
+/// `Unsupported`, short transfers → `ShortTransfer`, everything else → `Io`.
 fn kind_for(error: &std::io::Error, phase: Phase) -> ErrorKind {
-    if error.kind() == std::io::ErrorKind::UnexpectedEof {
-        return ErrorKind::ShortTransfer;
-    }
-    match error.raw_os_error() {
-        // libc constants, not literals: errno numbers differ across Linux
-        // architectures (ETIMEDOUT is 110 on x86-64 but 145 on mips).
-        Some(libc::EBUSY) => ErrorKind::Busy,
-        Some(libc::EACCES) | Some(libc::EPERM) => ErrorKind::PermissionDenied,
-        Some(libc::ENODEV) => ErrorKind::Disconnected,
-        Some(libc::ENOENT) if phase == Phase::Open => ErrorKind::Disconnected,
-        Some(libc::ENXIO) | Some(libc::EREMOTEIO) if phase == Phase::Transfer => ErrorKind::Nack,
-        Some(libc::ETIMEDOUT) => ErrorKind::Timeout,
-        _ => ErrorKind::Io,
-    }
+    let context = match phase {
+        Phase::Open => ErrnoContext::Open,
+        Phase::Claim => ErrnoContext::Claim,
+        Phase::Transfer => ErrnoContext::Transfer,
+    };
+    unix_errno::map_error_kind(error, context)
 }
 
 /// One read [`SimulatedI2cDev`] served: the register offset written before
@@ -571,12 +588,13 @@ mod tests {
         drop(held);
 
         let error = do_verified().err().unwrap();
-        assert_eq!(error.kind, ErrorKind::Io);
+        assert_eq!(error.kind, ErrorKind::PermissionDenied);
         assert!(error.detail.ends_with(&err(libc::ELOOP).to_string()));
         assert!(!error.write_may_have_applied);
         drop(DeviceLock::acquire(path.as_os_str()).expect("released after ELOOP"));
 
         let error = I2cDevBus::open(&alias).err().unwrap();
+        assert_eq!(error.kind, ErrorKind::Unsupported);
         assert!(error.detail.ends_with(&err(libc::ENOTTY).to_string()));
         DeviceLock::acquire(path.as_os_str()).expect("released after legacy open failure");
     }
@@ -663,7 +681,7 @@ mod tests {
         .err()
         .unwrap();
         assert!(verified);
-        assert_eq!(error.kind, ErrorKind::Io);
+        assert_eq!(error.kind, ErrorKind::Unsupported);
         assert!(error.detail.ends_with(&err(libc::ENOTTY).to_string()));
         assert!(!error.write_may_have_applied);
         drop(DeviceLock::acquire(path.as_os_str()).expect("released after I2C_FUNCS failure"));
@@ -884,6 +902,18 @@ mod tests {
             kind_for(&err(libc::ETIMEDOUT), Phase::Transfer),
             ErrorKind::Timeout
         );
+        assert_eq!(
+            kind_for(&err(libc::ELOOP), Phase::Open),
+            ErrorKind::PermissionDenied
+        );
+        assert_eq!(
+            kind_for(&err(libc::ENOTTY), Phase::Open),
+            ErrorKind::Unsupported
+        );
+        assert_eq!(
+            kind_for(&err(libc::EOPNOTSUPP), Phase::Transfer),
+            ErrorKind::Unsupported
+        );
         assert_eq!(kind_for(&err(libc::EIO), Phase::Transfer), ErrorKind::Io);
     }
 
@@ -1044,19 +1074,20 @@ mod tests {
     }
 
     #[test]
-    fn transfer_failure_is_uncertain_and_mapped() {
+    fn write_transfer_failure_is_uncertain_while_read_transfer_failure_is_certain() {
         let cases = [
-            (err(libc::ENXIO), ErrorKind::Nack),
-            (err(libc::EREMOTEIO), ErrorKind::Nack),
-            (err(libc::ETIMEDOUT), ErrorKind::Timeout),
-            (err(libc::EBUSY), ErrorKind::Busy),
-            (err(libc::EIO), ErrorKind::Io),
+            (err(libc::ENXIO), ErrorKind::Nack, true),
+            (err(libc::EREMOTEIO), ErrorKind::Nack, true),
+            (err(libc::ETIMEDOUT), ErrorKind::Timeout, true),
+            (err(libc::EBUSY), ErrorKind::Busy, true),
+            (err(libc::EIO), ErrorKind::Io, false),
             (
                 std::io::Error::new(std::io::ErrorKind::UnexpectedEof, "1 of 2"),
                 ErrorKind::ShortTransfer,
+                false,
             ),
         ];
-        for (error, kind) in cases {
+        for (error, kind, read_retryable) in cases {
             let copy = std::io::Error::new(error.kind(), error.to_string());
             let raw = error.raw_os_error();
             let mut node = FakeNode {
@@ -1076,6 +1107,7 @@ mod tests {
                 e.write_may_have_applied,
                 "a submitted write may have applied"
             );
+            assert!(!e.is_retryable(), "a write failure is never retryable: {e}");
             assert_eq!(node.calls, [Call::Claim(0x50), Call::Write]);
 
             let again = match raw {
@@ -1097,7 +1129,65 @@ mod tests {
             )
             .unwrap_err();
             assert_eq!(e.kind, kind, "write_read {e}");
-            assert!(e.write_may_have_applied, "the prefix was submitted");
+            assert!(
+                !e.write_may_have_applied,
+                "a read-only write_read must not mark write_may_have_applied"
+            );
+            assert_eq!(
+                e.is_retryable(),
+                read_retryable,
+                "read retryability mismatch for {e}"
+            );
+        }
+    }
+
+    #[test]
+    fn smbus_read_transient_errors_are_retryable_while_smbus_write_errors_are_uncertain() {
+        for (errno, expected) in [
+            (libc::ENXIO, ErrorKind::Nack),
+            (libc::EREMOTEIO, ErrorKind::Nack),
+            (libc::ETIMEDOUT, ErrorKind::Timeout),
+            (libc::EBUSY, ErrorKind::Busy),
+        ] {
+            let mut read_node = FakeNode {
+                transfer_error: Some(err(errno)),
+                ..FakeNode::default()
+            };
+            let mut out = [0u8; 2];
+            let read_err = write_read_via(
+                TransferMode::Smbus,
+                &mut read_node,
+                addr(),
+                &[0x00],
+                &mut out,
+                deadline(),
+            )
+            .unwrap_err();
+            assert_eq!(read_err.kind, expected);
+            assert!(!read_err.write_may_have_applied);
+            assert!(
+                read_err.is_retryable(),
+                "SMBus read {expected:?} must be retryable"
+            );
+
+            let mut write_node = FakeNode {
+                transfer_error: Some(err(errno)),
+                ..FakeNode::default()
+            };
+            let write_err = write_via(
+                TransferMode::Smbus,
+                &mut write_node,
+                addr(),
+                &[0x00, 0xaa],
+                deadline(),
+            )
+            .unwrap_err();
+            assert_eq!(write_err.kind, expected);
+            assert!(write_err.write_may_have_applied);
+            assert!(
+                !write_err.is_retryable(),
+                "SMBus write {expected:?} must never be retryable"
+            );
         }
     }
 

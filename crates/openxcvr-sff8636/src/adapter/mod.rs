@@ -196,8 +196,19 @@ impl<T: Transport> Module for Sff8636Module<T> {
         ])?)
     }
 
+    /// Acknowledge the startup interrupt by reading Lower byte 2 (for
+    /// `data_not_ready` and `interrupt_asserted`), and consume only the
+    /// clear-on-read module (bytes 6–7) and channel-monitor (bytes 9–14)
+    /// alarm/warning latches that [`ModuleFlags`] returns.
+    ///
+    /// Unused clear-on-read per-lane signal latches (bytes 3–5, owned by
+    /// [`Self::lanes`]), byte 8, bytes 15–21, and bytes 22–127 are not read.
     fn flags(&self) -> Result<ModuleFlags, ModuleError> {
-        Ok(flags::module_flags(&self.read_lower(&[(0, 128)])?))
+        Ok(flags::module_flags(&self.read_lower(&[
+            (2, 1),
+            (6, 2),
+            (9, 6),
+        ])?))
     }
 
     fn checksums(&self) -> Result<ChecksumStatus, ModuleError> {
@@ -392,6 +403,98 @@ mod dispatch_tests {
         );
         assert!(state.temp_alarm && state.vcc_alarm);
         assert!(!state.temp_warning && !state.vcc_warning);
+    }
+
+    #[test]
+    fn flags_reads_only_status_and_alarm_flag_spans_without_clearing_lane_signal_latches() {
+        let mut lower = [0u8; 128];
+        lower[1] = 0x0a;
+        lower[2] = 0x02; // data_not_ready = false, IntL deasserted -> interrupt_asserted = false
+        lower[3] = 0xff; // per-lane LOS latches (owned by lanes(), must not be read)
+        lower[4] = 0xff; // per-lane EQ/Tx fault latches (must not be read)
+        lower[5] = 0xff; // per-lane CDR LOL latches (must not be read)
+        lower[6] = 0x80; // temp high alarm
+        lower[7] = 0x40; // vcc low alarm
+        lower[9] = 0x08; // lane 2 rx_power high alarm (bit 3)
+        lower[11] = 0x80; // lane 1 tx_bias high alarm (bit 7)
+        lower[13] = 0x40; // lane 1 tx_power low alarm (bit 6)
+        lower[15..22].fill(0xff); // unused reserved latch bytes (must not be read)
+
+        let module = Sff8636Module::open(TestTransport::with_lower(lower)).unwrap();
+        module.transport.borrow_mut().reads.clear();
+
+        let flags = module.flags().unwrap();
+        assert_eq!(
+            module.transport.borrow().reads,
+            [(0x50, 0, 0, 2, 1), (0x50, 0, 0, 6, 2), (0x50, 0, 0, 9, 6),]
+        );
+        // Verify none of the unused CoR or unconsumed lower bytes were touched.
+        for &(_, _, _, offset, len) in &module.transport.borrow().reads {
+            let end = usize::from(offset) + len;
+            for forbidden in (0usize..=1)
+                .chain(3..=5)
+                .chain(std::iter::once(8))
+                .chain(15..=127)
+            {
+                assert!(
+                    !(usize::from(offset)..end).contains(&forbidden),
+                    "flags() must not read Lower:{forbidden} (got span {offset}..{end})"
+                );
+            }
+        }
+        assert_eq!(flags.data_not_ready, Some(false));
+        assert_eq!(flags.interrupt_asserted, Some(false));
+        assert!(flags.temp_high_alarm);
+        assert!(!flags.temp_low_alarm);
+        assert!(!flags.supply_high_alarm);
+        assert!(flags.supply_low_alarm);
+        assert_eq!(flags.lanes.len(), 4);
+        assert!(flags.lanes[1].rx_power_high_alarm);
+        assert!(!flags.lanes[0].rx_power_high_alarm);
+        assert!(flags.lanes[0].tx_bias_high_alarm);
+        assert!(flags.lanes[0].tx_power_low_alarm);
+    }
+
+    #[test]
+    fn checksums_reads_upper_page_00h_in_one_contiguous_transfer() {
+        let mut lower = [0u8; 128];
+        lower[1] = 0x0a;
+        let mut t = TestTransport::with_lower(lower);
+        for (i, byte) in t.buf[128..191].iter_mut().enumerate() {
+            *byte = (i as u8).wrapping_mul(3).wrapping_add(1);
+        }
+        let expected_base: u8 = t.buf[128..191]
+            .iter()
+            .fold(0u8, |acc, &b| acc.wrapping_add(b));
+        t.buf[191] = expected_base;
+        for (i, byte) in t.buf[192..223].iter_mut().enumerate() {
+            *byte = (i as u8).wrapping_mul(5).wrapping_add(7);
+        }
+        let expected_ext: u8 = t.buf[192..223]
+            .iter()
+            .fold(0u8, |acc, &b| acc.wrapping_add(b));
+        // Deliberately store an invalid CC_EXT to prove mismatch detection.
+        t.buf[223] = expected_ext.wrapping_add(1);
+
+        let module = Sff8636Module::open(t).unwrap();
+        module.transport.borrow_mut().reads.clear();
+
+        let status = module.checksums().unwrap();
+        assert_eq!(
+            module.transport.borrow().reads,
+            [(0x50, 0, 0, 128, 96)],
+            "checksums() must perform one 96-byte read (128..224), not 128 single-byte reads"
+        );
+        let cc_base = status.cc_base.expect("cc_base present");
+        assert_eq!(cc_base.stored, expected_base);
+        assert_eq!(cc_base.computed, expected_base);
+        assert!(cc_base.valid);
+
+        let cc_ext = status.cc_ext.expect("cc_ext present");
+        assert_eq!(cc_ext.stored, expected_ext.wrapping_add(1));
+        assert_eq!(cc_ext.computed, expected_ext);
+        assert!(!cc_ext.valid);
+        assert!(status.cc_dmi.is_none());
     }
 
     #[test]

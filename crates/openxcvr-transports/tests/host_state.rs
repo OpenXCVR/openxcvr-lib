@@ -362,6 +362,71 @@ fn two_matching_devices_are_ambiguous() {
     }
 }
 
+/// Diagnosing a host is strictly read-only and never creates lock files under
+/// `/tmp/openxcvr-locks-<euid>`.
+#[test]
+fn diagnosis_does_not_create_tmp_lock_files() {
+    fn expected_lock_file(lock_dir: &Path, node: &Path) -> PathBuf {
+        let canonical = fs::canonicalize(node).unwrap_or_else(|_| node.to_path_buf());
+        let mut hash = 0xcbf2_9ce4_8422_2325u64;
+        for byte in canonical.as_os_str().as_encoded_bytes() {
+            hash ^= u64::from(*byte);
+            hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+        }
+        lock_dir.join(format!("openxcvr-{hash:016x}.lock"))
+    }
+
+    let uid = String::from_utf8(
+        std::process::Command::new("id")
+            .arg("-u")
+            .output()
+            .expect("id -u must run")
+            .stdout,
+    )
+    .expect("utf-8 uid");
+    let lock_dir = PathBuf::from(format!("/tmp/openxcvr-locks-{}", uid.trim()));
+    for profile in support::PROFILES {
+        let tree = Tree::new();
+        let id = identity(profile);
+        let device = tree.device(&device_name(profile));
+        tree.bind(&device, driver_name(profile), profile.kernel_driver);
+        let hidraw = tree.hidraw(&device, "hidraw0", 0o600);
+        let i2c = tree.i2c(&device, 3, 0o600);
+
+        let hid_lock = expected_lock_file(&lock_dir, &hidraw);
+        let i2c_lock = expected_lock_file(&lock_dir, &i2c);
+        assert!(!hid_lock.exists());
+        assert!(!i2c_lock.exists());
+
+        assert!(tree.diagnosis().diagnose(&id, Transport::Hid).is_usable());
+        assert!(tree
+            .diagnosis()
+            .diagnose(&id, Transport::I2cDev)
+            .is_usable());
+
+        assert!(
+            !hid_lock.exists(),
+            "diagnosis must not create {}",
+            hid_lock.display()
+        );
+        assert!(
+            !i2c_lock.exists(),
+            "diagnosis must not create {}",
+            i2c_lock.display()
+        );
+
+        // Sanity check: real DeviceLock::acquire creates the exact path checked above.
+        let held = DeviceLock::acquire(hidraw.as_os_str()).expect("acquire lock");
+        assert!(
+            hid_lock.exists(),
+            "expected lock file {}",
+            hid_lock.display()
+        );
+        drop(held);
+        let _ = fs::remove_file(&hid_lock);
+    }
+}
+
 /// The HID bus directory missing means sysfs is not what this diagnosis reads:
 /// `Inconclusive`, never usable.
 #[test]

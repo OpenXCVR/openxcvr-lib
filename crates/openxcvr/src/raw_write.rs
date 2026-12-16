@@ -20,8 +20,10 @@
 //! Every write has a covered-range invalidation and an unconfirmed step is
 //! terminal-uncertain, not retried. Payloads stay borrowed; Debug exposes only
 //! counts for the opaque bytes.
-//! SFF writes stay at one address in unselected memory and have no
-//! `ConfirmSelection` step.
+//! SFF writes and CMIS lower-memory writes (`offset < 128`) stay in unselected
+//! memory and have no `ConfirmSelection` step; CMIS upper-memory writes
+//! (`offset >= 128`, including Upper Page 00h) always confirm `[bank, page]`
+//! via bytes 126–127.
 //!
 //! # Execution boundary
 //!
@@ -199,11 +201,16 @@ fn verify_read_step(target: &TargetDescription) -> ReadStep {
 
 fn cmis_require_selection<'a>(
     revision: Rev,
+    range: Range,
     selection: Selection,
     previous: &mut Option<Selection>,
     steps: &mut Vec<RawWriteStep<'a>>,
 ) {
-    if revision.family == Family::Cmis && *previous != Some(selection) {
+    // Lower memory (0..128) is always directly addressed regardless of
+    // BankSelect/PageSelect, whereas any upper-memory access (offset >= 128,
+    // including Upper Page 00h per dec:upper-00h-is-upper-memory) requires
+    // exact [bank, page] confirmation via bytes 126–127 (dec:paired-selector).
+    if revision.family == Family::Cmis && range.offset >= 128 && *previous != Some(selection) {
         steps.push(RawWriteStep::ConfirmSelection {
             read: cmis_selector_read_step(revision, selection.address),
             expected: [selection.bank, selection.page],
@@ -268,17 +275,26 @@ pub fn plan_raw_write<'a>(
     let mut previous = None;
     let revision = description.revision();
     for (target, payload) in targets.iter().zip(payloads) {
+        let range = target.target().range;
         cmis_require_selection(
             revision,
+            range,
             target.target().selection(),
             &mut previous,
             &mut steps,
         );
-        steps.push(exact_write(target.target().range, *payload)?);
+        steps.push(exact_write(range, *payload)?);
+        if revision.family == Family::Cmis && range.offset < 128 {
+            // Do not carry a prior upper selection confirmation across a
+            // lower-memory write; subsequent upper writes/verify reads must
+            // re-confirm [bank, page] via bytes 126–127 (dec:paired-selector).
+            previous = None;
+        }
     }
     for (target, payload) in targets.iter().zip(payloads) {
         cmis_require_selection(
             revision,
+            target.target().range,
             target.target().selection(),
             &mut previous,
             &mut steps,

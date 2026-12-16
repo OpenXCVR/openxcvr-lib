@@ -42,16 +42,24 @@
 //!
 //! # Error mapping
 //!
-//! All failures return [`ModuleError::Io`] carrying an [`IoError`]:
+//! All failures return [`ModuleError::Io`] carrying an [`IoError`] whose source
+//! is [`crate::Error`], so [`crate::classify`] (`transport_failure`,
+//! `is_timeout`, `is_retryable`) and `XcvrError::transport_detail()` classify
+//! `EepromFile` failures uniformly with every other transport backend:
 //!
 //! - OS and short-read failures from opening, `metadata`, or `read_exact_at`
-//!   preserve the original [`std::io::Error`] in the `Error::source` chain
-//!   (including `ENODATA` for an absent upper page and
-//!   [`std::io::ErrorKind::UnexpectedEof`] for a short read).
+//!   wrap [`crate::Error`] with `write_may_have_applied = false` and classify
+//!   the Unix `errno` via the crate's centralized mapper (including `ENOENT` at
+//!   open as [`crate::ErrorKind::Disconnected`], `ENODATA` on read as
+//!   [`crate::ErrorKind::Unsupported`], and
+//!   [`std::io::ErrorKind::UnexpectedEof`] as
+//!   [`crate::ErrorKind::ShortTransfer`]), retaining the full OS error text and
+//!   errno in [`crate::Error::detail`].
 //! - A failed or short `write` wraps [`crate::Error`] marked
 //!   [`crate::Error::write_may_have_applied`] (the crate's write-boundary
-//!   contract), with the OS error text in its detail; a short count is
-//!   [`crate::ErrorKind::ShortTransfer`] naming the confirmed byte count.
+//!   contract), using the same Unix `errno` mapper and retaining the OS error
+//!   text in its detail; a short count is [`crate::ErrorKind::ShortTransfer`]
+//!   naming the confirmed byte count.
 //! - [`EepromFile::open_read_only`] refuses writes before submission, with
 //!   [`crate::ErrorKind::PermissionDenied`] and no write uncertainty.
 //! - Layout, bank, page, slave-address, and range-overflow rejections wrap
@@ -69,6 +77,8 @@ use openxcvr_core::error::{IoError, ModuleError};
 use openxcvr_core::transport::{
     Transport, I2C_ADDR_MODULE, I2C_ADDR_SFF8472_BASE, I2C_ADDR_SFF8472_DIAG,
 };
+
+use crate::unix_errno::{self, Context as ErrnoContext};
 
 /// Expected file length in bytes for a paged QSFP/CMIS kernel `eeprom` file:
 /// 128 bytes of lower memory plus 256 upper pages of 128 bytes each.
@@ -115,7 +125,8 @@ impl EepromFile {
                 File::open(path).map_err(|read_err| {
                     os_error(
                         format!("opening eeprom file {}: {read_err}", path.display()),
-                        read_err,
+                        &read_err,
+                        ErrnoContext::Open,
                     )
                 })?,
                 true,
@@ -123,7 +134,8 @@ impl EepromFile {
             Err(err) => {
                 return Err(os_error(
                     format!("opening eeprom file {}: {err}", path.display()),
-                    err,
+                    &err,
+                    ErrnoContext::Open,
                 ));
             }
         };
@@ -142,7 +154,8 @@ impl EepromFile {
         let file = File::open(path).map_err(|err| {
             os_error(
                 format!("opening eeprom file {}: {err}", path.display()),
-                err,
+                &err,
+                ErrnoContext::Open,
             )
         })?;
         Self::from_file_read_only(file)
@@ -161,9 +174,13 @@ impl EepromFile {
     /// its length (`32896` for paged QSFP/CMIS, `512` for SFP). Nothing is
     /// written.
     pub fn from_file(file: File) -> Result<Self, ModuleError> {
-        let metadata = file
-            .metadata()
-            .map_err(|err| os_error(format!("reading eeprom file metadata: {err}"), err))?;
+        let metadata = file.metadata().map_err(|err| {
+            os_error(
+                format!("reading eeprom file metadata: {err}"),
+                &err,
+                ErrnoContext::Open,
+            )
+        })?;
         let layout = match metadata.len() {
             PAGED_EEPROM_LEN => EepromLayout::Paged,
             SFP_EEPROM_LEN => EepromLayout::Sfp,
@@ -302,7 +319,8 @@ impl Transport for EepromFile {
                     "eeprom read at file offset {file_offset} (len {}) failed: {err}",
                     buf.len()
                 ),
-                err,
+                &err,
+                ErrnoContext::Transfer,
             )
         })
     }
@@ -339,8 +357,18 @@ impl Transport for EepromFile {
     }
 }
 
-fn os_error(message: String, err: std::io::Error) -> ModuleError {
-    ModuleError::Io(IoError::with_source(message, err))
+fn eeprom_error_kind(err: &std::io::Error, context: ErrnoContext) -> crate::ErrorKind {
+    // Per sysfs-driver-xcvr, a read starting on an unimplemented upper page
+    // returns ENODATA.
+    if context == ErrnoContext::Transfer && err.raw_os_error() == Some(libc::ENODATA) {
+        return crate::ErrorKind::Unsupported;
+    }
+    unix_errno::map_error_kind(err, context)
+}
+
+fn os_error(message: String, err: &std::io::Error, context: ErrnoContext) -> ModuleError {
+    let kind = eeprom_error_kind(err, context);
+    transport_error(kind, message)
 }
 
 /// Classify the outcome of the single write `write` submits. Everything here is at the
@@ -363,24 +391,13 @@ fn finish_write(
             ),
         ),
         Err(err) => crate::Error::new(
-            write_error_kind(&err),
+            eeprom_error_kind(&err, ErrnoContext::Transfer),
             format!("eeprom write at file offset {file_offset} (len {len}) failed: {err}"),
         ),
     }
     .uncertain();
     let message = error.detail.clone();
     Err(ModuleError::Io(IoError::with_source(message, error)))
-}
-
-/// The OS error classes a caller can act on, from `std` alone (this module takes no
-/// `libc`): the rest is `Io`, with the OS text and errno kept in the detail.
-fn write_error_kind(err: &std::io::Error) -> crate::ErrorKind {
-    match err.kind() {
-        IoErrorKind::PermissionDenied => crate::ErrorKind::PermissionDenied,
-        IoErrorKind::TimedOut => crate::ErrorKind::Timeout,
-        IoErrorKind::WriteZero | IoErrorKind::UnexpectedEof => crate::ErrorKind::ShortTransfer,
-        _ => crate::ErrorKind::Io,
-    }
 }
 
 fn transport_error(kind: crate::ErrorKind, message: String) -> ModuleError {
@@ -391,21 +408,76 @@ fn transport_error(kind: crate::ErrorKind, message: String) -> ModuleError {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::classify;
     use std::error::Error as _;
 
     #[test]
-    fn os_error_preserves_raw_errno_in_source_chain() {
-        const LINUX_ENODATA: i32 = 61;
+    fn os_error_routes_through_transport_error_and_preserves_errno_detail() {
+        let enodata = std::io::Error::from_raw_os_error(libc::ENODATA);
         let err = os_error(
-            "absent upper page".into(),
-            std::io::Error::from_raw_os_error(LINUX_ENODATA),
+            format!("absent upper page: {enodata}"),
+            &enodata,
+            ErrnoContext::Transfer,
         );
-        let io = err
-            .source()
-            .and_then(|s| s.source())
-            .and_then(|s| s.downcast_ref::<std::io::Error>())
-            .expect("std::io::Error must remain reachable via Error::source");
-        assert_eq!(io.raw_os_error(), Some(LINUX_ENODATA));
+        let inner = classify::transport_failure(&err)
+            .expect("crate::Error must be reachable via classify::transport_failure");
+        assert_eq!(inner.kind, crate::ErrorKind::Unsupported);
+        assert!(!inner.write_may_have_applied);
+        assert!(
+            inner.detail.contains(&enodata.to_string()),
+            "{}",
+            inner.detail
+        );
+        assert!(!classify::is_retryable(&err));
+
+        for (errno, expected, retryable, is_timeout) in [
+            (libc::EBUSY, crate::ErrorKind::Busy, true, false),
+            (libc::ETIMEDOUT, crate::ErrorKind::Timeout, true, true),
+            (libc::ENXIO, crate::ErrorKind::Nack, true, false),
+            (libc::EREMOTEIO, crate::ErrorKind::Nack, true, false),
+            (libc::ENODEV, crate::ErrorKind::Disconnected, false, false),
+            (
+                libc::EACCES,
+                crate::ErrorKind::PermissionDenied,
+                false,
+                false,
+            ),
+            (
+                libc::ELOOP,
+                crate::ErrorKind::PermissionDenied,
+                false,
+                false,
+            ),
+            (libc::ENOTTY, crate::ErrorKind::Unsupported, false, false),
+        ] {
+            let io_err = std::io::Error::from_raw_os_error(errno);
+            let err = os_error(
+                format!("read failed: {io_err}"),
+                &io_err,
+                ErrnoContext::Transfer,
+            );
+            let inner = classify::transport_failure(&err).expect("transport failure");
+            assert_eq!(inner.kind, expected, "errno {errno}");
+            assert!(!inner.write_may_have_applied, "errno {errno}");
+            assert_eq!(classify::is_retryable(&err), retryable, "errno {errno}");
+            assert_eq!(classify::is_timeout(&err), is_timeout, "errno {errno}");
+            assert!(
+                inner.detail.contains(&io_err.to_string()),
+                "{}",
+                inner.detail
+            );
+        }
+
+        let enoent = std::io::Error::from_raw_os_error(libc::ENOENT);
+        let open_err = os_error(
+            format!("open failed: {enoent}"),
+            &enoent,
+            ErrnoContext::Open,
+        );
+        assert_eq!(
+            classify::transport_failure(&open_err).unwrap().kind,
+            crate::ErrorKind::Disconnected
+        );
     }
 
     fn transport_error_of(err: &ModuleError) -> &crate::Error {
@@ -444,26 +516,49 @@ mod tests {
     fn an_os_error_at_the_write_boundary_is_uncertain_and_keeps_its_text() {
         let cases = [
             (
-                std::io::ErrorKind::PermissionDenied,
+                std::io::Error::new(std::io::ErrorKind::PermissionDenied, "module said no"),
                 crate::ErrorKind::PermissionDenied,
             ),
-            (std::io::ErrorKind::TimedOut, crate::ErrorKind::Timeout),
             (
-                std::io::ErrorKind::WriteZero,
+                std::io::Error::new(std::io::ErrorKind::TimedOut, "module said no"),
+                crate::ErrorKind::Timeout,
+            ),
+            (
+                std::io::Error::new(std::io::ErrorKind::WriteZero, "module said no"),
                 crate::ErrorKind::ShortTransfer,
             ),
-            (std::io::ErrorKind::Other, crate::ErrorKind::Io),
+            (
+                std::io::Error::other("module said no"),
+                crate::ErrorKind::Io,
+            ),
+            (
+                std::io::Error::from_raw_os_error(libc::EBUSY),
+                crate::ErrorKind::Busy,
+            ),
+            (
+                std::io::Error::from_raw_os_error(libc::ENODEV),
+                crate::ErrorKind::Disconnected,
+            ),
+            (
+                std::io::Error::from_raw_os_error(libc::ENXIO),
+                crate::ErrorKind::Nack,
+            ),
+            (
+                std::io::Error::from_raw_os_error(libc::EREMOTEIO),
+                crate::ErrorKind::Nack,
+            ),
         ];
-        for (io_kind, expected) in cases {
-            let err = finish_write(Err(std::io::Error::new(io_kind, "module said no")), 4, 130)
-                .expect_err("an OS error must fail");
+        for (io_err, expected) in cases {
+            let text = io_err.to_string();
+            let err = finish_write(Err(io_err), 4, 130).expect_err("an OS error must fail");
             let inner = transport_error_of(&err);
-            assert_eq!(inner.kind, expected, "{io_kind:?}");
+            assert_eq!(inner.kind, expected, "{text}");
+            assert!(inner.write_may_have_applied, "{text} must be uncertain");
             assert!(
-                inner.write_may_have_applied,
-                "{io_kind:?} must be uncertain"
+                !classify::is_retryable(&err),
+                "write error is never retryable"
             );
-            assert!(inner.detail.contains("module said no"), "{}", inner.detail);
+            assert!(inner.detail.contains(&text), "{}", inner.detail);
         }
     }
 }

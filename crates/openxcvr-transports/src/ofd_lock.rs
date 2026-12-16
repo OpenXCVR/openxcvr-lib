@@ -50,6 +50,8 @@ use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::{DirBuilderExt, MetadataExt};
 use std::path::{Path, PathBuf};
 
+#[cfg(unix)]
+use crate::unix_errno::{self, Context as ErrnoContext};
 use crate::{Error, ErrorKind, Result};
 
 /// Returns the default private per-UID lock directory for cooperative file locks.
@@ -91,6 +93,15 @@ pub fn private_lock_dir() -> Result<PathBuf> {
     }
 }
 
+/// Returns the path of the per-UID lock directory under `/tmp` without creating
+/// or touching the filesystem.
+#[cfg(unix)]
+pub(crate) fn per_uid_temp_lock_dir_path() -> PathBuf {
+    // SAFETY: geteuid has no preconditions.
+    let uid = unsafe { libc::geteuid() };
+    PathBuf::from(format!("/tmp/openxcvr-locks-{uid}"))
+}
+
 /// Returns a private per-UID lock directory under the system temp directory,
 /// independent of `XDG_RUNTIME_DIR`.
 ///
@@ -100,9 +111,7 @@ pub fn private_lock_dir() -> Result<PathBuf> {
 pub fn per_uid_temp_lock_dir() -> Result<PathBuf> {
     #[cfg(unix)]
     {
-        // SAFETY: geteuid has no preconditions.
-        let uid = unsafe { libc::geteuid() };
-        let dir = PathBuf::from(format!("/tmp/openxcvr-locks-{uid}"));
+        let dir = per_uid_temp_lock_dir_path();
         ensure_private_dir(&dir)?;
         Ok(dir)
     }
@@ -270,13 +279,7 @@ impl OfdLock {
     ///
     /// `prefix` must be non-empty ASCII alphanumeric, `-`, or `_`.
     pub fn acquire_key_in_dir(dir: &Path, prefix: &str, key: &OsStr) -> Result<Self> {
-        validate_lock_prefix(prefix)?;
-        let canonical =
-            std::fs::canonicalize(Path::new(key)).unwrap_or_else(|_| PathBuf::from(key));
-        let name = format!(
-            "{prefix}-{:016x}.lock",
-            fnv1a64(canonical.as_os_str().as_encoded_bytes())
-        );
+        let name = key_lock_filename(prefix, key)?;
         Self::acquire_in_dir(dir, &name)
     }
 
@@ -370,6 +373,86 @@ pub fn try_lock_fd(fd: BorrowedFd<'_>) -> Result<()> {
         let err = io::Error::last_os_error();
         Err(map_unix_lock_error("flock advisory lock", err))
     }
+}
+
+/// Probes whether another open file description currently holds a conflicting
+/// lock on `fd` via `fcntl(F_OFD_GETLK)` without acquiring or modifying any
+/// lock. Works on `O_RDONLY` descriptors.
+#[cfg(target_os = "linux")]
+pub(crate) fn probe_fd_locked(fd: BorrowedFd<'_>) -> Result<bool> {
+    let mut lock = libc::flock {
+        l_type: libc::F_WRLCK as _,
+        l_whence: libc::SEEK_SET as _,
+        l_start: 0,
+        l_len: 0,
+        // Linux requires l_pid == 0 on input for F_OFD_GETLK.
+        l_pid: 0,
+    };
+    // SAFETY: fd is borrowed and live for the duration of this call; lock is initialized.
+    if unsafe { libc::fcntl(fd.as_raw_fd(), libc::F_OFD_GETLK, &mut lock) } != 0 {
+        let err = io::Error::last_os_error();
+        return Err(map_unix_lock_error("OFD lock probe", err));
+    }
+    Ok(lock.l_type != libc::F_UNLCK as _)
+}
+
+/// Probes whether an advisory lock for `key` inside `dir` (matching
+/// [`OfdLock::acquire_key_in_dir`]) is currently held, strictly read-only.
+///
+/// Never creates `dir`, never creates a lock file, never runs `fchmod`, and
+/// never acquires a lock:
+/// - If `dir` or the lock file does not exist (`ENOENT`), returns `Ok(false)`.
+/// - If both exist, verifies private-directory and lock-file ownership/mode
+///   (failing closed on symlinks, foreign owners, hardlinks, group/world
+///   directory permissions, or a world-writable lock file), opens the lock file
+///   `O_RDONLY | O_NOFOLLOW | O_CLOEXEC`, and queries `F_OFD_GETLK`.
+#[cfg(target_os = "linux")]
+pub(crate) fn probe_key_in_dir(dir: &Path, prefix: &str, key: &OsStr) -> Result<bool> {
+    let name = key_lock_filename(prefix, key)?;
+    validate_lock_filename(&name)?;
+
+    let c_dir = std::ffi::CString::new(dir.as_os_str().as_bytes())
+        .map_err(|_| Error::new(ErrorKind::Invalid, "NUL byte in lock directory path"))?;
+    let dir_flags = libc::O_RDONLY | libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC;
+    // SAFETY: c_dir is NUL-terminated.
+    let dir_fd = unsafe { libc::open(c_dir.as_ptr(), dir_flags) };
+    if dir_fd < 0 {
+        let err = io::Error::last_os_error();
+        if err.raw_os_error() == Some(libc::ENOENT) {
+            return Ok(false);
+        }
+        return Err(map_unix_open_error("advisory lock directory", err));
+    }
+    // SAFETY: dir_fd is a freshly opened owned descriptor.
+    let dir_file = unsafe { File::from_raw_fd(dir_fd) };
+    verify_private_dir_fd(&dir_file, "advisory lock directory")?;
+
+    let c_name = std::ffi::CString::new(name.as_bytes())
+        .map_err(|_| Error::new(ErrorKind::Invalid, "NUL byte in lock filename"))?;
+    let file_flags = libc::O_RDONLY | libc::O_NOFOLLOW | libc::O_CLOEXEC;
+    // SAFETY: dir_file is an open directory fd; c_name is NUL-terminated.
+    let fd = unsafe { libc::openat(dir_file.as_raw_fd(), c_name.as_ptr(), file_flags) };
+    if fd < 0 {
+        let err = io::Error::last_os_error();
+        if err.raw_os_error() == Some(libc::ENOENT) {
+            return Ok(false);
+        }
+        return Err(map_unix_open_error("advisory lock file", err));
+    }
+    // SAFETY: fd is a freshly opened owned descriptor.
+    let file = unsafe { File::from_raw_fd(fd) };
+    let md = file
+        .metadata()
+        .map_err(|e| Error::new(ErrorKind::Io, format!("advisory lock file fstat: {e}")))?;
+    // SAFETY: geteuid has no preconditions.
+    let uid = unsafe { libc::geteuid() };
+    if !md.file_type().is_file() || md.uid() != uid || md.nlink() != 1 || md.mode() & 0o002 != 0 {
+        return Err(Error::new(
+            ErrorKind::PermissionDenied,
+            "unsafe advisory lock file (non-regular, hardlinked, wrong owner, or world-writable)",
+        ));
+    }
+    probe_fd_locked(file.as_fd())
 }
 
 /// Releases an advisory lock previously acquired on `fd` via [`try_lock_fd`].
@@ -538,6 +621,15 @@ fn validate_lock_filename(name: &str) -> Result<()> {
     Ok(())
 }
 
+pub(crate) fn key_lock_filename(prefix: &str, key: &OsStr) -> Result<String> {
+    validate_lock_prefix(prefix)?;
+    let canonical = std::fs::canonicalize(Path::new(key)).unwrap_or_else(|_| PathBuf::from(key));
+    Ok(format!(
+        "{prefix}-{:016x}.lock",
+        fnv1a64(canonical.as_os_str().as_encoded_bytes())
+    ))
+}
+
 fn validate_lock_prefix(prefix: &str) -> Result<()> {
     if prefix.is_empty()
         || !prefix
@@ -645,12 +737,7 @@ fn open_or_create_private_subdir(parent: &File, name: &str) -> Result<File> {
 
 #[cfg(unix)]
 fn map_unix_open_error(label: &str, err: io::Error) -> Error {
-    let kind = match err.raw_os_error() {
-        Some(libc::EACCES | libc::EPERM | libc::ELOOP | libc::ENOTDIR) => {
-            ErrorKind::PermissionDenied
-        }
-        _ => ErrorKind::Io,
-    };
+    let kind = unix_errno::map_error_kind(&err, ErrnoContext::LockOpen);
     Error::new(kind, format!("{label}: {err}"))
 }
 
@@ -662,8 +749,7 @@ fn map_unix_lock_error(label: &str, err: io::Error) -> Error {
     let kind = match err.raw_os_error() {
         Some(libc::EAGAIN | libc::EACCES) => ErrorKind::Busy,
         Some(libc::EBADF | libc::EINVAL) => ErrorKind::Invalid,
-        Some(libc::EPERM) => ErrorKind::PermissionDenied,
-        _ => ErrorKind::Io,
+        _ => unix_errno::map_error_kind(&err, ErrnoContext::Claim),
     };
     Error::new(kind, format!("{label}: {err}"))
 }
@@ -2196,5 +2282,63 @@ mod public_api_tests {
         drop(guard);
         try_lock_fd(fd2.as_fd()).expect("parent drop releases lock");
         unlock_fd(fd2.as_fd()).unwrap();
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn probe_key_in_dir_is_read_only_and_detects_active_ofd_lock() {
+        use std::os::unix::fs::{symlink, PermissionsExt};
+
+        let _guard = crate::test_guard();
+        let root = TempDir::new("probe-ro");
+        let missing_dir = root.0.join("does-not-exist");
+        let key = OsStr::new("/dev/openxcvr-probe-ro-test");
+
+        // 1. Missing lock directory reports unlocked and is NOT created.
+        assert!(!probe_key_in_dir(&missing_dir, "openxcvr", key).unwrap());
+        assert!(
+            !missing_dir.exists(),
+            "read-only probe must not create missing lock directory"
+        );
+
+        // 2. Existing empty 0700 directory reports unlocked and no lock file is created.
+        let lock_dir = root.0.join("locks");
+        fs::create_dir(&lock_dir).unwrap();
+        fs::set_permissions(&lock_dir, fs::Permissions::from_mode(0o700)).unwrap();
+        assert!(!probe_key_in_dir(&lock_dir, "openxcvr", key).unwrap());
+        assert_eq!(
+            fs::read_dir(&lock_dir).unwrap().count(),
+            0,
+            "read-only probe must not create any lock file"
+        );
+
+        // 3. When an OfdLock is held, read-only F_OFD_GETLK reports locked (true);
+        //    after drop, it reports unlocked (false) without acquiring or mutating.
+        let held = OfdLock::acquire_key_in_dir(&lock_dir, "openxcvr", key).unwrap();
+        assert!(probe_key_in_dir(&lock_dir, "openxcvr", key).unwrap());
+        drop(held);
+        assert!(!probe_key_in_dir(&lock_dir, "openxcvr", key).unwrap());
+
+        // 4. Symlinked directory and symlinked/world-writable leaf fail closed without mutating.
+        let sym_dir = root.0.join("sym-dir");
+        symlink(&lock_dir, &sym_dir).unwrap();
+        assert_eq!(
+            probe_key_in_dir(&sym_dir, "openxcvr", key)
+                .unwrap_err()
+                .kind,
+            ErrorKind::PermissionDenied
+        );
+
+        let decoy = root.0.join("decoy");
+        fs::write(&decoy, []).unwrap();
+        let sym_key = OsStr::new("/dev/openxcvr-probe-sym");
+        let sym_name = key_lock_filename("openxcvr", sym_key).unwrap();
+        symlink(&decoy, lock_dir.join(&sym_name)).unwrap();
+        assert_eq!(
+            probe_key_in_dir(&lock_dir, "openxcvr", sym_key)
+                .unwrap_err()
+                .kind,
+            ErrorKind::PermissionDenied
+        );
     }
 }

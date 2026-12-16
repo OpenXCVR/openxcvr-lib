@@ -9,8 +9,10 @@
 //! transport to the other.
 //!
 //! The diagnosis never changes host state: it reads sysfs, checks node
-//! permission with `faccessat(2)` against the effective IDs, and probes the advisory lock the transports
-//! themselves take (acquired and released at once; see [`crate::exclusive`]).
+//! permission with `faccessat(2)` against the effective IDs, and probes the
+//! advisory lock read-only via `F_OFD_GETLK` on an existing lock file (never
+//! creating lock directories or files and never acquiring the lock; see
+//! [`crate::exclusive`]).
 //! Identity comes from the caller, so nothing here is adapter-specific. An
 //! unreadable sysfs entry makes the answer [`HostState::Inconclusive`], never
 //! usable. On macOS and Windows the answer is [`HostState::NotApplicable`].
@@ -297,7 +299,7 @@ fn inconclusive(path: &Path, error: std::io::Error) -> HostState {
 #[cfg(target_os = "linux")]
 mod linux {
     use super::*;
-    use crate::exclusive::DeviceLock;
+    use crate::ofd_lock::{per_uid_temp_lock_dir_path, probe_key_in_dir};
     use std::ffi::CString;
     use std::fs;
     use std::io;
@@ -387,9 +389,10 @@ mod linux {
                 });
             }
         }
-        match DeviceLock::acquire(node.as_os_str()) {
-            Ok(lock) => drop(lock),
-            Err(e) if e.kind == ErrorKind::Busy => {
+        let lock_dir = per_uid_temp_lock_dir_path();
+        match probe_key_in_dir(&lock_dir, "openxcvr", node.as_os_str()) {
+            Ok(false) => {}
+            Ok(true) => {
                 return Ok(HostState::Busy {
                     node,
                     reason: BusyReason::AdvisoryLock,
@@ -791,6 +794,56 @@ mod tests {
             assert!(tree.diagnosis().diagnose(&id, Transport::Hid).is_usable());
             crate::exclusive::DeviceLock::acquire(node.as_os_str())
                 .expect("the diagnosis must not keep the lock");
+        }
+    }
+
+    #[test]
+    fn diagnose_never_creates_or_modifies_tmp_lock_files() {
+        let _guard = crate::test_guard();
+        let lock_dir = crate::ofd_lock::per_uid_temp_lock_dir_path();
+        for (id, driver, name) in profiles() {
+            let tree = Tree::new();
+            let dev = tree.device(name);
+            tree.bind(&dev, driver, &id.kernel_driver);
+            let hidraw = tree.hidraw(&dev, "hidraw0", 0o600);
+            let i2c = tree.i2c(&dev, 3, 0o600);
+
+            let hid_lock_file = lock_dir
+                .join(crate::ofd_lock::key_lock_filename("openxcvr", hidraw.as_os_str()).unwrap());
+            let i2c_lock_file = lock_dir
+                .join(crate::ofd_lock::key_lock_filename("openxcvr", i2c.as_os_str()).unwrap());
+            assert!(!hid_lock_file.exists());
+            assert!(!i2c_lock_file.exists());
+
+            assert!(tree.diagnosis().diagnose(&id, Transport::Hid).is_usable());
+            assert!(tree
+                .diagnosis()
+                .diagnose(&id, Transport::I2cDev)
+                .is_usable());
+
+            assert!(
+                !hid_lock_file.exists(),
+                "diagnose must not create HID lock file under /tmp"
+            );
+            assert!(
+                !i2c_lock_file.exists(),
+                "diagnose must not create i2c-dev lock file under /tmp"
+            );
+
+            // Acquiring the real DeviceLock creates that exact lock file and
+            // causes diagnose() to report Busy without mutating the lock.
+            let held = crate::exclusive::DeviceLock::acquire(hidraw.as_os_str()).unwrap();
+            assert!(hid_lock_file.exists());
+            assert_eq!(
+                tree.diagnosis().diagnose(&id, Transport::Hid),
+                HostState::Busy {
+                    node: hidraw,
+                    reason: BusyReason::AdvisoryLock,
+                }
+            );
+            drop(held);
+            assert!(tree.diagnosis().diagnose(&id, Transport::Hid).is_usable());
+            let _ = fs::remove_file(&hid_lock_file);
         }
     }
 

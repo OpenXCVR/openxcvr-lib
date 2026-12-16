@@ -1,22 +1,23 @@
 use openxcvr_core::{
     error::ModuleError,
-    transport::Transport,
+    transport::{Transport, I2C_ADDR_MODULE},
     types::{ChecksumEntry, ChecksumStatus},
 };
 
-pub(super) fn checksums(t: &mut dyn Transport) -> Result<ChecksumStatus, ModuleError> {
-    // Read all 128 bytes of Upper Page 00h (flat offsets 128-255).
-    let mut page = [0u8; 128];
-    for (i, byte) in page.iter_mut().enumerate() {
-        let mut b = [0u8; 1];
-        t.read(0x50, 0x00, 0, 128 + i as u8, &mut b)?;
-        *byte = b[0];
-    }
+use crate::generated::union::Sff8636Page00hUpperAdministrative;
 
-    let cc_base_computed = page[0..63].iter().fold(0u8, |acc, &b| acc.wrapping_add(b));
+pub(super) fn checksums(t: &mut dyn Transport) -> Result<ChecksumStatus, ModuleError> {
+    // Read the exact contiguous checksum-covered span of Upper Page 00h
+    // (flat offsets 128..224 = 96 bytes): CC_BASE sums 128..=190 (stored at
+    // 191 / index 63), CC_EXT sums 192..=222 (stored at 223 / index 95).
+    let mut page = [0u8; 128];
+    t.read(I2C_ADDR_MODULE, 0x00, 0, 128, &mut page[..96])?;
+
     let cc_base_stored = page[63];
-    let cc_ext_computed = page[64..95].iter().fold(0u8, |acc, &b| acc.wrapping_add(b));
     let cc_ext_stored = page[95];
+    Sff8636Page00hUpperAdministrative::recompute_checksums(&mut page);
+    let cc_base_computed = page[63];
+    let cc_ext_computed = page[95];
 
     Ok(ChecksumStatus {
         cc_base: Some(ChecksumEntry {

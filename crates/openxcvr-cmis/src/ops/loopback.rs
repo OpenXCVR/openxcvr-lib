@@ -56,8 +56,8 @@ impl fmt::Display for LoopbackError {
 impl Error for LoopbackError {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
+            Self::Cdb(err) => Some(err),
             Self::Transport(err) => Some(err),
-            _ => None,
         }
     }
 }
@@ -231,5 +231,21 @@ mod tests {
         assert!(release(&mut mock, 0x0f, 10).is_ok());
         assert_eq!(&mock.page_9f[180..184], &[0xf0; 4]);
         assert!(mock.cdb_writes.is_empty());
+    }
+
+    #[test]
+    fn test_loopback_error_source_exposes_both_cdb_and_transport_causes() {
+        let cdb_err = LoopbackError::Cdb(CdbError::Failed { status: 0x41 });
+        let cdb_source = Error::source(&cdb_err)
+            .expect("LoopbackError::Cdb must expose CdbError via Error::source");
+        assert!(matches!(
+            cdb_source.downcast_ref::<CdbError>(),
+            Some(CdbError::Failed { status: 0x41 })
+        ));
+
+        let transport_err = LoopbackError::Transport(ModuleError::Io("bus failure".into()));
+        let transport_source = Error::source(&transport_err)
+            .expect("LoopbackError::Transport must expose ModuleError via Error::source");
+        assert!(transport_source.downcast_ref::<ModuleError>().is_some());
     }
 }
