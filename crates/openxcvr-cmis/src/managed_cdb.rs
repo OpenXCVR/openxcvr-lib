@@ -1201,7 +1201,7 @@ fn admit_command(
         } else {
             80 - u64::from((cap[3] & 127).min(80))
         };
-        Some(MonoDuration::from_millis(ms))
+        Some(MonoDuration::checked_from_millis(ms).map_err(|_| CdbRefusal::InvalidBounds)?)
     };
     // Page 01h:164 (CMIS 5.3 Table 8-54, pp.178–179). Match kmod
     // cdb.c:194-199,210-234,456-474: cap 8*(i+1) at the page size and

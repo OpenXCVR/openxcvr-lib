@@ -187,7 +187,14 @@ pub fn provision_lanes<T: CmisTransport>(
         )?;
         let mut config_ready = true;
         for lane in lanes.clone() {
-            let raw = (status_bytes[usize::from(lane / 2)] >> ((lane % 2) * 4)) & 0x0f;
+            // `lanes` yields 0-based bank-local host lane indices (0..8);
+            // NPConfigStatusLane<lane> (Page 16h:178-181) packs even lanes in
+            // bits 3:0 and odd lanes in bits 7:4.
+            let byte = status_bytes
+                .get(usize::from(lane / 2))
+                .copied()
+                .ok_or(NpsmError::InvalidLane(lane))?;
+            let raw = (byte >> ((lane % 2) * 4)) & 0x0f;
             let status = CmisNetworkPathConfigStatus::from_rev(rev_byte, raw);
             match status {
                 CmisNetworkPathConfigStatus::ConfigSuccess => {}
@@ -401,6 +408,32 @@ mod tests {
                 })
             ),
             "rejected NPConfigStatusLane must fail even if lanes are already active, got {res:?}"
+        );
+    }
+
+    #[test]
+    fn provision_lanes_checks_nonzero_high_lane_nibbles() {
+        // Select 0-based lanes 5 and 7 (mask 0b1010_0000): byte 180 high nibble
+        // and byte 181 high nibble. Unselected lanes carry rejected status 0x6.
+        let mut mock = MockTransport::default();
+        mock.page_01h[142] = 0x80;
+        mock.page_16h[178..182].copy_from_slice(&[0x66, 0x66, 0x16, 0x16]);
+        mock.page_16h[200..204].copy_from_slice(&[0x11, 0x11, 0x41, 0x41]);
+        provision_lanes(&mut mock, Rev::CMIS_5_3, 0, 5, 0b1010_0000, 2)
+            .expect("selected high lanes 5 and 7 succeed");
+
+        // Now reject 0-based lane 7 (1-based lane 8, byte 181 high nibble).
+        mock.page_16h[181] = 0x61;
+        let res = provision_lanes(&mut mock, Rev::CMIS_5_3, 0, 5, 0b1010_0000, 2);
+        assert!(
+            matches!(
+                res,
+                Err(NetworkPathError::ConfigRejected {
+                    lane: 8,
+                    status: CmisNetworkPathConfigStatus::ConfigRejectedLanesInUse
+                })
+            ),
+            "expected ConfigRejected on 1-based lane 8, got {res:?}"
         );
     }
 }

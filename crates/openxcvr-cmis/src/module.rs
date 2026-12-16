@@ -167,22 +167,14 @@ fn take_decoded_page00_types() -> Vec<&'static str> {
 }
 
 /// Private common projection of Page 11h (Lane Status): the eighteen raw
-/// per-lane fields consumed by [`Module::lanes`] and [`Module::flags`],
-/// projected from the revision-specialised generated reader
-/// (`generated::v{rev}::CmisPage11hLaneStatus`) selected by the frozen
-/// detect-once `ctx.detected_rev`. The field names and Rust types are
-/// identical across all seven admitted revision readers —
-/// implementation/type compatibility, NOT a claim of identical protocol
-/// semantics across revisions: the revision window differences (e.g.
-/// `dp_state_host_lane` raw 5h..7h reserved at 3.0 and named since 4.0;
-/// the output-status registers and `dp_init_pending_lane` introduced in
-/// 5.0) live in the per-revision readers, and this projection deliberately
-/// re-derives none of them — it carries only fields present in all seven.
-/// `failure_flag_tx` (Table 8-87) and `los_flag_rx` (Table 8-88) belong to
-/// that carried set: per-lane latched clear-on-read status flags present
-/// in every admitted revision's reader.
-#[derive(Debug)]
-struct Page11Common {
+/// Per-lane status and monitor fields consumed by [`Module::lanes`], projected
+/// strictly from the non-CoR / returned Page 11h spans `[(128, 4), (135, 4),
+/// (147, 2), (154, 48)]` of the revision-specialised generated reader
+/// (`generated::v{rev}::CmisPage11hLaneStatus`). Keeping lane fields separate
+/// from [`Page11FlagFields`] ensures `lanes()` cannot access unread alarm-flag
+/// bytes at compile time.
+#[derive(Debug, PartialEq, Eq)]
+struct Page11LaneFields {
     dp_state_host_lane: [crate::generated::CmisDataPathState; 8],
     los_flag_tx: [bool; 8],
     cdr_lol_flag_tx: [bool; 8],
@@ -191,6 +183,17 @@ struct Page11Common {
     optical_power_tx: [u16; 8],
     optical_power_rx: [u16; 8],
     laser_bias_tx: [u16; 8],
+    failure_flag_tx: [bool; 8],
+    los_flag_rx: [bool; 8],
+}
+
+/// Per-lane alarm/warning flag fields consumed by [`Module::flags`], projected
+/// strictly from the Page 11h flag spans `[(139, 8), (149, 4)]` of the
+/// revision-specialised generated reader. Keeping flag fields separate from
+/// [`Page11LaneFields`] ensures `flags()` cannot access unread lane-status or
+/// monitor bytes at compile time.
+#[derive(Debug, PartialEq, Eq)]
+struct Page11FlagFields {
     optical_power_high_alarm_flag_tx: [bool; 8],
     optical_power_low_alarm_flag_tx: [bool; 8],
     optical_power_high_warning_flag_tx: [bool; 8],
@@ -203,24 +206,19 @@ struct Page11Common {
     laser_bias_low_alarm_flag_tx: [bool; 8],
     laser_bias_high_warning_flag_tx: [bool; 8],
     laser_bias_low_warning_flag_tx: [bool; 8],
-    failure_flag_tx: [bool; 8],
-    los_flag_rx: [bool; 8],
 }
 
-/// Project the twenty-two Page 11h fields this module actually consumes from
-/// a revision-specialised generated `CmisPage11hLaneStatus` page. `$page`
-/// names the concrete generated type (e.g.
-/// `generated::v4_0::CmisPage11hLaneStatus`); field access stays
-/// compiler-checked against that type — no offsets, masks, scaling or
-/// semantic remaps are duplicated here. The `cfg(test)` statement records
-/// the actually decoded page's compiler-derived type at this real boundary
-/// for the dispatch tests; release builds carry no witness.
-macro_rules! project_page_11 {
+const PAGE11_LANE_SPANS: &[(u8, usize)] = &[(128, 4), (135, 4), (147, 2), (154, 48)];
+const PAGE11_FLAG_SPANS: &[(u8, usize)] = &[(139, 8), (149, 4)];
+
+/// Project only the ten Page 11h fields [`Module::lanes`] consumes from a
+/// revision-specialised generated `CmisPage11hLaneStatus` page.
+macro_rules! project_page_11_lanes {
     ($buf:expr, $page:path) => {{
         let page = <$page>::decode($buf);
         #[cfg(test)]
         record_decoded_page11_type(std::any::type_name_of_val(&page));
-        Page11Common {
+        Page11LaneFields {
             dp_state_host_lane: page.dp_state_host_lane,
             los_flag_tx: page.los_flag_tx,
             cdr_lol_flag_tx: page.cdr_lol_flag_tx,
@@ -229,6 +227,20 @@ macro_rules! project_page_11 {
             optical_power_tx: page.optical_power_tx,
             optical_power_rx: page.optical_power_rx,
             laser_bias_tx: page.laser_bias_tx,
+            failure_flag_tx: page.failure_flag_tx,
+            los_flag_rx: page.los_flag_rx,
+        }
+    }};
+}
+
+/// Project only the twelve Page 11h alarm/warning fields [`Module::flags`]
+/// consumes from a revision-specialised generated `CmisPage11hLaneStatus` page.
+macro_rules! project_page_11_flags {
+    ($buf:expr, $page:path) => {{
+        let page = <$page>::decode($buf);
+        #[cfg(test)]
+        record_decoded_page11_type(std::any::type_name_of_val(&page));
+        Page11FlagFields {
             optical_power_high_alarm_flag_tx: page.optical_power_high_alarm_flag_tx,
             optical_power_low_alarm_flag_tx: page.optical_power_low_alarm_flag_tx,
             optical_power_high_warning_flag_tx: page.optical_power_high_warning_flag_tx,
@@ -241,10 +253,64 @@ macro_rules! project_page_11 {
             laser_bias_low_alarm_flag_tx: page.laser_bias_low_alarm_flag_tx,
             laser_bias_high_warning_flag_tx: page.laser_bias_high_warning_flag_tx,
             laser_bias_low_warning_flag_tx: page.laser_bias_low_warning_flag_tx,
-            failure_flag_tx: page.failure_flag_tx,
-            los_flag_rx: page.los_flag_rx,
         }
     }};
+}
+
+fn page11_lane_decoder(rev: Rev) -> Result<fn(&[u8; 128]) -> Page11LaneFields, ModuleError> {
+    use Rev as R;
+    Ok(match rev {
+        R::CMIS_3_0 => {
+            |buf| project_page_11_lanes!(buf, crate::generated::v3_0::CmisPage11hLaneStatus)
+        }
+        R::CMIS_4_0 => {
+            |buf| project_page_11_lanes!(buf, crate::generated::v4_0::CmisPage11hLaneStatus)
+        }
+        R::CMIS_5_0 => {
+            |buf| project_page_11_lanes!(buf, crate::generated::v5_0::CmisPage11hLaneStatus)
+        }
+        R::CMIS_5_1 => {
+            |buf| project_page_11_lanes!(buf, crate::generated::v5_1::CmisPage11hLaneStatus)
+        }
+        R::CMIS_5_2 => {
+            |buf| project_page_11_lanes!(buf, crate::generated::v5_2::CmisPage11hLaneStatus)
+        }
+        R::CMIS_5_3 => {
+            |buf| project_page_11_lanes!(buf, crate::generated::v5_3::CmisPage11hLaneStatus)
+        }
+        R::CMIS_5_4 => {
+            |buf| project_page_11_lanes!(buf, crate::generated::v5_4::CmisPage11hLaneStatus)
+        }
+        _ => return Err(ModuleError::Unsupported),
+    })
+}
+
+fn page11_flag_decoder(rev: Rev) -> Result<fn(&[u8; 128]) -> Page11FlagFields, ModuleError> {
+    use Rev as R;
+    Ok(match rev {
+        R::CMIS_3_0 => {
+            |buf| project_page_11_flags!(buf, crate::generated::v3_0::CmisPage11hLaneStatus)
+        }
+        R::CMIS_4_0 => {
+            |buf| project_page_11_flags!(buf, crate::generated::v4_0::CmisPage11hLaneStatus)
+        }
+        R::CMIS_5_0 => {
+            |buf| project_page_11_flags!(buf, crate::generated::v5_0::CmisPage11hLaneStatus)
+        }
+        R::CMIS_5_1 => {
+            |buf| project_page_11_flags!(buf, crate::generated::v5_1::CmisPage11hLaneStatus)
+        }
+        R::CMIS_5_2 => {
+            |buf| project_page_11_flags!(buf, crate::generated::v5_2::CmisPage11hLaneStatus)
+        }
+        R::CMIS_5_3 => {
+            |buf| project_page_11_flags!(buf, crate::generated::v5_3::CmisPage11hLaneStatus)
+        }
+        R::CMIS_5_4 => {
+            |buf| project_page_11_flags!(buf, crate::generated::v5_4::CmisPage11hLaneStatus)
+        }
+        _ => return Err(ModuleError::Unsupported),
+    })
 }
 
 /// Project the single Page 01h (Advertising) field this module consumes —
@@ -467,42 +533,7 @@ impl<T: CmisTransport> CmisModule<T> {
     /// [`Module::lanes`] and [`Module::flags`] into [`Page11Common`] —
     /// never the rev-agnostic union view.
     ///
-    /// The decoder is resolved — or refused — BEFORE the data read, so an
-    /// unadmitted context never touches the Transport; the constructor's
-    /// detect-once gate remains the public unknown-revision boundary.
-    /// Acquisition footprint is unchanged: exactly one 128-byte upper read
-    /// (page 0x11, bank 0, offset 128, len 128) per call. Physical
-    /// 128-byte upper-page acquisition qualification remains separate from
-    /// this decoder type dispatch.
-    fn read_page_11h(&self, spans: &[(u8, usize)]) -> Result<Page11Common, ModuleError> {
-        use Rev as R;
-        // Resolve the revision's decoder before any I/O. Each arm is a
-        // non-capturing closure over that revision's generated reader,
-        // coerced to a fn pointer; no latest-revision fallback exists.
-        let decode: fn(&[u8; 128]) -> Page11Common = match self.ctx.detected_rev {
-            R::CMIS_3_0 => {
-                |buf| project_page_11!(buf, crate::generated::v3_0::CmisPage11hLaneStatus)
-            }
-            R::CMIS_4_0 => {
-                |buf| project_page_11!(buf, crate::generated::v4_0::CmisPage11hLaneStatus)
-            }
-            R::CMIS_5_0 => {
-                |buf| project_page_11!(buf, crate::generated::v5_0::CmisPage11hLaneStatus)
-            }
-            R::CMIS_5_1 => {
-                |buf| project_page_11!(buf, crate::generated::v5_1::CmisPage11hLaneStatus)
-            }
-            R::CMIS_5_2 => {
-                |buf| project_page_11!(buf, crate::generated::v5_2::CmisPage11hLaneStatus)
-            }
-            R::CMIS_5_3 => {
-                |buf| project_page_11!(buf, crate::generated::v5_3::CmisPage11hLaneStatus)
-            }
-            R::CMIS_5_4 => {
-                |buf| project_page_11!(buf, crate::generated::v5_4::CmisPage11hLaneStatus)
-            }
-            _ => return Err(ModuleError::Unsupported),
-        };
+    fn read_page_11h_spans(&self, spans: &[(u8, usize)]) -> Result<[u8; 128], ModuleError> {
         let mut buf = [0u8; 128];
         let mut transport = self.transport.borrow_mut();
         for &(offset, len) in spans {
@@ -515,6 +546,25 @@ impl<T: CmisTransport> CmisModule<T> {
                 &mut buf[start..start + len],
             )?;
         }
+        Ok(buf)
+    }
+
+    /// The decoder is resolved — or refused — BEFORE the data read, so an
+    /// unadmitted context never touches the Transport; the constructor's
+    /// detect-once gate remains the public unknown-revision boundary.
+    /// Reads only [`PAGE11_LANE_SPANS`] and projects only the fields covered
+    /// by those spans (see poison-byte invariance test across all 7 revisions).
+    fn read_page_11h_lanes(&self) -> Result<Page11LaneFields, ModuleError> {
+        let decode = page11_lane_decoder(self.ctx.detected_rev)?;
+        let buf = self.read_page_11h_spans(PAGE11_LANE_SPANS)?;
+        Ok(decode(&buf))
+    }
+
+    /// Reads only [`PAGE11_FLAG_SPANS`] and projects only the alarm/warning
+    /// flag fields covered by those spans.
+    fn read_page_11h_flags(&self) -> Result<Page11FlagFields, ModuleError> {
+        let decode = page11_flag_decoder(self.ctx.detected_rev)?;
+        let buf = self.read_page_11h_spans(PAGE11_FLAG_SPANS)?;
         Ok(decode(&buf))
     }
 
@@ -720,7 +770,7 @@ impl<T: CmisTransport> Module for CmisModule<T> {
         // DP state (128..132), Tx signal flags (135..139), Rx signal flags
         // (147..149), and lane monitors (154..202). Avoids touching unreturned
         // clear-on-read bytes 134, 139..147, and 149..153.
-        let p11 = self.read_page_11h(&[(128, 4), (135, 4), (147, 2), (154, 48)])?;
+        let p11 = self.read_page_11h_lanes()?;
         let mult = self.tx_bias_multiplier()?;
         // Bind the schema-owned DPSM name projection ONCE from the frozen
         // detect-once context, before iteration: `read_lower` above already
@@ -795,7 +845,7 @@ impl<T: CmisTransport> Module for CmisModule<T> {
         let lower = self.read_lower(&[(3, 1), (9, 1)])?;
         // Read only the Page 11h alarm/warning latch bytes `flags()` returns:
         // Tx power/bias flags (139..147) and Rx power flags (149..153).
-        let p11 = self.read_page_11h(&[(139, 8), (149, 4)])?;
+        let p11 = self.read_page_11h_flags()?;
         // Remap CMIS source flags to the contract's per-lane keys: tx_power ←
         // OpticalPower*Tx, tx_bias ← LaserBias*Tx, rx_power ← OpticalPower*Rx
         // (LaserBias is Tx-only, so there are no rx_bias flags). Per.
@@ -2166,8 +2216,12 @@ mod tests {
             // Private boundaries refuse directly.
             for (label, call) in [
                 (
-                    "read_page_11h",
-                    m.read_page_11h(&[(128, 4)]).map(|_: Page11Common| ()),
+                    "read_page_11h_lanes",
+                    m.read_page_11h_lanes().map(|_: Page11LaneFields| ()),
+                ),
+                (
+                    "read_page_11h_flags",
+                    m.read_page_11h_flags().map(|_: Page11FlagFields| ()),
                 ),
                 (
                     "tx_bias_multiplier",
@@ -2357,6 +2411,42 @@ mod fault_injection_tests {
                     "lanes() touched unreturned Page 11h CoR flag byte {byte} (read {offset}..+{len})"
                 );
             }
+        }
+    }
+
+    #[test]
+    fn page11h_lane_and_flag_projections_are_invariant_to_unread_gap_bytes() {
+        let revs = [
+            Rev::CMIS_3_0,
+            Rev::CMIS_4_0,
+            Rev::CMIS_5_0,
+            Rev::CMIS_5_1,
+            Rev::CMIS_5_2,
+            Rev::CMIS_5_3,
+            Rev::CMIS_5_4,
+        ];
+        let payload: [u8; 128] = std::array::from_fn(|i| ((i as u8).wrapping_mul(37)) ^ 0x5A);
+        let fill_with_poison = |spans: &[(u8, usize)], poison: u8| {
+            let mut buf = [poison; 128];
+            for &(offset, len) in spans {
+                let start = usize::from(offset - 128);
+                buf[start..start + len].copy_from_slice(&payload[start..start + len]);
+            }
+            buf
+        };
+        for rev in revs {
+            let decode_lanes = page11_lane_decoder(rev).expect("lane decoder");
+            assert_eq!(
+                decode_lanes(&fill_with_poison(PAGE11_LANE_SPANS, 0x00)),
+                decode_lanes(&fill_with_poison(PAGE11_LANE_SPANS, 0xFF)),
+                "Page11LaneFields read an unread gap byte at {rev:?}"
+            );
+            let decode_flags = page11_flag_decoder(rev).expect("flag decoder");
+            assert_eq!(
+                decode_flags(&fill_with_poison(PAGE11_FLAG_SPANS, 0x00)),
+                decode_flags(&fill_with_poison(PAGE11_FLAG_SPANS, 0xFF)),
+                "Page11FlagFields read an unread gap byte at {rev:?}"
+            );
         }
     }
 }

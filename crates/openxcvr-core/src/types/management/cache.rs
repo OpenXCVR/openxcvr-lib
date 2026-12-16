@@ -594,5 +594,18 @@ mod tests {
                 uncovered: vec![range(230, 20)],
             }
         );
+        // Half-relative offset 0 against an upper-half (half=1) line covering
+        // page-relative 128..256 must miss as Uncovered, never silently alias 128.
+        assert_eq!(
+            cache_lookup(&lines, upper_key, &range(0, 16), EPOCH),
+            CacheLookup::Miss(CacheMiss::Uncovered { line_epoch: EPOCH })
+        );
+        assert_eq!(
+            fill_plan(&lines, upper_key, &range(0, 16), EPOCH),
+            CacheFillDecision::PartialRefill {
+                keep: upper_key,
+                uncovered: vec![range(0, 16)],
+            }
+        );
     }
 }

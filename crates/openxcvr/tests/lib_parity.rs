@@ -2203,13 +2203,9 @@ fn dynamic_data(c: &Value) -> Check<Value> {
                 epoch: m::CacheEpoch(take(prior, "epoch")?),
                 pinned: false,
             };
-            // cache_lookup's request starts at the beginning of its half.
-            let wanted = m::Range {
-                offset: r.offset % 128,
-                ..r
-            };
+            // Both `CacheLine.valid_from` and `Range.offset` are page-relative.
             Ok(cache_decision(
-                match cache::cache_lookup(&[line], key, &wanted, epoch) {
+                match cache::cache_lookup(&[line], key, &r, epoch) {
                     cache::CacheLookup::Hit { .. } => "hit",
                     cache::CacheLookup::Miss(_) => "miss",
                 },

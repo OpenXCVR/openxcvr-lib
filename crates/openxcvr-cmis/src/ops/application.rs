@@ -604,8 +604,12 @@ impl ApplicationPlan {
             Phase::WaitConfigStatus { mut remaining } => {
                 let bytes = self.action().accept(result)?;
                 let mut all_succeeded = true;
+                // `self.dp_id` and `self.dp_id + self.lane_count` are validated
+                // 0-based bank-local host lane indices (0..8, bank 0) in
+                // `Phase::Advertising`; ConfigStatusLane<lane> (Page 11h:202-205)
+                // packs lane (2k) in low nibble and lane (2k+1) in high nibble.
                 for lane in self.dp_id..self.dp_id + self.lane_count {
-                    let raw = (bytes[usize::from(lane / 2)] >> ((lane % 2) * 4)) & 0x0f;
+                    let raw = lane_nibble(bytes, lane)?;
                     match raw {
                         0x01 => {}                            // ConfigSuccess
                         0x00 | 0x0c => all_succeeded = false, // ConfigUndefined / ConfigInProgress
@@ -633,7 +637,7 @@ impl ApplicationPlan {
                 let bytes = self.action().accept(result)?;
                 let mut all_ready = true;
                 for lane in self.dp_id..self.dp_id + self.lane_count {
-                    let raw = (bytes[usize::from(lane / 2)] >> ((lane % 2) * 4)) & 0x0f;
+                    let raw = lane_nibble(bytes, lane)?;
                     let state = DpState::from_nibble_for_rev(raw, self.rev);
                     all_ready &= matches!(state, DpState::Activated | DpState::Initialized);
                 }
@@ -649,6 +653,19 @@ impl ApplicationPlan {
         };
         Ok(Walk::Next(self))
     }
+}
+
+/// Extract the 4-bit nibble for a 0-based bank-local host lane (`0..8`) from a
+/// 4-byte CMIS packed lane register (`ConfigStatusLane` or `DPStateHostLane`).
+fn lane_nibble(bytes: &[u8], lane: u8) -> Result<u8, AppError> {
+    let byte = bytes
+        .get(usize::from(lane / 2))
+        .copied()
+        .ok_or(AppError::InvalidLaneRange {
+            dp_id: lane,
+            lane_count: 1,
+        })?;
+    Ok((byte >> ((lane % 2) * 4)) & 0x0f)
 }
 
 fn lane_mask(start: u8, count: u8) -> u8 {
@@ -1134,6 +1151,33 @@ mod tests {
                 })
             ),
             "rejected ConfigStatusLane must fail even when DPState is already active, got {res:?}"
+        );
+    }
+
+    #[test]
+    fn activate_nonzero_dp_id_checks_bank_local_config_status_and_dp_state_nibbles() {
+        // 4-lane app starting at 1-based host lane 4 (0-based dp_id = 3):
+        // spans 0-based lanes 3, 4, 5, 6 -> byte 1 high nibble, byte 2 low/high,
+        // byte 3 low nibble. Unrelated lanes (0, 1, 2, 7) carry rejection/deactivated
+        // values and must be ignored.
+        let mut transport = MockTransport::with_application(0x1A);
+        transport.lower[89] = 1 << 3; // advertise start at 0-based lane 3
+        transport.page_11h_config_status = [0x66, 0x16, 0x11, 0x61];
+        transport.page_11h_state = [0x11, 0x41, 0x44, 0x14];
+        activate(&mut transport, Rev::CMIS_5_3, 1, 3, 4).expect("lanes 3..=6 succeed");
+
+        // Now fail lane 5 (0-based index 5 -> byte 2 high nibble; 1-based lane 6).
+        transport.page_11h_config_status = [0x11, 0x11, 0x61, 0x11];
+        let res = activate(&mut transport, Rev::CMIS_5_3, 1, 3, 4);
+        assert!(
+            matches!(
+                res,
+                Err(AppError::ConfigRejected {
+                    lane: 6,
+                    status: 0x06
+                })
+            ),
+            "expected ConfigRejected on 1-based lane 6, got {res:?}"
         );
     }
 }

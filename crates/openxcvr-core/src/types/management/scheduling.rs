@@ -1456,9 +1456,11 @@ pub fn governor_step(
         );
     }
     // Refill: u64 saturation mirrors the donor's checked-overflow clamp.
-    // Advance `last_refill` only by consumed whole ticks (or snap to `now`
-    // when the bucket refills to full `burst`), so sub-tick polling never
-    // discards elapsed time and starves token refill.
+    // Advance `last_refill` only by consumed whole ticks when below full
+    // `burst` (preserving fractional sub-tick elapsed time so frequent polling
+    // cannot starve refill). Once the bucket saturates at `burst`, snap
+    // `last_refill = now` because a full token bucket cannot bank excess idle
+    // time beyond `burst` to exceed the steady-state rate on the next burst.
     let mut tokens = previous.tokens;
     let mut last_refill = previous.last_refill;
     if now > previous.last_refill {
@@ -2252,5 +2254,82 @@ mod ranked_and_cdb_tests {
             selection: None,
         };
         assert!(!token_valid(GEN, EPOCH, &replaced));
+    }
+
+    #[test]
+    fn governor_step_snaps_last_refill_on_burst_saturation_and_preserves_fractional_below_burst() {
+        let policy = GovernorPolicy {
+            burst: 2,
+            refill_per_tick: 1,
+            tick: MonoDuration::from_millis(10),
+            backoff: MonoDuration::from_millis(100),
+        };
+        let facts = GovernorFacts {
+            governed: Some(true),
+            queued_waiters: 0,
+            position: None,
+        };
+        // Below burst: 1.5 ticks elapsed from empty adds 1 token and advances
+        // last_refill by 1 whole tick (preserving the 0.5-tick remainder).
+        let empty = GovernorState {
+            tokens: 0,
+            last_refill: MonoTime(0),
+        };
+        let (after_one, dec) = governor_step(
+            empty,
+            GovernorRequest::Try,
+            facts,
+            MonoTime(15_000_000),
+            policy,
+        );
+        assert_eq!(dec, GovernorDecision::Admit);
+        assert_eq!(after_one.tokens, 0);
+        assert_eq!(after_one.last_refill, MonoTime(10_000_000));
+
+        // Burst saturation: 5.5 ticks elapsed saturates at burst=2, consumes 1,
+        // and snaps last_refill = now (cannot bank idle time above burst).
+        let (saturated, dec) = governor_step(
+            empty,
+            GovernorRequest::Try,
+            facts,
+            MonoTime(55_000_000),
+            policy,
+        );
+        assert_eq!(dec, GovernorDecision::Admit);
+        assert_eq!(saturated.tokens, 1);
+        assert_eq!(saturated.last_refill, MonoTime(55_000_000));
+    }
+
+    #[test]
+    fn health_grant_recovery_never_records_bypassed_high_priority_waiters() {
+        let waiters = [
+            HealthWaiter {
+                high_priority: true,
+                npassed: 0,
+                recovery: false,
+            },
+            HealthWaiter {
+                high_priority: false,
+                npassed: 0,
+                recovery: true,
+            },
+        ];
+        for state in [ParentHealth::Sick, ParentHealth::Healthy] {
+            let grant = health_grant(&HealthFacts {
+                dead: false,
+                state: Some(state),
+                inflight: false,
+                owner_generation: 1,
+                waiters: &waiters,
+            });
+            assert_eq!(
+                grant,
+                HealthGrant {
+                    grant: Some(1),
+                    bypassed: Vec::new(),
+                },
+                "recovery grant in {state:?} must not increment bypassed counts"
+            );
+        }
     }
 }

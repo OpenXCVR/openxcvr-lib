@@ -554,4 +554,50 @@ mod dispatch_tests {
             .unwrap();
         assert_eq!(module.transport.borrow().buf[86], 0xAA);
     }
+
+    #[test]
+    fn set_tx_disable_all_propagates_write_error_after_successful_read() {
+        struct FailWriteTransport {
+            inner: TestTransport,
+        }
+        impl Transport for FailWriteTransport {
+            fn read(
+                &mut self,
+                slave_addr: u8,
+                page: u8,
+                bank: u8,
+                offset: u8,
+                buf: &mut [u8],
+            ) -> Result<(), ModuleError> {
+                self.inner.read(slave_addr, page, bank, offset, buf)
+            }
+            fn write(
+                &mut self,
+                _slave_addr: u8,
+                _page: u8,
+                _bank: u8,
+                _offset: u8,
+                _data: &[u8],
+            ) -> Result<(), ModuleError> {
+                Err(ModuleError::Io("simulated write failure".into()))
+            }
+            fn probe(&mut self) -> Result<(), ModuleError> {
+                self.inner.probe()
+            }
+        }
+        let mut lower = [0u8; 128];
+        lower[1] = 0x0A;
+        lower[86] = 0xA5;
+        let module = Sff8636Module::open(FailWriteTransport {
+            inner: TestTransport::with_lower(lower),
+        })
+        .unwrap();
+        let err = module
+            .set_tx_disable_all([true, false, false, false])
+            .unwrap_err();
+        assert!(
+            matches!(err, ModuleError::Io(ref io) if io.to_string().contains("simulated write failure")),
+            "expected propagated write error, got {err:?}"
+        );
+    }
 }
