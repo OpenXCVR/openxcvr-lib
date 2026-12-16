@@ -136,6 +136,7 @@ pub mod raw_read;
 pub mod raw_write;
 pub mod rich;
 pub mod unified;
+pub mod validated_write;
 pub mod xcvr;
 
 #[cfg(doctest)]

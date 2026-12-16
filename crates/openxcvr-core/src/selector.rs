@@ -65,6 +65,7 @@ pub enum SelectorKnowledge {
 enum LayoutKind {
     Cmis(Rev),
     Sff8636,
+    Sff8472A2h,
 }
 
 /// A supported layout with positively supplied selector-read qualification.
@@ -102,10 +103,21 @@ impl SelectorLayout {
         Self::qualified(LayoutKind::Sff8636, read)
     }
 
+    /// SFF-8472 A2h byte 127. The caller supplies positive qualification for
+    /// this edition and establishes that paging is implemented. No A0h write
+    /// or legacy address change is part of this layout.
+    pub fn sff8472_a2h_page_only(read: ReadStep) -> Result<Self, SelectorRefusal> {
+        Self::qualified(LayoutKind::Sff8472A2h, read)
+    }
+
     fn qualified(kind: LayoutKind, read: ReadStep) -> Result<Self, SelectorRefusal> {
         let range = match kind {
             LayoutKind::Cmis(_) => register_range(126, 2),
             LayoutKind::Sff8636 => register_range(127, 1),
+            LayoutKind::Sff8472A2h => Range {
+                address: 0x51,
+                ..register_range(127, 1)
+            },
         };
         if read.physical_range != range
             || read.classifications.len() != usize::from(range.len)
@@ -129,7 +141,7 @@ impl SelectorLayout {
     pub fn revision(&self) -> Option<Rev> {
         match self.kind {
             LayoutKind::Cmis(revision) => Some(revision),
-            LayoutKind::Sff8636 => None,
+            LayoutKind::Sff8636 | LayoutKind::Sff8472A2h => None,
         }
     }
 
@@ -156,10 +168,10 @@ impl SelectorLayout {
     }
 
     fn accepts(&self, selection: Selection) -> bool {
-        selection.address == 0x50
+        selection.address == self.read.physical_range.address
             && match self.kind {
                 LayoutKind::Cmis(_) => selection.page >= 0x10 || selection.bank == 0,
-                LayoutKind::Sff8636 => selection.bank == 0,
+                LayoutKind::Sff8636 | LayoutKind::Sff8472A2h => selection.bank == 0,
             }
     }
 
@@ -172,9 +184,11 @@ impl SelectorLayout {
                     page: bytes[1],
                 })
             }
-            (LayoutKind::Sff8636, RangeOutcome::Bytes(bytes)) if bytes.len() == 1 => {
+            (LayoutKind::Sff8636 | LayoutKind::Sff8472A2h, RangeOutcome::Bytes(bytes))
+                if bytes.len() == 1 =>
+            {
                 Some(Selection {
-                    address: 0x50,
+                    address: self.read.physical_range.address,
                     bank: 0,
                     page: bytes[0],
                 })
@@ -210,7 +224,10 @@ impl SelectorLayout {
             });
         } else if current.page != target.page {
             steps.push(SelectorStep::Write {
-                range: register_range(127, 1),
+                range: Range {
+                    address: self.read.physical_range.address,
+                    ..register_range(127, 1)
+                },
                 value: target.page,
             });
         }

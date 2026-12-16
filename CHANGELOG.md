@@ -86,6 +86,16 @@ the public Git history are recorded in the initial public snapshot
   lower/base byte 0 before revision detection. Use `dispatch_identifier_byte`
   to route the result without reading another byte. The caller admits and
   executes the transfer.
+- `application::plan_activate_at` checks one-based bank-0 host placement,
+  reported host/media counts, rank-paired advertised media placement and
+  caller-supplied data path occupancy before staging. The legacy zero-based
+  walk now refuses starts absent from the host assignment bitmap.
+- `openxcvr::validated_write::plan_validated_write` combines write-memory
+  access v2 with exact-revision schema permission and capability evidence.
+  It returns selector prerequisites, exact writes, covered-cache
+  invalidations and boundary effects. Password, vendor programming, CDB
+  and CMIS byte-26 control remain separate procedures; raw-write and
+  vendor-programming planners keep their existing contracts.
 - A read-only Rust parity runner for all nine shared synthetic fixture kinds.
   Set `OPENXCVR_PARITY_FIXTURES` to require the hub corpus; isolated builds still
   run the in-memory fail-closed checks.

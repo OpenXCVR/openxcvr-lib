@@ -17,6 +17,10 @@ const SCS0_APPLY_DP_INIT_OFFSET: u8 = 143;
 /// per in-bank lane starting at 145 (CMIS 5.3 § 8.9.3.2, Table 8-72).
 const SCS0_DP_CONFIG_FIRST_OFFSET: u8 = 145;
 const MAX_HOST_LANES: u8 = 8;
+// Page 01h MediaLaneAssignmentOptionsApp<app>, CMIS 5.3 §8.4.14
+// (schemas/cmis/fields/page-01h-advertising-part-10.yaml).
+const MEDIA_ASSIGNMENT_PAGE: u8 = 1;
+const MEDIA_ASSIGNMENT_FIRST_OFFSET: u8 = 176;
 
 /// Why an application configuration failed.
 #[derive(Debug)]
@@ -27,7 +31,37 @@ pub enum AppError {
     Transport(ModuleError),
     /// The AppSel code is not one of the advertised descriptors.
     AppCodeNotAdvertised(u8),
-    /// The requested lane count exceeds the data path's host lanes.
+    /// First host lane outside the one-based API range 1–8.
+    InvalidFirstHostLane(u8),
+    /// The descriptor does not advertise this first host lane (one-based).
+    HostStartNotAdvertised {
+        /// Requested AppSel code.
+        app_sel_code: u8,
+        /// Requested one-based first lane.
+        first_host_lane: u8,
+    },
+    /// The host span does not fit the module's reported lane count.
+    InsufficientHostLanes {
+        /// Last host lane the application would need (one-based).
+        last_host_lane: u8,
+        /// Number of host lanes reported for this bank.
+        available: u8,
+    },
+    /// No rank-paired media start, or the media span does not fit.
+    InvalidMediaPlacement {
+        /// Advertised media lane count for this application.
+        lane_count: u8,
+        /// Rank-paired one-based first media lane, if advertised.
+        first_media_lane: Option<u8>,
+        /// Number of media lanes reported for this bank.
+        available: u8,
+    },
+    /// A reserved data path ID or its host/media lanes overlap the request.
+    DataPathConflict {
+        /// The conflicting data path's one-based first host lane.
+        first_host_lane: u8,
+    },
+    /// The requested lane count is zero or the host span exceeds the bank.
     InvalidLaneRange {
         /// The data path that was configured.
         dp_id: u8,
@@ -47,7 +81,20 @@ impl fmt::Display for AppError {
             }
             Self::InvalidLaneRange { dp_id, lane_count } => write!(
                 f,
-                "data path at host lane {dp_id} with {lane_count} lanes exceeds the 8-lane bank"
+                "invalid host span at bank index {dp_id} with {lane_count} lanes"
+            ),
+            Self::InvalidFirstHostLane(lane) => write!(f, "first host lane {lane} is outside 1–8"),
+            Self::HostStartNotAdvertised { app_sel_code, first_host_lane } => write!(
+                f, "application {app_sel_code} does not advertise host lane {first_host_lane}"
+            ),
+            Self::InsufficientHostLanes { last_host_lane, available } => write!(
+                f, "application needs host lane {last_host_lane}, but only {available} are available"
+            ),
+            Self::InvalidMediaPlacement { lane_count, first_media_lane, available } => write!(
+                f, "invalid placement of {lane_count} media lanes from {first_media_lane:?} with {available} available"
+            ),
+            Self::DataPathConflict { first_host_lane } => write!(
+                f, "application overlaps the reservation at host lane {first_host_lane}"
             ),
             Self::DpsmFailed(err) => write!(f, "application DPSM activation failed: {err}"),
         }
@@ -107,6 +154,8 @@ fn append_slots<const N: usize>(
 ) -> bool {
     for (i, slot) in bytes.chunks_exact(4).enumerate() {
         let host_id = host_ids[i];
+        // Unlike kmod's bind-time slot table, stop at the End of List
+        // marker (CMIS 5.3 §8.2.13, Table 8-23; §8.4.15, Table 8-59).
         if host_id == Sff8024HostElectricalInterface::EndOfList {
             return false;
         }
@@ -281,31 +330,100 @@ pub fn activate<T: CmisTransport>(
 
 enum Phase {
     Advertising(AdvertisementPlan),
+    MediaAssignment { app: Application, host_mask: u8 },
     ReadConfig(u8),
     WriteConfig { lane: u8, config: u8 },
     Apply(u8),
     Wait(DpsmPlan),
 }
 
+/// Host and media lanes occupied by one data path in bank 0. Masks use bit
+/// 0 for lane 1. The caller supplies both in-flight reservations and other
+/// configured paths (CMIS 5.3 §6.2.2 requires independent paths not to share
+/// lanes; kmod's dispatch check alone tests only its busy reservations).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct OccupiedDataPath {
+    /// The one-based first host lane, also the kmod-facing data path ID.
+    pub first_host_lane: u8,
+    /// Host lanes held by this reservation.
+    pub host_mask: u8,
+    /// Media lanes held by this reservation.
+    pub media_mask: u8,
+}
+
+struct PlacementFacts {
+    host_lanes: u8,
+    media_lanes: u8,
+    occupied: Vec<OccupiedDataPath>,
+}
+
 /// One APP_SELECT walk, from advertising reads through SCS0 and DPSM polls.
-/// This is the [`activate`] protocol, not permission to change an occupied
-/// data path. The owner must establish lane/operation admission before writing.
+/// The owner retains power/lifecycle admission, exclusive custody of the
+/// supplied observations/reservations, and live configuration authority.
 pub struct ApplicationPlan {
     rev: Rev,
     app_sel_code: u8,
     dp_id: u8,
     max_polls: u32,
     lane_count: u8,
+    placement: Option<PlacementFacts>,
     phase: Phase,
 }
 
-/// Plan the same APP_SELECT transfers as [`activate`]. The descriptor and
-/// lane range are validated before any staging write is offered.
+/// Legacy zero-based [`activate`] plan: checks the advertised host start
+/// and bank bounds. This signature cannot check actual lane counts, media
+/// placement or reservations. Use [`plan_activate_at`] for managed admission.
 pub fn plan_activate(
     rev: Rev,
     app_sel_code: u8,
     dp_id: u8,
     max_polls: u32,
+) -> Result<ApplicationPlan, AppError> {
+    new_activation(rev, app_sel_code, dp_id, max_polls, None)
+}
+
+/// Plan explicit bank-0 APP_SELECT with kmod placement checks. `first_host_lane`
+/// is one-based (1–8), as in `XCVR_IOC_CMIS_APP_SELECT`. The CMIS register's
+/// DataPathID is zero-based (CMIS 5.3 §8.9.3.2, Table 8-71).
+///
+/// Supply the real host/media lane counts and all occupied data paths
+/// for the same bank and generation, including in-flight reservations. The owner
+/// keeps these facts valid until execution ends; this plan does not reserve or
+/// deconfigure lanes.
+pub fn plan_activate_at(
+    rev: Rev,
+    app_sel_code: u8,
+    first_host_lane: u8,
+    max_polls: u32,
+    host_lanes: u8,
+    media_lanes: u8,
+    occupied: &[OccupiedDataPath],
+) -> Result<ApplicationPlan, AppError> {
+    if !(1..=15).contains(&app_sel_code) {
+        return Err(AppError::AppCodeNotAdvertised(app_sel_code));
+    }
+    if !(1..=MAX_HOST_LANES).contains(&first_host_lane) {
+        return Err(AppError::InvalidFirstHostLane(first_host_lane));
+    }
+    new_activation(
+        rev,
+        app_sel_code,
+        first_host_lane - 1,
+        max_polls,
+        Some(PlacementFacts {
+            host_lanes,
+            media_lanes,
+            occupied: occupied.to_vec(),
+        }),
+    )
+}
+
+fn new_activation(
+    rev: Rev,
+    app_sel_code: u8,
+    dp_id: u8,
+    max_polls: u32,
+    placement: Option<PlacementFacts>,
 ) -> Result<ApplicationPlan, AppError> {
     Ok(ApplicationPlan {
         rev,
@@ -313,6 +431,7 @@ pub fn plan_activate(
         dp_id,
         max_polls,
         lane_count: 0,
+        placement,
         phase: Phase::Advertising(AdvertisementPlan::new(rev)?),
     })
 }
@@ -322,6 +441,12 @@ impl ApplicationPlan {
     pub fn action(&self) -> TransferStep<'_> {
         match &self.phase {
             Phase::Advertising(plan) => plan.action(),
+            Phase::MediaAssignment { .. } => TransferStep::Read(range(
+                MEDIA_ASSIGNMENT_PAGE,
+                0,
+                MEDIA_ASSIGNMENT_FIRST_OFFSET + self.app_sel_code - 1,
+                1,
+            )),
             Phase::ReadConfig(lane) => TransferStep::Read(range(
                 STAGED_CONTROL_PAGE,
                 0,
@@ -363,16 +488,69 @@ impl ApplicationPlan {
                         .ok_or(AppError::AppCodeNotAdvertised(self.app_sel_code))?;
                     let lane_count = app.host_lane_count;
                     let dp_id = self.dp_id;
-                    if lane_count == 0
-                        || dp_id >= MAX_HOST_LANES
-                        || lane_count > MAX_HOST_LANES - dp_id
-                    {
+                    if dp_id >= MAX_HOST_LANES {
+                        return Err(AppError::InvalidLaneRange { dp_id, lane_count });
+                    }
+                    if app.host_lane_assignment_options & (1 << dp_id) == 0 {
+                        return Err(AppError::HostStartNotAdvertised {
+                            app_sel_code: self.app_sel_code,
+                            first_host_lane: dp_id + 1,
+                        });
+                    }
+                    let last_host_lane = dp_id + lane_count;
+                    if lane_count == 0 || last_host_lane > MAX_HOST_LANES {
                         return Err(AppError::InvalidLaneRange { dp_id, lane_count });
                     }
                     self.lane_count = lane_count;
-                    Phase::ReadConfig(dp_id)
+                    if let Some(facts) = &self.placement {
+                        if last_host_lane > facts.host_lanes {
+                            return Err(AppError::InsufficientHostLanes {
+                                last_host_lane,
+                                available: facts.host_lanes,
+                            });
+                        }
+                        Phase::MediaAssignment {
+                            app,
+                            host_mask: lane_mask(dp_id, lane_count),
+                        }
+                    } else {
+                        Phase::ReadConfig(dp_id)
+                    }
                 }
             },
+            Phase::MediaAssignment { ref app, host_mask } => {
+                let media_options = self.action().accept(result)?[0];
+                let facts = self.placement.as_ref().expect("checked placement");
+                // CMIS 5.3 Table 8-58: pair successive advertised host and
+                // media starting positions by rank, not by lane number.
+                let rank = (app.host_lane_assignment_options & ((1 << self.dp_id) - 1)).count_ones()
+                    as usize;
+                let media_start = (0..8)
+                    .filter(|bit| media_options & (1 << bit) != 0)
+                    .nth(rank);
+                let media_count = app.media_lane_count;
+                let start = media_start
+                    .filter(|&start| {
+                        media_count != 0
+                            && start + media_count <= MAX_HOST_LANES.min(facts.media_lanes)
+                    })
+                    .ok_or(AppError::InvalidMediaPlacement {
+                        lane_count: media_count,
+                        first_media_lane: media_start.map(|start| start + 1),
+                        available: facts.media_lanes,
+                    })?;
+                let media_mask = lane_mask(start, media_count);
+                if let Some(other) = facts.occupied.iter().find(|other| {
+                    other.first_host_lane == self.dp_id + 1
+                        || (other.host_mask & host_mask) != 0
+                        || (other.media_mask & media_mask) != 0
+                }) {
+                    return Err(AppError::DataPathConflict {
+                        first_host_lane: other.first_host_lane,
+                    });
+                }
+                Phase::ReadConfig(self.dp_id)
+            }
             Phase::ReadConfig(lane) => {
                 let old = self.action().accept(result)?[0];
                 Phase::WriteConfig {
@@ -385,7 +563,7 @@ impl ApplicationPlan {
                 if lane + 1 < self.dp_id + self.lane_count {
                     Phase::ReadConfig(lane + 1)
                 } else {
-                    Phase::Apply((((1u16 << self.lane_count) - 1) << self.dp_id) as u8)
+                    Phase::Apply(lane_mask(self.dp_id, self.lane_count))
                 }
             }
             Phase::Apply(_) => {
@@ -406,6 +584,10 @@ impl ApplicationPlan {
         };
         Ok(Walk::Next(self))
     }
+}
+
+fn lane_mask(start: u8, count: u8) -> u8 {
+    (((1u16 << count) - 1) << start) as u8
 }
 
 #[cfg(test)]
@@ -490,6 +672,7 @@ mod tests {
             match (page, bank, offset, buf.len()) {
                 (0, 0, 2, 1) => buf[0] = self.lower[2],
                 (0, 0, 85, 33) => buf.copy_from_slice(&self.lower[85..118]),
+                (PAGE_01H, 0, 176, 1) => buf[0] = self.page_01h[48],
                 (PAGE_01H, 0, 223, 28) => buf.copy_from_slice(&self.page_01h[95..123]),
                 (PAGE_10H, 0, offset, 1) => buf[0] = self.page_10h[offset as usize],
                 (PAGE_11H, 0, 128, 4) => {
@@ -692,6 +875,112 @@ mod tests {
     }
 
     #[test]
+    fn activate_refuses_unadvertised_host_start_before_staging() {
+        let mut t = MockTransport::with_application(0x1a).with_initialized_dpsm();
+        t.lower[90] = 0xff;
+        assert!(activate(&mut t, Rev::CMIS_5_3, 1, 1, 1).is_err());
+        assert_eq!(t.reads, [(0, 2, 1), (0, 85, 33)]);
+        assert!(t.page_10h_writes.is_empty());
+    }
+
+    fn checked_walk(
+        first: u8,
+        desc: [u8; 4],
+        media: u8,
+        host_lanes: u8,
+        media_lanes: u8,
+        occupied: &[OccupiedDataPath],
+    ) -> (Result<(), AppError>, MockTransport) {
+        let mut t = MockTransport::default();
+        t.lower[86..90].copy_from_slice(&desc);
+        t.lower[90] = 0xff;
+        t.page_01h[48] = media;
+        let lane = usize::from(first.saturating_sub(1).min(7));
+        t.page_11h_state[lane / 2] = 0x07 << (4 * (lane % 2));
+        let result = plan_activate_at(
+            Rev::CMIS_5_3,
+            1,
+            first,
+            1,
+            host_lanes,
+            media_lanes,
+            occupied,
+        )
+        .and_then(|plan| drive(&mut t, plan, ApplicationPlan::action, ApplicationPlan::step));
+        (result, t)
+    }
+
+    #[test]
+    fn checked_activation_converts_both_lane_edges_once() {
+        for (first, bit, staged) in [(1, 0x01, 0x10), (8, 0x80, 0x1e)] {
+            let (result, t) = checked_walk(first, [0x06, 1, 0x11, 0x81], 0x81, 8, 8, &[]);
+            result.unwrap();
+            assert_eq!(
+                t.reads,
+                [
+                    (0, 2, 1),
+                    (0, 85, 33),
+                    (1, 176, 1),
+                    (0x10, 144 + first, 1),
+                    (0x11, 128, 4)
+                ]
+            );
+            assert_eq!(
+                t.page_10h_writes,
+                [(0, 144 + first, vec![staged]), (0, 143, vec![bit])]
+            );
+        }
+        for first in [0, 9] {
+            let (result, t) = checked_walk(first, [0x06, 1, 0x11, 0xff], 0xff, 8, 8, &[]);
+            assert!(matches!(result, Err(AppError::InvalidFirstHostLane(n)) if n == first));
+            assert!(t.reads.is_empty());
+            assert!(t.page_10h_writes.is_empty());
+        }
+    }
+
+    #[test]
+    fn checked_activation_refuses_placement_before_writes_in_kmod_order() {
+        let busy = [OccupiedDataPath {
+            first_host_lane: 1,
+            host_mask: 0x03,
+            media_mask: 0x10,
+        }];
+        let cases = [
+            (1, [0, 1, 0, 0], 0, 0, 0, &busy, 0, false),
+            (1, [6, 1, 0, 2], 0, 0, 0, &busy, 1, false),
+            (1, [6, 1, 1, 1], 0, 0, 0, &busy, 2, false),
+            (8, [6, 1, 0x21, 0x80], 0, 8, 8, &busy, 2, false),
+            (2, [6, 1, 0x21, 2], 0, 2, 8, &busy, 3, false),
+            (1, [6, 1, 0x10, 1], 1, 8, 8, &busy, 4, true),
+            (1, [6, 1, 0x12, 1], 0x80, 8, 8, &busy, 4, true),
+            (1, [6, 1, 0x12, 1], 0x10, 8, 5, &busy, 4, true),
+            (2, [6, 1, 0x11, 3], 1, 8, 8, &busy, 4, true),
+            (1, [6, 1, 0x11, 1], 1, 8, 8, &busy, 5, true),
+            (2, [6, 1, 0x11, 2], 1, 8, 8, &busy, 5, true),
+            (3, [6, 1, 0x11, 5], 0x11, 8, 8, &busy, 5, true),
+        ];
+        for (first, desc, media, host_lanes, media_lanes, busy, expected, read_media) in cases {
+            let (result, t) = checked_walk(first, desc, media, host_lanes, media_lanes, busy);
+            let kind = match result.unwrap_err() {
+                AppError::AppCodeNotAdvertised(1) => 0,
+                AppError::HostStartNotAdvertised { .. } => 1,
+                AppError::InvalidLaneRange { .. } => 2,
+                AppError::InsufficientHostLanes { .. } => 3,
+                AppError::InvalidMediaPlacement { .. } => 4,
+                AppError::DataPathConflict { first_host_lane: 1 } => 5,
+                err => panic!("unexpected refusal: {err}"),
+            };
+            assert_eq!(kind, expected, "{first} {desc:?} {media}");
+            let mut reads = vec![(0, 2, 1), (0, 85, 33)];
+            if read_media {
+                reads.push((1, 176, 1));
+            }
+            assert_eq!(t.reads, reads);
+            assert!(t.page_10h_writes.is_empty());
+        }
+    }
+
+    #[test]
     fn test_activate_found() {
         let mut transport = MockTransport::with_application(0x1A).with_initialized_dpsm();
 
@@ -716,7 +1005,8 @@ mod tests {
         let mut transport = MockTransport::with_application(0x1A)
             .with_second_application(0x21)
             .with_initialized_dpsm();
-        // dp 2 initialized: nibble 2 = low nibble of byte 131 (buf[1]).
+        transport.page_01h[98] = 0x04; // Advertise this placement.
+                                       // dp 2 initialized: nibble 2 = low nibble of byte 131 (buf[1]).
         transport.page_11h_state[1] = 0x07;
 
         assert!(activate(&mut transport, Rev::CMIS_5_3, 9, 2, 100).is_ok());
@@ -736,6 +1026,7 @@ mod tests {
     fn test_activate_rejects_lane_range_beyond_bank() {
         let mut transport = MockTransport::with_application(0x1A).with_initialized_dpsm();
 
+        transport.lower[89] = 0x40; // Advertised start cannot make the span fit.
         assert!(matches!(
             activate(&mut transport, Rev::CMIS_5_3, 1, 6, 100),
             Err(AppError::InvalidLaneRange {
