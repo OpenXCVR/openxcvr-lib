@@ -2,7 +2,7 @@ schema: openxcvr.page.v2
 kind: page
 id: BadFlowRev
 title: page.v2 negative fixture — invalid since rev inside a flow-style field mapping
-page_address: "00h"
+page_address: "lower"
 fields:
   # Flow-style mapping with a bad `since` rev. The old line scanner only matched
   # `since:` at the start of a stripped line, so it silently passed this. The

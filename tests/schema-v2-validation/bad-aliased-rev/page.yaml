@@ -2,7 +2,7 @@ schema: openxcvr.page.v2
 kind: page
 id: BadAliasedRev
 title: page.v2 fixture with an invalid aliased_to rev string
-page_address: "00h"
+page_address: "lower"
 fields:
   - name: module_state
     offset: 0

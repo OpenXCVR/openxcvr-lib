@@ -2,7 +2,7 @@ schema: openxcvr.page.v2
 kind: page
 id: BadEnumRef
 title: page.v2 fixture whose changed_in enum_ref does not resolve
-page_address: "00h"
+page_address: "lower"
 fields:
   - name: dpsm_state
     offset: 0

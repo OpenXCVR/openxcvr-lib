@@ -1,6 +1,7 @@
 schema: openxcvr.enum.v2
 kind: enum
 id: dpsm-state
+title: Data Path State Machine state (fixture)
 entries:
   - name: deactivated
     value: 0x01

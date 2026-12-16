@@ -2,7 +2,7 @@ schema: openxcvr.page.v2
 kind: page
 id: BadRename
 title: page.v2 fixture whose renamed_from.old_name collides with a field
-page_address: "00h"
+page_address: "lower"
 fields:
   - name: current_field
     offset: 0

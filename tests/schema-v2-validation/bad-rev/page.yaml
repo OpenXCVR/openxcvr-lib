@@ -2,7 +2,7 @@ schema: openxcvr.page.v2
 kind: page
 id: BadRev
 title: page.v2 fixture with an invalid since rev string
-page_address: "00h"
+page_address: "lower"
 fields:
   - name: typo_field
     offset: 0

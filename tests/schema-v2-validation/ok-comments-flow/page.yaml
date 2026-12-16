@@ -2,7 +2,7 @@ schema: openxcvr.page.v2
 kind: page
 id: CommentsAndFlow
 title: page.v2 positive fixture — inline comments, flow-style, out-of-block rev
-page_address: "00h"
+page_address: "lower"
 # A non-version `rev:` (here a provenance citation). The lint scopes rev-string
 # checks to changed_in/renamed_from/aliased_to blocks, so this non-CMIS value is
 # left alone — under the old line scanner it would have false-positive failed.

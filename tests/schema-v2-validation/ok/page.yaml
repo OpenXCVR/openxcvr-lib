@@ -2,7 +2,7 @@ schema: openxcvr.page.v2
 kind: page
 id: VersionMetaExample
 title: page.v2 version-metadata smoke fixture (all keys valid)
-page_address: "00h"
+page_address: "lower"
 fields:
   - name: legacy_only
     offset: 0
