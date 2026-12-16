@@ -430,6 +430,24 @@ fn verdict_reports_short_readback_and_read_failure_without_inventing_bytes() {
 }
 
 #[test]
+fn classify_readback_fails_closed_on_malformed_range_without_overflow() {
+    let bad = Range {
+        address: 0x50,
+        bank: 0,
+        page: 0,
+        offset: 250,
+        len: 10,
+    };
+    let expected = [0u8; 10];
+    let mut actual = [0u8; 10];
+    actual[9] = 1;
+    assert_eq!(
+        classify_readback(bad, &expected, RawReadback::Bytes(&actual)),
+        RawWriteVerdict::ReadFailure
+    );
+}
+
+#[test]
 fn plan_diagnostics_never_expose_payload_bytes() {
     let sentinel = b"SENTINEL_SECRET!";
     let plan = planned(&[target(129, 16)], &[sentinel]).unwrap();

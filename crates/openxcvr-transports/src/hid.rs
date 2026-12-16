@@ -458,15 +458,16 @@ mod native {
         ErrorKind::Io
     }
 
-    /// `std::io::Error` classification for `HidError::IoError`, including raw
-    /// OS error 32 (`ERROR_SHARING_VIOLATION`), the windows-native open's
-    /// sharing failure. The numeric check is unconditional so the table is
-    /// pinned on every host; POSIX raw 32 (`EPIPE`) reaching here is the only
-    /// known collision and HID paths do not raise it.
+    /// `std::io::Error` classification for `HidError::IoError`. On Windows,
+    /// raw OS error 32 (`ERROR_SHARING_VIOLATION`) maps to [`ErrorKind::Busy`];
+    /// on POSIX raw 32 is `EPIPE` and falls through to `ErrorKind::Disconnected`.
     fn kind_from_io(error: &std::io::Error) -> ErrorKind {
-        const ERROR_SHARING_VIOLATION: i32 = 32;
-        if error.raw_os_error() == Some(ERROR_SHARING_VIOLATION) {
-            return ErrorKind::Busy;
+        #[cfg(windows)]
+        {
+            const ERROR_SHARING_VIOLATION: i32 = 32;
+            if error.raw_os_error() == Some(ERROR_SHARING_VIOLATION) {
+                return ErrorKind::Busy;
+            }
         }
         match error.kind() {
             std::io::ErrorKind::PermissionDenied => ErrorKind::PermissionDenied,
@@ -898,8 +899,16 @@ mod native {
             assert_eq!(kind_from_io(&missing), ErrorKind::Disconnected);
             let timed_out = std::io::Error::from(std::io::ErrorKind::TimedOut);
             assert_eq!(kind_from_io(&timed_out), ErrorKind::Timeout);
-            let sharing = std::io::Error::from_raw_os_error(32); // ERROR_SHARING_VIOLATION
-            assert_eq!(kind_from_io(&sharing), ErrorKind::Busy);
+            #[cfg(windows)]
+            {
+                let sharing = std::io::Error::from_raw_os_error(32); // ERROR_SHARING_VIOLATION
+                assert_eq!(kind_from_io(&sharing), ErrorKind::Busy);
+            }
+            #[cfg(unix)]
+            {
+                let epipe = std::io::Error::from_raw_os_error(libc::EPIPE);
+                assert_eq!(kind_from_io(&epipe), ErrorKind::Disconnected);
+            }
             let other = std::io::Error::from(std::io::ErrorKind::Other);
             assert_eq!(kind_from_io(&other), ErrorKind::Io);
         }

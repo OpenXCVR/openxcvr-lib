@@ -219,11 +219,16 @@ impl I2cDev {
         Ok(node)
     }
 
-    /// Opens `path` read/write with close-on-exec, refusing a symlink in the
-    /// final path component. Issues no ioctls; callers can verify the opened
-    /// descriptor with [`Self::metadata`] before using it as an i2c-dev node.
+    /// Opens `path` read/write with `O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK | O_NOCTTY`,
+    /// refusing a symlink in the final path component and preventing a FIFO or
+    /// TTY at `path` from blocking `open(2)` or acquiring a controlling terminal.
+    /// Issues no ioctls; callers can verify the opened descriptor with
+    /// [`Self::metadata`] before using it as an i2c-dev node.
     pub fn open_nofollow(path: impl AsRef<Path>) -> io::Result<Self> {
-        Self::open_with_flags(path.as_ref(), libc::O_NOFOLLOW)
+        Self::open_with_flags(
+            path.as_ref(),
+            libc::O_NOFOLLOW | libc::O_NONBLOCK | libc::O_NOCTTY,
+        )
     }
 
     fn open_with_flags(path: &Path, flags: libc::c_int) -> io::Result<Self> {
@@ -861,6 +866,25 @@ mod tests {
         assert_eq!(
             classify_probe_error(&io::Error::other("no errno")),
             ProbeOutcome::Nacked
+        );
+    }
+
+    #[test]
+    fn open_nofollow_sets_nonblock_and_cloexec() {
+        use std::os::fd::AsRawFd;
+        let path = std::env::temp_dir().join(format!(
+            "openxcvr-i2c-open-flags-{}.tmp",
+            std::process::id()
+        ));
+        std::fs::write(&path, b"").unwrap();
+        let dev = I2cDev::open_nofollow(&path).expect("open temp file");
+        let _ = std::fs::remove_file(&path);
+        let flags = unsafe { libc::fcntl(dev.file.as_raw_fd(), libc::F_GETFL) };
+        assert!(flags >= 0);
+        assert_ne!(
+            flags & libc::O_NONBLOCK,
+            0,
+            "open_nofollow must set O_NONBLOCK"
         );
     }
 }

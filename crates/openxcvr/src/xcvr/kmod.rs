@@ -182,7 +182,8 @@ fn open_at(
         };
         let file = open_child(&dir, c"eeprom", libc::O_RDONLY)
             .map_err(|err| open::os_error(&path, err))?;
-        let mut xcvr = open::open_eeprom_source(&path, EepromFile::from_file(file), options)?;
+        let mut xcvr =
+            open::open_eeprom_source(&path, EepromFile::from_file_read_only(file), options)?;
         if xcvr.standard.family == Family::Cmis
             && !xcvr.standard.assumed
             && device.matches_port(&dir, &misc_name)

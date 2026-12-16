@@ -321,6 +321,9 @@ pub fn classify_readback(
     expected: &[u8],
     readback: RawReadback<'_>,
 ) -> RawWriteVerdict {
+    if range.validate().is_err() || expected.len() != usize::from(range.len) {
+        return RawWriteVerdict::ReadFailure;
+    }
     let actual = match readback {
         RawReadback::Failed => return RawWriteVerdict::ReadFailure,
         RawReadback::Bytes(actual) => actual,
@@ -330,13 +333,18 @@ pub fn classify_readback(
             actual: actual.len(),
         };
     }
-    let differing_offsets: Vec<u8> = expected
-        .iter()
-        .zip(actual)
-        .enumerate()
-        .filter(|(_, (written, read))| written != read)
-        .map(|(index, _)| range.offset + index as u8)
-        .collect();
+    let mut differing_offsets = Vec::new();
+    for (index, (written, read)) in expected.iter().zip(actual).enumerate() {
+        if written != read {
+            let Some(offset) = u8::try_from(index)
+                .ok()
+                .and_then(|i| range.offset.checked_add(i))
+            else {
+                return RawWriteVerdict::ReadFailure;
+            };
+            differing_offsets.push(offset);
+        }
+    }
     if differing_offsets.is_empty() {
         RawWriteVerdict::Stored
     } else {

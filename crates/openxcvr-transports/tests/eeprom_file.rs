@@ -402,17 +402,17 @@ fn read_only_file_allows_probe_and_read_but_fails_write_with_os_error() {
         .write(I2C_ADDR_SFF8472_BASE, 0, 0, 0, &[0x99])
         .unwrap_err();
     assert!(matches!(write_err, ModuleError::Io(_)), "got {write_err:?}");
-    // A failed write is at the write boundary: the crate's transport Error, marked
-    // write_may_have_applied, with the OS error text (and its errno) in the detail.
+    // Read-only fallback refuses writes before reaching the fd: certain PermissionDenied.
     let inner = write_err
         .source()
         .and_then(|s| s.source())
         .and_then(|s| s.downcast_ref::<openxcvr_transports::Error>())
         .expect("write error must carry the crate transport Error");
-    assert!(inner.write_may_have_applied, "got {inner:?}");
+    assert_eq!(inner.kind, openxcvr_transports::ErrorKind::PermissionDenied);
+    assert!(!inner.write_may_have_applied, "got {inner:?}");
     assert!(
-        inner.detail.contains("os error"),
-        "expected the OS errno, got {inner:?}"
+        inner.detail.contains("read-only"),
+        "expected read-only refusal, got {inner:?}"
     );
 }
 

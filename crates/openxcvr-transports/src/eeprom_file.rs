@@ -109,16 +109,17 @@ impl EepromFile {
     /// `eeprom` node). Nothing is written on open.
     pub fn open(path: impl AsRef<Path>) -> Result<Self, ModuleError> {
         let path = path.as_ref();
-        let file = match OpenOptions::new().read(true).write(true).open(path) {
-            Ok(file) => file,
-            Err(err) if err.kind() == IoErrorKind::PermissionDenied => {
+        let (file, read_only) = match OpenOptions::new().read(true).write(true).open(path) {
+            Ok(file) => (file, false),
+            Err(err) if err.kind() == IoErrorKind::PermissionDenied => (
                 File::open(path).map_err(|read_err| {
                     os_error(
                         format!("opening eeprom file {}: {read_err}", path.display()),
                         read_err,
                     )
-                })?
-            }
+                })?,
+                true,
+            ),
             Err(err) => {
                 return Err(os_error(
                     format!("opening eeprom file {}: {err}", path.display()),
@@ -126,7 +127,11 @@ impl EepromFile {
                 ));
             }
         };
-        Self::from_file(file)
+        if read_only {
+            Self::from_file_read_only(file)
+        } else {
+            Self::from_file(file)
+        }
     }
 
     /// Open a kernel `eeprom` file strictly read-only, even when writable.
@@ -140,6 +145,13 @@ impl EepromFile {
                 err,
             )
         })?;
+        Self::from_file_read_only(file)
+    }
+
+    /// Wrap an already-opened read-only `eeprom` [`File`] and infer its flat
+    /// layout from its length (`32896` for paged QSFP/CMIS, `512` for SFP).
+    /// Writes are refused before reaching the file.
+    pub fn from_file_read_only(file: File) -> Result<Self, ModuleError> {
         let mut transport = Self::from_file(file)?;
         transport.read_only = true;
         Ok(transport)
