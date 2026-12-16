@@ -943,7 +943,11 @@ fn external_poly_bytes(
         }
         let mut be = [0u8; 4];
         be.copy_from_slice(&bytes[..4]);
-        coefficients[slot] = f64::from(f32::from_be_bytes(be));
+        let coeff = f64::from(f32::from_be_bytes(be));
+        if !coeff.is_finite() {
+            return Err(InputError::InvalidLength(loc.range(bank)));
+        }
+        coefficients[slot] = coeff;
     }
     Ok(Some(coefficients))
 }
@@ -1060,8 +1064,13 @@ fn decode_scaling(
                         + coefficients[2] * r * r
                         + coefficients[1] * r
                         + coefficients[0];
+                    let scaled = poly * internal.lsb();
+                    if !scaled.is_finite() {
+                        observation.state = ObservationState::Invalid;
+                        return observation;
+                    }
                     observation.value = Some(FieldValue::Scaled {
-                        value: poly * internal.lsb(),
+                        value: scaled,
                         unit: internal.unit,
                     });
                     observation
@@ -1452,6 +1461,10 @@ pub fn observe_field_with(
     }
     if let Err(refused) = presence_admission(entry, view, generation, epoch, context) {
         return refused;
+    }
+    if entry.row.read_effects.contains(&ReadEffect::WriteOnly) {
+        observation.state = ObservationState::WriteOnlyRefused;
+        return observation;
     }
     if entry.row.read_effects.contains(&ReadEffect::ClearOnRead) && !options.authorize_clear_on_read
     {

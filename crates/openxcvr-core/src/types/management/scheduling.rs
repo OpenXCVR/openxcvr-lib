@@ -315,7 +315,7 @@ fn scan(
                 let state = match examined {
                     Examined::Run(_) => SchedulerState {
                         high_priority_streak: 0,
-                        page_affinity_streak: previous.page_affinity_streak + 1,
+                        page_affinity_streak: previous.page_affinity_streak.saturating_add(1),
                     },
                     _ => *previous,
                 };
@@ -527,14 +527,16 @@ fn scan_ranked(
                     examined,
                     SchedulerState {
                         high_priority_streak: match priority {
-                            RequestPriority::High => previous.high_priority_streak + 1,
+                            RequestPriority::High => {
+                                previous.high_priority_streak.saturating_add(1)
+                            }
                             RequestPriority::Normal => 0,
                         },
                         // A Run never switches pages in this model: the
                         // owner switches outside, when it confirms a
                         // selection. The donor increments its no-switch
                         // streak on exactly this service (sched.c:1029).
-                        page_affinity_streak: previous.page_affinity_streak + 1,
+                        page_affinity_streak: previous.page_affinity_streak.saturating_add(1),
                     },
                 );
             }
@@ -1454,18 +1456,30 @@ pub fn governor_step(
         );
     }
     // Refill: u64 saturation mirrors the donor's checked-overflow clamp.
+    // Advance `last_refill` only by consumed whole ticks (or snap to `now`
+    // when the bucket refills to full `burst`), so sub-tick polling never
+    // discards elapsed time and starves token refill.
     let mut tokens = previous.tokens;
+    let mut last_refill = previous.last_refill;
     if now > previous.last_refill {
+        let tick = policy.tick.0.max(1);
         let elapsed = now.0.saturating_sub(previous.last_refill.0);
-        let ticks = elapsed / policy.tick.0.max(1);
-        let filled = tokens.saturating_add(ticks.saturating_mul(policy.refill_per_tick));
-        tokens = filled.min(policy.burst);
+        let ticks = elapsed / tick;
+        if ticks > 0 {
+            let filled = tokens.saturating_add(ticks.saturating_mul(policy.refill_per_tick));
+            tokens = filled.min(policy.burst);
+            last_refill = if filled >= policy.burst {
+                now
+            } else {
+                MonoTime(
+                    previous
+                        .last_refill
+                        .0
+                        .saturating_add(ticks.saturating_mul(tick)),
+                )
+            };
+        }
     }
-    let last_refill = if now > previous.last_refill {
-        now
-    } else {
-        previous.last_refill
-    };
     let admit = match facts.position {
         Some(position) => tokens > u64::try_from(position).unwrap_or(u64::MAX),
         None => tokens > facts.queued_waiters as u64,
@@ -1484,8 +1498,10 @@ pub fn governor_step(
         // earliest fill time that could admit the caller — pure arithmetic
         // over the bucket, never a scheduled wait.
         let needed = match facts.position {
-            Some(position) => u64::try_from(position + 1).unwrap_or(u64::MAX),
-            None => facts.queued_waiters as u64 + 1,
+            Some(position) => u64::try_from(position)
+                .unwrap_or(u64::MAX)
+                .saturating_add(1),
+            None => (facts.queued_waiters as u64).saturating_add(1),
         };
         let missing = needed.saturating_sub(tokens);
         let ticks_needed = missing.div_ceil(policy.refill_per_tick.max(1));
@@ -1679,14 +1695,23 @@ pub struct HealthGrant {
 /// low-priority grant increments every parked high-priority waiter's
 /// count (returned as `bypassed`). No waiters: the slot goes idle.
 pub fn health_grant(facts: &HealthFacts<'_>) -> HealthGrant {
-    // Recovery lane first, exactly as the donor scans for it.
+    // Fail closed on dead or unknown-health parents: never grant a slot into
+    // a shut-down parent or when health facts are absent.
+    let Some(state) = (!facts.dead).then_some(facts.state).flatten() else {
+        return HealthGrant {
+            grant: None,
+            bypassed: Vec::new(),
+        };
+    };
+    // Recovery lane first, exactly as the donor scans for it; it is also the
+    // only lane admissible into a SICK parent.
     if let Some(index) = facts.waiters.iter().position(|w| w.recovery) {
         return HealthGrant {
             grant: Some(index),
             bypassed: Vec::new(),
         };
     }
-    if facts.waiters.is_empty() {
+    if state == ParentHealth::Sick || facts.waiters.is_empty() {
         return HealthGrant {
             grant: None,
             bypassed: Vec::new(),

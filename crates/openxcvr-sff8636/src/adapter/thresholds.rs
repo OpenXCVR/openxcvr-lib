@@ -171,28 +171,33 @@ pub(super) fn evaluate(
         temperature: openxcvr_core::threshold::evaluate(
             lower.temperature as f32 / 256.0,
             &temperature_thresholds(thresholds.temp_mon_threshold),
-        ),
+        )
+        .expect("integer-scaled temperature thresholds are finite"),
         supply_voltage: openxcvr_core::threshold::evaluate(
             lower.supply_voltage as f32 * 0.0001,
             &scaled_thresholds_high_low(thresholds.vcc_mon_threshold, 0.0001),
-        ),
+        )
+        .expect("integer-scaled voltage thresholds are finite"),
         rx_power: std::array::from_fn(|n| {
             openxcvr_core::threshold::evaluate(
                 lower.rx_power_lane[n] as f32 / 10000.0,
                 &scaled_thresholds_high_low(thresholds.rx_power_threshold, 0.0001),
             )
+            .expect("integer-scaled rx power thresholds are finite")
         }),
         tx_bias: std::array::from_fn(|n| {
             openxcvr_core::threshold::evaluate(
                 lower.tx_bias_lane[n] as f32 * 0.002,
                 &scaled_thresholds_high_low(thresholds.tx_bias_threshold, 0.002),
             )
+            .expect("integer-scaled tx bias thresholds are finite")
         }),
         tx_power: std::array::from_fn(|n| {
             openxcvr_core::threshold::evaluate(
                 lower.tx_power_lane[n] as f32 / 10000.0,
                 &scaled_thresholds_high_low(thresholds.tx_power_threshold, 0.0001),
             )
+            .expect("integer-scaled tx power thresholds are finite")
         }),
     }
 }

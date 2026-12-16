@@ -116,12 +116,19 @@ pub fn cache_lookup<'a>(
             line_epoch: line.epoch,
         });
     }
-    // Page-relative coverage: the line's valid span must contain the
-    // requested span within the same half.
-    let wanted_from = (wanted.offset as u16) + u16::from(key.half) * 128;
-    let wanted_to = wanted_from + wanted.len;
-    let valid_to = line.valid_from + line.valid_len;
-    if wanted_from >= line.valid_from && wanted_to <= valid_to {
+    // Page-relative coverage: `Range.offset` and `CacheLine.valid_from` are
+    // both page-relative (0..128 for half 0, 128..256 for half 1), so do not
+    // add `key.half * 128` again. Also require the same window.
+    if wanted.address != key.address || wanted.bank != key.bank || wanted.page != key.page {
+        return CacheLookup::Miss(CacheMiss::Uncovered {
+            line_epoch: line.epoch,
+        });
+    }
+    let wanted_from = u32::from(wanted.offset);
+    let wanted_to = wanted_from + u32::from(wanted.len);
+    let valid_from = u32::from(line.valid_from);
+    let valid_to = valid_from + u32::from(line.valid_len);
+    if wanted_from >= valid_from && wanted_to <= valid_to {
         CacheLookup::Hit { line }
     } else {
         CacheLookup::Miss(CacheMiss::Uncovered {
@@ -250,23 +257,31 @@ pub fn fill_plan(
                 .iter()
                 .find(|line| line.key == key)
                 .expect("an uncovered miss implies the line exists");
-            let wanted_from = u16::from(wanted.offset) + u16::from(key.half) * 128;
-            let wanted_to = wanted_from + wanted.len;
-            let valid_from = line.valid_from;
-            let valid_to = line.valid_from + line.valid_len;
+            let wanted_from = u32::from(wanted.offset);
+            let wanted_to = wanted_from + u32::from(wanted.len);
+            let valid_from = u32::from(line.valid_from);
+            let valid_to = valid_from + u32::from(line.valid_len);
             let mut uncovered: Vec<Range> = Vec::new();
-            let range_at = |start: u16, end: u16| Range {
+            let range_at = |start: u32, end: u32| Range {
                 address: key.address,
                 bank: key.bank,
                 page: key.page,
                 offset: start as u8,
-                len: end - start,
+                len: (end - start) as u16,
             };
-            if wanted_from < valid_from {
-                uncovered.push(range_at(wanted_from, valid_from));
-            }
-            if wanted_to > valid_to {
-                uncovered.push(range_at(valid_to, wanted_to));
+            if wanted_to <= valid_from || wanted_from >= valid_to {
+                // Disjoint from the cached span: request only the wanted range
+                // itself without widening across unrequested gap bytes.
+                if wanted_from < wanted_to {
+                    uncovered.push(range_at(wanted_from, wanted_to));
+                }
+            } else {
+                if wanted_from < valid_from {
+                    uncovered.push(range_at(wanted_from, valid_from));
+                }
+                if wanted_to > valid_to {
+                    uncovered.push(range_at(valid_to, wanted_to));
+                }
             }
             CacheFillDecision::PartialRefill {
                 keep: key,
@@ -534,5 +549,50 @@ mod tests {
         assert!(!line_fillable(&with_unknown));
         // A short slice is not a line.
         assert!(!line_fillable(&all_static[..64]));
+    }
+
+    #[test]
+    fn upper_half_lookup_and_fill_plan_use_page_relative_offsets_without_gap_widening() {
+        let upper_key = CacheKey { half: 1, ..KEY };
+        let upper_line = CacheLine {
+            key: upper_key,
+            valid_from: 128,
+            valid_len: 128,
+            epoch: EPOCH,
+            pinned: false,
+        };
+        let lines = [upper_line];
+        assert_eq!(
+            cache_lookup(&lines, upper_key, &range(128, 16), EPOCH),
+            CacheLookup::Hit { line: &lines[0] }
+        );
+        assert_eq!(
+            fill_plan(&lines, upper_key, &range(128, 16), EPOCH),
+            CacheFillDecision::Served
+        );
+        // Partial upper-half line covering 200..220: disjoint wanted 140..160
+        // must request only 140..160, never widening across unrequested gap 160..200.
+        let partial_upper = CacheLine {
+            key: upper_key,
+            valid_from: 200,
+            valid_len: 20,
+            epoch: EPOCH,
+            pinned: false,
+        };
+        assert_eq!(
+            fill_plan(&[partial_upper], upper_key, &range(140, 20), EPOCH),
+            CacheFillDecision::PartialRefill {
+                keep: upper_key,
+                uncovered: vec![range(140, 20)],
+            }
+        );
+        // Disjoint wanted after valid span (230..250): must not widen across 220..230.
+        assert_eq!(
+            fill_plan(&[partial_upper], upper_key, &range(230, 20), EPOCH),
+            CacheFillDecision::PartialRefill {
+                keep: upper_key,
+                uncovered: vec![range(230, 20)],
+            }
+        );
     }
 }

@@ -377,7 +377,8 @@ fn decide(
             high_warning,
             low_warning,
         },
-    );
+    )
+    .ok_or_else(|| pure::invalid(concept, "non-finite health comparison"))?;
     // Alarm outranks warning. Within either class, prefer high over low if
     // inverted bounds cause both to trip. No assertion about EEPROM validity.
     Ok(if result.high_alarm {

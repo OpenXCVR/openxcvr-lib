@@ -131,10 +131,18 @@ fn donor_action(alarm: bool, latched: bool) -> Option<ProtectionAction> {
 /// * Neither path available → [`InsufficientObservation`], never a
 ///   manufactured Normal.
 pub fn evaluate(observations: &Observations) -> Result<ThermalVerdict, InsufficientObservation> {
-    let warning_crossed = match (observations.temperature, observations.thresholds) {
-        (Some(temp), Some(thresholds)) => temp >= thresholds.warning,
-        _ => false,
+    let finite_temp_and_thresholds = match (observations.temperature, observations.thresholds) {
+        (Some(temp), Some(thresholds))
+            if temp.is_finite()
+                && thresholds.alarm.is_finite()
+                && thresholds.warning.is_finite() =>
+        {
+            Some((temp, thresholds))
+        }
+        _ => None,
     };
+    let warning_crossed =
+        finite_temp_and_thresholds.is_some_and(|(temp, thresholds)| temp >= thresholds.warning);
     match observations.high_alarm_flag {
         Flag::Supplied(alarm) => Ok(ThermalVerdict {
             verdict: if alarm {
@@ -147,9 +155,8 @@ pub fn evaluate(observations: &Observations) -> Result<ThermalVerdict, Insuffici
             warning_crossed,
         }),
         Flag::NotSupplied => {
-            let (temp, thresholds) = match (observations.temperature, observations.thresholds) {
-                (Some(temp), Some(thresholds)) => (temp, thresholds),
-                _ => return Err(InsufficientObservation),
+            let Some((temp, thresholds)) = finite_temp_and_thresholds else {
+                return Err(InsufficientObservation);
             };
             let verdict = if temp >= thresholds.alarm {
                 Severity::Alarm
@@ -282,5 +289,23 @@ mod tests {
         assert_eq!(verdict.verdict, Severity::Alarm);
         assert_eq!(verdict.kmod_action, Some(ProtectionAction::Protect));
         assert!(!verdict.warning_crossed);
+    }
+
+    #[test]
+    fn nan_temperature_or_thresholds_fail_closed() {
+        assert_eq!(
+            evaluate(&obs(Flag::NotSupplied, false, Some(f32::NAN))),
+            Err(InsufficientObservation)
+        );
+        let nan_thresh = Observations {
+            high_alarm_flag: Flag::NotSupplied,
+            latched: false,
+            temperature: Some(50.0),
+            thresholds: Some(Thresholds {
+                alarm: f32::NAN,
+                warning: 65.0,
+            }),
+        };
+        assert_eq!(evaluate(&nan_thresh), Err(InsufficientObservation));
     }
 }

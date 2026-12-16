@@ -722,6 +722,7 @@ fn validate_catalog_cmis_rev(rev: Rev) -> Result<u8, MsmError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use openxcvr_core::fsm::FsmValue;
     use openxcvr_core::{error::ModuleError, transport::Transport};
 
     struct MockTransport {
@@ -1056,6 +1057,7 @@ mod tests {
             CmisModuleStateSpace::ModuleLowPwr,
             FsmEvent::RegisterWrite {
                 register: "lower_memory.low_pwr_request_sw",
+                value: Some(FsmValue::Int(0)),
             },
             &ctx,
         )
@@ -1093,6 +1095,7 @@ mod tests {
             CmisModuleStateSpace::ModuleLowPwr,
             FsmEvent::RegisterWrite {
                 register: "lower_memory.low_pwr_request_sw",
+                value: Some(FsmValue::Int(0)),
             },
             &ctx,
         )
@@ -1163,7 +1166,8 @@ mod tests {
             step(
                 CmisModuleStateSpace::ModuleLowPwr,
                 FsmEvent::RegisterWrite {
-                    register: "lower_memory.low_pwr_request_sw"
+                    register: "lower_memory.low_pwr_request_sw",
+                    value: Some(FsmValue::Int(0)),
                 },
                 &ctx,
             )
@@ -1175,7 +1179,8 @@ mod tests {
             step(
                 CmisModuleStateSpace::ModuleLowPwr,
                 FsmEvent::RegisterWrite {
-                    register: "lower_memory.low_pwr_request_sw"
+                    register: "lower_memory.low_pwr_request_sw",
+                    value: Some(FsmValue::Int(0)),
                 },
                 &StepCtx {
                     allow_hw: None,
@@ -1190,7 +1195,24 @@ mod tests {
             step(
                 CmisModuleStateSpace::ModuleLowPwr,
                 FsmEvent::RegisterWrite {
-                    register: "lower_memory.other"
+                    register: "lower_memory.other",
+                    value: Some(FsmValue::Int(0)),
+                },
+                &StepCtx {
+                    allow_hw: Some(false),
+                    request_sw: None,
+                },
+            )
+            .unwrap(),
+            StepTransition::NoMatch
+        );
+        // Asserting LowPwrRequestSW = 1 must NOT match the value: 0 power-up edge.
+        assert_eq!(
+            step(
+                CmisModuleStateSpace::ModuleLowPwr,
+                FsmEvent::RegisterWrite {
+                    register: "lower_memory.low_pwr_request_sw",
+                    value: Some(FsmValue::Int(1)),
                 },
                 &StepCtx {
                     allow_hw: Some(false),

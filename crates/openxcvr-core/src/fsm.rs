@@ -130,6 +130,9 @@ pub enum FsmEvent<'a> {
     RegisterWrite {
         /// The register written.
         register: &'a str,
+        /// The value written, when supplied. If the schema trigger records an
+        /// expected `value`, a missing or non-matching value fails closed.
+        value: Option<FsmValue<'a>>,
     },
     /// A read of the named register.
     RegisterRead {
@@ -154,8 +157,11 @@ impl FsmTrigger {
     /// Whether this recorded trigger fires on the supplied event.
     fn fires_on(&self, event: FsmEvent<'_>) -> bool {
         match (self.kind, event) {
-            (FsmTriggerKind::RegisterWrite, FsmEvent::RegisterWrite { register }) => {
+            (FsmTriggerKind::RegisterWrite, FsmEvent::RegisterWrite { register, value }) => {
                 self.register.is_none_or(|r| r == register)
+                    && self
+                        .value
+                        .is_none_or(|expected| value.is_some_and(|v| v.satisfies(expected)))
             }
             (FsmTriggerKind::RegisterRead, FsmEvent::RegisterRead { register }) => {
                 self.register.is_none_or(|r| r == register)
@@ -678,6 +684,7 @@ mod tests {
             St::A,
             FsmEvent::RegisterWrite {
                 register: "lower.req",
+                value: Some(FsmValue::Int(0)),
             },
             &NoGuards,
         );
@@ -691,16 +698,39 @@ mod tests {
             St::A,
             FsmEvent::RegisterWrite {
                 register: "lower.req",
+                value: Some(FsmValue::Int(0)),
             },
             &ctx_ok,
         );
         assert!(matches!(step, FsmStep::Advance { to: St::B, .. }));
+
+        // Wrong written value or missing written value fails closed even when
+        // the register name and guards match.
+        let wrong_val = TABLE.evaluate(
+            St::A,
+            FsmEvent::RegisterWrite {
+                register: "lower.req",
+                value: Some(FsmValue::Int(1)),
+            },
+            &ctx_ok,
+        );
+        assert_eq!(wrong_val, FsmStep::NoMatch);
+        let missing_val = TABLE.evaluate(
+            St::A,
+            FsmEvent::RegisterWrite {
+                register: "lower.req",
+                value: None,
+            },
+            &ctx_ok,
+        );
+        assert_eq!(missing_val, FsmStep::NoMatch);
 
         let ctx_bad = Ctx { allow: Some(true) };
         let step = TABLE.evaluate(
             St::A,
             FsmEvent::RegisterWrite {
                 register: "lower.req",
+                value: Some(FsmValue::Int(0)),
             },
             &ctx_bad,
         );
@@ -714,6 +744,7 @@ mod tests {
             St::A,
             FsmEvent::RegisterWrite {
                 register: "other.reg",
+                value: Some(FsmValue::Int(0)),
             },
             &Ctx { allow: Some(false) },
         );

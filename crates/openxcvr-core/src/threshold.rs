@@ -54,16 +54,32 @@ impl ThresholdEvaluation {
 /// measurement equal to a bound trips it, mirroring the SFF flag semantics
 /// where a latched flag asserts once the monitor reaches the threshold).
 ///
+/// Fails closed (returns `None`) if `measurement` or any supplied threshold
+/// bound is non-finite (`NaN` or infinity) rather than silently reporting
+/// `is_within_bounds() == true`.
+///
 /// Pure: the same (measurement, thresholds) pair always yields the same
 /// decision, regardless of call order, history or time.
 #[must_use = "the evaluation is a pure decision over the supplied measurement and thresholds"]
-pub fn evaluate(measurement: f32, thresholds: &Thresholds) -> ThresholdEvaluation {
-    ThresholdEvaluation {
+pub fn evaluate(measurement: f32, thresholds: &Thresholds) -> Option<ThresholdEvaluation> {
+    if !measurement.is_finite()
+        || [
+            thresholds.high_alarm,
+            thresholds.low_alarm,
+            thresholds.high_warning,
+            thresholds.low_warning,
+        ]
+        .into_iter()
+        .any(|b| b.is_some_and(|v| !v.is_finite()))
+    {
+        return None;
+    }
+    Some(ThresholdEvaluation {
         high_alarm: thresholds.high_alarm.is_some_and(|t| measurement >= t),
         low_alarm: thresholds.low_alarm.is_some_and(|t| measurement <= t),
         high_warning: thresholds.high_warning.is_some_and(|t| measurement >= t),
         low_warning: thresholds.low_warning.is_some_and(|t| measurement <= t),
-    }
+    })
 }
 
 #[cfg(test)]
@@ -81,23 +97,23 @@ mod tests {
 
     #[test]
     fn in_bounds_measurement_trips_nothing() {
-        let e = evaluate(25.0, &full());
+        let e = evaluate(25.0, &full()).unwrap();
         assert!(e.is_within_bounds());
     }
 
     #[test]
     fn inclusive_bounds_trip_at_equality() {
-        assert!(evaluate(80.0, &full()).high_alarm);
-        assert!(evaluate(-10.0, &full()).low_alarm);
-        assert!(evaluate(70.0, &full()).high_warning);
-        assert!(evaluate(0.0, &full()).low_warning);
+        assert!(evaluate(80.0, &full()).unwrap().high_alarm);
+        assert!(evaluate(-10.0, &full()).unwrap().low_alarm);
+        assert!(evaluate(70.0, &full()).unwrap().high_warning);
+        assert!(evaluate(0.0, &full()).unwrap().low_warning);
     }
 
     #[test]
     fn alarm_dominates_warning_on_the_same_side() {
-        let e = evaluate(95.0, &full());
+        let e = evaluate(95.0, &full()).unwrap();
         assert!(e.high_alarm && e.high_warning);
-        let e = evaluate(-40.0, &full());
+        let e = evaluate(-40.0, &full()).unwrap();
         assert!(e.low_alarm && e.low_warning);
     }
 
@@ -107,9 +123,21 @@ mod tests {
             high_warning: Some(70.0),
             ..Default::default()
         };
-        let e = evaluate(1000.0, &t);
+        let e = evaluate(1000.0, &t).unwrap();
         assert!(e.high_warning);
         assert!(!e.high_alarm && !e.low_alarm && !e.low_warning);
+    }
+
+    #[test]
+    fn nan_and_infinite_inputs_fail_closed() {
+        assert_eq!(evaluate(f32::NAN, &full()), None);
+        assert_eq!(evaluate(f32::INFINITY, &full()), None);
+        assert_eq!(evaluate(f32::NEG_INFINITY, &full()), None);
+        let bad_bound = Thresholds {
+            high_alarm: Some(f32::NAN),
+            ..full()
+        };
+        assert_eq!(evaluate(25.0, &bad_bound), None);
     }
 
     #[test]

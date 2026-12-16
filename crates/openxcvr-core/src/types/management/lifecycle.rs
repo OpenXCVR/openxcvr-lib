@@ -183,7 +183,7 @@ pub fn reclassify_step(
     observed_stable: bool,
     policy: ReclassifyPolicy,
 ) -> (ReclassifyHistory, ReclassifyDecision) {
-    let cycles = history.cycles + 1;
+    let cycles = history.cycles.saturating_add(1);
     if cycles < policy.check_interval {
         return (
             ReclassifyHistory { cycles, ..history },
@@ -192,7 +192,7 @@ pub fn reclassify_step(
     }
     // Examination cycle.
     if observed_stable {
-        let stable = history.stable + 1;
+        let stable = history.stable.saturating_add(1);
         let next = ReclassifyHistory {
             cycles: 0,
             stable,
@@ -204,7 +204,7 @@ pub fn reclassify_step(
             (next, ReclassifyDecision::Continue)
         }
     } else {
-        let attempts = history.attempts + 1;
+        let attempts = history.attempts.saturating_add(1);
         let next = ReclassifyHistory {
             cycles: 0,
             stable: 0,

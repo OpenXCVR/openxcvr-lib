@@ -1147,3 +1147,87 @@ fn the_grant_picks_the_recovery_lane_then_fifo_with_the_fair_bound() {
     let grant = health_grant(&facts(&[]));
     assert_eq!(grant.grant, None);
 }
+
+#[test]
+fn health_grant_refuses_ordinary_waiters_on_sick_dead_or_unknown_parent() {
+    let ordinary = [HealthWaiter {
+        high_priority: true,
+        npassed: 0,
+        recovery: false,
+    }];
+    let with_recovery = [
+        HealthWaiter {
+            high_priority: false,
+            npassed: 0,
+            recovery: false,
+        },
+        HealthWaiter {
+            high_priority: false,
+            npassed: 0,
+            recovery: true,
+        },
+    ];
+    // Sick parent: ordinary waiters refused, recovery waiter admitted.
+    let sick_ordinary = HealthFacts {
+        dead: false,
+        state: Some(ParentHealth::Sick),
+        inflight: true,
+        owner_generation: 1,
+        waiters: &ordinary,
+    };
+    assert_eq!(health_grant(&sick_ordinary).grant, None);
+    let sick_recovery = HealthFacts {
+        waiters: &with_recovery,
+        ..sick_ordinary
+    };
+    assert_eq!(health_grant(&sick_recovery).grant, Some(1));
+    // Dead parent: nobody granted, not even recovery.
+    let dead_recovery = HealthFacts {
+        dead: true,
+        state: Some(ParentHealth::Healthy),
+        inflight: true,
+        owner_generation: 1,
+        waiters: &with_recovery,
+    };
+    assert_eq!(health_grant(&dead_recovery).grant, None);
+    // Missing health facts: fail closed, nobody granted.
+    let unknown_ordinary = HealthFacts {
+        dead: false,
+        state: None,
+        inflight: true,
+        owner_generation: 1,
+        waiters: &ordinary,
+    };
+    assert_eq!(health_grant(&unknown_ordinary).grant, None);
+}
+
+#[test]
+fn governor_step_preserves_sub_tick_elapsed_time_without_starvation() {
+    let policy = GovernorPolicy {
+        burst: 4,
+        refill_per_tick: 1,
+        tick: MonoDuration::from_nanos(10),
+        backoff: MonoDuration::from_nanos(10),
+    };
+    let facts = GovernorFacts {
+        governed: Some(true),
+        queued_waiters: 0,
+        position: None,
+    };
+    let mut state = GovernorState {
+        tokens: 0,
+        last_refill: MonoTime(1_000),
+    };
+    // Sub-tick polls every 4 ns must accumulate elapsed time rather than resetting last_refill.
+    for t in [1_004, 1_008] {
+        let (next, decision) =
+            governor_step(state, GovernorRequest::Try, facts, MonoTime(t), policy);
+        assert!(matches!(decision, GovernorDecision::Defer { .. }));
+        state = next;
+    }
+    let (next, decision) =
+        governor_step(state, GovernorRequest::Try, facts, MonoTime(1_012), policy);
+    assert_eq!(decision, GovernorDecision::Admit);
+    assert_eq!(next.tokens, 0);
+    assert_eq!(next.last_refill, MonoTime(1_010));
+}

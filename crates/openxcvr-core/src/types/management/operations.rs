@@ -174,6 +174,9 @@ pub struct ByteAccess {
 pub enum WriteRefusal {
     /// The request addresses no bytes.
     EmptyRange,
+    /// The request's range is malformed (invalid 7-bit address or exceeds the
+    /// 256-byte window).
+    InvalidRange(Range),
     /// The descriptor does not match the request's length: a validation
     /// over a mismatched descriptor proves nothing.
     DescriptorMismatch {
@@ -216,6 +219,9 @@ pub fn validate_write(request: &WriteRequest, descriptor: &[ByteAccess]) -> Acce
     if request.range.len == 0 {
         return AccessDecision::Refused(WriteRefusal::EmptyRange);
     }
+    if request.range.validate().is_err() {
+        return AccessDecision::Refused(WriteRefusal::InvalidRange(request.range));
+    }
     let len = usize::from(request.range.len);
     if descriptor.len() != len {
         return AccessDecision::Refused(WriteRefusal::DescriptorMismatch {
@@ -224,7 +230,12 @@ pub fn validate_write(request: &WriteRequest, descriptor: &[ByteAccess]) -> Acce
         });
     }
     for (index, byte) in descriptor.iter().enumerate() {
-        let offset = request.range.offset + index as u8;
+        let Some(offset) = u8::try_from(index)
+            .ok()
+            .and_then(|i| request.range.offset.checked_add(i))
+        else {
+            return AccessDecision::Refused(WriteRefusal::InvalidRange(request.range));
+        };
         match byte.access {
             AccessKind::Rw | AccessKind::Rww | AccessKind::Wo | AccessKind::WoSc => continue,
             AccessKind::Ro | AccessKind::RoCor => {
@@ -466,6 +477,9 @@ pub struct BitAccess {
 pub enum BitRefusal {
     /// The request addresses no bytes.
     EmptyRange,
+    /// The request's range is malformed (invalid 7-bit address or exceeds the
+    /// 256-byte window).
+    InvalidRange(Range),
     /// The mask vector does not match the request's length.
     MaskMismatch {
         /// The request's byte count.
@@ -507,6 +521,9 @@ pub fn validate_write_bits(
     if request.range.len == 0 {
         return BitDecision::Refused(BitRefusal::EmptyRange);
     }
+    if request.range.validate().is_err() {
+        return BitDecision::Refused(BitRefusal::InvalidRange(request.range));
+    }
     let len = usize::from(request.range.len);
     if intent_masks.len() != len || masks.len() != len {
         return BitDecision::Refused(BitRefusal::MaskMismatch {
@@ -519,13 +536,16 @@ pub fn validate_write_bits(
         });
     }
     for (index, (intent, permission)) in intent_masks.iter().zip(masks).enumerate() {
+        let Some(offset) = u8::try_from(index)
+            .ok()
+            .and_then(|i| request.range.offset.checked_add(i))
+        else {
+            return BitDecision::Refused(BitRefusal::InvalidRange(request.range));
+        };
         if intent & !permission.writable_mask != 0 {
             let offending = intent & !permission.writable_mask;
             let bit = offending.trailing_zeros() as u8;
-            return BitDecision::Refused(BitRefusal::BitNotWritable {
-                offset: request.range.offset + index as u8,
-                bit,
-            });
+            return BitDecision::Refused(BitRefusal::BitNotWritable { offset, bit });
         }
     }
     BitDecision::Allowed
@@ -1843,5 +1863,26 @@ mod validate_write_tests {
                 got: 1
             })
         );
+    }
+
+    #[test]
+    fn validate_write_and_bits_reject_out_of_window_ranges_without_overflow() {
+        let bad = request(250, 10);
+        let access = vec![byte(AccessKind::Rw); 10];
+        assert!(matches!(
+            validate_write(&bad, &access),
+            AccessDecision::Refused(_)
+        ));
+        let intent = vec![0xff; 10];
+        let masks = vec![
+            BitAccess {
+                writable_mask: 0xff
+            };
+            10
+        ];
+        assert!(matches!(
+            validate_write_bits(&bad, &intent, &masks),
+            BitDecision::Refused(_)
+        ));
     }
 }

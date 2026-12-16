@@ -100,7 +100,7 @@ fn decide_f64(
         });
     }
     let [high_alarm, low_alarm, high_warning, low_warning] = values;
-    Ok(openxcvr_core::threshold::evaluate(
+    openxcvr_core::threshold::evaluate(
         sample,
         &Thresholds {
             high_alarm,
@@ -108,7 +108,10 @@ fn decide_f64(
             high_warning,
             low_warning,
         },
-    ))
+    )
+    .ok_or_else(|| {
+        ModuleError::Decode("A2h:56-75 - non-finite SFF-8472 threshold comparison".into())
+    })
 }
 
 pub(super) fn evaluate_thresholds(
