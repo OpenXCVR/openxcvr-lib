@@ -12,6 +12,8 @@ Revisions: `CmisModule::new` and `CmisModule::from_bytes` read lower-memory byte
 
 Generated decoders: `src/generated/` holds the page decoders, enums and state-machine tables generated from `schemas/cmis` (regenerated with `tools/regen-rust.sh cmis`, never edited by hand), plus revision-specialised readers for a subset of pages under `src/generated/v3_0` … `v5_4`. The pages, including the banked pages and the CDB message and EPL pages, are listed in the [CMIS generated reference](../../docs/reference/cmis/index.md). A generated decoder decodes the bytes it is given; it is not evidence that a given module or acquisition path is qualified.
 
+Banked pages (10h–16h, 18h–19h, 1Ch–1Dh, 20h–2Fh) remain deferred at the typed `Module` level, except bank-0 Page 11h, which `CmisMmapTransport::with_page_11h` (or `CmisModule::with_page_11h`) attaches to feed the per-lane `lanes`/`flags` views. CDB commands (page 9Fh + A0h–AFh) are implemented: the framing wrapper (`Cdb`, `CdbOp`) lives in `adapter`, the externally driven operations in `managed_cdb`, and the pages and command definitions in `schemas/cmis/` (`page-9fh-cdb-message.yaml`, `page-a0h`–`page-afh-cdb-epl-segment-*.yaml`, `cdb-commands/`).
+
 What the `Module` implementation on `CmisModule` reads, through the caller's transport and on each call:
 
 | `Module` method | Source |
@@ -44,6 +46,8 @@ apply the same bounded rules to CMIS 3.0–5.4; the caller stores the returned
 `CmisReadinessState` and supplies it back with each observation.
 
 ## Quick start
+
+> **Note:** `CmisModule` and `CmisMmapTransport` are the crate's current types, both re-exported from the crate root.
 
 Two tested recipes show this crate's handle without hardware:
 

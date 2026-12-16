@@ -253,10 +253,10 @@ The parity runners that make these goldens load-bearing (each auto-discovers gol
 
 - **Go** — `bindings/go/parity_test.go` enumerates `tests/golden/<spec>/*.json` (skipping `_`-prefixed files), decodes the paired fixture with `DecodeCmis`/`DecodeSff8636`/`DecodeSff8472`, and diffs against the golden (skipping `_metadata` and `module_type` for CMIS).
 - **C** — `bindings/c/tests/parity.c` enumerates `tests/fixtures/cmis/*.lower.bin`, decodes each stem that has a golden, and compares via `bindings/c/tests/compare_json.py` (fixtures without a golden are skipped — a golden therefore *activates* a fixture here).
-- **Python** — `bindings/python/tests/test_parity.py` (cases collected in `tests/conftest.py` from the golden dirs) decodes with `openxcvr.decode_cmis` / `decode_sff8472` / `decode_sff8636`.
+- **Python** — `bindings/python/tests/test_parity.py` (cases collected in `bindings/python/tests/conftest.py` from the golden dirs) decodes with `openxcvr.decode_cmis` / `decode_sff8472` / `decode_sff8636`.
 - **PHP** — `bindings/php/tests/ParityTest.php` globs the golden dirs per spec.
 - **Rust** — the reference decoder is asserted at field level in `crates/openxcvr-cmis/tests/golden.rs` (`lanes`/`flags` against the golden JSON, per-fixture test functions), complementing the JSON-comparing runners.
-- **TypeScript** — `bindings/typescript/tests/parity_cmis.test.mjs` and `bindings/typescript/tests/parity_sff.test.mjs` compare fixture decodes against the family goldens. The TypeScript parity job runs both through `npm test`.
+- **TypeScript** — `bindings/typescript/tests/parity_cmis.test.mjs` enumerates `tests/golden/cmis/*.json` (skipping `_`-prefixed files) and diffs `decodeCmis` output; `bindings/typescript/tests/parity_sff.test.mjs` does the same for the `sff-8636` and `sff-8472` golden dirs with `decodeSff8636`/`decodeSff8472`. The TypeScript parity job runs both through `npm test`.
 
 Every runner fails on any divergence. This is the contract that makes goldens load-bearing rather than just illustrative.
 
