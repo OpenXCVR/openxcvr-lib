@@ -1,6 +1,6 @@
 use std::{borrow::Borrow, error::Error, fmt, marker::PhantomData};
 
-use openxcvr_core::{error::ModuleError, Family, Rev};
+use openxcvr_core::{error::ModuleError, Rev};
 
 use crate::generated::CmisCdbStatus;
 use crate::module::CmisTransport;
@@ -15,8 +15,145 @@ const CDB_REPLY_HEADER_OFFSET: u8 = 134;
 const CDB_LPL_OFFSET: u8 = 136;
 // CdbStatus1: schemas/cmis/fields/lower-memory-part-07.yaml:136.
 const CDB_STATUS_OFFSET: u8 = 37;
-const CDB_IS_BUSY: u8 = 0x80;
+/// Bit 7 of CdbStatus (Lower:37, Table 8-14): command still in progress / busy.
+pub const CDB_STATUS_BUSY_BIT: u8 = 0x80;
+/// Bit 6 of CdbStatus (Lower:37, Table 8-14): command failed after completion.
+pub const CDB_STATUS_FAILED_BIT: u8 = 0x40;
+/// Low 6 bits of CdbStatus (Lower:37, Table 8-14): command result code.
+pub const CDB_STATUS_RESULT_MASK: u8 = 0x3F;
 const MAX_PAGE_LPL_LEN: usize = 120;
+
+/// Canonical classification of a CMIS CDB status byte (Lower:37, Table 8-14).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CdbStatusClass {
+    /// Bit 7 set (`0x80..=0xFF`): mailbox busy / command in progress.
+    Busy {
+        /// Raw status byte.
+        raw: u8,
+        /// Canonical schema status enum.
+        status: CmisCdbStatus,
+    },
+    /// Exact `0x01` (`CmisCdbStatus::Success`): command completed successfully.
+    Success,
+    /// Bit 7 clear, bit 6 set (`0x40..=0x7F`): command failed after completion.
+    Failed {
+        /// Raw status byte.
+        raw: u8,
+        /// Low 6-bit CDB failure result code (`raw & 0x3F`).
+        result_code: u8,
+        /// Canonical schema status enum.
+        status: CmisCdbStatus,
+    },
+    /// Bit 7 clear, bit 6 clear, not `0x01` (e.g. `0x00`, `0x02`, `0x03`, or
+    /// another non-success completed status).
+    OtherCompleted {
+        /// Raw status byte.
+        raw: u8,
+        /// Canonical schema status enum.
+        status: CmisCdbStatus,
+    },
+}
+
+/// True when bit 7 (Busy) of a CMIS CDB status byte (Lower:37) is set.
+pub const fn is_cdb_busy(raw: u8) -> bool {
+    raw & CDB_STATUS_BUSY_BIT != 0
+}
+
+/// Classify a CMIS CDB status byte (Lower:37, Table 8-14) into its canonical
+/// coarse state and schema [`CmisCdbStatus`] code.
+pub fn classify_cdb_status(raw: u8) -> CdbStatusClass {
+    let status = CmisCdbStatus::from(raw);
+    if is_cdb_busy(raw) {
+        CdbStatusClass::Busy { raw, status }
+    } else if status == CmisCdbStatus::Success {
+        CdbStatusClass::Success
+    } else if raw & CDB_STATUS_FAILED_BIT != 0 {
+        CdbStatusClass::Failed {
+            raw,
+            result_code: raw & CDB_STATUS_RESULT_MASK,
+            status,
+        }
+    } else {
+        CdbStatusClass::OtherCompleted { raw, status }
+    }
+}
+
+/// Canonical machine-readable error code shared across raw CDB framing
+/// ([`CdbError`]), managed CDB admission/outcomes
+/// ([`crate::managed_cdb::CdbRefusal`], [`crate::managed_cdb::CdbInvalidReply`],
+/// [`crate::managed_cdb::CdbOutcome`]), and firmware CDB steppers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum CdbErrorCode {
+    /// The CDB mailbox was busy before command submission.
+    Busy,
+    /// The module completed with a CDB failure or non-success status byte.
+    CommandFailed,
+    /// Command completion timed out while polling busy status.
+    Timeout,
+    /// Reply checksum did not match `RPLChkCode`.
+    ChecksumMismatch,
+    /// Reply payload was shorter than required by the command codec.
+    TruncatedReply,
+    /// Reply length did not match the command's framing contract.
+    InvalidReplyLength,
+    /// Reply header, status, or body framing violated the CDB contract.
+    InvalidReply,
+    /// Reply declared EPL outside the command's EPL contract.
+    UnexpectedEplReply,
+    /// Reply declared an EPL page count incompatible with the payload size.
+    InvalidEplPageCount,
+    /// Request or reply LPL payload exceeded the 120-byte window.
+    LplTooLong,
+    /// Underlying transport or bus failure.
+    Transport,
+    /// Command is not supported in the detected CMIS revision.
+    UnsupportedInRevision,
+    /// Revision context is outside the modeled CMIS catalog.
+    UnsupportedRevision,
+    /// Command was removed in or before the detected CMIS revision.
+    RemovedInRevision,
+    /// Command or operation was refused before I/O (admission/policy/capability).
+    Refused,
+    /// Operation stopped before trigger without applying to the module.
+    StoppedBeforeTrigger,
+    /// Operation stopped after trigger; mailbox state is unresolved.
+    AmbiguousAfterTrigger,
+    /// Module state did not confirm protocol requirements.
+    UnexpectedState,
+}
+
+impl CdbErrorCode {
+    /// Stable snake_case identifier for diagnostics and structured error reports.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Busy => "cdb_busy",
+            Self::CommandFailed => "cdb_command_failed",
+            Self::Timeout => "cdb_timeout",
+            Self::ChecksumMismatch => "cdb_checksum_mismatch",
+            Self::TruncatedReply => "cdb_truncated_reply",
+            Self::InvalidReplyLength => "cdb_invalid_reply_length",
+            Self::InvalidReply => "cdb_invalid_reply",
+            Self::UnexpectedEplReply => "cdb_unexpected_epl_reply",
+            Self::InvalidEplPageCount => "cdb_invalid_epl_page_count",
+            Self::LplTooLong => "cdb_lpl_too_long",
+            Self::Transport => "cdb_transport",
+            Self::UnsupportedInRevision => "cdb_unsupported_in_revision",
+            Self::UnsupportedRevision => "cdb_unsupported_revision",
+            Self::RemovedInRevision => "cdb_removed_in_revision",
+            Self::Refused => "cdb_refused",
+            Self::StoppedBeforeTrigger => "cdb_stopped_before_trigger",
+            Self::AmbiguousAfterTrigger => "cdb_ambiguous_after_trigger",
+            Self::UnexpectedState => "cdb_unexpected_state",
+        }
+    }
+}
+
+impl fmt::Display for CdbErrorCode {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
 // schemas/cmis/page-9fh-cdb-message.yaml (CMIS 5.3 § 8.23, Tables 8-178 &
 // 8-180, pp. 282-283): LPLLength covers 0..=120 bytes at Page 9Fh:136..=255.
 pub(crate) const MAX_REQUEST_LPL_LEN: usize = MAX_PAGE_LPL_LEN;
@@ -117,6 +254,36 @@ pub enum CdbError {
         /// The revision the module reports.
         detected: Rev,
     },
+}
+
+impl CdbError {
+    /// Canonical machine-readable error code for this CDB error.
+    pub const fn code(&self) -> CdbErrorCode {
+        match self {
+            Self::Busy => CdbErrorCode::Busy,
+            Self::Failed { .. } => CdbErrorCode::CommandFailed,
+            Self::Timeout => CdbErrorCode::Timeout,
+            Self::ChecksumMismatch => CdbErrorCode::ChecksumMismatch,
+            Self::TruncatedReply { .. } => CdbErrorCode::TruncatedReply,
+            Self::InvalidReplyLength { .. } => CdbErrorCode::InvalidReplyLength,
+            Self::UnexpectedEplReply => CdbErrorCode::UnexpectedEplReply,
+            Self::InvalidEplPageCount { .. } => CdbErrorCode::InvalidEplPageCount,
+            Self::LplTooLong => CdbErrorCode::LplTooLong,
+            Self::Transport(_) => CdbErrorCode::Transport,
+            Self::UnsupportedInRev { .. } => CdbErrorCode::UnsupportedInRevision,
+            Self::UnsupportedRevision { .. } => CdbErrorCode::UnsupportedRevision,
+            Self::RemovedInRev { .. } => CdbErrorCode::RemovedInRevision,
+        }
+    }
+
+    /// Canonical schema [`CmisCdbStatus`] when this error carries a raw module
+    /// completion status byte (`CdbError::Failed`).
+    pub fn cdb_status(&self) -> Option<CmisCdbStatus> {
+        match self {
+            Self::Failed { status } => Some(CmisCdbStatus::from(*status)),
+            _ => None,
+        }
+    }
 }
 
 impl fmt::Display for CdbError {
@@ -517,13 +684,11 @@ impl CdbOp {
 }
 
 /// The CDB gate for a revision context: CMIS-family and a member of the
-/// family's known-revision domain (`Rev::known_for` — the same catalog the
-/// DPSM/MSM/NPSM validators accept through their packed-byte round-trip),
-/// or [`CdbError::UnsupportedRevision`]. Shared by
-/// [`CdbOp::check_rev`] and [`Cdb::send_checked`] so a non-catalog context
-/// can never reach a frame write.
+/// canonical known-revision matrix (`Rev::CMIS_CAPABILITIES`), or
+/// [`CdbError::UnsupportedRevision`]. Shared by [`CdbOp::check_rev`] and
+/// [`Cdb::send_checked`] so a non-catalog context can never reach a frame write.
 fn validate_catalog_cmis_rev(detected: Rev) -> Result<(), CdbError> {
-    if detected.family == Family::Cmis && Rev::known_for(Family::Cmis).contains(&detected) {
+    if detected.is_known_cmis() {
         Ok(())
     } else {
         Err(CdbError::UnsupportedRevision { detected })
@@ -684,24 +849,23 @@ impl<C: CdbCommand, R: Borrow<C::Request>> CdbPlan<C, R> {
         let received = self.action().accept(result)?;
         self.phase = match self.phase {
             ExchangePhase::Idle => {
-                if received[0] & CDB_IS_BUSY != 0 {
+                if is_cdb_busy(received[0]) {
                     return Err(CdbError::Busy);
                 }
                 ExchangePhase::Stage
             }
             ExchangePhase::Stage => ExchangePhase::Trigger,
             ExchangePhase::Trigger => ExchangePhase::Poll,
-            ExchangePhase::Poll => {
-                let status = received[0];
-                if status & CDB_IS_BUSY != 0 {
+            ExchangePhase::Poll => match classify_cdb_status(received[0]) {
+                CdbStatusClass::Busy { .. } => {
                     self.remaining -= 1;
                     ExchangePhase::Poll
-                } else if CmisCdbStatus::from(status) != CmisCdbStatus::Success {
-                    return Err(CdbError::Failed { status });
-                } else {
-                    ExchangePhase::Header
                 }
-            }
+                CdbStatusClass::Success => ExchangePhase::Header,
+                CdbStatusClass::Failed { raw, .. } | CdbStatusClass::OtherCompleted { raw, .. } => {
+                    return Err(CdbError::Failed { status: raw });
+                }
+            },
             ExchangePhase::Header => {
                 let len = received[0];
                 let checksum = received[1];
@@ -837,28 +1001,49 @@ pub(crate) fn validate_reply_length<C: CdbCommand>(len: usize) -> Result<(), Cdb
     Ok(())
 }
 pub(crate) fn validate_reply_checksum(payload: &[u8], checksum: u8) -> Result<(), CdbError> {
-    if !payload.is_empty() && chkcode(&[], payload) != checksum {
+    if !payload.is_empty() && cdb_chkcode(&[], payload) != checksum {
         return Err(CdbError::ChecksumMismatch);
     }
     Ok(())
 }
-// CMIS 5.3 §8.23, Table 8-178: request CdbChkCode covers CMDID,
-// EPLLength, LPLLength and the request LPL, excluding bytes 9Fh:133–135.
-pub(crate) fn request_parameters(opcode: u16, lpl: &[u8], epl_len: u16) -> [u8; 4] {
+
+/// Verify a CMIS CDB reply checksum per Table 8-179: `RPLChkCode` must be `0`
+/// when `payload` is empty, and the one's-complement sum of `payload` bytes
+/// otherwise.
+pub fn cdb_verify_reply_checksum(payload: &[u8], checksum: u8) -> bool {
+    if payload.is_empty() {
+        checksum == 0
+    } else {
+        cdb_chkcode(&[], payload) == checksum
+    }
+}
+
+/// Build the 4-byte CMIS CDB request parameter header (`EPLLength`,
+/// `LPLLength`, `CdbChkCode`) for Page 9Fh bytes 130..=133 (CMIS 5.3 §8.23,
+/// Table 8-178). `CdbChkCode` covers `CMDID`, `EPLLength`, `LPLLength`, and
+/// the request LPL, excluding bytes 9Fh:133–135.
+pub fn cdb_request_parameters(opcode: u16, lpl: &[u8], epl_len: u16) -> [u8; 4] {
     let [hi, lo] = opcode.to_be_bytes();
     let [epl_hi, epl_lo] = epl_len.to_be_bytes();
-    let len = lpl.len() as u8; // both plan builders cap LPL at 120 bytes
+    let len = lpl.len() as u8; // plan builders cap LPL at 120 bytes
     [
         epl_hi,
         epl_lo,
         len,
-        chkcode(&[hi, lo, epl_hi, epl_lo, len], lpl),
+        cdb_chkcode(&[hi, lo, epl_hi, epl_lo, len], lpl),
     ]
 }
-fn chkcode(header: &[u8], lpl: &[u8]) -> u8 {
+
+pub(crate) fn request_parameters(opcode: u16, lpl: &[u8], epl_len: u16) -> [u8; 4] {
+    cdb_request_parameters(opcode, lpl, epl_len)
+}
+
+/// One's-complement CMIS CDB checksum (Tables 8-178 & 8-179) over `header`
+/// followed by `payload`.
+pub fn cdb_chkcode(header: &[u8], payload: &[u8]) -> u8 {
     !header
         .iter()
-        .chain(lpl)
+        .chain(payload)
         .fold(0u8, |sum, byte| sum.wrapping_add(*byte))
 }
 
@@ -1662,6 +1847,7 @@ mod tests {
     use super::*;
     use openxcvr_core::transport::Transport;
     use openxcvr_core::transport::I2C_ADDR_MODULE;
+    use openxcvr_core::Family;
 
     use crate::operation::tests::{assert_same_trace, Transfer};
 
@@ -1765,7 +1951,7 @@ mod tests {
                         self.page_9f[135] = self
                             .reply_checksum_override
                             .take()
-                            .unwrap_or_else(|| chkcode(&[], &reply));
+                            .unwrap_or_else(|| cdb_chkcode(&[], &reply));
                         self.page_9f[136..136 + reply.len()].copy_from_slice(&reply);
                     }
                 }
@@ -2280,5 +2466,61 @@ mod tests {
             Err(CdbError::LplTooLong)
         ));
         assert!(transport.write_log.is_empty());
+    }
+
+    #[test]
+    fn canonical_cdb_status_classification_and_error_codes() {
+        assert!(is_cdb_busy(0x80));
+        assert!(is_cdb_busy(0x83));
+        assert!(is_cdb_busy(0xC1)); // bit 7 dominates bit 6
+        assert!(!is_cdb_busy(0x01));
+        assert!(!is_cdb_busy(0x42));
+
+        assert_eq!(
+            classify_cdb_status(0x83),
+            CdbStatusClass::Busy {
+                raw: 0x83,
+                status: CmisCdbStatus::BusyExecutingCommand,
+            }
+        );
+        assert_eq!(classify_cdb_status(0x01), CdbStatusClass::Success);
+        assert_eq!(
+            classify_cdb_status(0x42),
+            CdbStatusClass::Failed {
+                raw: 0x42,
+                result_code: 0x02,
+                status: CmisCdbStatus::ParameterRangeError,
+            }
+        );
+        assert_eq!(
+            classify_cdb_status(0x03),
+            CdbStatusClass::OtherCompleted {
+                raw: 0x03,
+                status: CmisCdbStatus::AbortedByAbortCommand,
+            }
+        );
+
+        let failed = CdbError::Failed { status: 0x45 };
+        assert_eq!(failed.code(), CdbErrorCode::CommandFailed);
+        assert_eq!(failed.code().as_str(), "cdb_command_failed");
+        assert_eq!(failed.cdb_status(), Some(CmisCdbStatus::CdbChkCodeError));
+        assert_eq!(CdbError::Busy.code(), CdbErrorCode::Busy);
+        assert_eq!(CdbError::Busy.cdb_status(), None);
+        assert_eq!(CdbError::Timeout.code(), CdbErrorCode::Timeout);
+        assert_eq!(
+            CdbError::ChecksumMismatch.code(),
+            CdbErrorCode::ChecksumMismatch
+        );
+
+        // Request parameters & reply checksum verification (Table 8-178 & 8-179).
+        assert!(cdb_verify_reply_checksum(&[], 0));
+        assert!(!cdb_verify_reply_checksum(&[], 0xff));
+        let payload = [0x11u8, 0x22, 0x33];
+        let chk = cdb_chkcode(&[], &payload);
+        assert!(cdb_verify_reply_checksum(&payload, chk));
+        assert!(!cdb_verify_reply_checksum(&payload, chk ^ 1));
+        let params = cdb_request_parameters(0x0041, &[], 0);
+        assert_eq!(params[..3], [0, 0, 0]);
+        assert_eq!(params[3], cdb_chkcode(&[0x00, 0x41, 0, 0, 0], &[]));
     }
 }

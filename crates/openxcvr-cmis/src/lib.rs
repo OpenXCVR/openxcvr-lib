@@ -44,7 +44,9 @@ pub mod transport;
 /// Pure CMIS vendor-password programming plans.
 pub mod vendor_programming;
 
-pub use adapter::{Cdb, CdbError, CdbOp};
+pub use adapter::{
+    classify_cdb_status, is_cdb_busy, Cdb, CdbError, CdbErrorCode, CdbOp, CdbStatusClass,
+};
 pub use error::CmisError;
 pub use module::CmisModule;
 pub use openxcvr_core::Rev;

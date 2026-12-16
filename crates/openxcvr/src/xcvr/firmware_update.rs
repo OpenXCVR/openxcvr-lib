@@ -3,14 +3,16 @@
 use super::{pure, ErrorKind, Standard, StepAction, StepFailure, StepOutcome, Xcvr, XcvrError};
 use openxcvr_cmis::{
     adapter::cdb::{
-        CdbCommand, CmisCdbFirmwareDownloadComplete, CmisCdbFirmwareDownloadCompleteRequest,
-        CmisCdbFirmwareDownloadStart, CmisCdbFirmwareDownloadStartRequest,
-        CmisCdbFirmwareManagementFeatures, CmisCdbFirmwareManagementFeaturesRequest,
-        CmisCdbFirmwareWriteBlockLpl, CmisCdbFirmwareWriteBlockLplRequest, CmisCdbGetFirmwareInfo,
-        CmisCdbGetFirmwareInfoRequest,
+        cdb_request_parameters, cdb_verify_reply_checksum, classify_cdb_status, is_cdb_busy,
+        CdbCommand, CdbErrorCode, CdbStatusClass, CmisCdbFirmwareDownloadComplete,
+        CmisCdbFirmwareDownloadCompleteRequest, CmisCdbFirmwareDownloadStart,
+        CmisCdbFirmwareDownloadStartRequest, CmisCdbFirmwareManagementFeatures,
+        CmisCdbFirmwareManagementFeaturesRequest, CmisCdbFirmwareWriteBlockLpl,
+        CmisCdbFirmwareWriteBlockLplRequest, CmisCdbGetFirmwareInfo, CmisCdbGetFirmwareInfoRequest,
     },
     firmware_info::{AdministrativeStatus, FirmwareInfo, OperationalStatus, ValidityStatus},
     firmware_management_features::{FirmwareManagementFeatures, Mechanism},
+    generated::CmisCdbStatus,
 };
 use openxcvr_core::{transport::I2C_ADDR_MODULE, types::management::Range, Family, Rev};
 use std::time::Duration;
@@ -91,6 +93,31 @@ pub enum FirmwareFailure {
         /// Opcode of the operation being checked.
         opcode: u16,
     },
+}
+
+impl FirmwareFailure {
+    /// Canonical machine-readable CDB error code for this failure.
+    pub const fn error_code(self) -> CdbErrorCode {
+        match self {
+            Self::UnsupportedCdb | Self::UnsupportedFirmware | Self::InvalidImageHeader => {
+                CdbErrorCode::Refused
+            }
+            Self::MailboxBusy => CdbErrorCode::Busy,
+            Self::Timeout { .. } => CdbErrorCode::Timeout,
+            Self::CommandRejected { .. } => CdbErrorCode::CommandFailed,
+            Self::InvalidReply { .. } => CdbErrorCode::InvalidReply,
+            Self::UnexpectedFirmwareState { .. } => CdbErrorCode::UnexpectedState,
+        }
+    }
+
+    /// Canonical schema [`CmisCdbStatus`] when this failure carries a module
+    /// rejection status byte (`FirmwareFailure::CommandRejected`).
+    pub fn cdb_status(self) -> Option<CmisCdbStatus> {
+        match self {
+            Self::CommandRejected { status, .. } => Some(CmisCdbStatus::from(status)),
+            _ => None,
+        }
+    }
 }
 
 /// Successful download, activation and readback of the running, committed bank.
@@ -341,7 +368,7 @@ impl FirmwareUpdateStepper {
                 self.offer(Phase::Idle);
             }
             Phase::Idle => {
-                if bytes[0] & 0x80 != 0 {
+                if is_cdb_busy(bytes[0]) {
                     return Err(Failure::MailboxBusy);
                 }
                 self.begin_command(self.command);
@@ -363,8 +390,8 @@ impl FirmwareUpdateStepper {
                 });
             }
             Phase::PollWait { .. } => self.offer(Phase::Status),
-            Phase::Status => match bytes[0] {
-                status if status & 0x80 != 0 => {
+            Phase::Status => match classify_cdb_status(bytes[0]) {
+                CdbStatusClass::Busy { .. } => {
                     let remaining = self.command_budget().saturating_sub(self.elapsed);
                     if remaining <= Duration::from_nanos(1) {
                         // No strictly positive wait with room between its bounds.
@@ -375,17 +402,24 @@ impl FirmwareUpdateStepper {
                         max: remaining,
                     });
                 }
-                status if status & 0x40 != 0 => {
-                    return Err(Failure::CommandRejected { opcode, status });
+                CdbStatusClass::Failed { raw, .. } => {
+                    return Err(Failure::CommandRejected {
+                        opcode,
+                        status: raw,
+                    });
                 }
-                1 => self.offer(Phase::Header),
-                _ => return Err(Failure::InvalidReply { opcode }),
+                CdbStatusClass::Success => self.offer(Phase::Header),
+                CdbStatusClass::OtherCompleted { .. } => {
+                    return Err(Failure::InvalidReply { opcode });
+                }
             },
             Phase::Header => {
                 let len = usize::from(bytes[0]);
                 // Table 8-179 gives empty replies a check code of zero, not
                 // the one's-complement checksum used for a nonempty body.
-                if len != self.command.reply_len() || (len == 0 && bytes[1] != 0) {
+                if len != self.command.reply_len()
+                    || (len == 0 && !cdb_verify_reply_checksum(&[], bytes[1]))
+                {
                     return Err(Failure::InvalidReply { opcode });
                 }
                 self.reply_checksum = bytes[1];
@@ -399,7 +433,7 @@ impl FirmwareUpdateStepper {
                 self.reply.extend_from_slice(bytes);
                 if self.reply.len() < self.command.reply_len() {
                     self.offer(Phase::Body);
-                } else if checksum(&self.reply) != self.reply_checksum {
+                } else if !cdb_verify_reply_checksum(&self.reply, self.reply_checksum) {
                     return Err(Failure::InvalidReply { opcode });
                 } else {
                     self.completed()?;
@@ -472,12 +506,9 @@ impl FirmwareUpdateStepper {
             }
             Command::Commit => Vec::new(),
         };
-        let [hi, lo] = command.opcode().to_be_bytes();
-        let mut check = vec![hi, lo, 0, 0, payload.len() as u8];
-        check.extend_from_slice(&payload);
         self.staged.clear();
         self.staged
-            .extend_from_slice(&[0, 0, payload.len() as u8, checksum(&check)]);
+            .extend_from_slice(&cdb_request_parameters(command.opcode(), &payload, 0));
         self.staged.extend_from_slice(&REPLY_SENTINEL);
         self.staged.extend_from_slice(&payload);
         self.offer(Phase::Stage(0));
@@ -599,8 +630,4 @@ impl FirmwareUpdateStepper {
         };
         Ok((running, committed))
     }
-}
-
-fn checksum(bytes: &[u8]) -> u8 {
-    !bytes.iter().copied().fold(0, u8::wrapping_add)
 }

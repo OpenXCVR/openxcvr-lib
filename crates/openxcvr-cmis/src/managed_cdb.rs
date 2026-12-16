@@ -8,11 +8,13 @@
 //! Qualifications are supplied reviewed backend/profile evidence, not discovery
 //! permission. Production admission still requires the consumer's own acceptance.
 use crate::adapter::cdb::{
-    epl_capacity, request_parameters, validate_reply_checksum, validate_reply_length, CdbCommand,
-    CdbOp, CmisCdbFirmwareManagementFeatures, CmisCdbFirmwareManagementFeaturesResponse,
+    cdb_verify_reply_checksum, classify_cdb_status, epl_capacity, is_cdb_busy, request_parameters,
+    validate_reply_length, CdbCommand, CdbErrorCode, CdbOp, CdbStatusClass,
+    CmisCdbFirmwareManagementFeatures, CmisCdbFirmwareManagementFeaturesResponse,
     CmisCdbGetFirmwareInfo, CmisCdbGetFirmwareInfoResponse, CmisCdbModuleFeatures,
     CmisCdbModuleFeaturesResponse, EPL_FIRST_PAGE, EPL_PAGE_LEN, EPL_PAGE_OFFSET,
 };
+use crate::generated::CmisCdbStatus;
 use openxcvr_core::{
     selector::{SelectorInvalidation, SelectorKnowledge, SelectorState},
     types::management::*,
@@ -56,10 +58,13 @@ pub enum CdbQueryRefusal {
     #[error("opcode is not admitted at this revision")]
     NotAdmittedAtRevision,
 }
-// Restrict the managed reducer to its qualified 5.x mailbox contract and
-// the command's modeled revision span, not lower-bound applicability alone.
+// Restrict the managed reducer to its qualified 5.x mailbox contract from the
+// canonical CMIS capability matrix and the command's modeled revision span.
 fn managed_command_at(revision: Rev, op: CdbOp) -> bool {
-    revision.major == 5 && op.check_rev(revision).is_ok()
+    revision
+        .cmis_capabilities()
+        .is_some_and(|cap| cap.managed_cdb)
+        && op.check_rev(revision).is_ok()
 }
 
 /// Pure classification BEFORE capability acquisition, selection or mailbox I/O.
@@ -235,6 +240,13 @@ pub enum CdbRefusal {
     #[error("invalid operation bounds")]
     InvalidBounds,
 }
+impl CdbRefusal {
+    /// Canonical machine-readable error code for this refusal.
+    pub const fn code(self) -> CdbErrorCode {
+        CdbErrorCode::Refused
+    }
+}
+
 /// Why a supplied event or receipt does not fit the audited CDB operation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[non_exhaustive]
@@ -758,6 +770,21 @@ pub enum CdbInvalidReply {
     /// The module reports busy after signalling completion.
     BusyAfterCompletion,
 }
+impl CdbInvalidReply {
+    /// Canonical machine-readable error code for this reply-validation failure.
+    pub const fn code(self) -> CdbErrorCode {
+        match self {
+            Self::Truncated => CdbErrorCode::TruncatedReply,
+            Self::UnexpectedLength | Self::ReservedLength | Self::ByteCount => {
+                CdbErrorCode::InvalidReplyLength
+            }
+            Self::EplUnsupported => CdbErrorCode::UnexpectedEplReply,
+            Self::Checksum => CdbErrorCode::ChecksumMismatch,
+            Self::UnexpectedStatus | Self::BusyAfterCompletion => CdbErrorCode::InvalidReply,
+        }
+    }
+}
+
 /// One dispatched step's issue record (payload-free audit data).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CdbIssuedStep {
@@ -902,6 +929,33 @@ pub enum CdbOutcome {
         evidence: CdbEvidence,
     },
 }
+impl CdbOutcome {
+    /// Canonical machine-readable error code for non-success outcomes; `None`
+    /// when the command completed successfully.
+    pub const fn error_code(&self) -> Option<CdbErrorCode> {
+        match self {
+            Self::CompletedModuleFeatures { .. }
+            | Self::CompletedFirmwareManagementFeatures { .. }
+            | Self::Completed { .. } => None,
+            Self::Failed { .. } => Some(CdbErrorCode::CommandFailed),
+            Self::BusyTimeout { .. } => Some(CdbErrorCode::Timeout),
+            Self::AmbiguousAfterTrigger { .. } => Some(CdbErrorCode::AmbiguousAfterTrigger),
+            Self::RefusedBeforeIo { reason } => Some(reason.code()),
+            Self::StoppedBeforeTrigger { .. } => Some(CdbErrorCode::StoppedBeforeTrigger),
+            Self::InvalidReply { reason, .. } => Some(reason.code()),
+        }
+    }
+
+    /// Canonical schema [`CmisCdbStatus`] when this outcome recorded a module
+    /// failure status byte.
+    pub fn cdb_status(&self) -> Option<CmisCdbStatus> {
+        match self {
+            Self::Failed { raw_status, .. } => Some(CmisCdbStatus::from(*raw_status)),
+            _ => None,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Phase {
     Preflight,
@@ -1012,17 +1066,8 @@ fn qualified_read(q: &CdbQualification, wanted: Range, consuming: bool) -> bool 
                 })
     })
 }
-/// Validate the entire logical request and all supplied prerequisites before
-/// constructing any plan. This is not CdbOp's lower-bound revision test.
-pub fn admit_get_firmware_info(
-    request: CdbRequest<'_>,
-    facts: &CdbFacts,
-    bounds: CdbBounds,
-    now: MonoTime,
-) -> Result<(ManagedCdbPlan, ManagedCdbState), CdbRefusal> {
-    if !managed_command_at(request.revision, CdbOp::GetFirmwareInfo)
-        || request.opcode != 0x0100
-        || request.address != 0x50
+fn validate_empty_request_envelope(request: &CdbRequest<'_>) -> Result<(), CdbRefusal> {
+    if request.address != 0x50
         || request.instance != 1
         || request.bank != 0
         || !request.lpl.is_empty()
@@ -1031,6 +1076,21 @@ pub fn admit_get_firmware_info(
     {
         return Err(CdbRefusal::RequestNotAdmitted);
     }
+    Ok(())
+}
+
+/// Validate the entire logical request and all supplied prerequisites before
+/// constructing any plan. This is not CdbOp's lower-bound revision test.
+pub fn admit_get_firmware_info(
+    request: CdbRequest<'_>,
+    facts: &CdbFacts,
+    bounds: CdbBounds,
+    now: MonoTime,
+) -> Result<(ManagedCdbPlan, ManagedCdbState), CdbRefusal> {
+    if !managed_command_at(request.revision, CdbOp::GetFirmwareInfo) || request.opcode != 0x0100 {
+        return Err(CdbRefusal::RequestNotAdmitted);
+    }
+    validate_empty_request_envelope(&request)?;
     admit_command(
         request,
         facts,
@@ -1051,15 +1111,10 @@ pub fn admit_firmware_management_features(
 ) -> Result<(ManagedCdbPlan, ManagedCdbState), CdbRefusal> {
     if !managed_command_at(request.revision, CdbOp::FirmwareManagementFeatures)
         || request.opcode != 0x0041
-        || request.address != 0x50
-        || request.instance != 1
-        || request.bank != 0
-        || !request.lpl.is_empty()
-        || request.epl_len != 0
-        || request.credential_supplied
     {
         return Err(CdbRefusal::RequestNotAdmitted);
     }
+    validate_empty_request_envelope(&request)?;
     admit_command(
         request,
         facts,
@@ -1082,15 +1137,10 @@ pub fn admit_module_features(
 ) -> Result<(ManagedCdbPlan, ManagedCdbState), CdbRefusal> {
     if classify_managed_cdb_query(request.revision, request.opcode)
         != Ok(ManagedCdbQuery::ModuleFeatures)
-        || request.address != 0x50
-        || request.instance != 1
-        || request.bank != 0
-        || !request.lpl.is_empty()
-        || request.epl_len != 0
-        || request.credential_supplied
     {
         return Err(CdbRefusal::RequestNotAdmitted);
     }
+    validate_empty_request_envelope(&request)?;
     admit_command(
         request,
         facts,
@@ -2001,7 +2051,7 @@ fn read_success(
     match purpose {
         CdbReadPurpose::Preflight => {
             s.polls += 1;
-            if b[0] & 0x80 != 0 {
+            if is_cdb_busy(b[0]) {
                 wait(plan, s, effects, end)?;
             } else {
                 s.phase = Phase::SelectStage;
@@ -2009,7 +2059,7 @@ fn read_success(
         }
         CdbReadPurpose::Arm => s.phase = Phase::Recheck, // Old bit 6 is deliberately ignored.
         CdbReadPurpose::RecheckIdle => {
-            if b[0] & 0x80 != 0 {
+            if is_cdb_busy(b[0]) {
                 stop(s, effects, CdbStopReason::BusyBeforeTrigger);
             } else {
                 s.phase = Phase::Trigger;
@@ -2026,23 +2076,30 @@ fn read_success(
         }
         CdbReadPurpose::CompletionStatus => {
             s.evidence.raw_status = Some(b[0]);
-            if b[0] & 0x80 != 0 {
-                invalid(s, effects, CdbInvalidReply::BusyAfterCompletion);
-            } else if b[0] & 0x40 != 0 {
-                s.evidence.mailbox_unresolved = false;
-                finish(
-                    s,
-                    effects,
-                    CdbOutcome::Failed {
-                        raw_status: b[0],
-                        result: b[0] & 63,
-                        evidence: s.evidence.clone(),
-                    },
-                );
-            } else if b[0] != 1 {
-                invalid(s, effects, CdbInvalidReply::UnexpectedStatus);
-            } else {
-                s.phase = Phase::SelectReply;
+            match classify_cdb_status(b[0]) {
+                CdbStatusClass::Busy { .. } => {
+                    invalid(s, effects, CdbInvalidReply::BusyAfterCompletion);
+                }
+                CdbStatusClass::Failed {
+                    raw, result_code, ..
+                } => {
+                    s.evidence.mailbox_unresolved = false;
+                    finish(
+                        s,
+                        effects,
+                        CdbOutcome::Failed {
+                            raw_status: raw,
+                            result: result_code,
+                            evidence: s.evidence.clone(),
+                        },
+                    );
+                }
+                CdbStatusClass::Success => {
+                    s.phase = Phase::SelectReply;
+                }
+                CdbStatusClass::OtherCompleted { .. } => {
+                    invalid(s, effects, CdbInvalidReply::UnexpectedStatus);
+                }
             }
         }
         CdbReadPurpose::ReplyHeader => {
@@ -2086,11 +2143,7 @@ fn read_success(
 
 fn complete_reply(plan: &ManagedCdbPlan, s: &mut ManagedCdbState, effects: &mut Vec<CdbAction>) {
     // CMIS 5.3 §8.23 Table 8-179: RPLChkCode=0 if no data are returned.
-    s.evidence.checksum_valid = Some(if s.reply.is_empty() {
-        s.reply_checksum == 0
-    } else {
-        validate_reply_checksum(&s.reply, s.reply_checksum).is_ok()
-    });
+    s.evidence.checksum_valid = Some(cdb_verify_reply_checksum(&s.reply, s.reply_checksum));
     if s.evidence.checksum_valid != Some(true) {
         invalid(s, effects, CdbInvalidReply::Checksum);
     } else {
