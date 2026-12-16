@@ -349,8 +349,12 @@ int main(int argc, char **argv)
                                 ),
                                 "{why}"
                             );
-                            // Even a one-bit field with a byte-scoped or omitted
-                            // read_effect rules out non-static bytes (fail closed).
+                            // Fail closed: EVERY covering field of a READ_SAFE
+                            // byte on lower memory (CMIS/SFF-8636) or of any
+                            // non-static byte (DOM/VDM/VOLATILE on any page)
+                            // must affirmatively declare `read_effect: none`.
+                            // Only audited upper-page/A0h static regions permit
+                            // omitted read_effect (never ClearOnRead/Unknown).
                             let entry = get(dev, page, off);
                             let in_audited_static = matches!(entry, IDENTITY | STATIC)
                                 && schema.page_address != "lower";
@@ -464,29 +468,46 @@ int main(int argc, char **argv)
 fn emitter_rejects_new_unsafe_fields_in_audited_regions() {
     let mut pages = FAMILIES.map(|(_, spec, _)| load(spec));
     assert!(emit_volatility_c_header().contains("#ifndef __KERNEL__"));
-    for (page_address, field_name, effect, expected) in [
+    for (family_idx, page_address, field_name, effect, expected) in [
         (
+            0usize,
             "00h",
             "vendor_name",
             Some(ReadEffectMetadata::ClearOnRead),
             "not qualified for an audited static region",
         ),
         (
+            0usize,
             "lower",
             "vcc_mon_voltage",
             Some(ReadEffectMetadata::ClearOnRead),
-            "DOM prefix 2, expected at least 4",
+            "DOM prefix 2, expected 4",
         ),
         (
+            0usize,
             "lower",
             "vcc_mon_voltage",
             None,
-            "DOM prefix 2, expected at least 4",
+            "DOM prefix 2, expected 4",
+        ),
+        (
+            1usize,
+            "lower",
+            "temperature",
+            None,
+            "DOM prefix 0, expected 2",
+        ),
+        (
+            2usize,
+            "A2h",
+            "supply_voltage",
+            None,
+            "DOM prefix 2, expected 10",
         ),
     ] {
-        let page = pages[0]
+        let page = pages[family_idx]
             .iter_mut()
-            .find(|p| p.page_address == page_address)
+            .find(|p| p.page_address == page_address && p.page_select.is_none())
             .unwrap();
         let field = page
             .fields
@@ -501,9 +522,9 @@ fn emitter_rejects_new_unsafe_fields_in_audited_regions() {
             FAMILIES.map(|(family, _, id)| (family, pages[usize::from(id - 1)].as_slice()));
         let err = emit_volatility_c_source(&inputs).unwrap_err().to_string();
         assert!(err.contains(expected), "{err}");
-        let page = pages[0]
+        let page = pages[family_idx]
             .iter_mut()
-            .find(|p| p.page_address == page_address)
+            .find(|p| p.page_address == page_address && p.page_select.is_none())
             .unwrap();
         *page
             .fields

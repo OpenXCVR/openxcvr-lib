@@ -2,6 +2,8 @@
 // page decoders, enum projections, catalogs, and volatility tables.
 // The library itself stays C-only; C++ is enabled only for this test target.
 #include "openxcvr/openxcvr.h"
+#include "enums/cmis_media_interface.h"
+#include "fsm/cmis_module_state_machine.h"
 #include "volatility/xcvr_volatility_tables.h"
 
 #include <cstdio>
@@ -44,6 +46,14 @@ int main() {
     }
     if (openxcvr_cmis_data_path_state_for_revision(0x54) == nullptr) {
         std::fprintf(stderr, "enum projection failed from C++\n");
+        return 1;
+    }
+    if (openxcvr_cmis_media_interface_name(0xFF, 0xFF) != nullptr) {
+        std::fprintf(stderr, "media interface unknown lookup failed from C++\n");
+        return 1;
+    }
+    if (openxcvr_cmis_module_state_machine_for_rev_byte(0x54) == nullptr) {
+        std::fprintf(stderr, "FSM table linkage failed from C++\n");
         return 1;
     }
     if (openxcvr_cmis_catalog.supported_rev_count < 7) {

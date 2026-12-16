@@ -6,6 +6,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #else
+#include <linux/stddef.h>
 #include <linux/types.h>
 #endif
 

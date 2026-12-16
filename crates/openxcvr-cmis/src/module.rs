@@ -2449,4 +2449,56 @@ mod fault_injection_tests {
             );
         }
     }
+
+    #[test]
+    fn nad_banks_supported_width_matrix_across_all_cmis_revisions() {
+        use crate::generated::catalog::CATALOG;
+        use openxcvr_core::field_catalog::{row_in_window, FieldKind};
+
+        let mut buf = [0u8; 128];
+        buf[175 - 128] = 0xA5;
+
+        // CMIS 3.0..=5.2: nad_banks_supported does not exist (since: "5.3").
+        for rev in [
+            Rev::CMIS_3_0,
+            Rev::CMIS_4_0,
+            Rev::CMIS_5_0,
+            Rev::CMIS_5_1,
+            Rev::CMIS_5_2,
+        ] {
+            let matching: Vec<_> = CATALOG
+                .rows
+                .iter()
+                .filter(|r| r.name == "nad_banks_supported" && row_in_window(r, rev))
+                .collect();
+            assert!(
+                matching.is_empty(),
+                "{rev:?} must not expose nad_banks_supported: {matching:?}"
+            );
+        }
+
+        // CMIS 5.3: 4-bit (masks reserved upper nibble 0xA0 -> 0x05).
+        let row_53 = CATALOG
+            .rows
+            .iter()
+            .find(|r| r.name == "nad_banks_supported" && row_in_window(r, Rev::CMIS_5_3))
+            .expect("CMIS 5.3 nad_banks_supported row");
+        assert_eq!((row_53.kind, row_53.bit_width), (FieldKind::U4, 4));
+        assert_eq!(
+            crate::generated::v5_3::CmisPage01hAdvertising::decode(&buf).nad_banks_supported,
+            0x05
+        );
+
+        // CMIS 5.4: 8-bit (preserves full byte 0xA5).
+        let row_54 = CATALOG
+            .rows
+            .iter()
+            .find(|r| r.name == "nad_banks_supported" && row_in_window(r, Rev::CMIS_5_4))
+            .expect("CMIS 5.4 nad_banks_supported row");
+        assert_eq!((row_54.kind, row_54.bit_width), (FieldKind::U8, 8));
+        assert_eq!(
+            crate::generated::v5_4::CmisPage01hAdvertising::decode(&buf).nad_banks_supported,
+            0xA5
+        );
+    }
 }

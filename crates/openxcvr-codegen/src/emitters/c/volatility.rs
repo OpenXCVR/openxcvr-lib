@@ -334,9 +334,10 @@ pub fn emit_volatility_c_source(inputs: &[(Family, &[PageSchema])]) -> anyhow::R
                 .map(|(&r, page)| project(family, rev, r, page))
                 .collect::<anyhow::Result<Vec<_>>>()?;
             let length = dom_length(family, &entries[dom_index]);
-            // Guard the minimum qualified DOM prefix per revision so a schema
-            // regression cannot silently shrink an already-qualified window.
-            let min_dom_len = match (family, rev) {
+            // Enforce the exact qualified DOM prefix per revision so a schema
+            // regression can neither shrink nor unexpectedly alter a certified
+            // DOM window without updating the audited table.
+            let expected_dom_len = match (family, rev) {
                 (Family::Cmis, Rev::V4_0 | Rev::V5_3 | Rev::V5_4) => 4,
                 (Family::Sff8636, Rev::Sff8636_2_11 | Rev::Sff8636_2_12) => 2,
                 (Family::Sff8472, Rev::Sff8472_12_3 | Rev::Sff8472_12_4 | Rev::Sff8472_12_5) => {
@@ -345,8 +346,8 @@ pub fn emit_volatility_c_source(inputs: &[(Family, &[PageSchema])]) -> anyhow::R
                 _ => 0,
             };
             anyhow::ensure!(
-                length >= min_dom_len,
-                "{family:?} {}: DOM prefix {length}, expected at least {min_dom_len}",
+                length == expected_dom_len,
+                "{family:?} {}: DOM prefix {length}, expected {expected_dom_len}",
                 rev.as_str()
             );
             projections.push((rev.family_rev_byte(), entries));

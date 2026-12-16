@@ -16,6 +16,7 @@
 #ifndef __KERNEL__
 #include <stdint.h>
 #else
+#include <linux/stddef.h>
 #include <linux/types.h>
 #endif
 

@@ -338,6 +338,28 @@ struct MetadataTemplate {
     scope: Option<serde_norway::Value>,
 }
 
+const ALLOWED_TEMPLATE_FIELD_TYPES: &[&str] = &[
+    "Alarm",
+    "BlindControl",
+    "CapabilityAdvertisement",
+    "CapabilityFlag",
+    "Configuration",
+    "Control",
+    "Flag",
+    "Informational",
+    "Mask",
+    "Monitor",
+    "OperationalParameter",
+    "Reserved",
+    "Status",
+    "Storage",
+    "SupplementDefined",
+    "Telemetry",
+    "Threshold",
+    "VendorSpecific",
+    "Warning",
+];
+
 /// Deserialize every template in an index as `MetadataTemplate`, even the
 /// ones no field references: an unreferenced template is still declared
 /// vocabulary in a schema-adjacent document, and a typo in it must fail loud
@@ -365,7 +387,18 @@ fn deserialize_templates(
             .and_then(|b| b.get("reserved_instances"))
             .is_some()
         {
-            anyhow::bail!("template {name:?} in {}: behavior.reserved_instances belongs on an instanced field", label(index));
+            anyhow::bail!(
+                "template {name:?} in {}: behavior.reserved_instances belongs on an instanced field",
+                label(index)
+            );
+        }
+        if let Some(ft) = parsed.field_type.as_deref() {
+            if !ALLOWED_TEMPLATE_FIELD_TYPES.contains(&ft) {
+                anyhow::bail!(
+                    "template {name:?} in {}: unknown field_type {ft:?}",
+                    label(index)
+                );
+            }
         }
     }
     Ok(templates.len())
@@ -476,6 +509,8 @@ fn inherit_templates(
             }
             field.tags = merged;
         }
+        // Whole-object replacement: an explicit field `scope` replaces the
+        // template scope rather than merging scope keys.
         if field.scope.is_none() {
             field.scope = inherited.scope;
         }
@@ -598,7 +633,7 @@ pub(crate) fn load_page_schema_with_labels(
 
 #[cfg(test)]
 mod tests {
-    use super::{load_page_schema, parse_page_schema};
+    use super::{load_page_schema, parse_page_schema, validate_index_templates};
     use std::fs;
     use std::path::PathBuf;
     use std::time::{SystemTime, UNIX_EPOCH};
@@ -1177,6 +1212,34 @@ fields:
                 .and_then(|s| s.get("lane"))
                 .and_then(|v| v.as_i64()),
             Some(1)
+        );
+    }
+
+    #[test]
+    fn deserialize_templates_rejects_unknown_field_type() {
+        let dir = temp_dir("bad-template-field-type");
+        fs::create_dir_all(&dir).unwrap();
+        let idx = dir.join("_index.yaml");
+        fs::write(
+            &idx,
+            r#"schema: openxcvr.schema_index.v1
+kind: memory_map
+spec:
+  id: test
+  revision: "1.0"
+templates:
+  bad_tpl:
+    access: ro
+    field_type: NotARealCategory
+includes: []
+"#,
+        )
+        .unwrap();
+        let err = validate_index_templates(&idx).unwrap_err().to_string();
+        let _ = fs::remove_dir_all(&dir);
+        assert!(
+            err.contains("unknown field_type") && err.contains("NotARealCategory"),
+            "{err}"
         );
     }
 }

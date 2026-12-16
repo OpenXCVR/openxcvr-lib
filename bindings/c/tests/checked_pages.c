@@ -80,6 +80,16 @@ static void landmarks(void) {
             A(password_entry_supported, 0x53, 3);
             A(full_page_read_supported, 0x53, 3);
 #undef A
+            /* nad_banks_supported: absent in 3.0..5.2, 4-bit in 5.3 (masks
+             * reserved bits 7:4), 8-bit in 5.4 (CMIS 5.4 Table 8-59). */
+            assert(a.present.nad_banks_supported == (rev >= 0x53));
+            if (rev < 0x53) {
+                assert(a.values.nad_banks_supported == 0);
+            } else if (rev == 0x53) {
+                assert(a.values.nad_banks_supported == (pattern ? 15 : 0));
+            } else {
+                assert(a.values.nad_banks_supported == (pattern ? 255 : 0));
+            }
             /* Zero input still marks present fields present; nonzero input
              * never leaks absent values. Arrays have one presence flag. */
             assert(a.present.host_interface_id_app);

@@ -6,6 +6,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #else
+#include <linux/stddef.h>
 #include <linux/types.h>
 #endif
 
@@ -16,10 +17,10 @@ extern "C" {
 #endif
 
 typedef struct openxcvr_sff8636_page21h_pam4_monitoring2 {
-    uint16_t pam4_threshold_high_alarm[16];
-    uint16_t pam4_threshold_low_alarm[16];
-    uint16_t pam4_threshold_high_warning[16];
-    uint16_t pam4_threshold_low_warning[16];
+    uint16_t pam4_threshold_high_alarm[16]; /* Q8.8 fixed-point raw bits */
+    uint16_t pam4_threshold_low_alarm[16]; /* Q8.8 fixed-point raw bits */
+    uint16_t pam4_threshold_high_warning[16]; /* Q8.8 fixed-point raw bits */
+    uint16_t pam4_threshold_low_warning[16]; /* Q8.8 fixed-point raw bits */
 } openxcvr_sff8636_page21h_pam4_monitoring2;
 
 openxcvr_status openxcvr_decode_sff8636_page21h_pam4_monitoring2(const uint8_t *buf, size_t len, openxcvr_sff8636_page21h_pam4_monitoring2 *out);

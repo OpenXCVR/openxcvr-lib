@@ -176,7 +176,7 @@ pub fn plan_checked_page(
             ));
         }
         let raw = if original.emits_value() {
-            emit_field_to(original, base, "out->")
+            emit_field_to(original, base, page_size, "out->")
         } else {
             None
         };
@@ -205,7 +205,7 @@ pub fn plan_checked_page(
                 if resolved.emits_value() && c_type(&resolved).is_some() {
                     check_extraction(&resolved, base, page_size)
                         .map_err(|reason| error(schema, original, rev, &reason))?;
-                    if emit_field_to(&resolved, base, "decoded.values.").is_some() {
+                    if emit_field_to(&resolved, base, page_size, "decoded.values.").is_some() {
                         return Err(error(schema, original, rev, "no raw destination member"));
                     }
                 }
@@ -235,9 +235,10 @@ pub fn plan_checked_page(
                     ),
                 ));
             }
-            let emitted = emit_field_to(&resolved, base, "decoded.values.").ok_or_else(|| {
-                error(schema, original, rev, "applicable member is non-emittable")
-            })?;
+            let emitted =
+                emit_field_to(&resolved, base, page_size, "decoded.values.").ok_or_else(|| {
+                    error(schema, original, rev, "applicable member is non-emittable")
+                })?;
             if emitted.decl != raw.decl {
                 return Err(error(
                     schema,

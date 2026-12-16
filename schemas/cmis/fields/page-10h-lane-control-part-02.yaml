@@ -31,6 +31,8 @@ fields:
   # ===========================================================================
 
   - name: scs0_apply_dp_init_lane
+    # CMIS 5.3 §8.9.3 Table 8-70 and CMIS 5.4 §8.9.3 Table 8-81: SCS0 ApplyDPInit
+    # trigger register remains at Page 10h:143.
     provides: { concept: apply_staged_application, since: "5.3", present_when: "lower_memory.memory_model == false" }
     display_name: SCS0ApplyDPInitLane<lane>
     instances: { index: lane, start: 1, end: 8 }
@@ -80,6 +82,8 @@ fields:
       quote: "SCS0::ApplyImmediate<i>: 1b triggers the Provision-and-Commission procedure using Staged Control Set 0 settings. Condition: SteppedConfigOnly (00h:2.6) = 0b."
 
   - name: scs0_app_sel_code_lane
+    # CMIS 5.3 §8.9.4 Table 8-71 and CMIS 5.4 §8.9.4 Table 8-83: SCS0 DPConfigLane
+    # AppSelCode (bits 7:4) and DataPathID (bits 3:1) remain at Page 10h:145-152.
     provides: { concept: staged_application_code, since: "5.3", present_when: "lower_memory.memory_model == false" }
     display_name: SCS0AppSelCodeLane<lane>
     instances: { index: lane, start: 1, end: 8 }

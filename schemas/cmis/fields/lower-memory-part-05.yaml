@@ -73,8 +73,9 @@ fields:
       quote: "S16 Aux1 Monitor (see Table 8-49) (Current Value)."
 
   - name: aux2_mon_value
-    # CMIS 5.3 Tables 8-10, 8-49 and 8-52: a supported Aux2 with
-    # observable 0b reports laser temperature, not TEC %.
+    # CMIS 5.3 Tables 8-10, 8-49 and 8-52; unchanged in CMIS 5.4 §8.2.5
+    # Table 8-14 & §8.4.10 Table 8-51: a supported Aux2 with observable 0b
+    # reports laser temperature, not TEC %.
     provides:
       concept: laser_temperature_c
       since: "5.3"
@@ -115,8 +116,9 @@ fields:
       quote: "S16 Aux2 Monitor (see Table 8-49) (Current Value)."
 
   - name: aux3_mon_value
-    # CMIS 5.3 Tables 8-10, 8-49 and 8-52: a supported Aux3 with
-    # observable 0b reports laser temperature, not Vcc2.
+    # CMIS 5.3 Tables 8-10, 8-49 and 8-52; unchanged in CMIS 5.4 §8.2.5
+    # Table 8-14 & §8.4.10 Table 8-51: a supported Aux3 with observable 0b
+    # reports laser temperature, not Vcc2.
     provides:
       concept: laser_temperature_c
       since: "5.3"

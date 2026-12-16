@@ -62,6 +62,7 @@ pub fn emit_shared_types_header() -> String {
             "#include <stddef.h>\n",
             "#include <stdint.h>\n",
             "#else\n",
+            "#include <linux/stddef.h>\n",
             "#include <linux/types.h>\n",
             "#endif\n\n",
             "#ifdef __cplusplus\n",
@@ -932,6 +933,7 @@ pub fn emit_state_machine_c_header(
     out.push_str("#ifndef __KERNEL__\n");
     out.push_str("#include <stdint.h>\n");
     out.push_str("#else\n");
+    out.push_str("#include <linux/stddef.h>\n");
     out.push_str("#include <linux/types.h>\n");
     out.push_str("#endif\n\n");
     out.push_str("#include \"fsm/behaviour_tables.h\"\n");

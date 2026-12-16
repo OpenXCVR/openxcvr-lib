@@ -6,6 +6,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #else
+#include <linux/stddef.h>
 #include <linux/types.h>
 #endif
 
@@ -25,8 +26,8 @@ typedef struct openxcvr_cmis_page14h_diagnostics_results {
     bool pattern_generator_lol_flag_media[8];
     bool pattern_checker_lol_flag_host[8];
     bool pattern_checker_lol_flag_media[8];
-    uint16_t host_side_ber[8];
-    uint16_t media_side_ber[8];
+    uint16_t host_side_ber[8]; /* CMIS F16 raw bits (5-bit exp, 11-bit mantissa); decode with openxcvr_cmis_f16_to_double */
+    uint16_t media_side_ber[8]; /* CMIS F16 raw bits (5-bit exp, 11-bit mantissa); decode with openxcvr_cmis_f16_to_double */
     uint64_t host_side_error_count_lane_1_4[4];
     uint64_t host_side_total_bits_count_lane_1_4[4];
     uint64_t host_side_error_count_lane_5_8[4];
@@ -37,8 +38,8 @@ typedef struct openxcvr_cmis_page14h_diagnostics_results {
     uint64_t media_side_total_bits_count_lane_5_8[4];
     uint16_t host_side_snr[8];
     uint16_t media_side_snr[8];
-    uint16_t gated_host_side_ber[8];
-    uint16_t gated_media_side_ber[8];
+    uint16_t gated_host_side_ber[8]; /* CMIS F16 raw bits (5-bit exp, 11-bit mantissa); decode with openxcvr_cmis_f16_to_double */
+    uint16_t gated_media_side_ber[8]; /* CMIS F16 raw bits (5-bit exp, 11-bit mantissa); decode with openxcvr_cmis_f16_to_double */
     uint64_t gated_host_side_error_count_lane_1_4[4];
     uint64_t gated_host_side_total_bits_count_lane_1_4[4];
     uint64_t gated_host_side_error_count_lane_5_8[4];

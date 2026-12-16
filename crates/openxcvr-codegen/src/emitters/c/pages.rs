@@ -123,7 +123,22 @@ pub(super) struct FieldEmit {
     pub needs_ascii_helper: bool,
 }
 
-fn emit_scalar_field(f: &PageField, base: i64, destination: &str) -> Option<FieldEmit> {
+fn wire_type_comment(ty: &FieldType) -> &'static str {
+    match ty {
+        FieldType::F16Be => {
+            " /* CMIS F16 raw bits (5-bit exp, 11-bit mantissa); decode with openxcvr_cmis_f16_to_double */"
+        }
+        FieldType::X16Be => " /* Q8.8 fixed-point raw bits */",
+        _ => "",
+    }
+}
+
+fn emit_scalar_field(
+    f: &PageField,
+    base: i64,
+    page_size: i64,
+    destination: &str,
+) -> Option<FieldEmit> {
     if f.offset.is_none()
         || f.offset_expr.is_some()
         || f.instances.is_some()
@@ -139,16 +154,25 @@ fn emit_scalar_field(f: &PageField, base: i64, destination: &str) -> Option<Fiel
     {
         return None;
     }
+    if matches!(f.ty, FieldType::Bytes)
+        && (f.bit_offset.is_some() || f.bit_offset_expr.is_some() || f.bit_width.is_some())
+    {
+        return None;
+    }
     let ty = c_type(f)?;
     let flat = f.offset.unwrap() as i64;
     let file_off = flat - base;
-    if file_off < 0 {
+    if file_off < 0 || page_size < 0 {
         return None;
     }
 
     let name = &f.name;
     if matches!(f.ty, FieldType::Ascii) {
         let size = f.size_bytes.unwrap() as usize;
+        let end = (file_off as usize).checked_add(size)?;
+        if end > page_size as usize {
+            return None;
+        }
         return Some(FieldEmit {
             decl: format!("    {ty} {name}[{}];\n", size + 1),
             assign: format!(
@@ -159,6 +183,10 @@ fn emit_scalar_field(f: &PageField, base: i64, destination: &str) -> Option<Fiel
     }
     if matches!(f.ty, FieldType::Bytes) {
         let size = f.size_bytes.unwrap() as usize;
+        let end = (file_off as usize).checked_add(size)?;
+        if end > page_size as usize {
+            return None;
+        }
         return Some(FieldEmit {
             decl: format!("    {ty} {name}[{size}];\n"),
             assign: format!(
@@ -168,8 +196,9 @@ fn emit_scalar_field(f: &PageField, base: i64, destination: &str) -> Option<Fiel
         });
     }
 
+    let comment = wire_type_comment(&f.ty);
     Some(FieldEmit {
-        decl: format!("    {ty} {name};\n"),
+        decl: format!("    {ty} {name};{comment}\n"),
         assign: format!("    {destination}{name} = {};\n", decode_expr(f, file_off)),
         needs_ascii_helper: false,
     })
@@ -194,6 +223,7 @@ fn emit_instanced_field(
     f: &PageField,
     inst: &InstancesDesc,
     base: i64,
+    page_size: i64,
     destination: &str,
 ) -> Option<FieldEmit> {
     if f.variants.is_some()
@@ -204,7 +234,15 @@ fn emit_instanced_field(
     {
         return None;
     }
-    if matches!(f.ty, FieldType::Bytes) && f.size_bytes.is_none_or(|size| size == 0) {
+    if matches!(f.ty, FieldType::Bytes)
+        && (f.size_bytes.is_none_or(|size| size == 0)
+            || f.bit_offset.is_some()
+            || f.bit_offset_expr.is_some()
+            || f.bit_width.is_some())
+    {
+        return None;
+    }
+    if page_size < 0 {
         return None;
     }
     let ty = c_type(f)?;
@@ -222,6 +260,10 @@ fn emit_instanced_field(
         }
         if matches!(f.ty, FieldType::Bytes) {
             let size = f.size_bytes.unwrap() as usize;
+            let end = (file_off as usize).checked_add(size)?;
+            if end > page_size as usize {
+                return None;
+            }
             assign.push_str(&format!(
                 "    {{ size_t i; for (i = 0; i < {size}; ++i) {{ {destination}{}[{slot}][i] = buf[{file_off} + i]; }} }}\n",
                 f.name
@@ -241,11 +283,12 @@ fn emit_instanced_field(
             decode_expr(&element, file_off)
         ));
     }
+    let comment = wire_type_comment(&f.ty);
     let decl = if matches!(f.ty, FieldType::Bytes) {
         let size = f.size_bytes.unwrap() as usize;
         format!("    {ty} {}[{count}][{size}];\n", f.name)
     } else {
-        format!("    {ty} {}[{count}];\n", f.name)
+        format!("    {ty} {}[{count}];{comment}\n", f.name)
     };
     Some(FieldEmit {
         decl,
@@ -256,11 +299,16 @@ fn emit_instanced_field(
 
 /// Shared raw/checked extraction; the field name is the stable public member
 /// identity, while all other metadata may be revision-resolved.
-pub(super) fn emit_field_to(f: &PageField, base: i64, destination: &str) -> Option<FieldEmit> {
+pub(super) fn emit_field_to(
+    f: &PageField,
+    base: i64,
+    page_size: i64,
+    destination: &str,
+) -> Option<FieldEmit> {
     if let Some(inst) = &f.instances {
-        emit_instanced_field(f, inst, base, destination)
+        emit_instanced_field(f, inst, base, page_size, destination)
     } else {
-        emit_scalar_field(f, base, destination)
+        emit_scalar_field(f, base, page_size, destination)
     }
 }
 
@@ -521,15 +569,57 @@ pub(super) const ASCII_HELPER: &str = concat!(
     "}\n\n",
 );
 
+fn checksum_required_len(
+    schema: &PageSchema,
+    recompute_base: i64,
+    chksum_fields: &[(u32, u32, u32)],
+) -> i64 {
+    let mut req = schema.size_bytes.unwrap_or(128) as i64;
+    for &(flat_offset, flat_start, flat_end) in chksum_fields {
+        let chk_idx = flat_offset as i64 - recompute_base;
+        let cov_start = flat_start as i64 - recompute_base;
+        let cov_end = flat_end as i64 - recompute_base;
+        if let Some(declared_size) = schema.size_bytes {
+            let size = declared_size as i64;
+            assert!(
+                chk_idx >= 0
+                    && chk_idx < size
+                    && cov_start >= 0
+                    && cov_start <= cov_end
+                    && cov_end < size,
+                "{}: checksum at flat {} covering flat [{},{}] \
+                 out of bounds for recompute_base {recompute_base}, size {size}",
+                schema.id,
+                flat_offset,
+                flat_start,
+                flat_end,
+            );
+        } else {
+            assert!(
+                chk_idx >= 0 && cov_start >= 0 && cov_start <= cov_end,
+                "{}: checksum at flat {} covering flat [{},{}] \
+                 out of bounds for recompute_base {recompute_base}",
+                schema.id,
+                flat_offset,
+                flat_start,
+                flat_end,
+            );
+        }
+        req = req.max(chk_idx + 1).max(cov_end + 1);
+    }
+    req
+}
+
 pub fn emit_page_header(schema: &PageSchema) -> String {
     let type_suffix = CNaming.type_name(&schema.id);
     let type_name = format!("openxcvr_{type_suffix}");
     let func_name = format!("openxcvr_decode_{type_suffix}");
     let base = page_base(schema);
+    let page_size = schema.size_bytes.unwrap_or(128) as i64;
 
     let mut decls = String::new();
     for f in schema.value_fields() {
-        let emit = emit_field_to(f, base, "out->");
+        let emit = emit_field_to(f, base, page_size, "out->");
         if let Some(field) = emit {
             decls.push_str(&field.decl);
         }
@@ -551,25 +641,7 @@ pub fn emit_page_header(schema: &PageSchema) -> String {
     let recompute_decl = if chksum_fields.is_empty() {
         String::new()
     } else {
-        let size = schema.size_bytes.unwrap_or(128) as i64;
-        for (flat_offset, flat_start, flat_end) in &chksum_fields {
-            let chk_idx = *flat_offset as i64 - recompute_base;
-            let cov_start = *flat_start as i64 - recompute_base;
-            let cov_end = *flat_end as i64 - recompute_base;
-            assert!(
-                chk_idx >= 0
-                    && chk_idx < size
-                    && cov_start >= 0
-                    && cov_start <= cov_end
-                    && cov_end < size,
-                "{}: checksum at flat {} covering flat [{},{}] \
-                 out of bounds for recompute_base {recompute_base}, size {size}",
-                schema.id,
-                flat_offset,
-                flat_start,
-                flat_end,
-            );
-        }
+        let _req_len = checksum_required_len(schema, recompute_base, &chksum_fields);
         format!(
             "openxcvr_status openxcvr_{type_suffix}_recompute_checksums(uint8_t *buf, size_t len);\n"
         )
@@ -584,6 +656,7 @@ pub fn emit_page_header(schema: &PageSchema) -> String {
             "#include <stddef.h>\n",
             "#include <stdint.h>\n",
             "#else\n",
+            "#include <linux/stddef.h>\n",
             "#include <linux/types.h>\n",
             "#endif\n\n",
             "#include \"openxcvr/status.h\"\n\n",
@@ -614,11 +687,12 @@ pub fn emit_page_source(schema: &PageSchema, header_path: &str) -> String {
     let func_name = format!("openxcvr_decode_{type_suffix}");
     let min_size = schema.size_bytes.unwrap_or(128);
     let base = page_base(schema);
+    let page_size = min_size as i64;
 
     let mut assigns = String::new();
     let mut needs_ascii_helper = false;
     for f in schema.value_fields() {
-        let emit = emit_field_to(f, base, "out->");
+        let emit = emit_field_to(f, base, page_size, "out->");
         if let Some(field) = emit {
             needs_ascii_helper |= field.needs_ascii_helper;
             assigns.push_str(&field.assign);
@@ -641,26 +715,11 @@ pub fn emit_page_source(schema: &PageSchema, header_path: &str) -> String {
         String::new()
     } else {
         let mut body = String::new();
-        let size = schema.size_bytes.unwrap_or(128) as i64;
+        let req_len = checksum_required_len(schema, recompute_base, &chksum_fields);
         for (flat_offset, flat_start, flat_end) in &chksum_fields {
             let chk_idx = *flat_offset as i64 - recompute_base;
             let cov_start = *flat_start as i64 - recompute_base;
             let cov_end = *flat_end as i64 - recompute_base;
-            // bounds already asserted at declaration time in emit_page_header;
-            // assert again defensively (both fns share the same logic).
-            assert!(
-                chk_idx >= 0
-                    && chk_idx < size
-                    && cov_start >= 0
-                    && cov_start <= cov_end
-                    && cov_end < size,
-                "{}: checksum at flat {} covering flat [{},{}] \
-                 out of bounds for recompute_base {recompute_base}, size {size}",
-                schema.id,
-                flat_offset,
-                flat_start,
-                flat_end,
-            );
             let cov_end_excl = cov_end + 1;
             body.push_str(&format!(
                 "    {{ uint8_t c = 0; for (size_t i = {cov_start}; i < {cov_end_excl}; i++) c += buf[i]; buf[{chk_idx}] = c; }}\n"
@@ -671,7 +730,7 @@ pub fn emit_page_source(schema: &PageSchema, header_path: &str) -> String {
              \x20   if (buf == NULL) {{\n\
              \x20       return OPENXCVR_ERR_INVALID_ARGUMENT;\n\
              \x20   }}\n\
-             \x20   if (len < {size}) {{\n\
+             \x20   if (len < {req_len}) {{\n\
              \x20       return OPENXCVR_ERR_SHORT_BUFFER;\n\
              \x20   }}\n\
              {body}\
@@ -760,7 +819,7 @@ mod tests {
 
     #[test]
     fn emits_page_header_and_source() {
-        let mut ascii = field("vendor_name", 129, FieldType::Ascii);
+        let mut ascii = field("vendor_name", 96, FieldType::Ascii);
         ascii.size_bytes = Some(16);
         let mut temp = field("temperature_raw", 14, FieldType::I16Be);
         temp.size_bytes = Some(2);
@@ -1541,8 +1600,11 @@ mod tests {
         assert!(h.contains("uint32_t freq;"), "{h}");
         assert!(h.contains("int32_t delta;"), "{h}");
         assert!(h.contains("uint16_t snr;"), "{h}");
-        assert!(h.contains("uint16_t ber;"), "{h}");
-        assert!(h.contains("uint16_t xmon;"), "{h}");
+        assert!(h.contains("uint16_t ber; /* CMIS F16 raw bits"), "{h}");
+        assert!(
+            h.contains("uint16_t xmon; /* Q8.8 fixed-point raw bits */"),
+            "{h}"
+        );
         assert!(h.contains("uint8_t oui[3];"), "{h}");
         assert!(h.contains("uint8_t coeff[2][2];"), "{h}");
         assert!(
@@ -1569,5 +1631,67 @@ mod tests {
         assert!(c.contains("out->coeff[1][i] = buf[22 + i];"), "{c}");
         assert!(c.contains("if (buf == NULL)"), "{c}");
         assert!(c.contains("if (len < 128)"), "{c}");
+    }
+
+    #[test]
+    fn bytes_emitter_rejects_oob_and_bit_addressed_fields_and_checksum_handles_none_size() {
+        let mut oob_scalar = field("oob_scalar", 126, FieldType::Bytes);
+        oob_scalar.size_bytes = Some(4); // 126 + 4 > 128
+        let mut bit_scalar = field("bit_scalar", 10, FieldType::Bytes);
+        bit_scalar.size_bytes = Some(2);
+        bit_scalar.bit_offset = Some(2);
+        let mut oob_inst = field("oob_inst", 0, FieldType::Bytes);
+        oob_inst.offset = None;
+        oob_inst.offset_expr = Some("124 + 4 * i".to_string());
+        oob_inst.size_bytes = Some(4);
+        oob_inst.instances = Some(InstancesDesc {
+            index: "i".to_string(),
+            start: 0,
+            end: 1, // slot 1 at 128 + 4 > 128
+        });
+        let mut bit_inst = field("bit_inst", 0, FieldType::Bytes);
+        bit_inst.offset = None;
+        bit_inst.offset_expr = Some("20 + 2 * i".to_string());
+        bit_inst.size_bytes = Some(2);
+        bit_inst.bit_offset_expr = Some("0".to_string());
+        bit_inst.instances = Some(InstancesDesc {
+            index: "i".to_string(),
+            start: 0,
+            end: 1,
+        });
+        let mut chk = field("cc_ext", 255, FieldType::U8);
+        chk.encoding = Some(
+            serde_norway::from_str("kind: checksum\nalgorithm: sum8\ncovers_range: [128, 254]\n")
+                .unwrap(),
+        );
+        let schema = PageSchema {
+            spec: None,
+            provenance: None,
+            schema: "openxcvr.page.v1".to_string(),
+            kind: "page".to_string(),
+            id: "TestUnboundedSizePage".to_string(),
+            title: "Test".to_string(),
+            page_address: "lower".to_string(),
+            size_bytes: None,
+            field_includes: vec![],
+            fields: vec![oob_scalar, bit_scalar, oob_inst, bit_inst, chk],
+            present_when: None,
+            banking: None,
+            bank_limits: None,
+            page_select: None,
+            page_select_field: None,
+        };
+        let h = emit_page_header(&schema);
+        assert!(h.contains("#include \"openxcvr/status.h\""), "{h}");
+        assert!(h.contains("#include <linux/stddef.h>"), "{h}");
+        assert!(!h.contains("oob_scalar"), "{h}");
+        assert!(!h.contains("bit_scalar"), "{h}");
+        assert!(!h.contains("oob_inst"), "{h}");
+        assert!(!h.contains("bit_inst"), "{h}");
+        let c = emit_page_source(&schema, "pages/test_unbounded_size_page.h");
+        assert!(
+            c.contains("if (len < 256)"),
+            "size_bytes: None must guard against max(128, chk_idx+1, cov_end+1) == 256:\n{c}"
+        );
     }
 }

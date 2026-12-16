@@ -765,6 +765,7 @@ if(BUILD_TESTING)
         add_executable(openxcvr_c_checked_linkage_cpp
             tests/checked_linkage.cpp
             generated/volatility/xcvr_volatility_tables.c
+            ${OPENXCVR_C_FSM_GENERATED_SOURCES}
         )
         target_link_libraries(openxcvr_c_checked_linkage_cpp PRIVATE openxcvr_c)
         target_compile_options(openxcvr_c_checked_linkage_cpp PRIVATE

@@ -36,6 +36,22 @@ static int run_self_test(void) {
         fprintf(stderr, "unexpected status string\n");
         return 1;
     }
+    /* Bounded recompute_checksums: exact length succeeds, len-1 fails closed, NULL fails. */
+    uint8_t page00[128];
+    memset(page00, 1, sizeof(page00));
+    page00[94] = 0;
+    if (openxcvr_cmis_page00h_administrative_recompute_checksums(NULL, sizeof(page00)) != OPENXCVR_ERR_INVALID_ARGUMENT) {
+        fprintf(stderr, "recompute_checksums(NULL) must fail with INVALID_ARGUMENT\n");
+        return 1;
+    }
+    if (openxcvr_cmis_page00h_administrative_recompute_checksums(page00, sizeof(page00) - 1) != OPENXCVR_ERR_SHORT_BUFFER) {
+        fprintf(stderr, "recompute_checksums(len - 1) must fail with SHORT_BUFFER\n");
+        return 1;
+    }
+    if (openxcvr_cmis_page00h_administrative_recompute_checksums(page00, sizeof(page00)) != OPENXCVR_OK || page00[94] != 94) {
+        fprintf(stderr, "recompute_checksums(len == 128) failed (chk=%u)\n", (unsigned)page00[94]);
+        return 1;
+    }
     puts("C parity scaffold: self-test passed");
     return 0;
 }
