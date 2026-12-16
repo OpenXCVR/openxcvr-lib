@@ -108,25 +108,26 @@ fn project(
         let category = field.field_category.as_deref();
         let template = field.template.as_deref();
         let latching = field.behavior.as_ref().and_then(|b| b["latching"].as_str());
-        let explicitly_unsafe =
-            !matches!(field.access, Some(Access::Ro | Access::Rw | Access::Rww))
-                || matches!(
-                    latching,
-                    Some(
-                        "clear_on_read"
-                            | "clear_on_read_when_condition_clears"
-                            | "implementation_defined"
-                    )
+        // Kernel cache/DOM tables preserve the kernel consumer's audited contract
+        // across all revisions (including rev-0 intersection):
+        // reject any explicit non-`none` read_effect, non-RO/RW/RWW access, or
+        // clear-on-read/implementation-defined latching, while permitting omitted
+        // `read_effect: None` until schema-wide backfill of older revisions is
+        // complete. Note: this intentionally differs from userspace
+        // `read_classifications()`, which requires affirmative `read_effect: none`.
+        let unsafe_field = !matches!(field.access, Some(Access::Ro | Access::Rw | Access::Rww))
+            || matches!(
+                latching,
+                Some(
+                    "clear_on_read"
+                        | "clear_on_read_when_condition_clears"
+                        | "implementation_defined"
                 )
-                || matches!(
-                    field.metadata.read_effect,
-                    Some(effect) if effect != ReadEffectMetadata::None
-                );
-        // Fail closed on omitted or cleared read_effect: non-static bytes may
-        // carry OPENXCVR_VOL_READ_SAFE only when every covering field
-        // affirmatively declares `read_effect: none` (matching Rust/C catalogs).
-        let unsafe_field =
-            explicitly_unsafe || field.metadata.read_effect != Some(ReadEffectMetadata::None);
+            )
+            || !matches!(
+                field.metadata.read_effect,
+                None | Some(ReadEffectMetadata::None)
+            );
         let dynamic = field.flags.as_ref().and_then(|f| f.is_dynamic) == Some(true)
             || matches!(
                 field.metadata.change_source,
@@ -148,7 +149,7 @@ fn project(
             }
             populated = true;
             if static_class(family, region, off as u8).is_some()
-                && (explicitly_unsafe || dynamic || control_or_status)
+                && (unsafe_field || dynamic || control_or_status)
             {
                 anyhow::bail!(
                     "{} {} byte {off}: {} is not qualified for an audited static region",
@@ -334,20 +335,15 @@ pub fn emit_volatility_c_source(inputs: &[(Family, &[PageSchema])]) -> anyhow::R
                 .map(|(&r, page)| project(family, rev, r, page))
                 .collect::<anyhow::Result<Vec<_>>>()?;
             let length = dom_length(family, &entries[dom_index]);
-            // Enforce the exact qualified DOM prefix per revision so a schema
-            // regression can neither shrink nor unexpectedly alter a certified
-            // DOM window without updating the audited table.
-            let expected_dom_len = match (family, rev) {
-                (Family::Cmis, Rev::V4_0 | Rev::V5_3 | Rev::V5_4) => 4,
-                (Family::Sff8636, Rev::Sff8636_2_11 | Rev::Sff8636_2_12) => 2,
-                (Family::Sff8472, Rev::Sff8472_12_3 | Rev::Sff8472_12_4 | Rev::Sff8472_12_5) => {
-                    expected_len
-                }
-                _ => 0,
+            // Enforce the exact audited DOM window per (family, rev) matching
+            // the kernel consumer contract (no blanket exemptions).
+            let exact_expected = match (family, rev) {
+                (Family::Cmis, Rev::V5_4) => 6,
+                _ => expected_len,
             };
             anyhow::ensure!(
-                length == expected_dom_len,
-                "{family:?} {}: DOM prefix {length}, expected {expected_dom_len}",
+                length == exact_expected,
+                "{family:?} {}: DOM prefix {length}, expected {exact_expected}",
                 rev.as_str()
             );
             projections.push((rev.family_rev_byte(), entries));

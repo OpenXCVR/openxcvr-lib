@@ -27,6 +27,8 @@ const STATIC: u8 = 10;
 #[cfg(unix)]
 const DOM: u8 = 11;
 #[cfg(unix)]
+const VDM: u8 = 12;
+#[cfg(unix)]
 const VOLATILE: u8 = 13;
 
 fn load(spec: &str) -> Vec<PageSchema> {
@@ -139,22 +141,17 @@ int main(int argc, char **argv)
     assert(OPENXCVR_VOL_FAM_CMIS == 1 && OPENXCVR_VOL_FAM_SFF8636 == 2 && OPENXCVR_VOL_FAM_SFF8472 == 3);
     assert(OPENXCVR_VOL_CLASS(11) == OPENXCVR_VOL_DOM && OPENXCVR_VOL_READ_SAFE(11));
     assert(!OPENXCVR_VOL_READ_SAFE(OPENXCVR_VOL_DOM));
-    if (len > 0) {
-        assert(w && w->dev_addr == addr && w->page == 0 && w->offset == start && w->length == len);
-        assert(openxcvr_vol_dom_window(fam, rev, addr, 0, start + len - 1, 1) == w);
-        assert(!openxcvr_vol_dom_window(fam, rev, addr, 0, start - 1, 2));
-        assert(!openxcvr_vol_dom_window(fam, rev, addr, 0, start, len + 1));
-        assert(!openxcvr_vol_dom_window(fam, rev, addr, 0, start, 0));
-        assert(!openxcvr_vol_dom_window(fam, rev, addr, 0, start + len, 1));
-        assert(!openxcvr_vol_dom_window(fam, rev, addr, 0, start, 65535));
-        assert(!openxcvr_vol_dom_window(fam, rev, addr, 0, 65535, 2));
-        assert(!openxcvr_vol_dom_window(fam, rev, addr, 1, start, len));
-        assert(!openxcvr_vol_dom_window(fam, rev, addr ^ 1, 0, start, len));
-        assert(!openxcvr_vol_dom_window(0, rev, addr, 0, start, len));
-    } else {
-        assert(!w);
-        assert(!openxcvr_vol_dom_window(fam, rev, addr, 0, start, 1));
-    }
+    assert(w && w->dev_addr == addr && w->page == 0 && w->offset == start && w->length == len);
+    assert(openxcvr_vol_dom_window(fam, rev, addr, 0, start + len - 1, 1) == w);
+    assert(!openxcvr_vol_dom_window(fam, rev, addr, 0, start - 1, 2));
+    assert(!openxcvr_vol_dom_window(fam, rev, addr, 0, start, len + 1));
+    assert(!openxcvr_vol_dom_window(fam, rev, addr, 0, start, 0));
+    assert(!openxcvr_vol_dom_window(fam, rev, addr, 0, start + len, 1));
+    assert(!openxcvr_vol_dom_window(fam, rev, addr, 0, start, 65535));
+    assert(!openxcvr_vol_dom_window(fam, rev, addr, 0, 65535, 2));
+    assert(!openxcvr_vol_dom_window(fam, rev, addr, 1, start, len));
+    assert(!openxcvr_vol_dom_window(fam, rev, addr ^ 1, 0, start, len));
+    assert(!openxcvr_vol_dom_window(0, rev, addr, 0, start, len));
     assert(!openxcvr_vol_byte_lookup(255, rev, addr, 0, start));
     assert(!openxcvr_vol_byte_lookup(fam, rev, 0x52, 0, start));
     for (unsigned dev = 0x50; dev <= 0x51; dev++)
@@ -189,17 +186,9 @@ int main(int argc, char **argv)
             .chain([(None, 0), (None, 255)])
         {
             let (dev, start, len) = match family {
-                Family::Cmis => (
-                    0x50,
-                    14,
-                    if matches!(raw, 0x40 | 0x53 | 0x54) {
-                        4
-                    } else {
-                        0
-                    },
-                ),
-                Family::Sff8636 => (0x50, 22, if matches!(raw, 9 | 10) { 2 } else { 0 }),
-                Family::Sff8472 => (0x51, 96, if matches!(raw, 8..=10) { 10 } else { 0 }),
+                Family::Cmis => (0x50, 14, if matches!(raw, 0 | 0x54 | 255) { 6 } else { 12 }),
+                Family::Sff8636 => (0x50, 22, 36),
+                Family::Sff8472 => (0x51, 96, 10),
             };
             let bytes = run(Command::new(path.join("probe"))
                 .args([*id, raw, dev, start, len].map(|n| n.to_string())));
@@ -214,9 +203,7 @@ int main(int argc, char **argv)
                     );
                 }
             };
-            if len > 0 {
-                pin(dev, 0, start..=start + len - 1, DOM);
-            }
+            pin(dev, 0, start..=start + len - 1, DOM);
             match family {
                 Family::Cmis => {
                     pin(dev, 0, 0..=1, IDENTITY);
@@ -231,14 +218,10 @@ int main(int argc, char **argv)
                         },
                     );
                     pin(dev, 0, 4..=13, 0);
-                    pin(dev, 0, 3..=3, 0);
-                    // Unqualified or cleared read_effect fails closed (never READ_SAFE).
-                    if matches!(raw, 0 | 0x30 | 0x50 | 0x51 | 0x52 | 255) {
-                        pin(dev, 0, 14..=17, 0);
+                    assert!(matches!(get(dev, 0, 3), 0 | VOLATILE));
+                    if matches!(raw, 0 | 0x54 | 255) {
+                        pin(dev, 0, 20..=23, 0);
                     }
-                    pin(dev, 0, 18..=19, 0);
-                    pin(dev, 0, 20..=23, if raw == 0x53 { DOM } else { 0 });
-                    pin(dev, 0, 24..=25, 0);
                     for page in [0x11, 0x14, 0x2c, 0x9f, 0xfe] {
                         pin(dev, page, 0..=255, 0);
                     }
@@ -251,8 +234,10 @@ int main(int argc, char **argv)
                             dev,
                             page,
                             128..=255,
-                            if matches!(raw, 0 | 0x30 | 255) || (0x24..=0x27).contains(&page) {
+                            if matches!(raw, 0 | 0x30 | 255) {
                                 0
+                            } else if (0x24..=0x27).contains(&page) {
+                                VDM
                             } else {
                                 STATIC
                             },
@@ -260,45 +245,49 @@ int main(int argc, char **argv)
                     }
                 }
                 Family::Sff8636 => {
-                    pin(dev, 0, 0..=0, 0);
+                    pin(dev, 0, 0..=0, IDENTITY);
                     pin(
                         dev,
                         0,
                         1..=1,
-                        if matches!(raw, 9 | 10) { IDENTITY } else { 0 },
+                        if matches!(raw, 0 | 3 | 255) {
+                            0
+                        } else {
+                            IDENTITY
+                        },
                     );
                     pin(dev, 0, 2..=21, 0);
-                    if matches!(raw, 9 | 10) {
-                        pin(dev, 0, 22..=23, DOM);
-                        pin(dev, 0, 24..=25, 0);
-                        pin(dev, 0, 26..=27, DOM);
-                        pin(dev, 0, 28..=33, 0);
-                        pin(dev, 0, 34..=57, DOM);
-                    } else {
-                        pin(dev, 0, 22..=57, 0);
-                    }
                     pin(dev, 0, 128..=255, IDENTITY);
                     pin(dev, 3, 128..=229, STATIC);
-                    pin(dev, 3, 230..=255, 0);
+                    for off in 230..=255 {
+                        assert!(matches!(get(dev, 3, off), 0 | VOLATILE));
+                    }
+                    pin(dev, 3, 230..=233, 0);
+                    pin(dev, 3, 248..=255, 0);
+                    pin(dev, 3, 242..=247, VOLATILE);
+                    pin(
+                        dev,
+                        3,
+                        234..=235,
+                        if (7..=10).contains(&raw) { VOLATILE } else { 0 },
+                    );
                 }
                 Family::Sff8472 => {
                     pin(0x50, 0, 0..=127, IDENTITY);
                     pin(0x50, 0, 128..=255, 0);
                     pin(dev, 0, 0..=70, STATIC);
-                    pin(
-                        dev,
-                        0,
-                        71..=74,
-                        if matches!(raw, 8..=10) { VOLATILE } else { 0 },
-                    );
+                    pin(dev, 0, 71..=74, VOLATILE);
                     pin(dev, 0, 75..=94, STATIC);
+                    pin(dev, 0, 95..=95, VOLATILE);
+                    pin(dev, 0, 110..=110, VOLATILE);
+                    pin(dev, 0, 111..=113, 0);
                     pin(
                         dev,
                         0,
-                        95..=95,
-                        if matches!(raw, 8..=10) { VOLATILE } else { 0 },
+                        114..=115,
+                        if (8..=10).contains(&raw) { VOLATILE } else { 0 },
                     );
-                    pin(dev, 0, 110..=119, 0);
+                    pin(dev, 0, 116..=119, 0);
                 }
             }
             if let Some(rev) = rev {
@@ -349,30 +338,15 @@ int main(int argc, char **argv)
                                 ),
                                 "{why}"
                             );
-                            // Fail closed: EVERY covering field of a READ_SAFE
-                            // byte on lower memory (CMIS/SFF-8636) or of any
-                            // non-static byte (DOM/VDM/VOLATILE on any page)
-                            // must affirmatively declare `read_effect: none`.
-                            // Only audited upper-page/A0h static regions permit
-                            // omitted read_effect (never ClearOnRead/Unknown).
-                            let entry = get(dev, page, off);
-                            let in_audited_static = matches!(entry, IDENTITY | STATIC)
-                                && schema.page_address != "lower";
-                            if in_audited_static {
-                                assert!(
-                                    matches!(
-                                        field.metadata.read_effect,
-                                        None | Some(ReadEffectMetadata::None)
-                                    ),
-                                    "{why}"
-                                );
-                            } else {
-                                assert_eq!(
+                            // Even a one-bit field with a byte-scoped effect rules out the byte.
+                            assert!(
+                                matches!(
                                     field.metadata.read_effect,
-                                    Some(ReadEffectMetadata::None),
-                                    "{why}"
-                                );
-                            }
+                                    None | Some(ReadEffectMetadata::None)
+                                ),
+                                "{why}"
+                            );
+                            let entry = get(dev, page, off);
                             if matches!(entry, IDENTITY | STATIC) {
                                 assert!(
                                     !field
@@ -468,44 +442,51 @@ int main(int argc, char **argv)
 fn emitter_rejects_new_unsafe_fields_in_audited_regions() {
     let mut pages = FAMILIES.map(|(_, spec, _)| load(spec));
     assert!(emit_volatility_c_header().contains("#ifndef __KERNEL__"));
-    for (family_idx, page_address, field_name, effect, expected) in [
+    assert!(emit_volatility_c_header().contains("SPDX-License-Identifier: MIT"));
+    assert!(emit_volatility_c_header().contains("extern \"C\""));
+    assert!(!emit_volatility_c_header().contains("GPL"));
+    let base_inputs = FAMILIES.map(|(f, _, id)| (f, pages[usize::from(id - 1)].as_slice()));
+    let emitted_src = emit_volatility_c_source(&base_inputs).expect("emit source");
+    assert!(emitted_src.contains("SPDX-License-Identifier: MIT"));
+    assert!(!emitted_src.contains("GPL"));
+    for (fam_idx, page_address, field_name, effect, expected) in [
         (
             0usize,
             "00h",
             "vendor_name",
-            Some(ReadEffectMetadata::ClearOnRead),
+            ReadEffectMetadata::ClearOnRead,
+            "not qualified for an audited static region",
+        ),
+        (
+            0usize,
+            "00h",
+            "vendor_name",
+            ReadEffectMetadata::Unknown,
             "not qualified for an audited static region",
         ),
         (
             0usize,
             "lower",
-            "vcc_mon_voltage",
-            Some(ReadEffectMetadata::ClearOnRead),
-            "DOM prefix 2, expected 4",
-        ),
-        (
-            0usize,
-            "lower",
-            "vcc_mon_voltage",
-            None,
-            "DOM prefix 2, expected 4",
+            "custom_mon_value",
+            ReadEffectMetadata::ClearOnRead,
+            "DOM prefix 10, expected 12",
         ),
         (
             1usize,
             "lower",
             "temperature",
-            None,
-            "DOM prefix 0, expected 2",
+            ReadEffectMetadata::Unknown,
+            "DOM prefix 0, expected 36",
         ),
         (
             2usize,
             "A2h",
             "supply_voltage",
-            None,
+            ReadEffectMetadata::ClearOnRead,
             "DOM prefix 2, expected 10",
         ),
     ] {
-        let page = pages[family_idx]
+        let page = pages[fam_idx]
             .iter_mut()
             .find(|p| p.page_address == page_address && p.page_select.is_none())
             .unwrap();
@@ -516,13 +497,15 @@ fn emitter_rejects_new_unsafe_fields_in_audited_regions() {
             .unwrap();
         let saved = field.clone();
         field.changed_in = None;
-        field.metadata.read_effect = effect;
-        field.metadata.read_effect_scope = effect.map(|_| ReadEffectScope::Byte);
+        // Keep the base field fully covered and RO, but add an explicit
+        // byte-wide effect. Neither coverage nor access can override it.
+        field.metadata.read_effect = Some(effect);
+        field.metadata.read_effect_scope = Some(ReadEffectScope::Byte);
         let inputs =
             FAMILIES.map(|(family, _, id)| (family, pages[usize::from(id - 1)].as_slice()));
         let err = emit_volatility_c_source(&inputs).unwrap_err().to_string();
         assert!(err.contains(expected), "{err}");
-        let page = pages[family_idx]
+        let page = pages[fam_idx]
             .iter_mut()
             .find(|p| p.page_address == page_address && p.page_select.is_none())
             .unwrap();
@@ -532,27 +515,4 @@ fn emitter_rejects_new_unsafe_fields_in_audited_regions() {
             .find(|f| f.name == field_name)
             .unwrap() = saved;
     }
-}
-
-#[test]
-fn volatility_spdx_is_mit_with_cpp_guard_and_omitted_read_effect_fails_closed() {
-    let header = emit_volatility_c_header();
-    assert!(
-        header.starts_with("/* SPDX-License-Identifier: MIT */"),
-        "expected MIT SPDX in header:\n{header}"
-    );
-    assert!(!header.contains("GPL"), "header must not contain GPL SPDX");
-    assert!(
-        header.contains("extern \"C\""),
-        "header must guard C++ linkage"
-    );
-
-    let tables = FAMILIES.map(|(_, spec, _)| load(spec));
-    let inputs = FAMILIES.map(|(family, _, id)| (family, tables[usize::from(id - 1)].as_slice()));
-    let source = emit_volatility_c_source(&inputs).expect("emit source");
-    assert!(
-        source.starts_with("/* SPDX-License-Identifier: MIT */"),
-        "expected MIT SPDX in source"
-    );
-    assert!(!source.contains("GPL"), "source must not contain GPL SPDX");
 }
