@@ -86,12 +86,16 @@ Results are `Dictionary<string, object?>` trees with `List<object?>` for
 arrays. They serialize to the shared golden document.
 
 CMIS and SFF-8636 pages must be at least 128 bytes; longer buffers are
-truncated to 128. SFF-8472 pages of any length, including empty, are
-zero-padded to 256 and every caller byte is kept. An unknown CMIS major
-(not 3, 4, or 5) returns `decode_status` `"rejected"` and `rejection.reason`
-`unknown_major_revision: 0xNN` and does not throw. Page `11h` without page
-`01h` throws. `vdmPages` uses keys `"20h"`..`"2fh"` excluding `"2eh"`; the
-`vdm` entry exists only for the complete set.
+truncated to 128. SFF-8472 lower `a0h` and diagnostics `a2h` must each have
+at least 128 bytes; pages of 128–255 bytes are zero-padded to 256.
+
+Unlike the post-0.3.0 strict Python, Go, and TypeScript facades, C# returns
+`decode_status: "rejected"`, `rejection.reason: "unknown_major_revision: 0xNN"`,
+and `rejection.detail: "Lower memory byte 1 = 0xNN; unrecognized CMIS major revision (CMIS 5.3 § 8.2.1)."`
+for an unknown CMIS major (not 3, 4, or 5), without throwing. `NN` is the
+uppercase two-digit hex byte. Page `11h` without page `01h` throws.
+`vdmPages` uses keys `"20h"`..`"2fh"` excluding `"2eh"`; the `vdm` entry exists
+only for the complete set.
 
 `DecodeSff8472` telemetry is uncalibrated. Check
 `calibration.externally_calibrated`. There is no C# lane-flag or
@@ -111,10 +115,9 @@ Input-shape failures throw `ArgumentException` (not a successful document):
 - CMIS or SFF-8636 page shorter than 128: `<name> must be at least 128 bytes, got N`
   (this runs before the CMIS major check, so a short `lower` does not return
   `rejected`)
+- `DecodeSff8472` with either `a0h` or `a2h` shorter than 128 bytes:
+  `<name> must be at least 128 bytes, got N`
 - page `11h` present and page `01h` absent
-
-`DecodeSff8472` does not throw for a short buffer. Unknown CMIS major on a
-full `lower` page does not throw.
 
 ## Regeneration
 

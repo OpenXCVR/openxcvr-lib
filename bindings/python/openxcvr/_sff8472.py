@@ -19,19 +19,40 @@ from ._common import (
 )
 
 def decode_sff8472(pages: dict[str, bytes]) -> dict[str, Any]:
-    """Decode SFF-8472 pages, raising ValueError for an unsupported revision."""
+    """Decode SFF-8472 pages, raising ValueError for an unsupported revision.
+
+    ``a0h`` and ``a2h`` are checked independently: 0–127 bytes raise
+    ValueError, 128–255 are zero-padded to 256, and 256 or more are unchanged.
+    """
     return _decode_sff8472(pages, strict=True)
 
 
 def decode_sff8472_union_view(pages: dict[str, bytes]) -> dict[str, Any]:
-    """Decode SFF-8472 pages against the union of fields without claiming a revision."""
+    """Decode SFF-8472 pages against the union of fields without claiming a revision.
+
+    The 128-byte floor and 256-byte pad are the same as ``decode_sff8472``.
+    """
     return _decode_sff8472(pages, strict=False)
+
+
+def _pad_sff8472_page(buf: bytes, name: str) -> bytes:
+    """Apply the 128-byte floor, then the historical zero-pad to 256.
+
+    A bytes-like page of 0–127 bytes is an input error in the same shape as
+    other short pages (``sff-8472 <name>: expected >=128 bytes, got N``).
+    128–255 bytes are zero-padded to 256; 256 and longer pass through.
+    A missing key is the caller's KeyError. A non-buffer is left to
+    ``_pad_page``, which still raises TypeError.
+    """
+    if isinstance(buf, (bytes, bytearray, memoryview)) and len(buf) < 128:
+        raise ValueError(f"sff-8472 {name}: expected >=128 bytes, got {len(buf)}")
+    return _pad_page(buf, 256)
 
 
 def _decode_sff8472(pages: dict[str, bytes], *, strict: bool) -> dict[str, Any]:
     _reject_unknown_page_keys("sff-8472", pages, _SFF8472_KEY_SET)
-    a0h_buf = _pad_page(pages["a0h"], 256)
-    a2h_buf = _pad_page(pages["a2h"], 256)
+    a0h_buf = _pad_sff8472_page(pages["a0h"], "a0h")
+    a2h_buf = _pad_sff8472_page(pages["a2h"], "a2h")
 
     a0h = _load_generated("page_a0h_base_memory").page_a0h_base_memory.decode(a0h_buf)
     if strict and not _load_generated("page_a0h_base_memory_revision").is_revision_byte_supported(a0h.sff8472_compliance):

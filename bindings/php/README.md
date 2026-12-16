@@ -125,18 +125,24 @@ OpenxcvrDecoder::decodeSff8636(string $lower, string $page00h): array;
 OpenxcvrDecoder::decodeSff8472(string $a0h, string $a2h): array;
 ```
 
-`decodeCmis` requires `lower` of at least 128 bytes. `page01h` and `page11h`
-shorter than 128, including `''`, are absent. `lanes` and `flags` are decoded
-only when `page11h` is at least 128 bytes and the module is not flat memory.
+`decodeCmis` requires `lower` of at least 128 bytes. Omitted or empty (`''`)
+`page01h` and `page11h` are absent; an explicitly supplied 1–127-byte page
+is refused even on a flat-memory module. `lanes` and `flags` are decoded
+only when `page11h` is present and the module is not flat memory.
 `$vdmPages` is keyed `'20h'`..`'2fh'` excluding `'2eh'`; the `vdm` element is
-present only when every page of that set is supplied. An unknown CMIS major
-(not 3, 4, or 5) returns `decode_status` `'rejected'` and `rejection.reason`
-`unknown_major_revision: 0xNN` without throwing.
+present only when every page of that set is supplied.
+
+Unlike the post-0.3.0 strict Python, Go, and TypeScript facades, PHP returns
+`decode_status: "rejected"`, `rejection.reason: "unknown_major_revision: 0xNN"`,
+and `rejection.detail: "Lower memory byte 1 = 0xNN; unrecognized CMIS major revision (CMIS 5.3 § 8.2.1)."`
+for an unknown CMIS major (not 3, 4, or 5), without throwing. `NN` is the
+uppercase two-digit hex byte.
 
 `decodeSff8636` reads lower memory and upper page `00h` (each at least 128
 bytes via the generated decoders) and always returns `decode_status` `'ok'`.
-`decodeSff8472` zero-pads `a0h` and `a2h` to 256 bytes. When A0h byte 92 bit 6
-is clear, `flags`, `monitoring`, and `lanes` are `null`. Aggregate SFF-8472
+`decodeSff8472` requires both lower `a0h` and diagnostics `a2h` to have at
+least 128 bytes and zero-pads pages of 128–255 bytes to 256. When A0h byte 92
+bit 6 is clear, `flags`, `monitoring`, and `lanes` are `null`. Aggregate SFF-8472
 telemetry is uncalibrated: external calibration constants are not applied.
 There is no PHP threshold-evaluation function.
 
@@ -150,11 +156,13 @@ There is no separate lane-flag API. Lane objects inside `decodeSff8636` and
 - An admitted `page00h` / SFF page shorter than the generated decoder width:
   `InvalidArgumentException` from `Openxcvr\Generated\...::decode`
   (`requires 128 bytes, got N`).
-- Page `11h` of at least 128 bytes with `page01h` shorter than 128:
+- An explicitly supplied `page01h` or `page11h` of 1–127 bytes:
+  `InvalidArgumentException` (`page 01h too short: N bytes` or
+  `page 11h too short: N bytes`), before the revision check.
+- On an admitted paged module, page `11h` present with `page01h` absent:
   `RuntimeException` `page 11h present but page 01h missing (Tx-bias multiplier)`.
-- Unknown CMIS major, once `lower` is at least 128 bytes: not an exception.
-  `rejection.reason` is `unknown_major_revision: 0xNN`.
-- `decodeSff8472` does not throw for a short page; it zero-pads.
+- Either SFF-8472 page shorter than 128 bytes: `InvalidArgumentException`
+  (`a0h too short: N bytes` or `a2h too short: N bytes`).
 
 Unknown page-map keys are not a PHP concern: the facade takes positional
 strings, not a map.

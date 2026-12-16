@@ -4,7 +4,7 @@ This binding produces two artifacts:
 
 | Artifact | Description |
 |---|---|
-| `openxcvr.openapi.yaml` | Hand-authored OpenAPI 3.1 document describing the JSON output of the aggregate decode functions, listed per family by the entry points that exist on this tree: `decode_cmis()` (Python, Go, PHP, C, TypeScript, Java, C#) → `CmisDecodeResult`; `decode_sff8636()` / `decode_sff8472()` (Python, Go, PHP, C, TypeScript, Java, C#) → `Sff8636DecodeResult` / `Sff8472DecodeResult`. |
+| `openxcvr.openapi.yaml` | Hand-authored OpenAPI 3.1 document describing legacy aggregate JSON in Python, Go, PHP, C, TypeScript, Java, and C#: `CmisDecodeResult`, `Sff8636DecodeResult`, and `Sff8472DecodeResult`. It does not describe unified API results. |
 | `generated/` | Machine-generated JSON Schema files (one per page, one per enum, across CMIS, SFF-8636, and SFF-8472), emitted by `openxcvr-codegen --lang openapi`. |
 
 ## Regenerate the generated schemas
@@ -18,13 +18,16 @@ The script runs `cargo run -p openxcvr-codegen -- generate --spec <spec> --lang 
 
 Expected after a full regen: one schema per page in `generated/pages/` and one per enum in `generated/enums/`, across CMIS, SFF-8636, and SFF-8472 (SFF-8024 enums are shared into each family that imports them). The generated directories themselves are the current inventory — no total count is pinned here, so it cannot drift as schemas are added.
 
+After editing the hand-authored aggregate document, refresh only its derived
+TypeScript types with `OPENXCVR_REGEN_TYPESCRIPT_OPENAPI_ONLY=1 tools/regen-typescript.sh`.
+
 ## Validate golden fixtures against the decode output schema
 
 ```sh
 python3 tools/validate-golden-schema.py
 ```
 
-This validates every discovered golden fixture in `tests/golden/cmis/`, `tests/golden/sff-8636/` and `tests/golden/sff-8472/` (currently 19 + 5 + 5) against the `CmisDecodeResult`, `Sff8636DecodeResult` and `Sff8472DecodeResult` components in `openxcvr.openapi.yaml`, skipping `_`-prefixed files. Its probe-set self-test is `python3 -m unittest tools.test_validate_golden_schema`.
+This validates every discovered golden fixture in `tests/golden/cmis/`, `tests/golden/sff-8636/` and `tests/golden/sff-8472/` against the `CmisDecodeResult`, `Sff8636DecodeResult` and `Sff8472DecodeResult` components in `openxcvr.openapi.yaml`, skipping `_`-prefixed files. Its probe-set self-test is `python3 -m unittest tools.test_validate_golden_schema`.
 
 Dependencies: `pip install "jsonschema[format-filter]>=4.18" pyyaml`
 
@@ -64,11 +67,20 @@ Sff8472DecodeResult                   (ok-only: const "ok")
   └── compliance (Sff8472Compliance)  └── checksums: cc_base, cc_dmi, cc_ext
 ```
 
-SFF results are ok-only: successful calls emit `decode_status: "ok"`.
-Revision and input errors in the strict facades are language errors, not
-rejected documents. Only the aggregate CMIS normalizers that admit by major
-emit `decode_status: "rejected"` for an unrecognized major. See the
-[facade contract](../README.md#result-and-error-shape) for admission rules.
+The strict Python, Go, and TypeScript CMIS decoders emit only the `ok` arm.
+Unknown or unsupported revision bytes return a language error (`ValueError`, Go
+`error` with a nil document, or `RangeError`, respectively). C, PHP, Java, and
+C# still emit `decode_status: "rejected"` for an unrecognized CMIS major, with
+`rejection.reason: "unknown_major_revision: 0xNN"` and
+`rejection.detail: "Lower memory byte 1 = 0xNN; unrecognized CMIS major revision (CMIS 5.3 § 8.2.1)."`
+`NN` is the uppercase two-digit hex byte. The schema still accepts historical
+rejection documents; the text describes what current decoders emit.
+
+SFF results are ok-only: input errors are not JSON results. Each SFF-8472
+page (A0h lower memory and A2h diagnostics) is refused below 128 bytes;
+pages of 128–255 bytes are zero-padded to 256. In C the floor applies when
+loading page files. See the [facade contract](../README.md#result-and-error-shape)
+for admission rules.
 
 The optional CMIS `vdm` block is omitted unless all VDM pages are supplied
 (20h–2Fh, excluding 2Eh). Page 2Fh reports support and gates which descriptor

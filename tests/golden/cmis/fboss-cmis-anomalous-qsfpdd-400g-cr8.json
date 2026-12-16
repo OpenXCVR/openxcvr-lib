@@ -12,7 +12,7 @@
   },
   "decode_status": "rejected",
   "rejection": {
-    "detail": "Lower memory byte 1 = 0x05; CMIS 5.3 § 8.2.1 defines major revisions 1.x, 3.0, 4.0, 5.0, 5.1, 5.3. The fboss test corpus uses 0x05 as an explicit anomalous-rev regression target.",
+    "detail": "Lower memory byte 1 = 0x05; unrecognized CMIS major revision (CMIS 5.3 § 8.2.1).",
     "reason": "unknown_major_revision: 0x05"
   }
 }

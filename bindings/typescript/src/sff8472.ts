@@ -14,7 +14,9 @@ export interface Sff8472Pages {
 /**
  * Decode SFF-8472 (SFP/SFP+) A0h base memory + A2h diagnostics pages into the
  * shared golden JSON shape. A missing page, a non-Uint8Array page, or an
- * unsupported revision throws. Pages shorter than 256 bytes are zero-padded.
+ * unsupported revision throws. Each of a0h and a2h must be at least 128
+ * bytes; 128–255 bytes are zero-padded to 256, and 256 bytes or more are
+ * left unchanged.
  *
  * Telemetry in this result is uncalibrated: SFF-8472 external calibration
  * constants are not applied. Check calibration.externally_calibrated;
@@ -25,9 +27,24 @@ export function decodeSff8472(pages: Sff8472Pages): Sff8472DecodeResult {
   return decode(pages, true);
 }
 
-/** Decode the union of SFF-8472 fields without claiming a revision or calibrating telemetry. */
+/**
+ * Decode the union of SFF-8472 fields without claiming a revision or
+ * calibrating telemetry. a0h and a2h use the same 128-byte minimum as
+ * decodeSff8472.
+ */
 export function decodeSff8472UnionView(pages: Sff8472Pages): Sff8472DecodeResult {
   return decode(pages, false);
+}
+
+// checkPagePadded still owns the missing / non-Uint8Array TypeError and the
+// 128–255 zero-pad to 256 (256+ unchanged). The 128-byte floor matches
+// checkPage and is applied to each page before that pad, so a short page is
+// a RangeError rather than a zero-filled decode.
+function sff8472Page(name: string, buf: unknown): Uint8Array {
+  if (buf instanceof Uint8Array && buf.length < 128) {
+    throw new RangeError(`${name} must be at least 128 bytes, got ${buf.length}`);
+  }
+  return checkPagePadded(name, buf, 256);
 }
 
 function decode(pages: Sff8472Pages, strict: boolean): Sff8472DecodeResult {
@@ -35,8 +52,8 @@ function decode(pages: Sff8472Pages, strict: boolean): Sff8472DecodeResult {
     throw new TypeError("pages must be an object");
   }
 
-  const a0hBuf = checkPagePadded("a0h", pages.a0h, 256);
-  const a2hBuf = checkPagePadded("a2h", pages.a2h, 256);
+  const a0hBuf = sff8472Page("a0h", pages.a0h);
+  const a2hBuf = sff8472Page("a2h", pages.a2h);
 
   const a0h = decodePageA0hBaseMemory(a0hBuf);
   if (strict && !isSff8472RevisionByteSupported(a0h.sff8472Compliance)) {

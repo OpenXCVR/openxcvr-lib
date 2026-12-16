@@ -123,10 +123,7 @@ public final class Openxcvr {
                     "detail",
                     "Lower memory byte 1 = "
                             + hexByte
-                            + "; CMIS 5.3 § 8.2.1 defines major revisions 1.x, 3.0, 4.0, 5.0, "
-                            + "5.1, 5.3. The fboss test corpus uses "
-                            + hexByte
-                            + " as an explicit anomalous-rev regression target.");
+                            + "; unrecognized CMIS major revision (CMIS 5.3 § 8.2.1).");
             Map<String, Object> out = new LinkedHashMap<>();
             out.put("decode_status", "rejected");
             out.put("rejection", rejection);
@@ -713,10 +710,11 @@ public final class Openxcvr {
     // ─── SFF-8472 ───────────────────────────────────────────────────────────
 
     /**
-     * Decodes SFF-8472 A0h and A2h pages (short inputs are zero-padded to
-     * 256 bytes) into the shared golden JSON shape. When byte 92 bit 6
-     * (digital diagnostics implemented) is clear, {@code flags},
-     * {@code monitoring} and {@code lanes} are null.
+     * Decodes SFF-8472 A0h and A2h pages into the shared golden JSON shape.
+     * Each supplied page is rejected below 128 bytes. 128–255 bytes are
+     * zero-padded to 256; 256 or more bytes are decoded as supplied. When
+     * byte 92 bit 6 (digital diagnostics implemented) is clear,
+     * {@code flags}, {@code monitoring} and {@code lanes} are null.
      *
      * <p>Telemetry in this result is uncalibrated: SFF-8472 external
      * calibration constants are not applied. Check
@@ -724,10 +722,13 @@ public final class Openxcvr {
      * from the Rust SFF-8472 adapter or the observation APIs.
      *
      * @throws NullPointerException if either page is null
+     * @throws IllegalArgumentException if either page is shorter than 128 bytes
      */
     public static Map<String, Object> decodeSff8472(byte[] a0h, byte[] a2h) {
         Objects.requireNonNull(a0h, "a0h");
         Objects.requireNonNull(a2h, "a2h");
+        requireAtLeast128("a0h", a0h);
+        requireAtLeast128("a2h", a2h);
         byte[] a0 = padPage(a0h, 256);
         byte[] a2 = padPage(a2h, 256);
         PageA0hBaseMemory a0d = PageA0hBaseMemory.decode(a0);
@@ -910,6 +911,15 @@ public final class Openxcvr {
         if (buf == null) {
             throw new IllegalArgumentException(name + " is required");
         }
+        requireAtLeast128(name, buf);
+    }
+
+    /**
+     * SFF-8472 aggregate floor. Null stays a {@link NullPointerException}
+     * from {@code decodeSff8472}; this only rejects a supplied 0–127 byte
+     * page. 128–255 bytes are zero-padded by {@link #padPage} afterwards.
+     */
+    private static void requireAtLeast128(String name, byte[] buf) {
         if (buf.length < 128) {
             throw new IllegalArgumentException(
                     name + " must be at least 128 bytes, got " + buf.length);

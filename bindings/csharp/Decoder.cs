@@ -28,10 +28,10 @@ namespace OpenXcvr
     /// (<see cref="Dictionary{TKey, TValue}"/> of string to object?, with
     /// <see cref="List{T}"/> for arrays) that serialize 1:1 to the golden
     /// contract. Input-shape errors throw <see cref="ArgumentException"/>:
-    /// a null page on every family, and a page shorter than the family's
-    /// 128-byte minimum on CMIS and SFF-8636, as the TS CMIS page checks and
-    /// the Python KeyError paths do. SFF-8472 pages of any length are
-    /// zero-padded to 256 instead (see <see cref="DecodeSff8472"/>).
+    /// a null page on every family, and a page shorter than 128 bytes on
+    /// CMIS, SFF-8636, and both SFF-8472 aggregate inputs. SFF-8472 pages of
+    /// 128-255 bytes are zero-padded to 256; a page of 256 bytes or more keeps
+    /// every caller byte (see <see cref="DecodeSff8472"/>).
     /// </summary>
     public static class Decoder
     {
@@ -143,8 +143,7 @@ namespace OpenXcvr
                     {
                         ["detail"] =
                             $"Lower memory byte 1 = {hexByte}; " +
-                            "CMIS 5.3 \u00A7 8.2.1 defines major revisions 1.x, 3.0, 4.0, 5.0, 5.1, 5.3. " +
-                            $"The fboss test corpus uses {hexByte} as an explicit anomalous-rev regression target.",
+                            "unrecognized CMIS major revision (CMIS 5.3 \u00A7 8.2.1).",
                         ["reason"] = $"unknown_major_revision: {hexByte}",
                     },
                 };
@@ -830,14 +829,16 @@ namespace OpenXcvr
 
         /// <summary>
         /// Decodes SFF-8472 A0h/A2h EEPROM pages into the shared golden JSON
-        /// shape. Like the Python facade's <c>_pad_page</c>, each page of any
-        /// length is zero-padded to 256 bytes with no minimum size, and every
-        /// caller byte is kept (A0h 128-255 vendor-specific, A2h 128-255 user
-        /// EEPROM / paged region); only a null page throws. Telemetry in this
-        /// result is uncalibrated: SFF-8472 external calibration constants
-        /// are not applied. Check calibration.externally_calibrated;
-        /// calibrated values come from the Rust SFF-8472 adapter or the
-        /// observation APIs.
+        /// shape. Each of <paramref name="a0h"/> and <paramref name="a2h"/>
+        /// must be at least 128 bytes; a shorter buffer throws
+        /// <see cref="ArgumentException"/> and is not padded. A buffer of
+        /// 128-255 bytes is zero-padded to 256, and a buffer of 256 bytes or
+        /// more keeps every caller byte (A0h 128-255 vendor-specific, A2h
+        /// 128-255 user EEPROM / paged region). A null page throws.
+        /// Telemetry in this result is uncalibrated: SFF-8472 external
+        /// calibration constants are not applied. Check
+        /// calibration.externally_calibrated; calibrated values come from the
+        /// Rust SFF-8472 adapter or the observation APIs.
         /// </summary>
         public static Dictionary<string, object?> DecodeSff8472(byte[] a0h, byte[] a2h)
         {
@@ -848,6 +849,14 @@ namespace OpenXcvr
             if (a2h is null)
             {
                 throw new ArgumentException("a2h is required");
+            }
+            if (a0h.Length < 128)
+            {
+                throw new ArgumentException($"a0h must be at least 128 bytes, got {a0h.Length}");
+            }
+            if (a2h.Length < 128)
+            {
+                throw new ArgumentException($"a2h must be at least 128 bytes, got {a2h.Length}");
             }
             var a0hBuf = PadPage(a0h, 256);
             var a2hBuf = PadPage(a2h, 256);

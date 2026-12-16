@@ -15,12 +15,39 @@ from unittest.mock import patch
 import parity
 
 
+ROOT = Path(__file__).resolve().parents[3]
+
+
 class ParityDriverTests(unittest.TestCase):
+    executable = None
+
+    @classmethod
+    def setUpClass(cls):
+        if cls.executable is not None:
+            return  # CTest supplies its already-built binary.
+        temporary = tempfile.TemporaryDirectory(prefix="openxcvr c parity build ")
+        cls.addClassCleanup(temporary.cleanup)
+        build = Path(temporary.name)
+        for command in (
+            ["cmake", "-S", str(ROOT / "bindings/c"), "-B", str(build),
+             "-DCMAKE_BUILD_TYPE=Release"],
+            ["cmake", "--build", str(build), "--config", "Release",
+             "--target", "openxcvr_c_parity"],
+        ):
+            result = subprocess.run(command, stdout=subprocess.PIPE,
+                                    stderr=subprocess.STDOUT, text=True)
+            if result.returncode:
+                raise RuntimeError(f"{command} failed ({result.returncode}):\n{result.stdout}")
+        name = "openxcvr_c_parity.exe" if os.name == "nt" else "openxcvr_c_parity"
+        cls.executable = build / name
+        if not cls.executable.is_file():
+            cls.executable = build / "Release" / name
+
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory(prefix="parity driver tests ")
         self.addCleanup(self.temporary.cleanup)
         self.output = Path(self.temporary.name)
-        self.metadata = parity.families(EXECUTABLE, ROOT)
+        self.metadata = parity.families(self.executable, ROOT)
         # Metadata (including labels and directories) always comes from C.
         self.family = self.metadata[0]
         _, golden_dir, _ = self.family
@@ -38,7 +65,7 @@ class ParityDriverTests(unittest.TestCase):
     def run_family(self):
         # Keep negative controls' expected diagnostics out of CTest success logs.
         with redirect_stderr(io.StringIO()), redirect_stdout(io.StringIO()):
-            return parity.run_family(EXECUTABLE, ROOT,
+            return parity.run_family(self.executable, ROOT,
                                      self.family_with_local_goldens(), self.actual)
 
     def test_compare_metadata_and_filtering(self):
@@ -78,26 +105,48 @@ class ParityDriverTests(unittest.TestCase):
         for family in self.metadata:
             with self.subTest(family=family[0]), redirect_stdout(io.StringIO()):
                 with self.assertRaisesRegex(RuntimeError, "no goldens discovered"):
-                    parity.run_family(EXECUTABLE, ROOT,
+                    parity.run_family(self.executable, ROOT,
                                       (family[0], str(self.goldens), family[2]), self.actual)
 
     def test_empty_metadata_cannot_pass(self):
         with patch.object(parity.subprocess, "run",
                           return_value=subprocess.CompletedProcess([], 0, stdout="")):
             with self.assertRaisesRegex(RuntimeError, "empty C family metadata"):
-                parity.families(EXECUTABLE, ROOT)
+                parity.families(self.executable, ROOT)
 
     def test_read_error_oracles_and_fixture_sizes(self):
         directory = self.output / "read errors"
         directory.mkdir()
-        parity.prepare_read_errors(ROOT, directory)
-        self.assertTrue((directory / "a0h-err.a0h.bin").is_dir())
-        self.assertTrue((directory / "a2h-err.a2h.bin").is_dir())
-        for page in ("a0h", "a2h"):
-            self.assertEqual((directory / f"short.{page}.bin").stat().st_size, 100)
-        self.assertEqual((directory / "short.a0h.bin").read_bytes(),
-                         (directory / "a2h-err.a0h.bin").read_bytes())
-        subprocess.run([str(EXECUTABLE), "--read-error", str(directory)], check=True)
+        parity.prepare_read_errors(directory)
+        for page, peer in (("a0h", "a2h"), ("a2h", "a0h")):
+            full = (directory / f"full.{page}.bin").read_bytes()
+            full_peer = (directory / f"full.{peer}.bin").read_bytes()
+            self.assertEqual(len(full), 256)
+            self.assertTrue((directory / f"{page}-err.{page}.bin").is_dir())
+            self.assertEqual((directory / f"{page}-err.{peer}.bin").read_bytes(), full_peer)
+            self.assertEqual((directory / f"short.{page}.bin").read_bytes(), full[:100])
+            for length in (127, 128, 255):
+                with self.subTest(page=page, length=length):
+                    stem = f"{page}-{length}"
+                    self.assertEqual((directory / f"{stem}.{page}.bin").read_bytes(), full[:length])
+                    self.assertEqual((directory / f"{stem}.{peer}.bin").read_bytes(), full_peer)
+        subprocess.run([str(self.executable), "--read-error", str(directory)], check=True)
+
+    def test_cmis_rejection_detail(self):
+        lower = bytearray(128)
+        lower[1] = 0xAA
+        (self.output / "unknown-major.lower.bin").write_bytes(lower)
+        (self.output / "unknown-major.page-00h.bin").write_bytes(bytes(128))
+        actual = self.output / "actual rejection.json"
+        subprocess.run([str(self.executable), "--fixture", "cmis", str(self.output),
+                        "unknown-major", str(actual)], check=True)
+        self.assertEqual(json.loads(actual.read_text(encoding="utf-8")), {
+            "decode_status": "rejected",
+            "rejection": {
+                "reason": "unknown_major_revision: 0xAA",
+                "detail": "Lower memory byte 1 = 0xAA; unrecognized CMIS major revision (CMIS 5.3 § 8.2.1).",
+            },
+        })
 
     def test_process_failure_reaches_cli_exit(self):
         result = subprocess.run([sys.executable, str(Path(parity.__file__)),
@@ -108,8 +157,8 @@ class ParityDriverTests(unittest.TestCase):
     def test_relative_executable_path_with_spaces(self):
         directory = self.output / "binary directory"
         directory.mkdir()
-        executable = directory / EXECUTABLE.name
-        shutil.copy2(EXECUTABLE, executable)
+        executable = directory / self.executable.name
+        shutil.copy2(self.executable, executable)
         # Windows executable lookup ignores Popen(cwd=); set the caller's cwd.
         self.addCleanup(os.chdir, Path.cwd())
         os.chdir(self.output)
@@ -118,11 +167,11 @@ class ParityDriverTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_explicit_relative_executable_is_not_shadowed_by_path(self):
-        executable = self.output / EXECUTABLE.name
-        shutil.copy2(EXECUTABLE, executable)
+        executable = self.output / self.executable.name
+        shutil.copy2(self.executable, executable)
         shadow = self.output / "shadow"
         shadow.mkdir()
-        impostor = shadow / EXECUTABLE.name
+        impostor = shadow / self.executable.name
         impostor.write_text("not an executable", encoding="utf-8")
         impostor.chmod(0o755)
         environment = dict(os.environ, PATH=str(shadow) + os.pathsep + os.environ.get("PATH", ""))
@@ -133,8 +182,8 @@ class ParityDriverTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_executable_path_with_spaces_and_self_test(self):
-        executable = self.output / EXECUTABLE.name
-        shutil.copyfile(EXECUTABLE, executable)
+        executable = self.output / self.executable.name
+        shutil.copyfile(self.executable, executable)
         executable.chmod(0o755)
         subprocess.run([str(executable), "--self-test"], check=True)
         # The no-args C launcher must preserve the executable path as one
@@ -149,6 +198,7 @@ class ParityDriverTests(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    EXECUTABLE = Path(sys.argv.pop(1)).resolve()
-    ROOT = Path(sys.argv.pop(1)).resolve()
+    if len(sys.argv) == 3:  # Positional executable and root from CTest.
+        ParityDriverTests.executable = Path(sys.argv.pop(1)).resolve()
+        ROOT = Path(sys.argv.pop(1)).resolve()
     unittest.main()
