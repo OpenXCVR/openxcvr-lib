@@ -61,9 +61,10 @@ pub enum CdbQueryRefusal {
 // Restrict the managed reducer to its qualified 5.x mailbox contract from the
 // canonical CMIS capability matrix and the command's modeled revision span.
 fn managed_command_at(revision: Rev, op: CdbOp) -> bool {
-    revision
-        .cmis_capabilities()
-        .is_some_and(|cap| cap.managed_cdb)
+    revision.major == 5
+        && revision
+            .cmis_capabilities()
+            .is_some_and(|cap| cap.managed_cdb)
         && op.check_rev(revision).is_ok()
 }
 

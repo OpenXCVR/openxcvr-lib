@@ -379,13 +379,13 @@ impl From<ModuleError> for CdbError {
 pub enum CdbOp {
     /// 0040h Get Module Features.
     ModuleFeatures,
-    /// 0042h Get Module Time.
+    /// 0005h Get Module Time.
     GetModuleTime,
-    /// 0043h Set Module Time.
+    /// 0006h Set Module Time.
     SetModuleTime,
-    /// 0044h Get Application Attributes.
+    /// 0050h Get Application Attributes.
     GetApplicationAttributes,
-    /// 0045h Get Interface Code Description.
+    /// 0051h Get Interface Code Description.
     GetInterfaceCodeDescription,
     /// 0041h Get Firmware Management Features.
     FirmwareManagementFeatures,
@@ -393,55 +393,55 @@ pub enum CdbOp {
     GetFirmwareInfo,
     /// 0101h Firmware Download Start.
     FirmwareDownloadStart,
-    /// 0102h Firmware Write Block LPL.
+    /// 0103h Firmware Write Block LPL.
     FirmwareWriteBlockLpl,
-    /// 0103h Firmware Download Complete.
+    /// 0107h Firmware Download Complete.
     FirmwareDownloadComplete,
-    /// 0104h Run Firmware Load.
+    /// 0109h Run Firmware Load.
     RunFirmwareLoad,
-    /// 0105h Check Firmware Activation Options.
+    /// 010Bh Check Firmware Activation Options.
     CheckFirmwareActivationOptions,
-    /// 0106h Store Firmware Load Tag.
+    /// 010Ch Store Firmware Load Tag.
     StoreFirmwareLoadTag,
-    /// 0107h Retrieve Firmware Load Tag.
+    /// 010Dh Retrieve Firmware Load Tag.
     RetrieveFirmwareLoadTag,
-    /// 0180h Control PM Statistics.
+    /// 0200h Control PM Statistics.
     ControlPmStatistics,
-    /// 0181h Get PM Module LPL.
+    /// 0210h Get PM Module LPL.
     PmModuleLpl,
-    /// 0182h Get PM Module EPL.
+    /// 0211h Get PM Module EPL.
     PmModuleEpl,
-    /// 0183h Get PM Host Side LPL.
+    /// 0212h Get PM Host Side LPL.
     GetPmHostSideLpl,
-    /// 0184h Get PM Host Side EPL.
+    /// 0213h Get PM Host Side EPL.
     GetPmHostSideEpl,
-    /// 0185h Get PM Media Side LPL.
+    /// 0214h Get PM Media Side LPL.
     GetPmMediaSideLpl,
-    /// 0186h Get PM Media Side EPL.
+    /// 0215h Get PM Media Side EPL.
     GetPmMediaSideEpl,
-    /// 0187h Get PM Data Path LPL.
+    /// 0216h Get PM Data Path LPL.
     GetPmDataPathLpl,
-    /// 0188h Get PM Data Path EPL.
+    /// 0217h Get PM Data Path EPL.
     GetPmDataPathEpl,
-    /// 0200h RMON Statistics.
+    /// 0220h RMON Statistics.
     RmonStatistics,
-    /// 0202h FEC Symbol Error Histogram Control.
+    /// 0230h FEC Symbol Error Histogram Control.
     FecSymbolErrorHistogramControl,
-    /// 0203h Get Max FEC Symbol Error Weight.
+    /// 0233h Get Max FEC Symbol Error Weight.
     GetMaxFecSymbolErrorWeight,
-    /// 020Ah Data Monitoring Controls.
+    /// 0280h Data Monitoring Controls.
     DataMonitoringControls,
-    /// 020Bh Data Monitoring Advertisements.
+    /// 0281h Data Monitoring Advertisements (removed in CMIS 5.4).
     DataMonitoringAdvertisements,
-    /// 020Ch Temperature Histogram.
+    /// 0290h Temperature Histogram.
     TemperatureHistogram,
-    /// 0233h Loopbacks.
+    /// 0380h Loopbacks (removed in CMIS 5.4).
     Loopbacks,
-    /// 0280h Device ID Certificate LPL.
+    /// 0400h Device ID Certificate LPL.
     DeviceIdCertificateLpl,
-    /// 0281h Set Digest To Sign LPL (removed in CMIS 5.4).
+    /// 0402h Set Digest To Sign LPL.
     SetDigestToSignLpl,
-    /// 0282h Get Digest Signature LPL.
+    /// 0404h Get Digest Signature LPL.
     GetDigestSignatureLpl,
 }
 
@@ -858,7 +858,7 @@ impl<C: CdbCommand, R: Borrow<C::Request>> CdbPlan<C, R> {
             ExchangePhase::Trigger => ExchangePhase::Poll,
             ExchangePhase::Poll => match classify_cdb_status(received[0]) {
                 CdbStatusClass::Busy { .. } => {
-                    self.remaining -= 1;
+                    self.remaining = self.remaining.saturating_sub(1);
                     ExchangePhase::Poll
                 }
                 CdbStatusClass::Success => ExchangePhase::Header,
@@ -2522,5 +2522,27 @@ mod tests {
         let params = cdb_request_parameters(0x0041, &[], 0);
         assert_eq!(params[..3], [0, 0, 0]);
         assert_eq!(params[3], cdb_chkcode(&[0x00, 0x41, 0, 0, 0], &[]));
+    }
+
+    #[test]
+    fn poll_zero_budget_and_busy_fail_closed_without_underflow() {
+        // max_polls == 0 must time out cleanly without underflow.
+        let mut transport = MockTransport::new();
+        transport.set_cdb_status(0x01);
+        let result = Cdb::send::<CmisCdbAbortProcessing, _>(
+            &mut transport,
+            &CmisCdbAbortProcessingRequest,
+            0,
+        );
+        assert!(matches!(result, Err(CdbError::Timeout)));
+
+        // Direct step in Poll with remaining == 0 and Busy status must saturate
+        // to 0 and return Timeout instead of underflowing to u32::MAX.
+        let mut plan =
+            CdbPlan::<CmisCdbAbortProcessing, _>::prepare(&CmisCdbAbortProcessingRequest, 0)
+                .unwrap();
+        plan.phase = ExchangePhase::Poll;
+        let step_result = plan.step(Ok(TransferResult::Read(&[0x83])));
+        assert!(matches!(step_result, Err(CdbError::Timeout)));
     }
 }

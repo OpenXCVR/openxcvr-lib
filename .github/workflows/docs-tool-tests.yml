@@ -26,7 +26,7 @@ jobs:
         with:
           php-version: "8.2"
           extensions: ffi
-      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable branch snapshot 2026-12-16
       - name: Test quickstart extraction
         run: python3 -m unittest tools.test_quickstarts
       - name: Run the published quickstarts on the sample (no hardware)

@@ -3,6 +3,7 @@
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import stat
 import subprocess
@@ -324,6 +325,27 @@ class ArtifactsWorkflowTests(unittest.TestCase):
             else:
                 self.assertIn("-DOPENXCVR_C_UNIFIED=ON", joined, job_id)
                 self.assertIn("openxcvr_unified.dll", joined, job_id)
+
+    def test_all_workflow_uses_are_sha_pinned(self):
+        workflows_dir = REPO_ROOT / ".github" / "workflows"
+        unpinned = []
+        stable_shas = set()
+        for wf in sorted(workflows_dir.glob("*.yml")):
+            for lineno, line in enumerate(wf.read_text(encoding="utf-8").splitlines(), 1):
+                match = re.search(r"\buses:\s*([^\s#]+)", line)
+                if not match:
+                    continue
+                ref = match.group(1)
+                if not re.search(r"@[0-9a-f]{40}$", ref):
+                    unpinned.append(f"{wf.name}:{lineno}: {ref}")
+                if ref.startswith("dtolnay/rust-toolchain@") and "# stable" in line:
+                    stable_shas.add(ref.split("@", 1)[1])
+        self.assertEqual(unpinned, [], f"Unpinned workflow uses: {unpinned}")
+        self.assertEqual(
+            len(stable_shas),
+            1,
+            f"Expected one unified dtolnay/rust-toolchain stable SHA, got {sorted(stable_shas)}",
+        )
 
 
 if __name__ == "__main__":

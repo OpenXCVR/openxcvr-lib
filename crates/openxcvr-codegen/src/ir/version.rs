@@ -724,6 +724,32 @@ mod tests {
     }
 
     #[test]
+    fn rev_table_matches_every_variant_discriminant() {
+        let all_revs: Vec<Rev> = Rev::CMIS_ALL
+            .iter()
+            .chain(Rev::SFF8636_ALL)
+            .chain(Rev::SFF8472_ALL)
+            .copied()
+            .collect();
+        assert_eq!(REV_TABLE.len(), all_revs.len());
+        for (index, entry) in REV_TABLE.iter().enumerate() {
+            assert_eq!(
+                entry.rev as usize, index,
+                "REV_TABLE order drift at {index}"
+            );
+            assert_eq!(REV_TABLE[entry.rev as usize].rev, entry.rev);
+            assert_eq!(Rev::parse(entry.as_str).unwrap(), entry.rev);
+            assert_eq!(entry.rev.parts(), entry.parts);
+            assert_eq!(entry.rev.family(), entry.family);
+            assert_eq!(entry.rev.dirname(), entry.dirname);
+            assert_eq!(entry.rev.family_rev_byte(), entry.wire_byte);
+        }
+        for rev in all_revs {
+            assert_eq!(REV_TABLE[rev as usize].rev, rev);
+        }
+    }
+
+    #[test]
     fn no_metadata_means_all_revs() {
         let s = applicable_revs(&mk("f", None, None), Rev::CMIS_ALL);
         assert_eq!(s.len(), 7);
