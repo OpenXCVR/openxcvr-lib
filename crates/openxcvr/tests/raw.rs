@@ -23,6 +23,59 @@ fn target(offset: u8, len: u16) -> RawTarget {
     }
 }
 
+#[test]
+fn sff8636_monitor_screen_qualifies_only_documented_measurements() {
+    use openxcvr::core::types::management::{ChangeSource, NonPassiveReason};
+
+    let classify = |revision, offset, len| {
+        let mut target = target(offset, len);
+        target.model = AddressModel::Sff8636;
+        classify_target(revision, target).unwrap()
+    };
+
+    // The daemon screens each requested transfer via this classifier, not
+    // the raw disclosure class. Each measurement is a coherent two-byte word.
+    for rev in [Rev::SFF8636_2_11, Rev::SFF8636_2_12] {
+        for offset in [22, 26].into_iter().chain((34..58).step_by(2)) {
+            let word = classify(rev, offset, 2);
+            assert_eq!(word.bytes().len(), 2);
+            for byte in word.bytes() {
+                let read = byte.read.as_ref().unwrap();
+                assert_eq!(read.passive_refusal(), None, "{rev:?} word at {offset}");
+                assert_eq!(read.change_source, ChangeSource::Dynamic);
+            }
+        }
+        for offset in (24..26).chain(28..34).chain(58..82) {
+            let byte = classify(rev, offset, 1);
+            let read = byte.bytes()[0].read.as_ref().unwrap();
+            assert_eq!(
+                read.passive_refusal(),
+                Some(NonPassiveReason::ReadEffectUnknown),
+                "{rev:?} reserved/vendor byte at {offset}"
+            );
+        }
+        for offset in 3..22 {
+            let byte = classify(rev, offset, 1);
+            let read = byte.bytes()[0].read.as_ref().unwrap();
+            assert!(read.passive_refusal().is_some(), "{rev:?} byte at {offset}");
+            if matches!(offset, 3..=7 | 9..=14) {
+                assert!(read.known_effects.contains(&ReadEffect::ClearOnRead));
+                assert!(!read.known_effects.contains(&ReadEffect::None));
+            }
+        }
+    }
+    for offset in [22, 26].into_iter().chain((34..58).step_by(2)) {
+        let word = classify(Rev::SFF8636_2_8, offset, 2);
+        for byte in word.bytes() {
+            assert_eq!(
+                byte.read.as_ref().unwrap().passive_refusal(),
+                Some(NonPassiveReason::ReadEffectUnknown),
+                "uncited Rev 2.8 word at {offset}"
+            );
+        }
+    }
+}
+
 fn check(
     targets: &[RawTarget],
     purpose: Purpose,

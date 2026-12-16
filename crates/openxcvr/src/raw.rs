@@ -20,12 +20,17 @@
 //! | CMIS 4.0, 5.0–5.2, 5.4 | Other model | Any | Unsupported model |
 //! | Other CMIS revision | Any | Any | Unsupported revision |
 //! | SFF-8636, catalog revisions | `Sff8636` (0x50) | 0 / 00h | Qualified bytes only |
+//! | SFF-8636, 2.11–2.12 | `Sff8636` (0x50) | 0 / 03h | Qualified reads only, with supplied page support and confirmed selection |
+//! | SFF-8636, 2.11–2.12 | `Sff8636` (0x50) | 0 / 02h, 20h, 21h | Selection confirmation supported when advertised; no raw bytes currently qualify |
 //! | SFF-8472, catalog revisions | `Sff8472A0` (0x50), `Sff8472A2` (0x51) | 0 / 00h | Qualified bytes only |
 //! | SFF, uncataloged revision or wrong model, bank or page | Any | Any | Unsupported |
 //! | C-CMIS, ELSFP | Any | Any | Unsupported family |
 //!
 //! SFF writes are limited to one device address and unselected memory: no
-//! SFF-8636 or A2h upper write until its selector confirmation is defined.
+//! SFF-8636 or A2h upper writes. The SFF-8636 selector path is read-only.
+//! Nonzero SFF-8636 pages require the capability-aware
+//! [`crate::raw_read::plan_sff8636_raw_read`] path; plain `preflight` still
+//! refuses them without module evidence.
 //! Direct A2h reachability on the live module must be established by the
 //! owner; this coordinate/byte classifier does not authorize address changes.
 //!
@@ -71,12 +76,15 @@ use openxcvr_cmis::generated::catalog::{
     read_classification_table, ReadClassificationTable, CATALOG as CMIS_CATALOG,
 };
 use openxcvr_core::{
-    field_catalog::FieldPresence,
+    field_catalog::{CatalogPage, FieldPresence},
+    observation::prerequisite_raw_code,
     rev::{Family, Rev},
+    selector::SelectorRefusal,
     types::management::{
         ByteClassification, ChangeSource, Range, ReadEffect, ReadIntent, ReadRequester, Selection,
     },
 };
+use openxcvr_sff8636::read_planning::sff8636_selector_layout;
 use openxcvr_transports::bus::Address7;
 use std::fmt;
 
@@ -249,7 +257,7 @@ pub enum UnsupportedCell {
     AddressModel,
     /// The bank coordinate is not supported.
     Bank,
-    /// The page coordinate is not supported.
+    /// The page coordinate or its required selection is not supported.
     Page,
 }
 
@@ -288,10 +296,59 @@ pub fn support_cell(
         cmis_upper_table(revision, bank, page).map(|_| ())
     } else if bank != 0 {
         Err(UnsupportedCell::Bank)
-    } else if page != 0 {
+    } else if page != 0 && sff8636_upper_page(revision, page).is_none() {
         Err(UnsupportedCell::Page)
     } else {
         Ok(())
+    }
+}
+
+// Only these editions have qualified page-select readback. Pages with
+// unresolved advertisement (22h) or reserved data (01h) are not candidates.
+fn sff8636_upper_page(revision: Rev, page: u8) -> Option<&'static CatalogPage> {
+    if !matches!(revision, Rev::SFF8636_2_11 | Rev::SFF8636_2_12) || page == 0 {
+        return None;
+    }
+    openxcvr_sff8636::generated::catalog::CATALOG
+        .pages
+        .iter()
+        .find(|window| {
+            window.address == 0x50
+                && window.page == page
+                && !window.banked
+                && window.since.is_none_or(|start| revision >= start)
+                && window.until.is_none_or(|end| revision < end)
+                && matches!(
+                    window.presence,
+                    FieldPresence::Unconditional | FieldPresence::Equals(_)
+                )
+        })
+}
+
+pub(crate) fn sff8636_is_paged(status: u8) -> bool {
+    // Rev 2.11/2.12 Table 6-3: Flat_mem = 0 advertises paging and Page 03h.
+    !openxcvr_sff8636::generated::v2_12::Sff8636LowerMemory::decode_flat_memory_supplied(
+        &[status],
+        2,
+    )
+    .expect("exact status byte")
+}
+
+fn sff8636_page_advertised(revision: Rev, page: u8, status: u8, options: Option<u8>) -> bool {
+    if !sff8636_is_paged(status) {
+        return false;
+    }
+    match sff8636_upper_page(revision, page).map(|p| &p.presence) {
+        Some(FieldPresence::Unconditional) => page == 3,
+        Some(FieldPresence::Equals(p))
+            if !p.banked
+                && p.content_switch.is_none()
+                && p.loc.range(0)
+                    == openxcvr_sff8636::read_planning::UPPER_PAGE_OPTIONS_READ_WINDOW =>
+        {
+            options.is_some_and(|byte| prerequisite_raw_code(p, &[byte]) == Some(p.expected))
+        }
+        _ => false,
     }
 }
 
@@ -774,14 +831,37 @@ fn cmis_selectors_qualified(revision: Rev) -> bool {
 /// All-or-nothing R1 preflight. Inspect only payload presence/count, never its
 /// contents. No I/O, callback, clock, checksum policy or executable actions.
 pub fn preflight(request: &RawRequest<'_>) -> Result<RawDescription, RawRefusal> {
-    let refuse = |reason| RawRefusal {
+    preflight_with_sff8636_evidence(request, None)
+}
+
+pub(crate) fn raw_refusal(
+    revision: Rev,
+    purpose: Purpose,
+    range_count: usize,
+    reason: RefusalReason,
+) -> RawRefusal {
+    RawRefusal {
         reason,
         audit: AuditDescription {
-            revision: request.revision,
-            purpose: request.purpose,
-            range_count: request.regions.len(),
+            revision,
+            purpose,
+            range_count,
             targets: None,
         },
+    }
+}
+
+pub(crate) fn preflight_with_sff8636_evidence(
+    request: &RawRequest<'_>,
+    status_and_options: Option<(u8, Option<u8>)>,
+) -> Result<RawDescription, RawRefusal> {
+    let refuse = |reason| {
+        raw_refusal(
+            request.revision,
+            request.purpose,
+            request.regions.len(),
+            reason,
+        )
     };
     if request.regions.is_empty() {
         return Err(refuse(RefusalReason::NoRanges));
@@ -804,6 +884,15 @@ pub fn preflight(request: &RawRequest<'_>) -> Result<RawDescription, RawRefusal>
             target.range.page,
         )
         .map_err(|cell| refuse(RefusalReason::Unsupported(cell)))?;
+        if target.model == AddressModel::Sff8636
+            && target.range.page != 0
+            && (request.purpose != Purpose::Read
+                || !status_and_options.is_some_and(|(status, options)| {
+                    sff8636_page_advertised(request.revision, target.range.page, status, options)
+                }))
+        {
+            return Err(refuse(RefusalReason::Unsupported(UnsupportedCell::Page)));
+        }
         match (request.purpose, region.write_bytes) {
             (Purpose::Read, Some(_)) => return Err(refuse(RefusalReason::UnexpectedPayload)),
             (Purpose::Write, None) => return Err(refuse(RefusalReason::MissingPayload)),
@@ -812,6 +901,20 @@ pub fn preflight(request: &RawRequest<'_>) -> Result<RawDescription, RawRefusal>
             }
             _ => {}
         }
+    }
+    // Even Page 00h needs selection on a paged module. Report an unsupported
+    // layout before byte qualification, independently of the data requested.
+    if request.purpose == Purpose::Read
+        && status_and_options.is_some_and(|(status, _)| sff8636_is_paged(status))
+        && targets
+            .iter()
+            .any(|t| t.model == AddressModel::Sff8636 && t.range.offset >= 128)
+        && matches!(
+            sff8636_selector_layout(request.revision),
+            Err(SelectorRefusal::UnsupportedLayout)
+        )
+    {
+        return Err(refuse(RefusalReason::Unsupported(UnsupportedCell::Page)));
     }
     let targets: Vec<_> = targets
         .into_iter()

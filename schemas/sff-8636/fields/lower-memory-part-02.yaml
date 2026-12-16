@@ -23,6 +23,14 @@ fields:
     provenance: { section: "SFF-8636 v2.11 § 6.2.5", pdf_page: 36, table: "Table 6-9", quote: "Internally measured Rx input power" }
 
   - name: tx_bias_lane
+    changed_in:
+      - rev: "2.11"
+        read_effect: none
+        read_effect_provenance:
+          source: "SFF-8636 Rev 2.11 and Rev 2.12"
+          section: "§§ 6.2–6.2.5"
+          table: "Tables 6-2 and 6-9"
+          basis: "Bytes 42–49 are four read-only real-time TX bias words, retrieved by two-byte reads for coherency; the corresponding clear-on-read flags are at bytes 11–12."
     display_name: TxBiasLane<lane>
     instances: { index: lane, start: 1, end: 4 }
     offset_expr: "42 + 2 * (lane - 1)"

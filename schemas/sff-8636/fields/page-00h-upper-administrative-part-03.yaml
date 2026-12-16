@@ -196,6 +196,10 @@ fields:
     provenance: { section: "SFF-8636 v2.11 § 6.3.24", pdf_page: 54, table: "Table 6-22", quote: "Rx output amplitude fixed-programmable settings" }
 
   - name: option_control_or_flag_support
+    changed_in:
+      - rev: "2.11"
+        read_effect: none
+        read_effect_provenance: { source: "SFF-8636 Rev 2.11 and Rev 2.12", section: "§§ 6.1, 6.3, 6.3.24", table: "Tables 6-15 and 6-22", basis: "Upper Page 00h is read-only identification data. Bytes 194–195 advertise implemented functions, including page support in byte 195; these fields are not the controls or the flags they advertise." }
     display_name: OptionControlOrFlagSupport<option>
     instances: { index: option, start: 0, end: 15 }
     offset_expr: "194 + option / 8"

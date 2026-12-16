@@ -17,6 +17,7 @@ pub mod ctx;
 #[allow(missing_docs)]
 pub mod generated;
 pub mod mmap;
+pub mod read_planning;
 /// Pure monitor-data readiness over caller-supplied observations (the
 /// SFF-8636 Rev 2.12 § 6.2.2 Data_Not_Ready startup semantics and byte-2
 /// acknowledge effect, as a time-bounded poll plan).

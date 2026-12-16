@@ -72,6 +72,20 @@ the public Git history are recorded in the initial public snapshot
   so callers must check `write_may_have_applied`.
   Edge reads retry `EINTR`, but not short reads. The kernel releases the
   lines when the last reference to the request descriptor closes.
+- Export exact passive SFF detection windows after the identifier probe:
+  SFF-8472 A0h byte 94 and bytes 92–93; SFF-8636 lower byte 1. SFF-8636
+  status byte 2 remains a separately admitted startup-interrupt acknowledgment.
+  Document how detection uses the existing insertion retry reducer.
+- SFF-8636 Rev 2.11/2.12 raw read plans admit qualified bytes on Page 03h,
+  the only nonzero page with qualified raw bytes. Pages 02h, 20h and 21h
+  support selection confirmation when advertised, but raw preflight refuses
+  all their bytes and returns no read plan. Selection requires exact byte-127
+  readback before upper data; flat memory and missing advertisement do not
+  admit nonzero pages. Upper raw writes remain refused.
+- `openxcvr::unified::plan_identifier_probe` describes one passive read of
+  lower/base byte 0 before revision detection. Use `dispatch_identifier_byte`
+  to route the result without reading another byte. The caller admits and
+  executes the transfer.
 - A read-only Rust parity runner for all nine shared synthetic fixture kinds.
   Set `OPENXCVR_PARITY_FIXTURES` to require the hub corpus; isolated builds still
   run the in-memory fail-closed checks.
@@ -95,6 +109,10 @@ the public Git history are recorded in the initial public snapshot
   and A2h (`0x51`) targets for schema-qualified page-00h ranges. SFF write
   plans keep the exact writes and readback at one address in unselected
   memory. Preflight is not permission to write a register (`ab25f9e3`).
+- SFF-8636 Rev 2.11 and 2.12 temperature, supply voltage and TX bias now
+  classify as passive dynamic reads. Latched flags remain clear-on-read;
+  older unqualified revisions and reserved or vendor-specific monitor bytes
+  do not gain read-effect authority.
 - Pure SFF basic observations need a positive SFF-8636 TX power advertisement
   before acquiring or reporting TX power. SFF-8472 plans do not perform a
   legacy A2h address change. Identity and capability reads use the existing
@@ -148,6 +166,9 @@ the public Git history are recorded in the initial public snapshot
 
 ### Fixed
 
+- SFF-8636 raw read planning on older paged revisions without a supported
+  selector layout reports unsupported page selection for upper reads, even
+  on Page 00h.
 - `I2cDevBus` checks plain `I2C_SLAVE` before each transfer, even at the
   same address. If a kernel driver has bound the address, it reports
   `Busy` with `write_may_have_applied == false` (`05be1e47`).

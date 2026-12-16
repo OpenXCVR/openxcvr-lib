@@ -351,12 +351,25 @@ fn sff8636_212_flat_has_page00_but_flags_qualify_each_reading() {
     assert!((voltage - 3.3).abs() < 1e-12);
     let (reads, result) = drive(
         xcvr.begin_read_area(Area::Readings),
-        &[(0x50, 0, 0, &lower[..2]), (0x50, 0, 220, &upper[92..93])],
+        &[
+            (0x50, 0, 0, &lower[..2]),
+            (0x50, 0, 220, &upper[92..93]),
+            (0x50, 0, 26, &lower[26..28]),
+        ],
     );
-    // Byte 220 is qualified as a whole for this edition. This TX slice
-    // does not qualify the voltage sample, so the live read stops there.
-    assert_eq!(reads, [read(0x50, 0, 1, 1), read(0x50, 0, 220, 1)]);
-    assert_eq!(result, Err(ErrorKind::Unsupported));
+    // Rev 2.12 qualifies both scalar words as passive, but the advertisement
+    // permits only voltage. Read it coherently without touching temperature.
+    assert_eq!(
+        reads,
+        [
+            read(0x50, 0, 1, 1),
+            read(0x50, 0, 220, 1),
+            read(0x50, 0, 26, 2)
+        ]
+    );
+    let result = result.unwrap();
+    assert_eq!(result["values"].as_object().unwrap().len(), 1);
+    assert!((result["values"]["supply_voltage_v"].as_f64().unwrap() - 3.3).abs() < 1e-12);
 }
 
 #[test]

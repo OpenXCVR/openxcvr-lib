@@ -17,6 +17,7 @@ pub mod ctx;
 #[allow(missing_docs)]
 pub mod generated;
 pub mod mmap;
+pub mod read_planning;
 /// Pure A2h monitor-data readiness over caller-supplied observations (the
 /// SFF-8472 v12.5a § 9.8 Data_Not_Ready semantics and the Table 8-7 t_data
 /// bound, as a time-bounded poll plan).

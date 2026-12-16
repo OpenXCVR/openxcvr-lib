@@ -304,9 +304,11 @@ fn family_catalog_table_lookup() {
     // SFF-8636 2.11/2.12 monitor rows and five Page 03h threshold rows
     // split at the first qualified edition. Lower byte 2 adds a row for
     // bits 7-4 (reserved for microQSFP MSA) and a row for reserved bit 3.
-    // The three passive status/control rows split again at Rev 2.11, when
-    // the Page 00h byte 221 software reset advertisement is also cataloged.
-    assert_eq!(family_catalog(Family::Sff8636).unwrap().rows.len(), 272);
+    // Passive status/control rows and the temperature, voltage and TX bias
+    // fields split at Rev 2.11, when the Page 00h byte 221 software reset
+    // advertisement is also cataloged. Page Select and option advertising
+    // each add one span for the passive read qualification from Rev 2.11.
+    assert_eq!(family_catalog(Family::Sff8636).unwrap().rows.len(), 277);
     for rev in [Rev::SFF8636_2_11, Rev::SFF8636_2_12] {
         let entry = resolve(rev, &query("software_reset_implemented")).unwrap()[0];
         assert_eq!((entry.range().offset, entry.bit_offset), (221, 0));

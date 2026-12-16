@@ -1,13 +1,54 @@
-//! The unified entry surface: any-version family detection
-//! ([`detect`], [`dispatch_identifier`]) and the spec-agnostic
-//! [`UnifiedModule`] handle with its mmap and custom-transport constructors.
+//! The unified entry surface: the pre-revision [`plan_identifier_probe`],
+//! any-version detection ([`detect`], [`dispatch_identifier`]), and the
+//! spec-agnostic [`UnifiedModule`] handle.
+//!
+//! # SFF live detection and insertion retry
+//!
+//! Execute only [`plan_identifier_probe`] until [`dispatch_identifier_byte`]
+//! routes the identifier. Then use the selected family's exact windows:
+//! [SFF-8472 A0h](openxcvr_sff8472::read_planning::BOOTSTRAP_READ_WINDOWS)
+//! or [SFF-8636 Lower](openxcvr_sff8636::read_planning::BOOTSTRAP_READ_WINDOWS).
+//! Check the reported revision before proceeding. SFF-8472 byte 92 bit 2
+//! forbids assuming direct A2h reachability when an address change is required;
+//! the footprint grants no A2h transfer or address change. SFF-8636 byte 2
+//! supplies Flat_mem and Data_Not_Ready, but is not a passive bootstrap read.
+//! Use the separately admitted [readiness status window](openxcvr_sff8636::readiness::planned_read)
+//! if initialization may consume `AcknowledgeStartupInterrupt`; do not widen
+//! the identifier or the compliance read to acquire it.
+//!
+//! The owner can step [`sff_retry_step`](openxcvr_core::types::management::lifecycle::sff_retry_step)
+//! without changing the detection footprint:
+//!
+//! 1. Treat byte 0 from presence detection as the latched insertion ID. On
+//!    initial detection completion, send `DetectionFinished` with that ID and
+//!    `unclaimed_read_error` only if the matching SFF compatibility probe
+//!    (a fresh identifier-only read) failed with a read error and no class
+//!    bound. No readable ID means nothing to arm; unsupported revision, a
+//!    readable mismatch or a failed bootstrap/bind after a matched probe do
+//!    not arm it. The retryable IDs are 03h, 0Dh and 11h, a subset of routing.
+//! 2. Supply `PresenceSample` only from regular, already-budgeted byte-0
+//!    reads and pass the current eligibility context. On `Probe(family)`,
+//!    commit the stepped history only when admitted to start that family's
+//!    identifier probe. Revalidate the insertion before returning
+//!    `ProbeFinished` with the **armed** ID and `ReadError`, `ReadableMismatch`
+//!    or `Matched` from the fresh probe, not from revision/status reads.
+//! 3. On `BindAndReportStatusChangeOnSuccess`, continue through the routed
+//!    footprint under the same insertion boundary. Report status change only
+//!    on success (not another insert); a failed bind does not re-arm. Retire
+//!    the history on `RemovedOrReplaced`. The owner supplies all I/O, schedule,
+//!    exclusion and module-generation checks.
 
 use openxcvr_cmis::{CmisMmapTransport, CmisModule};
 use openxcvr_core::{
     error::{IoError, ModuleError},
     module::Module,
     revision_report::{self, RevisionReport, RevisionReportError},
-    types::{Application, ChecksumStatus, LaneStatus, ModuleFlags, ModuleState, VendorInfo},
+    types::{
+        management::{
+            ByteClassification, ChangeSource, Range, ReadEffect, ReadRequester, ReadStep,
+        },
+        Application, ChecksumStatus, LaneStatus, ModuleFlags, ModuleState, VendorInfo,
+    },
 };
 use openxcvr_sff8472::{adapter::Sff8472Module, mmap::Sff8472MmapTransport};
 use openxcvr_sff8636::{adapter::Sff8636Module, mmap::Sff8636MmapTransport};
@@ -388,7 +429,7 @@ impl Module for UnifiedModule {
     }
 }
 
-/// SFF-8024 byte-0 / byte-1 dispatch result.
+/// SFF-8024 identifier dispatch result.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SpecKind {
     /// SFF-8472 management (SFP/SFP+/SFP28, soldered variants).
@@ -403,7 +444,52 @@ pub enum SpecKind {
     Cmis,
 }
 
-/// Dispatch byte-0 (SFF-8024 identifier) to a `SpecKind`.
+/// Plan one exact, passive lower-memory identifier read before the family or
+/// revision is known. It needs no bank/page selection. Do not widen it to the
+/// revision byte or status registers, or use the upper identifier copy.
+/// Pass its one returned byte to [`dispatch_identifier_byte`] for family routing.
+/// The caller owns I/O and admission; this plan does not establish revision,
+/// module continuity, or cache validity.
+///
+/// SFF-8024 Rev 4.14 § 4.1 locates the common identifier at byte 0;
+/// Table 4-1 and Table 3-1 provide identifier and interface assignments.
+/// Passivity is specific to this field: CMIS 5.3 Tables 8-3 and 8-5 name
+/// it plain RO, not RO/COR. SFF-8636 Rev 2.11/2.12 § 6.2.1 and Table 6-2
+/// name it a read-only identifier, separate from the startup acknowledgment
+/// and clear-on-read flags (§§ 6.2.2–6.2.3). SFF-8472 Rev 12.5a Tables 4-2
+/// and 5-1 and § 5.1 define A0h byte 0 as base ID data, assigning no action
+/// to reading it. This is a bootstrap contract for these memory maps, not
+/// a read-effect assertion for arbitrary devices or for any other byte.
+pub fn plan_identifier_probe() -> ReadStep {
+    ReadStep {
+        physical_range: Range {
+            address: openxcvr_core::transport::I2C_ADDR_MODULE,
+            bank: 0,
+            page: 0,
+            offset: 0,
+            len: 1,
+        },
+        requester: ReadRequester::PassiveInspection,
+        classifications: vec![ByteClassification::from_masks(
+            0xff,
+            0,
+            0,
+            0,
+            &[ReadEffect::None],
+            ChangeSource::Static,
+        )],
+        declared_effects: Vec::new(),
+    }
+}
+
+/// Dispatch byte 0 (SFF-8024 identifier) to a `SpecKind`.
+/// The second byte is ignored; prefer [`dispatch_identifier_byte`] when
+/// only the identifier was read.
+pub fn dispatch_identifier(byte0: u8, _byte1: u8) -> Result<SpecKind, ModuleError> {
+    dispatch_identifier_byte(byte0)
+}
+
+/// Dispatch the single supplied identifier byte to a `SpecKind`, without I/O.
 ///
 /// SFF-8472 identifiers: 0x02 (soldered/SFF-8472), 0x03 (SFP/SFP+/SFP28).
 ///
@@ -417,19 +503,15 @@ pub enum SpecKind {
 /// the CMIS revision in two nibbles ("01h indicates version 0.1, 21h
 /// indicates version 2.1"). Linux ethtool (`netlink/module-eeprom.c`) and
 /// the OpenXCVR kernel module (`plugins/cmis/probe.c`) treat 0x18/0x19 as CMIS whatever
-/// byte 1 says. Byte 1 no longer affects routing for any identifier; the
-/// parameter stays because this signature is public. Classification is
-/// family routing only — it is not supported-revision admission. An unknown
+/// byte 1 says. Classification is family routing only — it is not
+/// supported-revision admission. An unknown
 /// CMIS revision byte is refused later, not routed to SFF-8636.
 ///
 /// Other CMIS families, also independent of byte 1:
 /// 0x1B (DSFP), 0x1E–0x25 (all `*_cmis` named per SFF-8024 Table 4-1).
 ///
 /// Everything else returns `Err(UnknownIdentifier)`.
-pub fn dispatch_identifier(byte0: u8, byte1: u8) -> Result<SpecKind, ModuleError> {
-    // Byte 1 is the CMIS revision once a CMIS identifier is chosen. It does
-    // not affect routing for any identifier.
-    let _ = byte1;
+pub fn dispatch_identifier_byte(byte0: u8) -> Result<SpecKind, ModuleError> {
     match byte0 {
         // SFF-8472 management
         0x02 | 0x03 => Ok(SpecKind::Sff8472),

@@ -247,6 +247,10 @@ fields:
     provenance: { section: "SFF-8636 v2.11 § 6.2.10", pdf_page: 45, quote: "The password entry field shall be set to 00000000h on power-up and reset." }
 
   - name: page_select
+    changed_in:
+      - rev: "2.11"
+        read_effect: none
+        read_effect_provenance: { source: "SFF-8636 Rev 2.11 and Rev 2.12", section: "§§ 6.1, 6.2.11", table: "Table 6-2", basis: "Lower byte 127 is read/write; its value reports the page mapped at 128–255. Writing the selector changes the mapping (an unsupported value reverts to 00h); reading it does not." }
     display_name: PageSelect
     offset: 127
     size_bytes: 1
