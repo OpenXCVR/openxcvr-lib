@@ -147,6 +147,8 @@ openxcvr_status openxcvr_decode_sff8636_page00h_upper_administrative_for_revisio
     decoded.values.infiniband_compliance[4] = (((buf[36] >> 1) & 0x1u) != 0);
     decoded.values.infiniband_compliance[5] = (((buf[36] >> 0) & 0x1u) != 0);
     decoded.present.infiniband_compliance = true;
+    for (size_t i = 0; i < 3; ++i) { decoded.values.vendor_oui[i] = buf[37 + i]; }
+    decoded.present.vendor_oui = true;
     openxcvr_copy_ascii(decoded.values.vendor_pn, sizeof(decoded.values.vendor_pn), &buf[40], 16);
     decoded.present.vendor_pn = true;
     openxcvr_copy_ascii(decoded.values.vendor_rev, sizeof(decoded.values.vendor_rev), &buf[56], 2);
@@ -209,6 +211,8 @@ openxcvr_status openxcvr_decode_sff8636_page00h_upper_administrative_for_revisio
     decoded.present.ext_baud_rate = true;
     decoded.values.cc_ext = buf[95];
     decoded.present.cc_ext = true;
+    for (size_t i = 0; i < 32; ++i) { decoded.values.vendor_specific[i] = buf[96 + i]; }
+    decoded.present.vendor_specific = true;
         break;
     }
     case 0x04: {
@@ -325,6 +329,8 @@ openxcvr_status openxcvr_decode_sff8636_page00h_upper_administrative_for_revisio
     decoded.values.infiniband_compliance[4] = (((buf[36] >> 1) & 0x1u) != 0);
     decoded.values.infiniband_compliance[5] = (((buf[36] >> 0) & 0x1u) != 0);
     decoded.present.infiniband_compliance = true;
+    for (size_t i = 0; i < 3; ++i) { decoded.values.vendor_oui[i] = buf[37 + i]; }
+    decoded.present.vendor_oui = true;
     openxcvr_copy_ascii(decoded.values.vendor_pn, sizeof(decoded.values.vendor_pn), &buf[40], 16);
     decoded.present.vendor_pn = true;
     openxcvr_copy_ascii(decoded.values.vendor_rev, sizeof(decoded.values.vendor_rev), &buf[56], 2);
@@ -387,6 +393,8 @@ openxcvr_status openxcvr_decode_sff8636_page00h_upper_administrative_for_revisio
     decoded.present.ext_baud_rate = true;
     decoded.values.cc_ext = buf[95];
     decoded.present.cc_ext = true;
+    for (size_t i = 0; i < 32; ++i) { decoded.values.vendor_specific[i] = buf[96 + i]; }
+    decoded.present.vendor_specific = true;
         break;
     }
     case 0x05: {
@@ -503,6 +511,8 @@ openxcvr_status openxcvr_decode_sff8636_page00h_upper_administrative_for_revisio
     decoded.values.infiniband_compliance[4] = (((buf[36] >> 1) & 0x1u) != 0);
     decoded.values.infiniband_compliance[5] = (((buf[36] >> 0) & 0x1u) != 0);
     decoded.present.infiniband_compliance = true;
+    for (size_t i = 0; i < 3; ++i) { decoded.values.vendor_oui[i] = buf[37 + i]; }
+    decoded.present.vendor_oui = true;
     openxcvr_copy_ascii(decoded.values.vendor_pn, sizeof(decoded.values.vendor_pn), &buf[40], 16);
     decoded.present.vendor_pn = true;
     openxcvr_copy_ascii(decoded.values.vendor_rev, sizeof(decoded.values.vendor_rev), &buf[56], 2);
@@ -565,6 +575,8 @@ openxcvr_status openxcvr_decode_sff8636_page00h_upper_administrative_for_revisio
     decoded.present.ext_baud_rate = true;
     decoded.values.cc_ext = buf[95];
     decoded.present.cc_ext = true;
+    for (size_t i = 0; i < 32; ++i) { decoded.values.vendor_specific[i] = buf[96 + i]; }
+    decoded.present.vendor_specific = true;
         break;
     }
     case 0x06: {
@@ -683,6 +695,8 @@ openxcvr_status openxcvr_decode_sff8636_page00h_upper_administrative_for_revisio
     decoded.values.infiniband_compliance[4] = (((buf[36] >> 1) & 0x1u) != 0);
     decoded.values.infiniband_compliance[5] = (((buf[36] >> 0) & 0x1u) != 0);
     decoded.present.infiniband_compliance = true;
+    for (size_t i = 0; i < 3; ++i) { decoded.values.vendor_oui[i] = buf[37 + i]; }
+    decoded.present.vendor_oui = true;
     openxcvr_copy_ascii(decoded.values.vendor_pn, sizeof(decoded.values.vendor_pn), &buf[40], 16);
     decoded.present.vendor_pn = true;
     openxcvr_copy_ascii(decoded.values.vendor_rev, sizeof(decoded.values.vendor_rev), &buf[56], 2);
@@ -749,6 +763,8 @@ openxcvr_status openxcvr_decode_sff8636_page00h_upper_administrative_for_revisio
     decoded.present.ext_baud_rate = true;
     decoded.values.cc_ext = buf[95];
     decoded.present.cc_ext = true;
+    for (size_t i = 0; i < 32; ++i) { decoded.values.vendor_specific[i] = buf[96 + i]; }
+    decoded.present.vendor_specific = true;
         break;
     }
     case 0x07: {
@@ -867,6 +883,8 @@ openxcvr_status openxcvr_decode_sff8636_page00h_upper_administrative_for_revisio
     decoded.values.infiniband_compliance[4] = (((buf[36] >> 1) & 0x1u) != 0);
     decoded.values.infiniband_compliance[5] = (((buf[36] >> 0) & 0x1u) != 0);
     decoded.present.infiniband_compliance = true;
+    for (size_t i = 0; i < 3; ++i) { decoded.values.vendor_oui[i] = buf[37 + i]; }
+    decoded.present.vendor_oui = true;
     openxcvr_copy_ascii(decoded.values.vendor_pn, sizeof(decoded.values.vendor_pn), &buf[40], 16);
     decoded.present.vendor_pn = true;
     openxcvr_copy_ascii(decoded.values.vendor_rev, sizeof(decoded.values.vendor_rev), &buf[56], 2);
@@ -933,6 +951,8 @@ openxcvr_status openxcvr_decode_sff8636_page00h_upper_administrative_for_revisio
     decoded.present.ext_baud_rate = true;
     decoded.values.cc_ext = buf[95];
     decoded.present.cc_ext = true;
+    for (size_t i = 0; i < 32; ++i) { decoded.values.vendor_specific[i] = buf[96 + i]; }
+    decoded.present.vendor_specific = true;
         break;
     }
     case 0x08: {
@@ -1051,6 +1071,8 @@ openxcvr_status openxcvr_decode_sff8636_page00h_upper_administrative_for_revisio
     decoded.values.infiniband_compliance[4] = (((buf[36] >> 1) & 0x1u) != 0);
     decoded.values.infiniband_compliance[5] = (((buf[36] >> 0) & 0x1u) != 0);
     decoded.present.infiniband_compliance = true;
+    for (size_t i = 0; i < 3; ++i) { decoded.values.vendor_oui[i] = buf[37 + i]; }
+    decoded.present.vendor_oui = true;
     openxcvr_copy_ascii(decoded.values.vendor_pn, sizeof(decoded.values.vendor_pn), &buf[40], 16);
     decoded.present.vendor_pn = true;
     openxcvr_copy_ascii(decoded.values.vendor_rev, sizeof(decoded.values.vendor_rev), &buf[56], 2);
@@ -1119,6 +1141,8 @@ openxcvr_status openxcvr_decode_sff8636_page00h_upper_administrative_for_revisio
     decoded.present.ext_baud_rate = true;
     decoded.values.cc_ext = buf[95];
     decoded.present.cc_ext = true;
+    for (size_t i = 0; i < 32; ++i) { decoded.values.vendor_specific[i] = buf[96 + i]; }
+    decoded.present.vendor_specific = true;
         break;
     }
     case 0x09: {
@@ -1239,6 +1263,8 @@ openxcvr_status openxcvr_decode_sff8636_page00h_upper_administrative_for_revisio
     decoded.values.infiniband_compliance[4] = (((buf[36] >> 1) & 0x1u) != 0);
     decoded.values.infiniband_compliance[5] = (((buf[36] >> 0) & 0x1u) != 0);
     decoded.present.infiniband_compliance = true;
+    for (size_t i = 0; i < 3; ++i) { decoded.values.vendor_oui[i] = buf[37 + i]; }
+    decoded.present.vendor_oui = true;
     openxcvr_copy_ascii(decoded.values.vendor_pn, sizeof(decoded.values.vendor_pn), &buf[40], 16);
     decoded.present.vendor_pn = true;
     openxcvr_copy_ascii(decoded.values.vendor_rev, sizeof(decoded.values.vendor_rev), &buf[56], 2);
@@ -1311,6 +1337,8 @@ openxcvr_status openxcvr_decode_sff8636_page00h_upper_administrative_for_revisio
     decoded.present.ext_baud_rate = true;
     decoded.values.cc_ext = buf[95];
     decoded.present.cc_ext = true;
+    for (size_t i = 0; i < 32; ++i) { decoded.values.vendor_specific[i] = buf[96 + i]; }
+    decoded.present.vendor_specific = true;
         break;
     }
     case 0x0A: {
@@ -1431,6 +1459,8 @@ openxcvr_status openxcvr_decode_sff8636_page00h_upper_administrative_for_revisio
     decoded.values.infiniband_compliance[4] = (((buf[36] >> 1) & 0x1u) != 0);
     decoded.values.infiniband_compliance[5] = (((buf[36] >> 0) & 0x1u) != 0);
     decoded.present.infiniband_compliance = true;
+    for (size_t i = 0; i < 3; ++i) { decoded.values.vendor_oui[i] = buf[37 + i]; }
+    decoded.present.vendor_oui = true;
     openxcvr_copy_ascii(decoded.values.vendor_pn, sizeof(decoded.values.vendor_pn), &buf[40], 16);
     decoded.present.vendor_pn = true;
     openxcvr_copy_ascii(decoded.values.vendor_rev, sizeof(decoded.values.vendor_rev), &buf[56], 2);
@@ -1503,6 +1533,8 @@ openxcvr_status openxcvr_decode_sff8636_page00h_upper_administrative_for_revisio
     decoded.present.ext_baud_rate = true;
     decoded.values.cc_ext = buf[95];
     decoded.present.cc_ext = true;
+    for (size_t i = 0; i < 32; ++i) { decoded.values.vendor_specific[i] = buf[96 + i]; }
+    decoded.present.vendor_specific = true;
         break;
     }
     }

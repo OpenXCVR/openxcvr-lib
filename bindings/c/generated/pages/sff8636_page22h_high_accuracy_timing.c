@@ -15,15 +15,59 @@ openxcvr_status openxcvr_decode_sff8636_page22h_high_accuracy_timing(const uint8
     out->calibration_date_day_high = (uint8_t)((buf[4] >> 0) & 0xFu);
     out->calibration_date_day_low = (((buf[5] >> 7) & 0x1u) != 0);
     out->calibration_date_sequence = (uint8_t)((buf[5] >> 0) & 0x7Fu);
+    for (size_t i = 0; i < 3; ++i) { out->calibration_unique_identifier_oui[i] = buf[6 + i]; }
+    for (size_t i = 0; i < 3; ++i) { out->calibration_unique_identifier_osi[i] = buf[9 + i]; }
     out->calibration_stratum = buf[12];
+    for (size_t i = 0; i < 9; ++i) { out->reserved_common_header[i] = buf[13 + i]; }
     out->optical_number_of_lanes = buf[22];
     out->optical_operational_mode_id = buf[23];
+    for (size_t i = 0; i < 3; ++i) { out->rx_power_delay_coefficient[0][i] = buf[24 + i]; }
+    for (size_t i = 0; i < 3; ++i) { out->rx_power_delay_coefficient[1][i] = buf[27 + i]; }
+    for (size_t i = 0; i < 3; ++i) { out->rx_power_delay_coefficient[2][i] = buf[30 + i]; }
+    for (size_t i = 0; i < 3; ++i) { out->rx_power_delay_coefficient[3][i] = buf[33 + i]; }
+    for (size_t i = 0; i < 3; ++i) { out->rx_power_delay_coefficient[4][i] = buf[36 + i]; }
     out->temperature_detune_offset = (int16_t)(((uint16_t)buf[39] << 8) | (uint16_t)buf[40]);
     out->temperature_detune_slope = (int16_t)(((uint16_t)buf[41] << 8) | (uint16_t)buf[42]);
+    out->delta_rx_max = (((uint32_t)buf[43] << 24) | ((uint32_t)buf[44] << 16) | ((uint32_t)buf[45] << 8) | (uint32_t)buf[46]);
+    out->delta_tx_max = (((uint32_t)buf[47] << 24) | ((uint32_t)buf[48] << 16) | ((uint32_t)buf[49] << 8) | (uint32_t)buf[50]);
+    out->average_rx_lane_delay[0] = (((uint32_t)buf[51] << 24) | ((uint32_t)buf[52] << 16) | ((uint32_t)buf[53] << 8) | (uint32_t)buf[54]);
+    out->average_rx_lane_delay[1] = (((uint32_t)buf[59] << 24) | ((uint32_t)buf[60] << 16) | ((uint32_t)buf[61] << 8) | (uint32_t)buf[62]);
+    out->average_rx_lane_delay[2] = (((uint32_t)buf[67] << 24) | ((uint32_t)buf[68] << 16) | ((uint32_t)buf[69] << 8) | (uint32_t)buf[70]);
+    out->average_rx_lane_delay[3] = (((uint32_t)buf[75] << 24) | ((uint32_t)buf[76] << 16) | ((uint32_t)buf[77] << 8) | (uint32_t)buf[78]);
+    out->average_tx_lane_delay[0] = (((uint32_t)buf[55] << 24) | ((uint32_t)buf[56] << 16) | ((uint32_t)buf[57] << 8) | (uint32_t)buf[58]);
+    out->average_tx_lane_delay[1] = (((uint32_t)buf[63] << 24) | ((uint32_t)buf[64] << 16) | ((uint32_t)buf[65] << 8) | (uint32_t)buf[66]);
+    out->average_tx_lane_delay[2] = (((uint32_t)buf[71] << 24) | ((uint32_t)buf[72] << 16) | ((uint32_t)buf[73] << 8) | (uint32_t)buf[74]);
+    out->average_tx_lane_delay[3] = (((uint32_t)buf[79] << 24) | ((uint32_t)buf[80] << 16) | ((uint32_t)buf[81] << 8) | (uint32_t)buf[82]);
+    for (size_t i = 0; i < 44; ++i) { out->reserved_optical_calibration_tail[i] = buf[83 + i]; }
     out->cc_calib = buf[127];
+    out->loopback_calibration_inaccuracy = (((uint32_t)buf[22] << 24) | ((uint32_t)buf[23] << 16) | ((uint32_t)buf[24] << 8) | (uint32_t)buf[25]);
+    for (size_t i = 0; i < 1; ++i) { out->reserved_loopback_154[i] = buf[26 + i]; }
+    out->loopback_tx_to_rx_delay_lane1 = (((uint32_t)buf[27] << 24) | ((uint32_t)buf[28] << 16) | ((uint32_t)buf[29] << 8) | (uint32_t)buf[30]);
+    for (size_t i = 0; i < 1; ++i) { out->reserved_loopback_159[i] = buf[31 + i]; }
+    out->loopback_tx_to_mon_delay_lane1 = (((uint32_t)buf[32] << 24) | ((uint32_t)buf[33] << 16) | ((uint32_t)buf[34] << 8) | (uint32_t)buf[35]);
+    for (size_t i = 0; i < 1; ++i) { out->reserved_loopback_164[i] = buf[36 + i]; }
+    out->loopback_rx_to_mon_delay_lane1 = (((uint32_t)buf[37] << 24) | ((uint32_t)buf[38] << 16) | ((uint32_t)buf[39] << 8) | (uint32_t)buf[40]);
+    for (size_t i = 0; i < 1; ++i) { out->reserved_loopback_169[i] = buf[41 + i]; }
+    out->loopback_tx_to_rx_delay[0] = (((uint32_t)buf[42] << 24) | ((uint32_t)buf[43] << 16) | ((uint32_t)buf[44] << 8) | (uint32_t)buf[45]);
+    out->loopback_tx_to_rx_delay[1] = (((uint32_t)buf[54] << 24) | ((uint32_t)buf[55] << 16) | ((uint32_t)buf[56] << 8) | (uint32_t)buf[57]);
+    out->loopback_tx_to_rx_delay[2] = (((uint32_t)buf[66] << 24) | ((uint32_t)buf[67] << 16) | ((uint32_t)buf[68] << 8) | (uint32_t)buf[69]);
+    out->loopback_tx_to_mon_delay[0] = (((uint32_t)buf[46] << 24) | ((uint32_t)buf[47] << 16) | ((uint32_t)buf[48] << 8) | (uint32_t)buf[49]);
+    out->loopback_tx_to_mon_delay[1] = (((uint32_t)buf[58] << 24) | ((uint32_t)buf[59] << 16) | ((uint32_t)buf[60] << 8) | (uint32_t)buf[61]);
+    out->loopback_tx_to_mon_delay[2] = (((uint32_t)buf[70] << 24) | ((uint32_t)buf[71] << 16) | ((uint32_t)buf[72] << 8) | (uint32_t)buf[73]);
+    out->loopback_rx_to_mon_delay[0] = (((uint32_t)buf[50] << 24) | ((uint32_t)buf[51] << 16) | ((uint32_t)buf[52] << 8) | (uint32_t)buf[53]);
+    out->loopback_rx_to_mon_delay[1] = (((uint32_t)buf[62] << 24) | ((uint32_t)buf[63] << 16) | ((uint32_t)buf[64] << 8) | (uint32_t)buf[65]);
+    out->loopback_rx_to_mon_delay[2] = (((uint32_t)buf[74] << 24) | ((uint32_t)buf[75] << 16) | ((uint32_t)buf[76] << 8) | (uint32_t)buf[77]);
+    for (size_t i = 0; i < 49; ++i) { out->reserved_loopback_calibration_tail[i] = buf[78 + i]; }
     return OPENXCVR_OK;
 }
 
-void openxcvr_sff8636_page22h_high_accuracy_timing_recompute_checksums(uint8_t *buf) {
+openxcvr_status openxcvr_sff8636_page22h_high_accuracy_timing_recompute_checksums(uint8_t *buf, size_t len) {
+    if (buf == NULL) {
+        return OPENXCVR_ERR_INVALID_ARGUMENT;
+    }
+    if (len < 128) {
+        return OPENXCVR_ERR_SHORT_BUFFER;
+    }
     { uint8_t c = 0; for (size_t i = 0; i < 127; i++) c += buf[i]; buf[127] = c; }
+    return OPENXCVR_OK;
 }

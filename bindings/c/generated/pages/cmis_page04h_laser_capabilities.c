@@ -50,6 +50,13 @@ openxcvr_status openxcvr_decode_cmis_page04h_laser_capabilities(const uint8_t *b
     return OPENXCVR_OK;
 }
 
-void openxcvr_cmis_page04h_laser_capabilities_recompute_checksums(uint8_t *buf) {
+openxcvr_status openxcvr_cmis_page04h_laser_capabilities_recompute_checksums(uint8_t *buf, size_t len) {
+    if (buf == NULL) {
+        return OPENXCVR_ERR_INVALID_ARGUMENT;
+    }
+    if (len < 128) {
+        return OPENXCVR_ERR_SHORT_BUFFER;
+    }
     { uint8_t c = 0; for (size_t i = 0; i < 127; i++) c += buf[i]; buf[127] = c; }
+    return OPENXCVR_OK;
 }

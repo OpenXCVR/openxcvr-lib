@@ -78,7 +78,6 @@ fields:
     provides:
       concept: laser_temperature_c
       since: "5.3"
-      until: "5.4"
       alternative: true
       present_when: "lower_memory.memory_model == false && page_01h_advertising.aux2_mon_supported == true && page_01h_advertising.aux2_mon_observable == false"
       lsb_units: "1/256 deg C"
@@ -121,7 +120,6 @@ fields:
     provides:
       concept: laser_temperature_c
       since: "5.3"
-      until: "5.4"
       alternative: true
       present_when: "lower_memory.memory_model == false && page_01h_advertising.aux3_mon_supported == true && page_01h_advertising.aux3_mon_observable == false"
       lsb_units: "1/256 deg C"

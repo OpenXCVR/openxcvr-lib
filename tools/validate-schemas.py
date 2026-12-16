@@ -400,6 +400,18 @@ def _validate_interpretation_provenance(path: Path, context: str, value, failure
             failures.append(f"{context}: interpretation requires a nonempty {key} string")
 
 
+def _rev_sort_key(raw_rev) -> tuple[tuple[int, int | str], ...]:
+    """Numeric-aware sort key for revision strings (so '2.5' < '2.11' and '9.3' < '12.3')."""
+    text = str(raw_rev or "")
+    parts: list[tuple[int, int | str]] = []
+    for token in re.findall(r"\d+|[A-Za-z]+", text):
+        if token.isdigit():
+            parts.append((0, int(token)))
+        else:
+            parts.append((1, token))
+    return tuple(parts)
+
+
 def validate_read_effects(path: Path, doc, failures: list[str]) -> None:
     """Reject uncited side-effect-free assertions, including revision overrides.
 
@@ -417,7 +429,7 @@ def validate_read_effects(path: Path, doc, failures: list[str]) -> None:
         _validate_interpretation_provenance(path, f"field {name!r}", provenance, failures)
         if effect == "none" and not _has_provenance(provenance):
             failures.append(f"{path}: field {name!r}: read_effect none requires nonempty read_effect_provenance")
-        for entry in sorted(doc.get("changed_in") or [], key=lambda e: str(e.get("rev", ""))):
+        for entry in sorted(doc.get("changed_in") or [], key=lambda e: _rev_sort_key(e.get("rev"))):
             effect = entry.get("read_effect", effect)
             provenance = entry.get("read_effect_provenance", provenance)
             if "read_effect_provenance" in entry:
@@ -561,7 +573,7 @@ def validate_page_offsets(
         ftype = f.get("type")
         bit_width = f.get("bit_width")
         bit_offset = f.get("bit_offset")
-        if ftype in NUMERIC_TYPES and "units" not in f and bit_width is None:
+        if ftype in NUMERIC_TYPES and "unit" not in f and "units" not in f and bit_width is None:
             advisories.append(f"{path}: numeric field '{name}' ({ftype}) has no units:")
         offset = f.get("offset")
         if not isinstance(offset, int):

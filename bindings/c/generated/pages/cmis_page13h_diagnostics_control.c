@@ -326,6 +326,7 @@ openxcvr_status openxcvr_decode_cmis_page13h_diagnostics_control(const uint8_t *
     out->host_scratchpad[5] = buf[61];
     out->host_scratchpad[6] = buf[62];
     out->host_scratchpad[7] = buf[63];
+    for (size_t i = 0; i < 10; ++i) { out->custom_diagnostics_control[i] = buf[68 + i]; }
     out->loss_of_reference_clock_mask = (((buf[78] >> 7) & 0x1u) != 0);
     out->pattern_check_gating_complete_mask_host[0] = (((buf[80] >> 0) & 0x1u) != 0);
     out->pattern_check_gating_complete_mask_host[1] = (((buf[80] >> 1) & 0x1u) != 0);
@@ -375,5 +376,6 @@ openxcvr_status openxcvr_decode_cmis_page13h_diagnostics_control(const uint8_t *
     out->pattern_checker_lol_mask_media[5] = (((buf[85] >> 5) & 0x1u) != 0);
     out->pattern_checker_lol_mask_media[6] = (((buf[85] >> 6) & 0x1u) != 0);
     out->pattern_checker_lol_mask_media[7] = (((buf[85] >> 7) & 0x1u) != 0);
+    for (size_t i = 0; i < 32; ++i) { out->user_pattern[i] = buf[96 + i]; }
     return OPENXCVR_OK;
 }

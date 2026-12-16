@@ -2,8 +2,14 @@
 #ifndef OPENXCVR_GENERATED_CATALOG_SFF8472_H
 #define OPENXCVR_GENERATED_CATALOG_SFF8472_H
 
+#ifndef __KERNEL__
 #include <stddef.h>
 #include <stdint.h>
+#endif
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 #ifndef OPENXCVR_CATALOG_TYPES
 #define OPENXCVR_CATALOG_TYPES
@@ -61,7 +67,8 @@ typedef enum openxcvr_unit {
 
 typedef enum openxcvr_change_source {
     OPENXCVR_CHANGE_STATIC = 0,
-    OPENXCVR_CHANGE_DYNAMIC
+    OPENXCVR_CHANGE_DYNAMIC,
+    OPENXCVR_CHANGE_UNKNOWN
 } openxcvr_change_source_t;
 
 /* Read-effect bitmask over one byte's worth of declared effects. */
@@ -242,4 +249,9 @@ typedef struct openxcvr_family_catalog {
 
 extern const openxcvr_family_catalog_t openxcvr_sff8472_catalog;
 /* 186 field revision span row(s) for sff-8472. */
+
+#ifdef __cplusplus
+}
+#endif
+
 #endif /* OPENXCVR_GENERATED_CATALOG_SFF8472_H */

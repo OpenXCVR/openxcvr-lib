@@ -699,7 +699,7 @@
       }
     },
     "nad_banks_supported": {
-      "maximum": 15,
+      "maximum": 255,
       "minimum": 0,
       "type": "integer",
       "x-openxcvr-provenance": {

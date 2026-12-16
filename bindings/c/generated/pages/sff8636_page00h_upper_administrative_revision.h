@@ -51,6 +51,7 @@ typedef struct openxcvr_sff8636_page00h_upper_administrative_presence {
     bool transmitter_tunable;
     bool vendor_name;
     bool infiniband_compliance;
+    bool vendor_oui;
     bool vendor_pn;
     bool vendor_rev;
     bool wavelength_or_copper_attenuation_2p5_5ghz;
@@ -78,6 +79,7 @@ typedef struct openxcvr_sff8636_page00h_upper_administrative_presence {
     bool enhanced_option;
     bool ext_baud_rate;
     bool cc_ext;
+    bool vendor_specific;
 } openxcvr_sff8636_page00h_upper_administrative_presence;
 
 typedef struct openxcvr_sff8636_page00h_upper_administrative_checked {

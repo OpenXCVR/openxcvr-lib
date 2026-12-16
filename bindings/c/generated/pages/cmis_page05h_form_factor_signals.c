@@ -39,10 +39,19 @@ openxcvr_status openxcvr_decode_cmis_page05h_form_factor_signals(const uint8_t *
     out->hw_status_speed_2_dd = (((buf[6] >> 4) & 0x1u) != 0);
     out->cmis_ff_active_firmware_major_revision = buf[7];
     out->cmis_ff_active_firmware_minor_revision = buf[8];
+    for (size_t i = 0; i < 108; ++i) { out->reserved_cmis_ff_137_244[i] = buf[9 + i]; }
+    for (size_t i = 0; i < 10; ++i) { out->custom_cmis_ff_245_254[i] = buf[117 + i]; }
     out->page_checksum = buf[127];
     return OPENXCVR_OK;
 }
 
-void openxcvr_cmis_page05h_form_factor_signals_recompute_checksums(uint8_t *buf) {
+openxcvr_status openxcvr_cmis_page05h_form_factor_signals_recompute_checksums(uint8_t *buf, size_t len) {
+    if (buf == NULL) {
+        return OPENXCVR_ERR_INVALID_ARGUMENT;
+    }
+    if (len < 128) {
+        return OPENXCVR_ERR_SHORT_BUFFER;
+    }
     { uint8_t c = 0; for (size_t i = 0; i < 127; i++) c += buf[i]; buf[127] = c; }
+    return OPENXCVR_OK;
 }

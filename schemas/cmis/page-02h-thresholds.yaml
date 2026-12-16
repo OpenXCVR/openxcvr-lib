@@ -124,10 +124,10 @@ fields:
     read_effect: none
     read_effect_provenance: *cmis_module_threshold_read
     provides:
-      - { concept: laser_temperature_c_health.high_alarm, instance: 0, since: "5.3", until: "5.4", alternative: true, lsb_units: "1/256 deg C", present_when: "lower_memory.memory_model == false && page_01h_advertising.aux2_mon_supported == true && page_01h_advertising.aux2_mon_observable == false" }
-      - { concept: laser_temperature_c_health.low_alarm, instance: 1, since: "5.3", until: "5.4", alternative: true, lsb_units: "1/256 deg C", present_when: "lower_memory.memory_model == false && page_01h_advertising.aux2_mon_supported == true && page_01h_advertising.aux2_mon_observable == false" }
-      - { concept: laser_temperature_c_health.high_warning, instance: 2, since: "5.3", until: "5.4", alternative: true, lsb_units: "1/256 deg C", present_when: "lower_memory.memory_model == false && page_01h_advertising.aux2_mon_supported == true && page_01h_advertising.aux2_mon_observable == false" }
-      - { concept: laser_temperature_c_health.low_warning, instance: 3, since: "5.3", until: "5.4", alternative: true, lsb_units: "1/256 deg C", present_when: "lower_memory.memory_model == false && page_01h_advertising.aux2_mon_supported == true && page_01h_advertising.aux2_mon_observable == false" }
+      - { concept: laser_temperature_c_health.high_alarm, instance: 0, since: "5.3", alternative: true, lsb_units: "1/256 deg C", present_when: "lower_memory.memory_model == false && page_01h_advertising.aux2_mon_supported == true && page_01h_advertising.aux2_mon_observable == false" }
+      - { concept: laser_temperature_c_health.low_alarm, instance: 1, since: "5.3", alternative: true, lsb_units: "1/256 deg C", present_when: "lower_memory.memory_model == false && page_01h_advertising.aux2_mon_supported == true && page_01h_advertising.aux2_mon_observable == false" }
+      - { concept: laser_temperature_c_health.high_warning, instance: 2, since: "5.3", alternative: true, lsb_units: "1/256 deg C", present_when: "lower_memory.memory_model == false && page_01h_advertising.aux2_mon_supported == true && page_01h_advertising.aux2_mon_observable == false" }
+      - { concept: laser_temperature_c_health.low_warning, instance: 3, since: "5.3", alternative: true, lsb_units: "1/256 deg C", present_when: "lower_memory.memory_model == false && page_01h_advertising.aux2_mon_supported == true && page_01h_advertising.aux2_mon_observable == false" }
     display_name: Aux2Mon<severity>Threshold
     instances: { index: severity, start: 0, end: 3 }
     offset_expr: "152 + 2 * severity"
@@ -158,10 +158,10 @@ fields:
     read_effect: none
     read_effect_provenance: *cmis_module_threshold_read
     provides:
-      - { concept: laser_temperature_c_health.high_alarm, instance: 0, since: "5.3", until: "5.4", alternative: true, lsb_units: "1/256 deg C", present_when: "lower_memory.memory_model == false && page_01h_advertising.aux3_mon_supported == true && page_01h_advertising.aux3_mon_observable == false" }
-      - { concept: laser_temperature_c_health.low_alarm, instance: 1, since: "5.3", until: "5.4", alternative: true, lsb_units: "1/256 deg C", present_when: "lower_memory.memory_model == false && page_01h_advertising.aux3_mon_supported == true && page_01h_advertising.aux3_mon_observable == false" }
-      - { concept: laser_temperature_c_health.high_warning, instance: 2, since: "5.3", until: "5.4", alternative: true, lsb_units: "1/256 deg C", present_when: "lower_memory.memory_model == false && page_01h_advertising.aux3_mon_supported == true && page_01h_advertising.aux3_mon_observable == false" }
-      - { concept: laser_temperature_c_health.low_warning, instance: 3, since: "5.3", until: "5.4", alternative: true, lsb_units: "1/256 deg C", present_when: "lower_memory.memory_model == false && page_01h_advertising.aux3_mon_supported == true && page_01h_advertising.aux3_mon_observable == false" }
+      - { concept: laser_temperature_c_health.high_alarm, instance: 0, since: "5.3", alternative: true, lsb_units: "1/256 deg C", present_when: "lower_memory.memory_model == false && page_01h_advertising.aux3_mon_supported == true && page_01h_advertising.aux3_mon_observable == false" }
+      - { concept: laser_temperature_c_health.low_alarm, instance: 1, since: "5.3", alternative: true, lsb_units: "1/256 deg C", present_when: "lower_memory.memory_model == false && page_01h_advertising.aux3_mon_supported == true && page_01h_advertising.aux3_mon_observable == false" }
+      - { concept: laser_temperature_c_health.high_warning, instance: 2, since: "5.3", alternative: true, lsb_units: "1/256 deg C", present_when: "lower_memory.memory_model == false && page_01h_advertising.aux3_mon_supported == true && page_01h_advertising.aux3_mon_observable == false" }
+      - { concept: laser_temperature_c_health.low_warning, instance: 3, since: "5.3", alternative: true, lsb_units: "1/256 deg C", present_when: "lower_memory.memory_model == false && page_01h_advertising.aux3_mon_supported == true && page_01h_advertising.aux3_mon_observable == false" }
     display_name: Aux3Mon<severity>Threshold
     instances: { index: severity, start: 0, end: 3 }
     offset_expr: "160 + 2 * severity"

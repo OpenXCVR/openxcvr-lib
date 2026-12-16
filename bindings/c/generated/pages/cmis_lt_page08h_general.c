@@ -10,6 +10,7 @@ openxcvr_status openxcvr_decode_cmis_lt_page08h_general(const uint8_t *buf, size
     }
     out->cmis_lt_major_revision = (uint8_t)((buf[0] >> 4) & 0xFu);
     out->cmis_lt_minor_revision = (uint8_t)((buf[0] >> 0) & 0xFu);
+    for (size_t i = 0; i < 7; ++i) { out->reserved_129_135[i] = buf[1 + i]; }
     out->host_supports_ffe_taps_setting = (((buf[8] >> 5) & 0x1u) != 0);
     out->host_supports_amplitude_setting = (((buf[8] >> 4) & 0x1u) != 0);
     out->host_supports_ffe_taps_read = (((buf[8] >> 3) & 0x1u) != 0);
@@ -25,6 +26,7 @@ openxcvr_status openxcvr_decode_cmis_lt_page08h_general(const uint8_t *buf, size
     out->host_supports_sqm_alarm_in_training = (((buf[12] >> 4) & 0x1u) != 0);
     out->host_supports_host_visibility = (((buf[12] >> 3) & 0x1u) != 0);
     out->host_preset_storage_level = (uint8_t)((buf[12] >> 0) & 0x7u);
+    for (size_t i = 0; i < 3; ++i) { out->reserved_141_143[i] = buf[13 + i]; }
     out->module_supports_ffe_setting = (((buf[16] >> 5) & 0x1u) != 0);
     out->module_supports_amplitude_setting = (((buf[16] >> 4) & 0x1u) != 0);
     out->module_supports_ffe_taps_read = (((buf[16] >> 3) & 0x1u) != 0);
@@ -40,9 +42,12 @@ openxcvr_status openxcvr_decode_cmis_lt_page08h_general(const uint8_t *buf, size
     out->module_supports_sqm_alarm_in_training = (((buf[20] >> 4) & 0x1u) != 0);
     out->reserved_148_bit_3 = (((buf[20] >> 3) & 0x1u) != 0);
     out->module_preset_storage_level = (uint8_t)((buf[20] >> 0) & 0x7u);
+    for (size_t i = 0; i < 3; ++i) { out->reserved_149_151[i] = buf[21 + i]; }
     out->supported_egress_protocols = (uint16_t)(((uint16_t)buf[24] << 8) | (uint16_t)buf[25]);
     out->supported_ingress_protocols = (uint16_t)(((uint16_t)buf[26] << 8) | (uint16_t)buf[27]);
+    for (size_t i = 0; i < 4; ++i) { out->reserved_156_159[i] = buf[28 + i]; }
     out->reserved_160_bits_7_1 = (uint8_t)((buf[32] >> 1) & 0x7Fu);
     out->enable_host_management_visibility = (((buf[32] >> 0) & 0x1u) != 0);
+    for (size_t i = 0; i < 95; ++i) { out->reserved_161_255[i] = buf[33 + i]; }
     return OPENXCVR_OK;
 }

@@ -119,6 +119,61 @@ def check_units_advisory():
     assert adv and "no units" in adv[0], adv
 
 
+def check_units_accepts_singular_unit_key():
+    doc = _page([
+        {"name": "a", "offset": 0, "size_bytes": 2, "type": "u16be", "unit": "0.1 uW"},
+        {"name": "b", "offset": 2, "size_bytes": 2, "type": "u16be", "units": "2 uA"},
+    ])
+    warns, adv = [], []
+    vs.validate_page_offsets(FAKE, doc, warns, adv, report_gaps=False)
+    assert not adv, adv
+
+
+def check_read_effects_sorts_revisions_numerically():
+    # "2.11" must replay AFTER "2.5" and "12.3" AFTER "9.3": if sorted
+    # lexicographically, "2.11" < "2.5" replays read_effect: none before
+    # the 2.5 entry clears provenance, or vice versa.
+    doc = {
+        "fields": [
+            {
+                "name": "sff8636_mon",
+                "changed_in": [
+                    {
+                        "rev": "2.5",
+                        "read_effect": "none",
+                        "read_effect_provenance": {"source": "SFF-8636 2.5"},
+                    },
+                    {
+                        "rev": "2.11",
+                        "read_effect_provenance": None,
+                    },
+                ],
+            },
+            {
+                "name": "sff8472_mon",
+                "changed_in": [
+                    {
+                        "rev": "9.3",
+                        "read_effect": "none",
+                        "read_effect_provenance": {"source": "SFF-8472 9.3"},
+                    },
+                    {
+                        "rev": "12.3",
+                        "read_effect_provenance": None,
+                    },
+                ],
+            },
+        ]
+    }
+    failures: list[str] = []
+    vs.validate_read_effects(FAKE, doc, failures)
+    # In true revision order, 2.11 and 12.3 clear provenance while read_effect
+    # remains "none" -> both must fail! Under lexicographic sort, 2.11 runs
+    # BEFORE 2.5 (when effect is still None) and silently passes.
+    assert any("sff8636_mon" in f and "2.11" in f for f in failures), failures
+    assert any("sff8472_mon" in f and "12.3" in f for f in failures), failures
+
+
 def check_import_cycle_detected():
     files = [Path("a/_index.yaml"), Path("b/_index.yaml")]
     docs = {

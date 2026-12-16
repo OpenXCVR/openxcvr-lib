@@ -56,6 +56,7 @@ typedef struct openxcvr_sff8636_lower_memory_presence {
     bool advanced_low_power_mode;
     bool far_side_managed;
     bool min_operating_voltage;
+    bool pcie_assigned;
     bool far_end_implementation;
     bool tx_turn_on_max_duration;
     bool data_path_init_max_duration;
@@ -64,9 +65,23 @@ typedef struct openxcvr_sff8636_lower_memory_presence {
     bool secondary_extended_spec_compliance;
     bool transceiver_subtype;
     bool fiber_face_type;
+    bool password_change_entry;
+    bool password_entry;
     bool page_select;
+    bool reserved_lower_15_21;
+    bool reserved_lower_24_25;
+    bool reserved_lower_28_29;
+    bool vendor_specific_lower_30_33;
+    bool reserved_channel_monitor_set_4;
+    bool reserved_channel_monitor_set_5;
+    bool vendor_specific_channel_monitor;
+    bool reserved_lower_82_85;
     bool sff8079_rx_application_select;
     bool sff8079_tx_application_select;
+    bool reserved_lower_89_92;
+    bool reserved_lower_94_97;
+    bool vendor_specific_lower_105_106;
+    bool reserved_lower_118;
 } openxcvr_sff8636_lower_memory_presence;
 
 typedef struct openxcvr_sff8636_lower_memory_checked {

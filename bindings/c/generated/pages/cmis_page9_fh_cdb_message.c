@@ -14,5 +14,6 @@ openxcvr_status openxcvr_decode_cmis_page9_fh_cdb_message(const uint8_t *buf, si
     out->cdb_chk_code = buf[5];
     out->rpl_length = buf[6];
     out->rpl_chk_code = buf[7];
+    for (size_t i = 0; i < 120; ++i) { out->lpl[i] = buf[8 + i]; }
     return OPENXCVR_OK;
 }

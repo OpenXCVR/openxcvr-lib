@@ -24,6 +24,7 @@ typedef struct openxcvr_page_a0h_base_memory_presence {
     bool length_om3_base;
     bool vendor_name;
     bool extended_specification_compliance;
+    bool vendor_oui;
     bool vendor_pn;
     bool vendor_rev;
     bool nominal_optical_wavelength;
@@ -47,6 +48,8 @@ typedef struct openxcvr_page_a0h_base_memory_presence {
     bool enhanced_options;
     bool sff8472_compliance;
     bool cc_ext;
+    bool vendor_specific_a0h_96_127;
+    bool vendor_specific_a0h_128_255;
 } openxcvr_page_a0h_base_memory_presence;
 
 typedef struct openxcvr_page_a0h_base_memory_checked {

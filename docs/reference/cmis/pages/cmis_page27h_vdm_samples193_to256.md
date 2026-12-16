@@ -17,7 +17,7 @@ Widths are in bits (effective IR footprint); addressing expressions and instance
 
 | Field | Offset | Bit | Width | Type | Units | Access | Category | Volatility | Read effect | Revisions | Provenance | Description |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| `vdm_sample` ×64 (`vdm_instance` 1–64) | `128 + 2 * (vdm_instance - 1)` | — | 16 | `x16be` | not recorded | `ro` | not recorded | `dynamic` (implied by `is_dynamic: true`) | not recorded | 4.0–5.4 | section: CMIS 5.3 § 8.22.2 · pdf_page: 275 · table: Table 8-171 · quote: X16 Real-time value | not recorded |
+| `vdm_sample` ×64 (`vdm_instance` 1–64) | `128 + 2 * (vdm_instance - 1)` | — | 16 | `x16be` | not recorded | `ro` | Telemetry · tags: Monitor, VDM | `dynamic` (implied by `is_dynamic: true`) | not recorded | 4.0–5.4 | section: CMIS 5.3 § 8.22.2 · pdf_page: 275 · table: Table 8-171 · quote: X16 Real-time value | not recorded |
 
 Polymorphic variants:
 
@@ -51,7 +51,7 @@ No fields of this page are present at this revision.
 
 | Field | Offset | Bit | Width | Type | Units | Access | Category | Volatility | Read effect | Provenance | Description |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| `vdm_sample` ×64 (`vdm_instance` 1–64) | `128 + 2 * (vdm_instance - 1)` | — | 16 | `x16be` | not recorded | `ro` | not recorded | `dynamic` (implied by `is_dynamic: true`) | not recorded | section: CMIS 5.3 § 8.22.2 · pdf_page: 275 · table: Table 8-171 · quote: X16 Real-time value | not recorded |
+| `vdm_sample` ×64 (`vdm_instance` 1–64) | `128 + 2 * (vdm_instance - 1)` | — | 16 | `x16be` | not recorded | `ro` | Telemetry · tags: Monitor, VDM | `dynamic` (implied by `is_dynamic: true`) | not recorded | section: CMIS 5.3 § 8.22.2 · pdf_page: 275 · table: Table 8-171 · quote: X16 Real-time value | not recorded |
 
 Polymorphic variants:
 
@@ -76,7 +76,7 @@ Discriminated by `page_23h_vdm_descriptors_193_256.observable_type[vdm_instance]
 
 | Field | Offset | Bit | Width | Type | Units | Access | Category | Volatility | Read effect | Provenance | Description |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| `vdm_sample` ×64 (`vdm_instance` 1–64) | `128 + 2 * (vdm_instance - 1)` | — | 16 | `x16be` | not recorded | `ro` | not recorded | `dynamic` (implied by `is_dynamic: true`) | not recorded | section: CMIS 5.3 § 8.22.2 · pdf_page: 275 · table: Table 8-171 · quote: X16 Real-time value | not recorded |
+| `vdm_sample` ×64 (`vdm_instance` 1–64) | `128 + 2 * (vdm_instance - 1)` | — | 16 | `x16be` | not recorded | `ro` | Telemetry · tags: Monitor, VDM | `dynamic` (implied by `is_dynamic: true`) | not recorded | section: CMIS 5.3 § 8.22.2 · pdf_page: 275 · table: Table 8-171 · quote: X16 Real-time value | not recorded |
 
 Polymorphic variants:
 
@@ -101,7 +101,7 @@ Discriminated by `page_23h_vdm_descriptors_193_256.observable_type[vdm_instance]
 
 | Field | Offset | Bit | Width | Type | Units | Access | Category | Volatility | Read effect | Provenance | Description |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| `vdm_sample` ×64 (`vdm_instance` 1–64) | `128 + 2 * (vdm_instance - 1)` | — | 16 | `x16be` | not recorded | `ro` | not recorded | `dynamic` (implied by `is_dynamic: true`) | not recorded | section: CMIS 5.3 § 8.22.2 · pdf_page: 275 · table: Table 8-171 · quote: X16 Real-time value | not recorded |
+| `vdm_sample` ×64 (`vdm_instance` 1–64) | `128 + 2 * (vdm_instance - 1)` | — | 16 | `x16be` | not recorded | `ro` | Telemetry · tags: Monitor, VDM | `dynamic` (implied by `is_dynamic: true`) | not recorded | section: CMIS 5.3 § 8.22.2 · pdf_page: 275 · table: Table 8-171 · quote: X16 Real-time value | not recorded |
 
 Polymorphic variants:
 
@@ -126,7 +126,7 @@ Discriminated by `page_23h_vdm_descriptors_193_256.observable_type[vdm_instance]
 
 | Field | Offset | Bit | Width | Type | Units | Access | Category | Volatility | Read effect | Provenance | Description |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| `vdm_sample` ×64 (`vdm_instance` 1–64) | `128 + 2 * (vdm_instance - 1)` | — | 16 | `x16be` | not recorded | `ro` | not recorded | `dynamic` (implied by `is_dynamic: true`) | not recorded | section: CMIS 5.3 § 8.22.2 · pdf_page: 275 · table: Table 8-171 · quote: X16 Real-time value | not recorded |
+| `vdm_sample` ×64 (`vdm_instance` 1–64) | `128 + 2 * (vdm_instance - 1)` | — | 16 | `x16be` | not recorded | `ro` | Telemetry · tags: Monitor, VDM | `dynamic` (implied by `is_dynamic: true`) | not recorded | section: CMIS 5.3 § 8.22.2 · pdf_page: 275 · table: Table 8-171 · quote: X16 Real-time value | not recorded |
 
 Polymorphic variants:
 
@@ -151,7 +151,7 @@ Discriminated by `page_23h_vdm_descriptors_193_256.observable_type[vdm_instance]
 
 | Field | Offset | Bit | Width | Type | Units | Access | Category | Volatility | Read effect | Provenance | Description |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| `vdm_sample` ×64 (`vdm_instance` 1–64) | `128 + 2 * (vdm_instance - 1)` | — | 16 | `x16be` | not recorded | `ro` | not recorded | `dynamic` (implied by `is_dynamic: true`) | not recorded | section: CMIS 5.3 § 8.22.2 · pdf_page: 275 · table: Table 8-171 · quote: X16 Real-time value | not recorded |
+| `vdm_sample` ×64 (`vdm_instance` 1–64) | `128 + 2 * (vdm_instance - 1)` | — | 16 | `x16be` | not recorded | `ro` | Telemetry · tags: Monitor, VDM | `dynamic` (implied by `is_dynamic: true`) | not recorded | section: CMIS 5.3 § 8.22.2 · pdf_page: 275 · table: Table 8-171 · quote: X16 Real-time value | not recorded |
 
 Polymorphic variants:
 
@@ -176,7 +176,7 @@ Discriminated by `page_23h_vdm_descriptors_193_256.observable_type[vdm_instance]
 
 | Field | Offset | Bit | Width | Type | Units | Access | Category | Volatility | Read effect | Provenance | Description |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| `vdm_sample` ×64 (`vdm_instance` 1–64) | `128 + 2 * (vdm_instance - 1)` | — | 16 | `x16be` | not recorded | `ro` | not recorded | `dynamic` (implied by `is_dynamic: true`) | not recorded | section: CMIS 5.3 § 8.22.2 · pdf_page: 275 · table: Table 8-171 · quote: X16 Real-time value | not recorded |
+| `vdm_sample` ×64 (`vdm_instance` 1–64) | `128 + 2 * (vdm_instance - 1)` | — | 16 | `x16be` | not recorded | `ro` | Telemetry · tags: Monitor, VDM | `dynamic` (implied by `is_dynamic: true`) | not recorded | section: CMIS 5.3 § 8.22.2 · pdf_page: 275 · table: Table 8-171 · quote: X16 Real-time value | not recorded |
 
 Polymorphic variants:
 

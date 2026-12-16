@@ -24,6 +24,7 @@ openxcvr_status openxcvr_decode_cmis_page00h_administrative(const uint8_t *buf, 
     }
     out->sff8024_identifier_copy = buf[0];
     openxcvr_copy_ascii(out->vendor_name, sizeof(out->vendor_name), &buf[1], 16);
+    for (size_t i = 0; i < 3; ++i) { out->vendor_oui[i] = buf[17 + i]; }
     openxcvr_copy_ascii(out->vendor_pn, sizeof(out->vendor_pn), &buf[20], 16);
     openxcvr_copy_ascii(out->vendor_rev, sizeof(out->vendor_rev), &buf[36], 2);
     openxcvr_copy_ascii(out->vendor_sn, sizeof(out->vendor_sn), &buf[38], 16);
@@ -42,6 +43,7 @@ openxcvr_status openxcvr_decode_cmis_page00h_administrative(const uint8_t *buf, 
     out->attenuation_at_12p9ghz = buf[78];
     out->attenuation_at_25p8ghz = buf[79];
     out->attenuation_at_53p1ghz = buf[80];
+    for (size_t i = 0; i < 1; ++i) { out->reserved_copper_cable_attenuation[i] = buf[81 + i]; }
     out->media_lane_unsupported_lane_1 = (((buf[82] >> 0) & 0x1u) != 0);
     out->media_lane_unsupported_lane_2 = (((buf[82] >> 1) & 0x1u) != 0);
     out->media_lane_unsupported_lane_3 = (((buf[82] >> 2) & 0x1u) != 0);
@@ -54,12 +56,23 @@ openxcvr_status openxcvr_decode_cmis_page00h_administrative(const uint8_t *buf, 
     out->media_interface_technology = buf[84];
     out->mci_flow_control_duration_encoding = (((buf[85] >> 7) & 0x1u) != 0);
     out->mci_flow_control_duration = (uint8_t)((buf[85] >> 0) & 0x7Fu);
+    for (size_t i = 0; i < 1; ++i) { out->reserved_mci_related_advertisement[i] = buf[86 + i]; }
+    for (size_t i = 0; i < 6; ++i) { out->reserved_administrative_215_220[i] = buf[87 + i]; }
+    for (size_t i = 0; i < 1; ++i) { out->custom_administrative_221[i] = buf[93 + i]; }
     out->page_checksum = buf[94];
+    for (size_t i = 0; i < 33; ++i) { out->custom_administrative_223_255[i] = buf[95 + i]; }
     return OPENXCVR_OK;
 }
 
-void openxcvr_cmis_page00h_administrative_recompute_checksums(uint8_t *buf) {
+openxcvr_status openxcvr_cmis_page00h_administrative_recompute_checksums(uint8_t *buf, size_t len) {
+    if (buf == NULL) {
+        return OPENXCVR_ERR_INVALID_ARGUMENT;
+    }
+    if (len < 128) {
+        return OPENXCVR_ERR_SHORT_BUFFER;
+    }
     { uint8_t c = 0; for (size_t i = 0; i < 94; i++) c += buf[i]; buf[94] = c; }
+    return OPENXCVR_OK;
 }
 
 openxcvr_status openxcvr_decode_cmis_page00h_administrative_vendor_name_supplied(const uint8_t *buf, size_t offset, size_t len, char *out) {

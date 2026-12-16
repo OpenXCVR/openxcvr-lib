@@ -22,6 +22,7 @@ typedef struct openxcvr_sff8636_page20h_pam4_monitoring1_presence {
     bool electrical_to_optical_lane_mapping;
     bool error_counter_reset;
     bool reserved_parameter_config_bit_3;
+    bool reserved_other_config_251_255;
 } openxcvr_sff8636_page20h_pam4_monitoring1_presence;
 
 typedef struct openxcvr_sff8636_page20h_pam4_monitoring1_checked {

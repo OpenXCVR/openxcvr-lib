@@ -14,12 +14,22 @@ typedef struct openxcvr_page_a2h_02h_tunability_rdt_rpm_presence {
     bool rdt_auto_mode;
     bool reserved_page_02h_130_bits_7_1;
     bool rdt_value;
+    bool sff8690_module_capability_advertisement;
+    bool sff8690_channel_tuning_controls;
     bool rpm_latched_alarm;
+    bool reserved_page_02h_176_191;
+    bool rpm_last_rx_msg_content;
     bool rpm_last_rx_tom_value;
     bool rpm_frame_lol_count;
+    bool rpm_frame_count;
     bool rpm_frame_tom_error_count;
     bool rpm_frame_msg_error_count;
+    bool rpm_tx_control_message;
     bool rpm_tx_modulation_index;
+    bool rpm_vendor_page_transmission_enable;
+    bool reserved_page_02h_220_239;
+    bool rpm_tx_user_data;
+    bool rpm_rx_user_data;
 } openxcvr_page_a2h_02h_tunability_rdt_rpm_presence;
 
 typedef struct openxcvr_page_a2h_02h_tunability_rdt_rpm_checked {

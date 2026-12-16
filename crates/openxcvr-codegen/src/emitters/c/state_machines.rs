@@ -57,9 +57,11 @@ pub fn emit_shared_types_header() -> String {
             " * owned by the kernel module. Mirrors openxcvr-core::fsm one-for-one.\n",
             " */\n",
             "#pragma once\n\n",
+            "#ifndef __KERNEL__\n",
             "#include <stdbool.h>\n",
             "#include <stddef.h>\n",
-            "#include <stdint.h>\n\n",
+            "#include <stdint.h>\n",
+            "#endif\n\n",
             "#ifdef __cplusplus\n",
             "extern \"C\" {{\n",
             "#endif\n\n",
@@ -925,7 +927,9 @@ pub fn emit_state_machine_c_header(
         ns = schema.format.namespace(),
     ));
     out.push_str("#pragma once\n\n");
-    out.push_str("#include <stdint.h>\n\n");
+    out.push_str("#ifndef __KERNEL__\n");
+    out.push_str("#include <stdint.h>\n");
+    out.push_str("#endif\n\n");
     out.push_str("#include \"fsm/behaviour_tables.h\"\n");
     if !state.space {
         // All-reported machine: states are members of the generated registry
@@ -936,6 +940,7 @@ pub fn emit_state_machine_c_header(
         ));
     }
     out.push('\n');
+    out.push_str("#ifdef __cplusplus\nextern \"C\" {\n#endif\n\n");
     if let Some(title) = &schema.title {
         out.push_str(&format!("/* {title} */\n"));
     }
@@ -968,6 +973,7 @@ pub fn emit_state_machine_c_header(
     out.push_str(&format!(
         "const openxcvr_fsm_table *{p}_for_rev_byte(uint8_t cmis_rev_byte);\n"
     ));
+    out.push_str("\n#ifdef __cplusplus\n}\n#endif\n");
     Ok(out)
 }
 

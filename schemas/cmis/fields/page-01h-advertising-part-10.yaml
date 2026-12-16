@@ -343,8 +343,8 @@ fields:
     display_name: NADBanksSupported
     offset: 175
     bit_offset: 0
-    bit_width: 4
-    type: u4
+    bit_width: 8
+    type: u8
     since: "5.3"
     access: ro
     read_effect: none
@@ -356,6 +356,9 @@ fields:
       pdf_page: 182
       basis: "Plain RO static advertisement, with no read-triggered effect."
     changed_in:
+      - rev: "5.3"
+        bit_width: 4
+        type: u4
       - rev: "5.4"
         bit_width: 8
         type: u8

@@ -40,5 +40,6 @@ openxcvr_status openxcvr_decode_cmis_page62h_lane_supervision_thresholds(const u
     out->output_power_threshold_lo_warning_tx[5] = (int16_t)(((uint16_t)buf[46] << 8) | (uint16_t)buf[47]);
     out->output_power_threshold_lo_warning_tx[6] = (int16_t)(((uint16_t)buf[54] << 8) | (uint16_t)buf[55]);
     out->output_power_threshold_lo_warning_tx[7] = (int16_t)(((uint16_t)buf[62] << 8) | (uint16_t)buf[63]);
+    for (size_t i = 0; i < 64; ++i) { out->reserved_page_62h_192_255[i] = buf[64 + i]; }
     return OPENXCVR_OK;
 }

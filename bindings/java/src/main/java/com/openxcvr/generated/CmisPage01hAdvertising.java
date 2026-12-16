@@ -404,7 +404,7 @@ public final class CmisPage01hAdvertising {
             (((buf[46] & 0xFF) >> 6) & 0x1) != 0,
             (((buf[46] & 0xFF) >> 5) & 0x1) != 0,
             ((buf[46] & 0xFF) & 0x1F),
-            ((buf[47] & 0xFF) & 0xF),
+            (buf[47] & 0xFF),
             new int[] { ((buf[48] & 0xFF)), ((buf[49] & 0xFF)), ((buf[50] & 0xFF)), ((buf[51] & 0xFF)), ((buf[52] & 0xFF)), ((buf[53] & 0xFF)), ((buf[54] & 0xFF)), ((buf[55] & 0xFF)), ((buf[56] & 0xFF)), ((buf[57] & 0xFF)), ((buf[58] & 0xFF)), ((buf[59] & 0xFF)), ((buf[60] & 0xFF)), ((buf[61] & 0xFF)), ((buf[62] & 0xFF)) },
             new int[] { (buf[95] & 0xFF), (buf[99] & 0xFF), (buf[103] & 0xFF), (buf[107] & 0xFF), (buf[111] & 0xFF), (buf[115] & 0xFF), (buf[119] & 0xFF) },
             new int[] { (buf[96] & 0xFF), (buf[100] & 0xFF), (buf[104] & 0xFF), (buf[108] & 0xFF), (buf[112] & 0xFF), (buf[116] & 0xFF), (buf[120] & 0xFF) },
@@ -866,7 +866,7 @@ public final class CmisPage01hAdvertising {
     }
 
     public static void setNadBanksSupported(byte[] buf, int value) {
-        buf[47] = (byte) ((buf[47] & ~(0xF << 0)) | ((value & 0xF) << 0));
+        buf[47] = (byte) value;
     }
 
     public static void setMediaLaneAssignmentOptionsApp(byte[] buf, int index, int value) {

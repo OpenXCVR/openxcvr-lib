@@ -327,20 +327,13 @@ struct MetadataTemplate {
     // on the field row, not on a template every inheriting row would share,
     // so a template that writes it is an unknown key and is rejected.
     //
-    // Declared template vocabulary the `_index.yaml` template sets use but
-    // template inheritance does not apply: `field_type`, `tags` and `scope`
-    // mirror the `PageField` keys of the same names, and applying them to
-    // fields would change generated output. Retained (never read yet) so the
-    // declared vocabulary is lossless instead of silently dropped — and
-    // strict: a template key outside this vocabulary is rejected, which is
-    // the only way a template typo becomes visible at all.
-    #[allow(dead_code)]
+    // Template-supplied field category, tags and scope mirror the `PageField`
+    // keys of the same names and are inherited by fields referencing the
+    // template (explicit field values override or append without duplicating).
     #[serde(default)]
     field_type: Option<String>,
-    #[allow(dead_code)]
     #[serde(default)]
     tags: Vec<String>,
-    #[allow(dead_code)]
     #[serde(default)]
     scope: Option<serde_norway::Value>,
 }
@@ -470,6 +463,21 @@ fn inherit_templates(
         }
         if field.access.is_none() {
             field.access = inherited.access;
+        }
+        if field.field_category.is_none() {
+            field.field_category = inherited.field_type;
+        }
+        if !inherited.tags.is_empty() {
+            let mut merged = inherited.tags;
+            for tag in field.tags.drain(..) {
+                if !merged.contains(&tag) {
+                    merged.push(tag);
+                }
+            }
+            field.tags = merged;
+        }
+        if field.scope.is_none() {
+            field.scope = inherited.scope;
         }
         if let Some(mut flags) = inherited.flags {
             if let Some(explicit) = &field.flags {
@@ -1102,6 +1110,73 @@ fields:
         assert_eq!(
             prov.get("spec").and_then(|v| v.as_str()),
             Some("CMIS 5.3 § 8.2")
+        );
+    }
+
+    #[test]
+    fn inherit_templates_propagates_field_type_tags_and_scope() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        std::fs::write(
+            dir.path().join("_index.yaml"),
+            r#"schema: openxcvr.schema_index.v1
+kind: memory_map
+spec:
+  id: test
+  revision: "1.0"
+templates:
+  telemetry_module:
+    access: ro
+    field_type: Telemetry
+    tags: [Monitor, Module]
+    scope: { module: true }
+includes:
+  - page.yaml
+"#,
+        )
+        .unwrap();
+        let page_path = dir.path().join("page.yaml");
+        std::fs::write(
+            &page_path,
+            r#"schema: openxcvr.page.v2
+kind: page
+id: TestTemplatePage
+title: T
+page_address: lower
+fields:
+  - name: inherited_all
+    template: telemetry_module
+    offset: 0
+    type: u16be
+  - name: explicit_override
+    template: telemetry_module
+    offset: 2
+    type: u16be
+    field_type: Informational
+    tags: [Module, Custom]
+    scope: { lane: 1 }
+"#,
+        )
+        .unwrap();
+        let page = load_page_schema(&page_path).expect("load");
+        let f0 = &page.fields[0];
+        assert_eq!(f0.field_category.as_deref(), Some("Telemetry"));
+        assert_eq!(f0.tags, vec!["Monitor", "Module"]);
+        assert_eq!(
+            f0.scope
+                .as_ref()
+                .and_then(|s| s.get("module"))
+                .and_then(|v| v.as_bool()),
+            Some(true)
+        );
+        let f1 = &page.fields[1];
+        assert_eq!(f1.field_category.as_deref(), Some("Informational"));
+        assert_eq!(f1.tags, vec!["Monitor", "Module", "Custom"]);
+        assert_eq!(
+            f1.scope
+                .as_ref()
+                .and_then(|s| s.get("lane"))
+                .and_then(|v| v.as_i64()),
+            Some(1)
         );
     }
 }

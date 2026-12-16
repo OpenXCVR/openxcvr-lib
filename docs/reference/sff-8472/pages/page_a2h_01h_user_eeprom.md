@@ -17,5 +17,5 @@ Widths are in bits (effective IR footprint); addressing expressions and instance
 
 | Field | Offset | Bit | Width | Type | Units | Access | Category | Volatility | Read effect | Provenance | Description |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| `user_eeprom` | 128 | — | 960 | `bytes[120]` | not recorded | `rw` | not recorded | `static` (implied by `is_dynamic: false`) | not recorded | section: SFF-8472 v12.5a § 11.1 · pdf_page: 52 · table: Table 11-1 · quote: Page 01h may address the same data as in page 00h, or may represent an additional 120 bytes | not recorded |
-| `vendor_specific_control_functions` | 248 | — | 64 | `bytes[8]` | not recorded | `rw` | not recorded | `static` (implied by `is_dynamic: false`) | not recorded | section: SFF-8472 v12.5a § 11.2 · pdf_page: 52 · table: Table 11-2 · quote: Vendor specific control functions | not recorded |
+| `user_eeprom` | 128 | — | 960 | `bytes[120]` | not recorded | `rw` | Storage · tags: Storage | `static` (implied by `is_dynamic: false`) | not recorded | section: SFF-8472 v12.5a § 11.1 · pdf_page: 52 · table: Table 11-1 · quote: Page 01h may address the same data as in page 00h, or may represent an additional 120 bytes | not recorded |
+| `vendor_specific_control_functions` | 248 | — | 64 | `bytes[8]` | not recorded | `rw` | VendorSpecific · tags: VendorSpecific | `static` (implied by `is_dynamic: false`) | not recorded | section: SFF-8472 v12.5a § 11.2 · pdf_page: 52 · table: Table 11-2 · quote: Vendor specific control functions | not recorded |

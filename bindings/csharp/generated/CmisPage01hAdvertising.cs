@@ -270,7 +270,7 @@ namespace OpenXcvr.Generated
                 ((buf[46] >> 6) & 0x1) != 0,
                 ((buf[46] >> 5) & 0x1) != 0,
                 (buf[46] & 0x1F),
-                (buf[47] & 0xF),
+                (int)buf[47],
                 new int[] { (int)buf[48], (int)buf[49], (int)buf[50], (int)buf[51], (int)buf[52], (int)buf[53], (int)buf[54], (int)buf[55], (int)buf[56], (int)buf[57], (int)buf[58], (int)buf[59], (int)buf[60], (int)buf[61], (int)buf[62] },
                 new int[] { (int)buf[95], (int)buf[99], (int)buf[103], (int)buf[107], (int)buf[111], (int)buf[115], (int)buf[119] },
                 new int[] { (int)buf[96], (int)buf[100], (int)buf[104], (int)buf[108], (int)buf[112], (int)buf[116], (int)buf[120] },
@@ -840,7 +840,7 @@ namespace OpenXcvr.Generated
 
         public static void SetNadBanksSupported(byte[] buf, int value)
         {
-            buf[47] = (byte)((buf[47] & ~(0xF << 0)) | ((value & 0xF) << 0));
+            buf[47] = (byte)value;
         }
 
         public static void SetMediaLaneAssignmentOptionsApp(byte[] buf, int index, int value)

@@ -60,8 +60,14 @@ fn check_extraction(f: &PageField, base: i64, page_size: i64) -> Result<(), Stri
         | FieldType::U6
         | FieldType::U7 => (1, 8, true),
         FieldType::U8 | FieldType::I8 | FieldType::EnumRef => (1, 8, false),
-        FieldType::U16Be | FieldType::I16Be => (2, 16, false),
-        FieldType::Ascii => (i64::from(f.size_bytes.unwrap_or(0)), width, false),
+        FieldType::U16Be
+        | FieldType::I16Be
+        | FieldType::U16Le
+        | FieldType::F16Be
+        | FieldType::X16Be => (2, 16, false),
+        FieldType::U32Be | FieldType::I32Be => (4, 32, false),
+        FieldType::U64Le | FieldType::U64Be => (8, 64, false),
+        FieldType::Ascii | FieldType::Bytes => (i64::from(f.size_bytes.unwrap_or(0)), width, false),
         _ => return Err(format!("non-emittable type {:?}", f.ty)),
     };
     if bytes <= 0 || width == 0 || width > allowed_width || (!packed && width != allowed_width) {
@@ -102,7 +108,7 @@ fn check_extraction(f: &PageField, base: i64, page_size: i64) -> Result<(), Stri
 fn shape(f: &PageField) -> (Option<i64>, Option<u32>) {
     (
         f.instances.as_ref().map(|i| i.end - i.start + 1),
-        matches!(f.ty, FieldType::Ascii).then_some(f.size_bytes.unwrap_or(0)),
+        matches!(f.ty, FieldType::Ascii | FieldType::Bytes).then_some(f.size_bytes.unwrap_or(0)),
     )
 }
 

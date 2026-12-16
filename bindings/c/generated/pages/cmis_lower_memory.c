@@ -143,6 +143,8 @@ openxcvr_status openxcvr_decode_cmis_lower_memory(const uint8_t *buf, size_t len
     out->media_lane_count_app[5] = (uint8_t)((buf[108] >> 0) & 0xFu);
     out->media_lane_count_app[6] = (uint8_t)((buf[112] >> 0) & 0xFu);
     out->media_lane_count_app[7] = (uint8_t)((buf[116] >> 0) & 0xFu);
+    out->password_change_entry_area = (((uint32_t)buf[118] << 24) | ((uint32_t)buf[119] << 16) | ((uint32_t)buf[120] << 8) | (uint32_t)buf[121]);
+    out->password_entry_area = (((uint32_t)buf[122] << 24) | ((uint32_t)buf[123] << 16) | ((uint32_t)buf[124] << 8) | (uint32_t)buf[125]);
     out->bank_select = buf[126];
     out->page_select = buf[127];
     return OPENXCVR_OK;

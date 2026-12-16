@@ -969,7 +969,7 @@ impl CmisPage01hAdvertising {
             page_61h_supported: (buf[46] >> 6) & 1 != 0,
             page_62h_supported: (buf[46] >> 5) & 1 != 0,
             extra_lane_banks_supported: buf[46] & 0x1f,
-            nad_banks_supported: buf[47] & 0x0f,
+            nad_banks_supported: buf[47],
             host_interface_id_app: [
                 Sff8024HostElectricalInterface::from(buf[95] as u8),
                 Sff8024HostElectricalInterface::from(buf[99] as u8),
@@ -1599,7 +1599,7 @@ impl CmisPage01hAdvertising {
     }
 
     pub fn set_nad_banks_supported(buf: &mut [u8; 128], value: u8) {
-        buf[47] = (buf[47] & !(0x0fu8 << 0)) | ((value & 0x0f) << 0);
+        buf[47] = value;
     }
 
     pub fn set_host_interface_id_app(

@@ -60,7 +60,7 @@ A unified concept is a family-independent transceiver property declared under `s
 | `tx_power_dbm` | yes | yes | yes | yes | yes | yes | yes |
 | `tx_bias_ma` | — | — | — | — | — | yes | yes |
 | `rx_power_dbm` | — | — | — | — | — | yes | yes |
-| `laser_temperature_c` | — | — | — | — | — | yes | — |
+| `laser_temperature_c` | — | — | — | — | — | yes | yes |
 | `tec_current_ma` | — | — | — | — | — | — | — |
 | `temperature_c_health` | yes | yes | yes | yes | yes | yes | yes |
 | `temperature_c_health.high_alarm` | yes | yes | yes | yes | yes | yes | yes |
@@ -97,13 +97,13 @@ A unified concept is a family-independent transceiver property declared under `s
 | `rx_power_dbm_health.low_warning` | — | — | — | — | — | yes | yes |
 | `rx_power_dbm_health.verdict` | — | — | — | — | — | yes | yes |
 | `rx_power_dbm_health.tripped_bound` | — | — | — | — | — | yes | yes |
-| `laser_temperature_c_health` | — | — | — | — | — | yes | — |
-| `laser_temperature_c_health.high_alarm` | — | — | — | — | — | yes | — |
-| `laser_temperature_c_health.low_alarm` | — | — | — | — | — | yes | — |
-| `laser_temperature_c_health.high_warning` | — | — | — | — | — | yes | — |
-| `laser_temperature_c_health.low_warning` | — | — | — | — | — | yes | — |
-| `laser_temperature_c_health.verdict` | — | — | — | — | — | yes | — |
-| `laser_temperature_c_health.tripped_bound` | — | — | — | — | — | yes | — |
+| `laser_temperature_c_health` | — | — | — | — | — | yes | yes |
+| `laser_temperature_c_health.high_alarm` | — | — | — | — | — | yes | yes |
+| `laser_temperature_c_health.low_alarm` | — | — | — | — | — | yes | yes |
+| `laser_temperature_c_health.high_warning` | — | — | — | — | — | yes | yes |
+| `laser_temperature_c_health.low_warning` | — | — | — | — | — | yes | yes |
+| `laser_temperature_c_health.verdict` | — | — | — | — | — | yes | yes |
+| `laser_temperature_c_health.tripped_bound` | — | — | — | — | — | yes | yes |
 | `tec_current_ma_health` | — | — | — | — | — | — | — |
 | `tec_current_ma_health.high_alarm` | — | — | — | — | — | — | — |
 | `tec_current_ma_health.low_alarm` | — | — | — | — | — | — | — |
@@ -230,9 +230,9 @@ A unified concept is a family-independent transceiver property declared under `s
 | `tx_disable_control` | yes | yes | yes | yes | yes | yes | yes |
 | `low_power_control` | yes | yes | yes | yes | yes | yes | yes |
 | `software_reset_control` | yes | yes | yes | yes | yes | yes | yes |
-| `staged_application_code` | — | — | — | — | — | yes | — |
-| `staged_data_path_id` | — | — | — | — | — | yes | — |
-| `apply_staged_application` | — | — | — | — | — | yes | — |
+| `staged_application_code` | — | — | — | — | — | yes | yes |
+| `staged_data_path_id` | — | — | — | — | — | yes | yes |
+| `apply_staged_application` | — | — | — | — | — | yes | yes |
 
 ### CMIS direct field bindings
 
@@ -253,7 +253,7 @@ A unified concept is a family-independent transceiver property declared under `s
 | `applications.media_lane_count` | — | `CmisLowerMemory` | `media_lane_count_app` | 3.0–5.4 |
 | `applications.media_lane_count` | — | `CmisPage01hAdvertising` | `media_lane_count_app` | 3.0–5.4 |
 | `applications.media_lane_count` | — | `CmisPage1ChNormalizedApplicationDescriptors` | `media_lane_count_nad` | 5.3–5.4 |
-| `apply_staged_application` | — | `CmisPage10hLaneControl` | `scs0_apply_dp_init_lane` | 5.3 |
+| `apply_staged_application` | — | `CmisPage10hLaneControl` | `scs0_apply_dp_init_lane` | 5.3–5.4 |
 | `aux1_high_alarm_flag` | — | `CmisLowerMemory` | `aux1_mon_high_alarm_flag` | 3.0–5.4 |
 | `aux1_high_warning_flag` | — | `CmisLowerMemory` | `aux1_mon_high_warning_flag` | 3.0–5.4 |
 | `aux1_low_alarm_flag` | — | `CmisLowerMemory` | `aux1_mon_low_alarm_flag` | 3.0–5.4 |
@@ -311,16 +311,16 @@ A unified concept is a family-independent transceiver property declared under `s
 | `host_side_snr_db` | — | `CmisPage14hDiagnosticsResults` | `host_side_snr` | 5.0–5.4 (selector-acquired) |
 | `inactive_firmware.major` | — | `CmisPage01hAdvertising` | `module_inactive_firmware_major_revision` | 4.0–5.4 |
 | `inactive_firmware.minor` | — | `CmisPage01hAdvertising` | `module_inactive_firmware_minor_revision` | 4.0–5.4 |
-| `laser_temperature_c` | — | `CmisLowerMemory` | `aux2_mon_value` | 5.3 |
-| `laser_temperature_c` | — | `CmisLowerMemory` | `aux3_mon_value` | 5.3 |
-| `laser_temperature_c_health.high_alarm` | — | `CmisPage02hThresholds` | `aux2_mon_threshold` | 5.3 |
-| `laser_temperature_c_health.high_alarm` | — | `CmisPage02hThresholds` | `aux3_mon_threshold` | 5.3 |
-| `laser_temperature_c_health.high_warning` | — | `CmisPage02hThresholds` | `aux2_mon_threshold` | 5.3 |
-| `laser_temperature_c_health.high_warning` | — | `CmisPage02hThresholds` | `aux3_mon_threshold` | 5.3 |
-| `laser_temperature_c_health.low_alarm` | — | `CmisPage02hThresholds` | `aux2_mon_threshold` | 5.3 |
-| `laser_temperature_c_health.low_alarm` | — | `CmisPage02hThresholds` | `aux3_mon_threshold` | 5.3 |
-| `laser_temperature_c_health.low_warning` | — | `CmisPage02hThresholds` | `aux2_mon_threshold` | 5.3 |
-| `laser_temperature_c_health.low_warning` | — | `CmisPage02hThresholds` | `aux3_mon_threshold` | 5.3 |
+| `laser_temperature_c` | — | `CmisLowerMemory` | `aux2_mon_value` | 5.3–5.4 |
+| `laser_temperature_c` | — | `CmisLowerMemory` | `aux3_mon_value` | 5.3–5.4 |
+| `laser_temperature_c_health.high_alarm` | — | `CmisPage02hThresholds` | `aux2_mon_threshold` | 5.3–5.4 |
+| `laser_temperature_c_health.high_alarm` | — | `CmisPage02hThresholds` | `aux3_mon_threshold` | 5.3–5.4 |
+| `laser_temperature_c_health.high_warning` | — | `CmisPage02hThresholds` | `aux2_mon_threshold` | 5.3–5.4 |
+| `laser_temperature_c_health.high_warning` | — | `CmisPage02hThresholds` | `aux3_mon_threshold` | 5.3–5.4 |
+| `laser_temperature_c_health.low_alarm` | — | `CmisPage02hThresholds` | `aux2_mon_threshold` | 5.3–5.4 |
+| `laser_temperature_c_health.low_alarm` | — | `CmisPage02hThresholds` | `aux3_mon_threshold` | 5.3–5.4 |
+| `laser_temperature_c_health.low_warning` | — | `CmisPage02hThresholds` | `aux2_mon_threshold` | 5.3–5.4 |
+| `laser_temperature_c_health.low_warning` | — | `CmisPage02hThresholds` | `aux3_mon_threshold` | 5.3–5.4 |
 | `latched_rx_cdr_lol` | — | `CmisPage11hLaneStatus` | `cdr_lol_flag_rx` | 3.0–5.4 |
 | `latched_rx_los` | — | `CmisPage11hLaneStatus` | `los_flag_rx` | 3.0–5.4 |
 | `latched_tx_cdr_lol` | — | `CmisPage11hLaneStatus` | `cdr_lol_flag_tx` | 3.0–5.4 |
@@ -368,8 +368,8 @@ A unified concept is a family-independent transceiver property declared under `s
 | `rx_power_low_warning_flag` | — | `CmisPage11hLaneStatus` | `optical_power_low_warning_flag_rx` | 3.0–5.4 |
 | `serial_number` | — | `CmisPage00hAdministrative` | `vendor_sn` | 3.0–5.4 |
 | `software_reset_control` | — | `CmisLowerMemory` | `software_reset` | 3.0–5.4 |
-| `staged_application_code` | — | `CmisPage10hLaneControl` | `scs0_app_sel_code_lane` | 5.3 |
-| `staged_data_path_id` | — | `CmisPage10hLaneControl` | `scs0_data_path_id_lane` | 5.3 |
+| `staged_application_code` | — | `CmisPage10hLaneControl` | `scs0_app_sel_code_lane` | 5.3–5.4 |
+| `staged_data_path_id` | — | `CmisPage10hLaneControl` | `scs0_data_path_id_lane` | 5.3–5.4 |
 | `supply_voltage_high_alarm_flag` | — | `CmisLowerMemory` | `vcc_mon_high_alarm_flag` | 3.0–5.4 |
 | `supply_voltage_high_warning_flag` | — | `CmisLowerMemory` | `vcc_mon_high_warning_flag` | 3.0–5.4 |
 | `supply_voltage_low_alarm_flag` | — | `CmisLowerMemory` | `vcc_mon_low_alarm_flag` | 3.0–5.4 |

@@ -7,7 +7,10 @@
  * present-zero is also valid. One presence flag covers an entire array.
  * Presence is applicability, NOT enum validity; enum storage is raw. */
 typedef struct openxcvr_sff8636_page21h_pam4_monitoring2_presence {
-    bool _unused;
+    bool pam4_threshold_high_alarm;
+    bool pam4_threshold_low_alarm;
+    bool pam4_threshold_high_warning;
+    bool pam4_threshold_low_warning;
 } openxcvr_sff8636_page21h_pam4_monitoring2_presence;
 
 typedef struct openxcvr_sff8636_page21h_pam4_monitoring2_checked {

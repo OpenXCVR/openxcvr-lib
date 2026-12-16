@@ -14,9 +14,11 @@ typedef struct openxcvr_page_a2h_diagnostics_base_presence {
     bool rx_power_threshold;
     bool optional_laser_temperature_threshold;
     bool optional_tec_current_threshold;
+    bool rx_power_coefficient;
     bool external_calibration_linear_term;
     bool max_power_consumption;
     bool secondary_extended_specification_compliance;
+    bool reserved_calibration_or_enhanced_tail;
     bool cc_dmi;
     bool optional_laser_temperature;
     bool optional_tec_current;
@@ -28,6 +30,7 @@ typedef struct openxcvr_page_a2h_diagnostics_base_presence {
     bool tx_fault_state;
     bool rx_los_state;
     bool data_not_ready;
+    bool reserved_a2h_111;
     bool alarm_warning_flag;
     bool adaptive_input_eq_fail_flag;
     bool soft_rate_select_rs1;
@@ -39,7 +42,10 @@ typedef struct openxcvr_page_a2h_diagnostics_base_presence {
     bool gfc64_mode_select;
     bool optional_tx_cdr_unlocked;
     bool optional_rx_cdr_unlocked;
+    bool vendor_specific_a2h_120_126;
     bool page_select;
+    bool user_eeprom_or_paged_region;
+    bool paged_region_vendor_specific_tail;
 } openxcvr_page_a2h_diagnostics_base_presence;
 
 typedef struct openxcvr_page_a2h_diagnostics_base_checked {

@@ -23,5 +23,6 @@ openxcvr_status openxcvr_decode_sff8636_page02h_user_eeprom(const uint8_t *buf, 
         return OPENXCVR_ERR_SHORT_BUFFER;
     }
     openxcvr_copy_ascii(out->clei_code, sizeof(out->clei_code), &buf[0], 10);
+    for (size_t i = 0; i < 128; ++i) { out->user_eeprom[i] = buf[0 + i]; }
     return OPENXCVR_OK;
 }

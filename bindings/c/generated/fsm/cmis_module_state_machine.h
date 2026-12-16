@@ -13,9 +13,15 @@
  */
 #pragma once
 
+#ifndef __KERNEL__
 #include <stdint.h>
+#endif
 
 #include "fsm/behaviour_tables.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 /* CMIS Module State Machine */
 /* The complete state space of `CmisModuleStateMachine`: the reported states the module
@@ -58,3 +64,7 @@ const openxcvr_fsm_table *openxcvr_cmis_module_state_machine_for_revision(uint8_
  * this machine covers.
  */
 const openxcvr_fsm_table *openxcvr_cmis_module_state_machine_for_rev_byte(uint8_t cmis_rev_byte);
+
+#ifdef __cplusplus
+}
+#endif

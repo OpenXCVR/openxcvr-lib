@@ -24,5 +24,7 @@ openxcvr_status openxcvr_decode_cmis_page18h_control_set_extension(const uint8_t
     out->scs1_nad_block_index[5] = (uint8_t)((buf[13] >> 0) & 0xFu);
     out->scs1_nad_block_index[6] = (uint8_t)((buf[14] >> 0) & 0xFu);
     out->scs1_nad_block_index[7] = (uint8_t)((buf[15] >> 0) & 0xFu);
+    for (size_t i = 0; i < 56; ++i) { out->scs0_versatile_control_set_parameter_space[i] = buf[16 + i]; }
+    for (size_t i = 0; i < 56; ++i) { out->scs1_versatile_control_set_parameter_space[i] = buf[72 + i]; }
     return OPENXCVR_OK;
 }

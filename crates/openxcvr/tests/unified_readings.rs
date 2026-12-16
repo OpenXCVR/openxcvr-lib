@@ -291,7 +291,9 @@ fn laser_and_tec_bindings_are_revision_qualified() {
         laser_sources,
         [
             (Rev::CMIS_5_3, "aux2_mon_value"),
-            (Rev::CMIS_5_3, "aux3_mon_value")
+            (Rev::CMIS_5_3, "aux3_mon_value"),
+            (Rev::CMIS_5_4, "aux2_mon_value"),
+            (Rev::CMIS_5_4, "aux3_mon_value"),
         ]
     );
 }

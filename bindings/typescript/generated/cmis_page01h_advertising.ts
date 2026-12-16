@@ -266,7 +266,7 @@ export function decodeCmisPage01hAdvertising(buf: Uint8Array): CmisPage01hAdvert
     page61hSupported: ((buf[46] >> 6) & 0x1) !== 0,
     page62hSupported: ((buf[46] >> 5) & 0x1) !== 0,
     extraLaneBanksSupported: (buf[46] & 0x1F),
-    nadBanksSupported: (buf[47] & 0xF),
+    nadBanksSupported: buf[47],
     mediaLaneAssignmentOptionsApp: [buf[48], buf[49], buf[50], buf[51], buf[52], buf[53], buf[54], buf[55], buf[56], buf[57], buf[58], buf[59], buf[60], buf[61], buf[62]],
     hostInterfaceIdApp: [buf[95], buf[99], buf[103], buf[107], buf[111], buf[115], buf[119]],
     mediaInterfaceIdApp: [buf[96], buf[100], buf[104], buf[108], buf[112], buf[116], buf[120]],
@@ -728,7 +728,7 @@ export function setCmisPage01hAdvertisingExtraLaneBanksSupported(buf: Uint8Array
 }
 
 export function setCmisPage01hAdvertisingNadBanksSupported(buf: Uint8Array, value: number): void {
-  buf[47] = (buf[47] & ~(0xF << 0)) | ((value & 0xF) << 0);
+  buf[47] = value & 0xFF;
 }
 
 export function setCmisPage01hAdvertisingMediaLaneAssignmentOptionsApp(buf: Uint8Array, index: number, value: number): void {

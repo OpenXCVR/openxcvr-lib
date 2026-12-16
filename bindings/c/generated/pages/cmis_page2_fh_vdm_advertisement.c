@@ -14,6 +14,7 @@ openxcvr_status openxcvr_decode_cmis_page2_fh_vdm_advertisement(const uint8_t *b
     out->power_saving_support = (((buf[0] >> 2) & 0x1u) != 0);
     out->vdm_support = (uint8_t)((buf[0] >> 0) & 0x3u);
     out->fine_interval_length = (uint16_t)(((uint16_t)buf[1] << 8) | (uint16_t)buf[2]);
+    for (size_t i = 0; i < 13; ++i) { out->reserved_bytes_131_143[i] = buf[3 + i]; }
     out->freeze_request = (((buf[16] >> 7) & 0x1u) != 0);
     out->power_saving_mode = (((buf[16] >> 6) & 0x1u) != 0);
     out->reserved_byte_144_bits_5_0 = (uint8_t)((buf[16] >> 0) & 0x3Fu);
@@ -22,5 +23,6 @@ openxcvr_status openxcvr_decode_cmis_page2_fh_vdm_advertisement(const uint8_t *b
     out->freeze_done = (((buf[17] >> 7) & 0x1u) != 0);
     out->unfreeze_done = (((buf[17] >> 6) & 0x1u) != 0);
     out->reserved_byte_145_bits_5_0 = (uint8_t)((buf[17] >> 0) & 0x3Fu);
+    for (size_t i = 0; i < 110; ++i) { out->reserved_bytes_146_255[i] = buf[18 + i]; }
     return OPENXCVR_OK;
 }

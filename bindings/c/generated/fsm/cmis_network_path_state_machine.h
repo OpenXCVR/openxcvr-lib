@@ -13,10 +13,16 @@
  */
 #pragma once
 
+#ifndef __KERNEL__
 #include <stdint.h>
+#endif
 
 #include "fsm/behaviour_tables.h"
 #include "enums/cmis_network_path_state.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 /* CMIS Network Path State Machine */
 /* States are members of the generated registry enum
@@ -34,3 +40,7 @@ const openxcvr_fsm_table *openxcvr_cmis_network_path_state_machine_for_revision(
  * this machine covers.
  */
 const openxcvr_fsm_table *openxcvr_cmis_network_path_state_machine_for_rev_byte(uint8_t cmis_rev_byte);
+
+#ifdef __cplusplus
+}
+#endif

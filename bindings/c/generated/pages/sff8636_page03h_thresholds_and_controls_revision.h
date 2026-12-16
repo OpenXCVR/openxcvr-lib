@@ -34,6 +34,15 @@ typedef struct openxcvr_sff8636_page03h_thresholds_and_controls_presence {
     bool tx_squelch_disable_lane;
     bool rx_output_disable_lane;
     bool tx_adaptive_eq_control_lane;
+    bool reserved_thresholds_136_143;
+    bool reserved_thresholds_152_159;
+    bool vendor_specific_thresholds_160_175;
+    bool reserved_thresholds_200_215;
+    bool vendor_specific_thresholds_216_223;
+    bool reserved_equalizer_byte_226;
+    bool reserved_control_byte_232;
+    bool reserved_channel_monitor_masks_248_251;
+    bool reserved_page03_252_255;
 } openxcvr_sff8636_page03h_thresholds_and_controls_presence;
 
 typedef struct openxcvr_sff8636_page03h_thresholds_and_controls_checked {

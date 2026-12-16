@@ -134,7 +134,7 @@ openxcvr_status openxcvr_decode_cmis_page01h_advertising(const uint8_t *buf, siz
     out->page_61h_supported = (((buf[46] >> 6) & 0x1u) != 0);
     out->page_62h_supported = (((buf[46] >> 5) & 0x1u) != 0);
     out->extra_lane_banks_supported = (uint8_t)((buf[46] >> 0) & 0x1Fu);
-    out->nad_banks_supported = (uint8_t)((buf[47] >> 0) & 0xFu);
+    out->nad_banks_supported = buf[47];
     out->host_interface_id_app[0] = buf[95];
     out->host_interface_id_app[1] = buf[99];
     out->host_interface_id_app[2] = buf[103];
@@ -167,6 +167,13 @@ openxcvr_status openxcvr_decode_cmis_page01h_advertising(const uint8_t *buf, siz
     return OPENXCVR_OK;
 }
 
-void openxcvr_cmis_page01h_advertising_recompute_checksums(uint8_t *buf) {
+openxcvr_status openxcvr_cmis_page01h_advertising_recompute_checksums(uint8_t *buf, size_t len) {
+    if (buf == NULL) {
+        return OPENXCVR_ERR_INVALID_ARGUMENT;
+    }
+    if (len < 128) {
+        return OPENXCVR_ERR_SHORT_BUFFER;
+    }
     { uint8_t c = 0; for (size_t i = 2; i < 127; i++) c += buf[i]; buf[127] = c; }
+    return OPENXCVR_OK;
 }

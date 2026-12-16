@@ -48,6 +48,13 @@ openxcvr_status openxcvr_decode_cmis_page02h_thresholds(const uint8_t *buf, size
     return OPENXCVR_OK;
 }
 
-void openxcvr_cmis_page02h_thresholds_recompute_checksums(uint8_t *buf) {
+openxcvr_status openxcvr_cmis_page02h_thresholds_recompute_checksums(uint8_t *buf, size_t len) {
+    if (buf == NULL) {
+        return OPENXCVR_ERR_INVALID_ARGUMENT;
+    }
+    if (len < 128) {
+        return OPENXCVR_ERR_SHORT_BUFFER;
+    }
     { uint8_t c = 0; for (size_t i = 0; i < 127; i++) c += buf[i]; buf[127] = c; }
+    return OPENXCVR_OK;
 }

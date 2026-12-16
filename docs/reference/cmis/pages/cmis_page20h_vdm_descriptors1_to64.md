@@ -17,9 +17,9 @@ Widths are in bits (effective IR footprint); addressing expressions and instance
 
 | Field | Offset | Bit | Width | Type | Units | Access | Category | Volatility | Read effect | Revisions | Provenance | Description |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| `local_threshold_set_id` ×64 (`vdm_instance` 1–64) | `128 + 2 * (vdm_instance - 1)` | 4 | 4 | `u4` | not recorded | `ro` | not recorded | `static` (implied by `is_dynamic: false`) | not recorded | 4.0–5.4 | section: CMIS 5.3 § 8.22.1.1 · pdf_page: 273 · table: Table 8-169 · quote: ThresholdSetID = 1 + LocalThresholdSetID | not recorded |
-| `monitored_resource` ×64 (`vdm_instance` 1–64) | `128 + 2 * (vdm_instance - 1)` | 0 | 4 | `u4` | not recorded | `ro` | not recorded | `static` (implied by `is_dynamic: false`) | not recorded | 4.0–5.4 | section: CMIS 5.3 § 8.22.1.1 · pdf_page: 273 · table: Table 8-169 · quote: Monitored Resource | not recorded |
-| `observable_type` ×64 (`vdm_instance` 1–64) | `128 + 2 * (vdm_instance - 1) + 1` | — | 8 | `u8` → `CmisVdmObservableType` | not recorded | `ro` | not recorded | `static` (implied by `is_dynamic: false`) | not recorded | 4.0–5.4; changed in 5.4 | section: CMIS 5.3 § 8.22.1.1 · pdf_page: 273 · table: Table 8-169 · quote: Observable Type | not recorded |
+| `local_threshold_set_id` ×64 (`vdm_instance` 1–64) | `128 + 2 * (vdm_instance - 1)` | 4 | 4 | `u4` | not recorded | `ro` | Informational · tags: Information, VDM | `static` (implied by `is_dynamic: false`) | not recorded | 4.0–5.4 | section: CMIS 5.3 § 8.22.1.1 · pdf_page: 273 · table: Table 8-169 · quote: ThresholdSetID = 1 + LocalThresholdSetID | not recorded |
+| `monitored_resource` ×64 (`vdm_instance` 1–64) | `128 + 2 * (vdm_instance - 1)` | 0 | 4 | `u4` | not recorded | `ro` | Informational · tags: Information, VDM | `static` (implied by `is_dynamic: false`) | not recorded | 4.0–5.4 | section: CMIS 5.3 § 8.22.1.1 · pdf_page: 273 · table: Table 8-169 · quote: Monitored Resource | not recorded |
+| `observable_type` ×64 (`vdm_instance` 1–64) | `128 + 2 * (vdm_instance - 1) + 1` | — | 8 | `u8` → `CmisVdmObservableType` | not recorded | `ro` | Informational · tags: Information, VDM | `static` (implied by `is_dynamic: false`) | not recorded | 4.0–5.4; changed in 5.4 | section: CMIS 5.3 § 8.22.1.1 · pdf_page: 273 · table: Table 8-169 · quote: Observable Type | not recorded |
 
 Inline enum values:
 
@@ -50,9 +50,9 @@ No fields of this page are present at this revision.
 
 | Field | Offset | Bit | Width | Type | Units | Access | Category | Volatility | Read effect | Provenance | Description |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| `local_threshold_set_id` ×64 (`vdm_instance` 1–64) | `128 + 2 * (vdm_instance - 1)` | 4 | 4 | `u4` | not recorded | `ro` | not recorded | `static` (implied by `is_dynamic: false`) | not recorded | section: CMIS 5.3 § 8.22.1.1 · pdf_page: 273 · table: Table 8-169 · quote: ThresholdSetID = 1 + LocalThresholdSetID | not recorded |
-| `monitored_resource` ×64 (`vdm_instance` 1–64) | `128 + 2 * (vdm_instance - 1)` | 0 | 4 | `u4` | not recorded | `ro` | not recorded | `static` (implied by `is_dynamic: false`) | not recorded | section: CMIS 5.3 § 8.22.1.1 · pdf_page: 273 · table: Table 8-169 · quote: Monitored Resource | not recorded |
-| `observable_type` ×64 (`vdm_instance` 1–64) | `128 + 2 * (vdm_instance - 1) + 1` | — | 8 | `u8` → `CmisVdmObservableType` | not recorded | `ro` | not recorded | `static` (implied by `is_dynamic: false`) | not recorded | section: CMIS 5.3 § 8.22.1.1 · pdf_page: 273 · table: Table 8-169 · quote: Observable Type | not recorded |
+| `local_threshold_set_id` ×64 (`vdm_instance` 1–64) | `128 + 2 * (vdm_instance - 1)` | 4 | 4 | `u4` | not recorded | `ro` | Informational · tags: Information, VDM | `static` (implied by `is_dynamic: false`) | not recorded | section: CMIS 5.3 § 8.22.1.1 · pdf_page: 273 · table: Table 8-169 · quote: ThresholdSetID = 1 + LocalThresholdSetID | not recorded |
+| `monitored_resource` ×64 (`vdm_instance` 1–64) | `128 + 2 * (vdm_instance - 1)` | 0 | 4 | `u4` | not recorded | `ro` | Informational · tags: Information, VDM | `static` (implied by `is_dynamic: false`) | not recorded | section: CMIS 5.3 § 8.22.1.1 · pdf_page: 273 · table: Table 8-169 · quote: Monitored Resource | not recorded |
+| `observable_type` ×64 (`vdm_instance` 1–64) | `128 + 2 * (vdm_instance - 1) + 1` | — | 8 | `u8` → `CmisVdmObservableType` | not recorded | `ro` | Informational · tags: Information, VDM | `static` (implied by `is_dynamic: false`) | not recorded | section: CMIS 5.3 § 8.22.1.1 · pdf_page: 273 · table: Table 8-169 · quote: Observable Type | not recorded |
 
 Inline enum values:
 
@@ -74,9 +74,9 @@ Inline enum values:
 
 | Field | Offset | Bit | Width | Type | Units | Access | Category | Volatility | Read effect | Provenance | Description |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| `local_threshold_set_id` ×64 (`vdm_instance` 1–64) | `128 + 2 * (vdm_instance - 1)` | 4 | 4 | `u4` | not recorded | `ro` | not recorded | `static` (implied by `is_dynamic: false`) | not recorded | section: CMIS 5.3 § 8.22.1.1 · pdf_page: 273 · table: Table 8-169 · quote: ThresholdSetID = 1 + LocalThresholdSetID | not recorded |
-| `monitored_resource` ×64 (`vdm_instance` 1–64) | `128 + 2 * (vdm_instance - 1)` | 0 | 4 | `u4` | not recorded | `ro` | not recorded | `static` (implied by `is_dynamic: false`) | not recorded | section: CMIS 5.3 § 8.22.1.1 · pdf_page: 273 · table: Table 8-169 · quote: Monitored Resource | not recorded |
-| `observable_type` ×64 (`vdm_instance` 1–64) | `128 + 2 * (vdm_instance - 1) + 1` | — | 8 | `u8` → `CmisVdmObservableType` | not recorded | `ro` | not recorded | `static` (implied by `is_dynamic: false`) | not recorded | section: CMIS 5.3 § 8.22.1.1 · pdf_page: 273 · table: Table 8-169 · quote: Observable Type | not recorded |
+| `local_threshold_set_id` ×64 (`vdm_instance` 1–64) | `128 + 2 * (vdm_instance - 1)` | 4 | 4 | `u4` | not recorded | `ro` | Informational · tags: Information, VDM | `static` (implied by `is_dynamic: false`) | not recorded | section: CMIS 5.3 § 8.22.1.1 · pdf_page: 273 · table: Table 8-169 · quote: ThresholdSetID = 1 + LocalThresholdSetID | not recorded |
+| `monitored_resource` ×64 (`vdm_instance` 1–64) | `128 + 2 * (vdm_instance - 1)` | 0 | 4 | `u4` | not recorded | `ro` | Informational · tags: Information, VDM | `static` (implied by `is_dynamic: false`) | not recorded | section: CMIS 5.3 § 8.22.1.1 · pdf_page: 273 · table: Table 8-169 · quote: Monitored Resource | not recorded |
+| `observable_type` ×64 (`vdm_instance` 1–64) | `128 + 2 * (vdm_instance - 1) + 1` | — | 8 | `u8` → `CmisVdmObservableType` | not recorded | `ro` | Informational · tags: Information, VDM | `static` (implied by `is_dynamic: false`) | not recorded | section: CMIS 5.3 § 8.22.1.1 · pdf_page: 273 · table: Table 8-169 · quote: Observable Type | not recorded |
 
 Inline enum values:
 
@@ -98,9 +98,9 @@ Inline enum values:
 
 | Field | Offset | Bit | Width | Type | Units | Access | Category | Volatility | Read effect | Provenance | Description |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| `local_threshold_set_id` ×64 (`vdm_instance` 1–64) | `128 + 2 * (vdm_instance - 1)` | 4 | 4 | `u4` | not recorded | `ro` | not recorded | `static` (implied by `is_dynamic: false`) | not recorded | section: CMIS 5.3 § 8.22.1.1 · pdf_page: 273 · table: Table 8-169 · quote: ThresholdSetID = 1 + LocalThresholdSetID | not recorded |
-| `monitored_resource` ×64 (`vdm_instance` 1–64) | `128 + 2 * (vdm_instance - 1)` | 0 | 4 | `u4` | not recorded | `ro` | not recorded | `static` (implied by `is_dynamic: false`) | not recorded | section: CMIS 5.3 § 8.22.1.1 · pdf_page: 273 · table: Table 8-169 · quote: Monitored Resource | not recorded |
-| `observable_type` ×64 (`vdm_instance` 1–64) | `128 + 2 * (vdm_instance - 1) + 1` | — | 8 | `u8` → `CmisVdmObservableType` | not recorded | `ro` | not recorded | `static` (implied by `is_dynamic: false`) | not recorded | section: CMIS 5.3 § 8.22.1.1 · pdf_page: 273 · table: Table 8-169 · quote: Observable Type | not recorded |
+| `local_threshold_set_id` ×64 (`vdm_instance` 1–64) | `128 + 2 * (vdm_instance - 1)` | 4 | 4 | `u4` | not recorded | `ro` | Informational · tags: Information, VDM | `static` (implied by `is_dynamic: false`) | not recorded | section: CMIS 5.3 § 8.22.1.1 · pdf_page: 273 · table: Table 8-169 · quote: ThresholdSetID = 1 + LocalThresholdSetID | not recorded |
+| `monitored_resource` ×64 (`vdm_instance` 1–64) | `128 + 2 * (vdm_instance - 1)` | 0 | 4 | `u4` | not recorded | `ro` | Informational · tags: Information, VDM | `static` (implied by `is_dynamic: false`) | not recorded | section: CMIS 5.3 § 8.22.1.1 · pdf_page: 273 · table: Table 8-169 · quote: Monitored Resource | not recorded |
+| `observable_type` ×64 (`vdm_instance` 1–64) | `128 + 2 * (vdm_instance - 1) + 1` | — | 8 | `u8` → `CmisVdmObservableType` | not recorded | `ro` | Informational · tags: Information, VDM | `static` (implied by `is_dynamic: false`) | not recorded | section: CMIS 5.3 § 8.22.1.1 · pdf_page: 273 · table: Table 8-169 · quote: Observable Type | not recorded |
 
 Inline enum values:
 
@@ -122,9 +122,9 @@ Inline enum values:
 
 | Field | Offset | Bit | Width | Type | Units | Access | Category | Volatility | Read effect | Provenance | Description |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| `local_threshold_set_id` ×64 (`vdm_instance` 1–64) | `128 + 2 * (vdm_instance - 1)` | 4 | 4 | `u4` | not recorded | `ro` | not recorded | `static` (implied by `is_dynamic: false`) | not recorded | section: CMIS 5.3 § 8.22.1.1 · pdf_page: 273 · table: Table 8-169 · quote: ThresholdSetID = 1 + LocalThresholdSetID | not recorded |
-| `monitored_resource` ×64 (`vdm_instance` 1–64) | `128 + 2 * (vdm_instance - 1)` | 0 | 4 | `u4` | not recorded | `ro` | not recorded | `static` (implied by `is_dynamic: false`) | not recorded | section: CMIS 5.3 § 8.22.1.1 · pdf_page: 273 · table: Table 8-169 · quote: Monitored Resource | not recorded |
-| `observable_type` ×64 (`vdm_instance` 1–64) | `128 + 2 * (vdm_instance - 1) + 1` | — | 8 | `u8` → `CmisVdmObservableType` | not recorded | `ro` | not recorded | `static` (implied by `is_dynamic: false`) | not recorded | section: CMIS 5.3 § 8.22.1.1 · pdf_page: 273 · table: Table 8-169 · quote: Observable Type | not recorded |
+| `local_threshold_set_id` ×64 (`vdm_instance` 1–64) | `128 + 2 * (vdm_instance - 1)` | 4 | 4 | `u4` | not recorded | `ro` | Informational · tags: Information, VDM | `static` (implied by `is_dynamic: false`) | not recorded | section: CMIS 5.3 § 8.22.1.1 · pdf_page: 273 · table: Table 8-169 · quote: ThresholdSetID = 1 + LocalThresholdSetID | not recorded |
+| `monitored_resource` ×64 (`vdm_instance` 1–64) | `128 + 2 * (vdm_instance - 1)` | 0 | 4 | `u4` | not recorded | `ro` | Informational · tags: Information, VDM | `static` (implied by `is_dynamic: false`) | not recorded | section: CMIS 5.3 § 8.22.1.1 · pdf_page: 273 · table: Table 8-169 · quote: Monitored Resource | not recorded |
+| `observable_type` ×64 (`vdm_instance` 1–64) | `128 + 2 * (vdm_instance - 1) + 1` | — | 8 | `u8` → `CmisVdmObservableType` | not recorded | `ro` | Informational · tags: Information, VDM | `static` (implied by `is_dynamic: false`) | not recorded | section: CMIS 5.3 § 8.22.1.1 · pdf_page: 273 · table: Table 8-169 · quote: Observable Type | not recorded |
 
 Inline enum values:
 
@@ -146,9 +146,9 @@ Inline enum values:
 
 | Field | Offset | Bit | Width | Type | Units | Access | Category | Volatility | Read effect | Provenance | Description |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| `local_threshold_set_id` ×64 (`vdm_instance` 1–64) | `128 + 2 * (vdm_instance - 1)` | 4 | 4 | `u4` | not recorded | `ro` | not recorded | `static` (implied by `is_dynamic: false`) | not recorded | section: CMIS 5.3 § 8.22.1.1 · pdf_page: 273 · table: Table 8-169 · quote: ThresholdSetID = 1 + LocalThresholdSetID | not recorded |
-| `monitored_resource` ×64 (`vdm_instance` 1–64) | `128 + 2 * (vdm_instance - 1)` | 0 | 4 | `u4` | not recorded | `ro` | not recorded | `static` (implied by `is_dynamic: false`) | not recorded | section: CMIS 5.3 § 8.22.1.1 · pdf_page: 273 · table: Table 8-169 · quote: Monitored Resource | not recorded |
-| `observable_type` ×64 (`vdm_instance` 1–64) | `128 + 2 * (vdm_instance - 1) + 1` | — | 8 | `u8` → `CmisVdmObservableType` | not recorded | `ro` | not recorded | `static` (implied by `is_dynamic: false`) | not recorded | section: CMIS 5.3 § 8.22.1.1 · pdf_page: 273 · table: Table 8-169 · quote: Observable Type | not recorded |
+| `local_threshold_set_id` ×64 (`vdm_instance` 1–64) | `128 + 2 * (vdm_instance - 1)` | 4 | 4 | `u4` | not recorded | `ro` | Informational · tags: Information, VDM | `static` (implied by `is_dynamic: false`) | not recorded | section: CMIS 5.3 § 8.22.1.1 · pdf_page: 273 · table: Table 8-169 · quote: ThresholdSetID = 1 + LocalThresholdSetID | not recorded |
+| `monitored_resource` ×64 (`vdm_instance` 1–64) | `128 + 2 * (vdm_instance - 1)` | 0 | 4 | `u4` | not recorded | `ro` | Informational · tags: Information, VDM | `static` (implied by `is_dynamic: false`) | not recorded | section: CMIS 5.3 § 8.22.1.1 · pdf_page: 273 · table: Table 8-169 · quote: Monitored Resource | not recorded |
+| `observable_type` ×64 (`vdm_instance` 1–64) | `128 + 2 * (vdm_instance - 1) + 1` | — | 8 | `u8` → `CmisVdmObservableType` | not recorded | `ro` | Informational · tags: Information, VDM | `static` (implied by `is_dynamic: false`) | not recorded | section: CMIS 5.3 § 8.22.1.1 · pdf_page: 273 · table: Table 8-169 · quote: Observable Type | not recorded |
 
 Inline enum values:
 
@@ -170,9 +170,9 @@ Inline enum values:
 
 | Field | Offset | Bit | Width | Type | Units | Access | Category | Volatility | Read effect | Provenance | Description |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| `local_threshold_set_id` ×64 (`vdm_instance` 1–64) | `128 + 2 * (vdm_instance - 1)` | 4 | 4 | `u4` | not recorded | `ro` | not recorded | `static` (implied by `is_dynamic: false`) | not recorded | section: CMIS 5.3 § 8.22.1.1 · pdf_page: 273 · table: Table 8-169 · quote: ThresholdSetID = 1 + LocalThresholdSetID | not recorded |
-| `monitored_resource` ×64 (`vdm_instance` 1–64) | `128 + 2 * (vdm_instance - 1)` | 0 | 4 | `u4` | not recorded | `ro` | not recorded | `static` (implied by `is_dynamic: false`) | not recorded | section: CMIS 5.3 § 8.22.1.1 · pdf_page: 273 · table: Table 8-169 · quote: Monitored Resource | not recorded |
-| `observable_type` ×64 (`vdm_instance` 1–64) | `128 + 2 * (vdm_instance - 1) + 1` | — | 8 | `u8` → `CmisVdmObservableType5p4` | not recorded | `ro` | not recorded | `static` (implied by `is_dynamic: false`) | not recorded | section: CMIS 5.4 § 8.27.3.2 · pdf_page: 304 · table: Table 8-180 · quote: VDM Observable Types (Type Coding) | not recorded |
+| `local_threshold_set_id` ×64 (`vdm_instance` 1–64) | `128 + 2 * (vdm_instance - 1)` | 4 | 4 | `u4` | not recorded | `ro` | Informational · tags: Information, VDM | `static` (implied by `is_dynamic: false`) | not recorded | section: CMIS 5.3 § 8.22.1.1 · pdf_page: 273 · table: Table 8-169 · quote: ThresholdSetID = 1 + LocalThresholdSetID | not recorded |
+| `monitored_resource` ×64 (`vdm_instance` 1–64) | `128 + 2 * (vdm_instance - 1)` | 0 | 4 | `u4` | not recorded | `ro` | Informational · tags: Information, VDM | `static` (implied by `is_dynamic: false`) | not recorded | section: CMIS 5.3 § 8.22.1.1 · pdf_page: 273 · table: Table 8-169 · quote: Monitored Resource | not recorded |
+| `observable_type` ×64 (`vdm_instance` 1–64) | `128 + 2 * (vdm_instance - 1) + 1` | — | 8 | `u8` → `CmisVdmObservableType5p4` | not recorded | `ro` | Informational · tags: Information, VDM | `static` (implied by `is_dynamic: false`) | not recorded | section: CMIS 5.4 § 8.27.3.2 · pdf_page: 304 · table: Table 8-180 · quote: VDM Observable Types (Type Coding) | not recorded |
 
 Inline enum values:
 

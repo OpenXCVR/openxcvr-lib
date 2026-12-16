@@ -19,9 +19,14 @@ pub(super) fn c_type(f: &PageField) -> Option<&'static str> {
         FieldType::EnumRef if f.size_bytes == Some(2) => Some("uint16_t"),
         FieldType::EnumRef => Some("uint8_t"),
         FieldType::I8 => Some("int8_t"),
-        FieldType::U16Be => Some("uint16_t"),
+        FieldType::U16Be | FieldType::U16Le | FieldType::F16Be | FieldType::X16Be => {
+            Some("uint16_t")
+        }
         FieldType::I16Be => Some("int16_t"),
+        FieldType::U32Be => Some("uint32_t"),
+        FieldType::I32Be => Some("int32_t"),
         FieldType::U64Le | FieldType::U64Be => Some("uint64_t"),
+        FieldType::Bytes => Some("uint8_t"),
         FieldType::Ascii => Some("char"),
         _ => None,
     }
@@ -72,9 +77,15 @@ fn decode_expr(f: &PageField, file_offset: i64) -> String {
         }
         FieldType::EnumRef => format!("buf[{o}]"),
         FieldType::I8 => format!("(int8_t)buf[{o}]"),
-        FieldType::U16Be => {
+        FieldType::U16Be | FieldType::F16Be | FieldType::X16Be => {
             format!(
                 "(uint16_t)(((uint16_t)buf[{o}] << 8) | (uint16_t)buf[{}])",
+                o + 1
+            )
+        }
+        FieldType::U16Le => {
+            format!(
+                "(uint16_t)((uint16_t)buf[{o}] | ((uint16_t)buf[{}] << 8))",
                 o + 1
             )
         }
@@ -82,6 +93,22 @@ fn decode_expr(f: &PageField, file_offset: i64) -> String {
             format!(
                 "(int16_t)(((uint16_t)buf[{o}] << 8) | (uint16_t)buf[{}])",
                 o + 1
+            )
+        }
+        FieldType::U32Be => {
+            format!(
+                "(((uint32_t)buf[{o}] << 24) | ((uint32_t)buf[{}] << 16) | ((uint32_t)buf[{}] << 8) | (uint32_t)buf[{}])",
+                o + 1,
+                o + 2,
+                o + 3
+            )
+        }
+        FieldType::I32Be => {
+            format!(
+                "(int32_t)(((uint32_t)buf[{o}] << 24) | ((uint32_t)buf[{}] << 16) | ((uint32_t)buf[{}] << 8) | (uint32_t)buf[{}])",
+                o + 1,
+                o + 2,
+                o + 3
             )
         }
         FieldType::U64Le => assemble_u64(o, true),
@@ -104,20 +131,12 @@ fn emit_scalar_field(f: &PageField, base: i64, destination: &str) -> Option<Fiel
     {
         return None;
     }
-    if matches!(
-        f.ty,
-        FieldType::Bitmap
-            | FieldType::Composite
-            | FieldType::F16Be
-            | FieldType::X16Be
-            | FieldType::Bytes
-            | FieldType::U16Le
-            | FieldType::U32Be
-            | FieldType::I32Be
-    ) {
+    if matches!(f.ty, FieldType::Bitmap | FieldType::Composite) {
         return None;
     }
-    if matches!(f.ty, FieldType::Ascii) && f.size_bytes.is_none() {
+    if matches!(f.ty, FieldType::Ascii | FieldType::Bytes)
+        && f.size_bytes.is_none_or(|size| size == 0)
+    {
         return None;
     }
     let ty = c_type(f)?;
@@ -136,6 +155,16 @@ fn emit_scalar_field(f: &PageField, base: i64, destination: &str) -> Option<Fiel
                 "    openxcvr_copy_ascii({destination}{name}, sizeof({destination}{name}), &buf[{file_off}], {size});\n"
             ),
             needs_ascii_helper: true,
+        });
+    }
+    if matches!(f.ty, FieldType::Bytes) {
+        let size = f.size_bytes.unwrap() as usize;
+        return Some(FieldEmit {
+            decl: format!("    {ty} {name}[{size}];\n"),
+            assign: format!(
+                "    for (size_t i = 0; i < {size}; ++i) {{ {destination}{name}[i] = buf[{file_off} + i]; }}\n"
+            ),
+            needs_ascii_helper: false,
         });
     }
 
@@ -170,17 +199,12 @@ fn emit_instanced_field(
     if f.variants.is_some()
         || matches!(
             f.ty,
-            FieldType::Ascii
-                | FieldType::Bitmap
-                | FieldType::Composite
-                | FieldType::F16Be
-                | FieldType::X16Be
-                | FieldType::Bytes
-                | FieldType::U16Le
-                | FieldType::U32Be
-                | FieldType::I32Be
+            FieldType::Ascii | FieldType::Bitmap | FieldType::Composite
         )
     {
+        return None;
+    }
+    if matches!(f.ty, FieldType::Bytes) && f.size_bytes.is_none_or(|size| size == 0) {
         return None;
     }
     let ty = c_type(f)?;
@@ -196,6 +220,14 @@ fn emit_instanced_field(
         if file_off < 0 {
             return None;
         }
+        if matches!(f.ty, FieldType::Bytes) {
+            let size = f.size_bytes.unwrap() as usize;
+            assign.push_str(&format!(
+                "    for (size_t i = 0; i < {size}; ++i) {{ {destination}{}[{slot}][i] = buf[{file_off} + i]; }}\n",
+                f.name
+            ));
+            continue;
+        }
         let bit_offset = resolve_bit_offset(f, inst, idx)?;
         if bit_offset < 0 {
             return None;
@@ -209,8 +241,14 @@ fn emit_instanced_field(
             decode_expr(&element, file_off)
         ));
     }
+    let decl = if matches!(f.ty, FieldType::Bytes) {
+        let size = f.size_bytes.unwrap() as usize;
+        format!("    {ty} {}[{count}][{size}];\n", f.name)
+    } else {
+        format!("    {ty} {}[{count}];\n", f.name)
+    };
     Some(FieldEmit {
-        decl: format!("    {ty} {}[{count}];\n", f.name),
+        decl,
         assign,
         needs_ascii_helper: false,
     })
@@ -532,23 +570,33 @@ pub fn emit_page_header(schema: &PageSchema) -> String {
                 flat_end,
             );
         }
-        format!("void openxcvr_{type_suffix}_recompute_checksums(uint8_t *buf);\n")
+        format!(
+            "openxcvr_status openxcvr_{type_suffix}_recompute_checksums(uint8_t *buf, size_t len);\n"
+        )
     };
 
     format!(
         concat!(
             "/* Generated by openxcvr-codegen. DO NOT EDIT. */\n",
             "#pragma once\n\n",
+            "#ifndef __KERNEL__\n",
             "#include <stdbool.h>\n",
             "#include <stddef.h>\n",
-            "#include <stdint.h>\n\n",
+            "#include <stdint.h>\n",
+            "#endif\n\n",
             "#include \"openxcvr/status.h\"\n\n",
+            "#ifdef __cplusplus\n",
+            "extern \"C\" {{\n",
+            "#endif\n\n",
             "typedef struct {type_name} {{\n",
             "{decls}",
             "}} {type_name};\n\n",
             "openxcvr_status {func_name}(const uint8_t *buf, size_t len, {type_name} *out);\n",
             "{recompute_decl}",
             "{supplied_decl}",
+            "\n#ifdef __cplusplus\n",
+            "}}\n",
+            "#endif\n",
         ),
         type_name = type_name,
         func_name = func_name,
@@ -616,7 +664,18 @@ pub fn emit_page_source(schema: &PageSchema, header_path: &str) -> String {
                 "    {{ uint8_t c = 0; for (size_t i = {cov_start}; i < {cov_end_excl}; i++) c += buf[i]; buf[{chk_idx}] = c; }}\n"
             ));
         }
-        format!("\nvoid openxcvr_{type_suffix}_recompute_checksums(uint8_t *buf) {{\n{body}}}\n")
+        format!(
+            "\nopenxcvr_status openxcvr_{type_suffix}_recompute_checksums(uint8_t *buf, size_t len) {{\n\
+             \x20   if (buf == NULL) {{\n\
+             \x20       return OPENXCVR_ERR_INVALID_ARGUMENT;\n\
+             \x20   }}\n\
+             \x20   if (len < {size}) {{\n\
+             \x20       return OPENXCVR_ERR_SHORT_BUFFER;\n\
+             \x20   }}\n\
+             {body}\
+             \x20   return OPENXCVR_OK;\n\
+             }}\n"
+        )
     };
 
     format!(
@@ -1321,19 +1380,19 @@ mod tests {
         let h = emit_page_header(&schema);
         let c = emit_page_source(&schema, "pages/sff8636_page00h_administrative.h");
 
-        // Header must declare the recompute symbol.
+        // Header must declare the bounded recompute symbol.
         assert!(
             h.contains(
-                "void openxcvr_sff8636_page00h_administrative_recompute_checksums(uint8_t *buf);"
+                "openxcvr_status openxcvr_sff8636_page00h_administrative_recompute_checksums(uint8_t *buf, size_t len);"
             ),
             "missing recompute decl in header:\n{h}"
         );
 
-        // Source must define the function with correct buf indices:
+        // Source must define the function with bounds checks and correct buf indices:
         // chk_idx = 191 - 128 = 63, cov_start = 128 - 128 = 0, cov_end+1 = 63.
         assert!(
             c.contains(
-                "void openxcvr_sff8636_page00h_administrative_recompute_checksums(uint8_t *buf)"
+                "openxcvr_status openxcvr_sff8636_page00h_administrative_recompute_checksums(uint8_t *buf, size_t len)"
             ),
             "missing recompute definition in source:\n{c}"
         );
@@ -1424,5 +1483,89 @@ mod tests {
         let be_expr = format!("out->counter_be = ({});", be_terms.join(" | "));
         assert!(c.contains(&be_expr), "big-endian u64 decode missing:\n{c}");
         assert_ne!(le_expr, be_expr);
+    }
+
+    #[test]
+    fn emits_remaining_wire_types_bounded_checksums_and_guards() {
+        let mut u32_f = field("freq", 0, FieldType::U32Be);
+        u32_f.size_bytes = Some(4);
+        let mut i32_f = field("delta", 4, FieldType::I32Be);
+        i32_f.size_bytes = Some(4);
+        let mut u16le_f = field("snr", 8, FieldType::U16Le);
+        u16le_f.size_bytes = Some(2);
+        let mut f16_f = field("ber", 10, FieldType::F16Be);
+        f16_f.size_bytes = Some(2);
+        let mut x16_f = field("xmon", 12, FieldType::X16Be);
+        x16_f.size_bytes = Some(2);
+        let mut bytes_f = field("oui", 14, FieldType::Bytes);
+        bytes_f.size_bytes = Some(3);
+        let mut inst_bytes = field("coeff", 0, FieldType::Bytes);
+        inst_bytes.offset = None;
+        inst_bytes.offset_expr = Some("20 + 2 * i".to_string());
+        inst_bytes.size_bytes = Some(2);
+        inst_bytes.instances = Some(InstancesDesc {
+            index: "i".to_string(),
+            start: 0,
+            end: 1,
+        });
+        let mut chk = field("page_checksum", 127, FieldType::U8);
+        chk.encoding = Some(
+            serde_norway::from_str("kind: checksum\nalgorithm: sum8\ncovers_range: [0, 126]\n")
+                .unwrap(),
+        );
+
+        let schema = PageSchema {
+            spec: None,
+            provenance: None,
+            schema: "openxcvr.page.v1".to_string(),
+            kind: "page".to_string(),
+            id: "CmisLowerMemory".to_string(),
+            title: "Lower".to_string(),
+            page_address: "lower".to_string(),
+            size_bytes: Some(128),
+            field_includes: vec![],
+            fields: vec![
+                u32_f, i32_f, u16le_f, f16_f, x16_f, bytes_f, inst_bytes, chk,
+            ],
+            present_when: None,
+            banking: None,
+            bank_limits: None,
+            page_select: None,
+            page_select_field: None,
+        };
+        let h = emit_page_header(&schema);
+        assert!(h.contains("#ifndef __KERNEL__"), "{h}");
+        assert!(h.contains("extern \"C\""), "{h}");
+        assert!(h.contains("uint32_t freq;"), "{h}");
+        assert!(h.contains("int32_t delta;"), "{h}");
+        assert!(h.contains("uint16_t snr;"), "{h}");
+        assert!(h.contains("uint16_t ber;"), "{h}");
+        assert!(h.contains("uint16_t xmon;"), "{h}");
+        assert!(h.contains("uint8_t oui[3];"), "{h}");
+        assert!(h.contains("uint8_t coeff[2][2];"), "{h}");
+        assert!(
+            h.contains("openxcvr_status openxcvr_cmis_lower_memory_recompute_checksums(uint8_t *buf, size_t len);"),
+            "{h}"
+        );
+
+        let c = emit_page_source(&schema, "pages/cmis_lower_memory.h");
+        assert!(c.contains("((uint32_t)buf[0] << 24)"), "{c}");
+        assert!(c.contains("(int32_t)("), "{c}");
+        assert!(
+            c.contains("(uint16_t)buf[8] | ((uint16_t)buf[9] << 8)"),
+            "{c}"
+        );
+        assert!(
+            c.contains("out->ber = (uint16_t)(((uint16_t)buf[10] << 8) | (uint16_t)buf[11]);"),
+            "{c}"
+        );
+        assert!(
+            c.contains("out->xmon = (uint16_t)(((uint16_t)buf[12] << 8) | (uint16_t)buf[13]);"),
+            "{c}"
+        );
+        assert!(c.contains("out->oui[i] = buf[14 + i];"), "{c}");
+        assert!(c.contains("out->coeff[1][i] = buf[22 + i];"), "{c}");
+        assert!(c.contains("if (buf == NULL)"), "{c}");
+        assert!(c.contains("if (len < 128)"), "{c}");
     }
 }

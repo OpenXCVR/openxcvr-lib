@@ -134,7 +134,7 @@ readonly class CmisPage01hAdvertising
             page61hSupported: (bool) ((ord($buf[46]) >> 6) & 0x1),
             page62hSupported: (bool) ((ord($buf[46]) >> 5) & 0x1),
             extraLaneBanksSupported: ord($buf[46]) & 0x1F,
-            nadBanksSupported: ord($buf[47]) & 0xF,
+            nadBanksSupported: ord($buf[47]),
             mediaLaneAssignmentOptionsApp: [ord($buf[48]), ord($buf[49]), ord($buf[50]), ord($buf[51]), ord($buf[52]), ord($buf[53]), ord($buf[54]), ord($buf[55]), ord($buf[56]), ord($buf[57]), ord($buf[58]), ord($buf[59]), ord($buf[60]), ord($buf[61]), ord($buf[62])],
             hostInterfaceIdApp: [ord($buf[95]), ord($buf[99]), ord($buf[103]), ord($buf[107]), ord($buf[111]), ord($buf[115]), ord($buf[119])],
             mediaInterfaceIdApp: [ord($buf[96]), ord($buf[100]), ord($buf[104]), ord($buf[108]), ord($buf[112]), ord($buf[116]), ord($buf[120])],
@@ -704,7 +704,7 @@ readonly class CmisPage01hAdvertising
 
     public static function setNadBanksSupported(string &$buf, int $value): void
     {
-        $buf[47] = chr(((ord($buf[47]) & ~(0xF << 0)) | (($value & 0xF) << 0)) & 0xFF);
+        $buf[47] = chr($value & 0xFF);
     }
 
     public static function setMediaLaneAssignmentOptionsApp(string &$buf, int $index, int $value): void

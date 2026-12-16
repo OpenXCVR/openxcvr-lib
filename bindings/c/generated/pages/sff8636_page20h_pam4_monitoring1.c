@@ -325,5 +325,6 @@ openxcvr_status openxcvr_decode_sff8636_page20h_pam4_monitoring1(const uint8_t *
     out->reserved_parameter_config_bit_3[21] = (((buf[114] >> 3) & 0x1u) != 0);
     out->reserved_parameter_config_bit_3[22] = (((buf[116] >> 3) & 0x1u) != 0);
     out->reserved_parameter_config_bit_3[23] = (((buf[118] >> 3) & 0x1u) != 0);
+    for (size_t i = 0; i < 5; ++i) { out->reserved_other_config_251_255[i] = buf[123 + i]; }
     return OPENXCVR_OK;
 }

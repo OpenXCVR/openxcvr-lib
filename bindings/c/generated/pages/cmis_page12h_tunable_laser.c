@@ -48,6 +48,14 @@ openxcvr_status openxcvr_decode_cmis_page12h_tunable_laser(const uint8_t *buf, s
     out->fine_tuning_offset_tx[5] = (int16_t)(((uint16_t)buf[34] << 8) | (uint16_t)buf[35]);
     out->fine_tuning_offset_tx[6] = (int16_t)(((uint16_t)buf[36] << 8) | (uint16_t)buf[37]);
     out->fine_tuning_offset_tx[7] = (int16_t)(((uint16_t)buf[38] << 8) | (uint16_t)buf[39]);
+    out->current_laser_frequency_tx[0] = (((uint32_t)buf[40] << 24) | ((uint32_t)buf[41] << 16) | ((uint32_t)buf[42] << 8) | (uint32_t)buf[43]);
+    out->current_laser_frequency_tx[1] = (((uint32_t)buf[44] << 24) | ((uint32_t)buf[45] << 16) | ((uint32_t)buf[46] << 8) | (uint32_t)buf[47]);
+    out->current_laser_frequency_tx[2] = (((uint32_t)buf[48] << 24) | ((uint32_t)buf[49] << 16) | ((uint32_t)buf[50] << 8) | (uint32_t)buf[51]);
+    out->current_laser_frequency_tx[3] = (((uint32_t)buf[52] << 24) | ((uint32_t)buf[53] << 16) | ((uint32_t)buf[54] << 8) | (uint32_t)buf[55]);
+    out->current_laser_frequency_tx[4] = (((uint32_t)buf[56] << 24) | ((uint32_t)buf[57] << 16) | ((uint32_t)buf[58] << 8) | (uint32_t)buf[59]);
+    out->current_laser_frequency_tx[5] = (((uint32_t)buf[60] << 24) | ((uint32_t)buf[61] << 16) | ((uint32_t)buf[62] << 8) | (uint32_t)buf[63]);
+    out->current_laser_frequency_tx[6] = (((uint32_t)buf[64] << 24) | ((uint32_t)buf[65] << 16) | ((uint32_t)buf[66] << 8) | (uint32_t)buf[67]);
+    out->current_laser_frequency_tx[7] = (((uint32_t)buf[68] << 24) | ((uint32_t)buf[69] << 16) | ((uint32_t)buf[70] << 8) | (uint32_t)buf[71]);
     out->target_output_power_tx[0] = (int16_t)(((uint16_t)buf[72] << 8) | (uint16_t)buf[73]);
     out->target_output_power_tx[1] = (int16_t)(((uint16_t)buf[74] << 8) | (uint16_t)buf[75]);
     out->target_output_power_tx[2] = (int16_t)(((uint16_t)buf[76] << 8) | (uint16_t)buf[77]);

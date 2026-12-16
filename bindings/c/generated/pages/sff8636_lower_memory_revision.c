@@ -211,8 +211,26 @@ openxcvr_status openxcvr_decode_sff8636_lower_memory_for_revision(uint8_t rev_co
     decoded.present.tx_turn_on_max_duration = true;
     decoded.values.data_path_init_max_duration = (uint8_t)((buf[114] >> 0) & 0xFu);
     decoded.present.data_path_init_max_duration = true;
+    decoded.values.password_change_entry = (((uint32_t)buf[119] << 24) | ((uint32_t)buf[120] << 16) | ((uint32_t)buf[121] << 8) | (uint32_t)buf[122]);
+    decoded.present.password_change_entry = true;
+    decoded.values.password_entry = (((uint32_t)buf[123] << 24) | ((uint32_t)buf[124] << 16) | ((uint32_t)buf[125] << 8) | (uint32_t)buf[126]);
+    decoded.present.password_entry = true;
     decoded.values.page_select = buf[127];
     decoded.present.page_select = true;
+    for (size_t i = 0; i < 7; ++i) { decoded.values.reserved_lower_15_21[i] = buf[15 + i]; }
+    decoded.present.reserved_lower_15_21 = true;
+    for (size_t i = 0; i < 2; ++i) { decoded.values.reserved_lower_24_25[i] = buf[24 + i]; }
+    decoded.present.reserved_lower_24_25 = true;
+    for (size_t i = 0; i < 2; ++i) { decoded.values.reserved_lower_28_29[i] = buf[28 + i]; }
+    decoded.present.reserved_lower_28_29 = true;
+    for (size_t i = 0; i < 4; ++i) { decoded.values.vendor_specific_lower_30_33[i] = buf[30 + i]; }
+    decoded.present.vendor_specific_lower_30_33 = true;
+    for (size_t i = 0; i < 8; ++i) { decoded.values.reserved_channel_monitor_set_4[i] = buf[58 + i]; }
+    decoded.present.reserved_channel_monitor_set_4 = true;
+    for (size_t i = 0; i < 8; ++i) { decoded.values.vendor_specific_channel_monitor[i] = buf[74 + i]; }
+    decoded.present.vendor_specific_channel_monitor = true;
+    for (size_t i = 0; i < 4; ++i) { decoded.values.reserved_lower_82_85[i] = buf[82 + i]; }
+    decoded.present.reserved_lower_82_85 = true;
     decoded.values.sff8079_rx_application_select[0] = buf[92];
     decoded.values.sff8079_rx_application_select[1] = buf[91];
     decoded.values.sff8079_rx_application_select[2] = buf[90];
@@ -223,6 +241,10 @@ openxcvr_status openxcvr_decode_sff8636_lower_memory_for_revision(uint8_t rev_co
     decoded.values.sff8079_tx_application_select[2] = buf[95];
     decoded.values.sff8079_tx_application_select[3] = buf[94];
     decoded.present.sff8079_tx_application_select = true;
+    for (size_t i = 0; i < 2; ++i) { decoded.values.vendor_specific_lower_105_106[i] = buf[105 + i]; }
+    decoded.present.vendor_specific_lower_105_106 = true;
+    for (size_t i = 0; i < 1; ++i) { decoded.values.reserved_lower_118[i] = buf[118 + i]; }
+    decoded.present.reserved_lower_118 = true;
         break;
     }
     case 0x04: {
@@ -419,8 +441,26 @@ openxcvr_status openxcvr_decode_sff8636_lower_memory_for_revision(uint8_t rev_co
     decoded.present.tx_turn_on_max_duration = true;
     decoded.values.data_path_init_max_duration = (uint8_t)((buf[114] >> 0) & 0xFu);
     decoded.present.data_path_init_max_duration = true;
+    decoded.values.password_change_entry = (((uint32_t)buf[119] << 24) | ((uint32_t)buf[120] << 16) | ((uint32_t)buf[121] << 8) | (uint32_t)buf[122]);
+    decoded.present.password_change_entry = true;
+    decoded.values.password_entry = (((uint32_t)buf[123] << 24) | ((uint32_t)buf[124] << 16) | ((uint32_t)buf[125] << 8) | (uint32_t)buf[126]);
+    decoded.present.password_entry = true;
     decoded.values.page_select = buf[127];
     decoded.present.page_select = true;
+    for (size_t i = 0; i < 7; ++i) { decoded.values.reserved_lower_15_21[i] = buf[15 + i]; }
+    decoded.present.reserved_lower_15_21 = true;
+    for (size_t i = 0; i < 2; ++i) { decoded.values.reserved_lower_24_25[i] = buf[24 + i]; }
+    decoded.present.reserved_lower_24_25 = true;
+    for (size_t i = 0; i < 2; ++i) { decoded.values.reserved_lower_28_29[i] = buf[28 + i]; }
+    decoded.present.reserved_lower_28_29 = true;
+    for (size_t i = 0; i < 4; ++i) { decoded.values.vendor_specific_lower_30_33[i] = buf[30 + i]; }
+    decoded.present.vendor_specific_lower_30_33 = true;
+    for (size_t i = 0; i < 8; ++i) { decoded.values.reserved_channel_monitor_set_4[i] = buf[58 + i]; }
+    decoded.present.reserved_channel_monitor_set_4 = true;
+    for (size_t i = 0; i < 8; ++i) { decoded.values.vendor_specific_channel_monitor[i] = buf[74 + i]; }
+    decoded.present.vendor_specific_channel_monitor = true;
+    for (size_t i = 0; i < 4; ++i) { decoded.values.reserved_lower_82_85[i] = buf[82 + i]; }
+    decoded.present.reserved_lower_82_85 = true;
     decoded.values.sff8079_rx_application_select[0] = buf[92];
     decoded.values.sff8079_rx_application_select[1] = buf[91];
     decoded.values.sff8079_rx_application_select[2] = buf[90];
@@ -431,6 +471,10 @@ openxcvr_status openxcvr_decode_sff8636_lower_memory_for_revision(uint8_t rev_co
     decoded.values.sff8079_tx_application_select[2] = buf[95];
     decoded.values.sff8079_tx_application_select[3] = buf[94];
     decoded.present.sff8079_tx_application_select = true;
+    for (size_t i = 0; i < 2; ++i) { decoded.values.vendor_specific_lower_105_106[i] = buf[105 + i]; }
+    decoded.present.vendor_specific_lower_105_106 = true;
+    for (size_t i = 0; i < 1; ++i) { decoded.values.reserved_lower_118[i] = buf[118 + i]; }
+    decoded.present.reserved_lower_118 = true;
         break;
     }
     case 0x05: {
@@ -627,8 +671,26 @@ openxcvr_status openxcvr_decode_sff8636_lower_memory_for_revision(uint8_t rev_co
     decoded.present.tx_turn_on_max_duration = true;
     decoded.values.data_path_init_max_duration = (uint8_t)((buf[114] >> 0) & 0xFu);
     decoded.present.data_path_init_max_duration = true;
+    decoded.values.password_change_entry = (((uint32_t)buf[119] << 24) | ((uint32_t)buf[120] << 16) | ((uint32_t)buf[121] << 8) | (uint32_t)buf[122]);
+    decoded.present.password_change_entry = true;
+    decoded.values.password_entry = (((uint32_t)buf[123] << 24) | ((uint32_t)buf[124] << 16) | ((uint32_t)buf[125] << 8) | (uint32_t)buf[126]);
+    decoded.present.password_entry = true;
     decoded.values.page_select = buf[127];
     decoded.present.page_select = true;
+    for (size_t i = 0; i < 7; ++i) { decoded.values.reserved_lower_15_21[i] = buf[15 + i]; }
+    decoded.present.reserved_lower_15_21 = true;
+    for (size_t i = 0; i < 2; ++i) { decoded.values.reserved_lower_24_25[i] = buf[24 + i]; }
+    decoded.present.reserved_lower_24_25 = true;
+    for (size_t i = 0; i < 2; ++i) { decoded.values.reserved_lower_28_29[i] = buf[28 + i]; }
+    decoded.present.reserved_lower_28_29 = true;
+    for (size_t i = 0; i < 4; ++i) { decoded.values.vendor_specific_lower_30_33[i] = buf[30 + i]; }
+    decoded.present.vendor_specific_lower_30_33 = true;
+    for (size_t i = 0; i < 8; ++i) { decoded.values.reserved_channel_monitor_set_4[i] = buf[58 + i]; }
+    decoded.present.reserved_channel_monitor_set_4 = true;
+    for (size_t i = 0; i < 8; ++i) { decoded.values.vendor_specific_channel_monitor[i] = buf[74 + i]; }
+    decoded.present.vendor_specific_channel_monitor = true;
+    for (size_t i = 0; i < 4; ++i) { decoded.values.reserved_lower_82_85[i] = buf[82 + i]; }
+    decoded.present.reserved_lower_82_85 = true;
     decoded.values.sff8079_rx_application_select[0] = buf[92];
     decoded.values.sff8079_rx_application_select[1] = buf[91];
     decoded.values.sff8079_rx_application_select[2] = buf[90];
@@ -639,6 +701,10 @@ openxcvr_status openxcvr_decode_sff8636_lower_memory_for_revision(uint8_t rev_co
     decoded.values.sff8079_tx_application_select[2] = buf[95];
     decoded.values.sff8079_tx_application_select[3] = buf[94];
     decoded.present.sff8079_tx_application_select = true;
+    for (size_t i = 0; i < 2; ++i) { decoded.values.vendor_specific_lower_105_106[i] = buf[105 + i]; }
+    decoded.present.vendor_specific_lower_105_106 = true;
+    for (size_t i = 0; i < 1; ++i) { decoded.values.reserved_lower_118[i] = buf[118 + i]; }
+    decoded.present.reserved_lower_118 = true;
         break;
     }
     case 0x06: {
@@ -849,8 +915,26 @@ openxcvr_status openxcvr_decode_sff8636_lower_memory_for_revision(uint8_t rev_co
     decoded.present.tx_turn_on_max_duration = true;
     decoded.values.data_path_init_max_duration = (uint8_t)((buf[114] >> 0) & 0xFu);
     decoded.present.data_path_init_max_duration = true;
+    decoded.values.password_change_entry = (((uint32_t)buf[119] << 24) | ((uint32_t)buf[120] << 16) | ((uint32_t)buf[121] << 8) | (uint32_t)buf[122]);
+    decoded.present.password_change_entry = true;
+    decoded.values.password_entry = (((uint32_t)buf[123] << 24) | ((uint32_t)buf[124] << 16) | ((uint32_t)buf[125] << 8) | (uint32_t)buf[126]);
+    decoded.present.password_entry = true;
     decoded.values.page_select = buf[127];
     decoded.present.page_select = true;
+    for (size_t i = 0; i < 7; ++i) { decoded.values.reserved_lower_15_21[i] = buf[15 + i]; }
+    decoded.present.reserved_lower_15_21 = true;
+    for (size_t i = 0; i < 2; ++i) { decoded.values.reserved_lower_24_25[i] = buf[24 + i]; }
+    decoded.present.reserved_lower_24_25 = true;
+    for (size_t i = 0; i < 2; ++i) { decoded.values.reserved_lower_28_29[i] = buf[28 + i]; }
+    decoded.present.reserved_lower_28_29 = true;
+    for (size_t i = 0; i < 4; ++i) { decoded.values.vendor_specific_lower_30_33[i] = buf[30 + i]; }
+    decoded.present.vendor_specific_lower_30_33 = true;
+    for (size_t i = 0; i < 8; ++i) { decoded.values.reserved_channel_monitor_set_4[i] = buf[58 + i]; }
+    decoded.present.reserved_channel_monitor_set_4 = true;
+    for (size_t i = 0; i < 8; ++i) { decoded.values.vendor_specific_channel_monitor[i] = buf[74 + i]; }
+    decoded.present.vendor_specific_channel_monitor = true;
+    for (size_t i = 0; i < 4; ++i) { decoded.values.reserved_lower_82_85[i] = buf[82 + i]; }
+    decoded.present.reserved_lower_82_85 = true;
     decoded.values.sff8079_rx_application_select[0] = buf[92];
     decoded.values.sff8079_rx_application_select[1] = buf[91];
     decoded.values.sff8079_rx_application_select[2] = buf[90];
@@ -861,6 +945,10 @@ openxcvr_status openxcvr_decode_sff8636_lower_memory_for_revision(uint8_t rev_co
     decoded.values.sff8079_tx_application_select[2] = buf[95];
     decoded.values.sff8079_tx_application_select[3] = buf[94];
     decoded.present.sff8079_tx_application_select = true;
+    for (size_t i = 0; i < 2; ++i) { decoded.values.vendor_specific_lower_105_106[i] = buf[105 + i]; }
+    decoded.present.vendor_specific_lower_105_106 = true;
+    for (size_t i = 0; i < 1; ++i) { decoded.values.reserved_lower_118[i] = buf[118 + i]; }
+    decoded.present.reserved_lower_118 = true;
         break;
     }
     case 0x07: {
@@ -1067,14 +1155,36 @@ openxcvr_status openxcvr_decode_sff8636_lower_memory_for_revision(uint8_t rev_co
     decoded.present.far_side_managed = true;
     decoded.values.min_operating_voltage = (uint8_t)((buf[110] >> 0) & 0x7u);
     decoded.present.min_operating_voltage = true;
+    for (size_t i = 0; i < 2; ++i) { decoded.values.pcie_assigned[i] = buf[111 + i]; }
+    decoded.present.pcie_assigned = true;
     decoded.values.far_end_implementation = (uint8_t)((buf[113] >> 4) & 0x7u);
     decoded.present.far_end_implementation = true;
     decoded.values.tx_turn_on_max_duration = (uint8_t)((buf[114] >> 4) & 0xFu);
     decoded.present.tx_turn_on_max_duration = true;
     decoded.values.data_path_init_max_duration = (uint8_t)((buf[114] >> 0) & 0xFu);
     decoded.present.data_path_init_max_duration = true;
+    decoded.values.password_change_entry = (((uint32_t)buf[119] << 24) | ((uint32_t)buf[120] << 16) | ((uint32_t)buf[121] << 8) | (uint32_t)buf[122]);
+    decoded.present.password_change_entry = true;
+    decoded.values.password_entry = (((uint32_t)buf[123] << 24) | ((uint32_t)buf[124] << 16) | ((uint32_t)buf[125] << 8) | (uint32_t)buf[126]);
+    decoded.present.password_entry = true;
     decoded.values.page_select = buf[127];
     decoded.present.page_select = true;
+    for (size_t i = 0; i < 7; ++i) { decoded.values.reserved_lower_15_21[i] = buf[15 + i]; }
+    decoded.present.reserved_lower_15_21 = true;
+    for (size_t i = 0; i < 2; ++i) { decoded.values.reserved_lower_24_25[i] = buf[24 + i]; }
+    decoded.present.reserved_lower_24_25 = true;
+    for (size_t i = 0; i < 2; ++i) { decoded.values.reserved_lower_28_29[i] = buf[28 + i]; }
+    decoded.present.reserved_lower_28_29 = true;
+    for (size_t i = 0; i < 4; ++i) { decoded.values.vendor_specific_lower_30_33[i] = buf[30 + i]; }
+    decoded.present.vendor_specific_lower_30_33 = true;
+    for (size_t i = 0; i < 8; ++i) { decoded.values.reserved_channel_monitor_set_4[i] = buf[58 + i]; }
+    decoded.present.reserved_channel_monitor_set_4 = true;
+    for (size_t i = 0; i < 8; ++i) { decoded.values.reserved_channel_monitor_set_5[i] = buf[66 + i]; }
+    decoded.present.reserved_channel_monitor_set_5 = true;
+    for (size_t i = 0; i < 8; ++i) { decoded.values.vendor_specific_channel_monitor[i] = buf[74 + i]; }
+    decoded.present.vendor_specific_channel_monitor = true;
+    for (size_t i = 0; i < 4; ++i) { decoded.values.reserved_lower_82_85[i] = buf[82 + i]; }
+    decoded.present.reserved_lower_82_85 = true;
     decoded.values.sff8079_rx_application_select[0] = buf[92];
     decoded.values.sff8079_rx_application_select[1] = buf[91];
     decoded.values.sff8079_rx_application_select[2] = buf[90];
@@ -1085,6 +1195,10 @@ openxcvr_status openxcvr_decode_sff8636_lower_memory_for_revision(uint8_t rev_co
     decoded.values.sff8079_tx_application_select[2] = buf[95];
     decoded.values.sff8079_tx_application_select[3] = buf[94];
     decoded.present.sff8079_tx_application_select = true;
+    for (size_t i = 0; i < 2; ++i) { decoded.values.vendor_specific_lower_105_106[i] = buf[105 + i]; }
+    decoded.present.vendor_specific_lower_105_106 = true;
+    for (size_t i = 0; i < 1; ++i) { decoded.values.reserved_lower_118[i] = buf[118 + i]; }
+    decoded.present.reserved_lower_118 = true;
         break;
     }
     case 0x08: {
@@ -1293,14 +1407,36 @@ openxcvr_status openxcvr_decode_sff8636_lower_memory_for_revision(uint8_t rev_co
     decoded.present.far_side_managed = true;
     decoded.values.min_operating_voltage = (uint8_t)((buf[110] >> 0) & 0x7u);
     decoded.present.min_operating_voltage = true;
+    for (size_t i = 0; i < 2; ++i) { decoded.values.pcie_assigned[i] = buf[111 + i]; }
+    decoded.present.pcie_assigned = true;
     decoded.values.far_end_implementation = (uint8_t)((buf[113] >> 4) & 0x7u);
     decoded.present.far_end_implementation = true;
     decoded.values.tx_turn_on_max_duration = (uint8_t)((buf[114] >> 4) & 0xFu);
     decoded.present.tx_turn_on_max_duration = true;
     decoded.values.data_path_init_max_duration = (uint8_t)((buf[114] >> 0) & 0xFu);
     decoded.present.data_path_init_max_duration = true;
+    decoded.values.password_change_entry = (((uint32_t)buf[119] << 24) | ((uint32_t)buf[120] << 16) | ((uint32_t)buf[121] << 8) | (uint32_t)buf[122]);
+    decoded.present.password_change_entry = true;
+    decoded.values.password_entry = (((uint32_t)buf[123] << 24) | ((uint32_t)buf[124] << 16) | ((uint32_t)buf[125] << 8) | (uint32_t)buf[126]);
+    decoded.present.password_entry = true;
     decoded.values.page_select = buf[127];
     decoded.present.page_select = true;
+    for (size_t i = 0; i < 7; ++i) { decoded.values.reserved_lower_15_21[i] = buf[15 + i]; }
+    decoded.present.reserved_lower_15_21 = true;
+    for (size_t i = 0; i < 2; ++i) { decoded.values.reserved_lower_24_25[i] = buf[24 + i]; }
+    decoded.present.reserved_lower_24_25 = true;
+    for (size_t i = 0; i < 2; ++i) { decoded.values.reserved_lower_28_29[i] = buf[28 + i]; }
+    decoded.present.reserved_lower_28_29 = true;
+    for (size_t i = 0; i < 4; ++i) { decoded.values.vendor_specific_lower_30_33[i] = buf[30 + i]; }
+    decoded.present.vendor_specific_lower_30_33 = true;
+    for (size_t i = 0; i < 8; ++i) { decoded.values.reserved_channel_monitor_set_4[i] = buf[58 + i]; }
+    decoded.present.reserved_channel_monitor_set_4 = true;
+    for (size_t i = 0; i < 8; ++i) { decoded.values.reserved_channel_monitor_set_5[i] = buf[66 + i]; }
+    decoded.present.reserved_channel_monitor_set_5 = true;
+    for (size_t i = 0; i < 8; ++i) { decoded.values.vendor_specific_channel_monitor[i] = buf[74 + i]; }
+    decoded.present.vendor_specific_channel_monitor = true;
+    for (size_t i = 0; i < 4; ++i) { decoded.values.reserved_lower_82_85[i] = buf[82 + i]; }
+    decoded.present.reserved_lower_82_85 = true;
     decoded.values.sff8079_rx_application_select[0] = buf[92];
     decoded.values.sff8079_rx_application_select[1] = buf[91];
     decoded.values.sff8079_rx_application_select[2] = buf[90];
@@ -1311,6 +1447,10 @@ openxcvr_status openxcvr_decode_sff8636_lower_memory_for_revision(uint8_t rev_co
     decoded.values.sff8079_tx_application_select[2] = buf[95];
     decoded.values.sff8079_tx_application_select[3] = buf[94];
     decoded.present.sff8079_tx_application_select = true;
+    for (size_t i = 0; i < 2; ++i) { decoded.values.vendor_specific_lower_105_106[i] = buf[105 + i]; }
+    decoded.present.vendor_specific_lower_105_106 = true;
+    for (size_t i = 0; i < 1; ++i) { decoded.values.reserved_lower_118[i] = buf[118 + i]; }
+    decoded.present.reserved_lower_118 = true;
         break;
     }
     case 0x09: {
@@ -1529,6 +1669,8 @@ openxcvr_status openxcvr_decode_sff8636_lower_memory_for_revision(uint8_t rev_co
     decoded.present.far_side_managed = true;
     decoded.values.min_operating_voltage = (uint8_t)((buf[110] >> 0) & 0x7u);
     decoded.present.min_operating_voltage = true;
+    for (size_t i = 0; i < 2; ++i) { decoded.values.pcie_assigned[i] = buf[111 + i]; }
+    decoded.present.pcie_assigned = true;
     decoded.values.far_end_implementation = (uint8_t)((buf[113] >> 4) & 0x7u);
     decoded.present.far_end_implementation = true;
     decoded.values.tx_turn_on_max_duration = (uint8_t)((buf[114] >> 4) & 0xFu);
@@ -1545,8 +1687,36 @@ openxcvr_status openxcvr_decode_sff8636_lower_memory_for_revision(uint8_t rev_co
     decoded.present.transceiver_subtype = true;
     decoded.values.fiber_face_type = (uint8_t)((buf[117] >> 0) & 0x3u);
     decoded.present.fiber_face_type = true;
+    decoded.values.password_change_entry = (((uint32_t)buf[119] << 24) | ((uint32_t)buf[120] << 16) | ((uint32_t)buf[121] << 8) | (uint32_t)buf[122]);
+    decoded.present.password_change_entry = true;
+    decoded.values.password_entry = (((uint32_t)buf[123] << 24) | ((uint32_t)buf[124] << 16) | ((uint32_t)buf[125] << 8) | (uint32_t)buf[126]);
+    decoded.present.password_entry = true;
     decoded.values.page_select = buf[127];
     decoded.present.page_select = true;
+    for (size_t i = 0; i < 7; ++i) { decoded.values.reserved_lower_15_21[i] = buf[15 + i]; }
+    decoded.present.reserved_lower_15_21 = true;
+    for (size_t i = 0; i < 2; ++i) { decoded.values.reserved_lower_24_25[i] = buf[24 + i]; }
+    decoded.present.reserved_lower_24_25 = true;
+    for (size_t i = 0; i < 2; ++i) { decoded.values.reserved_lower_28_29[i] = buf[28 + i]; }
+    decoded.present.reserved_lower_28_29 = true;
+    for (size_t i = 0; i < 4; ++i) { decoded.values.vendor_specific_lower_30_33[i] = buf[30 + i]; }
+    decoded.present.vendor_specific_lower_30_33 = true;
+    for (size_t i = 0; i < 8; ++i) { decoded.values.reserved_channel_monitor_set_4[i] = buf[58 + i]; }
+    decoded.present.reserved_channel_monitor_set_4 = true;
+    for (size_t i = 0; i < 8; ++i) { decoded.values.reserved_channel_monitor_set_5[i] = buf[66 + i]; }
+    decoded.present.reserved_channel_monitor_set_5 = true;
+    for (size_t i = 0; i < 8; ++i) { decoded.values.vendor_specific_channel_monitor[i] = buf[74 + i]; }
+    decoded.present.vendor_specific_channel_monitor = true;
+    for (size_t i = 0; i < 4; ++i) { decoded.values.reserved_lower_82_85[i] = buf[82 + i]; }
+    decoded.present.reserved_lower_82_85 = true;
+    for (size_t i = 0; i < 4; ++i) { decoded.values.reserved_lower_89_92[i] = buf[89 + i]; }
+    decoded.present.reserved_lower_89_92 = true;
+    for (size_t i = 0; i < 4; ++i) { decoded.values.reserved_lower_94_97[i] = buf[94 + i]; }
+    decoded.present.reserved_lower_94_97 = true;
+    for (size_t i = 0; i < 2; ++i) { decoded.values.vendor_specific_lower_105_106[i] = buf[105 + i]; }
+    decoded.present.vendor_specific_lower_105_106 = true;
+    for (size_t i = 0; i < 1; ++i) { decoded.values.reserved_lower_118[i] = buf[118 + i]; }
+    decoded.present.reserved_lower_118 = true;
         break;
     }
     case 0x0A: {
@@ -1765,6 +1935,8 @@ openxcvr_status openxcvr_decode_sff8636_lower_memory_for_revision(uint8_t rev_co
     decoded.present.far_side_managed = true;
     decoded.values.min_operating_voltage = (uint8_t)((buf[110] >> 0) & 0x7u);
     decoded.present.min_operating_voltage = true;
+    for (size_t i = 0; i < 2; ++i) { decoded.values.pcie_assigned[i] = buf[111 + i]; }
+    decoded.present.pcie_assigned = true;
     decoded.values.far_end_implementation = (uint8_t)((buf[113] >> 4) & 0x7u);
     decoded.present.far_end_implementation = true;
     decoded.values.tx_turn_on_max_duration = (uint8_t)((buf[114] >> 4) & 0xFu);
@@ -1781,8 +1953,36 @@ openxcvr_status openxcvr_decode_sff8636_lower_memory_for_revision(uint8_t rev_co
     decoded.present.transceiver_subtype = true;
     decoded.values.fiber_face_type = (uint8_t)((buf[117] >> 0) & 0x3u);
     decoded.present.fiber_face_type = true;
+    decoded.values.password_change_entry = (((uint32_t)buf[119] << 24) | ((uint32_t)buf[120] << 16) | ((uint32_t)buf[121] << 8) | (uint32_t)buf[122]);
+    decoded.present.password_change_entry = true;
+    decoded.values.password_entry = (((uint32_t)buf[123] << 24) | ((uint32_t)buf[124] << 16) | ((uint32_t)buf[125] << 8) | (uint32_t)buf[126]);
+    decoded.present.password_entry = true;
     decoded.values.page_select = buf[127];
     decoded.present.page_select = true;
+    for (size_t i = 0; i < 7; ++i) { decoded.values.reserved_lower_15_21[i] = buf[15 + i]; }
+    decoded.present.reserved_lower_15_21 = true;
+    for (size_t i = 0; i < 2; ++i) { decoded.values.reserved_lower_24_25[i] = buf[24 + i]; }
+    decoded.present.reserved_lower_24_25 = true;
+    for (size_t i = 0; i < 2; ++i) { decoded.values.reserved_lower_28_29[i] = buf[28 + i]; }
+    decoded.present.reserved_lower_28_29 = true;
+    for (size_t i = 0; i < 4; ++i) { decoded.values.vendor_specific_lower_30_33[i] = buf[30 + i]; }
+    decoded.present.vendor_specific_lower_30_33 = true;
+    for (size_t i = 0; i < 8; ++i) { decoded.values.reserved_channel_monitor_set_4[i] = buf[58 + i]; }
+    decoded.present.reserved_channel_monitor_set_4 = true;
+    for (size_t i = 0; i < 8; ++i) { decoded.values.reserved_channel_monitor_set_5[i] = buf[66 + i]; }
+    decoded.present.reserved_channel_monitor_set_5 = true;
+    for (size_t i = 0; i < 8; ++i) { decoded.values.vendor_specific_channel_monitor[i] = buf[74 + i]; }
+    decoded.present.vendor_specific_channel_monitor = true;
+    for (size_t i = 0; i < 4; ++i) { decoded.values.reserved_lower_82_85[i] = buf[82 + i]; }
+    decoded.present.reserved_lower_82_85 = true;
+    for (size_t i = 0; i < 4; ++i) { decoded.values.reserved_lower_89_92[i] = buf[89 + i]; }
+    decoded.present.reserved_lower_89_92 = true;
+    for (size_t i = 0; i < 4; ++i) { decoded.values.reserved_lower_94_97[i] = buf[94 + i]; }
+    decoded.present.reserved_lower_94_97 = true;
+    for (size_t i = 0; i < 2; ++i) { decoded.values.vendor_specific_lower_105_106[i] = buf[105 + i]; }
+    decoded.present.vendor_specific_lower_105_106 = true;
+    for (size_t i = 0; i < 1; ++i) { decoded.values.reserved_lower_118[i] = buf[118 + i]; }
+    decoded.present.reserved_lower_118 = true;
         break;
     }
     }

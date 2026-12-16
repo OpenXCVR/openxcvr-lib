@@ -220,6 +220,9 @@ pub enum ChangeSource {
     /// monitors, status, and latched flags): a cached value can be stale,
     /// so observation planning owes it a freshness bound.
     Dynamic,
+    /// At least one covering field's volatility is not known: fail closed
+    /// rather than treating the byte as cache-static.
+    Unknown,
 }
 
 /// Effects are a set, not a priority list: acknowledgment cannot erase Unknown.
@@ -1027,8 +1030,13 @@ impl ReadFootprint {
             let classification = self
                 .byte(range.address, range.bank, range.page, offset as u8)
                 .expect("covered addressing and validated bounds");
-            if classification.change_source == ChangeSource::Dynamic {
-                change_source = ChangeSource::Dynamic;
+            match classification.change_source {
+                ChangeSource::Static => {}
+                ChangeSource::Dynamic => change_source = ChangeSource::Dynamic,
+                ChangeSource::Unknown if change_source == ChangeSource::Static => {
+                    change_source = ChangeSource::Unknown;
+                }
+                ChangeSource::Unknown => {}
             }
             if let Some(reason) = classification.passive_refusal() {
                 return Ok(RangeClassified::NonPassive {

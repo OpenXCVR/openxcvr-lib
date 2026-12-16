@@ -95,6 +95,7 @@ openxcvr_status openxcvr_decode_sff8636_page00h_upper_administrative(const uint8
     out->infiniband_compliance[3] = (((buf[36] >> 2) & 0x1u) != 0);
     out->infiniband_compliance[4] = (((buf[36] >> 1) & 0x1u) != 0);
     out->infiniband_compliance[5] = (((buf[36] >> 0) & 0x1u) != 0);
+    for (size_t i = 0; i < 3; ++i) { out->vendor_oui[i] = buf[37 + i]; }
     openxcvr_copy_ascii(out->vendor_pn, sizeof(out->vendor_pn), &buf[40], 16);
     openxcvr_copy_ascii(out->vendor_rev, sizeof(out->vendor_rev), &buf[56], 2);
     out->wavelength_or_copper_attenuation_2p5_5ghz = (uint16_t)(((uint16_t)buf[58] << 8) | (uint16_t)buf[59]);
@@ -140,12 +141,20 @@ openxcvr_status openxcvr_decode_sff8636_page00h_upper_administrative(const uint8
     out->enhanced_option[3] = (((buf[93] >> 1) & 0x1u) != 0);
     out->ext_baud_rate = buf[94];
     out->cc_ext = buf[95];
+    for (size_t i = 0; i < 32; ++i) { out->vendor_specific[i] = buf[96 + i]; }
     return OPENXCVR_OK;
 }
 
-void openxcvr_sff8636_page00h_upper_administrative_recompute_checksums(uint8_t *buf) {
+openxcvr_status openxcvr_sff8636_page00h_upper_administrative_recompute_checksums(uint8_t *buf, size_t len) {
+    if (buf == NULL) {
+        return OPENXCVR_ERR_INVALID_ARGUMENT;
+    }
+    if (len < 128) {
+        return OPENXCVR_ERR_SHORT_BUFFER;
+    }
     { uint8_t c = 0; for (size_t i = 0; i < 63; i++) c += buf[i]; buf[63] = c; }
     { uint8_t c = 0; for (size_t i = 64; i < 95; i++) c += buf[i]; buf[95] = c; }
+    return OPENXCVR_OK;
 }
 
 openxcvr_status openxcvr_decode_sff8636_page00h_upper_administrative_vendor_name_supplied(const uint8_t *buf, size_t offset, size_t len, char *out) {

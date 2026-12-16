@@ -282,7 +282,15 @@ static int run_checksum_recompute_test(void) {
         uint8_t buf[128];
         memset(buf, 0, sizeof(buf));
         for (size_t i = 0; i < 94; i++) buf[i] = 0x01;
-        openxcvr_cmis_page00h_administrative_recompute_checksums(buf);
+        if (openxcvr_cmis_page00h_administrative_recompute_checksums(NULL, sizeof(buf))
+                != OPENXCVR_ERR_INVALID_ARGUMENT
+            || openxcvr_cmis_page00h_administrative_recompute_checksums(buf, sizeof(buf) - 1)
+                != OPENXCVR_ERR_SHORT_BUFFER
+            || openxcvr_cmis_page00h_administrative_recompute_checksums(buf, sizeof(buf))
+                != OPENXCVR_OK) {
+            fprintf(stderr, "checksum recompute: CMIS page00h status check failed\n");
+            failed = 1;
+        }
         if (buf[94] != 0x5e) {
             fprintf(stderr,
                     "checksum recompute: CMIS page00h buf[94] = 0x%02x, expected 0x5e\n",
@@ -299,7 +307,11 @@ static int run_checksum_recompute_test(void) {
         memset(buf, 0, sizeof(buf));
         for (size_t i = 0; i < 63; i++) buf[i] = 0x01;
         for (size_t i = 64; i < 95; i++) buf[i] = 0x01;
-        openxcvr_sff8636_page00h_upper_administrative_recompute_checksums(buf);
+        if (openxcvr_sff8636_page00h_upper_administrative_recompute_checksums(buf, sizeof(buf))
+                != OPENXCVR_OK) {
+            fprintf(stderr, "checksum recompute: SFF-8636 page00h status check failed\n");
+            failed = 1;
+        }
         if (buf[63] != 0x3f) {
             fprintf(stderr,
                     "checksum recompute: SFF-8636 page00h CC_BASE buf[63] = 0x%02x, expected 0x3f\n",
@@ -323,7 +335,10 @@ static int run_checksum_recompute_test(void) {
         memset(buf, 0, sizeof(buf));
         for (size_t i = 0; i < 63; i++) buf[i] = 0x01;
         for (size_t i = 64; i < 95; i++) buf[i] = 0x01;
-        openxcvr_page_a0h_base_memory_recompute_checksums(buf);
+        if (openxcvr_page_a0h_base_memory_recompute_checksums(buf, sizeof(buf)) != OPENXCVR_OK) {
+            fprintf(stderr, "checksum recompute: SFF-8472 A0h status check failed\n");
+            failed = 1;
+        }
         if (buf[63] != 0x3f) {
             fprintf(stderr,
                     "checksum recompute: SFF-8472 A0h CC_BASE buf[63] = 0x%02x, expected 0x3f\n",
@@ -350,7 +365,11 @@ static int run_checksum_recompute_test(void) {
         buf[0] = 0xff;
         buf[1] = 0xff;
         for (size_t i = 2; i <= 126; i++) buf[i] = 0x01;
-        openxcvr_cmis_page01h_advertising_recompute_checksums(buf);
+        if (openxcvr_cmis_page01h_advertising_recompute_checksums(buf, sizeof(buf))
+                != OPENXCVR_OK) {
+            fprintf(stderr, "checksum recompute: CMIS page01h status check failed\n");
+            failed = 1;
+        }
         if (buf[127] != 0x7d) {
             fprintf(stderr,
                     "checksum recompute: CMIS page01h buf[127] = 0x%02x, expected 0x7d\n",

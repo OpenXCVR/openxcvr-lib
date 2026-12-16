@@ -277,7 +277,7 @@ class CmisPage01hAdvertising:
             page_61h_supported = bool((buf[46] >> 6) & 0x1),
             page_62h_supported = bool((buf[46] >> 5) & 0x1),
             extra_lane_banks_supported = buf[46] & 0x1F,
-            nad_banks_supported = buf[47] & 0xF,
+            nad_banks_supported = buf[47],
             media_lane_assignment_options_app = media_lane_assignment_options_app_vals,
             host_interface_id_app = host_interface_id_app_vals,
             media_interface_id_app = media_interface_id_app_vals,
@@ -736,7 +736,7 @@ class CmisPage01hAdvertising:
 
     @staticmethod
     def set_nad_banks_supported(buf: bytearray, value: int) -> None:
-        buf[47] = (buf[47] & ~(0xF << 0)) | ((value & 0xF) << 0)
+        buf[47] = value & 0xFF
 
     @staticmethod
     def set_media_lane_assignment_options_app(buf: bytearray, index: int, value: int) -> None:

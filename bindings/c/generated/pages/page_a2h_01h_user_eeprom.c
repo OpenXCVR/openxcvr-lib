@@ -8,5 +8,7 @@ openxcvr_status openxcvr_decode_page_a2h_01h_user_eeprom(const uint8_t *buf, siz
     if (len < 256) {
         return OPENXCVR_ERR_SHORT_BUFFER;
     }
+    for (size_t i = 0; i < 120; ++i) { out->user_eeprom[i] = buf[128 + i]; }
+    for (size_t i = 0; i < 8; ++i) { out->vendor_specific_control_functions[i] = buf[248 + i]; }
     return OPENXCVR_OK;
 }

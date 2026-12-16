@@ -271,7 +271,7 @@ func DecodeCmisPage01hAdvertising(buf []byte) (*CmisPage01hAdvertising, error) {
 		Page61hSupported:                    (buf[46]>>6)&0x1 != 0,
 		Page62hSupported:                    (buf[46]>>5)&0x1 != 0,
 		ExtraLaneBanksSupported:             int(buf[46] & 0x1F),
-		NadBanksSupported:                   int(buf[47] & 0xF),
+		NadBanksSupported:                   int(buf[47]),
 		MediaLaneAssignmentOptionsApp:       []int{int(buf[48]), int(buf[49]), int(buf[50]), int(buf[51]), int(buf[52]), int(buf[53]), int(buf[54]), int(buf[55]), int(buf[56]), int(buf[57]), int(buf[58]), int(buf[59]), int(buf[60]), int(buf[61]), int(buf[62])},
 		HostInterfaceIdApp:                  []int{int(buf[95]), int(buf[99]), int(buf[103]), int(buf[107]), int(buf[111]), int(buf[115]), int(buf[119])},
 		MediaInterfaceIdApp:                 []int{int(buf[96]), int(buf[100]), int(buf[104]), int(buf[108]), int(buf[112]), int(buf[116]), int(buf[120])},
@@ -998,7 +998,7 @@ func SetCmisPage01hAdvertisingExtraLaneBanksSupported(buf []byte, value int) {
 }
 
 func SetCmisPage01hAdvertisingNadBanksSupported(buf []byte, value int) {
-	buf[47] = (buf[47] &^ byte((0xf<<0)&0xFF)) | byte((value&0xf)<<0)
+	buf[47] = byte(value)
 }
 
 func SetCmisPage01hAdvertisingMediaLaneAssignmentOptionsApp(buf []byte, index int, value int) {
