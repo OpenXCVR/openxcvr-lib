@@ -1931,7 +1931,7 @@ const openxcvr_catalog_row_t openxcvr_sff8472_rows[186] = {
         .has_renamed_from = 0, .renamed_from = { .rev = NULL, .name = NULL },
         .aliased_to = NULL, .aliased_to_len = 0,
         .tags = openxcvr_sff8472_tags_71, .tags_len = 3,
-        .category = "Flag",
+        .category = NULL,
         .unit = NULL,
         .presence_kind = OPENXCVR_PRESENCE_UNCONDITIONAL,
     },

@@ -2251,7 +2251,7 @@ pub static CATALOG: FamilyCatalog = FamilyCatalog {
             renamed_from: None,
             aliased_to: &[],
             tags: &["Flag", "AlarmFlag", "Monitor::RPM"],
-            category: Some("Flag"),
+            category: None,
             unit: None,
             presence: FieldPresence::Unconditional,
         },
