@@ -68,7 +68,10 @@ impl Transport for BytesTransport {
 impl CmisTransport for BytesTransport {}
 
 fn read_page(stem: &str, suffix: &str) -> [u8; 128] {
-    let path = format!("../../tests/fixtures/cmis/{stem}.{suffix}");
+    let path = format!(
+        "{}/../../tests/fixtures/cmis/{stem}.{suffix}",
+        env!("CARGO_MANIFEST_DIR")
+    );
     let bytes =
         std::fs::read(&path).unwrap_or_else(|e| panic!("could not read fixture {path}: {e}"));
     assert_eq!(
@@ -84,7 +87,10 @@ fn read_page(stem: &str, suffix: &str) -> [u8; 128] {
 /// Banked Page 11h is present only for paged fixtures; flat-memory fixtures
 /// (and any without per-lane data) load it as zeros.
 fn read_page_opt(stem: &str, suffix: &str) -> [u8; 128] {
-    let path = format!("../../tests/fixtures/cmis/{stem}.{suffix}");
+    let path = format!(
+        "{}/../../tests/fixtures/cmis/{stem}.{suffix}",
+        env!("CARGO_MANIFEST_DIR")
+    );
     match std::fs::read(&path) {
         Ok(bytes) => {
             assert_eq!(
@@ -164,7 +170,10 @@ fn fboss_cmis_4_0_qsfpdd_400g_dr4_voltage_is_plausible() {
 fn assert_lanes_flags_match_golden(stem: &str) {
     let m = open_fixture(stem);
 
-    let golden_path = format!("../../tests/golden/cmis/{stem}.json");
+    let golden_path = format!(
+        "{}/../../tests/golden/cmis/{stem}.json",
+        env!("CARGO_MANIFEST_DIR")
+    );
     let raw = std::fs::read_to_string(&golden_path)
         .unwrap_or_else(|e| panic!("read golden {golden_path}: {e}"));
     let golden: serde_json::Value = serde_json::from_str(&raw).expect("parse golden json");

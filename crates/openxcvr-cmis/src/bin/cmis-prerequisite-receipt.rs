@@ -5,11 +5,11 @@
 //!
 //! ```sh
 //! # the explicitly undelivered draft a commit may carry:
-//! cargo run -q -p openxcvr-cmis --bin cmis-prerequisite-receipt -- \
+//! cargo run -q -p openxcvr-cmis --features receipt-cli --bin cmis-prerequisite-receipt -- \
 //!     --library-revision <oid> --connector-revision <oid> [--out <path>]
 //!
 //! # the delivered receipt, only from the landed revision:
-//! cargo run -q -p openxcvr-cmis --bin cmis-prerequisite-receipt -- \
+//! cargo run -q -p openxcvr-cmis --features receipt-cli --bin cmis-prerequisite-receipt -- \
 //!     --library-revision <oid> --connector-revision <oid> \
 //!     --review-reference <non-empty reference> [--out <path>]
 //! ```
