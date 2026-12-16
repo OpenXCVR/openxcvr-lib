@@ -10,7 +10,7 @@ openxcvr_status openxcvr_decode_cmis_page1_dh_host_lane_switching(const uint8_t 
     }
     out->max_redirection_commit_duration = (uint8_t)((buf[0] >> 4) & 0xFu);
     out->reserved_page_1dh_128_bits_3_0 = (uint8_t)((buf[0] >> 0) & 0xFu);
-    for (size_t i = 0; i < 7; ++i) { out->reserved_page_1dh_129_135[i] = buf[1 + i]; }
+    { size_t i; for (i = 0; i < 7; ++i) { out->reserved_page_1dh_129_135[i] = buf[1 + i]; } }
     out->redirection_of_lane[0] = buf[8];
     out->redirection_of_lane[1] = buf[9];
     out->redirection_of_lane[2] = buf[10];
@@ -19,15 +19,15 @@ openxcvr_status openxcvr_decode_cmis_page1_dh_host_lane_switching(const uint8_t 
     out->redirection_of_lane[5] = buf[13];
     out->redirection_of_lane[6] = buf[14];
     out->redirection_of_lane[7] = buf[15];
-    for (size_t i = 0; i < 8; ++i) { out->reserved_page_1dh_144_151[i] = buf[16 + i]; }
+    { size_t i; for (i = 0; i < 8; ++i) { out->reserved_page_1dh_144_151[i] = buf[16 + i]; } }
     out->enable_host_lane_redirection = (((buf[24] >> 0) & 0x1u) != 0);
     out->reserved_page_1dh_152_bits_7_1 = (uint8_t)((buf[24] >> 1) & 0x7Fu);
-    for (size_t i = 0; i < 7; ++i) { out->reserved_page_1dh_153_159[i] = buf[25 + i]; }
+    { size_t i; for (i = 0; i < 7; ++i) { out->reserved_page_1dh_153_159[i] = buf[25 + i]; } }
     out->commit_redirection = (((buf[32] >> 0) & 0x1u) != 0);
     out->reserved_page_1dh_160_bits_7_1 = (uint8_t)((buf[32] >> 1) & 0x7Fu);
-    for (size_t i = 0; i < 7; ++i) { out->reserved_page_1dh_161_167[i] = buf[33 + i]; }
+    { size_t i; for (i = 0; i < 7; ++i) { out->reserved_page_1dh_161_167[i] = buf[33 + i]; } }
     out->redirection_commit_result = buf[40];
-    for (size_t i = 0; i < 15; ++i) { out->reserved_page_1dh_169_183[i] = buf[41 + i]; }
+    { size_t i; for (i = 0; i < 15; ++i) { out->reserved_page_1dh_169_183[i] = buf[41 + i]; } }
     out->redirection_commit_result_lane[0] = buf[40];
     out->redirection_commit_result_lane[1] = buf[41];
     out->redirection_commit_result_lane[2] = buf[42];
@@ -36,7 +36,7 @@ openxcvr_status openxcvr_decode_cmis_page1_dh_host_lane_switching(const uint8_t 
     out->redirection_commit_result_lane[5] = buf[45];
     out->redirection_commit_result_lane[6] = buf[46];
     out->redirection_commit_result_lane[7] = buf[47];
-    for (size_t i = 0; i < 8; ++i) { out->reserved_page_1dh_176_183[i] = buf[48 + i]; }
+    { size_t i; for (i = 0; i < 8; ++i) { out->reserved_page_1dh_176_183[i] = buf[48 + i]; } }
     out->redirect_status_of_lane[0] = buf[56];
     out->redirect_status_of_lane[1] = buf[57];
     out->redirect_status_of_lane[2] = buf[58];
@@ -45,7 +45,7 @@ openxcvr_status openxcvr_decode_cmis_page1_dh_host_lane_switching(const uint8_t 
     out->redirect_status_of_lane[5] = buf[61];
     out->redirect_status_of_lane[6] = buf[62];
     out->redirect_status_of_lane[7] = buf[63];
-    for (size_t i = 0; i < 8; ++i) { out->reserved_page_1dh_192_199[i] = buf[64 + i]; }
-    for (size_t i = 0; i < 56; ++i) { out->reserved_page_1dh_200_255[i] = buf[72 + i]; }
+    { size_t i; for (i = 0; i < 8; ++i) { out->reserved_page_1dh_192_199[i] = buf[64 + i]; } }
+    { size_t i; for (i = 0; i < 56; ++i) { out->reserved_page_1dh_200_255[i] = buf[72 + i]; } }
     return OPENXCVR_OK;
 }

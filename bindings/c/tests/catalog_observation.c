@@ -1254,6 +1254,51 @@ static void rpm_table_12_6(void) {
     }
 }
 
+static void cmis_54_admission(void) {
+    openxcvr_resolved_field_t entry;
+    openxcvr_field_query_t q = {"temp_mon_value", OPENXCVR_LANE_UNSPECIFIED, 0, "lower", 0};
+    size_t count = 0;
+    CHECK(openxcvr_catalog_resolve(
+        OPENXCVR_SPEC_CMIS, 5, 4, &q, &entry, 1, &count) == OPENXCVR_OK);
+    CHECK(count == 1);
+
+    uint8_t rev54 = 0x54;
+    uint8_t rev55 = 0x55;
+    uint8_t temp_raw[2] = {0x19, 0x00}; /* +25.0 C */
+    parts_t parts = {0};
+    add_part(&parts, 0x50, 0, 0, 1, &rev54, 1);
+    add_part(&parts, 0x50, 0, 0, 14, temp_raw, 2);
+
+    openxcvr_observe_options_t opts = {0};
+    openxcvr_observation_t obs;
+    CHECK(openxcvr_observe_field(&entry, parts.obs, parts.count, &opts, &obs) == OPENXCVR_OK);
+    CHECK(obs.state == OPENXCVR_OBS_VALID);
+    CHECK(obs.has_value == 1);
+    CHECK(obs.value.is_scaled == 1);
+    CHECK(fabs(obs.value.value - 25.0) < 1e-9);
+
+    openxcvr_basic_observations_t basic;
+    CHECK(openxcvr_observe_basic(
+        OPENXCVR_SPEC_CMIS, 5, 4, parts.obs, parts.count, NULL, &basic) == OPENXCVR_OK);
+    CHECK(basic.revision_major == 5 && basic.revision_minor == 4);
+    CHECK(basic.temperature.state == OPENXCVR_OBS_VALID);
+
+    openxcvr_planned_read_t reads[24];
+    count = 0;
+    CHECK(openxcvr_basic_read_remaining(
+        OPENXCVR_SPEC_CMIS, 5, 4, parts.obs, parts.count, reads, 24, &count) == OPENXCVR_OK);
+
+    /* Unmodeled future revision 5.5 (0x55) must still be refused. */
+    parts_t bad_rev = {0};
+    add_part(&bad_rev, 0x50, 0, 0, 1, &rev55, 1);
+    CHECK(openxcvr_observe_basic(
+        OPENXCVR_SPEC_CMIS, 5, 4, bad_rev.obs, bad_rev.count, NULL, &basic)
+        == OPENXCVR_ERR_UNSUPPORTED_REVISION);
+    CHECK(openxcvr_basic_read_remaining(
+        OPENXCVR_SPEC_CMIS, 5, 4, bad_rev.obs, bad_rev.count, reads, 24, &count)
+        == OPENXCVR_ERR_UNSUPPORTED_REVISION);
+}
+
 int main(void) {
     catalog_resolution();
     catalog_glob_regression();
@@ -1269,6 +1314,7 @@ int main(void) {
     argument_validation();
     basic_read_plan();
     address_bound_regression();
+    cmis_54_admission();
     puts("catalog/observation C parity: all checks passed");
     return 0;
 }

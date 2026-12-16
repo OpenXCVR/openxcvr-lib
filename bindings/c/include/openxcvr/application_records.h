@@ -86,7 +86,7 @@ typedef struct openxcvr_application_result {
  * Success publishes a fully owned immutable result; inputs can immediately be
  * released. Unsupported revisions/mismatch are per-slot states, not empty
  * success. Missing Page 01h remains unavailable even after a lower sentinel.
- * CMIS 4.0 and 5.0..5.3 only; no fallback to newest revision.
+ * CMIS 4.0 and 5.0..5.4 only; no fallback to newest revision.
  * Calls the shared Rust implementation, not a C copy of protocol semantics. */
 openxcvr_status openxcvr_application_records(
     const openxcvr_application_request *request,

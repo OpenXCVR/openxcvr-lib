@@ -51,6 +51,11 @@ foreach(target openxcvr_c openxcvr_c_shared)
 
 endforeach()
 
+set_target_properties(openxcvr_c_shared PROPERTIES
+    VERSION ${PROJECT_VERSION}
+    SOVERSION 0
+)
+
 # The Windows import library keeps openxcvr_c.lib; the static archive
 # already ships as openxcvr_c_static.lib. Distinct outputs also work in Ninja.
 if(WIN32)
@@ -703,14 +708,41 @@ if(BUILD_TESTING)
             "${CMAKE_C_COMPILER}" "${CMAKE_SHARED_LIBRARY_SUFFIX}"
     )
 
-    # Kernel-style portability of the generated revision sources. The
-    # sibling the kernel module is optional: without it (a clean CI checkout)
+    # Compile and test the generated volatility C tables unit directly.
+    add_executable(openxcvr_c_volatility_tables
+        tests/volatility_tables.c
+        generated/volatility/xcvr_volatility_tables.c
+    )
+    target_include_directories(openxcvr_c_volatility_tables PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/generated
+    )
+    target_compile_features(openxcvr_c_volatility_tables PRIVATE c_std_99)
+    target_compile_options(openxcvr_c_volatility_tables PRIVATE
+        -Wall -Wextra -Werror -UNDEBUG
+    )
+    add_test(NAME openxcvr_c_volatility_tables
+        COMMAND openxcvr_c_volatility_tables
+    )
+
+    # Kernel-style portability of the generated revision sources. A sibling
+    # kernel module checkout is optional: without it (a clean CI checkout)
     # the freestanding -Wdeclaration-after-statement gate still runs.
-    set(OPENXCVR_C_KMOD_PLUGINS
-        "${CMAKE_CURRENT_SOURCE_DIR}/../../../the kernel module/plugins/cmis"
-        CACHE PATH "Sibling the kernel module plugins/cmis for the kernel-recipe gate")
-    if(EXISTS "${OPENXCVR_C_KMOD_PLUGINS}/openxcvr_decoders.c")
-        set(OPENXCVR_C_KMOD_PLUGINS_ARG "${OPENXCVR_C_KMOD_PLUGINS}")
+    set(OPENXCVR_C_KMOD_PLUGINS ""
+        CACHE PATH "Optional sibling kernel module plugins/cmis directory for the kernel-recipe gate")
+    set(_openxcvr_kmod_plugins "${OPENXCVR_C_KMOD_PLUGINS}")
+    if(NOT _openxcvr_kmod_plugins AND DEFINED ENV{OPENXCVR_C_KMOD_PLUGINS})
+        set(_openxcvr_kmod_plugins "$ENV{OPENXCVR_C_KMOD_PLUGINS}")
+    endif()
+    if(NOT _openxcvr_kmod_plugins)
+        file(GLOB _openxcvr_kmod_decoders
+            "${CMAKE_CURRENT_SOURCE_DIR}/../../../*/plugins/cmis/openxcvr_decoders.c")
+        if(_openxcvr_kmod_decoders)
+            list(GET _openxcvr_kmod_decoders 0 _openxcvr_kmod_first)
+            get_filename_component(_openxcvr_kmod_plugins "${_openxcvr_kmod_first}" DIRECTORY)
+        endif()
+    endif()
+    if(_openxcvr_kmod_plugins AND EXISTS "${_openxcvr_kmod_plugins}/openxcvr_decoders.c")
+        set(OPENXCVR_C_KMOD_PLUGINS_ARG "${_openxcvr_kmod_plugins}")
     else()
         set(OPENXCVR_C_KMOD_PLUGINS_ARG "-")
     endif()
@@ -722,14 +754,18 @@ if(BUILD_TESTING)
             "${CMAKE_CURRENT_BINARY_DIR}/checked-portability"
     )
 
-    # C++ linkage smoke for both checked APIs. The library stays C-only;
-    # a missing C++ compiler skips this one test with a warning instead of
-    # failing the (still C-only) library build.
+    # C++ linkage smoke across generated headers (checked pages, flat decoders,
+    # enum projections, catalogs, and volatility tables). The library stays
+    # C-only; a missing C++ compiler skips this one test with a warning instead
+    # of failing the (still C-only) library build.
     include(CheckLanguage)
     check_language(CXX)
     if(CMAKE_CXX_COMPILER)
         enable_language(CXX)
-        add_executable(openxcvr_c_checked_linkage_cpp tests/checked_linkage.cpp)
+        add_executable(openxcvr_c_checked_linkage_cpp
+            tests/checked_linkage.cpp
+            generated/volatility/xcvr_volatility_tables.c
+        )
         target_link_libraries(openxcvr_c_checked_linkage_cpp PRIVATE openxcvr_c)
         target_compile_options(openxcvr_c_checked_linkage_cpp PRIVATE
             -Wall -Wextra -Werror

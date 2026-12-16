@@ -121,10 +121,10 @@ final class Xcvr
             $out = $ffi->new('openxcvr_unified_control_plan *');
             $error = $ffi->new('openxcvr_unified_error *');
             if ($this->transport === null) {
-                Native::check($ffi, $ffi->openxcvr_unified_plan_control($this->handle, $concept, $lane, $on, \FFI::addr($out), \FFI::addr($error)), $error);
+                Native::check($ffi, $ffi->openxcvr_unified_plan_control($this->handle, $concept, $lane, $on ? 1 : 0, \FFI::addr($out), \FFI::addr($error)), $error);
             } else {
                 $step = $ffi->new('openxcvr_unified_step *');
-                Native::check($ffi, $ffi->openxcvr_unified_begin_control($this->handle, $concept, $lane, $on, \FFI::addr($step), \FFI::addr($error)), $error);
+                Native::check($ffi, $ffi->openxcvr_unified_begin_control($this->handle, $concept, $lane, $on ? 1 : 0, \FFI::addr($step), \FFI::addr($error)), $error);
                 try {
                     $previous = null;
                     self::drive($ffi, $step, $this->transport, $previous);

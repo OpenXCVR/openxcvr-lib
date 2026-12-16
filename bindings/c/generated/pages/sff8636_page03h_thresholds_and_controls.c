@@ -80,14 +80,14 @@ openxcvr_status openxcvr_decode_sff8636_page03h_thresholds_and_controls(const ui
     out->tx_adaptive_eq_control_lane[1] = (((buf[113] >> 1) & 0x1u) != 0);
     out->tx_adaptive_eq_control_lane[2] = (((buf[113] >> 2) & 0x1u) != 0);
     out->tx_adaptive_eq_control_lane[3] = (((buf[113] >> 3) & 0x1u) != 0);
-    for (size_t i = 0; i < 8; ++i) { out->reserved_thresholds_136_143[i] = buf[8 + i]; }
-    for (size_t i = 0; i < 8; ++i) { out->reserved_thresholds_152_159[i] = buf[24 + i]; }
-    for (size_t i = 0; i < 16; ++i) { out->vendor_specific_thresholds_160_175[i] = buf[32 + i]; }
-    for (size_t i = 0; i < 16; ++i) { out->reserved_thresholds_200_215[i] = buf[72 + i]; }
-    for (size_t i = 0; i < 8; ++i) { out->vendor_specific_thresholds_216_223[i] = buf[88 + i]; }
-    for (size_t i = 0; i < 1; ++i) { out->reserved_equalizer_byte_226[i] = buf[98 + i]; }
-    for (size_t i = 0; i < 1; ++i) { out->reserved_control_byte_232[i] = buf[104 + i]; }
-    for (size_t i = 0; i < 4; ++i) { out->reserved_channel_monitor_masks_248_251[i] = buf[120 + i]; }
-    for (size_t i = 0; i < 4; ++i) { out->reserved_page03_252_255[i] = buf[124 + i]; }
+    { size_t i; for (i = 0; i < 8; ++i) { out->reserved_thresholds_136_143[i] = buf[8 + i]; } }
+    { size_t i; for (i = 0; i < 8; ++i) { out->reserved_thresholds_152_159[i] = buf[24 + i]; } }
+    { size_t i; for (i = 0; i < 16; ++i) { out->vendor_specific_thresholds_160_175[i] = buf[32 + i]; } }
+    { size_t i; for (i = 0; i < 16; ++i) { out->reserved_thresholds_200_215[i] = buf[72 + i]; } }
+    { size_t i; for (i = 0; i < 8; ++i) { out->vendor_specific_thresholds_216_223[i] = buf[88 + i]; } }
+    { size_t i; for (i = 0; i < 1; ++i) { out->reserved_equalizer_byte_226[i] = buf[98 + i]; } }
+    { size_t i; for (i = 0; i < 1; ++i) { out->reserved_control_byte_232[i] = buf[104 + i]; } }
+    { size_t i; for (i = 0; i < 4; ++i) { out->reserved_channel_monitor_masks_248_251[i] = buf[120 + i]; } }
+    { size_t i; for (i = 0; i < 4; ++i) { out->reserved_page03_252_255[i] = buf[124 + i]; } }
     return OPENXCVR_OK;
 }

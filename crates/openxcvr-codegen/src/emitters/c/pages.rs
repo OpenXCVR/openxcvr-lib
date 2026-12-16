@@ -162,7 +162,7 @@ fn emit_scalar_field(f: &PageField, base: i64, destination: &str) -> Option<Fiel
         return Some(FieldEmit {
             decl: format!("    {ty} {name}[{size}];\n"),
             assign: format!(
-                "    for (size_t i = 0; i < {size}; ++i) {{ {destination}{name}[i] = buf[{file_off} + i]; }}\n"
+                "    {{ size_t i; for (i = 0; i < {size}; ++i) {{ {destination}{name}[i] = buf[{file_off} + i]; }} }}\n"
             ),
             needs_ascii_helper: false,
         });
@@ -223,7 +223,7 @@ fn emit_instanced_field(
         if matches!(f.ty, FieldType::Bytes) {
             let size = f.size_bytes.unwrap() as usize;
             assign.push_str(&format!(
-                "    for (size_t i = 0; i < {size}; ++i) {{ {destination}{}[{slot}][i] = buf[{file_off} + i]; }}\n",
+                "    {{ size_t i; for (i = 0; i < {size}; ++i) {{ {destination}{}[{slot}][i] = buf[{file_off} + i]; }} }}\n",
                 f.name
             ));
             continue;
@@ -583,6 +583,8 @@ pub fn emit_page_header(schema: &PageSchema) -> String {
             "#include <stdbool.h>\n",
             "#include <stddef.h>\n",
             "#include <stdint.h>\n",
+            "#else\n",
+            "#include <linux/types.h>\n",
             "#endif\n\n",
             "#include \"openxcvr/status.h\"\n\n",
             "#ifdef __cplusplus\n",

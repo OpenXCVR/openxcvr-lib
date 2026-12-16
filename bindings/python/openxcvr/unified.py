@@ -287,7 +287,7 @@ def _load_library(path):
         "check_support_json": [ptr, integer, *output],
         "get_value_json": [ptr, integer, *output],
         "error_to_json": [ptr, *output],
-        "plan_control": [ptr, integer, C.c_uint16, C.c_bool, C.POINTER(ptr), C.POINTER(ptr)],
+        "plan_control": [ptr, integer, C.c_uint16, C.c_uint8, C.POINTER(ptr), C.POINTER(ptr)],
         "control_plan_to_json": [ptr, *output],
         "begin_firmware_update": [ptr, ptr, size, C.POINTER(ptr), C.POINTER(ptr)],
         "begin_select_application": [ptr, C.c_uint8, C.POINTER(C.c_uint16), size, C.POINTER(ptr), C.POINTER(ptr)],
@@ -516,7 +516,7 @@ class Xcvr(ControlMethods):
             plan, err = C.c_void_p(), C.c_void_p()
             try:
                 status = self._lib.openxcvr_unified_plan_control(
-                    self._handle, concept, lane, on, C.byref(plan), C.byref(err))
+                    self._handle, concept, lane, 1 if on else 0, C.byref(plan), C.byref(err))
                 _check(self._lib, status, err, self._callbacks)
                 status, data = _json_bytes(self._lib, "control_plan_to_json", plan)
                 if status:

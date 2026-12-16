@@ -8,6 +8,6 @@ openxcvr_status openxcvr_decode_cmis_page_a_ah_cdb_epl_segment11(const uint8_t *
     if (len < 128) {
         return OPENXCVR_ERR_SHORT_BUFFER;
     }
-    for (size_t i = 0; i < 128; ++i) { out->epl_segment_11[i] = buf[0 + i]; }
+    { size_t i; for (i = 0; i < 128; ++i) { out->epl_segment_11[i] = buf[0 + i]; } }
     return OPENXCVR_OK;
 }

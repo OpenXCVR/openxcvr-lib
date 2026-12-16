@@ -28,15 +28,15 @@ openxcvr_status openxcvr_decode_cmis_page0_dh_firmware_management(const uint8_t 
     out->fixed_bank_supported = (((buf[0] >> 2) & 0x1u) != 0);
     out->bank_b_supported = (((buf[0] >> 1) & 0x1u) != 0);
     out->bank_a_supported = (((buf[0] >> 0) & 0x1u) != 0);
-    for (size_t i = 0; i < 3; ++i) { out->reserved_page_0dh_129_131[i] = buf[1 + i]; }
-    for (size_t i = 0; i < 4; ++i) { out->reserved_page_0dh_132_135[i] = buf[4 + i]; }
+    { size_t i; for (i = 0; i < 3; ++i) { out->reserved_page_0dh_129_131[i] = buf[1 + i]; } }
+    { size_t i; for (i = 0; i < 4; ++i) { out->reserved_page_0dh_132_135[i] = buf[4 + i]; } }
     out->validity_status_b = (((buf[8] >> 6) & 0x1u) != 0);
     out->administrative_status_b = (((buf[8] >> 5) & 0x1u) != 0);
     out->operational_status_b = (((buf[8] >> 4) & 0x1u) != 0);
     out->validity_status_a = (((buf[8] >> 2) & 0x1u) != 0);
     out->administrative_status_a = (((buf[8] >> 1) & 0x1u) != 0);
     out->operational_status_a = (((buf[8] >> 0) & 0x1u) != 0);
-    for (size_t i = 0; i < 11; ++i) { out->reserved_page_0dh_137_147[i] = buf[9 + i]; }
+    { size_t i; for (i = 0; i < 11; ++i) { out->reserved_page_0dh_137_147[i] = buf[9 + i]; } }
     out->major_version_load_a = buf[20];
     out->minor_version_load_a = buf[21];
     out->build_number_load_a = (uint16_t)(((uint16_t)buf[22] << 8) | (uint16_t)buf[23]);

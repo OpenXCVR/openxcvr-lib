@@ -40,7 +40,7 @@ typedef int32_t (*open_transport_fn)(const transport*,const options*,void**,void
 typedef int32_t (*json_fn)(void*,char**,size_t*);
 typedef int32_t (*concept_fn)(void*,int32_t,char**,size_t*);
 typedef void (*free_fn)(void*);
-typedef int32_t (*plan_fn)(void*,int32_t,uint16_t,bool,void**,void**);
+typedef int32_t (*plan_fn)(void*,int32_t,uint16_t,uint8_t,void**,void**);
 typedef int32_t (*check_fn)(const void*,const byte_span*,size_t,bool*,void**);
 typedef int32_t (*begin_firmware_fn)(const void*,const uint8_t*,size_t,void**,void**);
 typedef int32_t (*begin_application_fn)(const void*,uint8_t,const uint16_t*,size_t,void**,void**);
@@ -51,7 +51,7 @@ static int32_t call_begin_application(void *fn,void *h,uint8_t application,const
 static int32_t call_begin_diagnostics(void *fn,void *h,const uint16_t *lanes,size_t n,void **out,void **err){return ((begin_diagnostics_fn)fn)(h,lanes,n,out,err);}
 static int32_t call_report(void *fn,void *p,int32_t kind,const uint8_t *data,size_t n,uint64_t elapsed,void **err){return ((report_fn)fn)(p,kind,data,n,elapsed,err);}
 
-static int32_t call_plan(void *fn,void *h,int32_t c,uint16_t lane,bool on,void **out,void **err){return ((plan_fn)fn)(h,c,lane,on,out,err);}
+static int32_t call_plan(void *fn,void *h,int32_t c,uint16_t lane,uint8_t on,void **out,void **err){return ((plan_fn)fn)(h,c,lane,on,out,err);}
 static int32_t call_plan_check(void *fn,void *plan,const byte_span *spans,size_t count,bool *ok,void **err){return ((check_fn)fn)(plan,spans,count,ok,err);}
 
 static int32_t call_path(void *fn,char *path,options *o,void **out,void **err){return ((open_path_fn)fn)(path,o,out,err);}
@@ -278,7 +278,11 @@ func (n *nativeBackend) planControl(concept int32, lane uint16, on bool) (*Contr
 		n.adapter.pending = nil
 	}
 	var pointer, nativeErr unsafe.Pointer
-	status := C.call_plan(library.functions["plan_control"], n.handle, C.int32_t(concept), C.uint16_t(lane), C.bool(on), &pointer, &nativeErr)
+	var onByte C.uint8_t
+	if on {
+		onByte = 1
+	}
+	status := C.call_plan(library.functions["plan_control"], n.handle, C.int32_t(concept), C.uint16_t(lane), onByte, &pointer, &nativeErr)
 	err := ownedError(status, nativeErr)
 	if pending := n.pending(err); pending != nil {
 		err = pending

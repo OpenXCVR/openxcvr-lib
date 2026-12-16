@@ -12,12 +12,13 @@ use openxcvr_core::{
     types::management::Range,
 };
 
-const REVS: [Rev; 5] = [
+const REVS: [Rev; 6] = [
     Rev::CMIS_4_0,
     Rev::CMIS_5_0,
     Rev::CMIS_5_1,
     Rev::CMIS_5_2,
     Rev::CMIS_5_3,
+    Rev::CMIS_5_4,
 ];
 fn range(page: u8, offset: u8, len: u16) -> Range {
     Range {

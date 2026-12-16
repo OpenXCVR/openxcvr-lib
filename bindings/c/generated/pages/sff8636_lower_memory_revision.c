@@ -217,19 +217,19 @@ openxcvr_status openxcvr_decode_sff8636_lower_memory_for_revision(uint8_t rev_co
     decoded.present.password_entry = true;
     decoded.values.page_select = buf[127];
     decoded.present.page_select = true;
-    for (size_t i = 0; i < 7; ++i) { decoded.values.reserved_lower_15_21[i] = buf[15 + i]; }
+    { size_t i; for (i = 0; i < 7; ++i) { decoded.values.reserved_lower_15_21[i] = buf[15 + i]; } }
     decoded.present.reserved_lower_15_21 = true;
-    for (size_t i = 0; i < 2; ++i) { decoded.values.reserved_lower_24_25[i] = buf[24 + i]; }
+    { size_t i; for (i = 0; i < 2; ++i) { decoded.values.reserved_lower_24_25[i] = buf[24 + i]; } }
     decoded.present.reserved_lower_24_25 = true;
-    for (size_t i = 0; i < 2; ++i) { decoded.values.reserved_lower_28_29[i] = buf[28 + i]; }
+    { size_t i; for (i = 0; i < 2; ++i) { decoded.values.reserved_lower_28_29[i] = buf[28 + i]; } }
     decoded.present.reserved_lower_28_29 = true;
-    for (size_t i = 0; i < 4; ++i) { decoded.values.vendor_specific_lower_30_33[i] = buf[30 + i]; }
+    { size_t i; for (i = 0; i < 4; ++i) { decoded.values.vendor_specific_lower_30_33[i] = buf[30 + i]; } }
     decoded.present.vendor_specific_lower_30_33 = true;
-    for (size_t i = 0; i < 8; ++i) { decoded.values.reserved_channel_monitor_set_4[i] = buf[58 + i]; }
+    { size_t i; for (i = 0; i < 8; ++i) { decoded.values.reserved_channel_monitor_set_4[i] = buf[58 + i]; } }
     decoded.present.reserved_channel_monitor_set_4 = true;
-    for (size_t i = 0; i < 8; ++i) { decoded.values.vendor_specific_channel_monitor[i] = buf[74 + i]; }
+    { size_t i; for (i = 0; i < 8; ++i) { decoded.values.vendor_specific_channel_monitor[i] = buf[74 + i]; } }
     decoded.present.vendor_specific_channel_monitor = true;
-    for (size_t i = 0; i < 4; ++i) { decoded.values.reserved_lower_82_85[i] = buf[82 + i]; }
+    { size_t i; for (i = 0; i < 4; ++i) { decoded.values.reserved_lower_82_85[i] = buf[82 + i]; } }
     decoded.present.reserved_lower_82_85 = true;
     decoded.values.sff8079_rx_application_select[0] = buf[92];
     decoded.values.sff8079_rx_application_select[1] = buf[91];
@@ -241,9 +241,9 @@ openxcvr_status openxcvr_decode_sff8636_lower_memory_for_revision(uint8_t rev_co
     decoded.values.sff8079_tx_application_select[2] = buf[95];
     decoded.values.sff8079_tx_application_select[3] = buf[94];
     decoded.present.sff8079_tx_application_select = true;
-    for (size_t i = 0; i < 2; ++i) { decoded.values.vendor_specific_lower_105_106[i] = buf[105 + i]; }
+    { size_t i; for (i = 0; i < 2; ++i) { decoded.values.vendor_specific_lower_105_106[i] = buf[105 + i]; } }
     decoded.present.vendor_specific_lower_105_106 = true;
-    for (size_t i = 0; i < 1; ++i) { decoded.values.reserved_lower_118[i] = buf[118 + i]; }
+    { size_t i; for (i = 0; i < 1; ++i) { decoded.values.reserved_lower_118[i] = buf[118 + i]; } }
     decoded.present.reserved_lower_118 = true;
         break;
     }
@@ -447,19 +447,19 @@ openxcvr_status openxcvr_decode_sff8636_lower_memory_for_revision(uint8_t rev_co
     decoded.present.password_entry = true;
     decoded.values.page_select = buf[127];
     decoded.present.page_select = true;
-    for (size_t i = 0; i < 7; ++i) { decoded.values.reserved_lower_15_21[i] = buf[15 + i]; }
+    { size_t i; for (i = 0; i < 7; ++i) { decoded.values.reserved_lower_15_21[i] = buf[15 + i]; } }
     decoded.present.reserved_lower_15_21 = true;
-    for (size_t i = 0; i < 2; ++i) { decoded.values.reserved_lower_24_25[i] = buf[24 + i]; }
+    { size_t i; for (i = 0; i < 2; ++i) { decoded.values.reserved_lower_24_25[i] = buf[24 + i]; } }
     decoded.present.reserved_lower_24_25 = true;
-    for (size_t i = 0; i < 2; ++i) { decoded.values.reserved_lower_28_29[i] = buf[28 + i]; }
+    { size_t i; for (i = 0; i < 2; ++i) { decoded.values.reserved_lower_28_29[i] = buf[28 + i]; } }
     decoded.present.reserved_lower_28_29 = true;
-    for (size_t i = 0; i < 4; ++i) { decoded.values.vendor_specific_lower_30_33[i] = buf[30 + i]; }
+    { size_t i; for (i = 0; i < 4; ++i) { decoded.values.vendor_specific_lower_30_33[i] = buf[30 + i]; } }
     decoded.present.vendor_specific_lower_30_33 = true;
-    for (size_t i = 0; i < 8; ++i) { decoded.values.reserved_channel_monitor_set_4[i] = buf[58 + i]; }
+    { size_t i; for (i = 0; i < 8; ++i) { decoded.values.reserved_channel_monitor_set_4[i] = buf[58 + i]; } }
     decoded.present.reserved_channel_monitor_set_4 = true;
-    for (size_t i = 0; i < 8; ++i) { decoded.values.vendor_specific_channel_monitor[i] = buf[74 + i]; }
+    { size_t i; for (i = 0; i < 8; ++i) { decoded.values.vendor_specific_channel_monitor[i] = buf[74 + i]; } }
     decoded.present.vendor_specific_channel_monitor = true;
-    for (size_t i = 0; i < 4; ++i) { decoded.values.reserved_lower_82_85[i] = buf[82 + i]; }
+    { size_t i; for (i = 0; i < 4; ++i) { decoded.values.reserved_lower_82_85[i] = buf[82 + i]; } }
     decoded.present.reserved_lower_82_85 = true;
     decoded.values.sff8079_rx_application_select[0] = buf[92];
     decoded.values.sff8079_rx_application_select[1] = buf[91];
@@ -471,9 +471,9 @@ openxcvr_status openxcvr_decode_sff8636_lower_memory_for_revision(uint8_t rev_co
     decoded.values.sff8079_tx_application_select[2] = buf[95];
     decoded.values.sff8079_tx_application_select[3] = buf[94];
     decoded.present.sff8079_tx_application_select = true;
-    for (size_t i = 0; i < 2; ++i) { decoded.values.vendor_specific_lower_105_106[i] = buf[105 + i]; }
+    { size_t i; for (i = 0; i < 2; ++i) { decoded.values.vendor_specific_lower_105_106[i] = buf[105 + i]; } }
     decoded.present.vendor_specific_lower_105_106 = true;
-    for (size_t i = 0; i < 1; ++i) { decoded.values.reserved_lower_118[i] = buf[118 + i]; }
+    { size_t i; for (i = 0; i < 1; ++i) { decoded.values.reserved_lower_118[i] = buf[118 + i]; } }
     decoded.present.reserved_lower_118 = true;
         break;
     }
@@ -677,19 +677,19 @@ openxcvr_status openxcvr_decode_sff8636_lower_memory_for_revision(uint8_t rev_co
     decoded.present.password_entry = true;
     decoded.values.page_select = buf[127];
     decoded.present.page_select = true;
-    for (size_t i = 0; i < 7; ++i) { decoded.values.reserved_lower_15_21[i] = buf[15 + i]; }
+    { size_t i; for (i = 0; i < 7; ++i) { decoded.values.reserved_lower_15_21[i] = buf[15 + i]; } }
     decoded.present.reserved_lower_15_21 = true;
-    for (size_t i = 0; i < 2; ++i) { decoded.values.reserved_lower_24_25[i] = buf[24 + i]; }
+    { size_t i; for (i = 0; i < 2; ++i) { decoded.values.reserved_lower_24_25[i] = buf[24 + i]; } }
     decoded.present.reserved_lower_24_25 = true;
-    for (size_t i = 0; i < 2; ++i) { decoded.values.reserved_lower_28_29[i] = buf[28 + i]; }
+    { size_t i; for (i = 0; i < 2; ++i) { decoded.values.reserved_lower_28_29[i] = buf[28 + i]; } }
     decoded.present.reserved_lower_28_29 = true;
-    for (size_t i = 0; i < 4; ++i) { decoded.values.vendor_specific_lower_30_33[i] = buf[30 + i]; }
+    { size_t i; for (i = 0; i < 4; ++i) { decoded.values.vendor_specific_lower_30_33[i] = buf[30 + i]; } }
     decoded.present.vendor_specific_lower_30_33 = true;
-    for (size_t i = 0; i < 8; ++i) { decoded.values.reserved_channel_monitor_set_4[i] = buf[58 + i]; }
+    { size_t i; for (i = 0; i < 8; ++i) { decoded.values.reserved_channel_monitor_set_4[i] = buf[58 + i]; } }
     decoded.present.reserved_channel_monitor_set_4 = true;
-    for (size_t i = 0; i < 8; ++i) { decoded.values.vendor_specific_channel_monitor[i] = buf[74 + i]; }
+    { size_t i; for (i = 0; i < 8; ++i) { decoded.values.vendor_specific_channel_monitor[i] = buf[74 + i]; } }
     decoded.present.vendor_specific_channel_monitor = true;
-    for (size_t i = 0; i < 4; ++i) { decoded.values.reserved_lower_82_85[i] = buf[82 + i]; }
+    { size_t i; for (i = 0; i < 4; ++i) { decoded.values.reserved_lower_82_85[i] = buf[82 + i]; } }
     decoded.present.reserved_lower_82_85 = true;
     decoded.values.sff8079_rx_application_select[0] = buf[92];
     decoded.values.sff8079_rx_application_select[1] = buf[91];
@@ -701,9 +701,9 @@ openxcvr_status openxcvr_decode_sff8636_lower_memory_for_revision(uint8_t rev_co
     decoded.values.sff8079_tx_application_select[2] = buf[95];
     decoded.values.sff8079_tx_application_select[3] = buf[94];
     decoded.present.sff8079_tx_application_select = true;
-    for (size_t i = 0; i < 2; ++i) { decoded.values.vendor_specific_lower_105_106[i] = buf[105 + i]; }
+    { size_t i; for (i = 0; i < 2; ++i) { decoded.values.vendor_specific_lower_105_106[i] = buf[105 + i]; } }
     decoded.present.vendor_specific_lower_105_106 = true;
-    for (size_t i = 0; i < 1; ++i) { decoded.values.reserved_lower_118[i] = buf[118 + i]; }
+    { size_t i; for (i = 0; i < 1; ++i) { decoded.values.reserved_lower_118[i] = buf[118 + i]; } }
     decoded.present.reserved_lower_118 = true;
         break;
     }
@@ -921,19 +921,19 @@ openxcvr_status openxcvr_decode_sff8636_lower_memory_for_revision(uint8_t rev_co
     decoded.present.password_entry = true;
     decoded.values.page_select = buf[127];
     decoded.present.page_select = true;
-    for (size_t i = 0; i < 7; ++i) { decoded.values.reserved_lower_15_21[i] = buf[15 + i]; }
+    { size_t i; for (i = 0; i < 7; ++i) { decoded.values.reserved_lower_15_21[i] = buf[15 + i]; } }
     decoded.present.reserved_lower_15_21 = true;
-    for (size_t i = 0; i < 2; ++i) { decoded.values.reserved_lower_24_25[i] = buf[24 + i]; }
+    { size_t i; for (i = 0; i < 2; ++i) { decoded.values.reserved_lower_24_25[i] = buf[24 + i]; } }
     decoded.present.reserved_lower_24_25 = true;
-    for (size_t i = 0; i < 2; ++i) { decoded.values.reserved_lower_28_29[i] = buf[28 + i]; }
+    { size_t i; for (i = 0; i < 2; ++i) { decoded.values.reserved_lower_28_29[i] = buf[28 + i]; } }
     decoded.present.reserved_lower_28_29 = true;
-    for (size_t i = 0; i < 4; ++i) { decoded.values.vendor_specific_lower_30_33[i] = buf[30 + i]; }
+    { size_t i; for (i = 0; i < 4; ++i) { decoded.values.vendor_specific_lower_30_33[i] = buf[30 + i]; } }
     decoded.present.vendor_specific_lower_30_33 = true;
-    for (size_t i = 0; i < 8; ++i) { decoded.values.reserved_channel_monitor_set_4[i] = buf[58 + i]; }
+    { size_t i; for (i = 0; i < 8; ++i) { decoded.values.reserved_channel_monitor_set_4[i] = buf[58 + i]; } }
     decoded.present.reserved_channel_monitor_set_4 = true;
-    for (size_t i = 0; i < 8; ++i) { decoded.values.vendor_specific_channel_monitor[i] = buf[74 + i]; }
+    { size_t i; for (i = 0; i < 8; ++i) { decoded.values.vendor_specific_channel_monitor[i] = buf[74 + i]; } }
     decoded.present.vendor_specific_channel_monitor = true;
-    for (size_t i = 0; i < 4; ++i) { decoded.values.reserved_lower_82_85[i] = buf[82 + i]; }
+    { size_t i; for (i = 0; i < 4; ++i) { decoded.values.reserved_lower_82_85[i] = buf[82 + i]; } }
     decoded.present.reserved_lower_82_85 = true;
     decoded.values.sff8079_rx_application_select[0] = buf[92];
     decoded.values.sff8079_rx_application_select[1] = buf[91];
@@ -945,9 +945,9 @@ openxcvr_status openxcvr_decode_sff8636_lower_memory_for_revision(uint8_t rev_co
     decoded.values.sff8079_tx_application_select[2] = buf[95];
     decoded.values.sff8079_tx_application_select[3] = buf[94];
     decoded.present.sff8079_tx_application_select = true;
-    for (size_t i = 0; i < 2; ++i) { decoded.values.vendor_specific_lower_105_106[i] = buf[105 + i]; }
+    { size_t i; for (i = 0; i < 2; ++i) { decoded.values.vendor_specific_lower_105_106[i] = buf[105 + i]; } }
     decoded.present.vendor_specific_lower_105_106 = true;
-    for (size_t i = 0; i < 1; ++i) { decoded.values.reserved_lower_118[i] = buf[118 + i]; }
+    { size_t i; for (i = 0; i < 1; ++i) { decoded.values.reserved_lower_118[i] = buf[118 + i]; } }
     decoded.present.reserved_lower_118 = true;
         break;
     }
@@ -1155,7 +1155,7 @@ openxcvr_status openxcvr_decode_sff8636_lower_memory_for_revision(uint8_t rev_co
     decoded.present.far_side_managed = true;
     decoded.values.min_operating_voltage = (uint8_t)((buf[110] >> 0) & 0x7u);
     decoded.present.min_operating_voltage = true;
-    for (size_t i = 0; i < 2; ++i) { decoded.values.pcie_assigned[i] = buf[111 + i]; }
+    { size_t i; for (i = 0; i < 2; ++i) { decoded.values.pcie_assigned[i] = buf[111 + i]; } }
     decoded.present.pcie_assigned = true;
     decoded.values.far_end_implementation = (uint8_t)((buf[113] >> 4) & 0x7u);
     decoded.present.far_end_implementation = true;
@@ -1169,21 +1169,21 @@ openxcvr_status openxcvr_decode_sff8636_lower_memory_for_revision(uint8_t rev_co
     decoded.present.password_entry = true;
     decoded.values.page_select = buf[127];
     decoded.present.page_select = true;
-    for (size_t i = 0; i < 7; ++i) { decoded.values.reserved_lower_15_21[i] = buf[15 + i]; }
+    { size_t i; for (i = 0; i < 7; ++i) { decoded.values.reserved_lower_15_21[i] = buf[15 + i]; } }
     decoded.present.reserved_lower_15_21 = true;
-    for (size_t i = 0; i < 2; ++i) { decoded.values.reserved_lower_24_25[i] = buf[24 + i]; }
+    { size_t i; for (i = 0; i < 2; ++i) { decoded.values.reserved_lower_24_25[i] = buf[24 + i]; } }
     decoded.present.reserved_lower_24_25 = true;
-    for (size_t i = 0; i < 2; ++i) { decoded.values.reserved_lower_28_29[i] = buf[28 + i]; }
+    { size_t i; for (i = 0; i < 2; ++i) { decoded.values.reserved_lower_28_29[i] = buf[28 + i]; } }
     decoded.present.reserved_lower_28_29 = true;
-    for (size_t i = 0; i < 4; ++i) { decoded.values.vendor_specific_lower_30_33[i] = buf[30 + i]; }
+    { size_t i; for (i = 0; i < 4; ++i) { decoded.values.vendor_specific_lower_30_33[i] = buf[30 + i]; } }
     decoded.present.vendor_specific_lower_30_33 = true;
-    for (size_t i = 0; i < 8; ++i) { decoded.values.reserved_channel_monitor_set_4[i] = buf[58 + i]; }
+    { size_t i; for (i = 0; i < 8; ++i) { decoded.values.reserved_channel_monitor_set_4[i] = buf[58 + i]; } }
     decoded.present.reserved_channel_monitor_set_4 = true;
-    for (size_t i = 0; i < 8; ++i) { decoded.values.reserved_channel_monitor_set_5[i] = buf[66 + i]; }
+    { size_t i; for (i = 0; i < 8; ++i) { decoded.values.reserved_channel_monitor_set_5[i] = buf[66 + i]; } }
     decoded.present.reserved_channel_monitor_set_5 = true;
-    for (size_t i = 0; i < 8; ++i) { decoded.values.vendor_specific_channel_monitor[i] = buf[74 + i]; }
+    { size_t i; for (i = 0; i < 8; ++i) { decoded.values.vendor_specific_channel_monitor[i] = buf[74 + i]; } }
     decoded.present.vendor_specific_channel_monitor = true;
-    for (size_t i = 0; i < 4; ++i) { decoded.values.reserved_lower_82_85[i] = buf[82 + i]; }
+    { size_t i; for (i = 0; i < 4; ++i) { decoded.values.reserved_lower_82_85[i] = buf[82 + i]; } }
     decoded.present.reserved_lower_82_85 = true;
     decoded.values.sff8079_rx_application_select[0] = buf[92];
     decoded.values.sff8079_rx_application_select[1] = buf[91];
@@ -1195,9 +1195,9 @@ openxcvr_status openxcvr_decode_sff8636_lower_memory_for_revision(uint8_t rev_co
     decoded.values.sff8079_tx_application_select[2] = buf[95];
     decoded.values.sff8079_tx_application_select[3] = buf[94];
     decoded.present.sff8079_tx_application_select = true;
-    for (size_t i = 0; i < 2; ++i) { decoded.values.vendor_specific_lower_105_106[i] = buf[105 + i]; }
+    { size_t i; for (i = 0; i < 2; ++i) { decoded.values.vendor_specific_lower_105_106[i] = buf[105 + i]; } }
     decoded.present.vendor_specific_lower_105_106 = true;
-    for (size_t i = 0; i < 1; ++i) { decoded.values.reserved_lower_118[i] = buf[118 + i]; }
+    { size_t i; for (i = 0; i < 1; ++i) { decoded.values.reserved_lower_118[i] = buf[118 + i]; } }
     decoded.present.reserved_lower_118 = true;
         break;
     }
@@ -1407,7 +1407,7 @@ openxcvr_status openxcvr_decode_sff8636_lower_memory_for_revision(uint8_t rev_co
     decoded.present.far_side_managed = true;
     decoded.values.min_operating_voltage = (uint8_t)((buf[110] >> 0) & 0x7u);
     decoded.present.min_operating_voltage = true;
-    for (size_t i = 0; i < 2; ++i) { decoded.values.pcie_assigned[i] = buf[111 + i]; }
+    { size_t i; for (i = 0; i < 2; ++i) { decoded.values.pcie_assigned[i] = buf[111 + i]; } }
     decoded.present.pcie_assigned = true;
     decoded.values.far_end_implementation = (uint8_t)((buf[113] >> 4) & 0x7u);
     decoded.present.far_end_implementation = true;
@@ -1421,21 +1421,21 @@ openxcvr_status openxcvr_decode_sff8636_lower_memory_for_revision(uint8_t rev_co
     decoded.present.password_entry = true;
     decoded.values.page_select = buf[127];
     decoded.present.page_select = true;
-    for (size_t i = 0; i < 7; ++i) { decoded.values.reserved_lower_15_21[i] = buf[15 + i]; }
+    { size_t i; for (i = 0; i < 7; ++i) { decoded.values.reserved_lower_15_21[i] = buf[15 + i]; } }
     decoded.present.reserved_lower_15_21 = true;
-    for (size_t i = 0; i < 2; ++i) { decoded.values.reserved_lower_24_25[i] = buf[24 + i]; }
+    { size_t i; for (i = 0; i < 2; ++i) { decoded.values.reserved_lower_24_25[i] = buf[24 + i]; } }
     decoded.present.reserved_lower_24_25 = true;
-    for (size_t i = 0; i < 2; ++i) { decoded.values.reserved_lower_28_29[i] = buf[28 + i]; }
+    { size_t i; for (i = 0; i < 2; ++i) { decoded.values.reserved_lower_28_29[i] = buf[28 + i]; } }
     decoded.present.reserved_lower_28_29 = true;
-    for (size_t i = 0; i < 4; ++i) { decoded.values.vendor_specific_lower_30_33[i] = buf[30 + i]; }
+    { size_t i; for (i = 0; i < 4; ++i) { decoded.values.vendor_specific_lower_30_33[i] = buf[30 + i]; } }
     decoded.present.vendor_specific_lower_30_33 = true;
-    for (size_t i = 0; i < 8; ++i) { decoded.values.reserved_channel_monitor_set_4[i] = buf[58 + i]; }
+    { size_t i; for (i = 0; i < 8; ++i) { decoded.values.reserved_channel_monitor_set_4[i] = buf[58 + i]; } }
     decoded.present.reserved_channel_monitor_set_4 = true;
-    for (size_t i = 0; i < 8; ++i) { decoded.values.reserved_channel_monitor_set_5[i] = buf[66 + i]; }
+    { size_t i; for (i = 0; i < 8; ++i) { decoded.values.reserved_channel_monitor_set_5[i] = buf[66 + i]; } }
     decoded.present.reserved_channel_monitor_set_5 = true;
-    for (size_t i = 0; i < 8; ++i) { decoded.values.vendor_specific_channel_monitor[i] = buf[74 + i]; }
+    { size_t i; for (i = 0; i < 8; ++i) { decoded.values.vendor_specific_channel_monitor[i] = buf[74 + i]; } }
     decoded.present.vendor_specific_channel_monitor = true;
-    for (size_t i = 0; i < 4; ++i) { decoded.values.reserved_lower_82_85[i] = buf[82 + i]; }
+    { size_t i; for (i = 0; i < 4; ++i) { decoded.values.reserved_lower_82_85[i] = buf[82 + i]; } }
     decoded.present.reserved_lower_82_85 = true;
     decoded.values.sff8079_rx_application_select[0] = buf[92];
     decoded.values.sff8079_rx_application_select[1] = buf[91];
@@ -1447,9 +1447,9 @@ openxcvr_status openxcvr_decode_sff8636_lower_memory_for_revision(uint8_t rev_co
     decoded.values.sff8079_tx_application_select[2] = buf[95];
     decoded.values.sff8079_tx_application_select[3] = buf[94];
     decoded.present.sff8079_tx_application_select = true;
-    for (size_t i = 0; i < 2; ++i) { decoded.values.vendor_specific_lower_105_106[i] = buf[105 + i]; }
+    { size_t i; for (i = 0; i < 2; ++i) { decoded.values.vendor_specific_lower_105_106[i] = buf[105 + i]; } }
     decoded.present.vendor_specific_lower_105_106 = true;
-    for (size_t i = 0; i < 1; ++i) { decoded.values.reserved_lower_118[i] = buf[118 + i]; }
+    { size_t i; for (i = 0; i < 1; ++i) { decoded.values.reserved_lower_118[i] = buf[118 + i]; } }
     decoded.present.reserved_lower_118 = true;
         break;
     }
@@ -1669,7 +1669,7 @@ openxcvr_status openxcvr_decode_sff8636_lower_memory_for_revision(uint8_t rev_co
     decoded.present.far_side_managed = true;
     decoded.values.min_operating_voltage = (uint8_t)((buf[110] >> 0) & 0x7u);
     decoded.present.min_operating_voltage = true;
-    for (size_t i = 0; i < 2; ++i) { decoded.values.pcie_assigned[i] = buf[111 + i]; }
+    { size_t i; for (i = 0; i < 2; ++i) { decoded.values.pcie_assigned[i] = buf[111 + i]; } }
     decoded.present.pcie_assigned = true;
     decoded.values.far_end_implementation = (uint8_t)((buf[113] >> 4) & 0x7u);
     decoded.present.far_end_implementation = true;
@@ -1693,29 +1693,29 @@ openxcvr_status openxcvr_decode_sff8636_lower_memory_for_revision(uint8_t rev_co
     decoded.present.password_entry = true;
     decoded.values.page_select = buf[127];
     decoded.present.page_select = true;
-    for (size_t i = 0; i < 7; ++i) { decoded.values.reserved_lower_15_21[i] = buf[15 + i]; }
+    { size_t i; for (i = 0; i < 7; ++i) { decoded.values.reserved_lower_15_21[i] = buf[15 + i]; } }
     decoded.present.reserved_lower_15_21 = true;
-    for (size_t i = 0; i < 2; ++i) { decoded.values.reserved_lower_24_25[i] = buf[24 + i]; }
+    { size_t i; for (i = 0; i < 2; ++i) { decoded.values.reserved_lower_24_25[i] = buf[24 + i]; } }
     decoded.present.reserved_lower_24_25 = true;
-    for (size_t i = 0; i < 2; ++i) { decoded.values.reserved_lower_28_29[i] = buf[28 + i]; }
+    { size_t i; for (i = 0; i < 2; ++i) { decoded.values.reserved_lower_28_29[i] = buf[28 + i]; } }
     decoded.present.reserved_lower_28_29 = true;
-    for (size_t i = 0; i < 4; ++i) { decoded.values.vendor_specific_lower_30_33[i] = buf[30 + i]; }
+    { size_t i; for (i = 0; i < 4; ++i) { decoded.values.vendor_specific_lower_30_33[i] = buf[30 + i]; } }
     decoded.present.vendor_specific_lower_30_33 = true;
-    for (size_t i = 0; i < 8; ++i) { decoded.values.reserved_channel_monitor_set_4[i] = buf[58 + i]; }
+    { size_t i; for (i = 0; i < 8; ++i) { decoded.values.reserved_channel_monitor_set_4[i] = buf[58 + i]; } }
     decoded.present.reserved_channel_monitor_set_4 = true;
-    for (size_t i = 0; i < 8; ++i) { decoded.values.reserved_channel_monitor_set_5[i] = buf[66 + i]; }
+    { size_t i; for (i = 0; i < 8; ++i) { decoded.values.reserved_channel_monitor_set_5[i] = buf[66 + i]; } }
     decoded.present.reserved_channel_monitor_set_5 = true;
-    for (size_t i = 0; i < 8; ++i) { decoded.values.vendor_specific_channel_monitor[i] = buf[74 + i]; }
+    { size_t i; for (i = 0; i < 8; ++i) { decoded.values.vendor_specific_channel_monitor[i] = buf[74 + i]; } }
     decoded.present.vendor_specific_channel_monitor = true;
-    for (size_t i = 0; i < 4; ++i) { decoded.values.reserved_lower_82_85[i] = buf[82 + i]; }
+    { size_t i; for (i = 0; i < 4; ++i) { decoded.values.reserved_lower_82_85[i] = buf[82 + i]; } }
     decoded.present.reserved_lower_82_85 = true;
-    for (size_t i = 0; i < 4; ++i) { decoded.values.reserved_lower_89_92[i] = buf[89 + i]; }
+    { size_t i; for (i = 0; i < 4; ++i) { decoded.values.reserved_lower_89_92[i] = buf[89 + i]; } }
     decoded.present.reserved_lower_89_92 = true;
-    for (size_t i = 0; i < 4; ++i) { decoded.values.reserved_lower_94_97[i] = buf[94 + i]; }
+    { size_t i; for (i = 0; i < 4; ++i) { decoded.values.reserved_lower_94_97[i] = buf[94 + i]; } }
     decoded.present.reserved_lower_94_97 = true;
-    for (size_t i = 0; i < 2; ++i) { decoded.values.vendor_specific_lower_105_106[i] = buf[105 + i]; }
+    { size_t i; for (i = 0; i < 2; ++i) { decoded.values.vendor_specific_lower_105_106[i] = buf[105 + i]; } }
     decoded.present.vendor_specific_lower_105_106 = true;
-    for (size_t i = 0; i < 1; ++i) { decoded.values.reserved_lower_118[i] = buf[118 + i]; }
+    { size_t i; for (i = 0; i < 1; ++i) { decoded.values.reserved_lower_118[i] = buf[118 + i]; } }
     decoded.present.reserved_lower_118 = true;
         break;
     }
@@ -1935,7 +1935,7 @@ openxcvr_status openxcvr_decode_sff8636_lower_memory_for_revision(uint8_t rev_co
     decoded.present.far_side_managed = true;
     decoded.values.min_operating_voltage = (uint8_t)((buf[110] >> 0) & 0x7u);
     decoded.present.min_operating_voltage = true;
-    for (size_t i = 0; i < 2; ++i) { decoded.values.pcie_assigned[i] = buf[111 + i]; }
+    { size_t i; for (i = 0; i < 2; ++i) { decoded.values.pcie_assigned[i] = buf[111 + i]; } }
     decoded.present.pcie_assigned = true;
     decoded.values.far_end_implementation = (uint8_t)((buf[113] >> 4) & 0x7u);
     decoded.present.far_end_implementation = true;
@@ -1959,29 +1959,29 @@ openxcvr_status openxcvr_decode_sff8636_lower_memory_for_revision(uint8_t rev_co
     decoded.present.password_entry = true;
     decoded.values.page_select = buf[127];
     decoded.present.page_select = true;
-    for (size_t i = 0; i < 7; ++i) { decoded.values.reserved_lower_15_21[i] = buf[15 + i]; }
+    { size_t i; for (i = 0; i < 7; ++i) { decoded.values.reserved_lower_15_21[i] = buf[15 + i]; } }
     decoded.present.reserved_lower_15_21 = true;
-    for (size_t i = 0; i < 2; ++i) { decoded.values.reserved_lower_24_25[i] = buf[24 + i]; }
+    { size_t i; for (i = 0; i < 2; ++i) { decoded.values.reserved_lower_24_25[i] = buf[24 + i]; } }
     decoded.present.reserved_lower_24_25 = true;
-    for (size_t i = 0; i < 2; ++i) { decoded.values.reserved_lower_28_29[i] = buf[28 + i]; }
+    { size_t i; for (i = 0; i < 2; ++i) { decoded.values.reserved_lower_28_29[i] = buf[28 + i]; } }
     decoded.present.reserved_lower_28_29 = true;
-    for (size_t i = 0; i < 4; ++i) { decoded.values.vendor_specific_lower_30_33[i] = buf[30 + i]; }
+    { size_t i; for (i = 0; i < 4; ++i) { decoded.values.vendor_specific_lower_30_33[i] = buf[30 + i]; } }
     decoded.present.vendor_specific_lower_30_33 = true;
-    for (size_t i = 0; i < 8; ++i) { decoded.values.reserved_channel_monitor_set_4[i] = buf[58 + i]; }
+    { size_t i; for (i = 0; i < 8; ++i) { decoded.values.reserved_channel_monitor_set_4[i] = buf[58 + i]; } }
     decoded.present.reserved_channel_monitor_set_4 = true;
-    for (size_t i = 0; i < 8; ++i) { decoded.values.reserved_channel_monitor_set_5[i] = buf[66 + i]; }
+    { size_t i; for (i = 0; i < 8; ++i) { decoded.values.reserved_channel_monitor_set_5[i] = buf[66 + i]; } }
     decoded.present.reserved_channel_monitor_set_5 = true;
-    for (size_t i = 0; i < 8; ++i) { decoded.values.vendor_specific_channel_monitor[i] = buf[74 + i]; }
+    { size_t i; for (i = 0; i < 8; ++i) { decoded.values.vendor_specific_channel_monitor[i] = buf[74 + i]; } }
     decoded.present.vendor_specific_channel_monitor = true;
-    for (size_t i = 0; i < 4; ++i) { decoded.values.reserved_lower_82_85[i] = buf[82 + i]; }
+    { size_t i; for (i = 0; i < 4; ++i) { decoded.values.reserved_lower_82_85[i] = buf[82 + i]; } }
     decoded.present.reserved_lower_82_85 = true;
-    for (size_t i = 0; i < 4; ++i) { decoded.values.reserved_lower_89_92[i] = buf[89 + i]; }
+    { size_t i; for (i = 0; i < 4; ++i) { decoded.values.reserved_lower_89_92[i] = buf[89 + i]; } }
     decoded.present.reserved_lower_89_92 = true;
-    for (size_t i = 0; i < 4; ++i) { decoded.values.reserved_lower_94_97[i] = buf[94 + i]; }
+    { size_t i; for (i = 0; i < 4; ++i) { decoded.values.reserved_lower_94_97[i] = buf[94 + i]; } }
     decoded.present.reserved_lower_94_97 = true;
-    for (size_t i = 0; i < 2; ++i) { decoded.values.vendor_specific_lower_105_106[i] = buf[105 + i]; }
+    { size_t i; for (i = 0; i < 2; ++i) { decoded.values.vendor_specific_lower_105_106[i] = buf[105 + i]; } }
     decoded.present.vendor_specific_lower_105_106 = true;
-    for (size_t i = 0; i < 1; ++i) { decoded.values.reserved_lower_118[i] = buf[118 + i]; }
+    { size_t i; for (i = 0; i < 1; ++i) { decoded.values.reserved_lower_118[i] = buf[118 + i]; } }
     decoded.present.reserved_lower_118 = true;
         break;
     }

@@ -370,7 +370,7 @@ openxcvr_status openxcvr_decode_sff8636_page20h_pam4_monitoring1_for_revision(ui
     decoded.values.reserved_parameter_config_bit_3[22] = (((buf[116] >> 3) & 0x1u) != 0);
     decoded.values.reserved_parameter_config_bit_3[23] = (((buf[118] >> 3) & 0x1u) != 0);
     decoded.present.reserved_parameter_config_bit_3 = true;
-    for (size_t i = 0; i < 5; ++i) { decoded.values.reserved_other_config_251_255[i] = buf[123 + i]; }
+    { size_t i; for (i = 0; i < 5; ++i) { decoded.values.reserved_other_config_251_255[i] = buf[123 + i]; } }
     decoded.present.reserved_other_config_251_255 = true;
         break;
     }
@@ -707,7 +707,7 @@ openxcvr_status openxcvr_decode_sff8636_page20h_pam4_monitoring1_for_revision(ui
     decoded.values.reserved_parameter_config_bit_3[22] = (((buf[116] >> 3) & 0x1u) != 0);
     decoded.values.reserved_parameter_config_bit_3[23] = (((buf[118] >> 3) & 0x1u) != 0);
     decoded.present.reserved_parameter_config_bit_3 = true;
-    for (size_t i = 0; i < 5; ++i) { decoded.values.reserved_other_config_251_255[i] = buf[123 + i]; }
+    { size_t i; for (i = 0; i < 5; ++i) { decoded.values.reserved_other_config_251_255[i] = buf[123 + i]; } }
     decoded.present.reserved_other_config_251_255 = true;
         break;
     }

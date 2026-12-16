@@ -131,6 +131,9 @@ foreach(target openxcvr_c_rich openxcvr_c_rich_shared)
     target_include_directories(${target} PUBLIC
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include> $<INSTALL_INTERFACE:include>)
 endforeach()
+set_target_properties(openxcvr_c_rich_shared PROPERTIES
+    VERSION ${PROJECT_VERSION}
+    SOVERSION 0)
 target_link_libraries(openxcvr_c_rich PUBLIC openxcvr_unified ${rich_native_libs})
 target_link_libraries(openxcvr_c_rich_shared PRIVATE openxcvr_unified ${rich_native_libs})
 # Strict anonymous export allowlist: no build-hashed Rust or runtime ABI leaks.

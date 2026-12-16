@@ -69,9 +69,9 @@ openxcvr_status openxcvr_decode_page_a2h_02h_tunability_rdt_rpm_for_revision(uin
     decoded.present.reserved_page_02h_130_bits_7_1 = true;
     decoded.values.rdt_value = (int8_t)buf[131];
     decoded.present.rdt_value = true;
-    for (size_t i = 0; i < 10; ++i) { decoded.values.sff8690_module_capability_advertisement[i] = buf[132 + i]; }
+    { size_t i; for (i = 0; i < 10; ++i) { decoded.values.sff8690_module_capability_advertisement[i] = buf[132 + i]; } }
     decoded.present.sff8690_module_capability_advertisement = true;
-    for (size_t i = 0; i < 28; ++i) { decoded.values.sff8690_channel_tuning_controls[i] = buf[144 + i]; }
+    { size_t i; for (i = 0; i < 28; ++i) { decoded.values.sff8690_channel_tuning_controls[i] = buf[144 + i]; } }
     decoded.present.sff8690_channel_tuning_controls = true;
     decoded.values.rpm_latched_alarm[0] = (((buf[174] >> 7) & 0x1u) != 0);
     decoded.values.rpm_latched_alarm[1] = (((buf[174] >> 6) & 0x1u) != 0);
@@ -90,9 +90,9 @@ openxcvr_status openxcvr_decode_page_a2h_02h_tunability_rdt_rpm_for_revision(uin
     decoded.values.rpm_latched_alarm[14] = (((buf[175] >> 1) & 0x1u) != 0);
     decoded.values.rpm_latched_alarm[15] = (((buf[175] >> 0) & 0x1u) != 0);
     decoded.present.rpm_latched_alarm = true;
-    for (size_t i = 0; i < 16; ++i) { decoded.values.reserved_page_02h_176_191[i] = buf[176 + i]; }
+    { size_t i; for (i = 0; i < 16; ++i) { decoded.values.reserved_page_02h_176_191[i] = buf[176 + i]; } }
     decoded.present.reserved_page_02h_176_191 = true;
-    for (size_t i = 0; i < 3; ++i) { decoded.values.rpm_last_rx_msg_content[i] = buf[193 + i]; }
+    { size_t i; for (i = 0; i < 3; ++i) { decoded.values.rpm_last_rx_msg_content[i] = buf[193 + i]; } }
     decoded.present.rpm_last_rx_msg_content = true;
     decoded.values.rpm_last_rx_tom_value = (uint16_t)(((uint16_t)buf[196] << 8) | (uint16_t)buf[197]);
     decoded.present.rpm_last_rx_tom_value = true;
@@ -104,17 +104,17 @@ openxcvr_status openxcvr_decode_page_a2h_02h_tunability_rdt_rpm_for_revision(uin
     decoded.present.rpm_frame_tom_error_count = true;
     decoded.values.rpm_frame_msg_error_count = (uint16_t)(((uint16_t)buf[206] << 8) | (uint16_t)buf[207]);
     decoded.present.rpm_frame_msg_error_count = true;
-    for (size_t i = 0; i < 3; ++i) { decoded.values.rpm_tx_control_message[i] = buf[208 + i]; }
+    { size_t i; for (i = 0; i < 3; ++i) { decoded.values.rpm_tx_control_message[i] = buf[208 + i]; } }
     decoded.present.rpm_tx_control_message = true;
     decoded.values.rpm_tx_modulation_index = (uint8_t)((buf[211] >> 0) & 0x7Fu);
     decoded.present.rpm_tx_modulation_index = true;
-    for (size_t i = 0; i < 1; ++i) { decoded.values.rpm_vendor_page_transmission_enable[i] = buf[215 + i]; }
+    { size_t i; for (i = 0; i < 1; ++i) { decoded.values.rpm_vendor_page_transmission_enable[i] = buf[215 + i]; } }
     decoded.present.rpm_vendor_page_transmission_enable = true;
-    for (size_t i = 0; i < 20; ++i) { decoded.values.reserved_page_02h_220_239[i] = buf[220 + i]; }
+    { size_t i; for (i = 0; i < 20; ++i) { decoded.values.reserved_page_02h_220_239[i] = buf[220 + i]; } }
     decoded.present.reserved_page_02h_220_239 = true;
-    for (size_t i = 0; i < 8; ++i) { decoded.values.rpm_tx_user_data[i] = buf[240 + i]; }
+    { size_t i; for (i = 0; i < 8; ++i) { decoded.values.rpm_tx_user_data[i] = buf[240 + i]; } }
     decoded.present.rpm_tx_user_data = true;
-    for (size_t i = 0; i < 8; ++i) { decoded.values.rpm_rx_user_data[i] = buf[248 + i]; }
+    { size_t i; for (i = 0; i < 8; ++i) { decoded.values.rpm_rx_user_data[i] = buf[248 + i]; } }
     decoded.present.rpm_rx_user_data = true;
         break;
     }

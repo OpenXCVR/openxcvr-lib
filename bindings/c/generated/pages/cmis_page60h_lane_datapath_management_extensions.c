@@ -29,7 +29,7 @@ openxcvr_status openxcvr_decode_cmis_page60h_lane_datapath_management_extensions
     out->dp_acq_counters_rx_supported = (((buf[2] >> 5) & 0x1u) != 0);
     out->dp_acq_counters_tx_supported = (((buf[2] >> 4) & 0x1u) != 0);
     out->reserved_page_60h_130_bits_3_0 = (uint8_t)((buf[2] >> 0) & 0xFu);
-    for (size_t i = 0; i < 61; ++i) { out->reserved_page_60h_131_191[i] = buf[3 + i]; }
-    for (size_t i = 0; i < 60; ++i) { out->reserved_page_60h_196_255[i] = buf[68 + i]; }
+    { size_t i; for (i = 0; i < 61; ++i) { out->reserved_page_60h_131_191[i] = buf[3 + i]; } }
+    { size_t i; for (i = 0; i < 60; ++i) { out->reserved_page_60h_196_255[i] = buf[68 + i]; } }
     return OPENXCVR_OK;
 }

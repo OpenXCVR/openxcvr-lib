@@ -55,10 +55,7 @@ struct Dependencies {
 }
 
 fn supported(rev: Rev) -> bool {
-    matches!(
-        rev,
-        Rev::CMIS_4_0 | Rev::CMIS_5_0 | Rev::CMIS_5_1 | Rev::CMIS_5_2 | Rev::CMIS_5_3
-    )
+    super::is_supported_revision(rev)
 }
 
 fn dependency(

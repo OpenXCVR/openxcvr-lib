@@ -82,6 +82,8 @@ pub fn emit_enum(schema: &EnumSchema) -> String {
             "#pragma once\n\n",
             "#ifndef __KERNEL__\n",
             "#include <stdint.h>\n",
+            "#else\n",
+            "#include <linux/types.h>\n",
             "#endif\n\n",
             "#ifdef __cplusplus\n",
             "extern \"C\" {{\n",
@@ -228,8 +230,8 @@ mod tests {
         );
         let include_count = out.matches("#include").count();
         assert_eq!(
-            include_count, 1,
-            "exactly the existing <stdint.h> include\n---\n{out}"
+            include_count, 2,
+            "exactly <stdint.h> (userspace) and <linux/types.h> (kernel)\n---\n{out}"
         );
         let static_fns = out.matches("static inline const char *").count();
         assert_eq!(

@@ -308,7 +308,7 @@ static int extract_raw(
     case OPENXCVR_FIELD_U7:
     case OPENXCVR_FIELD_U8:
     case OPENXCVR_FIELD_I8:
-        if (len < 1) {
+        if (len < 1 || entry->bit_offset >= 8) {
             return 0;
         }
         {
@@ -505,13 +505,18 @@ static int sff_compliance_refusal(
     return 1;
 }
 
-/* Whether a CMIS revision byte names a revision the family knows
- * (mirrors openxcvr_core Rev::from_major_byte_cmis). */
+/* Whether a CMIS revision byte names a revision in the generated CMIS catalog
+ * (driven from openxcvr_cmis_catalog.supported_revs, never a hand-maintained cap). */
 static int cmis_revision_known(uint8_t byte) {
     const uint8_t major = byte >> 4;
     const uint8_t minor = byte & 0x0f;
-    return (major == 3 && minor == 0) || (major == 4 && minor == 0)
-        || (major == 5 && minor <= 3);
+    for (size_t i = 0; i < openxcvr_cmis_catalog.supported_rev_count; ++i) {
+        if (openxcvr_cmis_catalog.supported_revs[i].major == major
+            && openxcvr_cmis_catalog.supported_revs[i].minor == minor) {
+            return 1;
+        }
+    }
+    return 0;
 }
 
 /* Whether the byte names exactly the requested revision. */
@@ -659,7 +664,7 @@ static int prereq_raw(
     case OPENXCVR_FIELD_U7:
     case OPENXCVR_FIELD_U8:
     case OPENXCVR_FIELD_I8: {
-        if (len < 1) {
+        if (len < 1 || prereq->bit_offset >= 8) {
             return 0;
         }
         uint32_t width = prereq->bit_width > 8 ? 8 : prereq->bit_width;
@@ -679,7 +684,7 @@ static int prereq_raw(
             *raw = read_u16be(bytes);
             return 1;
         }
-        if (len < 1) {
+        if (len < 1 || prereq->bit_offset >= 8) {
             return 0;
         }
         {
@@ -1195,10 +1200,7 @@ static openxcvr_status verify_cmis_revision(
     }
     const uint8_t detected_major = bytes[0] >> 4;
     const uint8_t detected_minor = bytes[0] & 0x0f;
-    const int known = (detected_major == 3 && detected_minor == 0)
-        || (detected_major == 4 && detected_minor == 0)
-        || (detected_major == 5 && detected_minor <= 3);
-    if (!known) {
+    if (!cmis_revision_known(bytes[0])) {
         return OPENXCVR_ERR_UNSUPPORTED_REVISION;
     }
     if (detected_major != major || detected_minor != minor) {
@@ -1572,10 +1574,7 @@ openxcvr_status openxcvr_basic_read_remaining(
         }
         const uint8_t detected_major = bytes[0] >> 4;
         const uint8_t detected_minor = bytes[0] & 0x0f;
-        const int known = (detected_major == 3 && detected_minor == 0)
-            || (detected_major == 4 && detected_minor == 0)
-            || (detected_major == 5 && detected_minor <= 3);
-        if (!known) {
+        if (!cmis_revision_known(bytes[0])) {
             return OPENXCVR_ERR_UNSUPPORTED_REVISION;
         }
         if (detected_major != revision_major || detected_minor != revision_minor) {

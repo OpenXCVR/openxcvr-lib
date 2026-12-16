@@ -62,7 +62,7 @@ openxcvr_status openxcvr_decode_page_a2h_diagnostics_base_for_revision(uint8_t r
     decoded.values.external_calibration_linear_term[6] = (uint16_t)(((uint16_t)buf[88] << 8) | (uint16_t)buf[89]);
     decoded.values.external_calibration_linear_term[7] = (uint16_t)(((uint16_t)buf[90] << 8) | (uint16_t)buf[91]);
     decoded.present.external_calibration_linear_term = true;
-    for (size_t i = 0; i < 20; ++i) { decoded.values.reserved_calibration_or_enhanced_tail[i] = buf[75 + i]; }
+    { size_t i; for (i = 0; i < 20; ++i) { decoded.values.reserved_calibration_or_enhanced_tail[i] = buf[75 + i]; } }
     decoded.present.reserved_calibration_or_enhanced_tail = true;
     decoded.values.cc_dmi = buf[95];
     decoded.present.cc_dmi = true;
@@ -82,7 +82,7 @@ openxcvr_status openxcvr_decode_page_a2h_diagnostics_base_for_revision(uint8_t r
     decoded.present.rx_los_state = true;
     decoded.values.data_not_ready = (((buf[110] >> 0) & 0x1u) != 0);
     decoded.present.data_not_ready = true;
-    for (size_t i = 0; i < 1; ++i) { decoded.values.reserved_a2h_111[i] = buf[111 + i]; }
+    { size_t i; for (i = 0; i < 1; ++i) { decoded.values.reserved_a2h_111[i] = buf[111 + i]; } }
     decoded.present.reserved_a2h_111 = true;
     decoded.values.alarm_warning_flag[0] = (((buf[112] >> 7) & 0x1u) != 0);
     decoded.values.alarm_warning_flag[1] = (((buf[112] >> 6) & 0x1u) != 0);
@@ -117,13 +117,13 @@ openxcvr_status openxcvr_decode_page_a2h_diagnostics_base_for_revision(uint8_t r
     decoded.values.alarm_warning_flag[30] = (((buf[117] >> 1) & 0x1u) != 0);
     decoded.values.alarm_warning_flag[31] = (((buf[117] >> 0) & 0x1u) != 0);
     decoded.present.alarm_warning_flag = true;
-    for (size_t i = 0; i < 7; ++i) { decoded.values.vendor_specific_a2h_120_126[i] = buf[120 + i]; }
+    { size_t i; for (i = 0; i < 7; ++i) { decoded.values.vendor_specific_a2h_120_126[i] = buf[120 + i]; } }
     decoded.present.vendor_specific_a2h_120_126 = true;
     decoded.values.page_select = buf[127];
     decoded.present.page_select = true;
-    for (size_t i = 0; i < 120; ++i) { decoded.values.user_eeprom_or_paged_region[i] = buf[128 + i]; }
+    { size_t i; for (i = 0; i < 120; ++i) { decoded.values.user_eeprom_or_paged_region[i] = buf[128 + i]; } }
     decoded.present.user_eeprom_or_paged_region = true;
-    for (size_t i = 0; i < 8; ++i) { decoded.values.paged_region_vendor_specific_tail[i] = buf[248 + i]; }
+    { size_t i; for (i = 0; i < 8; ++i) { decoded.values.paged_region_vendor_specific_tail[i] = buf[248 + i]; } }
     decoded.present.paged_region_vendor_specific_tail = true;
         break;
     }
@@ -168,7 +168,7 @@ openxcvr_status openxcvr_decode_page_a2h_diagnostics_base_for_revision(uint8_t r
     decoded.values.external_calibration_linear_term[6] = (uint16_t)(((uint16_t)buf[88] << 8) | (uint16_t)buf[89]);
     decoded.values.external_calibration_linear_term[7] = (uint16_t)(((uint16_t)buf[90] << 8) | (uint16_t)buf[91]);
     decoded.present.external_calibration_linear_term = true;
-    for (size_t i = 0; i < 20; ++i) { decoded.values.reserved_calibration_or_enhanced_tail[i] = buf[75 + i]; }
+    { size_t i; for (i = 0; i < 20; ++i) { decoded.values.reserved_calibration_or_enhanced_tail[i] = buf[75 + i]; } }
     decoded.present.reserved_calibration_or_enhanced_tail = true;
     decoded.values.cc_dmi = buf[95];
     decoded.present.cc_dmi = true;
@@ -188,7 +188,7 @@ openxcvr_status openxcvr_decode_page_a2h_diagnostics_base_for_revision(uint8_t r
     decoded.present.rx_los_state = true;
     decoded.values.data_not_ready = (((buf[110] >> 0) & 0x1u) != 0);
     decoded.present.data_not_ready = true;
-    for (size_t i = 0; i < 1; ++i) { decoded.values.reserved_a2h_111[i] = buf[111 + i]; }
+    { size_t i; for (i = 0; i < 1; ++i) { decoded.values.reserved_a2h_111[i] = buf[111 + i]; } }
     decoded.present.reserved_a2h_111 = true;
     decoded.values.alarm_warning_flag[0] = (((buf[112] >> 7) & 0x1u) != 0);
     decoded.values.alarm_warning_flag[1] = (((buf[112] >> 6) & 0x1u) != 0);
@@ -223,13 +223,13 @@ openxcvr_status openxcvr_decode_page_a2h_diagnostics_base_for_revision(uint8_t r
     decoded.values.alarm_warning_flag[30] = (((buf[117] >> 1) & 0x1u) != 0);
     decoded.values.alarm_warning_flag[31] = (((buf[117] >> 0) & 0x1u) != 0);
     decoded.present.alarm_warning_flag = true;
-    for (size_t i = 0; i < 7; ++i) { decoded.values.vendor_specific_a2h_120_126[i] = buf[120 + i]; }
+    { size_t i; for (i = 0; i < 7; ++i) { decoded.values.vendor_specific_a2h_120_126[i] = buf[120 + i]; } }
     decoded.present.vendor_specific_a2h_120_126 = true;
     decoded.values.page_select = buf[127];
     decoded.present.page_select = true;
-    for (size_t i = 0; i < 120; ++i) { decoded.values.user_eeprom_or_paged_region[i] = buf[128 + i]; }
+    { size_t i; for (i = 0; i < 120; ++i) { decoded.values.user_eeprom_or_paged_region[i] = buf[128 + i]; } }
     decoded.present.user_eeprom_or_paged_region = true;
-    for (size_t i = 0; i < 8; ++i) { decoded.values.paged_region_vendor_specific_tail[i] = buf[248 + i]; }
+    { size_t i; for (i = 0; i < 8; ++i) { decoded.values.paged_region_vendor_specific_tail[i] = buf[248 + i]; } }
     decoded.present.paged_region_vendor_specific_tail = true;
         break;
     }
@@ -274,7 +274,7 @@ openxcvr_status openxcvr_decode_page_a2h_diagnostics_base_for_revision(uint8_t r
     decoded.values.external_calibration_linear_term[6] = (uint16_t)(((uint16_t)buf[88] << 8) | (uint16_t)buf[89]);
     decoded.values.external_calibration_linear_term[7] = (uint16_t)(((uint16_t)buf[90] << 8) | (uint16_t)buf[91]);
     decoded.present.external_calibration_linear_term = true;
-    for (size_t i = 0; i < 20; ++i) { decoded.values.reserved_calibration_or_enhanced_tail[i] = buf[75 + i]; }
+    { size_t i; for (i = 0; i < 20; ++i) { decoded.values.reserved_calibration_or_enhanced_tail[i] = buf[75 + i]; } }
     decoded.present.reserved_calibration_or_enhanced_tail = true;
     decoded.values.cc_dmi = buf[95];
     decoded.present.cc_dmi = true;
@@ -294,7 +294,7 @@ openxcvr_status openxcvr_decode_page_a2h_diagnostics_base_for_revision(uint8_t r
     decoded.present.rx_los_state = true;
     decoded.values.data_not_ready = (((buf[110] >> 0) & 0x1u) != 0);
     decoded.present.data_not_ready = true;
-    for (size_t i = 0; i < 1; ++i) { decoded.values.reserved_a2h_111[i] = buf[111 + i]; }
+    { size_t i; for (i = 0; i < 1; ++i) { decoded.values.reserved_a2h_111[i] = buf[111 + i]; } }
     decoded.present.reserved_a2h_111 = true;
     decoded.values.alarm_warning_flag[0] = (((buf[112] >> 7) & 0x1u) != 0);
     decoded.values.alarm_warning_flag[1] = (((buf[112] >> 6) & 0x1u) != 0);
@@ -329,13 +329,13 @@ openxcvr_status openxcvr_decode_page_a2h_diagnostics_base_for_revision(uint8_t r
     decoded.values.alarm_warning_flag[30] = (((buf[117] >> 1) & 0x1u) != 0);
     decoded.values.alarm_warning_flag[31] = (((buf[117] >> 0) & 0x1u) != 0);
     decoded.present.alarm_warning_flag = true;
-    for (size_t i = 0; i < 7; ++i) { decoded.values.vendor_specific_a2h_120_126[i] = buf[120 + i]; }
+    { size_t i; for (i = 0; i < 7; ++i) { decoded.values.vendor_specific_a2h_120_126[i] = buf[120 + i]; } }
     decoded.present.vendor_specific_a2h_120_126 = true;
     decoded.values.page_select = buf[127];
     decoded.present.page_select = true;
-    for (size_t i = 0; i < 120; ++i) { decoded.values.user_eeprom_or_paged_region[i] = buf[128 + i]; }
+    { size_t i; for (i = 0; i < 120; ++i) { decoded.values.user_eeprom_or_paged_region[i] = buf[128 + i]; } }
     decoded.present.user_eeprom_or_paged_region = true;
-    for (size_t i = 0; i < 8; ++i) { decoded.values.paged_region_vendor_specific_tail[i] = buf[248 + i]; }
+    { size_t i; for (i = 0; i < 8; ++i) { decoded.values.paged_region_vendor_specific_tail[i] = buf[248 + i]; } }
     decoded.present.paged_region_vendor_specific_tail = true;
         break;
     }
@@ -380,7 +380,7 @@ openxcvr_status openxcvr_decode_page_a2h_diagnostics_base_for_revision(uint8_t r
     decoded.values.external_calibration_linear_term[6] = (uint16_t)(((uint16_t)buf[88] << 8) | (uint16_t)buf[89]);
     decoded.values.external_calibration_linear_term[7] = (uint16_t)(((uint16_t)buf[90] << 8) | (uint16_t)buf[91]);
     decoded.present.external_calibration_linear_term = true;
-    for (size_t i = 0; i < 20; ++i) { decoded.values.reserved_calibration_or_enhanced_tail[i] = buf[75 + i]; }
+    { size_t i; for (i = 0; i < 20; ++i) { decoded.values.reserved_calibration_or_enhanced_tail[i] = buf[75 + i]; } }
     decoded.present.reserved_calibration_or_enhanced_tail = true;
     decoded.values.cc_dmi = buf[95];
     decoded.present.cc_dmi = true;
@@ -400,7 +400,7 @@ openxcvr_status openxcvr_decode_page_a2h_diagnostics_base_for_revision(uint8_t r
     decoded.present.rx_los_state = true;
     decoded.values.data_not_ready = (((buf[110] >> 0) & 0x1u) != 0);
     decoded.present.data_not_ready = true;
-    for (size_t i = 0; i < 1; ++i) { decoded.values.reserved_a2h_111[i] = buf[111 + i]; }
+    { size_t i; for (i = 0; i < 1; ++i) { decoded.values.reserved_a2h_111[i] = buf[111 + i]; } }
     decoded.present.reserved_a2h_111 = true;
     decoded.values.alarm_warning_flag[0] = (((buf[112] >> 7) & 0x1u) != 0);
     decoded.values.alarm_warning_flag[1] = (((buf[112] >> 6) & 0x1u) != 0);
@@ -435,13 +435,13 @@ openxcvr_status openxcvr_decode_page_a2h_diagnostics_base_for_revision(uint8_t r
     decoded.values.alarm_warning_flag[30] = (((buf[117] >> 1) & 0x1u) != 0);
     decoded.values.alarm_warning_flag[31] = (((buf[117] >> 0) & 0x1u) != 0);
     decoded.present.alarm_warning_flag = true;
-    for (size_t i = 0; i < 7; ++i) { decoded.values.vendor_specific_a2h_120_126[i] = buf[120 + i]; }
+    { size_t i; for (i = 0; i < 7; ++i) { decoded.values.vendor_specific_a2h_120_126[i] = buf[120 + i]; } }
     decoded.present.vendor_specific_a2h_120_126 = true;
     decoded.values.page_select = buf[127];
     decoded.present.page_select = true;
-    for (size_t i = 0; i < 120; ++i) { decoded.values.user_eeprom_or_paged_region[i] = buf[128 + i]; }
+    { size_t i; for (i = 0; i < 120; ++i) { decoded.values.user_eeprom_or_paged_region[i] = buf[128 + i]; } }
     decoded.present.user_eeprom_or_paged_region = true;
-    for (size_t i = 0; i < 8; ++i) { decoded.values.paged_region_vendor_specific_tail[i] = buf[248 + i]; }
+    { size_t i; for (i = 0; i < 8; ++i) { decoded.values.paged_region_vendor_specific_tail[i] = buf[248 + i]; } }
     decoded.present.paged_region_vendor_specific_tail = true;
         break;
     }
@@ -486,7 +486,7 @@ openxcvr_status openxcvr_decode_page_a2h_diagnostics_base_for_revision(uint8_t r
     decoded.values.external_calibration_linear_term[6] = (uint16_t)(((uint16_t)buf[88] << 8) | (uint16_t)buf[89]);
     decoded.values.external_calibration_linear_term[7] = (uint16_t)(((uint16_t)buf[90] << 8) | (uint16_t)buf[91]);
     decoded.present.external_calibration_linear_term = true;
-    for (size_t i = 0; i < 20; ++i) { decoded.values.reserved_calibration_or_enhanced_tail[i] = buf[75 + i]; }
+    { size_t i; for (i = 0; i < 20; ++i) { decoded.values.reserved_calibration_or_enhanced_tail[i] = buf[75 + i]; } }
     decoded.present.reserved_calibration_or_enhanced_tail = true;
     decoded.values.cc_dmi = buf[95];
     decoded.present.cc_dmi = true;
@@ -506,7 +506,7 @@ openxcvr_status openxcvr_decode_page_a2h_diagnostics_base_for_revision(uint8_t r
     decoded.present.rx_los_state = true;
     decoded.values.data_not_ready = (((buf[110] >> 0) & 0x1u) != 0);
     decoded.present.data_not_ready = true;
-    for (size_t i = 0; i < 1; ++i) { decoded.values.reserved_a2h_111[i] = buf[111 + i]; }
+    { size_t i; for (i = 0; i < 1; ++i) { decoded.values.reserved_a2h_111[i] = buf[111 + i]; } }
     decoded.present.reserved_a2h_111 = true;
     decoded.values.alarm_warning_flag[0] = (((buf[112] >> 7) & 0x1u) != 0);
     decoded.values.alarm_warning_flag[1] = (((buf[112] >> 6) & 0x1u) != 0);
@@ -541,13 +541,13 @@ openxcvr_status openxcvr_decode_page_a2h_diagnostics_base_for_revision(uint8_t r
     decoded.values.alarm_warning_flag[30] = (((buf[117] >> 1) & 0x1u) != 0);
     decoded.values.alarm_warning_flag[31] = (((buf[117] >> 0) & 0x1u) != 0);
     decoded.present.alarm_warning_flag = true;
-    for (size_t i = 0; i < 7; ++i) { decoded.values.vendor_specific_a2h_120_126[i] = buf[120 + i]; }
+    { size_t i; for (i = 0; i < 7; ++i) { decoded.values.vendor_specific_a2h_120_126[i] = buf[120 + i]; } }
     decoded.present.vendor_specific_a2h_120_126 = true;
     decoded.values.page_select = buf[127];
     decoded.present.page_select = true;
-    for (size_t i = 0; i < 120; ++i) { decoded.values.user_eeprom_or_paged_region[i] = buf[128 + i]; }
+    { size_t i; for (i = 0; i < 120; ++i) { decoded.values.user_eeprom_or_paged_region[i] = buf[128 + i]; } }
     decoded.present.user_eeprom_or_paged_region = true;
-    for (size_t i = 0; i < 8; ++i) { decoded.values.paged_region_vendor_specific_tail[i] = buf[248 + i]; }
+    { size_t i; for (i = 0; i < 8; ++i) { decoded.values.paged_region_vendor_specific_tail[i] = buf[248 + i]; } }
     decoded.present.paged_region_vendor_specific_tail = true;
         break;
     }
@@ -592,7 +592,7 @@ openxcvr_status openxcvr_decode_page_a2h_diagnostics_base_for_revision(uint8_t r
     decoded.values.external_calibration_linear_term[6] = (uint16_t)(((uint16_t)buf[88] << 8) | (uint16_t)buf[89]);
     decoded.values.external_calibration_linear_term[7] = (uint16_t)(((uint16_t)buf[90] << 8) | (uint16_t)buf[91]);
     decoded.present.external_calibration_linear_term = true;
-    for (size_t i = 0; i < 20; ++i) { decoded.values.reserved_calibration_or_enhanced_tail[i] = buf[75 + i]; }
+    { size_t i; for (i = 0; i < 20; ++i) { decoded.values.reserved_calibration_or_enhanced_tail[i] = buf[75 + i]; } }
     decoded.present.reserved_calibration_or_enhanced_tail = true;
     decoded.values.cc_dmi = buf[95];
     decoded.present.cc_dmi = true;
@@ -612,7 +612,7 @@ openxcvr_status openxcvr_decode_page_a2h_diagnostics_base_for_revision(uint8_t r
     decoded.present.rx_los_state = true;
     decoded.values.data_not_ready = (((buf[110] >> 0) & 0x1u) != 0);
     decoded.present.data_not_ready = true;
-    for (size_t i = 0; i < 1; ++i) { decoded.values.reserved_a2h_111[i] = buf[111 + i]; }
+    { size_t i; for (i = 0; i < 1; ++i) { decoded.values.reserved_a2h_111[i] = buf[111 + i]; } }
     decoded.present.reserved_a2h_111 = true;
     decoded.values.alarm_warning_flag[0] = (((buf[112] >> 7) & 0x1u) != 0);
     decoded.values.alarm_warning_flag[1] = (((buf[112] >> 6) & 0x1u) != 0);
@@ -647,13 +647,13 @@ openxcvr_status openxcvr_decode_page_a2h_diagnostics_base_for_revision(uint8_t r
     decoded.values.alarm_warning_flag[30] = (((buf[117] >> 1) & 0x1u) != 0);
     decoded.values.alarm_warning_flag[31] = (((buf[117] >> 0) & 0x1u) != 0);
     decoded.present.alarm_warning_flag = true;
-    for (size_t i = 0; i < 7; ++i) { decoded.values.vendor_specific_a2h_120_126[i] = buf[120 + i]; }
+    { size_t i; for (i = 0; i < 7; ++i) { decoded.values.vendor_specific_a2h_120_126[i] = buf[120 + i]; } }
     decoded.present.vendor_specific_a2h_120_126 = true;
     decoded.values.page_select = buf[127];
     decoded.present.page_select = true;
-    for (size_t i = 0; i < 120; ++i) { decoded.values.user_eeprom_or_paged_region[i] = buf[128 + i]; }
+    { size_t i; for (i = 0; i < 120; ++i) { decoded.values.user_eeprom_or_paged_region[i] = buf[128 + i]; } }
     decoded.present.user_eeprom_or_paged_region = true;
-    for (size_t i = 0; i < 8; ++i) { decoded.values.paged_region_vendor_specific_tail[i] = buf[248 + i]; }
+    { size_t i; for (i = 0; i < 8; ++i) { decoded.values.paged_region_vendor_specific_tail[i] = buf[248 + i]; } }
     decoded.present.paged_region_vendor_specific_tail = true;
         break;
     }
@@ -708,7 +708,7 @@ openxcvr_status openxcvr_decode_page_a2h_diagnostics_base_for_revision(uint8_t r
     decoded.values.external_calibration_linear_term[6] = (uint16_t)(((uint16_t)buf[88] << 8) | (uint16_t)buf[89]);
     decoded.values.external_calibration_linear_term[7] = (uint16_t)(((uint16_t)buf[90] << 8) | (uint16_t)buf[91]);
     decoded.present.external_calibration_linear_term = true;
-    for (size_t i = 0; i < 20; ++i) { decoded.values.reserved_calibration_or_enhanced_tail[i] = buf[75 + i]; }
+    { size_t i; for (i = 0; i < 20; ++i) { decoded.values.reserved_calibration_or_enhanced_tail[i] = buf[75 + i]; } }
     decoded.present.reserved_calibration_or_enhanced_tail = true;
     decoded.values.cc_dmi = buf[95];
     decoded.present.cc_dmi = true;
@@ -732,7 +732,7 @@ openxcvr_status openxcvr_decode_page_a2h_diagnostics_base_for_revision(uint8_t r
     decoded.present.rx_los_state = true;
     decoded.values.data_not_ready = (((buf[110] >> 0) & 0x1u) != 0);
     decoded.present.data_not_ready = true;
-    for (size_t i = 0; i < 1; ++i) { decoded.values.reserved_a2h_111[i] = buf[111 + i]; }
+    { size_t i; for (i = 0; i < 1; ++i) { decoded.values.reserved_a2h_111[i] = buf[111 + i]; } }
     decoded.present.reserved_a2h_111 = true;
     decoded.values.alarm_warning_flag[0] = (((buf[112] >> 7) & 0x1u) != 0);
     decoded.values.alarm_warning_flag[1] = (((buf[112] >> 6) & 0x1u) != 0);
@@ -777,13 +777,13 @@ openxcvr_status openxcvr_decode_page_a2h_diagnostics_base_for_revision(uint8_t r
     decoded.present.optional_tx_cdr_unlocked = true;
     decoded.values.optional_rx_cdr_unlocked = (((buf[119] >> 0) & 0x1u) != 0);
     decoded.present.optional_rx_cdr_unlocked = true;
-    for (size_t i = 0; i < 7; ++i) { decoded.values.vendor_specific_a2h_120_126[i] = buf[120 + i]; }
+    { size_t i; for (i = 0; i < 7; ++i) { decoded.values.vendor_specific_a2h_120_126[i] = buf[120 + i]; } }
     decoded.present.vendor_specific_a2h_120_126 = true;
     decoded.values.page_select = buf[127];
     decoded.present.page_select = true;
-    for (size_t i = 0; i < 120; ++i) { decoded.values.user_eeprom_or_paged_region[i] = buf[128 + i]; }
+    { size_t i; for (i = 0; i < 120; ++i) { decoded.values.user_eeprom_or_paged_region[i] = buf[128 + i]; } }
     decoded.present.user_eeprom_or_paged_region = true;
-    for (size_t i = 0; i < 8; ++i) { decoded.values.paged_region_vendor_specific_tail[i] = buf[248 + i]; }
+    { size_t i; for (i = 0; i < 8; ++i) { decoded.values.paged_region_vendor_specific_tail[i] = buf[248 + i]; } }
     decoded.present.paged_region_vendor_specific_tail = true;
         break;
     }
@@ -838,7 +838,7 @@ openxcvr_status openxcvr_decode_page_a2h_diagnostics_base_for_revision(uint8_t r
     decoded.values.external_calibration_linear_term[6] = (uint16_t)(((uint16_t)buf[88] << 8) | (uint16_t)buf[89]);
     decoded.values.external_calibration_linear_term[7] = (uint16_t)(((uint16_t)buf[90] << 8) | (uint16_t)buf[91]);
     decoded.present.external_calibration_linear_term = true;
-    for (size_t i = 0; i < 20; ++i) { decoded.values.reserved_calibration_or_enhanced_tail[i] = buf[75 + i]; }
+    { size_t i; for (i = 0; i < 20; ++i) { decoded.values.reserved_calibration_or_enhanced_tail[i] = buf[75 + i]; } }
     decoded.present.reserved_calibration_or_enhanced_tail = true;
     decoded.values.cc_dmi = buf[95];
     decoded.present.cc_dmi = true;
@@ -862,7 +862,7 @@ openxcvr_status openxcvr_decode_page_a2h_diagnostics_base_for_revision(uint8_t r
     decoded.present.rx_los_state = true;
     decoded.values.data_not_ready = (((buf[110] >> 0) & 0x1u) != 0);
     decoded.present.data_not_ready = true;
-    for (size_t i = 0; i < 1; ++i) { decoded.values.reserved_a2h_111[i] = buf[111 + i]; }
+    { size_t i; for (i = 0; i < 1; ++i) { decoded.values.reserved_a2h_111[i] = buf[111 + i]; } }
     decoded.present.reserved_a2h_111 = true;
     decoded.values.alarm_warning_flag[0] = (((buf[112] >> 7) & 0x1u) != 0);
     decoded.values.alarm_warning_flag[1] = (((buf[112] >> 6) & 0x1u) != 0);
@@ -913,13 +913,13 @@ openxcvr_status openxcvr_decode_page_a2h_diagnostics_base_for_revision(uint8_t r
     decoded.present.optional_tx_cdr_unlocked = true;
     decoded.values.optional_rx_cdr_unlocked = (((buf[119] >> 0) & 0x1u) != 0);
     decoded.present.optional_rx_cdr_unlocked = true;
-    for (size_t i = 0; i < 7; ++i) { decoded.values.vendor_specific_a2h_120_126[i] = buf[120 + i]; }
+    { size_t i; for (i = 0; i < 7; ++i) { decoded.values.vendor_specific_a2h_120_126[i] = buf[120 + i]; } }
     decoded.present.vendor_specific_a2h_120_126 = true;
     decoded.values.page_select = buf[127];
     decoded.present.page_select = true;
-    for (size_t i = 0; i < 120; ++i) { decoded.values.user_eeprom_or_paged_region[i] = buf[128 + i]; }
+    { size_t i; for (i = 0; i < 120; ++i) { decoded.values.user_eeprom_or_paged_region[i] = buf[128 + i]; } }
     decoded.present.user_eeprom_or_paged_region = true;
-    for (size_t i = 0; i < 8; ++i) { decoded.values.paged_region_vendor_specific_tail[i] = buf[248 + i]; }
+    { size_t i; for (i = 0; i < 8; ++i) { decoded.values.paged_region_vendor_specific_tail[i] = buf[248 + i]; } }
     decoded.present.paged_region_vendor_specific_tail = true;
         break;
     }
@@ -978,7 +978,7 @@ openxcvr_status openxcvr_decode_page_a2h_diagnostics_base_for_revision(uint8_t r
     decoded.present.max_power_consumption = true;
     decoded.values.secondary_extended_specification_compliance = buf[67];
     decoded.present.secondary_extended_specification_compliance = true;
-    for (size_t i = 0; i < 20; ++i) { decoded.values.reserved_calibration_or_enhanced_tail[i] = buf[75 + i]; }
+    { size_t i; for (i = 0; i < 20; ++i) { decoded.values.reserved_calibration_or_enhanced_tail[i] = buf[75 + i]; } }
     decoded.present.reserved_calibration_or_enhanced_tail = true;
     decoded.values.cc_dmi = buf[95];
     decoded.present.cc_dmi = true;
@@ -1002,7 +1002,7 @@ openxcvr_status openxcvr_decode_page_a2h_diagnostics_base_for_revision(uint8_t r
     decoded.present.rx_los_state = true;
     decoded.values.data_not_ready = (((buf[110] >> 0) & 0x1u) != 0);
     decoded.present.data_not_ready = true;
-    for (size_t i = 0; i < 1; ++i) { decoded.values.reserved_a2h_111[i] = buf[111 + i]; }
+    { size_t i; for (i = 0; i < 1; ++i) { decoded.values.reserved_a2h_111[i] = buf[111 + i]; } }
     decoded.present.reserved_a2h_111 = true;
     decoded.values.alarm_warning_flag[0] = (((buf[112] >> 7) & 0x1u) != 0);
     decoded.values.alarm_warning_flag[1] = (((buf[112] >> 6) & 0x1u) != 0);
@@ -1057,13 +1057,13 @@ openxcvr_status openxcvr_decode_page_a2h_diagnostics_base_for_revision(uint8_t r
     decoded.present.optional_tx_cdr_unlocked = true;
     decoded.values.optional_rx_cdr_unlocked = (((buf[119] >> 0) & 0x1u) != 0);
     decoded.present.optional_rx_cdr_unlocked = true;
-    for (size_t i = 0; i < 7; ++i) { decoded.values.vendor_specific_a2h_120_126[i] = buf[120 + i]; }
+    { size_t i; for (i = 0; i < 7; ++i) { decoded.values.vendor_specific_a2h_120_126[i] = buf[120 + i]; } }
     decoded.present.vendor_specific_a2h_120_126 = true;
     decoded.values.page_select = buf[127];
     decoded.present.page_select = true;
-    for (size_t i = 0; i < 120; ++i) { decoded.values.user_eeprom_or_paged_region[i] = buf[128 + i]; }
+    { size_t i; for (i = 0; i < 120; ++i) { decoded.values.user_eeprom_or_paged_region[i] = buf[128 + i]; } }
     decoded.present.user_eeprom_or_paged_region = true;
-    for (size_t i = 0; i < 8; ++i) { decoded.values.paged_region_vendor_specific_tail[i] = buf[248 + i]; }
+    { size_t i; for (i = 0; i < 8; ++i) { decoded.values.paged_region_vendor_specific_tail[i] = buf[248 + i]; } }
     decoded.present.paged_region_vendor_specific_tail = true;
         break;
     }
@@ -1122,7 +1122,7 @@ openxcvr_status openxcvr_decode_page_a2h_diagnostics_base_for_revision(uint8_t r
     decoded.present.max_power_consumption = true;
     decoded.values.secondary_extended_specification_compliance = buf[67];
     decoded.present.secondary_extended_specification_compliance = true;
-    for (size_t i = 0; i < 20; ++i) { decoded.values.reserved_calibration_or_enhanced_tail[i] = buf[75 + i]; }
+    { size_t i; for (i = 0; i < 20; ++i) { decoded.values.reserved_calibration_or_enhanced_tail[i] = buf[75 + i]; } }
     decoded.present.reserved_calibration_or_enhanced_tail = true;
     decoded.values.cc_dmi = buf[95];
     decoded.present.cc_dmi = true;
@@ -1146,7 +1146,7 @@ openxcvr_status openxcvr_decode_page_a2h_diagnostics_base_for_revision(uint8_t r
     decoded.present.rx_los_state = true;
     decoded.values.data_not_ready = (((buf[110] >> 0) & 0x1u) != 0);
     decoded.present.data_not_ready = true;
-    for (size_t i = 0; i < 1; ++i) { decoded.values.reserved_a2h_111[i] = buf[111 + i]; }
+    { size_t i; for (i = 0; i < 1; ++i) { decoded.values.reserved_a2h_111[i] = buf[111 + i]; } }
     decoded.present.reserved_a2h_111 = true;
     decoded.values.alarm_warning_flag[0] = (((buf[112] >> 7) & 0x1u) != 0);
     decoded.values.alarm_warning_flag[1] = (((buf[112] >> 6) & 0x1u) != 0);
@@ -1201,13 +1201,13 @@ openxcvr_status openxcvr_decode_page_a2h_diagnostics_base_for_revision(uint8_t r
     decoded.present.optional_tx_cdr_unlocked = true;
     decoded.values.optional_rx_cdr_unlocked = (((buf[119] >> 0) & 0x1u) != 0);
     decoded.present.optional_rx_cdr_unlocked = true;
-    for (size_t i = 0; i < 7; ++i) { decoded.values.vendor_specific_a2h_120_126[i] = buf[120 + i]; }
+    { size_t i; for (i = 0; i < 7; ++i) { decoded.values.vendor_specific_a2h_120_126[i] = buf[120 + i]; } }
     decoded.present.vendor_specific_a2h_120_126 = true;
     decoded.values.page_select = buf[127];
     decoded.present.page_select = true;
-    for (size_t i = 0; i < 120; ++i) { decoded.values.user_eeprom_or_paged_region[i] = buf[128 + i]; }
+    { size_t i; for (i = 0; i < 120; ++i) { decoded.values.user_eeprom_or_paged_region[i] = buf[128 + i]; } }
     decoded.present.user_eeprom_or_paged_region = true;
-    for (size_t i = 0; i < 8; ++i) { decoded.values.paged_region_vendor_specific_tail[i] = buf[248 + i]; }
+    { size_t i; for (i = 0; i < 8; ++i) { decoded.values.paged_region_vendor_specific_tail[i] = buf[248 + i]; } }
     decoded.present.paged_region_vendor_specific_tail = true;
         break;
     }

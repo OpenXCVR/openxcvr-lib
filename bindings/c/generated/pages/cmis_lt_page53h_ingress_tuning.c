@@ -160,7 +160,7 @@ openxcvr_status openxcvr_decode_cmis_lt_page53h_ingress_tuning(const uint8_t *bu
     out->mod_hsout_tuning_type[5] = (((buf[86] >> 5) & 0x1u) != 0);
     out->mod_hsout_tuning_type[6] = (((buf[86] >> 6) & 0x1u) != 0);
     out->mod_hsout_tuning_type[7] = (((buf[86] >> 7) & 0x1u) != 0);
-    for (size_t i = 0; i < 1; ++i) { out->reserved_215[i] = buf[87 + i]; }
+    { size_t i; for (i = 0; i < 1; ++i) { out->reserved_215[i] = buf[87 + i]; } }
     out->mod_hsout_ffe_tap_1_saturated[0] = (((buf[88] >> 0) & 0x1u) != 0);
     out->mod_hsout_ffe_tap_1_saturated[1] = (((buf[89] >> 0) & 0x1u) != 0);
     out->mod_hsout_ffe_tap_1_saturated[2] = (((buf[90] >> 0) & 0x1u) != 0);
@@ -233,7 +233,7 @@ openxcvr_status openxcvr_decode_cmis_lt_page53h_ingress_tuning(const uint8_t *bu
     out->mod_hsout_output_saturated[5] = (((buf[96] >> 5) & 0x1u) != 0);
     out->mod_hsout_output_saturated[6] = (((buf[96] >> 6) & 0x1u) != 0);
     out->mod_hsout_output_saturated[7] = (((buf[96] >> 7) & 0x1u) != 0);
-    for (size_t i = 0; i < 1; ++i) { out->reserved_225[i] = buf[97 + i]; }
+    { size_t i; for (i = 0; i < 1; ++i) { out->reserved_225[i] = buf[97 + i]; } }
     out->mod_hsout_invoke_tuning_trig[0] = (((buf[98] >> 0) & 0x1u) != 0);
     out->mod_hsout_invoke_tuning_trig[1] = (((buf[98] >> 1) & 0x1u) != 0);
     out->mod_hsout_invoke_tuning_trig[2] = (((buf[98] >> 2) & 0x1u) != 0);
@@ -266,7 +266,7 @@ openxcvr_status openxcvr_decode_cmis_lt_page53h_ingress_tuning(const uint8_t *bu
     out->host_in_sqm_alarm_ind[5] = (((buf[101] >> 5) & 0x1u) != 0);
     out->host_in_sqm_alarm_ind[6] = (((buf[101] >> 6) & 0x1u) != 0);
     out->host_in_sqm_alarm_ind[7] = (((buf[101] >> 7) & 0x1u) != 0);
-    for (size_t i = 0; i < 2; ++i) { out->reserved_230_231[i] = buf[102 + i]; }
+    { size_t i; for (i = 0; i < 2; ++i) { out->reserved_230_231[i] = buf[102 + i]; } }
     out->host_in_current_sqm[0] = buf[104];
     out->host_in_current_sqm[1] = buf[105];
     out->host_in_current_sqm[2] = buf[106];
@@ -275,6 +275,6 @@ openxcvr_status openxcvr_decode_cmis_lt_page53h_ingress_tuning(const uint8_t *bu
     out->host_in_current_sqm[5] = buf[109];
     out->host_in_current_sqm[6] = buf[110];
     out->host_in_current_sqm[7] = buf[111];
-    for (size_t i = 0; i < 16; ++i) { out->reserved_240_255[i] = buf[112 + i]; }
+    { size_t i; for (i = 0; i < 16; ++i) { out->reserved_240_255[i] = buf[112 + i]; } }
     return OPENXCVR_OK;
 }

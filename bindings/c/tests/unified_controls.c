@@ -60,7 +60,14 @@ static void supplied_control(const openxcvr_unified_xcvr *h, module *m) {
     openxcvr_unified_step *step = NULL;
     openxcvr_unified_control_plan *plan = NULL;
     assert(openxcvr_unified_begin_control(h, OPENXCVR_UNIFIED_CONCEPT_SOFTWARE_RESET_CONTROL,
-                                         0, false, &step, NULL) == 0);
+                                         0, 0, &step, NULL) == 0);
+    openxcvr_unified_step *bad_step = NULL;
+    assert(openxcvr_unified_begin_control(h, OPENXCVR_UNIFIED_CONCEPT_LOW_POWER_CONTROL,
+                                         0, 2, &bad_step, NULL) == OPENXCVR_UNIFIED_ERROR_KIND_INVALID_REQUEST);
+    assert(bad_step == NULL);
+    assert(openxcvr_unified_begin_control(h, OPENXCVR_UNIFIED_CONCEPT_LOW_POWER_CONTROL,
+                                         0, 255, &bad_step, NULL) == OPENXCVR_UNIFIED_ERROR_KIND_INVALID_REQUEST);
+    assert(bad_step == NULL);
     assert(openxcvr_unified_finish_control(step, &plan, NULL) == OPENXCVR_UNIFIED_ERROR_KIND_INVALID_REQUEST);
     assert(plan == NULL);
     char *json = NULL;
@@ -121,7 +128,7 @@ int main(int argc, char **argv) {
             char *json = NULL;
             size_t len = 0, count = fixtures[i].lengths[j];
             int32_t status = openxcvr_unified_plan_control(h, concepts[j], i == 1 && j == 0 ? 2 : 0,
-                                                          j == 0, &plan, &err);
+                                                          j == 0 ? 1 : 0, &plan, &err);
             if (count == 0) {
                 assert(status == OPENXCVR_UNIFIED_ERROR_KIND_UNSUPPORTED && plan == NULL && err != NULL);
                 assert(openxcvr_unified_error_to_json(err, &json, &len) == 0);
@@ -144,10 +151,16 @@ int main(int argc, char **argv) {
         if (i == 0) supplied_control(h, &m);
         openxcvr_unified_control_plan *not_a_plan = NULL;
         assert(openxcvr_unified_plan_control(h, OPENXCVR_UNIFIED_CONCEPT_STAGED_APPLICATION_CODE,
-                                             0, false, &not_a_plan, NULL) == OPENXCVR_UNIFIED_ERROR_KIND_INVALID_REQUEST);
+                                             0, 0, &not_a_plan, NULL) == OPENXCVR_UNIFIED_ERROR_KIND_INVALID_REQUEST);
+        assert(not_a_plan == NULL);
+        assert(openxcvr_unified_plan_control(h, OPENXCVR_UNIFIED_CONCEPT_LOW_POWER_CONTROL,
+                                             0, 2, &not_a_plan, NULL) == OPENXCVR_UNIFIED_ERROR_KIND_INVALID_REQUEST);
+        assert(not_a_plan == NULL);
+        assert(openxcvr_unified_plan_control(h, OPENXCVR_UNIFIED_CONCEPT_LOW_POWER_CONTROL,
+                                             0, 255, &not_a_plan, NULL) == OPENXCVR_UNIFIED_ERROR_KIND_INVALID_REQUEST);
         assert(not_a_plan == NULL);
         openxcvr_unified_control_plan *satisfied = NULL;
-        if (i == 1) assert(openxcvr_unified_plan_control(h, concepts[0], 1, true, &satisfied, NULL) == 0);
+        if (i == 1) assert(openxcvr_unified_plan_control(h, concepts[0], 1, 1, &satisfied, NULL) == 0);
         openxcvr_unified_close(h);
         if (satisfied != NULL) {
             openxcvr_unified_bytes unchanged = {&fixtures[i].before[0][0], 1};

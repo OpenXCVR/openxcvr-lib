@@ -102,7 +102,7 @@ openxcvr_status openxcvr_decode_page_a0h_base_memory(const uint8_t *buf, size_t 
     out->length_om3_base = (uint8_t)((buf[19] >> 0) & 0x3Fu);
     openxcvr_copy_ascii(out->vendor_name, sizeof(out->vendor_name), &buf[20], 16);
     out->extended_specification_compliance = buf[36];
-    for (size_t i = 0; i < 3; ++i) { out->vendor_oui[i] = buf[37 + i]; }
+    { size_t i; for (i = 0; i < 3; ++i) { out->vendor_oui[i] = buf[37 + i]; } }
     openxcvr_copy_ascii(out->vendor_pn, sizeof(out->vendor_pn), &buf[40], 16);
     openxcvr_copy_ascii(out->vendor_rev, sizeof(out->vendor_rev), &buf[56], 4);
     out->nominal_optical_wavelength = (uint16_t)(((uint16_t)buf[60] << 8) | (uint16_t)buf[61]);
@@ -148,8 +148,8 @@ openxcvr_status openxcvr_decode_page_a0h_base_memory(const uint8_t *buf, size_t 
     out->enhanced_options[7] = (((buf[93] >> 0) & 0x1u) != 0);
     out->sff8472_compliance = buf[94];
     out->cc_ext = buf[95];
-    for (size_t i = 0; i < 32; ++i) { out->vendor_specific_a0h_96_127[i] = buf[96 + i]; }
-    for (size_t i = 0; i < 128; ++i) { out->vendor_specific_a0h_128_255[i] = buf[128 + i]; }
+    { size_t i; for (i = 0; i < 32; ++i) { out->vendor_specific_a0h_96_127[i] = buf[96 + i]; } }
+    { size_t i; for (i = 0; i < 128; ++i) { out->vendor_specific_a0h_128_255[i] = buf[128 + i]; } }
     return OPENXCVR_OK;
 }
 

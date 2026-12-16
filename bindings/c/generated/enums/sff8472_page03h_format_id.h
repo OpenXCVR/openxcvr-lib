@@ -3,6 +3,8 @@
 
 #ifndef __KERNEL__
 #include <stdint.h>
+#else
+#include <linux/types.h>
 #endif
 
 #ifdef __cplusplus

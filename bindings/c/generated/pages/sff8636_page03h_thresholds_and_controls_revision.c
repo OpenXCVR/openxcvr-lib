@@ -45,23 +45,23 @@ openxcvr_status openxcvr_decode_sff8636_page03h_thresholds_and_controls_for_revi
     decoded.values.tx_power_threshold[2] = (uint16_t)(((uint16_t)buf[68] << 8) | (uint16_t)buf[69]);
     decoded.values.tx_power_threshold[3] = (uint16_t)(((uint16_t)buf[70] << 8) | (uint16_t)buf[71]);
     decoded.present.tx_power_threshold = true;
-    for (size_t i = 0; i < 8; ++i) { decoded.values.reserved_thresholds_136_143[i] = buf[8 + i]; }
+    { size_t i; for (i = 0; i < 8; ++i) { decoded.values.reserved_thresholds_136_143[i] = buf[8 + i]; } }
     decoded.present.reserved_thresholds_136_143 = true;
-    for (size_t i = 0; i < 8; ++i) { decoded.values.reserved_thresholds_152_159[i] = buf[24 + i]; }
+    { size_t i; for (i = 0; i < 8; ++i) { decoded.values.reserved_thresholds_152_159[i] = buf[24 + i]; } }
     decoded.present.reserved_thresholds_152_159 = true;
-    for (size_t i = 0; i < 16; ++i) { decoded.values.vendor_specific_thresholds_160_175[i] = buf[32 + i]; }
+    { size_t i; for (i = 0; i < 16; ++i) { decoded.values.vendor_specific_thresholds_160_175[i] = buf[32 + i]; } }
     decoded.present.vendor_specific_thresholds_160_175 = true;
-    for (size_t i = 0; i < 16; ++i) { decoded.values.reserved_thresholds_200_215[i] = buf[72 + i]; }
+    { size_t i; for (i = 0; i < 16; ++i) { decoded.values.reserved_thresholds_200_215[i] = buf[72 + i]; } }
     decoded.present.reserved_thresholds_200_215 = true;
-    for (size_t i = 0; i < 8; ++i) { decoded.values.vendor_specific_thresholds_216_223[i] = buf[88 + i]; }
+    { size_t i; for (i = 0; i < 8; ++i) { decoded.values.vendor_specific_thresholds_216_223[i] = buf[88 + i]; } }
     decoded.present.vendor_specific_thresholds_216_223 = true;
-    for (size_t i = 0; i < 1; ++i) { decoded.values.reserved_equalizer_byte_226[i] = buf[98 + i]; }
+    { size_t i; for (i = 0; i < 1; ++i) { decoded.values.reserved_equalizer_byte_226[i] = buf[98 + i]; } }
     decoded.present.reserved_equalizer_byte_226 = true;
-    for (size_t i = 0; i < 1; ++i) { decoded.values.reserved_control_byte_232[i] = buf[104 + i]; }
+    { size_t i; for (i = 0; i < 1; ++i) { decoded.values.reserved_control_byte_232[i] = buf[104 + i]; } }
     decoded.present.reserved_control_byte_232 = true;
-    for (size_t i = 0; i < 4; ++i) { decoded.values.reserved_channel_monitor_masks_248_251[i] = buf[120 + i]; }
+    { size_t i; for (i = 0; i < 4; ++i) { decoded.values.reserved_channel_monitor_masks_248_251[i] = buf[120 + i]; } }
     decoded.present.reserved_channel_monitor_masks_248_251 = true;
-    for (size_t i = 0; i < 4; ++i) { decoded.values.reserved_page03_252_255[i] = buf[124 + i]; }
+    { size_t i; for (i = 0; i < 4; ++i) { decoded.values.reserved_page03_252_255[i] = buf[124 + i]; } }
     decoded.present.reserved_page03_252_255 = true;
         break;
     }
@@ -91,23 +91,23 @@ openxcvr_status openxcvr_decode_sff8636_page03h_thresholds_and_controls_for_revi
     decoded.values.tx_power_threshold[2] = (uint16_t)(((uint16_t)buf[68] << 8) | (uint16_t)buf[69]);
     decoded.values.tx_power_threshold[3] = (uint16_t)(((uint16_t)buf[70] << 8) | (uint16_t)buf[71]);
     decoded.present.tx_power_threshold = true;
-    for (size_t i = 0; i < 8; ++i) { decoded.values.reserved_thresholds_136_143[i] = buf[8 + i]; }
+    { size_t i; for (i = 0; i < 8; ++i) { decoded.values.reserved_thresholds_136_143[i] = buf[8 + i]; } }
     decoded.present.reserved_thresholds_136_143 = true;
-    for (size_t i = 0; i < 8; ++i) { decoded.values.reserved_thresholds_152_159[i] = buf[24 + i]; }
+    { size_t i; for (i = 0; i < 8; ++i) { decoded.values.reserved_thresholds_152_159[i] = buf[24 + i]; } }
     decoded.present.reserved_thresholds_152_159 = true;
-    for (size_t i = 0; i < 16; ++i) { decoded.values.vendor_specific_thresholds_160_175[i] = buf[32 + i]; }
+    { size_t i; for (i = 0; i < 16; ++i) { decoded.values.vendor_specific_thresholds_160_175[i] = buf[32 + i]; } }
     decoded.present.vendor_specific_thresholds_160_175 = true;
-    for (size_t i = 0; i < 16; ++i) { decoded.values.reserved_thresholds_200_215[i] = buf[72 + i]; }
+    { size_t i; for (i = 0; i < 16; ++i) { decoded.values.reserved_thresholds_200_215[i] = buf[72 + i]; } }
     decoded.present.reserved_thresholds_200_215 = true;
-    for (size_t i = 0; i < 8; ++i) { decoded.values.vendor_specific_thresholds_216_223[i] = buf[88 + i]; }
+    { size_t i; for (i = 0; i < 8; ++i) { decoded.values.vendor_specific_thresholds_216_223[i] = buf[88 + i]; } }
     decoded.present.vendor_specific_thresholds_216_223 = true;
-    for (size_t i = 0; i < 1; ++i) { decoded.values.reserved_equalizer_byte_226[i] = buf[98 + i]; }
+    { size_t i; for (i = 0; i < 1; ++i) { decoded.values.reserved_equalizer_byte_226[i] = buf[98 + i]; } }
     decoded.present.reserved_equalizer_byte_226 = true;
-    for (size_t i = 0; i < 1; ++i) { decoded.values.reserved_control_byte_232[i] = buf[104 + i]; }
+    { size_t i; for (i = 0; i < 1; ++i) { decoded.values.reserved_control_byte_232[i] = buf[104 + i]; } }
     decoded.present.reserved_control_byte_232 = true;
-    for (size_t i = 0; i < 4; ++i) { decoded.values.reserved_channel_monitor_masks_248_251[i] = buf[120 + i]; }
+    { size_t i; for (i = 0; i < 4; ++i) { decoded.values.reserved_channel_monitor_masks_248_251[i] = buf[120 + i]; } }
     decoded.present.reserved_channel_monitor_masks_248_251 = true;
-    for (size_t i = 0; i < 4; ++i) { decoded.values.reserved_page03_252_255[i] = buf[124 + i]; }
+    { size_t i; for (i = 0; i < 4; ++i) { decoded.values.reserved_page03_252_255[i] = buf[124 + i]; } }
     decoded.present.reserved_page03_252_255 = true;
         break;
     }
@@ -137,23 +137,23 @@ openxcvr_status openxcvr_decode_sff8636_page03h_thresholds_and_controls_for_revi
     decoded.values.tx_power_threshold[2] = (uint16_t)(((uint16_t)buf[68] << 8) | (uint16_t)buf[69]);
     decoded.values.tx_power_threshold[3] = (uint16_t)(((uint16_t)buf[70] << 8) | (uint16_t)buf[71]);
     decoded.present.tx_power_threshold = true;
-    for (size_t i = 0; i < 8; ++i) { decoded.values.reserved_thresholds_136_143[i] = buf[8 + i]; }
+    { size_t i; for (i = 0; i < 8; ++i) { decoded.values.reserved_thresholds_136_143[i] = buf[8 + i]; } }
     decoded.present.reserved_thresholds_136_143 = true;
-    for (size_t i = 0; i < 8; ++i) { decoded.values.reserved_thresholds_152_159[i] = buf[24 + i]; }
+    { size_t i; for (i = 0; i < 8; ++i) { decoded.values.reserved_thresholds_152_159[i] = buf[24 + i]; } }
     decoded.present.reserved_thresholds_152_159 = true;
-    for (size_t i = 0; i < 16; ++i) { decoded.values.vendor_specific_thresholds_160_175[i] = buf[32 + i]; }
+    { size_t i; for (i = 0; i < 16; ++i) { decoded.values.vendor_specific_thresholds_160_175[i] = buf[32 + i]; } }
     decoded.present.vendor_specific_thresholds_160_175 = true;
-    for (size_t i = 0; i < 16; ++i) { decoded.values.reserved_thresholds_200_215[i] = buf[72 + i]; }
+    { size_t i; for (i = 0; i < 16; ++i) { decoded.values.reserved_thresholds_200_215[i] = buf[72 + i]; } }
     decoded.present.reserved_thresholds_200_215 = true;
-    for (size_t i = 0; i < 8; ++i) { decoded.values.vendor_specific_thresholds_216_223[i] = buf[88 + i]; }
+    { size_t i; for (i = 0; i < 8; ++i) { decoded.values.vendor_specific_thresholds_216_223[i] = buf[88 + i]; } }
     decoded.present.vendor_specific_thresholds_216_223 = true;
-    for (size_t i = 0; i < 1; ++i) { decoded.values.reserved_equalizer_byte_226[i] = buf[98 + i]; }
+    { size_t i; for (i = 0; i < 1; ++i) { decoded.values.reserved_equalizer_byte_226[i] = buf[98 + i]; } }
     decoded.present.reserved_equalizer_byte_226 = true;
-    for (size_t i = 0; i < 1; ++i) { decoded.values.reserved_control_byte_232[i] = buf[104 + i]; }
+    { size_t i; for (i = 0; i < 1; ++i) { decoded.values.reserved_control_byte_232[i] = buf[104 + i]; } }
     decoded.present.reserved_control_byte_232 = true;
-    for (size_t i = 0; i < 4; ++i) { decoded.values.reserved_channel_monitor_masks_248_251[i] = buf[120 + i]; }
+    { size_t i; for (i = 0; i < 4; ++i) { decoded.values.reserved_channel_monitor_masks_248_251[i] = buf[120 + i]; } }
     decoded.present.reserved_channel_monitor_masks_248_251 = true;
-    for (size_t i = 0; i < 4; ++i) { decoded.values.reserved_page03_252_255[i] = buf[124 + i]; }
+    { size_t i; for (i = 0; i < 4; ++i) { decoded.values.reserved_page03_252_255[i] = buf[124 + i]; } }
     decoded.present.reserved_page03_252_255 = true;
         break;
     }
@@ -197,23 +197,23 @@ openxcvr_status openxcvr_decode_sff8636_page03h_thresholds_and_controls_for_revi
     decoded.values.tx_adaptive_eq_control_lane[2] = (((buf[113] >> 2) & 0x1u) != 0);
     decoded.values.tx_adaptive_eq_control_lane[3] = (((buf[113] >> 3) & 0x1u) != 0);
     decoded.present.tx_adaptive_eq_control_lane = true;
-    for (size_t i = 0; i < 8; ++i) { decoded.values.reserved_thresholds_136_143[i] = buf[8 + i]; }
+    { size_t i; for (i = 0; i < 8; ++i) { decoded.values.reserved_thresholds_136_143[i] = buf[8 + i]; } }
     decoded.present.reserved_thresholds_136_143 = true;
-    for (size_t i = 0; i < 8; ++i) { decoded.values.reserved_thresholds_152_159[i] = buf[24 + i]; }
+    { size_t i; for (i = 0; i < 8; ++i) { decoded.values.reserved_thresholds_152_159[i] = buf[24 + i]; } }
     decoded.present.reserved_thresholds_152_159 = true;
-    for (size_t i = 0; i < 16; ++i) { decoded.values.vendor_specific_thresholds_160_175[i] = buf[32 + i]; }
+    { size_t i; for (i = 0; i < 16; ++i) { decoded.values.vendor_specific_thresholds_160_175[i] = buf[32 + i]; } }
     decoded.present.vendor_specific_thresholds_160_175 = true;
-    for (size_t i = 0; i < 16; ++i) { decoded.values.reserved_thresholds_200_215[i] = buf[72 + i]; }
+    { size_t i; for (i = 0; i < 16; ++i) { decoded.values.reserved_thresholds_200_215[i] = buf[72 + i]; } }
     decoded.present.reserved_thresholds_200_215 = true;
-    for (size_t i = 0; i < 8; ++i) { decoded.values.vendor_specific_thresholds_216_223[i] = buf[88 + i]; }
+    { size_t i; for (i = 0; i < 8; ++i) { decoded.values.vendor_specific_thresholds_216_223[i] = buf[88 + i]; } }
     decoded.present.vendor_specific_thresholds_216_223 = true;
-    for (size_t i = 0; i < 1; ++i) { decoded.values.reserved_equalizer_byte_226[i] = buf[98 + i]; }
+    { size_t i; for (i = 0; i < 1; ++i) { decoded.values.reserved_equalizer_byte_226[i] = buf[98 + i]; } }
     decoded.present.reserved_equalizer_byte_226 = true;
-    for (size_t i = 0; i < 1; ++i) { decoded.values.reserved_control_byte_232[i] = buf[104 + i]; }
+    { size_t i; for (i = 0; i < 1; ++i) { decoded.values.reserved_control_byte_232[i] = buf[104 + i]; } }
     decoded.present.reserved_control_byte_232 = true;
-    for (size_t i = 0; i < 4; ++i) { decoded.values.reserved_channel_monitor_masks_248_251[i] = buf[120 + i]; }
+    { size_t i; for (i = 0; i < 4; ++i) { decoded.values.reserved_channel_monitor_masks_248_251[i] = buf[120 + i]; } }
     decoded.present.reserved_channel_monitor_masks_248_251 = true;
-    for (size_t i = 0; i < 4; ++i) { decoded.values.reserved_page03_252_255[i] = buf[124 + i]; }
+    { size_t i; for (i = 0; i < 4; ++i) { decoded.values.reserved_page03_252_255[i] = buf[124 + i]; } }
     decoded.present.reserved_page03_252_255 = true;
         break;
     }
@@ -289,23 +289,23 @@ openxcvr_status openxcvr_decode_sff8636_page03h_thresholds_and_controls_for_revi
     decoded.values.tx_adaptive_eq_control_lane[2] = (((buf[113] >> 2) & 0x1u) != 0);
     decoded.values.tx_adaptive_eq_control_lane[3] = (((buf[113] >> 3) & 0x1u) != 0);
     decoded.present.tx_adaptive_eq_control_lane = true;
-    for (size_t i = 0; i < 8; ++i) { decoded.values.reserved_thresholds_136_143[i] = buf[8 + i]; }
+    { size_t i; for (i = 0; i < 8; ++i) { decoded.values.reserved_thresholds_136_143[i] = buf[8 + i]; } }
     decoded.present.reserved_thresholds_136_143 = true;
-    for (size_t i = 0; i < 8; ++i) { decoded.values.reserved_thresholds_152_159[i] = buf[24 + i]; }
+    { size_t i; for (i = 0; i < 8; ++i) { decoded.values.reserved_thresholds_152_159[i] = buf[24 + i]; } }
     decoded.present.reserved_thresholds_152_159 = true;
-    for (size_t i = 0; i < 16; ++i) { decoded.values.vendor_specific_thresholds_160_175[i] = buf[32 + i]; }
+    { size_t i; for (i = 0; i < 16; ++i) { decoded.values.vendor_specific_thresholds_160_175[i] = buf[32 + i]; } }
     decoded.present.vendor_specific_thresholds_160_175 = true;
-    for (size_t i = 0; i < 16; ++i) { decoded.values.reserved_thresholds_200_215[i] = buf[72 + i]; }
+    { size_t i; for (i = 0; i < 16; ++i) { decoded.values.reserved_thresholds_200_215[i] = buf[72 + i]; } }
     decoded.present.reserved_thresholds_200_215 = true;
-    for (size_t i = 0; i < 8; ++i) { decoded.values.vendor_specific_thresholds_216_223[i] = buf[88 + i]; }
+    { size_t i; for (i = 0; i < 8; ++i) { decoded.values.vendor_specific_thresholds_216_223[i] = buf[88 + i]; } }
     decoded.present.vendor_specific_thresholds_216_223 = true;
-    for (size_t i = 0; i < 1; ++i) { decoded.values.reserved_equalizer_byte_226[i] = buf[98 + i]; }
+    { size_t i; for (i = 0; i < 1; ++i) { decoded.values.reserved_equalizer_byte_226[i] = buf[98 + i]; } }
     decoded.present.reserved_equalizer_byte_226 = true;
-    for (size_t i = 0; i < 1; ++i) { decoded.values.reserved_control_byte_232[i] = buf[104 + i]; }
+    { size_t i; for (i = 0; i < 1; ++i) { decoded.values.reserved_control_byte_232[i] = buf[104 + i]; } }
     decoded.present.reserved_control_byte_232 = true;
-    for (size_t i = 0; i < 4; ++i) { decoded.values.reserved_channel_monitor_masks_248_251[i] = buf[120 + i]; }
+    { size_t i; for (i = 0; i < 4; ++i) { decoded.values.reserved_channel_monitor_masks_248_251[i] = buf[120 + i]; } }
     decoded.present.reserved_channel_monitor_masks_248_251 = true;
-    for (size_t i = 0; i < 4; ++i) { decoded.values.reserved_page03_252_255[i] = buf[124 + i]; }
+    { size_t i; for (i = 0; i < 4; ++i) { decoded.values.reserved_page03_252_255[i] = buf[124 + i]; } }
     decoded.present.reserved_page03_252_255 = true;
         break;
     }
@@ -390,23 +390,23 @@ openxcvr_status openxcvr_decode_sff8636_page03h_thresholds_and_controls_for_revi
     decoded.values.tx_adaptive_eq_control_lane[2] = (((buf[113] >> 2) & 0x1u) != 0);
     decoded.values.tx_adaptive_eq_control_lane[3] = (((buf[113] >> 3) & 0x1u) != 0);
     decoded.present.tx_adaptive_eq_control_lane = true;
-    for (size_t i = 0; i < 8; ++i) { decoded.values.reserved_thresholds_136_143[i] = buf[8 + i]; }
+    { size_t i; for (i = 0; i < 8; ++i) { decoded.values.reserved_thresholds_136_143[i] = buf[8 + i]; } }
     decoded.present.reserved_thresholds_136_143 = true;
-    for (size_t i = 0; i < 8; ++i) { decoded.values.reserved_thresholds_152_159[i] = buf[24 + i]; }
+    { size_t i; for (i = 0; i < 8; ++i) { decoded.values.reserved_thresholds_152_159[i] = buf[24 + i]; } }
     decoded.present.reserved_thresholds_152_159 = true;
-    for (size_t i = 0; i < 16; ++i) { decoded.values.vendor_specific_thresholds_160_175[i] = buf[32 + i]; }
+    { size_t i; for (i = 0; i < 16; ++i) { decoded.values.vendor_specific_thresholds_160_175[i] = buf[32 + i]; } }
     decoded.present.vendor_specific_thresholds_160_175 = true;
-    for (size_t i = 0; i < 16; ++i) { decoded.values.reserved_thresholds_200_215[i] = buf[72 + i]; }
+    { size_t i; for (i = 0; i < 16; ++i) { decoded.values.reserved_thresholds_200_215[i] = buf[72 + i]; } }
     decoded.present.reserved_thresholds_200_215 = true;
-    for (size_t i = 0; i < 8; ++i) { decoded.values.vendor_specific_thresholds_216_223[i] = buf[88 + i]; }
+    { size_t i; for (i = 0; i < 8; ++i) { decoded.values.vendor_specific_thresholds_216_223[i] = buf[88 + i]; } }
     decoded.present.vendor_specific_thresholds_216_223 = true;
-    for (size_t i = 0; i < 1; ++i) { decoded.values.reserved_equalizer_byte_226[i] = buf[98 + i]; }
+    { size_t i; for (i = 0; i < 1; ++i) { decoded.values.reserved_equalizer_byte_226[i] = buf[98 + i]; } }
     decoded.present.reserved_equalizer_byte_226 = true;
-    for (size_t i = 0; i < 1; ++i) { decoded.values.reserved_control_byte_232[i] = buf[104 + i]; }
+    { size_t i; for (i = 0; i < 1; ++i) { decoded.values.reserved_control_byte_232[i] = buf[104 + i]; } }
     decoded.present.reserved_control_byte_232 = true;
-    for (size_t i = 0; i < 4; ++i) { decoded.values.reserved_channel_monitor_masks_248_251[i] = buf[120 + i]; }
+    { size_t i; for (i = 0; i < 4; ++i) { decoded.values.reserved_channel_monitor_masks_248_251[i] = buf[120 + i]; } }
     decoded.present.reserved_channel_monitor_masks_248_251 = true;
-    for (size_t i = 0; i < 4; ++i) { decoded.values.reserved_page03_252_255[i] = buf[124 + i]; }
+    { size_t i; for (i = 0; i < 4; ++i) { decoded.values.reserved_page03_252_255[i] = buf[124 + i]; } }
     decoded.present.reserved_page03_252_255 = true;
         break;
     }
@@ -510,23 +510,23 @@ openxcvr_status openxcvr_decode_sff8636_page03h_thresholds_and_controls_for_revi
     decoded.values.tx_adaptive_eq_control_lane[2] = (((buf[113] >> 2) & 0x1u) != 0);
     decoded.values.tx_adaptive_eq_control_lane[3] = (((buf[113] >> 3) & 0x1u) != 0);
     decoded.present.tx_adaptive_eq_control_lane = true;
-    for (size_t i = 0; i < 8; ++i) { decoded.values.reserved_thresholds_136_143[i] = buf[8 + i]; }
+    { size_t i; for (i = 0; i < 8; ++i) { decoded.values.reserved_thresholds_136_143[i] = buf[8 + i]; } }
     decoded.present.reserved_thresholds_136_143 = true;
-    for (size_t i = 0; i < 8; ++i) { decoded.values.reserved_thresholds_152_159[i] = buf[24 + i]; }
+    { size_t i; for (i = 0; i < 8; ++i) { decoded.values.reserved_thresholds_152_159[i] = buf[24 + i]; } }
     decoded.present.reserved_thresholds_152_159 = true;
-    for (size_t i = 0; i < 16; ++i) { decoded.values.vendor_specific_thresholds_160_175[i] = buf[32 + i]; }
+    { size_t i; for (i = 0; i < 16; ++i) { decoded.values.vendor_specific_thresholds_160_175[i] = buf[32 + i]; } }
     decoded.present.vendor_specific_thresholds_160_175 = true;
-    for (size_t i = 0; i < 16; ++i) { decoded.values.reserved_thresholds_200_215[i] = buf[72 + i]; }
+    { size_t i; for (i = 0; i < 16; ++i) { decoded.values.reserved_thresholds_200_215[i] = buf[72 + i]; } }
     decoded.present.reserved_thresholds_200_215 = true;
-    for (size_t i = 0; i < 8; ++i) { decoded.values.vendor_specific_thresholds_216_223[i] = buf[88 + i]; }
+    { size_t i; for (i = 0; i < 8; ++i) { decoded.values.vendor_specific_thresholds_216_223[i] = buf[88 + i]; } }
     decoded.present.vendor_specific_thresholds_216_223 = true;
-    for (size_t i = 0; i < 1; ++i) { decoded.values.reserved_equalizer_byte_226[i] = buf[98 + i]; }
+    { size_t i; for (i = 0; i < 1; ++i) { decoded.values.reserved_equalizer_byte_226[i] = buf[98 + i]; } }
     decoded.present.reserved_equalizer_byte_226 = true;
-    for (size_t i = 0; i < 1; ++i) { decoded.values.reserved_control_byte_232[i] = buf[104 + i]; }
+    { size_t i; for (i = 0; i < 1; ++i) { decoded.values.reserved_control_byte_232[i] = buf[104 + i]; } }
     decoded.present.reserved_control_byte_232 = true;
-    for (size_t i = 0; i < 4; ++i) { decoded.values.reserved_channel_monitor_masks_248_251[i] = buf[120 + i]; }
+    { size_t i; for (i = 0; i < 4; ++i) { decoded.values.reserved_channel_monitor_masks_248_251[i] = buf[120 + i]; } }
     decoded.present.reserved_channel_monitor_masks_248_251 = true;
-    for (size_t i = 0; i < 4; ++i) { decoded.values.reserved_page03_252_255[i] = buf[124 + i]; }
+    { size_t i; for (i = 0; i < 4; ++i) { decoded.values.reserved_page03_252_255[i] = buf[124 + i]; } }
     decoded.present.reserved_page03_252_255 = true;
         break;
     }
@@ -630,23 +630,23 @@ openxcvr_status openxcvr_decode_sff8636_page03h_thresholds_and_controls_for_revi
     decoded.values.tx_adaptive_eq_control_lane[2] = (((buf[113] >> 2) & 0x1u) != 0);
     decoded.values.tx_adaptive_eq_control_lane[3] = (((buf[113] >> 3) & 0x1u) != 0);
     decoded.present.tx_adaptive_eq_control_lane = true;
-    for (size_t i = 0; i < 8; ++i) { decoded.values.reserved_thresholds_136_143[i] = buf[8 + i]; }
+    { size_t i; for (i = 0; i < 8; ++i) { decoded.values.reserved_thresholds_136_143[i] = buf[8 + i]; } }
     decoded.present.reserved_thresholds_136_143 = true;
-    for (size_t i = 0; i < 8; ++i) { decoded.values.reserved_thresholds_152_159[i] = buf[24 + i]; }
+    { size_t i; for (i = 0; i < 8; ++i) { decoded.values.reserved_thresholds_152_159[i] = buf[24 + i]; } }
     decoded.present.reserved_thresholds_152_159 = true;
-    for (size_t i = 0; i < 16; ++i) { decoded.values.vendor_specific_thresholds_160_175[i] = buf[32 + i]; }
+    { size_t i; for (i = 0; i < 16; ++i) { decoded.values.vendor_specific_thresholds_160_175[i] = buf[32 + i]; } }
     decoded.present.vendor_specific_thresholds_160_175 = true;
-    for (size_t i = 0; i < 16; ++i) { decoded.values.reserved_thresholds_200_215[i] = buf[72 + i]; }
+    { size_t i; for (i = 0; i < 16; ++i) { decoded.values.reserved_thresholds_200_215[i] = buf[72 + i]; } }
     decoded.present.reserved_thresholds_200_215 = true;
-    for (size_t i = 0; i < 8; ++i) { decoded.values.vendor_specific_thresholds_216_223[i] = buf[88 + i]; }
+    { size_t i; for (i = 0; i < 8; ++i) { decoded.values.vendor_specific_thresholds_216_223[i] = buf[88 + i]; } }
     decoded.present.vendor_specific_thresholds_216_223 = true;
-    for (size_t i = 0; i < 1; ++i) { decoded.values.reserved_equalizer_byte_226[i] = buf[98 + i]; }
+    { size_t i; for (i = 0; i < 1; ++i) { decoded.values.reserved_equalizer_byte_226[i] = buf[98 + i]; } }
     decoded.present.reserved_equalizer_byte_226 = true;
-    for (size_t i = 0; i < 1; ++i) { decoded.values.reserved_control_byte_232[i] = buf[104 + i]; }
+    { size_t i; for (i = 0; i < 1; ++i) { decoded.values.reserved_control_byte_232[i] = buf[104 + i]; } }
     decoded.present.reserved_control_byte_232 = true;
-    for (size_t i = 0; i < 4; ++i) { decoded.values.reserved_channel_monitor_masks_248_251[i] = buf[120 + i]; }
+    { size_t i; for (i = 0; i < 4; ++i) { decoded.values.reserved_channel_monitor_masks_248_251[i] = buf[120 + i]; } }
     decoded.present.reserved_channel_monitor_masks_248_251 = true;
-    for (size_t i = 0; i < 4; ++i) { decoded.values.reserved_page03_252_255[i] = buf[124 + i]; }
+    { size_t i; for (i = 0; i < 4; ++i) { decoded.values.reserved_page03_252_255[i] = buf[124 + i]; } }
     decoded.present.reserved_page03_252_255 = true;
         break;
     }

@@ -120,7 +120,7 @@ openxcvr_status openxcvr_decode_cmis_lt_page52h_ingress_config(const uint8_t *bu
     out->host_in_sqm_alarm_threshold[5] = (uint8_t)((buf[49] >> 2) & 0x3u);
     out->host_in_sqm_alarm_threshold[6] = (uint8_t)((buf[49] >> 4) & 0x3u);
     out->host_in_sqm_alarm_threshold[7] = (uint8_t)((buf[49] >> 6) & 0x3u);
-    for (size_t i = 0; i < 8; ++i) { out->reserved_178_185[i] = buf[50 + i]; }
+    { size_t i; for (i = 0; i < 8; ++i) { out->reserved_178_185[i] = buf[50 + i]; } }
     out->ingress_lt_enabled_lane[0] = (((buf[58] >> 0) & 0x1u) != 0);
     out->ingress_lt_enabled_lane[1] = (((buf[58] >> 1) & 0x1u) != 0);
     out->ingress_lt_enabled_lane[2] = (((buf[58] >> 2) & 0x1u) != 0);
@@ -129,7 +129,7 @@ openxcvr_status openxcvr_decode_cmis_lt_page52h_ingress_config(const uint8_t *bu
     out->ingress_lt_enabled_lane[5] = (((buf[58] >> 5) & 0x1u) != 0);
     out->ingress_lt_enabled_lane[6] = (((buf[58] >> 6) & 0x1u) != 0);
     out->ingress_lt_enabled_lane[7] = (((buf[58] >> 7) & 0x1u) != 0);
-    for (size_t i = 0; i < 1; ++i) { out->reserved_187[i] = buf[59 + i]; }
+    { size_t i; for (i = 0; i < 1; ++i) { out->reserved_187[i] = buf[59 + i]; } }
     out->mod_hsout_training_status[0] = (uint8_t)((buf[60] >> 0) & 0x3u);
     out->mod_hsout_training_status[1] = (uint8_t)((buf[60] >> 2) & 0x3u);
     out->mod_hsout_training_status[2] = (uint8_t)((buf[60] >> 4) & 0x3u);
@@ -194,7 +194,7 @@ openxcvr_status openxcvr_decode_cmis_lt_page52h_ingress_config(const uint8_t *bu
     out->mod_hsout_tuning_completed_mask[5] = (((buf[69] >> 5) & 0x1u) != 0);
     out->mod_hsout_tuning_completed_mask[6] = (((buf[69] >> 6) & 0x1u) != 0);
     out->mod_hsout_tuning_completed_mask[7] = (((buf[69] >> 7) & 0x1u) != 0);
-    for (size_t i = 0; i < 6; ++i) { out->reserved_198_203[i] = buf[70 + i]; }
+    { size_t i; for (i = 0; i < 6; ++i) { out->reserved_198_203[i] = buf[70 + i]; } }
     out->mod_hsout_pattern_requested[0] = (uint8_t)((buf[76] >> 0) & 0xFu);
     out->mod_hsout_pattern_requested[1] = (uint8_t)((buf[76] >> 4) & 0xFu);
     out->mod_hsout_pattern_requested[2] = (uint8_t)((buf[77] >> 0) & 0xFu);
@@ -219,7 +219,7 @@ openxcvr_status openxcvr_decode_cmis_lt_page52h_ingress_config(const uint8_t *bu
     out->mod_hsout_precoder_requested[5] = (((buf[84] >> 5) & 0x1u) != 0);
     out->mod_hsout_precoder_requested[6] = (((buf[84] >> 6) & 0x1u) != 0);
     out->mod_hsout_precoder_requested[7] = (((buf[84] >> 7) & 0x1u) != 0);
-    for (size_t i = 0; i < 9; ++i) { out->reserved_213_221[i] = buf[85 + i]; }
+    { size_t i; for (i = 0; i < 9; ++i) { out->reserved_213_221[i] = buf[85 + i]; } }
     out->mod_hsout_pattern_configured[0] = (uint8_t)((buf[94] >> 0) & 0xFu);
     out->mod_hsout_pattern_configured[1] = (uint8_t)((buf[94] >> 4) & 0xFu);
     out->mod_hsout_pattern_configured[2] = (uint8_t)((buf[95] >> 0) & 0xFu);
@@ -244,7 +244,7 @@ openxcvr_status openxcvr_decode_cmis_lt_page52h_ingress_config(const uint8_t *bu
     out->mod_hsout_precoder_configured[5] = (((buf[102] >> 5) & 0x1u) != 0);
     out->mod_hsout_precoder_configured[6] = (((buf[102] >> 6) & 0x1u) != 0);
     out->mod_hsout_precoder_configured[7] = (((buf[102] >> 7) & 0x1u) != 0);
-    for (size_t i = 0; i < 9; ++i) { out->reserved_231_239[i] = buf[103 + i]; }
+    { size_t i; for (i = 0; i < 9; ++i) { out->reserved_231_239[i] = buf[103 + i]; } }
     out->mod_hsout_invoke_set_pattern_trig[0] = (((buf[112] >> 0) & 0x1u) != 0);
     out->mod_hsout_invoke_set_pattern_trig[1] = (((buf[112] >> 1) & 0x1u) != 0);
     out->mod_hsout_invoke_set_pattern_trig[2] = (((buf[112] >> 2) & 0x1u) != 0);
@@ -269,7 +269,7 @@ openxcvr_status openxcvr_decode_cmis_lt_page52h_ingress_config(const uint8_t *bu
     out->mod_hsout_invoke_set_precoder_trig[5] = (((buf[114] >> 5) & 0x1u) != 0);
     out->mod_hsout_invoke_set_precoder_trig[6] = (((buf[114] >> 6) & 0x1u) != 0);
     out->mod_hsout_invoke_set_precoder_trig[7] = (((buf[114] >> 7) & 0x1u) != 0);
-    for (size_t i = 0; i < 3; ++i) { out->reserved_243_245[i] = buf[115 + i]; }
+    { size_t i; for (i = 0; i < 3; ++i) { out->reserved_243_245[i] = buf[115 + i]; } }
     out->mod_hsout_set_pattern_completed_flag[0] = (((buf[118] >> 0) & 0x1u) != 0);
     out->mod_hsout_set_pattern_completed_flag[1] = (((buf[118] >> 1) & 0x1u) != 0);
     out->mod_hsout_set_pattern_completed_flag[2] = (((buf[118] >> 2) & 0x1u) != 0);
@@ -294,6 +294,6 @@ openxcvr_status openxcvr_decode_cmis_lt_page52h_ingress_config(const uint8_t *bu
     out->mod_hsout_set_precoder_completed_flag[5] = (((buf[120] >> 5) & 0x1u) != 0);
     out->mod_hsout_set_precoder_completed_flag[6] = (((buf[120] >> 6) & 0x1u) != 0);
     out->mod_hsout_set_precoder_completed_flag[7] = (((buf[120] >> 7) & 0x1u) != 0);
-    for (size_t i = 0; i < 7; ++i) { out->reserved_249_255[i] = buf[121 + i]; }
+    { size_t i; for (i = 0; i < 7; ++i) { out->reserved_249_255[i] = buf[121 + i]; } }
     return OPENXCVR_OK;
 }

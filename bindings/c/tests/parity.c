@@ -2,7 +2,7 @@
 #include "pages/cmis_page00h_administrative.h"
 
 _Static_assert(
-    sizeof(struct openxcvr_cmis_page00h_administrative) == 101,
+    sizeof(struct openxcvr_cmis_page00h_administrative) == 146,
     "openxcvr_cmis_page00h_administrative size pin (condition C4)"
 );
 #include "pages/cmis_page01h_advertising.h"

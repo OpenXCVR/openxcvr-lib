@@ -5,6 +5,8 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#else
+#include <linux/types.h>
 #endif
 
 #include "openxcvr/status.h"

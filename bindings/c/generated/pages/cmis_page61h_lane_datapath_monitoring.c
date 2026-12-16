@@ -40,6 +40,6 @@ openxcvr_status openxcvr_decode_cmis_page61h_lane_datapath_monitoring(const uint
     out->dp_acquisition_counter_rx[5] = (uint16_t)(((uint16_t)buf[58] << 8) | (uint16_t)buf[59]);
     out->dp_acquisition_counter_rx[6] = (uint16_t)(((uint16_t)buf[60] << 8) | (uint16_t)buf[61]);
     out->dp_acquisition_counter_rx[7] = (uint16_t)(((uint16_t)buf[62] << 8) | (uint16_t)buf[63]);
-    for (size_t i = 0; i < 64; ++i) { out->reserved_page_61h_192_255[i] = buf[64 + i]; }
+    { size_t i; for (i = 0; i < 64; ++i) { out->reserved_page_61h_192_255[i] = buf[64 + i]; } }
     return OPENXCVR_OK;
 }

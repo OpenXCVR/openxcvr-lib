@@ -146,8 +146,18 @@ macro_rules! fields {
     }};
 }
 
+/// Supported application-record revisions, driven from the generated CMIS
+/// catalog (`supported_revs`) excluding CMIS 3.0 (whose application descriptor
+/// bytes are unqualified).
+pub(crate) fn is_supported_revision(rev: Rev) -> bool {
+    crate::generated::catalog::CATALOG
+        .supported_revs
+        .contains(&rev)
+        && rev != Rev::CMIS_3_0
+}
+
 fn lower_fields(rev: Rev, buf: &[u8; 128]) -> (CmisMediaType, Fields<8>) {
-    use crate::generated::{v4_0, v5_0, v5_1, v5_2, v5_3};
+    use crate::generated::{v4_0, v5_0, v5_1, v5_2, v5_3, v5_4};
     macro_rules! decode {
         ($m:ident) => {{
             let p = $m::CmisLowerMemory::decode(buf);
@@ -160,18 +170,20 @@ fn lower_fields(rev: Rev, buf: &[u8; 128]) -> (CmisMediaType, Fields<8>) {
         Rev::CMIS_5_1 => decode!(v5_1),
         Rev::CMIS_5_2 => decode!(v5_2),
         Rev::CMIS_5_3 => decode!(v5_3),
+        Rev::CMIS_5_4 => decode!(v5_4),
         _ => unreachable!("checked revision"),
     }
 }
 
 fn upper_fields(rev: Rev, buf: &[u8; 128]) -> Fields<7> {
-    use crate::generated::{v4_0, v5_0, v5_1, v5_2, v5_3};
+    use crate::generated::{v4_0, v5_0, v5_1, v5_2, v5_3, v5_4};
     match rev {
         Rev::CMIS_4_0 => fields!(v4_0, CmisPage01hAdvertising, buf),
         Rev::CMIS_5_0 => fields!(v5_0, CmisPage01hAdvertising, buf),
         Rev::CMIS_5_1 => fields!(v5_1, CmisPage01hAdvertising, buf),
         Rev::CMIS_5_2 => fields!(v5_2, CmisPage01hAdvertising, buf),
         Rev::CMIS_5_3 => fields!(v5_3, CmisPage01hAdvertising, buf),
+        Rev::CMIS_5_4 => fields!(v5_4, CmisPage01hAdvertising, buf),
         _ => unreachable!("checked revision"),
     }
 }
@@ -211,10 +223,7 @@ pub fn application_records(
         revision,
         slots: (1..=15).map(|s| empty(s, SlotState::Unavailable)).collect(),
     };
-    let gate = if !matches!(
-        revision,
-        Rev::CMIS_4_0 | Rev::CMIS_5_0 | Rev::CMIS_5_1 | Rev::CMIS_5_2 | Rev::CMIS_5_3
-    ) {
+    let gate = if !is_supported_revision(revision) {
         Err(SlotState::UnsupportedRevision)
     } else {
         page(lower).and_then(|p| {

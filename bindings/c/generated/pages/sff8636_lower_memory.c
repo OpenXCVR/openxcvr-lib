@@ -174,7 +174,7 @@ openxcvr_status openxcvr_decode_sff8636_lower_memory(const uint8_t *buf, size_t 
     out->advanced_low_power_mode = (uint8_t)((buf[110] >> 4) & 0xFu);
     out->far_side_managed = (((buf[110] >> 3) & 0x1u) != 0);
     out->min_operating_voltage = (uint8_t)((buf[110] >> 0) & 0x7u);
-    for (size_t i = 0; i < 2; ++i) { out->pcie_assigned[i] = buf[111 + i]; }
+    { size_t i; for (i = 0; i < 2; ++i) { out->pcie_assigned[i] = buf[111 + i]; } }
     out->far_end_implementation = (uint8_t)((buf[113] >> 4) & 0x7u);
     out->tx_turn_on_max_duration = (uint8_t)((buf[114] >> 4) & 0xFu);
     out->data_path_init_max_duration = (uint8_t)((buf[114] >> 0) & 0xFu);
@@ -186,14 +186,14 @@ openxcvr_status openxcvr_decode_sff8636_lower_memory(const uint8_t *buf, size_t 
     out->password_change_entry = (((uint32_t)buf[119] << 24) | ((uint32_t)buf[120] << 16) | ((uint32_t)buf[121] << 8) | (uint32_t)buf[122]);
     out->password_entry = (((uint32_t)buf[123] << 24) | ((uint32_t)buf[124] << 16) | ((uint32_t)buf[125] << 8) | (uint32_t)buf[126]);
     out->page_select = buf[127];
-    for (size_t i = 0; i < 7; ++i) { out->reserved_lower_15_21[i] = buf[15 + i]; }
-    for (size_t i = 0; i < 2; ++i) { out->reserved_lower_24_25[i] = buf[24 + i]; }
-    for (size_t i = 0; i < 2; ++i) { out->reserved_lower_28_29[i] = buf[28 + i]; }
-    for (size_t i = 0; i < 4; ++i) { out->vendor_specific_lower_30_33[i] = buf[30 + i]; }
-    for (size_t i = 0; i < 8; ++i) { out->reserved_channel_monitor_set_4[i] = buf[58 + i]; }
-    for (size_t i = 0; i < 8; ++i) { out->reserved_channel_monitor_set_5[i] = buf[66 + i]; }
-    for (size_t i = 0; i < 8; ++i) { out->vendor_specific_channel_monitor[i] = buf[74 + i]; }
-    for (size_t i = 0; i < 4; ++i) { out->reserved_lower_82_85[i] = buf[82 + i]; }
+    { size_t i; for (i = 0; i < 7; ++i) { out->reserved_lower_15_21[i] = buf[15 + i]; } }
+    { size_t i; for (i = 0; i < 2; ++i) { out->reserved_lower_24_25[i] = buf[24 + i]; } }
+    { size_t i; for (i = 0; i < 2; ++i) { out->reserved_lower_28_29[i] = buf[28 + i]; } }
+    { size_t i; for (i = 0; i < 4; ++i) { out->vendor_specific_lower_30_33[i] = buf[30 + i]; } }
+    { size_t i; for (i = 0; i < 8; ++i) { out->reserved_channel_monitor_set_4[i] = buf[58 + i]; } }
+    { size_t i; for (i = 0; i < 8; ++i) { out->reserved_channel_monitor_set_5[i] = buf[66 + i]; } }
+    { size_t i; for (i = 0; i < 8; ++i) { out->vendor_specific_channel_monitor[i] = buf[74 + i]; } }
+    { size_t i; for (i = 0; i < 4; ++i) { out->reserved_lower_82_85[i] = buf[82 + i]; } }
     out->sff8079_rx_application_select[0] = buf[92];
     out->sff8079_rx_application_select[1] = buf[91];
     out->sff8079_rx_application_select[2] = buf[90];
@@ -202,10 +202,10 @@ openxcvr_status openxcvr_decode_sff8636_lower_memory(const uint8_t *buf, size_t 
     out->sff8079_tx_application_select[1] = buf[96];
     out->sff8079_tx_application_select[2] = buf[95];
     out->sff8079_tx_application_select[3] = buf[94];
-    for (size_t i = 0; i < 4; ++i) { out->reserved_lower_89_92[i] = buf[89 + i]; }
-    for (size_t i = 0; i < 4; ++i) { out->reserved_lower_94_97[i] = buf[94 + i]; }
-    for (size_t i = 0; i < 2; ++i) { out->vendor_specific_lower_105_106[i] = buf[105 + i]; }
-    for (size_t i = 0; i < 1; ++i) { out->reserved_lower_118[i] = buf[118 + i]; }
+    { size_t i; for (i = 0; i < 4; ++i) { out->reserved_lower_89_92[i] = buf[89 + i]; } }
+    { size_t i; for (i = 0; i < 4; ++i) { out->reserved_lower_94_97[i] = buf[94 + i]; } }
+    { size_t i; for (i = 0; i < 2; ++i) { out->vendor_specific_lower_105_106[i] = buf[105 + i]; } }
+    { size_t i; for (i = 0; i < 1; ++i) { out->reserved_lower_118[i] = buf[118 + i]; } }
     return OPENXCVR_OK;
 }
 

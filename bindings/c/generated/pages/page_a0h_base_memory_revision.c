@@ -131,7 +131,7 @@ openxcvr_status openxcvr_decode_page_a0h_base_memory_for_revision(uint8_t rev_co
     decoded.present.vendor_name = true;
     decoded.values.extended_specification_compliance = buf[36];
     decoded.present.extended_specification_compliance = true;
-    for (size_t i = 0; i < 3; ++i) { decoded.values.vendor_oui[i] = buf[37 + i]; }
+    { size_t i; for (i = 0; i < 3; ++i) { decoded.values.vendor_oui[i] = buf[37 + i]; } }
     decoded.present.vendor_oui = true;
     openxcvr_copy_ascii(decoded.values.vendor_pn, sizeof(decoded.values.vendor_pn), &buf[40], 16);
     decoded.present.vendor_pn = true;
@@ -195,9 +195,9 @@ openxcvr_status openxcvr_decode_page_a0h_base_memory_for_revision(uint8_t rev_co
     decoded.present.sff8472_compliance = true;
     decoded.values.cc_ext = buf[95];
     decoded.present.cc_ext = true;
-    for (size_t i = 0; i < 32; ++i) { decoded.values.vendor_specific_a0h_96_127[i] = buf[96 + i]; }
+    { size_t i; for (i = 0; i < 32; ++i) { decoded.values.vendor_specific_a0h_96_127[i] = buf[96 + i]; } }
     decoded.present.vendor_specific_a0h_96_127 = true;
-    for (size_t i = 0; i < 128; ++i) { decoded.values.vendor_specific_a0h_128_255[i] = buf[128 + i]; }
+    { size_t i; for (i = 0; i < 128; ++i) { decoded.values.vendor_specific_a0h_128_255[i] = buf[128 + i]; } }
     decoded.present.vendor_specific_a0h_128_255 = true;
         break;
     }
@@ -297,7 +297,7 @@ openxcvr_status openxcvr_decode_page_a0h_base_memory_for_revision(uint8_t rev_co
     decoded.present.vendor_name = true;
     decoded.values.extended_specification_compliance = buf[36];
     decoded.present.extended_specification_compliance = true;
-    for (size_t i = 0; i < 3; ++i) { decoded.values.vendor_oui[i] = buf[37 + i]; }
+    { size_t i; for (i = 0; i < 3; ++i) { decoded.values.vendor_oui[i] = buf[37 + i]; } }
     decoded.present.vendor_oui = true;
     openxcvr_copy_ascii(decoded.values.vendor_pn, sizeof(decoded.values.vendor_pn), &buf[40], 16);
     decoded.present.vendor_pn = true;
@@ -361,9 +361,9 @@ openxcvr_status openxcvr_decode_page_a0h_base_memory_for_revision(uint8_t rev_co
     decoded.present.sff8472_compliance = true;
     decoded.values.cc_ext = buf[95];
     decoded.present.cc_ext = true;
-    for (size_t i = 0; i < 32; ++i) { decoded.values.vendor_specific_a0h_96_127[i] = buf[96 + i]; }
+    { size_t i; for (i = 0; i < 32; ++i) { decoded.values.vendor_specific_a0h_96_127[i] = buf[96 + i]; } }
     decoded.present.vendor_specific_a0h_96_127 = true;
-    for (size_t i = 0; i < 128; ++i) { decoded.values.vendor_specific_a0h_128_255[i] = buf[128 + i]; }
+    { size_t i; for (i = 0; i < 128; ++i) { decoded.values.vendor_specific_a0h_128_255[i] = buf[128 + i]; } }
     decoded.present.vendor_specific_a0h_128_255 = true;
         break;
     }
@@ -463,7 +463,7 @@ openxcvr_status openxcvr_decode_page_a0h_base_memory_for_revision(uint8_t rev_co
     decoded.present.vendor_name = true;
     decoded.values.extended_specification_compliance = buf[36];
     decoded.present.extended_specification_compliance = true;
-    for (size_t i = 0; i < 3; ++i) { decoded.values.vendor_oui[i] = buf[37 + i]; }
+    { size_t i; for (i = 0; i < 3; ++i) { decoded.values.vendor_oui[i] = buf[37 + i]; } }
     decoded.present.vendor_oui = true;
     openxcvr_copy_ascii(decoded.values.vendor_pn, sizeof(decoded.values.vendor_pn), &buf[40], 16);
     decoded.present.vendor_pn = true;
@@ -527,9 +527,9 @@ openxcvr_status openxcvr_decode_page_a0h_base_memory_for_revision(uint8_t rev_co
     decoded.present.sff8472_compliance = true;
     decoded.values.cc_ext = buf[95];
     decoded.present.cc_ext = true;
-    for (size_t i = 0; i < 32; ++i) { decoded.values.vendor_specific_a0h_96_127[i] = buf[96 + i]; }
+    { size_t i; for (i = 0; i < 32; ++i) { decoded.values.vendor_specific_a0h_96_127[i] = buf[96 + i]; } }
     decoded.present.vendor_specific_a0h_96_127 = true;
-    for (size_t i = 0; i < 128; ++i) { decoded.values.vendor_specific_a0h_128_255[i] = buf[128 + i]; }
+    { size_t i; for (i = 0; i < 128; ++i) { decoded.values.vendor_specific_a0h_128_255[i] = buf[128 + i]; } }
     decoded.present.vendor_specific_a0h_128_255 = true;
         break;
     }
@@ -629,7 +629,7 @@ openxcvr_status openxcvr_decode_page_a0h_base_memory_for_revision(uint8_t rev_co
     decoded.present.vendor_name = true;
     decoded.values.extended_specification_compliance = buf[36];
     decoded.present.extended_specification_compliance = true;
-    for (size_t i = 0; i < 3; ++i) { decoded.values.vendor_oui[i] = buf[37 + i]; }
+    { size_t i; for (i = 0; i < 3; ++i) { decoded.values.vendor_oui[i] = buf[37 + i]; } }
     decoded.present.vendor_oui = true;
     openxcvr_copy_ascii(decoded.values.vendor_pn, sizeof(decoded.values.vendor_pn), &buf[40], 16);
     decoded.present.vendor_pn = true;
@@ -693,9 +693,9 @@ openxcvr_status openxcvr_decode_page_a0h_base_memory_for_revision(uint8_t rev_co
     decoded.present.sff8472_compliance = true;
     decoded.values.cc_ext = buf[95];
     decoded.present.cc_ext = true;
-    for (size_t i = 0; i < 32; ++i) { decoded.values.vendor_specific_a0h_96_127[i] = buf[96 + i]; }
+    { size_t i; for (i = 0; i < 32; ++i) { decoded.values.vendor_specific_a0h_96_127[i] = buf[96 + i]; } }
     decoded.present.vendor_specific_a0h_96_127 = true;
-    for (size_t i = 0; i < 128; ++i) { decoded.values.vendor_specific_a0h_128_255[i] = buf[128 + i]; }
+    { size_t i; for (i = 0; i < 128; ++i) { decoded.values.vendor_specific_a0h_128_255[i] = buf[128 + i]; } }
     decoded.present.vendor_specific_a0h_128_255 = true;
         break;
     }
@@ -795,7 +795,7 @@ openxcvr_status openxcvr_decode_page_a0h_base_memory_for_revision(uint8_t rev_co
     decoded.present.vendor_name = true;
     decoded.values.extended_specification_compliance = buf[36];
     decoded.present.extended_specification_compliance = true;
-    for (size_t i = 0; i < 3; ++i) { decoded.values.vendor_oui[i] = buf[37 + i]; }
+    { size_t i; for (i = 0; i < 3; ++i) { decoded.values.vendor_oui[i] = buf[37 + i]; } }
     decoded.present.vendor_oui = true;
     openxcvr_copy_ascii(decoded.values.vendor_pn, sizeof(decoded.values.vendor_pn), &buf[40], 16);
     decoded.present.vendor_pn = true;
@@ -859,9 +859,9 @@ openxcvr_status openxcvr_decode_page_a0h_base_memory_for_revision(uint8_t rev_co
     decoded.present.sff8472_compliance = true;
     decoded.values.cc_ext = buf[95];
     decoded.present.cc_ext = true;
-    for (size_t i = 0; i < 32; ++i) { decoded.values.vendor_specific_a0h_96_127[i] = buf[96 + i]; }
+    { size_t i; for (i = 0; i < 32; ++i) { decoded.values.vendor_specific_a0h_96_127[i] = buf[96 + i]; } }
     decoded.present.vendor_specific_a0h_96_127 = true;
-    for (size_t i = 0; i < 128; ++i) { decoded.values.vendor_specific_a0h_128_255[i] = buf[128 + i]; }
+    { size_t i; for (i = 0; i < 128; ++i) { decoded.values.vendor_specific_a0h_128_255[i] = buf[128 + i]; } }
     decoded.present.vendor_specific_a0h_128_255 = true;
         break;
     }
@@ -963,7 +963,7 @@ openxcvr_status openxcvr_decode_page_a0h_base_memory_for_revision(uint8_t rev_co
     decoded.present.vendor_name = true;
     decoded.values.extended_specification_compliance = buf[36];
     decoded.present.extended_specification_compliance = true;
-    for (size_t i = 0; i < 3; ++i) { decoded.values.vendor_oui[i] = buf[37 + i]; }
+    { size_t i; for (i = 0; i < 3; ++i) { decoded.values.vendor_oui[i] = buf[37 + i]; } }
     decoded.present.vendor_oui = true;
     openxcvr_copy_ascii(decoded.values.vendor_pn, sizeof(decoded.values.vendor_pn), &buf[40], 16);
     decoded.present.vendor_pn = true;
@@ -1027,9 +1027,9 @@ openxcvr_status openxcvr_decode_page_a0h_base_memory_for_revision(uint8_t rev_co
     decoded.present.sff8472_compliance = true;
     decoded.values.cc_ext = buf[95];
     decoded.present.cc_ext = true;
-    for (size_t i = 0; i < 32; ++i) { decoded.values.vendor_specific_a0h_96_127[i] = buf[96 + i]; }
+    { size_t i; for (i = 0; i < 32; ++i) { decoded.values.vendor_specific_a0h_96_127[i] = buf[96 + i]; } }
     decoded.present.vendor_specific_a0h_96_127 = true;
-    for (size_t i = 0; i < 128; ++i) { decoded.values.vendor_specific_a0h_128_255[i] = buf[128 + i]; }
+    { size_t i; for (i = 0; i < 128; ++i) { decoded.values.vendor_specific_a0h_128_255[i] = buf[128 + i]; } }
     decoded.present.vendor_specific_a0h_128_255 = true;
         break;
     }
@@ -1131,7 +1131,7 @@ openxcvr_status openxcvr_decode_page_a0h_base_memory_for_revision(uint8_t rev_co
     decoded.present.vendor_name = true;
     decoded.values.extended_specification_compliance = buf[36];
     decoded.present.extended_specification_compliance = true;
-    for (size_t i = 0; i < 3; ++i) { decoded.values.vendor_oui[i] = buf[37 + i]; }
+    { size_t i; for (i = 0; i < 3; ++i) { decoded.values.vendor_oui[i] = buf[37 + i]; } }
     decoded.present.vendor_oui = true;
     openxcvr_copy_ascii(decoded.values.vendor_pn, sizeof(decoded.values.vendor_pn), &buf[40], 16);
     decoded.present.vendor_pn = true;
@@ -1195,9 +1195,9 @@ openxcvr_status openxcvr_decode_page_a0h_base_memory_for_revision(uint8_t rev_co
     decoded.present.sff8472_compliance = true;
     decoded.values.cc_ext = buf[95];
     decoded.present.cc_ext = true;
-    for (size_t i = 0; i < 32; ++i) { decoded.values.vendor_specific_a0h_96_127[i] = buf[96 + i]; }
+    { size_t i; for (i = 0; i < 32; ++i) { decoded.values.vendor_specific_a0h_96_127[i] = buf[96 + i]; } }
     decoded.present.vendor_specific_a0h_96_127 = true;
-    for (size_t i = 0; i < 128; ++i) { decoded.values.vendor_specific_a0h_128_255[i] = buf[128 + i]; }
+    { size_t i; for (i = 0; i < 128; ++i) { decoded.values.vendor_specific_a0h_128_255[i] = buf[128 + i]; } }
     decoded.present.vendor_specific_a0h_128_255 = true;
         break;
     }
@@ -1299,7 +1299,7 @@ openxcvr_status openxcvr_decode_page_a0h_base_memory_for_revision(uint8_t rev_co
     decoded.present.vendor_name = true;
     decoded.values.extended_specification_compliance = buf[36];
     decoded.present.extended_specification_compliance = true;
-    for (size_t i = 0; i < 3; ++i) { decoded.values.vendor_oui[i] = buf[37 + i]; }
+    { size_t i; for (i = 0; i < 3; ++i) { decoded.values.vendor_oui[i] = buf[37 + i]; } }
     decoded.present.vendor_oui = true;
     openxcvr_copy_ascii(decoded.values.vendor_pn, sizeof(decoded.values.vendor_pn), &buf[40], 16);
     decoded.present.vendor_pn = true;
@@ -1365,9 +1365,9 @@ openxcvr_status openxcvr_decode_page_a0h_base_memory_for_revision(uint8_t rev_co
     decoded.present.sff8472_compliance = true;
     decoded.values.cc_ext = buf[95];
     decoded.present.cc_ext = true;
-    for (size_t i = 0; i < 32; ++i) { decoded.values.vendor_specific_a0h_96_127[i] = buf[96 + i]; }
+    { size_t i; for (i = 0; i < 32; ++i) { decoded.values.vendor_specific_a0h_96_127[i] = buf[96 + i]; } }
     decoded.present.vendor_specific_a0h_96_127 = true;
-    for (size_t i = 0; i < 128; ++i) { decoded.values.vendor_specific_a0h_128_255[i] = buf[128 + i]; }
+    { size_t i; for (i = 0; i < 128; ++i) { decoded.values.vendor_specific_a0h_128_255[i] = buf[128 + i]; } }
     decoded.present.vendor_specific_a0h_128_255 = true;
         break;
     }
@@ -1469,7 +1469,7 @@ openxcvr_status openxcvr_decode_page_a0h_base_memory_for_revision(uint8_t rev_co
     decoded.present.vendor_name = true;
     decoded.values.extended_specification_compliance = buf[36];
     decoded.present.extended_specification_compliance = true;
-    for (size_t i = 0; i < 3; ++i) { decoded.values.vendor_oui[i] = buf[37 + i]; }
+    { size_t i; for (i = 0; i < 3; ++i) { decoded.values.vendor_oui[i] = buf[37 + i]; } }
     decoded.present.vendor_oui = true;
     openxcvr_copy_ascii(decoded.values.vendor_pn, sizeof(decoded.values.vendor_pn), &buf[40], 16);
     decoded.present.vendor_pn = true;
@@ -1537,9 +1537,9 @@ openxcvr_status openxcvr_decode_page_a0h_base_memory_for_revision(uint8_t rev_co
     decoded.present.sff8472_compliance = true;
     decoded.values.cc_ext = buf[95];
     decoded.present.cc_ext = true;
-    for (size_t i = 0; i < 32; ++i) { decoded.values.vendor_specific_a0h_96_127[i] = buf[96 + i]; }
+    { size_t i; for (i = 0; i < 32; ++i) { decoded.values.vendor_specific_a0h_96_127[i] = buf[96 + i]; } }
     decoded.present.vendor_specific_a0h_96_127 = true;
-    for (size_t i = 0; i < 128; ++i) { decoded.values.vendor_specific_a0h_128_255[i] = buf[128 + i]; }
+    { size_t i; for (i = 0; i < 128; ++i) { decoded.values.vendor_specific_a0h_128_255[i] = buf[128 + i]; } }
     decoded.present.vendor_specific_a0h_128_255 = true;
         break;
     }
@@ -1641,7 +1641,7 @@ openxcvr_status openxcvr_decode_page_a0h_base_memory_for_revision(uint8_t rev_co
     decoded.present.vendor_name = true;
     decoded.values.extended_specification_compliance = buf[36];
     decoded.present.extended_specification_compliance = true;
-    for (size_t i = 0; i < 3; ++i) { decoded.values.vendor_oui[i] = buf[37 + i]; }
+    { size_t i; for (i = 0; i < 3; ++i) { decoded.values.vendor_oui[i] = buf[37 + i]; } }
     decoded.present.vendor_oui = true;
     openxcvr_copy_ascii(decoded.values.vendor_pn, sizeof(decoded.values.vendor_pn), &buf[40], 16);
     decoded.present.vendor_pn = true;
@@ -1711,9 +1711,9 @@ openxcvr_status openxcvr_decode_page_a0h_base_memory_for_revision(uint8_t rev_co
     decoded.present.sff8472_compliance = true;
     decoded.values.cc_ext = buf[95];
     decoded.present.cc_ext = true;
-    for (size_t i = 0; i < 32; ++i) { decoded.values.vendor_specific_a0h_96_127[i] = buf[96 + i]; }
+    { size_t i; for (i = 0; i < 32; ++i) { decoded.values.vendor_specific_a0h_96_127[i] = buf[96 + i]; } }
     decoded.present.vendor_specific_a0h_96_127 = true;
-    for (size_t i = 0; i < 128; ++i) { decoded.values.vendor_specific_a0h_128_255[i] = buf[128 + i]; }
+    { size_t i; for (i = 0; i < 128; ++i) { decoded.values.vendor_specific_a0h_128_255[i] = buf[128 + i]; } }
     decoded.present.vendor_specific_a0h_128_255 = true;
         break;
     }

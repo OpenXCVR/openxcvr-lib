@@ -15,6 +15,8 @@
 
 #ifndef __KERNEL__
 #include <stdint.h>
+#else
+#include <linux/types.h>
 #endif
 
 #include "fsm/behaviour_tables.h"

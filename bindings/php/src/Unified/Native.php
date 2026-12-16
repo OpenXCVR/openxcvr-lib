@@ -148,8 +148,8 @@ int32_t openxcvr_unified_list_capabilities_json(openxcvr_unified_xcvr *, char **
 int32_t openxcvr_unified_error_to_json(const openxcvr_unified_error *, char **, size_t *);
 void openxcvr_unified_error_free(openxcvr_unified_error *);
 void openxcvr_unified_string_free(char *);
-int32_t openxcvr_unified_plan_control(openxcvr_unified_xcvr *, int32_t, uint16_t, bool, openxcvr_unified_control_plan **, openxcvr_unified_error **);
-int32_t openxcvr_unified_begin_control(const openxcvr_unified_xcvr *, int32_t, uint16_t, bool, openxcvr_unified_step **, openxcvr_unified_error **);
+int32_t openxcvr_unified_plan_control(openxcvr_unified_xcvr *, int32_t, uint16_t, uint8_t, openxcvr_unified_control_plan **, openxcvr_unified_error **);
+int32_t openxcvr_unified_begin_control(const openxcvr_unified_xcvr *, int32_t, uint16_t, uint8_t, openxcvr_unified_step **, openxcvr_unified_error **);
 int32_t openxcvr_unified_finish_control(openxcvr_unified_step *, openxcvr_unified_control_plan **, openxcvr_unified_error **);
 int32_t openxcvr_unified_control_plan_to_json(const openxcvr_unified_control_plan *, char **, size_t *);
 int32_t openxcvr_unified_control_plan_check(const openxcvr_unified_control_plan *, const openxcvr_unified_bytes *, size_t, bool *, openxcvr_unified_error **);

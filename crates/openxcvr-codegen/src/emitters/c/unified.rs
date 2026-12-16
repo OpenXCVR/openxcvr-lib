@@ -494,8 +494,8 @@ void openxcvr_unified_step_free(openxcvr_unified_step *step);
  * No transport access takes place during serialization or check.
  */
 typedef struct openxcvr_unified_control_plan openxcvr_unified_control_plan;
-int32_t openxcvr_unified_plan_control(openxcvr_unified_xcvr *xcvr, openxcvr_unified_concept concept, uint16_t lane, bool on, openxcvr_unified_control_plan **out, openxcvr_unified_error **err);
-int32_t openxcvr_unified_begin_control(const openxcvr_unified_xcvr *xcvr, openxcvr_unified_concept concept, uint16_t lane, bool on, openxcvr_unified_step **out, openxcvr_unified_error **err);
+int32_t openxcvr_unified_plan_control(openxcvr_unified_xcvr *xcvr, openxcvr_unified_concept concept, uint16_t lane, uint8_t on, openxcvr_unified_control_plan **out, openxcvr_unified_error **err);
+int32_t openxcvr_unified_begin_control(const openxcvr_unified_xcvr *xcvr, openxcvr_unified_concept concept, uint16_t lane, uint8_t on, openxcvr_unified_step **out, openxcvr_unified_error **err);
 int32_t openxcvr_unified_finish_control(openxcvr_unified_step *step, openxcvr_unified_control_plan **out, openxcvr_unified_error **err);
 int32_t openxcvr_unified_control_plan_to_json(const openxcvr_unified_control_plan *plan, char **json, size_t *len);
 int32_t openxcvr_unified_control_plan_check(const openxcvr_unified_control_plan *plan, const openxcvr_unified_bytes *readback, size_t count, bool *confirmed, openxcvr_unified_error **err);

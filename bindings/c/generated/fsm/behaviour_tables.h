@@ -11,6 +11,8 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#else
+#include <linux/types.h>
 #endif
 
 #ifdef __cplusplus

@@ -51,7 +51,7 @@ openxcvr_status openxcvr_decode_page_a2h_diagnostics_base(const uint8_t *buf, si
     out->external_calibration_linear_term[7] = (uint16_t)(((uint16_t)buf[90] << 8) | (uint16_t)buf[91]);
     out->max_power_consumption = buf[66];
     out->secondary_extended_specification_compliance = buf[67];
-    for (size_t i = 0; i < 20; ++i) { out->reserved_calibration_or_enhanced_tail[i] = buf[75 + i]; }
+    { size_t i; for (i = 0; i < 20; ++i) { out->reserved_calibration_or_enhanced_tail[i] = buf[75 + i]; } }
     out->cc_dmi = buf[95];
     out->optional_laser_temperature = (int16_t)(((uint16_t)buf[106] << 8) | (uint16_t)buf[107]);
     out->optional_tec_current = (int16_t)(((uint16_t)buf[108] << 8) | (uint16_t)buf[109]);
@@ -63,7 +63,7 @@ openxcvr_status openxcvr_decode_page_a2h_diagnostics_base(const uint8_t *buf, si
     out->tx_fault_state = (((buf[110] >> 2) & 0x1u) != 0);
     out->rx_los_state = (((buf[110] >> 1) & 0x1u) != 0);
     out->data_not_ready = (((buf[110] >> 0) & 0x1u) != 0);
-    for (size_t i = 0; i < 1; ++i) { out->reserved_a2h_111[i] = buf[111 + i]; }
+    { size_t i; for (i = 0; i < 1; ++i) { out->reserved_a2h_111[i] = buf[111 + i]; } }
     out->alarm_warning_flag[0] = (((buf[112] >> 7) & 0x1u) != 0);
     out->alarm_warning_flag[1] = (((buf[112] >> 6) & 0x1u) != 0);
     out->alarm_warning_flag[2] = (((buf[112] >> 5) & 0x1u) != 0);
@@ -106,10 +106,10 @@ openxcvr_status openxcvr_decode_page_a2h_diagnostics_base(const uint8_t *buf, si
     out->gfc64_mode_select = (((buf[119] >> 2) & 0x1u) != 0);
     out->optional_tx_cdr_unlocked = (((buf[119] >> 1) & 0x1u) != 0);
     out->optional_rx_cdr_unlocked = (((buf[119] >> 0) & 0x1u) != 0);
-    for (size_t i = 0; i < 7; ++i) { out->vendor_specific_a2h_120_126[i] = buf[120 + i]; }
+    { size_t i; for (i = 0; i < 7; ++i) { out->vendor_specific_a2h_120_126[i] = buf[120 + i]; } }
     out->page_select = buf[127];
-    for (size_t i = 0; i < 120; ++i) { out->user_eeprom_or_paged_region[i] = buf[128 + i]; }
-    for (size_t i = 0; i < 8; ++i) { out->paged_region_vendor_specific_tail[i] = buf[248 + i]; }
+    { size_t i; for (i = 0; i < 120; ++i) { out->user_eeprom_or_paged_region[i] = buf[128 + i]; } }
+    { size_t i; for (i = 0; i < 8; ++i) { out->paged_region_vendor_specific_tail[i] = buf[248 + i]; } }
     return OPENXCVR_OK;
 }
 

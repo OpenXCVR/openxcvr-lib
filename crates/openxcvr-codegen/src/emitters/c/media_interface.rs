@@ -7,6 +7,8 @@ pub fn emit_media_interface(plan: &MediaInterfacePlan) -> String {
     out.push_str("#ifndef __KERNEL__\n");
     out.push_str("#include <stddef.h>\n");
     out.push_str("#include <stdint.h>\n");
+    out.push_str("#else\n");
+    out.push_str("#include <linux/types.h>\n");
     out.push_str("#endif\n\n");
     out.push_str("#ifdef __cplusplus\nextern \"C\" {\n#endif\n\n");
     out.push_str("static inline const char *openxcvr_cmis_media_interface_name(uint8_t media_type, uint8_t code)\n{\n");

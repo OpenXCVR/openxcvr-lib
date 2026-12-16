@@ -9,7 +9,7 @@ openxcvr_status openxcvr_decode_cmis_page14h_diagnostics_results(const uint8_t *
         return OPENXCVR_ERR_SHORT_BUFFER;
     }
     out->diagnostics_selector = buf[0];
-    for (size_t i = 0; i < 2; ++i) { out->custom_diagnostics_selection[i] = buf[2 + i]; }
+    { size_t i; for (i = 0; i < 2; ++i) { out->custom_diagnostics_selection[i] = buf[2 + i]; } }
     out->loss_of_reference_clock_flag = (((buf[4] >> 7) & 0x1u) != 0);
     out->pattern_check_gating_complete_flag_host[0] = (((buf[6] >> 0) & 0x1u) != 0);
     out->pattern_check_gating_complete_flag_host[1] = (((buf[6] >> 1) & 0x1u) != 0);

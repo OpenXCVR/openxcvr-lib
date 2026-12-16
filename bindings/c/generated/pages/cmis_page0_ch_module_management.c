@@ -270,7 +270,7 @@ openxcvr_status openxcvr_decode_cmis_page0_ch_module_management(const uint8_t *b
     out->load_management_feature_support = buf[34];
     out->load_management_options_profile_compliance = (uint8_t)((buf[35] >> 4) & 0xFu);
     out->load_management_requirements_compliance = (uint8_t)((buf[35] >> 0) & 0xFu);
-    for (size_t i = 0; i < 28; ++i) { out->reserved_page_0ch_164_191[i] = buf[36 + i]; }
+    { size_t i; for (i = 0; i < 28; ++i) { out->reserved_page_0ch_164_191[i] = buf[36 + i]; } }
     out->na_supported = (((buf[64] >> 7) & 0x1u) != 0);
     out->na_feeds_supervision = (((buf[64] >> 6) & 0x1u) != 0);
     out->na_feeds_range_stats = (((buf[64] >> 5) & 0x1u) != 0);
@@ -278,7 +278,7 @@ openxcvr_status openxcvr_decode_cmis_page0_ch_module_management(const uint8_t *b
     out->na_feeds_counter_stats = (((buf[64] >> 3) & 0x1u) != 0);
     out->na_saturates_totals = (((buf[64] >> 2) & 0x1u) != 0);
     out->na_feeds_diagnostics = (((buf[64] >> 1) & 0x1u) != 0);
-    for (size_t i = 0; i < 1; ++i) { out->reserved_page_0ch_193[i] = buf[65 + i]; }
+    { size_t i; for (i = 0; i < 1; ++i) { out->reserved_page_0ch_193[i] = buf[65 + i]; } }
     out->unique_load_version_supported = (((buf[66] >> 7) & 0x1u) != 0);
     out->dual_bank_supported = (((buf[66] >> 6) & 0x1u) != 0);
     out->firmware_load_tag_supported = (((buf[66] >> 5) & 0x1u) != 0);
@@ -288,7 +288,7 @@ openxcvr_status openxcvr_decode_cmis_page0_ch_module_management(const uint8_t *b
     out->reserved_page_0ch_194_bits_1_0 = (uint8_t)((buf[66] >> 0) & 0x3u);
     out->fixed_firmware_fallback = (((buf[67] >> 7) & 0x1u) != 0);
     out->reserved_page_0ch_195_bits_6_0 = (uint8_t)((buf[67] >> 0) & 0x7Fu);
-    for (size_t i = 0; i < 28; ++i) { out->reserved_page_0ch_196_223[i] = buf[68 + i]; }
-    for (size_t i = 0; i < 32; ++i) { out->reserved_page_0ch_224_255[i] = buf[96 + i]; }
+    { size_t i; for (i = 0; i < 28; ++i) { out->reserved_page_0ch_196_223[i] = buf[68 + i]; } }
+    { size_t i; for (i = 0; i < 32; ++i) { out->reserved_page_0ch_224_255[i] = buf[96 + i]; } }
     return OPENXCVR_OK;
 }

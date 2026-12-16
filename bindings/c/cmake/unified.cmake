@@ -255,6 +255,7 @@ endif()
 add_library(openxcvr_unified_shared SHARED "${CMAKE_CURRENT_BINARY_DIR}/unified-link.c")
 set_target_properties(openxcvr_unified_shared PROPERTIES
     OUTPUT_NAME openxcvr_unified
+    VERSION ${PROJECT_VERSION}
     SOVERSION 0
     WINDOWS_EXPORT_ALL_SYMBOLS OFF
     POSITION_INDEPENDENT_CODE ON)

@@ -64,7 +64,7 @@ openxcvr_status openxcvr_decode_cmis_page19h_status_extension(const uint8_t *buf
     out->acs_nad_block_index[5] = (uint8_t)((buf[21] >> 0) & 0xFu);
     out->acs_nad_block_index[6] = (uint8_t)((buf[22] >> 0) & 0xFu);
     out->acs_nad_block_index[7] = (uint8_t)((buf[23] >> 0) & 0xFu);
-    for (size_t i = 0; i < 56; ++i) { out->acs_versatile_control_set_parameter_space[i] = buf[24 + i]; }
-    for (size_t i = 0; i < 48; ++i) { out->reserved_page_19h_208_255[i] = buf[80 + i]; }
+    { size_t i; for (i = 0; i < 56; ++i) { out->acs_versatile_control_set_parameter_space[i] = buf[24 + i]; } }
+    { size_t i; for (i = 0; i < 48; ++i) { out->reserved_page_19h_208_255[i] = buf[80 + i]; } }
     return OPENXCVR_OK;
 }

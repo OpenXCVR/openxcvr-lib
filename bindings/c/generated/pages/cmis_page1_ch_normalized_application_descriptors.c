@@ -83,21 +83,21 @@ openxcvr_status openxcvr_decode_cmis_page1_ch_normalized_application_descriptors
     out->reserved_nad_byte_5_bits_6_0[12] = (uint8_t)((buf[101] >> 0) & 0x7Fu);
     out->reserved_nad_byte_5_bits_6_0[13] = (uint8_t)((buf[109] >> 0) & 0x7Fu);
     out->reserved_nad_byte_5_bits_6_0[14] = (uint8_t)((buf[117] >> 0) & 0x7Fu);
-    for (size_t i = 0; i < 2; ++i) { out->reserved_nad_future_expansion[0][i] = buf[6 + i]; }
-    for (size_t i = 0; i < 2; ++i) { out->reserved_nad_future_expansion[1][i] = buf[14 + i]; }
-    for (size_t i = 0; i < 2; ++i) { out->reserved_nad_future_expansion[2][i] = buf[22 + i]; }
-    for (size_t i = 0; i < 2; ++i) { out->reserved_nad_future_expansion[3][i] = buf[30 + i]; }
-    for (size_t i = 0; i < 2; ++i) { out->reserved_nad_future_expansion[4][i] = buf[38 + i]; }
-    for (size_t i = 0; i < 2; ++i) { out->reserved_nad_future_expansion[5][i] = buf[46 + i]; }
-    for (size_t i = 0; i < 2; ++i) { out->reserved_nad_future_expansion[6][i] = buf[54 + i]; }
-    for (size_t i = 0; i < 2; ++i) { out->reserved_nad_future_expansion[7][i] = buf[62 + i]; }
-    for (size_t i = 0; i < 2; ++i) { out->reserved_nad_future_expansion[8][i] = buf[70 + i]; }
-    for (size_t i = 0; i < 2; ++i) { out->reserved_nad_future_expansion[9][i] = buf[78 + i]; }
-    for (size_t i = 0; i < 2; ++i) { out->reserved_nad_future_expansion[10][i] = buf[86 + i]; }
-    for (size_t i = 0; i < 2; ++i) { out->reserved_nad_future_expansion[11][i] = buf[94 + i]; }
-    for (size_t i = 0; i < 2; ++i) { out->reserved_nad_future_expansion[12][i] = buf[102 + i]; }
-    for (size_t i = 0; i < 2; ++i) { out->reserved_nad_future_expansion[13][i] = buf[110 + i]; }
-    for (size_t i = 0; i < 2; ++i) { out->reserved_nad_future_expansion[14][i] = buf[118 + i]; }
+    { size_t i; for (i = 0; i < 2; ++i) { out->reserved_nad_future_expansion[0][i] = buf[6 + i]; } }
+    { size_t i; for (i = 0; i < 2; ++i) { out->reserved_nad_future_expansion[1][i] = buf[14 + i]; } }
+    { size_t i; for (i = 0; i < 2; ++i) { out->reserved_nad_future_expansion[2][i] = buf[22 + i]; } }
+    { size_t i; for (i = 0; i < 2; ++i) { out->reserved_nad_future_expansion[3][i] = buf[30 + i]; } }
+    { size_t i; for (i = 0; i < 2; ++i) { out->reserved_nad_future_expansion[4][i] = buf[38 + i]; } }
+    { size_t i; for (i = 0; i < 2; ++i) { out->reserved_nad_future_expansion[5][i] = buf[46 + i]; } }
+    { size_t i; for (i = 0; i < 2; ++i) { out->reserved_nad_future_expansion[6][i] = buf[54 + i]; } }
+    { size_t i; for (i = 0; i < 2; ++i) { out->reserved_nad_future_expansion[7][i] = buf[62 + i]; } }
+    { size_t i; for (i = 0; i < 2; ++i) { out->reserved_nad_future_expansion[8][i] = buf[70 + i]; } }
+    { size_t i; for (i = 0; i < 2; ++i) { out->reserved_nad_future_expansion[9][i] = buf[78 + i]; } }
+    { size_t i; for (i = 0; i < 2; ++i) { out->reserved_nad_future_expansion[10][i] = buf[86 + i]; } }
+    { size_t i; for (i = 0; i < 2; ++i) { out->reserved_nad_future_expansion[11][i] = buf[94 + i]; } }
+    { size_t i; for (i = 0; i < 2; ++i) { out->reserved_nad_future_expansion[12][i] = buf[102 + i]; } }
+    { size_t i; for (i = 0; i < 2; ++i) { out->reserved_nad_future_expansion[13][i] = buf[110 + i]; } }
+    { size_t i; for (i = 0; i < 2; ++i) { out->reserved_nad_future_expansion[14][i] = buf[118 + i]; } }
     out->host_interface_gid_nad[0] = (uint8_t)((buf[6] >> 4) & 0xFu);
     out->host_interface_gid_nad[1] = (uint8_t)((buf[14] >> 4) & 0xFu);
     out->host_interface_gid_nad[2] = (uint8_t)((buf[22] >> 4) & 0xFu);
@@ -128,21 +128,21 @@ openxcvr_status openxcvr_decode_cmis_page1_ch_normalized_application_descriptors
     out->media_interface_gid_nad[12] = (uint8_t)((buf[102] >> 0) & 0xFu);
     out->media_interface_gid_nad[13] = (uint8_t)((buf[110] >> 0) & 0xFu);
     out->media_interface_gid_nad[14] = (uint8_t)((buf[118] >> 0) & 0xFu);
-    for (size_t i = 0; i < 1; ++i) { out->reserved_nad_byte_7[0][i] = buf[7 + i]; }
-    for (size_t i = 0; i < 1; ++i) { out->reserved_nad_byte_7[1][i] = buf[15 + i]; }
-    for (size_t i = 0; i < 1; ++i) { out->reserved_nad_byte_7[2][i] = buf[23 + i]; }
-    for (size_t i = 0; i < 1; ++i) { out->reserved_nad_byte_7[3][i] = buf[31 + i]; }
-    for (size_t i = 0; i < 1; ++i) { out->reserved_nad_byte_7[4][i] = buf[39 + i]; }
-    for (size_t i = 0; i < 1; ++i) { out->reserved_nad_byte_7[5][i] = buf[47 + i]; }
-    for (size_t i = 0; i < 1; ++i) { out->reserved_nad_byte_7[6][i] = buf[55 + i]; }
-    for (size_t i = 0; i < 1; ++i) { out->reserved_nad_byte_7[7][i] = buf[63 + i]; }
-    for (size_t i = 0; i < 1; ++i) { out->reserved_nad_byte_7[8][i] = buf[71 + i]; }
-    for (size_t i = 0; i < 1; ++i) { out->reserved_nad_byte_7[9][i] = buf[79 + i]; }
-    for (size_t i = 0; i < 1; ++i) { out->reserved_nad_byte_7[10][i] = buf[87 + i]; }
-    for (size_t i = 0; i < 1; ++i) { out->reserved_nad_byte_7[11][i] = buf[95 + i]; }
-    for (size_t i = 0; i < 1; ++i) { out->reserved_nad_byte_7[12][i] = buf[103 + i]; }
-    for (size_t i = 0; i < 1; ++i) { out->reserved_nad_byte_7[13][i] = buf[111 + i]; }
-    for (size_t i = 0; i < 1; ++i) { out->reserved_nad_byte_7[14][i] = buf[119 + i]; }
-    for (size_t i = 0; i < 8; ++i) { out->reserved_page_1ch_248_255[i] = buf[120 + i]; }
+    { size_t i; for (i = 0; i < 1; ++i) { out->reserved_nad_byte_7[0][i] = buf[7 + i]; } }
+    { size_t i; for (i = 0; i < 1; ++i) { out->reserved_nad_byte_7[1][i] = buf[15 + i]; } }
+    { size_t i; for (i = 0; i < 1; ++i) { out->reserved_nad_byte_7[2][i] = buf[23 + i]; } }
+    { size_t i; for (i = 0; i < 1; ++i) { out->reserved_nad_byte_7[3][i] = buf[31 + i]; } }
+    { size_t i; for (i = 0; i < 1; ++i) { out->reserved_nad_byte_7[4][i] = buf[39 + i]; } }
+    { size_t i; for (i = 0; i < 1; ++i) { out->reserved_nad_byte_7[5][i] = buf[47 + i]; } }
+    { size_t i; for (i = 0; i < 1; ++i) { out->reserved_nad_byte_7[6][i] = buf[55 + i]; } }
+    { size_t i; for (i = 0; i < 1; ++i) { out->reserved_nad_byte_7[7][i] = buf[63 + i]; } }
+    { size_t i; for (i = 0; i < 1; ++i) { out->reserved_nad_byte_7[8][i] = buf[71 + i]; } }
+    { size_t i; for (i = 0; i < 1; ++i) { out->reserved_nad_byte_7[9][i] = buf[79 + i]; } }
+    { size_t i; for (i = 0; i < 1; ++i) { out->reserved_nad_byte_7[10][i] = buf[87 + i]; } }
+    { size_t i; for (i = 0; i < 1; ++i) { out->reserved_nad_byte_7[11][i] = buf[95 + i]; } }
+    { size_t i; for (i = 0; i < 1; ++i) { out->reserved_nad_byte_7[12][i] = buf[103 + i]; } }
+    { size_t i; for (i = 0; i < 1; ++i) { out->reserved_nad_byte_7[13][i] = buf[111 + i]; } }
+    { size_t i; for (i = 0; i < 1; ++i) { out->reserved_nad_byte_7[14][i] = buf[119 + i]; } }
+    { size_t i; for (i = 0; i < 8; ++i) { out->reserved_page_1ch_248_255[i] = buf[120 + i]; } }
     return OPENXCVR_OK;
 }

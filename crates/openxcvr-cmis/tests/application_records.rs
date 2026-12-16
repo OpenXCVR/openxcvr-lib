@@ -27,6 +27,7 @@ fn all_slots_and_boundaries_are_appsel_not_lanes() {
         Rev::CMIS_5_1,
         Rev::CMIS_5_2,
         Rev::CMIS_5_3,
+        Rev::CMIS_5_4,
     ] {
         let (lower, upper) = fixture(rev, 1);
         let result = application_records(rev, Some(&lower), Some(&upper));
@@ -135,8 +136,8 @@ fn revision_mismatch_and_unsupported_revision_are_not_newest_fallbacks() {
         Rev::CMIS_3_0,
         Rev {
             major: 5,
-            minor: 4,
-            ..Rev::CMIS_5_3
+            minor: 5,
+            ..Rev::CMIS_5_4
         },
         Rev {
             family: openxcvr_core::rev::Family::Sff8636,

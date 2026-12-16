@@ -38,16 +38,25 @@ fn own(concept: Concept, value: core::ControlPlan) -> *mut openxcvr_unified_cont
     Box::into_raw(Box::new(openxcvr_unified_control_plan { concept, value }))
 }
 
+fn parse_control_bool(on: u8) -> Result<bool> {
+    match on {
+        0 => Ok(false),
+        1 => Ok(true),
+        _ => Err(invalid("Control boolean argument must be 0 or 1.")),
+    }
+}
+
 #[no_mangle]
 pub unsafe extern "C" fn openxcvr_unified_plan_control(
     p: *const openxcvr_unified_xcvr,
     c: i32,
     lane: u16,
-    on: bool,
+    on: u8,
     out: *mut *mut openxcvr_unified_control_plan,
     err: *mut *mut openxcvr_unified_error,
 ) -> i32 {
     typed(out, err, || {
+        let on = parse_control_bool(on)?;
         let value = handle(p, |h| match request(c, lane, on)? {
             core::ControlRequest::TxDisable(lanes, on) => h.plan_tx_disable(lanes, on),
             core::ControlRequest::LowPower(on) => h.plan_low_power(on),
@@ -240,11 +249,12 @@ pub unsafe extern "C" fn openxcvr_unified_begin_control(
     p: *const openxcvr_unified_xcvr,
     c: i32,
     lane: u16,
-    on: bool,
+    on: u8,
     out: *mut *mut openxcvr_unified_step,
     err: *mut *mut openxcvr_unified_error,
 ) -> i32 {
     typed(out, err, || {
+        let on = parse_control_bool(on)?;
         handle(p, |h| {
             let step = ControlStep::new(h.standard(), concept(c)?, request(c, lane, on)?);
             Ok(Box::into_raw(Box::new(openxcvr_unified_step {
@@ -264,4 +274,21 @@ pub unsafe extern "C" fn openxcvr_unified_finish_control(
         StepKind::Control(step) => step.finish(),
         StepKind::Query(_) => Err(invalid("Not a control step.")),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn control_bool_u8_rejects_values_above_one() {
+        assert!(!parse_control_bool(0).unwrap());
+        assert!(parse_control_bool(1).unwrap());
+        for bad in [2u8, 3, 42, 255] {
+            assert_eq!(
+                parse_control_bool(bad).unwrap_err().kind(),
+                openxcvr::xcvr::ErrorKind::InvalidRequest
+            );
+        }
+    }
 }
