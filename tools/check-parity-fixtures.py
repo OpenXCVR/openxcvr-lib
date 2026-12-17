@@ -40,27 +40,21 @@ from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple
 
-try:
-    import yaml
-except ImportError:  # pragma: no cover - environment guard
-    yaml = None
-
 TOOLS_DIR = Path(__file__).resolve().parent
 REPO_ROOT = TOOLS_DIR.parent
 DEFAULT_DIR = REPO_ROOT / "tests" / "fixtures" / "parity"
 
-KINDS: Tuple[str, ...] = (
-    "module_state",
-    "readiness",
-    "classifier",
-    "thermal",
-    "selector",
-    "dynamic_data",
-    "lifecycle",
-    "scheduling",
-    "operations",
+if str(TOOLS_DIR) not in sys.path:
+    sys.path.insert(0, str(TOOLS_DIR))
+
+from openxcvr_tools.parity_common import (  # noqa: E402
+    DISPOSITIONS,
+    KINDS,
+    LEGACY_KMOD_FUNCTIONS,
+    UniqueKeyLoader as _UniqueKeyLoader,
+    load_unique_yaml_file,
+    yaml,
 )
-LEGACY_KMOD_FUNCTIONS = ("cmis_thermal_decide", "xcvr_page_class_of", "cmis_module_walk_to_ready", "none")
 
 
 class ParityFixtureError(Exception):
@@ -84,41 +78,8 @@ provenance = _load_provenance_module()
 # --------------------------------------------------------------------------- YAML loading
 
 
-if yaml is not None:
-
-    _BaseLoader = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
-
-    class _UniqueKeyLoader(_BaseLoader):
-        """SafeLoader that refuses duplicate mapping keys instead of keeping the last one."""
-
-    def _construct_unique_mapping(loader, node, deep=False):
-        if not isinstance(node, yaml.MappingNode):
-            raise yaml.constructor.ConstructorError(None, None, "expected a mapping", node.start_mark)
-        seen: Set[Any] = set()
-        for key_node, _ in node.value:
-            key = loader.construct_object(key_node, deep=True)
-            if key in seen:
-                raise yaml.constructor.ConstructorError(
-                    None, None, f"duplicate key {key!r}", key_node.start_mark
-                )
-            seen.add(key)
-        return yaml.constructor.SafeConstructor.construct_mapping(loader, node, deep=deep)
-
-    _UniqueKeyLoader.add_constructor(
-        yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, _construct_unique_mapping
-    )
-
-
 def load_yaml(path: Path) -> Any:
-    if yaml is None:
-        raise ParityFixtureError("PyYAML is required")
-    if not path.is_file():
-        raise ParityFixtureError(f"{path}: file not found")
-    try:
-        with open(path, "r", encoding="utf-8") as f:
-            return yaml.load(f, Loader=_UniqueKeyLoader)
-    except yaml.YAMLError as e:
-        raise ParityFixtureError(f"{path}: unreadable YAML: {e}")
+    return load_unique_yaml_file(path, error_cls=ParityFixtureError)
 
 
 # --------------------------------------------------------------------------- predicates
@@ -311,7 +272,7 @@ def validate_shape(shape: Any) -> Dict[str, Any]:
 
     donor = _require_map(shape["donor"], "shape.donor")
     disps = _require_map(donor.get("dispositions"), "shape.donor.dispositions")
-    if set(disps) != {"executable", "source_only", "none"}:
+    if set(disps) != set(DISPOSITIONS):
         raise ParityFixtureError("shape.donor.dispositions must be exactly executable, source_only, none")
     for key in ("source_fields", "passes", "optional"):
         _require_list(donor.get(key), f"shape.donor.{key}")

@@ -39,18 +39,71 @@ traversal are unchanged.
 from __future__ import annotations
 
 import argparse
+import dataclasses
+from dataclasses import dataclass, field
 import os
+from pathlib import Path
 import re
 import subprocess
 import sys
 import tomllib
-from dataclasses import dataclass
-from pathlib import Path
 from urllib.parse import unquote
 
 
 TOOL_REPO_ROOT = Path(__file__).resolve().parents[1]
-CHECKOUT_ROOT = TOOL_REPO_ROOT
+
+DOC_SUFFIXES = frozenset({".md", ".rst", ".3"})
+# A versioned shared library (libfoo.so.3) can share a manual's suffix.
+SHARED_LIBRARY_NAME = re.compile(r"lib.+\.so(\.\d+)+")
+EXCLUDE_PARTS = frozenset({
+    ".git",
+    ".kunit-uml",
+    ".mypy_cache",
+    ".parsed",
+    ".ruff_cache",
+    ".worktrees",
+    "__pycache__",
+    "node_modules",
+    "target",
+})
+
+_REQUIRED_KEYS = (
+    ("entry_points", "required"),
+    ("current_doc_prefixes", "prefixes"),
+    ("canonical_names", "superseded"),
+    ("nav_budgets", "default"),
+)
+
+# Markdown historical fence markers (invisible HTML comments).
+HIST_BEGIN = "<!-- historical: begin -->"
+HIST_END = "<!-- historical: end -->"
+# RST historical fence markers.
+RST_HIST_BEGIN = ".. historical::"
+RST_HIST_END = ".. end-historical::"
+
+MD_LINK_RE = re.compile(r"(?<!!)\[[^\]]+\]\(([^)]+)\)")
+# Reference-style link definitions: [label]: url, indented 0-3 spaces
+# (CommonMark: four or more spaces make an indented code block instead).
+MD_REF_DEF_RE = re.compile(r"^ {0,3}\[([^\]]+)\]:\s*(\S+)", re.MULTILINE)
+# Reference-style link usages: [text][label] or [text][] (shortcut)
+MD_REF_USE_RE = re.compile(r"(?<!!)\[([^\]]+)\]\[([^\]]*)\]")
+RST_DOC_RE = re.compile(r":doc:`([^`]+)`")
+RST_REF_RE = re.compile(r":ref:`([^`]+)`")
+HEADING_RE = re.compile(r"^#{1,6}\s+(.*)$")
+RST_TITLE_RE = re.compile(r"^[=\-~^\"#*+]{3,}\s*$")
+
+# Standalone custom targets, e.g. <a id="finding-1"></a>. Unlike headings,
+# these names are literal, and never participate in heading numbering.
+CUSTOM_ANCHOR = re.compile(
+    r""" {0,3}<a\s+(?:id|name)\s*=\s*(["'])([^"'<>\s]+)\1\s*></a>\s*""",
+    re.IGNORECASE,
+)
+CODE_FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
+LIST_ITEM = re.compile(r"^ {0,3}(?:[-+*]|[0-9]{1,9}[.)])(?: {1,4}(?=\S)| |$)")
+
+# Skip examples in the same way for heading, link and reachability checks.
+# Inline code still contributes its visible text to a heading slug.
+MD_LITERAL = re.compile(r"(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)|<!--.*?(?:-->|$)")
 
 
 def resolve_main_repo_root(checkout_root: Path) -> Path | None:
@@ -81,64 +134,22 @@ def resolve_main_repo_root(checkout_root: Path) -> Path | None:
     return main_root
 
 
-def _bootstrap_workspace() -> None:
-    """Resolve ROOT and REPO_BASES from this checkout's git metadata.
-
-    Running from a linked worktree must validate THIS worktree's copy of the
-    owning repository while resolving every sibling repo in the actual common
-    workspace (the parent of the main repository) — never under .worktrees.
-    Fails closed when the layout cannot be established.
-    """
-    global ROOT, OWNING_REPO, REPO_BASES
-    main_root = resolve_main_repo_root(CHECKOUT_ROOT)
+def _resolve_workspace_layout(
+    checkout_root: Path,
+    all_component_repos: tuple[str, ...],
+) -> tuple[str, Path, dict[str, Path]]:
+    """Resolve (owning_repo, root, repo_bases) from git metadata, failing closed."""
+    main_root = resolve_main_repo_root(checkout_root)
     if main_root is None:
         sys.exit(
-            f"documentation checker: cannot resolve the owning repository of {CHECKOUT_ROOT} "
+            f"documentation checker: cannot resolve the owning repository of {checkout_root} "
             "from git metadata; refusing to guess a workspace layout")
     owning = main_root.name
-    if owning not in ALL_COMPONENT_REPOS:
+    if owning not in all_component_repos:
         sys.exit(
             f"documentation checker: owning repository '{owning}' is not a workspace "
-            f"component (expected one of: {', '.join(ALL_COMPONENT_REPOS)})")
-    OWNING_REPO = owning
-    ROOT = main_root.parent
-    REPO_BASES = {owning: CHECKOUT_ROOT}
-
-
-DEFAULT_REPOS = ()
-ALL_COMPONENT_REPOS = ()
-ROOT_REPO: str = ""
-DOC_SUFFIXES = {".md", ".rst", ".3"}
-# A versioned shared library (libfoo.so.3) can share a manual's suffix.
-SHARED_LIBRARY_NAME = re.compile(r"lib.+\.so(\.\d+)+")
-EXCLUDE_PARTS = {
-    ".git",
-    ".kunit-uml",
-    ".mypy_cache",
-    ".parsed",
-    ".ruff_cache",
-    ".worktrees",
-    "__pycache__",
-    "node_modules",
-    "target",
-}
-ARCHIVE_PARTS = set()
-# A single conventional documentation manifest can be discovered locally.
-# Nonstandard layouts and ambiguous directories require --manifest.
-MANIFEST_PATH = None
-
-# Provisional values; _bootstrap_workspace() sets the real ones and exits
-# closed when git metadata cannot establish the layout.
-ROOT: Path = CHECKOUT_ROOT.parent
-OWNING_REPO: str = ""
-REPO_BASES: dict[str, Path] = {}
-
-_REQUIRED_KEYS = [
-    ("entry_points", "required"),
-    ("current_doc_prefixes", "prefixes"),
-    ("canonical_names", "superseded"),
-    ("nav_budgets", "default"),
-]
+            f"component (expected one of: {', '.join(all_component_repos)})")
+    return owning, main_root.parent, {owning: checkout_root}
 
 
 def _validate_family_manifest(value: object, where: str) -> None:
@@ -212,22 +223,6 @@ def load_manifest(path: Path) -> dict:
     return data
 
 
-MANIFEST = {}
-ACTIVE_SCOPE = "workspace"
-ACTIVE_REPOS = ()
-ACTIVE_PERSONAS: dict | None = None
-ACTIVE_FAMILY_MANIFEST: str = ""
-ENTRY_POINTS: list[Path] = []
-CURRENT_DOC_PREFIXES: tuple[Path, ...] = ()
-STALE_TOKENS = ()
-STALE_PATTERNS: tuple[re.Pattern[str], ...] = ()
-_STALE_PATTERNS_TOKENS: tuple[str, ...] = ()
-NAV_BUDGET_DEFAULT = 140
-NAV_BUDGET_OVERRIDES = {}
-REACH_EXEMPT_PREFIXES: tuple[Path, ...] = ()
-SNAPSHOT_PREFIXES = ()
-
-
 def _compile_stale_patterns(tokens: tuple[str, ...] | list[str]) -> tuple[re.Pattern[str], ...]:
     patterns = []
     for tok in tokens:
@@ -238,59 +233,187 @@ def _compile_stale_patterns(tokens: tuple[str, ...] | list[str]) -> tuple[re.Pat
     return tuple(patterns)
 
 
-def initialize(path: Path) -> None:
-    global MANIFEST_PATH, MANIFEST, DEFAULT_REPOS, ALL_COMPONENT_REPOS, ROOT_REPO, ARCHIVE_PARTS
-    global STALE_TOKENS, STALE_PATTERNS, _STALE_PATTERNS_TOKENS
-    global NAV_BUDGET_DEFAULT, NAV_BUDGET_OVERRIDES, SNAPSHOT_PREFIXES
-    MANIFEST_PATH = path
-    MANIFEST = load_manifest(path)
-    DEFAULT_REPOS = tuple(MANIFEST["scopes"]["workspace"]["repos"])
-    ALL_COMPONENT_REPOS = tuple(MANIFEST.get("workspace", {}).get("repos", DEFAULT_REPOS))
-    ROOT_REPO = MANIFEST.get("workspace", {}).get("root_repo", "")
-    ARCHIVE_PARTS = set(MANIFEST.get("workspace", {}).get("archive_parts", []))
-    STALE_TOKENS = tuple(MANIFEST["canonical_names"]["superseded"])
-    STALE_PATTERNS = _compile_stale_patterns(STALE_TOKENS)
-    _STALE_PATTERNS_TOKENS = STALE_TOKENS
-    NAV_BUDGET_DEFAULT = MANIFEST["nav_budgets"]["default"]
-    NAV_BUDGET_OVERRIDES = dict(MANIFEST["nav_budgets"].get("overrides", {}))
-    SNAPSHOT_PREFIXES = tuple(Path(p) for p in MANIFEST.get("snapshots", {}).get("prefixes", []))
-    _bootstrap_workspace()
-    configure_scope("workspace")
+@dataclass(frozen=True)
+class DocContext:
+    """Explicit, immutable configuration and workspace layout for a validation run."""
+
+    checkout_root: Path = TOOL_REPO_ROOT
+    root: Path = TOOL_REPO_ROOT.parent
+    owning_repo: str = ""
+    repo_bases: dict[str, Path] = field(default_factory=dict)
+    manifest_path: Path | None = None
+    manifest: dict = field(default_factory=dict)
+    default_repos: tuple[str, ...] = ()
+    all_component_repos: tuple[str, ...] = ()
+    root_repo: str = ""
+    archive_parts: frozenset[str] = frozenset()
+    active_scope: str = "workspace"
+    active_repos: tuple[str, ...] = ()
+    active_personas: dict | None = None
+    active_family_manifest: str = ""
+    entry_points: tuple[Path, ...] = ()
+    current_doc_prefixes: tuple[Path, ...] = ()
+    stale_tokens: tuple[str, ...] = ()
+    stale_patterns: tuple[re.Pattern[str], ...] = ()
+    _stale_patterns_tokens: tuple[str, ...] = field(default=(), repr=False, compare=False)
+    nav_budget_default: int = 140
+    nav_budget_overrides: dict[str, int] = field(default_factory=dict)
+    reach_exempt_prefixes: tuple[Path, ...] = ()
+    snapshot_prefixes: tuple[Path, ...] = ()
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.entry_points, tuple):
+            object.__setattr__(self, "entry_points", tuple(self.entry_points))
+        if not isinstance(self.current_doc_prefixes, tuple):
+            object.__setattr__(self, "current_doc_prefixes", tuple(self.current_doc_prefixes))
+        if not isinstance(self.reach_exempt_prefixes, tuple):
+            object.__setattr__(self, "reach_exempt_prefixes", tuple(self.reach_exempt_prefixes))
+        if not isinstance(self.snapshot_prefixes, tuple):
+            object.__setattr__(self, "snapshot_prefixes", tuple(self.snapshot_prefixes))
+        if not isinstance(self.stale_tokens, tuple):
+            object.__setattr__(self, "stale_tokens", tuple(self.stale_tokens))
+        if not isinstance(self.archive_parts, frozenset):
+            object.__setattr__(self, "archive_parts", frozenset(self.archive_parts))
+        if self._stale_patterns_tokens != self.stale_tokens or (
+            self.stale_tokens and not self.stale_patterns
+        ):
+            object.__setattr__(self, "stale_patterns", _compile_stale_patterns(self.stale_tokens))
+            object.__setattr__(self, "_stale_patterns_tokens", self.stale_tokens)
+
+    def replace(self, **changes) -> DocContext:
+        """Return a copy of this context with the specified fields replaced."""
+        return dataclasses.replace(self, **changes)
+
+    def with_scope(self, scope: str) -> DocContext:
+        """Return a new context configured for `[scopes.<scope>]` in `self.manifest`."""
+        scopes = self.manifest.get("scopes", {})
+        if scope not in scopes:
+            sys.exit(
+                f"--manifest: unknown scope '{scope}' "
+                f"(defined: {', '.join(sorted(scopes)) or 'none'})")
+        cfg = scopes[scope]
+        return self.replace(
+            active_scope=scope,
+            active_repos=tuple(cfg.get("repos", self.default_repos)),
+            active_personas=cfg.get("personas"),
+            active_family_manifest=cfg.get(
+                "family_manifest",
+                self.manifest["canonical_names"].get("family_manifest", "")),
+            entry_points=tuple(Path(p) for p in cfg.get(
+                "entry_points", self.manifest["entry_points"]["required"])),
+            current_doc_prefixes=tuple(Path(p) for p in cfg.get(
+                "current_doc_prefixes", self.manifest["current_doc_prefixes"]["prefixes"])),
+            reach_exempt_prefixes=tuple(Path(p) for p in cfg.get(
+                "reachability_exempt_prefixes",
+                self.manifest.get("reachability", {}).get("exempt_prefixes", []))),
+        )
+
+    @classmethod
+    def from_manifest(
+        cls,
+        path: Path,
+        scope: str = "workspace",
+        *,
+        checkout_root: Path | None = None,
+    ) -> DocContext:
+        """Load manifest, resolve owning git workspace layout, and select `scope`."""
+        manifest = load_manifest(path)
+        default_repos = tuple(manifest["scopes"]["workspace"]["repos"])
+        all_component_repos = tuple(manifest.get("workspace", {}).get("repos", default_repos))
+        root_repo = manifest.get("workspace", {}).get("root_repo", "")
+        archive_parts = frozenset(manifest.get("workspace", {}).get("archive_parts", []))
+        stale_tokens = tuple(manifest["canonical_names"]["superseded"])
+        nav_budget_default = manifest["nav_budgets"]["default"]
+        nav_budget_overrides = dict(manifest["nav_budgets"].get("overrides", {}))
+        snapshot_prefixes = tuple(
+            Path(p) for p in manifest.get("snapshots", {}).get("prefixes", [])
+        )
+        checkout = TOOL_REPO_ROOT if checkout_root is None else checkout_root
+        owning, root, repo_bases = _resolve_workspace_layout(checkout, all_component_repos)
+        base = cls(
+            checkout_root=checkout,
+            root=root,
+            owning_repo=owning,
+            repo_bases=repo_bases,
+            manifest_path=path,
+            manifest=manifest,
+            default_repos=default_repos,
+            all_component_repos=all_component_repos,
+            root_repo=root_repo,
+            archive_parts=archive_parts,
+            stale_tokens=stale_tokens,
+            nav_budget_default=nav_budget_default,
+            nav_budget_overrides=nav_budget_overrides,
+            snapshot_prefixes=snapshot_prefixes,
+        )
+        return base.with_scope(scope)
 
 
-def configure_scope(scope: str) -> None:
-    """Load scope-specific manifest settings into the validator globals."""
-    global ACTIVE_SCOPE, ACTIVE_REPOS, ACTIVE_PERSONAS, ACTIVE_FAMILY_MANIFEST
-    global ENTRY_POINTS, CURRENT_DOC_PREFIXES, REACH_EXEMPT_PREFIXES
+load_context = DocContext.from_manifest
 
-    scopes = MANIFEST.get("scopes", {})
-    if scope not in scopes:
-        sys.exit(
-            f"--manifest: unknown scope '{scope}' "
-            f"(defined: {', '.join(sorted(scopes)) or 'none'})")
-    cfg = scopes[scope]
-    ACTIVE_SCOPE = scope
-    ACTIVE_REPOS = tuple(cfg.get("repos", DEFAULT_REPOS))
-    ACTIVE_PERSONAS = cfg.get("personas")
-    ACTIVE_FAMILY_MANIFEST = cfg.get(
-        "family_manifest",
-        MANIFEST["canonical_names"].get("family_manifest", ""))
-    ENTRY_POINTS = [Path(p) for p in cfg.get(
-        "entry_points", MANIFEST["entry_points"]["required"])]
-    CURRENT_DOC_PREFIXES = tuple(Path(p) for p in cfg.get(
-        "current_doc_prefixes", MANIFEST["current_doc_prefixes"]["prefixes"]))
-    REACH_EXEMPT_PREFIXES = tuple(Path(p) for p in cfg.get(
-        "reachability_exempt_prefixes",
-        MANIFEST.get("reachability", {}).get("exempt_prefixes", [])))
+# Single default context used only when callers invoke legacy module-level
+# helpers without passing an explicit `DocContext` (e.g. external manifest
+# tests calling `initialize()` and reading `MANIFEST`). `main()` builds and
+# threads a local `DocContext` and never mutates `_DEFAULT_CONTEXT`.
+_DEFAULT_CONTEXT: DocContext = DocContext()
+
+_LEGACY_ATTR_MAP = {
+    "CHECKOUT_ROOT": "checkout_root",
+    "ROOT": "root",
+    "OWNING_REPO": "owning_repo",
+    "REPO_BASES": "repo_bases",
+    "MANIFEST_PATH": "manifest_path",
+    "MANIFEST": "manifest",
+    "DEFAULT_REPOS": "default_repos",
+    "ALL_COMPONENT_REPOS": "all_component_repos",
+    "ROOT_REPO": "root_repo",
+    "ARCHIVE_PARTS": "archive_parts",
+    "ACTIVE_SCOPE": "active_scope",
+    "ACTIVE_REPOS": "active_repos",
+    "ACTIVE_PERSONAS": "active_personas",
+    "ACTIVE_FAMILY_MANIFEST": "active_family_manifest",
+    "ENTRY_POINTS": "entry_points",
+    "CURRENT_DOC_PREFIXES": "current_doc_prefixes",
+    "STALE_TOKENS": "stale_tokens",
+    "STALE_PATTERNS": "stale_patterns",
+    "NAV_BUDGET_DEFAULT": "nav_budget_default",
+    "NAV_BUDGET_OVERRIDES": "nav_budget_overrides",
+    "REACH_EXEMPT_PREFIXES": "reach_exempt_prefixes",
+    "SNAPSHOT_PREFIXES": "snapshot_prefixes",
+}
 
 
+def __getattr__(name: str):
+    field_name = _LEGACY_ATTR_MAP.get(name)
+    if field_name is not None:
+        value = getattr(_DEFAULT_CONTEXT, field_name)
+        if name == "ENTRY_POINTS":
+            return list(value)
+        if name == "ARCHIVE_PARTS":
+            return set(value)
+        return value
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
-# Markdown historical fence markers (invisible HTML comments).
-HIST_BEGIN = "<!-- historical: begin -->"
-HIST_END = "<!-- historical: end -->"
-# RST historical fence markers.
-RST_HIST_BEGIN = ".. historical::"
-RST_HIST_END = ".. end-historical::"
+
+def _ctx(ctx: DocContext | None) -> DocContext:
+    return _DEFAULT_CONTEXT if ctx is None else ctx
+
+
+def initialize(path: Path, *, checkout_root: Path | None = None) -> DocContext:
+    """Load manifest into the default context (compatibility entrypoint) and return it."""
+    global _DEFAULT_CONTEXT
+    ctx = DocContext.from_manifest(path, scope="workspace", checkout_root=checkout_root)
+    _DEFAULT_CONTEXT = ctx
+    return ctx
+
+
+def configure_scope(scope: str, ctx: DocContext | None = None) -> DocContext:
+    """Return a context configured for `scope`; updates default context when `ctx is None`."""
+    global _DEFAULT_CONTEXT
+    if ctx is not None:
+        return ctx.with_scope(scope)
+    _DEFAULT_CONTEXT = _DEFAULT_CONTEXT.with_scope(scope)
+    return _DEFAULT_CONTEXT
 
 
 @dataclass(frozen=True)
@@ -299,79 +422,69 @@ class Problem:
     line: int
     message: str
 
-    def render(self) -> str:
-        return f"{_logical(self.path)}:{self.line}: {self.message}"
+    def render(self, ctx: DocContext | None = None) -> str:
+        return f"{_logical(self.path, ctx)}:{self.line}: {self.message}"
 
 
-MD_LINK_RE = re.compile(r"(?<!!)\[[^\]]+\]\(([^)]+)\)")
-# Reference-style link definitions: [label]: url, indented 0-3 spaces
-# (CommonMark: four or more spaces make an indented code block instead).
-MD_REF_DEF_RE = re.compile(r"^ {0,3}\[([^\]]+)\]:\s*(\S+)", re.MULTILINE)
-# Reference-style link usages: [text][label] or [text][] (shortcut)
-MD_REF_USE_RE = re.compile(r"(?<!!)\[([^\]]+)\]\[([^\]]*)\]")
-RST_DOC_RE = re.compile(r":doc:`([^`]+)`")
-RST_REF_RE = re.compile(r":ref:`([^`]+)`")
-HEADING_RE = re.compile(r"^#{1,6}\s+(.*)$")
-RST_TITLE_RE = re.compile(r"^[=\-~^\"#*+]{3,}\s*$")
-
-
-def repo_root(repo: str) -> Path:
+def repo_root(repo: str, ctx: DocContext | None = None) -> Path:
     """Physical checkout for a workspace repo name.
 
     The repo under validation (the owning repo) resolves to this checkout —
     the linked worktree when run from one, the main checkout otherwise; the
-    configured root repo resolves to ROOT; every other repo resolves to its
+    configured root repo resolves to ctx.root; every other repo resolves to its
     sibling checkout under the workspace root.
     """
-    if repo in REPO_BASES:
-        return REPO_BASES[repo]
-    if ROOT_REPO and repo == ROOT_REPO:
-        return ROOT
-    return ROOT / repo
+    c = _ctx(ctx)
+    if repo in c.repo_bases:
+        return c.repo_bases[repo]
+    if c.root_repo and repo == c.root_repo:
+        return c.root
+    return c.root / repo
 
 
-def _repo_bases() -> dict[str, Path]:
-    bases = {repo: repo_root(repo) for repo in ALL_COMPONENT_REPOS}
-    if ROOT_REPO and ROOT_REPO not in bases:
-        bases[ROOT_REPO] = repo_root(ROOT_REPO)
-    bases.update(REPO_BASES)
+def _repo_bases(ctx: DocContext) -> dict[str, Path]:
+    bases = {repo: repo_root(repo, ctx) for repo in ctx.all_component_repos}
+    if ctx.root_repo and ctx.root_repo not in bases:
+        bases[ctx.root_repo] = repo_root(ctx.root_repo, ctx)
+    bases.update(ctx.repo_bases)
     return bases
 
 
-def _mounts():
+def _mounts(ctx: DocContext):
     """Declared positions and physical sources (never recursively remapped)."""
-    bases = _repo_bases()
-    for link in MANIFEST.get("mounts", {}).get("links", []):
+    bases = _repo_bases(ctx)
+    for link in ctx.manifest.get("mounts", {}).get("links", []):
         position, source = Path(link["path"]), Path(link["source"])
         base = bases.get(source.parts[0])
         physical = base.joinpath(*source.parts[1:]) if base is not None else None
         yield position, source, physical
 
 
-def _available_mounts():
-    return [(position, physical) for position, _source, physical in _mounts()
+def _available_mounts(ctx: DocContext):
+    return [(position, physical) for position, _source, physical in _mounts(ctx)
             if physical is not None and physical.exists()]
 
 
-def _mounted_path(rel: Path) -> Path | None:
+def _mounted_path(rel: Path, ctx: DocContext) -> Path | None:
     """Physical source for a logical mount position, or None if unavailable."""
-    for position, physical in _available_mounts():
+    for position, physical in _available_mounts(ctx):
         if rel.is_relative_to(position):
             return physical / rel.relative_to(position)
     return None
 
 
-def _locate(path: Path) -> tuple[str, Path] | None:
+def _locate(path: Path, ctx: DocContext | None = None) -> tuple[str, Path] | None:
     """Logical position of a physical path: (repo name, repo-relative path).
 
     None when the path is outside every mapped checkout; callers fall back to
-    ROOT-relative or physical handling, preserving pre-worktree behaviour.
+    root-relative or physical handling, preserving pre-worktree behaviour.
     """
-    for position, source in _available_mounts():
+    c = _ctx(ctx)
+    for position, source in _available_mounts(c):
         if path.is_relative_to(source):
             logical = position / path.relative_to(source)
             return logical.parts[0], Path(*logical.parts[1:])
-    for repo, base in sorted(_repo_bases().items(),
+    for repo, base in sorted(_repo_bases(c).items(),
                              key=lambda kv: len(kv[1].parts), reverse=True):
         try:
             rel = path.relative_to(base)
@@ -381,29 +494,31 @@ def _locate(path: Path) -> tuple[str, Path] | None:
     return None
 
 
-def _logical(path: Path) -> Path:
+def _logical(path: Path, ctx: DocContext | None = None) -> Path:
     """Workspace-logical path (repo name first) for classification/display."""
-    loc = _locate(path)
+    c = _ctx(ctx)
+    loc = _locate(path, c)
     if loc is not None:
         return Path(loc[0], *loc[1].parts)
     try:
-        return path.relative_to(ROOT)
+        return path.relative_to(c.root)
     except ValueError:
         return path
 
 
-def workspace_path(rel: Path) -> Path:
+def workspace_path(rel: Path, ctx: DocContext | None = None) -> Path:
     """Physical path for a workspace-logical path (entry points, persona starts)."""
-    mounted = _mounted_path(rel)
+    c = _ctx(ctx)
+    mounted = _mounted_path(rel, c)
     if mounted is not None:
         return mounted
     parts = rel.parts
-    if parts and (parts[0] in ALL_COMPONENT_REPOS or (ROOT_REPO and parts[0] == ROOT_REPO)):
-        return repo_root(parts[0]).joinpath(*parts[1:])
-    return ROOT / rel
+    if parts and (parts[0] in c.all_component_repos or (c.root_repo and parts[0] == c.root_repo)):
+        return repo_root(parts[0], c).joinpath(*parts[1:])
+    return c.root / rel
 
 
-def _resolve_local_target(path: Path, target: str) -> Path:
+def _resolve_local_target(path: Path, target: str, ctx: DocContext | None = None) -> Path:
     """Resolve a local relative link target against the workspace view.
 
     The source document's position is logical (repo + repo-relative path), so
@@ -412,30 +527,33 @@ def _resolve_local_target(path: Path, target: str) -> Path:
     the repo under validation. Targets that escape the workspace view fall
     back to plain filesystem resolution (pre-worktree behaviour).
     """
-    loc = _locate(path)
+    c = _ctx(ctx)
+    loc = _locate(path, c)
     if loc is not None:
         repo, rel = loc
         logical_dir = Path(repo, *rel.parts).parent
         joined = Path(os.path.normpath(str(logical_dir / target)))
-        if (ROOT_REPO and len(joined.parts) >= 2 and joined.parts[0] == ROOT_REPO
-                and joined.parts[1] in _repo_bases() and joined.parts[1] != ROOT_REPO):
+        bases = _repo_bases(c)
+        if (c.root_repo and len(joined.parts) >= 2 and joined.parts[0] == c.root_repo
+                and joined.parts[1] in bases and joined.parts[1] != c.root_repo):
             joined = Path(*joined.parts[1:])
-        if joined.parts and joined.parts[0] in _repo_bases():
-            mounted = _mounted_path(joined)
+        if joined.parts and joined.parts[0] in bases:
+            mounted = _mounted_path(joined, c)
             if mounted is not None:
                 return mounted.resolve()
-            return repo_root(joined.parts[0]).joinpath(*joined.parts[1:]).resolve()
+            return repo_root(joined.parts[0], c).joinpath(*joined.parts[1:]).resolve()
     return (path.parent / target).resolve()
 
 
-def ignored(path: Path) -> bool:
-    rel = _logical(path)
+def ignored(path: Path, ctx: DocContext | None = None) -> bool:
+    c = _ctx(ctx)
+    rel = _logical(path, c)
     return (any(part in EXCLUDE_PARTS for part in rel.parts)
-            or any(rel == pre or pre in rel.parents for pre in SNAPSHOT_PREFIXES))
+            or any(rel == pre or pre in rel.parents for pre in c.snapshot_prefixes))
 
 
-def _active_bases() -> tuple[Path, ...]:
-    return tuple(repo_root(repo) for repo in ACTIVE_REPOS)
+def _active_bases(ctx: DocContext) -> tuple[Path, ...]:
+    return tuple(repo_root(repo, ctx) for repo in ctx.active_repos)
 
 
 def _unreadable(path: Path, what: str, exc: OSError) -> Problem:
@@ -458,7 +576,7 @@ def is_doc_file(path: Path) -> bool:
     return True
 
 
-def _scan_doc_tree(base: Path, scandir) -> tuple[list[Path], list[Problem]]:
+def _scan_doc_tree(base: Path, scandir, ctx: DocContext) -> tuple[list[Path], list[Problem]]:
     """Error-aware recursive scan of one checkout for documentation files.
 
     Returns the documents found and a finding for every in-scope directory (or
@@ -475,7 +593,7 @@ def _scan_doc_tree(base: Path, scandir) -> tuple[list[Path], list[Problem]]:
     """
     files: list[Path] = []
     problems: list[Problem] = []
-    is_root_repo = bool(ROOT_REPO and base.resolve() == repo_root(ROOT_REPO).resolve())
+    is_root_repo = bool(ctx.root_repo and base.resolve() == repo_root(ctx.root_repo, ctx).resolve())
     stack = [base]
     while stack:
         directory = stack.pop()
@@ -498,14 +616,14 @@ def _scan_doc_tree(base: Path, scandir) -> tuple[list[Path], list[Problem]]:
                 if entry.is_dir(follow_symlinks=False):
                     if is_root_repo:
                         if (directory == base
-                                and (entry.name in ALL_COMPONENT_REPOS or entry.name in ACTIVE_REPOS)
-                                and entry.name != ROOT_REPO):
+                                and (entry.name in ctx.all_component_repos or entry.name in ctx.active_repos)
+                                and entry.name != ctx.root_repo):
                             continue
                         if (path / ".git").exists():
                             continue
-                    if entry.name not in EXCLUDE_PARTS and not ignored(path):
+                    if entry.name not in EXCLUDE_PARTS and not ignored(path, ctx):
                         stack.append(path)
-                elif (entry.is_symlink() or entry.is_file()) and is_doc_file(path) and not ignored(path):
+                elif (entry.is_symlink() or entry.is_file()) and is_doc_file(path) and not ignored(path, ctx):
                     files.append(path)
             except OSError as exc:
                 problems.append(_unreadable(path, "entry", exc))
@@ -513,65 +631,68 @@ def _scan_doc_tree(base: Path, scandir) -> tuple[list[Path], list[Problem]]:
     return files, problems
 
 
-def doc_files(scandir=os.scandir) -> tuple[list[Path], list[Problem]]:
+def doc_files(scandir=os.scandir, ctx: DocContext | None = None) -> tuple[list[Path], list[Problem]]:
     """Documents in scope, plus findings for unreadable in-scope subtrees.
 
     `scandir` is injectable so traversal failures can be exercised
     deterministically without depending on permission bits.
     """
+    c = _ctx(ctx)
     files: list[Path] = []
     problems: list[Problem] = []
-    for base in _active_bases():
+    for base in _active_bases(c):
         if not base.exists():
             continue  # reported as a missing repo root by check_repo_roots()
-        found, failures = _scan_doc_tree(base, scandir)
+        found, failures = _scan_doc_tree(base, scandir, c)
         files.extend(found)
         problems.extend(failures)
-    for position, source, physical in _mounts():
-        if position.parts[0] not in ACTIVE_REPOS and source.parts[0] not in ACTIVE_REPOS:
+    for position, source, physical in _mounts(c):
+        if position.parts[0] not in c.active_repos and source.parts[0] not in c.active_repos:
             continue
         if physical is None or not physical.exists():
             problems.append(Problem(
-                physical if physical is not None else ROOT / source, 0,
+                physical if physical is not None else c.root / source, 0,
                 f"missing mount source: {source} (mount {position}): validation is inconclusive"))
-        elif position.parts[0] in ACTIVE_REPOS and source.parts[0] not in ACTIVE_REPOS:
+        elif position.parts[0] in c.active_repos and source.parts[0] not in c.active_repos:
             # The material belongs to an active repository but is kept in an
             # inactive one: scan its source, which the walk above did not reach.
             if physical.is_dir():
-                found, failures = _scan_doc_tree(physical, scandir)
+                found, failures = _scan_doc_tree(physical, scandir, c)
                 files.extend(found)
                 problems.extend(failures)
             elif is_doc_file(physical):
                 files.append(physical)
-    sources = [source for _position, source in _available_mounts()]
+    sources = [source for _position, source in _available_mounts(c)]
     by_position: dict[Path, Path] = {}
     # Source paths sort first, so a library-side file symlink cannot duplicate
     # its source document or replace it as the graph's authoritative input.
     for path in sorted(files, key=lambda p: (
             not any(p.is_relative_to(source) for source in sources), str(p))):
-        by_position.setdefault(_logical(path), path)
+        by_position.setdefault(_logical(path, c), path)
     return sorted(by_position.values()), problems
 
 
-def is_evidence_index(path: Path) -> bool:
-    parts = _logical(path).parts
+def is_evidence_index(path: Path, ctx: DocContext | None = None) -> bool:
+    parts = _logical(path, ctx).parts
     return len(parts) == 3 and parts[1] == "evidence" and parts[2] == "INDEX.md"
 
 
-def is_archive(path: Path) -> bool:
-    if is_evidence_index(path):
+def is_archive(path: Path, ctx: DocContext | None = None) -> bool:
+    c = _ctx(ctx)
+    if is_evidence_index(path, c):
         return False
-    parts = _logical(path).parts
+    parts = _logical(path, c).parts
     if "evidence" in parts[1:]:
         return True
-    return any(part in ARCHIVE_PARTS for part in parts)
+    return any(part in c.archive_parts for part in parts)
 
 
-def is_current_doc(path: Path) -> bool:
-    rel = _logical(path)
-    if is_archive(path):
+def is_current_doc(path: Path, ctx: DocContext | None = None) -> bool:
+    c = _ctx(ctx)
+    rel = _logical(path, c)
+    if is_archive(path, c):
         return False
-    return any(rel == prefix or prefix in rel.parents for prefix in CURRENT_DOC_PREFIXES)
+    return any(rel == prefix or prefix in rel.parents for prefix in c.current_doc_prefixes)
 
 
 def target_is_external(target: str) -> bool:
@@ -581,13 +702,18 @@ def target_is_external(target: str) -> bool:
     )
 
 
-def resolve_external_workspace_link(path: Path, target: str) -> Path | None:
+def resolve_external_workspace_link(
+    path: Path,
+    target: str,
+    ctx: DocContext | None = None,
+) -> Path | None:
     """Map GitHub OpenXCVR repo links to local sibling checkouts.
 
     Component repos often link to GitHub paths. During workspace validation,
     map known OpenXCVR repos back to local sibling checkouts when present.
     """
-    if ACTIVE_SCOPE != "workspace":
+    c = _ctx(ctx)
+    if c.active_scope != "workspace":
         return None
     raw = target.strip().strip("<>").split("#", 1)[0]
     match = re.match(
@@ -601,15 +727,15 @@ def resolve_external_workspace_link(path: Path, target: str) -> Path | None:
     repo = repo.removesuffix(".git")
     if org.lower() != "openxcvr":
         return None
-    repo = MANIFEST.get("workspace", {}).get("aliases", {}).get(repo, repo)
-    if repo in ALL_COMPONENT_REPOS or (ROOT_REPO and repo == ROOT_REPO):
-        local = repo_root(repo)
+    repo = c.manifest.get("workspace", {}).get("aliases", {}).get(repo, repo)
+    if repo in c.all_component_repos or (c.root_repo and repo == c.root_repo):
+        local = repo_root(repo, c)
     else:
         return None
     rel = Path(rest) if rest else Path("README.md")
     logical = Path(repo) / rel
     if any(logical == Path(link["path"]) or Path(link["path"]) in logical.parents
-           for link in MANIFEST.get("mounts", {}).get("links", [])):
+           for link in c.manifest.get("mounts", {}).get("links", [])):
         # Mounted material is linked into a checkout, never committed, so the
         # URL names nothing on GitHub: report it whether or not this checkout
         # holds the link. (No path under the null device exists.)
@@ -639,23 +765,32 @@ def normalize_target(target: str) -> str:
     return _split_target(target)[0]
 
 
-def resolve_markdown_link(path: Path, target: str) -> Path | None:
-    external = resolve_external_workspace_link(path, target)
+def resolve_markdown_link(
+    path: Path,
+    target: str,
+    ctx: DocContext | None = None,
+) -> Path | None:
+    c = _ctx(ctx)
+    external = resolve_external_workspace_link(path, target, c)
     if external is not None:
         return external
     target = normalize_target(target)
     if not target or target.startswith("#") or target_is_external(target):
         return None
-    return _resolve_local_target(path, target)
+    return _resolve_local_target(path, target, c)
 
 
-def resolve_rst_doc(path: Path, target: str) -> Path | None:
+def resolve_rst_doc(
+    path: Path,
+    target: str,
+    ctx: DocContext | None = None,
+) -> Path | None:
     if "<" in target and ">" in target:
         target = target.rsplit("<", 1)[1].rstrip(">")
     target = normalize_target(target)
     if not target or target.startswith("#") or target_is_external(target):
         return None
-    candidate = _resolve_local_target(path, target)
+    candidate = _resolve_local_target(path, target, ctx)
     if candidate.suffix:
         return candidate
     return candidate.with_suffix(".rst")
@@ -670,21 +805,6 @@ def _slugify(text: str) -> str:
     # Keep underscores to match GitHub's heading anchor algorithm.
     s = re.sub(r"[^a-z0-9\-_ ]", "", text.strip().lower())
     return s.replace(" ", "-")
-
-
-# Standalone custom targets, e.g. <a id="finding-1"></a>. Unlike headings,
-# these names are literal, and never participate in heading numbering.
-CUSTOM_ANCHOR = re.compile(
-    r""" {0,3}<a\s+(?:id|name)\s*=\s*(["'])([^"'<>\s]+)\1\s*></a>\s*""",
-    re.IGNORECASE,
-)
-CODE_FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
-LIST_ITEM = re.compile(r"^ {0,3}(?:[-+*]|[0-9]{1,9}[.)])(?: {1,4}(?=\S)| |$)")
-
-
-# Skip examples in the same way for heading, link and reachability checks.
-# Inline code still contributes its visible text to a heading slug.
-MD_LITERAL = re.compile(r"(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)|<!--.*?(?:-->|$)")
 
 
 def _markdown_lines(text: str, *, links: bool = False):
@@ -776,8 +896,9 @@ def _doc_anchors(path: Path) -> set[str]:
     return out
 
 
-def _outbound_local_links(path: Path):
+def _outbound_local_links(path: Path, ctx: DocContext | None = None):
     """Yield (resolved_path_or_None, fragment) for local links (inline + reference-style)."""
+    c = _ctx(ctx)
     try:
         text = _link_text(path)
     except OSError:
@@ -791,15 +912,16 @@ def _outbound_local_links(path: Path):
         if not raw:
             continue
         target, frag = _split_target(raw)
-        resolved = resolve_markdown_link(path, raw)
+        resolved = resolve_markdown_link(path, raw, c)
         if resolved is None and not target and frag:
             # Same-page fragment (#heading): the source document is the target.
             resolved = path
         yield resolved, frag
 
 
-def _reachable_from(starts: list[Path]) -> set[Path]:
+def _reachable_from(starts: list[Path], ctx: DocContext | None = None) -> set[Path]:
     """DFS the local-link graph from the given start paths."""
+    c = _ctx(ctx)
     seen: set[Path] = set()
     queue = [s.resolve() for s in starts if s.exists()]
     for q in queue:
@@ -808,25 +930,26 @@ def _reachable_from(starts: list[Path]) -> set[Path]:
         node = queue.pop()
         if node.suffix not in DOC_SUFFIXES or not node.exists():
             continue
-        if is_archive(node):
+        if is_archive(node, c):
             continue
-        for resolved, _frag in _outbound_local_links(node):
+        for resolved, _frag in _outbound_local_links(node, c):
             if resolved and resolved not in seen and resolved.exists():
                 seen.add(resolved)
                 queue.append(resolved)
     return seen
 
 
-def check_links(files: list[Path]) -> list[Problem]:
+def check_links(files: list[Path], ctx: DocContext | None = None) -> list[Problem]:
+    c = _ctx(ctx)
     problems: list[Problem] = []
     for path in files:
-        if is_archive(path):
+        if is_archive(path, c):
             continue
         text = _link_text(path)
         defs = _ref_defs(text)
         for line_no, line in enumerate(text.splitlines(), 1):
             for match in MD_LINK_RE.finditer(line):
-                resolved = resolve_markdown_link(path, match.group(1))
+                resolved = resolve_markdown_link(path, match.group(1), c)
                 if resolved and resolved.suffix.lower() == ".pdf":
                     continue
                 if resolved and not resolved.exists():
@@ -835,7 +958,7 @@ def check_links(files: list[Path]) -> list[Problem]:
                 label = (match.group(2) or match.group(1)).lower()
                 raw = defs.get(label)
                 if raw:
-                    resolved = resolve_markdown_link(path, raw)
+                    resolved = resolve_markdown_link(path, raw, c)
                     if resolved and resolved.suffix.lower() == ".pdf":
                         continue
                     if resolved and not resolved.exists():
@@ -848,13 +971,13 @@ def check_links(files: list[Path]) -> list[Problem]:
             if path.suffix == ".rst":
                 for regex, kind in ((RST_DOC_RE, "RST doc link"), (RST_REF_RE, "RST ref")):
                     for match in regex.finditer(line):
-                        resolved = resolve_rst_doc(path, match.group(1))
+                        resolved = resolve_rst_doc(path, match.group(1), c)
                         if resolved and not resolved.exists() and kind == "RST doc link":
                             problems.append(Problem(path, line_no, f"broken {kind}: {match.group(1)}"))
     return problems
 
 
-def check_name_drift(files: list[Path]) -> list[Problem]:
+def check_name_drift(files: list[Path], ctx: DocContext | None = None) -> list[Problem]:
     """Superseded names in current docs are flagged unless inside a historical fence.
 
     Markdown: <!-- historical: begin --> ... <!-- historical: end -->
@@ -863,11 +986,11 @@ def check_name_drift(files: list[Path]) -> list[Problem]:
     Block-scoped, not word-on-line. Tokens on the RST directive line are still
     flagged. Unclosed Markdown fences are reported as an error.
     """
-    patterns = (STALE_PATTERNS if STALE_TOKENS == _STALE_PATTERNS_TOKENS
-                else _compile_stale_patterns(STALE_TOKENS))
+    c = _ctx(ctx)
+    patterns = c.stale_patterns
     problems: list[Problem] = []
     for path in files:
-        if not is_current_doc(path):
+        if not is_current_doc(path, c):
             continue
         in_hist = False
         fence_open_line = 0
@@ -914,20 +1037,23 @@ def check_name_drift(files: list[Path]) -> list[Problem]:
     return problems
 
 
-def check_entrypoints() -> list[Problem]:
+def check_entrypoints(ctx: DocContext | None = None) -> list[Problem]:
+    c = _ctx(ctx)
     problems: list[Problem] = []
-    for rel in ENTRY_POINTS:
-        if not workspace_path(rel).exists():
-            problems.append(Problem(workspace_path(rel).parent, 0, f"missing entrypoint: {rel}"))
+    for rel in c.entry_points:
+        target = workspace_path(rel, c)
+        if not target.exists():
+            problems.append(Problem(target.parent, 0, f"missing entrypoint: {rel}"))
     return problems
 
 
-def check_repo_roots() -> list[Problem]:
+def check_repo_roots(ctx: DocContext | None = None) -> list[Problem]:
     """Fail closed on scope repos whose checkout is missing or unreadable:
     a silently skipped repo would pass with a subset of the workspace."""
+    c = _ctx(ctx)
     problems: list[Problem] = []
-    for repo in ACTIVE_REPOS:
-        base = repo_root(repo)
+    for repo in c.active_repos:
+        base = repo_root(repo, c)
         if not base.exists():
             problems.append(Problem(base, 0, f"missing repo root: {repo} (expected at {base})"))
             continue
@@ -954,13 +1080,14 @@ def check_unreadable(files: list[Path]) -> list[Problem]:
     return problems
 
 
-def check_nav_size() -> list[Problem]:
+def check_nav_size(ctx: DocContext | None = None) -> list[Problem]:
+    c = _ctx(ctx)
     problems: list[Problem] = []
-    for rel in ENTRY_POINTS:
-        path = workspace_path(rel)
+    for rel in c.entry_points:
+        path = workspace_path(rel, c)
         if not path.exists():
             continue
-        budget = NAV_BUDGET_OVERRIDES.get(str(rel), NAV_BUDGET_DEFAULT)
+        budget = c.nav_budget_overrides.get(str(rel), c.nav_budget_default)
         try:
             n = len(path.read_text(encoding="utf-8", errors="replace").splitlines())
         except OSError:
@@ -970,13 +1097,14 @@ def check_nav_size() -> list[Problem]:
     return problems
 
 
-def check_self_location() -> list[Problem]:
+def check_self_location(ctx: DocContext | None = None) -> list[Problem]:
     """Entry docs must answer what/who/where-next in the first 20 non-blank lines:
     a title, a prose purpose line, and at least one outbound local doc link
     (inline, reference-style, or RST :doc:`)."""
+    c = _ctx(ctx)
     problems: list[Problem] = []
-    for rel in ENTRY_POINTS:
-        path = workspace_path(rel)
+    for rel in c.entry_points:
+        path = workspace_path(rel, c)
         if not path.exists():
             continue
         try:
@@ -1004,25 +1132,27 @@ def check_self_location() -> list[Problem]:
     return problems
 
 
-def _reach_exempt(path: Path) -> bool:
-    rel = _logical(path)
-    return any(rel == pre or pre in rel.parents for pre in REACH_EXEMPT_PREFIXES)
+def _reach_exempt(path: Path, ctx: DocContext) -> bool:
+    rel = _logical(path, ctx)
+    return any(rel == pre or pre in rel.parents for pre in ctx.reach_exempt_prefixes)
 
 
-def check_reachability(files: list[Path]) -> list[Problem]:
-    current = {p.resolve() for p in files if is_current_doc(p) and not _reach_exempt(p)}
-    seen = _reachable_from([workspace_path(e) for e in ENTRY_POINTS])
+def check_reachability(files: list[Path], ctx: DocContext | None = None) -> list[Problem]:
+    c = _ctx(ctx)
+    current = {p.resolve() for p in files if is_current_doc(p, c) and not _reach_exempt(p, c)}
+    seen = _reachable_from([workspace_path(e, c) for e in c.entry_points], c)
     orphans = sorted(current - seen)
     return [Problem(p, 0, "orphan: not reachable from any entry point") for p in orphans]
 
 
-def check_anchors(files: list[Path]) -> list[Problem]:
+def check_anchors(files: list[Path], ctx: DocContext | None = None) -> list[Problem]:
+    c = _ctx(ctx)
     problems: list[Problem] = []
     anchor_cache: dict[Path, set[str]] = {}
     for path in files:
-        if is_archive(path):
+        if is_archive(path, c):
             continue
-        for resolved, frag in _outbound_local_links(path):
+        for resolved, frag in _outbound_local_links(path, c):
             if not resolved or not frag or not resolved.exists():
                 continue
             # RST anchor resolution uses a different model; skip non-.md targets.
@@ -1035,76 +1165,89 @@ def check_anchors(files: list[Path]) -> list[Problem]:
     return problems
 
 
-def check_personas() -> list[Problem]:
+def check_personas(ctx: DocContext | None = None) -> list[Problem]:
     """For each persona, BFS from its start doc and require every expected
     next-hop target to be reachable along that persona's own path (C4)."""
+    c = _ctx(ctx)
     problems: list[Problem] = []
-    routes = ACTIVE_PERSONAS if ACTIVE_PERSONAS is not None else MANIFEST.get("personas", {})
+    routes = c.active_personas if c.active_personas is not None else c.manifest.get("personas", {})
     for name, route in routes.items():
-        start = workspace_path(Path(route["start"]))
+        start = workspace_path(Path(route["start"]), c)
         if not start.exists():
             problems.append(Problem(start, 0, f"persona '{name}': start doc missing"))
             continue
-        reachable = _reachable_from([start])
+        reachable = _reachable_from([start], c)
         for target in route.get("expect", []):
-            tgt = workspace_path(Path(target)).resolve()
+            tgt = workspace_path(Path(target), c).resolve()
             if tgt not in reachable:
                 problems.append(Problem(
                     start, 0, f"persona '{name}': {target} not reachable from {route['start']}"))
     return problems
 
 
-def check_retired_name_parity() -> list[Problem]:
+def check_retired_name_parity(ctx: DocContext | None = None) -> list[Problem]:
     """Fail closed if [canonical_names].superseded disagrees with family.toml [names.retired]."""
-    if not ACTIVE_FAMILY_MANIFEST:
+    c = _ctx(ctx)
+    if not c.active_family_manifest:
         return []
-    target_path = workspace_path(Path(ACTIVE_FAMILY_MANIFEST))
+    target_path = workspace_path(Path(c.active_family_manifest), c)
     try:
         with target_path.open("rb") as fh:
             data = tomllib.load(fh)
     except (OSError, ValueError) as exc:
         return [Problem(
             target_path, 0,
-            f"cannot read family manifest {ACTIVE_FAMILY_MANIFEST}: {exc}")]
+            f"cannot read family manifest {c.active_family_manifest}: {exc}")]
     names = data.get("names")
     if not isinstance(names, dict) or not isinstance(names.get("retired"), dict):
         return [Problem(
             target_path, 0,
-            f"missing [names.retired] table in {ACTIVE_FAMILY_MANIFEST}")]
+            f"missing [names.retired] table in {c.active_family_manifest}")]
     family_retired = names["retired"]
-    validator_set = set(STALE_TOKENS)
+    validator_set = set(c.stale_tokens)
     family_set = set(family_retired)
     if validator_set != family_set:
         validator_only = ", ".join(sorted(validator_set - family_set)) or "none"
         family_only = ", ".join(sorted(family_set - validator_set)) or "none"
-        manifest = MANIFEST_PATH if MANIFEST_PATH is not None else target_path
+        manifest = c.manifest_path if c.manifest_path is not None else target_path
         return [Problem(
             manifest, 0,
-            f"retired name list differs from {ACTIVE_FAMILY_MANIFEST}: "
+            f"retired name list differs from {c.active_family_manifest}: "
             f"validator-only={validator_only}; family-only={family_only}")]
     return []
 
 
-def _scope_flag() -> str:
+def _scope_flag(ctx: DocContext) -> str:
     """The selector that reproduces this run, for the generated header."""
-    if ACTIVE_SCOPE in ("project", "workspace"):
-        return f"--{ACTIVE_SCOPE}"
-    return f"--scope {ACTIVE_SCOPE}"
+    if ctx.active_scope in ("project", "workspace"):
+        return f"--{ctx.active_scope}"
+    return f"--scope {ctx.active_scope}"
 
 
-def _manifest_display_path() -> str:
-    if MANIFEST_PATH.is_relative_to(TOOL_REPO_ROOT):
-        return f"openxcvr-lib/{MANIFEST_PATH.relative_to(TOOL_REPO_ROOT)}"
-    loc = _locate(MANIFEST_PATH)
+def _manifest_display_path(ctx: DocContext) -> str:
+    manifest_path = ctx.manifest_path
+    if manifest_path is None:
+        return ""
+    if manifest_path.is_relative_to(TOOL_REPO_ROOT):
+        return f"openxcvr-lib/{manifest_path.relative_to(TOOL_REPO_ROOT)}"
+    loc = _locate(manifest_path, ctx)
     if loc is not None:
         return str(Path(loc[0], *loc[1].parts))
-    if MANIFEST_PATH.is_relative_to(ROOT):
-        return str(MANIFEST_PATH.relative_to(ROOT))
-    return MANIFEST_PATH.name
+    if manifest_path.is_relative_to(ctx.root):
+        return str(manifest_path.relative_to(ctx.root))
+    return manifest_path.name
 
 
-def inventory(files, name_probs, orphan_probs, anchor_probs, link_probs) -> str:
-    scope_flag = _scope_flag()
+def inventory(
+    files,
+    name_probs,
+    orphan_probs,
+    anchor_probs,
+    link_probs,
+    ctx: DocContext | None = None,
+) -> str:
+    c = _ctx(ctx)
+    scope_flag = _scope_flag(c)
     lines = [
         "# Documentation Inventory",
         "",
@@ -1115,16 +1258,16 @@ def inventory(files, name_probs, orphan_probs, anchor_probs, link_probs) -> str:
         "## Counts",
         "",
     ]
-    for repo in ACTIVE_REPOS:
-        base = repo_root(repo)
+    for repo in c.active_repos:
+        base = repo_root(repo, c)
         count = sum(
             1 for path in files
-            if ((loc := _locate(path)) is not None and loc[0] == repo)
+            if ((loc := _locate(path, c)) is not None and loc[0] == repo)
             or (loc is None and (path == base or base in path.parents))
         )
         lines.append(f"- `{repo}`: {count} documentation files")
-    lines += ["", f"## Entry points (single source: {_manifest_display_path()})", ""]
-    lines += [f"- `{p}`" for p in (str(e) for e in ENTRY_POINTS)]
+    lines += ["", f"## Entry points (single source: {_manifest_display_path(c)})", ""]
+    lines += [f"- `{p}`" for p in (str(e) for e in c.entry_points)]
     lines += [
         "",
         "## Health summary",
@@ -1151,46 +1294,46 @@ def main(argv: list[str] | None = None) -> int:
     manifests = sorted((TOOL_REPO_ROOT / "docs").glob("*manifest.toml"))
     if args.manifest is None and len(manifests) != 1:
         parser.error("--manifest is required when docs/ does not contain exactly one manifest")
-    initialize(args.manifest or manifests[0])
+    ctx = DocContext.from_manifest(args.manifest or manifests[0])
 
     selected = [args.all, args.project, args.workspace, args.scope is not None]
     if sum(bool(v) for v in selected) != 1:
         parser.error("pass exactly one of --all, --project, --workspace, or --scope")
-    configure_scope(args.scope if args.scope is not None
-                    else ("project" if args.project else "workspace"))
+    ctx = ctx.with_scope(args.scope if args.scope is not None
+                         else ("project" if args.project else "workspace"))
 
-    files, traversal_probs = doc_files()
-    root_probs = check_repo_roots()
+    files, traversal_probs = doc_files(ctx=ctx)
+    root_probs = check_repo_roots(ctx)
     read_probs = check_unreadable(files)
     if not files and not root_probs and not traversal_probs:
         root_probs = root_probs + [Problem(
-            repo_root(ACTIVE_REPOS[0]), 0,
+            repo_root(ctx.active_repos[0], ctx), 0,
             "no documentation files found in scope: refusing to pass an empty validation")]
     inputs_complete = not bool(root_probs or traversal_probs or read_probs)
     # Unreadable inputs are already findings; do not also run content checks
     # that would crash on them.
     unreadable = {p.path for p in read_probs}
     checkable = [f for f in files if f not in unreadable]
-    entry_probs = check_entrypoints()
-    link_probs = check_links(checkable)
-    name_probs = check_name_drift(checkable)
-    size_probs = check_nav_size()
-    selfloc_probs = check_self_location()
-    orphan_probs = check_reachability(checkable)
-    anchor_probs = check_anchors(checkable)
-    persona_probs = check_personas()
-    parity_probs = check_retired_name_parity() if ACTIVE_FAMILY_MANIFEST else []
+    entry_probs = check_entrypoints(ctx)
+    link_probs = check_links(checkable, ctx)
+    name_probs = check_name_drift(checkable, ctx)
+    size_probs = check_nav_size(ctx)
+    selfloc_probs = check_self_location(ctx)
+    orphan_probs = check_reachability(checkable, ctx)
+    anchor_probs = check_anchors(checkable, ctx)
+    persona_probs = check_personas(ctx)
+    parity_probs = check_retired_name_parity(ctx) if ctx.active_family_manifest else []
     problems = (root_probs + traversal_probs + read_probs + entry_probs + link_probs
                 + name_probs + size_probs + selfloc_probs + orphan_probs
                 + anchor_probs + persona_probs + parity_probs)
 
     if args.write_inventory:
         inventory_rel = Path(
-            MANIFEST.get("inventory", {}).get("path", "openxcvr/docs/inventory.md"))
-        inventory_path = workspace_path(inventory_rel)
+            ctx.manifest.get("inventory", {}).get("path", "openxcvr/docs/inventory.md"))
+        inventory_path = workspace_path(inventory_rel, ctx)
         if inputs_complete:
             inventory_path.write_text(
-                inventory(files, name_probs, orphan_probs, anchor_probs, link_probs),
+                inventory(files, name_probs, orphan_probs, anchor_probs, link_probs, ctx),
                 encoding="utf-8")
         else:
             print(
@@ -1199,10 +1342,10 @@ def main(argv: list[str] | None = None) -> int:
 
     if problems:
         for problem in problems:
-            print(problem.render(), file=sys.stderr)
+            print(problem.render(ctx), file=sys.stderr)
         return 1
 
-    print(f"OK: checked {len(files)} documentation files ({ACTIVE_SCOPE})")
+    print(f"OK: checked {len(files)} documentation files ({ctx.active_scope})")
     if args.write_inventory:
         print("OK: refreshed docs/inventory.md")
     return 0

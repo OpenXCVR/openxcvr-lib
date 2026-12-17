@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-import importlib.util
 import json
 import os
 from pathlib import Path
@@ -18,15 +17,18 @@ import re
 import subprocess
 import sys
 
-_SPEC = importlib.util.spec_from_file_location(
-    "parity_checker_for_codegen", Path(__file__).with_name("check-parity-fixtures.py"))
-_checker = importlib.util.module_from_spec(_SPEC)
-_SPEC.loader.exec_module(_checker)
+_TOOLS_DIR = str(Path(__file__).resolve().parent)
+if _TOOLS_DIR not in sys.path:
+    sys.path.insert(0, _TOOLS_DIR)
 
-KINDS = _checker.KINDS
+from openxcvr_tools.parity_common import (  # noqa: E402
+    DISPOSITIONS,
+    INPUT_NAMES,
+    KINDS,
+    load_unique_yaml,
+)
+
 DEFAULT_DIR = Path(__file__).resolve().parents[2] / "openxcvr" / "lib" / "tests" / "fixtures" / "parity"
-INPUT_NAMES = sorted([f"{kind}.yaml" for kind in KINDS] + ["_shape.yaml", "differences.yaml", "donor_inventory.yaml"])
-DISPOSITIONS = ("executable", "source_only", "none")
 
 # Explicit layouts, independent of which cases are in the input. A field is
 # name:type; ? marks presence separately from the zero value, [] a counted
@@ -318,12 +320,7 @@ def struct_declarations():
 
 
 def read_yaml(raw, name):
-    if _checker.yaml is None:
-        raise GenerationError("PyYAML is required")
-    try:
-        return _checker.yaml.load(raw[name], Loader=_checker._UniqueKeyLoader)
-    except (_checker.yaml.YAMLError, TypeError) as error:
-        raise GenerationError(f"{name}: unreadable YAML: {error}") from error
+    return load_unique_yaml(raw[name], name=name, error_cls=GenerationError)
 
 
 def difference_links(raw):

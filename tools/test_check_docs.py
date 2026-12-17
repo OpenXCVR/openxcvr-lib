@@ -1,17 +1,17 @@
 """Self-test for the documentation checker.
 
 Dependency-free (stdlib unittest). Run:  python3 -m unittest tools.test_check_docs -v
-The validator keeps mutable module-level config; every test monkeypatches it, so
-CheckDocsTestCase snapshots and restores those globals to prevent cross-class leak
-(unittest runs classes in alphabetical order).
+Unit tests construct explicit immutable `DocContext` instances rather than
+mutating module-level globals, so test classes cannot leak state across runs.
 
 Two test layers exercise worktree coverage:
-  * module-level tests patch ROOT/REPO_BASES directly (fast, no git needed);
+  * module-level tests construct `DocContext(root=..., repo_bases=...)` directly (fast, no git needed);
   * CliWorktreeRegressionTest builds a throwaway git repository with a real
     linked worktree and runs the real documentation CLI inside it, so workspace
 discovery is exercised exactly as on the dev host (skipped when git is absent).
 """
 
+from concurrent.futures import ThreadPoolExecutor
 import importlib.util
 import os
 import shutil
@@ -27,31 +27,84 @@ checkdocs = importlib.util.module_from_spec(_SPEC)
 # Register in sys.modules BEFORE exec so @dataclass can resolve string
 # annotations (from __future__ import annotations) via the module namespace.
 sys.modules["check_docs"] = checkdocs
-_SPEC.loader.exec_module(checkdocs)  # module scope: globals exist before any test
+_SPEC.loader.exec_module(checkdocs)
 
-_PATCHABLE = (
-    "ROOT", "ROOT_REPO", "ALL_COMPONENT_REPOS", "ACTIVE_SCOPE", "ACTIVE_REPOS",
-    "ACTIVE_PERSONAS", "ACTIVE_FAMILY_MANIFEST",
-    "ENTRY_POINTS", "CURRENT_DOC_PREFIXES", "STALE_TOKENS",
-    "STALE_PATTERNS", "_STALE_PATTERNS_TOKENS",
-    "NAV_BUDGET_DEFAULT", "NAV_BUDGET_OVERRIDES", "MANIFEST", "MANIFEST_PATH",
-    "REACH_EXEMPT_PREFIXES", "REPO_BASES", "SNAPSHOT_PREFIXES",
-)
+_TOOL_SRC = Path(__file__).resolve().parent / (Path(_SPEC.origin).name)
+
+_MANIFEST_HEADER = """\
+[entry_points]
+required = [
+{entries}]
+
+[current_doc_prefixes]
+prefixes = [
+{prefixes}]
+
+[reachability]
+exempt_prefixes = []
+
+[nav_budgets]
+default = 140
+
+[canonical_names]
+current = ["OpenXCVR"]
+
+[canonical_names.superseded]
+"retired-example-lib" = "renamed to libopenxcvr"
+
+[scopes.workspace]
+repos = ["openxcvr", "openxcvr-lib"]
+
+[scopes.project]
+repos = ["openxcvr"]
+entry_points = [
+  "openxcvr/README.md",
+  "openxcvr/docs/README.md",
+]
+current_doc_prefixes = [
+  "openxcvr/README.md",
+  "openxcvr/docs",
+]
+
+[scopes.reference]
+repos = ["openxcvr-lib"]
+entry_points = ["openxcvr-lib/docs/reference/README.md"]
+current_doc_prefixes = ["openxcvr-lib/docs/reference"]
+"""
+
+
+def _fixture_manifest(hub_docs: bool) -> str:
+    """A minimal valid manifest; hub_docs=False keeps the hub repo in the
+    workspace scope while removing it from entry points and current prefixes
+    (for the missing-root fail-closed test)."""
+    entries = "  \"openxcvr-lib/README.md\",\n  \"openxcvr-lib/docs/reports/README.md\",\n"
+    prefixes = "  \"openxcvr-lib/README.md\",\n  \"openxcvr-lib/docs/reports\",\n"
+    if hub_docs:
+        entries = "  \"openxcvr/README.md\",\n" + entries
+        prefixes = "  \"openxcvr/README.md\",\n  \"openxcvr/docs\",\n" + prefixes
+    return _MANIFEST_HEADER.format(entries=entries, prefixes=prefixes)
+
+
+# Unit tests use only synthetic configuration, not the maintainer's live manifest.
+with tempfile.TemporaryDirectory() as _config_tmp:
+    _config = Path(_config_tmp) / "fixture-manifest.toml"
+    _config.write_text(
+        _fixture_manifest(True)
+        + '\n[workspace]\nrepos = ["openxcvr", "openxcvr-lib", "sample-driver", "sample-package"]\n'
+        'archive_parts = [".archive", "archive", "history", "plans", "status", "superpowers"]\n',
+        encoding="utf-8",
+    )
+    _BASE_CTX = checkdocs.DocContext.from_manifest(_config).replace(
+        repo_bases={},
+        manifest_path=checkdocs.TOOL_REPO_ROOT / "docs/fixture-manifest.toml",
+    )
 
 
 class CheckDocsTestCase(unittest.TestCase):
-    """Snapshot/restore mutable module globals so test classes can't leak state."""
+    """Build isolated `DocContext` values for unit tests without mutating globals."""
 
-    def setUp(self):
-        self._saved = {n: getattr(checkdocs, n, None) for n in _PATCHABLE}
-        # Default to the pre-worktree model (repos = ROOT/<repo> dirs) so the
-        # original ROOT-patching tests keep their meaning; tests that exercise
-        # the worktree view set REPO_BASES explicitly.
-        checkdocs.REPO_BASES = {}
-
-    def tearDown(self):
-        for n, v in self._saved.items():
-            setattr(checkdocs, n, v)
+    def make_ctx(self, **overrides) -> checkdocs.DocContext:
+        return _BASE_CTX.replace(**overrides)
 
 
 class CheckLinksTest(CheckDocsTestCase):
@@ -59,8 +112,8 @@ class CheckLinksTest(CheckDocsTestCase):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
             (root / "a.md").write_text("# a\n[x](missing.md)\n", encoding="utf-8")
-            checkdocs.ROOT = root
-            probs = checkdocs.check_links([root / "a.md"])
+            ctx = self.make_ctx(root=root)
+            probs = checkdocs.check_links([root / "a.md"], ctx)
             self.assertTrue(any("broken Markdown link" in p.message for p in probs))
 
     def test_indented_prose_keeps_links_but_code_does_not(self):
@@ -69,7 +122,7 @@ class CheckLinksTest(CheckDocsTestCase):
                               ("10. Item\n", 4), ("Paragraph", 0)):
             with self.subTest(start=start), tempfile.TemporaryDirectory() as d:
                 root = Path(d)
-                checkdocs.ROOT = root
+                ctx = self.make_ctx(root=root)
                 a = root / "a.md"
                 b = root / "b.md"
                 b.write_text("# Present\n", encoding="utf-8")
@@ -79,26 +132,26 @@ class CheckLinksTest(CheckDocsTestCase):
                     f"{pad}    [example](example.md) [fake](#code)\n\n"
                     f"{pad}~~~md\n{pad}[fake](#fenced)\n{pad}~~~\n",
                     encoding="utf-8")
-                self.assertEqual([(p.line, p.message) for p in checkdocs.check_links([a])],
+                self.assertEqual([(p.line, p.message) for p in checkdocs.check_links([a], ctx)],
                                  [(start.count("\n") + 2, "broken Markdown link: absent.md")])
-                self.assertEqual([p.message for p in checkdocs.check_anchors([a])],
+                self.assertEqual([p.message for p in checkdocs.check_anchors([a], ctx)],
                                  ["dangling anchor: b.md#gone"])
-                self.assertEqual(checkdocs._reachable_from([a]), {a, b})
+                self.assertEqual(checkdocs._reachable_from([a], ctx), {a, b})
 
     def test_valid_inline_link_ok(self):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
             (root / "a.md").write_text("# a\n[x](b.md)\n", encoding="utf-8")
             (root / "b.md").write_text("# b\n", encoding="utf-8")
-            checkdocs.ROOT = root
-            self.assertEqual(checkdocs.check_links([root / "a.md", root / "b.md"]), [])
+            ctx = self.make_ctx(root=root)
+            self.assertEqual(checkdocs.check_links([root / "a.md", root / "b.md"], ctx), [])
 
     def test_broken_reference_style_link_flagged(self):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
             (root / "a.md").write_text("# a\n[x][ref]\n\n[ref]: missing.md\n", encoding="utf-8")
-            checkdocs.ROOT = root
-            probs = checkdocs.check_links([root / "a.md"])
+            ctx = self.make_ctx(root=root)
+            probs = checkdocs.check_links([root / "a.md"], ctx)
             self.assertTrue(any("reference link" in p.message for p in probs))
 
 
@@ -133,8 +186,8 @@ class RstRoleFormatTest(CheckDocsTestCase):
             root = Path(d)
             f = root / name
             f.write_text(text, encoding="utf-8")
-            checkdocs.ROOT = root
-            return checkdocs.check_links([f])
+            ctx = self.make_ctx(root=root)
+            return checkdocs.check_links([f], ctx)
 
     # --- inert roles in ordinary Markdown ---
 
@@ -181,9 +234,9 @@ class RstRoleFormatTest(CheckDocsTestCase):
                 "# a\n:doc:`missing` [ok](b.md) and [ok][r]\n\n[r]: b.md\n",
                 encoding="utf-8")
             (root / "b.md").write_text("# b\n", encoding="utf-8")
-            checkdocs.ROOT = root
+            ctx = self.make_ctx(root=root)
             self.assertEqual(
-                checkdocs.check_links([root / "a.md", root / "b.md"]), [])
+                checkdocs.check_links([root / "a.md", root / "b.md"], ctx), [])
 
     def test_role_shaped_token_creates_no_reachability_edge(self):
         # A :doc:-shaped token in Markdown must not manufacture a graph edge:
@@ -193,13 +246,14 @@ class RstRoleFormatTest(CheckDocsTestCase):
             (root / "README.md").write_text("# r\nsee [a](a.md)\n", encoding="utf-8")
             (root / "a.md").write_text("# a\n:doc:`b`\n", encoding="utf-8")
             (root / "b.rst").write_text("B\n=\n", encoding="utf-8")
-            checkdocs.ROOT = root
-            checkdocs.ENTRY_POINTS = [Path("README.md")]
-            checkdocs.CURRENT_DOC_PREFIXES = (
-                Path("README.md"), Path("a.md"), Path("b.rst"))
-            checkdocs.REACH_EXEMPT_PREFIXES = ()
+            ctx = self.make_ctx(
+                root=root,
+                entry_points=(Path("README.md"),),
+                current_doc_prefixes=(Path("README.md"), Path("a.md"), Path("b.rst")),
+                reach_exempt_prefixes=(),
+            )
             probs = checkdocs.check_reachability(
-                [root / "README.md", root / "a.md", root / "b.rst"])
+                [root / "README.md", root / "a.md", root / "b.rst"], ctx)
             self.assertEqual([p.path.name for p in probs], ["b.rst"])
 
     # --- roles stay executable links in .rst files ---
@@ -240,10 +294,10 @@ class RstRoleFormatTest(CheckDocsTestCase):
             (root / "nested").mkdir()
             (root / "nested" / "sub.rst").write_text(
                 "Sub\n===\nSee :doc:`../b`.\n", encoding="utf-8")
-            checkdocs.ROOT = root
+            ctx = self.make_ctx(root=root)
             self.assertEqual(
                 checkdocs.check_links(
-                    [root / "a.rst", root / "b.rst", root / "nested" / "sub.rst"]),
+                    [root / "a.rst", root / "b.rst", root / "nested" / "sub.rst"], ctx),
                 [])
 
 
@@ -258,10 +312,12 @@ class HistoricalMarkerControlTest(CheckDocsTestCase):
             (root / "docs").mkdir()
             f = root / "docs" / "C.md"
             f.write_text(text, encoding="utf-8")
-            checkdocs.ROOT = root
-            checkdocs.CURRENT_DOC_PREFIXES = (Path("docs"),)
-            checkdocs.STALE_TOKENS = ("retired-example-pkg",)
-            return checkdocs.check_name_drift([f])
+            ctx = self.make_ctx(
+                root=root,
+                current_doc_prefixes=(Path("docs"),),
+                stale_tokens=("retired-example-pkg",),
+            )
+            return checkdocs.check_name_drift([f], ctx)
 
     def test_token_immediately_after_closing_marker_fails_at_exact_line(self):
         probs = self._run_name(
@@ -287,8 +343,8 @@ class HistoricalMarkerControlTest(CheckDocsTestCase):
                 "<!-- historical: begin -->\n[old](gone.md)\n"
                 "<!-- historical: end -->\n",
                 encoding="utf-8")
-            checkdocs.ROOT = root
-            probs = checkdocs.check_links([f])
+            ctx = self.make_ctx(root=root)
+            probs = checkdocs.check_links([f], ctx)
             self.assertEqual(
                 [p.message for p in probs], ["broken Markdown link: gone.md"])
 
@@ -297,18 +353,16 @@ class EntrypointTest(CheckDocsTestCase):
     def test_missing_entrypoint_flagged(self):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
-            checkdocs.ROOT = root
-            checkdocs.ENTRY_POINTS = [Path("README.md")]
-            probs = checkdocs.check_entrypoints()
+            ctx = self.make_ctx(root=root, entry_points=(Path("README.md"),))
+            probs = checkdocs.check_entrypoints(ctx)
             self.assertTrue(any("missing entrypoint" in p.message for p in probs))
 
     def test_present_entrypoint_ok(self):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
             (root / "README.md").write_text("# r\n", encoding="utf-8")
-            checkdocs.ROOT = root
-            checkdocs.ENTRY_POINTS = [Path("README.md")]
-            self.assertEqual(checkdocs.check_entrypoints(), [])
+            ctx = self.make_ctx(root=root, entry_points=(Path("README.md"),))
+            self.assertEqual(checkdocs.check_entrypoints(ctx), [])
 
 
 class SizeCapTest(CheckDocsTestCase):
@@ -316,11 +370,13 @@ class SizeCapTest(CheckDocsTestCase):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
             (root / "BIG.md").write_text("# t\n" + "x\n" * 200, encoding="utf-8")
-            checkdocs.ROOT = root
-            checkdocs.ENTRY_POINTS = [Path("BIG.md")]
-            checkdocs.NAV_BUDGET_DEFAULT = 120
-            checkdocs.NAV_BUDGET_OVERRIDES = {}
-            probs = checkdocs.check_nav_size()
+            ctx = self.make_ctx(
+                root=root,
+                entry_points=(Path("BIG.md"),),
+                nav_budget_default=120,
+                nav_budget_overrides={},
+            )
+            probs = checkdocs.check_nav_size(ctx)
             self.assertTrue(any("size budget" in p.message for p in probs))
 
 
@@ -329,9 +385,8 @@ class SelfLocationTest(CheckDocsTestCase):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
             (root / "E.md").write_text(text, encoding="utf-8")
-            checkdocs.ROOT = root
-            checkdocs.ENTRY_POINTS = [Path("E.md")]
-            return checkdocs.check_self_location()
+            ctx = self.make_ctx(root=root, entry_points=(Path("E.md"),))
+            return checkdocs.check_self_location(ctx)
 
     def test_missing_nexthop_flagged(self):
         probs = self._run("# Title\nThis repo owns X.\nNo links here.\n")
@@ -361,10 +416,12 @@ class NameDriftTest(CheckDocsTestCase):
             (root / "docs").mkdir()
             f = root / "docs" / "C.md"
             f.write_text(text, encoding="utf-8")
-            checkdocs.ROOT = root
-            checkdocs.CURRENT_DOC_PREFIXES = (Path("docs"),)
-            checkdocs.STALE_TOKENS = ("retired-example-pkg",)
-            return checkdocs.check_name_drift([f])
+            ctx = self.make_ctx(
+                root=root,
+                current_doc_prefixes=(Path("docs"),),
+                stale_tokens=("retired-example-pkg",),
+            )
+            return checkdocs.check_name_drift([f], ctx)
 
     def test_bare_flagged(self):
         self.assertTrue(self._run("Use retired-example-pkg now.\n"))
@@ -390,12 +447,14 @@ class ReachabilityTest(CheckDocsTestCase):
             (root / "README.md").write_text("# r\nsee [a](a.md)\n", encoding="utf-8")
             (root / "a.md").write_text("# a\n", encoding="utf-8")
             (root / "b.md").write_text("# b\n", encoding="utf-8")
-            checkdocs.ROOT = root
-            checkdocs.ENTRY_POINTS = [Path("README.md")]
-            checkdocs.CURRENT_DOC_PREFIXES = (Path("README.md"), Path("a.md"), Path("b.md"))
-            checkdocs.REACH_EXEMPT_PREFIXES = ()
+            ctx = self.make_ctx(
+                root=root,
+                entry_points=(Path("README.md"),),
+                current_doc_prefixes=(Path("README.md"), Path("a.md"), Path("b.md")),
+                reach_exempt_prefixes=(),
+            )
             files = [root / "README.md", root / "a.md", root / "b.md"]
-            probs = checkdocs.check_reachability(files)
+            probs = checkdocs.check_reachability(files, ctx)
             self.assertTrue(any("orphan" in p.message and p.path.name == "b.md" for p in probs))
 
     def test_reference_style_link_makes_doc_reachable(self):
@@ -405,12 +464,14 @@ class ReachabilityTest(CheckDocsTestCase):
             (root / "README.md").write_text(
                 "# r\nsee [b][b-link]\n\n[b-link]: b.md\n", encoding="utf-8")
             (root / "b.md").write_text("# b\n", encoding="utf-8")
-            checkdocs.ROOT = root
-            checkdocs.ENTRY_POINTS = [Path("README.md")]
-            checkdocs.CURRENT_DOC_PREFIXES = (Path("README.md"), Path("b.md"))
-            checkdocs.REACH_EXEMPT_PREFIXES = ()
+            ctx = self.make_ctx(
+                root=root,
+                entry_points=(Path("README.md"),),
+                current_doc_prefixes=(Path("README.md"), Path("b.md")),
+                reach_exempt_prefixes=(),
+            )
             files = [root / "README.md", root / "b.md"]
-            probs = checkdocs.check_reachability(files)
+            probs = checkdocs.check_reachability(files, ctx)
             self.assertEqual(probs, [])
 
 
@@ -420,9 +481,9 @@ class AnchorTest(CheckDocsTestCase):
             root = Path(d)
             (root / "README.md").write_text("# r\n[x](a.md#missing)\n", encoding="utf-8")
             (root / "a.md").write_text("# a\n## Present\n", encoding="utf-8")
-            checkdocs.ROOT = root
+            ctx = self.make_ctx(root=root)
             files = [root / "README.md", root / "a.md"]
-            probs = checkdocs.check_anchors(files)
+            probs = checkdocs.check_anchors(files, ctx)
             self.assertTrue(any("anchor" in p.message for p in probs))
 
     def test_present_anchor_ok(self):
@@ -430,9 +491,9 @@ class AnchorTest(CheckDocsTestCase):
             root = Path(d)
             (root / "README.md").write_text("# r\n[x](a.md#present)\n", encoding="utf-8")
             (root / "a.md").write_text("# a\n## Present\n", encoding="utf-8")
-            checkdocs.ROOT = root
+            ctx = self.make_ctx(root=root)
             files = [root / "README.md", root / "a.md"]
-            self.assertEqual(checkdocs.check_anchors(files), [])
+            self.assertEqual(checkdocs.check_anchors(files, ctx), [])
 
     def test_duplicate_heading_dedup_variant_ok(self):
         # Second occurrence of ## Usage generates #usage-1; link to that should pass.
@@ -440,19 +501,19 @@ class AnchorTest(CheckDocsTestCase):
             root = Path(d)
             (root / "README.md").write_text("# r\n[x](a.md#usage-1)\n", encoding="utf-8")
             (root / "a.md").write_text("# a\n## Usage\nfirst\n## Usage\nsecond\n", encoding="utf-8")
-            checkdocs.ROOT = root
+            ctx = self.make_ctx(root=root)
             files = [root / "README.md", root / "a.md"]
-            self.assertEqual(checkdocs.check_anchors(files), [])
+            self.assertEqual(checkdocs.check_anchors(files, ctx), [])
 
-    def _anchor_probs(self, text: str, extra: dict[str, str] | None = None):
+    def _anchor_probs(self, text: str, extra: dict[str, str] | None = None, **ctx_overrides):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
             (root / "a.md").write_text(text, encoding="utf-8")
             for name, body in (extra or {}).items():
                 (root / name).write_text(body, encoding="utf-8")
-            checkdocs.ROOT = root
+            ctx = self.make_ctx(root=root, **ctx_overrides)
             files = [root / "a.md", *(root / n for n in (extra or {}))]
-            return [p.message for p in checkdocs.check_anchors(files)]
+            return [p.message for p in checkdocs.check_anchors(files, ctx)]
 
     def test_explicit_anchors_use_literal_ids_and_names(self):
         text = ('<a id="finding-1"></a>\n\n[local](#finding-1)\n'
@@ -519,12 +580,13 @@ class AnchorTest(CheckDocsTestCase):
                          ["dangling anchor: a.md#missing"])
 
     def test_external_and_pinned_fragments_not_checked_locally(self):
-        checkdocs.ALL_COMPONENT_REPOS = ("openxcvr-lib",)
-        checkdocs.ACTIVE_SCOPE = "workspace"
         self.assertEqual(self._anchor_probs(
             "# Title\n[e](https://example.com/page#missing)\n"
             "[p](https://github.com/OpenXCVR/openxcvr-lib/blob/4b3eb6f/README.md#missing)\n"
-            "[r][ext]\n\n[ext]: https://example.com/#missing\n"), [])
+            "[r][ext]\n\n[ext]: https://example.com/#missing\n",
+            all_component_repos=("openxcvr-lib",),
+            active_scope="workspace",
+        ), [])
 
     def test_same_page_fragment_in_rst_not_checked(self):
         # RST anchor resolution is a different model; Markdown-shaped text in
@@ -533,8 +595,8 @@ class AnchorTest(CheckDocsTestCase):
             root = Path(d)
             (root / "a.rst").write_text("Title\n=====\n\n`x <#missing>`_ [x](#missing)\n",
                                         encoding="utf-8")
-            checkdocs.ROOT = root
-            self.assertEqual(checkdocs.check_anchors([root / "a.rst"]), [])
+            ctx = self.make_ctx(root=root)
+            self.assertEqual(checkdocs.check_anchors([root / "a.rst"], ctx), [])
 
 
 class IndentedReferenceDefinitionTest(CheckDocsTestCase):
@@ -546,10 +608,10 @@ class IndentedReferenceDefinitionTest(CheckDocsTestCase):
             a = root / "a.md"
             a.write_text("# Title\n[local](#missing)\n[x][ref]\n\n  [ref]: missing.md\n",
                          encoding="utf-8")
-            checkdocs.ROOT = root
-            self.assertEqual([p.message for p in checkdocs.check_links([a])],
+            ctx = self.make_ctx(root=root)
+            self.assertEqual([p.message for p in checkdocs.check_links([a], ctx)],
                              ["broken reference link [ref]: missing.md"])
-            self.assertEqual([p.message for p in checkdocs.check_anchors([a])],
+            self.assertEqual([p.message for p in checkdocs.check_anchors([a], ctx)],
                              ["dangling anchor: a.md#missing"])
 
     def test_one_to_three_space_definitions_are_checked(self):
@@ -558,8 +620,8 @@ class IndentedReferenceDefinitionTest(CheckDocsTestCase):
                 root = Path(d)
                 a = root / "a.md"
                 a.write_text(f"# a\n[x][ref]\n\n{indent}[ref]: missing.md\n", encoding="utf-8")
-                checkdocs.ROOT = root
-                self.assertEqual([p.message for p in checkdocs.check_links([a])],
+                ctx = self.make_ctx(root=root)
+                self.assertEqual([p.message for p in checkdocs.check_links([a], ctx)],
                                  ["broken reference link [ref]: missing.md"])
 
     def test_indented_definition_to_existing_target_ok(self):
@@ -567,18 +629,18 @@ class IndentedReferenceDefinitionTest(CheckDocsTestCase):
             root = Path(d)
             (root / "a.md").write_text("# a\n[x][ref]\n\n   [ref]: b.md#present\n", encoding="utf-8")
             (root / "b.md").write_text("# b\n## Present\n", encoding="utf-8")
-            checkdocs.ROOT = root
+            ctx = self.make_ctx(root=root)
             files = [root / "a.md", root / "b.md"]
-            self.assertEqual(checkdocs.check_links(files), [])
-            self.assertEqual(checkdocs.check_anchors(files), [])
+            self.assertEqual(checkdocs.check_links(files, ctx), [])
+            self.assertEqual(checkdocs.check_anchors(files, ctx), [])
 
     def test_indented_definition_fragment_missing_flagged(self):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
             (root / "a.md").write_text("# a\n[x][ref]\n\n  [ref]: b.md#missing\n", encoding="utf-8")
             (root / "b.md").write_text("# b\n", encoding="utf-8")
-            checkdocs.ROOT = root
-            self.assertEqual([p.message for p in checkdocs.check_anchors([root / "a.md"])],
+            ctx = self.make_ctx(root=root)
+            self.assertEqual([p.message for p in checkdocs.check_anchors([root / "a.md"], ctx)],
                              ["dangling anchor: b.md#missing"])
 
     def test_four_space_indent_is_code_not_definition(self):
@@ -586,8 +648,8 @@ class IndentedReferenceDefinitionTest(CheckDocsTestCase):
             root = Path(d)
             a = root / "a.md"
             a.write_text("# a\n[x][ref]\n\n    [ref]: missing.md\n", encoding="utf-8")
-            checkdocs.ROOT = root
-            self.assertEqual(checkdocs.check_links([a]), [])
+            ctx = self.make_ctx(root=root)
+            self.assertEqual(checkdocs.check_links([a], ctx), [])
 
     def test_indented_definition_makes_doc_reachable(self):
         with tempfile.TemporaryDirectory() as d:
@@ -596,12 +658,14 @@ class IndentedReferenceDefinitionTest(CheckDocsTestCase):
                 "# r\nsee [b][b-link]\n\n  [b-link]: b.md\n", encoding="utf-8")
             (root / "b.md").write_text("# b\n", encoding="utf-8")
             (root / "c.md").write_text("# c\n", encoding="utf-8")
-            checkdocs.ROOT = root
-            checkdocs.ENTRY_POINTS = [Path("README.md")]
-            checkdocs.CURRENT_DOC_PREFIXES = (Path("README.md"), Path("b.md"), Path("c.md"))
-            checkdocs.REACH_EXEMPT_PREFIXES = ()
+            ctx = self.make_ctx(
+                root=root,
+                entry_points=(Path("README.md"),),
+                current_doc_prefixes=(Path("README.md"), Path("b.md"), Path("c.md")),
+                reach_exempt_prefixes=(),
+            )
             files = [root / "README.md", root / "b.md", root / "c.md"]
-            orphans = [p.path.name for p in checkdocs.check_reachability(files)]
+            orphans = [p.path.name for p in checkdocs.check_reachability(files, ctx)]
             self.assertEqual(orphans, ["c.md"])
 
     def test_same_page_fragment_does_not_change_reachability(self):
@@ -609,12 +673,14 @@ class IndentedReferenceDefinitionTest(CheckDocsTestCase):
             root = Path(d)
             (root / "README.md").write_text("# r\n[top](#r)\n", encoding="utf-8")
             (root / "b.md").write_text("# b\n", encoding="utf-8")
-            checkdocs.ROOT = root
-            checkdocs.ENTRY_POINTS = [Path("README.md")]
-            checkdocs.CURRENT_DOC_PREFIXES = (Path("README.md"), Path("b.md"))
-            checkdocs.REACH_EXEMPT_PREFIXES = ()
+            ctx = self.make_ctx(
+                root=root,
+                entry_points=(Path("README.md"),),
+                current_doc_prefixes=(Path("README.md"), Path("b.md")),
+                reach_exempt_prefixes=(),
+            )
             files = [root / "README.md", root / "b.md"]
-            self.assertEqual([p.path.name for p in checkdocs.check_reachability(files)],
+            self.assertEqual([p.path.name for p in checkdocs.check_reachability(files, ctx)],
                              ["b.md"])
 
 
@@ -626,10 +692,8 @@ class ScopeTest(CheckDocsTestCase):
             (root / "openxcvr" / "README.md").write_text("# project\n", encoding="utf-8")
             (root / "openxcvr-lib").mkdir()
             (root / "openxcvr-lib" / "README.md").write_text("# lib\n", encoding="utf-8")
-            checkdocs.ROOT = root
-            checkdocs.ACTIVE_SCOPE = "project"
-            checkdocs.ACTIVE_REPOS = ("openxcvr",)
-            files, problems = checkdocs.doc_files()
+            ctx = self.make_ctx(root=root, active_scope="project", active_repos=("openxcvr",))
+            files, problems = checkdocs.doc_files(ctx=ctx)
             self.assertEqual(problems, [])
             self.assertEqual(files, [root / "openxcvr" / "README.md"])
 
@@ -640,10 +704,8 @@ class ScopeTest(CheckDocsTestCase):
             (root / "openxcvr" / "README.md").write_text("# project\n", encoding="utf-8")
             (root / "openxcvr-lib").mkdir()
             (root / "openxcvr-lib" / "README.md").write_text("# lib\n", encoding="utf-8")
-            checkdocs.ROOT = root
-            checkdocs.ACTIVE_SCOPE = "workspace"
-            checkdocs.ACTIVE_REPOS = ("openxcvr-lib",)
-            files, problems = checkdocs.doc_files()
+            ctx = self.make_ctx(root=root, active_scope="workspace", active_repos=("openxcvr-lib",))
+            files, problems = checkdocs.doc_files(ctx=ctx)
             self.assertEqual(problems, [])
             self.assertEqual(files, [root / "openxcvr-lib" / "README.md"])
 
@@ -652,10 +714,9 @@ class ScopeTest(CheckDocsTestCase):
             root = Path(d)
             (root / "openxcvr-lib").mkdir()
             (root / "openxcvr-lib" / "README.md").write_text("# lib\n", encoding="utf-8")
-            checkdocs.ROOT = root
-            checkdocs.ACTIVE_SCOPE = "workspace"
+            ctx = self.make_ctx(root=root, active_scope="workspace")
             resolved = checkdocs.resolve_markdown_link(
-                root / "README.md", "https://github.com/OpenXCVR/openxcvr-lib")
+                root / "README.md", "https://github.com/OpenXCVR/openxcvr-lib", ctx)
             self.assertEqual(resolved, (root / "openxcvr-lib" / "README.md").resolve())
 
 
@@ -666,10 +727,12 @@ class PersonaTest(CheckDocsTestCase):
             (root / "README.md").write_text("# r\nno links\n", encoding="utf-8")
             (root / "cli").mkdir()
             (root / "cli" / "README.md").write_text("# cli\n", encoding="utf-8")
-            checkdocs.ROOT = root
-            checkdocs.MANIFEST = {"personas": {
-                "operator": {"start": "README.md", "expect": ["cli/README.md"]}}}
-            probs = checkdocs.check_personas()
+            ctx = self.make_ctx(
+                root=root,
+                manifest={"personas": {
+                    "operator": {"start": "README.md", "expect": ["cli/README.md"]}}},
+            )
+            probs = checkdocs.check_personas(ctx)
             self.assertTrue(any("persona" in p.message and "operator" in p.message for p in probs))
 
     def test_reachable_persona_target_ok(self):
@@ -678,10 +741,12 @@ class PersonaTest(CheckDocsTestCase):
             (root / "README.md").write_text("# r\nsee [cli](cli/README.md)\n", encoding="utf-8")
             (root / "cli").mkdir()
             (root / "cli" / "README.md").write_text("# cli\n", encoding="utf-8")
-            checkdocs.ROOT = root
-            checkdocs.MANIFEST = {"personas": {
-                "operator": {"start": "README.md", "expect": ["cli/README.md"]}}}
-            self.assertEqual(checkdocs.check_personas(), [])
+            ctx = self.make_ctx(
+                root=root,
+                manifest={"personas": {
+                    "operator": {"start": "README.md", "expect": ["cli/README.md"]}}},
+            )
+            self.assertEqual(checkdocs.check_personas(ctx), [])
 
 
 class WorkspaceDiscoveryTest(unittest.TestCase):
@@ -742,15 +807,17 @@ class WorktreeViewTest(CheckDocsTestCase):
         (ws / "openxcvr" / "docs" / "README.md").write_text("# docs\n", encoding="utf-8")
         (ws / "openxcvr" / ".worktrees" / "sibling-wt" / "hidden.md").write_text(
             "# hidden\n", encoding="utf-8")
-        checkdocs.ROOT = ws
-        checkdocs.REPO_BASES = {"openxcvr-lib": self.wt}
-        checkdocs.ACTIVE_SCOPE = "workspace"
-        checkdocs.ACTIVE_REPOS = ("openxcvr", "openxcvr-lib")
-        checkdocs.CURRENT_DOC_PREFIXES = (Path("openxcvr-lib/docs/reports"),)
-        checkdocs.ENTRY_POINTS = [Path("openxcvr-lib/docs/reports/README.md")]
+        self.ctx = self.make_ctx(
+            root=ws,
+            repo_bases={"openxcvr-lib": self.wt},
+            active_scope="workspace",
+            active_repos=("openxcvr", "openxcvr-lib"),
+            current_doc_prefixes=(Path("openxcvr-lib/docs/reports"),),
+            entry_points=(Path("openxcvr-lib/docs/reports/README.md"),),
+        )
 
     def test_doc_files_scans_selected_worktree_and_sibling_checkouts(self):
-        files, problems = checkdocs.doc_files()
+        files, problems = checkdocs.doc_files(ctx=self.ctx)
         self.assertEqual(problems, [])
         expected = sorted([
             self.wt / "README.md",
@@ -763,7 +830,7 @@ class WorktreeViewTest(CheckDocsTestCase):
         self.assertEqual(files, expected)
 
     def test_worktrees_exclusion_hides_sibling_worktrees_not_selected_one(self):
-        files, problems = checkdocs.doc_files()
+        files, problems = checkdocs.doc_files(ctx=self.ctx)
         self.assertEqual(problems, [])
         hidden = self.ws / "openxcvr" / ".worktrees" / "sibling-wt" / "hidden.md"
         self.assertNotIn(hidden, files)
@@ -771,39 +838,41 @@ class WorktreeViewTest(CheckDocsTestCase):
 
     def test_plans_records_are_not_current_docs(self):
         self.assertFalse(checkdocs.is_current_doc(
-            self.wt / "docs" / "plans" / "parked.md"))
+            self.wt / "docs" / "plans" / "parked.md", self.ctx))
         self.assertTrue(checkdocs.is_current_doc(
-            self.wt / "docs" / "reports" / "r1.md"))
+            self.wt / "docs" / "reports" / "r1.md", self.ctx))
 
     def test_cross_repo_link_from_worktree_resolves_sibling_checkout(self):
         resolved = checkdocs.resolve_markdown_link(
             self.wt / "docs" / "reports" / "r1.md",
-            "../../../openxcvr/README.md")
+            "../../../openxcvr/README.md",
+            self.ctx)
         self.assertEqual(resolved, (self.ws / "openxcvr" / "README.md").resolve())
 
     def test_github_link_to_owning_repo_maps_to_selected_worktree(self):
         resolved = checkdocs.resolve_markdown_link(
             self.wt / "README.md",
-            "https://github.com/OpenXCVR/openxcvr-lib")
+            "https://github.com/OpenXCVR/openxcvr-lib",
+            self.ctx)
         self.assertEqual(resolved, (self.wt / "README.md").resolve())
 
     def test_entry_point_paths_resolve_into_selected_worktree(self):
         self.assertEqual(
-            checkdocs.workspace_path(Path("openxcvr-lib/README.md")),
+            checkdocs.workspace_path(Path("openxcvr-lib/README.md"), self.ctx),
             self.wt / "README.md")
         self.assertEqual(
-            checkdocs.workspace_path(Path("openxcvr/README.md")),
+            checkdocs.workspace_path(Path("openxcvr/README.md"), self.ctx),
             self.ws / "openxcvr" / "README.md")
 
     def test_problem_rendering_uses_workspace_logical_paths(self):
         problem = checkdocs.Problem(
             self.wt / "docs" / "reports" / "r1.md", 3, "boom")
-        self.assertTrue(problem.render().startswith(
+        self.assertTrue(problem.render(self.ctx).startswith(
             "openxcvr-lib/docs/reports/r1.md:3:"))
 
     def test_missing_repo_root_is_reported(self):
-        checkdocs.ACTIVE_REPOS = ("sample-driver",)
-        probs = checkdocs.check_repo_roots()
+        ctx = self.ctx.replace(active_repos=("sample-driver",))
+        probs = checkdocs.check_repo_roots(ctx)
         self.assertEqual(len(probs), 1)
         self.assertIn("missing repo root: sample-driver", probs[0].message)
 
@@ -860,20 +929,22 @@ class TraversalErrorTest(CheckDocsTestCase):
         (self.lib / "docs" / "notes" / "a.md").write_text("# a\n", encoding="utf-8")
         (self.lib / "docs" / "sub" / "c.md").write_text("# c\n", encoding="utf-8")
         (self.lib / "docs" / "broken" / "hidden.md").write_text("# hidden\n", encoding="utf-8")
-        checkdocs.ROOT = self.ws
-        checkdocs.ACTIVE_SCOPE = "workspace"
-        checkdocs.ACTIVE_REPOS = ("openxcvr", "openxcvr-lib")
+        self.ctx = self.make_ctx(
+            root=self.ws,
+            active_scope="workspace",
+            active_repos=("openxcvr", "openxcvr-lib"),
+        )
 
     def test_unreadable_subtree_is_reported_and_readable_peers_kept(self):
         scandir = _FailingScandir([self.lib / "docs" / "broken"])
-        files, problems = checkdocs.doc_files(scandir)
+        files, problems = checkdocs.doc_files(scandir, self.ctx)
         # The unreadable directory's document is not silently dropped from the
         # verdict: it is a finding. Everything readable is still validated.
         self.assertEqual(len(problems), 1)
         self.assertIn("unreadable subtree", problems[0].message)
         self.assertIn("Permission denied", problems[0].message)
         self.assertEqual(problems[0].path, self.lib / "docs" / "broken")
-        self.assertTrue(problems[0].render().startswith("openxcvr-lib/docs/broken:0:"))
+        self.assertTrue(problems[0].render(self.ctx).startswith("openxcvr-lib/docs/broken:0:"))
         self.assertEqual(files, sorted([
             self.hub / "README.md",
             self.hub / "docs" / "README.md",
@@ -885,7 +956,7 @@ class TraversalErrorTest(CheckDocsTestCase):
 
     def test_unreadable_subtree_does_not_drop_its_whole_repository(self):
         scandir = _FailingScandir([self.lib / "docs"])
-        files, problems = checkdocs.doc_files(scandir)
+        files, problems = checkdocs.doc_files(scandir, self.ctx)
         self.assertEqual([p.path for p in problems], [self.lib / "docs"])
         # The lib repo keeps its other documents; only the failed subtree is out.
         self.assertIn(self.lib / "README.md", files)
@@ -894,7 +965,7 @@ class TraversalErrorTest(CheckDocsTestCase):
 
     def test_unreadable_repo_root_is_reported_and_other_repos_scanned(self):
         scandir = _FailingScandir([self.hub])
-        files, problems = checkdocs.doc_files(scandir)
+        files, problems = checkdocs.doc_files(scandir, self.ctx)
         self.assertEqual([p.path for p in problems], [self.hub])
         self.assertIn("unreadable subtree", problems[0].message)
         self.assertIn(self.lib / "README.md", files)
@@ -906,7 +977,7 @@ class TraversalErrorTest(CheckDocsTestCase):
             directory.mkdir(parents=True)
             (directory / "skipped.md").write_text("# skipped\n", encoding="utf-8")
         scandir = _FailingScandir(excluded)
-        files, problems = checkdocs.doc_files(scandir)
+        files, problems = checkdocs.doc_files(scandir, self.ctx)
         # Excluded trees are out of scope by construction: pruned before any
         # listing, so neither their documents nor an unreadable error appear.
         self.assertEqual(problems, [])
@@ -927,28 +998,28 @@ class TraversalErrorTest(CheckDocsTestCase):
             (directory / "README.md").write_text("# copy\n[x](../../gone.md)\n", encoding="utf-8")
         (beside / "NOTES.md").write_text("# notes\n[x](gone.md)\n", encoding="utf-8")
         (snapshot / "sub").mkdir()
-        checkdocs.SNAPSHOT_PREFIXES = (Path("openxcvr-lib/vendor/upstream/copy"),)
+        ctx = self.ctx.replace(snapshot_prefixes=(Path("openxcvr-lib/vendor/upstream/copy"),))
         # The snapshot is never listed: an unreadable directory inside it is
         # not an input, so it cannot make the run inconclusive.
         scandir = _FailingScandir([snapshot, snapshot / "sub"])
-        files, problems = checkdocs.doc_files(scandir)
+        files, problems = checkdocs.doc_files(scandir, ctx)
         self.assertEqual(problems, [])
         self.assertNotIn(snapshot.resolve(), {Path(c).resolve() for c in scandir.calls})
         self.assertNotIn(snapshot / "README.md", files)
         self.assertIn(own / "README.md", files)
         self.assertIn(beside / "NOTES.md", files)
-        broken = checkdocs.check_links(files)
+        broken = checkdocs.check_links(files, ctx)
         self.assertEqual(sorted(p.path for p in broken), sorted([beside / "NOTES.md", own / "README.md"]))
 
     def test_problems_are_deterministically_ordered(self):
         scandir = _FailingScandir([self.lib / "docs" / "broken", self.hub])
-        _, problems = checkdocs.doc_files(scandir)
+        _, problems = checkdocs.doc_files(scandir, self.ctx)
         self.assertEqual([p.path for p in problems], sorted([self.hub, self.lib / "docs" / "broken"], key=str))
 
     def test_unreadable_subtree_causes_inputs_incomplete(self):
         scandir = _FailingScandir([self.lib / "docs" / "broken"])
-        files, traversal_probs = checkdocs.doc_files(scandir)
-        root_probs = checkdocs.check_repo_roots()
+        files, traversal_probs = checkdocs.doc_files(scandir, self.ctx)
+        root_probs = checkdocs.check_repo_roots(self.ctx)
         read_probs = checkdocs.check_unreadable(files)
         inputs_complete = not bool(root_probs or traversal_probs or read_probs)
         self.assertFalse(inputs_complete)
@@ -969,9 +1040,11 @@ class DocSymlinkTest(CheckDocsTestCase):
         (self.lib / "docs").mkdir(parents=True)
         (self.lib / "README.md").write_text("# lib\n", encoding="utf-8")
         (self.lib / "docs" / "ok.md").write_text("# ok\n", encoding="utf-8")
-        checkdocs.ROOT = self.ws
-        checkdocs.ACTIVE_SCOPE = "workspace"
-        checkdocs.ACTIVE_REPOS = ("openxcvr-lib",)
+        self.ctx = self.make_ctx(
+            root=self.ws,
+            active_scope="workspace",
+            active_repos=("openxcvr-lib",),
+        )
 
     def test_dangling_doc_symlinks_collected_and_reported_with_readable_peer(self):
         # Dangling .md, .rst, .3 symlinks must be collected into files so
@@ -984,7 +1057,7 @@ class DocSymlinkTest(CheckDocsTestCase):
         dangling_rst.symlink_to(self.lib / "docs" / "nonexistent.rst")
         dangling_3.symlink_to(self.lib / "docs" / "nonexistent.3")
 
-        files, problems = checkdocs.doc_files()
+        files, problems = checkdocs.doc_files(ctx=self.ctx)
         self.assertEqual(problems, [])
         self.assertIn(dangling_md, files)
         self.assertIn(dangling_rst, files)
@@ -1006,7 +1079,7 @@ class DocSymlinkTest(CheckDocsTestCase):
         sym = self.lib / "docs" / "sym.md"
         sym.symlink_to(target)
 
-        files, problems = checkdocs.doc_files()
+        files, problems = checkdocs.doc_files(ctx=self.ctx)
         self.assertEqual(problems, [])
         self.assertIn(sym, files)
         self.assertEqual(checkdocs.check_unreadable(files), [])
@@ -1015,7 +1088,7 @@ class DocSymlinkTest(CheckDocsTestCase):
         loop = self.lib / "docs" / "loop.md"
         loop.symlink_to(loop)
 
-        files, problems = checkdocs.doc_files()
+        files, problems = checkdocs.doc_files(ctx=self.ctx)
         # Either captured during scan or collected as doc candidate and caught
         # as unreadable document; in neither case may it silently vanish.
         read_probs = checkdocs.check_unreadable(files)
@@ -1031,7 +1104,7 @@ class DocSymlinkTest(CheckDocsTestCase):
         (outside / "outside.md").write_text("# outside\n", encoding="utf-8")
         (self.lib / "docs" / "symdir").symlink_to(outside)
 
-        files, problems = checkdocs.doc_files()
+        files, problems = checkdocs.doc_files(ctx=self.ctx)
         self.assertEqual(problems, [])
         self.assertNotIn(outside / "outside.md", files)
         self.assertFalse(any("outside.md" in str(f) for f in files))
@@ -1065,13 +1138,15 @@ class SharedLibraryNotManualTest(CheckDocsTestCase):
         self.broken.symlink_to("missing.3")
         self.binary_manual = self.build / "garbled.3"
         self.binary_manual.write_bytes(self.ELF)
-        checkdocs.ROOT = self.ws
-        checkdocs.ACTIVE_SCOPE = "workspace"
-        checkdocs.ACTIVE_REPOS = ("openxcvr-lib",)
-        checkdocs.ALL_COMPONENT_REPOS = ("openxcvr-lib", "openxcvr")
+        self.ctx = self.make_ctx(
+            root=self.ws,
+            active_scope="workspace",
+            active_repos=("openxcvr-lib",),
+            all_component_repos=("openxcvr-lib", "openxcvr"),
+        )
 
     def test_scan_skips_shared_library_and_keeps_genuine_manuals(self):
-        files, problems = checkdocs.doc_files()
+        files, problems = checkdocs.doc_files(ctx=self.ctx)
         self.assertEqual(problems, [])
         self.assertNotIn(self.so_link, files)
         self.assertNotIn(self.so_file, files)
@@ -1085,11 +1160,11 @@ class SharedLibraryNotManualTest(CheckDocsTestCase):
         text.write_text(".TH EXAMPLE 3\n[link](absent.md)\n", encoding="utf-8")
         broken = self.build / "libdangling.so.3"
         broken.symlink_to("absent.3")
-        files, problems = checkdocs.doc_files()
+        files, problems = checkdocs.doc_files(ctx=self.ctx)
         self.assertEqual(problems, [])
         self.assertIn(text, files)
         self.assertIn(broken, files)
-        self.assertEqual([p.path for p in checkdocs.check_links([text])], [text])
+        self.assertEqual([p.path for p in checkdocs.check_links([text], self.ctx)], [text])
         self.assertIn(broken, {p.path for p in checkdocs.check_unreadable(files)})
 
     def test_mounted_shared_library_file_is_not_a_manual(self):
@@ -1097,11 +1172,11 @@ class SharedLibraryNotManualTest(CheckDocsTestCase):
         hub.mkdir()
         (hub / "libexample.so.3").write_bytes(self.ELF)
         (hub / "mounted.3").write_bytes(self.ELF)
-        checkdocs.MANIFEST = {"mounts": {"links": [
+        ctx = self.ctx.replace(manifest={"mounts": {"links": [
             {"path": "openxcvr-lib/m/libexample.so.3", "source": "openxcvr/libexample.so.3"},
             {"path": "openxcvr-lib/m/mounted.3", "source": "openxcvr/mounted.3"},
-        ]}}
-        files, problems = checkdocs.doc_files()
+        ]}})
+        files, problems = checkdocs.doc_files(ctx=ctx)
         self.assertEqual(problems, [])
         self.assertNotIn(hub / "libexample.so.3", files)
         self.assertIn(hub / "mounted.3", files)
@@ -1111,7 +1186,7 @@ class SharedLibraryNotManualTest(CheckDocsTestCase):
 
 class OutsideWorkspaceWorktreeTest(CheckDocsTestCase):
     """A linked worktree may live outside the workspace root (scratch paths are
-    allowed); REPO_BASES maps it to its repository, so classification, rendering
+    allowed); repo_bases maps it to its repository, so classification, rendering
     and cross-repo link resolution stay workspace-logical."""
 
     def setUp(self):
@@ -1128,26 +1203,28 @@ class OutsideWorkspaceWorktreeTest(CheckDocsTestCase):
         (self.ws / "openxcvr" / "README.md").write_text("# hub\n", encoding="utf-8")
         (self.wt / "README.md").write_text("# lib wt\n", encoding="utf-8")
         (self.wt / "docs" / "reports" / "r1.md").write_text("# r1\n", encoding="utf-8")
-        checkdocs.ROOT = self.ws
-        checkdocs.REPO_BASES = {"openxcvr-lib": self.wt}
-        checkdocs.ACTIVE_SCOPE = "workspace"
-        checkdocs.ACTIVE_REPOS = ("openxcvr", "openxcvr-lib")
-        checkdocs.CURRENT_DOC_PREFIXES = (
-            Path("openxcvr-lib/README.md"),
-            Path("openxcvr-lib/docs/reports"),
+        self.ctx = self.make_ctx(
+            root=self.ws,
+            repo_bases={"openxcvr-lib": self.wt},
+            active_scope="workspace",
+            active_repos=("openxcvr", "openxcvr-lib"),
+            current_doc_prefixes=(
+                Path("openxcvr-lib/README.md"),
+                Path("openxcvr-lib/docs/reports"),
+            ),
         )
 
     def test_outside_worktree_paths_stay_workspace_logical(self):
         receipt = self.wt / "docs" / "reports" / "r1.md"
         self.assertEqual(
-            checkdocs._logical(receipt), Path("openxcvr-lib/docs/reports/r1.md"))
-        self.assertTrue(checkdocs.is_current_doc(receipt))
-        self.assertTrue(checkdocs.is_current_doc(self.wt / "README.md"))
+            checkdocs._logical(receipt, self.ctx), Path("openxcvr-lib/docs/reports/r1.md"))
+        self.assertTrue(checkdocs.is_current_doc(receipt, self.ctx))
+        self.assertTrue(checkdocs.is_current_doc(self.wt / "README.md", self.ctx))
         problem = checkdocs.Problem(receipt, 0, "boom")
-        self.assertTrue(problem.render().startswith("openxcvr-lib/docs/reports/r1.md:0:"))
+        self.assertTrue(problem.render(self.ctx).startswith("openxcvr-lib/docs/reports/r1.md:0:"))
 
     def test_outside_worktree_is_scanned_and_not_excluded(self):
-        files, problems = checkdocs.doc_files()
+        files, problems = checkdocs.doc_files(ctx=self.ctx)
         self.assertEqual(problems, [])
         self.assertEqual(files, sorted([
             self.ws / "openxcvr" / "README.md",
@@ -1158,7 +1235,8 @@ class OutsideWorkspaceWorktreeTest(CheckDocsTestCase):
     def test_cross_repo_link_from_outside_worktree_resolves_sibling(self):
         resolved = checkdocs.resolve_markdown_link(
             self.wt / "docs" / "reports" / "r1.md",
-            "../../../openxcvr/README.md")
+            "../../../openxcvr/README.md",
+            self.ctx)
         self.assertEqual(resolved, (self.ws / "openxcvr" / "README.md").resolve())
 
 
@@ -1182,21 +1260,23 @@ class EvidenceHandlingTest(CheckDocsTestCase):
             "# Run 1\n\n[bad](missing.md) " + ("lib" + "xcvr") + "\n", encoding="utf-8")
         (self.lib / "docs" / "sub" / "evidence" / "capture.md").write_text(
             "# Capture\n\n[bad](nope.md) " + ("yanos" + "-xcvr") + "\n", encoding="utf-8")
-        checkdocs.ROOT = self.ws
-        checkdocs.ALL_COMPONENT_REPOS = ("openxcvr-lib",)
-        checkdocs.ACTIVE_REPOS = ("openxcvr-lib",)
-        checkdocs.ENTRY_POINTS = [Path("openxcvr-lib/README.md")]
-        checkdocs.CURRENT_DOC_PREFIXES = (Path("openxcvr-lib"),)
-        checkdocs.REACH_EXEMPT_PREFIXES = ()
-        checkdocs.STALE_TOKENS = ("lib" + "xcvr", "yanos" + "-xcvr")
+        self.ctx = self.make_ctx(
+            root=self.ws,
+            all_component_repos=("openxcvr-lib",),
+            active_repos=("openxcvr-lib",),
+            entry_points=(Path("openxcvr-lib/README.md"),),
+            current_doc_prefixes=(Path("openxcvr-lib"),),
+            reach_exempt_prefixes=(),
+            stale_tokens=("lib" + "xcvr", "yanos" + "-xcvr"),
+        )
 
     def test_classification_distinguishes_index_from_nested_evidence(self):
-        self.assertTrue(checkdocs.is_evidence_index(self.lib / "evidence" / "INDEX.md"))
-        self.assertFalse(checkdocs.is_archive(self.lib / "evidence" / "INDEX.md"))
-        self.assertFalse(checkdocs.is_evidence_index(self.lib / "evidence" / "run-1" / "notes.md"))
-        self.assertTrue(checkdocs.is_archive(self.lib / "evidence" / "run-1" / "notes.md"))
-        self.assertFalse(checkdocs.is_evidence_index(self.lib / "docs" / "sub" / "evidence" / "capture.md"))
-        self.assertTrue(checkdocs.is_archive(self.lib / "docs" / "sub" / "evidence" / "capture.md"))
+        self.assertTrue(checkdocs.is_evidence_index(self.lib / "evidence" / "INDEX.md", self.ctx))
+        self.assertFalse(checkdocs.is_archive(self.lib / "evidence" / "INDEX.md", self.ctx))
+        self.assertFalse(checkdocs.is_evidence_index(self.lib / "evidence" / "run-1" / "notes.md", self.ctx))
+        self.assertTrue(checkdocs.is_archive(self.lib / "evidence" / "run-1" / "notes.md", self.ctx))
+        self.assertFalse(checkdocs.is_evidence_index(self.lib / "docs" / "sub" / "evidence" / "capture.md", self.ctx))
+        self.assertTrue(checkdocs.is_archive(self.lib / "docs" / "sub" / "evidence" / "capture.md", self.ctx))
 
     def test_valid_evidence_index_links_and_backtick_anchor_pass(self):
         files = [
@@ -1205,16 +1285,16 @@ class EvidenceHandlingTest(CheckDocsTestCase):
             self.lib / "evidence" / "run-1" / "notes.md",
             self.lib / "docs" / "sub" / "evidence" / "capture.md",
         ]
-        self.assertEqual(checkdocs.check_links(files), [])
-        self.assertEqual(checkdocs.check_anchors(files), [])
-        self.assertEqual(checkdocs.check_name_drift(files), [])
+        self.assertEqual(checkdocs.check_links(files, self.ctx), [])
+        self.assertEqual(checkdocs.check_anchors(files, self.ctx), [])
+        self.assertEqual(checkdocs.check_name_drift(files, self.ctx), [])
 
     def test_broken_link_inside_evidence_index_fails(self):
         idx = self.lib / "evidence" / "INDEX.md"
         idx.write_text(
             "# Evidence index\n\n## `run-1/`\n\n[missing](run-1/gone.md)\n",
             encoding="utf-8")
-        probs = checkdocs.check_links([idx])
+        probs = checkdocs.check_links([idx], self.ctx)
         self.assertEqual(len(probs), 1)
         self.assertIn("broken Markdown link: run-1/gone.md", probs[0].message)
 
@@ -1222,7 +1302,7 @@ class EvidenceHandlingTest(CheckDocsTestCase):
         readme = self.lib / "README.md"
         readme.write_text("# lib\n\n[bad](evidence/INDEX.md#missing)\n", encoding="utf-8")
         files = [readme, self.lib / "evidence" / "INDEX.md"]
-        probs = checkdocs.check_anchors(files)
+        probs = checkdocs.check_anchors(files, self.ctx)
         self.assertEqual(len(probs), 1)
         self.assertIn("dangling anchor: INDEX.md#missing", probs[0].message)
 
@@ -1235,15 +1315,15 @@ class EvidenceHandlingTest(CheckDocsTestCase):
             self.lib / "evidence" / "run-1" / "notes.md",
             self.lib / "docs" / "sub" / "evidence" / "capture.md",
         ]
-        checkdocs.CURRENT_DOC_PREFIXES = (
+        ctx = self.ctx.replace(current_doc_prefixes=(
             Path("openxcvr-lib/README.md"),
             Path("openxcvr-lib/docs"),
             Path("openxcvr-lib/evidence"),
-        )
-        self.assertEqual(checkdocs.check_links(files), [])
-        self.assertEqual(checkdocs.check_anchors(files), [])
-        self.assertEqual(checkdocs.check_name_drift(files), [])
-        self.assertEqual(checkdocs.check_reachability(files), [])
+        ))
+        self.assertEqual(checkdocs.check_links(files, ctx), [])
+        self.assertEqual(checkdocs.check_anchors(files, ctx), [])
+        self.assertEqual(checkdocs.check_name_drift(files, ctx), [])
+        self.assertEqual(checkdocs.check_reachability(files, ctx), [])
 
     def test_archived_evidence_doc_cannot_bridge_reachability_to_current_doc(self):
         # README -> evidence/INDEX.md -> evidence/run-1/notes.md -> docs/current.md
@@ -1258,11 +1338,11 @@ class EvidenceHandlingTest(CheckDocsTestCase):
             self.lib / "evidence" / "run-1" / "notes.md",
             current,
         ]
-        checkdocs.CURRENT_DOC_PREFIXES = (
+        ctx = self.ctx.replace(current_doc_prefixes=(
             Path("openxcvr-lib/README.md"),
             Path("openxcvr-lib/docs"),
-        )
-        orphans = checkdocs.check_reachability(files)
+        ))
+        orphans = checkdocs.check_reachability(files, ctx)
         self.assertEqual(len(orphans), 1)
         self.assertEqual(orphans[0].path.resolve(), current.resolve())
         self.assertIn("orphan", orphans[0].message)
@@ -1295,75 +1375,79 @@ class RootRepoScopeTest(CheckDocsTestCase):
             "# Nested git repo\n\n[broken](missing.md)\n", encoding="utf-8")
         (self.ws / "docs" / "vendor" / "nested-clone" / "README.md").write_text(
             "# Deeper nested git repo\n\n[broken](missing.md)\n", encoding="utf-8")
-        checkdocs.ROOT = self.ws
-        checkdocs.ROOT_REPO = "openxcvr-workspace"
-        checkdocs.ALL_COMPONENT_REPOS = ("openxcvr-workspace", "openxcvr", "openxcvr-lib")
-        checkdocs.REPO_BASES = {"openxcvr-lib": self.ws / "openxcvr-lib" / ".worktrees" / "wave"}
-        checkdocs.ACTIVE_SCOPE = "workspace"
-        checkdocs.ACTIVE_REPOS = ("openxcvr-workspace",)
+        self.ctx = self.make_ctx(
+            root=self.ws,
+            root_repo="example-workspace",
+            all_component_repos=("example-workspace", "openxcvr", "openxcvr-lib"),
+            repo_bases={"openxcvr-lib": self.ws / "openxcvr-lib" / ".worktrees" / "wave"},
+            active_scope="workspace",
+            active_repos=("example-workspace",),
+        )
 
     def test_scan_prunes_sibling_checkouts_and_nested_git_dirs(self):
-        files, problems = checkdocs.doc_files()
+        files, problems = checkdocs.doc_files(ctx=self.ctx)
         self.assertEqual(problems, [])
         self.assertEqual(files, sorted([
             self.ws / "README.md",
             self.ws / "docs" / "guide.md",
         ]))
-        self.assertEqual(checkdocs.check_links(files), [])
+        self.assertEqual(checkdocs.check_links(files, self.ctx), [])
 
     def test_relative_links_from_root_repo_resolve_through_siblings_and_worktrees(self):
         self.assertEqual(
-            checkdocs._resolve_local_target(self.ws / "README.md", "openxcvr/README.md"),
+            checkdocs._resolve_local_target(self.ws / "README.md", "openxcvr/README.md", self.ctx),
             (self.ws / "openxcvr" / "README.md").resolve())
         self.assertEqual(
-            checkdocs._resolve_local_target(self.ws / "README.md", "openxcvr-lib/README.md"),
+            checkdocs._resolve_local_target(self.ws / "README.md", "openxcvr-lib/README.md", self.ctx),
             (self.ws / "openxcvr-lib" / ".worktrees" / "wave" / "README.md").resolve())
         self.assertEqual(
-            checkdocs._resolve_local_target(self.ws / "docs" / "guide.md", "../openxcvr/README.md"),
+            checkdocs._resolve_local_target(self.ws / "docs" / "guide.md", "../openxcvr/README.md", self.ctx),
             (self.ws / "openxcvr" / "README.md").resolve())
         self.assertEqual(
-            checkdocs._resolve_local_target(self.ws / "docs" / "guide.md", "../README.md"),
+            checkdocs._resolve_local_target(self.ws / "docs" / "guide.md", "../README.md", self.ctx),
             (self.ws / "README.md").resolve())
 
     def test_github_urls_to_root_repo_resolve_via_repo_root(self):
         self.assertEqual(
             checkdocs.resolve_external_workspace_link(
                 self.ws / "openxcvr" / "README.md",
-                "https://github.com/OpenXCVR/openxcvr-workspace/blob/main/docs/guide.md"),
+                "https://github.com/OpenXCVR/example-workspace/blob/main/docs/guide.md",
+                self.ctx),
             (self.ws / "docs" / "guide.md").resolve())
         self.assertEqual(
             checkdocs.resolve_external_workspace_link(
                 self.ws / "openxcvr" / "README.md",
-                "https://github.com/OpenXCVR/openxcvr-workspace"),
+                "https://github.com/OpenXCVR/example-workspace",
+                self.ctx),
             (self.ws / "README.md").resolve())
         self.assertIsNone(
             checkdocs.resolve_external_workspace_link(
                 self.ws / "openxcvr" / "README.md",
-                "https://github.com/OpenXCVR/openxcvr-workspace/blob/4b3eb6f/docs/moved.md"))
+                "https://github.com/OpenXCVR/example-workspace/blob/4b3eb6f/docs/moved.md",
+                self.ctx))
         self.assertIsNone(
             checkdocs.resolve_external_workspace_link(
                 self.ws / "openxcvr" / "README.md",
-                "https://github.com/OpenXCVR/openxcvr-workspace/blob/8474b2ae01fee8e80fff8de1e7863d8cc5e174bf/docs/moved.json"))
+                "https://github.com/OpenXCVR/example-workspace/blob/8474b2ae01fee8e80fff8de1e7863d8cc5e174bf/docs/moved.json",
+                self.ctx))
         self.assertIsNone(
             checkdocs.resolve_external_workspace_link(
                 self.ws / "openxcvr" / "README.md",
-                "https://github.com/OpenXCVR/openxcvr-workspace/tree/4b3eb6f/docs/moved"))
+                "https://github.com/OpenXCVR/example-workspace/tree/4b3eb6f/docs/moved",
+                self.ctx))
         # Commit-pinned URLs pointing at a mounted path still trigger the unpublished-mount guard.
-        old_mounts = checkdocs.MANIFEST.get("mounts")
-        try:
-            checkdocs.MANIFEST["mounts"] = {
-                "links": [{"path": "openxcvr-workspace/mounted/secret.md", "source": "openxcvr/README.md"}]
-            }
-            mounted = checkdocs.resolve_external_workspace_link(
-                self.ws / "openxcvr" / "README.md",
-                "https://github.com/OpenXCVR/openxcvr-workspace/blob/4b3eb6f/mounted/secret.md")
-            self.assertIsNotNone(mounted)
-            self.assertIn("unpublished-mount", str(mounted))
-        finally:
-            if old_mounts is None:
-                checkdocs.MANIFEST.pop("mounts", None)
-            else:
-                checkdocs.MANIFEST["mounts"] = old_mounts
+        mounted_ctx = self.ctx.replace(manifest={
+            **self.ctx.manifest,
+            "mounts": {
+                "links": [{"path": "example-workspace/mounted/secret.md", "source": "openxcvr/README.md"}]
+            },
+        })
+        mounted = checkdocs.resolve_external_workspace_link(
+            self.ws / "openxcvr" / "README.md",
+            "https://github.com/OpenXCVR/example-workspace/blob/4b3eb6f/mounted/secret.md",
+            mounted_ctx)
+        self.assertIsNotNone(mounted)
+        self.assertIn("unpublished-mount", str(mounted))
 
 
 class BoundaryNameDriftTest(CheckDocsTestCase):
@@ -1375,16 +1459,18 @@ class BoundaryNameDriftTest(CheckDocsTestCase):
             (root / "docs").mkdir()
             f = root / "docs" / "C.md"
             f.write_text(text, encoding="utf-8")
-            checkdocs.ROOT = root
-            checkdocs.CURRENT_DOC_PREFIXES = (Path("docs"),)
-            checkdocs.STALE_TOKENS = tokens or (
-                "xcvr" + ".ko",
-                "xcvr" + "-dkms",
-                "xcvr-" + "<class>.ko",
-                "YANOS" + "_XCVR",
-                "lib" + "xcvr",
+            ctx = self.make_ctx(
+                root=root,
+                current_doc_prefixes=(Path("docs"),),
+                stale_tokens=tokens or (
+                    "xcvr" + ".ko",
+                    "xcvr" + "-dkms",
+                    "xcvr-" + "<class>.ko",
+                    "YANOS" + "_XCVR",
+                    "lib" + "xcvr",
+                ),
             )
-            return checkdocs.check_name_drift([f])
+            return checkdocs.check_name_drift([f], ctx)
 
     def test_retired_names_match_case_insensitively_and_by_class(self):
         self.assertTrue(self._run("Use " + "YANOS" + "_XCVR here.\n"))
@@ -1419,11 +1505,13 @@ class FamilyManifestParityTest(CheckDocsTestCase):
         self.addCleanup(self._tmp.cleanup)
         self.ws = Path(self._tmp.name) / "ws"
         self.ws.mkdir()
-        checkdocs.ROOT = self.ws
-        checkdocs.ROOT_REPO = "openxcvr-workspace"
-        checkdocs.ALL_COMPONENT_REPOS = ("openxcvr-workspace",)
-        checkdocs.MANIFEST_PATH = self.ws / "fixture-manifest.toml"
-        checkdocs.ACTIVE_FAMILY_MANIFEST = "openxcvr-workspace/family.toml"
+        self.ctx = self.make_ctx(
+            root=self.ws,
+            root_repo="example-workspace",
+            all_component_repos=("example-workspace",),
+            manifest_path=self.ws / "fixture-manifest.toml",
+            active_family_manifest="example-workspace/family.toml",
+        )
 
     def test_matching_retired_sets_pass(self):
         tok1 = "lib" + "xcvr"
@@ -1431,8 +1519,8 @@ class FamilyManifestParityTest(CheckDocsTestCase):
         (self.ws / "family.toml").write_text(
             f'[names.retired]\n"{tok1}" = "2026-07-03"\n"{tok2}" = "unknown"\n',
             encoding="utf-8")
-        checkdocs.STALE_TOKENS = (tok1, tok2)
-        self.assertEqual(checkdocs.check_retired_name_parity(), [])
+        ctx = self.ctx.replace(stale_tokens=(tok1, tok2))
+        self.assertEqual(checkdocs.check_retired_name_parity(ctx), [])
 
     def test_differing_retired_sets_fail_with_diff(self):
         tok1 = "lib" + "xcvr"
@@ -1441,28 +1529,28 @@ class FamilyManifestParityTest(CheckDocsTestCase):
         (self.ws / "family.toml").write_text(
             f'[names.retired]\n"{tok1}" = "2026-07-03"\n"{tok3}" = "unknown"\n',
             encoding="utf-8")
-        checkdocs.STALE_TOKENS = (tok1, tok2)
-        probs = checkdocs.check_retired_name_parity()
+        ctx = self.ctx.replace(stale_tokens=(tok1, tok2))
+        probs = checkdocs.check_retired_name_parity(ctx)
         self.assertEqual(len(probs), 1)
-        self.assertIn("retired name list differs from openxcvr-workspace/family.toml", probs[0].message)
+        self.assertIn("retired name list differs from example-workspace/family.toml", probs[0].message)
         self.assertIn(f"validator-only={tok2}", probs[0].message)
         self.assertIn(f"family-only={tok3}", probs[0].message)
 
     def test_missing_family_manifest_fails_closed(self):
-        checkdocs.STALE_TOKENS = ("lib" + "xcvr",)
-        probs = checkdocs.check_retired_name_parity()
+        ctx = self.ctx.replace(stale_tokens=("lib" + "xcvr",))
+        probs = checkdocs.check_retired_name_parity(ctx)
         self.assertEqual(len(probs), 1)
         self.assertIn("cannot read family manifest", probs[0].message)
 
     def test_invalid_toml_fails_closed(self):
         (self.ws / "family.toml").write_text("[names.retired\nbroken", encoding="utf-8")
-        probs = checkdocs.check_retired_name_parity()
+        probs = checkdocs.check_retired_name_parity(self.ctx)
         self.assertEqual(len(probs), 1)
         self.assertIn("cannot read family manifest", probs[0].message)
 
     def test_missing_retired_table_fails_closed(self):
         (self.ws / "family.toml").write_text("[names.current]\ncrates = []\n", encoding="utf-8")
-        probs = checkdocs.check_retired_name_parity()
+        probs = checkdocs.check_retired_name_parity(self.ctx)
         self.assertEqual(len(probs), 1)
         self.assertIn("missing [names.retired]", probs[0].message)
 
@@ -1471,8 +1559,8 @@ class InventoryHeaderTest(CheckDocsTestCase):
     """The generated inventory header must name the scope that was selected."""
 
     def _header(self, scope: str) -> str:
-        checkdocs.ACTIVE_SCOPE = scope
-        text = checkdocs.inventory([], [], [], [], [])
+        ctx = self.make_ctx(active_scope=scope)
+        text = checkdocs.inventory([], [], [], [], [], ctx)
         return text.splitlines()[2]
 
     def test_header_names_workspace_and_project_selectors(self):
@@ -1487,13 +1575,11 @@ class InventoryHeaderTest(CheckDocsTestCase):
     def test_external_manifest_path_omits_openxcvr_lib_prefix_and_host_path(self):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
-            checkdocs.ROOT = root
-            checkdocs.ACTIVE_SCOPE = "workspace"
             # Manifest in a sibling checkout under ROOT: render workspace-relative,
             # never prefixed with openxcvr-lib/.
             sibling_manifest = root / "openxcvr" / "lib" / "docs" / "fixture-manifest.toml"
-            checkdocs.MANIFEST_PATH = sibling_manifest
-            text = checkdocs.inventory([], [], [], [], [])
+            ctx = self.make_ctx(root=root, active_scope="workspace", manifest_path=sibling_manifest)
+            text = checkdocs.inventory([], [], [], [], [], ctx)
             self.assertIn(
                 "## Entry points (single source: openxcvr/lib/docs/fixture-manifest.toml)",
                 text,
@@ -1502,8 +1588,8 @@ class InventoryHeaderTest(CheckDocsTestCase):
             # Manifest outside ROOT entirely: render basename only, never host path.
             with tempfile.TemporaryDirectory() as ext:
                 ext_manifest = Path(ext) / "external-manifest.toml"
-                checkdocs.MANIFEST_PATH = ext_manifest
-                text_ext = checkdocs.inventory([], [], [], [], [])
+                ctx_ext = ctx.replace(manifest_path=ext_manifest)
+                text_ext = checkdocs.inventory([], [], [], [], [], ctx_ext)
                 self.assertIn(
                     "## Entry points (single source: external-manifest.toml)",
                     text_ext,
@@ -1522,17 +1608,19 @@ class MountScopeFilterTest(CheckDocsTestCase):
             root = Path(d)
             (root / "sample-driver").mkdir()
             (root / "sample-driver" / "README.md").write_text("# driver\n", encoding="utf-8")
-            checkdocs.ROOT = root
-            checkdocs.ACTIVE_SCOPE = "sample-driver"
-            checkdocs.ACTIVE_REPOS = ("sample-driver",)
-            checkdocs.MANIFEST = {
-                "mounts": {
-                    "links": [
-                        {"path": "openxcvr-lib/notes", "source": "openxcvr/lib/notes"},
-                    ]
-                }
-            }
-            files, problems = checkdocs.doc_files()
+            ctx = self.make_ctx(
+                root=root,
+                active_scope="sample-driver",
+                active_repos=("sample-driver",),
+                manifest={
+                    "mounts": {
+                        "links": [
+                            {"path": "openxcvr-lib/notes", "source": "openxcvr/lib/notes"},
+                        ]
+                    }
+                },
+            )
+            files, problems = checkdocs.doc_files(ctx=ctx)
             self.assertEqual(problems, [])
             self.assertEqual(files, [root / "sample-driver" / "README.md"])
 
@@ -1541,84 +1629,88 @@ class MountScopeFilterTest(CheckDocsTestCase):
             root = Path(d)
             (root / "openxcvr-lib").mkdir()
             (root / "openxcvr-lib" / "README.md").write_text("# lib\n", encoding="utf-8")
-            checkdocs.ROOT = root
-            checkdocs.ACTIVE_SCOPE = "library"
-            checkdocs.ACTIVE_REPOS = ("openxcvr-lib",)
-            checkdocs.MANIFEST = {
-                "mounts": {
-                    "links": [
-                        {"path": "openxcvr-lib/notes", "source": "openxcvr/lib/notes"},
-                    ]
-                }
-            }
-            _files, problems = checkdocs.doc_files()
+            ctx = self.make_ctx(
+                root=root,
+                active_scope="library",
+                active_repos=("openxcvr-lib",),
+                manifest={
+                    "mounts": {
+                        "links": [
+                            {"path": "openxcvr-lib/notes", "source": "openxcvr/lib/notes"},
+                        ]
+                    }
+                },
+            )
+            _files, problems = checkdocs.doc_files(ctx=ctx)
             self.assertTrue(any("missing mount source" in p.message for p in problems))
 
 
+class DocContextIsolationTest(CheckDocsTestCase):
+    """Explicit DocContext instances are immutable, isolated, and re-entrant."""
 
-_TOOL_SRC = Path(__file__).resolve().parent / (Path(_SPEC.origin).name)
+    def test_concurrent_contexts_do_not_interfere(self):
+        with tempfile.TemporaryDirectory() as d:
+            root_a = Path(d) / "ws-a"
+            root_b = Path(d) / "ws-b"
+            (root_a / "openxcvr-lib").mkdir(parents=True)
+            (root_b / "openxcvr").mkdir(parents=True)
+            doc_a = root_a / "openxcvr-lib" / "README.md"
+            doc_b = root_b / "openxcvr" / "README.md"
+            doc_a.write_text("# A\nUse alpha-retired here.\n", encoding="utf-8")
+            doc_b.write_text("# B\nUse beta-retired here.\n", encoding="utf-8")
 
-_MANIFEST_HEADER = """\
-[entry_points]
-required = [
-{entries}]
+            ctx_a = self.make_ctx(
+                root=root_a,
+                active_scope="workspace",
+                active_repos=("openxcvr-lib",),
+                current_doc_prefixes=(Path("openxcvr-lib"),),
+                stale_tokens=("alpha-retired",),
+            )
+            ctx_b = self.make_ctx(
+                root=root_b,
+                active_scope="project",
+                active_repos=("openxcvr",),
+                current_doc_prefixes=(Path("openxcvr"),),
+                stale_tokens=("beta-retired",),
+            )
 
-[current_doc_prefixes]
-prefixes = [
-{prefixes}]
+            def check_pair(ctx, expected_doc, expected_prefix):
+                for _ in range(25):
+                    files, probs = checkdocs.doc_files(ctx=ctx)
+                    self.assertEqual(probs, [])
+                    self.assertEqual(files, [expected_doc])
+                    drift = checkdocs.check_name_drift(files, ctx)
+                    self.assertEqual(len(drift), 1)
+                    self.assertTrue(drift[0].render(ctx).startswith(expected_prefix))
+                return True
 
-[reachability]
-exempt_prefixes = []
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                fa = pool.submit(check_pair, ctx_a, doc_a, "openxcvr-lib/README.md:2:")
+                fb = pool.submit(check_pair, ctx_b, doc_b, "openxcvr/README.md:2:")
+                self.assertTrue(fa.result())
+                self.assertTrue(fb.result())
 
-[nav_budgets]
-default = 140
-
-[canonical_names]
-current = ["OpenXCVR"]
-
-[canonical_names.superseded]
-"retired-example-lib" = "renamed to libopenxcvr"
-
-[scopes.workspace]
-repos = ["openxcvr", "openxcvr-lib"]
-
-[scopes.project]
-repos = ["openxcvr"]
-entry_points = [
-  "openxcvr/README.md",
-  "openxcvr/docs/README.md",
-]
-current_doc_prefixes = [
-  "openxcvr/README.md",
-  "openxcvr/docs",
-]
-
-[scopes.reference]
-repos = ["openxcvr-lib"]
-entry_points = ["openxcvr-lib/docs/reference/README.md"]
-current_doc_prefixes = ["openxcvr-lib/docs/reference"]
-"""
-
-
-def _fixture_manifest(hub_docs: bool) -> str:
-    """A minimal valid manifest; hub_docs=False keeps the hub repo in the
-    workspace scope while removing it from entry points and current prefixes
-    (for the missing-root fail-closed test)."""
-    entries = "  \"openxcvr-lib/README.md\",\n  \"openxcvr-lib/docs/reports/README.md\",\n"
-    prefixes = "  \"openxcvr-lib/README.md\",\n  \"openxcvr-lib/docs/reports\",\n"
-    if hub_docs:
-        entries = "  \"openxcvr/README.md\",\n" + entries
-        prefixes = "  \"openxcvr/README.md\",\n  \"openxcvr/docs\",\n" + prefixes
-    return _MANIFEST_HEADER.format(entries=entries, prefixes=prefixes)
-
-
-# Unit tests use only synthetic configuration, not the maintainer's live manifest.
-with tempfile.TemporaryDirectory() as _config_tmp:
-    _config = Path(_config_tmp) / "fixture-manifest.toml"
-    _config.write_text(_fixture_manifest(True) + '\n[workspace]\nrepos = ["openxcvr", "openxcvr-lib", "sample-driver", "sample-package"]\narchive_parts = [".archive", "archive", "history", "plans", "status", "superpowers"]\n')
-    checkdocs.initialize(_config)
-# Used only to label generated inventory; its content has already been loaded.
-checkdocs.MANIFEST_PATH = checkdocs.TOOL_REPO_ROOT / "docs/fixture-manifest.toml"
+    def test_initialize_and_legacy_module_attrs_remain_compatible(self):
+        saved = checkdocs._DEFAULT_CONTEXT
+        self.addCleanup(setattr, checkdocs, "_DEFAULT_CONTEXT", saved)
+        with tempfile.TemporaryDirectory() as d:
+            manifest = Path(d) / "fixture-manifest.toml"
+            manifest.write_text(
+                _fixture_manifest(True) + '\n[workspace]\nrepos = ["openxcvr", "openxcvr-lib"]\n',
+                encoding="utf-8",
+            )
+            ctx = checkdocs.initialize(manifest)
+            self.assertEqual(checkdocs.MANIFEST["scopes"]["project"]["repos"], ["openxcvr"])
+            self.assertEqual(checkdocs.ACTIVE_SCOPE, "workspace")
+            # Pure configure_scope(scope, ctx) does not mutate default context.
+            ref_ctx = checkdocs.configure_scope("reference", ctx)
+            self.assertEqual(ref_ctx.active_scope, "reference")
+            self.assertEqual(checkdocs.ACTIVE_SCOPE, "workspace")
+            # Default configure_scope(scope) updates default context.
+            checkdocs.configure_scope("project")
+            self.assertEqual(checkdocs.ACTIVE_SCOPE, "project")
+            # Default-ctx helper call without explicit ctx works.
+            self.assertIsInstance(checkdocs.check_entrypoints(), list)
 
 
 class CliWorktreeRegressionTest(unittest.TestCase):
@@ -2367,11 +2459,11 @@ class CliWorktreeRegressionTest(unittest.TestCase):
             manifest = fx["wt"] / "docs" / "fixture-manifest.toml"
             manifest.write_text(
                 manifest.read_text(encoding="utf-8")
-                + '\n[workspace]\nroot_repo = "openxcvr-workspace"\n'
-                + 'repos = ["openxcvr", "openxcvr-lib", "openxcvr-workspace"]\n'
-                + '\n[scopes.family]\nrepos = ["openxcvr-workspace"]\n'
-                + 'entry_points = ["openxcvr-workspace/README.md"]\n'
-                + 'current_doc_prefixes = ["openxcvr-workspace/README.md", "openxcvr-workspace/docs"]\n'
+                + '\n[workspace]\nroot_repo = "example-workspace"\n'
+                + 'repos = ["openxcvr", "openxcvr-lib", "example-workspace"]\n'
+                + '\n[scopes.family]\nrepos = ["example-workspace"]\n'
+                + 'entry_points = ["example-workspace/README.md"]\n'
+                + 'current_doc_prefixes = ["example-workspace/README.md", "example-workspace/docs"]\n'
                 + '[scopes.family.personas]\n',
                 encoding="utf-8")
             result = self._run_cli(fx["wt"], "--scope", "family")
@@ -2405,11 +2497,11 @@ class CliWorktreeRegressionTest(unittest.TestCase):
             text = manifest.read_text(encoding="utf-8")
             text = text.replace(
                 '[canonical_names]\ncurrent = ["OpenXCVR"]',
-                '[canonical_names]\ncurrent = ["OpenXCVR"]\nfamily_manifest = "openxcvr-workspace/family.toml"')
+                '[canonical_names]\ncurrent = ["OpenXCVR"]\nfamily_manifest = "example-workspace/family.toml"')
             text = text.replace(
                 '[scopes.reference]\n',
                 '[scopes.reference]\nfamily_manifest = ""\n')
-            text += '\n[workspace]\nroot_repo = "openxcvr-workspace"\nrepos = ["openxcvr", "openxcvr-lib", "openxcvr-workspace"]\n'
+            text += '\n[workspace]\nroot_repo = "example-workspace"\nrepos = ["openxcvr", "openxcvr-lib", "example-workspace"]\n'
             manifest.write_text(text, encoding="utf-8")
 
             ok = self._run_cli(fx["wt"], "--workspace")

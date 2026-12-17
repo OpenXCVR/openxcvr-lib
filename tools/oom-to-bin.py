@@ -4,42 +4,29 @@
 Source: https://github.com/opencomputeproject/oom (MIT, OCP, 2016)
 
 Two text formats are auto-detected:
-
   1. `;FCC SETUP / ;FORMAT: 1` — Finisar factory FCC test setup (SFP+ family).
-     Each `;Table: N` block holds one device-address page (A0h base or A2h
-     diagnostics). Hex bytes are grouped as 4-byte big-endian words:
-         `0000: AABBCCDD AABBCCDD ...`
-
   2. `EEPROM Setup / FORMAT 1` — QSFP module dump.
-     Each `!Index: Table 0xNNNN: 0xPP(P)` block is a 128-byte slice keyed by
-     page id (the `0xPP` value). Hex bytes are single-byte tokens:
-         `0000: AA BB CC DD AA BB CC DD ...`
-
-Output is one .bin file per logical page, named per the openxcvr schema topology:
-
-  SFP+ (SFF-8472):
-    <stem>.a0h.bin  (128 bytes — A0h:0-127, the SFP base ID; OOM EEPROM*.txt)
-    <stem>.a2h.bin  (256 bytes — A2h:0-255, diagnostics + user; OOM FCCABY*.txt)
-
-  QSFP/QSFP28 (SFF-8636):
-    <stem>.lower.bin     (128 bytes — Lower 0-127, always present)
-    <stem>.page-00h.bin  (128 bytes — Upper Page 00h Administrative)
-    <stem>.page-01h.bin  (128 bytes — Upper Page 01h, deprecated stub)
-    <stem>.page-02h.bin  (128 bytes — Upper Page 02h User EEPROM)
-    <stem>.page-03h.bin  (128 bytes — Upper Page 03h Thresholds + Controls)
 
 Usage:
     tools/oom-to-bin.py <input.txt> <output_stem>
-
-    For an SFP+ pair, run twice with the same stem — one EEPROM input then one
-    FCCABY input — and the tool writes .a0h.bin and .a2h.bin respectively.
 """
 from __future__ import annotations
 
 import argparse
+from pathlib import Path
 import re
 import sys
-from pathlib import Path
+
+_TOOLS_DIR = str(Path(__file__).resolve().parent)
+if _TOOLS_DIR not in sys.path:
+    sys.path.insert(0, _TOOLS_DIR)
+
+from openxcvr_tools.capture_convert import (  # noqa: E402
+    parse_hex_tokens,
+    report_written,
+    write_bin_slice,
+    write_paged_slices,
+)
 
 
 def detect_format(text: str) -> str:
@@ -51,22 +38,11 @@ def detect_format(text: str) -> str:
     raise ValueError("Unrecognized OOM format (expected ;FCC SETUP or EEPROM Setup header)")
 
 
-_HEX_PAIR = re.compile(r"[0-9A-Fa-f]{2}")
-
-
 def _bytes_from_data_line(line: str, *, group_size: int) -> bytes:
-    # Drop the leading "XXXX:" offset; we trust the `;Bytes:` header instead.
     if ":" not in line:
         return b""
     _, payload = line.split(":", 1)
-    out = bytearray()
-    for token in payload.split():
-        # Each token is either 4-byte (`AABBCCDD`) or 1-byte (`AA`); accept both.
-        if len(token) % 2:
-            raise ValueError(f"odd-length hex token {token!r} in line {line!r}")
-        for pair in _HEX_PAIR.findall(token):
-            out.append(int(pair, 16))
-    return bytes(out)
+    return parse_hex_tokens(payload, allow_words=True, context=line)
 
 
 def parse_fcc_setup(text: str) -> dict[int, bytes]:
@@ -89,9 +65,7 @@ def parse_fcc_setup(text: str) -> dict[int, bytes]:
         if line.startswith(";Total bytes:"):
             expected_count = int(line.split(":", 1)[1].strip())
             continue
-        if line.startswith(";"):
-            continue
-        if current_table is None:
+        if line.startswith(";") or current_table is None:
             continue
         buf.extend(_bytes_from_data_line(line, group_size=4))
     if current_table is not None:
@@ -106,11 +80,7 @@ def _flush_fcc(pages: dict[int, bytes], table: int, data: bytes, expected: int |
 
 
 def parse_eeprom_setup(text: str) -> dict[tuple[int, int], bytes]:
-    """Return {(table_id, page_id): bytes}.
-
-    `!Index: Table 0xNNNN: 0xPP(P)` declares a slice; `!Bytes:AA - BB` declares
-    its byte range; subsequent hex lines fill it.
-    """
+    """Return {(table_id, page_id): bytes} from `EEPROM Setup / FORMAT 1` text."""
     slices: dict[tuple[int, int], bytes] = {}
     table_id: int | None = None
     page_id: int | None = None
@@ -137,9 +107,7 @@ def parse_eeprom_setup(text: str) -> dict[tuple[int, int], bytes]:
             byte_start = int(m.group(1), 16)
             byte_end = int(m.group(2), 16)
             continue
-        if line.startswith("!"):
-            continue
-        if table_id is None:
+        if line.startswith("!") or table_id is None:
             continue
         buf.extend(_bytes_from_data_line(line, group_size=1))
     if table_id is not None and byte_start is not None and byte_end is not None:
@@ -165,53 +133,40 @@ def _flush_eeprom(
 
 
 def write_sfp_outputs(stem: Path, pages: dict[int, bytes]) -> list[Path]:
-    """SFP+ FCCABY: Table 0 = first 128 bytes of A2h, Table 1 = bytes 128-255 of A2h.
-
-    Writes <stem>.a2h.bin (concatenated 256 bytes).
-    """
+    """SFP+ FCCABY: write concatenated Tables 0+1 as `<stem>.a2h.bin` (256 bytes)."""
     if 0 not in pages or 1 not in pages:
         raise ValueError(f"FCC setup missing Tables 0+1: have {sorted(pages)}")
-    a2h = pages[0] + pages[1]
-    out = stem.with_suffix(".a2h.bin")
-    out.write_bytes(a2h)
-    return [out]
+    return [write_bin_slice(stem, "a2h", pages[0] + pages[1])]
 
 
 def write_sfp_eeprom_output(stem: Path, raw: bytes) -> list[Path]:
-    """SFP+ EEPROM*.txt is already a raw 128-byte binary blob = A0h:0-127."""
-    out = stem.with_suffix(".a0h.bin")
-    out.write_bytes(raw)
-    return [out]
+    """SFP+ EEPROM*.txt raw 128-byte binary blob -> `<stem>.a0h.bin`."""
+    return [write_bin_slice(stem, "a0h", raw)]
 
 
-_QSFP_PAGE_NAMES = {
-    0x00: "page-00h",
-    0x01: "page-01h",
-    0x02: "page-02h",
-    0x03: "page-03h",
-}
+_QSFP_ALLOWED_PAGES = frozenset({0x00, 0x01, 0x02, 0x03})
 
 
 def write_qsfp_outputs(stem: Path, slices: dict[tuple[int, int], bytes]) -> list[Path]:
-    """QSFP: produce <stem>.lower.bin (Lower) + <stem>.page-NNh.bin per upper page."""
-    written: list[Path] = []
+    """QSFP: produce `<stem>.lower.bin` + `<stem>.page-NNh.bin` per upper page."""
     if (0x0000, 0x00) not in slices:
         raise ValueError("QSFP dump missing Table 0x0000 (Lower memory 0-127)")
-    written.append(stem.with_suffix(".lower.bin"))
-    written[-1].write_bytes(slices[(0x0000, 0x00)][:128])
+    upper_pages: dict[int, bytes] = {}
     for (table_id, page_id), data in sorted(slices.items()):
         if table_id == 0x0000:
             continue
-        if page_id not in _QSFP_PAGE_NAMES:
+        if page_id not in _QSFP_ALLOWED_PAGES:
             print(
                 f"warning: skipping unknown page 0x{page_id:02X} (table 0x{table_id:04X})",
                 file=sys.stderr,
             )
             continue
-        out = stem.with_suffix(f".{_QSFP_PAGE_NAMES[page_id]}.bin")
-        out.write_bytes(data)
-        written.append(out)
-    return written
+        upper_pages[page_id] = data
+    return write_paged_slices(
+        stem,
+        lower=slices[(0x0000, 0x00)][:128],
+        upper_pages=upper_pages,
+    )
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -222,7 +177,6 @@ def main(argv: list[str] | None = None) -> int:
 
     raw_bytes = args.input.read_bytes()
     if len(raw_bytes) == 128 and not raw_bytes.startswith(b";") and not raw_bytes.startswith(b"E"):
-        # SFP+ EEPROM*.txt is a raw 128-byte binary despite the .txt extension.
         outs = write_sfp_eeprom_output(args.stem, raw_bytes)
     else:
         text = raw_bytes.decode("ascii", errors="replace")
@@ -231,8 +185,7 @@ def main(argv: list[str] | None = None) -> int:
             outs = write_sfp_outputs(args.stem, parse_fcc_setup(text))
         else:
             outs = write_qsfp_outputs(args.stem, parse_eeprom_setup(text))
-    for out in outs:
-        print(f"wrote {out} ({out.stat().st_size} bytes)")
+    report_written(outs)
     return 0
 
 
