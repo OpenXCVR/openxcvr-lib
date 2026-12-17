@@ -558,12 +558,20 @@ file(GLOB OPENXCVR_CATALOG_GENERATED_SOURCES CONFIGURE_DEPENDS
 )
 add_library(openxcvr_catalog_obs OBJECT
     src/catalog.c
+    src/f16.c
     src/observation.c
+    src/observe_decode.c
+    src/observe_plan.c
     src/optical_power.c
     ${OPENXCVR_CATALOG_GENERATED_SOURCES}
 )
 # Linked into the shared target as well: build PIC like the other sources.
-set_target_properties(openxcvr_catalog_obs PROPERTIES POSITION_INDEPENDENT_CODE ON)
+set_target_properties(openxcvr_catalog_obs PROPERTIES
+    POSITION_INDEPENDENT_CODE ON
+    C_STANDARD 99
+    C_STANDARD_REQUIRED YES
+    C_EXTENSIONS NO
+)
 target_compile_options(openxcvr_catalog_obs PRIVATE -Wall -Wextra -Werror)
 target_include_directories(openxcvr_catalog_obs PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/include

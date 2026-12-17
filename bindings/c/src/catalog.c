@@ -1,13 +1,10 @@
 /* Field-catalog resolution over the generated per-family tables.
  * Mirrors openxcvr_core::field_catalog::resolve and openxcvr::catalog. */
 #include "openxcvr/catalog.h"
+#include "catalog_internal.h"
 
 #include <stdlib.h>
 #include <string.h>
-
-extern const openxcvr_family_catalog_t openxcvr_cmis_catalog;
-extern const openxcvr_family_catalog_t openxcvr_sff8636_catalog;
-extern const openxcvr_family_catalog_t openxcvr_sff8472_catalog;
 
 const openxcvr_family_catalog_t *openxcvr_catalog_table(openxcvr_spec_kind_t family) {
     switch (family) {
@@ -92,16 +89,6 @@ static int glob_match(const char *pattern, const char *name) {
     return *pattern == '\0';
 }
 
-static int row_applicable(const openxcvr_catalog_row_t *row, uint8_t major, uint8_t minor) {
-    if (row->has_since && (major < row->since_major || (major == row->since_major && minor < row->since_minor))) {
-        return 0;
-    }
-    if (row->has_until && (major > row->until_major || (major == row->until_major && minor >= row->until_minor))) {
-        return 0;
-    }
-    return 1;
-}
-
 static int page_matches(const openxcvr_catalog_row_t *row, const char *page) {
     if (page == NULL) {
         return 1;
@@ -148,15 +135,7 @@ openxcvr_status openxcvr_catalog_resolve(
     if (table == NULL) {
         return OPENXCVR_ERR_INVALID_ARGUMENT;
     }
-    int supported = 0;
-    for (size_t i = 0; i < table->supported_rev_count; ++i) {
-        if (table->supported_revs[i].major == revision_major
-            && table->supported_revs[i].minor == revision_minor) {
-            supported = 1;
-            break;
-        }
-    }
-    if (!supported) {
+    if (!openxcvr_priv_rev_supported(table, revision_major, revision_minor)) {
         return OPENXCVR_ERR_UNSUPPORTED_REVISION;
     }
     if (table->row_count == 0) {
@@ -172,7 +151,7 @@ openxcvr_status openxcvr_catalog_resolve(
     size_t matched_count = 0;
     for (size_t i = 0; i < table->row_count; ++i) {
         const openxcvr_catalog_row_t *row = &table->rows[i];
-        if (!row_applicable(row, revision_major, revision_minor)) {
+        if (!openxcvr_priv_row_applicable(row, revision_major, revision_minor)) {
             continue;
         }
         if (!page_matches(row, query->page)) {
