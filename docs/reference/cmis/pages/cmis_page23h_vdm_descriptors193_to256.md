@@ -4,7 +4,7 @@
 
 Source schema: `schemas/cmis/page-23h-vdm-descriptors-193-256.yaml`
 
-- Schema: `openxcvr.page.v1` (kind `page`), id `CmisPage23hVdmDescriptors193To256`
+- Schema: `openxcvr.page.v2` (kind `page`), id `CmisPage23hVdmDescriptors193To256`
 - Page address: `23h` — upper-half page: recorded offsets 128–255 map to page-buffer bytes 0–127
 - Size: 128 bytes
 - Spec: `cmis` revision `5.3`; errata: `1.0` (`docs/stds/cmis/OIF-CMIS-05-Errata-01.0.pdf`)

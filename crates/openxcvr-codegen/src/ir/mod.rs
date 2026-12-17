@@ -1,11 +1,13 @@
-pub mod calibration;
-pub use crate::lower as catalog;
+pub mod catalog;
 pub mod cdb_commands;
 pub mod checked;
 pub mod decoded_page;
 pub mod enums;
+pub mod field_meta;
 pub mod naming;
 pub mod pages;
+pub mod presence;
+pub mod schema_kinds;
 pub mod state_machines;
 pub mod tom_messages;
 pub mod unified;

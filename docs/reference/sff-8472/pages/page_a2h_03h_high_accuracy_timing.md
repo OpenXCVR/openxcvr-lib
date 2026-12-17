@@ -4,7 +4,7 @@
 
 Source schema: `schemas/sff-8472/page-a2h-03h-high-accuracy-timing.yaml`
 
-- Schema: `openxcvr.page.v1` (kind `page`), id `page_a2h_03h_high_accuracy_timing`
+- Schema: `openxcvr.page.v2` (kind `page`), id `page_a2h_03h_high_accuracy_timing`
 - Page address: `A2h` — recorded offsets are page-buffer bytes from 0
 - Size: 256 bytes
 - Spec: `sff-8472` revision `12.5a`

@@ -15,7 +15,7 @@ use crate::emitters::python::PythonEmitter;
 use crate::emitters::rust::RustEmitter;
 use crate::emitters::typescript::TypeScriptEmitter;
 use crate::emitters::{self, Emitter};
-use crate::ir::catalog::{page_catalog_info, spec_family, CatalogPageInfo, SPEC_FAMILIES};
+use crate::ir::catalog::{spec_family, CatalogPageInfo, SPEC_FAMILIES};
 use crate::ir::naming::{camel_to_snake, JavaNaming, NamingPolicy, PhpNaming};
 use crate::ir::{
     self,
@@ -24,7 +24,7 @@ use crate::ir::{
     state_machines::StateMachineSchema,
     unified::{UnifiedFile, UnifiedModel},
 };
-use crate::parser::index::{load_index_file, normalize_path, IndexLoader};
+use crate::parser::index::{load_index_file, normalize_path, IndexCache, IndexLoader};
 use crate::{media_interface, parser, presence, validator};
 
 const BINDING_SPECS: [&str; 3] = ["cmis", "sff-8636", "sff-8472"];
@@ -1726,6 +1726,7 @@ fn plan_unified(target: &Target, model: &UnifiedModel) -> anyhow::Result<OutputP
 
 #[derive(Default)]
 struct SchemaCache {
+    indexes: IndexCache,
     enums: BTreeMap<PathBuf, EnumSchema>,
     pages: BTreeMap<PathBuf, (PageSchema, CatalogPageInfo)>,
     machines: BTreeMap<PathBuf, StateMachineSchema>,
@@ -1757,18 +1758,26 @@ impl SchemaCache {
 
         let mut page_pairs = Vec::new();
         let mut info = BTreeMap::new();
+        let indexes = &mut self.indexes;
         for (path, (page, facts)) in load_schemas(
             &mut self.pages,
             IndexLoader::collect_page_schemas(schemas, spec)?,
             "page",
             |path| {
-                let page = parser::pages::load_page_schema(path)?;
+                let page = parser::pages::load_page_schema_with_cache(
+                    path,
+                    &|p| p.display().to_string(),
+                    indexes,
+                )?;
                 validator::validate_checked_c_owner(
                     &page,
                     presence::namespace_of(schemas, path).as_deref(),
                 )?;
-                let facts = page_catalog_info(&[path.to_path_buf()]).map_err(anyhow::Error::msg)?;
-                let facts = facts.into_values().next().unwrap_or_default();
+                let facts = CatalogPageInfo {
+                    banked: page.is_banked(),
+                    page_select: page.page_select_byte(),
+                    path: Some(path.display().to_string()),
+                };
                 Ok((page, facts))
             },
         )? {
@@ -1796,7 +1805,7 @@ fn load_schemas<T: Clone>(
     cache: &mut BTreeMap<PathBuf, T>,
     paths: Vec<PathBuf>,
     kind: &str,
-    load: impl Fn(&Path) -> anyhow::Result<T>,
+    mut load: impl FnMut(&Path) -> anyhow::Result<T>,
 ) -> anyhow::Result<Vec<(PathBuf, T)>> {
     let mut loaded = Vec::new();
     let mut errors = Vec::new();

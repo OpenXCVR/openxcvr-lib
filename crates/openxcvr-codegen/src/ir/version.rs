@@ -1,4 +1,5 @@
 use std::collections::BTreeSet;
+use std::fmt;
 use std::str::FromStr;
 
 use crate::ir::enums::{EnumEntry, EnumSchema};
@@ -447,6 +448,97 @@ impl FromStr for Rev {
     }
 }
 
+impl fmt::Display for Rev {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+/// Lossless revision annotation for schemas (such as `openxcvr.enum.v2`) whose
+/// parser accepts any quoted string and whose validator diagnoses unknown
+/// revisions with schema/entry context. Eliminates `.expect()` panics on
+/// unvalidated enum entries.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RevSpec {
+    Valid(Rev),
+    Invalid(String),
+}
+
+impl RevSpec {
+    pub fn parse_lossless(raw: String) -> Self {
+        match Rev::parse(&raw) {
+            Ok(rev) => Self::Valid(rev),
+            Err(_) => Self::Invalid(raw),
+        }
+    }
+
+    pub fn parse_str(raw: &str) -> Self {
+        Self::parse_lossless(raw.to_string())
+    }
+
+    pub fn as_rev(&self) -> Option<Rev> {
+        match self {
+            Self::Valid(rev) => Some(*rev),
+            Self::Invalid(_) => None,
+        }
+    }
+
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Valid(rev) => rev.as_str(),
+            Self::Invalid(raw) => raw.as_str(),
+        }
+    }
+
+    pub fn validate(&self) -> Result<Rev, InvalidRevError> {
+        match self {
+            Self::Valid(rev) => Ok(*rev),
+            Self::Invalid(raw) => Err(InvalidRevError { value: raw.clone() }),
+        }
+    }
+}
+
+impl fmt::Display for RevSpec {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+pub(crate) fn deserialize_rev_for_key<'de, D: serde::Deserializer<'de>>(
+    d: D,
+    key: &'static str,
+) -> Result<Rev, D::Error> {
+    let raw = String::deserialize(d)?;
+    Rev::parse(&raw).map_err(|_| {
+        serde::de::Error::custom(format!(
+            "invalid rev string {raw:?} in {key:?}; \
+             valid values: CMIS 3.0, 4.0, 5.0, 5.1, 5.2, 5.3, 5.4; \
+             SFF-8636 1.3, 1.4, 1.5, 2.0, 2.5, 2.8, 2.11, 2.12; \
+             SFF-8472 9.3, 9.5, 10.2, 10.4, 11.0, 11.3, 11.4, 12.3, 12.4, 12.5"
+        ))
+    })
+}
+
+pub(crate) fn deserialize_opt_rev_for_key<'de, D: serde::Deserializer<'de>>(
+    d: D,
+    key: &'static str,
+) -> Result<Option<Rev>, D::Error> {
+    let raw = Option::<String>::deserialize(d)?;
+    raw.map(|s| {
+        Rev::parse(&s).map_err(|_| {
+            serde::de::Error::custom(format!(
+                "invalid rev string {s:?} in {key:?}; \
+                 valid values: CMIS 3.0, 4.0, 5.0, 5.1, 5.2, 5.3, 5.4; \
+                 SFF-8636 1.3, 1.4, 1.5, 2.0, 2.5, 2.8, 2.11, 2.12; \
+                 SFF-8472 9.3, 9.5, 10.2, 10.4, 11.0, 11.3, 11.4, 12.3, 12.4, 12.5"
+            ))
+        })
+    })
+    .transpose()
+}
+
+use serde::Deserialize;
+
 /// Materialize per-rev overrides on a `PageField`. Returns a clone with:
 ///
 /// - `name`: `renamed_from.old_name` when `rev < renamed_from.rev` (else current
@@ -476,8 +568,7 @@ pub fn resolve_field_for_rev(field: &PageField, rev: Rev) -> PageField {
     let same_family = |other: Rev, rev: Rev| other.family() == rev.family();
     // Step 1: apply renamed_from if rev is before the rename.
     if let Some(rf) = &field.renamed_from {
-        let rename_rev = Rev::parse(&rf.rev).expect("renamed_from.rev validated at parse time");
-        if same_family(rename_rev, rev) && rev < rename_rev {
+        if same_family(rf.rev, rev) && rev < rf.rev {
             resolved.name = rf.old_name.clone();
         }
     }
@@ -485,11 +576,8 @@ pub fn resolve_field_for_rev(field: &PageField, rev: Rev) -> PageField {
     if let Some(aliases) = &field.aliased_to {
         let best: Option<&AliasedToEntry> = aliases
             .iter()
-            .filter(|e| {
-                let r = Rev::parse(&e.rev).expect("aliased_to.rev validated at parse time");
-                same_family(r, rev) && r <= rev
-            })
-            .max_by_key(|e| Rev::parse(&e.rev).expect("aliased_to.rev validated at parse time"));
+            .filter(|e| same_family(e.rev, rev) && e.rev <= rev)
+            .max_by_key(|e| e.rev);
         if let Some(entry) = best {
             resolved.name = entry.new_name.clone();
         }
@@ -499,13 +587,9 @@ pub fn resolve_field_for_rev(field: &PageField, rev: Rev) -> PageField {
     if let Some(changes) = &field.changed_in {
         let mut applicable: Vec<_> = changes
             .iter()
-            .filter(|e| {
-                let r = Rev::parse(&e.rev).expect("changed_in.rev validated at parse time");
-                same_family(r, rev) && r <= rev
-            })
+            .filter(|e| same_family(e.rev, rev) && e.rev <= rev)
             .collect();
-        applicable
-            .sort_by_key(|e| Rev::parse(&e.rev).expect("changed_in.rev validated at parse time"));
+        applicable.sort_by_key(|e| e.rev);
         let mut permission_changed = false;
         let mut revision_setter_policy = None;
         for entry in applicable {
@@ -545,21 +629,6 @@ pub fn resolve_field_for_rev(field: &PageField, rev: Rev) -> PageField {
             }
             if let Some(behavior) = &entry.behavior {
                 crate::ir::pages::inherit_behavior(&mut resolved.behavior, behavior);
-                // Only recognized latching assertions affect permission; reset
-                // domains and other behavior must preserve the legacy API policy.
-                permission_changed |= matches!(
-                    resolved
-                        .behavior
-                        .as_ref()
-                        .and_then(|b| b.get("latching"))
-                        .and_then(|v| v.as_str()),
-                    Some(
-                        "clear_on_read"
-                            | "clear_on_read_when_condition_clears"
-                            | "implementation_defined"
-                    )
-                );
-                resolved.normalize_legacy_access();
             }
             resolved.metadata.inherit(&entry.metadata);
         }
@@ -596,14 +665,8 @@ pub fn resolve_field_for_rev(field: &PageField, rev: Rev) -> PageField {
 /// validated by `parse_page_schema`. Passing
 /// a field with an invalid rev string will panic via `.expect()`.
 pub fn applicable_revs(field: &PageField, family_revs: &[Rev]) -> BTreeSet<Rev> {
-    let since: Option<Rev> = field
-        .since
-        .as_deref()
-        .map(|s| Rev::parse(s).expect("since was validated at parse time"));
-    let until: Option<Rev> = field
-        .until
-        .as_deref()
-        .map(|s| Rev::parse(s).expect("until was validated at parse time"));
+    let since = field.since;
+    let until = field.until;
 
     family_revs
         .iter()
@@ -625,22 +688,19 @@ pub fn applicable_revs(field: &PageField, family_revs: &[Rev]) -> BTreeSet<Rev> 
 /// family revision — only within the known domain, never as a claim about a
 /// revision outside it.
 ///
-/// Returns an empty set if `family_revs` is empty.
-///
-/// # Precondition
-/// All rev strings in `entry.since` / `entry.until` must have been validated
-/// by a successful `validate_enums` run over the containing schema (there is
-/// no parser-time validation for enum entries). Passing an entry with an
-/// invalid rev string will panic via `.expect()`.
+/// Returns an empty set if `family_revs` is empty or if `since`/`until` holds
+/// an unrecognized revision string (fail closed, no panic).
 pub fn applicable_revs_for_entry(entry: &EnumEntry, family_revs: &[Rev]) -> BTreeSet<Rev> {
-    let since: Option<Rev> = entry
-        .since
-        .as_deref()
-        .map(|s| Rev::parse(s).expect("since was validated by validate_enums"));
-    let until: Option<Rev> = entry
-        .until
-        .as_deref()
-        .map(|s| Rev::parse(s).expect("until was validated by validate_enums"));
+    let since: Option<Rev> = match &entry.since {
+        None => None,
+        Some(RevSpec::Valid(rev)) => Some(*rev),
+        Some(RevSpec::Invalid(_)) => return BTreeSet::new(),
+    };
+    let until: Option<Rev> = match &entry.until {
+        None => None,
+        Some(RevSpec::Valid(rev)) => Some(*rev),
+        Some(RevSpec::Invalid(_)) => return BTreeSet::new(),
+    };
 
     family_revs
         .iter()
@@ -707,6 +767,7 @@ mod tests {
             present_when: None,
             content_switch: None,
             enum_inline: None,
+            enum_inline_coverage: None,
             provenance: None,
             scope: None,
             behavior: None,
@@ -714,8 +775,8 @@ mod tests {
             default_value: None,
             template: None,
             supplement: None,
-            since: since.map(str::to_string),
-            until: until.map(str::to_string),
+            since: since.map(|s| Rev::parse(s).unwrap()),
+            until: until.map(|s| Rev::parse(s).unwrap()),
             changed_in: None,
             renamed_from: None,
             aliased_to: None,

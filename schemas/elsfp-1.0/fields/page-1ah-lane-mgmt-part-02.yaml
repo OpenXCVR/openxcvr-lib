@@ -7,7 +7,7 @@ fields:
     bit_offset_expr: "lane - 1"
     bit_width: 1
     type: bool
-    access: cor
+    access: ro_cor
     field_type: Alarm
     tags: [ELSFP, Alarm, Latch]
     scope: { lane: lane }
@@ -22,7 +22,7 @@ fields:
     bit_offset_expr: "lane - 1"
     bit_width: 1
     type: bool
-    access: cor
+    access: ro_cor
     field_type: Alarm
     tags: [ELSFP, Alarm, Latch]
     scope: { lane: lane }
@@ -37,7 +37,7 @@ fields:
     bit_offset_expr: "lane - 1"
     bit_width: 1
     type: bool
-    access: cor
+    access: ro_cor
     field_type: Warning
     tags: [ELSFP, Warning, Latch]
     scope: { lane: lane }
@@ -52,7 +52,7 @@ fields:
     bit_offset_expr: "lane - 1"
     bit_width: 1
     type: bool
-    access: cor
+    access: ro_cor
     field_type: Warning
     tags: [ELSFP, Warning, Latch]
     scope: { lane: lane }
@@ -67,7 +67,7 @@ fields:
     bit_offset_expr: "lane - 1"
     bit_width: 1
     type: bool
-    access: cor
+    access: ro_cor
     field_type: Alarm
     tags: [ELSFP, Alarm, Latch]
     scope: { lane: lane }
@@ -82,7 +82,7 @@ fields:
     bit_offset_expr: "lane - 1"
     bit_width: 1
     type: bool
-    access: cor
+    access: ro_cor
     field_type: Alarm
     tags: [ELSFP, Alarm, Latch]
     scope: { lane: lane }
@@ -97,7 +97,7 @@ fields:
     bit_offset_expr: "lane - 1"
     bit_width: 1
     type: bool
-    access: cor
+    access: ro_cor
     field_type: Warning
     tags: [ELSFP, Warning, Latch]
     scope: { lane: lane }
@@ -112,7 +112,7 @@ fields:
     bit_offset_expr: "lane - 1"
     bit_width: 1
     type: bool
-    access: cor
+    access: ro_cor
     field_type: Warning
     tags: [ELSFP, Warning, Latch]
     scope: { lane: lane }
@@ -427,7 +427,7 @@ fields:
     field_type: Monitor
     tags: [ELSFP, Monitor]
     scope: { lane: lane }
-    units: "5 GHz/LSB"
+    unit: "5 GHz/LSB"
     flags: { is_required: false, is_readable: true, is_writable: false, is_ever_writable: false, is_dynamic: true }
     provenance: { section: "OIF-ELSFP-CMIS-01.0 § 9", pdf_page: 27, table: "Table 10" }
 
@@ -440,7 +440,7 @@ fields:
     field_type: Configuration
     tags: [ELSFP]
     scope: { module: true }
-    units: "1 mW/LSB"
+    unit: "1 mW/LSB"
     flags: { is_required: false, is_readable: true, is_writable: false, is_ever_writable: false, is_dynamic: false }
     provenance: { section: "OIF-ELSFP-CMIS-01.0 § 9", pdf_page: 28, table: "Table 10" }
 

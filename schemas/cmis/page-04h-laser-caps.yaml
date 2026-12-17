@@ -1,4 +1,4 @@
-schema: openxcvr.page.v1
+schema: openxcvr.page.v2
 kind: page
 id: CmisPage04hLaserCapabilities
 title: CMIS Page 04h Laser Capabilities Advertising

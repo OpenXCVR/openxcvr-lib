@@ -283,8 +283,14 @@ fn enum_metadata_presence_is_strict() {
         Some("cmis"),
     )
     .unwrap();
-    assert_eq!(schema.entries[0].since.as_deref(), Some("4.0"));
-    assert_eq!(schema.entries[0].until.as_deref(), Some("5.0"));
+    assert_eq!(
+        schema.entries[0].since.as_ref().map(|r| r.as_str()),
+        Some("4.0")
+    );
+    assert_eq!(
+        schema.entries[0].until.as_ref().map(|r| r.as_str()),
+        Some("5.0")
+    );
 
     for key in ["since", "until"] {
         for raw in [
@@ -607,8 +613,8 @@ fn enum_entry_resolution_uses_only_supplied_known_revisions() {
             reach: None,
             bit_rate_gbps: None,
             vendor_specific: None,
-            since: since.map(str::to_string),
-            until: until.map(str::to_string),
+            since: since.map(openxcvr_codegen::ir::version::RevSpec::parse_str),
+            until: until.map(openxcvr_codegen::ir::version::RevSpec::parse_str),
             changed_in: None,
             renamed_from: None,
             aliased_to: None,

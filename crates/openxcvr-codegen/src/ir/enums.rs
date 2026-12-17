@@ -1,6 +1,8 @@
 use serde::{Deserialize, Deserializer};
 
 use crate::ir::pages::SpecRef;
+use crate::ir::schema_kinds::parse_u64_literal;
+use crate::ir::version::RevSpec;
 
 /// Unknown keys are rejected: every key the tree uses is declared, so a
 /// misspelled enum-level key fails loud instead of being silently dropped.
@@ -31,7 +33,7 @@ pub struct EnumSchema {
 /// A single integer value or a contiguous range (e.g. `"0x27..0x7f"`).
 /// Range entries exist in the YAML for reserved/vendor-specific blocks that
 /// span many byte values; they cannot become single Rust enum variants.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum EntryValue {
     Single(u64),
     Range { start: u64, end: u64 },
@@ -75,16 +77,7 @@ impl<'de> Deserialize<'de> for EntryValue {
                         "expected range \"start..end\", got {v:?}"
                     )));
                 }
-                let parse = |s: &str| -> Result<u64, E> {
-                    let s = s.trim();
-                    if let Some(hex) = s.strip_prefix("0x").or_else(|| s.strip_prefix("0X")) {
-                        u64::from_str_radix(hex, 16)
-                            .map_err(|e| E::custom(format!("bad hex {s:?}: {e}")))
-                    } else {
-                        s.parse::<u64>()
-                            .map_err(|e| E::custom(format!("bad int {s:?}: {e}")))
-                    }
-                };
+                let parse = |s: &str| -> Result<u64, E> { parse_u64_literal(s).map_err(E::custom) };
                 Ok(EntryValue::Range {
                     start: parse(parts[0])?,
                     end: parse(parts[1])?,
@@ -112,7 +105,7 @@ pub enum UnifiedCounterpart {
 /// Unknown keys are rejected: a typo here would silently drop an entry
 /// annotation (the version windows especially) and change the decoded
 /// surface without any error.
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct EnumEntry {
     pub value: EntryValue,
@@ -127,17 +120,15 @@ pub struct EnumEntry {
     pub reach: Option<ReachInfo>,
     pub bit_rate_gbps: Option<f64>,
     pub vendor_specific: Option<serde_norway::Value>,
-    /// First family revision at which the entry applies (inclusive), as a
-    /// quoted known family revision string (e.g. `"4.0"`). Validated by
-    /// `validator::validate_enums` — there is no parser-time validation for
-    /// enum entries. Presence-strict: an omitted key is `None`, a present
-    /// value must be a string (see `deserialize_present_string`).
-    #[serde(default, deserialize_with = "deserialize_present_string")]
-    pub since: Option<String>,
+    /// First family revision at which the entry applies (inclusive), parsed
+    /// into a typed [`RevSpec`] so valid revisions need no re-parsing and
+    /// invalid strings are diagnosed by `validator::validate_enums`.
+    #[serde(default, deserialize_with = "deserialize_present_rev_spec")]
+    pub since: Option<RevSpec>,
     /// First family revision at which the entry no longer applies
     /// (exclusive), same contract as [`EnumEntry::since`].
-    #[serde(default, deserialize_with = "deserialize_present_string")]
-    pub until: Option<String>,
+    #[serde(default, deserialize_with = "deserialize_present_rev_spec")]
+    pub until: Option<RevSpec>,
     /// Unsupported enum vocabulary, captured raw so
     /// `validator::validate_enums` can reject its presence explicitly.
     /// Presence-preserving: any present value — including an explicit
@@ -173,13 +164,13 @@ pub struct EnumEntry {
 /// an empty YAML value, which is a null), number, bool, array or map is a
 /// deserialization error — a plain `Option<String>` would collapse a
 /// present `null` to omission and let an invalid entry pass as unannotated.
-fn deserialize_present_string<'de, D>(deserializer: D) -> Result<Option<String>, D::Error>
+fn deserialize_present_rev_spec<'de, D>(deserializer: D) -> Result<Option<RevSpec>, D::Error>
 where
     D: serde::Deserializer<'de>,
 {
     let value = serde_norway::Value::deserialize(deserializer)?;
     match value {
-        serde_norway::Value::String(s) => Ok(Some(s)),
+        serde_norway::Value::String(s) => Ok(Some(RevSpec::parse_lossless(s))),
         other => Err(serde::de::Error::custom(format!(
             "expected a quoted revision string like \"4.0\", got {other:?}"
         ))),
@@ -226,7 +217,7 @@ where
     }
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SignalingInfo {
     pub lane_count: Option<u32>,
@@ -235,7 +226,7 @@ pub struct SignalingInfo {
     pub fec: Option<String>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ReachInfo {
     pub kind: Option<String>,

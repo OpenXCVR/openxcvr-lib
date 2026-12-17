@@ -37,7 +37,6 @@ fn kind_coverage(kind: &str) -> &'static str {
         "cdb_command" => "not rendered — scaffold IR exists (`ir::cdb_commands`) but it is not wired into the generate pipeline (visible gap)",
         "tom_message" => "not rendered — scaffold IR exists (`ir::tom_messages`) but it is not wired into the generate pipeline (visible gap)",
         "state_machine" => "rendered as Rust behaviour tables under generated/fsm/ — not rendered as Markdown reference content",
-        "calibration" => "not rendered — scaffold IR exists (`ir::calibration`) but it is not wired into the generate pipeline (visible gap)",
         "(include fragment)" => {
             "field/entry include fragment — merged into the including page or enum schema, not a standalone schema"
         }
@@ -460,8 +459,13 @@ fn probe_load(schemas_root: &Path, spec: &str) -> anyhow::Result<()> {
     let page_paths = IndexLoader::collect_page_schemas(schemas_root, Some(spec))
         .map_err(|error| loader_source_error(schemas_root, error))?;
     let mut page_pairs = Vec::new();
+    let mut index_cache = crate::parser::index::IndexCache::new();
     for path in &page_paths {
-        let schema = crate::parser::pages::load_page_schema_with_labels(path, &source_label)?;
+        let schema = crate::parser::pages::load_page_schema_with_cache(
+            path,
+            &source_label,
+            &mut index_cache,
+        )?;
         page_pairs.push((path.clone(), schema));
     }
     let page_schemas: Vec<PageSchema> = page_pairs.iter().map(|(_, s)| s.clone()).collect();
@@ -470,8 +474,7 @@ fn probe_load(schemas_root: &Path, spec: &str) -> anyhow::Result<()> {
     // The same shared per-namespace presence validation the driver runs, so
     // this probe can never report a clean load for a namespace generation
     // rejects (presence classification included).
-    let info = crate::emitters::rust::catalog::page_catalog_info(&page_paths)
-        .map_err(|error| loader_source_error(schemas_root, error))?;
+    let info = crate::ir::catalog::catalog_info_from_pages(&page_schemas);
     let label = |page_id: &str, path: Option<&str>| {
         path.map(|path| source_label(Path::new(path)))
             .unwrap_or_else(|| page_id.to_string())

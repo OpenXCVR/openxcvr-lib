@@ -1,4 +1,4 @@
-schema: openxcvr.page.v1
+schema: openxcvr.page.v2
 kind: page
 id: Sff8636Page21hPam4Monitoring2
 title: SFF-8636 Page 21h PAM4/DWDM Threshold Sets

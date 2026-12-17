@@ -5,12 +5,13 @@ use anyhow::{bail, ensure};
 use super::enums::validate_inline_enums;
 use crate::expr::compute;
 use crate::ir::decoded_page::WireShape;
+use crate::ir::field_meta::BehaviorPartOf;
 use crate::ir::pages::{
     page_base, Access, FieldType, InstancesDesc, PageField, PageSchema, ReadEffectMetadata,
     ReadEffectScope,
 };
-use crate::ir::version::{applicable_revs, resolve_field_for_rev, Rev};
-use crate::parser::pages::ALLOWED_PAGE_SCHEMAS;
+use crate::ir::schema_kinds::PAGE_SCHEMAS;
+use crate::ir::version::{applicable_revs, family_revs_for_spec, resolve_field_for_rev, Rev};
 
 pub(crate) fn validate_checked_c_owner(
     schema: &PageSchema,
@@ -36,10 +37,9 @@ pub fn validate_pages(schemas: &[PageSchema]) -> anyhow::Result<()> {
         if let Some(spec) = &schema.spec {
             validate_checked_c_owner(schema, Some(&spec.id))?;
         }
-        let family_revs =
-            crate::ir::version::family_revs_for_spec(schema.spec.as_ref().map(|s| s.id.as_str()));
+        let family_revs = family_revs_for_spec(schema.spec.as_ref().map(|s| s.id.as_str()));
         ensure!(
-            ALLOWED_PAGE_SCHEMAS.contains(&schema.schema.as_str()),
+            PAGE_SCHEMAS.contains(&schema.schema.as_str()),
             "{}: unexpected page schema {}",
             schema.id,
             schema.schema
@@ -89,8 +89,8 @@ pub fn validate_pages(schemas: &[PageSchema]) -> anyhow::Result<()> {
                 "{}: field {} has an empty revision window (since {:?}, until {:?})",
                 schema.id,
                 field.name,
-                field.since,
-                field.until
+                field.since.map(Rev::as_str),
+                field.until.map(Rev::as_str)
             );
             validate_field_addressing(schema, field)?;
             for &rev in &revisions {
@@ -105,9 +105,9 @@ pub fn validate_pages(schemas: &[PageSchema]) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// `behavior.part_of`, when present, is the raw value of that key.
-fn behavior_part_of(field: &PageField) -> Option<&serde_norway::Value> {
-    field.behavior.as_ref()?.get("part_of")
+/// `behavior.part_of`, when present.
+fn behavior_part_of(field: &PageField) -> Option<&BehaviorPartOf> {
+    field.behavior.as_ref()?.part_of.as_ref()
 }
 
 /// The direct `behavior.part_of` parent of every child row, as schema field
@@ -127,12 +127,13 @@ fn part_of_parents(
             let Some(part_of) = behavior_part_of(&resolved) else {
                 continue;
             };
-            let Some(parent_name) = part_of.as_str() else {
-                bail!(
+            let parent_name = match part_of {
+                BehaviorPartOf::Field(name) => name.as_str(),
+                BehaviorPartOf::NonString => bail!(
                     "{}: field {}: behavior.part_of must be a string",
                     schema.id,
                     field.name
-                );
+                ),
             };
             ensure!(
                 parent_name != field.name,
@@ -163,12 +164,16 @@ fn part_of_parents(
             );
             let parent_resolved = resolve_field_for_rev(parent, rev);
             if let Some(grandparent) = behavior_part_of(&parent_resolved) {
+                let gp_label = match grandparent {
+                    BehaviorPartOf::Field(s) => s.as_str(),
+                    BehaviorPartOf::NonString => "another row",
+                };
                 bail!(
                     "{}: field {}: behavior.part_of parent {} is itself part of {} in revision {}",
                     schema.id,
                     field.name,
                     parent_name,
-                    grandparent.as_str().unwrap_or("another row"),
+                    gp_label,
                     rev.as_str()
                 );
             }
@@ -257,50 +262,12 @@ fn check_occupancy(schema: &PageSchema, family_revs: &[Rev]) -> anyhow::Result<(
 }
 
 /// Opt-in D1 volatility gate.
-///
-/// Mirrors `tools/validate-schemas.py --volatility=<family>` over the typed
-/// schemas the codegen loads: every field carries an access marking and
-/// `flags.is_dynamic` after template/include/override resolution at every
-/// applicable revision, every constituent bit of every defined byte is
-/// covered (a whole-byte decoding container is not independent evidence that
-/// fills missing child markings), overlapping semantic markings agree,
-/// bit bounds are valid, explicit read-effect metadata carries a scope (and
-/// a provenance citation when byte-scoped), a field's access and explicit
-/// read effect never contradict, a byte-scoped physical effect never
-/// coexists with an explicit side-effect-free neighbour, and the retired
-/// `behavior.latching` spelling is rejected.
-///
-/// # Documented deviation: retired access spellings
-///
-/// The retired access spellings (`cor`, `rw_nv`, `rw_v`, `rw_triggered`,
-/// `rw_with_state_guard`, `implementation_defined`) are invisible to this
-/// gate: `Access` deserializes them through `#[serde(alias = …)]`
-/// (`crates/openxcvr-codegen/src/ir/pages.rs:159-180`, `Access::Rw` aliases
-/// `rw_nv`/`rw_triggered`/`rw_v`/`rw_with_state_guard`, `Access::RoCor`
-/// aliases `cor`, `Access::Unknown` aliases `implementation_defined`), so
-/// serde normalizes every alias to its canonical variant before the typed
-/// `PageField.access`/`explicit_access` (`src/parser/pages.rs:213` sets the
-/// latter from the already-deserialized value) reaches this function. A
-/// scratch test in the fix round fed all five spellings through
-/// `parse_page_schema` + `validate_volatility` and every one passed. This
-/// cannot be repaired inside the validator: the raw spelling is gone from
-/// the typed IR, and re-scanning raw YAML here would add a second schema
-/// view beside the typed one. **The Python gate
-/// (`tools/validate-schemas.py --volatility=…`) is the authority for the
-/// retired-access-spelling rule until task 19 removes the serde aliases**;
-/// `behavior.latching` (raw `serde_norway::Value`) is and remains checked here.
-/// Not wired into `main` yet: task 19 makes the pass mandatory.
 pub fn validate_volatility(schemas: &[PageSchema]) -> anyhow::Result<()> {
     for schema in schemas {
         let base = page_base(schema);
         let size = i64::from(schema.size_bytes.unwrap_or(128));
         for field in &schema.fields {
-            if field
-                .behavior
-                .as_ref()
-                .and_then(|b| b.get("latching"))
-                .is_some()
-            {
+            if field.behavior.as_ref().is_some_and(|b| b.has_latching) {
                 bail!(
                     "{}.{}: retired marking spelling behavior.latching",
                     schema.id,
@@ -334,8 +301,7 @@ pub fn validate_volatility(schemas: &[PageSchema]) -> anyhow::Result<()> {
         } else {
             any_covered.keys().next().copied().unwrap_or(base)
         };
-        let family_revs =
-            crate::ir::version::family_revs_for_spec(schema.spec.as_ref().map(|s| s.id.as_str()));
+        let family_revs = family_revs_for_spec(schema.spec.as_ref().map(|s| s.id.as_str()));
         for rev in family_revs {
             let resolved: Vec<PageField> = schema
                 .fields
@@ -358,12 +324,6 @@ pub fn validate_volatility(schemas: &[PageSchema]) -> anyhow::Result<()> {
                     field.name,
                     rev.as_str()
                 );
-                // A field's access implies an effect (ro_cor implies
-                // ClearOnRead, unknown implies Unknown): an explicit
-                // side-effect-free `read_effect: none` on the same field
-                // contradicts it (mirrors the Python gate's
-                // effect_contradiction rule; the parser rejects this on the
-                // raw declaration, the gate holds for the resolved IR too).
                 let effects = field.read_effects();
                 if effects.contains(&ReadEffectMetadata::None) && effects.len() > 1 {
                     bail!(
@@ -416,7 +376,7 @@ pub fn validate_volatility(schemas: &[PageSchema]) -> anyhow::Result<()> {
                     );
                 };
                 let subs: Vec<&PageField> =
-                    fields.iter().copied().filter(|f| is_sub_byte(f)).collect();
+                    fields.iter().copied().filter(|f| f.is_sub_byte()).collect();
                 if !subs.is_empty() {
                     let mut mask = 0u8;
                     for f in &subs {
@@ -446,7 +406,7 @@ pub fn validate_volatility(schemas: &[PageSchema]) -> anyhow::Result<()> {
                 let mut per_bit: [Option<(Mark, &str)>; 8] = [None; 8];
                 for f in fields.iter().filter(|f| f.present_when.is_none()) {
                     let mark: Mark = (f.access, f.flags.as_ref().and_then(|fl| fl.is_dynamic));
-                    if is_sub_byte(f) {
+                    if f.is_sub_byte() {
                         let m = f
                             .bit_coverage()
                             .map_err(anyhow::Error::msg)?
@@ -488,8 +448,7 @@ pub fn validate_volatility(schemas: &[PageSchema]) -> anyhow::Result<()> {
                     }
                 }
                 // A physical byte effect cannot coexist with an explicit
-                // side-effect-free assertion on the same byte (the parser
-                // enforces this pre-resolution; checked again per revision).
+                // side-effect-free assertion on the same byte.
                 for f in fields {
                     if f.metadata.read_effect_scope == Some(ReadEffectScope::Byte)
                         && f.read_effects()
@@ -564,7 +523,7 @@ fn validate_field_addressing(schema: &PageSchema, field: &PageField) -> anyhow::
             "{}.{}: {} field requires positive size_bytes",
             schema.id,
             field.name,
-            field_type_name(&field.ty)
+            field.ty.wire_name()
         );
     }
 
@@ -599,8 +558,7 @@ fn validate_field_addressing(schema: &PageSchema, field: &PageField) -> anyhow::
         entry
             .behavior
             .as_ref()
-            .and_then(|b| b.get("reserved_instances"))
-            .is_some()
+            .is_some_and(|b| b.reserved_instances.is_some())
     }) {
         bail!(
             "{}.{}: behavior.reserved_instances cannot be overridden in changed_in",
@@ -649,7 +607,7 @@ fn validate_field_addressing(schema: &PageSchema, field: &PageField) -> anyhow::
 
 fn field_spans(schema: &PageSchema, field: &PageField) -> anyhow::Result<Vec<BitSpan>> {
     let base = page_base(schema);
-    let byte_width = byte_width(field)?;
+    let byte_width = field.byte_width().map_err(anyhow::Error::msg)?;
     let bit_width = WireShape::new(field).packed_bits();
 
     let mut spans = Vec::new();
@@ -721,79 +679,4 @@ fn resolve_bit_offset(
         value
     );
     Ok(value as u32)
-}
-
-fn byte_width(field: &PageField) -> anyhow::Result<u32> {
-    if is_sub_byte(field) {
-        return Ok(1);
-    }
-
-    let width = match field.ty {
-        FieldType::Bool
-        | FieldType::U2
-        | FieldType::U3
-        | FieldType::U4
-        | FieldType::U5
-        | FieldType::U6
-        | FieldType::U7
-        | FieldType::U8
-        | FieldType::I8
-        | FieldType::EnumRef => 1,
-        FieldType::U16Be
-        | FieldType::I16Be
-        | FieldType::U16Le
-        | FieldType::F16Be
-        | FieldType::X16Be => 2,
-        FieldType::U32Be | FieldType::I32Be => 4,
-        FieldType::U64Le | FieldType::U64Be => 8,
-        FieldType::Ascii | FieldType::Bytes | FieldType::Composite | FieldType::Bitmap => {
-            field.size_bytes.unwrap_or(1)
-        }
-    };
-
-    ensure!(width > 0, "{}: byte width must be positive", field.name);
-    Ok(width)
-}
-
-fn is_sub_byte(field: &PageField) -> bool {
-    matches!(
-        field.ty,
-        FieldType::Bool
-            | FieldType::U2
-            | FieldType::U3
-            | FieldType::U4
-            | FieldType::U5
-            | FieldType::U6
-            | FieldType::U7
-    ) || field.bit_offset.is_some()
-        || field.bit_offset_expr.is_some()
-        || field.bit_width.is_some()
-}
-
-fn field_type_name(ty: &FieldType) -> &'static str {
-    match ty {
-        FieldType::Bool => "bool",
-        FieldType::U2 => "u2",
-        FieldType::U3 => "u3",
-        FieldType::U4 => "u4",
-        FieldType::U5 => "u5",
-        FieldType::U6 => "u6",
-        FieldType::U7 => "u7",
-        FieldType::U8 => "u8",
-        FieldType::I8 => "i8",
-        FieldType::U16Be => "u16be",
-        FieldType::I16Be => "i16be",
-        FieldType::U16Le => "u16le",
-        FieldType::U32Be => "u32be",
-        FieldType::I32Be => "i32be",
-        FieldType::U64Le => "u64le",
-        FieldType::U64Be => "u64be",
-        FieldType::F16Be => "f16be",
-        FieldType::X16Be => "x16be",
-        FieldType::Ascii => "ascii",
-        FieldType::Bitmap => "bitmap",
-        FieldType::Bytes => "bytes",
-        FieldType::Composite => "composite",
-        FieldType::EnumRef => "enum_ref",
-    }
 }

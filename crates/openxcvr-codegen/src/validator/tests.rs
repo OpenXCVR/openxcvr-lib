@@ -29,6 +29,7 @@ fn field(name: &str, offset: u32) -> PageField {
         present_when: None,
         content_switch: None,
         enum_inline: None,
+        enum_inline_coverage: None,
         provenance: None,
         scope: None,
         behavior: None,
@@ -64,6 +65,7 @@ fn validates_fields_in_both_halves_of_256_byte_page() {
         bank_limits: None,
         page_select: None,
         page_select_field: None,
+        source_path: None,
     };
 
     validate_pages(&[schema]).expect("both halves are valid within an A0h page");

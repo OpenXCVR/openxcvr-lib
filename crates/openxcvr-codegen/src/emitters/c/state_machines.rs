@@ -442,14 +442,7 @@ fn has_unreported(schema: &StateMachineSchema) -> bool {
 /// (major, minor) parsed from the canonical revision string — derived,
 /// never a hand-pasted table.
 fn rev_components(rev: Rev) -> (u8, u8) {
-    let (major, minor) = rev
-        .as_str()
-        .split_once('.')
-        .expect("Rev::as_str is always major.minor");
-    (
-        major.parse().expect("major is numeric"),
-        minor.parse().expect("minor is numeric"),
-    )
+    rev.parts()
 }
 
 /// The C enum member name of a state, plus the value it reports, validated

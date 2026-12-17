@@ -1,4 +1,4 @@
-schema: openxcvr.page.v1
+schema: openxcvr.page.v2
 kind: page
 id: page_a2h_02h_tunability_rdt_rpm
 title: SFF-8472 A2h Page 02h Tunability, RDT, and RPM

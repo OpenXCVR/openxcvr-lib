@@ -780,6 +780,7 @@ mod tests {
             present_when: None,
             content_switch: None,
             enum_inline: None,
+            enum_inline_coverage: None,
             provenance: None,
             scope: None,
             behavior: None,
@@ -823,6 +824,7 @@ mod tests {
             bank_limits: None,
             page_select: None,
             page_select_field: None,
+            source_path: None,
         };
 
         let h = emit_page_header(&schema);
@@ -865,6 +867,7 @@ mod tests {
             bank_limits: None,
             page_select: None,
             page_select_field: None,
+            source_path: None,
         };
 
         let h = emit_page_header(&schema);
@@ -904,6 +907,7 @@ mod tests {
             bank_limits: None,
             page_select: None,
             page_select_field: None,
+            source_path: None,
         };
         let h = emit_page_header(&schema);
         let c = emit_page_source(&schema, "pages/cmis_page11h_lane_status.h");
@@ -961,6 +965,7 @@ mod tests {
             bank_limits: None,
             page_select: None,
             page_select_field: None,
+            source_path: None,
         };
 
         let h = emit_page_header(&schema);
@@ -1048,6 +1053,7 @@ mod tests {
             bank_limits: None,
             page_select: None,
             page_select_field: None,
+            source_path: None,
         };
 
         let c = emit_page_source(&schema, "pages/cmis_page01h_advertising.h");
@@ -1114,12 +1120,12 @@ mod tests {
     fn supplied_scalar_readers_for_u16be_i16be_and_bitmap1() {
         let mut temperature = field("temperature", 96, FieldType::I16Be);
         temperature.size_bytes = Some(2);
-        temperature.variants = Some(serde_norway::Value::String(
+        temperature.variants = Some(crate::ir::field_meta::FieldVariants::Malformed(
             "dispatch on supply type".to_string(),
         ));
         let mut supply_voltage = field("supply_voltage", 98, FieldType::U16Be);
         supply_voltage.size_bytes = Some(2);
-        supply_voltage.variants = Some(serde_norway::Value::String(
+        supply_voltage.variants = Some(crate::ir::field_meta::FieldVariants::Malformed(
             "dispatch on supply type".to_string(),
         ));
         let mut status_control = field("status_control", 110, FieldType::Bitmap);
@@ -1142,6 +1148,7 @@ mod tests {
             bank_limits: None,
             page_select: None,
             page_select_field: None,
+            source_path: None,
         };
 
         let h = emit_page_header(&schema);
@@ -1335,6 +1342,7 @@ mod tests {
             bank_limits: None,
             page_select: None,
             page_select_field: None,
+            source_path: None,
         };
 
         let h = emit_page_header(&schema);
@@ -1387,6 +1395,7 @@ mod tests {
             bank_limits: None,
             page_select: None,
             page_select_field: None,
+            source_path: None,
         };
 
         let h = emit_page_header(&schema);
@@ -1398,13 +1407,10 @@ mod tests {
 
     #[test]
     fn emits_checksum_recompute() {
-        use serde_norway::Value;
-
         // Build the encoding map for a sum8 checksum covering flat [128, 190].
-        let encoding_yaml = serde_norway::from_str::<Value>(
-            "kind: checksum\nalgorithm: sum8\ncovers_range: [128, 190]\n",
-        )
-        .expect("encoding yaml");
+        let encoding_yaml: crate::ir::field_meta::FieldEncoding =
+            serde_norway::from_str("kind: checksum\nalgorithm: sum8\ncovers_range: [128, 190]\n")
+                .expect("encoding yaml");
 
         let mut chk = field("cc_base", 191, FieldType::U8);
         chk.encoding = Some(encoding_yaml);
@@ -1426,6 +1432,7 @@ mod tests {
             bank_limits: None,
             page_select: None,
             page_select_field: None,
+            source_path: None,
         };
 
         let h = emit_page_header(&schema);
@@ -1477,6 +1484,7 @@ mod tests {
             bank_limits: None,
             page_select: None,
             page_select_field: None,
+            source_path: None,
         };
         let h = emit_page_header(&schema);
         assert!(
@@ -1515,6 +1523,7 @@ mod tests {
             bank_limits: None,
             page_select: None,
             page_select_field: None,
+            source_path: None,
         };
         let h = emit_page_header(&schema);
         assert!(h.contains("uint64_t counter_le;"), "{h}");
@@ -1586,6 +1595,7 @@ mod tests {
             bank_limits: None,
             page_select: None,
             page_select_field: None,
+            source_path: None,
         };
         let h = emit_page_header(&schema);
         assert!(h.contains("#ifndef __KERNEL__"), "{h}");
@@ -1674,6 +1684,7 @@ mod tests {
             bank_limits: None,
             page_select: None,
             page_select_field: None,
+            source_path: None,
         };
         let h = emit_page_header(&schema);
         assert!(h.contains("#include \"openxcvr/status.h\""), "{h}");
@@ -1716,6 +1727,7 @@ mod tests {
             bank_limits: None,
             page_select: None,
             page_select_field: None,
+            source_path: None,
         };
         let _ = emit_page_source(&schema, "pages/test_excessive_checksum_range.h");
     }

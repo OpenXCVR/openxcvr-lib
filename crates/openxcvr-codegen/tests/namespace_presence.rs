@@ -210,7 +210,11 @@ fn omitted_spec_still_validates_presence() {
     // Paths are also used for reference matching: keep native catalog data,
     // and make only the diagnostic label portable.
     let paths = IndexLoader::collect_page_schemas(&root, Some("cmis")).unwrap();
-    let info = openxcvr_codegen::emitters::rust::catalog::page_catalog_info(&paths).unwrap();
+    let loaded: Vec<_> = paths
+        .iter()
+        .map(|p| openxcvr_codegen::parser::pages::load_page_schema(p).unwrap())
+        .collect();
+    let info = openxcvr_codegen::emitters::rust::catalog::catalog_info_from_pages(&loaded);
     assert_eq!(
         info["CmisProbePage"].path.as_deref(),
         Some(paths[0].display().to_string().as_str())

@@ -1,4 +1,4 @@
-schema: openxcvr.page.v1
+schema: openxcvr.page.v2
 kind: page
 id: CmisPage6DhMediaLaneSwitching
 title: CMIS Page 6Dh Media Lane Switching (banked)

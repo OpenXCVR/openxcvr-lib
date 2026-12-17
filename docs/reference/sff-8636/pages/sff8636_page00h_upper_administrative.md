@@ -4,7 +4,7 @@
 
 Source schema: `schemas/sff-8636/page-00h-upper-administrative.yaml`
 
-- Schema: `openxcvr.page.v1` (kind `page`), id `Sff8636Page00hUpperAdministrative`
+- Schema: `openxcvr.page.v2` (kind `page`), id `Sff8636Page00hUpperAdministrative`
 - Page address: `00h` — upper-half page: recorded offsets 128–255 map to page-buffer bytes 0–127
 - Size: 128 bytes
 - Spec: `sff-8636` revision `2.11`

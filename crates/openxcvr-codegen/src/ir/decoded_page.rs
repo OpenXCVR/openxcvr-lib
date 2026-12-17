@@ -123,25 +123,7 @@ impl WireShape<'_> {
     }
 
     pub fn payload_bytes(self) -> u32 {
-        match self.ty {
-            FieldType::Bool
-            | FieldType::U2
-            | FieldType::U3
-            | FieldType::U4
-            | FieldType::U5
-            | FieldType::U6
-            | FieldType::U7
-            | FieldType::U8
-            | FieldType::I8 => 1,
-            FieldType::U16Be
-            | FieldType::I16Be
-            | FieldType::U16Le
-            | FieldType::F16Be
-            | FieldType::X16Be => 2,
-            FieldType::U32Be | FieldType::I32Be => 4,
-            FieldType::U64Le | FieldType::U64Be => 8,
-            _ => self.size_bytes.unwrap_or(1),
-        }
+        self.ty.payload_bytes(self.size_bytes)
     }
 
     pub fn is_bit_slice(self, position: Position) -> bool {
@@ -263,6 +245,7 @@ mod tests {
             present_when: None,
             content_switch: None,
             enum_inline: None,
+            enum_inline_coverage: None,
             provenance: None,
             scope: None,
             behavior: None,

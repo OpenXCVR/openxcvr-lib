@@ -8,92 +8,18 @@
 use std::collections::BTreeMap;
 
 use crate::expr::compute;
+pub use crate::ir::catalog::{
+    catalog_info_from_pages, spec_family, CatalogPageInfo, SpecFamily, SPEC_FAMILIES,
+};
+use crate::ir::catalog::{page_locations, PageLocation};
+use crate::ir::field_meta::{FieldEncoding, FieldVariants, VariantWhen};
 use crate::ir::pages::{
     Access, ChangeSourceMetadata, FieldType, PageField, PageSchema, ReadEffectMetadata,
     ReservedInstanceRange,
 };
-use crate::ir::version::{applicable_revs, resolve_field_for_rev, Family, Rev};
-use crate::presence::EmittedPresence;
-
-/// Raw page-schema facts the IR does not carry: the `banking:` block's
-/// presence, the SFF-8472 `page_select:` key, and the root schema file's
-/// path (for generation-error messages). Extracted from the page YAML by
-/// the driver so the emitter stays schema-driven.
-#[derive(Debug, Clone, Default)]
-pub struct CatalogPageInfo {
-    pub banked: bool,
-    pub page_select: Option<u8>,
-    /// Root schema file path, when known — presence generation errors name
-    /// it alongside the field and reference.
-    pub path: Option<String>,
-}
-
-/// Spec identity for catalog emission. Revision domains and constant names
-/// derive directly from [`crate::ir::version::Family::revs`] and
-/// [`Rev::core_const_name`] instead of duplicating per-family revision tables.
-pub struct SpecFamily {
-    pub spec: &'static str,
-    /// Modeled revision-domain family in `ir::version`.
-    pub family: Family,
-    /// Rust constant fragments for the family, e.g. `Family::Cmis`.
-    pub family_const: &'static str,
-}
-
-pub const SPEC_FAMILIES: &[SpecFamily] = &[
-    SpecFamily {
-        spec: "cmis",
-        family: Family::Cmis,
-        family_const: "Family::Cmis",
-    },
-    SpecFamily {
-        spec: "sff-8636",
-        family: Family::Sff8636,
-        family_const: "Family::Sff8636",
-    },
-    SpecFamily {
-        spec: "sff-8472",
-        family: Family::Sff8472,
-        family_const: "Family::Sff8472",
-    },
-];
-
-impl SpecFamily {
-    /// The family's canonical revision domain from `ir::version::Family::revs`.
-    pub fn rev_domain(&self) -> &'static [Rev] {
-        self.family.revs()
-    }
-
-    /// Single-revision families have no span model: every field emits one
-    /// unbounded row (no since/until boundaries are observable).
-    pub fn single_rev(&self) -> bool {
-        self.rev_domain().len() <= 1
-    }
-
-    /// Look up the revision matching `(major, minor)` in this family's domain.
-    pub fn find_rev(&self, major: u8, minor: u8) -> Option<Rev> {
-        self.rev_domain()
-            .iter()
-            .copied()
-            .find(|rev| rev.parts() == (major, minor))
-    }
-
-    /// Render a revision in this family as a Rust `openxcvr_core::Rev` expression.
-    pub fn rust_rev_expr(&self, rev: Rev) -> String {
-        if let Some(constant) = rev.core_const_name() {
-            constant.to_string()
-        } else {
-            let (major, minor) = rev.parts();
-            format!(
-                "Rev {{ family: {}, major: {major}, minor: {minor} }}",
-                self.family_const
-            )
-        }
-    }
-}
-
-pub fn spec_family(spec: &str) -> Option<&'static SpecFamily> {
-    SPEC_FAMILIES.iter().find(|f| f.spec == spec)
-}
+pub use crate::ir::presence::{EmittedLoc, EmittedPresence};
+pub use crate::ir::unified::EmittedBindingLsb;
+use crate::ir::version::{applicable_revs, resolve_field_for_rev, Rev};
 
 // ─── lsb_units parsing ───────────────────────────────────────────────────────
 
@@ -233,25 +159,6 @@ pub struct EmittedScaled {
     pub note: Option<String>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct EmittedLoc {
-    pub address: u8,
-    pub page: u8,
-    pub offset: u16,
-    pub len: u16,
-}
-
-/// An interpretation-specific LSB of a unified binding over a raw scalar,
-/// exact in the base unit after its SI prefix. The family catalog's 32-bit
-/// `ScaledLsb` cannot hold scales such as `0.05 nm` (1/20_000_000_000 m), so
-/// only the binding carries this 64-bit rational; no catalog row reads it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct EmittedBindingLsb {
-    pub num: u64,
-    pub den: u64,
-    pub unit: &'static str,
-}
-
 #[derive(Debug, Clone, PartialEq)]
 pub enum EmittedScaling {
     None,
@@ -277,20 +184,19 @@ pub enum EmittedScaling {
     },
 }
 
-fn scaled_from_encoding(encoding: &serde_norway::Value) -> Result<EmittedScaled, String> {
-    let map = encoding
-        .as_mapping()
+fn scaled_from_encoding(encoding: &FieldEncoding) -> Result<EmittedScaled, String> {
+    let structured = encoding
+        .as_structured()
         .ok_or_else(|| format!("encoding must be a mapping: {encoding:?}"))?;
-    let kind = map
-        .get("kind")
-        .and_then(|v| v.as_str())
+    let kind = structured
+        .kind
+        .as_deref()
         .ok_or_else(|| format!("encoding without kind: {encoding:?}"))?;
     if kind != "scaled_signed" && kind != "scaled_unsigned" {
         return Err(format!("expected scaled encoding, got {kind:?}"));
     }
-    let lsb_units = map
-        .get("lsb_units")
-        .and_then(|v| v.as_str())
+    let lsb_units = encoding
+        .lsb_units_str()
         .ok_or_else(|| format!("scaled encoding without lsb_units: {encoding:?}"))?;
     let (num, den, unit, note) = parse_lsb(lsb_units)?;
     Ok(EmittedScaled {
@@ -353,7 +259,7 @@ fn resolve_field_ref(page: &PageLocation, reference: &str) -> Result<EmittedLoc,
         .iter()
         .find(|f| f.name == name)
         .ok_or_else(|| format!("unknown field reference {reference:?}"))?;
-    let offset = field_offset(field, instance)?;
+    let offset = field.resolve_offset(instance)?;
     let len = u16::try_from(field.size_bytes.unwrap_or(1)).unwrap_or(u16::MAX);
     Ok(EmittedLoc {
         address: page.address,
@@ -363,105 +269,35 @@ fn resolve_field_ref(page: &PageLocation, reference: &str) -> Result<EmittedLoc,
     })
 }
 
-pub(crate) fn field_offset(field: &PageField, instance: Option<i64>) -> Result<i64, String> {
-    match (&field.offset_expr, field.offset, instance) {
-        (Some(expr), _, Some(index)) => {
-            let var = field
-                .instances
-                .as_ref()
-                .map(|i| i.index.as_str())
-                .unwrap_or("");
-            compute(expr, var, index)
-        }
-        (_, Some(offset), _) => Ok(i64::from(offset)),
-        (Some(expr), _, None) => Err(format!("field {field:?} needs an instance for {expr:?}")),
-        (None, None, _) => Err(format!("field {} has no offset", field.name)),
-    }
-}
-
-/// One page's resolved location facts.
-#[derive(Clone)]
-pub(crate) struct PageLocation {
-    pub schema: PageSchema,
-    pub address: u8,
-    pub page: u8,
-    pub banked: bool,
-}
-
-fn page_location(
-    schema: &PageSchema,
-    spec: &str,
-    info: &BTreeMap<String, CatalogPageInfo>,
-) -> Result<PageLocation, String> {
-    let page_info = info.get(&schema.id).cloned().unwrap_or_default();
-    let (address, page) = match (spec, schema.page_address.trim()) {
-        ("sff-8472", "A0h") => (0x50u8, 0u8),
-        ("sff-8472", "A2h") => (0x51u8, page_info.page_select.unwrap_or(0)),
-        (_, "lower") => (0x50u8, 0u8),
-        _ => {
-            let hex = schema
-                .page_address
-                .trim()
-                .strip_suffix('h')
-                .and_then(|digits| u8::from_str_radix(digits, 16).ok())
-                .ok_or_else(|| {
-                    format!(
-                        "unmapped page_address {:?} for spec {spec}",
-                        schema.page_address
-                    )
-                })?;
-            (0x50u8, hex)
-        }
-    };
-    Ok(PageLocation {
-        schema: schema.clone(),
-        address,
-        page,
-        banked: page_info.banked || schema.banking.is_some(),
-    })
-}
-
 /// Full variant resolution needs the discriminator's page location, which
-/// `parse_variants` defers. This struct carries the unresolved path for the
+/// `variant_plan` defers. This struct carries the unresolved path for the
 /// driver-level lookup.
-pub(crate) struct VariantPlan {
-    pub discriminator_path: String,
-    pub internal: Option<serde_norway::Value>,
-    pub external: Option<serde_norway::Value>,
+pub(crate) struct VariantPlan<'a> {
+    pub discriminator_path: &'a str,
+    pub internal: Option<&'a FieldEncoding>,
+    pub external: Option<&'a FieldEncoding>,
 }
 
-pub(crate) fn variant_plan(variants: &serde_norway::Value) -> Result<VariantPlan, String> {
-    let map = variants
-        .as_mapping()
-        .ok_or_else(|| format!("variants must be a mapping: {variants:?}"))?;
-    let discriminator_path = map
-        .get("discriminator")
-        .and_then(|d| d.as_mapping())
-        .and_then(|d| d.get("field"))
-        .and_then(|f| f.as_str())
-        .ok_or_else(|| format!("variants without discriminator.field: {variants:?}"))?
-        .to_string();
+pub(crate) fn variant_plan(variants: &FieldVariants) -> Result<VariantPlan<'_>, String> {
+    let discriminator_path = variants
+        .discriminator_field()
+        .ok_or_else(|| format!("variants without discriminator.field: {variants:?}"))?;
+    let cases = variants
+        .sequence_cases()
+        .ok_or_else(|| format!("variants without cases: {variants:?}"))?;
     let mut internal = None;
     let mut external = None;
-    for case in map
-        .get("cases")
-        .and_then(|c| c.as_sequence())
-        .ok_or_else(|| format!("variants without cases: {variants:?}"))?
-    {
-        let case_map = case
-            .as_mapping()
-            .ok_or_else(|| format!("variant case must be a mapping: {case:?}"))?;
-        let when = case_map
-            .get("when")
-            .and_then(|w| w.as_mapping())
-            .and_then(|w| w.get("value"))
-            .cloned()
-            .ok_or_else(|| format!("variant case without when.value: {case:?}"))?;
-        let encoding = case_map.get("encoding").cloned();
-        match when.as_bool() {
-            Some(false) => internal = encoding,
-            Some(true) => external = encoding,
-            _ => return Err(format!("variant when.value must be boolean: {case:?}")),
+    for case in cases {
+        if case.non_mapping {
+            return Err(format!("variant case must be a mapping: {case:?}"));
+        }
+        let Some(VariantWhen::Value { value, .. }) = &case.when else {
+            return Err(format!("variant case without when.value: {case:?}"));
+        };
+        match value.as_bool() {
+            Some(false) => internal = case.encoding.as_ref(),
+            Some(true) => external = case.encoding.as_ref(),
+            None => return Err(format!("variant when.value must be boolean: {case:?}")),
         }
     }
     Ok(VariantPlan {
@@ -494,8 +330,8 @@ pub struct DerivedRow {
     pub change_source: Option<&'static str>,
     pub instances: Option<EmittedInstances>,
     pub reserved_instances: Option<ReservedInstanceRange>,
-    pub since: Option<(u8, u8)>,
-    pub until: Option<(u8, u8)>,
+    pub since: Option<Rev>,
+    pub until: Option<Rev>,
     pub renamed_from: Option<(String, String)>,
     pub aliased_to: Vec<(String, String)>,
     pub tags: Vec<String>,
@@ -513,34 +349,6 @@ pub struct EmittedInstances {
     pub last: i64,
     pub offsets: Vec<i64>,
     pub bit_offsets: Vec<i64>,
-}
-
-pub(crate) fn field_kind(ty: &FieldType) -> &'static str {
-    match ty {
-        FieldType::Bool => "Bool",
-        FieldType::U2 => "U2",
-        FieldType::U3 => "U3",
-        FieldType::U4 => "U4",
-        FieldType::U5 => "U5",
-        FieldType::U6 => "U6",
-        FieldType::U7 => "U7",
-        FieldType::U8 => "U8",
-        FieldType::I8 => "I8",
-        FieldType::U16Be => "U16Be",
-        FieldType::I16Be => "I16Be",
-        FieldType::U16Le => "U16Le",
-        FieldType::U32Be => "U32Be",
-        FieldType::I32Be => "I32Be",
-        FieldType::U64Le => "U64Le",
-        FieldType::U64Be => "U64Be",
-        FieldType::F16Be => "F16Be",
-        FieldType::X16Be => "X16Be",
-        FieldType::Ascii => "Ascii",
-        FieldType::Bytes => "Bytes",
-        FieldType::Bitmap => "Bitmap",
-        FieldType::Composite => "Composite",
-        FieldType::EnumRef => "EnumRef",
-    }
 }
 
 fn access_kind(access: Option<Access>) -> &'static str {
@@ -565,27 +373,7 @@ fn read_effect_kind(effect: ReadEffectMetadata) -> &'static str {
     }
 }
 
-pub(crate) fn bit_width_of(field: &PageField) -> u64 {
-    u64::from(field.bit_width.unwrap_or(match field.ty {
-        FieldType::Bool => 1,
-        FieldType::U2 => 2,
-        FieldType::U3 => 3,
-        FieldType::U4 => 4,
-        FieldType::U5 => 5,
-        FieldType::U6 => 6,
-        FieldType::U7 => 7,
-        FieldType::U16Be
-        | FieldType::I16Be
-        | FieldType::U16Le
-        | FieldType::F16Be
-        | FieldType::X16Be => 16,
-        FieldType::U32Be | FieldType::I32Be => 32,
-        FieldType::U64Le | FieldType::U64Be => 64,
-        _ => field.size_bytes.unwrap_or(1).saturating_mul(8),
-    }))
-}
-
-/// Model the SFF-8472 calibration-variant shape of : a boolean
+/// Model the SFF-8472 calibration-variant shape: a boolean
 /// discriminator bit elsewhere in the map selecting between a scaled
 /// internal encoding and an external-calibration encoding (linear
 /// slope/offset or a degree-4 polynomial). Returns `Ok(None)` for any other
@@ -597,7 +385,7 @@ pub(crate) type ModeledVariants = (EmittedScaling, Option<(String, EmittedLoc, u
 fn calibration_variants(
     page: &PageLocation,
     field: &PageField,
-    variants: &serde_norway::Value,
+    variants: &FieldVariants,
     pages: &[PageLocation],
 ) -> Result<Option<ModeledVariants>, String> {
     let plan = match variant_plan(variants) {
@@ -608,21 +396,20 @@ fn calibration_variants(
         Some(parts) => parts,
         None => return Ok(None),
     };
-    let Some(internal_encoding) = plan.internal.as_ref() else {
+    let Some(internal_encoding) = plan.internal else {
         return Ok(None);
     };
     let internal = match scaled_from_encoding(internal_encoding) {
         Ok(internal) => internal,
         Err(_) => return Ok(None),
     };
-    let Some(external_encoding) = plan.external.as_ref() else {
+    let Some(external_encoding) = plan.external else {
         return Ok(None);
     };
-    let external_map = match external_encoding.as_mapping() {
-        Some(map) => map,
-        None => return Ok(None),
+    let Some(external_map) = external_encoding.as_structured() else {
+        return Ok(None);
     };
-    if external_map.get("kind").and_then(|k| k.as_str()) != Some("external_calibration") {
+    if external_map.kind.as_deref() != Some("external_calibration") {
         return Ok(None);
     }
     // Resolve the discriminator bit: a single-bit field in another page.
@@ -654,54 +441,48 @@ fn calibration_variants(
         },
         len: 1,
     };
-    let scaling = if external_map.get("formula").and_then(|f| f.as_str()) == Some("poly4") {
-        let coefficients = external_map
-            .get("coefficients")
-            .and_then(|c| c.as_sequence())
-            .ok_or_else(|| format!("field {}: poly4 without coefficients", field.name))?;
-        if coefficients.len() != 5 {
-            return Err(format!(
-                "field {}: poly4 needs exactly 5 coefficients",
-                field.name
-            ));
-        }
-        let mut locs = Vec::with_capacity(5);
-        for coefficient in coefficients {
-            let reference = coefficient.as_str().ok_or_else(|| {
-                format!(
-                    "field {}: coefficient must be a field reference",
+    let scaling =
+        if external_map.formula.as_deref() == Some("poly4") {
+            let coefficients = match &external_map.coefficients {
+                Some(Ok(refs)) => refs,
+                Some(Err(reason)) => return Err(format!("field {}: {reason}", field.name)),
+                None => return Err(format!("field {}: poly4 without coefficients", field.name)),
+            };
+            if coefficients.len() != 5 {
+                return Err(format!(
+                    "field {}: poly4 needs exactly 5 coefficients",
                     field.name
-                )
+                ));
+            }
+            let mut locs = Vec::with_capacity(5);
+            for reference in coefficients {
+                locs.push(
+                    resolve_field_ref(page, reference)
+                        .map_err(|e| format!("field {}: {}", field.name, e))?,
+                );
+            }
+            EmittedScaling::Polynomial {
+                internal,
+                coefficients: [locs[0], locs[1], locs[2], locs[3], locs[4]],
+            }
+        } else {
+            let slope = external_map.slope_field.as_deref().ok_or_else(|| {
+                format!("field {}: external case without slope_field", field.name)
             })?;
-            locs.push(
-                resolve_field_ref(page, reference)
+            let offset = external_map.offset_field.as_deref().ok_or_else(|| {
+                format!("field {}: external case without offset_field", field.name)
+            })?;
+            EmittedScaling::Linear {
+                internal,
+                slope: resolve_field_ref(page, slope)
                     .map_err(|e| format!("field {}: {}", field.name, e))?,
-            );
-        }
-        EmittedScaling::Polynomial {
-            internal,
-            coefficients: [locs[0], locs[1], locs[2], locs[3], locs[4]],
-        }
-    } else {
-        let slope = external_map
-            .get("slope_field")
-            .and_then(|s| s.as_str())
-            .ok_or_else(|| format!("field {}: external case without slope_field", field.name))?;
-        let offset = external_map
-            .get("offset_field")
-            .and_then(|s| s.as_str())
-            .ok_or_else(|| format!("field {}: external case without offset_field", field.name))?;
-        EmittedScaling::Linear {
-            internal,
-            slope: resolve_field_ref(page, slope)
-                .map_err(|e| format!("field {}: {}", field.name, e))?,
-            offset: resolve_field_ref(page, offset)
-                .map_err(|e| format!("field {}: {}", field.name, e))?,
-        }
-    };
+                offset: resolve_field_ref(page, offset)
+                    .map_err(|e| format!("field {}: {}", field.name, e))?,
+            }
+        };
     Ok(Some((
         scaling,
-        Some((plan.discriminator_path.clone(), disc_loc, bit as u8)),
+        Some((plan.discriminator_path.to_string(), disc_loc, bit as u8)),
     )))
 }
 
@@ -732,14 +513,13 @@ pub(crate) fn derive_field_rows(
         let mut row = derive_row(page, &resolved, pages, &presence)?;
         // Compare all emitted metadata before adding span boundaries. Equal
         // names alone cannot coalesce different permissions/effects/types.
-        let rev_parts = rev.parts();
-        let since = (index != 0).then_some(rev_parts);
-        let until = revisions.get(index + 1).map(|next| next.parts());
+        let since = (index != 0).then_some(rev);
+        let until = revisions.get(index + 1).copied();
         if let Some(last) = rows.last_mut() {
             let mut unbounded = last.clone();
             unbounded.since = None;
             unbounded.until = None;
-            if last.until == Some(rev_parts) && unbounded == row {
+            if last.until == Some(rev) && unbounded == row {
                 last.until = until;
                 continue;
             }
@@ -767,7 +547,7 @@ fn derive_row(
             let mut offsets = Vec::with_capacity(count);
             let mut bit_offsets = Vec::with_capacity(count);
             for index in inst.start..=inst.end {
-                offsets.push(field_offset(field, Some(index))?);
+                offsets.push(field.resolve_offset(Some(index))?);
                 let bit = match &field.bit_offset_expr {
                     Some(expr) => compute(expr, &inst.index, index)?,
                     None => i64::from(field.bit_offset.unwrap_or(0)),
@@ -792,36 +572,24 @@ fn derive_row(
             } else {
                 match &field.encoding {
                     None => EmittedScaling::None,
-                    Some(encoding) => match encoding.as_mapping() {
-                        // Plain-string encodings (for example `encoding: bcd`)
-                        // declare no numeric scaling.
-                        None => match encoding.as_str() {
+                    Some(FieldEncoding::Plain(kind)) => {
+                        EmittedScaling::Other { kind: kind.clone() }
+                    }
+                    Some(enc @ FieldEncoding::Structured(structured)) => {
+                        match structured.kind.as_deref() {
+                            // A kindless encoding mapping (for example
+                            // `valid_range`) declares constraints, not
+                            // scaling: the raw code is the value, like the
+                            // page decoders.
+                            None => EmittedScaling::None,
+                            Some("scaled_signed" | "scaled_unsigned") => {
+                                EmittedScaling::Scaled(scaled_from_encoding(enc)?)
+                            }
                             Some(kind) => EmittedScaling::Other {
                                 kind: kind.to_string(),
                             },
-                            None => {
-                                return Err(format!(
-                                    "field {}: unsupported encoding {encoding:?}",
-                                    field.name
-                                ))
-                            }
-                        },
-                        Some(map) => {
-                            match map.get("kind").and_then(|kind| kind.as_str()) {
-                                // A kindless encoding mapping (for example
-                                // `valid_range`) declares constraints, not
-                                // scaling: the raw code is the value, like the
-                                // page decoders.
-                                None => EmittedScaling::None,
-                                Some("scaled_signed" | "scaled_unsigned") => {
-                                    EmittedScaling::Scaled(scaled_from_encoding(encoding)?)
-                                }
-                                Some(kind) => EmittedScaling::Other {
-                                    kind: kind.to_string(),
-                                },
-                            }
                         }
-                    },
+                    }
                 }
             };
             (scaling, None)
@@ -858,22 +626,20 @@ fn derive_row(
     let renamed_from = field
         .renamed_from
         .as_ref()
-        .map(|r| (r.rev.clone(), r.old_name.clone()));
+        .map(|r| (r.rev.as_str().to_string(), r.old_name.clone()));
     let aliased_to: Vec<(String, String)> = field
         .aliased_to
         .as_ref()
         .map(|aliases| {
             aliases
                 .iter()
-                .map(|a| (a.rev.clone(), a.new_name.clone()))
+                .map(|a| (a.rev.as_str().to_string(), a.new_name.clone()))
                 .collect()
         })
         .unwrap_or_default();
-    let base_offset = field_offset(
-        field,
-        field.instances.as_ref().map(|instances| instances.start),
-    )
-    .map_err(|e| format!("field {}: {}", field.name, e))?;
+    let base_offset = field
+        .resolve_offset(field.instances.as_ref().map(|instances| instances.start))
+        .map_err(|e| format!("field {}: {}", field.name, e))?;
     let base_bit_offset = match &field.bit_offset_expr {
         Some(expr) => {
             let var = field
@@ -896,7 +662,7 @@ fn derive_row(
         u16::try_from(base_offset).map_err(|_| format!("field {}: offset overflow", field.name))?;
     let checked_bit_offset = u8::try_from(base_bit_offset.max(0))
         .map_err(|_| format!("field {}: bit offset overflow", field.name))?;
-    let checked_bit_width = u16::try_from(bit_width_of(field))
+    let checked_bit_width = u16::try_from(field.effective_bit_width())
         .map_err(|_| format!("field {}: bit width overflow", field.name))?;
 
     Ok(DerivedRow {
@@ -911,7 +677,7 @@ fn derive_row(
         len,
         bit_offset: checked_bit_offset,
         bit_width: checked_bit_width,
-        kind: field_kind(&field.ty),
+        kind: field.ty.catalog_kind_name(),
         enum_ref: field.enum_ref.clone(),
         scaling,
         access: access_kind(field.access),
@@ -985,18 +751,6 @@ pub(crate) fn check_span_prerequisite(
     Ok(())
 }
 
-/// Build the page locations for a spec's schemas.
-pub(crate) fn page_locations(
-    schemas: &[PageSchema],
-    spec: &str,
-    info: &BTreeMap<String, CatalogPageInfo>,
-) -> Result<Vec<PageLocation>, String> {
-    schemas
-        .iter()
-        .map(|schema| page_location(schema, spec, info))
-        .collect()
-}
-
 /// Derive all rows for a spec, pages sorted by schema id for determinism.
 /// Presence is classified once for the whole spec (fail-loud on malformed
 /// or unresolvable conditions) and threaded into every revision-span row.
@@ -1018,40 +772,6 @@ pub fn derive_rows(
         }
     }
     Ok(rows)
-}
-
-/// Extract [`CatalogPageInfo`] from a spec's page-schema file paths by
-/// reading the raw page YAML: the `banking:` block's presence, the
-/// SFF-8472 `page_select:` key, and the root file's path (for
-/// generation-error messages). Shared by the driver and tests so both
-/// derive from the same source.
-pub fn page_catalog_info(
-    paths: &[std::path::PathBuf],
-) -> Result<BTreeMap<String, CatalogPageInfo>, String> {
-    let mut map = BTreeMap::new();
-    for path in paths {
-        let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
-        let doc: serde_norway::Value =
-            serde_norway::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?;
-        let Some(id) = doc.get("id").and_then(|v| v.as_str()) else {
-            continue;
-        };
-        let banked = doc.get("banking").is_some();
-        let page_select = doc
-            .get("page_select")
-            .and_then(|v| v.as_str())
-            .and_then(|label| label.strip_suffix('h'))
-            .and_then(|digits| u8::from_str_radix(digits, 16).ok());
-        map.insert(
-            id.to_string(),
-            CatalogPageInfo {
-                banked,
-                page_select,
-                path: Some(path.display().to_string()),
-            },
-        );
-    }
-    Ok(map)
 }
 
 #[cfg(test)]
@@ -1108,8 +828,8 @@ mod tests {
     #[test]
     fn u64be_catalog_kind_is_big_endian() {
         use crate::ir::pages::FieldType;
-        assert_eq!(field_kind(&FieldType::U64Be), "U64Be");
-        assert_eq!(field_kind(&FieldType::U64Le), "U64Le");
+        assert_eq!(FieldType::U64Be.catalog_kind_name(), "U64Be");
+        assert_eq!(FieldType::U64Le.catalog_kind_name(), "U64Le");
     }
 }
 
@@ -1126,7 +846,8 @@ pub fn derive_pages(
     // some revisions (those revisions are unsupported, not schema errors).
     crate::presence::classify_presence(&locations, family, info)?;
     let mut out: Vec<DerivedPage> = Vec::new();
-    for (index, rev) in family.rev_domain().iter().enumerate() {
+    let revisions = family.rev_domain();
+    for (index, &rev) in revisions.iter().enumerate() {
         let mut pages = locations.clone();
         for p in &mut pages {
             p.schema.fields = p
@@ -1134,7 +855,7 @@ pub fn derive_pages(
                 .fields
                 .iter()
                 .map(|f| {
-                    let mut r = resolve_field_for_rev(f, *rev);
+                    let mut r = resolve_field_for_rev(f, rev);
                     r.name = f.name.clone();
                     r
                 })
@@ -1146,7 +867,7 @@ pub fn derive_pages(
                 .get(&(p.schema.id.clone(), "@page".into()))
                 .cloned()
                 .unwrap_or(EmittedPresence::Unconditional);
-            let presence = applicable_presence(presence, *rev);
+            let presence = applicable_presence(presence, rev);
             let limits = if p.banked {
                 let limits =
                     p.schema.bank_limits.as_ref().ok_or_else(|| {
@@ -1172,33 +893,30 @@ pub fn derive_pages(
                         ));
                     }
                 }
-                let resolve = |path: &str| -> Result<EmittedPresence, String> {
-                    let mut copy = pages.clone();
-                    copy.iter_mut()
-                        .find(|x| x.schema.id == p.schema.id)
-                        .unwrap()
-                        .schema
-                        .present_when = Some(serde_norway::Value::String(format!("{path} == 0")));
-                    let c = crate::presence::classify_presence(&copy, family, info)?;
-                    Ok(applicable_presence(
-                        c[&(p.schema.id.clone(), "@page".into())].clone(),
-                        *rev,
-                    ))
-                };
+                let bank_presence = conditions
+                    .get(&(p.schema.id.clone(), "@bank".into()))
+                    .cloned()
+                    .ok_or_else(|| format!("{}: missing @bank condition", p.schema.id))?;
                 let extended = limits
                     .extended
                     .as_ref()
-                    .filter(|e| Rev::parse(&e.since).is_ok_and(|since| *rev >= since))
-                    .map(|e| Ok::<_, String>((e.code, resolve(&e.field)?)))
+                    .filter(|e| Rev::parse(&e.since).is_ok_and(|since| rev >= since))
+                    .map(|e| {
+                        let extra_presence = conditions
+                            .get(&(p.schema.id.clone(), "@extra".into()))
+                            .cloned()
+                            .ok_or_else(|| format!("{}: missing @extra condition", p.schema.id))?;
+                        Ok::<_, String>((e.code, applicable_presence(extra_presence, rev)))
+                    })
                     .transpose()?;
                 Some((
-                    resolve(&limits.field)?,
+                    applicable_presence(bank_presence, rev),
                     limits
                         .codes
                         .iter()
                         .map(|(code, banks)| {
                             banks
-                                .at_revision(*rev)
+                                .at_revision(rev)
                                 .map(|banks| banks.map(|banks| (*code, banks)))
                                 .map_err(|e| {
                                     format!("{}: bank_limits.codes[{code}]: {e}", p.schema.id)
@@ -1217,15 +935,14 @@ pub fn derive_pages(
                 }
                 None
             };
-            let revisions = family.rev_domain();
             let next = DerivedPage {
                 id: p.schema.id.clone(),
                 label: p.schema.page_address.clone(),
                 address: p.address,
                 page: p.page,
                 banked: p.banked,
-                since: (index != 0).then_some(revisions[index].parts()),
-                until: revisions.get(index + 1).map(|next| next.parts()),
+                since: (index != 0).then_some(rev),
+                until: revisions.get(index + 1).copied(),
                 presence,
                 limits,
             };
@@ -1251,8 +968,8 @@ pub struct DerivedPage {
     pub address: u8,
     pub page: u8,
     pub banked: bool,
-    pub since: Option<(u8, u8)>,
-    pub until: Option<(u8, u8)>,
+    pub since: Option<Rev>,
+    pub until: Option<Rev>,
     pub presence: EmittedPresence,
     pub limits: Option<DerivedBankLimits>,
 }

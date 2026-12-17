@@ -179,7 +179,7 @@ pub(crate) mod test_support {
             reach: None,
             bit_rate_gbps: None,
             vendor_specific: None,
-            since: since.map(str::to_string),
+            since: since.map(crate::ir::version::RevSpec::parse_str),
             until: None,
             changed_in: None,
             renamed_from: None,
@@ -270,7 +270,9 @@ pub(crate) mod test_support {
         let mut schema = dpsm_shaped(true);
         schema.entries = vec![
             EnumEntry {
-                since: Some("4.0".to_string()),
+                since: Some(crate::ir::version::RevSpec::Valid(
+                    crate::ir::version::Rev::V4_0,
+                )),
                 provenance: None,
                 ..range_entry("reserved_8_f", 0x08, 0x0f)
             },

@@ -3,104 +3,15 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use crate::expr::compute;
+use crate::ir::catalog::{page_locations, spec_family, CatalogPageInfo, PageLocation, SpecFamily};
+use crate::ir::enums::EntryValue;
+use crate::ir::field_meta::{parse_condition_literal_str, InlineEnumBlock, PresentWhen};
 use crate::ir::pages::{ContentSwitchDesc, PageField, PageSchema};
-use crate::ir::version::{applicable_revs, Rev};
-pub use crate::lower::EmittedLoc;
-use crate::lower::{
-    bit_width_of, field_kind, field_offset, page_locations, CatalogPageInfo, PageLocation,
-    SpecFamily,
+pub use crate::ir::presence::{
+    EmittedContentSwitch, EmittedEquals, EmittedLoc, EmittedPresence, EmittedSwitchBound, Settling,
 };
-
-/// How a content switch settles, per the revision the decode runs at.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Settling {
-    /// CMIS 4.0 § 8.11.1 (printed p. 179): the selected data is updated
-    /// within the advertised tNACK time after the selector has been
-    /// written.
-    TnackAdvertised,
-    /// CMIS 5.0+ § 8.13.1 (printed p. 244) and Table 10-5 (printed p. 353):
-    /// pure timing, no completion confirmation; the host waits a tDDCS
-    /// guard period (at most 10 ms from WRITE STOP to READ START).
-    Tddcs,
-}
-
-/// One revision-qualified settling bound, emitted for consumers.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct EmittedSwitchBound {
-    /// `(major, minor)` the bound applies from, inclusive.
-    pub since: Option<(u8, u8)>,
-    pub settling: Settling,
-}
-
-/// Emitted content-switch metadata carried by a selector prerequisite.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct EmittedContentSwitch {
-    /// The multiplexed data window (window offsets, `len` bytes).
-    pub data: EmittedLoc,
-    /// Settling bounds, ascending by `since`.
-    pub bound: Vec<EmittedSwitchBound>,
-}
-
-impl EmittedContentSwitch {
-    /// The settling bound in force at `rev` (the latest bound whose `since`
-    /// is at or below it), or `None` below the first bound.
-    pub fn settling_at(&self, rev: Rev) -> Option<Settling> {
-        self.bound
-            .iter()
-            .rev()
-            .find(|bound| match bound.since {
-                None => true,
-                Some((major, minor)) => Rev::parse(&format!("{major}.{minor}"))
-                    .map(|since| rev >= since)
-                    .unwrap_or(false),
-            })
-            .map(|bound| bound.settling)
-    }
-}
-
-/// A resolved equality prerequisite, as emitted into the catalogs.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct EmittedEquals {
-    /// Schema field path as written (for example
-    /// `page_00h_upper_administrative.option_control_or_flag_support[rx_squelch_disable]`).
-    pub field: String,
-    /// Location of the referenced field (or its selected instance).
-    pub loc: EmittedLoc,
-    /// The referenced field's page is banked.
-    pub banked: bool,
-    /// FieldKind name of the referenced field, for raw-code extraction.
-    pub kind: &'static str,
-    pub bit_offset: u32,
-    pub bit_width: u32,
-    /// The raw code the prerequisite must carry (true → 1, false → 0).
-    pub expected: u64,
-    /// Content-switch metadata declared by the referenced field: this
-    /// prerequisite selects the content of a multiplexed data window.
-    pub content_switch: Option<EmittedContentSwitch>,
-    /// Revisions (of the family's table) at which the referenced field
-    /// applies; empty for single-revision families, where the span check
-    /// does not apply.
-    pub applicable: BTreeSet<Rev>,
-}
-
-/// Classified field-level presence, as emitted into the catalogs.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum EmittedPresence {
-    Unconditional,
-    Equals(EmittedEquals),
-    Compare {
-        prerequisite: EmittedEquals,
-        op: String,
-    },
-    All(Vec<EmittedPresence>),
-    Any(Vec<EmittedPresence>),
-    PassiveUnknown {
-        reason: String,
-    },
-    Unsupported {
-        expr: String,
-    },
-}
+use crate::ir::schema_kinds::normalize_path;
+use crate::ir::version::applicable_revs;
 
 /// The error context every generation error carries: the schema (file path
 /// when known, else the page id), the dependent field, and the reference
@@ -147,39 +58,7 @@ fn err(
     }
 }
 
-// ─── literal and path parsing ──────────────────────────────────────────────
-
-/// Parse an equality literal: YAML bool, YAML integer (hex `0x…` included),
-/// or a string holding `true`/`false`/decimal/`0x`-hex. Everything else is
-/// a malformed literal.
-fn parse_literal(value: &serde_norway::Value) -> Result<u64, ()> {
-    match value {
-        serde_norway::Value::Bool(true) => Ok(1),
-        serde_norway::Value::Bool(false) => Ok(0),
-        serde_norway::Value::Number(number) => number.as_u64().ok_or(()),
-        serde_norway::Value::String(text) => parse_literal_str(text.trim()),
-        _ => Err(()),
-    }
-}
-
-fn parse_literal_str(text: &str) -> Result<u64, ()> {
-    match text {
-        "true" => Ok(1),
-        "false" => Ok(0),
-        _ => {
-            if let Some(hex) = text.strip_prefix("0x").or_else(|| text.strip_prefix("0X")) {
-                if hex.is_empty() || !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
-                    return Err(());
-                }
-                u64::from_str_radix(hex, 16).map_err(|_| ())
-            } else if text.is_empty() || !text.bytes().all(|b| b.is_ascii_digit()) {
-                Err(())
-            } else {
-                text.parse::<u64>().map_err(|_| ())
-            }
-        }
-    }
-}
+// ─── path parsing ──────────────────────────────────────────────────────────
 
 /// A parsed reference path: optional page qualifier, field name, optional
 /// bracket selector.
@@ -231,7 +110,7 @@ enum ConditionExpr {
     Compare {
         path: String,
         op: String,
-        literal: String,
+        expected: u64,
     },
     All(Vec<ConditionExpr>),
     Any(Vec<ConditionExpr>),
@@ -351,76 +230,14 @@ impl<'a> ConditionParser<'a> {
         {
             self.pos += self.rest().chars().next().unwrap().len_utf8();
         }
-        let literal = self.text[start..self.pos].to_string();
-        parse_literal_str(&literal)
-            .map_err(|_| format!("literal {literal:?} is not true/false/decimal/0x-hex"))?;
+        let literal = &self.text[start..self.pos];
+        let expected = parse_condition_literal_str(literal)
+            .ok_or_else(|| format!("literal {literal:?} is not true/false/decimal/0x-hex"))?;
         Ok(ConditionExpr::Compare {
             path,
             op: op.into(),
-            literal,
+            expected,
         })
-    }
-}
-
-/// The raw condition, split into its syntactic class.
-enum Syntax {
-    /// `{field, equals}` map form.
-    Map {
-        field: String,
-        equals: serde_norway::Value,
-    },
-    /// A string expression.
-    Expression(String),
-    /// A map that names a field but uses a different shape (operator keys,
-    /// extra keys) — outside the subset.
-    MapUnsupported,
-    /// Not a recognizable condition at all.
-    Malformed(String),
-}
-
-fn classify_syntax(value: &serde_norway::Value) -> Syntax {
-    match value {
-        serde_norway::Value::Mapping(map) => {
-            let keys: Vec<String> = map
-                .keys()
-                .map(|key| match key {
-                    serde_norway::Value::String(text) => text.clone(),
-                    other => format!("{other:?}"),
-                })
-                .collect();
-            let has_field = keys.iter().any(|key| key == "field");
-            let has_equals = keys.iter().any(|key| key == "equals");
-            if has_field && has_equals && keys.len() == 2 {
-                let field = map
-                    .get("field")
-                    .and_then(|v| v.as_str())
-                    .unwrap_or_default()
-                    .to_string();
-                let equals = map
-                    .get("equals")
-                    .cloned()
-                    .unwrap_or(serde_norway::Value::Null);
-                Syntax::Map { field, equals }
-            } else if has_field {
-                Syntax::MapUnsupported
-            } else {
-                Syntax::Malformed(format!(
-                    "present_when mapping without a field key: {value:?}"
-                ))
-            }
-        }
-        serde_norway::Value::String(text) => Syntax::Expression(text.clone()),
-        other => Syntax::Malformed(format!(
-            "present_when is neither a mapping nor a string (including explicit null): {other:?}"
-        )),
-    }
-}
-
-/// Render a raw condition verbatim for `Unsupported { expr }`.
-fn render_condition(value: &serde_norway::Value) -> String {
-    match value {
-        serde_norway::Value::String(text) => text.clone(),
-        other => format!("{other:?}"),
     }
 }
 
@@ -437,10 +254,13 @@ fn page_matches_qualifier(
     if page.schema.id == qualifier {
         return true;
     }
-    info.get(&page.schema.id)
-        .and_then(|page_info| page_info.path.as_ref())
+    let path_str = info
+        .get(&page.schema.id)
+        .and_then(|page_info| page_info.path.as_deref())
+        .or_else(|| page.schema.source_path.as_deref().and_then(|p| p.to_str()));
+    path_str
         .map(|path| {
-            std::path::Path::new(path)
+            Path::new(path)
                 .file_stem()
                 .and_then(|stem| stem.to_str())
                 .map(|stem| stem.replace('-', "_") == qualifier)
@@ -450,20 +270,20 @@ fn page_matches_qualifier(
 }
 
 /// Resolve one prerequisite reference to its concrete location shape.
-struct ResolvedRef {
+struct ResolvedRef<'a> {
     page_index: usize,
-    field: PageField,
+    field: &'a PageField,
     loc: EmittedLoc,
     bit_offset: u32,
     bit_width: u32,
 }
 
-fn resolve_reference(
-    pages: &[PageLocation],
+fn resolve_reference<'a>(
+    pages: &'a [PageLocation],
     dependent: &PageLocation,
     info: &BTreeMap<String, CatalogPageInfo>,
     reference: &str,
-) -> Result<ResolvedRef, String> {
+) -> Result<ResolvedRef<'a>, String> {
     let path = parse_ref_path(reference)?;
     let page_index = match &path.qualifier {
         // The unqualified branch selects the dependent's own page by exact
@@ -515,10 +335,7 @@ fn resolve_reference(
                     field.name
                 ));
             }
-            (
-                field_offset(field, None).map_err(|e| e.to_string())?,
-                field.bit_offset.unwrap_or(0),
-            )
+            (field.resolve_offset(None)?, field.bit_offset.unwrap_or(0))
         }
         Some(selector) => {
             let instances = field.instances.as_ref().ok_or_else(|| {
@@ -534,15 +351,24 @@ fn resolve_reference(
                     .parse()
                     .map_err(|_| format!("instance index {selector:?} overflows"))?]
             } else {
-                let entries = field.enum_inline.as_ref().and_then(|v| v.as_sequence())
-                    .ok_or_else(|| format!("reference {reference:?} selects an instance, but field {:?} has no enum_inline", field.name))?;
-                entries
-                    .iter()
-                    .filter_map(|entry| {
-                        let map = entry.as_mapping()?;
-                        (map.get("name").and_then(|v| v.as_str()) == Some(selector.as_str()))
-                            .then(|| map.get("value").and_then(|v| v.as_i64()))
-                            .flatten()
+                let enum_inline = field.enum_inline.as_ref().ok_or_else(|| {
+                    format!(
+                        "reference {reference:?} selects an instance, but field {:?} has no enum_inline",
+                        field.name
+                    )
+                })?;
+                if !matches!(enum_inline, InlineEnumBlock::Entries(_)) {
+                    return Err(format!(
+                        "reference {reference:?} selects an instance, but field {:?} has no enum_inline",
+                        field.name
+                    ));
+                }
+                enum_inline
+                    .valid_entries()
+                    .filter(|entry| entry.name == *selector)
+                    .filter_map(|entry| match entry.value {
+                        EntryValue::Single(v) => i64::try_from(v).ok(),
+                        EntryValue::Range { .. } => None,
                     })
                     .collect()
             };
@@ -566,7 +392,7 @@ fn resolve_reference(
                         Some(expr) => {
                             compute(expr, &instances.index, value).map_err(|e| e.to_string())?
                         }
-                        None => field_offset(field, None).map_err(|e| e.to_string())?,
+                        None => field.resolve_offset(None)?,
                     };
                     let bit = match &field.bit_offset_expr {
                         Some(expr) => {
@@ -596,11 +422,10 @@ fn resolve_reference(
             .map_err(|_| format!("offset overflow in reference {reference:?}"))?,
         len,
     };
-    let bit_width = u32::try_from(bit_width_of(field))
-        .map_err(|_| format!("bit width overflow in reference {reference:?}"))?;
+    let bit_width = field.effective_bit_width();
     Ok(ResolvedRef {
         page_index,
-        field: field.clone(),
+        field,
         loc,
         bit_offset,
         bit_width,
@@ -620,8 +445,6 @@ fn resolve_content_switch(
     }
     let mut bound = Vec::with_capacity(desc.bound.len());
     for entry in &desc.bound {
-        let rev = Rev::parse(&entry.since)
-            .map_err(|_| format!("invalid bound revision {:?}", entry.since))?;
         let settling = match entry.settling.as_str() {
             "tnack_advertised" => Settling::TnackAdvertised,
             "tddcs" => Settling::Tddcs,
@@ -632,7 +455,7 @@ fn resolve_content_switch(
             }
         };
         bound.push(EmittedSwitchBound {
-            since: Some((rev_major(rev), rev_minor(rev))),
+            since: Some(entry.since),
             settling,
         });
     }
@@ -646,14 +469,6 @@ fn resolve_content_switch(
         },
         bound,
     })
-}
-
-fn rev_major(rev: Rev) -> u8 {
-    rev.as_str().split_once('.').unwrap().0.parse().unwrap()
-}
-
-fn rev_minor(rev: Rev) -> u8 {
-    rev.as_str().split_once('.').unwrap().1.parse().unwrap()
 }
 
 // ─── classification ────────────────────────────────────────────────────────
@@ -715,8 +530,14 @@ pub(crate) fn classify_binding_presence(
                     }))
                 {
                     let classify = |raw| {
-                        let condition =
-                            classify_binding_condition(pages, index, family, &context, field, raw)?;
+                        let condition = classify_binding_condition(
+                            pages,
+                            index,
+                            family,
+                            &context,
+                            &field.name,
+                            raw,
+                        )?;
                         check_binding_condition(
                             pages,
                             page,
@@ -752,26 +573,26 @@ fn classify_binding_condition(
     index: usize,
     family: &SpecFamily,
     context: &PresenceContext<'_>,
-    field: &PageField,
-    raw: &serde_norway::Value,
+    field_name: &str,
+    raw: &PresentWhen,
 ) -> Result<EmittedPresence, String> {
-    if let serde_norway::Value::Sequence(parts) = raw {
+    if let PresentWhen::All(parts) = raw {
         if parts.is_empty() {
             return Err(err(
                 context,
                 &pages[index],
-                &field.name,
+                field_name,
                 None,
                 "empty binding condition",
             ));
         }
         return parts
             .iter()
-            .map(|part| classify_binding_condition(pages, index, family, context, field, part))
+            .map(|part| classify_binding_condition(pages, index, family, context, field_name, part))
             .collect::<Result<Vec<_>, _>>()
             .map(EmittedPresence::All);
     }
-    classify_condition(pages, index, family, context, field, raw)
+    classify_condition(pages, index, family, context, field_name, raw)
 }
 
 fn check_binding_condition(
@@ -838,73 +659,76 @@ pub(crate) fn scalar_code_kind(kind: &str, width: u32) -> bool {
     width > 0 && width <= 64 && !matches!(kind, "Ascii" | "Bytes" | "Bitmap" | "Composite")
 }
 
+/// Classify page-level (`@page`), bank-limit (`@bank`, `@extra`), and
+/// field-level presence directly over borrowed `&[PageLocation]` without
+/// cloning pages or injecting synthetic placeholder fields.
 fn classify_presence_with_context(
     pages: &[PageLocation],
     family: &SpecFamily,
     context: &PresenceContext<'_>,
 ) -> Result<BTreeMap<(String, String), EmittedPresence>, String> {
-    let mut owned = pages.to_vec();
-    for page in &mut owned {
-        let mut synthetic = |name: &str, raw: Option<serde_norway::Value>| {
-            let mut field = page.schema.fields.first().cloned().unwrap_or_else(|| {
-                serde_norway::from_str("name: placeholder\ntype: u8\noffset: 0").unwrap()
-            });
-            field.name = name.into();
-            field.present_when = raw;
-            page.schema.fields.push(field);
-        };
-        if page.schema.present_when.is_some() || page.banked {
-            synthetic("@page", page.schema.present_when.clone());
-        }
-        if page.banked {
-            let limits =
-                page.schema.bank_limits.clone().ok_or_else(|| {
-                    format!("{}: banked page without bank_limits", page.schema.id)
-                })?;
-            synthetic(
-                "@bank",
-                Some(serde_norway::Value::String(format!(
-                    "{} == 0",
-                    limits.field
-                ))),
-            );
-            if let Some(extra) = limits.extended {
-                synthetic(
-                    "@extra",
-                    Some(serde_norway::Value::String(format!("{} == 0", extra.field))),
-                );
-            }
-        }
-    }
-    let pages = &owned;
     let mut classified = BTreeMap::new();
     let mut edges: BTreeMap<(String, String), Vec<(String, String)>> = BTreeMap::new();
+
     for (index, page) in pages.iter().enumerate() {
+        let page_id = &page.schema.id;
         for field in &page.schema.fields {
             if let Some(raw) = &field.present_when {
-                let presence = classify_condition(pages, index, family, context, field, raw)?;
-                classified.insert((page.schema.id.clone(), field.name.clone()), presence);
+                let presence = classify_condition(pages, index, family, context, &field.name, raw)?;
+                classified.insert((page_id.clone(), field.name.clone()), presence);
+            }
+        }
+        if let Some(raw) = &page.schema.present_when {
+            let presence = classify_condition(pages, index, family, context, "@page", raw)?;
+            classified.insert((page_id.clone(), "@page".into()), presence);
+        }
+        if page.banked {
+            let limits = page
+                .schema
+                .bank_limits
+                .as_ref()
+                .ok_or_else(|| format!("{page_id}: banked page without bank_limits"))?;
+            let bank_raw = PresentWhen::Expr(format!("{} == 0", limits.field));
+            let bank_presence =
+                classify_condition(pages, index, family, context, "@bank", &bank_raw)?;
+            classified.insert((page_id.clone(), "@bank".into()), bank_presence);
+            if let Some(extra) = &limits.extended {
+                let extra_raw = PresentWhen::Expr(format!("{} == 0", extra.field));
+                let extra_presence =
+                    classify_condition(pages, index, family, context, "@extra", &extra_raw)?;
+                classified.insert((page_id.clone(), "@extra".into()), extra_presence);
             }
         }
     }
+
     // Include implicit field -> owning page edges: an advertisement on a
-    // conditional page cannot be acquired before that page is admitted.
+    // conditional or banked page cannot be acquired before that page is admitted.
     for page in pages {
+        let page_id = &page.schema.id;
+        let has_page_gate = page.schema.present_when.is_some() || page.banked;
         for field in &page.schema.fields {
-            let key = (page.schema.id.clone(), field.name.clone());
+            let key = (page_id.clone(), field.name.clone());
             let mut targets = Vec::new();
-            if !field.name.starts_with('@') && (page.schema.present_when.is_some() || page.banked) {
-                targets.push((page.schema.id.clone(), "@page".into()));
+            if has_page_gate {
+                targets.push((page_id.clone(), "@page".into()));
             }
-            if field.name == "@page" && page.banked {
-                targets.push((page.schema.id.clone(), "@bank".into()));
+            if let Some(presence) = classified.get(&key) {
+                collect_edges(presence, page, pages, context.info, &mut targets)?;
+            }
+            edges.insert(key, targets);
+        }
+        if has_page_gate {
+            let key = (page_id.clone(), "@page".into());
+            let mut targets = Vec::new();
+            if page.banked {
+                targets.push((page_id.clone(), "@bank".into()));
                 if page
                     .schema
                     .bank_limits
                     .as_ref()
                     .is_some_and(|l| l.extended.is_some())
                 {
-                    targets.push((page.schema.id.clone(), "@extra".into()));
+                    targets.push((page_id.clone(), "@extra".into()));
                 }
             }
             if let Some(presence) = classified.get(&key) {
@@ -912,7 +736,18 @@ fn classify_presence_with_context(
             }
             edges.insert(key, targets);
         }
+        if page.banked {
+            for label in ["@bank", "@extra"] {
+                let key = (page_id.clone(), label.into());
+                if let Some(presence) = classified.get(&key) {
+                    let mut targets = Vec::new();
+                    collect_edges(presence, page, pages, context.info, &mut targets)?;
+                    edges.insert(key, targets);
+                }
+            }
+        }
     }
+
     fn visit(
         node: &(String, String),
         edges: &BTreeMap<(String, String), Vec<(String, String)>>,
@@ -975,45 +810,59 @@ fn classify_condition(
     index: usize,
     family: &SpecFamily,
     context: &PresenceContext<'_>,
-    field: &PageField,
-    raw: &serde_norway::Value,
+    field_name: &str,
+    raw: &PresentWhen,
 ) -> Result<EmittedPresence, String> {
     let page = &pages[index];
-    let unsupported = || EmittedPresence::Unsupported {
-        expr: render_condition(raw),
-    };
-    let (path, expected, op) = match classify_syntax(raw) {
-        Syntax::Malformed(reason) => return Err(err(context, page, &field.name, None, &reason)),
-        Syntax::MapUnsupported => return Ok(unsupported()),
-        Syntax::Map {
+    match raw {
+        PresentWhen::Malformed { reason, .. } => Err(err(context, page, field_name, None, reason)),
+        PresentWhen::All(_) => Err(err(
+            context,
+            page,
+            field_name,
+            None,
+            &format!(
+                "present_when is neither a mapping nor a string (including explicit null): {raw:?}"
+            ),
+        )),
+        PresentWhen::MapUnsupported { .. } => Ok(EmittedPresence::Unsupported {
+            expr: raw.render_verbatim(),
+        }),
+        PresentWhen::MapEquals {
             field: path,
             equals,
+            ..
         } => {
-            let expected = parse_literal(&equals).map_err(|_| {
+            let expected = equals.parse_u64().ok_or_else(|| {
                 err(
                     context,
                     page,
-                    &field.name,
-                    Some(&path),
-                    &format!("literal {equals:?} is not true/false/decimal/0x-hex"),
+                    field_name,
+                    Some(path),
+                    &format!(
+                        "literal {} is not true/false/decimal/0x-hex",
+                        equals.raw_debug()
+                    ),
                 )
             })?;
-            (path, expected, "==".to_string())
+            classify_comparison(
+                pages, index, family, context, field_name, path, expected, "==",
+            )
         }
-        Syntax::Expression(text) => {
-            let tree = ConditionParser::parse(&text)
-                .map_err(|reason| err(context, page, &field.name, None, &reason))?;
-            return classify_tree(pages, index, family, context, field, tree, &text);
+        PresentWhen::Expr(text) => {
+            let tree = ConditionParser::parse(text)
+                .map_err(|reason| err(context, page, field_name, None, &reason))?;
+            classify_tree(pages, index, family, context, field_name, tree, text)
         }
-    };
-    classify_comparison(pages, index, family, context, field, &path, expected, &op)
+    }
 }
+
 fn classify_tree(
     pages: &[PageLocation],
     index: usize,
     family: &SpecFamily,
     context: &PresenceContext<'_>,
-    field: &PageField,
+    field_name: &str,
     tree: ConditionExpr,
     text: &str,
 ) -> Result<EmittedPresence, String> {
@@ -1022,7 +871,7 @@ fn classify_tree(
         ConditionExpr::All(parts) | ConditionExpr::Any(parts) => {
             let parts = parts
                 .into_iter()
-                .map(|p| classify_tree(pages, index, family, context, field, p, text))
+                .map(|p| classify_tree(pages, index, family, context, field_name, p, text))
                 .collect::<Result<Vec<_>, _>>()?;
             if parts
                 .iter()
@@ -1040,34 +889,28 @@ fn classify_tree(
         ConditionExpr::Unsupported => Ok(EmittedPresence::Unsupported { expr: text.into() }),
         // A group with any opaque operand is itself opaque (c52-a5 § 2.2:
         // anything else stays Unsupported).
-        ConditionExpr::Compare { path, op, literal } => classify_comparison(
-            pages,
-            index,
-            family,
-            context,
-            field,
-            &path,
-            parse_literal_str(&literal).unwrap(),
-            &op,
+        ConditionExpr::Compare { path, op, expected } => classify_comparison(
+            pages, index, family, context, field_name, &path, expected, &op,
         ),
     }
 }
+
 #[allow(clippy::too_many_arguments)]
 fn classify_comparison(
     pages: &[PageLocation],
     index: usize,
     family: &SpecFamily,
     context: &PresenceContext<'_>,
-    field: &PageField,
+    field_name: &str,
     path: &str,
     expected: u64,
     op: &str,
 ) -> Result<EmittedPresence, String> {
     let page = &pages[index];
     let resolved = resolve_reference(pages, page, context.info, path)
-        .map_err(|reason| err(context, page, &field.name, Some(path), &reason))?;
+        .map_err(|reason| err(context, page, field_name, Some(path), &reason))?;
     let p = finish_equals(
-        pages, index, family, context, field, path, expected, resolved,
+        pages, index, family, context, field_name, path, expected, resolved,
     )?;
     if op == "==" {
         Ok(p)
@@ -1096,17 +939,17 @@ fn finish_equals(
     page_index: usize,
     family: &SpecFamily,
     context: &PresenceContext<'_>,
-    field: &PageField,
+    field_name: &str,
     path: &str,
     expected: u64,
-    resolved: ResolvedRef,
+    resolved: ResolvedRef<'_>,
 ) -> Result<EmittedPresence, String> {
     let page = &pages[page_index];
     if resolved.bit_width < 64 && expected >> resolved.bit_width != 0 {
         return Err(err(
             context,
             page,
-            &field.name,
+            field_name,
             Some(path),
             &format!(
                 "expected value {expected} does not fit the prerequisite's {} bits",
@@ -1124,7 +967,7 @@ fn finish_equals(
                 err(
                     context,
                     page,
-                    &field.name,
+                    field_name,
                     Some(path),
                     &format!("referenced field carries {reason}"),
                 )
@@ -1137,13 +980,13 @@ fn finish_equals(
     let applicable = if family.single_rev() {
         BTreeSet::new()
     } else {
-        applicable_revs(&resolved.field, family.rev_domain())
+        applicable_revs(resolved.field, family.rev_domain())
     };
     Ok(EmittedPresence::Equals(EmittedEquals {
         field: path.to_string(),
         loc: resolved.loc,
         banked: referenced_page.banked,
-        kind: field_kind(&resolved.field.ty),
+        kind: resolved.field.ty.catalog_kind_name(),
         bit_offset: resolved.bit_offset,
         bit_width: resolved.bit_width,
         expected,
@@ -1158,8 +1001,8 @@ fn finish_equals(
 /// delegates to it so schema ownership can never drift between the docs
 /// tree and validation. `None` when the file is not under the root.
 pub fn namespace_of(schemas_root: &Path, path: &Path) -> Option<String> {
-    let norm_root = crate::parser::index::normalize_path(schemas_root);
-    let norm_path = crate::parser::index::normalize_path(path);
+    let norm_root = normalize_path(schemas_root);
+    let norm_path = normalize_path(path);
     norm_path
         .strip_prefix(&norm_root)
         .ok()
@@ -1191,7 +1034,7 @@ fn validate_presence_with_context(
     spec: &str,
     context: &PresenceContext<'_>,
 ) -> Result<(), String> {
-    let family = crate::lower::spec_family(spec)
+    let family = spec_family(spec)
         .ok_or_else(|| format!("presence classification does not know spec {spec:?}"))?;
     let pages = page_locations(schemas, spec, context.info)?;
     classify_presence_with_context(&pages, family, context)?;
@@ -1230,7 +1073,7 @@ pub(crate) fn validate_presence_by_namespace_with_labels(
     }
 
     for (namespace, schemas) in &by_namespace {
-        if crate::lower::spec_family(namespace).is_some() {
+        if spec_family(namespace).is_some() {
             let owned: Vec<PageSchema> = schemas.iter().map(|s| (*s).clone()).collect();
             validate_presence_with_context(&owned, namespace, &context)?;
             continue;

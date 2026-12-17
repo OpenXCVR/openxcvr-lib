@@ -70,8 +70,7 @@ fn recorded_unit(field: &PageField) -> Option<String> {
         field
             .encoding
             .as_ref()
-            .and_then(|e| e.get("unit"))
-            .and_then(|v| v.as_str())
+            .and_then(|e| e.unit_string())
             .map(str::to_string)
     })
 }
@@ -87,19 +86,14 @@ fn annotate_property(prop: &mut serde_json::Map<String, Value>, field: &PageFiel
     if let Some(unit) = recorded_unit(field) {
         prop.insert("x-openxcvr-unit".to_string(), json!(unit));
     }
-    if let Some(lsb) = field
-        .encoding
-        .as_ref()
-        .and_then(|e| e.get("lsb_units"))
-        .map(crate::emitters::markdown::scalar)
-    {
+    if let Some(lsb) = field.encoding.as_ref().and_then(|e| e.lsb_units_display()) {
         prop.insert("x-openxcvr-lsb-units".to_string(), json!(lsb));
     }
     if let Some(since) = &field.since {
-        prop.insert("x-openxcvr-since".to_string(), json!(since));
+        prop.insert("x-openxcvr-since".to_string(), json!(since.as_str()));
     }
     if let Some(until) = &field.until {
-        prop.insert("x-openxcvr-until".to_string(), json!(until));
+        prop.insert("x-openxcvr-until".to_string(), json!(until.as_str()));
     }
     if let Some(provenance) = &field.provenance {
         prop.insert(
@@ -192,6 +186,7 @@ mod tests {
             present_when: None,
             content_switch: None,
             enum_inline: None,
+            enum_inline_coverage: None,
             provenance: None,
             scope: None,
             behavior: None,
@@ -230,6 +225,7 @@ mod tests {
             bank_limits: None,
             page_select: None,
             page_select_field: None,
+            source_path: None,
         }
     }
 
@@ -317,7 +313,9 @@ mod tests {
         let mut schema = make_schema();
         schema.fields.clear();
         let mut f = make_field("optional_field", FieldType::U8);
-        f.present_when = Some(serde_norway::Value::String("some_condition".to_string()));
+        f.present_when = Some(crate::ir::field_meta::PresentWhen::Expr(
+            "some_condition".to_string(),
+        ));
         schema.fields.push(f);
         let out = emit_page(&schema);
         // required array should be absent or empty
@@ -384,8 +382,8 @@ mod tests {
             )
             .unwrap(),
         );
-        described.since = Some("4.0".to_string());
-        described.until = Some("5.2".to_string());
+        described.since = Some(crate::ir::version::Rev::V4_0);
+        described.until = Some(crate::ir::version::Rev::V5_2);
         let mut unit_field = make_field("fine_interval_length", FieldType::U16Be);
         unit_field.unit = Some("0.1 ms".into());
         let mut lsb_field = make_field("temperature_threshold", FieldType::I16Be);

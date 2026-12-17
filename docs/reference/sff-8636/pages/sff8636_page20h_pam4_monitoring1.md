@@ -4,7 +4,7 @@
 
 Source schema: `schemas/sff-8636/page-20h-pam4-monitoring-1.yaml`
 
-- Schema: `openxcvr.page.v1` (kind `page`), id `Sff8636Page20hPam4Monitoring1`
+- Schema: `openxcvr.page.v2` (kind `page`), id `Sff8636Page20hPam4Monitoring1`
 - Page address: `20h` — upper-half page: recorded offsets 128–255 map to page-buffer bytes 0–127
 - Size: 128 bytes
 - Spec: `sff-8636` revision `2.11`

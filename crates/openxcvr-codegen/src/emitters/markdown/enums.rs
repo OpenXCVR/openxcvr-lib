@@ -26,10 +26,10 @@ fn revision_applicability_lines(schema: &EnumSchema) -> String {
         .map(|entry| {
             let mut line = format!("`{}`", md_code(&entry.name));
             if let Some(since) = &entry.since {
-                line.push_str(&format!(" since `{}`", md_code(since)));
+                line.push_str(&format!(" since `{}`", md_code(since.as_str())));
             }
             if let Some(until) = &entry.until {
-                line.push_str(&format!(" until `{}`", md_code(until)));
+                line.push_str(&format!(" until `{}`", md_code(until.as_str())));
             }
             line
         })

@@ -1,4 +1,4 @@
-schema: openxcvr.page.v1
+schema: openxcvr.page.v2
 kind: page
 id: page_a0h_base_memory
 title: SFF-8472 A0h Base Memory

@@ -4,7 +4,7 @@
 
 Source schema: `schemas/cmis/page-60h-lane-datapath-management-extensions.yaml`
 
-- Schema: `openxcvr.page.v1` (kind `page`), id `CmisPage60hLaneDatapathManagementExtensions`
+- Schema: `openxcvr.page.v2` (kind `page`), id `CmisPage60hLaneDatapathManagementExtensions`
 - Page address: `60h` — upper-half page: recorded offsets 128–255 map to page-buffer bytes 0–127
 - Size: 128 bytes
 - Spec: `cmis` revision `5.4`

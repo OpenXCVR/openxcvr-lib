@@ -48,7 +48,7 @@ impl MatrixRow<'_> {
             RowSupport::Applications => {
                 let cmis_descriptor = spec == "cmis" && direct("applications.host_interface_code");
                 let compliance = !rev.compliance.is_empty();
-                let edition = (rev.major, rev.minor);
+                let edition = rev.rev.parts();
                 let provided = match self.name.as_str() {
                     "applications" | "applications.declaration_kind" => {
                         cmis_descriptor || compliance
@@ -205,7 +205,7 @@ fn render_support_matrix(model: &UnifiedModel) -> String {
         let rev_labels: Vec<String> = family
             .revisions
             .iter()
-            .map(|r| format!("{}.{}", r.major, r.minor))
+            .map(|r| r.rev.as_str().to_string())
             .collect();
         let mut header = vec!["Concept".to_string()];
         for rev in &rev_labels {
@@ -305,7 +305,7 @@ mod tests {
     use super::*;
     use crate::ir::enums::EnumSchema;
     use crate::ir::pages::PageSchema;
-    use crate::lower::{page_catalog_info, CatalogPageInfo, SPEC_FAMILIES};
+    use crate::lower::{catalog_info_from_pages, CatalogPageInfo, SPEC_FAMILIES};
     use crate::parser::enums::load_enum_schema;
     use crate::parser::index::IndexLoader;
     use crate::parser::pages::load_page_schema;
@@ -347,7 +347,7 @@ mod tests {
                 .collect();
             validate_pages(&pages).unwrap();
             validate_page_enum_refs(&pages, &enums).unwrap();
-            let info = page_catalog_info(&page_paths).unwrap();
+            let info = catalog_info_from_pages(&pages);
             loaded.push(LoadedFamily {
                 spec: family.spec,
                 pages,
@@ -703,7 +703,7 @@ fields:
         .unwrap();
         let unified = load_unified_schemas(&unified_dir).unwrap();
         let page = load_page_schema(&page_path).unwrap();
-        let info = page_catalog_info(&[page_path]).unwrap();
+        let info = catalog_info_from_pages(std::slice::from_ref(&page));
         let model = validate_unified_bindings(
             &unified,
             &[UnifiedFamilyInput {

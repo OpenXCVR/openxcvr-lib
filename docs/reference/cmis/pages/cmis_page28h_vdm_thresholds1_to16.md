@@ -4,7 +4,7 @@
 
 Source schema: `schemas/cmis/page-28h-vdm-thresholds-1-16.yaml`
 
-- Schema: `openxcvr.page.v1` (kind `page`), id `CmisPage28hVdmThresholds1To16`
+- Schema: `openxcvr.page.v2` (kind `page`), id `CmisPage28hVdmThresholds1To16`
 - Page address: `28h` — upper-half page: recorded offsets 128–255 map to page-buffer bytes 0–127
 - Size: 128 bytes
 - Spec: `cmis` revision `5.3`; errata: `1.0` (`docs/stds/cmis/OIF-CMIS-05-Errata-01.0.pdf`)

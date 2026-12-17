@@ -97,13 +97,8 @@ fn finding_4216491245_template_history_and_equal_revision() {
 }
 
 #[test]
-fn finding_4216491251_revision_alias_setter_policy() {
-    for (access, expected) in [
-        ("rw_with_state_guard", false),
-        ("rw", true),
-        ("rw_nv", true),
-        ("wo", false),
-    ] {
+fn finding_4216491251_revision_access_setter_policy() {
+    for (access, expected) in [("rw", true), ("rww", true), ("wo", false), ("wo_sc", false)] {
         let schema = parse_page_schema(&page(&format!("  - name: control\n    offset: 0\n    type: u8\n    access: rw\n    changed_in:\n      - {{ rev: '4.0', access: {access} }}\n      - {{ rev: '5.0', note: partial }}\n"))).unwrap();
         assert!(emit_page_per_rev(&schema, Rev::V3_0).contains("set_control"));
         for rev in [Rev::V4_0, Rev::V5_0, Rev::V5_1, Rev::V5_2, Rev::V5_3] {
@@ -133,11 +128,7 @@ fn finding_4216491255_unrelated_behavior_preserves_api() {
 #[test]
 fn finding_4216491255_permission_controls_still_restrict() {
     for base_access in ["ro", "rw"] {
-        for entry in [
-            "behavior: { latching: clear_on_read }",
-            "behavior: { latching: implementation_defined }",
-            "access: ro",
-        ] {
+        for entry in ["access: ro_cor", "access: unknown", "access: ro"] {
             let schema = parse_page_schema(&page(&format!("  - name: control\n    offset: 0\n    type: u8\n    access: {base_access}\n    flags: {{ is_ever_writable: true }}\n    changed_in:\n      - {{ rev: '4.0', {entry} }}\n      - {{ rev: '5.0', note: partial }}\n"))).unwrap();
             assert!(emit_page_per_rev(&schema, Rev::V3_0).contains("set_control"));
             for rev in [Rev::V4_0, Rev::V5_0, Rev::V5_3] {
@@ -161,9 +152,9 @@ fn required_presence_remains_distinct_without_template() {
 }
 
 #[test]
-fn template_revision_alias_and_include_policy_survive_partial_overrides() {
+fn template_revision_access_and_include_policy_survive_partial_overrides() {
     let tmp = tempfile::tempdir().unwrap();
-    std::fs::write(tmp.path().join("_index.yaml"), "templates:\n  control:\n    changed_in:\n      - { rev: '4.0', access: rw_with_state_guard, read_effect: unknown, provenance: { clause: template }, flags: { is_dynamic: true } }\n").unwrap();
+    std::fs::write(tmp.path().join("_index.yaml"), "templates:\n  control:\n    changed_in:\n      - { rev: '4.0', access: ro, read_effect: unknown, provenance: { clause: template }, flags: { is_dynamic: true } }\n").unwrap();
     std::fs::write(tmp.path().join("part.yaml"), "fields:\n  - name: control\n    offset: 0\n    type: u8\n    access: rw\n    template: control\n    changed_in:\n      - { rev: '4.0', read_effect: none, read_effect_provenance: 'synthetic test authority', provenance: null, flags: { is_dynamic: false } }\n      - { rev: '5.0', note: partial }\n").unwrap();
     std::fs::write(
         tmp.path().join("page.yaml"),

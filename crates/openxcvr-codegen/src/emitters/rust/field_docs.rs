@@ -48,8 +48,7 @@ pub(super) fn field_doc_lines(f: &PageField) -> String {
     let recorded_unit = f.unit.clone().or_else(|| {
         f.encoding
             .as_ref()
-            .and_then(|e| e.get("unit"))
-            .and_then(|v| v.as_str())
+            .and_then(|e| e.unit_string())
             .map(str::to_string)
     });
     if let Some(unit) = recorded_unit {
@@ -63,12 +62,7 @@ pub(super) fn field_doc_lines(f: &PageField) -> String {
     //    promoted to a unit, and it gets no blanket semantic denial either
     //    (recorded text such as `1/256 deg C` can legitimately contain
     //    units); the struct note carries the raw-not-asserted-scaled caveat.
-    if let Some(lsb) = f
-        .encoding
-        .as_ref()
-        .and_then(|e| e.get("lsb_units"))
-        .map(crate::emitters::markdown::scalar)
-    {
+    if let Some(lsb) = f.encoding.as_ref().and_then(|e| e.lsb_units_display()) {
         let lines = physical_lines(&format!(
             "Recorded encoding/scaling metadata: lsb_units: {lsb}."
         ));
@@ -469,6 +463,7 @@ mod tests {
             present_when: None,
             content_switch: None,
             enum_inline: None,
+            enum_inline_coverage: None,
             provenance: None,
             scope: None,
             behavior: None,
@@ -503,6 +498,7 @@ mod tests {
             bank_limits: None,
             page_select: None,
             page_select_field: None,
+            source_path: None,
         }
     }
 
@@ -826,8 +822,8 @@ mod tests {
     #[test]
     fn since_until_render_only_as_recorded_schema_bounds() {
         let mut f = field("latency_monitor", 0);
-        f.since = Some("4.0".into());
-        f.until = Some("5.1".into());
+        f.since = Some(Rev::V4_0);
+        f.until = Some(Rev::V5_1);
         let out = emit_page(&schema("CmisTestPage", vec![f]));
         let docs = doc_lines_above(&out, "    pub latency_monitor: u8,");
         assert!(
@@ -931,7 +927,7 @@ mod tests {
         old.description = Some("Present in every revision.".into());
         let mut late = field("new_field", 1);
         late.description = Some("Only since 4.0.".into());
-        late.since = Some("4.0".into());
+        late.since = Some(Rev::V4_0);
         let page = schema("CmisTestPage", vec![old, late]);
         let v3 = emit_page_per_rev(&page, Rev::V3_0);
         assert!(
@@ -1124,8 +1120,8 @@ mod tests {
         );
         schema.entries[0].description = Some("Deactivated data path.".into());
         schema.entries[1].description = Some("Tx turn-on state.".into());
-        schema.entries[1].since = Some("4.0".to_string());
-        schema.entries[1].until = Some("5.2".to_string());
+        schema.entries[1].since = Some(crate::ir::version::RevSpec::Valid(Rev::V4_0));
+        schema.entries[1].until = Some(crate::ir::version::RevSpec::Valid(Rev::V5_2));
 
         let out = RustEmitter.emit_enum(&schema);
 
@@ -1301,7 +1297,7 @@ mod tests {
         rich.description = Some("Recorded root description.".into());
         rich.entries[0].description = Some("Deactivated.".into());
         rich.entries[1].description = Some("Turn-on.".into());
-        rich.entries[1].since = Some("4.0".to_string());
+        rich.entries[1].since = Some(crate::ir::version::RevSpec::Valid(Rev::V4_0));
 
         let mut bare = rich.clone();
         bare.spec = None;

@@ -34,7 +34,6 @@ Every schema kind present under `schemas/sff-8472/`:
 | Kind | Files | Coverage |
 |---|---|---|
 | (include fragment) | 8 | field/entry include fragment — merged into the including page or enum schema, not a standalone schema |
-| `calibration` | 1 | not rendered — scaffold IR exists (`ir::calibration`) but it is not wired into the generate pipeline (visible gap) |
 | `enum` | 4 | rendered — per-enum file under `enums/` |
 | `memory_map` | 1 | organizational index — not rendered as content |
 | `page` | 6 | rendered — per-page file under `pages/` |

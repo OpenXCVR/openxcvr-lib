@@ -79,7 +79,6 @@ All namespace directories are inventoried, including those without generated out
 | `sff-8024` | `enum` | 13 | rendered — 13/13 schema files have output in this tree |
 | `sff-8024` | `enum_registry` | 1 | organizational index — not rendered as content |
 | `sff-8472` | `(include fragment)` | 8 | field/entry include fragment — merged into the including page or enum schema, not a standalone schema |
-| `sff-8472` | `calibration` | 1 | not rendered — scaffold IR exists (`ir::calibration`) but it is not wired into the generate pipeline (visible gap) |
 | `sff-8472` | `enum` | 4 | rendered — 4/4 schema files have output in this tree |
 | `sff-8472` | `memory_map` | 1 | organizational index — not rendered as content |
 | `sff-8472` | `page` | 6 | rendered — 6/6 schema files have output in this tree |

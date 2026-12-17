@@ -1127,6 +1127,7 @@ mod tests {
             present_when: None,
             content_switch: None,
             enum_inline: None,
+            enum_inline_coverage: None,
             provenance: None,
             scope: None,
             behavior: None,
@@ -1161,6 +1162,7 @@ mod tests {
             bank_limits: None,
             page_select: None,
             page_select_field: None,
+            source_path: None,
         }
     }
 

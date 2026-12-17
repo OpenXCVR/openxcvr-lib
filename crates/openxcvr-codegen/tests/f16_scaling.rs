@@ -10,7 +10,7 @@
 //! Synthetic fixtures below are labelled synthetic in each test's comment;
 //! the real-row test reads the repository schemas.
 use openxcvr_codegen::emitters::rust::catalog::{
-    derive_rows, page_catalog_info, DerivedRow, EmittedScaling,
+    catalog_info_from_pages, derive_rows, DerivedRow, EmittedScaling,
 };
 use openxcvr_codegen::parser::index::IndexLoader;
 use openxcvr_codegen::parser::pages::load_page_schema;
@@ -32,7 +32,7 @@ fn spec_rows(spec: &str) -> Vec<DerivedRow> {
         .iter()
         .map(|p| load_page_schema(p).expect("load page"))
         .collect();
-    let info = page_catalog_info(&paths).expect("page info");
+    let info = catalog_info_from_pages(&loaded);
     derive_rows(&loaded, spec, &info).expect("derive rows")
 }
 
@@ -44,7 +44,7 @@ fn synthetic_rows(page_yaml: &str) -> Result<Vec<DerivedRow>, String> {
     let page_path = dir.path().join("page.yaml");
     std::fs::write(&page_path, page_yaml).unwrap();
     let loaded: Vec<_> = vec![load_page_schema(&page_path).map_err(|e| format!("{e:#}"))?];
-    let info = page_catalog_info(&[page_path]).unwrap();
+    let info = catalog_info_from_pages(&loaded);
     derive_rows(&loaded, "cmis", &info)
 }
 

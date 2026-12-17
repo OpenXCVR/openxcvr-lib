@@ -26,17 +26,11 @@ fn finding_4217155307_revision_ever_writable_does_not_get_masked() {
     for (access, ordinary, writable) in [
         ("rw", true, Some(true)),
         ("rww", true, Some(true)),
-        ("rw_nv", true, Some(true)),
-        ("rw_v", true, Some(true)),
-        ("rw_triggered", true, Some(true)),
-        ("rw_with_state_guard", false, Some(true)),
         ("wo", false, Some(true)),
         ("wo_sc", false, Some(true)),
         ("ro", false, Some(false)),
         ("ro_cor", false, Some(false)),
-        ("cor", false, Some(false)),
         ("unknown", false, None),
-        ("implementation_defined", false, None),
     ] {
         for (ever, enables) in [
             ("", false),
@@ -78,36 +72,21 @@ fn finding_4217155307_revision_ever_writable_does_not_get_masked() {
 }
 
 #[test]
-fn revision_latching_restrictions_outrank_ever_writable() {
-    for access in ["rw", "wo", "rw_with_state_guard"] {
-        for (behavior, expected_access, expected_setter) in [
-            ("{}", Access::Rw, true),
-            ("{ latching: clear_on_read }", Access::RoCor, false),
-            (
-                "{ latching: clear_on_read_when_condition_clears }",
-                Access::RoCor,
-                false,
-            ),
-            (
-                "{ latching: implementation_defined }",
-                Access::Unknown,
-                false,
-            ),
-        ] {
-            let schema = parse_page_schema(&page(&format!("    access: rw\n    changed_in:\n      - {{ rev: '4.0', access: {access}, flags: {{ is_ever_writable: true }}, behavior: {behavior} }}\n      - {{ rev: '5.0', note: partial }}\n"))).unwrap();
-            for rev in [Rev::V4_0, Rev::V5_0] {
-                let field = resolve_field_for_rev(&schema.fields[0], rev);
-                let expected_access = if behavior == "{}" && access == "wo" {
-                    Access::Wo
-                } else {
-                    expected_access
-                };
-                assert_eq!(field.access, Some(expected_access));
-                assert_eq!(
-                    emit_page_per_rev(&schema, rev).contains("set_control"),
-                    expected_setter
-                );
-            }
+fn revision_access_restrictions_outrank_ever_writable() {
+    for (access, expected_access, expected_setter) in [
+        ("rw", Access::Rw, true),
+        ("wo", Access::Wo, true),
+        ("ro_cor", Access::RoCor, false),
+        ("unknown", Access::Unknown, false),
+    ] {
+        let schema = parse_page_schema(&page(&format!("    access: rw\n    changed_in:\n      - {{ rev: '4.0', access: {access}, flags: {{ is_ever_writable: true }} }}\n      - {{ rev: '5.0', note: partial }}\n"))).unwrap();
+        for rev in [Rev::V4_0, Rev::V5_0] {
+            let field = resolve_field_for_rev(&schema.fields[0], rev);
+            assert_eq!(field.access, Some(expected_access));
+            assert_eq!(
+                emit_page_per_rev(&schema, rev).contains("set_control"),
+                expected_setter
+            );
         }
     }
 }
@@ -136,16 +115,18 @@ fn template_and_field_revision_flags_merge_at_equal_or_later_revision() {
 // existing equal-revision template/field merge does. Explicit keys override.
 #[test]
 fn finding_4217155313_partial_behavior_accumulates_across_revisions() {
-    let schema = parse_page_schema(&page("    access: rw\n    changed_in:\n      - { rev: '5.0', behavior: { write_trigger: self_clearing } }\n      - { rev: '4.0', behavior: { latching: clear_on_read, reset_domain: module } }\n      - { rev: '5.1', behavior: { reset_domain: lane } }\n")).unwrap();
+    let schema = parse_page_schema(&page("    access: rw\n    changed_in:\n      - { rev: '5.0', behavior: { write_trigger: self_clearing } }\n      - { rev: '4.0', access: ro_cor, behavior: { reset_domain: module } }\n      - { rev: '5.1', behavior: { reset_domain: lane } }\n")).unwrap();
     assert_eq!(
         resolve_field_for_rev(&schema.fields[0], Rev::V3_0).behavior,
         None
     );
     let v4 = resolve_field_for_rev(&schema.fields[0], Rev::V4_0);
-    assert_eq!(
-        v4.behavior.as_ref().unwrap()["write_trigger"],
-        serde_norway::Value::Null
-    );
+    assert!(v4
+        .behavior
+        .as_ref()
+        .unwrap()
+        .get_extra("write_trigger")
+        .is_none());
     for (rev, reset) in [
         (Rev::V4_0, "module"),
         (Rev::V5_0, "module"),
@@ -153,10 +134,15 @@ fn finding_4217155313_partial_behavior_accumulates_across_revisions() {
     ] {
         let field = resolve_field_for_rev(&schema.fields[0], rev);
         let behavior = field.behavior.as_ref().unwrap();
-        assert_eq!(behavior["latching"].as_str(), Some("clear_on_read"));
-        assert_eq!(behavior["reset_domain"].as_str(), Some(reset));
+        assert_eq!(
+            behavior.get_extra("reset_domain").and_then(|v| v.as_str()),
+            Some(reset)
+        );
         if rev >= Rev::V5_0 {
-            assert_eq!(behavior["write_trigger"].as_str(), Some("self_clearing"));
+            assert_eq!(
+                behavior.get_extra("write_trigger").and_then(|v| v.as_str()),
+                Some("self_clearing")
+            );
         }
         assert_eq!(field.read_effects(), vec![ReadEffectMetadata::ClearOnRead]);
         assert!(!emit_page_per_rev(&schema, rev).contains("set_control"));
@@ -166,26 +152,46 @@ fn finding_4217155313_partial_behavior_accumulates_across_revisions() {
 #[test]
 fn behavior_equal_and_different_revision_overrides_and_nulls() {
     for field_rev in ["4.0", "5.0"] {
-        let schema = templated("    changed_in:\n      - { rev: '4.0', behavior: { latching: clear_on_read, reset_domain: module } }\n", &format!("    access: rw\n    template: control\n    changed_in:\n      - {{ rev: '{field_rev}', behavior: {{ reset_domain: null, write_trigger: self_clearing }} }}\n      - {{ rev: '5.1', behavior: null }}\n      - {{ rev: '5.2', behavior: {{ reset_domain: lane }} }}\n"));
+        let schema = templated("    changed_in:\n      - { rev: '4.0', access: ro_cor, behavior: { reset_domain: module, validity_timing: active } }\n", &format!("    access: rw\n    template: control\n    changed_in:\n      - {{ rev: '{field_rev}', behavior: {{ reset_domain: null, write_trigger: self_clearing }} }}\n      - {{ rev: '5.1', behavior: null }}\n      - {{ rev: '5.2', behavior: {{ reset_domain: lane }} }}\n"));
         // Existing Option<behavior> contract: a whole null is absent/inherits;
         // a present mapping key with null overrides only that key. Neither
-        // removes omitted latching or licenses a previously restricted setter.
+        // removes omitted keys or licenses a previously restricted setter.
         for rev in [Rev::V5_0, Rev::V5_1] {
             let field = resolve_field_for_rev(&schema.fields[0], rev);
             let behavior = field.behavior.as_ref().unwrap();
-            assert!(behavior["reset_domain"].is_null());
-            assert_eq!(behavior["latching"].as_str(), Some("clear_on_read"));
-            assert_eq!(behavior["write_trigger"].as_str(), Some("self_clearing"));
+            assert!(behavior
+                .get_extra("reset_domain")
+                .is_some_and(serde_norway::Value::is_null));
+            assert_eq!(
+                behavior
+                    .get_extra("validity_timing")
+                    .and_then(|v| v.as_str()),
+                Some("active")
+            );
+            assert_eq!(
+                behavior.get_extra("write_trigger").and_then(|v| v.as_str()),
+                Some("self_clearing")
+            );
             assert!(!emit_page_per_rev(&schema, rev).contains("set_control"));
         }
         let later = resolve_field_for_rev(&schema.fields[0], Rev::V5_2);
         assert_eq!(
-            later.behavior.as_ref().unwrap()["reset_domain"].as_str(),
+            later
+                .behavior
+                .as_ref()
+                .unwrap()
+                .get_extra("reset_domain")
+                .and_then(|v| v.as_str()),
             Some("lane")
         );
         assert_eq!(
-            later.behavior.as_ref().unwrap()["latching"].as_str(),
-            Some("clear_on_read")
+            later
+                .behavior
+                .as_ref()
+                .unwrap()
+                .get_extra("validity_timing")
+                .and_then(|v| v.as_str()),
+            Some("active")
         );
     }
 }
@@ -239,18 +245,13 @@ fn revision_unknown_stays_unresolved_despite_readable_flag_overrides() {
 
 #[test]
 fn unknown_readable_precedence_matrix_and_conflicting_none() {
-    for (access, latching, default) in [
-        ("ro", "null", Some(true)),
-        ("rw", "null", Some(true)),
-        ("wo", "null", Some(false)),
-        ("wo_sc", "null", Some(false)),
-        ("ro_cor", "null", Some(true)),
-        ("cor", "null", Some(true)),
-        ("unknown", "null", None),
-        ("implementation_defined", "null", None),
-        ("rw", "implementation_defined", None),
-        ("rw", "clear_on_read", Some(true)),
-        ("rw", "clear_on_read_when_condition_clears", Some(true)),
+    for (access, default) in [
+        ("ro", Some(true)),
+        ("rw", Some(true)),
+        ("wo", Some(false)),
+        ("wo_sc", Some(false)),
+        ("ro_cor", Some(true)),
+        ("unknown", None),
     ] {
         for (flag, value) in [
             ("", None),
@@ -259,9 +260,15 @@ fn unknown_readable_precedence_matrix_and_conflicting_none() {
         ] {
             for from_template in [false, true] {
                 let schema = if from_template {
-                    templated(&format!("    access: {access}\n    behavior: {{ latching: {latching} }}\n    flags: {{ is_readable: true }}\n"), &format!("    template: control\n    flags: {{ {flag} }}\n"))
+                    templated(
+                        &format!("    access: {access}\n    flags: {{ is_readable: true }}\n"),
+                        &format!("    template: control\n    flags: {{ {flag} }}\n"),
+                    )
                 } else {
-                    parse_page_schema(&page(&format!("    access: {access}\n    behavior: {{ latching: {latching} }}\n    flags: {{ {flag} }}\n"))).unwrap()
+                    parse_page_schema(&page(&format!(
+                        "    access: {access}\n    flags: {{ {flag} }}\n"
+                    )))
+                    .unwrap()
                 };
                 let expected = match default {
                     None => None,
@@ -272,18 +279,13 @@ fn unknown_readable_precedence_matrix_and_conflicting_none() {
                     assert_eq!(
                         resolve_field_for_rev(&schema.fields[0], rev).readable(),
                         expected,
-                        "{access}/{latching}/{flag}/template={from_template}"
+                        "{access}/{flag}/template={from_template}"
                     );
                 }
             }
         }
-        let none = parse_page_schema(&page(&format!("    access: {access}\n    behavior: {{ latching: {latching} }}\n    read_effect: none\n    read_effect_provenance: 'synthetic test authority'\n")));
-        let restrictive =
-            default != Some(true) || access == "ro_cor" || access == "cor" || latching != "null";
-        assert_eq!(
-            none.is_err(),
-            restrictive,
-            "None conflicts with {access}/{latching}"
-        );
+        let none = parse_page_schema(&page(&format!("    access: {access}\n    read_effect: none\n    read_effect_provenance: 'synthetic test authority'\n")));
+        let restrictive = default != Some(true) || access == "ro_cor";
+        assert_eq!(none.is_err(), restrictive, "None conflicts with {access}");
     }
 }

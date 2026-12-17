@@ -80,8 +80,7 @@ fields:
     bit_width: 1
     type: bool
     since: "4.0"  # exists from CMIS 4.0 § 8.11 (Tables 8-92/8-94, printed pp. 179-184)
-    access: ro
-    behavior: { latching: clear_on_read }
+    access: ro_cor
     field_type: Flag
     tags: [Flag]
     scope: { module: true }
@@ -105,8 +104,7 @@ fields:
     bit_width: 1
     type: bool
     since: "4.0"  # exists from CMIS 4.0 § 8.11 (Tables 8-92/8-94, printed pp. 179-184)
-    access: ro
-    behavior: { latching: clear_on_read }
+    access: ro_cor
     field_type: Flag
     tags: [Flag, "Monitor::BER"]
     scope: { lane: lane }
@@ -130,8 +128,7 @@ fields:
     bit_width: 1
     type: bool
     since: "4.0"  # exists from CMIS 4.0 § 8.11 (Tables 8-92/8-94, printed pp. 179-184)
-    access: ro
-    behavior: { latching: clear_on_read }
+    access: ro_cor
     field_type: Flag
     tags: [Flag, "Monitor::BER"]
     scope: { lane: lane }
@@ -155,8 +152,7 @@ fields:
     bit_width: 1
     type: bool
     since: "4.0"  # exists from CMIS 4.0 § 8.11 (Tables 8-92/8-94, printed pp. 179-184)
-    access: ro
-    behavior: { latching: clear_on_read }
+    access: ro_cor
     field_type: Flag
     tags: [Flag]
     scope: { lane: lane }
@@ -180,8 +176,7 @@ fields:
     bit_width: 1
     type: bool
     since: "4.0"  # exists from CMIS 4.0 § 8.11 (Tables 8-92/8-94, printed pp. 179-184)
-    access: ro
-    behavior: { latching: clear_on_read }
+    access: ro_cor
     field_type: Flag
     tags: [Flag]
     scope: { lane: lane }
@@ -205,8 +200,7 @@ fields:
     bit_width: 1
     type: bool
     since: "4.0"  # exists from CMIS 4.0 § 8.11 (Tables 8-92/8-94, printed pp. 179-184)
-    access: ro
-    behavior: { latching: clear_on_read }
+    access: ro_cor
     field_type: Flag
     tags: [Flag]
     scope: { lane: lane }
@@ -230,8 +224,7 @@ fields:
     bit_width: 1
     type: bool
     since: "4.0"  # exists from CMIS 4.0 § 8.11 (Tables 8-92/8-94, printed pp. 179-184)
-    access: ro
-    behavior: { latching: clear_on_read }
+    access: ro_cor
     field_type: Flag
     tags: [Flag]
     scope: { lane: lane }

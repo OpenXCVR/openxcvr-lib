@@ -74,6 +74,7 @@ fields:
       - { value: 1, name: root_raised_cosine, description: "Root-Raised-Cosine" }
       - { value: 2, name: raised_cosine, description: "Raised-Cosine" }
       - { value: 3, name: gaussian, description: "Gaussian" }
+    enum_inline_coverage: { partial: true, codes: [1, 2, 3], provenance: "C-CMIS 1.4 Table 11 pp.19-20" }
   - name: tx_filter_roll_off
     offset: 130
     size_bytes: 1

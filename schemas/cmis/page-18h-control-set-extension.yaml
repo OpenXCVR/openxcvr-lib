@@ -1,4 +1,4 @@
-schema: openxcvr.page.v1
+schema: openxcvr.page.v2
 kind: page
 id: CmisPage18hControlSetExtension
 title: CMIS Page 18h Lane Control and Data Path Control Part 2 (banked)

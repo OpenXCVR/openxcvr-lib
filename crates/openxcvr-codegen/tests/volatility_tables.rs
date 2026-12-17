@@ -325,17 +325,8 @@ int main(int argc, char **argv)
                                 matches!(field.access, Some(Access::Ro | Access::Rw | Access::Rww)),
                                 "{why}"
                             );
-                            let latching =
-                                field.behavior.as_ref().and_then(|b| b["latching"].as_str());
                             assert!(
-                                !matches!(
-                                    latching,
-                                    Some(
-                                        "clear_on_read"
-                                            | "clear_on_read_when_condition_clears"
-                                            | "implementation_defined"
-                                    )
-                                ),
+                                !field.behavior.as_ref().is_some_and(|b| b.has_latching),
                                 "{why}"
                             );
                             // Even a one-bit field with a byte-scoped effect rules out the byte.

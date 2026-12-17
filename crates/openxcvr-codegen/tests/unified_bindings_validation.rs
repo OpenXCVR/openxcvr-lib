@@ -1,12 +1,12 @@
 //! The generator rejects unified bindings it cannot prove.
 //!
 //! Fixtures are YAML loaded through the real parsers and
-//! [`page_catalog_info`]. Nothing here builds IR structs by hand.
+//! [`catalog_info_from_pages`]. Nothing here builds IR structs by hand.
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-use openxcvr_codegen::emitters::rust::catalog::{page_catalog_info, CatalogPageInfo};
+use openxcvr_codegen::emitters::rust::catalog::{catalog_info_from_pages, CatalogPageInfo};
 use openxcvr_codegen::emitters::{c, go, markdown, php, python};
 use openxcvr_codegen::ir::enums::EnumSchema;
 use openxcvr_codegen::ir::pages::PageSchema;
@@ -124,16 +124,14 @@ fn load_case(pages: &[(&str, &str)], enums: &[(&str, &str)], extra: &str) -> Cas
     std::fs::write(unified_dir.join("readings.yaml"), area_document(extra)).expect("area");
     let unified = load_unified_schemas(&unified_dir).expect("unified schemas");
 
-    let mut page_paths = Vec::new();
     let mut loaded_pages = Vec::new();
     for (name, yaml) in pages {
         let path = dir.path().join(name);
         std::fs::write(&path, yaml).expect("page");
         loaded_pages
             .push(load_page_schema(&path).unwrap_or_else(|err| panic!("parse {name}: {err:#}")));
-        page_paths.push(path);
     }
-    let info = page_catalog_info(&page_paths).expect("catalog info");
+    let info = catalog_info_from_pages(&loaded_pages);
 
     let mut loaded_enums = Vec::new();
     for (name, yaml) in enums {
@@ -883,14 +881,13 @@ fn real_families_validate_and_selector_only_areas_do_not_get_passive_calls() {
         let enum_paths = IndexLoader::collect_enum_schemas(&root, Some(spec))
             .unwrap_or_else(|err| panic!("{spec} enums: {err:#}"));
         assert!(!page_paths.is_empty(), "{spec} has pages");
-        let info =
-            page_catalog_info(&page_paths).unwrap_or_else(|err| panic!("{spec} catalog: {err}"));
         let loaded_pages: Vec<_> = page_paths
             .iter()
             .map(|path| {
                 load_page_schema(path).unwrap_or_else(|err| panic!("{}: {err:#}", path.display()))
             })
             .collect();
+        let info = catalog_info_from_pages(&loaded_pages);
         let loaded_enums: Vec<_> = enum_paths
             .iter()
             .map(|path| {
@@ -1886,13 +1883,12 @@ fn cmis_cable_length_census_is_scale_or_the_existing_direct_form() {
     for spec in specs {
         let page_paths = IndexLoader::collect_page_schemas(&root, Some(spec)).unwrap();
         let enum_paths = IndexLoader::collect_enum_schemas(&root, Some(spec)).unwrap();
-        let info = page_catalog_info(&page_paths).unwrap();
-        pages.push(
-            page_paths
-                .iter()
-                .map(|path| load_page_schema(path).unwrap())
-                .collect::<Vec<_>>(),
-        );
+        let loaded_pages: Vec<_> = page_paths
+            .iter()
+            .map(|path| load_page_schema(path).unwrap())
+            .collect();
+        let info = catalog_info_from_pages(&loaded_pages);
+        pages.push(loaded_pages);
         enums.push(
             enum_paths
                 .iter()
@@ -1921,7 +1917,7 @@ fn cmis_cable_length_census_is_scale_or_the_existing_direct_form() {
                 .iter()
                 .filter(|binding| binding.concept == "reach.cable_actual")
                 .collect();
-            let rev = (revision.major, revision.minor);
+            let rev = revision.rev.parts();
             match family.spec.as_str() {
                 "cmis" => {
                     assert_eq!(rows.len(), 2, "CMIS {rev:?}");
@@ -2022,7 +2018,7 @@ fn cmis_cable_length_census_is_scale_or_the_existing_direct_form() {
             continue;
         }
         for revision in &family.revisions {
-            let rev = (revision.major, revision.minor);
+            let rev = revision.rev.parts();
             let rows: Vec<_> = revision
                 .bindings
                 .iter()

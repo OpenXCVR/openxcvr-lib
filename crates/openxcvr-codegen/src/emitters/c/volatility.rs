@@ -107,23 +107,16 @@ fn project(
         let field = resolve_field_for_rev(field, rev);
         let category = field.field_category.as_deref();
         let template = field.template.as_deref();
-        let latching = field.behavior.as_ref().and_then(|b| b["latching"].as_str());
+        let has_retired_latching = field.behavior.as_ref().is_some_and(|b| b.has_latching);
         // Kernel cache/DOM tables preserve the kernel consumer's audited contract
         // across all revisions (including rev-0 intersection):
         // reject any explicit non-`none` read_effect, non-RO/RW/RWW access, or
-        // clear-on-read/implementation-defined latching, while permitting omitted
-        // `read_effect: None` until schema-wide backfill of older revisions is
-        // complete. Note: this intentionally differs from userspace
-        // `read_classifications()`, which requires affirmative `read_effect: none`.
+        // retired latching spelling, while permitting omitted `read_effect: None`
+        // until schema-wide backfill of older revisions is complete. Note: this
+        // intentionally differs from userspace `read_classifications()`, which
+        // requires affirmative `read_effect: none`.
         let unsafe_field = !matches!(field.access, Some(Access::Ro | Access::Rw | Access::Rww))
-            || matches!(
-                latching,
-                Some(
-                    "clear_on_read"
-                        | "clear_on_read_when_condition_clears"
-                        | "implementation_defined"
-                )
-            )
+            || has_retired_latching
             || !matches!(
                 field.metadata.read_effect,
                 None | Some(ReadEffectMetadata::None)

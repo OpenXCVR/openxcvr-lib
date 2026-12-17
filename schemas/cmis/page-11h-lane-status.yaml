@@ -1,4 +1,4 @@
-schema: openxcvr.page.v1
+schema: openxcvr.page.v2
 kind: page
 checked_c: true
 id: CmisPage11hLaneStatus

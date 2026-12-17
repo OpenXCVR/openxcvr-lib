@@ -213,6 +213,7 @@ fields:
       is_dynamic: true
     enum_inline:
       - { value: 1, name: commit, description: "Commit RedirectionOfLane register to hardware" }
+    enum_inline_coverage: { partial: true, codes: [1], provenance: "CMIS 5.3 Table 8-166 p.269" }
     provenance:
       section: "CMIS 5.3 § 8.21"
       pdf_page: 269

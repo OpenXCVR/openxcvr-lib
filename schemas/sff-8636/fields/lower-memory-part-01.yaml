@@ -333,7 +333,6 @@ fields:
     tags: [Flag, AlarmFlag, "Monitor::OpticalPower"]
     scope: { lane: lane }
     behavior:
-      latching: clear_on_read
       bit_order: "lane 1-4, each lane high_alarm, low_alarm, high_warning, low_warning (bit = 4 * (lane - 1) + severity)"
     provenance: { section: "SFF-8636 v2.11 § 6.2.3", pdf_page: 33, table: "Table 6-7", quote: "Channel Monitor Interrupt Flags" }
 
@@ -357,7 +356,6 @@ fields:
     tags: [Flag, AlarmFlag, "Monitor::BiasCurrent"]
     scope: { lane: lane }
     behavior:
-      latching: clear_on_read
       bit_order: "lane 1-4, each lane high_alarm, low_alarm, high_warning, low_warning (bit = 4 * (lane - 1) + severity)"
     provenance: { section: "SFF-8636 v2.11 § 6.2.3", pdf_page: 33, table: "Table 6-7", quote: "Channel Monitor Interrupt Flags" }
 
@@ -381,7 +379,6 @@ fields:
     tags: [Flag, AlarmFlag, "Monitor::OpticalPower"]
     scope: { lane: lane }
     behavior:
-      latching: clear_on_read
       bit_order: "lane 1-4, each lane high_alarm, low_alarm, high_warning, low_warning (bit = 4 * (lane - 1) + severity)"
     provenance: { section: "SFF-8636 v2.11 § 6.2.3", pdf_page: 33, table: "Table 6-7", quote: "Channel Monitor Interrupt Flags" }
 

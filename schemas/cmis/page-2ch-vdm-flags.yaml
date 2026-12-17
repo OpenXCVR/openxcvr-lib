@@ -1,4 +1,4 @@
-schema: openxcvr.page.v1
+schema: openxcvr.page.v2
 kind: page
 id: CmisPage2ChVdmFlags
 title: CMIS Page 2Ch VDM Threshold Crossing Flags
@@ -24,9 +24,8 @@ fields:
     bit_offset_expr: "((vdm_instance - 1) % 2) * 4"
     bit_width: 1
     type: bool
-    access: ro
+    access: ro_cor
     behavior:
-      latching: clear_on_read
       group_availability: "Controlled by page_2fh_vdm_advertisement.vdm_support"
     field_type: Flag
     tags: [VDM, ThresholdCrossing]
@@ -42,9 +41,8 @@ fields:
     bit_offset_expr: "((vdm_instance - 1) % 2) * 4 + 1"
     bit_width: 1
     type: bool
-    access: ro
+    access: ro_cor
     behavior:
-      latching: clear_on_read
       group_availability: "Controlled by page_2fh_vdm_advertisement.vdm_support"
     field_type: Flag
     tags: [VDM, ThresholdCrossing]
@@ -60,9 +58,8 @@ fields:
     bit_offset_expr: "((vdm_instance - 1) % 2) * 4 + 2"
     bit_width: 1
     type: bool
-    access: ro
+    access: ro_cor
     behavior:
-      latching: clear_on_read
       group_availability: "Controlled by page_2fh_vdm_advertisement.vdm_support"
     field_type: Flag
     tags: [VDM, ThresholdCrossing]
@@ -78,9 +75,8 @@ fields:
     bit_offset_expr: "((vdm_instance - 1) % 2) * 4 + 3"
     bit_width: 1
     type: bool
-    access: ro
+    access: ro_cor
     behavior:
-      latching: clear_on_read
       group_availability: "Controlled by page_2fh_vdm_advertisement.vdm_support"
     field_type: Flag
     tags: [VDM, ThresholdCrossing]

@@ -58,7 +58,7 @@ fields:
     bit_offset: 0
     bit_width: 1
     type: bool
-    access: ro
+    access: ro_cor
     changed_in:
       - rev: "5.3"
         read_effect: clear_on_read
@@ -71,7 +71,6 @@ fields:
           pdf_page: [138, 139, 146]
           access: "RO/COR"
           basis: "Table 8-3 explicitly clears all bits in a RO/COR Byte after reading, including the Reserved bits 5-3 identified by Table 8-9. This is a physical-byte consuming effect, not a None assertion for reserved bits. All collateral flags are consumed together and must be retained. Qualification is CMIS 5.3 only."
-    behavior: { latching: clear_on_read }
     field_type: Flag
     tags: [Flag]
     scope: { module: true }
@@ -92,7 +91,7 @@ fields:
     bit_offset: 1
     bit_width: 1
     type: bool
-    access: ro
+    access: ro_cor
     changed_in:
       - rev: "5.3"
         read_effect: clear_on_read
@@ -105,7 +104,6 @@ fields:
           pdf_page: [138, 139, 146]
           access: "RO/COR"
           basis: "Table 8-3 explicitly clears all bits in a RO/COR Byte after reading, including the Reserved bits 5-3 identified by Table 8-9. This is a physical-byte consuming effect, not a None assertion for reserved bits. All collateral flags are consumed together and must be retained. Qualification is CMIS 5.3 only."
-    behavior: { latching: clear_on_read }
     field_type: Flag
     tags: [Flag]
     scope: { module: true }
@@ -126,7 +124,7 @@ fields:
     bit_offset: 2
     bit_width: 1
     type: bool
-    access: ro
+    access: ro_cor
     changed_in:
       - rev: "5.3"
         read_effect: clear_on_read
@@ -139,7 +137,6 @@ fields:
           pdf_page: [138, 139, 146]
           access: "RO/COR"
           basis: "Table 8-3 explicitly clears all bits in a RO/COR Byte after reading, including the Reserved bits 5-3 identified by Table 8-9. This is a physical-byte consuming effect, not a None assertion for reserved bits. All collateral flags are consumed together and must be retained. Qualification is CMIS 5.3 only."
-    behavior: { latching: clear_on_read }
     field_type: Flag
     tags: [Flag]
     scope: { module: true }
@@ -162,7 +159,7 @@ fields:
     bit_width: 1
     since: "5.4"
     type: bool
-    access: ro
+    access: ro_cor
     changed_in:
       - rev: "5.4"
         read_effect: clear_on_read
@@ -175,7 +172,6 @@ fields:
           pdf_page: [138, 139, 172]
           access: "RO/COR"
           basis: "Table 8-3 explicitly clears all bits in a RO/COR Byte after reading, including the Reserved bits 5-4. This is a physical-byte consuming effect, not a None assertion for reserved bits. All collateral flags are consumed together and must be retained. Qualification is CMIS 5.4 only."
-    behavior: { latching: clear_on_read }
     field_type: Flag
     tags: [Flag]
     scope: { module: true }
@@ -197,7 +193,7 @@ fields:
     bit_width: 1
     since: "4.0"
     type: bool
-    access: ro
+    access: ro_cor
     changed_in:
       - rev: "5.3"
         read_effect: clear_on_read
@@ -210,7 +206,6 @@ fields:
           pdf_page: [138, 139, 146]
           access: "RO/COR"
           basis: "Table 8-3 explicitly clears all bits in a RO/COR Byte after reading, including the Reserved bits 5-3 identified by Table 8-9. This is a physical-byte consuming effect, not a None assertion for reserved bits. All collateral flags are consumed together and must be retained. Qualification is CMIS 5.3 only."
-    behavior: { latching: clear_on_read }
     field_type: Flag
     tags: [Flag]
     scope: { module: true }
@@ -232,7 +227,7 @@ fields:
     bit_width: 1
     since: "4.0"
     type: bool
-    access: ro
+    access: ro_cor
     changed_in:
       - rev: "5.3"
         read_effect: clear_on_read
@@ -245,7 +240,6 @@ fields:
           pdf_page: [138, 139, 146]
           access: "RO/COR"
           basis: "Table 8-3 explicitly clears all bits in a RO/COR Byte after reading, including the Reserved bits 5-3 identified by Table 8-9. This is a physical-byte consuming effect, not a None assertion for reserved bits. All collateral flags are consumed together and must be retained. Qualification is CMIS 5.3 only."
-    behavior: { latching: clear_on_read }
     field_type: Flag
     tags: [Flag]
     scope: { module: true }
@@ -275,8 +269,7 @@ fields:
     bit_offset: 0
     bit_width: 1
     type: bool
-    access: ro
-    behavior: { latching: clear_on_read }
+    access: ro_cor
     field_type: Flag
     tags: [Flag, AlarmFlag, "Monitor::Temperature"]
     scope: { module: true }
@@ -298,8 +291,7 @@ fields:
     bit_offset: 1
     bit_width: 1
     type: bool
-    access: ro
-    behavior: { latching: clear_on_read }
+    access: ro_cor
     field_type: Flag
     tags: [Flag, AlarmFlag, "Monitor::Temperature"]
     scope: { module: true }
@@ -321,8 +313,7 @@ fields:
     bit_offset: 2
     bit_width: 1
     type: bool
-    access: ro
-    behavior: { latching: clear_on_read }
+    access: ro_cor
     field_type: Flag
     tags: [Flag, AlarmFlag, "Monitor::Temperature"]
     scope: { module: true }

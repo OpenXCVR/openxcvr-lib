@@ -4,7 +4,7 @@
 
 Source schema: `schemas/sff-8636/page-03h-thresholds-and-controls.yaml`
 
-- Schema: `openxcvr.page.v1` (kind `page`), id `Sff8636Page03hThresholdsAndControls`
+- Schema: `openxcvr.page.v2` (kind `page`), id `Sff8636Page03hThresholdsAndControls`
 - Page address: `03h` — upper-half page: recorded offsets 128–255 map to page-buffer bytes 0–127
 - Size: 128 bytes
 - Spec: `sff-8636` revision `2.11`

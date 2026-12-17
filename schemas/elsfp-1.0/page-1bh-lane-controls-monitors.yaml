@@ -27,7 +27,7 @@ fields:
     field_type: Control
     tags: [ELSFP, Control]
     scope: { lane: lane }
-    units: "100 µA/LSB"
+    unit: "100 µA/LSB"
     flags: { is_required: false, is_readable: true, is_writable: true, is_ever_writable: true, is_dynamic: false }
     provenance: { section: "OIF-ELSFP-CMIS-01.0 § 9", pdf_page: 28, table: "Table 11" }
 
@@ -41,7 +41,7 @@ fields:
     field_type: Control
     tags: [ELSFP, Control]
     scope: { lane: lane }
-    units: "10 µW/LSB"
+    unit: "10 µW/LSB"
     flags: { is_required: false, is_readable: true, is_writable: true, is_ever_writable: true, is_dynamic: false }
     provenance: { section: "OIF-ELSFP-CMIS-01.0 § 9", pdf_page: 29, table: "Table 11" }
 
@@ -67,7 +67,7 @@ fields:
     field_type: Monitor
     tags: [ELSFP, Monitor]
     scope: { lane: lane }
-    units: "100 µA/LSB"
+    unit: "100 µA/LSB"
     flags: { is_required: false, is_readable: true, is_writable: false, is_ever_writable: false, is_dynamic: true }
     provenance: { section: "OIF-ELSFP-CMIS-01.0 § 9", pdf_page: 30, table: "Table 12" }
 
@@ -81,7 +81,7 @@ fields:
     field_type: Monitor
     tags: [ELSFP, Monitor]
     scope: { lane: lane }
-    units: "10 µW/LSB"
+    unit: "10 µW/LSB"
     flags: { is_required: false, is_readable: true, is_writable: false, is_ever_writable: false, is_dynamic: true }
     provenance: { section: "OIF-ELSFP-CMIS-01.0 § 9", pdf_page: 30, table: "Table 12" }
 
@@ -108,7 +108,7 @@ fields:
     field_type: Monitor
     tags: [ELSFP, Monitor]
     scope: { lane: lane }
-    units: "15 mV/LSB"
+    unit: "15 mV/LSB"
     flags: { is_required: false, is_readable: true, is_writable: false, is_ever_writable: false, is_dynamic: true }
     provenance: { section: "OIF-ELSFP-CMIS-01.0 § 9", pdf_page: 31, table: "Table 12" }
 
@@ -121,7 +121,7 @@ fields:
     field_type: Monitor
     tags: [ELSFP, Monitor]
     scope: { module: true }
-    units: "200 µA/LSB"
+    unit: "200 µA/LSB"
     flags: { is_required: false, is_readable: true, is_writable: false, is_ever_writable: false, is_dynamic: true }
     provenance: { section: "OIF-ELSFP-CMIS-01.0 § 9", pdf_page: 32, table: "Table 12" }
 

@@ -1,4 +1,4 @@
-use openxcvr_codegen::emitters::rust::catalog::{derive_pages, page_catalog_info};
+use openxcvr_codegen::emitters::rust::catalog::{catalog_info_from_pages, derive_pages};
 use openxcvr_codegen::parser::{index::IndexLoader, pages::load_page_schema};
 use openxcvr_codegen::presence::EmittedPresence;
 use std::path::Path;
@@ -16,7 +16,7 @@ fn every_declared_page_condition_is_classified() {
             schemas.iter().filter(|s| s.present_when.is_some()).count(),
             expected
         );
-        let info = page_catalog_info(&paths).unwrap();
+        let info = catalog_info_from_pages(&schemas);
         let pages = derive_pages(&schemas, spec, &info).unwrap();
         for schema in schemas.iter().filter(|s| s.present_when.is_some()) {
             let entries = pages
@@ -44,7 +44,8 @@ fn synthetic(text: &str) -> Result<(), String> {
     let path = dir.path().join("page.yaml");
     std::fs::write(&path, text).unwrap();
     let page = load_page_schema(&path).map_err(|e| e.to_string())?;
-    derive_pages(&[page], "cmis", &page_catalog_info(&[path]).unwrap()).map(|_| ())
+    let info = catalog_info_from_pages(std::slice::from_ref(&page));
+    derive_pages(&[page], "cmis", &info).map(|_| ())
 }
 #[test]
 fn banked_page_without_limits_is_rejected() {

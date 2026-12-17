@@ -1,4 +1,4 @@
-schema: openxcvr.page.v1
+schema: openxcvr.page.v2
 kind: page
 id: CmisPage19hStatusExtension
 title: CMIS Page 19h Lane Status and Data Path Status Part 2 (banked)

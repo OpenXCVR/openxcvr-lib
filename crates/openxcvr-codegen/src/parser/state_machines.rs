@@ -25,7 +25,7 @@ use std::path::Path;
 
 /// Recognised state-machine schema namespace strings. v2 is the extended form.
 pub(crate) const ALLOWED_STATE_MACHINE_SCHEMAS: &[&str] =
-    &["openxcvr.state_machine.v1", "openxcvr.state_machine.v2"];
+    crate::ir::schema_kinds::STATE_MACHINE_SCHEMAS;
 
 #[derive(Debug, thiserror::Error)]
 pub enum ParseStateMachineError {
@@ -959,16 +959,45 @@ fn convert_transition(raw: RawTransition) -> PResult<Transition> {
         .flatten()
         .map(|s| convert_side_effect(s, &context))
         .collect::<PResult<Vec<_>>>()?;
+    let parse_rev = |value: &str, key: &'static str| -> PResult<Rev> {
+        Rev::parse(value).map_err(|_| ParseStateMachineError::InvalidRevString {
+            transition: label.clone(),
+            key,
+            value: value.to_string(),
+        })
+    };
     let changed_in = raw
         .changed_in
         .into_iter()
         .flatten()
-        .map(|c| TransitionChange {
-            rev: Rev::parse(&c.rev).expect("validated above"),
-            note: c.note,
-            provenance: non_null(c.provenance),
+        .map(|c| {
+            Ok(TransitionChange {
+                rev: parse_rev(&c.rev, "changed_in[].rev")?,
+                note: c.note,
+                provenance: non_null(c.provenance),
+            })
         })
-        .collect();
+        .collect::<PResult<Vec<_>>>()?;
+    let renamed_from = raw
+        .renamed_from
+        .map(|r| -> PResult<RenamedFromEntry> {
+            Ok(RenamedFromEntry {
+                rev: parse_rev(&r.rev, "renamed_from.rev")?,
+                old_name: r.old_name,
+            })
+        })
+        .transpose()?;
+    let aliased_to = raw
+        .aliased_to
+        .into_iter()
+        .flatten()
+        .map(|a| {
+            Ok(AliasedToEntry {
+                rev: parse_rev(&a.rev, "aliased_to[].rev")?,
+                new_name: a.new_name,
+            })
+        })
+        .collect::<PResult<Vec<_>>>()?;
     Ok(Transition {
         id: raw.id,
         from: raw.from,
@@ -980,19 +1009,8 @@ fn convert_transition(raw: RawTransition) -> PResult<Transition> {
         provenance: non_null(raw.provenance),
         revs,
         changed_in,
-        renamed_from: raw.renamed_from.map(|r| RenamedFromEntry {
-            rev: r.rev,
-            old_name: r.old_name,
-        }),
-        aliased_to: raw
-            .aliased_to
-            .into_iter()
-            .flatten()
-            .map(|a| AliasedToEntry {
-                rev: a.rev,
-                new_name: a.new_name,
-            })
-            .collect(),
+        renamed_from,
+        aliased_to,
     })
 }
 

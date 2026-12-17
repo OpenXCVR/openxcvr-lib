@@ -6,23 +6,20 @@ use std::path::{Path, PathBuf};
 use anyhow::{bail, ensure, Context, Result};
 use walkdir::WalkDir;
 
+use crate::ir::schema_kinds::{
+    normalize_path, CDB_COMMAND_SCHEMA, ENUM_SCHEMAS, PAGE_SCHEMAS, STATE_MACHINE_SCHEMAS,
+    TOM_MESSAGE_SCHEMA, UNIFIED_AREA_SCHEMA, UNIFIED_VOCABULARY_SCHEMA,
+};
 use crate::ir::{enums::EnumSchema, pages::PageSchema, state_machines::StateMachineSchema};
 use crate::parser::{
-    calibration::load_calibration_schema,
     cdb_commands::load_cdb_command_schema,
     enums::load_enum_schema,
-    index::{load_index_file, normalize_path, probe_schema_kind, IndexFile},
-    pages::load_page_schema,
+    index::{load_index_file, probe_schema_kind, IndexCache, IndexFile},
+    pages::load_page_schema_with_cache,
     state_machines::load_state_machine_schema,
     tom_messages::load_tom_message_schema,
     unified::{load_unified_area, load_unified_vocabulary},
 };
-
-const PAGES: &[&str] = crate::parser::pages::ALLOWED_PAGE_SCHEMAS;
-const ENUM: &str = "openxcvr.enum.v2";
-const MACHINES: &[&str] = &["openxcvr.state_machine.v1", "openxcvr.state_machine.v2"];
-const CDB: &str = "openxcvr.cdb_command.v1";
-const TOM: &str = "openxcvr.tom_message.v1";
 
 #[derive(Debug, Default)]
 pub struct SchemaCensus {
@@ -50,6 +47,7 @@ pub fn validate_schema_vocabulary(root: &Path) -> Result<SchemaCensus> {
     let mut census = SchemaCensus::default();
     let mut consumed = BTreeSet::new();
     let mut indexes = Vec::new();
+    let mut index_cache = IndexCache::new();
     let mut failures = Vec::new();
     for entry in WalkDir::new(root).sort_by_file_name() {
         let entry = entry.with_context(|| format!("walking schema root {}", root.display()))?;
@@ -72,35 +70,37 @@ pub fn validate_schema_vocabulary(root: &Path) -> Result<SchemaCensus> {
                     path.to_owned(),
                     index.templates.as_ref().map_or(0, BTreeMap::len),
                 );
+                index_cache.insert(normalize_path(path), index.clone());
                 indexes.push((path.to_owned(), index));
             } else if let Some(kind) = probe_schema_kind(path) {
                 match kind.as_str() {
-                    kind if PAGES.contains(&kind) => {
-                        let page = load_page_schema(path)?;
+                    kind if PAGE_SCHEMAS.contains(&kind) => {
+                        let page = load_page_schema_with_cache(
+                            path,
+                            &|p| p.display().to_string(),
+                            &mut index_cache,
+                        )?;
                         record_includes(path, &page.field_includes, &mut consumed);
                         census.pages.push((path.to_owned(), page));
                     }
-                    ENUM => {
+                    kind if ENUM_SCHEMAS.contains(&kind) => {
                         let en = load_enum_schema(path)?;
                         record_includes(path, &en.entry_includes, &mut consumed);
                         census.enums.push(en);
                     }
-                    kind if MACHINES.contains(&kind) => {
+                    kind if STATE_MACHINE_SCHEMAS.contains(&kind) => {
                         census.machines.push(load_state_machine_schema(path)?);
                     }
-                    CDB => {
+                    CDB_COMMAND_SCHEMA => {
                         load_cdb_command_schema(path)?;
                     }
-                    TOM => {
+                    TOM_MESSAGE_SCHEMA => {
                         load_tom_message_schema(path)?;
                     }
-                    "openxcvr.calibration.v1" => {
-                        load_calibration_schema(path)?;
-                    }
-                    "openxcvr.unified_vocabulary.v1" => {
+                    UNIFIED_VOCABULARY_SCHEMA => {
                         load_unified_vocabulary(path)?;
                     }
-                    "openxcvr.unified_area.v1" => {
+                    UNIFIED_AREA_SCHEMA => {
                         load_unified_area(path)?;
                     }
                     _ => bail!("uncovered schema namespace {kind}"),
@@ -182,7 +182,7 @@ fn validate_index_references(
         .iter()
         .map(|(path, kind)| (normalize_path(path), kind.as_str()))
         .collect();
-    let includes = [PAGES, &[ENUM]].concat();
+    let includes = [PAGE_SCHEMAS, ENUM_SCHEMAS].concat();
     for (path, index) in indexes {
         for import in &index.imports {
             ensure!(
@@ -193,9 +193,21 @@ fn validate_index_references(
         }
         for (key, names, kinds) in [
             ("includes", &index.includes, includes.as_slice()),
-            ("cdb_commands", &index.cdb_commands, &[CDB][..]),
-            ("state_machines", &index.state_machines, MACHINES),
-            ("tom_messages", &index.tom_messages, &[TOM][..]),
+            (
+                "cdb_commands",
+                &index.cdb_commands,
+                &[CDB_COMMAND_SCHEMA][..],
+            ),
+            (
+                "state_machines",
+                &index.state_machines,
+                STATE_MACHINE_SCHEMAS,
+            ),
+            (
+                "tom_messages",
+                &index.tom_messages,
+                &[TOM_MESSAGE_SCHEMA][..],
+            ),
         ] {
             for name in names {
                 let target = normalize_path(&path.with_file_name(name));

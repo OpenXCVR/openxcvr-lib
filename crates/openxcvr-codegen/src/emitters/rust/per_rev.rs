@@ -34,7 +34,7 @@ mod tests {
     #[test]
     fn emits_field_into_v4_0_only_when_since_4_0() {
         let mut field = page_field_default("f_since_4_0", 0);
-        field.since = Some("4.0".into());
+        field.since = Some(Rev::V4_0);
 
         let page = PageSchema {
             spec: None,
@@ -53,6 +53,7 @@ mod tests {
             bank_limits: None,
             page_select: None,
             page_select_field: None,
+            source_path: None,
         };
         let out = emit_page_per_rev(&page, Rev::V3_0);
         assert!(
@@ -129,6 +130,7 @@ mod tests {
             present_when: None,
             content_switch: None,
             enum_inline: None,
+            enum_inline_coverage: None,
             provenance: None,
             scope: None,
             behavior: None,
@@ -163,6 +165,7 @@ mod tests {
             bank_limits: None,
             page_select: None,
             page_select_field: None,
+            source_path: None,
         }
     }
 
@@ -171,11 +174,18 @@ mod tests {
     fn changed_in_type_override() {
         let mut field = page_field_default("field_width", 0);
         field.changed_in = Some(vec![ChangedInEntry {
-            rev: "4.0".into(),
-            ty: Some(FieldType::U16Be),
+            rev: Rev::V4_0,
+            bit_width: None,
+            enum_inline: None,
+            setter_eligible: None,
+            access: None,
+            flags: None,
+            provenance: None,
+            behavior: None,
+            metadata: Default::default(),
             enum_ref: None,
+            ty: Some(FieldType::U16Be),
             note: None,
-            ..Default::default()
         }]);
 
         let page = make_page(vec![field]);
@@ -209,11 +219,18 @@ mod tests {
         let mut field = page_field_default("field_enum", 0);
         field.enum_ref = Some("CmisOldEnum".into());
         field.changed_in = Some(vec![ChangedInEntry {
-            rev: "5.0".into(),
-            ty: None,
+            rev: Rev::V5_0,
+            bit_width: None,
+            enum_inline: None,
+            setter_eligible: None,
+            access: None,
+            flags: None,
+            provenance: None,
+            behavior: None,
+            metadata: Default::default(),
             enum_ref: Some("CmisNewEnum".into()),
+            ty: None,
             note: None,
-            ..Default::default()
         }]);
 
         let page = make_page(vec![field]);
@@ -244,7 +261,7 @@ mod tests {
     fn renamed_from_applies_old_name_before_rename_rev() {
         let mut field = page_field_default("new_name", 0);
         field.renamed_from = Some(RenamedFromEntry {
-            rev: "5.0".into(),
+            rev: Rev::V5_0,
             old_name: "old_name".into(),
         });
 
@@ -276,7 +293,7 @@ mod tests {
     fn aliased_to_applies_at_alias_rev() {
         let mut field = page_field_default("current_name", 0);
         field.aliased_to = Some(vec![AliasedToEntry {
-            rev: "5.1".into(),
+            rev: Rev::V5_1,
             new_name: "alias_name".into(),
         }]);
 

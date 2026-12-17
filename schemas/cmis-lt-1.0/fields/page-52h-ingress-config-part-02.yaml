@@ -7,7 +7,7 @@ fields:
     offset_expr: "168 + (lane - 1)"
     type: u8
     access: rw
-    units: "0.1 SQM"
+    unit: "0.1 SQM"
     field_type: Configuration
     tags: [CMIS-LT, SQM, Ingress]
     scope: { lane: lane }

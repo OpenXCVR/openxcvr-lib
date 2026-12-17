@@ -1,16 +1,18 @@
-use crate::ir::pages::{
-    Access, FieldFlags, FieldMetadata, PageField, PageSchema, ReadEffectMetadata, ReadEffectScope,
-};
-use crate::ir::version::{applicable_revs, family_revs_for_spec, resolve_field_for_rev, Rev};
-use anyhow::{Context, Result};
-use serde::Deserialize;
+use std::collections::BTreeMap;
 use std::path::Path;
 
-/// Recognised page schema namespace strings.
-/// Exported so that `validator/mod.rs` can share this constant rather than
-/// duplicating the list.  Keep this list in sync with the `#[error]` string
-/// below (see Finding #4 — `// keep in sync with ALLOWED_PAGE_SCHEMAS`).
-pub(crate) const ALLOWED_PAGE_SCHEMAS: &[&str] = &["openxcvr.page.v1", "openxcvr.page.v2"];
+use anyhow::{Context, Result};
+use serde::Deserialize;
+
+use crate::ir::pages::{
+    MetadataTemplate, PageField, PageSchema, ReadEffectMetadata, ReadEffectScope,
+};
+use crate::ir::schema_kinds::PAGE_SCHEMAS;
+use crate::ir::version::{applicable_revs, family_revs_for_spec, resolve_field_for_rev, Rev};
+use crate::parser::index::{load_index_file, load_index_file_cached, IndexCache};
+
+/// Recognised page schema namespace strings (re-exported from `ir::schema_kinds`).
+pub(crate) const ALLOWED_PAGE_SCHEMAS: &[&str] = PAGE_SCHEMAS;
 
 #[derive(Debug, thiserror::Error)]
 pub enum ParsePageError {
@@ -83,20 +85,14 @@ fn validate_content_switch(field: &crate::ir::pages::PageField) -> Result<(), Pa
             "bound must declare at least one settling entry".into(),
         ));
     }
-    let mut previous: Option<crate::ir::version::Rev> = None;
+    let mut previous: Option<Rev> = None;
     for entry in bound {
-        let rev = crate::ir::version::Rev::parse(&entry.since).map_err(|_| {
-            ParsePageError::InvalidRevString {
-                field: field.name.clone(),
-                key: "content_switch.bound[].since",
-                value: entry.since.clone(),
-            }
-        })?;
+        let rev = entry.since;
         if let Some(previous) = previous {
             if rev <= previous {
                 return Err(invalid(format!(
                     "bound revisions must be ascending, got {} after {}",
-                    entry.since,
+                    rev.as_str(),
                     previous.as_str()
                 )));
             }
@@ -114,61 +110,11 @@ fn validate_content_switch(field: &crate::ir::pages::PageField) -> Result<(), Pa
     Ok(())
 }
 
-/// Validate every rev string in a single field.  Returns the first error found.
-fn validate_field_revs(field: &crate::ir::pages::PageField) -> Result<(), ParsePageError> {
-    if let Some(s) = &field.since {
-        Rev::parse(s).map_err(|_| ParsePageError::InvalidRevString {
-            field: field.name.clone(),
-            key: "since",
-            value: s.clone(),
-        })?;
-    }
-    if let Some(s) = &field.until {
-        Rev::parse(s).map_err(|_| ParsePageError::InvalidRevString {
-            field: field.name.clone(),
-            key: "until",
-            value: s.clone(),
-        })?;
-    }
-    if let Some(entries) = &field.changed_in {
-        for entry in entries {
-            Rev::parse(&entry.rev).map_err(|_| ParsePageError::InvalidRevString {
-                field: field.name.clone(),
-                key: "changed_in[].rev",
-                value: entry.rev.clone(),
-            })?;
-        }
-    }
-    if let Some(entry) = &field.renamed_from {
-        Rev::parse(&entry.rev).map_err(|_| ParsePageError::InvalidRevString {
-            field: field.name.clone(),
-            key: "renamed_from.rev",
-            value: entry.rev.clone(),
-        })?;
-    }
-    if let Some(entries) = &field.aliased_to {
-        for entry in entries {
-            Rev::parse(&entry.rev).map_err(|_| ParsePageError::InvalidRevString {
-                field: field.name.clone(),
-                key: "aliased_to[].rev",
-                value: entry.rev.clone(),
-            })?;
-        }
-    }
-    Ok(())
-}
-
-/// Run `validate_field_revs` over every field in a slice.  Used by both
-/// `parse_page_schema` (validating the parsed YAML body) and
-/// `load_page_schema` (validating the merged result after applying
-/// `field_includes`).  Returns the first error found.
-///
-/// § "Alternatives Considered" mandates fail-loud on any rev-string
-/// typo regardless of where the field originated; the helper centralises that
-/// contract so neither entry point can silently skip it.
-fn validate_all_field_revs(fields: &[PageField]) -> Result<(), ParsePageError> {
+/// Validate `content_switch` declarations over every field in a slice.
+/// Revision strings are already parsed and validated as typed [`Rev`] values
+/// during deserialization.
+fn validate_all_field_content_switches(fields: &[PageField]) -> Result<(), ParsePageError> {
     for field in fields {
-        validate_field_revs(field)?;
         validate_content_switch(field)?;
     }
     Ok(())
@@ -194,47 +140,25 @@ pub fn parse_page_schema(yaml: &str) -> Result<PageSchema, ParsePageError> {
     // Validate all rev strings up front.
     // Only v2 schemas carry version metadata, but the check is harmless on v1
     // since all Option fields will be None.
-    capture_setter_policy(yaml, &mut parsed.fields)?;
+    capture_setter_policy(&mut parsed.fields);
     prepare_fields(&mut parsed)?;
     Ok(parsed)
 }
 
-fn legacy_access_emits_setter(raw: &serde_norway::Value) -> bool {
-    matches!(
-        raw.get("access").and_then(|v| v.as_str()),
-        Some("rw" | "rw_nv" | "rw_triggered" | "rw_v" | "rww")
-    )
-}
-
-fn capture_revision_setter_policy(
-    raw: &serde_norway::Value,
-    changes: &mut Option<Vec<crate::ir::pages::ChangedInEntry>>,
-) {
-    if let (Some(changes), Some(raw_changes)) =
-        (changes, raw.get("changed_in").and_then(|v| v.as_sequence()))
-    {
-        for (entry, raw) in changes.iter_mut().zip(raw_changes) {
-            if entry.access.is_some() {
-                entry.setter_eligible = Some(legacy_access_emits_setter(raw));
+fn capture_setter_policy(fields: &mut [PageField]) {
+    for field in fields {
+        field.explicit_access = field.access;
+        if field.setter_eligible.is_none() {
+            field.setter_eligible = Some(field.emits_setter());
+        }
+        if let Some(changes) = &mut field.changed_in {
+            for entry in changes {
+                if let Some(access) = entry.access {
+                    entry.setter_eligible = Some(access.emits_setter());
+                }
             }
         }
     }
-}
-
-fn capture_setter_policy(yaml: &str, fields: &mut [PageField]) -> Result<(), ParsePageError> {
-    let value: serde_norway::Value = serde_norway::from_str(yaml)?;
-    if let Some(raw_fields) = value.get("fields").and_then(|v| v.as_sequence()) {
-        for (field, raw) in fields.iter_mut().zip(raw_fields) {
-            field.explicit_access = field.access;
-            let ever = field
-                .flags
-                .as_ref()
-                .is_some_and(|f| f.is_ever_writable == Some(true));
-            field.setter_eligible = Some(ever || legacy_access_emits_setter(raw));
-            capture_revision_setter_policy(raw, &mut field.changed_in);
-        }
-    }
-    Ok(())
 }
 
 fn validate_effects(field: &PageField) -> Result<(), ParsePageError> {
@@ -266,13 +190,13 @@ fn validate_effects(field: &PageField) -> Result<(), ParsePageError> {
 fn prepare_fields(page: &mut PageSchema) -> Result<(), ParsePageError> {
     let family_revs = family_revs_for_spec(page.spec.as_ref().map(|spec| spec.id.as_str()));
     let fields = &mut page.fields;
-    validate_all_field_revs(fields)?;
+    validate_all_field_content_switches(fields)?;
     for field in fields.iter_mut() {
-        // Capture old output policy before legacy latching/template inheritance.
+        // Capture output policy before template inheritance so template
+        // access defaults do not retroactively enable setters.
         if field.setter_eligible.is_none() {
             field.setter_eligible = Some(field.emits_setter());
         }
-        field.normalize_legacy_access();
         validate_effects(field)?;
         for rev in family_revs {
             validate_effects(&resolve_field_for_rev(field, *rev))?;
@@ -316,40 +240,6 @@ fn prepare_fields(page: &mut PageSchema) -> Result<(), ParsePageError> {
     Ok(())
 }
 
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct MetadataTemplate {
-    #[serde(default)]
-    access: Option<Access>,
-    #[serde(default)]
-    flags: Option<FieldFlags>,
-    #[serde(default)]
-    behavior: Option<serde_norway::Value>,
-    #[serde(default)]
-    provenance: Option<serde_norway::Value>,
-    #[serde(flatten)]
-    metadata: FieldMetadata,
-    #[serde(default)]
-    since: Option<String>,
-    #[serde(default)]
-    until: Option<String>,
-    #[serde(default)]
-    changed_in: Option<Vec<crate::ir::pages::ChangedInEntry>>,
-    // `provides` is deliberately not template vocabulary. The binding belongs
-    // on the field row, not on a template every inheriting row would share,
-    // so a template that writes it is an unknown key and is rejected.
-    //
-    // Template-supplied field category, tags and scope mirror the `PageField`
-    // keys of the same names and are inherited by fields referencing the
-    // template (explicit field values override or append without duplicating).
-    #[serde(default)]
-    field_type: Option<String>,
-    #[serde(default)]
-    tags: Vec<String>,
-    #[serde(default)]
-    scope: Option<serde_norway::Value>,
-}
-
 const ALLOWED_TEMPLATE_FIELD_TYPES: &[&str] = &[
     "Alarm",
     "BlindControl",
@@ -372,31 +262,18 @@ const ALLOWED_TEMPLATE_FIELD_TYPES: &[&str] = &[
     "Warning",
 ];
 
-/// Deserialize every template in an index as `MetadataTemplate`, even the
-/// ones no field references: an unreferenced template is still declared
-/// vocabulary in a schema-adjacent document, and a typo in it must fail loud
-/// now instead of the day a field starts inheriting it. Referenced templates
-/// are deserialized again by the inheritance loop below, where the parsed
-/// value is what inheritance consumes. Returns the number of templates
-/// deserialized, so a guard can floor its own coverage.
-fn deserialize_templates(
-    value: &serde_norway::Value,
+/// Validate every already-deserialized [`MetadataTemplate`] in an `_index.yaml`
+/// `templates:` map without re-reading or re-parsing YAML from disk.
+pub(crate) fn validate_templates_map(
+    templates: &BTreeMap<String, MetadataTemplate>,
     index: &Path,
     label: &dyn Fn(&Path) -> String,
 ) -> Result<usize> {
-    let Some(templates) = value.get("templates").and_then(|v| v.as_mapping()) else {
-        return Ok(0);
-    };
-    for (name, template) in templates.iter() {
-        let name = name
-            .as_str()
-            .with_context(|| format!("template names in {} must be strings", label(index)))?;
-        let parsed = serde_norway::from_value::<MetadataTemplate>(template.clone())
-            .with_context(|| format!("invalid template {name:?} in {}", label(index)))?;
+    for (name, parsed) in templates {
         if parsed
             .behavior
             .as_ref()
-            .and_then(|b| b.get("reserved_instances"))
+            .and_then(|b| b.reserved_instances.as_ref())
             .is_some()
         {
             anyhow::bail!(
@@ -416,36 +293,18 @@ fn deserialize_templates(
     Ok(templates.len())
 }
 
-/// Validate the `templates:` map of one `_index.yaml`, whatever the index's
-/// `kind:` — an error names the template and the index file it lives in.
-///
-/// A template is declared vocabulary whether or not anything inherits it.
-/// The page-load pass (`inherit_templates`) only reaches the nearest owning
-/// index of a page, so an index no page lives under — e.g. the
-/// `cdb_command_registry` at `schemas/cmis/cdb-commands/_index.yaml` — would
-/// otherwise never have its templates checked at all, and a typo there was
-/// caught by nothing (review B3). Public so the strict-vocabulary guard
-/// validates the whole tree with the same pass the loaders use — one
-/// validator, no drift between production and test.
+/// Validate the `templates:` map of one `_index.yaml`, returning the number of
+/// templates validated.
 pub fn validate_index_templates(index: &Path) -> Result<usize> {
-    validate_index_templates_with_labels(index, &|path| path.display().to_string())
-}
-
-pub(crate) fn validate_index_templates_with_labels(
-    index: &Path,
-    label: &dyn Fn(&Path) -> String,
-) -> Result<usize> {
-    let content = std::fs::read_to_string(index)
-        .with_context(|| format!("failed to read {}", label(index)))?;
-    let value: serde_norway::Value = serde_norway::from_str(&content)
-        .with_context(|| format!("failed to parse index {}", label(index)))?;
-    deserialize_templates(&value, index, label)
+    let loaded = load_index_file(index)?;
+    Ok(loaded.templates.as_ref().map_or(0, BTreeMap::len))
 }
 
 fn inherit_templates(
     schema: &mut PageSchema,
     path: &Path,
     label: &dyn Fn(&Path) -> String,
+    index_cache: &mut IndexCache,
 ) -> Result<()> {
     // The nearest owning index supplies templates. Do not change the emitter's
     // historical policy when previously ignored template metadata is expanded.
@@ -468,23 +327,16 @@ fn inherit_templates(
         }
         return Ok(());
     };
-    // One strict index reader (Adv-C): the nearest owning index is loaded by
-    // the same `load_index_file` the index loader and the markdown emitter
-    // use, replacing this path's private lenient `Value` parse. A typo'd
-    // top-level key (`templatez:`) used to drop the templates silently here
-    // and return Ok; it now fails loud with the key and index named.
-    let index_file = crate::parser::index::load_index_file_with_labels(&index, label)?;
-    // Every template in the index — referenced or not — is validated by
-    // `load_index_file` itself (`validate_index_templates`); the field loop
-    // below then re-reads the templates it inherits from.
+    let index_file = load_index_file_cached(&index, label, index_cache)?;
     for field in &mut schema.fields {
         let Some(template_name) = field.template.as_ref() else {
             continue;
         };
-        let template = index_file
+        let mut inherited = index_file
             .templates
             .as_ref()
             .and_then(|templates| templates.get(template_name))
+            .cloned()
             .with_context(|| {
                 format!(
                     "field {:?} in {}: unknown template {template_name:?} in {}",
@@ -493,16 +345,13 @@ fn inherit_templates(
                     label(&index)
                 )
             })?;
-        let mut inherited: MetadataTemplate = serde_norway::from_value(template.clone())
-            .with_context(|| {
-                format!(
-                    "field {:?}: invalid template {:?} in {}",
-                    field.name,
-                    template_name,
-                    label(&index)
-                )
-            })?;
-        capture_revision_setter_policy(template, &mut inherited.changed_in);
+        if let Some(changes) = &mut inherited.changed_in {
+            for entry in changes {
+                if let Some(access) = entry.access {
+                    entry.setter_eligible = Some(access.emits_setter());
+                }
+            }
+        }
         if field.setter_eligible.is_none() {
             field.setter_eligible = Some(field.emits_setter());
         }
@@ -534,13 +383,7 @@ fn inherit_templates(
         }
         if let Some(mut behavior) = inherited.behavior {
             if let Some(explicit) = &field.behavior {
-                if let (Some(base), Some(overrides)) =
-                    (behavior.as_mapping_mut(), explicit.as_mapping())
-                {
-                    base.extend(overrides.clone());
-                } else {
-                    behavior = explicit.clone();
-                }
+                behavior.inherit(explicit);
             }
             field.behavior = Some(behavior);
         }
@@ -558,15 +401,7 @@ fn inherit_templates(
             // the same revision. Merge equal-revision entries key-wise before
             // resolving, so access-derived defaults cannot erase explicit flags.
             changes.extend(field.changed_in.take().unwrap_or_default());
-            for entry in &changes {
-                Rev::parse(&entry.rev).with_context(|| {
-                    format!(
-                        "field {:?}: invalid changed_in revision {:?}",
-                        field.name, entry.rev
-                    )
-                })?;
-            }
-            changes.sort_by_key(|e| Rev::parse(&e.rev).expect("validated above"));
+            changes.sort_by_key(|e| e.rev);
             let mut merged: Vec<crate::ir::pages::ChangedInEntry> = Vec::new();
             for entry in changes {
                 if let Some(previous) = merged.last_mut().filter(|e| e.rev == entry.rev) {
@@ -596,19 +431,21 @@ struct PageFieldFragment {
 }
 
 pub fn load_page_schema(path: &Path) -> Result<PageSchema> {
-    load_page_schema_with_labels(path, &|path| path.display().to_string())
+    let mut cache = IndexCache::new();
+    load_page_schema_with_cache(path, &|path| path.display().to_string(), &mut cache)
 }
 
-// Keep source-label presentation separate from filesystem and schema values.
-pub(crate) fn load_page_schema_with_labels(
+pub(crate) fn load_page_schema_with_cache(
     path: &Path,
     label: &dyn Fn(&Path) -> String,
+    index_cache: &mut IndexCache,
 ) -> Result<PageSchema> {
     let content =
         std::fs::read_to_string(path).with_context(|| format!("failed to read {}", label(path)))?;
     let mut schema: PageSchema = parse_page_schema(&content)
         .map_err(anyhow::Error::from)
         .with_context(|| format!("failed to parse page schema from {}", label(path)))?;
+    schema.source_path = Some(path.to_path_buf());
 
     let base_dir = path.parent().unwrap_or_else(|| Path::new("."));
     for include in &schema.field_includes {
@@ -628,14 +465,13 @@ pub(crate) fn load_page_schema_with_labels(
                     label(path)
                 )
             })?;
-        capture_setter_policy(&content, &mut fragment.fields)?;
+        capture_setter_policy(&mut fragment.fields);
         schema.fields.extend(fragment.fields);
     }
 
-    // Re-run rev validation against the merged field set so that
-    // `field_includes` fragments are subject to the same fail-loud contract
-    // as the inline body. § "Alternatives Considered".
-    inherit_templates(&mut schema, path, label)?;
+    // Inherit templates from the cached owning index and re-run effect/content-switch
+    // checks against the merged field set.
+    inherit_templates(&mut schema, path, label, index_cache)?;
     prepare_fields(&mut schema)
         .map_err(anyhow::Error::from)
         .with_context(|| format!("rev validation failed for {}", label(path)))?;
@@ -791,11 +627,11 @@ fields:
         note: "4-state to 8-state widening"
 "#;
         let parsed = parse_page_schema(yaml).expect("parse");
-        assert_eq!(parsed.fields[0].until.as_deref(), Some("4.0"));
-        assert_eq!(parsed.fields[1].since.as_deref(), Some("4.0"));
+        assert_eq!(parsed.fields[0].until, Some(crate::ir::version::Rev::V4_0));
+        assert_eq!(parsed.fields[1].since, Some(crate::ir::version::Rev::V4_0));
         let ci = parsed.fields[2].changed_in.as_ref().expect("changed_in");
         assert_eq!(ci.len(), 1);
-        assert_eq!(ci[0].rev, "4.0");
+        assert_eq!(ci[0].rev, crate::ir::version::Rev::V4_0);
         assert_eq!(ci[0].enum_ref.as_deref(), Some("dpsm-state-v4"));
     }
 
@@ -1103,7 +939,7 @@ fields:
     }
 
     #[test]
-    fn parses_unit_plural_alias_spelling() {
+    fn rejects_retired_unit_plural_spelling() {
         let yaml = r#"
 schema: openxcvr.page.v2
 kind: page
@@ -1116,11 +952,10 @@ fields:
     type: u16be
     units: "10 uW/LSB"
 "#;
-        let parsed = parse_page_schema(yaml).expect("parse");
-        assert_eq!(
-            parsed.fields[0].unit.as_deref(),
-            Some("10 uW/LSB"),
-            "the plural `units:` spelling must deserialize into PageField::unit"
+        let err = parse_page_schema(yaml).expect_err("retired plural `units:` must be rejected");
+        assert!(
+            err.to_string().contains("units"),
+            "error should name retired key `units`: {err}"
         );
     }
 

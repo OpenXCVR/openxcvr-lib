@@ -4,7 +4,7 @@
 
 Source schema: `schemas/cmis/page-21h-vdm-descriptors-65-128.yaml`
 
-- Schema: `openxcvr.page.v1` (kind `page`), id `CmisPage21hVdmDescriptors65To128`
+- Schema: `openxcvr.page.v2` (kind `page`), id `CmisPage21hVdmDescriptors65To128`
 - Page address: `21h` — upper-half page: recorded offsets 128–255 map to page-buffer bytes 0–127
 - Size: 128 bytes
 - Spec: `cmis` revision `5.3`; errata: `1.0` (`docs/stds/cmis/OIF-CMIS-05-Errata-01.0.pdf`)

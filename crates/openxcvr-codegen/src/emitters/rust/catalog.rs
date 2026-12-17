@@ -2,24 +2,22 @@
 use std::collections::BTreeMap;
 
 use crate::ir::pages::PageSchema;
+use crate::ir::version::Rev;
 use crate::presence::EmittedPresence;
 
 // Keep the original public catalog API available to callers.
 pub use crate::lower::{
-    derive_pages, derive_rows, page_catalog_info, spec_family, CatalogPageInfo, DerivedPage,
+    catalog_info_from_pages, derive_pages, derive_rows, spec_family, CatalogPageInfo, DerivedPage,
     DerivedRow, EmittedBindingLsb, EmittedInstances, EmittedLoc, EmittedScaled, EmittedScaling,
     SpecFamily, SPEC_FAMILIES,
 };
 
 // ─── Rust emission ──────────────────────────────────────────────────────────
 
-fn rust_rev(family: &SpecFamily, rev: Option<(u8, u8)>) -> String {
+fn rust_rev(family: &SpecFamily, rev: Option<Rev>) -> String {
     match rev {
         None => "None".to_string(),
-        Some((major, minor)) => {
-            let rev = family.find_rev(major, minor).expect("rev in family table");
-            format!("Some({})", family.rust_rev_expr(rev))
-        }
+        Some(rev) => format!("Some({})", family.rust_rev_expr(rev)),
     }
 }
 
@@ -254,10 +252,11 @@ pub(crate) fn rust_presence(presence: &EmittedPresence) -> String {
 }
 
 /// Render a switch bound's `since` as a core `Rev` (or `None`).
-fn rust_rev_bound(since: Option<(u8, u8)>) -> String {
+fn rust_rev_bound(since: Option<Rev>) -> String {
     match since {
         None => "None".to_string(),
-        Some((major, minor)) => {
+        Some(rev) => {
+            let (major, minor) = rev.parts();
             format!("Some(Rev {{ family: Family::Cmis, major: {major}, minor: {minor} }})")
         }
     }

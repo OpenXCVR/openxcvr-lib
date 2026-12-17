@@ -153,10 +153,8 @@ fn every_changed_in_key_the_resolver_applies_is_accepted_and_applied() {
         resolved
             .enum_inline
             .as_ref()
-            .and_then(|v| v.as_sequence())
-            .and_then(|s| s.first())
-            .and_then(|e| e.get("name"))
-            .and_then(|n| n.as_str()),
+            .and_then(|v| v.valid_entries().next())
+            .map(|e| e.name.as_str()),
         Some("zero"),
         "`enum_inline` not applied"
     );
@@ -178,7 +176,7 @@ fn every_changed_in_key_the_resolver_applies_is_accepted_and_applied() {
         resolved
             .behavior
             .as_ref()
-            .and_then(|v| v.get("reset_domain"))
+            .and_then(|v| v.get_extra("reset_domain"))
             .and_then(|d| d.as_str()),
         Some("module"),
         "`behavior` not applied"

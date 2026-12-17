@@ -249,6 +249,7 @@ fields:
       is_dynamic: true
     enum_inline:
       - { value: 1, name: commit, description: "Commit configuration in the RedirectionOfMediaLane register to HW" }
+    enum_inline_coverage: { partial: true, codes: [1], provenance: "CMIS 5.4 Table 8-196 p.318" }
     provenance:
       section: "CMIS 5.4 § 8.33"
       pdf_page: 318

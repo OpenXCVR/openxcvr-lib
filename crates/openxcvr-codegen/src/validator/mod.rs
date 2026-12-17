@@ -14,7 +14,7 @@ use std::path::Path;
 use anyhow::{ensure, Context, Result};
 
 use crate::{
-    ir::catalog::{page_catalog_info, SPEC_FAMILIES},
+    ir::catalog::{catalog_info_from_pages, SPEC_FAMILIES},
     parser::unified::load_unified_schemas,
     presence,
 };
@@ -48,14 +48,7 @@ impl SchemaCensus {
                 );
             }
         }
-        let info = page_catalog_info(
-            &self
-                .pages
-                .iter()
-                .map(|(path, _)| path.clone())
-                .collect::<Vec<_>>(),
-        )
-        .map_err(anyhow::Error::msg)?;
+        let info = catalog_info_from_pages(&pages);
         presence::validate_presence_by_namespace(root, &self.pages, &info)
             .map_err(anyhow::Error::msg)?;
 

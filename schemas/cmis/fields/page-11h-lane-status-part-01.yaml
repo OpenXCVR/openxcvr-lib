@@ -103,8 +103,7 @@ fields:
     bit_offset_expr: "lane - 1"
     bit_width: 1
     type: bool
-    access: ro
-    behavior: { latching: clear_on_read }
+    access: ro_cor
     field_type: Flag
     tags: [Flag, Status]
     scope: { lane: lane }
@@ -130,8 +129,7 @@ fields:
     bit_offset_expr: "lane - 1"
     bit_width: 1
     type: bool
-    access: ro
-    behavior: { latching: clear_on_read }
+    access: ro_cor
     field_type: Flag
     tags: [Flag]
     scope: { lane: lane }
@@ -157,8 +155,7 @@ fields:
     bit_offset_expr: "lane - 1"
     bit_width: 1
     type: bool
-    access: ro
-    behavior: { latching: clear_on_read }
+    access: ro_cor
     field_type: Flag
     tags: [Flag]
     scope: { lane: lane }
@@ -184,8 +181,7 @@ fields:
     bit_offset_expr: "lane - 1"
     bit_width: 1
     type: bool
-    access: ro
-    behavior: { latching: clear_on_read }
+    access: ro_cor
     field_type: Flag
     tags: [Flag]
     scope: { lane: lane }
@@ -208,8 +204,7 @@ fields:
     bit_offset_expr: "lane - 1"
     bit_width: 1
     type: bool
-    access: ro
-    behavior: { latching: clear_on_read }
+    access: ro_cor
     field_type: Flag
     tags: [Flag]
     scope: { lane: lane }
@@ -233,8 +228,7 @@ fields:
     bit_offset_expr: "lane - 1"
     bit_width: 1
     type: bool
-    access: ro
-    behavior: { latching: clear_on_read }
+    access: ro_cor
     field_type: Flag
     tags: [Flag, AlarmFlag, "Monitor::OpticalPower"]
     scope: { lane: lane }

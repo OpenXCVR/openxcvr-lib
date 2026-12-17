@@ -304,16 +304,35 @@ pub struct FamilySurface {
 /// Bindings whose span covers one family revision.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RevisionSurface {
-    /// Major number of the family revision.
-    pub major: u8,
-    /// Minor number of the family revision.
-    pub minor: u8,
+    /// Typed family revision.
+    pub rev: crate::ir::version::Rev,
     /// Bindings in force at this revision, ordered by concept, role, page, field.
     pub bindings: Vec<ResolvedBinding>,
     /// Declaration sources in published table and byte order.
     pub compliance: Vec<ResolvedComplianceSource>,
     /// Whether the raw CMIS VDM advertisement field exists at this edition.
     pub has_vdm_advertisement: bool,
+}
+
+impl RevisionSurface {
+    pub const fn major(&self) -> u8 {
+        self.rev.parts().0
+    }
+
+    pub const fn minor(&self) -> u8 {
+        self.rev.parts().1
+    }
+}
+
+/// An interpretation-specific LSB of a unified binding over a raw scalar,
+/// exact in the base unit after its SI prefix. The family catalog's 32-bit
+/// `ScaledLsb` cannot hold scales such as `0.05 nm` (1/20_000_000_000 m), so
+/// only the binding carries this 64-bit rational; no catalog row reads it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EmittedBindingLsb {
+    pub num: u64,
+    pub den: u64,
+    pub unit: &'static str,
 }
 
 /// One concept binding at one revision, with the enumeration entries and
@@ -337,10 +356,10 @@ pub struct ResolvedBinding {
     /// The catalog row requires a settled selector acquisition, not a direct read.
     pub selector_acquisition: bool,
     /// Binding-only advertisement, independent of the raw catalog row.
-    pub presence: crate::presence::EmittedPresence,
+    pub presence: crate::ir::presence::EmittedPresence,
     /// Optional LSB of an interpretation of a raw scalar, exact in its base
     /// unit after the SI prefix (64-bit, unlike the catalog row's 32-bit one).
-    pub lsb: Option<crate::emitters::rust::catalog::EmittedBindingLsb>,
+    pub lsb: Option<EmittedBindingLsb>,
     /// Scalar codes that do not denote an exact value.
     pub omit_raw: Vec<u64>,
     /// Storage octet that does not denote an exact value, compared before the
@@ -384,7 +403,7 @@ pub struct ResolvedCmisSmfExtension {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ResolvedEvidence {
     pub rule: crate::ir::pages::EnumerationEvidence,
-    pub condition: crate::presence::EmittedPresence,
+    pub condition: crate::ir::presence::EmittedPresence,
 }
 
 /// One `variants.cases` entry at one revision.

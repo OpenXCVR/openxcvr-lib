@@ -23,48 +23,21 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 
+use openxcvr_codegen::ir::enums::EntryValue;
+use openxcvr_codegen::ir::field_meta::InlineEnumBlock;
 use openxcvr_codegen::ir::pages::{FieldType, PageField, PageSchema};
 use openxcvr_codegen::ir::version::{resolve_field_for_rev, Rev};
 use openxcvr_codegen::parser::pages::load_page_schema;
 use openxcvr_codegen::validator::validate_inline_enums;
 
-fn parse_values(v: &serde_norway::Value) -> Vec<u64> {
-    if let Some(n) = v.as_u64() {
-        return vec![n];
-    }
-    if let Some(i) = v.as_i64() {
-        if i >= 0 {
-            return vec![i as u64];
+fn entry_values(v: &EntryValue) -> Vec<u64> {
+    match *v {
+        EntryValue::Single(n) => vec![n],
+        EntryValue::Range { start, end } => {
+            assert!(start <= end, "inverted range: {start}..{end}");
+            (start..=end).collect()
         }
-        panic!("negative value in enum_inline: {i}");
     }
-    if let Some(s) = v.as_str() {
-        if s.contains("..") {
-            let parts: Vec<&str> = s.splitn(2, "..").collect();
-            let parse_num = |p: &str| -> u64 {
-                let p = p.trim();
-                if let Some(hex) = p.strip_prefix("0x").or_else(|| p.strip_prefix("0X")) {
-                    u64::from_str_radix(hex, 16).unwrap_or_else(|e| panic!("bad hex {p}: {e}"))
-                } else {
-                    p.parse::<u64>()
-                        .unwrap_or_else(|e| panic!("bad int {p}: {e}"))
-                }
-            };
-            let start = parse_num(parts[0]);
-            let end = parse_num(parts[1]);
-            assert!(start <= end, "inverted range: {s}");
-            return (start..=end).collect();
-        }
-        let p = s.trim();
-        let val = if let Some(hex) = p.strip_prefix("0x").or_else(|| p.strip_prefix("0X")) {
-            u64::from_str_radix(hex, 16).unwrap_or_else(|e| panic!("bad hex {p}: {e}"))
-        } else {
-            p.parse::<u64>()
-                .unwrap_or_else(|e| panic!("bad int {p}: {e}"))
-        };
-        return vec![val];
-    }
-    panic!("unrecognized value format: {v:?}");
 }
 
 fn get_bit_width(
@@ -79,52 +52,30 @@ fn get_bit_width(
         return w as u8;
     }
     let ty = override_ty.unwrap_or(&field.ty);
-    match ty {
-        FieldType::Bool => 1,
-        FieldType::U2 => 2,
-        FieldType::U3 => 3,
-        FieldType::U4 => 4,
-        FieldType::U5 => 5,
-        FieldType::U6 => 6,
-        FieldType::U7 => 7,
-        FieldType::U8 => 8,
-        _ => panic!(
+    ty.fixed_bit_width().unwrap_or_else(|| {
+        panic!(
             "cannot infer bit width for field '{}' with type '{:?}'",
             field.name, ty
-        ),
-    }
+        )
+    }) as u8
 }
 
-fn verify_inline_block(
-    field_name: &str,
-    block_name: &str,
-    entries: &[serde_norway::Value],
-    width: u8,
-) {
+fn verify_inline_block(field_name: &str, block_name: &str, block: &InlineEnumBlock, width: u8) {
+    let entries = block
+        .decode_strict()
+        .unwrap_or_else(|e| panic!("{field_name} {block_name}: invalid enum_inline: {e}"));
     let max_val = (1u64 << width) - 1;
     let mut names = BTreeSet::new();
     let mut covered = BTreeSet::new();
 
-    for entry in entries {
-        let map = entry
-            .as_mapping()
-            .unwrap_or_else(|| panic!("{field_name} {block_name}: entry not a mapping: {entry:?}"));
-        let name_val = map
-            .get("name")
-            .unwrap_or_else(|| panic!("{field_name} {block_name}: entry missing name: {entry:?}"));
-        let name = name_val.as_str().expect("name must be string");
-
+    for entry in &entries {
         assert!(
-            names.insert(name.to_string()),
-            "C-d violation in {field_name} ({block_name}): duplicate entry name '{name}'"
+            names.insert(entry.name.clone()),
+            "C-d violation in {field_name} ({block_name}): duplicate entry name '{}'",
+            entry.name
         );
 
-        let val_yaml = map
-            .get("value")
-            .unwrap_or_else(|| panic!("{field_name} {block_name}: entry missing value: {entry:?}"));
-        let values = parse_values(val_yaml);
-
-        for val in values {
+        for val in entry_values(&entry.value) {
             assert!(
                 val <= max_val,
                 "C-d violation in {field_name} ({block_name}): value {val} exceeds width {width} (max {max_val})"
@@ -167,14 +118,13 @@ fn inline_blocks_cd_check_for_s_and_mci_max_speed() {
             .find(|f| f.name == field_name)
             .unwrap_or_else(|| panic!("field {field_name} not found in page {}", page.id));
 
-        let base_entries = field
+        let base_block = field
             .enum_inline
             .as_ref()
-            .and_then(|v| v.as_sequence())
             .unwrap_or_else(|| panic!("field {field_name} must have base enum_inline"));
 
         let base_width = get_bit_width(field, None, None);
-        verify_inline_block(field_name, "base", base_entries, base_width);
+        verify_inline_block(field_name, "base", base_block, base_width);
 
         let changed_in = field.changed_in.as_ref().unwrap_or_else(|| {
             panic!("field {field_name} must have changed_in entries with enum_inline")
@@ -191,33 +141,29 @@ fn inline_blocks_cd_check_for_s_and_mci_max_speed() {
         );
 
         let mut highest_rev: Option<Rev> = None;
-        let mut highest_block: Option<&Vec<serde_norway::Value>> = None;
+        let mut highest_block: Option<&InlineEnumBlock> = None;
 
         for change in &inline_changes {
-            let rev = Rev::parse(&change.rev).expect("rev must be valid CMIS rev");
-            let entries = change
-                .enum_inline
-                .as_ref()
-                .and_then(|v| v.as_sequence())
-                .unwrap();
+            let rev = change.rev;
+            let block = change.enum_inline.as_ref().unwrap();
             let width = get_bit_width(field, change.bit_width, change.ty.as_ref());
             verify_inline_block(
                 field_name,
                 &format!("changed_in {}", change.rev),
-                entries,
+                block,
                 width,
             );
 
             if highest_rev.is_none() || Some(rev) > highest_rev {
                 highest_rev = Some(rev);
-                highest_block = Some(entries);
+                highest_block = Some(block);
             }
         }
 
         // Base block == highest changed_in block
         let highest_entries = highest_block.unwrap();
         assert_eq!(
-            base_entries,
+            base_block,
             highest_entries,
             "C-d violation in {field_name}: base enum_inline must equal highest changed_in (rev {:?}) block",
             highest_rev.unwrap()
@@ -383,22 +329,17 @@ fn reserved_span_defect_blocks_record_printed_code_sets() {
         let entries = field
             .enum_inline
             .as_ref()
-            .and_then(|v| v.as_sequence())
-            .unwrap_or_else(|| panic!("{} must have enum_inline", case.field));
+            .unwrap_or_else(|| panic!("{} must have enum_inline", case.field))
+            .decode_strict()
+            .unwrap_or_else(|e| panic!("{}: invalid enum_inline: {e}", case.field));
 
         let max_val = (1u64 << case.width) - 1;
         let mut names = BTreeSet::new();
         let mut covered = BTreeSet::new();
         let mut found_reserved = false;
 
-        for entry in entries {
-            let map = entry
-                .as_mapping()
-                .unwrap_or_else(|| panic!("{}: entry not a mapping: {entry:?}", case.field));
-            let name = map
-                .get("name")
-                .and_then(|v| v.as_str())
-                .unwrap_or_else(|| panic!("{}: entry missing name: {entry:?}", case.field));
+        for entry in &entries {
+            let name = entry.name.as_str();
             assert!(
                 names.insert(name.to_string()),
                 "{}: duplicate entry name '{name}' ({})",
@@ -406,10 +347,7 @@ fn reserved_span_defect_blocks_record_printed_code_sets() {
                 case.anchor
             );
 
-            let val_yaml = map
-                .get("value")
-                .unwrap_or_else(|| panic!("{}: entry missing value: {entry:?}", case.field));
-            let values = parse_values(val_yaml);
+            let values = entry_values(&entry.value);
 
             for val in &values {
                 assert!(
@@ -489,9 +427,12 @@ fn module_fault_cause_changed_in_cites_each_revisions_own_table() {
     ];
 
     for (rev, table, pdf_page, enum_ref) in expectations {
-        let entry = changed_in.iter().find(|c| c.rev == rev).unwrap_or_else(|| {
-            panic!("module_fault_cause must carry an explicit changed_in entry at rev {rev}")
-        });
+        let entry = changed_in
+            .iter()
+            .find(|c| c.rev.as_str() == rev)
+            .unwrap_or_else(|| {
+                panic!("module_fault_cause must carry an explicit changed_in entry at rev {rev}")
+            });
         assert_eq!(
             entry.enum_ref.as_deref(),
             Some(enum_ref),
@@ -555,23 +496,12 @@ fn per_revision_code_sets_for_far_end_and_media_interface() {
 
     for &rev in Rev::CMIS_ALL {
         let r_far = resolve_field_for_rev(far_end_field, rev);
-        let far_entries = r_far
+        let far_names: Vec<String> = r_far
             .enum_inline
             .as_ref()
-            .and_then(|v| v.as_sequence())
-            .expect("far_end_configuration must have enum_inline");
-
-        let far_names: Vec<String> = far_entries
-            .iter()
-            .map(|e| {
-                e.as_mapping()
-                    .unwrap()
-                    .get("name")
-                    .unwrap()
-                    .as_str()
-                    .unwrap()
-                    .to_string()
-            })
+            .expect("far_end_configuration must have enum_inline")
+            .valid_entries()
+            .map(|e| e.name.clone())
             .collect();
 
         if rev < Rev::V5_3 {
@@ -612,23 +542,12 @@ fn per_revision_code_sets_for_far_end_and_media_interface() {
         }
 
         let r_media = resolve_field_for_rev(media_tech_field, rev);
-        let media_entries = r_media
+        let media_names: Vec<String> = r_media
             .enum_inline
             .as_ref()
-            .and_then(|v| v.as_sequence())
-            .expect("media_interface_technology must have enum_inline");
-
-        let media_names: Vec<String> = media_entries
-            .iter()
-            .map(|e| {
-                e.as_mapping()
-                    .unwrap()
-                    .get("name")
-                    .unwrap()
-                    .as_str()
-                    .unwrap()
-                    .to_string()
-            })
+            .expect("media_interface_technology must have enum_inline")
+            .valid_entries()
+            .map(|e| e.name.clone())
             .collect();
 
         if rev < Rev::V5_0 {
@@ -795,7 +714,7 @@ fields:
 
 #[test]
 fn validate_inline_enums_fails_on_missing_code_in_e2_c_block() {
-    // E2-c block tx_filter_type expects 1..=3. If code 3 is missing, it must fail.
+    // Declarative partial block tx_filter_type expects 1..=3. If code 3 is missing, it must fail.
     let yaml = r#"
 schema: openxcvr.page.v1
 kind: page
@@ -809,13 +728,67 @@ fields:
     enum_inline:
       - { value: 1, name: root_raised_cosine }
       - { value: 2, name: raised_cosine }
+    enum_inline_coverage: { partial: true, codes: [1, 2, 3], provenance: "C-CMIS 1.4 Table 11 pp.19-20" }
 "#;
     let schema: PageSchema = serde_norway::from_str(yaml).unwrap();
     let err = validate_inline_enums(&[schema]).unwrap_err();
     let msg = err.to_string();
     assert!(
-        msg.contains("tx_filter_type"),
-        "expected field name in error: {msg}"
+        msg.contains("tx_filter_type") && msg.contains("C-CMIS 1.4 Table 11"),
+        "expected field name and provenance in error: {msg}"
+    );
+}
+
+#[test]
+fn validate_inline_enums_rejects_partial_block_without_declarative_coverage() {
+    // No hardcoded page-id allowlist: even a historical E2-c page id requires
+    // explicit declarative `enum_inline_coverage` to accept partial coverage.
+    let yaml = r#"
+schema: openxcvr.page.v1
+kind: page
+id: CCmisPage31hMediaLaneProvisioning
+title: C-CMIS Page 31h
+page_address: 31h
+fields:
+  - name: tx_filter_type
+    offset: 128
+    type: u8
+    enum_inline:
+      - { value: 1, name: root_raised_cosine }
+      - { value: 2, name: raised_cosine }
+      - { value: 3, name: gaussian }
+"#;
+    let schema: PageSchema = serde_norway::from_str(yaml).unwrap();
+    let err = validate_inline_enums(&[schema]).unwrap_err();
+    let msg = err.to_string();
+    assert!(
+        msg.contains("missing value 0"),
+        "partial block without enum_inline_coverage must fail totality: {msg}"
+    );
+}
+
+#[test]
+fn validate_inline_enums_rejects_invalid_declarative_coverage_metadata() {
+    let yaml = r#"
+schema: openxcvr.page.v1
+kind: page
+id: TestBadCoverage
+title: Test Bad Coverage
+page_address: 31h
+fields:
+  - name: bad_cov
+    offset: 128
+    type: u8
+    enum_inline:
+      - { value: 1, name: one }
+    enum_inline_coverage: { partial: false, codes: [1], provenance: "" }
+"#;
+    let schema: PageSchema = serde_norway::from_str(yaml).unwrap();
+    let err = validate_inline_enums(&[schema]).unwrap_err();
+    let msg = err.to_string();
+    assert!(
+        msg.contains("partial must be true") && msg.contains("provenance must be non-empty"),
+        "expected invalid coverage metadata diagnostics: {msg}"
     );
 }
 

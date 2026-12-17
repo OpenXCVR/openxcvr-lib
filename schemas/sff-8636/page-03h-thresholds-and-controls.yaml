@@ -1,4 +1,4 @@
-schema: openxcvr.page.v1
+schema: openxcvr.page.v2
 kind: page
 id: Sff8636Page03hThresholdsAndControls
 title: SFF-8636 Upper Page 03h Thresholds and Controls

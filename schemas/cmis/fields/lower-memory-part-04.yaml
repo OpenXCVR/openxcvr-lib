@@ -6,8 +6,7 @@ fields:
     bit_offset: 6
     bit_width: 1
     type: bool
-    access: ro
-    behavior: { latching: clear_on_read }
+    access: ro_cor
     field_type: Flag
     tags: [Flag, AlarmFlag, Monitor]
     scope: { module: true }
@@ -29,8 +28,7 @@ fields:
     bit_offset: 7
     bit_width: 1
     type: bool
-    access: ro
-    behavior: { latching: clear_on_read }
+    access: ro_cor
     field_type: Flag
     tags: [Flag, AlarmFlag, Monitor]
     scope: { module: true }
@@ -52,8 +50,7 @@ fields:
     bit_offset: 0
     bit_width: 1
     type: bool
-    access: ro
-    behavior: { latching: clear_on_read }
+    access: ro_cor
     field_type: Flag
     tags: [Flag, AlarmFlag, Monitor]
     scope: { module: true }
@@ -75,8 +72,7 @@ fields:
     bit_offset: 1
     bit_width: 1
     type: bool
-    access: ro
-    behavior: { latching: clear_on_read }
+    access: ro_cor
     field_type: Flag
     tags: [Flag, AlarmFlag, Monitor]
     scope: { module: true }
@@ -98,8 +94,7 @@ fields:
     bit_offset: 2
     bit_width: 1
     type: bool
-    access: ro
-    behavior: { latching: clear_on_read }
+    access: ro_cor
     field_type: Flag
     tags: [Flag, AlarmFlag, Monitor]
     scope: { module: true }
@@ -121,8 +116,7 @@ fields:
     bit_offset: 3
     bit_width: 1
     type: bool
-    access: ro
-    behavior: { latching: clear_on_read }
+    access: ro_cor
     field_type: Flag
     tags: [Flag, AlarmFlag, Monitor]
     scope: { module: true }
@@ -144,8 +138,7 @@ fields:
     bit_offset: 4
     bit_width: 1
     type: bool
-    access: ro
-    behavior: { latching: clear_on_read }
+    access: ro_cor
     field_type: Flag
     tags: [Flag, AlarmFlag, CustomFlag]
     scope: { module: true }
@@ -167,8 +160,7 @@ fields:
     bit_offset: 5
     bit_width: 1
     type: bool
-    access: ro
-    behavior: { latching: clear_on_read }
+    access: ro_cor
     field_type: Flag
     tags: [Flag, AlarmFlag, CustomFlag]
     scope: { module: true }
@@ -190,8 +182,7 @@ fields:
     bit_offset: 6
     bit_width: 1
     type: bool
-    access: ro
-    behavior: { latching: clear_on_read }
+    access: ro_cor
     field_type: Flag
     tags: [Flag, AlarmFlag, CustomFlag]
     scope: { module: true }
@@ -213,8 +204,7 @@ fields:
     bit_offset: 7
     bit_width: 1
     type: bool
-    access: ro
-    behavior: { latching: clear_on_read }
+    access: ro_cor
     field_type: Flag
     tags: [Flag, AlarmFlag, CustomFlag]
     scope: { module: true }

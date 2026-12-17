@@ -29,6 +29,7 @@ fn u8_field(name: &str, offset: u32) -> PageField {
         present_when: None,
         content_switch: None,
         enum_inline: None,
+        enum_inline_coverage: None,
         provenance: None,
         scope: None,
         behavior: None,
@@ -73,6 +74,7 @@ fn i16be_field(name: &str, offset: u32) -> PageField {
         present_when: None,
         content_switch: None,
         enum_inline: None,
+        enum_inline_coverage: None,
         provenance: None,
         scope: None,
         behavior: None,
@@ -110,6 +112,7 @@ fn lower_schema() -> PageSchema {
         bank_limits: None,
         page_select: None,
         page_select_field: None,
+        source_path: None,
     }
 }
 
@@ -143,6 +146,7 @@ fn instanced_expr_schema() -> PageSchema {
         bank_limits: None,
         page_select: None,
         page_select_field: None,
+        source_path: None,
     }
 }
 

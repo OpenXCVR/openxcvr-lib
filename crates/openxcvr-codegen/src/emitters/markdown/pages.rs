@@ -290,46 +290,25 @@ fn type_cell(decoded: DecodedField<'_>) -> String {
         s.push_str(&format!(" · sum8 checksum over bytes {start}–{end}"));
     }
     if let Some(enc) = &field.encoding {
-        if let Some(kind) = encoding_kind(enc) {
-            s.push_str(&format!(" · `{}`", md_code(&kind)));
+        if let Some(kind) = enc.kind() {
+            s.push_str(&format!(" · `{}`", md_code(kind)));
         }
-        if let Some(severity) = encoding_str(enc, "severity_order") {
-            s.push_str(&format!(" · severity: {severity}"));
+        if let Some(severity) = enc.severity_order() {
+            s.push_str(&format!(" · severity: {}", md_text(severity)));
         }
     }
     s
 }
 
-/// Recorded encoding kind: a plain string (`bcd`) or the `kind:` key of a
-/// structured encoding map. Returns None when nothing is recorded.
-fn encoding_kind(enc: &serde_norway::Value) -> Option<String> {
-    if let Some(s) = enc.as_str() {
-        return Some(s.to_string());
-    }
-    enc.as_mapping().and_then(|m| m.get("kind")).map(scalar)
-}
-
-fn encoding_str(enc: &serde_norway::Value, key: &str) -> Option<String> {
-    enc.as_mapping()
-        .and_then(|m| m.get(key))
-        .map(|v| md_text(&scalar(v)))
-}
-
-/// Recorded units: the field-level `unit:`/`units:` value, else the unit the
+/// Recorded units: the field-level `unit:` value, else the unit the
 /// structured `encoding:` map records (`unit:` / `lsb_units:`). Never derived
 /// from the wire type.
 fn units_cell(field: &PageField) -> String {
     if let Some(unit) = &field.unit {
         return md_text(unit);
     }
-    if let Some(enc) = &field.encoding {
-        if let Some(map) = enc.as_mapping() {
-            for key in ["unit", "lsb_units"] {
-                if let Some(v) = map.get(key) {
-                    return md_text(&scalar(v));
-                }
-            }
-        }
+    if let Some(unit) = field.encoding.as_ref().and_then(|e| e.markdown_unit()) {
+        return md_text(unit);
     }
     NOT_RECORDED.to_string()
 }
@@ -498,7 +477,7 @@ fn description_cell(field: &PageField) -> String {
     if let Some(present_when) = &field.present_when {
         s.push_str(&format!(
             "present when {} — ",
-            render_condition(present_when)
+            md_text(&present_when.render_markdown())
         ));
     }
     if let Some(description) = &field.description {
@@ -510,27 +489,12 @@ fn description_cell(field: &PageField) -> String {
     s
 }
 
-/// Render a `present_when` condition (string or mapping of predicates).
-fn render_condition(value: &serde_norway::Value) -> String {
-    if let Some(s) = value.as_str() {
-        return md_text(s);
-    }
-    if let Some(map) = value.as_mapping() {
-        let parts: Vec<String> = map
-            .iter()
-            .map(|(k, v)| format!("{}: {}", scalar(k), scalar(v)))
-            .collect();
-        if !parts.is_empty() {
-            return md_text(&parts.join(", "));
-        }
-    }
-    md_text(&format!("{value:?}"))
-}
-
 /// Inline enum values (`enum_inline:`) for bool / small-int fields.
 /// `heading` is the Markdown heading prefix for per-field subheads (one
 /// level below the enclosing section heading).
 fn inline_enum_section(heading: &str, fields: &[PageField]) -> String {
+    use crate::ir::enums::EntryValue;
+    use crate::ir::field_meta::{InlineEnumBlock, InlineEnumEntry};
     let annotated: Vec<&PageField> = fields.iter().filter(|f| f.enum_inline.is_some()).collect();
     if annotated.is_empty() {
         return String::new();
@@ -538,28 +502,53 @@ fn inline_enum_section(heading: &str, fields: &[PageField]) -> String {
     let mut out = String::from("Inline enum values:\n\n");
     for field in annotated {
         out.push_str(&format!("{} `{}`\n\n", heading, md_code(&field.name)));
-        let Some(entries) = field.enum_inline.as_ref().and_then(|v| v.as_sequence()) else {
+        let Some(InlineEnumBlock::Entries(entries)) = field.enum_inline.as_ref() else {
             out.push_str("enum_inline is recorded but not a list — see the source schema.\n\n");
             continue;
         };
         out.push_str("| Value | Name | Description |\n|---|---|---|\n");
-        for entry in entries {
-            let map = entry.as_mapping();
-            let value = map
-                .and_then(|m| m.get("value"))
-                .map(|v| match v.as_u64() {
-                    Some(n) => super::value_hex(n),
-                    None => md_text(&scalar(v)),
-                })
-                .unwrap_or_else(|| "not recorded".to_string());
-            let name = map
-                .and_then(|m| m.get("name"))
-                .map(|v| format!("`{}`", md_code(&scalar(v))))
-                .unwrap_or_else(|| NOT_RECORDED.to_string());
-            let description = map
-                .and_then(|m| m.get("description"))
-                .map(|v| md_text(&scalar(v)))
-                .unwrap_or_else(|| NOT_RECORDED.to_string());
+        for raw_entry in entries {
+            let (value, name, description) = match raw_entry {
+                InlineEnumEntry::Valid {
+                    entry,
+                    raw_value_text,
+                } => {
+                    let value = match raw_value_text {
+                        Some(raw) => md_text(raw),
+                        None => match entry.value {
+                            EntryValue::Single(n) => super::value_hex(n),
+                            EntryValue::Range { start, end } => md_text(&format!("{start}..{end}")),
+                        },
+                    };
+                    let name = format!("`{}`", md_code(&entry.name));
+                    let description = entry
+                        .description
+                        .as_deref()
+                        .map(md_text)
+                        .unwrap_or_else(|| NOT_RECORDED.to_string());
+                    (value, name, description)
+                }
+                InlineEnumEntry::NegativeValue {
+                    name,
+                    raw_value,
+                    description,
+                    ..
+                } => (
+                    md_text(raw_value),
+                    name.as_deref()
+                        .map(|n| format!("`{}`", md_code(n)))
+                        .unwrap_or_else(|| NOT_RECORDED.to_string()),
+                    description
+                        .as_deref()
+                        .map(md_text)
+                        .unwrap_or_else(|| NOT_RECORDED.to_string()),
+                ),
+                InlineEnumEntry::Invalid(_) => (
+                    "not recorded".to_string(),
+                    NOT_RECORDED.to_string(),
+                    NOT_RECORDED.to_string(),
+                ),
+            };
             out.push_str(&format!("| {value} | {name} | {description} |\n"));
         }
         out.push('\n');
@@ -569,6 +558,7 @@ fn inline_enum_section(heading: &str, fields: &[PageField]) -> String {
 
 /// Polymorphic variant tables (`variants:`,).
 fn variants_section(heading: &str, fields: &[PageField]) -> String {
+    use crate::ir::field_meta::VariantWhen;
     let annotated: Vec<&PageField> = fields.iter().filter(|f| f.variants.is_some()).collect();
     if annotated.is_empty() {
         return String::new();
@@ -580,23 +570,14 @@ fn variants_section(heading: &str, fields: &[PageField]) -> String {
             unreachable!("filtered above");
         };
         let discriminator = variants
-            .as_mapping()
-            .and_then(|m| m.get("discriminator"))
-            .map(|d| {
-                d.as_mapping()
-                    .and_then(|dm| dm.get("field"))
-                    .map(scalar)
-                    .unwrap_or_else(|| scalar(d))
-            });
+            .as_structured()
+            .and_then(|s| s.discriminator.as_ref())
+            .map(|d| d.field.as_deref().unwrap_or(d.raw_scalar.as_str()));
         match discriminator {
-            Some(d) => out.push_str(&format!("Discriminated by `{}`:\n\n", md_code(&d))),
+            Some(d) => out.push_str(&format!("Discriminated by `{}`:\n\n", md_code(d))),
             None => out.push_str("Discriminator: not recorded\n\n"),
         }
-        let Some(cases) = variants
-            .as_mapping()
-            .and_then(|m| m.get("cases"))
-            .and_then(|c| c.as_sequence())
-        else {
+        let Some(cases) = variants.sequence_cases() else {
             out.push_str(
                 "variants are recorded but no case list could be read — see the source schema.\n\n",
             );
@@ -604,51 +585,45 @@ fn variants_section(heading: &str, fields: &[PageField]) -> String {
         };
         out.push_str("| When | Type / enum | Description |\n|---|---|---|\n");
         for case in cases {
-            let map = case.as_mapping();
-            let when = map
-                .and_then(|m| m.get("when"))
-                .map(|w| {
-                    if let Some(v) = w.as_mapping().and_then(|m| m.get("value")) {
-                        match v.as_u64() {
-                            Some(n) => super::value_hex(n),
-                            None => md_text(&scalar(v)),
-                        }
-                    } else if let Some(range) = w
-                        .as_mapping()
-                        .and_then(|m| m.get("range"))
-                        .and_then(|r| r.as_sequence())
-                    {
-                        if range.len() == 2 {
+            let when = case
+                .when
+                .as_ref()
+                .map(|w| match w {
+                    VariantWhen::Value { value, .. } => match value.as_u64() {
+                        Some(n) => super::value_hex(n),
+                        None => md_text(&value.display_scalar()),
+                    },
+                    VariantWhen::Range { bounds, raw_debug } => {
+                        if bounds.len() == 2 {
                             format!(
                                 "{}–{}",
-                                range[0]
+                                bounds[0]
                                     .as_u64()
                                     .map(super::value_hex)
-                                    .unwrap_or_else(|| md_text(&scalar(&range[0]))),
-                                range[1]
+                                    .unwrap_or_else(|| md_text(&bounds[0].display_scalar())),
+                                bounds[1]
                                     .as_u64()
                                     .map(super::value_hex)
-                                    .unwrap_or_else(|| md_text(&scalar(&range[1])))
+                                    .unwrap_or_else(|| md_text(&bounds[1].display_scalar()))
                             )
                         } else {
-                            md_text(&format!("{w:?}"))
+                            md_text(raw_debug)
                         }
-                    } else {
-                        md_text(&scalar(w))
                     }
+                    VariantWhen::Bare(value) => md_text(&value.display_scalar()),
+                    VariantWhen::MappingMissingValue { raw_debug, .. } => md_text(raw_debug),
                 })
                 .unwrap_or_else(|| NOT_RECORDED.to_string());
-            let ty = map
-                .and_then(|m| m.get("enum_ref"))
-                .map(|v| format!("`{}`", md_code(&scalar(v))))
-                .or_else(|| {
-                    map.and_then(|m| m.get("type"))
-                        .map(|v| format!("`{}`", md_code(&scalar(v))))
-                })
+            let ty = case
+                .enum_ref
+                .as_deref()
+                .map(|v| format!("`{}`", md_code(v)))
+                .or_else(|| case.ty.as_deref().map(|v| format!("`{}`", md_code(v))))
                 .unwrap_or_else(|| "—".to_string());
-            let description = map
-                .and_then(|m| m.get("description"))
-                .map(|v| md_text(&scalar(v)))
+            let description = case
+                .description
+                .as_deref()
+                .map(md_text)
                 .unwrap_or_else(|| NOT_RECORDED.to_string());
             out.push_str(&format!("| {when} | {ty} | {description} |\n"));
         }
@@ -705,6 +680,7 @@ mod tests {
             present_when: None,
             content_switch: None,
             enum_inline: None,
+            enum_inline_coverage: None,
             provenance: None,
             scope: None,
             behavior: None,

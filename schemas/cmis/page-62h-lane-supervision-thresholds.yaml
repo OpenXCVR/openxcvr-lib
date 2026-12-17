@@ -1,4 +1,4 @@
-schema: openxcvr.page.v1
+schema: openxcvr.page.v2
 kind: page
 id: CmisPage62hLaneSupervisionThresholds
 title: CMIS Page 62h Lane Supervision Thresholds (banked)

@@ -3,8 +3,10 @@ use std::collections::{BTreeSet, HashSet};
 use anyhow::{bail, ensure, Context};
 
 use crate::ir::enums::{EntryValue, EnumEntry, EnumSchema};
+use crate::ir::field_meta::{InlineEnumBlock, InlineEnumEntry};
 use crate::ir::pages::{FieldType, PageField, PageSchema};
-use crate::ir::version::{Family, Rev};
+use crate::ir::schema_kinds::ENUM_SCHEMAS;
+use crate::ir::version::{applicable_revs_for_entry, family_revs_for_spec, Family, Rev};
 
 pub fn validate_enums(schemas: &[EnumSchema]) -> anyhow::Result<()> {
     ensure!(!schemas.is_empty(), "no enum schemas loaded");
@@ -12,7 +14,7 @@ pub fn validate_enums(schemas: &[EnumSchema]) -> anyhow::Result<()> {
     let mut ids = HashSet::new();
     for schema in schemas {
         ensure!(
-            schema.schema == "openxcvr.enum.v2",
+            ENUM_SCHEMAS.contains(&schema.schema.as_str()),
             "{}: unexpected enum schema {}",
             schema.id,
             schema.schema
@@ -168,28 +170,7 @@ fn validate_legacy_protocol_tags(
 /// [`validate_enums`] after its unchanged structural/name/overlap checks.
 /// Both real callers — the CLI generate sequence and the Markdown top-index
 /// probe — thereby reject invalid metadata before resolution/emission.
-///
-/// Contract (schema-owned DPSM repair, spec § 2.2):
-///
-/// 1. `since`/`until` must be known family revision strings (`Rev::parse`
-///    over 3.0/4.0/5.0/5.1/5.2/5.3/5.4); `5.5`, `3.1`, `4`, `v4.0` are errors
-///    naming the entry and value.
-/// 2. The applicability window over the known family domain must be
-///    non-empty — equal, inverted and empty-intersection windows are
-///    errors, never silently unreachable entries.
-/// 3. Entry revision metadata — including rejected unsupported markers — is
-///    CMIS-only: `spec.id` must be `cmis`. No CMIS revision domain is ever
-///    applied to SFF.
-/// 4. `changed_in`/`renamed_from`/`aliased_to` are declared but
-///    not implemented; any presence rejects. This slice does not claim
-///    the full enum vocabulary.
-///
-/// The raw-union duplicate/overlap rules stay revision-blind: entries with
-/// the same value or overlapping ranges are rejected by `validate_enums`
-/// regardless of their revision windows.
 fn validate_enum_revision_metadata(schemas: &[EnumSchema]) -> anyhow::Result<()> {
-    use crate::ir::version::{applicable_revs_for_entry, Rev};
-
     for schema in schemas {
         for entry in &schema.entries {
             // Rule 4 first: unsupported vocabulary fails visibly.
@@ -219,9 +200,7 @@ fn validate_enum_revision_metadata(schemas: &[EnumSchema]) -> anyhow::Result<()>
             // modeled revision domain (cmis, sff-8636, sff-8472).
             if has_metadata {
                 let spec_id = schema.spec.as_ref().map(|spec| spec.id.as_str());
-                let has_family = spec_id
-                    .and_then(crate::ir::version::Family::from_spec_id)
-                    .is_some();
+                let has_family = spec_id.and_then(Family::from_spec_id).is_some();
                 ensure!(
                     has_family,
                     "{}.{}: entry revision metadata requires spec.id cmis | sff-8636 | sff-8472; \
@@ -233,11 +212,9 @@ fn validate_enum_revision_metadata(schemas: &[EnumSchema]) -> anyhow::Result<()>
             }
 
             // Rule 1: known family revision strings, named by entry and value.
-            // Must run before the window check: the resolver contract panics
-            // on unvalidated rev strings.
             for (key, value) in [("since", &entry.since), ("until", &entry.until)] {
-                if let Some(raw) = value {
-                    Rev::parse(raw).with_context(|| {
+                if let Some(spec) = value {
+                    spec.validate().with_context(|| {
                         format!(
                             "{}.{}: {key} must be a known CMIS family revision string",
                             schema.id, entry.name
@@ -250,131 +227,20 @@ fn validate_enum_revision_metadata(schemas: &[EnumSchema]) -> anyhow::Result<()>
             // domain (CMIS when the schema carries no spec block, matching
             // the resolver's domain choice).
             if entry.since.is_some() || entry.until.is_some() {
-                let family_revs = crate::ir::version::family_revs_for_spec(
-                    schema.spec.as_ref().map(|s| s.id.as_str()),
-                );
+                let family_revs = family_revs_for_spec(schema.spec.as_ref().map(|s| s.id.as_str()));
                 ensure!(
                     !applicable_revs_for_entry(entry, family_revs).is_empty(),
                     "{}.{}: empty revision window (since {:?}, until {:?}) over the family domain",
                     schema.id,
                     entry.name,
-                    entry.since,
-                    entry.until
+                    entry.since.as_ref().map(|r| r.as_str()),
+                    entry.until.as_ref().map(|r| r.as_str())
                 );
             }
         }
     }
 
     Ok(())
-}
-
-struct E2cExemption {
-    page_ids: &'static [&'static str],
-    field_name: &'static str,
-    expected_codes: &'static [u64],
-    primary_source: &'static str,
-}
-
-/// Partial inline enum blocks whose printed spec tables omit some wire codes (§A4).
-const E2C_PARTIAL_CODE_TABLES: &[E2cExemption] = &[
-    // 1. C-CMIS 1.4 Table 11 pp.19-20: tx_filter_type codes 1..=3 printed.
-    E2cExemption {
-        page_ids: &["CCmisPage31hMediaLaneProvisioning"],
-        field_name: "tx_filter_type",
-        expected_codes: &[1, 2, 3],
-        primary_source: "C-CMIS 1.4 Table 11 pp.19-20",
-    },
-    // 1a. C-CMIS 01.0 Table 10 p.17, 01.1 Table 10 p.17, 01.2 Table 11 p.18
-    // and 01.3 Table 11 p.19 print the same three tx filter codes and no others.
-    E2cExemption {
-        page_ids: &[
-            "CCmis10Page31hMediaLaneProvisioning",
-            "CCmis11Page31hMediaLaneProvisioning",
-            "CCmis12Page31hMediaLaneProvisioning",
-            "CCmis13Page31hMediaLaneProvisioning",
-        ],
-        field_name: "tx_filter_type",
-        expected_codes: &[1, 2, 3],
-        primary_source:
-            "C-CMIS 01.0 Table 10 p.17; 01.1 Table 10 p.17; 01.2 Table 11 p.18; 01.3 Table 11 p.19",
-    },
-    // 1b. C-CMIS 1.5 Table 11 p.23: tx_filter_type codes 1..=3 printed
-    // (same partial table as 1.4, own page id per the revision-suffixed
-    // companion namespace).
-    E2cExemption {
-        page_ids: &["CCmis15Page31hMediaLaneProvisioning"],
-        field_name: "tx_filter_type",
-        expected_codes: &[1, 2, 3],
-        primary_source: "C-CMIS 1.5 Table 11 p.23",
-    },
-    // 1c. C-CMIS 1.5 Table 13 p.27: txFilterTypeValue codes 1..=3 printed
-    // (new in 1.5, the applied-value readback of tx_filter_type).
-    E2cExemption {
-        page_ids: &["CCmis15Page33hMediaLaneFlagsAndStatus"],
-        field_name: "tx_filter_type_value",
-        expected_codes: &[1, 2, 3],
-        primary_source: "C-CMIS 1.5 Table 13 p.27",
-    },
-    // 2. CMIS 5.3 Table 8-166 p.269: commit_redirection code 1b printed.
-    E2cExemption {
-        page_ids: &["CmisPage1DhHostLaneSwitching"],
-        field_name: "commit_redirection",
-        expected_codes: &[1],
-        primary_source: "CMIS 5.3 Table 8-166 p.269",
-    },
-    // 2b. CMIS 5.4 Table 8-196 p.318: commit_media_lane_redirection code 1b
-    // printed (Page 6Dh media lane switching; WO/SC commit trigger).
-    E2cExemption {
-        page_ids: &["CmisPage6DhMediaLaneSwitching"],
-        field_name: "commit_media_lane_redirection",
-        expected_codes: &[1],
-        primary_source: "CMIS 5.4 Table 8-196 p.318",
-    },
-    // 3. CMIS 5.3 Table 8-169 p.273: monitored_resource codes 0..=7 and 15 printed.
-    E2cExemption {
-        page_ids: &["CmisPage20hVdmDescriptors1To64"],
-        field_name: "monitored_resource",
-        expected_codes: &[0, 1, 2, 3, 4, 5, 6, 7, 15],
-        primary_source: "CMIS 5.3 Table 8-169 p.273",
-    },
-    // 4. ELSFP 1.0 Table 6 p.20: save_restore_status codes 01h-08h printed.
-    E2cExemption {
-        page_ids: &["ElsfpPage1ahLaneMgmt"],
-        field_name: "save_restore_status",
-        expected_codes: &[1, 2, 3, 4, 5, 6, 7, 8],
-        primary_source: "ELSFP 1.0 Table 6 p.20",
-    },
-];
-
-fn lookup_e2c(page_id: &str, field_name: &str) -> Option<&'static E2cExemption> {
-    E2C_PARTIAL_CODE_TABLES
-        .iter()
-        .find(|e| e.field_name == field_name && e.page_ids.contains(&page_id))
-}
-
-fn field_type_inline_bit_width(ty: &FieldType) -> Option<u32> {
-    match ty {
-        FieldType::Bool => Some(1),
-        FieldType::U2 => Some(2),
-        FieldType::U3 => Some(3),
-        FieldType::U4 => Some(4),
-        FieldType::U5 => Some(5),
-        FieldType::U6 => Some(6),
-        FieldType::U7 => Some(7),
-        FieldType::U8 | FieldType::I8 => Some(8),
-        FieldType::U16Be
-        | FieldType::I16Be
-        | FieldType::U16Le
-        | FieldType::F16Be
-        | FieldType::X16Be => Some(16),
-        FieldType::U32Be | FieldType::I32Be => Some(32),
-        FieldType::U64Le | FieldType::U64Be => Some(64),
-        FieldType::Ascii
-        | FieldType::Bitmap
-        | FieldType::Bytes
-        | FieldType::Composite
-        | FieldType::EnumRef => None,
-    }
 }
 
 fn resolve_effective_bit_width(
@@ -386,14 +252,14 @@ fn resolve_effective_bit_width(
         return Ok(w);
     }
     if let Some(ty) = changed_in_ty {
-        if let Some(w) = field_type_inline_bit_width(ty) {
+        if let Some(w) = ty.fixed_bit_width() {
             return Ok(w);
         }
     }
     if let Some(w) = field.bit_width {
         return Ok(w);
     }
-    if let Some(w) = field_type_inline_bit_width(&field.ty) {
+    if let Some(w) = field.ty.fixed_bit_width() {
         return Ok(w);
     }
     bail!(
@@ -403,43 +269,18 @@ fn resolve_effective_bit_width(
     )
 }
 
-fn check_negative_value(entry_val: &serde_norway::Value) -> Option<i64> {
-    if let Some(map) = entry_val.as_mapping() {
-        if let Some(val) = map.get("value") {
-            if let Some(i) = val.as_i64() {
-                if i < 0 {
-                    return Some(i);
-                }
-            }
-            if let Some(s) = val.as_str() {
-                for part in s.split("..") {
-                    let trimmed = part.trim();
-                    if trimmed.starts_with('-') {
-                        if let Ok(i) = trimmed.parse::<i64>() {
-                            if i < 0 {
-                                return Some(i);
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-    None
-}
-
 fn validate_single_inline_block(
     schema: &PageSchema,
     field: &PageField,
     block_origin: &str,
-    block_val: &serde_norway::Value,
+    block: &InlineEnumBlock,
     ci_bit_width: Option<u32>,
     ci_ty: Option<&FieldType>,
     failures: &mut Vec<String>,
 ) {
-    let entries_seq = match block_val.as_sequence() {
-        Some(s) => s,
-        None => {
+    let entries_seq = match block {
+        InlineEnumBlock::Entries(s) => s,
+        InlineEnumBlock::NotASequence => {
             failures.push(format!(
                 "{}.{} ({block_origin}): enum_inline must be a sequence",
                 schema.id, field.name
@@ -472,25 +313,24 @@ fn validate_single_inline_block(
     let mut entry_spans: Vec<(u64, u64)> = Vec::new();
     let mut has_negative = false;
 
-    for entry_val in entries_seq {
-        let is_neg = check_negative_value(entry_val);
-        if let Some(neg) = is_neg {
-            failures.push(format!(
-                "{}.{} ({block_origin}): negative value in enum_inline: {neg}",
-                schema.id, field.name
-            ));
-            has_negative = true;
-        }
-
-        let entry: EnumEntry = match serde_norway::from_value(entry_val.clone()) {
-            Ok(e) => e,
-            Err(err) => {
+    for raw_entry in entries_seq {
+        let entry = match raw_entry {
+            InlineEnumEntry::NegativeValue { value, .. } => {
+                failures.push(format!(
+                    "{}.{} ({block_origin}): negative value in enum_inline: {value}",
+                    schema.id, field.name
+                ));
+                has_negative = true;
+                continue;
+            }
+            InlineEnumEntry::Invalid(err) => {
                 failures.push(format!(
                     "{}.{} ({block_origin}): failed to parse entry: {err}",
                     schema.id, field.name
                 ));
                 continue;
             }
+            InlineEnumEntry::Valid { entry: e, .. } => e,
         };
 
         match entry.legacy_protocol_tags() {
@@ -506,15 +346,11 @@ fn validate_single_inline_block(
         }
 
         // R3: Unique names
-        if !names.insert(entry.name.clone()) {
+        if !names.insert(entry.name.as_str()) {
             failures.push(format!(
                 "{}.{} ({block_origin}): duplicate entry name '{}'",
                 schema.id, field.name, entry.name
             ));
-        }
-
-        if is_neg.is_some() {
-            continue;
         }
 
         let (start, end) = match entry.value {
@@ -567,8 +403,26 @@ fn validate_single_inline_block(
         return;
     }
 
-    // Exemption E2-c (spec-verified partial code tables)
-    if let Some(e2c) = lookup_e2c(&schema.id, &field.name) {
+    // Declarative partial-table exemption (`enum_inline_coverage:`)
+    if let Some(cov) = &field.enum_inline_coverage {
+        if !cov.partial {
+            failures.push(format!(
+                "{}.{} ({block_origin}): enum_inline_coverage.partial must be true",
+                schema.id, field.name
+            ));
+        }
+        if cov.provenance.trim().is_empty() {
+            failures.push(format!(
+                "{}.{} ({block_origin}): enum_inline_coverage.provenance must be non-empty",
+                schema.id, field.name
+            ));
+        }
+        if cov.codes.is_empty() {
+            failures.push(format!(
+                "{}.{} ({block_origin}): enum_inline_coverage.codes must be non-empty",
+                schema.id, field.name
+            ));
+        }
         // R1: Width fit
         for &(_start, end) in &entry_spans {
             if end > max_val {
@@ -579,14 +433,14 @@ fn validate_single_inline_block(
             }
         }
 
-        // R4: Totality over expected printed code set
-        let expected_set: BTreeSet<u64> = e2c.expected_codes.iter().copied().collect();
+        // R4: Totality over declared printed code set
+        let expected_set: BTreeSet<u64> = cov.codes.iter().copied().collect();
         if covered != expected_set {
             let missing: Vec<_> = expected_set.difference(&covered).copied().collect();
             let extra: Vec<_> = covered.difference(&expected_set).copied().collect();
             failures.push(format!(
                 "{}.{} ({block_origin}): covered set does not match printed code set from {} (missing: {missing:?}, extra: {extra:?})",
-                schema.id, field.name, e2c.primary_source
+                schema.id, field.name, cov.provenance
             ));
         }
         return;
@@ -640,11 +494,16 @@ fn validate_single_inline_block(
 }
 
 pub fn validate_inline_enums(schemas: &[PageSchema]) -> anyhow::Result<()> {
-    use crate::ir::version::Rev;
     let mut failures: Vec<String> = Vec::new();
 
     for schema in schemas {
         for field in &schema.fields {
+            if field.enum_inline_coverage.is_some() && field.enum_inline.is_none() {
+                failures.push(format!(
+                    "{}.{}: enum_inline_coverage requires enum_inline",
+                    schema.id, field.name
+                ));
+            }
             if let Some(base_val) = &field.enum_inline {
                 validate_single_inline_block(
                     schema,
@@ -681,38 +540,24 @@ pub fn validate_inline_enums(schemas: &[PageSchema]) -> anyhow::Result<()> {
 
                 if !inline_changes.is_empty() {
                     let mut highest_rev: Option<Rev> = None;
-                    let mut highest_val: Option<&serde_norway::Value> = None;
-                    let mut parse_failed = false;
+                    let mut highest_val: Option<&InlineEnumBlock> = None;
 
                     for change in &inline_changes {
-                        match Rev::parse(&change.rev) {
-                            Ok(rev) => {
-                                if highest_rev.is_none() || Some(rev) > highest_rev {
-                                    highest_rev = Some(rev);
-                                    highest_val = change.enum_inline.as_ref();
-                                }
-                            }
-                            Err(err) => {
-                                failures.push(format!(
-                                    "{}.{} (changed_in {}): invalid revision: {err}",
-                                    schema.id, field.name, change.rev
-                                ));
-                                parse_failed = true;
-                            }
+                        if highest_rev.is_none() || Some(change.rev) > highest_rev {
+                            highest_rev = Some(change.rev);
+                            highest_val = change.enum_inline.as_ref();
                         }
                     }
 
-                    if !parse_failed {
-                        if let Some(highest_val) = highest_val {
-                            let base_val = field.enum_inline.as_ref();
-                            if base_val != Some(highest_val) {
-                                failures.push(format!(
-                                    "{}.{} (base): base enum_inline must equal highest changed_in (rev {}) block",
-                                    schema.id,
-                                    field.name,
-                                    highest_rev.map(|r| r.as_str()).unwrap_or("unknown")
-                                ));
-                            }
+                    if let Some(highest_val) = highest_val {
+                        let base_val = field.enum_inline.as_ref();
+                        if base_val != Some(highest_val) {
+                            failures.push(format!(
+                                "{}.{} (base): base enum_inline must equal highest changed_in (rev {}) block",
+                                schema.id,
+                                field.name,
+                                highest_rev.map(|r| r.as_str()).unwrap_or("unknown")
+                            ));
                         }
                     }
                 }
@@ -744,9 +589,7 @@ pub fn validate_page_enum_refs(pages: &[PageSchema], enums: &[EnumSchema]) -> an
                     enum_ref
                 );
             }
-            // : validate each changed_in[].enum_ref through the same
-            // registry.  A typo in a versioned enum_ref would otherwise silently
-            // produce wrong per-rev output.
+            // Validate each changed_in[].enum_ref through the same registry.
             if let Some(entries) = &field.changed_in {
                 for entry in entries {
                     if let Some(ci_enum_ref) = &entry.enum_ref {

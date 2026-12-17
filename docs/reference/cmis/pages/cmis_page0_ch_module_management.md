@@ -4,7 +4,7 @@
 
 Source schema: `schemas/cmis/page-0ch-module-management.yaml`
 
-- Schema: `openxcvr.page.v1` (kind `page`), id `CmisPage0ChModuleManagement`
+- Schema: `openxcvr.page.v2` (kind `page`), id `CmisPage0ChModuleManagement`
 - Page address: `0Ch` — upper-half page: recorded offsets 128–255 map to page-buffer bytes 0–127
 - Size: 128 bytes
 - Spec: `cmis` revision `5.4`

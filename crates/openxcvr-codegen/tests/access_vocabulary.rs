@@ -137,7 +137,7 @@ use openxcvr_codegen::ir::version::applicable_revs;
 use openxcvr_codegen::parser::pages::load_page_schema;
 
 #[test]
-fn canonical_and_transitional_access_are_typed_without_new_wo_setters() {
+fn canonical_access_are_typed_and_retired_aliases_are_rejected() {
     for (spelling, access) in [
         ("ro", Access::Ro),
         ("rw", Access::Rw),
@@ -146,12 +146,6 @@ fn canonical_and_transitional_access_are_typed_without_new_wo_setters() {
         ("wo_sc", Access::WoSc),
         ("ro_cor", Access::RoCor),
         ("unknown", Access::Unknown),
-        ("cor", Access::RoCor),
-        ("rw_nv", Access::Rw),
-        ("rw_triggered", Access::Rw),
-        ("rw_v", Access::Rw),
-        ("rw_with_state_guard", Access::Rw),
-        ("implementation_defined", Access::Unknown),
     ] {
         let schema = parse_page_schema(&page(&format!(
             "  - {{ name: f, offset: 0, type: u8, access: {spelling} }}\n"
@@ -159,37 +153,42 @@ fn canonical_and_transitional_access_are_typed_without_new_wo_setters() {
         .unwrap();
         assert_eq!(schema.fields[0].access, Some(access));
         assert!(schema.fields[0].explicit_access.is_some());
-        // This legacy label was not read by any emitter; don't enable its setter
-        // merely because it now maps to canonical RW.
-        let expected = matches!(spelling, "rw" | "rww" | "rw_nv" | "rw_triggered" | "rw_v");
+        let expected = matches!(spelling, "rw" | "rww");
         assert_eq!(
             emit_page_per_rev(&schema, Rev::V3_0).contains("set_f"),
             expected,
             "{spelling}"
         );
     }
+    for retired in [
+        "cor",
+        "rw_nv",
+        "rw_triggered",
+        "rw_v",
+        "rw_with_state_guard",
+        "implementation_defined",
+    ] {
+        let err = parse_page_schema(&page(&format!(
+            "  - {{ name: f, offset: 0, type: u8, access: {retired} }}\n"
+        )))
+        .expect_err("retired access alias must fail at parse time");
+        assert!(
+            err.to_string().contains(retired),
+            "error should name retired access spelling {retired:?}: {err}"
+        );
+    }
 }
 
 #[test]
-fn legacy_latching_is_preserved_as_access_and_effect() {
-    for (latching, access, effect) in [
-        (
-            "clear_on_read",
-            Access::RoCor,
-            ReadEffectMetadata::ClearOnRead,
-        ),
-        (
-            "clear_on_read_when_condition_clears",
-            Access::RoCor,
-            ReadEffectMetadata::ClearOnRead,
-        ),
-        (
-            "implementation_defined",
-            Access::Unknown,
-            ReadEffectMetadata::Unknown,
-        ),
+fn canonical_access_implies_read_effect_without_legacy_latching() {
+    for (access_str, access, effect) in [
+        ("ro_cor", Access::RoCor, ReadEffectMetadata::ClearOnRead),
+        ("unknown", Access::Unknown, ReadEffectMetadata::Unknown),
     ] {
-        let schema = parse_page_schema(&page(&format!("  - {{ name: f, offset: 0, type: u8, access: ro, behavior: {{ latching: {latching} }} }}\n"))).unwrap();
+        let schema = parse_page_schema(&page(&format!(
+            "  - {{ name: f, offset: 0, type: u8, access: {access_str} }}\n"
+        )))
+        .unwrap();
         assert_eq!(schema.fields[0].access, Some(access));
         assert_eq!(schema.fields[0].read_effects(), vec![effect]);
     }
@@ -376,7 +375,7 @@ fn byte_effect_and_explicit_none_on_other_bits_conflict() {
         .unwrap_err()
         .to_string()
         .contains("contradictory read-effect"));
-    for access in ["unknown", "wo", "wo_sc", "cor"] {
+    for access in ["unknown", "wo", "wo_sc", "ro_cor"] {
         assert!(parse_page_schema(&page(&format!(
             "  - {{ name: f, offset: 0, type: u8, access: {access}, read_effect: none, read_effect_provenance: 'synthetic test authority' }}\n"
         )))
@@ -490,9 +489,8 @@ fn include_template_metadata_inherits_but_output_policy_is_unchanged() {
         tmp.path().join("_index.yaml"),
         r#"templates:
   flag:
-    access: ro
+    access: ro_cor
     flags: { is_dynamic: true, is_readable: true, is_ever_writable: true }
-    behavior: { latching: clear_on_read }
     read_effect_scope: byte
     read_effect_provenance: { source: standard, clause: latch }
     authority: { revision: '4.0' }
@@ -625,13 +623,12 @@ fn template_revision_overrides_use_the_existing_resolver() {
 }
 
 #[test]
-fn later_explicit_access_overrides_legacy_latching_without_leaking_back() {
+fn later_explicit_access_overrides_ro_cor_without_leaking_back() {
     let schema = parse_page_schema(&page(
         r#"  - name: flag
     offset: 0
     type: u8
-    access: ro
-    behavior: { latching: clear_on_read }
+    access: ro_cor
     changed_in:
       - { rev: '4.0', access: rw, read_effect: none, read_effect_provenance: 'synthetic test authority' }
       - { rev: '5.0', note: partial }

@@ -56,6 +56,7 @@ fields:
       - { value: 0x6, name: lane_7_or_data_path_starting_lane_7, description: "Lane 7 or Data Path starting on lane 7" }
       - { value: 0x7, name: lane_8_or_data_path_starting_lane_8, description: "Lane 8 or Data Path starting on lane 8" }
       - { value: 0xf, name: module, description: "Module, not associated with a lane or Data Path" }
+    enum_inline_coverage: { partial: true, codes: [0, 1, 2, 3, 4, 5, 6, 7, 15], provenance: "CMIS 5.3 Table 8-169 p.273" }
     provenance:
       section: "CMIS 5.3 § 8.22.1.1"
       pdf_page: 273

@@ -5,7 +5,7 @@ fields:
     offset: 128
     type: u16be
     access: ro
-    units: "10 µW/LSB"
+    unit: "10 µW/LSB"
     field_type: Monitor
     tags: [ELSFP, Monitor]
     scope: { module: true }
@@ -23,7 +23,7 @@ fields:
     offset: 130
     type: u16be
     access: ro
-    units: "10 µW/LSB"
+    unit: "10 µW/LSB"
     field_type: Monitor
     tags: [ELSFP, Monitor]
     scope: { module: true }
@@ -41,7 +41,7 @@ fields:
     offset: 132
     type: u16be
     access: ro
-    units: "100 µA/LSB"
+    unit: "100 µA/LSB"
     field_type: Monitor
     tags: [ELSFP, Monitor]
     scope: { module: true }
@@ -59,7 +59,7 @@ fields:
     offset: 134
     type: u16be
     access: ro
-    units: "100 µA/LSB"
+    unit: "100 µA/LSB"
     field_type: Monitor
     tags: [ELSFP, Monitor]
     scope: { module: true }
@@ -136,7 +136,7 @@ fields:
     offset: 141
     type: u16be
     access: ro
-    units: "100 µA/LSB"
+    unit: "100 µA/LSB"
     field_type: Alarm
     tags: [ELSFP, Alarm]
     scope: { module: true }
@@ -149,7 +149,7 @@ fields:
     offset: 143
     type: u16be
     access: ro
-    units: "100 µA/LSB"
+    unit: "100 µA/LSB"
     field_type: Alarm
     tags: [ELSFP, Alarm]
     scope: { module: true }
@@ -162,7 +162,7 @@ fields:
     offset: 145
     type: u16be
     access: ro
-    units: "100 µA/LSB"
+    unit: "100 µA/LSB"
     field_type: Warning
     tags: [ELSFP, Warning]
     scope: { module: true }
@@ -175,7 +175,7 @@ fields:
     offset: 147
     type: u16be
     access: ro
-    units: "100 µA/LSB"
+    unit: "100 µA/LSB"
     field_type: Warning
     tags: [ELSFP, Warning]
     scope: { module: true }
@@ -188,7 +188,7 @@ fields:
     offset: 149
     type: u16be
     access: ro
-    units: "10 µW/LSB"
+    unit: "10 µW/LSB"
     field_type: Alarm
     tags: [ELSFP, Alarm]
     scope: { module: true }
@@ -201,7 +201,7 @@ fields:
     offset: 151
     type: u16be
     access: ro
-    units: "10 µW/LSB"
+    unit: "10 µW/LSB"
     field_type: Alarm
     tags: [ELSFP, Alarm]
     scope: { module: true }
@@ -214,7 +214,7 @@ fields:
     offset: 153
     type: u16be
     access: ro
-    units: "10 µW/LSB"
+    unit: "10 µW/LSB"
     field_type: Warning
     tags: [ELSFP, Warning]
     scope: { module: true }
@@ -227,7 +227,7 @@ fields:
     offset: 155
     type: u16be
     access: ro
-    units: "10 µW/LSB"
+    unit: "10 µW/LSB"
     field_type: Warning
     tags: [ELSFP, Warning]
     scope: { module: true }
@@ -311,7 +311,7 @@ fields:
     bit_offset_expr: "(lane - 1) % 8"
     bit_width: 1
     type: bool
-    access: cor
+    access: ro_cor
     field_type: Alarm
     tags: [ELSFP, Alarm, Latch]
     scope: { module: true }
@@ -339,7 +339,7 @@ fields:
     bit_offset_expr: "(lane - 1) % 8"
     bit_width: 1
     type: bool
-    access: cor
+    access: ro_cor
     field_type: Warning
     tags: [ELSFP, Warning, Latch]
     scope: { module: true }
@@ -401,4 +401,5 @@ fields:
       - { value: 4, name: no_content, description: "No saved content" }
       - { value: 5..7, name: reserved_5_7, description: "Reserved for future status codes" }
       - { value: 8, name: failed, description: "Operation failed" }
+    enum_inline_coverage: { partial: true, codes: [1, 2, 3, 4, 5, 6, 7, 8], provenance: "ELSFP 1.0 Table 6 p.20" }
     provenance: { section: "OIF-ELSFP-CMIS-01.0 § 9", pdf_page: 20, table: "Table 6" }

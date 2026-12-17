@@ -1,5 +1,38 @@
 use serde::{Deserialize, Deserializer};
 
+use crate::ir::field_meta::deserialize_present_when;
+pub use crate::ir::field_meta::{
+    BankingDesc, BehaviorPartOf, ConditionLiteral, FieldBehavior, FieldConstraints, FieldDefault,
+    FieldEncoding, FieldSupplement, FieldVariants, InlineEnumBlock, InlineEnumEntry, PageSelect,
+    PartialInlineCoverage, PresentWhen, StructuredEncoding, StructuredVariants, VariantCase,
+    VariantCases, VariantDiscriminator, VariantMapTarget, VariantScalar, VariantWhen,
+};
+use crate::ir::version::{deserialize_opt_rev_for_key, deserialize_rev_for_key, Rev};
+
+fn de_opt_rev_since<'de, D: Deserializer<'de>>(d: D) -> Result<Option<Rev>, D::Error> {
+    deserialize_opt_rev_for_key(d, "since")
+}
+
+fn de_opt_rev_until<'de, D: Deserializer<'de>>(d: D) -> Result<Option<Rev>, D::Error> {
+    deserialize_opt_rev_for_key(d, "until")
+}
+
+fn de_rev_changed_in<'de, D: Deserializer<'de>>(d: D) -> Result<Rev, D::Error> {
+    deserialize_rev_for_key(d, "changed_in[].rev")
+}
+
+fn de_rev_renamed_from<'de, D: Deserializer<'de>>(d: D) -> Result<Rev, D::Error> {
+    deserialize_rev_for_key(d, "renamed_from.rev")
+}
+
+fn de_rev_aliased_to<'de, D: Deserializer<'de>>(d: D) -> Result<Rev, D::Error> {
+    deserialize_rev_for_key(d, "aliased_to[].rev")
+}
+
+fn de_rev_content_switch<'de, D: Deserializer<'de>>(d: D) -> Result<Rev, D::Error> {
+    deserialize_rev_for_key(d, "content_switch.bound[].since")
+}
+
 /// Primitive wire types that can appear in the `type:` field of a PageField.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FieldType {
@@ -102,6 +135,68 @@ impl FieldType {
         })
     }
 
+    /// Fixed wire bit width for scalar types; `None` for variable-length or
+    /// enum-referenced types whose width depends on `size_bytes` or `bit_width`.
+    pub fn fixed_bit_width(&self) -> Option<u32> {
+        if let Some(bits) = self.intrinsic_sub_byte_bits() {
+            return Some(bits);
+        }
+        match self {
+            FieldType::U8 | FieldType::I8 => Some(8),
+            FieldType::U16Be
+            | FieldType::I16Be
+            | FieldType::U16Le
+            | FieldType::F16Be
+            | FieldType::X16Be => Some(16),
+            FieldType::U32Be | FieldType::I32Be => Some(32),
+            FieldType::U64Le | FieldType::U64Be => Some(64),
+            FieldType::Ascii
+            | FieldType::Bitmap
+            | FieldType::Bytes
+            | FieldType::Composite
+            | FieldType::EnumRef => None,
+            _ => unreachable!(),
+        }
+    }
+
+    /// Fixed byte payload size for scalar wire types; variable-length and
+    /// composite types fall back to `size_bytes.unwrap_or(1)`.
+    pub fn payload_bytes(&self, size_bytes: Option<u32>) -> u32 {
+        match self.fixed_bit_width() {
+            Some(bits) => bits.div_ceil(8),
+            None => size_bytes.unwrap_or(1),
+        }
+    }
+
+    /// Catalog `FieldKind` variant identifier (used by Rust/C catalog emitters).
+    pub fn catalog_kind_name(&self) -> &'static str {
+        match self {
+            FieldType::Bool => "Bool",
+            FieldType::U2 => "U2",
+            FieldType::U3 => "U3",
+            FieldType::U4 => "U4",
+            FieldType::U5 => "U5",
+            FieldType::U6 => "U6",
+            FieldType::U7 => "U7",
+            FieldType::U8 => "U8",
+            FieldType::I8 => "I8",
+            FieldType::U16Be => "U16Be",
+            FieldType::I16Be => "I16Be",
+            FieldType::U16Le => "U16Le",
+            FieldType::U32Be => "U32Be",
+            FieldType::I32Be => "I32Be",
+            FieldType::U64Le => "U64Le",
+            FieldType::U64Be => "U64Be",
+            FieldType::F16Be => "F16Be",
+            FieldType::X16Be => "X16Be",
+            FieldType::Ascii => "Ascii",
+            FieldType::Bytes => "Bytes",
+            FieldType::Bitmap => "Bitmap",
+            FieldType::Composite => "Composite",
+            FieldType::EnumRef => "EnumRef",
+        }
+    }
+
     /// Canonical schema spelling of this wire type (the inverse of the serde
     /// variant mapping), used by documentation emitters.
     pub fn wire_name(&self) -> &'static str {
@@ -178,24 +273,16 @@ pub struct ReservedInstanceRange {
     pub end: u16,
 }
 
-/// Canonical permission vocabulary; legacy spellings are transitional aliases.
+/// Canonical permission vocabulary.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Access {
     Ro,
-    #[serde(
-        alias = "rw_nv",
-        alias = "rw_triggered",
-        alias = "rw_v",
-        alias = "rw_with_state_guard"
-    )]
     Rw,
     Rww,
     Wo,
     WoSc,
-    #[serde(alias = "cor")]
     RoCor,
-    #[serde(alias = "implementation_defined")]
     Unknown,
 }
 
@@ -450,8 +537,8 @@ pub struct ProvidesMapping {
     /// Select an exact index of a non-lane field dimension.
     #[serde(default)]
     pub instance: Option<BindingInstance>,
-    #[serde(default, deserialize_with = "present_value")]
-    pub present_when: Option<serde_norway::Value>,
+    #[serde(default, deserialize_with = "deserialize_present_when")]
+    pub present_when: Option<PresentWhen>,
     #[serde(default, deserialize_with = "present_string")]
     pub lsb_units: Option<String>,
     /// Select this direct scalar only when it is the uniquely advertised source.
@@ -512,7 +599,7 @@ pub struct EnumNameBefore {
 #[serde(deny_unknown_fields)]
 pub struct EnumerationEvidence {
     pub name: String,
-    pub when: serde_norway::Value,
+    pub when: PresentWhen,
     pub guard_before: Option<EvidenceGuard>,
     pub unified: String,
     pub group: Option<String>,
@@ -528,7 +615,7 @@ pub struct EnumerationEvidence {
 #[serde(deny_unknown_fields)]
 pub struct EvidenceGuard {
     pub until: String,
-    pub when: serde_norway::Value,
+    pub when: PresentWhen,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -602,16 +689,13 @@ pub struct PageField {
     #[serde(default)]
     pub composite_ref: Option<String>,
 
-    // encoding can be a plain string ("bcd") or a structured map
-    // ({kind: scaled_signed, lsb_units: ...}) — keep as raw YAML Value
+    /// Typed `encoding:` declaration (plain string like `"bcd"` or structured map).
     #[serde(default)]
-    pub encoding: Option<serde_norway::Value>,
+    pub encoding: Option<FieldEncoding>,
 
-    // Field-level physical units. Schemas record this under two spellings:
-    // `unit:` (cmis, sff families) and `units:` (elsfp-1.0). The alias keeps
-    // the IR from silently dropping the plural spelling; the markdown
-    // reference renders the recorded string verbatim — never a derived unit.
-    #[serde(default, alias = "units")]
+    /// Field-level physical units (`unit:`). The markdown reference renders the
+    /// recorded string verbatim — never a derived unit.
+    #[serde(default)]
     pub unit: Option<String>,
 
     #[serde(default)]
@@ -643,42 +727,45 @@ pub struct PageField {
     #[serde(default)]
     pub instances: Option<InstancesDesc>,
 
-    // polymorphic variants — kept as raw YAML for now
+    /// Typed polymorphic variants declaration.
     #[serde(default)]
-    pub variants: Option<serde_norway::Value>,
+    pub variants: Option<FieldVariants>,
 
-    // conditional presence. An explicit YAML null is preserved
-    // (Some(Value::Null)) — it is a malformed condition, not an omitted
-    // one, and presence classification must fail loud on it.
-    #[serde(default, deserialize_with = "present_value")]
-    pub present_when: Option<serde_norway::Value>,
+    /// Typed conditional presence. An explicit YAML null is preserved as
+    /// `Some(PresentWhen::Malformed { .. })` so presence classification fails loud.
+    #[serde(default, deserialize_with = "deserialize_present_when")]
+    pub present_when: Option<PresentWhen>,
 
-    // Inline enum definitions for bool / small-int fields
+    /// Typed inline enum definitions for bool / small-int fields.
     #[serde(default)]
-    pub enum_inline: Option<serde_norway::Value>,
+    pub enum_inline: Option<InlineEnumBlock>,
 
-    // Remaining metadata — kept as raw YAML
+    /// Declarative partial-table exemption metadata for `enum_inline:` blocks
+    /// whose printed spec table omits some wire codes.
+    #[serde(default)]
+    pub enum_inline_coverage: Option<PartialInlineCoverage>,
+
+    // Documentary metadata
     #[serde(default)]
     pub provenance: Option<serde_norway::Value>,
     #[serde(default)]
     pub scope: Option<serde_norway::Value>,
     #[serde(default)]
-    pub behavior: Option<serde_norway::Value>,
+    pub behavior: Option<FieldBehavior>,
     #[serde(default)]
-    pub constraints: Option<serde_norway::Value>,
+    pub constraints: Option<FieldConstraints>,
     #[serde(default, rename = "default")]
-    pub default_value: Option<serde_norway::Value>,
+    pub default_value: Option<FieldDefault>,
     #[serde(default)]
     pub template: Option<String>,
-    // supplement can be a string or a structured map — keep as raw Value
     #[serde(default)]
-    pub supplement: Option<serde_norway::Value>,
+    pub supplement: Option<FieldSupplement>,
 
     // version metadata
-    #[serde(default)]
-    pub since: Option<String>,
-    #[serde(default)]
-    pub until: Option<String>,
+    #[serde(default, deserialize_with = "de_opt_rev_since")]
+    pub since: Option<Rev>,
+    #[serde(default, deserialize_with = "de_opt_rev_until")]
+    pub until: Option<Rev>,
     #[serde(default)]
     pub changed_in: Option<Vec<ChangedInEntry>>,
     #[serde(default)]
@@ -702,9 +789,9 @@ pub struct PageField {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ContentSwitchBound {
-    /// First family revision the bound applies from (a valid revision
-    /// string; validated at parse time).
-    pub since: String,
+    /// First family revision the bound applies from (validated at deserialize time).
+    #[serde(deserialize_with = "de_rev_content_switch")]
+    pub since: Rev,
     /// How the module signals the switch has settled:
     /// `tnack_advertised` (CMIS 4.0 § 8.11.1) or `tddcs` (CMIS 5.0+
     /// § 8.13.1 / Table 10-5).
@@ -734,17 +821,18 @@ pub struct ContentSwitchDesc {
 /// policy and read-effect authority) and the `note` annotation remain
 /// accepted. `provides` is a field-row key, not a revision key, so it is
 /// rejected here.
-#[derive(Debug, Clone, Default, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ChangedInEntry {
-    pub rev: String,
+    #[serde(deserialize_with = "de_rev_changed_in")]
+    pub rev: Rev,
     /// Revision-specific sub-byte width (e.g. CMIS 4.0 TWI speed bits 3:2).
     #[serde(default)]
     pub bit_width: Option<u32>,
     /// Revision-specific meanings of the raw small-integer codes.
     #[serde(default)]
-    pub enum_inline: Option<serde_norway::Value>,
-    /// Legacy emitter policy captured before access alias normalization.
+    pub enum_inline: Option<InlineEnumBlock>,
+    /// Legacy emitter policy captured before template inheritance.
     #[serde(skip)]
     pub setter_eligible: Option<bool>,
     #[serde(default)]
@@ -754,21 +842,15 @@ pub struct ChangedInEntry {
     #[serde(default, deserialize_with = "present_value")]
     pub provenance: Option<serde_norway::Value>,
     #[serde(default)]
-    pub behavior: Option<serde_norway::Value>,
+    pub behavior: Option<FieldBehavior>,
     #[serde(flatten)]
     pub metadata: FieldMetadata,
     #[serde(default)]
     pub enum_ref: Option<String>,
     #[serde(rename = "type", default)]
     pub ty: Option<FieldType>,
-    /// Human annotation per : every other `changed_in` key is applied
-    /// — `rev`, `bit_width`, `enum_inline`, `access`, `flags`, `provenance`,
-    /// `behavior`, `enum_ref`, `type`, plus the flattened `FieldMetadata` keys
-    /// `emit_value`, `read_effect`, `read_effect_scope`,
-    /// `read_effect_provenance`, `change_source`, `authority` (fifteen in all) —
-    /// while `note` alone is documentary: accepted for schema author clarity
-    /// and inherited across partial overrides, but never applied to generated
-    /// code.
+    /// Human annotation: accepted for schema author clarity and inherited
+    /// across partial overrides, but never applied to generated code.
     #[serde(default)]
     pub note: Option<String>,
 }
@@ -776,29 +858,53 @@ pub struct ChangedInEntry {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RenamedFromEntry {
-    pub rev: String,
+    #[serde(deserialize_with = "de_rev_renamed_from")]
+    pub rev: Rev,
     pub old_name: String,
 }
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct AliasedToEntry {
-    pub rev: String,
+    #[serde(deserialize_with = "de_rev_aliased_to")]
+    pub rev: Rev,
     pub new_name: String,
+}
+
+/// Reusable field-metadata template declared in `_index.yaml` (`templates:` map).
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MetadataTemplate {
+    #[serde(default)]
+    pub access: Option<Access>,
+    #[serde(default)]
+    pub flags: Option<FieldFlags>,
+    #[serde(default)]
+    pub behavior: Option<FieldBehavior>,
+    #[serde(default)]
+    pub provenance: Option<serde_norway::Value>,
+    #[serde(flatten)]
+    pub metadata: FieldMetadata,
+    #[serde(default, deserialize_with = "de_opt_rev_since")]
+    pub since: Option<Rev>,
+    #[serde(default, deserialize_with = "de_opt_rev_until")]
+    pub until: Option<Rev>,
+    #[serde(default)]
+    pub changed_in: Option<Vec<ChangedInEntry>>,
+    #[serde(default)]
+    pub field_type: Option<String>,
+    #[serde(default)]
+    pub tags: Vec<String>,
+    #[serde(default)]
+    pub scope: Option<serde_norway::Value>,
 }
 
 /// Partial behavior maps inherit omitted keys. A present null-valued key
 /// overrides that key; whole-map null deserializes as absence at the caller.
 /// Non-map values retain the existing replacement semantics.
-pub(crate) fn inherit_behavior(
-    base: &mut Option<serde_norway::Value>,
-    later: &serde_norway::Value,
-) {
-    if let (Some(base), Some(overrides)) = (
-        base.as_mut().and_then(|b| b.as_mapping_mut()),
-        later.as_mapping(),
-    ) {
-        base.extend(overrides.clone());
+pub(crate) fn inherit_behavior(base: &mut Option<FieldBehavior>, later: &FieldBehavior) {
+    if let Some(base) = base.as_mut() {
+        base.inherit(later);
     } else {
         *base = Some(later.clone());
     }
@@ -863,15 +969,14 @@ impl FieldFlags {
 
 impl PageField {
     pub fn reserved_instance_range(&self) -> Result<Option<ReservedInstanceRange>, String> {
-        let Some(raw) = self
+        let Some(range_res) = self
             .behavior
             .as_ref()
-            .and_then(|b| b.get("reserved_instances"))
+            .and_then(|b| b.reserved_instances.as_ref())
         else {
             return Ok(None);
         };
-        let range: ReservedInstanceRange = serde_norway::from_value(raw.clone())
-            .map_err(|e| format!("invalid behavior.reserved_instances: {e}"))?;
+        let range = range_res.clone()?;
         let interior = self.instances.as_ref().is_some_and(|dim| {
             0 <= dim.start
                 && dim.start < i64::from(range.start)
@@ -901,21 +1006,6 @@ impl PageField {
 
     pub fn emits_value(&self) -> bool {
         self.metadata.emit_value.unwrap_or(true)
-    }
-
-    pub(crate) fn normalize_legacy_access(&mut self) {
-        match self
-            .behavior
-            .as_ref()
-            .and_then(|b| b.get("latching"))
-            .and_then(|v| v.as_str())
-        {
-            Some("clear_on_read" | "clear_on_read_when_condition_clears") => {
-                self.access = Some(Access::RoCor)
-            }
-            Some("implementation_defined") => self.access = Some(Access::Unknown),
-            _ => {}
-        }
     }
 
     pub fn emits_setter(&self) -> bool {
@@ -986,23 +1076,54 @@ impl PageField {
 
     /// Effective bit width of one instance of this field: the recorded
     /// `bit_width` when present, else the width implied by the wire type,
-    /// else `size_bytes * 8`. This is the single width defaulting rule —
-    /// `bit_coverage` and the documentation emitter share it.
+    /// else `size_bytes * 8`. Single source of truth shared by `bit_coverage`,
+    /// `lower`, `presence`, and documentation emitters.
     pub fn effective_bit_width(&self) -> u32 {
         self.bit_width.unwrap_or_else(|| {
             self.ty
-                .intrinsic_sub_byte_bits()
-                .unwrap_or_else(|| match self.ty {
-                    FieldType::U16Be
-                    | FieldType::I16Be
-                    | FieldType::U16Le
-                    | FieldType::F16Be
-                    | FieldType::X16Be => 16,
-                    FieldType::U32Be | FieldType::I32Be => 32,
-                    FieldType::U64Le | FieldType::U64Be => 64,
-                    _ => self.size_bytes.unwrap_or(1).saturating_mul(8),
-                })
+                .fixed_bit_width()
+                .unwrap_or_else(|| self.size_bytes.unwrap_or(1).saturating_mul(8))
         })
+    }
+
+    /// True if this field addresses sub-byte bits rather than whole bytes.
+    pub fn is_sub_byte(&self) -> bool {
+        self.ty.intrinsic_sub_byte_bits().is_some()
+            || self.bit_offset.is_some()
+            || self.bit_offset_expr.is_some()
+            || self.bit_width.is_some()
+    }
+
+    /// Byte span occupied by one instance of this field (1 for sub-byte fields).
+    pub fn byte_width(&self) -> Result<u32, String> {
+        if self.is_sub_byte() {
+            return Ok(1);
+        }
+        let width = match self.ty {
+            FieldType::EnumRef => 1,
+            _ => self.ty.payload_bytes(self.size_bytes),
+        };
+        if width == 0 {
+            return Err(format!("{}: byte width must be positive", self.name));
+        }
+        Ok(width)
+    }
+
+    /// Evaluate the flat byte offset for this field (or one instance of it).
+    pub fn resolve_offset(&self, instance: Option<i64>) -> Result<i64, String> {
+        match (&self.offset_expr, self.offset, instance) {
+            (Some(expr), _, Some(index)) => {
+                let var = self
+                    .instances
+                    .as_ref()
+                    .map(|i| i.index.as_str())
+                    .unwrap_or("");
+                crate::expr::compute(expr, var, index)
+            }
+            (_, Some(offset), _) => Ok(i64::from(offset)),
+            (Some(expr), _, None) => Err(format!("field {self:?} needs an instance for {expr:?}")),
+            (None, None, _) => Err(format!("field {} has no offset", self.name)),
+        }
     }
 
     /// Expand addressing using the same expression evaluator as page emitters.
@@ -1109,24 +1230,21 @@ impl PageField {
     /// `(start, end)` byte range it covers (inclusive on both ends).
     /// Returns `None` for any other encoding or when the encoding key is absent.
     pub fn checksum_region(&self) -> Option<(u32, u32)> {
-        let enc = self.encoding.as_ref()?;
-        let map = enc.as_mapping()?;
-        let kind = map.get("kind")?.as_str()?;
-        if kind != "checksum" {
+        let enc = self.encoding.as_ref()?.as_structured()?;
+        if enc.kind.as_deref() != Some("checksum") {
             return None;
         }
-        let algo = map.get("algorithm")?.as_str()?;
-        if algo != "sum8" {
+        if enc.algorithm.as_deref() != Some("sum8") {
             return None;
         }
-        let range = map.get("covers_range")?.as_sequence()?;
+        let range = enc.covers_range.as_ref()?;
         // exactly [start, end] — a 1- or 3-element list is a malformed schema,
         // not a non-checksum field; refuse it rather than silently truncating.
         if range.len() != 2 {
             return None;
         }
-        let start = u32::try_from(range.first()?.as_u64()?).ok()?;
-        let end = u32::try_from(range.get(1)?.as_u64()?).ok()?;
+        let start = u32::try_from(range[0]).ok()?;
+        let end = u32::try_from(range[1]).ok()?;
         Some((start, end))
     }
 
@@ -1279,25 +1397,23 @@ pub struct PageSchema {
     #[serde(default)]
     pub provenance: Option<serde_norway::Value>,
     /// Page-level presence, classified by the shared presence classifier.
-    #[serde(default, deserialize_with = "present_value")]
-    pub present_when: Option<serde_norway::Value>,
-    /// Banked-page declaration. Consumed from
-    /// the raw document by `emitters::rust::catalog::page_catalog_info`;
-    /// declared here so the IR does not silently drop it.
+    #[serde(default, deserialize_with = "deserialize_present_when")]
+    pub present_when: Option<PresentWhen>,
+    /// Banked-page declaration (`banking:` block).
     #[serde(default)]
-    pub banking: Option<serde_norway::Value>,
+    pub banking: Option<BankingDesc>,
     /// Declarative bank admission; required when banking is declared.
     #[serde(default)]
     pub bank_limits: Option<BankLimits>,
-    /// SFF-8472 A2h upper-page selector value (`00h`…`03h`). Consumed from
-    /// the raw document by `emitters::rust::catalog::page_catalog_info`;
-    /// declared here so the IR does not silently drop it.
+    /// SFF-8472 A2h upper-page selector value (`00h`…`03h`).
     #[serde(default)]
-    pub page_select: Option<serde_norway::Value>,
-    /// Field path holding the A2h page selector value. No consumer in the
-    /// repo; retained raw so the key is declared vocabulary.
+    pub page_select: Option<PageSelect>,
+    /// Field path holding the A2h page selector value.
     #[serde(default)]
-    pub page_select_field: Option<serde_norway::Value>,
+    pub page_select_field: Option<String>,
+    /// Source file path attached by the page loader (zero disk re-reads).
+    #[serde(skip)]
+    pub source_path: Option<std::path::PathBuf>,
 }
 
 /// Convert flat schema offsets to offsets within the page buffer.
@@ -1313,6 +1429,14 @@ pub(crate) fn page_base(schema: &PageSchema) -> i64 {
 }
 
 impl PageSchema {
+    pub fn is_banked(&self) -> bool {
+        self.banking.is_some()
+    }
+
+    pub fn page_select_byte(&self) -> Option<u8> {
+        self.page_select.as_ref().and_then(PageSelect::byte)
+    }
+
     /// Value emitters use this view; catalogs and read classifiers must use
     /// the complete field set, including metadata-only fields.
     pub fn value_fields(&self) -> impl Iterator<Item = &PageField> {

@@ -1,4 +1,4 @@
-schema: openxcvr.page.v1
+schema: openxcvr.page.v2
 kind: page
 id: page_a2h_diagnostics_base
 title: SFF-8472 A2h Diagnostics Base

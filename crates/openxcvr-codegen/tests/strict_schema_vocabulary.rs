@@ -2,37 +2,18 @@
 //! rejected, and every schema document a production loader exists for must
 //! keep loading through those loaders.
 //!
-//! Coverage, measured against the `schemas/` tree (the counts below are the
-//! current census, recorded so the next reader knows what these guards own;
-//! loader and template assertions are floors and path pins, while bucket
-//! totality is an exact census):
-//!
-//! * the **298 strict-namespace documents** — 156 `openxcvr.page.v1` +
-//!   6 `openxcvr.page.v2` + 86 `openxcvr.enum.v2` +
-//!   2 `openxcvr.state_machine.v1` + 1 `openxcvr.state_machine.v2` +
-//!   33 `openxcvr.cdb_command.v1` +
-//!   4 `openxcvr.tom_message.v1` + 1 `openxcvr.calibration.v1` +
-//!   1 `openxcvr.unified_vocabulary.v1` + 8 `openxcvr.unified_area.v1` — each
-//!   loaded by its production loader;
-//! * the **16 strict index documents** — 15 `openxcvr.schema_index.v1` +
-//!   1 `openxcvr.cdb_command_index.v1` — each loaded strictly through
-//!   `IndexFile` (and their 36 templates validated);
-//! * the **118 field/entry fragments**, deserialized transitively by the
-//!   strict documents that include them.
-//!
-//! All 432 schema files under `schemas/` are covered across these buckets:
-//! 298 strict documents + 16 strict index documents + 118 fragments = 432 schema
-//! files total. The unified area documents are controls, firmware, health,
-//! identity, media, monitoring, readings and status.
+//! Coverage over `schemas/` is enforced by totality and non-empty invariants
+//! (0 uncovered YAML files, 0 orphan fragments, every active schema namespace
+//! present, and every versioned page declaring `openxcvr.page.v2`) rather than
+//! brittle exact file-count pins.
 //!
 //! The callable validator owns traversal and dispatch. These tests pin its
 //! coverage on the real tree and keep paired controls for strict loaders:
 //! the same document with a correctly spelled key must load.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-use openxcvr_codegen::parser::calibration::load_calibration_schema;
 use openxcvr_codegen::parser::cdb_commands::load_cdb_command_schema;
 use openxcvr_codegen::parser::enums::load_enum_schema;
 use openxcvr_codegen::parser::index::{load_index_file, IndexLoader};
@@ -73,34 +54,87 @@ fn every_schema_document_loads_through_the_production_loaders() {
 
 #[test]
 fn every_schema_yaml_file_is_in_a_covered_bucket() {
-    let census =
-        validate_schema_vocabulary(&schema_root()).expect("strict production schema census");
+    let root = schema_root();
+    let census = validate_schema_vocabulary(&root).expect("strict production schema census");
+
+    let mut disk_yaml_files = BTreeSet::new();
+    for entry in walkdir::WalkDir::new(&root) {
+        let entry = entry.expect("walk schemas/");
+        let path = entry.path();
+        if path
+            .extension()
+            .is_some_and(|ext| ext == "yaml" || ext == "yml")
+        {
+            disk_yaml_files.insert(path.to_path_buf());
+        }
+    }
+
+    let mut covered = BTreeSet::new();
+    covered.extend(census.documents.keys().cloned());
+    covered.extend(census.indexes.keys().cloned());
+    covered.extend(census.fragments.iter().cloned());
+
+    // Disjointness and totality: zero uncovered files, zero double-counted files.
     assert_eq!(
         census.documents.len() + census.indexes.len() + census.fragments.len(),
-        432
+        covered.len(),
+        "census buckets must be pairwise disjoint"
     );
-    assert_eq!(census.documents.len(), 298);
-    assert_eq!(census.indexes.len(), 16);
-    assert_eq!(census.fragments.len(), 118);
-    let mut kinds = BTreeMap::new();
-    for kind in census.documents.into_values() {
-        *kinds.entry(kind).or_default() += 1;
-    }
     assert_eq!(
-        kinds,
-        BTreeMap::from([
-            ("openxcvr.calibration.v1".to_string(), 1),
-            ("openxcvr.cdb_command.v1".to_string(), 33),
-            ("openxcvr.enum.v2".to_string(), 86),
-            ("openxcvr.page.v1".to_string(), 156),
-            ("openxcvr.page.v2".to_string(), 6),
-            ("openxcvr.state_machine.v1".to_string(), 2),
-            ("openxcvr.state_machine.v2".to_string(), 1),
-            ("openxcvr.tom_message.v1".to_string(), 4),
-            ("openxcvr.unified_area.v1".to_string(), 8),
-            ("openxcvr.unified_vocabulary.v1".to_string(), 1),
-        ]),
-        "strict-namespace category counts drifted"
+        covered, disk_yaml_files,
+        "every YAML file under schemas/ must belong to exactly one covered bucket"
+    );
+    assert!(
+        !census.documents.is_empty(),
+        "documents bucket must be non-empty"
+    );
+    assert!(
+        !census.indexes.is_empty(),
+        "indexes bucket must be non-empty"
+    );
+    assert!(
+        !census.fragments.is_empty(),
+        "fragments bucket must be non-empty"
+    );
+
+    let mut kinds: BTreeMap<String, usize> = BTreeMap::new();
+    for (path, kind) in &census.documents {
+        *kinds.entry(kind.clone()).or_default() += 1;
+        if kind == "openxcvr.page.v1" || kind == "openxcvr.page.v2" {
+            let page = load_page_schema(path)
+                .unwrap_or_else(|e| panic!("page {} must load: {e:#}", path.display()));
+            if page.is_versioned() {
+                assert_eq!(
+                    kind,
+                    "openxcvr.page.v2",
+                    "versioned page {} must declare openxcvr.page.v2",
+                    path.display()
+                );
+            } else {
+                assert_eq!(
+                    kind,
+                    "openxcvr.page.v1",
+                    "unversioned page {} must declare openxcvr.page.v1",
+                    path.display()
+                );
+            }
+        }
+    }
+    let observed_kinds: BTreeSet<&str> = kinds.keys().map(String::as_str).collect();
+    let expected_kinds = BTreeSet::from([
+        "openxcvr.cdb_command.v1",
+        "openxcvr.enum.v2",
+        "openxcvr.page.v1",
+        "openxcvr.page.v2",
+        "openxcvr.state_machine.v1",
+        "openxcvr.state_machine.v2",
+        "openxcvr.tom_message.v1",
+        "openxcvr.unified_area.v1",
+        "openxcvr.unified_vocabulary.v1",
+    ]);
+    assert_eq!(
+        observed_kinds, expected_kinds,
+        "strict-namespace active kinds drifted"
     );
 }
 
@@ -901,59 +935,6 @@ fn rejects_unknown_field_key_in_tom_message() {
     );
     assert!(
         msg.contains("tom.yaml"),
-        "error must name the document file: {msg}"
-    );
-}
-
-#[test]
-fn rejects_unknown_top_level_key_in_calibration() {
-    let src = schema_root().join("sff-8472/calibration-internal-vs-external.yaml");
-    let content = std::fs::read_to_string(&src).expect("read calibration");
-    let dir = tempfile::tempdir().expect("tempdir");
-    let cal_file = dir.path().join("cal.yaml");
-    std::fs::write(&cal_file, &content).expect("write control cal");
-    load_calibration_schema(&cal_file).unwrap_or_else(|e| {
-        panic!("control must load: the real calibration document is valid: {e:#}")
-    });
-
-    let bad = format!("unknown_top_level_key: true\n{content}");
-    std::fs::write(&cal_file, bad).expect("write bad cal");
-    let err = load_calibration_schema(&cal_file)
-        .expect_err("unknown top-level key in calibration must fail, not pass silently");
-    let msg = format!("{err:#}");
-    assert!(
-        msg.contains("unknown_top_level_key"),
-        "error must name the unknown key: {msg}"
-    );
-    assert!(
-        msg.contains("cal.yaml"),
-        "error must name the document file: {msg}"
-    );
-}
-
-#[test]
-fn rejects_unknown_nested_key_in_calibration() {
-    let src = schema_root().join("sff-8472/calibration-internal-vs-external.yaml");
-    let content = std::fs::read_to_string(&src).expect("read calibration");
-    let dir = tempfile::tempdir().expect("tempdir");
-    let cal_file = dir.path().join("cal.yaml");
-    std::fs::write(&cal_file, &content).expect("write control cal");
-    load_calibration_schema(&cal_file).unwrap_or_else(|e| {
-        panic!("control must load: the real calibration document is valid: {e:#}")
-    });
-
-    let bad = content.replace("page_address: A0h", "page_addrez: A0h");
-    assert_ne!(content, bad, "document must declare page_address: A0h");
-    std::fs::write(&cal_file, bad).expect("write bad cal");
-    let err = load_calibration_schema(&cal_file)
-        .expect_err("misspelled key in calibration must fail, not pass silently");
-    let msg = format!("{err:#}");
-    assert!(
-        msg.contains("page_addrez"),
-        "error must name the misspelled key: {msg}"
-    );
-    assert!(
-        msg.contains("cal.yaml"),
         "error must name the document file: {msg}"
     );
 }

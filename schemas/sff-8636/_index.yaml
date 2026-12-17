@@ -79,8 +79,7 @@ templates:
   flag:
     field_type: Flag
     tags: [Flag]
-    access: ro
-    behavior: { latching: clear_on_read }
+    access: ro_cor
     flags: { is_required: false, is_readable: true, is_writable: false, is_ever_writable: false, is_dynamic: true }
 
   mask:

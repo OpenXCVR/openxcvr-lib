@@ -4,7 +4,7 @@
 
 Source schema: `schemas/sff-8636/lower-memory.yaml`
 
-- Schema: `openxcvr.page.v1` (kind `page`), id `Sff8636LowerMemory`
+- Schema: `openxcvr.page.v2` (kind `page`), id `Sff8636LowerMemory`
 - Page address: `lower` — recorded offsets are page-buffer bytes from 0
 - Size: 128 bytes
 - Spec: `sff-8636` revision `2.11`

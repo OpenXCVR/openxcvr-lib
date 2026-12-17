@@ -319,6 +319,7 @@ fn c_catalog_header_and_source_emit_the_table() {
 #[test]
 fn catalog_projects_effective_metadata_and_coalesces_only_equivalent_rows() {
     use openxcvr_codegen::emitters::rust::catalog::derive_rows;
+    use openxcvr_codegen::ir::version::Rev;
     let tmp = tempfile::tempdir().unwrap();
     let source = r#"
 schema: openxcvr.page.v1
@@ -353,24 +354,24 @@ fields:
     let changing: Vec<_> = rows.iter().filter(|r| r.name == "changing").collect();
     assert_eq!(changing.len(), 4, "one row per effective metadata span");
     for (row, since, until, effects, change) in [
-        (changing[0], None, Some((4, 0)), vec![], None),
+        (changing[0], None, Some(Rev::V4_0), vec![], None),
         (
             changing[1],
-            Some((4, 0)),
-            Some((5, 0)),
+            Some(Rev::V4_0),
+            Some(Rev::V5_0),
             vec!["None"],
             Some("Dynamic"),
         ),
         (
             changing[2],
-            Some((5, 0)),
-            Some((5, 3)),
+            Some(Rev::V5_0),
+            Some(Rev::V5_3),
             vec!["Unknown"],
             Some("Dynamic"),
         ),
         (
             changing[3],
-            Some((5, 3)),
+            Some(Rev::V5_3),
             None,
             vec!["None"],
             Some("Dynamic"),
@@ -433,17 +434,13 @@ fn real_catalog_has_exactly_one_identity_per_applicable_schema_field_and_revisio
     let rows = derive_rows(
         &schemas,
         "cmis",
-        &openxcvr_codegen::emitters::rust::catalog::page_catalog_info(&paths).unwrap(),
+        &openxcvr_codegen::emitters::rust::catalog::catalog_info_from_pages(&schemas),
     )
     .unwrap();
     for rev in Rev::CMIS_ALL {
-        let pair = {
-            let (a, b) = rev.as_str().split_once('.').unwrap();
-            (a.parse::<u8>().unwrap(), b.parse::<u8>().unwrap())
-        };
         let applicable_rows: Vec<_> = rows
             .iter()
-            .filter(|r| r.since.is_none_or(|s| s <= pair) && r.until.is_none_or(|u| pair < u))
+            .filter(|r| r.since.is_none_or(|s| s <= *rev) && r.until.is_none_or(|u| *rev < u))
             .collect();
         let actual: BTreeSet<_> = applicable_rows
             .iter()

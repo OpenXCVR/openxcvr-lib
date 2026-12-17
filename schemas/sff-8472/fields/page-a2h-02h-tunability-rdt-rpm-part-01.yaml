@@ -132,8 +132,7 @@ fields:
     type: bitmap
     field_type: Flag
     tags: [Flag, SupplementDefined]
-    access: ro
-    behavior: { latching: clear_on_read }
+    access: ro_cor
     scope: { module: true }
     flags: { is_required: false, is_readable: true, is_writable: false, is_ever_writable: false, is_dynamic: true }
     provenance: { section: "SFF-8472 v12.5a § 12", pdf_page: 53, table: "Table 12-1", quote: "Latched Status", lineage: "SFF-8472 Rev 12.5a change history, Rev 12.5: Sections 12.1-12.3 define the A2h Page 02h feature advertisement, RDT and the new Remote Performance Monitoring memory map (RDT content previously Section 10.6 of Rev 12.4)" }

@@ -22,10 +22,10 @@ pub fn emit_enum(schema: &EnumSchema) -> String {
                 }
                 item.insert("title".to_string(), json!(entry.name));
                 if let Some(since) = &entry.since {
-                    item.insert("x-openxcvr-since".to_string(), json!(since));
+                    item.insert("x-openxcvr-since".to_string(), json!(since.as_str()));
                 }
                 if let Some(until) = &entry.until {
-                    item.insert("x-openxcvr-until".to_string(), json!(until));
+                    item.insert("x-openxcvr-until".to_string(), json!(until.as_str()));
                 }
                 Some(Value::Object(item))
             } else {
@@ -249,8 +249,12 @@ mod tests {
         );
         schema.entries[0].description = Some("ModuleLowPwr steady state.".into());
         schema.entries[1].description = Some("ModuleReady operational state.".into());
-        schema.entries[1].since = Some("4.0".to_string());
-        schema.entries[1].until = Some("5.2".to_string());
+        schema.entries[1].since = Some(crate::ir::version::RevSpec::Valid(
+            crate::ir::version::Rev::V4_0,
+        ));
+        schema.entries[1].until = Some(crate::ir::version::RevSpec::Valid(
+            crate::ir::version::Rev::V5_2,
+        ));
         schema
     }
 

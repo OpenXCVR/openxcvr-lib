@@ -112,7 +112,7 @@ fields:
     offset: 146
     size_bytes: 2
     type: u16be
-    units: "0.1 ms"
+    unit: "0.1 ms"
     access: ro
     description: "Fine interval with the plural-units spelling"
   - name: present_field
@@ -576,11 +576,6 @@ fn kind_inventory_and_namespace_reporting() {
         "schema: openxcvr.state_machine.v1\nkind: state_machine\nid: GoodSm\ntitle: Good Sm\n",
     )
     .unwrap();
-    std::fs::write(
-        good.join("cal.yaml"),
-        "schema: openxcvr.calibration.v1\nkind: calibration\nid: GoodCal\ntitle: Good Cal\n",
-    )
-    .unwrap();
 
     std::fs::write(
         bad.join("_index.yaml"),
@@ -663,10 +658,6 @@ fn kind_inventory_and_namespace_reporting() {
         spec_index.contains("| `state_machine` | 1 | rendered as Rust behaviour tables under generated/fsm/ — not rendered as Markdown reference content |"),
         "state_machine gap row missing:\n{spec_index}"
     );
-    assert!(
-        spec_index.contains("| `calibration` | 1 | not rendered — scaffold IR exists (`ir::calibration`) but it is not wired into the generate pipeline (visible gap) |"),
-        "calibration gap row missing:\n{spec_index}"
-    );
 
     let coverage = spec_index
         .split("## Schema-kind coverage\n\n")
@@ -678,7 +669,6 @@ fn kind_inventory_and_namespace_reporting() {
 
 | Kind | Files | Coverage |
 |---|---|---|
-| `calibration` | 1 | not rendered — scaffold IR exists (`ir::calibration`) but it is not wired into the generate pipeline (visible gap) |
 | `cdb_command` | 1 | not rendered — scaffold IR exists (`ir::cdb_commands`) but it is not wired into the generate pipeline (visible gap) |
 | `enum` | 1 | rendered — per-enum file under `enums/` |
 | `memory_map` | 1 | organizational index — not rendered as content |

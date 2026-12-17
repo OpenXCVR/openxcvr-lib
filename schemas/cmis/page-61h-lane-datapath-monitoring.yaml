@@ -1,4 +1,4 @@
-schema: openxcvr.page.v1
+schema: openxcvr.page.v2
 kind: page
 id: CmisPage61hLaneDatapathMonitoring
 title: CMIS Page 61h Lane and Datapath Monitoring (banked)

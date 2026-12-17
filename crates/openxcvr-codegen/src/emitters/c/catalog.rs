@@ -446,9 +446,12 @@ fn c_presence_initializer(
                                 None => format!(
                                     "            {{ .has_since = 0, .since_major = 0, .since_minor = 0, .settling = {settling} }},\n"
                                 ),
-                                Some((major, minor)) => format!(
-                            "            {{ .has_since = 1, .since_major = {major}, .since_minor = {minor}, .settling = {settling} }},\n"
-                        ),
+                                Some(rev) => {
+                                    let (major, minor) = rev.parts();
+                                    format!(
+                                        "            {{ .has_since = 1, .since_major = {major}, .since_minor = {minor}, .settling = {settling} }},\n"
+                                    )
+                                }
                             }
                         })
                         .collect();
@@ -493,8 +496,8 @@ pub fn emit_reserved_instances(
     for row in rows {
         if let Some(range) = row.reserved_instances {
             use std::fmt::Write;
-            let (sm, sn) = row.since.unwrap_or_default();
-            let (um, un) = row.until.unwrap_or_default();
+            let (sm, sn) = row.since.map(|r| r.parts()).unwrap_or_default();
+            let (um, un) = row.until.map(|r| r.parts()).unwrap_or_default();
             writeln!(out, "    {{OPENXCVR_SPEC_{}, {:?}, {:?}, {{ {}, {sm}, {sn} }}, {{ {}, {um}, {un} }}, {}, {}}},",
                 stem.to_uppercase(), row.page_id, row.name, u8::from(row.since.is_some()),
                 u8::from(row.until.is_some()), range.start, range.end).unwrap();
@@ -616,15 +619,21 @@ pub fn emit_catalog_c_source(
             None => init.push_str("        .has_instances = 0, .instances = { .index = NULL, .first = 0, .last = 0, .offsets = NULL, .bit_offsets = NULL, .count = 0 },\n"),
         }
         match row.since {
-            Some((major, minor)) => init.push_str(&format!(
-                "        .since_major = {major}, .since_minor = {minor}, .has_since = 1,\n"
-            )),
+            Some(rev) => {
+                let (major, minor) = rev.parts();
+                init.push_str(&format!(
+                    "        .since_major = {major}, .since_minor = {minor}, .has_since = 1,\n"
+                ))
+            }
             None => init.push_str("        .since_major = 0, .since_minor = 0, .has_since = 0,\n"),
         }
         match row.until {
-            Some((major, minor)) => init.push_str(&format!(
-                "        .until_major = {major}, .until_minor = {minor}, .has_until = 1,\n"
-            )),
+            Some(rev) => {
+                let (major, minor) = rev.parts();
+                init.push_str(&format!(
+                    "        .until_major = {major}, .until_minor = {minor}, .has_until = 1,\n"
+                ))
+            }
             None => init.push_str("        .until_major = 0, .until_minor = 0, .has_until = 0,\n"),
         }
         match &row.renamed_from {

@@ -4,7 +4,7 @@
 
 Source schema: `schemas/sff-8472/page-a0h-base-memory.yaml`
 
-- Schema: `openxcvr.page.v1` (kind `page`), id `page_a0h_base_memory`
+- Schema: `openxcvr.page.v2` (kind `page`), id `page_a0h_base_memory`
 - Page address: `A0h` — recorded offsets are page-buffer bytes from 0
 - Size: 256 bytes
 - Spec: `sff-8472` revision `12.5a`

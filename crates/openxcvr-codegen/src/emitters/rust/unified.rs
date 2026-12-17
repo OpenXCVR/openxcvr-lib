@@ -1434,7 +1434,7 @@ const fn ev(
                     slice_id
                 }
             };
-            let rev_expr = rust_rev(spec, revision.major, revision.minor)?;
+            let rev_expr = rust_rev(spec, revision.major(), revision.minor())?;
             rev_refs.push((slice_id, rev_expr));
         }
         let revs_static = format!("REVISIONS_{}", static_spec(&family.spec));
@@ -1551,7 +1551,7 @@ fn render_compliance(out: &mut String, model: &UnifiedModel) -> anyhow::Result<(
                     index
                 }
             };
-            editions.push((rust_rev(spec, rev.major, rev.minor)?, layout));
+            editions.push((rust_rev(spec, rev.major(), rev.minor())?, layout));
         }
     }
     if !layouts.is_empty() {

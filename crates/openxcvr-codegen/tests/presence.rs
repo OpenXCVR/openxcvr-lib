@@ -16,7 +16,8 @@
 //!   well-formed syntax outside the supported subset.
 //!
 //! Synthetic fixtures below are labelled synthetic in each test's comment.
-use openxcvr_codegen::emitters::rust::catalog::{derive_rows, page_catalog_info, DerivedRow};
+use openxcvr_codegen::emitters::rust::catalog::{catalog_info_from_pages, derive_rows, DerivedRow};
+use openxcvr_codegen::ir::version::Rev;
 use openxcvr_codegen::parser::index::IndexLoader;
 use openxcvr_codegen::parser::pages::load_page_schema;
 use openxcvr_codegen::presence::{
@@ -41,7 +42,7 @@ fn spec_rows(spec: &str) -> Vec<DerivedRow> {
         .iter()
         .map(|p| load_page_schema(p).expect("load page"))
         .collect();
-    let info = page_catalog_info(&paths).expect("page info");
+    let info = catalog_info_from_pages(&loaded);
     derive_rows(&loaded, spec, &info).expect("derive rows")
 }
 
@@ -239,11 +240,11 @@ fn cmis_page14h_selector_prerequisite_resolves_with_content_switch() {
         switch.bound,
         vec![
             EmittedSwitchBound {
-                since: Some((4, 0)),
+                since: Some(Rev::V4_0),
                 settling: Settling::TnackAdvertised
             },
             EmittedSwitchBound {
-                since: Some((5, 0)),
+                since: Some(Rev::V5_0),
                 settling: Settling::Tddcs
             },
         ]
@@ -255,7 +256,7 @@ fn cmis_page14h_selector_prerequisite_resolves_with_content_switch() {
         .collect();
     assert!(!page14h.is_empty());
     for row in &page14h {
-        assert_eq!(row.since, Some((4, 0)), "{} must be since 4.0", row.name);
+        assert_eq!(row.since, Some(Rev::V4_0), "{} must be since 4.0", row.name);
     }
 }
 
@@ -402,7 +403,7 @@ fn synthetic_rows_multi(pages: &[(&str, &str)]) -> Result<Vec<DerivedRow>, Strin
         .iter()
         .map(|p| load_page_schema(p).map_err(|e| format!("{e:#}")))
         .collect::<Result<_, _>>()?;
-    let info = page_catalog_info(&paths).unwrap();
+    let info = catalog_info_from_pages(&loaded);
     derive_rows(&loaded, "cmis", &info)
 }
 

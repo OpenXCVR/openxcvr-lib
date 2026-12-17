@@ -4,7 +4,7 @@
 
 Source schema: `schemas/sff-8472/page-a2h-02h-tunability-rdt-rpm.yaml`
 
-- Schema: `openxcvr.page.v1` (kind `page`), id `page_a2h_02h_tunability_rdt_rpm`
+- Schema: `openxcvr.page.v2` (kind `page`), id `page_a2h_02h_tunability_rdt_rpm`
 - Page address: `A2h` — recorded offsets are page-buffer bytes from 0
 - Size: 256 bytes
 - Spec: `sff-8472` revision `12.5a`

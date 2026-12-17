@@ -78,7 +78,7 @@ fields:
     offset_expr: "232 + (lane - 1)"
     type: u8
     access: ro
-    units: "0.1 SQM"
+    unit: "0.1 SQM"
     field_type: Monitor
     tags: [CMIS-LT, SQM, Monitor, Egress]
     scope: { lane: lane }

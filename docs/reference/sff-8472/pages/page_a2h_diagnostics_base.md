@@ -4,7 +4,7 @@
 
 Source schema: `schemas/sff-8472/page-a2h-diagnostics-base.yaml`
 
-- Schema: `openxcvr.page.v1` (kind `page`), id `page_a2h_diagnostics_base`
+- Schema: `openxcvr.page.v2` (kind `page`), id `page_a2h_diagnostics_base`
 - Page address: `A2h` — recorded offsets are page-buffer bytes from 0
 - Size: 256 bytes
 - Spec: `sff-8472` revision `12.5a`

@@ -2231,9 +2231,14 @@ def check_combined_cli_and_wrapper():
     with tempfile.TemporaryDirectory() as temp:
         root = Path(temp)
         page = root / "page.yaml"
+        expected_files = sum(
+            1
+            for p in (TOOLS.parent / "schemas").rglob("*")
+            if p.is_file() and p.suffix in (".yaml", ".yml")
+        )
         for wrapper in (False, True):
             rc, out = _validate_cli("schemas", wrapper=wrapper)
-            assert rc == 0 and "432 file(s), 86 enum(s)" in out, out
+            assert rc == 0 and f"{expected_files} file(s), 86 enum(s)" in out, out
             for source, diagnostic in [
                 ("schema: openxcvr.page.v2\nfields: [\n", "failed to parse"),
                 (_CLI_PAGE.replace("    since:", "    sincs:"), "sincs"),

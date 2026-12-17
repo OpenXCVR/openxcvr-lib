@@ -1,16 +1,12 @@
-use crate::emitters::rust::state_machines::STATE_MACHINE_SCHEMAS;
-use crate::parser::pages::ALLOWED_PAGE_SCHEMAS;
+use crate::ir::pages::MetadataTemplate;
+use crate::ir::schema_kinds::{ENUM_SCHEMAS, INDEX_SCHEMAS, PAGE_SCHEMAS, STATE_MACHINE_SCHEMAS};
 use anyhow::{Context, Result};
 use serde::Deserialize;
 use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
 
-/// Recognised `schema:` namespace strings for index documents (`_index.yaml`),
-/// declared the same way `ALLOWED_PAGE_SCHEMAS` (`parser::pages`) declares the
-/// page namespaces. An index claiming a namespace outside this list fails
-/// loud (Adv-B) instead of parsing as free-form text nothing consumes.
-pub(crate) const ALLOWED_INDEX_SCHEMAS: &[&str] =
-    &["openxcvr.schema_index.v1", "openxcvr.cdb_command_index.v1"];
+/// Recognised `schema:` namespace strings for index documents (`_index.yaml`).
+pub(crate) const ALLOWED_INDEX_SCHEMAS: &[&str] = INDEX_SCHEMAS;
 
 /// Valid `kind:` values for schema index documents (`_index.yaml`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -41,8 +37,6 @@ pub struct SpecIdentity {
     pub parity_deferred: Option<bool>,
 }
 
-const ENUM_SCHEMAS: &[&str] = &["openxcvr.enum.v2"];
-
 /// A parsed `_index.yaml` document. Unknown keys are rejected: every key
 /// defined by ADRs or code is declared, so an unrecognized key fails loud
 /// rather than being silently ignored.
@@ -70,7 +64,7 @@ pub struct IndexFile {
     #[serde(default)]
     pub kind: Option<IndexKind>,
     #[serde(default)]
-    pub templates: Option<BTreeMap<String, serde_norway::Value>>,
+    pub templates: Option<BTreeMap<String, MetadataTemplate>>,
     #[serde(default)]
     pub cdb_commands: Vec<String>,
     #[serde(default)]
@@ -78,6 +72,10 @@ pub struct IndexFile {
     #[serde(default)]
     pub tom_messages: Vec<String>,
 }
+
+/// Cache of already-parsed and template-validated `_index.yaml` documents,
+/// keyed by normalized path so loading a multi-page spec reads each index once.
+pub(crate) type IndexCache = BTreeMap<PathBuf, IndexFile>;
 
 /// Load and strictly validate one `_index.yaml` document: unknown top-level
 /// keys, unknown spec keys, unknown kinds, an unknown `schema:` namespace,
@@ -89,6 +87,19 @@ pub fn load_index_file(path: &Path) -> Result<IndexFile> {
     load_index_file_with_labels(path, &|path| path.display().to_string())
 }
 
+pub(crate) fn load_index_file_cached<'a>(
+    path: &Path,
+    label: &dyn Fn(&Path) -> String,
+    cache: &'a mut IndexCache,
+) -> Result<&'a IndexFile> {
+    let key = normalize_path(path);
+    if !cache.contains_key(&key) {
+        let loaded = load_index_file_with_labels(path, label)?;
+        cache.insert(key.clone(), loaded);
+    }
+    Ok(&cache[&key])
+}
+
 pub(crate) fn load_index_file_with_labels(
     path: &Path,
     label: &dyn Fn(&Path) -> String,
@@ -97,7 +108,7 @@ pub(crate) fn load_index_file_with_labels(
         std::fs::read_to_string(path).with_context(|| format!("failed to read {}", label(path)))?;
     let index: IndexFile = serde_norway::from_str(&content)
         .with_context(|| format!("failed to parse index {}", label(path)))?;
-    // The namespace is checked like `ALLOWED_PAGE_SCHEMAS` checks a page's:
+    // The namespace is checked like `PAGE_SCHEMAS` checks a page's:
     // a typo'd or future namespace value fails loud naming the value and
     // the file (Adv-B) instead of free-form text nothing consumes.
     if let Some(schema) = &index.schema {
@@ -109,7 +120,9 @@ pub(crate) fn load_index_file_with_labels(
             ALLOWED_INDEX_SCHEMAS.join(", ")
         );
     }
-    crate::parser::pages::validate_index_templates_with_labels(path, label)?;
+    if let Some(templates) = &index.templates {
+        crate::parser::pages::validate_templates_map(templates, path, label)?;
+    }
     Ok(index)
 }
 
@@ -179,7 +192,7 @@ impl IndexLoader {
         schemas_root: &Path,
         spec_filter: Option<&str>,
     ) -> Result<Vec<PathBuf>> {
-        Self::collect_by_schema_kinds(schemas_root, spec_filter, ALLOWED_PAGE_SCHEMAS)
+        Self::collect_by_schema_kinds(schemas_root, spec_filter, PAGE_SCHEMAS)
     }
 
     fn collect_by_schema_kinds(
@@ -307,7 +320,7 @@ impl IndexLoader {
             })?;
             let recognized = match entry_source {
                 EntrySource::Includes => {
-                    ALLOWED_PAGE_SCHEMAS.contains(&namespace.as_str())
+                    PAGE_SCHEMAS.contains(&namespace.as_str())
                         || ENUM_SCHEMAS.contains(&namespace.as_str())
                 }
                 EntrySource::StateMachines => STATE_MACHINE_SCHEMAS.contains(&namespace.as_str()),
@@ -329,19 +342,7 @@ impl IndexLoader {
     }
 }
 
-pub(crate) fn normalize_path(path: &Path) -> PathBuf {
-    let mut normalized = PathBuf::new();
-    for component in path.components() {
-        match component {
-            std::path::Component::CurDir => {}
-            std::path::Component::ParentDir => {
-                normalized.pop();
-            }
-            other => normalized.push(other.as_os_str()),
-        }
-    }
-    normalized
-}
+pub(crate) use crate::ir::schema_kinds::normalize_path;
 
 #[cfg(test)]
 mod tests {

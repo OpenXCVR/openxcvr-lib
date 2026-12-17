@@ -4,7 +4,7 @@
 
 Source schema: `schemas/cmis/page-1ch-normalized-application-descriptors.yaml`
 
-- Schema: `openxcvr.page.v1` (kind `page`), id `CmisPage1ChNormalizedApplicationDescriptors`
+- Schema: `openxcvr.page.v2` (kind `page`), id `CmisPage1ChNormalizedApplicationDescriptors`
 - Page address: `1Ch` — upper-half page: recorded offsets 128–255 map to page-buffer bytes 0–127
 - Size: 128 bytes
 - Spec: `cmis` revision `5.3`; errata: `1.0` (`docs/stds/cmis/OIF-CMIS-05-Errata-01.0.pdf`)

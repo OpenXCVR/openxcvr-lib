@@ -1,23 +1,27 @@
-use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::collections::{BTreeMap, BTreeSet};
 
-use anyhow::{bail, ensure, Context};
-
-use crate::ir::enums::{EntryValue, EnumEntry, EnumSchema, UnifiedCounterpart};
-use crate::ir::pages::{CmisSmfLengthSpec, EnumNameBefore, PageField, PageSchema};
-use crate::ir::unified::{
-    ComplianceByte, ComplianceName, ComplianceSource, ComplianceTable, ComplianceTest,
-    FamilySurface, ResolvedBinding, ResolvedCmisSmf, ResolvedCmisSmfExtension,
-    ResolvedComplianceSource, ResolvedComplianceTest, ResolvedCounterpart, ResolvedEntryValue,
-    ResolvedEnumEntry, ResolvedEvidence, ResolvedFactor, ResolvedVariantCase, RevisionSurface,
-    UnifiedConcept, UnifiedModel,
+use crate::ir::catalog::{page_locations, spec_family};
+use crate::ir::enums::{EnumEntry, EnumSchema, UnifiedCounterpart};
+use crate::ir::field_meta::InlineEnumBlock;
+use crate::ir::pages::{
+    BindingInstance, CmisSmfExtensionSpec, CmisSmfLengthSpec, PageField, PageSchema,
 };
-use crate::ir::version::{applicable_revs, applicable_revs_for_entry, resolve_field_for_rev, Rev};
+use crate::ir::presence::EmittedPresence;
+use crate::ir::unified::{
+    EmittedBindingLsb, FamilySurface, ResolvedCmisSmf, ResolvedCmisSmfExtension, ResolvedEvidence,
+    UnifiedConcept,
+};
+use crate::ir::version::{applicable_revs, resolve_field_for_rev, Rev};
 use crate::lower::{
-    check_span_prerequisite, derive_rows, page_locations, parse_lsb_wide, spec_family,
-    CatalogPageInfo, DerivedRow, EmittedBindingLsb, EmittedScaled, EmittedScaling,
+    check_span_prerequisite, derive_rows, parse_lsb_wide, DerivedRow, EmittedScaled, EmittedScaling,
 };
 use crate::parser::unified::UnifiedSchemas;
-use crate::presence::{classify_binding_presence, scalar_code_kind, EmittedPresence};
+use crate::presence::{classify_binding_presence, scalar_code_kind};
+
+use super::compliance::compile_family_compliance;
+use super::surface::{build_surface, page_field};
+use super::vocabulary::valid_name;
+use super::{entry_applies, span_covers, Accepted, BoundRow, FamilyCtx, Lane, UnifiedFamilyInput};
 
 /// Catalog unit names that convert to a vocabulary dimension. A row unit
 /// outside this table does not convert, whatever the schema string says.
@@ -32,356 +36,7 @@ const CATALOG_UNIT_DIMENSIONS: &[(&str, &[&str])] = &[
     ("Decibel", &["signal_to_noise"]),
 ];
 
-/// One family's pages, enumerations and catalog facts for
-/// [`validate_unified_bindings`].
-pub struct UnifiedFamilyInput<'a> {
-    pub spec: &'a str,
-    pub pages: &'a [PageSchema],
-    pub enums: &'a [EnumSchema],
-    pub catalog_info: &'a BTreeMap<String, CatalogPageInfo>,
-}
-
-/// Reject unified bindings the generator cannot prove, as one build failure.
-///
-/// Every violation is collected and returned together, sorted. Each message
-/// names the family, the page id, the field and the concept. A failure about
-/// one revision or one lane names that revision or lane too.
-///
-/// Field facts come from [`derive_rows`]. `provides` is read from the page
-/// field whose name at the row's first covered family revision is the row
-/// name (`renamed_from` / `aliased_to` included).
-///
-/// # Scale entries
-///
-/// A row providing the `scale` role is read through its enumeration, one
-/// entry at a time. Inline entries are deserialized into [`EnumEntry`] the
-/// same way [`validate_inline_enums`](super::validate_inline_enums) does, including entries carried on
-/// variant cases. An entry carries the scale when it has `factor`.
-/// `unified: none` is the explicit statement that the entry has no factor,
-/// and that entry is accepted without one. Any other entry — a unified
-/// value with no factor, or an entry that says nothing — is a build failure.
-pub fn validate_unified_bindings(
-    unified: &UnifiedSchemas,
-    families: &[UnifiedFamilyInput<'_>],
-) -> anyhow::Result<UnifiedModel> {
-    let mut failures = Vec::new();
-    validate_unified_codes(unified, &mut failures);
-    let concepts = index_concepts(unified, &mut failures);
-    validate_health_records(unified, &mut failures);
-    let mut plans = std::collections::BTreeSet::new();
-    for area in &unified.areas {
-        let plan_only = unified
-            .vocabulary
-            .areas
-            .iter()
-            .any(|a| a.name == area.area && a.plan_only);
-        for concept in &area.concepts {
-            if let Some(plan) = concept.plan {
-                let cardinality = if plan == crate::ir::unified::ControlPlanCall::TxDisable {
-                    "lane"
-                } else {
-                    "module"
-                };
-                if !plan_only
-                    || concept.kind != "flag"
-                    || concept.cardinality.as_deref() != Some(cardinality)
-                    || !plans.insert(plan)
-                {
-                    failures.push(format!(
-                        "{}: {} must name a unique {cardinality} flag in a plan-only area",
-                        concept.name,
-                        plan.method()
-                    ));
-                }
-            }
-            if concept
-                .members
-                .iter()
-                .flatten()
-                .any(|member| member.plan.is_some())
-            {
-                failures.push(format!(
-                    "{}: record members cannot declare control plans",
-                    concept.name
-                ));
-            }
-        }
-    }
-
-    for area in unified
-        .areas
-        .iter()
-        .filter(|a| !a.compliance_tables.is_empty())
-    {
-        if !area.concepts.iter().any(|c| {
-            c.name == "applications"
-                && c.kind == "record"
-                && c.cardinality.as_deref() == Some("module")
-                && c.list == Some(true)
-        }) {
-            failures.push(format!(
-                "{}: compliance_tables require an applications module record list",
-                area.area
-            ));
-        }
-        for table in &area.compliance_tables {
-            if !matches!(table.spec.as_str(), "sff-8472" | "sff-8636")
-                || !valid_name(&table.namespace)
-                || table.passive.trim().is_empty()
-                || table.revisions.is_empty()
-                || table.sources.is_empty()
-            {
-                failures.push(format!(
-                    "{}: invalid compliance table or missing passive-byte provenance",
-                    table.namespace
-                ));
-            }
-        }
-    }
-    let mut surfaces = Vec::new();
-    for family in families {
-        if let Some(surface) = validate_family(unified, &concepts, family, &mut failures) {
-            surfaces.push(surface);
-        }
-    }
-    failures.sort();
-    failures.dedup();
-    if failures.is_empty() {
-        Ok(UnifiedModel {
-            vocabulary: unified.vocabulary.clone(),
-            areas: unified.areas.clone(),
-            families: surfaces,
-        })
-    } else {
-        bail!(
-            "unified binding validation failed with {} error(s):\n{}",
-            failures.len(),
-            failures.join("\n")
-        );
-    }
-}
-
-/// Codes are ABI identities, not vocabulary positions. Validate each namespace
-/// independently; concept codes include record members across every area.
-fn validate_unified_codes(unified: &UnifiedSchemas, failures: &mut Vec<String>) {
-    fn check(
-        code: Option<i32>,
-        item: String,
-        seen: &mut BTreeMap<i32, String>,
-        failures: &mut Vec<String>,
-    ) {
-        let Some(code) = code.filter(|code| *code > 0) else {
-            failures.push(format!(
-                "unified: {item} code must be an explicit positive int32 integer"
-            ));
-            return;
-        };
-        if let Some(previous) = seen.insert(code, item.clone()) {
-            failures.push(format!(
-                "unified: {item} duplicate code {code} (already used by {previous})"
-            ));
-        }
-    }
-    let mut areas = BTreeMap::new();
-    for area in &unified.vocabulary.areas {
-        check(
-            area.code,
-            format!("area {}", area.name),
-            &mut areas,
-            failures,
-        );
-    }
-    for enumeration in &unified.vocabulary.enumerations {
-        let mut values = BTreeMap::new();
-        for value in &enumeration.values {
-            check(
-                value.code,
-                format!("enumeration {} value {}", enumeration.name, value.name),
-                &mut values,
-                failures,
-            );
-        }
-    }
-    fn concepts(
-        items: &[UnifiedConcept],
-        prefix: &str,
-        seen: &mut BTreeMap<i32, String>,
-        failures: &mut Vec<String>,
-    ) {
-        for concept in items {
-            let full = format!("{prefix}{}", concept.name);
-            check(concept.code, format!("concept {full}"), seen, failures);
-            if let Some(members) = &concept.members {
-                concepts(members, &format!("{full}."), seen, failures);
-            }
-        }
-    }
-    let mut seen = BTreeMap::new();
-    for area in &unified.areas {
-        concepts(&area.concepts, "", &mut seen, failures);
-    }
-}
-
-struct FamilyCtx<'a> {
-    spec: &'a str,
-    unified: &'a UnifiedSchemas,
-    concepts: &'a BTreeMap<String, &'a UnifiedConcept>,
-    enums: &'a [EnumSchema],
-    revisions: &'a [((u8, u8), Rev)],
-}
-
-struct Accepted<'a> {
-    full_name: &'a str,
-    concept: &'a UnifiedConcept,
-    role: Option<&'a str>,
-}
-
-struct BoundRow {
-    page_id: String,
-    /// Schema field name (`PageField::name`), used to find the field again.
-    schema_name: String,
-    /// Catalog row name for this span: the field name at the revisions it covers.
-    row_name: String,
-    field: String,
-    concept: String,
-    role: Option<String>,
-    since: Option<(u8, u8)>,
-    until: Option<(u8, u8)>,
-    presence: EmittedPresence,
-    selector_acquisition: bool,
-    alternative: bool,
-    project_lane: Option<u16>,
-    instance: Option<crate::ir::pages::BindingInstance>,
-    lsb: Option<EmittedBindingLsb>,
-    omit_raw: Vec<u64>,
-    omit_storage_byte: Option<u8>,
-    cmis_smf: Option<ResolvedCmisSmf>,
-    enum_name_before: Option<EnumNameBefore>,
-    evidence: Vec<(Rev, ResolvedEvidence)>,
-    lanes: Option<(i64, i64)>,
-}
-
-enum Lane {
-    All,
-    Index(i64),
-}
-
-fn index_concepts<'a>(
-    unified: &'a UnifiedSchemas,
-    failures: &mut Vec<String>,
-) -> BTreeMap<String, &'a UnifiedConcept> {
-    let mut concepts = BTreeMap::new();
-    for area in &unified.areas {
-        for concept in &area.concepts {
-            insert_concept(&mut concepts, concept.name.clone(), concept, failures);
-            if let Some(members) = &concept.members {
-                for member in members {
-                    insert_concept(
-                        &mut concepts,
-                        format!("{}.{}", concept.name, member.name),
-                        member,
-                        failures,
-                    );
-                }
-            }
-        }
-    }
-    // C constants and Rust variants flatten the record/member separator.
-    // Check the entire concept namespace, not one area at a time.
-    let mut identifiers = BTreeMap::new();
-    for name in concepts.keys() {
-        let identifier = name.replace('.', "_");
-        if let Some(previous) = identifiers.insert(identifier.clone(), name) {
-            failures.push(format!(
-                "unified: concept {name} and concept {previous} identifier collision after replacing '.' with '_': {identifier}"
-            ));
-        }
-    }
-    concepts
-}
-
-// Health result shape and the join to a single reading are validated once;
-// emitters and runtime need no independently maintained list of readings.
-fn validate_health_records(unified: &UnifiedSchemas, failures: &mut Vec<String>) {
-    let readings = unified.areas.iter().find(|a| a.area == "readings");
-    let mut seen = BTreeSet::new();
-    for area in &unified.areas {
-        for record in &area.concepts {
-            if record.members.iter().flatten().any(|m| m.reading.is_some()) {
-                failures.push(format!(
-                    "{}: reading is only valid on a health record",
-                    record.name
-                ));
-            }
-            if area.area != "health" && record.reading.is_none() {
-                continue;
-            }
-            let reading = readings.and_then(|a| {
-                a.concepts
-                    .iter()
-                    .find(|c| Some(&c.name) == record.reading.as_ref())
-            });
-            let expected = [
-                "high_alarm",
-                "low_alarm",
-                "high_warning",
-                "low_warning",
-                "verdict",
-                "tripped_bound",
-            ];
-            let valid = area.area == "health"
-                && record.kind == "record"
-                && record.list != Some(true)
-                && reading.is_some_and(|r| {
-                    r.kind == "quantity"
-                        && r.list != Some(true)
-                        && r.cardinality == record.cardinality
-                        && record.members.as_deref().is_some_and(|members| {
-                            members.len() == expected.len()
-                                && members
-                                    .iter()
-                                    .zip(expected)
-                                    .enumerate()
-                                    .all(|(i, (m, name))| {
-                                        m.name == name
-                                            && m.list != Some(true)
-                                            && m.composite.is_none()
-                                            && match i {
-                                                0..=3 => m.kind == "quantity" && m.unit == r.unit,
-                                                4 => {
-                                                    m.kind == "enumeration"
-                                                        && m.enumeration.as_deref()
-                                                            == Some("health_verdict")
-                                                }
-                                                _ => {
-                                                    m.kind == "enumeration"
-                                                        && m.enumeration.as_deref()
-                                                            == Some("tripped_bound")
-                                                }
-                                            }
-                                    })
-                        })
-                        && seen.insert(&r.name)
-                });
-            if !valid {
-                failures.push(format!("{}: expected a health record with four bounds, verdict and tripped_bound, matching a unique readings quantity", record.name));
-            }
-        }
-    }
-}
-
-fn insert_concept<'a>(
-    concepts: &mut BTreeMap<String, &'a UnifiedConcept>,
-    name: String,
-    concept: &'a UnifiedConcept,
-    failures: &mut Vec<String>,
-) {
-    if concepts.insert(name.clone(), concept).is_some() {
-        failures.push(format!("unified: duplicate concept {name}"));
-    }
-}
-
-fn validate_family(
+pub(super) fn validate_family(
     unified: &UnifiedSchemas,
     concepts: &BTreeMap<String, &UnifiedConcept>,
     family: &UnifiedFamilyInput<'_>,
@@ -407,24 +62,18 @@ fn validate_family(
             return None;
         }
     };
-    let revisions: Vec<((u8, u8), Rev)> = spec_family
-        .rev_domain()
-        .iter()
-        .copied()
-        .map(|rev| (rev.parts(), rev))
-        .collect();
+    let revisions = spec_family.rev_domain();
     let ctx = FamilyCtx {
         spec: family.spec,
         unified,
         concepts,
         enums: family.enums,
-        revisions: &revisions,
+        revisions,
     };
-    let domain: Vec<Rev> = revisions.iter().map(|(_, rev)| *rev).collect();
-    let claims = field_claims(family.pages, &domain, spec_family.single_rev());
+    let claims = field_claims(family.pages, revisions, spec_family.single_rev());
     let mut interpretations = Vec::new();
     for row in &rows {
-        let Some(rev) = first_span_rev(row.since, row.until, &revisions) else {
+        let Some(rev) = first_span_rev(row.since, row.until, revisions) else {
             failures.push(unmatched_row(family.spec, &row.page_id, &row.name));
             continue;
         };
@@ -462,8 +111,8 @@ fn validate_family(
             text.map(|text| {
                 revisions
                     .iter()
-                    .find(|(_, rev)| rev.as_str() == text)
-                    .map(|(version, _)| *version)
+                    .copied()
+                    .find(|rev| rev.as_str() == text)
                     .ok_or_else(|| format!("{at}: invalid provides.{key} revision {text:?}"))
             })
             .transpose()
@@ -489,7 +138,7 @@ fn validate_family(
             (Some(row), Some(binding)) => Some(row.min(binding)),
             (row, binding) => row.or(binding),
         };
-        if first_span_rev(since, until, &revisions).is_none() {
+        if first_span_rev(since, until, revisions).is_none() {
             // A derived raw segment may end before the binding starts, e.g.
             // the row was renamed at the first revision of the binding.
             continue;
@@ -506,7 +155,9 @@ fn validate_family(
                 || condition.is_some()
                 || mapping.is_some_and(|m| m.enum_name_before.is_some())
             {
-                failures.push(format!("{at}: provides.evidence requires a direct, unconditional scalar enumeration binding"));
+                failures.push(format!(
+                    "{at}: provides.evidence requires a direct, unconditional scalar enumeration binding"
+                ));
             }
             let allowed = unified_value_names(ctx.unified, accepted.concept).unwrap_or_default();
             let mut names = BTreeSet::new();
@@ -532,23 +183,25 @@ fn validate_family(
                 let guard_until = rule.guard_before.as_ref().and_then(|guard| {
                     let guard_end = revisions
                         .iter()
-                        .find(|(_, rev)| rev.as_str() == guard.until);
-                    if guard_end.is_none_or(|(end, _)| {
-                        !revisions.iter().any(|(version, _)| {
-                            version < end && span_covers(since, until, *version)
-                        })
+                        .copied()
+                        .find(|r| r.as_str() == guard.until);
+                    if guard_end.is_none_or(|end| {
+                        !revisions
+                            .iter()
+                            .copied()
+                            .any(|r| r < end && span_covers(since, until, r))
                     }) {
                         failures.push(format!(
                             "{at}: invalid provides.evidence.guard_before bound for {}",
                             rule.name
                         ));
                     }
-                    guard_end.map(|(version, _)| *version)
+                    guard_end
                 });
-                for &(version, rev) in &revisions {
-                    if span_covers(since, until, version) {
+                for &rev in revisions {
+                    if span_covers(since, until, rev) {
                         let condition = match &classified.guard {
-                            Some(guard) if guard_until.is_some_and(|end| version < end) => {
+                            Some(guard) if guard_until.is_some_and(|end| rev < end) => {
                                 EmittedPresence::All(vec![
                                     guard.clone(),
                                     classified.condition.clone(),
@@ -575,7 +228,8 @@ fn validate_family(
         if let Some(alias) = mapping.and_then(|m| m.enum_name_before.as_ref()) {
             let alias_end = revisions
                 .iter()
-                .find(|(_, rev)| rev.as_str() == alias.until);
+                .copied()
+                .find(|r| r.as_str() == alias.until);
             let enum_has_entry = field.enum_ref.as_ref().is_some_and(|id| {
                 ctx.enums.iter().any(|schema| {
                     &schema.id == id && schema.entries.iter().any(|entry| entry.name == alias.entry)
@@ -584,10 +238,11 @@ fn validate_family(
             if accepted.concept.kind != "enumeration"
                 || !valid_name(&alias.name)
                 || !enum_has_entry
-                || alias_end.is_none_or(|(end, _)| {
+                || alias_end.is_none_or(|end| {
                     !revisions
                         .iter()
-                        .any(|(version, _)| *version < *end && span_covers(since, until, *version))
+                        .copied()
+                        .any(|r| r < end && span_covers(since, until, r))
                 })
             {
                 failures.push(format!(
@@ -597,8 +252,8 @@ fn validate_family(
             }
         }
         if let Some(condition) = condition {
-            for &(version, rev) in &revisions {
-                if span_covers(since, until, version) {
+            for &rev in revisions {
+                if span_covers(since, until, rev) {
                     if let Err(error) = check_span_prerequisite(&row.page_id, field, condition, rev)
                     {
                         failures.push(format!("{at}: provides.present_when: {error}"));
@@ -661,9 +316,6 @@ fn validate_family(
                 .as_ref()
                 .is_some_and(|c| c.operation == "agree_bounded")
         {
-            // The combining operation consumes integer metres. Use the raw
-            // row's validated rational, and restrict the extent to a domain
-            // whose exact result also fits the public binary64 quantity.
             let integral_metres = matches!(row.scaling, EmittedScaling::Scaled(EmittedScaled {
                 signed: false, num, den: 1, unit: "Meter", ..
             }) if num > 0);
@@ -724,7 +376,7 @@ fn validate_family(
                         && evidence.is_empty(),
                     rows: &rows,
                     pages: family.pages,
-                    revisions: &revisions,
+                    revisions,
                     since,
                     until,
                     failures,
@@ -749,7 +401,6 @@ fn validate_family(
             });
         let instance = mapping.and_then(|m| m.instance);
         let source_instances = row.instances.as_ref();
-        use crate::ir::pages::BindingInstance;
         let stride_lanes = match instance {
             Some(BindingInstance::Index(index)) => {
                 if !source_instances.is_some_and(|dim| {
@@ -816,7 +467,9 @@ fn validate_family(
             && stride_lanes.is_none()
             && !(health_bound && instance.is_some())
         {
-            failures.push(format!("{at}: a lane concept without a lane source requires explicit provides.project_lane"));
+            failures.push(format!(
+                "{at}: a lane concept without a lane source requires explicit provides.project_lane"
+            ));
         }
         let alternative = mapping.is_some_and(|m| m.alternative);
         if alternative
@@ -873,520 +526,15 @@ fn validate_family(
         }
         bindings.push(binding);
     }
-    check_duplicates(&ctx, &bindings, &revisions, failures);
+    check_duplicates(&ctx, &bindings, revisions, failures);
     check_composites(&ctx, &bindings, failures);
-    let mut surface = build_surface(family, &bindings, &rows, &revisions, failures);
-    for table in unified
-        .areas
-        .iter()
-        .flat_map(|area| &area.compliance_tables)
-    {
-        if table.spec != family.spec {
-            continue;
-        }
-        let mut editions = BTreeSet::new();
-        for edition in &table.revisions {
-            let Some((index, (_, rev))) = revisions
-                .iter()
-                .enumerate()
-                .find(|(_, (_, rev))| rev.as_str() == edition)
-            else {
-                failures.push(format!(
-                    "{}: unknown compliance edition {edition}",
-                    table.namespace
-                ));
-                continue;
-            };
-            if !editions.insert(index) {
-                failures.push(format!(
-                    "{}: duplicate compliance edition {edition}",
-                    table.namespace
-                ));
-                continue;
-            }
-            let compiled = &mut surface.revisions[index].compliance;
-            for source in &table.sources {
-                match compile_compliance(
-                    table,
-                    source,
-                    &rows,
-                    family.enums,
-                    *rev,
-                    revisions[index].0,
-                ) {
-                    Ok(row)
-                        if !compiled.iter().any(|prior| {
-                            prior.at == row.at && prior.namespace == row.namespace
-                        }) =>
-                    {
-                        compiled.push(row)
-                    }
-                    Ok(_) => failures.push(format!(
-                        "{} {edition}: duplicate compliance source at byte {}",
-                        table.namespace, source.byte
-                    )),
-                    Err(error) => failures.push(format!(
-                        "{} {edition} byte {}: {error}",
-                        table.namespace, source.byte
-                    )),
-                }
-            }
-        }
-    }
+    let mut surface = build_surface(family, &bindings, &rows, revisions, failures);
+    compile_family_compliance(unified, family, &rows, revisions, &mut surface, failures);
     Some(surface)
-}
-
-/// The standard supplies positive byte-wide read-effect evidence. The catalog
-/// must describe the referenced bits and must not contradict that evidence,
-/// even through a different field name or an overlapping raw view.
-fn compliance_byte(
-    rows: &[DerivedRow],
-    page_id: &str,
-    byte: u8,
-    mask: u8,
-    edition: (u8, u8),
-) -> anyhow::Result<ComplianceByte> {
-    let footprints = |row: &DerivedRow| {
-        let mut bits = 0;
-        let mut cover = |offset: i64, bit: i64| {
-            let from = 8 * (offset - i64::from(byte)) + bit;
-            for wire_bit in 0..8 {
-                if (from..from + i64::from(row.bit_width)).contains(&wire_bit) {
-                    bits |= 1 << wire_bit;
-                }
-            }
-        };
-        if let Some(instances) = &row.instances {
-            for (&offset, &bit) in instances.offsets.iter().zip(&instances.bit_offsets) {
-                cover(offset, bit);
-            }
-        } else {
-            cover(i64::from(row.offset), i64::from(row.bit_offset));
-        }
-        bits
-    };
-    let mut occupied = 0;
-    let mut physical = None;
-    let active = || {
-        rows.iter()
-            .filter(|row| span_covers(row.since, row.until, edition))
-    };
-    for row in active().filter(|row| row.page_id == page_id) {
-        let bits = footprints(row);
-        if bits != 0 {
-            ensure!(!row.banked, "compliance read cannot select a bank");
-            occupied |= bits;
-            physical = Some((row.address, row.page));
-        }
-    }
-    ensure!(
-        mask != 0 && occupied & mask == mask,
-        "compliance bit outside the {page_id}:{byte} catalog footprint"
-    );
-    let (address, page) = physical.context("no physical compliance byte")?;
-    for row in active().filter(|row| row.address == address && row.page == page) {
-        if footprints(row) != 0 {
-            ensure!(
-                row.access != "Wo" && row.read_effects.iter().all(|effect| *effect == "None"),
-                "passive compliance read conflicts with {} at {page_id}:{byte}",
-                row.name
-            );
-        }
-    }
-    Ok(ComplianceByte {
-        address,
-        page,
-        byte,
-    })
-}
-
-fn compile_compliance(
-    table: &ComplianceTable,
-    source: &ComplianceSource,
-    rows: &[DerivedRow],
-    enums: &[EnumSchema],
-    rev: Rev,
-    edition: (u8, u8),
-) -> anyhow::Result<ResolvedComplianceSource> {
-    let encoded = source.enum_ref.is_some();
-    ensure!(
-        encoded == source.bits.is_empty(),
-        "expected exactly one of bits or enum_ref"
-    );
-    let test = |test: &ComplianceTest| -> anyhow::Result<ResolvedComplianceTest> {
-        ensure!(test.equals & !test.mask == 0, "selector value outside mask");
-        Ok(ResolvedComplianceTest {
-            at: compliance_byte(
-                rows,
-                test.page.as_deref().unwrap_or(&table.page),
-                test.byte,
-                test.mask,
-                edition,
-            )?,
-            mask: test.mask,
-            equals: test.equals,
-        })
-    };
-    let qualifier = source.qualifier.as_ref().map(test).transpose()?;
-    let mut mask = if encoded { u8::MAX } else { 0 };
-    for (&bit, name) in &source.bits {
-        ensure!(bit < 8, "invalid wire bit {bit}");
-        mask |= 1 << bit;
-        match name {
-            ComplianceName::Plain(name) => {
-                ensure!(!name.trim().is_empty(), "empty compliance name")
-            }
-            ComplianceName::Qualified(names) => {
-                let qualifier = qualifier
-                    .as_ref()
-                    .context("qualified compliance name needs a qualifier")?;
-                ensure!(
-                    qualifier.equals == 0
-                        && !names.is_empty()
-                        && names.iter().all(
-                            |(raw, name)| raw & !qualifier.mask == 0 && !name.trim().is_empty()
-                        ),
-                    "invalid qualifier name or code"
-                );
-            }
-        }
-    }
-    let names = if let Some(id) = &source.enum_ref {
-        ensure!(
-            rows.iter().any(|row| row.page_id == table.page
-                && row.offset == u16::from(source.byte)
-                && row.len == 1
-                && row.bit_width == 8
-                && row.instances.is_none()
-                && row.enum_ref.as_ref() == Some(id)
-                && span_covers(row.since, row.until, edition)),
-            "missing one-byte catalog enumeration {id}"
-        );
-        let schema = enums
-            .iter()
-            .find(|schema| &schema.id == id)
-            .with_context(|| format!("unknown compliance enumeration {id}"))?;
-        schema
-            .entries
-            .iter()
-            .filter_map(|entry| {
-                let code = u8::try_from(entry.value.as_single()?).ok()?;
-                if code == 0
-                    || !entry_applies(entry, Some(rev))
-                    || entry.name.starts_with("reserved")
-                {
-                    return None;
-                }
-                Some((code, entry.description.clone()?))
-            })
-            .collect()
-    } else {
-        Vec::new()
-    };
-    Ok(ResolvedComplianceSource {
-        at: compliance_byte(rows, &table.page, source.byte, mask, edition)?,
-        namespace: table.namespace.clone(),
-        bits: source.bits.clone(),
-        names,
-        when: source.when.iter().map(test).collect::<Result<_, _>>()?,
-        direct_when: source.direct_when.as_ref().map(test).transpose()?,
-        qualifier,
-    })
-}
-
-fn valid_name(name: &str) -> bool {
-    !name.is_empty()
-        && name
-            .bytes()
-            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
-}
-
-/// The bindings in force at each family revision, from the rows
-/// [`validate_family`] checked. Enumeration entries and variant cases are
-/// resolved with the same revision filter as the checks.
-fn build_surface(
-    family: &UnifiedFamilyInput<'_>,
-    bindings: &[BoundRow],
-    rows: &[DerivedRow],
-    revisions: &[((u8, u8), Rev)],
-    failures: &mut Vec<String>,
-) -> FamilySurface {
-    let mut revision_surfaces = Vec::with_capacity(revisions.len());
-    for &((major, minor), rev) in revisions {
-        let mut at = Vec::new();
-        for binding in bindings {
-            if !span_covers(binding.since, binding.until, (major, minor)) {
-                continue;
-            }
-            let Some(field) = page_field(family.pages, &binding.page_id, &binding.schema_name)
-            else {
-                continue;
-            };
-            let resolved = resolve_field_for_rev(field, rev);
-            // On an indexed quantity the inline names label the source
-            // dimension (for example `severity`), not the selected word's
-            // numeric payload. Do not publish them as wire enum entries.
-            let (mut entries, discriminator, variants) =
-                if binding.evidence.is_empty() && binding.instance.is_none() {
-                    match resolved_decode(&resolved, family.enums, rev) {
-                        Ok(decoded) => decoded,
-                        Err(error) => {
-                            failures.push(format!(
-                                "{} {}: concept {} at revision {}: {error}",
-                                family.spec,
-                                binding.field,
-                                binding.concept,
-                                rev.as_str()
-                            ));
-                            continue;
-                        }
-                    }
-                } else {
-                    (Vec::new(), None, Vec::new())
-                };
-            if let Some(alias) = &binding.enum_name_before {
-                if revisions
-                    .iter()
-                    .any(|(end, r)| r.as_str() == alias.until && (major, minor) < *end)
-                {
-                    for entry in entries.iter_mut().filter(|entry| entry.name == alias.entry) {
-                        entry.name.clone_from(&alias.name);
-                    }
-                }
-            }
-            at.push(ResolvedBinding {
-                concept: binding.concept.clone(),
-                role: binding.role.clone(),
-                page_id: binding.page_id.clone(),
-                field: binding.row_name.clone(),
-                project_lane: binding.project_lane,
-                instance: binding.instance,
-                presence: binding.presence.clone(),
-                selector_acquisition: binding.selector_acquisition,
-                alternative: binding.alternative,
-                lsb: binding.lsb,
-                omit_raw: binding.omit_raw.clone(),
-                omit_storage_byte: binding.omit_storage_byte,
-                cmis_smf: binding.cmis_smf.clone(),
-                evidence: binding
-                    .evidence
-                    .iter()
-                    .filter_map(|(edition, rule)| (*edition == rev).then_some(rule))
-                    .cloned()
-                    .collect(),
-                entries,
-                discriminator,
-                variants,
-            });
-        }
-        at.sort_by(|left, right| {
-            (&left.concept, &left.role, &left.page_id, &left.field).cmp(&(
-                &right.concept,
-                &right.role,
-                &right.page_id,
-                &right.field,
-            ))
-        });
-        revision_surfaces.push(RevisionSurface {
-            major,
-            minor,
-            bindings: at,
-            compliance: Vec::new(),
-            has_vdm_advertisement: family.spec == "cmis"
-                && rows.iter().any(|row| {
-                    row.page_id == "CmisPage2FhVdmAdvertisement"
-                        && row.name == "vdm_support"
-                        && span_covers(row.since, row.until, (major, minor))
-                }),
-        });
-    }
-    FamilySurface {
-        spec: family.spec.to_string(),
-        revisions: revision_surfaces,
-    }
-}
-
-fn page_field<'a>(pages: &'a [PageSchema], page_id: &str, name: &str) -> Option<&'a PageField> {
-    pages
-        .iter()
-        .find(|page| page.id == page_id)?
-        .fields
-        .iter()
-        .find(|field| field.name == name)
-}
-
-type ResolvedDecode = (
-    Vec<ResolvedEnumEntry>,
-    Option<String>,
-    Vec<ResolvedVariantCase>,
-);
-
-fn resolved_decode(
-    field: &PageField,
-    enums: &[EnumSchema],
-    rev: Rev,
-) -> anyhow::Result<ResolvedDecode> {
-    let mut entries = Vec::new();
-    if let Some(id) = &field.enum_ref {
-        entries.extend(enum_ref_entries(id, enums, rev));
-    }
-    if let Some(inline) = &field.enum_inline {
-        if let Ok(parsed) = decode_inline(inline) {
-            entries.extend(
-                parsed
-                    .iter()
-                    .filter(|entry| entry_applies(entry, Some(rev)))
-                    .map(resolved_entry),
-            );
-        }
-    }
-    let (discriminator, variants) = field
-        .variants
-        .as_ref()
-        .map(|variants| variant_surface(variants, enums, rev))
-        .transpose()?
-        .unwrap_or_default();
-    Ok((entries, discriminator, variants))
-}
-
-fn enum_ref_entries(id: &str, enums: &[EnumSchema], rev: Rev) -> Vec<ResolvedEnumEntry> {
-    enums
-        .iter()
-        .find(|schema| schema.id == id)
-        .map(|schema| {
-            schema
-                .entries
-                .iter()
-                .filter(|entry| entry_applies(entry, Some(rev)))
-                .map(resolved_entry)
-                .collect()
-        })
-        .unwrap_or_default()
-}
-
-fn variant_surface(
-    variants: &serde_norway::Value,
-    enums: &[EnumSchema],
-    rev: Rev,
-) -> anyhow::Result<(Option<String>, Vec<ResolvedVariantCase>)> {
-    let discriminator = variants
-        .get("discriminator")
-        .and_then(|value| value.as_mapping())
-        .and_then(|map| map.get("field"))
-        .and_then(|value| value.as_str())
-        .map(str::to_string);
-    let Some(cases) = variants.get("cases").and_then(|value| value.as_sequence()) else {
-        return Ok((discriminator, Vec::new()));
-    };
-    let mut resolved = Vec::new();
-    let mut codes = HashSet::new();
-    for case in cases {
-        let Some(map) = case.as_mapping() else {
-            continue;
-        };
-        let when = when_code(map.get("when"))?;
-        ensure!(codes.insert(when), "duplicate variant selector code {when}");
-        let enum_ref = map
-            .get("enum_ref")
-            .and_then(|value| value.as_str())
-            .map(str::to_string);
-        let mut entries = Vec::new();
-        if let Some(id) = enum_ref.as_deref() {
-            entries.extend(enum_ref_entries(id, enums, rev));
-        }
-        if let Some(inline) = map.get("enum_inline") {
-            if let Ok(parsed) = decode_inline(inline) {
-                entries.extend(
-                    parsed
-                        .iter()
-                        .filter(|entry| entry_applies(entry, Some(rev)))
-                        .map(resolved_entry),
-                );
-            }
-        }
-        resolved.push(ResolvedVariantCase {
-            when,
-            enum_ref,
-            entries,
-        });
-    }
-    Ok((discriminator, resolved))
-}
-
-fn when_code(value: Option<&serde_norway::Value>) -> anyhow::Result<u64> {
-    let value = value.map(|value| value.get("value").unwrap_or(value));
-    if let Some(flag) = value.and_then(serde_norway::Value::as_bool) {
-        return Ok(u64::from(flag));
-    }
-    // Keep the previous integer token interpretation, including decimal
-    // strings, without making quoted booleans into native booleans.
-    let token = value.map(yaml_scalar).unwrap_or_default();
-    token.parse::<u64>().with_context(|| {
-        format!("variant case `when` is not an unsigned code or native boolean ({token:?})")
-    })
-}
-
-fn yaml_scalar(value: &serde_norway::Value) -> String {
-    if let Some(text) = value.as_str() {
-        return text.to_string();
-    }
-    if let Some(number) = value.as_i64() {
-        return number.to_string();
-    }
-    if let Some(number) = value.as_u64() {
-        return number.to_string();
-    }
-    if let Some(number) = value.as_f64() {
-        if number.is_finite() && number.fract() == 0.0 && number.abs() < 1e15 {
-            return format!("{}", number as i64);
-        }
-        return format!("{number}");
-    }
-    format!("{value:?}")
-}
-
-fn resolved_entry(entry: &EnumEntry) -> ResolvedEnumEntry {
-    ResolvedEnumEntry {
-        name: entry.name.clone(),
-        value: match &entry.value {
-            EntryValue::Single(value) => ResolvedEntryValue::Single(*value),
-            EntryValue::Range { start, end } => ResolvedEntryValue::Range {
-                start: *start,
-                end: *end,
-            },
-        },
-        unified: match &entry.unified {
-            None => None,
-            Some(UnifiedCounterpart::None) => Some(ResolvedCounterpart::None),
-            Some(UnifiedCounterpart::Value(value)) => {
-                Some(ResolvedCounterpart::Value(value.clone()))
-            }
-        },
-        factor: entry.factor.map(resolved_factor),
-    }
-}
-
-fn resolved_factor(value: f64) -> ResolvedFactor {
-    if value.is_finite() {
-        let rounded = value.round();
-        if (value - rounded).abs() <= f64::EPSILON * 8.0
-            && rounded >= i64::MIN as f64
-            && rounded <= i64::MAX as f64
-        {
-            return ResolvedFactor::Integer(rounded as i64);
-        }
-    }
-    ResolvedFactor::Bits(value.to_bits())
 }
 
 /// `(page_id, revision, name at that revision)` for every field, at the
 /// revisions where the field applies.
-///
-/// A single-revision family emits the unresolved field, so that revision is
-/// keyed by `field.name`. Every other revision uses
-/// [`resolve_field_for_rev`], and only inside the field's own window: outside
-/// it the field does not exist, even where its resolved name equals the name
-/// of a field that does.
 fn field_claims<'a>(
     pages: &'a [PageSchema],
     revisions: &[Rev],
@@ -1415,14 +563,11 @@ fn field_claims<'a>(
     claims
 }
 
-fn first_span_rev(
-    since: Option<(u8, u8)>,
-    until: Option<(u8, u8)>,
-    revisions: &[((u8, u8), Rev)],
-) -> Option<Rev> {
-    revisions.iter().find_map(|((major, minor), rev)| {
-        span_covers(since, until, (*major, *minor)).then_some(*rev)
-    })
+fn first_span_rev(since: Option<Rev>, until: Option<Rev>, revisions: &[Rev]) -> Option<Rev> {
+    revisions
+        .iter()
+        .copied()
+        .find(|&rev| span_covers(since, until, rev))
 }
 
 fn field_mention(schema_name: &str, row_name: &str, rev: Rev) -> String {
@@ -1608,22 +753,20 @@ fn check_enums(
     } else {
         None
     };
-    // The entries are resolved per revision, so each failure names the
-    // revisions where it holds: one message per failure, not one per revision.
     let mut revisions_of: BTreeMap<String, Vec<&str>> = BTreeMap::new();
     let mut saw_revision = false;
-    for ((major, minor), rev) in ctx.revisions {
-        if !span_covers(binding.since, binding.until, (*major, *minor)) {
+    for &rev in ctx.revisions {
+        if !span_covers(binding.since, binding.until, rev) {
             continue;
         }
         saw_revision = true;
-        let resolved = resolve_field_for_rev(field, *rev);
+        let resolved = resolve_field_for_rev(field, rev);
         let mut at_rev = Vec::new();
         check_resolved_enums(
             at,
             &resolved,
             ctx.enums,
-            Some(*rev),
+            Some(rev),
             enumeration,
             scale,
             allowed.as_ref(),
@@ -1672,11 +815,6 @@ fn unified_value_names(
         .collect())
 }
 
-/// Scale-operand entries, and enumeration-concept entries, of one resolved field.
-///
-/// A scale entry carries its factor, or it carries `unified: none` as the
-/// explicit statement that it has no factor. An enumeration-concept entry
-/// carries `unified` (a declared value, or `none`).
 #[allow(clippy::too_many_arguments)]
 fn check_resolved_enums(
     at: &str,
@@ -1736,12 +874,6 @@ fn check_resolved_enums(
     }
 }
 
-/// Read a scale operand's enumeration entries.
-///
-/// An entry carries the scale when `factor` is present. `unified: none` is
-/// the explicit statement that the entry has no factor; that entry is
-/// accepted without one. A unified value with no factor, or an entry that
-/// says nothing, is a build failure.
 fn check_scale_entries(at: &str, entries: &[EnumEntry], failures: &mut Vec<String>) {
     for entry in entries {
         let states_no_factor = matches!(entry.unified, Some(UnifiedCounterpart::None));
@@ -1764,10 +896,6 @@ fn push_enum_ref(
     failures: &mut Vec<String>,
 ) {
     *found = true;
-    // Entries are judged at the row's own revision, range entries included,
-    // exactly as inline entries are. Not `resolve_enum_entries_for_rev`: it
-    // resolves over the enumeration's spec domain (CMIS for a shared SFF-8024
-    // enumeration, so nothing applies at an SFF revision) and drops ranges.
     match enums.iter().find(|schema| schema.id == id) {
         Some(schema) => entries.extend(
             schema
@@ -1782,14 +910,14 @@ fn push_enum_ref(
 
 fn push_inline(
     at: &str,
-    value: &serde_norway::Value,
+    inline: &InlineEnumBlock,
     rev: Option<Rev>,
     entries: &mut Vec<EnumEntry>,
     found: &mut bool,
     failures: &mut Vec<String>,
 ) {
     *found = true;
-    match decode_inline(value) {
+    match inline.decode_strict() {
         Ok(parsed) => entries.extend(parsed.into_iter().filter(|entry| entry_applies(entry, rev))),
         Err(err) => failures.push(format!("{at} {err}")),
     }
@@ -1806,23 +934,17 @@ fn push_variant_cases(
     failures: &mut Vec<String>,
     enumeration: bool,
 ) {
-    let Some(variants) = &field.variants else {
+    let Some(cases) = field.variants.as_ref().and_then(|v| v.sequence_cases()) else {
         return;
     };
-    let Some(cases) = variants.get("cases").and_then(|value| value.as_sequence()) else {
-        return;
-    };
-    // An enumeration concept used to treat the whole variants block as decoded
-    // when any case carried an enumeration. A block that mixes those cases
-    // with a case that does not decode through an enumeration is rejected.
     if enumeration {
         let mut decoded = 0usize;
         let mut plain = 0usize;
         for case in cases {
-            let Some(map) = case.as_mapping() else {
+            if case.non_mapping {
                 continue;
-            };
-            if case_has_enumeration(map) {
+            }
+            if case.enum_ref.is_some() || case.enum_inline.is_some() {
                 decoded += 1;
             } else {
                 plain += 1;
@@ -1837,51 +959,16 @@ fn push_variant_cases(
         }
     }
     for case in cases {
-        let Some(map) = case.as_mapping() else {
+        if case.non_mapping {
             continue;
-        };
-        if let Some(id) = map.get("enum_ref").and_then(|value| value.as_str()) {
+        }
+        if let Some(id) = case.enum_ref.as_deref() {
             push_enum_ref(at, id, enums, rev, entries, found, failures);
         }
-        if let Some(inline) = map.get("enum_inline") {
+        if let Some(inline) = &case.enum_inline {
             push_inline(at, inline, rev, entries, found, failures);
         }
     }
-}
-
-fn case_has_enumeration(map: &serde_norway::Mapping) -> bool {
-    map.get("enum_ref")
-        .and_then(|value| value.as_str())
-        .is_some()
-        || map.get("enum_inline").is_some()
-}
-
-/// `None` keeps every entry (a row whose span covers no family revision).
-/// A revision keeps the entry when [`applicable_revs_for_entry`] says so.
-fn entry_applies(entry: &EnumEntry, rev: Option<Rev>) -> bool {
-    match rev {
-        None => true,
-        Some(rev) => applicable_revs_for_entry(entry, &[rev]).contains(&rev),
-    }
-}
-
-/// Deserialize `enum_inline` entries the way [`validate_inline_enums`](super::validate_inline_enums) does,
-/// including single-value and range entry variants.
-fn decode_inline(value: &serde_norway::Value) -> Result<Vec<EnumEntry>, String> {
-    let Some(entries) = value.as_sequence() else {
-        return Err("enum_inline must be a sequence".to_string());
-    };
-    if entries.is_empty() {
-        return Err("enum_inline sequence is empty".to_string());
-    }
-    let mut parsed = Vec::with_capacity(entries.len());
-    for entry in entries {
-        parsed.push(
-            serde_norway::from_value(entry.clone())
-                .map_err(|err| format!("failed to parse enum_inline entry: {err}"))?,
-        );
-    }
-    Ok(parsed)
 }
 
 struct CmisSmfCheck<'a> {
@@ -1893,9 +980,9 @@ struct CmisSmfCheck<'a> {
     plain: bool,
     rows: &'a [DerivedRow],
     pages: &'a [PageSchema],
-    revisions: &'a [((u8, u8), Rev)],
-    since: Option<(u8, u8)>,
-    until: Option<(u8, u8)>,
+    revisions: &'a [Rev],
+    since: Option<Rev>,
+    until: Option<Rev>,
     failures: &'a mut Vec<String>,
 }
 
@@ -1950,7 +1037,7 @@ impl CmisSmfCheck<'_> {
 
     fn extension(
         &mut self,
-        extension: &crate::ir::pages::CmisSmfExtensionSpec,
+        extension: &CmisSmfExtensionSpec,
         ok: &mut bool,
     ) -> Option<ResolvedCmisSmfExtension> {
         let factors = match metre_factors(&extension.factors_m) {
@@ -1983,8 +1070,8 @@ impl CmisSmfCheck<'_> {
             ));
             *ok = false;
         }
-        for &(version, _) in self.revisions {
-            if !span_covers(self.since, self.until, version) {
+        for &rev in self.revisions {
+            if !span_covers(self.since, self.until, rev) {
                 continue;
             }
             let covering: Vec<_> = self
@@ -1993,7 +1080,7 @@ impl CmisSmfCheck<'_> {
                 .filter(|candidate| {
                     candidate.page_id == self.primary.page_id
                         && candidate.name == extension.field
-                        && span_covers(candidate.since, candidate.until, version)
+                        && span_covers(candidate.since, candidate.until, rev)
                 })
                 .collect();
             let shaped = matches!(
@@ -2007,8 +1094,9 @@ impl CmisSmfCheck<'_> {
             );
             if !shaped {
                 self.fail(format!(
-                    "cmis_smf_length.extension {:?} at {}.{} must be bits 7:6 of one octet",
-                    extension.field, version.0, version.1
+                    "cmis_smf_length.extension {:?} at {} must be bits 7:6 of one octet",
+                    extension.field,
+                    rev.as_str()
                 ));
                 *ok = false;
             }
@@ -2026,10 +1114,6 @@ fn metre_factors(values: &[u64]) -> Option<Vec<u32>> {
         .iter()
         .map(|value| u32::try_from(*value).ok().filter(|factor| *factor > 0))
         .collect()
-}
-
-fn span_covers(since: Option<(u8, u8)>, until: Option<(u8, u8)>, rev: (u8, u8)) -> bool {
-    since.is_none_or(|start| start <= rev) && until.is_none_or(|end| rev < end)
 }
 
 fn overlapping_lane(left: Option<(i64, i64)>, right: Option<(i64, i64)>) -> Option<Lane> {
@@ -2054,7 +1138,7 @@ fn lane_label(lane: &Lane) -> String {
 fn check_duplicates(
     ctx: &FamilyCtx<'_>,
     bindings: &[BoundRow],
-    revisions: &[((u8, u8), Rev)],
+    revisions: &[Rev],
     failures: &mut Vec<String>,
 ) {
     for (index, left) in bindings.iter().enumerate() {
@@ -2062,17 +1146,12 @@ fn check_duplicates(
             if left.concept != right.concept || left.role != right.role {
                 continue;
             }
-            // Explicit, individually validated alternatives may coexist only
-            // when they name distinct catalog rows. Every other overlap is
-            // still checked by revision and lane below.
             if left.alternative
                 && right.alternative
                 && (left.page_id != right.page_id || left.row_name != right.row_name)
             {
                 continue;
             }
-            // Record-list instance indices are local to their schema page.
-            // This does not relax scalar or same-page duplicate detection.
             if left.page_id != right.page_id
                 && left.lanes.is_some()
                 && right.lanes.is_some()
@@ -2091,12 +1170,12 @@ fn check_duplicates(
                 Some(role) => format!(" role {role}"),
                 None => String::new(),
             };
-            for ((major, minor), _) in revisions {
-                if span_covers(left.since, left.until, (*major, *minor))
-                    && span_covers(right.since, right.until, (*major, *minor))
+            for &rev in revisions {
+                if span_covers(left.since, left.until, rev)
+                    && span_covers(right.since, right.until, rev)
                 {
                     failures.push(format!(
-                        "{} {}.{} and {}.{}: concept {}{role} for lane {} at revision {major}.{minor}",
+                        "{} {}.{} and {}.{}: concept {}{role} for lane {} at revision {}",
                         ctx.spec,
                         left.page_id,
                         left.field,
@@ -2104,6 +1183,7 @@ fn check_duplicates(
                         right.field,
                         left.concept,
                         lane_label(&lane),
+                        rev.as_str(),
                     ));
                 }
             }
@@ -2144,18 +1224,13 @@ fn check_composites(ctx: &FamilyCtx<'_>, bindings: &[BoundRow], failures: &mut V
             )),
             Some(_) => {}
         }
-        for ((major, minor), _) in ctx.revisions {
+        for &rev in ctx.revisions {
             let rows: Vec<&BoundRow> = bindings
                 .iter()
                 .filter(|binding| {
-                    binding.concept == *name
-                        && span_covers(binding.since, binding.until, (*major, *minor))
+                    binding.concept == *name && span_covers(binding.since, binding.until, rev)
                 })
                 .collect();
-            // No binding at this revision is allowed. Each overlapping-lane
-            // group is then either one direct form or the complete role set.
-            // Predicates do not split a group; disjoint lanes and revision
-            // spans are separate groups.
             for group in lane_groups(&rows) {
                 let directs = group
                     .iter()
@@ -2174,7 +1249,8 @@ fn check_composites(ctx: &FamilyCtx<'_>, bindings: &[BoundRow], failures: &mut V
                         ctx.spec,
                         &present,
                         &format!(
-                            "concept {name} at revision {major}.{minor} for lane {lane} binds a direct form and a composed role"
+                            "concept {name} at revision {} for lane {lane} binds a direct form and a composed role",
+                            rev.as_str()
                         ),
                     ));
                     continue;
@@ -2184,7 +1260,8 @@ fn check_composites(ctx: &FamilyCtx<'_>, bindings: &[BoundRow], failures: &mut V
                         ctx.spec,
                         &present,
                         &format!(
-                            "concept {name} at revision {major}.{minor} for lane {lane} has multiple direct bindings"
+                            "concept {name} at revision {} for lane {lane} has multiple direct bindings",
+                            rev.as_str()
                         ),
                     ));
                     continue;
@@ -2200,7 +1277,8 @@ fn check_composites(ctx: &FamilyCtx<'_>, bindings: &[BoundRow], failures: &mut V
                         ctx.spec,
                         &present,
                         &format!(
-                            "concept {name} at revision {major}.{minor} is missing role {role}"
+                            "concept {name} at revision {} is missing role {role}",
+                            rev.as_str()
                         ),
                     ));
                 }

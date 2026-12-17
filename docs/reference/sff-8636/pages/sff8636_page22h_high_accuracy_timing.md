@@ -4,7 +4,7 @@
 
 Source schema: `schemas/sff-8636/page-22h-high-accuracy-timing.yaml`
 
-- Schema: `openxcvr.page.v1` (kind `page`), id `Sff8636Page22hHighAccuracyTiming`
+- Schema: `openxcvr.page.v2` (kind `page`), id `Sff8636Page22hHighAccuracyTiming`
 - Page address: `22h` — upper-half page: recorded offsets 128–255 map to page-buffer bytes 0–127
 - Size: 128 bytes
 - Spec: `sff-8636` revision `2.12`
