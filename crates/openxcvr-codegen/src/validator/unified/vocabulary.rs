@@ -1,7 +1,393 @@
 use std::collections::{BTreeMap, BTreeSet};
 
+use crate::ir::schema_kinds::{UNIFIED_AREA_SCHEMA, UNIFIED_VOCABULARY_SCHEMA};
 use crate::ir::unified::{ControlPlanCall, UnifiedConcept};
 use crate::parser::unified::UnifiedSchemas;
+
+const UNIFIED_CONCEPT_KINDS: &[&str] =
+    &["text", "quantity", "flag", "enumeration", "count", "record"];
+const UNIFIED_CARDINALITIES: &[&str] = &["module", "lane"];
+
+/// Strict `snake_case` identifier: `^[a-z][a-z0-9]*(_[a-z0-9]+)*$`.
+fn is_unified_snake(s: &str) -> bool {
+    let bytes = s.as_bytes();
+    if bytes.is_empty() || !bytes[0].is_ascii_lowercase() {
+        return false;
+    }
+    let mut prev_underscore = false;
+    for &b in &bytes[1..] {
+        if b == b'_' {
+            if prev_underscore {
+                return false;
+            }
+            prev_underscore = true;
+        } else if b.is_ascii_lowercase() || b.is_ascii_digit() {
+            prev_underscore = false;
+        } else {
+            return false;
+        }
+    }
+    !prev_underscore
+}
+
+/// Unit identifier: `^[A-Za-z][A-Za-z0-9]*$`.
+fn is_unified_unit(s: &str) -> bool {
+    let bytes = s.as_bytes();
+    !bytes.is_empty()
+        && bytes[0].is_ascii_alphabetic()
+        && bytes[1..].iter().all(u8::is_ascii_alphanumeric)
+}
+
+fn is_nonempty_text(s: &str) -> bool {
+    !s.trim().is_empty()
+}
+
+/// Validate unified vocabulary and area document structure (headers, naming,
+/// uniqueness, kind-specific keys, declared references, composite roles,
+/// flat records, inherited member cardinality, and descriptions).
+pub(super) fn validate_unified_structure(unified: &UnifiedSchemas, failures: &mut Vec<String>) {
+    let vocab = &unified.vocabulary;
+    if vocab.schema != UNIFIED_VOCABULARY_SCHEMA || vocab.kind != "unified_vocabulary" {
+        failures.push(format!(
+            "unified: header schema/kind mismatch for a unified vocabulary (schema {:?}, kind {:?})",
+            vocab.schema, vocab.kind
+        ));
+    }
+    if vocab.id != "unified" {
+        failures.push("unified: id must be 'unified'".to_string());
+    }
+    if !is_nonempty_text(&vocab.title) || vocab.title.contains('\n') {
+        failures.push("unified: title is required".to_string());
+    }
+
+    let mut units = BTreeSet::new();
+    for unit in &vocab.units {
+        if !is_unified_unit(&unit.name) {
+            failures.push(format!(
+                "unified: unit name {:?} is not a unit name",
+                unit.name
+            ));
+        } else if !units.insert(unit.name.as_str()) {
+            failures.push(format!("unified: duplicate unit name {:?}", unit.name));
+        }
+        if !is_unified_snake(&unit.dimension) {
+            failures.push(format!(
+                "unified: unit {:?}: dimension {:?} is not snake_case",
+                unit.name, unit.dimension
+            ));
+        }
+        if !is_nonempty_text(&unit.description) {
+            failures.push(format!(
+                "unified: unit {:?}: description is required",
+                unit.name
+            ));
+        }
+    }
+
+    let mut operation_names = BTreeSet::new();
+    let mut operations: BTreeMap<&str, &[String]> = BTreeMap::new();
+    for op in &vocab.operations {
+        let name_ok = if !is_unified_snake(&op.name) {
+            failures.push(format!(
+                "unified: operation name {:?} is not snake_case",
+                op.name
+            ));
+            false
+        } else if !operation_names.insert(op.name.as_str()) {
+            failures.push(format!("unified: duplicate operation name {:?}", op.name));
+            false
+        } else {
+            true
+        };
+        if !is_nonempty_text(&op.description) {
+            failures.push(format!(
+                "unified: operation {:?}: description is required",
+                op.name
+            ));
+        }
+        let mut roles_ok = !op.roles.is_empty();
+        if !roles_ok {
+            failures.push(format!(
+                "unified: operation {:?}: roles must be a non-empty list",
+                op.name
+            ));
+        } else {
+            let mut seen_roles = BTreeSet::new();
+            for role in &op.roles {
+                if !is_unified_snake(role) {
+                    failures.push(format!(
+                        "unified: operation {:?}: role {:?} is not snake_case",
+                        op.name, role
+                    ));
+                    roles_ok = false;
+                } else if !seen_roles.insert(role.as_str()) {
+                    failures.push(format!(
+                        "unified: operation {:?}: duplicate role {:?}",
+                        op.name, role
+                    ));
+                    roles_ok = false;
+                }
+            }
+        }
+        if name_ok && roles_ok {
+            operations.insert(op.name.as_str(), op.roles.as_slice());
+        }
+    }
+
+    let mut enumerations = BTreeSet::new();
+    for en in &vocab.enumerations {
+        if !is_unified_snake(&en.name) {
+            failures.push(format!(
+                "unified: enumeration name {:?} is not snake_case",
+                en.name
+            ));
+        } else if !enumerations.insert(en.name.as_str()) {
+            failures.push(format!("unified: duplicate enumeration name {:?}", en.name));
+        }
+        if !is_nonempty_text(&en.description) {
+            failures.push(format!(
+                "unified: enumeration {:?}: description is required",
+                en.name
+            ));
+        }
+        if en.values.is_empty() {
+            failures.push(format!(
+                "unified: enumeration {:?}: values must be a non-empty list",
+                en.name
+            ));
+            continue;
+        }
+        let mut seen_values = BTreeSet::new();
+        for val in &en.values {
+            if val.name == "none" {
+                failures.push(format!(
+                    "unified: enumeration {:?}: value 'none' is reserved",
+                    en.name
+                ));
+            } else if !is_unified_snake(&val.name) {
+                failures.push(format!(
+                    "unified: enumeration {:?}: value {:?} is not snake_case",
+                    en.name, val.name
+                ));
+            } else if !seen_values.insert(val.name.as_str()) {
+                failures.push(format!(
+                    "unified: enumeration {:?}: duplicate value {:?}",
+                    en.name, val.name
+                ));
+            }
+            if !is_nonempty_text(&val.description) {
+                failures.push(format!(
+                    "unified: enumeration {:?} value {:?}: description is required",
+                    en.name, val.name
+                ));
+            }
+        }
+    }
+
+    let mut areas = BTreeSet::new();
+    let mut calls = BTreeSet::new();
+    for area in &vocab.areas {
+        if !is_unified_snake(&area.name) {
+            failures.push(format!(
+                "unified: area name {:?} is not snake_case",
+                area.name
+            ));
+        } else if !areas.insert(area.name.as_str()) {
+            failures.push(format!("unified: duplicate area name {:?}", area.name));
+        }
+        if !is_nonempty_text(&area.description) {
+            failures.push(format!(
+                "unified: area {:?}: description is required",
+                area.name
+            ));
+        }
+        if !is_unified_snake(&area.call) {
+            failures.push(format!(
+                "unified: area {:?}: call {:?} is not snake_case",
+                area.name, area.call
+            ));
+        } else if !calls.insert(area.call.as_str()) {
+            failures.push(format!("unified: duplicate area call {:?}", area.call));
+        }
+    }
+
+    let mut seen_areas = BTreeSet::new();
+    let mut concepts = BTreeSet::new();
+    for doc in &unified.areas {
+        if doc.schema != UNIFIED_AREA_SCHEMA || doc.kind != "unified_area" {
+            failures.push(format!(
+                "unified: area {:?}: header schema/kind mismatch for a unified area (schema {:?}, kind {:?})",
+                doc.area, doc.schema, doc.kind
+            ));
+        }
+        if !is_unified_snake(&doc.area) {
+            failures.push(format!("unified: area {:?} is not snake_case", doc.area));
+        } else if !areas.contains(doc.area.as_str()) {
+            failures.push(format!(
+                "unified: area {:?} is not a declared area",
+                doc.area
+            ));
+        } else if !seen_areas.insert(doc.area.as_str()) {
+            failures.push(format!("unified: area {:?} is already declared", doc.area));
+        }
+
+        for concept in &doc.concepts {
+            check_unified_concept(
+                concept,
+                "",
+                false,
+                &units,
+                &operations,
+                &enumerations,
+                &mut concepts,
+                failures,
+            );
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn check_unified_concept(
+    concept: &UnifiedConcept,
+    prefix: &str,
+    in_member: bool,
+    units: &BTreeSet<&str>,
+    operations: &BTreeMap<&str, &[String]>,
+    enumerations: &BTreeSet<&str>,
+    concepts: &mut BTreeSet<String>,
+    failures: &mut Vec<String>,
+) {
+    let full = if !is_unified_snake(&concept.name) {
+        failures.push(format!(
+            "unified: concept name {:?} is not snake_case",
+            concept.name
+        ));
+        "<invalid>".to_string()
+    } else {
+        let full = if prefix.is_empty() {
+            concept.name.clone()
+        } else {
+            format!("{prefix}.{}", concept.name)
+        };
+        if !concepts.insert(full.clone()) {
+            failures.push(format!("unified: duplicate concept name '{full}'"));
+        }
+        full
+    };
+
+    if in_member {
+        if concept.cardinality.is_some() {
+            failures.push(format!(
+                "unified: concept '{full}': cardinality is inherited from the record"
+            ));
+        }
+    } else if !concept
+        .cardinality
+        .as_deref()
+        .is_some_and(|c| UNIFIED_CARDINALITIES.contains(&c))
+    {
+        failures.push(format!(
+            "unified: concept '{full}': cardinality must be 'module' or 'lane'"
+        ));
+    }
+
+    if !is_nonempty_text(&concept.description) {
+        failures.push(format!(
+            "unified: concept '{full}': description is required"
+        ));
+    }
+
+    let kind = concept.kind.as_str();
+    if !UNIFIED_CONCEPT_KINDS.contains(&kind) {
+        failures.push(format!(
+            "unified: concept '{full}': kind {:?} is not a unified value kind",
+            concept.kind
+        ));
+        return;
+    }
+
+    if kind == "quantity" {
+        match concept.unit.as_deref() {
+            None => failures.push(format!(
+                "unified: concept '{full}': kind quantity requires unit"
+            )),
+            Some(unit) if !units.contains(unit) => failures.push(format!(
+                "unified: concept '{full}': undeclared unit {unit:?}"
+            )),
+            Some(_) => {}
+        }
+    } else if concept.unit.is_some() {
+        failures.push(format!(
+            "unified: concept '{full}': unit is only valid on kind quantity"
+        ));
+    }
+
+    if kind == "enumeration" {
+        match concept.enumeration.as_deref() {
+            None => failures.push(format!(
+                "unified: concept '{full}': kind enumeration requires enumeration"
+            )),
+            Some(en) if !enumerations.contains(en) => failures.push(format!(
+                "unified: concept '{full}': undeclared enumeration {en:?}"
+            )),
+            Some(_) => {}
+        }
+    } else if concept.enumeration.is_some() {
+        failures.push(format!(
+            "unified: concept '{full}': enumeration is only valid on kind enumeration"
+        ));
+    }
+
+    if kind == "record" {
+        if in_member {
+            failures.push(format!("unified: concept '{full}': nested record"));
+        } else {
+            match concept.members.as_deref() {
+                None | Some([]) => failures.push(format!(
+                    "unified: concept '{full}': kind record requires members"
+                )),
+                Some(members) => {
+                    for member in members {
+                        check_unified_concept(
+                            member,
+                            &full,
+                            true,
+                            units,
+                            operations,
+                            enumerations,
+                            concepts,
+                            failures,
+                        );
+                    }
+                }
+            }
+        }
+    } else if concept.members.is_some() {
+        failures.push(format!(
+            "unified: concept '{full}': members are only valid on kind record"
+        ));
+    }
+
+    if let Some(composite) = &concept.composite {
+        if !matches!(kind, "quantity" | "count") {
+            failures.push(format!(
+                "unified: concept '{full}': composite is only valid on kind quantity or count"
+            ));
+        } else if let Some(&expected_roles) = operations.get(composite.operation.as_str()) {
+            if composite.roles.as_slice() != expected_roles {
+                failures.push(format!(
+                    "unified: concept '{full}': composite roles {:?} do not equal operation {} roles {:?}",
+                    composite.roles, composite.operation, expected_roles
+                ));
+            }
+        } else {
+            failures.push(format!(
+                "unified: concept '{full}': undeclared operation {:?}",
+                composite.operation
+            ));
+        }
+    }
+}
 
 /// Codes are ABI identities, not vocabulary positions. Validate each namespace
 /// independently; concept codes include record members across every area.

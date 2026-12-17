@@ -29,6 +29,7 @@ pub struct SchemaCensus {
     pub indexes: BTreeMap<PathBuf, usize>,
     /// Fragments actually deserialized by at least one production loader.
     pub fragments: BTreeSet<PathBuf>,
+    pub(super) index_files: Vec<(PathBuf, IndexFile)>,
     pub(super) pages: Vec<(PathBuf, PageSchema)>,
     pub(super) enums: Vec<EnumSchema>,
     pub(super) machines: Vec<StateMachineSchema>,
@@ -43,6 +44,13 @@ pub fn validate_schema_vocabulary(root: &Path) -> Result<SchemaCensus> {
         root.is_dir(),
         "schema root is not a directory: {}",
         root.display()
+    );
+    let mut cycle_failures = Vec::new();
+    super::structural::validate_import_cycles(root, &mut cycle_failures);
+    ensure!(
+        cycle_failures.is_empty(),
+        "strict schema vocabulary failed:\n{}",
+        cycle_failures.join("\n")
     );
     let mut census = SchemaCensus::default();
     let mut consumed = BTreeSet::new();
@@ -132,6 +140,7 @@ pub fn validate_schema_vocabulary(root: &Path) -> Result<SchemaCensus> {
             ));
         }
     }
+
     ensure!(
         failures.is_empty(),
         "strict schema vocabulary failed:\n{}",
@@ -144,6 +153,7 @@ pub fn validate_schema_vocabulary(root: &Path) -> Result<SchemaCensus> {
     );
 
     validate_index_references(&census, &indexes)?;
+    census.index_files = indexes;
     Ok(census)
 }
 

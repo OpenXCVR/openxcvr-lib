@@ -22,14 +22,21 @@ def main() -> int:
     if roots:
         root = roots[0]
     manifest = Path(__file__).resolve().parents[1] / "Cargo.toml"
+    codegen_bin = os.environ.get("OPENXCVR_CODEGEN_BIN")
+    if codegen_bin:
+        cmd = [codegen_bin, "validate", f"--schemas={root}", *flags]
+    else:
+        cmd = [
+            "cargo", "run", "-q", "--manifest-path", str(manifest),
+            "-p", "openxcvr-codegen", "--", "validate", f"--schemas={root}", *flags,
+        ]
     try:
         return subprocess.call(
-            ["cargo", "run", "-q", "--manifest-path", str(manifest),
-             "-p", "openxcvr-codegen", "--", "validate", f"--schemas={root}", *flags],
+            cmd,
             env=dict(os.environ, OPENXCVR_SCHEMA_PYTHON=sys.executable),
         )
     except OSError as error:
-        print(f"validate-schemas.py: cannot run cargo: {error}", file=sys.stderr)
+        print(f"validate-schemas.py: cannot run validator: {error}", file=sys.stderr)
         return 1
 
 

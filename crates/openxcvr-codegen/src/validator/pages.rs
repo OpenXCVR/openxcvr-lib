@@ -3,6 +3,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use anyhow::{bail, ensure};
 
 use super::enums::validate_inline_enums;
+use super::structural::{validate_interpretation_provenance, validate_page_checksums};
 use crate::expr::compute;
 use crate::ir::decoded_page::WireShape;
 use crate::ir::field_meta::BehaviorPartOf;
@@ -82,7 +83,37 @@ pub fn validate_pages(schemas: &[PageSchema]) -> anyhow::Result<()> {
                 );
             }
         }
+        let page_label = schema
+            .source_path
+            .as_ref()
+            .map(|p| p.display().to_string())
+            .unwrap_or_else(|| schema.id.clone());
+        let mut structural_failures = Vec::new();
+        validate_page_checksums(&page_label, schema, &mut structural_failures);
         for field in &schema.fields {
+            validate_field_revs_in_family(schema, field, family_revs)?;
+            if let Some(prov) = &field.metadata.read_effect_provenance {
+                validate_interpretation_provenance(
+                    &format!("{page_label}: field '{}'", field.name),
+                    prov,
+                    &mut structural_failures,
+                );
+            }
+            if let Some(changes) = &field.changed_in {
+                for entry in changes {
+                    if let Some(prov) = &entry.metadata.read_effect_provenance {
+                        validate_interpretation_provenance(
+                            &format!(
+                                "{page_label}: field '{}' revision {}",
+                                field.name,
+                                entry.rev.as_str()
+                            ),
+                            prov,
+                            &mut structural_failures,
+                        );
+                    }
+                }
+            }
             let revisions = applicable_revs(field, family_revs);
             ensure!(
                 !revisions.is_empty(),
@@ -97,11 +128,58 @@ pub fn validate_pages(schemas: &[PageSchema]) -> anyhow::Result<()> {
                 validate_field_addressing(schema, &resolve_field_for_rev(field, rev))?;
             }
         }
+        ensure!(
+            structural_failures.is_empty(),
+            "{}",
+            structural_failures.join("\n")
+        );
         check_occupancy(schema, family_revs)?;
     }
 
     validate_inline_enums(schemas)?;
 
+    Ok(())
+}
+
+/// Reject revision annotations whose [`Rev`] belongs to a different spec family
+/// than the page's own `spec.id` domain (`cmis`, `sff-8636`, `sff-8472`).
+fn validate_field_revs_in_family(
+    schema: &PageSchema,
+    field: &PageField,
+    family_revs: &[Rev],
+) -> anyhow::Result<()> {
+    let check = |rev: Rev, key: &str| -> anyhow::Result<()> {
+        if !family_revs.contains(&rev) {
+            let expected: Vec<&str> = family_revs.iter().map(|r| r.as_str()).collect();
+            bail!(
+                "{}.{}: invalid rev string '{}' in {key} (expected one of {})",
+                schema.id,
+                field.name,
+                rev.as_str(),
+                expected.join(", ")
+            );
+        }
+        Ok(())
+    };
+    if let Some(rev) = field.since {
+        check(rev, "since")?;
+    }
+    if let Some(rev) = field.until {
+        check(rev, "until")?;
+    }
+    if let Some(changes) = &field.changed_in {
+        for entry in changes {
+            check(entry.rev, "changed_in[].rev")?;
+        }
+    }
+    if let Some(rename) = &field.renamed_from {
+        check(rename.rev, "renamed_from.rev")?;
+    }
+    if let Some(aliases) = &field.aliased_to {
+        for entry in aliases {
+            check(entry.rev, "aliased_to[].rev")?;
+        }
+    }
     Ok(())
 }
 

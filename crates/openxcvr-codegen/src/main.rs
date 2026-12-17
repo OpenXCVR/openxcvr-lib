@@ -4,8 +4,10 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use openxcvr_codegen::dispatch::{self, BatchSelection};
-use openxcvr_codegen::ir::version::Rev;
-use openxcvr_codegen::validator::validate_schema_vocabulary;
+use openxcvr_codegen::validator::{
+    dump_ir_json, parse_volatility_flags, validate_schema_vocabulary, StructuralOptions,
+    CONFORMANCE_RECEIPT_FAMILIES,
+};
 
 #[derive(Parser)]
 #[command(name = "openxcvr-codegen", about = "openxcvr schema codegen tool")]
@@ -32,6 +34,17 @@ enum Commands {
         /// Opt in to D1 volatility checks. Repeated flags union their families.
         #[arg(long, require_equals = true, value_name = "FAMILY[,FAMILY...]")]
         volatility: Vec<String>,
+    },
+    /// Emit canonical resolved family/page/field IR as JSON.
+    DumpIr {
+        #[arg(long, default_value = "schemas")]
+        schemas: PathBuf,
+        /// Output format (json).
+        #[arg(long, default_value = "json")]
+        format: String,
+        /// Restrict IR dump to a comma-separated list of families (defaults to all families).
+        #[arg(long)]
+        family: Option<String>,
     },
     Generate {
         #[arg(long, default_value = "schemas")]
@@ -88,6 +101,15 @@ fn main() -> anyhow::Result<()> {
             units,
             volatility,
         } => validate(&schemas, strict, gaps, units, &volatility),
+        Commands::DumpIr {
+            schemas,
+            format,
+            family,
+        } => {
+            let rendered = dump_ir_json(&schemas, &format, family.as_deref())?;
+            println!("{rendered}");
+            Ok(())
+        }
         Commands::GenerateVolatility { schemas, out } => {
             dispatch::generate_volatility(&schemas, &out)
         }
@@ -148,52 +170,121 @@ fn validate(
     units: bool,
     volatility: &[String],
 ) -> anyhow::Result<()> {
+    // Parse and validate --volatility flags upfront (fail closed on empty or
+    // unknown family names before doing any other work).
+    let volatility_families = parse_volatility_flags(volatility)?;
+
     let census = validate_schema_vocabulary(root)?;
     census.validate_ir(root)?;
 
-    // The structural backend is checkout tooling, not the public compatibility
-    // wrapper. The latter runs this binary, so calling it here would recurse.
-    let backend =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tools/maintainer_tools/schema_checks");
-    let revisions = Rev::CMIS_ALL
-        .iter()
-        .map(|rev| rev.as_str())
-        .collect::<Vec<_>>()
-        .join(",");
-    let python = std::env::var_os("OPENXCVR_SCHEMA_PYTHON").unwrap_or_else(|| "python3".into());
-    let mut command = Command::new(python);
-    command.arg("-B").arg(&backend).arg(root).arg(revisions);
-    for (enabled, flag) in [(strict, "--strict"), (gaps, "--gaps"), (units, "--units")] {
-        if enabled {
-            command.arg(flag);
-        }
-    }
-    command.args(
-        volatility
-            .iter()
-            .map(|value| format!("--volatility={value}")),
-    );
-    let status = command
-        .status()
-        .with_context(|| format!("cannot run schema structural backend {}", backend.display()))?;
-    ensure!(
-        status.success(),
-        "schema structural backend failed ({status})"
+    let report = census.validate_structural(
+        root,
+        StructuralOptions {
+            strict,
+            report_gaps: gaps,
+            report_units: units,
+        },
     );
 
-    // The backend checks flag syntax, including empty and unknown families,
-    // and validates source-level volatility rules before the typed pass.
-    for family in volatility
-        .iter()
-        .flat_map(|value| value.split(','))
-        .map(str::trim)
-        .filter(|family| !family.is_empty())
-        .collect::<std::collections::BTreeSet<_>>()
-    {
+    if units && !report.advisories.is_empty() {
+        for message in &report.advisories {
+            eprintln!("WARN {message}");
+        }
+        eprintln!("{} unit advisory(ies).", report.advisories.len());
+    }
+
+    if !report.warnings.is_empty() {
+        for message in &report.warnings {
+            eprintln!("WARN {message}");
+        }
+        eprintln!(
+            "{} warning(s) (non-fatal; --strict to enforce).",
+            report.warnings.len()
+        );
+    }
+
+    if !report.failures.is_empty() {
+        for message in &report.failures {
+            println!("FAIL {message}");
+        }
+        eprintln!(
+            "Schema validation failed: {} issue(s).",
+            report.failures.len()
+        );
+        std::process::exit(1);
+    }
+
+    if volatility_families.is_empty() {
+        println!(
+            "Schema validation passed for {} file(s), {} enum(s).",
+            report.files_checked, report.enum_count
+        );
+        return Ok(());
+    }
+
+    println!(
+        "Structural schema checks passed for {} file(s), {} enum(s).",
+        report.files_checked, report.enum_count
+    );
+
+    for family in &volatility_families {
         census.validate_volatility_for(root, family)?;
     }
-    if !volatility.is_empty() {
-        println!("Schema validation passed, including the requested volatility checks.");
+
+    // Decoupled conformance receipt check: only run Python when --volatility
+    // was explicitly requested AND a committed receipt file exists for that
+    // family under <repo_root>/tests/volatility-conformance/<family>.json.
+    let canonical_root = std::fs::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
+    if let Some(repo_root) = canonical_root.parent() {
+        let receipts_dir = repo_root.join("tests/volatility-conformance");
+        let families_with_receipts: Vec<&str> = volatility_families
+            .iter()
+            .map(String::as_str)
+            .filter(|fam| {
+                CONFORMANCE_RECEIPT_FAMILIES.contains(fam)
+                    && receipts_dir.join(format!("{fam}.json")).is_file()
+            })
+            .collect();
+        if !families_with_receipts.is_empty() {
+            verify_volatility_receipts(root, repo_root, &receipts_dir, &families_with_receipts)?;
+        }
     }
+
+    println!("Schema validation passed, including the requested volatility checks.");
+    Ok(())
+}
+
+fn verify_volatility_receipts(
+    schemas_dir: &Path,
+    repo_root: &Path,
+    receipts_dir: &Path,
+    families: &[&str],
+) -> anyhow::Result<()> {
+    let tool =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tools/check-volatility-conformance.py");
+    let python = std::env::var_os("OPENXCVR_SCHEMA_PYTHON").unwrap_or_else(|| "python3".into());
+    let mut command = Command::new(python);
+    command
+        .arg("-B")
+        .arg(&tool)
+        .arg("--check")
+        .arg("--family")
+        .arg(families.join(","))
+        .arg("--schemas-dir")
+        .arg(schemas_dir)
+        .arg("--receipts-dir")
+        .arg(receipts_dir)
+        .arg("--repo-root")
+        .arg(repo_root);
+    if let Ok(exe) = std::env::current_exe() {
+        command.env("OPENXCVR_CODEGEN_BIN", exe);
+    }
+    let status = command
+        .status()
+        .with_context(|| format!("cannot run volatility conformance check {}", tool.display()))?;
+    ensure!(
+        status.success(),
+        "volatility conformance receipt check failed ({status})"
+    );
     Ok(())
 }

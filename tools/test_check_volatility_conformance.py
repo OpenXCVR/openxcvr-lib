@@ -2395,6 +2395,8 @@ class TestWrongMarkingAndOmittedByteSweep(ConformanceTestBase):
     bit_offset: 0
     bit_width: 1
     access: ro_cor
+    flags:
+      is_dynamic: true
 """,
              """  - name: module_state_changed_flag
     offset: 8
@@ -4520,6 +4522,82 @@ Rev 2.10: Improved description of byte 2, bit 2 in Table 6-2.
                 e["revision"] = other_rev
                 self.assertIn(cvc.KIND_BORROWING,
                               {m["kind"] for m in cvc.validate_conformance_inventory(family, r)})
+
+
+class TestDumpIrJsonCli(ConformanceTestBase):
+    """Verify Rust dump-ir --format json integration and modular package hygiene."""
+
+    def test_ir_json_flag_drives_write_and_check_without_spawning_codegen(self) -> None:
+        import os
+        import subprocess
+
+        SyntheticFixtures.cmis_schema(self.root)
+        ir_json_path = self.root / "dumped-ir.json"
+        bin_path = cvc.find_codegen_binary()
+        proc = subprocess.run(
+            [
+                str(bin_path),
+                "dump-ir",
+                "--format",
+                "json",
+                "--schemas",
+                str(self.schemas_dir),
+                "--family",
+                "cmis",
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        ir_json_path.write_text(proc.stdout, encoding="utf-8")
+
+        # Confirm both --write and --check succeed via --ir-json even when
+        # OPENXCVR_CODEGEN_BIN points to a nonexistent path (proving zero subprocess calls).
+        prev_env = os.environ.get("OPENXCVR_CODEGEN_BIN")
+        os.environ["OPENXCVR_CODEGEN_BIN"] = str(self.root / "nonexistent-codegen-bin")
+        try:
+            rc_write = _run_cli(
+                "--write",
+                "--family", "cmis",
+                "--ir-json", str(ir_json_path),
+                "--schemas-dir", str(self.schemas_dir),
+                "--standards-dir", str(self.standards_dir),
+                "--receipts-dir", str(self.receipts_dir),
+                "--authority-dir", str(self.authority_dir),
+                "--repo-root", str(self.root),
+            )
+            self.assertEqual(rc_write, 0)
+            rc_check = _run_cli(
+                "--check",
+                "--family", "cmis",
+                "--ir-json", str(ir_json_path),
+                "--schemas-dir", str(self.schemas_dir),
+                "--receipts-dir", str(self.receipts_dir),
+                "--repo-root", str(self.root),
+            )
+            self.assertEqual(rc_check, 0)
+        finally:
+            if prev_env is None:
+                os.environ.pop("OPENXCVR_CODEGEN_BIN", None)
+            else:
+                os.environ["OPENXCVR_CODEGEN_BIN"] = prev_env
+
+    def test_ir_json_missing_file_fails_closed(self) -> None:
+        with self.assertRaises(cvc.InputError):
+            with cvc.use_ir_json(self.root / "missing-ir.json"):
+                pass
+
+    def test_volatility_conformance_package_has_no_pyyaml_or_ast_expr_engine(self) -> None:
+        pkg_dir = Path(__file__).resolve().parent / "volatility_conformance"
+        py_files = sorted(pkg_dir.glob("*.py")) + [
+            Path(__file__).resolve().parent / "check-volatility-conformance.py"
+        ]
+        self.assertGreaterEqual(len(py_files), 6)
+        for path in py_files:
+            src = path.read_text(encoding="utf-8")
+            self.assertNotIn("import yaml", src, f"{path} should not import PyYAML")
+            self.assertNotIn("def _eval_int_expr", src, f"{path} should not define _eval_int_expr")
 
 
 if __name__ == "__main__":

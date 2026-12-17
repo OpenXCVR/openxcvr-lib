@@ -45,6 +45,24 @@ pub struct UnifiedFamilyInput<'a> {
 /// `factor`. `unified: none` is the explicit statement that the entry has no
 /// factor, and that entry is accepted without one. Any other entry — a unified
 /// value with no factor, or an entry that says nothing — is a build failure.
+/// Validate unified vocabulary and area document structure independently of
+/// ABI code assignment and family bindings.
+pub fn validate_unified_schemas_structure(unified: &UnifiedSchemas) -> anyhow::Result<()> {
+    let mut failures = Vec::new();
+    vocabulary::validate_unified_structure(unified, &mut failures);
+    failures.sort();
+    failures.dedup();
+    if failures.is_empty() {
+        Ok(())
+    } else {
+        bail!(
+            "unified structure validation failed with {} error(s):\n{}",
+            failures.len(),
+            failures.join("\n")
+        );
+    }
+}
+
 pub fn validate_unified_bindings(
     unified: &UnifiedSchemas,
     families: &[UnifiedFamilyInput<'_>],
