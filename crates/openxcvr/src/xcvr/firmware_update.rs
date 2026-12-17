@@ -9,19 +9,30 @@ use openxcvr_cmis::{
         CmisCdbFirmwareDownloadStartRequest, CmisCdbFirmwareManagementFeatures,
         CmisCdbFirmwareManagementFeaturesRequest, CmisCdbFirmwareWriteBlockLpl,
         CmisCdbFirmwareWriteBlockLplRequest, CmisCdbGetFirmwareInfo, CmisCdbGetFirmwareInfoRequest,
+        CmisCdbRunFirmwareLoad, CmisCdbRunFirmwareLoadRequest,
     },
     firmware_info::{AdministrativeStatus, FirmwareInfo, OperationalStatus, ValidityStatus},
     firmware_management_features::{FirmwareManagementFeatures, Mechanism},
-    generated::CmisCdbStatus,
+    generated::{
+        catalog::CATALOG,
+        cdb::{self, mailbox},
+        CmisCdbStatus,
+    },
 };
-use openxcvr_core::{transport::I2C_ADDR_MODULE, types::management::Range, Family, Rev};
-use std::time::Duration;
+use openxcvr_core::{
+    field_catalog::{self, FieldQuery, LaneSelection},
+    transport::I2C_ADDR_MODULE,
+    types::management::Range,
+    Family, Rev,
+};
+use std::{sync::OnceLock, time::Duration};
 
-const RUN: u16 = 0x0109; // CMIS 5.3 Table 9-28
-const COMMIT: u16 = 0x010a; // CMIS 5.3 Table 9-29
-const CDB_PAGE: u8 = 0x9f;
-const LOCAL_PAYLOAD: u8 = 136;
-const BLOCK_SIZE: usize = 120 - 4; // Table 9-21: the block address is four bytes.
+const RUN: u16 = CmisCdbRunFirmwareLoad::CMD_ID; // CMIS 5.3 Table 9-28
+const COMMIT: u16 = 0x010a; // CMIS 5.3 Table 9-29 (no cdb-commands YAML schema yet)
+const CDB_PAGE: u8 = mailbox::PAGE;
+const LOCAL_PAYLOAD: u8 = mailbox::LPL_OFFSET;
+const BLOCK_SIZE: usize = cdb::firmware_write_block_lpl::CMD_FIRMWARE_BLOCK_SIZE;
+const MAX_START_VENDOR_DATA: usize = cdb::firmware_download_start::CMD_VENDOR_DATA_SIZE;
 const TRANSFER: usize = 8; // Base CDB transfer size, independent of logical payload size.
 
 // Table 8-179 permits the host to set the reply header to detect stale
@@ -43,12 +54,50 @@ const fn range(page: u8, offset: u8, len: u16) -> Range {
     }
 }
 
-const REVISION: Range = range(0, 1, 1);
-const FLAT_MEMORY: Range = range(0, 2, 1);
-const ADVERTISEMENT: Range = range(1, 163, 1);
-const STATUS: Range = range(0, 37, 1);
-const REPLY_HEADER: Range = range(CDB_PAGE, 134, 2);
-const MAX_REPLY: Range = range(CDB_PAGE, LOCAL_PAYLOAD, 110);
+const REPLY_HEADER: Range = range(
+    CDB_PAGE,
+    mailbox::REPLY_HEADER_OFFSET,
+    mailbox::REPLY_HEADER_SIZE,
+);
+const MAX_REPLY: Range = range(
+    CDB_PAGE,
+    LOCAL_PAYLOAD,
+    CmisCdbGetFirmwareInfo::MIN_REPLY_LPL_LEN as u16,
+);
+
+/// Schema-derived CMIS 5.3 firmware preflight & status ranges from [`CATALOG`].
+struct FirmwareLayout {
+    revision: Range,
+    flat_memory: Range,
+    advertisement: Range,
+    status: Range,
+}
+
+fn catalog_range(page: &str, name: &str) -> Range {
+    let entries = field_catalog::resolve(
+        &CATALOG,
+        Rev::CMIS_5_3,
+        &FieldQuery {
+            pattern: name,
+            page: Some(page),
+            lane: LaneSelection::Unspecified,
+            bank: 0,
+        },
+    )
+    .unwrap_or_else(|err| panic!("CMIS 5.3 catalog missing {page}::{name}: {err}"));
+    assert_eq!(entries.len(), 1);
+    entries[0].range()
+}
+
+fn firmware_layout() -> &'static FirmwareLayout {
+    static LAYOUT: OnceLock<FirmwareLayout> = OnceLock::new();
+    LAYOUT.get_or_init(|| FirmwareLayout {
+        revision: catalog_range("CmisLowerMemory", "cmis_revision"),
+        flat_memory: catalog_range("CmisLowerMemory", "memory_model"),
+        advertisement: catalog_range("CmisPage01hAdvertising", "cdb_instances_supported"),
+        status: catalog_range("CmisLowerMemory", "cdb_status_1"),
+    })
+}
 
 /// Why the CMIS firmware protocol stopped. A failure does not imply that the
 /// module is unchanged; the caller owns recovery and must not replay writes blindly.
@@ -235,15 +284,16 @@ pub fn plan_firmware_update(
             "Firmware image size must be nonzero and fit the CDB U32 ImageSize field.",
         ));
     }
+    let l = firmware_layout();
     // Prove the entire read footprint before offering any action. In particular
     // the completion flag at lower byte 8 is clear-on-read and is never used.
     pure::check_passive_with_hint(
         standard,
         &[
-            REVISION,
-            FLAT_MEMORY,
-            ADVERTISEMENT,
-            STATUS,
+            l.revision,
+            l.flat_memory,
+            l.advertisement,
+            l.status,
             REPLY_HEADER,
             MAX_REPLY,
         ],
@@ -253,7 +303,9 @@ pub fn plan_firmware_update(
         standard,
         image: image.into(),
         phase: Phase::Layout,
-        action: StepAction::Read { range: FLAT_MEMORY },
+        action: StepAction::Read {
+            range: l.flat_memory,
+        },
         command: Command::Features,
         staged: Vec::new(),
         reply: Vec::new(),
@@ -306,25 +358,32 @@ impl FirmwareUpdateStepper {
     }
 
     fn offer(&mut self, phase: Phase) {
+        let l = firmware_layout();
         self.phase = phase;
         self.action = match phase {
-            Phase::Revision => StepAction::Read { range: REVISION },
-            Phase::Layout => StepAction::Read { range: FLAT_MEMORY },
-            Phase::Advertisement => StepAction::Read {
-                range: ADVERTISEMENT,
+            Phase::Revision => StepAction::Read { range: l.revision },
+            Phase::Layout => StepAction::Read {
+                range: l.flat_memory,
             },
-            Phase::Idle | Phase::Status => StepAction::Read { range: STATUS },
+            Phase::Advertisement => StepAction::Read {
+                range: l.advertisement,
+            },
+            Phase::Idle | Phase::Status => StepAction::Read { range: l.status },
             Phase::Stage(offset) => {
                 let end = (offset + TRANSFER).min(self.staged.len());
                 StepAction::Write {
-                    range: range(CDB_PAGE, 130 + offset as u8, (end - offset) as u16),
+                    range: range(
+                        CDB_PAGE,
+                        mailbox::PARAMS_OFFSET + offset as u8,
+                        (end - offset) as u16,
+                    ),
                     bytes: self.staged[offset..end].into(),
                 }
             }
             // A STOP-terminated two-byte CMDID write triggers either method in
             // Table 8-54, without exposing any of the staging writes as triggers.
             Phase::Trigger => StepAction::Write {
-                range: range(CDB_PAGE, 128, 2),
+                range: range(CDB_PAGE, mailbox::CMDID_OFFSET, mailbox::CMDID_SIZE),
                 bytes: self.command.opcode().to_be_bytes().into(),
             },
             Phase::PollWait { min, max } => StepAction::Wait { min, max },
@@ -500,10 +559,12 @@ impl FirmwareUpdateStepper {
             Command::Complete => {
                 CmisCdbFirmwareDownloadComplete::encode_lpl(&CmisCdbFirmwareDownloadCompleteRequest)
             }
-            Command::Run => {
-                let [hi, lo] = RUN_DELAY_MS.to_be_bytes();
-                vec![0, 0, hi, lo] // Reserved, disruptive reset to inactive image, delay.
-            }
+            Command::Run => CmisCdbRunFirmwareLoad::encode_lpl(&CmisCdbRunFirmwareLoadRequest {
+                load_to_run_and_impact:
+                    cdb::run_firmware_load::load_to_run_and_impact_values::RESET_START_INACTIVE,
+                delay_to_reset: RUN_DELAY_MS,
+                ..Default::default()
+            }),
             Command::Commit => Vec::new(),
         };
         self.staged.clear();
@@ -534,7 +595,8 @@ impl FirmwareUpdateStepper {
                     return Err(Failure::UnsupportedFirmware);
                 }
                 self.image_offset = usize::from(features.start_cmd_payload_size);
-                if self.image_offset > 112 || self.image_offset > self.image.len() {
+                if self.image_offset > MAX_START_VENDOR_DATA || self.image_offset > self.image.len()
+                {
                     return Err(Failure::InvalidImageHeader);
                 }
                 self.features = Some(features);

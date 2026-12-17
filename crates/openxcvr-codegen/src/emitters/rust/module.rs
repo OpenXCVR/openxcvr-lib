@@ -77,6 +77,7 @@ pub fn emit_mod_rs(
     versioned_ids: &[String],
     revs: &[Rev],
     fsm_machine_ids: &[String],
+    has_cdb: bool,
 ) -> String {
     let unversioned: Vec<String> = page_ids
         .iter()
@@ -165,6 +166,15 @@ pub fn emit_mod_rs(
 
 ",
         );
+    }
+
+    if has_cdb {
+        out.push_str(&rule("CDB commands"));
+        out.push_str(
+            "// Schema-generated CDB command catalog, mailbox framing constants,\n\
+             // and typed LPL wire codecs from `schemas/<spec>/cdb-commands/`.\n",
+        );
+        out.push_str("pub mod cdb;\n\n");
     }
 
     if !revs.is_empty() {
@@ -296,6 +306,7 @@ mod tests {
             &ids(&["CmisLowerMemory"]),
             &[Rev::V3_0, Rev::V5_3],
             &[],
+            false,
         );
         assert!(out.starts_with(HEADER));
         assert!(out.contains("tools/regen-rust.sh cmis"));
@@ -333,10 +344,13 @@ mod tests {
             &[],
             &[],
             &ids(&["CmisModuleStateMachine"]),
+            true,
         );
         assert!(with.contains("pub mod fsm;"));
-        let without = emit_mod_rs("sff-8636", &[], &[], &[], &[], &[]);
+        assert!(with.contains("pub mod cdb;"));
+        let without = emit_mod_rs("sff-8636", &[], &[], &[], &[], &[], false);
         assert!(!without.contains("pub mod fsm;"));
+        assert!(!without.contains("pub mod cdb;"));
     }
 
     #[test]
@@ -348,6 +362,7 @@ mod tests {
             &[],
             &[],
             &[],
+            false,
         );
         assert!(!out.contains("pub mod v"));
         assert!(!out.contains("Per-revision"));

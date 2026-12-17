@@ -695,3 +695,84 @@ fn poll_zero_budget_and_busy_fail_closed_without_underflow() {
     let step_result = plan.step(Ok(TransferResult::Read(&[0x83])));
     assert!(matches!(step_result, Err(CdbError::Timeout)));
 }
+
+#[test]
+fn generated_cdb_catalog_and_codecs_are_complete_and_wire_accurate() {
+    use crate::generated::cdb::{
+        command_meta, firmware_management_features, mailbox, temperature_histogram, COMMANDS,
+    };
+
+    assert_eq!(CdbOp::ALL.len(), 33);
+    assert_eq!(COMMANDS.len(), 33);
+    for pair in COMMANDS.windows(2) {
+        assert!(
+            pair[0].cmd_id < pair[1].cmd_id,
+            "COMMANDS must be strictly sorted by cmd_id"
+        );
+    }
+    for op in CdbOp::ALL {
+        let meta = op.meta();
+        assert_eq!(meta.op, op);
+        assert_eq!(meta.cmd_id, op.opcode());
+        assert_eq!(meta.id, op.name());
+        assert_eq!(meta.title, op.title());
+        assert_eq!(meta.available_since, op.available_since());
+        assert_eq!(meta.available_until, op.available_until());
+        assert_eq!(command_meta(op.opcode()), Some(meta));
+        assert_eq!(CdbOp::from_opcode(op.opcode()), Some(op));
+    }
+    assert_eq!(command_meta(0xFFFF), None);
+
+    // Mailbox constants match CMIS Page 9Fh / Lower Memory / Page A0h schemas.
+    assert_eq!(mailbox::LOWER_PAGE, 0x00);
+    assert_eq!(mailbox::CDB_STATUS_1_OFFSET, 37);
+    assert_eq!(mailbox::PAGE, 0x9F);
+    assert_eq!(mailbox::CMDID_OFFSET, 128);
+    assert_eq!(mailbox::PARAMS_OFFSET, 130);
+    assert_eq!(mailbox::REPLY_HEADER_OFFSET, 134);
+    assert_eq!(mailbox::LPL_OFFSET, 136);
+    assert_eq!(mailbox::LPL_MAX_LEN, 120);
+    assert_eq!(mailbox::EPL_FIRST_PAGE, 0xA0);
+    assert_eq!(mailbox::EPL_PAGE_LEN, 128);
+
+    // RunFirmwareLoad (0109h) request encodes [reserved=0, mode, delay_hi, delay_lo].
+    let run_lpl = CmisCdbRunFirmwareLoad::encode_lpl(&CmisCdbRunFirmwareLoadRequest {
+        load_to_run_and_impact: 0x01,
+        delay_to_reset: 4000,
+        ..Default::default()
+    });
+    assert_eq!(run_lpl, [0x00, 0x01, 0x0F, 0xA0]);
+
+    // Generated typed decode_lpl for 0041h matches the 18-byte layout.
+    let mut raw_0041 = [0u8; 18];
+    raw_0041[1] = 0x81; // ImageReadback | AbortCmd
+    raw_0041[2] = 0x10; // start_cmd_payload_size = 16
+    raw_0041[3] = 0x80; // erased_byte = 0x80
+    raw_0041[4] = 0x1F; // read_write_length_ext
+    raw_0041[5] = 0x01; // write_mechanism = LPL
+    raw_0041[6] = 0x10; // read_mechanism = EPL
+    raw_0041[7] = 0x01; // hitless_restart
+    raw_0041[8] = 0x00;
+    raw_0041[9] = 0x20; // max_duration_start = 32
+    let decoded =
+        firmware_management_features::CmisCdbFirmwareManagementFeaturesResponse::decode_lpl(
+            &raw_0041,
+        );
+    assert_eq!(decoded.capabilities, vec![0x81]);
+    assert_eq!(decoded.start_cmd_payload_size, 16);
+    assert_eq!(decoded.erased_byte, 0x80);
+    assert_eq!(decoded.read_write_length_ext, 0x1F);
+    assert_eq!(decoded.write_mechanism, 0x01);
+    assert_eq!(decoded.read_mechanism, 0x10);
+    assert_eq!(decoded.hitless_restart, 0x01);
+    assert_eq!(decoded.max_duration_start, 32);
+
+    // Repeated u32be projection for 0282h TemperatureHistogram.
+    let mut bins_raw = [0u8; 44];
+    bins_raw[0..4].copy_from_slice(&1u32.to_be_bytes());
+    bins_raw[40..44].copy_from_slice(&99u32.to_be_bytes());
+    let bins = temperature_histogram::TenDegreeTemperatureBins::decode(&bins_raw).unwrap();
+    assert_eq!(bins.ten_deg_bin_below_m5, 1);
+    assert_eq!(bins.ten_deg_bin_above_85, 99);
+    assert!(temperature_histogram::TenDegreeTemperatureBins::decode(&bins_raw[..43]).is_none());
+}

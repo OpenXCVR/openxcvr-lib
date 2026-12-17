@@ -5,6 +5,7 @@ use crate::{
         Cdb, CdbError, CmisCdbRmonStatistics, CmisCdbRmonStatisticsRequest,
         CmisCdbRmonStatisticsResponse,
     },
+    generated::cdb::rmon_statistics::{monitor_location_values, RmonU32Counters, RmonU48Counters},
     module::CmisTransport,
 };
 
@@ -53,8 +54,8 @@ pub enum RmonMonitorLocation {
 impl RmonMonitorLocation {
     fn as_cdb_bit(self) -> bool {
         match self {
-            Self::MediaSideRx => false,
-            Self::HostSideTx => true,
+            Self::MediaSideRx => monitor_location_values::MEDIA_SIDE_RX,
+            Self::HostSideTx => monitor_location_values::HOST_SIDE_TX,
         }
     }
 }
@@ -163,42 +164,36 @@ pub fn statistics_with_options<T: CmisTransport>(
 
 impl RmonStats {
     fn from_response(response: &CmisCdbRmonStatisticsResponse) -> Self {
-        let u48 = response
-            .rmon_u48_counters
-            .chunks_exact(6)
-            .map(u48be)
-            .collect::<Vec<_>>();
-        let u32 = response
-            .rmon_u32_counters
-            .chunks_exact(4)
-            .map(u32be)
-            .collect::<Vec<_>>();
+        let u48 = RmonU48Counters::decode(&response.rmon_u48_counters)
+            .expect("0220h codec always yields 72-byte u48 counter block");
+        let u32 = RmonU32Counters::decode(&response.rmon_u32_counters)
+            .expect("0220h codec always yields 48-byte u32 counter block");
 
         Self {
-            frame_count: u48[0],
-            octet_count: u48[1],
-            bad_frame_count: u48[2],
-            bad_octet_count: u48[3],
-            multicast_count: u48[4],
-            broadcast_count: u48[5],
-            packets_64b: u48[6],
-            packets_64_to_127b: u48[7],
-            packets_128_to_255b: u48[8],
-            packets_256_to_511b: u48[9],
-            packets_512_to_1023b: u48[10],
-            packets_1024_to_1518b: u48[11],
-            packets_large_non_jumbo: u32[0],
-            packets_jumbo: u32[1],
-            bad_multicast_count: u32[2],
-            bad_broadcast_count: u32[3],
-            bad_packets_64b: u32[4],
-            bad_packets_64_to_127b: u32[5],
-            bad_packets_128_to_255b: u32[6],
-            bad_packets_256_to_511b: u32[7],
-            bad_packets_512_to_1023b: u32[8],
-            bad_packets_1024_to_1518b: u32[9],
-            bad_packets_large_non_jumbo: u32[10],
-            bad_packets_jumbo: u32[11],
+            frame_count: u48.frame_count,
+            octet_count: u48.octet_count,
+            bad_frame_count: u48.bad_frame_count,
+            bad_octet_count: u48.bad_octet_count,
+            multicast_count: u48.multicast_count,
+            broadcast_count: u48.broadcast_count,
+            packets_64b: u48.packets_64b,
+            packets_64_to_127b: u48.packets_64_to_127b,
+            packets_128_to_255b: u48.packets_128_to_255b,
+            packets_256_to_511b: u48.packets_256_to_511b,
+            packets_512_to_1023b: u48.packets_512_to_1023b,
+            packets_1024_to_1518b: u48.packets_1024_to_1518b,
+            packets_large_non_jumbo: u32.packets_large_non_jumbo,
+            packets_jumbo: u32.packets_jumbo,
+            bad_multicast_count: u32.bad_multicast_count,
+            bad_broadcast_count: u32.bad_broadcast_count,
+            bad_packets_64b: u32.bad_packets_64b,
+            bad_packets_64_to_127b: u32.bad_packets_64_to_127b,
+            bad_packets_128_to_255b: u32.bad_packets_128_to_255b,
+            bad_packets_256_to_511b: u32.bad_packets_256_to_511b,
+            bad_packets_512_to_1023b: u32.bad_packets_512_to_1023b,
+            bad_packets_1024_to_1518b: u32.bad_packets_1024_to_1518b,
+            bad_packets_large_non_jumbo: u32.bad_packets_large_non_jumbo,
+            bad_packets_jumbo: u32.bad_packets_jumbo,
         }
     }
 }
@@ -212,30 +207,21 @@ pub fn poll_statistics<T: CmisTransport>(
     (0..samples).map(|_| statistics(transport, dp_id)).collect()
 }
 
-fn u48be(bytes: &[u8]) -> u64 {
-    let mut out = [0u8; 8];
-    out[2..].copy_from_slice(bytes);
-    u64::from_be_bytes(out)
-}
-
-fn u32be(bytes: &[u8]) -> u32 {
-    u32::from_be_bytes([bytes[0], bytes[1], bytes[2], bytes[3]])
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::generated::cdb::mailbox;
     use openxcvr_core::{
         error::ModuleError,
         transport::{Transport, I2C_ADDR_MODULE},
     };
 
-    const LOWER_PAGE: u8 = 0x00;
-    const CDB_PAGE: u8 = 0x9F;
-    const CDB_CMD_OFFSET: u8 = 128;
-    const CDB_REPLY_LENGTH_OFFSET: u8 = 134;
-    const CDB_LPL_OFFSET: u8 = 136;
-    const CDB_STATUS_OFFSET: u8 = 37;
+    const LOWER_PAGE: u8 = mailbox::LOWER_PAGE;
+    const CDB_PAGE: u8 = mailbox::PAGE;
+    const CDB_CMD_OFFSET: u8 = mailbox::CMDID_OFFSET;
+    const CDB_REPLY_LENGTH_OFFSET: u8 = mailbox::REPLY_HEADER_OFFSET;
+    const CDB_LPL_OFFSET: u8 = mailbox::LPL_OFFSET;
+    const CDB_STATUS_OFFSET: u8 = mailbox::CDB_STATUS_1_OFFSET;
 
     #[derive(Default)]
     struct MockTransport {

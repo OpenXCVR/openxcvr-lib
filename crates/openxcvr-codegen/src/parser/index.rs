@@ -1,5 +1,7 @@
 use crate::ir::pages::MetadataTemplate;
-use crate::ir::schema_kinds::{ENUM_SCHEMAS, INDEX_SCHEMAS, PAGE_SCHEMAS, STATE_MACHINE_SCHEMAS};
+use crate::ir::schema_kinds::{
+    CDB_COMMAND_SCHEMA, ENUM_SCHEMAS, INDEX_SCHEMAS, PAGE_SCHEMAS, STATE_MACHINE_SCHEMAS,
+};
 use anyhow::{Context, Result};
 use serde::Deserialize;
 use std::collections::{BTreeMap, HashSet};
@@ -151,6 +153,8 @@ enum EntrySource {
     Includes,
     /// The `state_machines:` key.
     StateMachines,
+    /// The `cdb_commands:` key.
+    CdbCommands,
 }
 
 impl IndexLoader {
@@ -180,6 +184,21 @@ impl IndexLoader {
             spec_filter,
             STATE_MACHINE_SCHEMAS,
             EntrySource::StateMachines,
+        )
+    }
+
+    /// Collect paths to all CDB command schemas (`openxcvr.cdb_command.v1`)
+    /// listed under the `cdb_commands:` key of `_index.yaml` files under
+    /// `schemas_root`.
+    pub fn collect_cdb_command_schemas(
+        schemas_root: &Path,
+        spec_filter: Option<&str>,
+    ) -> Result<Vec<PathBuf>> {
+        Self::collect_by_entry_source(
+            schemas_root,
+            spec_filter,
+            &[CDB_COMMAND_SCHEMA],
+            EntrySource::CdbCommands,
         )
     }
 
@@ -298,10 +317,12 @@ impl IndexLoader {
         let entries: &[String] = match entry_source {
             EntrySource::Includes => &index.includes,
             EntrySource::StateMachines => &index.state_machines,
+            EntrySource::CdbCommands => &index.cdb_commands,
         };
         let missing_kind = match entry_source {
             EntrySource::Includes => "include",
             EntrySource::StateMachines => "state machine schema",
+            EntrySource::CdbCommands => "cdb command schema",
         };
         for include in entries {
             let schema_path = normalize_path(&parent.join(include));
@@ -324,6 +345,7 @@ impl IndexLoader {
                         || ENUM_SCHEMAS.contains(&namespace.as_str())
                 }
                 EntrySource::StateMachines => STATE_MACHINE_SCHEMAS.contains(&namespace.as_str()),
+                EntrySource::CdbCommands => namespace == CDB_COMMAND_SCHEMA,
             };
             anyhow::ensure!(
                 recognized,

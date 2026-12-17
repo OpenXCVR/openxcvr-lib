@@ -1,14 +1,16 @@
 //! Pure CMIS **5.3** 0041h firmware-management features; no I/O or success claim.
 //!
-//! §9.4.2 Table 9-9, pp.296–297: Page 9Fh bytes 136..=153. Numerical
+//! Layout: §9.4.2 Table 9-9, pp.296–297: Page 9Fh bytes 136..=153. Numerical
 //! byte order is big endian (§8.1.3.5 p.138). Reserved values and unknown
 //! codes are retained; these advertisements neither admit another command nor
 //! expand the managed backend's transfer bounds. In particular there is no
 //! 0100h support bit, and these five durations do not describe 0100h timing.
-//! Like `firmware_info`, interpretation is library-owned; the current codegen
-//! does not emit CDB codecs/projections. A raw value is not proof of completion.
+//! Raw field offsets and big-endian decoding come from schema-generated
+//! [`crate::generated::cdb::firmware_management_features`]; semantic
+//! interpretation stays library-owned. A raw value is not proof of completion.
 
 use crate::adapter::cdb::CmisCdbFirmwareManagementFeaturesResponse;
+use crate::generated::cdb::firmware_management_features as gen_fmf;
 
 /// Exact printed hex codes, NOT a two-bit mask (Table 9-9 p.297):
 /// the firmware write/read mechanism.
@@ -118,29 +120,29 @@ impl FirmwareManagementFeatures {
 }
 impl From<&CmisCdbFirmwareManagementFeaturesResponse> for FirmwareManagementFeatures {
     fn from(reply: &CmisCdbFirmwareManagementFeaturesResponse) -> Self {
-        let b = &reply.bytes;
-        let duration = |i| u16::from_be_bytes([b[i], b[i + 1]]);
+        let decoded = gen_fmf::CmisCdbFirmwareManagementFeaturesResponse::decode_lpl(&reply.bytes);
+        let cap = decoded.capabilities[0];
         Self {
-            reserved_136: b[0],
-            capabilities_raw: b[1],
-            image_readback: b[1] & 0x80 != 0,
-            reserved_137_bits: b[1] & 0x70,
-            max_duration_coding: b[1] & 8 != 0,
-            duration_multiplier: if b[1] & 8 == 0 { 1 } else { 10 },
-            skipping_erased_blocks: b[1] & 4 != 0,
-            copy_cmd: b[1] & 2 != 0,
-            abort_cmd: b[1] & 1 != 0,
-            start_cmd_payload_size: b[2],
-            erased_byte: b[3],
-            read_write_length_ext: b[4],
-            write_mechanism_raw: b[5],
-            read_mechanism_raw: b[6],
-            hitless_restart_raw: b[7],
-            max_duration_start: duration(8),     // 144–145
-            max_duration_abort: duration(10),    // 146–147
-            max_duration_write: duration(12),    // 148–149
-            max_duration_complete: duration(14), // 150–151
-            max_duration_copy: duration(16),     // 152–153
+            reserved_136: decoded.reserved_136[0],
+            capabilities_raw: cap,
+            image_readback: cap & 0x80 != 0,
+            reserved_137_bits: cap & 0x70,
+            max_duration_coding: cap & 8 != 0,
+            duration_multiplier: if cap & 8 == 0 { 1 } else { 10 },
+            skipping_erased_blocks: cap & 4 != 0,
+            copy_cmd: cap & 2 != 0,
+            abort_cmd: cap & 1 != 0,
+            start_cmd_payload_size: decoded.start_cmd_payload_size,
+            erased_byte: decoded.erased_byte,
+            read_write_length_ext: decoded.read_write_length_ext,
+            write_mechanism_raw: decoded.write_mechanism,
+            read_mechanism_raw: decoded.read_mechanism,
+            hitless_restart_raw: decoded.hitless_restart,
+            max_duration_start: decoded.max_duration_start,
+            max_duration_abort: decoded.max_duration_abort,
+            max_duration_write: decoded.max_duration_write,
+            max_duration_complete: decoded.max_duration_complete,
+            max_duration_copy: decoded.max_duration_copy,
         }
     }
 }

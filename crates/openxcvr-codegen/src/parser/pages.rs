@@ -300,14 +300,54 @@ pub fn validate_index_templates(index: &Path) -> Result<usize> {
     Ok(loaded.templates.as_ref().map_or(0, BTreeMap::len))
 }
 
+fn resolve_template(
+    index_path: &Path,
+    template_name: &str,
+    label: &dyn Fn(&Path) -> String,
+    index_cache: &mut IndexCache,
+    visited: &mut std::collections::BTreeSet<std::path::PathBuf>,
+) -> Result<Option<MetadataTemplate>> {
+    let key = crate::parser::index::normalize_path(index_path);
+    if !visited.insert(key) {
+        return Ok(None);
+    }
+    let index_file = load_index_file_cached(index_path, label, index_cache)?;
+    if let Some(found) = index_file
+        .templates
+        .as_ref()
+        .and_then(|templates| templates.get(template_name))
+    {
+        return Ok(Some(found.clone()));
+    }
+    let imports = index_file.imports.clone();
+    let parent = index_path.parent().unwrap_or_else(|| Path::new("."));
+    for import in imports {
+        let import_path = crate::parser::index::normalize_path(&parent.join(&import));
+        anyhow::ensure!(
+            import_path.is_file(),
+            "missing import {} referenced by {}",
+            label(&import_path),
+            label(index_path)
+        );
+        if let Some(found) =
+            resolve_template(&import_path, template_name, label, index_cache, visited)?
+        {
+            return Ok(Some(found));
+        }
+    }
+    Ok(None)
+}
+
 fn inherit_templates(
     schema: &mut PageSchema,
     path: &Path,
     label: &dyn Fn(&Path) -> String,
     index_cache: &mut IndexCache,
 ) -> Result<()> {
-    // The nearest owning index supplies templates. Do not change the emitter's
-    // historical policy when previously ignored template metadata is expanded.
+    // The nearest owning index (and recursively its imported `_index.yaml` files)
+    // supplies templates, with nearer definitions taking precedence. Do not change
+    // the emitter's historical policy when previously ignored template metadata
+    // is expanded.
     let Some(index) = path
         .parent()
         .into_iter()
@@ -327,24 +367,22 @@ fn inherit_templates(
         }
         return Ok(());
     };
-    let index_file = load_index_file_cached(&index, label, index_cache)?;
+    let _ = load_index_file_cached(&index, label, index_cache)?;
     for field in &mut schema.fields {
         let Some(template_name) = field.template.as_ref() else {
             continue;
         };
-        let mut inherited = index_file
-            .templates
-            .as_ref()
-            .and_then(|templates| templates.get(template_name))
-            .cloned()
-            .with_context(|| {
-                format!(
-                    "field {:?} in {}: unknown template {template_name:?} in {}",
-                    field.name,
-                    label(path),
-                    label(&index)
-                )
-            })?;
+        let mut visited = std::collections::BTreeSet::new();
+        let mut inherited =
+            resolve_template(&index, template_name, label, index_cache, &mut visited)?
+                .with_context(|| {
+                    format!(
+                "field {:?} in {}: unknown template {template_name:?} in {} (or its imports)",
+                field.name,
+                label(path),
+                label(&index)
+            )
+                })?;
         if let Some(changes) = &mut inherited.changed_in {
             for entry in changes {
                 if let Some(access) = entry.access {
@@ -1087,6 +1125,132 @@ includes: []
         assert!(
             err.contains("unknown field_type") && err.contains("NotARealCategory"),
             "{err}"
+        );
+    }
+
+    #[test]
+    fn inherit_templates_resolves_transitively_through_imported_indexes() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let base_dir = dir.path().join("base");
+        let mid_dir = dir.path().join("mid");
+        let leaf_dir = dir.path().join("leaf");
+        fs::create_dir_all(&base_dir).unwrap();
+        fs::create_dir_all(&mid_dir).unwrap();
+        fs::create_dir_all(&leaf_dir).unwrap();
+
+        fs::write(
+            base_dir.join("_index.yaml"),
+            r#"schema: openxcvr.schema_index.v1
+kind: enum_registry
+templates:
+  shared_tpl:
+    field_type: Informational
+    tags: [Information]
+    access: ro
+  overridden_tpl:
+    field_type: Informational
+    tags: [FromBase]
+    access: ro
+"#,
+        )
+        .unwrap();
+        fs::write(
+            mid_dir.join("_index.yaml"),
+            r#"schema: openxcvr.schema_index.v1
+kind: enum_registry
+imports:
+  - ../base/_index.yaml
+"#,
+        )
+        .unwrap();
+        fs::write(
+            leaf_dir.join("_index.yaml"),
+            r#"schema: openxcvr.schema_index.v1
+kind: memory_map
+imports:
+  - ../mid/_index.yaml
+templates:
+  overridden_tpl:
+    field_type: Control
+    tags: [FromLeaf]
+    access: rw
+includes:
+  - page.yaml
+"#,
+        )
+        .unwrap();
+        let page_path = leaf_dir.join("page.yaml");
+        fs::write(
+            &page_path,
+            r#"schema: openxcvr.page.v1
+kind: page
+id: TestImportedTemplatePage
+title: T
+page_address: lower
+fields:
+  - name: f_shared
+    template: shared_tpl
+    offset: 0
+    type: u8
+  - name: f_local_override
+    template: overridden_tpl
+    offset: 1
+    type: u8
+"#,
+        )
+        .unwrap();
+
+        let page = load_page_schema(&page_path).expect("load with imported templates");
+        assert_eq!(
+            page.fields[0].field_category.as_deref(),
+            Some("Informational")
+        );
+        assert_eq!(page.fields[0].tags, vec!["Information"]);
+        assert_eq!(page.fields[0].access, Some(crate::ir::pages::Access::Ro));
+        assert_eq!(page.fields[1].field_category.as_deref(), Some("Control"));
+        assert_eq!(page.fields[1].tags, vec!["FromLeaf"]);
+        assert_eq!(page.fields[1].access, Some(crate::ir::pages::Access::Rw));
+    }
+
+    #[test]
+    fn inherit_templates_handles_import_cycles_without_infinite_recursion() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let a_dir = dir.path().join("a");
+        let b_dir = dir.path().join("b");
+        fs::create_dir_all(&a_dir).unwrap();
+        fs::create_dir_all(&b_dir).unwrap();
+
+        fs::write(
+            a_dir.join("_index.yaml"),
+            "schema: openxcvr.schema_index.v1\nkind: memory_map\nimports:\n  - ../b/_index.yaml\n",
+        )
+        .unwrap();
+        fs::write(
+            b_dir.join("_index.yaml"),
+            "schema: openxcvr.schema_index.v1\nkind: memory_map\nimports:\n  - ../a/_index.yaml\n",
+        )
+        .unwrap();
+        let page_path = a_dir.join("page.yaml");
+        fs::write(
+            &page_path,
+            r#"schema: openxcvr.page.v1
+kind: page
+id: CyclePage
+title: T
+page_address: lower
+fields:
+  - name: f
+    template: nonexistent
+    offset: 0
+    type: u8
+"#,
+        )
+        .unwrap();
+
+        let err = load_page_schema(&page_path).expect_err("unknown template in cycle must fail");
+        assert!(
+            format!("{err:#}").contains("unknown template \"nonexistent\""),
+            "{err:#}"
         );
     }
 }

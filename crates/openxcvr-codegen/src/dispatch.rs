@@ -19,6 +19,7 @@ use crate::ir::catalog::{spec_family, CatalogPageInfo, SPEC_FAMILIES};
 use crate::ir::naming::{camel_to_snake, JavaNaming, NamingPolicy, PhpNaming};
 use crate::ir::{
     self,
+    cdb_commands::CdbCommandSchema,
     enums::EnumSchema,
     lowered_fsm::{lower_state_machine, LoweredFsm},
     pages::PageSchema,
@@ -1386,12 +1387,17 @@ fn plan_c_extras(
 fn plan_rust_extras(
     out: &Path,
     spec: Option<&str>,
-    enum_schemas: &[EnumSchema],
-    page_schemas: &[PageSchema],
-    info: &BTreeMap<String, CatalogPageInfo>,
-    lowered_machines: &[(PathBuf, LoweredFsm)],
+    data: &LoadedSpec,
     plan: &mut OutputPlan,
 ) -> anyhow::Result<()> {
+    let LoadedSpec {
+        enums: enum_schemas,
+        pages: page_schemas,
+        info,
+        lowered_machines,
+        cdb_commands,
+        ..
+    } = data;
     // Wire the tree: generated/mod.rs plus one mod.rs per revision directory,
     // so a regen never needs hand-maintained module declarations.
     use emitters::rust::module::{emit_mod_rs, emit_rev_mod_rs};
@@ -1431,6 +1437,28 @@ fn plan_rust_extras(
             "Rust behaviour module index",
         );
     }
+    let has_cdb = !cdb_commands.is_empty();
+    if has_cdb {
+        let cdb_schemas: Vec<CdbCommandSchema> =
+            cdb_commands.iter().map(|(_, s)| s.clone()).collect();
+        let emitted = emitters::rust::cdb::emit_cdb_modules(spec_name, &cdb_schemas, page_schemas)?;
+        let cdb_dir = out.join("cdb");
+        plan.file(
+            cdb_dir.join("mod.rs"),
+            emitted.mod_rs,
+            format_args!("{spec_name} CDB module root"),
+        );
+        plan.file(
+            cdb_dir.join("catalog.rs"),
+            emitted.catalog_rs,
+            format_args!("{spec_name} CDB command catalog"),
+        );
+        plan.file(
+            cdb_dir.join("codecs.rs"),
+            emitted.codecs_rs,
+            format_args!("{spec_name} CDB command codecs"),
+        );
+    }
     plan.file(
         out.join("mod.rs"),
         emit_mod_rs(
@@ -1440,6 +1468,7 @@ fn plan_rust_extras(
             &versioned_ids,
             revs,
             &fsm_machine_ids,
+            has_cdb,
         ),
         "Rust module index",
     );
@@ -1474,6 +1503,7 @@ fn plan_target(schemas: &Path, target: &Target, data: &LoadedSpec) -> anyhow::Re
         pages: page_schemas,
         lowered_machines,
         info,
+        ..
     } = data;
     let mut plan = OutputPlan::new(target);
 
@@ -1591,15 +1621,7 @@ fn plan_target(schemas: &Path, target: &Target, data: &LoadedSpec) -> anyhow::Re
             )?;
         }
         Lang::Rust => {
-            plan_rust_extras(
-                out,
-                spec,
-                enum_schemas,
-                page_schemas,
-                info,
-                lowered_machines,
-                &mut plan,
-            )?;
+            plan_rust_extras(out, spec, data, &mut plan)?;
         }
         _ => {}
     }
@@ -1968,6 +1990,7 @@ struct SchemaCache {
     enums: BTreeMap<PathBuf, EnumSchema>,
     pages: BTreeMap<PathBuf, (PageSchema, CatalogPageInfo)>,
     machines: BTreeMap<PathBuf, StateMachineSchema>,
+    cdb_commands: BTreeMap<PathBuf, CdbCommandSchema>,
 }
 
 struct LoadedSpec {
@@ -1977,6 +2000,7 @@ struct LoadedSpec {
     pages: Vec<PageSchema>,
     info: BTreeMap<String, CatalogPageInfo>,
     lowered_machines: Vec<(PathBuf, LoweredFsm)>,
+    cdb_commands: Vec<(PathBuf, CdbCommandSchema)>,
 }
 
 impl SchemaCache {
@@ -2031,6 +2055,7 @@ impl SchemaCache {
             pages,
             info,
             lowered_machines: Vec::new(),
+            cdb_commands: Vec::new(),
         })
     }
 }
@@ -2085,6 +2110,12 @@ impl LoadedSpec {
             let lowered = lower_state_machine(&schema, &self.enums)?;
             self.lowered_machines.push((path, lowered));
         }
+        self.cdb_commands = load_schemas(
+            &mut cache.cdb_commands,
+            IndexLoader::collect_cdb_command_schemas(schemas, spec)?,
+            "cdb command",
+            parser::cdb_commands::load_cdb_command_schema,
+        )?;
         presence::validate_presence_by_namespace(schemas, &self.page_pairs, &self.info)
             .map_err(|e| anyhow::anyhow!("presence classification: {e}"))?;
         Ok(())

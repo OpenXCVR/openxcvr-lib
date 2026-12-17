@@ -376,6 +376,11 @@ pub mod union {
 // the kernel module; this tree emits data only.
 pub mod fsm;
 
+// ── CDB commands ───────────────────────────────────────────────────────────
+// Schema-generated CDB command catalog, mailbox framing constants,
+// and typed LPL wire codecs from `schemas/<spec>/cdb-commands/`.
+pub mod cdb;
+
 // ── Per-revision pages ─────────────────────────────────────────────────────
 // Pages carrying page.v2 version metadata are emitted once per
 // revision under `v{rev}/`, fully specialised, for rev-aware consumers.

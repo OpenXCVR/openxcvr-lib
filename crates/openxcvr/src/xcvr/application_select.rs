@@ -5,10 +5,15 @@ use crate::engine::underneath_effects;
 use openxcvr_cmis::{
     adapter::dpsm::DpState,
     application_records::{application_records_from_ranges, ApplicationRange},
-    generated::{CmisConfigStatus, CmisModuleState},
+    generated::{catalog::CATALOG, CmisConfigStatus, CmisModuleState},
 };
-use openxcvr_core::{transport::I2C_ADDR_MODULE, types::management::Range, Family, Rev};
-use std::time::Duration;
+use openxcvr_core::{
+    field_catalog::{self, FieldEntry, FieldQuery, LaneSelection},
+    transport::I2C_ADDR_MODULE,
+    types::management::Range,
+    Family, Rev,
+};
+use std::{sync::OnceLock, time::Duration};
 
 const fn range(page: u8, offset: u8, len: u16) -> Range {
     Range {
@@ -20,38 +25,216 @@ const fn range(page: u8, offset: u8, len: u16) -> Range {
     }
 }
 
-// CMIS 5.3 Tables 8-5, 8-6, 8-13, 8-20, 8-47, 8-56, 8-60, 8-70, 8-72,
-// 8-83, 8-90, 8-92 and 8-96. Only bank 0 is admitted.
-const HEADER: Range = range(0, 1, 3);
-const BROADCAST: Range = range(0, 26, 1);
-const MEDIA_TYPE: Range = range(0, 85, 1);
-const INIT_TIME: Range = range(1, 144, 1);
-const TX_ON_TIME: Range = range(1, 168, 1);
-const EQ_RECALL_ADVERTISEMENT: Range = range(1, 161, 1); // Table 8-53.
-const UNIDIR_ADVERTISEMENT: Range = range(1, 162, 1); // Table 8-53.
-const NAD_ADVERTISEMENT: Range = range(1, 175, 1); // Table 8-57.
-const SCS_NAD_PAGE: u8 = 0x18; // Table 8-156.
-const ACS_NAD_PAGE: u8 = 0x19; // Table 8-161.
-const HOLD: Range = range(0x10, 128, 1);
-const APPLY: Range = range(0x10, 143, 1);
-const PENDING: Range = range(0x11, 235, 1);
 const T_WRITE: Duration = Duration::from_millis(10); // Table 10-4.
 
-fn descriptor(slot: u8) -> Range {
-    if slot <= 8 {
-        range(0, 86 + 4 * (slot - 1), 4)
-    } else {
-        range(1, 223 + 4 * (slot - 9), 4)
+/// Schema-derived CMIS 5.3 register coordinates resolved from the generated
+/// [`CATALOG`] (Tables 8-5, 8-6, 8-13, 8-20, 8-47, 8-56, 8-60, 8-70, 8-72,
+/// 8-83, 8-90, 8-92, 8-96, 8-156 and 8-161). Only bank 0 is admitted.
+struct AppSelectLayout {
+    header: Range,
+    broadcast: Range,
+    media_type: Range,
+    init_time: Range,
+    tx_on_time: Range,
+    eq_recall_advertisement: Range,
+    unidir_advertisement: Range,
+    nad_advertisement: Range,
+    scs_nad_page: u8,
+    scs_nad_offset: u8,
+    acs_nad_page: u8,
+    acs_nad_offset: u8,
+    scs_page: u8,
+    scs_config_offset: u8,
+    scs_recall_offset: u8,
+    acs_page: u8,
+    dp_state_offset: u8,
+    config_status_offset: u8,
+    active_config_offset: u8,
+    hold: Range,
+    apply: Range,
+    pending: Range,
+    descriptors: [Range; 15],
+}
+
+fn catalog_entry(page: &str, name: &str, lane: LaneSelection) -> FieldEntry<'static> {
+    let entries = field_catalog::resolve(
+        &CATALOG,
+        Rev::CMIS_5_3,
+        &FieldQuery {
+            pattern: name,
+            page: Some(page),
+            lane,
+            bank: 0,
+        },
+    )
+    .unwrap_or_else(|err| panic!("CMIS 5.3 catalog missing {page}::{name}: {err}"));
+    assert_eq!(
+        entries.len(),
+        1,
+        "CMIS 5.3 catalog query {page}::{name} expected 1 entry, got {}",
+        entries.len()
+    );
+    entries[0]
+}
+
+fn span(start: Range, end: Range) -> Range {
+    assert_eq!(
+        (start.address, start.page, start.bank),
+        (end.address, end.page, end.bank),
+        "span endpoints must lie on the same page"
+    );
+    let len = end
+        .end()
+        .checked_sub(u32::from(start.offset))
+        .expect("span end precedes start");
+    Range {
+        len: len as u16,
+        ..start
     }
 }
 
+fn layout() -> &'static AppSelectLayout {
+    static LAYOUT: OnceLock<AppSelectLayout> = OnceLock::new();
+    LAYOUT.get_or_init(|| {
+        let cmis_rev = catalog_entry(
+            "CmisLowerMemory",
+            "cmis_revision",
+            LaneSelection::Unspecified,
+        );
+        let mod_state = catalog_entry(
+            "CmisLowerMemory",
+            "module_state",
+            LaneSelection::Unspecified,
+        );
+        let scs_nad = catalog_entry(
+            "CmisPage18hControlSetExtension",
+            "scs0_nad_block_index",
+            LaneSelection::One(1),
+        );
+        let acs_nad = catalog_entry(
+            "CmisPage19hStatusExtension",
+            "acs_nad_block_index",
+            LaneSelection::One(1),
+        );
+        let scs_config = catalog_entry(
+            "CmisPage10hLaneControl",
+            "scs0_app_sel_code_lane",
+            LaneSelection::One(1),
+        );
+        let scs_recall = catalog_entry(
+            "CmisPage10hLaneControl",
+            "scs0_adaptive_input_eq_recall_tx",
+            LaneSelection::One(1),
+        );
+        let dp_state = catalog_entry(
+            "CmisPage11hLaneStatus",
+            "dp_state_host_lane",
+            LaneSelection::One(1),
+        );
+        let config_status = catalog_entry(
+            "CmisPage11hLaneStatus",
+            "config_status_lane",
+            LaneSelection::One(1),
+        );
+        let active_config = catalog_entry(
+            "CmisPage11hLaneStatus",
+            "app_sel_code_lane",
+            LaneSelection::One(1),
+        );
+        let descriptors = std::array::from_fn(|idx| {
+            let (page, slot) = if idx < 8 {
+                ("CmisLowerMemory", (idx + 1) as u16)
+            } else {
+                ("CmisPage01hAdvertising", (idx - 7) as u16)
+            };
+            let first = catalog_entry(page, "host_interface_id_app", LaneSelection::One(slot));
+            let last = catalog_entry(
+                page,
+                "host_lane_assignment_options_app",
+                LaneSelection::One(slot),
+            );
+            span(first.range(), last.range())
+        });
+        AppSelectLayout {
+            header: span(cmis_rev.range(), mod_state.range()),
+            broadcast: catalog_entry(
+                "CmisLowerMemory",
+                "bank_broadcast_enable",
+                LaneSelection::Unspecified,
+            )
+            .range(),
+            media_type: catalog_entry("CmisLowerMemory", "media_type", LaneSelection::Unspecified)
+                .range(),
+            init_time: catalog_entry(
+                "CmisPage01hAdvertising",
+                "max_duration_dp_init",
+                LaneSelection::Unspecified,
+            )
+            .range(),
+            tx_on_time: catalog_entry(
+                "CmisPage01hAdvertising",
+                "max_duration_dp_tx_turn_on",
+                LaneSelection::Unspecified,
+            )
+            .range(),
+            eq_recall_advertisement: catalog_entry(
+                "CmisPage01hAdvertising",
+                "tx_input_eq_recall_buffers_supported",
+                LaneSelection::Unspecified,
+            )
+            .range(),
+            unidir_advertisement: catalog_entry(
+                "CmisPage01hAdvertising",
+                "unidir_reconfig_supported",
+                LaneSelection::Unspecified,
+            )
+            .range(),
+            nad_advertisement: catalog_entry(
+                "CmisPage01hAdvertising",
+                "nad_banks_supported",
+                LaneSelection::Unspecified,
+            )
+            .range(),
+            scs_nad_page: scs_nad.row.page,
+            scs_nad_offset: scs_nad.offset as u8,
+            acs_nad_page: acs_nad.row.page,
+            acs_nad_offset: acs_nad.offset as u8,
+            scs_page: scs_config.row.page,
+            scs_config_offset: scs_config.offset as u8,
+            scs_recall_offset: scs_recall.offset as u8,
+            acs_page: dp_state.row.page,
+            dp_state_offset: dp_state.offset as u8,
+            config_status_offset: config_status.offset as u8,
+            active_config_offset: active_config.offset as u8,
+            hold: catalog_entry(
+                "CmisPage10hLaneControl",
+                "dp_deinit_lane",
+                LaneSelection::One(1),
+            )
+            .range(),
+            apply: catalog_entry(
+                "CmisPage10hLaneControl",
+                "scs0_apply_dp_init_lane",
+                LaneSelection::One(1),
+            )
+            .range(),
+            pending: catalog_entry(
+                "CmisPage11hLaneStatus",
+                "dp_init_pending_lane",
+                LaneSelection::One(1),
+            )
+            .range(),
+            descriptors,
+        }
+    })
+}
+
+fn descriptor(slot: u8) -> Range {
+    layout().descriptors[usize::from(slot - 1)]
+}
+
 fn passive_read(standard: Standard, range: Range) -> bool {
-    underneath_effects(
-        &openxcvr_cmis::generated::catalog::CATALOG,
-        standard.decoded_revision,
-        range,
-    )
-    .is_empty()
+    underneath_effects(&CATALOG, standard.decoded_revision, range).is_empty()
 }
 
 /// Why application selection stopped. A failure does not undo any writes.
@@ -235,6 +418,7 @@ pub fn plan_select_application(
     };
     let first = first as u8 - 1;
     let count = last as u8 - first;
+    let l = layout();
     let plan = ApplicationSelectStepper {
         standard,
         application,
@@ -242,7 +426,7 @@ pub fn plan_select_application(
         count,
         mask: (((1u16 << count) - 1) << first) as u8,
         phase: Phase::Header,
-        action: StepAction::Read { range: HEADER },
+        action: StepAction::Read { range: l.header },
         advertising: Vec::with_capacity(usize::from(application) + 2),
         release: 0,
         config_matches: false,
@@ -256,21 +440,21 @@ pub fn plan_select_application(
         elapsed: Duration::ZERO,
     };
     let reads = [
-        HEADER,
-        BROADCAST,
-        MEDIA_TYPE,
-        INIT_TIME,
-        TX_ON_TIME,
-        EQ_RECALL_ADVERTISEMENT,
-        UNIDIR_ADVERTISEMENT,
-        NAD_ADVERTISEMENT,
+        l.header,
+        l.broadcast,
+        l.media_type,
+        l.init_time,
+        l.tx_on_time,
+        l.eq_recall_advertisement,
+        l.unidir_advertisement,
+        l.nad_advertisement,
         plan.recall_range(),
-        HOLD,
-        PENDING,
-        plan.nibbles(128),
-        plan.nibbles(202),
-        plan.lane_bytes(0x11, 206),
-        plan.lane_bytes(0x10, 145),
+        l.hold,
+        l.pending,
+        plan.nibbles(l.dp_state_offset),
+        plan.nibbles(l.config_status_offset),
+        plan.lane_bytes(l.acs_page, l.active_config_offset),
+        plan.lane_bytes(l.scs_page, l.scs_config_offset),
     ];
     // Lower byte 26 also holds the write-only SoftwareReset trigger. Reading
     // the byte is permitted; only its BankBroadcastEnable bit is interpreted.
@@ -322,13 +506,14 @@ impl ApplicationSelectStepper {
                 .map_err(StepFailure::Procedure)
         });
         if let Err(reason) = result {
+            let l = layout();
             // A failed or short NAD read cannot establish that the required
             // window is available. Do not treat it as a zero block index.
             let reason = match (&reason, &self.action) {
                 (
                     StepFailure::ActionFailed(_) | StepFailure::ReadLength { .. },
                     StepAction::Read { range },
-                ) if matches!(range.page, SCS_NAD_PAGE | ACS_NAD_PAGE) => {
+                ) if range.page == l.scs_nad_page || range.page == l.acs_nad_page => {
                     StepFailure::Procedure(ApplicationSelectFailure::NadBlockIndexUnavailable {
                         page: range.page,
                     })
@@ -347,7 +532,7 @@ impl ApplicationSelectStepper {
         let first_byte = self.first / 2;
         let last_byte = (self.first + self.count - 1) / 2;
         range(
-            0x11,
+            layout().acs_page,
             offset + first_byte,
             u16::from(last_byte - first_byte + 1),
         )
@@ -355,9 +540,14 @@ impl ApplicationSelectStepper {
 
     fn recall_range(&self) -> Range {
         // Table 8-73: four two-bit lane controls per byte, LSB lane first.
+        let l = layout();
         let first = self.first / 4;
         let last = (self.first + self.count - 1) / 4;
-        range(0x10, 154 + first, u16::from(last - first + 1))
+        range(
+            l.scs_page,
+            l.scs_recall_offset + first,
+            u16::from(last - first + 1),
+        )
     }
 
     fn lane_codes<'a>(&self, bytes: &'a [u8]) -> impl Iterator<Item = (u8, u8)> + 'a {
@@ -381,6 +571,7 @@ impl ApplicationSelectStepper {
 
     fn offer(&mut self, phase: Phase) {
         use Phase::*;
+        let l = layout();
         let read = |range| StepAction::Read { range };
         let write = |range, bytes| StepAction::Write { range, bytes };
         let wait = |budget: Duration| StepAction::Wait {
@@ -389,34 +580,34 @@ impl ApplicationSelectStepper {
         };
         self.phase = phase;
         self.action = match phase {
-            Header => read(HEADER),
-            Broadcast => read(BROADCAST),
-            MediaType => read(MEDIA_TYPE),
+            Header => read(l.header),
+            Broadcast => read(l.broadcast),
+            MediaType => read(l.media_type),
             Descriptor(slot) => read(descriptor(slot)),
-            InitTime => read(INIT_TIME),
-            TxOnTime => read(TX_ON_TIME),
-            EqRecallAdvertisement => read(EQ_RECALL_ADVERTISEMENT),
-            NadAdvertisement => read(NAD_ADVERTISEMENT),
-            UnidirAdvertisement => read(UNIDIR_ADVERTISEMENT),
-            Hold => read(HOLD),
-            InitialState | State => read(self.nibbles(128)),
-            InitialConfig | ConfigStatus => read(self.nibbles(202)),
-            InitialActive | Active => read(self.lane_bytes(0x11, 206)),
-            Pending => read(PENDING),
-            ExplicitControl => read(self.lane_bytes(0x10, 145)),
-            InitialActiveNad | ActiveNad => read(self.lane_bytes(ACS_NAD_PAGE, 144)),
-            StagedNad => read(self.lane_bytes(SCS_NAD_PAGE, 128)),
+            InitTime => read(l.init_time),
+            TxOnTime => read(l.tx_on_time),
+            EqRecallAdvertisement => read(l.eq_recall_advertisement),
+            NadAdvertisement => read(l.nad_advertisement),
+            UnidirAdvertisement => read(l.unidir_advertisement),
+            Hold => read(l.hold),
+            InitialState | State => read(self.nibbles(l.dp_state_offset)),
+            InitialConfig | ConfigStatus => read(self.nibbles(l.config_status_offset)),
+            InitialActive | Active => read(self.lane_bytes(l.acs_page, l.active_config_offset)),
+            Pending => read(l.pending),
+            ExplicitControl => read(self.lane_bytes(l.scs_page, l.scs_config_offset)),
+            InitialActiveNad | ActiveNad => read(self.lane_bytes(l.acs_nad_page, l.acs_nad_offset)),
+            StagedNad => read(self.lane_bytes(l.scs_nad_page, l.scs_nad_offset)),
             StagedRecall => read(self.recall_range()),
             StageNad => write(
-                self.lane_bytes(SCS_NAD_PAGE, 128),
+                self.lane_bytes(l.scs_nad_page, l.scs_nad_offset),
                 std::mem::take(&mut self.staged_nad),
             ),
             StageRecall => write(self.recall_range(), std::mem::take(&mut self.staged_recall)),
             Stage => write(
-                self.lane_bytes(0x10, 145),
+                self.lane_bytes(l.scs_page, l.scs_config_offset),
                 vec![self.setting(); usize::from(self.count)],
             ),
-            Apply => write(APPLY, vec![self.mask]),
+            Apply => write(l.apply, vec![self.mask]),
             ConfigWait => StepAction::Wait {
                 min: if self.config_in_progress == self.mask {
                     Duration::ZERO
@@ -425,7 +616,7 @@ impl ApplicationSelectStepper {
                 },
                 max: self.config_budget() - self.elapsed,
             },
-            Release => write(HOLD, vec![self.release]),
+            Release => write(l.hold, vec![self.release]),
             StateWait => wait(self.state_budget),
         };
     }
@@ -438,6 +629,7 @@ impl ApplicationSelectStepper {
         use ApplicationSelectFailure as Failure;
         use CmisConfigStatus::{ConfigInProgress, ConfigSuccess, ConfigUndefined};
         use Phase::*;
+        let l = layout();
         let next = match self.phase {
             Header => {
                 if bytes[0] != self.standard.reported_revision {
@@ -451,7 +643,7 @@ impl ApplicationSelectStepper {
                 {
                     return Err(Failure::ModuleNotReady);
                 }
-                self.advertising.push((HEADER, bytes));
+                self.advertising.push((l.header, bytes));
                 Broadcast
             }
             Broadcast => {
@@ -461,7 +653,7 @@ impl ApplicationSelectStepper {
                 MediaType
             }
             MediaType => {
-                self.advertising.push((MEDIA_TYPE, bytes));
+                self.advertising.push((l.media_type, bytes));
                 Descriptor(1)
             }
             Descriptor(slot) => {
@@ -502,11 +694,13 @@ impl ApplicationSelectStepper {
                 // 19h requires unidirectional reconfiguration or ACS VCS
                 // overflow. VCS support alone does not establish overflow.
                 if bytes[0] & 0x40 == 0 {
-                    return Err(Failure::NadBlockIndexUnavailable { page: ACS_NAD_PAGE });
+                    return Err(Failure::NadBlockIndexUnavailable {
+                        page: l.acs_nad_page,
+                    });
                 }
                 for range in [
-                    self.lane_bytes(SCS_NAD_PAGE, 128),
-                    self.lane_bytes(ACS_NAD_PAGE, 144),
+                    self.lane_bytes(l.scs_nad_page, l.scs_nad_offset),
+                    self.lane_bytes(l.acs_nad_page, l.acs_nad_offset),
                 ] {
                     if !passive_read(self.standard, range) {
                         return Err(Failure::NadBlockIndexUnavailable { page: range.page });

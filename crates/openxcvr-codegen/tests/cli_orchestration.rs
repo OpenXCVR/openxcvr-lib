@@ -924,3 +924,38 @@ fn manifest_emits_authoritative_json_without_writing_files() {
     assert!(!bad.status.success());
     assert!(String::from_utf8_lossy(&bad.stderr).contains("unsupported --format"));
 }
+
+#[test]
+fn cmis_rust_generation_emits_cdb_module_and_matches_real_schemas() {
+    let repo_root = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .unwrap()
+        .parent()
+        .unwrap();
+    let schemas = repo_root.join("schemas");
+    let out = tempfile::tempdir().unwrap();
+
+    let result = std::process::Command::new(env!("CARGO_BIN_EXE_openxcvr-codegen"))
+        .args(["generate", "--spec", "cmis", "--lang", "rust", "--schemas"])
+        .arg(&schemas)
+        .arg("--out")
+        .arg(out.path())
+        .output()
+        .unwrap();
+    success(result);
+
+    for rel in ["cdb/mod.rs", "cdb/catalog.rs", "cdb/codecs.rs"] {
+        assert!(
+            out.path().join(rel).is_file(),
+            "expected generated CDB file {rel}"
+        );
+    }
+    let mod_rs = std::fs::read_to_string(out.path().join("mod.rs")).unwrap();
+    assert!(
+        mod_rs.contains("pub mod cdb;"),
+        "cmis mod.rs must export pub mod cdb"
+    );
+    let catalog_rs = std::fs::read_to_string(out.path().join("cdb/catalog.rs")).unwrap();
+    assert!(catalog_rs.contains("pub enum CdbOp"));
+    assert!(catalog_rs.contains("pub const COMMANDS: &[CdbCommandMeta]"));
+}

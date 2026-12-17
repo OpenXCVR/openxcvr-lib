@@ -13,7 +13,14 @@
 
 use std::{error::Error, fmt};
 
-use crate::{adapter::cdb::CmisCdbGetFirmwareInfoResponse, managed_cdb::CdbOutcome};
+use crate::{
+    adapter::cdb::CmisCdbGetFirmwareInfoResponse,
+    generated::cdb::get_firmware_info::{
+        REPLY_FACTORY_BOOT_FIRMWARE_SIZE, REPLY_FIRMWARE_STATUS_SIZE, REPLY_IMAGE_A_FIRMWARE_SIZE,
+        REPLY_IMAGE_B_FIRMWARE_SIZE, REPLY_IMAGE_INFORMATION_SIZE,
+    },
+    managed_cdb::CdbOutcome,
+};
 
 /// Whether a bank's image is executing (Table 9-19 bit 0).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -189,15 +196,21 @@ impl TryFrom<&CmisCdbGetFirmwareInfoResponse> for FirmwareInfo {
 
     fn try_from(reply: &CmisCdbGetFirmwareInfoResponse) -> Result<Self, Self::Error> {
         // Table 9-19 p.309: bytes 136 and 137, one byte each.
-        let status = exact::<1>(&reply.firmware_status, "firmware_status")?[0];
-        let info = exact::<1>(&reply.image_information, "image_information")?[0];
+        let status =
+            exact::<REPLY_FIRMWARE_STATUS_SIZE>(&reply.firmware_status, "firmware_status")?[0];
+        let info =
+            exact::<REPLY_IMAGE_INFORMATION_SIZE>(&reply.image_information, "image_information")?
+                [0];
         // Validate *every* record before projecting anything, including absent
         // images. Total data width is exactly 1+1+36+36+36 = 110 bytes.
-        let a = exact::<36>(&reply.image_a_firmware, "image_a_firmware")?;
-        let b = exact::<36>(&reply.image_b_firmware, "image_b_firmware")?;
+        let a = exact::<REPLY_IMAGE_A_FIRMWARE_SIZE>(&reply.image_a_firmware, "image_a_firmware")?;
+        let b = exact::<REPLY_IMAGE_B_FIRMWARE_SIZE>(&reply.image_b_firmware, "image_b_firmware")?;
         // The byte-137 description says "201–245", but the named factory/boot
         // rows on p.310 specify 210–245, consistent with the 110-byte RPL.
-        let factory = exact::<36>(&reply.factory_boot_firmware, "factory_boot_firmware")?;
+        let factory = exact::<REPLY_FACTORY_BOOT_FIRMWARE_SIZE>(
+            &reply.factory_boot_firmware,
+            "factory_boot_firmware",
+        )?;
         let image_information = ImageInformation {
             image_a: info & 1 != 0,
             image_b: info & 2 != 0,

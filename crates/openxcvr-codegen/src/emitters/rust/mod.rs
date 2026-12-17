@@ -1,4 +1,5 @@
 pub mod catalog;
+pub mod cdb;
 pub mod enums;
 pub mod field_docs;
 pub mod module;

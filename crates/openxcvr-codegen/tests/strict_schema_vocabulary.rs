@@ -145,7 +145,9 @@ fn every_index_template_in_the_tree_loads() {
     assert!(census.indexes.len() >= 5);
     // This index owns no pages and would escape the page-load template pass.
     assert!(census.indexes[&root.join("cmis/cdb-commands/_index.yaml")] > 0);
-    assert!(census.indexes.values().sum::<usize>() >= 30);
+    // Shared SFF templates live in sff-8024/_index.yaml and are inherited via imports.
+    assert_eq!(census.indexes[&root.join("sff-8024/_index.yaml")], 12);
+    assert!(census.indexes.values().sum::<usize>() >= 20);
     IndexLoader::collect_page_schemas(&root, None).expect("unfiltered production page loader");
 }
 
