@@ -39,26 +39,11 @@ pub struct CmisPage18hControlSetExtension {
 impl CmisPage18hControlSetExtension {
     pub fn decode(buf: &[u8; 128]) -> Self {
         Self {
-            scs0_nad_block_index: [
-                buf[0] & 0x0f,
-                buf[1] & 0x0f,
-                buf[2] & 0x0f,
-                buf[3] & 0x0f,
-                buf[4] & 0x0f,
-                buf[5] & 0x0f,
-                buf[6] & 0x0f,
-                buf[7] & 0x0f,
-            ],
-            scs1_nad_block_index: [
-                buf[8] & 0x0f,
-                buf[9] & 0x0f,
-                buf[10] & 0x0f,
-                buf[11] & 0x0f,
-                buf[12] & 0x0f,
-                buf[13] & 0x0f,
-                buf[14] & 0x0f,
-                buf[15] & 0x0f,
-            ],
+            scs0_nad_block_index: std::array::from_fn(|i| buf[i] & 0x0f),
+            scs1_nad_block_index: std::array::from_fn(|i| {
+                let byte = 8 + i;
+                buf[byte] & 0x0f
+            }),
             scs0_versatile_control_set_parameter_space: <[u8; 56]>::try_from(&buf[16..72]).unwrap(),
             scs1_versatile_control_set_parameter_space: <[u8; 56]>::try_from(&buf[72..128])
                 .unwrap(),
@@ -71,36 +56,8 @@ impl CmisPage18hControlSetExtension {
         value: u8,
     ) -> Result<(), openxcvr_core::supplied::SpanError> {
         match index {
-            0 => {
-                buf[0] = (buf[0] & !(0x0fu8 << 0)) | ((value & 0x0f) << 0);
-                Ok(())
-            }
-            1 => {
-                buf[1] = (buf[1] & !(0x0fu8 << 0)) | ((value & 0x0f) << 0);
-                Ok(())
-            }
-            2 => {
-                buf[2] = (buf[2] & !(0x0fu8 << 0)) | ((value & 0x0f) << 0);
-                Ok(())
-            }
-            3 => {
-                buf[3] = (buf[3] & !(0x0fu8 << 0)) | ((value & 0x0f) << 0);
-                Ok(())
-            }
-            4 => {
-                buf[4] = (buf[4] & !(0x0fu8 << 0)) | ((value & 0x0f) << 0);
-                Ok(())
-            }
-            5 => {
-                buf[5] = (buf[5] & !(0x0fu8 << 0)) | ((value & 0x0f) << 0);
-                Ok(())
-            }
-            6 => {
-                buf[6] = (buf[6] & !(0x0fu8 << 0)) | ((value & 0x0f) << 0);
-                Ok(())
-            }
-            7 => {
-                buf[7] = (buf[7] & !(0x0fu8 << 0)) | ((value & 0x0f) << 0);
+            0..=7 => {
+                buf[index] = (buf[index] & !(0x0fu8 << 0)) | ((value & 0x0f) << 0);
                 Ok(())
             }
             _ => Err(openxcvr_core::supplied::SpanError::InvalidIndex(
@@ -115,36 +72,9 @@ impl CmisPage18hControlSetExtension {
         value: u8,
     ) -> Result<(), openxcvr_core::supplied::SpanError> {
         match index {
-            0 => {
-                buf[8] = (buf[8] & !(0x0fu8 << 0)) | ((value & 0x0f) << 0);
-                Ok(())
-            }
-            1 => {
-                buf[9] = (buf[9] & !(0x0fu8 << 0)) | ((value & 0x0f) << 0);
-                Ok(())
-            }
-            2 => {
-                buf[10] = (buf[10] & !(0x0fu8 << 0)) | ((value & 0x0f) << 0);
-                Ok(())
-            }
-            3 => {
-                buf[11] = (buf[11] & !(0x0fu8 << 0)) | ((value & 0x0f) << 0);
-                Ok(())
-            }
-            4 => {
-                buf[12] = (buf[12] & !(0x0fu8 << 0)) | ((value & 0x0f) << 0);
-                Ok(())
-            }
-            5 => {
-                buf[13] = (buf[13] & !(0x0fu8 << 0)) | ((value & 0x0f) << 0);
-                Ok(())
-            }
-            6 => {
-                buf[14] = (buf[14] & !(0x0fu8 << 0)) | ((value & 0x0f) << 0);
-                Ok(())
-            }
-            7 => {
-                buf[15] = (buf[15] & !(0x0fu8 << 0)) | ((value & 0x0f) << 0);
+            0..=7 => {
+                let byte = 8 + index;
+                buf[byte] = (buf[byte] & !(0x0fu8 << 0)) | ((value & 0x0f) << 0);
                 Ok(())
             }
             _ => Err(openxcvr_core::supplied::SpanError::InvalidIndex(

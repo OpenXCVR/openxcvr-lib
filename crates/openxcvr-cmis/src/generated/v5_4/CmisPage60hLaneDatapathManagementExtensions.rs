@@ -87,26 +87,8 @@ pub struct CmisPage60hLaneDatapathManagementExtensions {
 impl CmisPage60hLaneDatapathManagementExtensions {
     pub fn decode(buf: &[u8; 128]) -> Self {
         Self {
-            input_polarity_status_tx: [
-                (buf[0] >> 0) & 1 != 0,
-                (buf[0] >> 1) & 1 != 0,
-                (buf[0] >> 2) & 1 != 0,
-                (buf[0] >> 3) & 1 != 0,
-                (buf[0] >> 4) & 1 != 0,
-                (buf[0] >> 5) & 1 != 0,
-                (buf[0] >> 6) & 1 != 0,
-                (buf[0] >> 7) & 1 != 0,
-            ],
-            output_polarity_status_rx: [
-                (buf[1] >> 0) & 1 != 0,
-                (buf[1] >> 1) & 1 != 0,
-                (buf[1] >> 2) & 1 != 0,
-                (buf[1] >> 3) & 1 != 0,
-                (buf[1] >> 4) & 1 != 0,
-                (buf[1] >> 5) & 1 != 0,
-                (buf[1] >> 6) & 1 != 0,
-                (buf[1] >> 7) & 1 != 0,
-            ],
+            input_polarity_status_tx: std::array::from_fn(|i| (buf[0] >> i) & 1 != 0),
+            output_polarity_status_rx: std::array::from_fn(|i| (buf[1] >> i) & 1 != 0),
             acq_counters_rx_supported: (buf[2] >> 7) & 1 != 0,
             acq_counters_tx_supported: (buf[2] >> 6) & 1 != 0,
             dp_acq_counters_rx_supported: (buf[2] >> 5) & 1 != 0,

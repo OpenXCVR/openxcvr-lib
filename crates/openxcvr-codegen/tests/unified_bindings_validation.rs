@@ -2217,11 +2217,12 @@ fn emit_selector_case(case: &Case) -> anyhow::Result<String> {
             catalog_info: &case.info,
         }],
     )?;
-    Ok(
-        openxcvr_codegen::emitters::rust::unified::emit_unified(&model)?
-            .remove(0)
-            .contents,
-    )
+    let files = openxcvr_codegen::emitters::rust::unified::emit_unified(&model)?;
+    Ok(files
+        .into_iter()
+        .map(|file| file.contents)
+        .collect::<Vec<_>>()
+        .join("\n"))
 }
 
 #[test]

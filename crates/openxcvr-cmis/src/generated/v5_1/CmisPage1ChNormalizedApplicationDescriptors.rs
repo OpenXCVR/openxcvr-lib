@@ -59,108 +59,30 @@ pub struct CmisPage1ChNormalizedApplicationDescriptors {
 impl CmisPage1ChNormalizedApplicationDescriptors {
     pub fn decode(buf: &[u8; 128]) -> Self {
         Self {
-            host_interface_id_nad: [
-                Sff8024HostElectricalInterface::from_rev(0x51, buf[0] as u8),
-                Sff8024HostElectricalInterface::from_rev(0x51, buf[8] as u8),
-                Sff8024HostElectricalInterface::from_rev(0x51, buf[16] as u8),
-                Sff8024HostElectricalInterface::from_rev(0x51, buf[24] as u8),
-                Sff8024HostElectricalInterface::from_rev(0x51, buf[32] as u8),
-                Sff8024HostElectricalInterface::from_rev(0x51, buf[40] as u8),
-                Sff8024HostElectricalInterface::from_rev(0x51, buf[48] as u8),
-                Sff8024HostElectricalInterface::from_rev(0x51, buf[56] as u8),
-                Sff8024HostElectricalInterface::from_rev(0x51, buf[64] as u8),
-                Sff8024HostElectricalInterface::from_rev(0x51, buf[72] as u8),
-                Sff8024HostElectricalInterface::from_rev(0x51, buf[80] as u8),
-                Sff8024HostElectricalInterface::from_rev(0x51, buf[88] as u8),
-                Sff8024HostElectricalInterface::from_rev(0x51, buf[96] as u8),
-                Sff8024HostElectricalInterface::from_rev(0x51, buf[104] as u8),
-                Sff8024HostElectricalInterface::from_rev(0x51, buf[112] as u8),
-            ],
-            host_lane_count_nad: [
-                (buf[2] >> 4) & 0x0f,
-                (buf[10] >> 4) & 0x0f,
-                (buf[18] >> 4) & 0x0f,
-                (buf[26] >> 4) & 0x0f,
-                (buf[34] >> 4) & 0x0f,
-                (buf[42] >> 4) & 0x0f,
-                (buf[50] >> 4) & 0x0f,
-                (buf[58] >> 4) & 0x0f,
-                (buf[66] >> 4) & 0x0f,
-                (buf[74] >> 4) & 0x0f,
-                (buf[82] >> 4) & 0x0f,
-                (buf[90] >> 4) & 0x0f,
-                (buf[98] >> 4) & 0x0f,
-                (buf[106] >> 4) & 0x0f,
-                (buf[114] >> 4) & 0x0f,
-            ],
-            media_lane_count_nad: [
-                buf[2] & 0x0f,
-                buf[10] & 0x0f,
-                buf[18] & 0x0f,
-                buf[26] & 0x0f,
-                buf[34] & 0x0f,
-                buf[42] & 0x0f,
-                buf[50] & 0x0f,
-                buf[58] & 0x0f,
-                buf[66] & 0x0f,
-                buf[74] & 0x0f,
-                buf[82] & 0x0f,
-                buf[90] & 0x0f,
-                buf[98] & 0x0f,
-                buf[106] & 0x0f,
-                buf[114] & 0x0f,
-            ],
-            network_path_indicator_nad: [
-                (buf[5] >> 7) & 1 != 0,
-                (buf[13] >> 7) & 1 != 0,
-                (buf[21] >> 7) & 1 != 0,
-                (buf[29] >> 7) & 1 != 0,
-                (buf[37] >> 7) & 1 != 0,
-                (buf[45] >> 7) & 1 != 0,
-                (buf[53] >> 7) & 1 != 0,
-                (buf[61] >> 7) & 1 != 0,
-                (buf[69] >> 7) & 1 != 0,
-                (buf[77] >> 7) & 1 != 0,
-                (buf[85] >> 7) & 1 != 0,
-                (buf[93] >> 7) & 1 != 0,
-                (buf[101] >> 7) & 1 != 0,
-                (buf[109] >> 7) & 1 != 0,
-                (buf[117] >> 7) & 1 != 0,
-            ],
-            reserved_nad_byte_5_bits_6_0: [
-                buf[5] & 0x7f,
-                buf[13] & 0x7f,
-                buf[21] & 0x7f,
-                buf[29] & 0x7f,
-                buf[37] & 0x7f,
-                buf[45] & 0x7f,
-                buf[53] & 0x7f,
-                buf[61] & 0x7f,
-                buf[69] & 0x7f,
-                buf[77] & 0x7f,
-                buf[85] & 0x7f,
-                buf[93] & 0x7f,
-                buf[101] & 0x7f,
-                buf[109] & 0x7f,
-                buf[117] & 0x7f,
-            ],
-            reserved_nad_future_expansion: [
-                <[u8; 2]>::try_from(&buf[6..8]).unwrap(),
-                <[u8; 2]>::try_from(&buf[14..16]).unwrap(),
-                <[u8; 2]>::try_from(&buf[22..24]).unwrap(),
-                <[u8; 2]>::try_from(&buf[30..32]).unwrap(),
-                <[u8; 2]>::try_from(&buf[38..40]).unwrap(),
-                <[u8; 2]>::try_from(&buf[46..48]).unwrap(),
-                <[u8; 2]>::try_from(&buf[54..56]).unwrap(),
-                <[u8; 2]>::try_from(&buf[62..64]).unwrap(),
-                <[u8; 2]>::try_from(&buf[70..72]).unwrap(),
-                <[u8; 2]>::try_from(&buf[78..80]).unwrap(),
-                <[u8; 2]>::try_from(&buf[86..88]).unwrap(),
-                <[u8; 2]>::try_from(&buf[94..96]).unwrap(),
-                <[u8; 2]>::try_from(&buf[102..104]).unwrap(),
-                <[u8; 2]>::try_from(&buf[110..112]).unwrap(),
-                <[u8; 2]>::try_from(&buf[118..120]).unwrap(),
-            ],
+            host_interface_id_nad: std::array::from_fn(|i| {
+                let byte = i * 8;
+                Sff8024HostElectricalInterface::from_rev(0x51, buf[byte] as u8)
+            }),
+            host_lane_count_nad: std::array::from_fn(|i| {
+                let byte = 2 + i * 8;
+                (buf[byte] >> 4) & 0x0f
+            }),
+            media_lane_count_nad: std::array::from_fn(|i| {
+                let byte = 2 + i * 8;
+                buf[byte] & 0x0f
+            }),
+            network_path_indicator_nad: std::array::from_fn(|i| {
+                let byte = 5 + i * 8;
+                (buf[byte] >> 7) & 1 != 0
+            }),
+            reserved_nad_byte_5_bits_6_0: std::array::from_fn(|i| {
+                let byte = 5 + i * 8;
+                buf[byte] & 0x7f
+            }),
+            reserved_nad_future_expansion: std::array::from_fn(|i| {
+                let byte = 6 + i * 8;
+                <[u8; 2]>::try_from(&buf[byte..byte + 2]).unwrap()
+            }),
             reserved_page_1ch_248_255: <[u8; 8]>::try_from(&buf[120..128]).unwrap(),
         }
     }
@@ -184,64 +106,9 @@ impl CmisPage1ChNormalizedApplicationDescriptors {
         value: Sff8024HostElectricalInterface,
     ) -> Result<(), openxcvr_core::supplied::SpanError> {
         match index {
-            0 => {
-                buf[0] = value.repr() as u8;
-                Ok(())
-            }
-            1 => {
-                buf[8] = value.repr() as u8;
-                Ok(())
-            }
-            2 => {
-                buf[16] = value.repr() as u8;
-                Ok(())
-            }
-            3 => {
-                buf[24] = value.repr() as u8;
-                Ok(())
-            }
-            4 => {
-                buf[32] = value.repr() as u8;
-                Ok(())
-            }
-            5 => {
-                buf[40] = value.repr() as u8;
-                Ok(())
-            }
-            6 => {
-                buf[48] = value.repr() as u8;
-                Ok(())
-            }
-            7 => {
-                buf[56] = value.repr() as u8;
-                Ok(())
-            }
-            8 => {
-                buf[64] = value.repr() as u8;
-                Ok(())
-            }
-            9 => {
-                buf[72] = value.repr() as u8;
-                Ok(())
-            }
-            10 => {
-                buf[80] = value.repr() as u8;
-                Ok(())
-            }
-            11 => {
-                buf[88] = value.repr() as u8;
-                Ok(())
-            }
-            12 => {
-                buf[96] = value.repr() as u8;
-                Ok(())
-            }
-            13 => {
-                buf[104] = value.repr() as u8;
-                Ok(())
-            }
-            14 => {
-                buf[112] = value.repr() as u8;
+            0..=14 => {
+                let byte = index * 8;
+                buf[byte] = value.repr() as u8;
                 Ok(())
             }
             _ => Err(openxcvr_core::supplied::SpanError::InvalidIndex(
@@ -256,64 +123,9 @@ impl CmisPage1ChNormalizedApplicationDescriptors {
         value: u8,
     ) -> Result<(), openxcvr_core::supplied::SpanError> {
         match index {
-            0 => {
-                buf[2] = (buf[2] & !(0x0fu8 << 4)) | ((value & 0x0f) << 4);
-                Ok(())
-            }
-            1 => {
-                buf[10] = (buf[10] & !(0x0fu8 << 4)) | ((value & 0x0f) << 4);
-                Ok(())
-            }
-            2 => {
-                buf[18] = (buf[18] & !(0x0fu8 << 4)) | ((value & 0x0f) << 4);
-                Ok(())
-            }
-            3 => {
-                buf[26] = (buf[26] & !(0x0fu8 << 4)) | ((value & 0x0f) << 4);
-                Ok(())
-            }
-            4 => {
-                buf[34] = (buf[34] & !(0x0fu8 << 4)) | ((value & 0x0f) << 4);
-                Ok(())
-            }
-            5 => {
-                buf[42] = (buf[42] & !(0x0fu8 << 4)) | ((value & 0x0f) << 4);
-                Ok(())
-            }
-            6 => {
-                buf[50] = (buf[50] & !(0x0fu8 << 4)) | ((value & 0x0f) << 4);
-                Ok(())
-            }
-            7 => {
-                buf[58] = (buf[58] & !(0x0fu8 << 4)) | ((value & 0x0f) << 4);
-                Ok(())
-            }
-            8 => {
-                buf[66] = (buf[66] & !(0x0fu8 << 4)) | ((value & 0x0f) << 4);
-                Ok(())
-            }
-            9 => {
-                buf[74] = (buf[74] & !(0x0fu8 << 4)) | ((value & 0x0f) << 4);
-                Ok(())
-            }
-            10 => {
-                buf[82] = (buf[82] & !(0x0fu8 << 4)) | ((value & 0x0f) << 4);
-                Ok(())
-            }
-            11 => {
-                buf[90] = (buf[90] & !(0x0fu8 << 4)) | ((value & 0x0f) << 4);
-                Ok(())
-            }
-            12 => {
-                buf[98] = (buf[98] & !(0x0fu8 << 4)) | ((value & 0x0f) << 4);
-                Ok(())
-            }
-            13 => {
-                buf[106] = (buf[106] & !(0x0fu8 << 4)) | ((value & 0x0f) << 4);
-                Ok(())
-            }
-            14 => {
-                buf[114] = (buf[114] & !(0x0fu8 << 4)) | ((value & 0x0f) << 4);
+            0..=14 => {
+                let byte = 2 + index * 8;
+                buf[byte] = (buf[byte] & !(0x0fu8 << 4)) | ((value & 0x0f) << 4);
                 Ok(())
             }
             _ => Err(openxcvr_core::supplied::SpanError::InvalidIndex(
@@ -328,64 +140,9 @@ impl CmisPage1ChNormalizedApplicationDescriptors {
         value: u8,
     ) -> Result<(), openxcvr_core::supplied::SpanError> {
         match index {
-            0 => {
-                buf[2] = (buf[2] & !(0x0fu8 << 0)) | ((value & 0x0f) << 0);
-                Ok(())
-            }
-            1 => {
-                buf[10] = (buf[10] & !(0x0fu8 << 0)) | ((value & 0x0f) << 0);
-                Ok(())
-            }
-            2 => {
-                buf[18] = (buf[18] & !(0x0fu8 << 0)) | ((value & 0x0f) << 0);
-                Ok(())
-            }
-            3 => {
-                buf[26] = (buf[26] & !(0x0fu8 << 0)) | ((value & 0x0f) << 0);
-                Ok(())
-            }
-            4 => {
-                buf[34] = (buf[34] & !(0x0fu8 << 0)) | ((value & 0x0f) << 0);
-                Ok(())
-            }
-            5 => {
-                buf[42] = (buf[42] & !(0x0fu8 << 0)) | ((value & 0x0f) << 0);
-                Ok(())
-            }
-            6 => {
-                buf[50] = (buf[50] & !(0x0fu8 << 0)) | ((value & 0x0f) << 0);
-                Ok(())
-            }
-            7 => {
-                buf[58] = (buf[58] & !(0x0fu8 << 0)) | ((value & 0x0f) << 0);
-                Ok(())
-            }
-            8 => {
-                buf[66] = (buf[66] & !(0x0fu8 << 0)) | ((value & 0x0f) << 0);
-                Ok(())
-            }
-            9 => {
-                buf[74] = (buf[74] & !(0x0fu8 << 0)) | ((value & 0x0f) << 0);
-                Ok(())
-            }
-            10 => {
-                buf[82] = (buf[82] & !(0x0fu8 << 0)) | ((value & 0x0f) << 0);
-                Ok(())
-            }
-            11 => {
-                buf[90] = (buf[90] & !(0x0fu8 << 0)) | ((value & 0x0f) << 0);
-                Ok(())
-            }
-            12 => {
-                buf[98] = (buf[98] & !(0x0fu8 << 0)) | ((value & 0x0f) << 0);
-                Ok(())
-            }
-            13 => {
-                buf[106] = (buf[106] & !(0x0fu8 << 0)) | ((value & 0x0f) << 0);
-                Ok(())
-            }
-            14 => {
-                buf[114] = (buf[114] & !(0x0fu8 << 0)) | ((value & 0x0f) << 0);
+            0..=14 => {
+                let byte = 2 + index * 8;
+                buf[byte] = (buf[byte] & !(0x0fu8 << 0)) | ((value & 0x0f) << 0);
                 Ok(())
             }
             _ => Err(openxcvr_core::supplied::SpanError::InvalidIndex(
@@ -400,64 +157,9 @@ impl CmisPage1ChNormalizedApplicationDescriptors {
         value: bool,
     ) -> Result<(), openxcvr_core::supplied::SpanError> {
         match index {
-            0 => {
-                buf[5] = (buf[5] & !(1u8 << 7)) | ((value as u8) << 7);
-                Ok(())
-            }
-            1 => {
-                buf[13] = (buf[13] & !(1u8 << 7)) | ((value as u8) << 7);
-                Ok(())
-            }
-            2 => {
-                buf[21] = (buf[21] & !(1u8 << 7)) | ((value as u8) << 7);
-                Ok(())
-            }
-            3 => {
-                buf[29] = (buf[29] & !(1u8 << 7)) | ((value as u8) << 7);
-                Ok(())
-            }
-            4 => {
-                buf[37] = (buf[37] & !(1u8 << 7)) | ((value as u8) << 7);
-                Ok(())
-            }
-            5 => {
-                buf[45] = (buf[45] & !(1u8 << 7)) | ((value as u8) << 7);
-                Ok(())
-            }
-            6 => {
-                buf[53] = (buf[53] & !(1u8 << 7)) | ((value as u8) << 7);
-                Ok(())
-            }
-            7 => {
-                buf[61] = (buf[61] & !(1u8 << 7)) | ((value as u8) << 7);
-                Ok(())
-            }
-            8 => {
-                buf[69] = (buf[69] & !(1u8 << 7)) | ((value as u8) << 7);
-                Ok(())
-            }
-            9 => {
-                buf[77] = (buf[77] & !(1u8 << 7)) | ((value as u8) << 7);
-                Ok(())
-            }
-            10 => {
-                buf[85] = (buf[85] & !(1u8 << 7)) | ((value as u8) << 7);
-                Ok(())
-            }
-            11 => {
-                buf[93] = (buf[93] & !(1u8 << 7)) | ((value as u8) << 7);
-                Ok(())
-            }
-            12 => {
-                buf[101] = (buf[101] & !(1u8 << 7)) | ((value as u8) << 7);
-                Ok(())
-            }
-            13 => {
-                buf[109] = (buf[109] & !(1u8 << 7)) | ((value as u8) << 7);
-                Ok(())
-            }
-            14 => {
-                buf[117] = (buf[117] & !(1u8 << 7)) | ((value as u8) << 7);
+            0..=14 => {
+                let byte = 5 + index * 8;
+                buf[byte] = (buf[byte] & !(1u8 << 7)) | ((value as u8) << 7);
                 Ok(())
             }
             _ => Err(openxcvr_core::supplied::SpanError::InvalidIndex(

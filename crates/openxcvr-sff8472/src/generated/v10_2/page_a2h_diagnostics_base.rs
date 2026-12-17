@@ -163,36 +163,26 @@ pub struct PageA2hDiagnosticsBase {
 impl PageA2hDiagnosticsBase {
     pub fn decode(buf: &[u8; 256]) -> Self {
         Self {
-            temperature_threshold: [
-                i16::from_be_bytes([buf[0], buf[1]]),
-                i16::from_be_bytes([buf[2], buf[3]]),
-                i16::from_be_bytes([buf[4], buf[5]]),
-                i16::from_be_bytes([buf[6], buf[7]]),
-            ],
-            supply_voltage_threshold: [
-                u16::from_be_bytes([buf[8], buf[9]]),
-                u16::from_be_bytes([buf[10], buf[11]]),
-                u16::from_be_bytes([buf[12], buf[13]]),
-                u16::from_be_bytes([buf[14], buf[15]]),
-            ],
-            tx_bias_threshold: [
-                u16::from_be_bytes([buf[16], buf[17]]),
-                u16::from_be_bytes([buf[18], buf[19]]),
-                u16::from_be_bytes([buf[20], buf[21]]),
-                u16::from_be_bytes([buf[22], buf[23]]),
-            ],
-            tx_power_threshold: [
-                u16::from_be_bytes([buf[24], buf[25]]),
-                u16::from_be_bytes([buf[26], buf[27]]),
-                u16::from_be_bytes([buf[28], buf[29]]),
-                u16::from_be_bytes([buf[30], buf[31]]),
-            ],
-            rx_power_threshold: [
-                u16::from_be_bytes([buf[32], buf[33]]),
-                u16::from_be_bytes([buf[34], buf[35]]),
-                u16::from_be_bytes([buf[36], buf[37]]),
-                u16::from_be_bytes([buf[38], buf[39]]),
-            ],
+            temperature_threshold: std::array::from_fn(|i| {
+                let byte = i * 2;
+                i16::from_be_bytes([buf[byte], buf[byte + 1]])
+            }),
+            supply_voltage_threshold: std::array::from_fn(|i| {
+                let byte = 8 + i * 2;
+                u16::from_be_bytes([buf[byte], buf[byte + 1]])
+            }),
+            tx_bias_threshold: std::array::from_fn(|i| {
+                let byte = 16 + i * 2;
+                u16::from_be_bytes([buf[byte], buf[byte + 1]])
+            }),
+            tx_power_threshold: std::array::from_fn(|i| {
+                let byte = 24 + i * 2;
+                u16::from_be_bytes([buf[byte], buf[byte + 1]])
+            }),
+            rx_power_threshold: std::array::from_fn(|i| {
+                let byte = 32 + i * 2;
+                u16::from_be_bytes([buf[byte], buf[byte + 1]])
+            }),
             rx_power_coefficient: [
                 u32::from_be_bytes([buf[72], buf[73], buf[74], buf[75]]),
                 u32::from_be_bytes([buf[68], buf[69], buf[70], buf[71]]),
@@ -200,16 +190,10 @@ impl PageA2hDiagnosticsBase {
                 u32::from_be_bytes([buf[60], buf[61], buf[62], buf[63]]),
                 u32::from_be_bytes([buf[56], buf[57], buf[58], buf[59]]),
             ],
-            external_calibration_linear_term: [
-                u16::from_be_bytes([buf[76], buf[77]]),
-                u16::from_be_bytes([buf[78], buf[79]]),
-                u16::from_be_bytes([buf[80], buf[81]]),
-                u16::from_be_bytes([buf[82], buf[83]]),
-                u16::from_be_bytes([buf[84], buf[85]]),
-                u16::from_be_bytes([buf[86], buf[87]]),
-                u16::from_be_bytes([buf[88], buf[89]]),
-                u16::from_be_bytes([buf[90], buf[91]]),
-            ],
+            external_calibration_linear_term: std::array::from_fn(|i| {
+                let byte = 76 + i * 2;
+                u16::from_be_bytes([buf[byte], buf[byte + 1]])
+            }),
             reserved_calibration_or_enhanced_tail: <[u8; 20]>::try_from(&buf[75..95]).unwrap(),
             cc_dmi: buf[95],
             tx_disable_state: (buf[110] >> 7) & 1 != 0,

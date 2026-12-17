@@ -328,29 +328,22 @@ impl Sff8636Page22hHighAccuracyTiming {
             reserved_common_header: <[u8; 9]>::try_from(&buf[13..22]).unwrap(),
             optical_number_of_lanes: buf[22],
             optical_operational_mode_id: buf[23],
-            rx_power_delay_coefficient: [
-                <[u8; 3]>::try_from(&buf[24..27]).unwrap(),
-                <[u8; 3]>::try_from(&buf[27..30]).unwrap(),
-                <[u8; 3]>::try_from(&buf[30..33]).unwrap(),
-                <[u8; 3]>::try_from(&buf[33..36]).unwrap(),
-                <[u8; 3]>::try_from(&buf[36..39]).unwrap(),
-            ],
+            rx_power_delay_coefficient: std::array::from_fn(|i| {
+                let byte = 24 + i * 3;
+                <[u8; 3]>::try_from(&buf[byte..byte + 3]).unwrap()
+            }),
             temperature_detune_offset: i16::from_be_bytes([buf[39], buf[40]]),
             temperature_detune_slope: i16::from_be_bytes([buf[41], buf[42]]),
             delta_rx_max: u32::from_be_bytes([buf[43], buf[44], buf[45], buf[46]]),
             delta_tx_max: u32::from_be_bytes([buf[47], buf[48], buf[49], buf[50]]),
-            average_rx_lane_delay: [
-                u32::from_be_bytes([buf[51], buf[52], buf[53], buf[54]]),
-                u32::from_be_bytes([buf[59], buf[60], buf[61], buf[62]]),
-                u32::from_be_bytes([buf[67], buf[68], buf[69], buf[70]]),
-                u32::from_be_bytes([buf[75], buf[76], buf[77], buf[78]]),
-            ],
-            average_tx_lane_delay: [
-                u32::from_be_bytes([buf[55], buf[56], buf[57], buf[58]]),
-                u32::from_be_bytes([buf[63], buf[64], buf[65], buf[66]]),
-                u32::from_be_bytes([buf[71], buf[72], buf[73], buf[74]]),
-                u32::from_be_bytes([buf[79], buf[80], buf[81], buf[82]]),
-            ],
+            average_rx_lane_delay: std::array::from_fn(|i| {
+                let byte = 51 + i * 8;
+                u32::from_be_bytes([buf[byte], buf[byte + 1], buf[byte + 2], buf[byte + 3]])
+            }),
+            average_tx_lane_delay: std::array::from_fn(|i| {
+                let byte = 55 + i * 8;
+                u32::from_be_bytes([buf[byte], buf[byte + 1], buf[byte + 2], buf[byte + 3]])
+            }),
             reserved_optical_calibration_tail: <[u8; 44]>::try_from(&buf[83..127]).unwrap(),
             cc_calib: buf[127],
             loopback_calibration_inaccuracy: u32::from_be_bytes([

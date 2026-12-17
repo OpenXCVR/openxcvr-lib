@@ -1,33 +1,27 @@
 #!/usr/bin/env bash
-# Regenerate OpenAPI / JSON Schema bindings for one or all specs.
+# Regenerate OpenAPI JSON Schemas for one or all specs.
 # Usage: tools/regen-openapi.sh [spec...]
-#   spec: cmis | sff-8636 | sff-8472 | (omit for all three)
+#   spec: cmis | sff-8636 | sff-8472 | cmis-lt-1.0 (omit for the binding trio)
 set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-
-OUT="$REPO_ROOT/bindings/openapi/generated"
-
-SPECS=("${@}")
-if [[ ${#SPECS[@]} -eq 0 ]]; then
-    SPECS=(cmis sff-8636 sff-8472)
-fi
-
 cd "$REPO_ROOT"
+
 CODEGEN=(cargo run -q -p openxcvr-codegen --)
 if [[ -f "${OPENXCVR_CODEGEN_BIN:-}" && -x "$OPENXCVR_CODEGEN_BIN" ]]; then
     CODEGEN=("$OPENXCVR_CODEGEN_BIN")
     [[ "$OPENXCVR_CODEGEN_BIN" == */* ]] || CODEGEN=("./$OPENXCVR_CODEGEN_BIN")
 fi
-for spec in "${SPECS[@]}"; do
-    case "$spec" in
-        cmis|sff-8636|sff-8472|cmis-lt-1.0)
-            echo "→ $spec → $OUT"
-            "${CODEGEN[@]}" generate \
-                --spec "$spec" \
-                --lang openapi \
-                --out "$OUT"
-            ;;
-        *) echo "Unknown spec: $spec" >&2; exit 1 ;;
-    esac
-done
+
+if [[ $# -eq 0 ]]; then
+    "${CODEGEN[@]}" generate --all --lang openapi
+else
+    for spec in "$@"; do
+        case "$spec" in
+            cmis|sff-8636|sff-8472|cmis-lt-1.0) ;;
+            *) echo "Unknown spec: $spec" >&2; exit 1 ;;
+        esac
+    done
+    printf -v spec_set '%s,' "$@"
+    "${CODEGEN[@]}" generate --spec-set "${spec_set%,}" --lang openapi
+fi
 echo "Done."

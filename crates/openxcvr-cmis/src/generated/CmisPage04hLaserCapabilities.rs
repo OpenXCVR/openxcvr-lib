@@ -172,30 +172,16 @@ impl CmisPage04hLaserCapabilities {
             fine_tuning_supported: (buf[1] >> 7) & 1 != 0,
             grid_supported_150_ghz: (buf[1] >> 6) & 1 != 0,
             grid_supported_300_ghz: (buf[1] >> 5) & 1 != 0,
-            grid_low_channel: [
-                i16::from_be_bytes([buf[2], buf[3]]),
-                i16::from_be_bytes([buf[6], buf[7]]),
-                i16::from_be_bytes([buf[10], buf[11]]),
-                i16::from_be_bytes([buf[14], buf[15]]),
-                i16::from_be_bytes([buf[18], buf[19]]),
-                i16::from_be_bytes([buf[22], buf[23]]),
-                i16::from_be_bytes([buf[26], buf[27]]),
-                i16::from_be_bytes([buf[30], buf[31]]),
-                i16::from_be_bytes([buf[34], buf[35]]),
-            ],
+            grid_low_channel: std::array::from_fn(|i| {
+                let byte = 2 + i * 4;
+                i16::from_be_bytes([buf[byte], buf[byte + 1]])
+            }),
             grid_low_channel_300_ghz: i16::from_be_bytes([buf[38], buf[39]]),
             grid_high_channel_300_ghz: i16::from_be_bytes([buf[40], buf[41]]),
-            grid_high_channel: [
-                i16::from_be_bytes([buf[4], buf[5]]),
-                i16::from_be_bytes([buf[8], buf[9]]),
-                i16::from_be_bytes([buf[12], buf[13]]),
-                i16::from_be_bytes([buf[16], buf[17]]),
-                i16::from_be_bytes([buf[20], buf[21]]),
-                i16::from_be_bytes([buf[24], buf[25]]),
-                i16::from_be_bytes([buf[28], buf[29]]),
-                i16::from_be_bytes([buf[32], buf[33]]),
-                i16::from_be_bytes([buf[36], buf[37]]),
-            ],
+            grid_high_channel: std::array::from_fn(|i| {
+                let byte = 4 + i * 4;
+                i16::from_be_bytes([buf[byte], buf[byte + 1]])
+            }),
             fine_tuning_resolution: u16::from_be_bytes([buf[62], buf[63]]),
             fine_tuning_low_offset: i16::from_be_bytes([buf[64], buf[65]]),
             fine_tuning_high_offset: i16::from_be_bytes([buf[66], buf[67]]),
@@ -257,40 +243,9 @@ impl CmisPage04hLaserCapabilities {
         value: i16,
     ) -> Result<(), openxcvr_core::supplied::SpanError> {
         match index {
-            0 => {
-                buf[2..4].copy_from_slice(&value.to_be_bytes());
-                Ok(())
-            }
-            1 => {
-                buf[6..8].copy_from_slice(&value.to_be_bytes());
-                Ok(())
-            }
-            2 => {
-                buf[10..12].copy_from_slice(&value.to_be_bytes());
-                Ok(())
-            }
-            3 => {
-                buf[14..16].copy_from_slice(&value.to_be_bytes());
-                Ok(())
-            }
-            4 => {
-                buf[18..20].copy_from_slice(&value.to_be_bytes());
-                Ok(())
-            }
-            5 => {
-                buf[22..24].copy_from_slice(&value.to_be_bytes());
-                Ok(())
-            }
-            6 => {
-                buf[26..28].copy_from_slice(&value.to_be_bytes());
-                Ok(())
-            }
-            7 => {
-                buf[30..32].copy_from_slice(&value.to_be_bytes());
-                Ok(())
-            }
-            8 => {
-                buf[34..36].copy_from_slice(&value.to_be_bytes());
+            0..=8 => {
+                let byte = 2 + index * 4;
+                buf[byte..byte + 2].copy_from_slice(&value.to_be_bytes());
                 Ok(())
             }
             _ => Err(openxcvr_core::supplied::SpanError::InvalidIndex(
@@ -313,40 +268,9 @@ impl CmisPage04hLaserCapabilities {
         value: i16,
     ) -> Result<(), openxcvr_core::supplied::SpanError> {
         match index {
-            0 => {
-                buf[4..6].copy_from_slice(&value.to_be_bytes());
-                Ok(())
-            }
-            1 => {
-                buf[8..10].copy_from_slice(&value.to_be_bytes());
-                Ok(())
-            }
-            2 => {
-                buf[12..14].copy_from_slice(&value.to_be_bytes());
-                Ok(())
-            }
-            3 => {
-                buf[16..18].copy_from_slice(&value.to_be_bytes());
-                Ok(())
-            }
-            4 => {
-                buf[20..22].copy_from_slice(&value.to_be_bytes());
-                Ok(())
-            }
-            5 => {
-                buf[24..26].copy_from_slice(&value.to_be_bytes());
-                Ok(())
-            }
-            6 => {
-                buf[28..30].copy_from_slice(&value.to_be_bytes());
-                Ok(())
-            }
-            7 => {
-                buf[32..34].copy_from_slice(&value.to_be_bytes());
-                Ok(())
-            }
-            8 => {
-                buf[36..38].copy_from_slice(&value.to_be_bytes());
+            0..=8 => {
+                let byte = 4 + index * 4;
+                buf[byte..byte + 2].copy_from_slice(&value.to_be_bytes());
                 Ok(())
             }
             _ => Err(openxcvr_core::supplied::SpanError::InvalidIndex(

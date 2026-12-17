@@ -441,50 +441,31 @@ impl Sff8636Page00hUpperAdministrative {
             compliance_oc48_long_reach: (buf[4] >> 2) & 1 != 0,
             compliance_oc48_intermediate_reach: (buf[4] >> 1) & 1 != 0,
             compliance_oc48_short_reach: (buf[4] >> 0) & 1 != 0,
-            compliance_sas_rate: [
-                (buf[5] >> 7) & 1 != 0,
-                (buf[5] >> 6) & 1 != 0,
-                (buf[5] >> 5) & 1 != 0,
-                (buf[5] >> 4) & 1 != 0,
-            ],
-            compliance_1000base: [
-                (buf[6] >> 3) & 1 != 0,
-                (buf[6] >> 2) & 1 != 0,
-                (buf[6] >> 1) & 1 != 0,
-                (buf[6] >> 0) & 1 != 0,
-            ],
-            compliance_fibre_channel_link_length: [
-                (buf[7] >> 7) & 1 != 0,
-                (buf[7] >> 6) & 1 != 0,
-                (buf[7] >> 5) & 1 != 0,
-                (buf[7] >> 4) & 1 != 0,
-                (buf[7] >> 3) & 1 != 0,
-            ],
+            compliance_sas_rate: std::array::from_fn(|i| {
+                let bit = 7 - i;
+                (buf[5] >> bit) & 1 != 0
+            }),
+            compliance_1000base: std::array::from_fn(|i| {
+                let bit = 3 - i;
+                (buf[6] >> bit) & 1 != 0
+            }),
+            compliance_fibre_channel_link_length: std::array::from_fn(|i| {
+                let bit = 7 - i;
+                (buf[7] >> bit) & 1 != 0
+            }),
             compliance_fc_longwave_laser: (buf[7] >> 1) & 1 != 0,
             compliance_fc_electrical_inter_enclosure: (buf[7] >> 0) & 1 != 0,
             compliance_fc_electrical_intra_enclosure: (buf[8] >> 7) & 1 != 0,
             compliance_fc_shortwave_laser_without_ofc: (buf[8] >> 6) & 1 != 0,
             compliance_fc_shortwave_laser_with_ofc: (buf[8] >> 5) & 1 != 0,
-            compliance_fibre_channel_media: [
-                (buf[9] >> 7) & 1 != 0,
-                (buf[9] >> 6) & 1 != 0,
-                (buf[9] >> 5) & 1 != 0,
-                (buf[9] >> 4) & 1 != 0,
-                (buf[9] >> 3) & 1 != 0,
-                (buf[9] >> 2) & 1 != 0,
-                (buf[9] >> 1) & 1 != 0,
-                (buf[9] >> 0) & 1 != 0,
-            ],
-            compliance_fibre_channel_speed: [
-                (buf[10] >> 7) & 1 != 0,
-                (buf[10] >> 6) & 1 != 0,
-                (buf[10] >> 5) & 1 != 0,
-                (buf[10] >> 4) & 1 != 0,
-                (buf[10] >> 3) & 1 != 0,
-                (buf[10] >> 2) & 1 != 0,
-                (buf[10] >> 1) & 1 != 0,
-                (buf[10] >> 0) & 1 != 0,
-            ],
+            compliance_fibre_channel_media: std::array::from_fn(|i| {
+                let bit = 7 - i;
+                (buf[9] >> bit) & 1 != 0
+            }),
+            compliance_fibre_channel_speed: std::array::from_fn(|i| {
+                let bit = 7 - i;
+                (buf[10] >> bit) & 1 != 0
+            }),
             encoding: Sff8024Encoding::from_rev(0x05, buf[11] as u8),
             nominal_signaling_rate: buf[12],
             length_smf_km: buf[14],
@@ -498,14 +479,10 @@ impl Sff8636Page00hUpperAdministrative {
             apd_detector: (buf[19] >> 1) & 1 != 0,
             transmitter_tunable: (buf[19] >> 0) & 1 != 0,
             vendor_name: <[u8; 16]>::try_from(&buf[20..36]).unwrap(),
-            infiniband_compliance: [
-                (buf[36] >> 5) & 1 != 0,
-                (buf[36] >> 4) & 1 != 0,
-                (buf[36] >> 3) & 1 != 0,
-                (buf[36] >> 2) & 1 != 0,
-                (buf[36] >> 1) & 1 != 0,
-                (buf[36] >> 0) & 1 != 0,
-            ],
+            infiniband_compliance: std::array::from_fn(|i| {
+                let bit = 5 - i;
+                (buf[36] >> bit) & 1 != 0
+            }),
             vendor_oui: <[u8; 3]>::try_from(&buf[37..40]).unwrap(),
             vendor_pn: <[u8; 16]>::try_from(&buf[40..56]).unwrap(),
             vendor_rev: <[u8; 2]>::try_from(&buf[56..58]).unwrap(),
@@ -519,24 +496,11 @@ impl Sff8636Page00hUpperAdministrative {
             tx_fixed_equalizer_capable: (buf[65] >> 2) & 1 != 0,
             rx_output_emphasis_capable: (buf[65] >> 1) & 1 != 0,
             rx_output_amplitude_capable: (buf[65] >> 0) & 1 != 0,
-            option_control_or_flag_support: [
-                (buf[66] >> 7) & 1 != 0,
-                (buf[66] >> 6) & 1 != 0,
-                (buf[66] >> 5) & 1 != 0,
-                (buf[66] >> 4) & 1 != 0,
-                (buf[66] >> 3) & 1 != 0,
-                (buf[66] >> 2) & 1 != 0,
-                (buf[66] >> 1) & 1 != 0,
-                (buf[66] >> 0) & 1 != 0,
-                (buf[67] >> 7) & 1 != 0,
-                (buf[67] >> 6) & 1 != 0,
-                (buf[67] >> 5) & 1 != 0,
-                (buf[67] >> 4) & 1 != 0,
-                (buf[67] >> 3) & 1 != 0,
-                (buf[67] >> 2) & 1 != 0,
-                (buf[67] >> 1) & 1 != 0,
-                (buf[67] >> 0) & 1 != 0,
-            ],
+            option_control_or_flag_support: std::array::from_fn(|i| {
+                let byte = 66 + i / 8;
+                let bit = 7 - i % 8;
+                (buf[byte] >> bit) & 1 != 0
+            }),
             vendor_sn: <[u8; 16]>::try_from(&buf[68..84]).unwrap(),
             date_code_year: <[u8; 2]>::try_from(&buf[84..86]).unwrap(),
             date_code_month: <[u8; 2]>::try_from(&buf[86..88]).unwrap(),
@@ -545,12 +509,10 @@ impl Sff8636Page00hUpperAdministrative {
             temperature_monitoring_implemented: (buf[92] >> 5) & 1 != 0,
             voltage_monitoring_implemented: (buf[92] >> 4) & 1 != 0,
             rx_power_average: (buf[92] >> 3) & 1 != 0,
-            enhanced_option: [
-                (buf[93] >> 4) & 1 != 0,
-                (buf[93] >> 3) & 1 != 0,
-                (buf[93] >> 2) & 1 != 0,
-                (buf[93] >> 1) & 1 != 0,
-            ],
+            enhanced_option: std::array::from_fn(|i| {
+                let bit = 4 - i;
+                (buf[93] >> bit) & 1 != 0
+            }),
             ext_baud_rate: buf[94],
             cc_ext: buf[95],
             vendor_specific: <[u8; 32]>::try_from(&buf[96..128]).unwrap(),

@@ -49,7 +49,6 @@ const HARNESS: &str = r#"
 // The generated module is a library surface. Compiled inside this binary, its
 // unused public items are not dead code in the crate that will consume them.
 #[allow(dead_code)]
-#[path = "unified.rs"]
 mod unified;
 
 use openxcvr_core::rev::{Family, Rev};
@@ -241,12 +240,16 @@ fn module_record_list_round_trips_in_compiled_rust() {
     let loaded = load_unified_schemas(schema_dir.path()).expect("synthetic unified schemas load");
     let model = validate_unified_bindings(&loaded, &[]).expect("synthetic record list validates");
     let files = emit_unified(&model).expect("emit rust");
-    assert_eq!(files.len(), 1);
-    let emitted = &files[0].contents;
+    assert_eq!(files.len(), 6);
 
     let dir = tempfile::tempdir().expect("compile tempdir");
+    let unified_dir = dir.path().join("unified");
+    std::fs::create_dir_all(&unified_dir).expect("create unified dir");
+    for file in &files {
+        std::fs::write(unified_dir.join(&file.path), &file.contents)
+            .expect("write generated module file");
+    }
     let main = dir.path().join("main.rs");
-    std::fs::write(dir.path().join("unified.rs"), emitted).expect("write generated module");
     std::fs::write(&main, HARNESS).expect("write harness");
     trybuild::TestCases::new().pass(main);
 }

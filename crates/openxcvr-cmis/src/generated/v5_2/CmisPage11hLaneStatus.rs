@@ -287,436 +287,107 @@ pub struct CmisPage11hLaneStatus {
 impl CmisPage11hLaneStatus {
     pub fn decode(buf: &[u8; 128]) -> Self {
         Self {
-            dp_state_host_lane: [
-                CmisDataPathState::from_rev(0x52, buf[0] & 0x0f as u8),
-                CmisDataPathState::from_rev(0x52, (buf[0] >> 4) & 0x0f as u8),
-                CmisDataPathState::from_rev(0x52, buf[1] & 0x0f as u8),
-                CmisDataPathState::from_rev(0x52, (buf[1] >> 4) & 0x0f as u8),
-                CmisDataPathState::from_rev(0x52, buf[2] & 0x0f as u8),
-                CmisDataPathState::from_rev(0x52, (buf[2] >> 4) & 0x0f as u8),
-                CmisDataPathState::from_rev(0x52, buf[3] & 0x0f as u8),
-                CmisDataPathState::from_rev(0x52, (buf[3] >> 4) & 0x0f as u8),
-            ],
-            output_status_rx: [
-                (buf[4] >> 0) & 1 != 0,
-                (buf[4] >> 1) & 1 != 0,
-                (buf[4] >> 2) & 1 != 0,
-                (buf[4] >> 3) & 1 != 0,
-                (buf[4] >> 4) & 1 != 0,
-                (buf[4] >> 5) & 1 != 0,
-                (buf[4] >> 6) & 1 != 0,
-                (buf[4] >> 7) & 1 != 0,
-            ],
-            output_status_tx: [
-                (buf[5] >> 0) & 1 != 0,
-                (buf[5] >> 1) & 1 != 0,
-                (buf[5] >> 2) & 1 != 0,
-                (buf[5] >> 3) & 1 != 0,
-                (buf[5] >> 4) & 1 != 0,
-                (buf[5] >> 5) & 1 != 0,
-                (buf[5] >> 6) & 1 != 0,
-                (buf[5] >> 7) & 1 != 0,
-            ],
-            dp_state_changed_flag: [
-                (buf[6] >> 0) & 1 != 0,
-                (buf[6] >> 1) & 1 != 0,
-                (buf[6] >> 2) & 1 != 0,
-                (buf[6] >> 3) & 1 != 0,
-                (buf[6] >> 4) & 1 != 0,
-                (buf[6] >> 5) & 1 != 0,
-                (buf[6] >> 6) & 1 != 0,
-                (buf[6] >> 7) & 1 != 0,
-            ],
-            failure_flag_tx: [
-                (buf[7] >> 0) & 1 != 0,
-                (buf[7] >> 1) & 1 != 0,
-                (buf[7] >> 2) & 1 != 0,
-                (buf[7] >> 3) & 1 != 0,
-                (buf[7] >> 4) & 1 != 0,
-                (buf[7] >> 5) & 1 != 0,
-                (buf[7] >> 6) & 1 != 0,
-                (buf[7] >> 7) & 1 != 0,
-            ],
-            los_flag_tx: [
-                (buf[8] >> 0) & 1 != 0,
-                (buf[8] >> 1) & 1 != 0,
-                (buf[8] >> 2) & 1 != 0,
-                (buf[8] >> 3) & 1 != 0,
-                (buf[8] >> 4) & 1 != 0,
-                (buf[8] >> 5) & 1 != 0,
-                (buf[8] >> 6) & 1 != 0,
-                (buf[8] >> 7) & 1 != 0,
-            ],
-            cdr_lol_flag_tx: [
-                (buf[9] >> 0) & 1 != 0,
-                (buf[9] >> 1) & 1 != 0,
-                (buf[9] >> 2) & 1 != 0,
-                (buf[9] >> 3) & 1 != 0,
-                (buf[9] >> 4) & 1 != 0,
-                (buf[9] >> 5) & 1 != 0,
-                (buf[9] >> 6) & 1 != 0,
-                (buf[9] >> 7) & 1 != 0,
-            ],
-            adaptive_input_eq_fail_flag_tx: [
-                (buf[10] >> 0) & 1 != 0,
-                (buf[10] >> 1) & 1 != 0,
-                (buf[10] >> 2) & 1 != 0,
-                (buf[10] >> 3) & 1 != 0,
-                (buf[10] >> 4) & 1 != 0,
-                (buf[10] >> 5) & 1 != 0,
-                (buf[10] >> 6) & 1 != 0,
-                (buf[10] >> 7) & 1 != 0,
-            ],
-            optical_power_high_alarm_flag_tx: [
-                (buf[11] >> 0) & 1 != 0,
-                (buf[11] >> 1) & 1 != 0,
-                (buf[11] >> 2) & 1 != 0,
-                (buf[11] >> 3) & 1 != 0,
-                (buf[11] >> 4) & 1 != 0,
-                (buf[11] >> 5) & 1 != 0,
-                (buf[11] >> 6) & 1 != 0,
-                (buf[11] >> 7) & 1 != 0,
-            ],
-            optical_power_low_alarm_flag_tx: [
-                (buf[12] >> 0) & 1 != 0,
-                (buf[12] >> 1) & 1 != 0,
-                (buf[12] >> 2) & 1 != 0,
-                (buf[12] >> 3) & 1 != 0,
-                (buf[12] >> 4) & 1 != 0,
-                (buf[12] >> 5) & 1 != 0,
-                (buf[12] >> 6) & 1 != 0,
-                (buf[12] >> 7) & 1 != 0,
-            ],
-            optical_power_high_warning_flag_tx: [
-                (buf[13] >> 0) & 1 != 0,
-                (buf[13] >> 1) & 1 != 0,
-                (buf[13] >> 2) & 1 != 0,
-                (buf[13] >> 3) & 1 != 0,
-                (buf[13] >> 4) & 1 != 0,
-                (buf[13] >> 5) & 1 != 0,
-                (buf[13] >> 6) & 1 != 0,
-                (buf[13] >> 7) & 1 != 0,
-            ],
-            optical_power_low_warning_flag_tx: [
-                (buf[14] >> 0) & 1 != 0,
-                (buf[14] >> 1) & 1 != 0,
-                (buf[14] >> 2) & 1 != 0,
-                (buf[14] >> 3) & 1 != 0,
-                (buf[14] >> 4) & 1 != 0,
-                (buf[14] >> 5) & 1 != 0,
-                (buf[14] >> 6) & 1 != 0,
-                (buf[14] >> 7) & 1 != 0,
-            ],
-            laser_bias_high_alarm_flag_tx: [
-                (buf[15] >> 0) & 1 != 0,
-                (buf[15] >> 1) & 1 != 0,
-                (buf[15] >> 2) & 1 != 0,
-                (buf[15] >> 3) & 1 != 0,
-                (buf[15] >> 4) & 1 != 0,
-                (buf[15] >> 5) & 1 != 0,
-                (buf[15] >> 6) & 1 != 0,
-                (buf[15] >> 7) & 1 != 0,
-            ],
-            laser_bias_low_alarm_flag_tx: [
-                (buf[16] >> 0) & 1 != 0,
-                (buf[16] >> 1) & 1 != 0,
-                (buf[16] >> 2) & 1 != 0,
-                (buf[16] >> 3) & 1 != 0,
-                (buf[16] >> 4) & 1 != 0,
-                (buf[16] >> 5) & 1 != 0,
-                (buf[16] >> 6) & 1 != 0,
-                (buf[16] >> 7) & 1 != 0,
-            ],
-            laser_bias_high_warning_flag_tx: [
-                (buf[17] >> 0) & 1 != 0,
-                (buf[17] >> 1) & 1 != 0,
-                (buf[17] >> 2) & 1 != 0,
-                (buf[17] >> 3) & 1 != 0,
-                (buf[17] >> 4) & 1 != 0,
-                (buf[17] >> 5) & 1 != 0,
-                (buf[17] >> 6) & 1 != 0,
-                (buf[17] >> 7) & 1 != 0,
-            ],
-            laser_bias_low_warning_flag_tx: [
-                (buf[18] >> 0) & 1 != 0,
-                (buf[18] >> 1) & 1 != 0,
-                (buf[18] >> 2) & 1 != 0,
-                (buf[18] >> 3) & 1 != 0,
-                (buf[18] >> 4) & 1 != 0,
-                (buf[18] >> 5) & 1 != 0,
-                (buf[18] >> 6) & 1 != 0,
-                (buf[18] >> 7) & 1 != 0,
-            ],
-            los_flag_rx: [
-                (buf[19] >> 0) & 1 != 0,
-                (buf[19] >> 1) & 1 != 0,
-                (buf[19] >> 2) & 1 != 0,
-                (buf[19] >> 3) & 1 != 0,
-                (buf[19] >> 4) & 1 != 0,
-                (buf[19] >> 5) & 1 != 0,
-                (buf[19] >> 6) & 1 != 0,
-                (buf[19] >> 7) & 1 != 0,
-            ],
-            cdr_lol_flag_rx: [
-                (buf[20] >> 0) & 1 != 0,
-                (buf[20] >> 1) & 1 != 0,
-                (buf[20] >> 2) & 1 != 0,
-                (buf[20] >> 3) & 1 != 0,
-                (buf[20] >> 4) & 1 != 0,
-                (buf[20] >> 5) & 1 != 0,
-                (buf[20] >> 6) & 1 != 0,
-                (buf[20] >> 7) & 1 != 0,
-            ],
-            optical_power_high_alarm_flag_rx: [
-                (buf[21] >> 0) & 1 != 0,
-                (buf[21] >> 1) & 1 != 0,
-                (buf[21] >> 2) & 1 != 0,
-                (buf[21] >> 3) & 1 != 0,
-                (buf[21] >> 4) & 1 != 0,
-                (buf[21] >> 5) & 1 != 0,
-                (buf[21] >> 6) & 1 != 0,
-                (buf[21] >> 7) & 1 != 0,
-            ],
-            optical_power_low_alarm_flag_rx: [
-                (buf[22] >> 0) & 1 != 0,
-                (buf[22] >> 1) & 1 != 0,
-                (buf[22] >> 2) & 1 != 0,
-                (buf[22] >> 3) & 1 != 0,
-                (buf[22] >> 4) & 1 != 0,
-                (buf[22] >> 5) & 1 != 0,
-                (buf[22] >> 6) & 1 != 0,
-                (buf[22] >> 7) & 1 != 0,
-            ],
-            optical_power_high_warning_flag_rx: [
-                (buf[23] >> 0) & 1 != 0,
-                (buf[23] >> 1) & 1 != 0,
-                (buf[23] >> 2) & 1 != 0,
-                (buf[23] >> 3) & 1 != 0,
-                (buf[23] >> 4) & 1 != 0,
-                (buf[23] >> 5) & 1 != 0,
-                (buf[23] >> 6) & 1 != 0,
-                (buf[23] >> 7) & 1 != 0,
-            ],
-            optical_power_low_warning_flag_rx: [
-                (buf[24] >> 0) & 1 != 0,
-                (buf[24] >> 1) & 1 != 0,
-                (buf[24] >> 2) & 1 != 0,
-                (buf[24] >> 3) & 1 != 0,
-                (buf[24] >> 4) & 1 != 0,
-                (buf[24] >> 5) & 1 != 0,
-                (buf[24] >> 6) & 1 != 0,
-                (buf[24] >> 7) & 1 != 0,
-            ],
-            output_status_changed_flag_rx: [
-                (buf[25] >> 0) & 1 != 0,
-                (buf[25] >> 1) & 1 != 0,
-                (buf[25] >> 2) & 1 != 0,
-                (buf[25] >> 3) & 1 != 0,
-                (buf[25] >> 4) & 1 != 0,
-                (buf[25] >> 5) & 1 != 0,
-                (buf[25] >> 6) & 1 != 0,
-                (buf[25] >> 7) & 1 != 0,
-            ],
-            optical_power_tx: [
-                u16::from_be_bytes([buf[26], buf[27]]),
-                u16::from_be_bytes([buf[28], buf[29]]),
-                u16::from_be_bytes([buf[30], buf[31]]),
-                u16::from_be_bytes([buf[32], buf[33]]),
-                u16::from_be_bytes([buf[34], buf[35]]),
-                u16::from_be_bytes([buf[36], buf[37]]),
-                u16::from_be_bytes([buf[38], buf[39]]),
-                u16::from_be_bytes([buf[40], buf[41]]),
-            ],
-            laser_bias_tx: [
-                u16::from_be_bytes([buf[42], buf[43]]),
-                u16::from_be_bytes([buf[44], buf[45]]),
-                u16::from_be_bytes([buf[46], buf[47]]),
-                u16::from_be_bytes([buf[48], buf[49]]),
-                u16::from_be_bytes([buf[50], buf[51]]),
-                u16::from_be_bytes([buf[52], buf[53]]),
-                u16::from_be_bytes([buf[54], buf[55]]),
-                u16::from_be_bytes([buf[56], buf[57]]),
-            ],
-            optical_power_rx: [
-                u16::from_be_bytes([buf[58], buf[59]]),
-                u16::from_be_bytes([buf[60], buf[61]]),
-                u16::from_be_bytes([buf[62], buf[63]]),
-                u16::from_be_bytes([buf[64], buf[65]]),
-                u16::from_be_bytes([buf[66], buf[67]]),
-                u16::from_be_bytes([buf[68], buf[69]]),
-                u16::from_be_bytes([buf[70], buf[71]]),
-                u16::from_be_bytes([buf[72], buf[73]]),
-            ],
-            config_status_lane: [
-                CmisConfigStatus::from_rev(0x52, buf[74] & 0x0f as u8),
-                CmisConfigStatus::from_rev(0x52, (buf[74] >> 4) & 0x0f as u8),
-                CmisConfigStatus::from_rev(0x52, buf[75] & 0x0f as u8),
-                CmisConfigStatus::from_rev(0x52, (buf[75] >> 4) & 0x0f as u8),
-                CmisConfigStatus::from_rev(0x52, buf[76] & 0x0f as u8),
-                CmisConfigStatus::from_rev(0x52, (buf[76] >> 4) & 0x0f as u8),
-                CmisConfigStatus::from_rev(0x52, buf[77] & 0x0f as u8),
-                CmisConfigStatus::from_rev(0x52, (buf[77] >> 4) & 0x0f as u8),
-            ],
-            app_sel_code_lane: [
-                (buf[78] >> 4) & 0x0f,
-                (buf[79] >> 4) & 0x0f,
-                (buf[80] >> 4) & 0x0f,
-                (buf[81] >> 4) & 0x0f,
-                (buf[82] >> 4) & 0x0f,
-                (buf[83] >> 4) & 0x0f,
-                (buf[84] >> 4) & 0x0f,
-                (buf[85] >> 4) & 0x0f,
-            ],
-            data_path_id_lane: [
-                (buf[78] >> 1) & 0x07,
-                (buf[79] >> 1) & 0x07,
-                (buf[80] >> 1) & 0x07,
-                (buf[81] >> 1) & 0x07,
-                (buf[82] >> 1) & 0x07,
-                (buf[83] >> 1) & 0x07,
-                (buf[84] >> 1) & 0x07,
-                (buf[85] >> 1) & 0x07,
-            ],
-            explicit_control_lane: [
-                (buf[78] >> 0) & 1 != 0,
-                (buf[79] >> 0) & 1 != 0,
-                (buf[80] >> 0) & 1 != 0,
-                (buf[81] >> 0) & 1 != 0,
-                (buf[82] >> 0) & 1 != 0,
-                (buf[83] >> 0) & 1 != 0,
-                (buf[84] >> 0) & 1 != 0,
-                (buf[85] >> 0) & 1 != 0,
-            ],
-            adaptive_input_eq_enable_tx: [
-                (buf[86] >> 0) & 1 != 0,
-                (buf[86] >> 1) & 1 != 0,
-                (buf[86] >> 2) & 1 != 0,
-                (buf[86] >> 3) & 1 != 0,
-                (buf[86] >> 4) & 1 != 0,
-                (buf[86] >> 5) & 1 != 0,
-                (buf[86] >> 6) & 1 != 0,
-                (buf[86] >> 7) & 1 != 0,
-            ],
-            adaptive_input_eq_recalled_tx: [
-                buf[87] & 0x03,
-                (buf[87] >> 2) & 0x03,
-                (buf[87] >> 4) & 0x03,
-                (buf[87] >> 6) & 0x03,
-                buf[88] & 0x03,
-                (buf[88] >> 2) & 0x03,
-                (buf[88] >> 4) & 0x03,
-                (buf[88] >> 6) & 0x03,
-            ],
-            host_controlled_input_eq_target_tx: [
-                buf[89] & 0x0f,
-                (buf[89] >> 4) & 0x0f,
-                buf[90] & 0x0f,
-                (buf[90] >> 4) & 0x0f,
-                buf[91] & 0x0f,
-                (buf[91] >> 4) & 0x0f,
-                buf[92] & 0x0f,
-                (buf[92] >> 4) & 0x0f,
-            ],
-            cdr_enable_tx: [
-                (buf[93] >> 0) & 1 != 0,
-                (buf[93] >> 1) & 1 != 0,
-                (buf[93] >> 2) & 1 != 0,
-                (buf[93] >> 3) & 1 != 0,
-                (buf[93] >> 4) & 1 != 0,
-                (buf[93] >> 5) & 1 != 0,
-                (buf[93] >> 6) & 1 != 0,
-                (buf[93] >> 7) & 1 != 0,
-            ],
-            cdr_enabled_rx: [
-                (buf[94] >> 0) & 1 != 0,
-                (buf[94] >> 1) & 1 != 0,
-                (buf[94] >> 2) & 1 != 0,
-                (buf[94] >> 3) & 1 != 0,
-                (buf[94] >> 4) & 1 != 0,
-                (buf[94] >> 5) & 1 != 0,
-                (buf[94] >> 6) & 1 != 0,
-                (buf[94] >> 7) & 1 != 0,
-            ],
-            output_eq_pre_cursor_target_rx: [
-                buf[95] & 0x0f,
-                (buf[95] >> 4) & 0x0f,
-                buf[96] & 0x0f,
-                (buf[96] >> 4) & 0x0f,
-                buf[97] & 0x0f,
-                (buf[97] >> 4) & 0x0f,
-                buf[98] & 0x0f,
-                (buf[98] >> 4) & 0x0f,
-            ],
-            output_eq_post_cursor_target_rx: [
-                buf[99] & 0x0f,
-                (buf[99] >> 4) & 0x0f,
-                buf[100] & 0x0f,
-                (buf[100] >> 4) & 0x0f,
-                buf[101] & 0x0f,
-                (buf[101] >> 4) & 0x0f,
-                buf[102] & 0x0f,
-                (buf[102] >> 4) & 0x0f,
-            ],
-            output_amplitude_target_rx: [
-                buf[103] & 0x0f,
-                (buf[103] >> 4) & 0x0f,
-                buf[104] & 0x0f,
-                (buf[104] >> 4) & 0x0f,
-                buf[105] & 0x0f,
-                (buf[105] >> 4) & 0x0f,
-                buf[106] & 0x0f,
-                (buf[106] >> 4) & 0x0f,
-            ],
-            dp_init_pending_lane: [
-                (buf[107] >> 0) & 1 != 0,
-                (buf[107] >> 1) & 1 != 0,
-                (buf[107] >> 2) & 1 != 0,
-                (buf[107] >> 3) & 1 != 0,
-                (buf[107] >> 4) & 1 != 0,
-                (buf[107] >> 5) & 1 != 0,
-                (buf[107] >> 6) & 1 != 0,
-                (buf[107] >> 7) & 1 != 0,
-            ],
-            media_lane_to_wavelength_mapping_tx: [
-                (buf[112] >> 4) & 0x0f,
-                (buf[113] >> 4) & 0x0f,
-                (buf[114] >> 4) & 0x0f,
-                (buf[115] >> 4) & 0x0f,
-                (buf[116] >> 4) & 0x0f,
-                (buf[117] >> 4) & 0x0f,
-                (buf[118] >> 4) & 0x0f,
-                (buf[119] >> 4) & 0x0f,
-            ],
-            media_lane_to_fiber_mapping_tx: [
-                buf[112] & 0x0f,
-                buf[113] & 0x0f,
-                buf[114] & 0x0f,
-                buf[115] & 0x0f,
-                buf[116] & 0x0f,
-                buf[117] & 0x0f,
-                buf[118] & 0x0f,
-                buf[119] & 0x0f,
-            ],
-            media_lane_to_wavelength_mapping_rx: [
-                (buf[120] >> 4) & 0x0f,
-                (buf[121] >> 4) & 0x0f,
-                (buf[122] >> 4) & 0x0f,
-                (buf[123] >> 4) & 0x0f,
-                (buf[124] >> 4) & 0x0f,
-                (buf[125] >> 4) & 0x0f,
-                (buf[126] >> 4) & 0x0f,
-                (buf[127] >> 4) & 0x0f,
-            ],
-            media_lane_to_fiber_mapping_rx: [
-                buf[120] & 0x0f,
-                buf[121] & 0x0f,
-                buf[122] & 0x0f,
-                buf[123] & 0x0f,
-                buf[124] & 0x0f,
-                buf[125] & 0x0f,
-                buf[126] & 0x0f,
-                buf[127] & 0x0f,
-            ],
+            dp_state_host_lane: std::array::from_fn(|i| {
+                let byte = i / 2;
+                let bit = (i % 2) * 4;
+                CmisDataPathState::from_rev(0x52, (buf[byte] >> bit) & 0x0f as u8)
+            }),
+            output_status_rx: std::array::from_fn(|i| (buf[4] >> i) & 1 != 0),
+            output_status_tx: std::array::from_fn(|i| (buf[5] >> i) & 1 != 0),
+            dp_state_changed_flag: std::array::from_fn(|i| (buf[6] >> i) & 1 != 0),
+            failure_flag_tx: std::array::from_fn(|i| (buf[7] >> i) & 1 != 0),
+            los_flag_tx: std::array::from_fn(|i| (buf[8] >> i) & 1 != 0),
+            cdr_lol_flag_tx: std::array::from_fn(|i| (buf[9] >> i) & 1 != 0),
+            adaptive_input_eq_fail_flag_tx: std::array::from_fn(|i| (buf[10] >> i) & 1 != 0),
+            optical_power_high_alarm_flag_tx: std::array::from_fn(|i| (buf[11] >> i) & 1 != 0),
+            optical_power_low_alarm_flag_tx: std::array::from_fn(|i| (buf[12] >> i) & 1 != 0),
+            optical_power_high_warning_flag_tx: std::array::from_fn(|i| (buf[13] >> i) & 1 != 0),
+            optical_power_low_warning_flag_tx: std::array::from_fn(|i| (buf[14] >> i) & 1 != 0),
+            laser_bias_high_alarm_flag_tx: std::array::from_fn(|i| (buf[15] >> i) & 1 != 0),
+            laser_bias_low_alarm_flag_tx: std::array::from_fn(|i| (buf[16] >> i) & 1 != 0),
+            laser_bias_high_warning_flag_tx: std::array::from_fn(|i| (buf[17] >> i) & 1 != 0),
+            laser_bias_low_warning_flag_tx: std::array::from_fn(|i| (buf[18] >> i) & 1 != 0),
+            los_flag_rx: std::array::from_fn(|i| (buf[19] >> i) & 1 != 0),
+            cdr_lol_flag_rx: std::array::from_fn(|i| (buf[20] >> i) & 1 != 0),
+            optical_power_high_alarm_flag_rx: std::array::from_fn(|i| (buf[21] >> i) & 1 != 0),
+            optical_power_low_alarm_flag_rx: std::array::from_fn(|i| (buf[22] >> i) & 1 != 0),
+            optical_power_high_warning_flag_rx: std::array::from_fn(|i| (buf[23] >> i) & 1 != 0),
+            optical_power_low_warning_flag_rx: std::array::from_fn(|i| (buf[24] >> i) & 1 != 0),
+            output_status_changed_flag_rx: std::array::from_fn(|i| (buf[25] >> i) & 1 != 0),
+            optical_power_tx: std::array::from_fn(|i| {
+                let byte = 26 + i * 2;
+                u16::from_be_bytes([buf[byte], buf[byte + 1]])
+            }),
+            laser_bias_tx: std::array::from_fn(|i| {
+                let byte = 42 + i * 2;
+                u16::from_be_bytes([buf[byte], buf[byte + 1]])
+            }),
+            optical_power_rx: std::array::from_fn(|i| {
+                let byte = 58 + i * 2;
+                u16::from_be_bytes([buf[byte], buf[byte + 1]])
+            }),
+            config_status_lane: std::array::from_fn(|i| {
+                let byte = 74 + i / 2;
+                let bit = (i % 2) * 4;
+                CmisConfigStatus::from_rev(0x52, (buf[byte] >> bit) & 0x0f as u8)
+            }),
+            app_sel_code_lane: std::array::from_fn(|i| {
+                let byte = 78 + i;
+                (buf[byte] >> 4) & 0x0f
+            }),
+            data_path_id_lane: std::array::from_fn(|i| {
+                let byte = 78 + i;
+                (buf[byte] >> 1) & 0x07
+            }),
+            explicit_control_lane: std::array::from_fn(|i| {
+                let byte = 78 + i;
+                (buf[byte] >> 0) & 1 != 0
+            }),
+            adaptive_input_eq_enable_tx: std::array::from_fn(|i| (buf[86] >> i) & 1 != 0),
+            adaptive_input_eq_recalled_tx: std::array::from_fn(|i| {
+                let byte = 87 + i / 4;
+                let bit = (i % 4) * 2;
+                (buf[byte] >> bit) & 0x03
+            }),
+            host_controlled_input_eq_target_tx: std::array::from_fn(|i| {
+                let byte = 89 + i / 2;
+                let bit = (i % 2) * 4;
+                (buf[byte] >> bit) & 0x0f
+            }),
+            cdr_enable_tx: std::array::from_fn(|i| (buf[93] >> i) & 1 != 0),
+            cdr_enabled_rx: std::array::from_fn(|i| (buf[94] >> i) & 1 != 0),
+            output_eq_pre_cursor_target_rx: std::array::from_fn(|i| {
+                let byte = 95 + i / 2;
+                let bit = (i % 2) * 4;
+                (buf[byte] >> bit) & 0x0f
+            }),
+            output_eq_post_cursor_target_rx: std::array::from_fn(|i| {
+                let byte = 99 + i / 2;
+                let bit = (i % 2) * 4;
+                (buf[byte] >> bit) & 0x0f
+            }),
+            output_amplitude_target_rx: std::array::from_fn(|i| {
+                let byte = 103 + i / 2;
+                let bit = (i % 2) * 4;
+                (buf[byte] >> bit) & 0x0f
+            }),
+            dp_init_pending_lane: std::array::from_fn(|i| (buf[107] >> i) & 1 != 0),
+            media_lane_to_wavelength_mapping_tx: std::array::from_fn(|i| {
+                let byte = 112 + i;
+                (buf[byte] >> 4) & 0x0f
+            }),
+            media_lane_to_fiber_mapping_tx: std::array::from_fn(|i| {
+                let byte = 112 + i;
+                buf[byte] & 0x0f
+            }),
+            media_lane_to_wavelength_mapping_rx: std::array::from_fn(|i| {
+                let byte = 120 + i;
+                (buf[byte] >> 4) & 0x0f
+            }),
+            media_lane_to_fiber_mapping_rx: std::array::from_fn(|i| {
+                let byte = 120 + i;
+                buf[byte] & 0x0f
+            }),
         }
     }
 

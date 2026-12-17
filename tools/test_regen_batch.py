@@ -9,7 +9,7 @@ import unittest
 
 
 REPO = Path(__file__).resolve().parents[1]
-SCRIPTS = ("all", "c", "go", "php", "python", "typescript")
+SCRIPTS = ("all", "c", "csharp", "go", "java", "markdown", "openapi", "php", "python", "rust", "typescript")
 
 
 class RegenBatchTest(unittest.TestCase):
@@ -163,19 +163,43 @@ class RegenBatchTest(unittest.TestCase):
         self.assertTrue((self.root / "docs/reference/unified/support-matrix.md").is_file())
         self.assertFalse((self.root / "bindings/c/generated").exists())
 
-    def test_standalone_wrappers_keep_family_and_unified_destinations(self):
+    def test_standalone_wrappers_run_one_codegen_and_keep_family_and_unified_destinations(self):
         for lang, family, unified in (
             ("c", "bindings/c/generated/pages/sff8472_sample.h", "bindings/c/unified-ffi/src/generated.rs"),
             ("go", "bindings/go/generated/sff8472_sample.go", "bindings/go/unified"),
             ("php", "bindings/php/src/Generated/Sff8472Sample.php", "bindings/php/src/Unified/Generated"),
             ("python", "bindings/python/openxcvr/_generated/sff8472_sample.py", "bindings/python/openxcvr/_generated/unified_types.py"),
+            ("rust", "crates/openxcvr-sff8472/src/generated/mod.rs", "crates/openxcvr/src/generated/unified/tables.rs"),
         ):
             with self.subTest(lang=lang):
                 events = self.run_script(lang, "sff-8472", "unified")
-                self.assertEqual(sum(line.startswith("codegen ") for line in events), 2, events)
+                self.assert_one_codegen(events, f"--spec-set sff-8472,unified --lang {lang}")
                 self.assertTrue((self.root / family).is_file())
                 self.assertTrue((self.root / unified).exists())
                 self.assertFalse(any(line.startswith("npm ") for line in events))
+
+    def test_no_arg_language_wrappers_delegate_to_generate_all_lang(self):
+        for lang, expected_path in (
+            ("c", "bindings/c/generated/pages/cmis_lower_memory.h"),
+            ("csharp", "bindings/csharp/generated/CmisLowerMemory.cs"),
+            ("go", "bindings/go/generated/cmis_lower_memory.go"),
+            ("java", "bindings/java/src/main/java/com/openxcvr/generated/CmisLowerMemory.java"),
+            ("openapi", "bindings/openapi/generated/pages/cmis_lower_memory.schema.json"),
+            ("php", "bindings/php/src/Generated/CmisLowerMemory.php"),
+            ("python", "bindings/python/openxcvr/_generated/unified_types.py"),
+            ("rust", "crates/openxcvr/src/generated/unified/mod.rs"),
+            ("typescript", "bindings/typescript/generated/cmis_lower_memory.ts"),
+        ):
+            with self.subTest(lang=lang):
+                events = self.run_script(lang)
+                self.assert_one_codegen(events, f"--all --lang {lang}")
+                self.assertTrue((self.root / expected_path).is_file())
+        events = self.run_script("markdown")
+        calls = [line for line in events if line.startswith("codegen ")]
+        self.assertEqual(len(calls), 1, events)
+        self.assertIn("--all --lang markdown", calls[0])
+        self.assertTrue((self.root / "docs/reference/cmis-lt-1.0/index.md").is_file())
+        self.assertTrue((self.root / "docs/reference/unified/support-matrix.md").is_file())
 
     def test_regen_typescript_fails_closed_without_implicit_npm_install(self):
         ts_bin = self.root / "bindings/typescript/node_modules/.bin/openapi-typescript"

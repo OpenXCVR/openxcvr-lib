@@ -109,36 +109,26 @@ pub struct Sff8636Page03hThresholdsAndControls {
 impl Sff8636Page03hThresholdsAndControls {
     pub fn decode(buf: &[u8; 128]) -> Self {
         Self {
-            temp_mon_threshold: [
-                i16::from_be_bytes([buf[0], buf[1]]),
-                i16::from_be_bytes([buf[2], buf[3]]),
-                i16::from_be_bytes([buf[4], buf[5]]),
-                i16::from_be_bytes([buf[6], buf[7]]),
-            ],
-            vcc_mon_threshold: [
-                u16::from_be_bytes([buf[16], buf[17]]),
-                u16::from_be_bytes([buf[18], buf[19]]),
-                u16::from_be_bytes([buf[20], buf[21]]),
-                u16::from_be_bytes([buf[22], buf[23]]),
-            ],
-            rx_power_threshold: [
-                u16::from_be_bytes([buf[48], buf[49]]),
-                u16::from_be_bytes([buf[50], buf[51]]),
-                u16::from_be_bytes([buf[52], buf[53]]),
-                u16::from_be_bytes([buf[54], buf[55]]),
-            ],
-            tx_bias_threshold: [
-                u16::from_be_bytes([buf[56], buf[57]]),
-                u16::from_be_bytes([buf[58], buf[59]]),
-                u16::from_be_bytes([buf[60], buf[61]]),
-                u16::from_be_bytes([buf[62], buf[63]]),
-            ],
-            tx_power_threshold: [
-                u16::from_be_bytes([buf[64], buf[65]]),
-                u16::from_be_bytes([buf[66], buf[67]]),
-                u16::from_be_bytes([buf[68], buf[69]]),
-                u16::from_be_bytes([buf[70], buf[71]]),
-            ],
+            temp_mon_threshold: std::array::from_fn(|i| {
+                let byte = i * 2;
+                i16::from_be_bytes([buf[byte], buf[byte + 1]])
+            }),
+            vcc_mon_threshold: std::array::from_fn(|i| {
+                let byte = 16 + i * 2;
+                u16::from_be_bytes([buf[byte], buf[byte + 1]])
+            }),
+            rx_power_threshold: std::array::from_fn(|i| {
+                let byte = 48 + i * 2;
+                u16::from_be_bytes([buf[byte], buf[byte + 1]])
+            }),
+            tx_bias_threshold: std::array::from_fn(|i| {
+                let byte = 56 + i * 2;
+                u16::from_be_bytes([buf[byte], buf[byte + 1]])
+            }),
+            tx_power_threshold: std::array::from_fn(|i| {
+                let byte = 64 + i * 2;
+                u16::from_be_bytes([buf[byte], buf[byte + 1]])
+            }),
             reserved_thresholds_136_143: <[u8; 8]>::try_from(&buf[8..16]).unwrap(),
             reserved_thresholds_152_159: <[u8; 8]>::try_from(&buf[24..32]).unwrap(),
             vendor_specific_thresholds_160_175: <[u8; 16]>::try_from(&buf[32..48]).unwrap(),

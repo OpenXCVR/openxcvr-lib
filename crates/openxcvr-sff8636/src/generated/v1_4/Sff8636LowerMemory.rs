@@ -368,197 +368,90 @@ impl Sff8636LowerMemory {
             flat_memory: (buf[2] >> 2) & 1 != 0,
             interrupt_deasserted: (buf[2] >> 1) & 1 != 0,
             data_not_ready: (buf[2] >> 0) & 1 != 0,
-            tx_los_flag: [
-                (buf[3] >> 4) & 1 != 0,
-                (buf[3] >> 5) & 1 != 0,
-                (buf[3] >> 6) & 1 != 0,
-                (buf[3] >> 7) & 1 != 0,
-            ],
-            rx_los_flag: [
-                (buf[3] >> 0) & 1 != 0,
-                (buf[3] >> 1) & 1 != 0,
-                (buf[3] >> 2) & 1 != 0,
-                (buf[3] >> 3) & 1 != 0,
-            ],
-            tx_fault_flag: [
-                (buf[4] >> 0) & 1 != 0,
-                (buf[4] >> 1) & 1 != 0,
-                (buf[4] >> 2) & 1 != 0,
-                (buf[4] >> 3) & 1 != 0,
-            ],
-            tx_cdr_lol_flag: [
-                (buf[5] >> 4) & 1 != 0,
-                (buf[5] >> 5) & 1 != 0,
-                (buf[5] >> 6) & 1 != 0,
-                (buf[5] >> 7) & 1 != 0,
-            ],
-            rx_cdr_lol_flag: [
-                (buf[5] >> 0) & 1 != 0,
-                (buf[5] >> 1) & 1 != 0,
-                (buf[5] >> 2) & 1 != 0,
-                (buf[5] >> 3) & 1 != 0,
-            ],
-            temp_mon_alarm_warning_flag: [
-                (buf[6] >> 7) & 1 != 0,
-                (buf[6] >> 6) & 1 != 0,
-                (buf[6] >> 5) & 1 != 0,
-                (buf[6] >> 4) & 1 != 0,
-            ],
-            vcc_mon_alarm_warning_flag: [
-                (buf[7] >> 7) & 1 != 0,
-                (buf[7] >> 6) & 1 != 0,
-                (buf[7] >> 5) & 1 != 0,
-                (buf[7] >> 4) & 1 != 0,
-            ],
-            rx_power_alarm_warning_flag: [
-                (buf[9] >> 7) & 1 != 0,
-                (buf[9] >> 6) & 1 != 0,
-                (buf[9] >> 5) & 1 != 0,
-                (buf[9] >> 4) & 1 != 0,
-                (buf[9] >> 3) & 1 != 0,
-                (buf[9] >> 2) & 1 != 0,
-                (buf[9] >> 1) & 1 != 0,
-                (buf[9] >> 0) & 1 != 0,
-                (buf[10] >> 7) & 1 != 0,
-                (buf[10] >> 6) & 1 != 0,
-                (buf[10] >> 5) & 1 != 0,
-                (buf[10] >> 4) & 1 != 0,
-                (buf[10] >> 3) & 1 != 0,
-                (buf[10] >> 2) & 1 != 0,
-                (buf[10] >> 1) & 1 != 0,
-                (buf[10] >> 0) & 1 != 0,
-            ],
-            tx_bias_alarm_warning_flag: [
-                (buf[11] >> 7) & 1 != 0,
-                (buf[11] >> 6) & 1 != 0,
-                (buf[11] >> 5) & 1 != 0,
-                (buf[11] >> 4) & 1 != 0,
-                (buf[11] >> 3) & 1 != 0,
-                (buf[11] >> 2) & 1 != 0,
-                (buf[11] >> 1) & 1 != 0,
-                (buf[11] >> 0) & 1 != 0,
-                (buf[12] >> 7) & 1 != 0,
-                (buf[12] >> 6) & 1 != 0,
-                (buf[12] >> 5) & 1 != 0,
-                (buf[12] >> 4) & 1 != 0,
-                (buf[12] >> 3) & 1 != 0,
-                (buf[12] >> 2) & 1 != 0,
-                (buf[12] >> 1) & 1 != 0,
-                (buf[12] >> 0) & 1 != 0,
-            ],
-            tx_power_alarm_warning_flag: [
-                (buf[13] >> 7) & 1 != 0,
-                (buf[13] >> 6) & 1 != 0,
-                (buf[13] >> 5) & 1 != 0,
-                (buf[13] >> 4) & 1 != 0,
-                (buf[13] >> 3) & 1 != 0,
-                (buf[13] >> 2) & 1 != 0,
-                (buf[13] >> 1) & 1 != 0,
-                (buf[13] >> 0) & 1 != 0,
-                (buf[14] >> 7) & 1 != 0,
-                (buf[14] >> 6) & 1 != 0,
-                (buf[14] >> 5) & 1 != 0,
-                (buf[14] >> 4) & 1 != 0,
-                (buf[14] >> 3) & 1 != 0,
-                (buf[14] >> 2) & 1 != 0,
-                (buf[14] >> 1) & 1 != 0,
-                (buf[14] >> 0) & 1 != 0,
-            ],
+            tx_los_flag: std::array::from_fn(|i| {
+                let bit = 4 + i;
+                (buf[3] >> bit) & 1 != 0
+            }),
+            rx_los_flag: std::array::from_fn(|i| (buf[3] >> i) & 1 != 0),
+            tx_fault_flag: std::array::from_fn(|i| (buf[4] >> i) & 1 != 0),
+            tx_cdr_lol_flag: std::array::from_fn(|i| {
+                let bit = 4 + i;
+                (buf[5] >> bit) & 1 != 0
+            }),
+            rx_cdr_lol_flag: std::array::from_fn(|i| (buf[5] >> i) & 1 != 0),
+            temp_mon_alarm_warning_flag: std::array::from_fn(|i| {
+                let bit = 7 - i;
+                (buf[6] >> bit) & 1 != 0
+            }),
+            vcc_mon_alarm_warning_flag: std::array::from_fn(|i| {
+                let bit = 7 - i;
+                (buf[7] >> bit) & 1 != 0
+            }),
+            rx_power_alarm_warning_flag: std::array::from_fn(|i| {
+                let byte = 9 + i / 8;
+                let bit = 7 - i % 8;
+                (buf[byte] >> bit) & 1 != 0
+            }),
+            tx_bias_alarm_warning_flag: std::array::from_fn(|i| {
+                let byte = 11 + i / 8;
+                let bit = 7 - i % 8;
+                (buf[byte] >> bit) & 1 != 0
+            }),
+            tx_power_alarm_warning_flag: std::array::from_fn(|i| {
+                let byte = 13 + i / 8;
+                let bit = 7 - i % 8;
+                (buf[byte] >> bit) & 1 != 0
+            }),
             temperature: i16::from_be_bytes([buf[22], buf[23]]),
             supply_voltage: u16::from_be_bytes([buf[26], buf[27]]),
-            rx_power_lane: [
-                u16::from_be_bytes([buf[34], buf[35]]),
-                u16::from_be_bytes([buf[36], buf[37]]),
-                u16::from_be_bytes([buf[38], buf[39]]),
-                u16::from_be_bytes([buf[40], buf[41]]),
-            ],
-            tx_bias_lane: [
-                u16::from_be_bytes([buf[42], buf[43]]),
-                u16::from_be_bytes([buf[44], buf[45]]),
-                u16::from_be_bytes([buf[46], buf[47]]),
-                u16::from_be_bytes([buf[48], buf[49]]),
-            ],
-            tx_power_lane: [
-                u16::from_be_bytes([buf[50], buf[51]]),
-                u16::from_be_bytes([buf[52], buf[53]]),
-                u16::from_be_bytes([buf[54], buf[55]]),
-                u16::from_be_bytes([buf[56], buf[57]]),
-            ],
-            tx_disable_lane: [
-                (buf[86] >> 0) & 1 != 0,
-                (buf[86] >> 1) & 1 != 0,
-                (buf[86] >> 2) & 1 != 0,
-                (buf[86] >> 3) & 1 != 0,
-            ],
-            rx_rate_select_lane: [
-                Sff8636RateSelect::from_rev(0x04, buf[87] & 0x03 as u8),
-                Sff8636RateSelect::from_rev(0x04, (buf[87] >> 2) & 0x03 as u8),
-                Sff8636RateSelect::from_rev(0x04, (buf[87] >> 4) & 0x03 as u8),
-                Sff8636RateSelect::from_rev(0x04, (buf[87] >> 6) & 0x03 as u8),
-            ],
-            tx_rate_select_lane: [
-                Sff8636RateSelect::from_rev(0x04, buf[88] & 0x03 as u8),
-                Sff8636RateSelect::from_rev(0x04, (buf[88] >> 2) & 0x03 as u8),
-                Sff8636RateSelect::from_rev(0x04, (buf[88] >> 4) & 0x03 as u8),
-                Sff8636RateSelect::from_rev(0x04, (buf[88] >> 6) & 0x03 as u8),
-            ],
+            rx_power_lane: std::array::from_fn(|i| {
+                let byte = 34 + i * 2;
+                u16::from_be_bytes([buf[byte], buf[byte + 1]])
+            }),
+            tx_bias_lane: std::array::from_fn(|i| {
+                let byte = 42 + i * 2;
+                u16::from_be_bytes([buf[byte], buf[byte + 1]])
+            }),
+            tx_power_lane: std::array::from_fn(|i| {
+                let byte = 50 + i * 2;
+                u16::from_be_bytes([buf[byte], buf[byte + 1]])
+            }),
+            tx_disable_lane: std::array::from_fn(|i| (buf[86] >> i) & 1 != 0),
+            rx_rate_select_lane: std::array::from_fn(|i| {
+                let bit = i * 2;
+                Sff8636RateSelect::from_rev(0x04, (buf[87] >> bit) & 0x03 as u8)
+            }),
+            tx_rate_select_lane: std::array::from_fn(|i| {
+                let bit = i * 2;
+                Sff8636RateSelect::from_rev(0x04, (buf[88] >> bit) & 0x03 as u8)
+            }),
             power_set: (buf[93] >> 1) & 1 != 0,
             power_override: (buf[93] >> 0) & 1 != 0,
-            tx_cdr_control_lane: [
-                (buf[98] >> 4) & 1 != 0,
-                (buf[98] >> 5) & 1 != 0,
-                (buf[98] >> 6) & 1 != 0,
-                (buf[98] >> 7) & 1 != 0,
-            ],
-            rx_cdr_control_lane: [
-                (buf[98] >> 0) & 1 != 0,
-                (buf[98] >> 1) & 1 != 0,
-                (buf[98] >> 2) & 1 != 0,
-                (buf[98] >> 3) & 1 != 0,
-            ],
-            tx_los_mask: [
-                (buf[100] >> 4) & 1 != 0,
-                (buf[100] >> 5) & 1 != 0,
-                (buf[100] >> 6) & 1 != 0,
-                (buf[100] >> 7) & 1 != 0,
-            ],
-            rx_los_mask: [
-                (buf[100] >> 0) & 1 != 0,
-                (buf[100] >> 1) & 1 != 0,
-                (buf[100] >> 2) & 1 != 0,
-                (buf[100] >> 3) & 1 != 0,
-            ],
-            tx_fault_mask: [
-                (buf[101] >> 0) & 1 != 0,
-                (buf[101] >> 1) & 1 != 0,
-                (buf[101] >> 2) & 1 != 0,
-                (buf[101] >> 3) & 1 != 0,
-            ],
-            tx_cdr_lol_mask: [
-                (buf[102] >> 4) & 1 != 0,
-                (buf[102] >> 5) & 1 != 0,
-                (buf[102] >> 6) & 1 != 0,
-                (buf[102] >> 7) & 1 != 0,
-            ],
-            rx_cdr_lol_mask: [
-                (buf[102] >> 0) & 1 != 0,
-                (buf[102] >> 1) & 1 != 0,
-                (buf[102] >> 2) & 1 != 0,
-                (buf[102] >> 3) & 1 != 0,
-            ],
-            temp_mon_alarm_warning_mask: [
-                (buf[103] >> 7) & 1 != 0,
-                (buf[103] >> 6) & 1 != 0,
-                (buf[103] >> 5) & 1 != 0,
-                (buf[103] >> 4) & 1 != 0,
-            ],
+            tx_cdr_control_lane: std::array::from_fn(|i| {
+                let bit = 4 + i;
+                (buf[98] >> bit) & 1 != 0
+            }),
+            rx_cdr_control_lane: std::array::from_fn(|i| (buf[98] >> i) & 1 != 0),
+            tx_los_mask: std::array::from_fn(|i| {
+                let bit = 4 + i;
+                (buf[100] >> bit) & 1 != 0
+            }),
+            rx_los_mask: std::array::from_fn(|i| (buf[100] >> i) & 1 != 0),
+            tx_fault_mask: std::array::from_fn(|i| (buf[101] >> i) & 1 != 0),
+            tx_cdr_lol_mask: std::array::from_fn(|i| {
+                let bit = 4 + i;
+                (buf[102] >> bit) & 1 != 0
+            }),
+            rx_cdr_lol_mask: std::array::from_fn(|i| (buf[102] >> i) & 1 != 0),
+            temp_mon_alarm_warning_mask: std::array::from_fn(|i| {
+                let bit = 7 - i;
+                (buf[103] >> bit) & 1 != 0
+            }),
             tc_readiness_mask: (buf[103] >> 1) & 1 != 0,
-            vcc_mon_alarm_warning_mask: [
-                (buf[104] >> 7) & 1 != 0,
-                (buf[104] >> 6) & 1 != 0,
-                (buf[104] >> 5) & 1 != 0,
-                (buf[104] >> 4) & 1 != 0,
-            ],
+            vcc_mon_alarm_warning_mask: std::array::from_fn(|i| {
+                let bit = 7 - i;
+                (buf[104] >> bit) & 1 != 0
+            }),
             propagation_delay: u16::from_be_bytes([buf[108], buf[109]]),
             advanced_low_power_mode: (buf[110] >> 4) & 0x0f,
             far_side_managed: (buf[110] >> 3) & 1 != 0,

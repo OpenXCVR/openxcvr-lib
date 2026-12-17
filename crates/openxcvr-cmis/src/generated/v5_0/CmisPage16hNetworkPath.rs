@@ -147,158 +147,50 @@ pub struct CmisPage16hNetworkPath {
 impl CmisPage16hNetworkPath {
     pub fn decode(buf: &[u8; 128]) -> Self {
         Self {
-            scs0_npid_lane: [
-                (buf[0] >> 1) & 0x07,
-                (buf[1] >> 1) & 0x07,
-                (buf[2] >> 1) & 0x07,
-                (buf[3] >> 1) & 0x07,
-                (buf[4] >> 1) & 0x07,
-                (buf[5] >> 1) & 0x07,
-                (buf[6] >> 1) & 0x07,
-                (buf[7] >> 1) & 0x07,
-            ],
-            scs0_np_in_use_lane: [
-                (buf[0] >> 0) & 1 != 0,
-                (buf[1] >> 0) & 1 != 0,
-                (buf[2] >> 0) & 1 != 0,
-                (buf[3] >> 0) & 1 != 0,
-                (buf[4] >> 0) & 1 != 0,
-                (buf[5] >> 0) & 1 != 0,
-                (buf[6] >> 0) & 1 != 0,
-                (buf[7] >> 0) & 1 != 0,
-            ],
-            scs1_npid_lane: [
-                (buf[8] >> 1) & 0x07,
-                (buf[9] >> 1) & 0x07,
-                (buf[10] >> 1) & 0x07,
-                (buf[11] >> 1) & 0x07,
-                (buf[12] >> 1) & 0x07,
-                (buf[13] >> 1) & 0x07,
-                (buf[14] >> 1) & 0x07,
-                (buf[15] >> 1) & 0x07,
-            ],
-            scs1_np_in_use_lane: [
-                (buf[8] >> 0) & 1 != 0,
-                (buf[9] >> 0) & 1 != 0,
-                (buf[10] >> 0) & 1 != 0,
-                (buf[11] >> 0) & 1 != 0,
-                (buf[12] >> 0) & 1 != 0,
-                (buf[13] >> 0) & 1 != 0,
-                (buf[14] >> 0) & 1 != 0,
-                (buf[15] >> 0) & 1 != 0,
-            ],
-            np_deinit_lane: [
-                (buf[32] >> 0) & 1 != 0,
-                (buf[32] >> 1) & 1 != 0,
-                (buf[32] >> 2) & 1 != 0,
-                (buf[32] >> 3) & 1 != 0,
-                (buf[32] >> 4) & 1 != 0,
-                (buf[32] >> 5) & 1 != 0,
-                (buf[32] >> 6) & 1 != 0,
-                (buf[32] >> 7) & 1 != 0,
-            ],
-            hp_source_rx: [
-                (buf[34] >> 0) & 1 != 0,
-                (buf[34] >> 1) & 1 != 0,
-                (buf[34] >> 2) & 1 != 0,
-                (buf[34] >> 3) & 1 != 0,
-                (buf[34] >> 4) & 1 != 0,
-                (buf[34] >> 5) & 1 != 0,
-                (buf[34] >> 6) & 1 != 0,
-                (buf[34] >> 7) & 1 != 0,
-            ],
-            np_source_tx: [
-                (buf[35] >> 0) & 1 != 0,
-                (buf[35] >> 1) & 1 != 0,
-                (buf[35] >> 2) & 1 != 0,
-                (buf[35] >> 3) & 1 != 0,
-                (buf[35] >> 4) & 1 != 0,
-                (buf[35] >> 5) & 1 != 0,
-                (buf[35] >> 6) & 1 != 0,
-                (buf[35] >> 7) & 1 != 0,
-            ],
-            scs0_apply_np_init_lane: [
-                (buf[48] >> 0) & 1 != 0,
-                (buf[48] >> 1) & 1 != 0,
-                (buf[48] >> 2) & 1 != 0,
-                (buf[48] >> 3) & 1 != 0,
-                (buf[48] >> 4) & 1 != 0,
-                (buf[48] >> 5) & 1 != 0,
-                (buf[48] >> 6) & 1 != 0,
-                (buf[48] >> 7) & 1 != 0,
-            ],
-            scs1_apply_np_init_lane: [
-                (buf[49] >> 0) & 1 != 0,
-                (buf[49] >> 1) & 1 != 0,
-                (buf[49] >> 2) & 1 != 0,
-                (buf[49] >> 3) & 1 != 0,
-                (buf[49] >> 4) & 1 != 0,
-                (buf[49] >> 5) & 1 != 0,
-                (buf[49] >> 6) & 1 != 0,
-                (buf[49] >> 7) & 1 != 0,
-            ],
-            np_config_status_lane: [
-                CmisNetworkPathConfigStatus::from_rev(0x50, buf[50] & 0x0f as u8),
-                CmisNetworkPathConfigStatus::from_rev(0x50, (buf[50] >> 4) & 0x0f as u8),
-                CmisNetworkPathConfigStatus::from_rev(0x50, buf[51] & 0x0f as u8),
-                CmisNetworkPathConfigStatus::from_rev(0x50, (buf[51] >> 4) & 0x0f as u8),
-                CmisNetworkPathConfigStatus::from_rev(0x50, buf[52] & 0x0f as u8),
-                CmisNetworkPathConfigStatus::from_rev(0x50, (buf[52] >> 4) & 0x0f as u8),
-                CmisNetworkPathConfigStatus::from_rev(0x50, buf[53] & 0x0f as u8),
-                CmisNetworkPathConfigStatus::from_rev(0x50, (buf[53] >> 4) & 0x0f as u8),
-            ],
-            acs_npid_lane: [
-                (buf[64] >> 1) & 0x07,
-                (buf[65] >> 1) & 0x07,
-                (buf[66] >> 1) & 0x07,
-                (buf[67] >> 1) & 0x07,
-                (buf[68] >> 1) & 0x07,
-                (buf[69] >> 1) & 0x07,
-                (buf[70] >> 1) & 0x07,
-                (buf[71] >> 1) & 0x07,
-            ],
-            acs_np_in_use_lane: [
-                (buf[64] >> 0) & 1 != 0,
-                (buf[65] >> 0) & 1 != 0,
-                (buf[66] >> 0) & 1 != 0,
-                (buf[67] >> 0) & 1 != 0,
-                (buf[68] >> 0) & 1 != 0,
-                (buf[69] >> 0) & 1 != 0,
-                (buf[70] >> 0) & 1 != 0,
-                (buf[71] >> 0) & 1 != 0,
-            ],
-            np_state_host_lane: [
-                CmisNetworkPathState::from_rev(0x50, buf[72] & 0x0f as u8),
-                CmisNetworkPathState::from_rev(0x50, (buf[72] >> 4) & 0x0f as u8),
-                CmisNetworkPathState::from_rev(0x50, buf[73] & 0x0f as u8),
-                CmisNetworkPathState::from_rev(0x50, (buf[73] >> 4) & 0x0f as u8),
-                CmisNetworkPathState::from_rev(0x50, buf[74] & 0x0f as u8),
-                CmisNetworkPathState::from_rev(0x50, (buf[74] >> 4) & 0x0f as u8),
-                CmisNetworkPathState::from_rev(0x50, buf[75] & 0x0f as u8),
-                CmisNetworkPathState::from_rev(0x50, (buf[75] >> 4) & 0x0f as u8),
-            ],
-            np_init_pending_lane: [
-                (buf[76] >> 0) & 1 != 0,
-                (buf[76] >> 1) & 1 != 0,
-                (buf[76] >> 2) & 1 != 0,
-                (buf[76] >> 3) & 1 != 0,
-                (buf[76] >> 4) & 1 != 0,
-                (buf[76] >> 5) & 1 != 0,
-                (buf[76] >> 6) & 1 != 0,
-                (buf[76] >> 7) & 1 != 0,
-            ],
+            scs0_npid_lane: std::array::from_fn(|i| (buf[i] >> 1) & 0x07),
+            scs0_np_in_use_lane: std::array::from_fn(|i| (buf[i] >> 0) & 1 != 0),
+            scs1_npid_lane: std::array::from_fn(|i| {
+                let byte = 8 + i;
+                (buf[byte] >> 1) & 0x07
+            }),
+            scs1_np_in_use_lane: std::array::from_fn(|i| {
+                let byte = 8 + i;
+                (buf[byte] >> 0) & 1 != 0
+            }),
+            np_deinit_lane: std::array::from_fn(|i| (buf[32] >> i) & 1 != 0),
+            hp_source_rx: std::array::from_fn(|i| (buf[34] >> i) & 1 != 0),
+            np_source_tx: std::array::from_fn(|i| (buf[35] >> i) & 1 != 0),
+            scs0_apply_np_init_lane: std::array::from_fn(|i| (buf[48] >> i) & 1 != 0),
+            scs1_apply_np_init_lane: std::array::from_fn(|i| (buf[49] >> i) & 1 != 0),
+            np_config_status_lane: std::array::from_fn(|i| {
+                let byte = 50 + i / 2;
+                let bit = (i % 2) * 4;
+                CmisNetworkPathConfigStatus::from_rev(0x50, (buf[byte] >> bit) & 0x0f as u8)
+            }),
+            acs_npid_lane: std::array::from_fn(|i| {
+                let byte = 64 + i;
+                (buf[byte] >> 1) & 0x07
+            }),
+            acs_np_in_use_lane: std::array::from_fn(|i| {
+                let byte = 64 + i;
+                (buf[byte] >> 0) & 1 != 0
+            }),
+            np_state_host_lane: std::array::from_fn(|i| {
+                let byte = 72 + i / 2;
+                let bit = (i % 2) * 4;
+                CmisNetworkPathState::from_rev(0x50, (buf[byte] >> bit) & 0x0f as u8)
+            }),
+            np_init_pending_lane: std::array::from_fn(|i| (buf[76] >> i) & 1 != 0),
             max_duration_np_deinit: (buf[96] >> 4) & 0x0f,
             max_duration_np_init: buf[96] & 0x0f,
             max_duration_np_tx_turn_off: (buf[97] >> 4) & 0x0f,
             max_duration_np_tx_turn_on: buf[97] & 0x0f,
             replace_hp_signal_tx_supported: (buf[98] >> 1) & 1 != 0,
             replace_hp_signal_rx_supported: (buf[98] >> 0) & 1 != 0,
-            mux_granularity: [
-                Sff8024HostElectricalInterface::from_rev(0x50, buf[100] as u8),
-                Sff8024HostElectricalInterface::from_rev(0x50, buf[101] as u8),
-                Sff8024HostElectricalInterface::from_rev(0x50, buf[102] as u8),
-                Sff8024HostElectricalInterface::from_rev(0x50, buf[103] as u8),
-            ],
+            mux_granularity: std::array::from_fn(|i| {
+                let byte = 100 + i;
+                Sff8024HostElectricalInterface::from_rev(0x50, buf[byte] as u8)
+            }),
             ext_app_descriptor: [
                 (buf[121] >> 1) & 1 != 0,
                 (buf[121] >> 2) & 1 != 0,
@@ -325,36 +217,8 @@ impl CmisPage16hNetworkPath {
         value: u8,
     ) -> Result<(), openxcvr_core::supplied::SpanError> {
         match index {
-            0 => {
-                buf[0] = (buf[0] & !(0x07u8 << 1)) | ((value & 0x07) << 1);
-                Ok(())
-            }
-            1 => {
-                buf[1] = (buf[1] & !(0x07u8 << 1)) | ((value & 0x07) << 1);
-                Ok(())
-            }
-            2 => {
-                buf[2] = (buf[2] & !(0x07u8 << 1)) | ((value & 0x07) << 1);
-                Ok(())
-            }
-            3 => {
-                buf[3] = (buf[3] & !(0x07u8 << 1)) | ((value & 0x07) << 1);
-                Ok(())
-            }
-            4 => {
-                buf[4] = (buf[4] & !(0x07u8 << 1)) | ((value & 0x07) << 1);
-                Ok(())
-            }
-            5 => {
-                buf[5] = (buf[5] & !(0x07u8 << 1)) | ((value & 0x07) << 1);
-                Ok(())
-            }
-            6 => {
-                buf[6] = (buf[6] & !(0x07u8 << 1)) | ((value & 0x07) << 1);
-                Ok(())
-            }
-            7 => {
-                buf[7] = (buf[7] & !(0x07u8 << 1)) | ((value & 0x07) << 1);
+            0..=7 => {
+                buf[index] = (buf[index] & !(0x07u8 << 1)) | ((value & 0x07) << 1);
                 Ok(())
             }
             _ => Err(openxcvr_core::supplied::SpanError::InvalidIndex(
@@ -369,36 +233,8 @@ impl CmisPage16hNetworkPath {
         value: bool,
     ) -> Result<(), openxcvr_core::supplied::SpanError> {
         match index {
-            0 => {
-                buf[0] = (buf[0] & !(1u8 << 0)) | ((value as u8) << 0);
-                Ok(())
-            }
-            1 => {
-                buf[1] = (buf[1] & !(1u8 << 0)) | ((value as u8) << 0);
-                Ok(())
-            }
-            2 => {
-                buf[2] = (buf[2] & !(1u8 << 0)) | ((value as u8) << 0);
-                Ok(())
-            }
-            3 => {
-                buf[3] = (buf[3] & !(1u8 << 0)) | ((value as u8) << 0);
-                Ok(())
-            }
-            4 => {
-                buf[4] = (buf[4] & !(1u8 << 0)) | ((value as u8) << 0);
-                Ok(())
-            }
-            5 => {
-                buf[5] = (buf[5] & !(1u8 << 0)) | ((value as u8) << 0);
-                Ok(())
-            }
-            6 => {
-                buf[6] = (buf[6] & !(1u8 << 0)) | ((value as u8) << 0);
-                Ok(())
-            }
-            7 => {
-                buf[7] = (buf[7] & !(1u8 << 0)) | ((value as u8) << 0);
+            0..=7 => {
+                buf[index] = (buf[index] & !(1u8 << 0)) | ((value as u8) << 0);
                 Ok(())
             }
             _ => Err(openxcvr_core::supplied::SpanError::InvalidIndex(
@@ -413,36 +249,9 @@ impl CmisPage16hNetworkPath {
         value: u8,
     ) -> Result<(), openxcvr_core::supplied::SpanError> {
         match index {
-            0 => {
-                buf[8] = (buf[8] & !(0x07u8 << 1)) | ((value & 0x07) << 1);
-                Ok(())
-            }
-            1 => {
-                buf[9] = (buf[9] & !(0x07u8 << 1)) | ((value & 0x07) << 1);
-                Ok(())
-            }
-            2 => {
-                buf[10] = (buf[10] & !(0x07u8 << 1)) | ((value & 0x07) << 1);
-                Ok(())
-            }
-            3 => {
-                buf[11] = (buf[11] & !(0x07u8 << 1)) | ((value & 0x07) << 1);
-                Ok(())
-            }
-            4 => {
-                buf[12] = (buf[12] & !(0x07u8 << 1)) | ((value & 0x07) << 1);
-                Ok(())
-            }
-            5 => {
-                buf[13] = (buf[13] & !(0x07u8 << 1)) | ((value & 0x07) << 1);
-                Ok(())
-            }
-            6 => {
-                buf[14] = (buf[14] & !(0x07u8 << 1)) | ((value & 0x07) << 1);
-                Ok(())
-            }
-            7 => {
-                buf[15] = (buf[15] & !(0x07u8 << 1)) | ((value & 0x07) << 1);
+            0..=7 => {
+                let byte = 8 + index;
+                buf[byte] = (buf[byte] & !(0x07u8 << 1)) | ((value & 0x07) << 1);
                 Ok(())
             }
             _ => Err(openxcvr_core::supplied::SpanError::InvalidIndex(
@@ -457,36 +266,9 @@ impl CmisPage16hNetworkPath {
         value: bool,
     ) -> Result<(), openxcvr_core::supplied::SpanError> {
         match index {
-            0 => {
-                buf[8] = (buf[8] & !(1u8 << 0)) | ((value as u8) << 0);
-                Ok(())
-            }
-            1 => {
-                buf[9] = (buf[9] & !(1u8 << 0)) | ((value as u8) << 0);
-                Ok(())
-            }
-            2 => {
-                buf[10] = (buf[10] & !(1u8 << 0)) | ((value as u8) << 0);
-                Ok(())
-            }
-            3 => {
-                buf[11] = (buf[11] & !(1u8 << 0)) | ((value as u8) << 0);
-                Ok(())
-            }
-            4 => {
-                buf[12] = (buf[12] & !(1u8 << 0)) | ((value as u8) << 0);
-                Ok(())
-            }
-            5 => {
-                buf[13] = (buf[13] & !(1u8 << 0)) | ((value as u8) << 0);
-                Ok(())
-            }
-            6 => {
-                buf[14] = (buf[14] & !(1u8 << 0)) | ((value as u8) << 0);
-                Ok(())
-            }
-            7 => {
-                buf[15] = (buf[15] & !(1u8 << 0)) | ((value as u8) << 0);
+            0..=7 => {
+                let byte = 8 + index;
+                buf[byte] = (buf[byte] & !(1u8 << 0)) | ((value as u8) << 0);
                 Ok(())
             }
             _ => Err(openxcvr_core::supplied::SpanError::InvalidIndex(
@@ -501,36 +283,8 @@ impl CmisPage16hNetworkPath {
         value: bool,
     ) -> Result<(), openxcvr_core::supplied::SpanError> {
         match index {
-            0 => {
-                buf[32] = (buf[32] & !(1u8 << 0)) | ((value as u8) << 0);
-                Ok(())
-            }
-            1 => {
-                buf[32] = (buf[32] & !(1u8 << 1)) | ((value as u8) << 1);
-                Ok(())
-            }
-            2 => {
-                buf[32] = (buf[32] & !(1u8 << 2)) | ((value as u8) << 2);
-                Ok(())
-            }
-            3 => {
-                buf[32] = (buf[32] & !(1u8 << 3)) | ((value as u8) << 3);
-                Ok(())
-            }
-            4 => {
-                buf[32] = (buf[32] & !(1u8 << 4)) | ((value as u8) << 4);
-                Ok(())
-            }
-            5 => {
-                buf[32] = (buf[32] & !(1u8 << 5)) | ((value as u8) << 5);
-                Ok(())
-            }
-            6 => {
-                buf[32] = (buf[32] & !(1u8 << 6)) | ((value as u8) << 6);
-                Ok(())
-            }
-            7 => {
-                buf[32] = (buf[32] & !(1u8 << 7)) | ((value as u8) << 7);
+            0..=7 => {
+                buf[32] = (buf[32] & !(1u8 << index)) | ((value as u8) << index);
                 Ok(())
             }
             _ => Err(openxcvr_core::supplied::SpanError::InvalidIndex(
@@ -545,36 +299,8 @@ impl CmisPage16hNetworkPath {
         value: bool,
     ) -> Result<(), openxcvr_core::supplied::SpanError> {
         match index {
-            0 => {
-                buf[34] = (buf[34] & !(1u8 << 0)) | ((value as u8) << 0);
-                Ok(())
-            }
-            1 => {
-                buf[34] = (buf[34] & !(1u8 << 1)) | ((value as u8) << 1);
-                Ok(())
-            }
-            2 => {
-                buf[34] = (buf[34] & !(1u8 << 2)) | ((value as u8) << 2);
-                Ok(())
-            }
-            3 => {
-                buf[34] = (buf[34] & !(1u8 << 3)) | ((value as u8) << 3);
-                Ok(())
-            }
-            4 => {
-                buf[34] = (buf[34] & !(1u8 << 4)) | ((value as u8) << 4);
-                Ok(())
-            }
-            5 => {
-                buf[34] = (buf[34] & !(1u8 << 5)) | ((value as u8) << 5);
-                Ok(())
-            }
-            6 => {
-                buf[34] = (buf[34] & !(1u8 << 6)) | ((value as u8) << 6);
-                Ok(())
-            }
-            7 => {
-                buf[34] = (buf[34] & !(1u8 << 7)) | ((value as u8) << 7);
+            0..=7 => {
+                buf[34] = (buf[34] & !(1u8 << index)) | ((value as u8) << index);
                 Ok(())
             }
             _ => Err(openxcvr_core::supplied::SpanError::InvalidIndex(
@@ -589,36 +315,8 @@ impl CmisPage16hNetworkPath {
         value: bool,
     ) -> Result<(), openxcvr_core::supplied::SpanError> {
         match index {
-            0 => {
-                buf[35] = (buf[35] & !(1u8 << 0)) | ((value as u8) << 0);
-                Ok(())
-            }
-            1 => {
-                buf[35] = (buf[35] & !(1u8 << 1)) | ((value as u8) << 1);
-                Ok(())
-            }
-            2 => {
-                buf[35] = (buf[35] & !(1u8 << 2)) | ((value as u8) << 2);
-                Ok(())
-            }
-            3 => {
-                buf[35] = (buf[35] & !(1u8 << 3)) | ((value as u8) << 3);
-                Ok(())
-            }
-            4 => {
-                buf[35] = (buf[35] & !(1u8 << 4)) | ((value as u8) << 4);
-                Ok(())
-            }
-            5 => {
-                buf[35] = (buf[35] & !(1u8 << 5)) | ((value as u8) << 5);
-                Ok(())
-            }
-            6 => {
-                buf[35] = (buf[35] & !(1u8 << 6)) | ((value as u8) << 6);
-                Ok(())
-            }
-            7 => {
-                buf[35] = (buf[35] & !(1u8 << 7)) | ((value as u8) << 7);
+            0..=7 => {
+                buf[35] = (buf[35] & !(1u8 << index)) | ((value as u8) << index);
                 Ok(())
             }
             _ => Err(openxcvr_core::supplied::SpanError::InvalidIndex(
@@ -633,36 +331,8 @@ impl CmisPage16hNetworkPath {
         value: bool,
     ) -> Result<(), openxcvr_core::supplied::SpanError> {
         match index {
-            0 => {
-                buf[48] = (buf[48] & !(1u8 << 0)) | ((value as u8) << 0);
-                Ok(())
-            }
-            1 => {
-                buf[48] = (buf[48] & !(1u8 << 1)) | ((value as u8) << 1);
-                Ok(())
-            }
-            2 => {
-                buf[48] = (buf[48] & !(1u8 << 2)) | ((value as u8) << 2);
-                Ok(())
-            }
-            3 => {
-                buf[48] = (buf[48] & !(1u8 << 3)) | ((value as u8) << 3);
-                Ok(())
-            }
-            4 => {
-                buf[48] = (buf[48] & !(1u8 << 4)) | ((value as u8) << 4);
-                Ok(())
-            }
-            5 => {
-                buf[48] = (buf[48] & !(1u8 << 5)) | ((value as u8) << 5);
-                Ok(())
-            }
-            6 => {
-                buf[48] = (buf[48] & !(1u8 << 6)) | ((value as u8) << 6);
-                Ok(())
-            }
-            7 => {
-                buf[48] = (buf[48] & !(1u8 << 7)) | ((value as u8) << 7);
+            0..=7 => {
+                buf[48] = (buf[48] & !(1u8 << index)) | ((value as u8) << index);
                 Ok(())
             }
             _ => Err(openxcvr_core::supplied::SpanError::InvalidIndex(
@@ -677,36 +347,8 @@ impl CmisPage16hNetworkPath {
         value: bool,
     ) -> Result<(), openxcvr_core::supplied::SpanError> {
         match index {
-            0 => {
-                buf[49] = (buf[49] & !(1u8 << 0)) | ((value as u8) << 0);
-                Ok(())
-            }
-            1 => {
-                buf[49] = (buf[49] & !(1u8 << 1)) | ((value as u8) << 1);
-                Ok(())
-            }
-            2 => {
-                buf[49] = (buf[49] & !(1u8 << 2)) | ((value as u8) << 2);
-                Ok(())
-            }
-            3 => {
-                buf[49] = (buf[49] & !(1u8 << 3)) | ((value as u8) << 3);
-                Ok(())
-            }
-            4 => {
-                buf[49] = (buf[49] & !(1u8 << 4)) | ((value as u8) << 4);
-                Ok(())
-            }
-            5 => {
-                buf[49] = (buf[49] & !(1u8 << 5)) | ((value as u8) << 5);
-                Ok(())
-            }
-            6 => {
-                buf[49] = (buf[49] & !(1u8 << 6)) | ((value as u8) << 6);
-                Ok(())
-            }
-            7 => {
-                buf[49] = (buf[49] & !(1u8 << 7)) | ((value as u8) << 7);
+            0..=7 => {
+                buf[49] = (buf[49] & !(1u8 << index)) | ((value as u8) << index);
                 Ok(())
             }
             _ => Err(openxcvr_core::supplied::SpanError::InvalidIndex(
@@ -745,20 +387,9 @@ impl CmisPage16hNetworkPath {
         value: Sff8024HostElectricalInterface,
     ) -> Result<(), openxcvr_core::supplied::SpanError> {
         match index {
-            0 => {
-                buf[100] = value.repr() as u8;
-                Ok(())
-            }
-            1 => {
-                buf[101] = value.repr() as u8;
-                Ok(())
-            }
-            2 => {
-                buf[102] = value.repr() as u8;
-                Ok(())
-            }
-            3 => {
-                buf[103] = value.repr() as u8;
+            0..=3 => {
+                let byte = 100 + index;
+                buf[byte] = value.repr() as u8;
                 Ok(())
             }
             _ => Err(openxcvr_core::supplied::SpanError::InvalidIndex(

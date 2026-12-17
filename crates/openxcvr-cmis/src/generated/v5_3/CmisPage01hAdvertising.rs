@@ -872,33 +872,18 @@ impl CmisPage01hAdvertising {
             max_duration_dp_tx_turn_on: buf[40] & 0x0f,
             max_duration_bpc: buf[41] & 0x0f,
             nad_banks_supported: buf[47] & 0x0f,
-            host_interface_id_app: [
-                Sff8024HostElectricalInterface::from_rev(0x53, buf[95] as u8),
-                Sff8024HostElectricalInterface::from_rev(0x53, buf[99] as u8),
-                Sff8024HostElectricalInterface::from_rev(0x53, buf[103] as u8),
-                Sff8024HostElectricalInterface::from_rev(0x53, buf[107] as u8),
-                Sff8024HostElectricalInterface::from_rev(0x53, buf[111] as u8),
-                Sff8024HostElectricalInterface::from_rev(0x53, buf[115] as u8),
-                Sff8024HostElectricalInterface::from_rev(0x53, buf[119] as u8),
-            ],
-            host_lane_count_app: [
-                (buf[97] >> 4) & 0x0f,
-                (buf[101] >> 4) & 0x0f,
-                (buf[105] >> 4) & 0x0f,
-                (buf[109] >> 4) & 0x0f,
-                (buf[113] >> 4) & 0x0f,
-                (buf[117] >> 4) & 0x0f,
-                (buf[121] >> 4) & 0x0f,
-            ],
-            media_lane_count_app: [
-                buf[97] & 0x0f,
-                buf[101] & 0x0f,
-                buf[105] & 0x0f,
-                buf[109] & 0x0f,
-                buf[113] & 0x0f,
-                buf[117] & 0x0f,
-                buf[121] & 0x0f,
-            ],
+            host_interface_id_app: std::array::from_fn(|i| {
+                let byte = 95 + i * 4;
+                Sff8024HostElectricalInterface::from_rev(0x53, buf[byte] as u8)
+            }),
+            host_lane_count_app: std::array::from_fn(|i| {
+                let byte = 97 + i * 4;
+                (buf[byte] >> 4) & 0x0f
+            }),
+            media_lane_count_app: std::array::from_fn(|i| {
+                let byte = 97 + i * 4;
+                buf[byte] & 0x0f
+            }),
             scratch_pad_supported: (buf[123] >> 6) & 0x03,
             password_entry_supported: (buf[123] >> 4) & 0x03,
             password_entry_result_supported: (buf[123] >> 2) & 0x03,
@@ -1485,32 +1470,9 @@ impl CmisPage01hAdvertising {
         value: Sff8024HostElectricalInterface,
     ) -> Result<(), openxcvr_core::supplied::SpanError> {
         match index {
-            0 => {
-                buf[95] = value.repr() as u8;
-                Ok(())
-            }
-            1 => {
-                buf[99] = value.repr() as u8;
-                Ok(())
-            }
-            2 => {
-                buf[103] = value.repr() as u8;
-                Ok(())
-            }
-            3 => {
-                buf[107] = value.repr() as u8;
-                Ok(())
-            }
-            4 => {
-                buf[111] = value.repr() as u8;
-                Ok(())
-            }
-            5 => {
-                buf[115] = value.repr() as u8;
-                Ok(())
-            }
-            6 => {
-                buf[119] = value.repr() as u8;
+            0..=6 => {
+                let byte = 95 + index * 4;
+                buf[byte] = value.repr() as u8;
                 Ok(())
             }
             _ => Err(openxcvr_core::supplied::SpanError::InvalidIndex(
@@ -1525,32 +1487,9 @@ impl CmisPage01hAdvertising {
         value: u8,
     ) -> Result<(), openxcvr_core::supplied::SpanError> {
         match index {
-            0 => {
-                buf[97] = (buf[97] & !(0x0fu8 << 4)) | ((value & 0x0f) << 4);
-                Ok(())
-            }
-            1 => {
-                buf[101] = (buf[101] & !(0x0fu8 << 4)) | ((value & 0x0f) << 4);
-                Ok(())
-            }
-            2 => {
-                buf[105] = (buf[105] & !(0x0fu8 << 4)) | ((value & 0x0f) << 4);
-                Ok(())
-            }
-            3 => {
-                buf[109] = (buf[109] & !(0x0fu8 << 4)) | ((value & 0x0f) << 4);
-                Ok(())
-            }
-            4 => {
-                buf[113] = (buf[113] & !(0x0fu8 << 4)) | ((value & 0x0f) << 4);
-                Ok(())
-            }
-            5 => {
-                buf[117] = (buf[117] & !(0x0fu8 << 4)) | ((value & 0x0f) << 4);
-                Ok(())
-            }
-            6 => {
-                buf[121] = (buf[121] & !(0x0fu8 << 4)) | ((value & 0x0f) << 4);
+            0..=6 => {
+                let byte = 97 + index * 4;
+                buf[byte] = (buf[byte] & !(0x0fu8 << 4)) | ((value & 0x0f) << 4);
                 Ok(())
             }
             _ => Err(openxcvr_core::supplied::SpanError::InvalidIndex(
@@ -1565,32 +1504,9 @@ impl CmisPage01hAdvertising {
         value: u8,
     ) -> Result<(), openxcvr_core::supplied::SpanError> {
         match index {
-            0 => {
-                buf[97] = (buf[97] & !(0x0fu8 << 0)) | ((value & 0x0f) << 0);
-                Ok(())
-            }
-            1 => {
-                buf[101] = (buf[101] & !(0x0fu8 << 0)) | ((value & 0x0f) << 0);
-                Ok(())
-            }
-            2 => {
-                buf[105] = (buf[105] & !(0x0fu8 << 0)) | ((value & 0x0f) << 0);
-                Ok(())
-            }
-            3 => {
-                buf[109] = (buf[109] & !(0x0fu8 << 0)) | ((value & 0x0f) << 0);
-                Ok(())
-            }
-            4 => {
-                buf[113] = (buf[113] & !(0x0fu8 << 0)) | ((value & 0x0f) << 0);
-                Ok(())
-            }
-            5 => {
-                buf[117] = (buf[117] & !(0x0fu8 << 0)) | ((value & 0x0f) << 0);
-                Ok(())
-            }
-            6 => {
-                buf[121] = (buf[121] & !(0x0fu8 << 0)) | ((value & 0x0f) << 0);
+            0..=6 => {
+                let byte = 97 + index * 4;
+                buf[byte] = (buf[byte] & !(0x0fu8 << 0)) | ((value & 0x0f) << 0);
                 Ok(())
             }
             _ => Err(openxcvr_core::supplied::SpanError::InvalidIndex(

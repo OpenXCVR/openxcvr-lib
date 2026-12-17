@@ -55,46 +55,22 @@ pub struct CmisPage61hLaneDatapathMonitoring {
 impl CmisPage61hLaneDatapathMonitoring {
     pub fn decode(buf: &[u8; 128]) -> Self {
         Self {
-            acquisition_counter_tx: [
-                u16::from_be_bytes([buf[0], buf[1]]),
-                u16::from_be_bytes([buf[2], buf[3]]),
-                u16::from_be_bytes([buf[4], buf[5]]),
-                u16::from_be_bytes([buf[6], buf[7]]),
-                u16::from_be_bytes([buf[8], buf[9]]),
-                u16::from_be_bytes([buf[10], buf[11]]),
-                u16::from_be_bytes([buf[12], buf[13]]),
-                u16::from_be_bytes([buf[14], buf[15]]),
-            ],
-            acquisition_counter_rx: [
-                u16::from_be_bytes([buf[16], buf[17]]),
-                u16::from_be_bytes([buf[18], buf[19]]),
-                u16::from_be_bytes([buf[20], buf[21]]),
-                u16::from_be_bytes([buf[22], buf[23]]),
-                u16::from_be_bytes([buf[24], buf[25]]),
-                u16::from_be_bytes([buf[26], buf[27]]),
-                u16::from_be_bytes([buf[28], buf[29]]),
-                u16::from_be_bytes([buf[30], buf[31]]),
-            ],
-            dp_acquisition_counter_tx: [
-                u16::from_be_bytes([buf[32], buf[33]]),
-                u16::from_be_bytes([buf[34], buf[35]]),
-                u16::from_be_bytes([buf[36], buf[37]]),
-                u16::from_be_bytes([buf[38], buf[39]]),
-                u16::from_be_bytes([buf[40], buf[41]]),
-                u16::from_be_bytes([buf[42], buf[43]]),
-                u16::from_be_bytes([buf[44], buf[45]]),
-                u16::from_be_bytes([buf[46], buf[47]]),
-            ],
-            dp_acquisition_counter_rx: [
-                u16::from_be_bytes([buf[48], buf[49]]),
-                u16::from_be_bytes([buf[50], buf[51]]),
-                u16::from_be_bytes([buf[52], buf[53]]),
-                u16::from_be_bytes([buf[54], buf[55]]),
-                u16::from_be_bytes([buf[56], buf[57]]),
-                u16::from_be_bytes([buf[58], buf[59]]),
-                u16::from_be_bytes([buf[60], buf[61]]),
-                u16::from_be_bytes([buf[62], buf[63]]),
-            ],
+            acquisition_counter_tx: std::array::from_fn(|i| {
+                let byte = i * 2;
+                u16::from_be_bytes([buf[byte], buf[byte + 1]])
+            }),
+            acquisition_counter_rx: std::array::from_fn(|i| {
+                let byte = 16 + i * 2;
+                u16::from_be_bytes([buf[byte], buf[byte + 1]])
+            }),
+            dp_acquisition_counter_tx: std::array::from_fn(|i| {
+                let byte = 32 + i * 2;
+                u16::from_be_bytes([buf[byte], buf[byte + 1]])
+            }),
+            dp_acquisition_counter_rx: std::array::from_fn(|i| {
+                let byte = 48 + i * 2;
+                u16::from_be_bytes([buf[byte], buf[byte + 1]])
+            }),
             reserved_page_61h_192_255: <[u8; 64]>::try_from(&buf[64..128]).unwrap(),
         }
     }

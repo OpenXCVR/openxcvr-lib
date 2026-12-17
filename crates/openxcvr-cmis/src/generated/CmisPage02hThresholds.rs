@@ -85,60 +85,42 @@ pub struct CmisPage02hThresholds {
 impl CmisPage02hThresholds {
     pub fn decode(buf: &[u8; 128]) -> Self {
         Self {
-            temp_mon_threshold: [
-                i16::from_be_bytes([buf[0], buf[1]]),
-                i16::from_be_bytes([buf[2], buf[3]]),
-                i16::from_be_bytes([buf[4], buf[5]]),
-                i16::from_be_bytes([buf[6], buf[7]]),
-            ],
-            vcc_mon_threshold: [
-                u16::from_be_bytes([buf[8], buf[9]]),
-                u16::from_be_bytes([buf[10], buf[11]]),
-                u16::from_be_bytes([buf[12], buf[13]]),
-                u16::from_be_bytes([buf[14], buf[15]]),
-            ],
-            aux1_mon_threshold: [
-                i16::from_be_bytes([buf[16], buf[17]]),
-                i16::from_be_bytes([buf[18], buf[19]]),
-                i16::from_be_bytes([buf[20], buf[21]]),
-                i16::from_be_bytes([buf[22], buf[23]]),
-            ],
-            aux2_mon_threshold: [
-                i16::from_be_bytes([buf[24], buf[25]]),
-                i16::from_be_bytes([buf[26], buf[27]]),
-                i16::from_be_bytes([buf[28], buf[29]]),
-                i16::from_be_bytes([buf[30], buf[31]]),
-            ],
-            aux3_mon_threshold: [
-                i16::from_be_bytes([buf[32], buf[33]]),
-                i16::from_be_bytes([buf[34], buf[35]]),
-                i16::from_be_bytes([buf[36], buf[37]]),
-                i16::from_be_bytes([buf[38], buf[39]]),
-            ],
-            custom_mon_threshold: [
-                u16::from_be_bytes([buf[40], buf[41]]),
-                u16::from_be_bytes([buf[42], buf[43]]),
-                u16::from_be_bytes([buf[44], buf[45]]),
-                u16::from_be_bytes([buf[46], buf[47]]),
-            ],
-            optical_power_tx_threshold: [
-                u16::from_be_bytes([buf[48], buf[49]]),
-                u16::from_be_bytes([buf[50], buf[51]]),
-                u16::from_be_bytes([buf[52], buf[53]]),
-                u16::from_be_bytes([buf[54], buf[55]]),
-            ],
-            laser_bias_current_threshold: [
-                u16::from_be_bytes([buf[56], buf[57]]),
-                u16::from_be_bytes([buf[58], buf[59]]),
-                u16::from_be_bytes([buf[60], buf[61]]),
-                u16::from_be_bytes([buf[62], buf[63]]),
-            ],
-            optical_power_rx_threshold: [
-                u16::from_be_bytes([buf[64], buf[65]]),
-                u16::from_be_bytes([buf[66], buf[67]]),
-                u16::from_be_bytes([buf[68], buf[69]]),
-                u16::from_be_bytes([buf[70], buf[71]]),
-            ],
+            temp_mon_threshold: std::array::from_fn(|i| {
+                let byte = i * 2;
+                i16::from_be_bytes([buf[byte], buf[byte + 1]])
+            }),
+            vcc_mon_threshold: std::array::from_fn(|i| {
+                let byte = 8 + i * 2;
+                u16::from_be_bytes([buf[byte], buf[byte + 1]])
+            }),
+            aux1_mon_threshold: std::array::from_fn(|i| {
+                let byte = 16 + i * 2;
+                i16::from_be_bytes([buf[byte], buf[byte + 1]])
+            }),
+            aux2_mon_threshold: std::array::from_fn(|i| {
+                let byte = 24 + i * 2;
+                i16::from_be_bytes([buf[byte], buf[byte + 1]])
+            }),
+            aux3_mon_threshold: std::array::from_fn(|i| {
+                let byte = 32 + i * 2;
+                i16::from_be_bytes([buf[byte], buf[byte + 1]])
+            }),
+            custom_mon_threshold: std::array::from_fn(|i| {
+                let byte = 40 + i * 2;
+                u16::from_be_bytes([buf[byte], buf[byte + 1]])
+            }),
+            optical_power_tx_threshold: std::array::from_fn(|i| {
+                let byte = 48 + i * 2;
+                u16::from_be_bytes([buf[byte], buf[byte + 1]])
+            }),
+            laser_bias_current_threshold: std::array::from_fn(|i| {
+                let byte = 56 + i * 2;
+                u16::from_be_bytes([buf[byte], buf[byte + 1]])
+            }),
+            optical_power_rx_threshold: std::array::from_fn(|i| {
+                let byte = 64 + i * 2;
+                u16::from_be_bytes([buf[byte], buf[byte + 1]])
+            }),
             page_checksum: buf[127],
         }
     }
@@ -195,20 +177,9 @@ impl CmisPage02hThresholds {
         value: i16,
     ) -> Result<(), openxcvr_core::supplied::SpanError> {
         match index {
-            0 => {
-                buf[0..2].copy_from_slice(&value.to_be_bytes());
-                Ok(())
-            }
-            1 => {
-                buf[2..4].copy_from_slice(&value.to_be_bytes());
-                Ok(())
-            }
-            2 => {
-                buf[4..6].copy_from_slice(&value.to_be_bytes());
-                Ok(())
-            }
-            3 => {
-                buf[6..8].copy_from_slice(&value.to_be_bytes());
+            0..=3 => {
+                let byte = index * 2;
+                buf[byte..byte + 2].copy_from_slice(&value.to_be_bytes());
                 Ok(())
             }
             _ => Err(openxcvr_core::supplied::SpanError::InvalidIndex(
@@ -223,20 +194,9 @@ impl CmisPage02hThresholds {
         value: u16,
     ) -> Result<(), openxcvr_core::supplied::SpanError> {
         match index {
-            0 => {
-                buf[8..10].copy_from_slice(&value.to_be_bytes());
-                Ok(())
-            }
-            1 => {
-                buf[10..12].copy_from_slice(&value.to_be_bytes());
-                Ok(())
-            }
-            2 => {
-                buf[12..14].copy_from_slice(&value.to_be_bytes());
-                Ok(())
-            }
-            3 => {
-                buf[14..16].copy_from_slice(&value.to_be_bytes());
+            0..=3 => {
+                let byte = 8 + index * 2;
+                buf[byte..byte + 2].copy_from_slice(&value.to_be_bytes());
                 Ok(())
             }
             _ => Err(openxcvr_core::supplied::SpanError::InvalidIndex(
@@ -251,20 +211,9 @@ impl CmisPage02hThresholds {
         value: i16,
     ) -> Result<(), openxcvr_core::supplied::SpanError> {
         match index {
-            0 => {
-                buf[16..18].copy_from_slice(&value.to_be_bytes());
-                Ok(())
-            }
-            1 => {
-                buf[18..20].copy_from_slice(&value.to_be_bytes());
-                Ok(())
-            }
-            2 => {
-                buf[20..22].copy_from_slice(&value.to_be_bytes());
-                Ok(())
-            }
-            3 => {
-                buf[22..24].copy_from_slice(&value.to_be_bytes());
+            0..=3 => {
+                let byte = 16 + index * 2;
+                buf[byte..byte + 2].copy_from_slice(&value.to_be_bytes());
                 Ok(())
             }
             _ => Err(openxcvr_core::supplied::SpanError::InvalidIndex(
@@ -279,20 +228,9 @@ impl CmisPage02hThresholds {
         value: i16,
     ) -> Result<(), openxcvr_core::supplied::SpanError> {
         match index {
-            0 => {
-                buf[24..26].copy_from_slice(&value.to_be_bytes());
-                Ok(())
-            }
-            1 => {
-                buf[26..28].copy_from_slice(&value.to_be_bytes());
-                Ok(())
-            }
-            2 => {
-                buf[28..30].copy_from_slice(&value.to_be_bytes());
-                Ok(())
-            }
-            3 => {
-                buf[30..32].copy_from_slice(&value.to_be_bytes());
+            0..=3 => {
+                let byte = 24 + index * 2;
+                buf[byte..byte + 2].copy_from_slice(&value.to_be_bytes());
                 Ok(())
             }
             _ => Err(openxcvr_core::supplied::SpanError::InvalidIndex(
@@ -307,20 +245,9 @@ impl CmisPage02hThresholds {
         value: i16,
     ) -> Result<(), openxcvr_core::supplied::SpanError> {
         match index {
-            0 => {
-                buf[32..34].copy_from_slice(&value.to_be_bytes());
-                Ok(())
-            }
-            1 => {
-                buf[34..36].copy_from_slice(&value.to_be_bytes());
-                Ok(())
-            }
-            2 => {
-                buf[36..38].copy_from_slice(&value.to_be_bytes());
-                Ok(())
-            }
-            3 => {
-                buf[38..40].copy_from_slice(&value.to_be_bytes());
+            0..=3 => {
+                let byte = 32 + index * 2;
+                buf[byte..byte + 2].copy_from_slice(&value.to_be_bytes());
                 Ok(())
             }
             _ => Err(openxcvr_core::supplied::SpanError::InvalidIndex(
@@ -335,20 +262,9 @@ impl CmisPage02hThresholds {
         value: u16,
     ) -> Result<(), openxcvr_core::supplied::SpanError> {
         match index {
-            0 => {
-                buf[40..42].copy_from_slice(&value.to_be_bytes());
-                Ok(())
-            }
-            1 => {
-                buf[42..44].copy_from_slice(&value.to_be_bytes());
-                Ok(())
-            }
-            2 => {
-                buf[44..46].copy_from_slice(&value.to_be_bytes());
-                Ok(())
-            }
-            3 => {
-                buf[46..48].copy_from_slice(&value.to_be_bytes());
+            0..=3 => {
+                let byte = 40 + index * 2;
+                buf[byte..byte + 2].copy_from_slice(&value.to_be_bytes());
                 Ok(())
             }
             _ => Err(openxcvr_core::supplied::SpanError::InvalidIndex(
@@ -363,20 +279,9 @@ impl CmisPage02hThresholds {
         value: u16,
     ) -> Result<(), openxcvr_core::supplied::SpanError> {
         match index {
-            0 => {
-                buf[48..50].copy_from_slice(&value.to_be_bytes());
-                Ok(())
-            }
-            1 => {
-                buf[50..52].copy_from_slice(&value.to_be_bytes());
-                Ok(())
-            }
-            2 => {
-                buf[52..54].copy_from_slice(&value.to_be_bytes());
-                Ok(())
-            }
-            3 => {
-                buf[54..56].copy_from_slice(&value.to_be_bytes());
+            0..=3 => {
+                let byte = 48 + index * 2;
+                buf[byte..byte + 2].copy_from_slice(&value.to_be_bytes());
                 Ok(())
             }
             _ => Err(openxcvr_core::supplied::SpanError::InvalidIndex(
@@ -391,20 +296,9 @@ impl CmisPage02hThresholds {
         value: u16,
     ) -> Result<(), openxcvr_core::supplied::SpanError> {
         match index {
-            0 => {
-                buf[56..58].copy_from_slice(&value.to_be_bytes());
-                Ok(())
-            }
-            1 => {
-                buf[58..60].copy_from_slice(&value.to_be_bytes());
-                Ok(())
-            }
-            2 => {
-                buf[60..62].copy_from_slice(&value.to_be_bytes());
-                Ok(())
-            }
-            3 => {
-                buf[62..64].copy_from_slice(&value.to_be_bytes());
+            0..=3 => {
+                let byte = 56 + index * 2;
+                buf[byte..byte + 2].copy_from_slice(&value.to_be_bytes());
                 Ok(())
             }
             _ => Err(openxcvr_core::supplied::SpanError::InvalidIndex(
@@ -419,20 +313,9 @@ impl CmisPage02hThresholds {
         value: u16,
     ) -> Result<(), openxcvr_core::supplied::SpanError> {
         match index {
-            0 => {
-                buf[64..66].copy_from_slice(&value.to_be_bytes());
-                Ok(())
-            }
-            1 => {
-                buf[66..68].copy_from_slice(&value.to_be_bytes());
-                Ok(())
-            }
-            2 => {
-                buf[68..70].copy_from_slice(&value.to_be_bytes());
-                Ok(())
-            }
-            3 => {
-                buf[70..72].copy_from_slice(&value.to_be_bytes());
+            0..=3 => {
+                let byte = 64 + index * 2;
+                buf[byte..byte + 2].copy_from_slice(&value.to_be_bytes());
                 Ok(())
             }
             _ => Err(openxcvr_core::supplied::SpanError::InvalidIndex(

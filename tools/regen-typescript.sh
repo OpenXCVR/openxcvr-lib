@@ -1,22 +1,10 @@
 #!/usr/bin/env bash
-# Regenerate TypeScript bindings for one or all specs, then the hand-authored
-# OpenAPI document's TypeScript types.
+# Regenerate TypeScript bindings for one or all specs, and refresh the
+# OpenAPI-derived TypeScript types in bindings/typescript/generated/openapi/cmis.ts.
 # Usage: tools/regen-typescript.sh [--install-deps] [spec...]
 #   spec: cmis | sff-8636 | sff-8472 | cmis-lt-1.0 (omit for the binding trio)
-#   --install-deps: opt in to installing bindings/typescript devDependencies
-#     when node_modules/.bin/openapi-typescript is missing (also enabled by
-#     OPENXCVR_TS_INSTALL_DEPS=1).
 #
-# Page and enum files come from openxcvr-codegen --lang typescript.
-# Codegen also refreshes bindings/typescript/index.ts from the packaged trio's
-# schema plans, regardless of which generated modules this invocation writes.
-# bindings/typescript/generated/openapi/cmis.ts comes from `npm run gen:types`
-# (openapi-typescript, pinned in bindings/typescript/package.json).
-# tools/regen-all.sh calls this script, so tools/check-regen-equality.sh fails
-# when that artifact is stale.
-#
-# By default, this script fails closed if node_modules/.bin/openapi-typescript
-# is missing rather than performing an implicit network/mutating `npm install`.
+# Regeneration is fail-closed and never performs an implicit network `npm install`.
 # Pre-install dependencies explicitly (or pass --install-deps /
 # OPENXCVR_TS_INSTALL_DEPS=1, which uses `npm ci` when a lockfile is present or
 # `npm install --no-package-lock` otherwise).
@@ -26,8 +14,6 @@
 # override the paths consumed by `npm run gen:types`.
 set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-
-OUT="$REPO_ROOT/bindings/typescript/generated"
 
 INSTALL_DEPS="${OPENXCVR_TS_INSTALL_DEPS:-0}"
 SPECS=()
@@ -79,28 +65,25 @@ if [[ "${OPENXCVR_REGEN_TYPESCRIPT_OPENAPI_ONLY:-}" == "1" ]]; then
     exit 0
 fi
 
-if [[ ${#SPECS[@]} -eq 0 ]]; then
-    SPECS=(cmis sff-8636 sff-8472)
-fi
-
 cd "$REPO_ROOT"
 CODEGEN=(cargo run -q -p openxcvr-codegen --)
 if [[ -f "${OPENXCVR_CODEGEN_BIN:-}" && -x "$OPENXCVR_CODEGEN_BIN" ]]; then
     CODEGEN=("$OPENXCVR_CODEGEN_BIN")
     [[ "$OPENXCVR_CODEGEN_BIN" == */* ]] || CODEGEN=("./$OPENXCVR_CODEGEN_BIN")
 fi
-for spec in "${SPECS[@]}"; do
-    case "$spec" in
-        cmis|sff-8636|sff-8472|cmis-lt-1.0)
-            echo "→ $spec → $OUT"
-            "${CODEGEN[@]}" generate \
-                --spec "$spec" \
-                --lang typescript \
-                --out "$OUT"
-            ;;
-        *) echo "Unknown spec: $spec" >&2; exit 1 ;;
-    esac
-done
+
+if [[ ${#SPECS[@]} -eq 0 ]]; then
+    "${CODEGEN[@]}" generate --all --lang typescript
+else
+    for spec in "${SPECS[@]}"; do
+        case "$spec" in
+            cmis|sff-8636|sff-8472|cmis-lt-1.0) ;;
+            *) echo "Unknown spec: $spec" >&2; exit 1 ;;
+        esac
+    done
+    printf -v spec_set '%s,' "${SPECS[@]}"
+    "${CODEGEN[@]}" generate --spec-set "${spec_set%,}" --lang typescript
+fi
 
 # After cargo, so a page regen cannot leave the OpenAPI-derived artifact stale.
 refresh_openapi_typescript_types

@@ -412,8 +412,15 @@ fn unified_rust_emits_only_the_module() {
     let written: Vec<_> = files(&out).into_keys().collect();
     assert_eq!(
         written,
-        vec![PathBuf::from("mod.rs")],
-        "unified rust wrote more than mod.rs: {written:?}"
+        vec![
+            PathBuf::from("areas.rs"),
+            PathBuf::from("compliance.rs"),
+            PathBuf::from("mod.rs"),
+            PathBuf::from("tables.rs"),
+            PathBuf::from("types.rs"),
+            PathBuf::from("vocabulary.rs"),
+        ],
+        "unified rust wrote unexpected files: {written:?}"
     );
 }
 
@@ -602,14 +609,15 @@ fn invalid_batch_flags_and_specs_fail_before_creating_any_files() {
         ),
         (&["--all", "--spec-set", "cmis"][..], "cannot be used with"),
         (&["--all", "--spec", "cmis"][..], "cannot be used with"),
-        (&["--all", "--lang", "rust"][..], "cannot be used with"),
+        (&["--all", "--lang", "unknown"][..], "unsupported --lang"),
+        (&["--all", "--out", "generated"][..], "cannot be used with"),
         (
             &["--spec-set", "unified", "--out", "generated"][..],
             "cannot be used with",
         ),
         (
-            &["--spec-set", "cmis", "--lang", "rust"][..],
-            "cannot be used with",
+            &["--spec-set", "unified", "--lang", "typescript"][..],
+            "unsupported --lang",
         ),
         (&["--spec", ""][..], "empty --spec"),
         (&["--spec", "unknown"][..], "unknown or empty --spec"),
@@ -814,4 +822,105 @@ fn output_under_symlinked_parent_succeeds_while_symlink_inside_output_refuses() 
         "expected symlink inside output root to be refused, got: {stderr}"
     );
     assert!(std::fs::read_dir(&escape).unwrap().next().is_none());
+}
+
+#[test]
+fn language_filtered_batch_emits_only_selected_language() {
+    let root = tempfile::tempdir().unwrap();
+    let schemas = tempfile::tempdir().unwrap();
+    batch_fixture(schemas.path());
+
+    success(batch(
+        schemas.path(),
+        root.path(),
+        &["--all", "--lang", "python"],
+    ));
+    assert!(root
+        .path()
+        .join("bindings/python/openxcvr/_generated/cmis_lower_memory.py")
+        .is_file());
+    assert!(root
+        .path()
+        .join("bindings/python/openxcvr/_generated/unified_types.py")
+        .is_file());
+    assert!(!root.path().join("crates").exists());
+    assert!(!root.path().join("bindings/c").exists());
+    assert!(!root.path().join("docs").exists());
+
+    let root2 = tempfile::tempdir().unwrap();
+    success(batch(
+        schemas.path(),
+        root2.path(),
+        &["--spec-set", "sff-8472,unified", "--lang", "rust"],
+    ));
+    assert!(root2
+        .path()
+        .join("crates/openxcvr-sff8472/src/generated/mod.rs")
+        .is_file());
+    assert!(root2
+        .path()
+        .join("crates/openxcvr/src/generated/unified/tables.rs")
+        .is_file());
+    assert!(!root2.path().join("crates/openxcvr-cmis").exists());
+    assert!(!root2.path().join("bindings").exists());
+}
+
+#[test]
+fn manifest_emits_authoritative_json_without_writing_files() {
+    let root = tempfile::tempdir().unwrap();
+    let schemas = tempfile::tempdir().unwrap();
+    batch_fixture(schemas.path());
+
+    let out = std::process::Command::new(env!("CARGO_BIN_EXE_openxcvr-codegen"))
+        .current_dir(root.path())
+        .args(["manifest", "--format", "json", "--schemas"])
+        .arg(schemas.path())
+        .output()
+        .unwrap();
+    let stdout = success(out);
+    assert!(
+        std::fs::read_dir(root.path()).unwrap().next().is_none(),
+        "manifest must not create output files"
+    );
+
+    let parsed: serde_json::Value = serde_json::from_str(&stdout).unwrap();
+    assert_eq!(parsed["schema_version"], 1);
+    let domains: Vec<(&str, &str)> = parsed["domains"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|d| (d["root"].as_str().unwrap(), d["rule"].as_str().unwrap()))
+        .collect();
+    for expected in [
+        ("bindings/c/generated", "recursive-files"),
+        ("bindings/c/include/openxcvr/unified.h", "exact-file"),
+        ("bindings/c/unified-ffi/src/generated.rs", "exact-file"),
+        ("bindings/go/unified/types_generated.go", "exact-file"),
+        ("bindings/typescript/generated", "flat-ts"),
+        ("bindings/typescript/generated/enums", "flat-ts"),
+        ("bindings/typescript/index.ts", "exact-file"),
+        ("crates/openxcvr-cmis/src/generated", "recursive-files"),
+        ("crates/openxcvr/src/generated/unified/mod.rs", "exact-file"),
+        (
+            "crates/openxcvr/src/generated/unified/tables.rs",
+            "exact-file",
+        ),
+        ("docs/reference/index.md", "exact-file"),
+        ("docs/reference/unified/support-matrix.md", "exact-file"),
+    ] {
+        assert!(
+            domains.contains(&expected),
+            "missing domain {expected:?} in {domains:?}"
+        );
+    }
+
+    // Unsupported manifest format fails closed.
+    let bad = std::process::Command::new(env!("CARGO_BIN_EXE_openxcvr-codegen"))
+        .current_dir(root.path())
+        .args(["manifest", "--format", "yaml", "--schemas"])
+        .arg(schemas.path())
+        .output()
+        .unwrap();
+    assert!(!bad.status.success());
+    assert!(String::from_utf8_lossy(&bad.stderr).contains("unsupported --format"));
 }

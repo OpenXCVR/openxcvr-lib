@@ -293,13 +293,10 @@ impl PageA2h03hHighAccuracyTiming {
             reserved_common_header: <[u8; 9]>::try_from(&buf[141..150]).unwrap(),
             optical_number_of_lanes: buf[150],
             optical_operational_mode_id: buf[151],
-            rx_power_delay_coefficient: [
-                <[u8; 3]>::try_from(&buf[152..155]).unwrap(),
-                <[u8; 3]>::try_from(&buf[155..158]).unwrap(),
-                <[u8; 3]>::try_from(&buf[158..161]).unwrap(),
-                <[u8; 3]>::try_from(&buf[161..164]).unwrap(),
-                <[u8; 3]>::try_from(&buf[164..167]).unwrap(),
-            ],
+            rx_power_delay_coefficient: std::array::from_fn(|i| {
+                let byte = 152 + i * 3;
+                <[u8; 3]>::try_from(&buf[byte..byte + 3]).unwrap()
+            }),
             temperature_detune_offset: i16::from_be_bytes([buf[167], buf[168]]),
             temperature_detune_slope: i16::from_be_bytes([buf[169], buf[170]]),
             delta_rx_max: u32::from_be_bytes([buf[171], buf[172], buf[173], buf[174]]),

@@ -276,350 +276,248 @@ impl CmisPage14hDiagnosticsResults {
             diagnostics_selector: CmisDiagnosticsSelector::from_rev(0x50, buf[0] as u8),
             custom_diagnostics_selection: <[u8; 2]>::try_from(&buf[2..4]).unwrap(),
             loss_of_reference_clock_flag: (buf[4] >> 7) & 1 != 0,
-            pattern_check_gating_complete_flag_host: [
-                (buf[6] >> 0) & 1 != 0,
-                (buf[6] >> 1) & 1 != 0,
-                (buf[6] >> 2) & 1 != 0,
-                (buf[6] >> 3) & 1 != 0,
-                (buf[6] >> 4) & 1 != 0,
-                (buf[6] >> 5) & 1 != 0,
-                (buf[6] >> 6) & 1 != 0,
-                (buf[6] >> 7) & 1 != 0,
-            ],
-            pattern_check_gating_complete_flag_media: [
-                (buf[7] >> 0) & 1 != 0,
-                (buf[7] >> 1) & 1 != 0,
-                (buf[7] >> 2) & 1 != 0,
-                (buf[7] >> 3) & 1 != 0,
-                (buf[7] >> 4) & 1 != 0,
-                (buf[7] >> 5) & 1 != 0,
-                (buf[7] >> 6) & 1 != 0,
-                (buf[7] >> 7) & 1 != 0,
-            ],
-            pattern_generator_lol_flag_host: [
-                (buf[8] >> 0) & 1 != 0,
-                (buf[8] >> 1) & 1 != 0,
-                (buf[8] >> 2) & 1 != 0,
-                (buf[8] >> 3) & 1 != 0,
-                (buf[8] >> 4) & 1 != 0,
-                (buf[8] >> 5) & 1 != 0,
-                (buf[8] >> 6) & 1 != 0,
-                (buf[8] >> 7) & 1 != 0,
-            ],
-            pattern_generator_lol_flag_media: [
-                (buf[9] >> 0) & 1 != 0,
-                (buf[9] >> 1) & 1 != 0,
-                (buf[9] >> 2) & 1 != 0,
-                (buf[9] >> 3) & 1 != 0,
-                (buf[9] >> 4) & 1 != 0,
-                (buf[9] >> 5) & 1 != 0,
-                (buf[9] >> 6) & 1 != 0,
-                (buf[9] >> 7) & 1 != 0,
-            ],
-            pattern_checker_lol_flag_host: [
-                (buf[10] >> 0) & 1 != 0,
-                (buf[10] >> 1) & 1 != 0,
-                (buf[10] >> 2) & 1 != 0,
-                (buf[10] >> 3) & 1 != 0,
-                (buf[10] >> 4) & 1 != 0,
-                (buf[10] >> 5) & 1 != 0,
-                (buf[10] >> 6) & 1 != 0,
-                (buf[10] >> 7) & 1 != 0,
-            ],
-            pattern_checker_lol_flag_media: [
-                (buf[11] >> 0) & 1 != 0,
-                (buf[11] >> 1) & 1 != 0,
-                (buf[11] >> 2) & 1 != 0,
-                (buf[11] >> 3) & 1 != 0,
-                (buf[11] >> 4) & 1 != 0,
-                (buf[11] >> 5) & 1 != 0,
-                (buf[11] >> 6) & 1 != 0,
-                (buf[11] >> 7) & 1 != 0,
-            ],
-            host_side_ber: [
-                u16::from_be_bytes([buf[64], buf[65]]),
-                u16::from_be_bytes([buf[66], buf[67]]),
-                u16::from_be_bytes([buf[68], buf[69]]),
-                u16::from_be_bytes([buf[70], buf[71]]),
-                u16::from_be_bytes([buf[72], buf[73]]),
-                u16::from_be_bytes([buf[74], buf[75]]),
-                u16::from_be_bytes([buf[76], buf[77]]),
-                u16::from_be_bytes([buf[78], buf[79]]),
-            ],
-            media_side_ber: [
-                u16::from_be_bytes([buf[80], buf[81]]),
-                u16::from_be_bytes([buf[82], buf[83]]),
-                u16::from_be_bytes([buf[84], buf[85]]),
-                u16::from_be_bytes([buf[86], buf[87]]),
-                u16::from_be_bytes([buf[88], buf[89]]),
-                u16::from_be_bytes([buf[90], buf[91]]),
-                u16::from_be_bytes([buf[92], buf[93]]),
-                u16::from_be_bytes([buf[94], buf[95]]),
-            ],
-            host_side_error_count_lane_1_4: [
-                u64::from_le_bytes([
-                    buf[64], buf[65], buf[66], buf[67], buf[68], buf[69], buf[70], buf[71],
-                ]),
-                u64::from_le_bytes([
-                    buf[80], buf[81], buf[82], buf[83], buf[84], buf[85], buf[86], buf[87],
-                ]),
-                u64::from_le_bytes([
-                    buf[96], buf[97], buf[98], buf[99], buf[100], buf[101], buf[102], buf[103],
-                ]),
-                u64::from_le_bytes([
-                    buf[112], buf[113], buf[114], buf[115], buf[116], buf[117], buf[118], buf[119],
-                ]),
-            ],
-            host_side_total_bits_count_lane_1_4: [
-                u64::from_le_bytes([
-                    buf[72], buf[73], buf[74], buf[75], buf[76], buf[77], buf[78], buf[79],
-                ]),
-                u64::from_le_bytes([
-                    buf[88], buf[89], buf[90], buf[91], buf[92], buf[93], buf[94], buf[95],
-                ]),
-                u64::from_le_bytes([
-                    buf[104], buf[105], buf[106], buf[107], buf[108], buf[109], buf[110], buf[111],
-                ]),
-                u64::from_le_bytes([
-                    buf[120], buf[121], buf[122], buf[123], buf[124], buf[125], buf[126], buf[127],
-                ]),
-            ],
-            host_side_error_count_lane_5_8: [
-                u64::from_le_bytes([
-                    buf[64], buf[65], buf[66], buf[67], buf[68], buf[69], buf[70], buf[71],
-                ]),
-                u64::from_le_bytes([
-                    buf[80], buf[81], buf[82], buf[83], buf[84], buf[85], buf[86], buf[87],
-                ]),
-                u64::from_le_bytes([
-                    buf[96], buf[97], buf[98], buf[99], buf[100], buf[101], buf[102], buf[103],
-                ]),
-                u64::from_le_bytes([
-                    buf[112], buf[113], buf[114], buf[115], buf[116], buf[117], buf[118], buf[119],
-                ]),
-            ],
-            host_side_total_bits_count_lane_5_8: [
-                u64::from_le_bytes([
-                    buf[72], buf[73], buf[74], buf[75], buf[76], buf[77], buf[78], buf[79],
-                ]),
-                u64::from_le_bytes([
-                    buf[88], buf[89], buf[90], buf[91], buf[92], buf[93], buf[94], buf[95],
-                ]),
-                u64::from_le_bytes([
-                    buf[104], buf[105], buf[106], buf[107], buf[108], buf[109], buf[110], buf[111],
-                ]),
-                u64::from_le_bytes([
-                    buf[120], buf[121], buf[122], buf[123], buf[124], buf[125], buf[126], buf[127],
-                ]),
-            ],
-            media_side_error_count_lane_1_4: [
-                u64::from_le_bytes([
-                    buf[64], buf[65], buf[66], buf[67], buf[68], buf[69], buf[70], buf[71],
-                ]),
-                u64::from_le_bytes([
-                    buf[80], buf[81], buf[82], buf[83], buf[84], buf[85], buf[86], buf[87],
-                ]),
-                u64::from_le_bytes([
-                    buf[96], buf[97], buf[98], buf[99], buf[100], buf[101], buf[102], buf[103],
-                ]),
-                u64::from_le_bytes([
-                    buf[112], buf[113], buf[114], buf[115], buf[116], buf[117], buf[118], buf[119],
-                ]),
-            ],
-            media_side_total_bits_count_lane_1_4: [
-                u64::from_le_bytes([
-                    buf[72], buf[73], buf[74], buf[75], buf[76], buf[77], buf[78], buf[79],
-                ]),
-                u64::from_le_bytes([
-                    buf[88], buf[89], buf[90], buf[91], buf[92], buf[93], buf[94], buf[95],
-                ]),
-                u64::from_le_bytes([
-                    buf[104], buf[105], buf[106], buf[107], buf[108], buf[109], buf[110], buf[111],
-                ]),
-                u64::from_le_bytes([
-                    buf[120], buf[121], buf[122], buf[123], buf[124], buf[125], buf[126], buf[127],
-                ]),
-            ],
-            media_side_error_count_lane_5_8: [
-                u64::from_le_bytes([
-                    buf[64], buf[65], buf[66], buf[67], buf[68], buf[69], buf[70], buf[71],
-                ]),
-                u64::from_le_bytes([
-                    buf[80], buf[81], buf[82], buf[83], buf[84], buf[85], buf[86], buf[87],
-                ]),
-                u64::from_le_bytes([
-                    buf[96], buf[97], buf[98], buf[99], buf[100], buf[101], buf[102], buf[103],
-                ]),
-                u64::from_le_bytes([
-                    buf[112], buf[113], buf[114], buf[115], buf[116], buf[117], buf[118], buf[119],
-                ]),
-            ],
-            media_side_total_bits_count_lane_5_8: [
-                u64::from_le_bytes([
-                    buf[72], buf[73], buf[74], buf[75], buf[76], buf[77], buf[78], buf[79],
-                ]),
-                u64::from_le_bytes([
-                    buf[88], buf[89], buf[90], buf[91], buf[92], buf[93], buf[94], buf[95],
-                ]),
-                u64::from_le_bytes([
-                    buf[104], buf[105], buf[106], buf[107], buf[108], buf[109], buf[110], buf[111],
-                ]),
-                u64::from_le_bytes([
-                    buf[120], buf[121], buf[122], buf[123], buf[124], buf[125], buf[126], buf[127],
-                ]),
-            ],
-            host_side_snr: [
-                u16::from_le_bytes([buf[80], buf[81]]),
-                u16::from_le_bytes([buf[82], buf[83]]),
-                u16::from_le_bytes([buf[84], buf[85]]),
-                u16::from_le_bytes([buf[86], buf[87]]),
-                u16::from_le_bytes([buf[88], buf[89]]),
-                u16::from_le_bytes([buf[90], buf[91]]),
-                u16::from_le_bytes([buf[92], buf[93]]),
-                u16::from_le_bytes([buf[94], buf[95]]),
-            ],
-            media_side_snr: [
-                u16::from_le_bytes([buf[112], buf[113]]),
-                u16::from_le_bytes([buf[114], buf[115]]),
-                u16::from_le_bytes([buf[116], buf[117]]),
-                u16::from_le_bytes([buf[118], buf[119]]),
-                u16::from_le_bytes([buf[120], buf[121]]),
-                u16::from_le_bytes([buf[122], buf[123]]),
-                u16::from_le_bytes([buf[124], buf[125]]),
-                u16::from_le_bytes([buf[126], buf[127]]),
-            ],
-            gated_host_side_ber: [
-                u16::from_be_bytes([buf[64], buf[65]]),
-                u16::from_be_bytes([buf[66], buf[67]]),
-                u16::from_be_bytes([buf[68], buf[69]]),
-                u16::from_be_bytes([buf[70], buf[71]]),
-                u16::from_be_bytes([buf[72], buf[73]]),
-                u16::from_be_bytes([buf[74], buf[75]]),
-                u16::from_be_bytes([buf[76], buf[77]]),
-                u16::from_be_bytes([buf[78], buf[79]]),
-            ],
-            gated_media_side_ber: [
-                u16::from_be_bytes([buf[80], buf[81]]),
-                u16::from_be_bytes([buf[82], buf[83]]),
-                u16::from_be_bytes([buf[84], buf[85]]),
-                u16::from_be_bytes([buf[86], buf[87]]),
-                u16::from_be_bytes([buf[88], buf[89]]),
-                u16::from_be_bytes([buf[90], buf[91]]),
-                u16::from_be_bytes([buf[92], buf[93]]),
-                u16::from_be_bytes([buf[94], buf[95]]),
-            ],
-            gated_host_side_error_count_lane_1_4: [
-                u64::from_le_bytes([
-                    buf[64], buf[65], buf[66], buf[67], buf[68], buf[69], buf[70], buf[71],
-                ]),
-                u64::from_le_bytes([
-                    buf[80], buf[81], buf[82], buf[83], buf[84], buf[85], buf[86], buf[87],
-                ]),
-                u64::from_le_bytes([
-                    buf[96], buf[97], buf[98], buf[99], buf[100], buf[101], buf[102], buf[103],
-                ]),
-                u64::from_le_bytes([
-                    buf[112], buf[113], buf[114], buf[115], buf[116], buf[117], buf[118], buf[119],
-                ]),
-            ],
-            gated_host_side_total_bits_count_lane_1_4: [
-                u64::from_le_bytes([
-                    buf[72], buf[73], buf[74], buf[75], buf[76], buf[77], buf[78], buf[79],
-                ]),
-                u64::from_le_bytes([
-                    buf[88], buf[89], buf[90], buf[91], buf[92], buf[93], buf[94], buf[95],
-                ]),
-                u64::from_le_bytes([
-                    buf[104], buf[105], buf[106], buf[107], buf[108], buf[109], buf[110], buf[111],
-                ]),
-                u64::from_le_bytes([
-                    buf[120], buf[121], buf[122], buf[123], buf[124], buf[125], buf[126], buf[127],
-                ]),
-            ],
-            gated_host_side_error_count_lane_5_8: [
-                u64::from_le_bytes([
-                    buf[64], buf[65], buf[66], buf[67], buf[68], buf[69], buf[70], buf[71],
-                ]),
-                u64::from_le_bytes([
-                    buf[80], buf[81], buf[82], buf[83], buf[84], buf[85], buf[86], buf[87],
-                ]),
-                u64::from_le_bytes([
-                    buf[96], buf[97], buf[98], buf[99], buf[100], buf[101], buf[102], buf[103],
-                ]),
-                u64::from_le_bytes([
-                    buf[112], buf[113], buf[114], buf[115], buf[116], buf[117], buf[118], buf[119],
-                ]),
-            ],
-            gated_host_side_total_bits_count_lane_5_8: [
-                u64::from_le_bytes([
-                    buf[72], buf[73], buf[74], buf[75], buf[76], buf[77], buf[78], buf[79],
-                ]),
-                u64::from_le_bytes([
-                    buf[88], buf[89], buf[90], buf[91], buf[92], buf[93], buf[94], buf[95],
-                ]),
-                u64::from_le_bytes([
-                    buf[104], buf[105], buf[106], buf[107], buf[108], buf[109], buf[110], buf[111],
-                ]),
-                u64::from_le_bytes([
-                    buf[120], buf[121], buf[122], buf[123], buf[124], buf[125], buf[126], buf[127],
-                ]),
-            ],
-            gated_media_side_error_count_lane_1_4: [
-                u64::from_le_bytes([
-                    buf[64], buf[65], buf[66], buf[67], buf[68], buf[69], buf[70], buf[71],
-                ]),
-                u64::from_le_bytes([
-                    buf[80], buf[81], buf[82], buf[83], buf[84], buf[85], buf[86], buf[87],
-                ]),
-                u64::from_le_bytes([
-                    buf[96], buf[97], buf[98], buf[99], buf[100], buf[101], buf[102], buf[103],
-                ]),
-                u64::from_le_bytes([
-                    buf[112], buf[113], buf[114], buf[115], buf[116], buf[117], buf[118], buf[119],
-                ]),
-            ],
-            gated_media_side_total_bits_count_lane_1_4: [
-                u64::from_le_bytes([
-                    buf[72], buf[73], buf[74], buf[75], buf[76], buf[77], buf[78], buf[79],
-                ]),
-                u64::from_le_bytes([
-                    buf[88], buf[89], buf[90], buf[91], buf[92], buf[93], buf[94], buf[95],
-                ]),
-                u64::from_le_bytes([
-                    buf[104], buf[105], buf[106], buf[107], buf[108], buf[109], buf[110], buf[111],
-                ]),
-                u64::from_le_bytes([
-                    buf[120], buf[121], buf[122], buf[123], buf[124], buf[125], buf[126], buf[127],
-                ]),
-            ],
-            gated_media_side_error_count_lane_5_8: [
-                u64::from_le_bytes([
-                    buf[64], buf[65], buf[66], buf[67], buf[68], buf[69], buf[70], buf[71],
-                ]),
-                u64::from_le_bytes([
-                    buf[80], buf[81], buf[82], buf[83], buf[84], buf[85], buf[86], buf[87],
-                ]),
-                u64::from_le_bytes([
-                    buf[96], buf[97], buf[98], buf[99], buf[100], buf[101], buf[102], buf[103],
-                ]),
-                u64::from_le_bytes([
-                    buf[112], buf[113], buf[114], buf[115], buf[116], buf[117], buf[118], buf[119],
-                ]),
-            ],
-            gated_media_side_total_bits_count_lane_5_8: [
-                u64::from_le_bytes([
-                    buf[72], buf[73], buf[74], buf[75], buf[76], buf[77], buf[78], buf[79],
-                ]),
-                u64::from_le_bytes([
-                    buf[88], buf[89], buf[90], buf[91], buf[92], buf[93], buf[94], buf[95],
-                ]),
-                u64::from_le_bytes([
-                    buf[104], buf[105], buf[106], buf[107], buf[108], buf[109], buf[110], buf[111],
-                ]),
-                u64::from_le_bytes([
-                    buf[120], buf[121], buf[122], buf[123], buf[124], buf[125], buf[126], buf[127],
-                ]),
-            ],
+            pattern_check_gating_complete_flag_host: std::array::from_fn(|i| {
+                (buf[6] >> i) & 1 != 0
+            }),
+            pattern_check_gating_complete_flag_media: std::array::from_fn(|i| {
+                (buf[7] >> i) & 1 != 0
+            }),
+            pattern_generator_lol_flag_host: std::array::from_fn(|i| (buf[8] >> i) & 1 != 0),
+            pattern_generator_lol_flag_media: std::array::from_fn(|i| (buf[9] >> i) & 1 != 0),
+            pattern_checker_lol_flag_host: std::array::from_fn(|i| (buf[10] >> i) & 1 != 0),
+            pattern_checker_lol_flag_media: std::array::from_fn(|i| (buf[11] >> i) & 1 != 0),
+            host_side_ber: std::array::from_fn(|i| {
+                let byte = 64 + i * 2;
+                u16::from_be_bytes([buf[byte], buf[byte + 1]])
+            }),
+            media_side_ber: std::array::from_fn(|i| {
+                let byte = 80 + i * 2;
+                u16::from_be_bytes([buf[byte], buf[byte + 1]])
+            }),
+            host_side_error_count_lane_1_4: std::array::from_fn(|i| {
+                let byte = 64 + i * 16;
+                u64::from_le_bytes([
+                    buf[byte],
+                    buf[byte + 1],
+                    buf[byte + 2],
+                    buf[byte + 3],
+                    buf[byte + 4],
+                    buf[byte + 5],
+                    buf[byte + 6],
+                    buf[byte + 7],
+                ])
+            }),
+            host_side_total_bits_count_lane_1_4: std::array::from_fn(|i| {
+                let byte = 72 + i * 16;
+                u64::from_le_bytes([
+                    buf[byte],
+                    buf[byte + 1],
+                    buf[byte + 2],
+                    buf[byte + 3],
+                    buf[byte + 4],
+                    buf[byte + 5],
+                    buf[byte + 6],
+                    buf[byte + 7],
+                ])
+            }),
+            host_side_error_count_lane_5_8: std::array::from_fn(|i| {
+                let byte = 64 + i * 16;
+                u64::from_le_bytes([
+                    buf[byte],
+                    buf[byte + 1],
+                    buf[byte + 2],
+                    buf[byte + 3],
+                    buf[byte + 4],
+                    buf[byte + 5],
+                    buf[byte + 6],
+                    buf[byte + 7],
+                ])
+            }),
+            host_side_total_bits_count_lane_5_8: std::array::from_fn(|i| {
+                let byte = 72 + i * 16;
+                u64::from_le_bytes([
+                    buf[byte],
+                    buf[byte + 1],
+                    buf[byte + 2],
+                    buf[byte + 3],
+                    buf[byte + 4],
+                    buf[byte + 5],
+                    buf[byte + 6],
+                    buf[byte + 7],
+                ])
+            }),
+            media_side_error_count_lane_1_4: std::array::from_fn(|i| {
+                let byte = 64 + i * 16;
+                u64::from_le_bytes([
+                    buf[byte],
+                    buf[byte + 1],
+                    buf[byte + 2],
+                    buf[byte + 3],
+                    buf[byte + 4],
+                    buf[byte + 5],
+                    buf[byte + 6],
+                    buf[byte + 7],
+                ])
+            }),
+            media_side_total_bits_count_lane_1_4: std::array::from_fn(|i| {
+                let byte = 72 + i * 16;
+                u64::from_le_bytes([
+                    buf[byte],
+                    buf[byte + 1],
+                    buf[byte + 2],
+                    buf[byte + 3],
+                    buf[byte + 4],
+                    buf[byte + 5],
+                    buf[byte + 6],
+                    buf[byte + 7],
+                ])
+            }),
+            media_side_error_count_lane_5_8: std::array::from_fn(|i| {
+                let byte = 64 + i * 16;
+                u64::from_le_bytes([
+                    buf[byte],
+                    buf[byte + 1],
+                    buf[byte + 2],
+                    buf[byte + 3],
+                    buf[byte + 4],
+                    buf[byte + 5],
+                    buf[byte + 6],
+                    buf[byte + 7],
+                ])
+            }),
+            media_side_total_bits_count_lane_5_8: std::array::from_fn(|i| {
+                let byte = 72 + i * 16;
+                u64::from_le_bytes([
+                    buf[byte],
+                    buf[byte + 1],
+                    buf[byte + 2],
+                    buf[byte + 3],
+                    buf[byte + 4],
+                    buf[byte + 5],
+                    buf[byte + 6],
+                    buf[byte + 7],
+                ])
+            }),
+            host_side_snr: std::array::from_fn(|i| {
+                let byte = 80 + i * 2;
+                u16::from_le_bytes([buf[byte], buf[byte + 1]])
+            }),
+            media_side_snr: std::array::from_fn(|i| {
+                let byte = 112 + i * 2;
+                u16::from_le_bytes([buf[byte], buf[byte + 1]])
+            }),
+            gated_host_side_ber: std::array::from_fn(|i| {
+                let byte = 64 + i * 2;
+                u16::from_be_bytes([buf[byte], buf[byte + 1]])
+            }),
+            gated_media_side_ber: std::array::from_fn(|i| {
+                let byte = 80 + i * 2;
+                u16::from_be_bytes([buf[byte], buf[byte + 1]])
+            }),
+            gated_host_side_error_count_lane_1_4: std::array::from_fn(|i| {
+                let byte = 64 + i * 16;
+                u64::from_le_bytes([
+                    buf[byte],
+                    buf[byte + 1],
+                    buf[byte + 2],
+                    buf[byte + 3],
+                    buf[byte + 4],
+                    buf[byte + 5],
+                    buf[byte + 6],
+                    buf[byte + 7],
+                ])
+            }),
+            gated_host_side_total_bits_count_lane_1_4: std::array::from_fn(|i| {
+                let byte = 72 + i * 16;
+                u64::from_le_bytes([
+                    buf[byte],
+                    buf[byte + 1],
+                    buf[byte + 2],
+                    buf[byte + 3],
+                    buf[byte + 4],
+                    buf[byte + 5],
+                    buf[byte + 6],
+                    buf[byte + 7],
+                ])
+            }),
+            gated_host_side_error_count_lane_5_8: std::array::from_fn(|i| {
+                let byte = 64 + i * 16;
+                u64::from_le_bytes([
+                    buf[byte],
+                    buf[byte + 1],
+                    buf[byte + 2],
+                    buf[byte + 3],
+                    buf[byte + 4],
+                    buf[byte + 5],
+                    buf[byte + 6],
+                    buf[byte + 7],
+                ])
+            }),
+            gated_host_side_total_bits_count_lane_5_8: std::array::from_fn(|i| {
+                let byte = 72 + i * 16;
+                u64::from_le_bytes([
+                    buf[byte],
+                    buf[byte + 1],
+                    buf[byte + 2],
+                    buf[byte + 3],
+                    buf[byte + 4],
+                    buf[byte + 5],
+                    buf[byte + 6],
+                    buf[byte + 7],
+                ])
+            }),
+            gated_media_side_error_count_lane_1_4: std::array::from_fn(|i| {
+                let byte = 64 + i * 16;
+                u64::from_le_bytes([
+                    buf[byte],
+                    buf[byte + 1],
+                    buf[byte + 2],
+                    buf[byte + 3],
+                    buf[byte + 4],
+                    buf[byte + 5],
+                    buf[byte + 6],
+                    buf[byte + 7],
+                ])
+            }),
+            gated_media_side_total_bits_count_lane_1_4: std::array::from_fn(|i| {
+                let byte = 72 + i * 16;
+                u64::from_le_bytes([
+                    buf[byte],
+                    buf[byte + 1],
+                    buf[byte + 2],
+                    buf[byte + 3],
+                    buf[byte + 4],
+                    buf[byte + 5],
+                    buf[byte + 6],
+                    buf[byte + 7],
+                ])
+            }),
+            gated_media_side_error_count_lane_5_8: std::array::from_fn(|i| {
+                let byte = 64 + i * 16;
+                u64::from_le_bytes([
+                    buf[byte],
+                    buf[byte + 1],
+                    buf[byte + 2],
+                    buf[byte + 3],
+                    buf[byte + 4],
+                    buf[byte + 5],
+                    buf[byte + 6],
+                    buf[byte + 7],
+                ])
+            }),
+            gated_media_side_total_bits_count_lane_5_8: std::array::from_fn(|i| {
+                let byte = 72 + i * 16;
+                u64::from_le_bytes([
+                    buf[byte],
+                    buf[byte + 1],
+                    buf[byte + 2],
+                    buf[byte + 3],
+                    buf[byte + 4],
+                    buf[byte + 5],
+                    buf[byte + 6],
+                    buf[byte + 7],
+                ])
+            }),
         }
     }
 

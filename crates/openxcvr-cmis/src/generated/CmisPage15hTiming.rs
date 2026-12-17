@@ -31,26 +31,14 @@ pub struct CmisPage15hTiming {
 impl CmisPage15hTiming {
     pub fn decode(buf: &[u8; 128]) -> Self {
         Self {
-            data_path_rx_latency_host_lane: [
-                u16::from_be_bytes([buf[96], buf[97]]),
-                u16::from_be_bytes([buf[98], buf[99]]),
-                u16::from_be_bytes([buf[100], buf[101]]),
-                u16::from_be_bytes([buf[102], buf[103]]),
-                u16::from_be_bytes([buf[104], buf[105]]),
-                u16::from_be_bytes([buf[106], buf[107]]),
-                u16::from_be_bytes([buf[108], buf[109]]),
-                u16::from_be_bytes([buf[110], buf[111]]),
-            ],
-            data_path_tx_latency_host_lane: [
-                u16::from_be_bytes([buf[112], buf[113]]),
-                u16::from_be_bytes([buf[114], buf[115]]),
-                u16::from_be_bytes([buf[116], buf[117]]),
-                u16::from_be_bytes([buf[118], buf[119]]),
-                u16::from_be_bytes([buf[120], buf[121]]),
-                u16::from_be_bytes([buf[122], buf[123]]),
-                u16::from_be_bytes([buf[124], buf[125]]),
-                u16::from_be_bytes([buf[126], buf[127]]),
-            ],
+            data_path_rx_latency_host_lane: std::array::from_fn(|i| {
+                let byte = 96 + i * 2;
+                u16::from_be_bytes([buf[byte], buf[byte + 1]])
+            }),
+            data_path_tx_latency_host_lane: std::array::from_fn(|i| {
+                let byte = 112 + i * 2;
+                u16::from_be_bytes([buf[byte], buf[byte + 1]])
+            }),
         }
     }
 }

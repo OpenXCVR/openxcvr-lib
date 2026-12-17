@@ -147,216 +147,81 @@ pub struct CmisPage12hTunableLaser {
 impl CmisPage12hTunableLaser {
     pub fn decode(buf: &[u8; 128]) -> Self {
         Self {
-            grid_spacing_tx: [
-                (buf[0] >> 4) & 0x0f,
-                (buf[1] >> 4) & 0x0f,
-                (buf[2] >> 4) & 0x0f,
-                (buf[3] >> 4) & 0x0f,
-                (buf[4] >> 4) & 0x0f,
-                (buf[5] >> 4) & 0x0f,
-                (buf[6] >> 4) & 0x0f,
-                (buf[7] >> 4) & 0x0f,
-            ],
-            fine_tuning_enable_tx: [
-                (buf[0] >> 0) & 1 != 0,
-                (buf[1] >> 0) & 1 != 0,
-                (buf[2] >> 0) & 1 != 0,
-                (buf[3] >> 0) & 1 != 0,
-                (buf[4] >> 0) & 1 != 0,
-                (buf[5] >> 0) & 1 != 0,
-                (buf[6] >> 0) & 1 != 0,
-                (buf[7] >> 0) & 1 != 0,
-            ],
-            channel_number_tx: [
-                i16::from_be_bytes([buf[8], buf[9]]),
-                i16::from_be_bytes([buf[10], buf[11]]),
-                i16::from_be_bytes([buf[12], buf[13]]),
-                i16::from_be_bytes([buf[14], buf[15]]),
-                i16::from_be_bytes([buf[16], buf[17]]),
-                i16::from_be_bytes([buf[18], buf[19]]),
-                i16::from_be_bytes([buf[20], buf[21]]),
-                i16::from_be_bytes([buf[22], buf[23]]),
-            ],
-            fine_tuning_offset_tx: [
-                i16::from_be_bytes([buf[24], buf[25]]),
-                i16::from_be_bytes([buf[26], buf[27]]),
-                i16::from_be_bytes([buf[28], buf[29]]),
-                i16::from_be_bytes([buf[30], buf[31]]),
-                i16::from_be_bytes([buf[32], buf[33]]),
-                i16::from_be_bytes([buf[34], buf[35]]),
-                i16::from_be_bytes([buf[36], buf[37]]),
-                i16::from_be_bytes([buf[38], buf[39]]),
-            ],
-            current_laser_frequency_tx: [
-                u32::from_be_bytes([buf[40], buf[41], buf[42], buf[43]]),
-                u32::from_be_bytes([buf[44], buf[45], buf[46], buf[47]]),
-                u32::from_be_bytes([buf[48], buf[49], buf[50], buf[51]]),
-                u32::from_be_bytes([buf[52], buf[53], buf[54], buf[55]]),
-                u32::from_be_bytes([buf[56], buf[57], buf[58], buf[59]]),
-                u32::from_be_bytes([buf[60], buf[61], buf[62], buf[63]]),
-                u32::from_be_bytes([buf[64], buf[65], buf[66], buf[67]]),
-                u32::from_be_bytes([buf[68], buf[69], buf[70], buf[71]]),
-            ],
-            target_output_power_tx: [
-                i16::from_be_bytes([buf[72], buf[73]]),
-                i16::from_be_bytes([buf[74], buf[75]]),
-                i16::from_be_bytes([buf[76], buf[77]]),
-                i16::from_be_bytes([buf[78], buf[79]]),
-                i16::from_be_bytes([buf[80], buf[81]]),
-                i16::from_be_bytes([buf[82], buf[83]]),
-                i16::from_be_bytes([buf[84], buf[85]]),
-                i16::from_be_bytes([buf[86], buf[87]]),
-            ],
-            tuning_in_progress_tx: [
-                (buf[94] >> 1) & 1 != 0,
-                (buf[95] >> 1) & 1 != 0,
-                (buf[96] >> 1) & 1 != 0,
-                (buf[97] >> 1) & 1 != 0,
-                (buf[98] >> 1) & 1 != 0,
-                (buf[99] >> 1) & 1 != 0,
-                (buf[100] >> 1) & 1 != 0,
-                (buf[101] >> 1) & 1 != 0,
-            ],
-            wavelength_unlock_status_tx: [
-                (buf[94] >> 0) & 1 != 0,
-                (buf[95] >> 0) & 1 != 0,
-                (buf[96] >> 0) & 1 != 0,
-                (buf[97] >> 0) & 1 != 0,
-                (buf[98] >> 0) & 1 != 0,
-                (buf[99] >> 0) & 1 != 0,
-                (buf[100] >> 0) & 1 != 0,
-                (buf[101] >> 0) & 1 != 0,
-            ],
-            laser_tuning_flag_summary_tx: [
-                (buf[102] >> 0) & 1 != 0,
-                (buf[102] >> 1) & 1 != 0,
-                (buf[102] >> 2) & 1 != 0,
-                (buf[102] >> 3) & 1 != 0,
-                (buf[102] >> 4) & 1 != 0,
-                (buf[102] >> 5) & 1 != 0,
-                (buf[102] >> 6) & 1 != 0,
-                (buf[102] >> 7) & 1 != 0,
-            ],
-            target_output_power_oor_flag_tx: [
-                (buf[103] >> 5) & 1 != 0,
-                (buf[104] >> 5) & 1 != 0,
-                (buf[105] >> 5) & 1 != 0,
-                (buf[106] >> 5) & 1 != 0,
-                (buf[107] >> 5) & 1 != 0,
-                (buf[108] >> 5) & 1 != 0,
-                (buf[109] >> 5) & 1 != 0,
-                (buf[110] >> 5) & 1 != 0,
-            ],
-            fine_tuning_out_of_range_flag_tx: [
-                (buf[103] >> 4) & 1 != 0,
-                (buf[104] >> 4) & 1 != 0,
-                (buf[105] >> 4) & 1 != 0,
-                (buf[106] >> 4) & 1 != 0,
-                (buf[107] >> 4) & 1 != 0,
-                (buf[108] >> 4) & 1 != 0,
-                (buf[109] >> 4) & 1 != 0,
-                (buf[110] >> 4) & 1 != 0,
-            ],
-            tuning_not_accepted_flag_tx: [
-                (buf[103] >> 3) & 1 != 0,
-                (buf[104] >> 3) & 1 != 0,
-                (buf[105] >> 3) & 1 != 0,
-                (buf[106] >> 3) & 1 != 0,
-                (buf[107] >> 3) & 1 != 0,
-                (buf[108] >> 3) & 1 != 0,
-                (buf[109] >> 3) & 1 != 0,
-                (buf[110] >> 3) & 1 != 0,
-            ],
-            invalid_channel_number_flag_tx: [
-                (buf[103] >> 2) & 1 != 0,
-                (buf[104] >> 2) & 1 != 0,
-                (buf[105] >> 2) & 1 != 0,
-                (buf[106] >> 2) & 1 != 0,
-                (buf[107] >> 2) & 1 != 0,
-                (buf[108] >> 2) & 1 != 0,
-                (buf[109] >> 2) & 1 != 0,
-                (buf[110] >> 2) & 1 != 0,
-            ],
-            wavelength_unlocked_flag_tx: [
-                (buf[103] >> 1) & 1 != 0,
-                (buf[104] >> 1) & 1 != 0,
-                (buf[105] >> 1) & 1 != 0,
-                (buf[106] >> 1) & 1 != 0,
-                (buf[107] >> 1) & 1 != 0,
-                (buf[108] >> 1) & 1 != 0,
-                (buf[109] >> 1) & 1 != 0,
-                (buf[110] >> 1) & 1 != 0,
-            ],
-            tuning_complete_flag_tx: [
-                (buf[103] >> 0) & 1 != 0,
-                (buf[104] >> 0) & 1 != 0,
-                (buf[105] >> 0) & 1 != 0,
-                (buf[106] >> 0) & 1 != 0,
-                (buf[107] >> 0) & 1 != 0,
-                (buf[108] >> 0) & 1 != 0,
-                (buf[109] >> 0) & 1 != 0,
-                (buf[110] >> 0) & 1 != 0,
-            ],
-            target_output_power_oor_mask_tx: [
-                (buf[111] >> 5) & 1 != 0,
-                (buf[112] >> 5) & 1 != 0,
-                (buf[113] >> 5) & 1 != 0,
-                (buf[114] >> 5) & 1 != 0,
-                (buf[115] >> 5) & 1 != 0,
-                (buf[116] >> 5) & 1 != 0,
-                (buf[117] >> 5) & 1 != 0,
-                (buf[118] >> 5) & 1 != 0,
-            ],
-            fine_tuning_out_of_range_mask_tx: [
-                (buf[111] >> 4) & 1 != 0,
-                (buf[112] >> 4) & 1 != 0,
-                (buf[113] >> 4) & 1 != 0,
-                (buf[114] >> 4) & 1 != 0,
-                (buf[115] >> 4) & 1 != 0,
-                (buf[116] >> 4) & 1 != 0,
-                (buf[117] >> 4) & 1 != 0,
-                (buf[118] >> 4) & 1 != 0,
-            ],
-            tuning_not_accepted_mask_tx: [
-                (buf[111] >> 3) & 1 != 0,
-                (buf[112] >> 3) & 1 != 0,
-                (buf[113] >> 3) & 1 != 0,
-                (buf[114] >> 3) & 1 != 0,
-                (buf[115] >> 3) & 1 != 0,
-                (buf[116] >> 3) & 1 != 0,
-                (buf[117] >> 3) & 1 != 0,
-                (buf[118] >> 3) & 1 != 0,
-            ],
-            invalid_channel_mask_tx: [
-                (buf[111] >> 2) & 1 != 0,
-                (buf[112] >> 2) & 1 != 0,
-                (buf[113] >> 2) & 1 != 0,
-                (buf[114] >> 2) & 1 != 0,
-                (buf[115] >> 2) & 1 != 0,
-                (buf[116] >> 2) & 1 != 0,
-                (buf[117] >> 2) & 1 != 0,
-                (buf[118] >> 2) & 1 != 0,
-            ],
-            wavelength_unlocked_mask_tx: [
-                (buf[111] >> 1) & 1 != 0,
-                (buf[112] >> 1) & 1 != 0,
-                (buf[113] >> 1) & 1 != 0,
-                (buf[114] >> 1) & 1 != 0,
-                (buf[115] >> 1) & 1 != 0,
-                (buf[116] >> 1) & 1 != 0,
-                (buf[117] >> 1) & 1 != 0,
-                (buf[118] >> 1) & 1 != 0,
-            ],
-            tuning_complete_mask_tx: [
-                (buf[111] >> 0) & 1 != 0,
-                (buf[112] >> 0) & 1 != 0,
-                (buf[113] >> 0) & 1 != 0,
-                (buf[114] >> 0) & 1 != 0,
-                (buf[115] >> 0) & 1 != 0,
-                (buf[116] >> 0) & 1 != 0,
-                (buf[117] >> 0) & 1 != 0,
-                (buf[118] >> 0) & 1 != 0,
-            ],
+            grid_spacing_tx: std::array::from_fn(|i| (buf[i] >> 4) & 0x0f),
+            fine_tuning_enable_tx: std::array::from_fn(|i| (buf[i] >> 0) & 1 != 0),
+            channel_number_tx: std::array::from_fn(|i| {
+                let byte = 8 + i * 2;
+                i16::from_be_bytes([buf[byte], buf[byte + 1]])
+            }),
+            fine_tuning_offset_tx: std::array::from_fn(|i| {
+                let byte = 24 + i * 2;
+                i16::from_be_bytes([buf[byte], buf[byte + 1]])
+            }),
+            current_laser_frequency_tx: std::array::from_fn(|i| {
+                let byte = 40 + i * 4;
+                u32::from_be_bytes([buf[byte], buf[byte + 1], buf[byte + 2], buf[byte + 3]])
+            }),
+            target_output_power_tx: std::array::from_fn(|i| {
+                let byte = 72 + i * 2;
+                i16::from_be_bytes([buf[byte], buf[byte + 1]])
+            }),
+            tuning_in_progress_tx: std::array::from_fn(|i| {
+                let byte = 94 + i;
+                (buf[byte] >> 1) & 1 != 0
+            }),
+            wavelength_unlock_status_tx: std::array::from_fn(|i| {
+                let byte = 94 + i;
+                (buf[byte] >> 0) & 1 != 0
+            }),
+            laser_tuning_flag_summary_tx: std::array::from_fn(|i| (buf[102] >> i) & 1 != 0),
+            target_output_power_oor_flag_tx: std::array::from_fn(|i| {
+                let byte = 103 + i;
+                (buf[byte] >> 5) & 1 != 0
+            }),
+            fine_tuning_out_of_range_flag_tx: std::array::from_fn(|i| {
+                let byte = 103 + i;
+                (buf[byte] >> 4) & 1 != 0
+            }),
+            tuning_not_accepted_flag_tx: std::array::from_fn(|i| {
+                let byte = 103 + i;
+                (buf[byte] >> 3) & 1 != 0
+            }),
+            invalid_channel_number_flag_tx: std::array::from_fn(|i| {
+                let byte = 103 + i;
+                (buf[byte] >> 2) & 1 != 0
+            }),
+            wavelength_unlocked_flag_tx: std::array::from_fn(|i| {
+                let byte = 103 + i;
+                (buf[byte] >> 1) & 1 != 0
+            }),
+            tuning_complete_flag_tx: std::array::from_fn(|i| {
+                let byte = 103 + i;
+                (buf[byte] >> 0) & 1 != 0
+            }),
+            target_output_power_oor_mask_tx: std::array::from_fn(|i| {
+                let byte = 111 + i;
+                (buf[byte] >> 5) & 1 != 0
+            }),
+            fine_tuning_out_of_range_mask_tx: std::array::from_fn(|i| {
+                let byte = 111 + i;
+                (buf[byte] >> 4) & 1 != 0
+            }),
+            tuning_not_accepted_mask_tx: std::array::from_fn(|i| {
+                let byte = 111 + i;
+                (buf[byte] >> 3) & 1 != 0
+            }),
+            invalid_channel_mask_tx: std::array::from_fn(|i| {
+                let byte = 111 + i;
+                (buf[byte] >> 2) & 1 != 0
+            }),
+            wavelength_unlocked_mask_tx: std::array::from_fn(|i| {
+                let byte = 111 + i;
+                (buf[byte] >> 1) & 1 != 0
+            }),
+            tuning_complete_mask_tx: std::array::from_fn(|i| {
+                let byte = 111 + i;
+                (buf[byte] >> 0) & 1 != 0
+            }),
         }
     }
 
@@ -366,36 +231,8 @@ impl CmisPage12hTunableLaser {
         value: u8,
     ) -> Result<(), openxcvr_core::supplied::SpanError> {
         match index {
-            0 => {
-                buf[0] = (buf[0] & !(0x0fu8 << 4)) | ((value & 0x0f) << 4);
-                Ok(())
-            }
-            1 => {
-                buf[1] = (buf[1] & !(0x0fu8 << 4)) | ((value & 0x0f) << 4);
-                Ok(())
-            }
-            2 => {
-                buf[2] = (buf[2] & !(0x0fu8 << 4)) | ((value & 0x0f) << 4);
-                Ok(())
-            }
-            3 => {
-                buf[3] = (buf[3] & !(0x0fu8 << 4)) | ((value & 0x0f) << 4);
-                Ok(())
-            }
-            4 => {
-                buf[4] = (buf[4] & !(0x0fu8 << 4)) | ((value & 0x0f) << 4);
-                Ok(())
-            }
-            5 => {
-                buf[5] = (buf[5] & !(0x0fu8 << 4)) | ((value & 0x0f) << 4);
-                Ok(())
-            }
-            6 => {
-                buf[6] = (buf[6] & !(0x0fu8 << 4)) | ((value & 0x0f) << 4);
-                Ok(())
-            }
-            7 => {
-                buf[7] = (buf[7] & !(0x0fu8 << 4)) | ((value & 0x0f) << 4);
+            0..=7 => {
+                buf[index] = (buf[index] & !(0x0fu8 << 4)) | ((value & 0x0f) << 4);
                 Ok(())
             }
             _ => Err(openxcvr_core::supplied::SpanError::InvalidIndex(
@@ -410,36 +247,8 @@ impl CmisPage12hTunableLaser {
         value: bool,
     ) -> Result<(), openxcvr_core::supplied::SpanError> {
         match index {
-            0 => {
-                buf[0] = (buf[0] & !(1u8 << 0)) | ((value as u8) << 0);
-                Ok(())
-            }
-            1 => {
-                buf[1] = (buf[1] & !(1u8 << 0)) | ((value as u8) << 0);
-                Ok(())
-            }
-            2 => {
-                buf[2] = (buf[2] & !(1u8 << 0)) | ((value as u8) << 0);
-                Ok(())
-            }
-            3 => {
-                buf[3] = (buf[3] & !(1u8 << 0)) | ((value as u8) << 0);
-                Ok(())
-            }
-            4 => {
-                buf[4] = (buf[4] & !(1u8 << 0)) | ((value as u8) << 0);
-                Ok(())
-            }
-            5 => {
-                buf[5] = (buf[5] & !(1u8 << 0)) | ((value as u8) << 0);
-                Ok(())
-            }
-            6 => {
-                buf[6] = (buf[6] & !(1u8 << 0)) | ((value as u8) << 0);
-                Ok(())
-            }
-            7 => {
-                buf[7] = (buf[7] & !(1u8 << 0)) | ((value as u8) << 0);
+            0..=7 => {
+                buf[index] = (buf[index] & !(1u8 << 0)) | ((value as u8) << 0);
                 Ok(())
             }
             _ => Err(openxcvr_core::supplied::SpanError::InvalidIndex(
@@ -454,36 +263,9 @@ impl CmisPage12hTunableLaser {
         value: i16,
     ) -> Result<(), openxcvr_core::supplied::SpanError> {
         match index {
-            0 => {
-                buf[8..10].copy_from_slice(&value.to_be_bytes());
-                Ok(())
-            }
-            1 => {
-                buf[10..12].copy_from_slice(&value.to_be_bytes());
-                Ok(())
-            }
-            2 => {
-                buf[12..14].copy_from_slice(&value.to_be_bytes());
-                Ok(())
-            }
-            3 => {
-                buf[14..16].copy_from_slice(&value.to_be_bytes());
-                Ok(())
-            }
-            4 => {
-                buf[16..18].copy_from_slice(&value.to_be_bytes());
-                Ok(())
-            }
-            5 => {
-                buf[18..20].copy_from_slice(&value.to_be_bytes());
-                Ok(())
-            }
-            6 => {
-                buf[20..22].copy_from_slice(&value.to_be_bytes());
-                Ok(())
-            }
-            7 => {
-                buf[22..24].copy_from_slice(&value.to_be_bytes());
+            0..=7 => {
+                let byte = 8 + index * 2;
+                buf[byte..byte + 2].copy_from_slice(&value.to_be_bytes());
                 Ok(())
             }
             _ => Err(openxcvr_core::supplied::SpanError::InvalidIndex(
@@ -498,36 +280,9 @@ impl CmisPage12hTunableLaser {
         value: i16,
     ) -> Result<(), openxcvr_core::supplied::SpanError> {
         match index {
-            0 => {
-                buf[24..26].copy_from_slice(&value.to_be_bytes());
-                Ok(())
-            }
-            1 => {
-                buf[26..28].copy_from_slice(&value.to_be_bytes());
-                Ok(())
-            }
-            2 => {
-                buf[28..30].copy_from_slice(&value.to_be_bytes());
-                Ok(())
-            }
-            3 => {
-                buf[30..32].copy_from_slice(&value.to_be_bytes());
-                Ok(())
-            }
-            4 => {
-                buf[32..34].copy_from_slice(&value.to_be_bytes());
-                Ok(())
-            }
-            5 => {
-                buf[34..36].copy_from_slice(&value.to_be_bytes());
-                Ok(())
-            }
-            6 => {
-                buf[36..38].copy_from_slice(&value.to_be_bytes());
-                Ok(())
-            }
-            7 => {
-                buf[38..40].copy_from_slice(&value.to_be_bytes());
+            0..=7 => {
+                let byte = 24 + index * 2;
+                buf[byte..byte + 2].copy_from_slice(&value.to_be_bytes());
                 Ok(())
             }
             _ => Err(openxcvr_core::supplied::SpanError::InvalidIndex(
@@ -542,36 +297,9 @@ impl CmisPage12hTunableLaser {
         value: i16,
     ) -> Result<(), openxcvr_core::supplied::SpanError> {
         match index {
-            0 => {
-                buf[72..74].copy_from_slice(&value.to_be_bytes());
-                Ok(())
-            }
-            1 => {
-                buf[74..76].copy_from_slice(&value.to_be_bytes());
-                Ok(())
-            }
-            2 => {
-                buf[76..78].copy_from_slice(&value.to_be_bytes());
-                Ok(())
-            }
-            3 => {
-                buf[78..80].copy_from_slice(&value.to_be_bytes());
-                Ok(())
-            }
-            4 => {
-                buf[80..82].copy_from_slice(&value.to_be_bytes());
-                Ok(())
-            }
-            5 => {
-                buf[82..84].copy_from_slice(&value.to_be_bytes());
-                Ok(())
-            }
-            6 => {
-                buf[84..86].copy_from_slice(&value.to_be_bytes());
-                Ok(())
-            }
-            7 => {
-                buf[86..88].copy_from_slice(&value.to_be_bytes());
+            0..=7 => {
+                let byte = 72 + index * 2;
+                buf[byte..byte + 2].copy_from_slice(&value.to_be_bytes());
                 Ok(())
             }
             _ => Err(openxcvr_core::supplied::SpanError::InvalidIndex(
@@ -586,36 +314,9 @@ impl CmisPage12hTunableLaser {
         value: bool,
     ) -> Result<(), openxcvr_core::supplied::SpanError> {
         match index {
-            0 => {
-                buf[111] = (buf[111] & !(1u8 << 5)) | ((value as u8) << 5);
-                Ok(())
-            }
-            1 => {
-                buf[112] = (buf[112] & !(1u8 << 5)) | ((value as u8) << 5);
-                Ok(())
-            }
-            2 => {
-                buf[113] = (buf[113] & !(1u8 << 5)) | ((value as u8) << 5);
-                Ok(())
-            }
-            3 => {
-                buf[114] = (buf[114] & !(1u8 << 5)) | ((value as u8) << 5);
-                Ok(())
-            }
-            4 => {
-                buf[115] = (buf[115] & !(1u8 << 5)) | ((value as u8) << 5);
-                Ok(())
-            }
-            5 => {
-                buf[116] = (buf[116] & !(1u8 << 5)) | ((value as u8) << 5);
-                Ok(())
-            }
-            6 => {
-                buf[117] = (buf[117] & !(1u8 << 5)) | ((value as u8) << 5);
-                Ok(())
-            }
-            7 => {
-                buf[118] = (buf[118] & !(1u8 << 5)) | ((value as u8) << 5);
+            0..=7 => {
+                let byte = 111 + index;
+                buf[byte] = (buf[byte] & !(1u8 << 5)) | ((value as u8) << 5);
                 Ok(())
             }
             _ => Err(openxcvr_core::supplied::SpanError::InvalidIndex(
@@ -630,36 +331,9 @@ impl CmisPage12hTunableLaser {
         value: bool,
     ) -> Result<(), openxcvr_core::supplied::SpanError> {
         match index {
-            0 => {
-                buf[111] = (buf[111] & !(1u8 << 4)) | ((value as u8) << 4);
-                Ok(())
-            }
-            1 => {
-                buf[112] = (buf[112] & !(1u8 << 4)) | ((value as u8) << 4);
-                Ok(())
-            }
-            2 => {
-                buf[113] = (buf[113] & !(1u8 << 4)) | ((value as u8) << 4);
-                Ok(())
-            }
-            3 => {
-                buf[114] = (buf[114] & !(1u8 << 4)) | ((value as u8) << 4);
-                Ok(())
-            }
-            4 => {
-                buf[115] = (buf[115] & !(1u8 << 4)) | ((value as u8) << 4);
-                Ok(())
-            }
-            5 => {
-                buf[116] = (buf[116] & !(1u8 << 4)) | ((value as u8) << 4);
-                Ok(())
-            }
-            6 => {
-                buf[117] = (buf[117] & !(1u8 << 4)) | ((value as u8) << 4);
-                Ok(())
-            }
-            7 => {
-                buf[118] = (buf[118] & !(1u8 << 4)) | ((value as u8) << 4);
+            0..=7 => {
+                let byte = 111 + index;
+                buf[byte] = (buf[byte] & !(1u8 << 4)) | ((value as u8) << 4);
                 Ok(())
             }
             _ => Err(openxcvr_core::supplied::SpanError::InvalidIndex(
@@ -674,36 +348,9 @@ impl CmisPage12hTunableLaser {
         value: bool,
     ) -> Result<(), openxcvr_core::supplied::SpanError> {
         match index {
-            0 => {
-                buf[111] = (buf[111] & !(1u8 << 3)) | ((value as u8) << 3);
-                Ok(())
-            }
-            1 => {
-                buf[112] = (buf[112] & !(1u8 << 3)) | ((value as u8) << 3);
-                Ok(())
-            }
-            2 => {
-                buf[113] = (buf[113] & !(1u8 << 3)) | ((value as u8) << 3);
-                Ok(())
-            }
-            3 => {
-                buf[114] = (buf[114] & !(1u8 << 3)) | ((value as u8) << 3);
-                Ok(())
-            }
-            4 => {
-                buf[115] = (buf[115] & !(1u8 << 3)) | ((value as u8) << 3);
-                Ok(())
-            }
-            5 => {
-                buf[116] = (buf[116] & !(1u8 << 3)) | ((value as u8) << 3);
-                Ok(())
-            }
-            6 => {
-                buf[117] = (buf[117] & !(1u8 << 3)) | ((value as u8) << 3);
-                Ok(())
-            }
-            7 => {
-                buf[118] = (buf[118] & !(1u8 << 3)) | ((value as u8) << 3);
+            0..=7 => {
+                let byte = 111 + index;
+                buf[byte] = (buf[byte] & !(1u8 << 3)) | ((value as u8) << 3);
                 Ok(())
             }
             _ => Err(openxcvr_core::supplied::SpanError::InvalidIndex(
@@ -718,36 +365,9 @@ impl CmisPage12hTunableLaser {
         value: bool,
     ) -> Result<(), openxcvr_core::supplied::SpanError> {
         match index {
-            0 => {
-                buf[111] = (buf[111] & !(1u8 << 2)) | ((value as u8) << 2);
-                Ok(())
-            }
-            1 => {
-                buf[112] = (buf[112] & !(1u8 << 2)) | ((value as u8) << 2);
-                Ok(())
-            }
-            2 => {
-                buf[113] = (buf[113] & !(1u8 << 2)) | ((value as u8) << 2);
-                Ok(())
-            }
-            3 => {
-                buf[114] = (buf[114] & !(1u8 << 2)) | ((value as u8) << 2);
-                Ok(())
-            }
-            4 => {
-                buf[115] = (buf[115] & !(1u8 << 2)) | ((value as u8) << 2);
-                Ok(())
-            }
-            5 => {
-                buf[116] = (buf[116] & !(1u8 << 2)) | ((value as u8) << 2);
-                Ok(())
-            }
-            6 => {
-                buf[117] = (buf[117] & !(1u8 << 2)) | ((value as u8) << 2);
-                Ok(())
-            }
-            7 => {
-                buf[118] = (buf[118] & !(1u8 << 2)) | ((value as u8) << 2);
+            0..=7 => {
+                let byte = 111 + index;
+                buf[byte] = (buf[byte] & !(1u8 << 2)) | ((value as u8) << 2);
                 Ok(())
             }
             _ => Err(openxcvr_core::supplied::SpanError::InvalidIndex(
@@ -762,36 +382,9 @@ impl CmisPage12hTunableLaser {
         value: bool,
     ) -> Result<(), openxcvr_core::supplied::SpanError> {
         match index {
-            0 => {
-                buf[111] = (buf[111] & !(1u8 << 1)) | ((value as u8) << 1);
-                Ok(())
-            }
-            1 => {
-                buf[112] = (buf[112] & !(1u8 << 1)) | ((value as u8) << 1);
-                Ok(())
-            }
-            2 => {
-                buf[113] = (buf[113] & !(1u8 << 1)) | ((value as u8) << 1);
-                Ok(())
-            }
-            3 => {
-                buf[114] = (buf[114] & !(1u8 << 1)) | ((value as u8) << 1);
-                Ok(())
-            }
-            4 => {
-                buf[115] = (buf[115] & !(1u8 << 1)) | ((value as u8) << 1);
-                Ok(())
-            }
-            5 => {
-                buf[116] = (buf[116] & !(1u8 << 1)) | ((value as u8) << 1);
-                Ok(())
-            }
-            6 => {
-                buf[117] = (buf[117] & !(1u8 << 1)) | ((value as u8) << 1);
-                Ok(())
-            }
-            7 => {
-                buf[118] = (buf[118] & !(1u8 << 1)) | ((value as u8) << 1);
+            0..=7 => {
+                let byte = 111 + index;
+                buf[byte] = (buf[byte] & !(1u8 << 1)) | ((value as u8) << 1);
                 Ok(())
             }
             _ => Err(openxcvr_core::supplied::SpanError::InvalidIndex(
@@ -806,36 +399,9 @@ impl CmisPage12hTunableLaser {
         value: bool,
     ) -> Result<(), openxcvr_core::supplied::SpanError> {
         match index {
-            0 => {
-                buf[111] = (buf[111] & !(1u8 << 0)) | ((value as u8) << 0);
-                Ok(())
-            }
-            1 => {
-                buf[112] = (buf[112] & !(1u8 << 0)) | ((value as u8) << 0);
-                Ok(())
-            }
-            2 => {
-                buf[113] = (buf[113] & !(1u8 << 0)) | ((value as u8) << 0);
-                Ok(())
-            }
-            3 => {
-                buf[114] = (buf[114] & !(1u8 << 0)) | ((value as u8) << 0);
-                Ok(())
-            }
-            4 => {
-                buf[115] = (buf[115] & !(1u8 << 0)) | ((value as u8) << 0);
-                Ok(())
-            }
-            5 => {
-                buf[116] = (buf[116] & !(1u8 << 0)) | ((value as u8) << 0);
-                Ok(())
-            }
-            6 => {
-                buf[117] = (buf[117] & !(1u8 << 0)) | ((value as u8) << 0);
-                Ok(())
-            }
-            7 => {
-                buf[118] = (buf[118] & !(1u8 << 0)) | ((value as u8) << 0);
+            0..=7 => {
+                let byte = 111 + index;
+                buf[byte] = (buf[byte] & !(1u8 << 0)) | ((value as u8) << 0);
                 Ok(())
             }
             _ => Err(openxcvr_core::supplied::SpanError::InvalidIndex(

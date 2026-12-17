@@ -69,76 +69,25 @@ pub struct CmisPage19hStatusExtension {
 impl CmisPage19hStatusExtension {
     pub fn decode(buf: &[u8; 128]) -> Self {
         Self {
-            app_sel_code_tx: [
-                (buf[0] >> 4) & 0x0f,
-                (buf[1] >> 4) & 0x0f,
-                (buf[2] >> 4) & 0x0f,
-                (buf[3] >> 4) & 0x0f,
-                (buf[4] >> 4) & 0x0f,
-                (buf[5] >> 4) & 0x0f,
-                (buf[6] >> 4) & 0x0f,
-                (buf[7] >> 4) & 0x0f,
-            ],
-            data_path_id_tx: [
-                (buf[0] >> 1) & 0x07,
-                (buf[1] >> 1) & 0x07,
-                (buf[2] >> 1) & 0x07,
-                (buf[3] >> 1) & 0x07,
-                (buf[4] >> 1) & 0x07,
-                (buf[5] >> 1) & 0x07,
-                (buf[6] >> 1) & 0x07,
-                (buf[7] >> 1) & 0x07,
-            ],
-            explicit_control_tx: [
-                (buf[0] >> 0) & 1 != 0,
-                (buf[1] >> 0) & 1 != 0,
-                (buf[2] >> 0) & 1 != 0,
-                (buf[3] >> 0) & 1 != 0,
-                (buf[4] >> 0) & 1 != 0,
-                (buf[5] >> 0) & 1 != 0,
-                (buf[6] >> 0) & 1 != 0,
-                (buf[7] >> 0) & 1 != 0,
-            ],
-            app_sel_code_rx: [
-                (buf[8] >> 4) & 0x0f,
-                (buf[9] >> 4) & 0x0f,
-                (buf[10] >> 4) & 0x0f,
-                (buf[11] >> 4) & 0x0f,
-                (buf[12] >> 4) & 0x0f,
-                (buf[13] >> 4) & 0x0f,
-                (buf[14] >> 4) & 0x0f,
-                (buf[15] >> 4) & 0x0f,
-            ],
-            data_path_id_rx: [
-                (buf[8] >> 1) & 0x07,
-                (buf[9] >> 1) & 0x07,
-                (buf[10] >> 1) & 0x07,
-                (buf[11] >> 1) & 0x07,
-                (buf[12] >> 1) & 0x07,
-                (buf[13] >> 1) & 0x07,
-                (buf[14] >> 1) & 0x07,
-                (buf[15] >> 1) & 0x07,
-            ],
-            explicit_control_rx: [
-                (buf[8] >> 0) & 1 != 0,
-                (buf[9] >> 0) & 1 != 0,
-                (buf[10] >> 0) & 1 != 0,
-                (buf[11] >> 0) & 1 != 0,
-                (buf[12] >> 0) & 1 != 0,
-                (buf[13] >> 0) & 1 != 0,
-                (buf[14] >> 0) & 1 != 0,
-                (buf[15] >> 0) & 1 != 0,
-            ],
-            acs_nad_block_index: [
-                buf[16] & 0x0f,
-                buf[17] & 0x0f,
-                buf[18] & 0x0f,
-                buf[19] & 0x0f,
-                buf[20] & 0x0f,
-                buf[21] & 0x0f,
-                buf[22] & 0x0f,
-                buf[23] & 0x0f,
-            ],
+            app_sel_code_tx: std::array::from_fn(|i| (buf[i] >> 4) & 0x0f),
+            data_path_id_tx: std::array::from_fn(|i| (buf[i] >> 1) & 0x07),
+            explicit_control_tx: std::array::from_fn(|i| (buf[i] >> 0) & 1 != 0),
+            app_sel_code_rx: std::array::from_fn(|i| {
+                let byte = 8 + i;
+                (buf[byte] >> 4) & 0x0f
+            }),
+            data_path_id_rx: std::array::from_fn(|i| {
+                let byte = 8 + i;
+                (buf[byte] >> 1) & 0x07
+            }),
+            explicit_control_rx: std::array::from_fn(|i| {
+                let byte = 8 + i;
+                (buf[byte] >> 0) & 1 != 0
+            }),
+            acs_nad_block_index: std::array::from_fn(|i| {
+                let byte = 16 + i;
+                buf[byte] & 0x0f
+            }),
             acs_versatile_control_set_parameter_space: <[u8; 56]>::try_from(&buf[24..80]).unwrap(),
             reserved_page_19h_208_255: <[u8; 48]>::try_from(&buf[80..128]).unwrap(),
         }

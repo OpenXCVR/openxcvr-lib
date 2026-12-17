@@ -37,14 +37,14 @@ enum Commands {
         #[arg(long, default_value = "schemas")]
         schemas: PathBuf,
         /// Generate the packaged families, all Markdown namespaces, and unified surfaces in the current directory.
-        #[arg(long, conflicts_with_all = ["spec_set", "spec", "out", "lang", "catalog_instances_out"])]
+        #[arg(long, conflicts_with_all = ["spec_set", "spec", "catalog_instances_out"])]
         all: bool,
         /// Generate selected surfaces in the current directory (cmis,sff-8636,sff-8472,cmis-lt-1.0,unified).
-        #[arg(long, conflicts_with_all = ["spec", "out", "lang", "catalog_instances_out"])]
+        #[arg(long, conflicts_with_all = ["spec", "catalog_instances_out"])]
         spec_set: Option<String>,
         #[arg(long)]
         spec: Option<String>,
-        /// Single-target output directory (default: generated).
+        /// Single-target output directory (default: generated), or Markdown output override with --lang markdown.
         #[arg(long)]
         out: Option<PathBuf>,
         /// Output language: rust (default), python, go, php, c, typescript, java, csharp, openapi, or markdown.
@@ -60,6 +60,20 @@ enum Commands {
         schemas: PathBuf,
         #[arg(long, default_value = "generated")]
         out: PathBuf,
+    },
+    /// Emit the authoritative generated file ownership manifest directly from schemas and emitters.
+    Manifest {
+        #[arg(long, default_value = "schemas")]
+        schemas: PathBuf,
+        /// Output format (json).
+        #[arg(long, default_value = "json")]
+        format: String,
+        /// Restrict manifest to a single output language.
+        #[arg(long)]
+        lang: Option<String>,
+        /// Restrict manifest to a comma-separated spec set instead of all surfaces.
+        #[arg(long)]
+        spec_set: Option<String>,
     },
 }
 
@@ -77,6 +91,20 @@ fn main() -> anyhow::Result<()> {
         Commands::GenerateVolatility { schemas, out } => {
             dispatch::generate_volatility(&schemas, &out)
         }
+        Commands::Manifest {
+            schemas,
+            format,
+            lang,
+            spec_set,
+        } => {
+            let selection = match spec_set.as_deref() {
+                Some(set) => BatchSelection::SpecSet(set),
+                None => BatchSelection::All,
+            };
+            let rendered = dispatch::emit_manifest(&schemas, &format, selection, lang.as_deref())?;
+            println!("{rendered}");
+            Ok(())
+        }
         Commands::Generate {
             schemas,
             all,
@@ -87,9 +115,19 @@ fn main() -> anyhow::Result<()> {
             catalog_instances_out,
         } => {
             if all {
-                dispatch::generate_batch(&schemas, BatchSelection::All)
+                dispatch::generate_batch_with_options(
+                    &schemas,
+                    BatchSelection::All,
+                    lang.as_deref(),
+                    out.as_deref(),
+                )
             } else if let Some(spec_set) = spec_set.as_deref() {
-                dispatch::generate_batch(&schemas, BatchSelection::SpecSet(spec_set))
+                dispatch::generate_batch_with_options(
+                    &schemas,
+                    BatchSelection::SpecSet(spec_set),
+                    lang.as_deref(),
+                    out.as_deref(),
+                )
             } else {
                 dispatch::generate_with_options(
                     &schemas,

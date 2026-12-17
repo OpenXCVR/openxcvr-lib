@@ -31,6 +31,18 @@ const BINDING_SPECS: [&str; 3] = ["cmis", "sff-8636", "sff-8472"];
 const COMPANION_SPEC: &str = "cmis-lt-1.0";
 const TS_PACKAGE_GENERATED: &str = "bindings/typescript/generated";
 const UNIFIED_LANGS: [&str; 6] = ["rust", "c", "python", "go", "php", "markdown"];
+const SUPPORTED_LANGS: [&str; 10] = [
+    "rust",
+    "python",
+    "go",
+    "php",
+    "c",
+    "typescript",
+    "java",
+    "csharp",
+    "openapi",
+    "markdown",
+];
 
 pub enum BatchSelection<'a> {
     All,
@@ -41,8 +53,289 @@ pub enum BatchSelection<'a> {
 /// the current directory. Formatting and OpenAPI-derived TypeScript are
 /// postprocessing and are not part of the schema generation request.
 pub fn generate_batch(schemas: &Path, selection: BatchSelection<'_>) -> anyhow::Result<()> {
+    generate_batch_with_options(schemas, selection, None, None)
+}
+
+/// Generate batch surfaces, optionally filtered to one `--lang` (and an `--out`
+/// override when `--lang markdown`).
+pub fn generate_batch_with_options(
+    schemas: &Path,
+    selection: BatchSelection<'_>,
+    lang_filter: Option<&str>,
+    out_override: Option<&Path>,
+) -> anyhow::Result<()> {
+    let (work, markdown_indexes_checked) =
+        build_batch_work(schemas, selection, lang_filter, out_override)?;
+    if work.is_empty() {
+        return Ok(());
+    }
+    generate_targets(schemas, &work, markdown_indexes_checked)
+}
+
+#[derive(serde::Serialize)]
+struct ManifestReport {
+    schema_version: u32,
+    languages: Vec<String>,
+    targets: Vec<ManifestTarget>,
+    files: Vec<ManifestFile>,
+    domains: Vec<ManifestDomain>,
+}
+
+#[derive(serde::Serialize)]
+struct ManifestTarget {
+    spec: Option<String>,
+    lang: String,
+    out: String,
+    files: Vec<String>,
+}
+
+#[derive(serde::Serialize)]
+struct ManifestFile {
+    path: String,
+    lang: String,
+    spec: Option<String>,
+    out: String,
+}
+
+#[derive(serde::Serialize, Clone, PartialEq, Eq, PartialOrd, Ord)]
+struct ManifestDomain {
+    root: String,
+    rule: String,
+    lang: String,
+}
+
+/// Emit the authoritative generated file ownership manifest directly from the
+/// schemas and emitters without writing any generated output files.
+pub fn emit_manifest(
+    schemas: &Path,
+    format: &str,
+    selection: BatchSelection<'_>,
+    lang_filter: Option<&str>,
+) -> anyhow::Result<String> {
+    anyhow::ensure!(
+        format == "json",
+        "unsupported --format {format:?}; expected json"
+    );
+    let (work, markdown_indexes_checked) = build_batch_work(schemas, selection, lang_filter, None)?;
+    let (plans, _) = plan_targets(schemas, &work, markdown_indexes_checked)?;
+
+    let mut languages = BTreeSet::new();
+    let mut targets = Vec::new();
+    let mut files_map: BTreeMap<String, ManifestFile> = BTreeMap::new();
+    let mut domains_map: BTreeMap<String, ManifestDomain> = BTreeMap::new();
+
+    for plan in &plans {
+        languages.insert(plan.target.lang.clone());
+        let out_str = posix_rel_path(&plan.target.out)?;
+        let mut target_files = Vec::new();
+        for planned in &plan.files {
+            let rel_path = posix_rel_path(&planned.path)?;
+            target_files.push(rel_path.clone());
+            files_map.entry(rel_path.clone()).or_insert(ManifestFile {
+                path: rel_path.clone(),
+                lang: plan.target.lang.clone(),
+                spec: plan.target.spec.clone(),
+                out: out_str.clone(),
+            });
+            let domain = classify_manifest_domain(&rel_path, &plan.target.lang, &out_str);
+            if let Some(existing) = domains_map.get(&domain.root) {
+                anyhow::ensure!(
+                    existing == &domain,
+                    "conflicting manifest domain at {}: {:?} vs {:?}",
+                    domain.root,
+                    (existing.rule.as_str(), existing.lang.as_str()),
+                    (domain.rule.as_str(), domain.lang.as_str()),
+                );
+            } else {
+                domains_map.insert(domain.root.clone(), domain);
+            }
+        }
+        target_files.sort();
+        target_files.dedup();
+        targets.push(ManifestTarget {
+            spec: plan.target.spec.clone(),
+            lang: plan.target.lang.clone(),
+            out: out_str,
+            files: target_files,
+        });
+    }
+
+    let report = ManifestReport {
+        schema_version: 1,
+        languages: languages.into_iter().collect(),
+        targets,
+        files: files_map.into_values().collect(),
+        domains: domains_map.into_values().collect(),
+    };
+    Ok(serde_json::to_string_pretty(&report)?)
+}
+
+fn posix_rel_path(path: &Path) -> anyhow::Result<String> {
+    use std::path::Component;
+    let mut parts = Vec::new();
+    for component in path.components() {
+        match component {
+            Component::CurDir => {}
+            Component::Normal(part) => {
+                let s = part
+                    .to_str()
+                    .ok_or_else(|| anyhow::anyhow!("non-UTF8 manifest path: {}", path.display()))?;
+                parts.push(s);
+            }
+            _ => anyhow::bail!("unsafe or non-relative manifest path: {}", path.display()),
+        }
+    }
+    anyhow::ensure!(
+        !parts.is_empty(),
+        "empty relative manifest path: {}",
+        path.display()
+    );
+    Ok(parts.join("/"))
+}
+
+fn classify_manifest_domain(rel_path: &str, lang: &str, out_str: &str) -> ManifestDomain {
+    if out_str == TS_PACKAGE_GENERATED {
+        if let Some(rest) = rel_path.strip_prefix("bindings/typescript/generated/enums/") {
+            if !rest.contains('/') && rest.ends_with(".ts") {
+                return ManifestDomain {
+                    root: "bindings/typescript/generated/enums".to_string(),
+                    rule: "flat-ts".to_string(),
+                    lang: lang.to_string(),
+                };
+            }
+        }
+        if let Some(rest) = rel_path.strip_prefix("bindings/typescript/generated/") {
+            if !rest.contains('/') && rest.ends_with(".ts") {
+                return ManifestDomain {
+                    root: "bindings/typescript/generated".to_string(),
+                    rule: "flat-ts".to_string(),
+                    lang: lang.to_string(),
+                };
+            }
+        }
+        return ManifestDomain {
+            root: rel_path.to_string(),
+            rule: "exact-file".to_string(),
+            lang: lang.to_string(),
+        };
+    }
+
+    if lang == "markdown" {
+        if let Some(rest) = rel_path.strip_prefix("docs/reference/") {
+            let segs: Vec<&str> = rest.split('/').collect();
+            if segs.len() == 3 && matches!(segs[1], "pages" | "enums") && segs[2].ends_with(".md") {
+                return ManifestDomain {
+                    root: format!("docs/reference/{}/{}", segs[0], segs[1]),
+                    rule: "flat-md".to_string(),
+                    lang: lang.to_string(),
+                };
+            }
+        }
+        return ManifestDomain {
+            root: rel_path.to_string(),
+            rule: "exact-file".to_string(),
+            lang: lang.to_string(),
+        };
+    }
+
+    let leaf = out_str.rsplit('/').next().unwrap_or("");
+    if matches!(leaf, "generated" | "_generated" | "Generated")
+        && !out_str.starts_with("docs/reference/")
+        && !out_str.starts_with("bindings/typescript/generated/")
+    {
+        return ManifestDomain {
+            root: out_str.to_string(),
+            rule: "recursive-files".to_string(),
+            lang: lang.to_string(),
+        };
+    }
+
+    ManifestDomain {
+        root: rel_path.to_string(),
+        rule: "exact-file".to_string(),
+        lang: lang.to_string(),
+    }
+}
+
+fn validate_lang_name(lang: &str) -> anyhow::Result<()> {
+    if !SUPPORTED_LANGS.contains(&lang) {
+        anyhow::bail!(
+            "unsupported --lang {lang:?}; expected rust, python, go, php, c, typescript, java, csharp, openapi, or markdown"
+        );
+    }
+    Ok(())
+}
+
+fn build_batch_work(
+    schemas: &Path,
+    selection: BatchSelection<'_>,
+    lang_filter: Option<&str>,
+    out_override: Option<&Path>,
+) -> anyhow::Result<(Vec<Target>, bool)> {
+    if let Some(lang) = lang_filter {
+        validate_lang_name(lang)?;
+    }
+    if out_override.is_some() && lang_filter != Some("markdown") {
+        anyhow::bail!("--out cannot be used with --all or --spec-set unless --lang markdown");
+    }
+
+    let markdown_only = lang_filter == Some("markdown");
+    let markdown_out = out_override
+        .map(Path::to_path_buf)
+        .unwrap_or_else(|| PathBuf::from("docs/reference"));
+
+    if markdown_only {
+        let mut work = Vec::new();
+        match selection {
+            BatchSelection::All => {
+                let namespaces = markdown_namespaces(schemas)?;
+                for spec in ordered_namespaces(&namespaces)? {
+                    work.push(Target {
+                        spec: Some(spec.to_string()),
+                        lang: "markdown".to_string(),
+                        out: markdown_out.clone(),
+                        catalog_instances_out: None,
+                    });
+                }
+                if schemas.join("unified/vocabulary.yaml").is_file() {
+                    work.push(Target {
+                        spec: Some("unified".to_string()),
+                        lang: "markdown".to_string(),
+                        out: markdown_out,
+                        catalog_instances_out: None,
+                    });
+                }
+                return Ok((work, true));
+            }
+            BatchSelection::SpecSet(set) => {
+                let mut seen = BTreeSet::new();
+                for spec in set.split(',') {
+                    anyhow::ensure!(
+                        !spec.is_empty(),
+                        "empty spec in --spec-set; pass a comma-separated list of specs"
+                    );
+                    anyhow::ensure!(
+                        seen.insert(spec),
+                        "duplicate spec {spec:?} in --spec-set would repeat output destinations"
+                    );
+                    work.push(Target {
+                        spec: Some(spec.to_string()),
+                        lang: "markdown".to_string(),
+                        out: markdown_out.clone(),
+                        catalog_instances_out: None,
+                    });
+                }
+                return Ok((work, false));
+            }
+        }
+    }
+
     let (specs, unified, all) = match selection {
-        BatchSelection::All => (BINDING_SPECS.to_vec(), true, true),
+        BatchSelection::All => (
+            BINDING_SPECS.iter().map(|s| (*s).to_string()).collect(),
+            true,
+            true,
+        ),
         BatchSelection::SpecSet(set) => {
             let mut specs = Vec::new();
             let mut seen = BTreeSet::new();
@@ -63,55 +356,86 @@ pub fn generate_batch(schemas: &Path, selection: BatchSelection<'_>) -> anyhow::
                 if spec == "unified" {
                     unified = true;
                 } else {
-                    specs.push(spec);
+                    specs.push(spec.to_string());
+                }
+            }
+            if unified {
+                if let Some(wanted) = lang_filter {
+                    anyhow::ensure!(
+                        UNIFIED_LANGS.contains(&wanted),
+                        "unsupported --lang {wanted} for --spec unified; supported languages: rust, c, python, go, php, markdown"
+                    );
                 }
             }
             (specs, unified, false)
         }
     };
+
+    let wants = |lang: &str| lang_filter.is_none_or(|wanted| wanted == lang);
     let mut work = Vec::new();
     for lang in ["rust", "python", "typescript", "java", "csharp", "openapi"] {
-        for &spec in &specs {
-            if (lang, spec) != ("rust", COMPANION_SPEC) {
+        if !wants(lang) {
+            continue;
+        }
+        for spec in &specs {
+            if (lang, spec.as_str()) != ("rust", COMPANION_SPEC) {
                 work.push(batch_target(spec, lang));
             }
         }
     }
-    let namespaces;
-    if all {
-        namespaces = markdown_namespaces(schemas)?;
-        for spec in ordered_namespaces(&namespaces)? {
-            work.push(batch_target(spec, "markdown"));
-        }
-        // The standalone Markdown default emits the support matrix here;
-        // the final unified step refreshes it, as in regen-all's old order.
-        if schemas.join("unified/vocabulary.yaml").is_file() {
-            work.push(batch_target("unified", "markdown"));
-        }
-    } else {
-        for &spec in &specs {
-            work.push(batch_target(spec, "markdown"));
+    let mut markdown_indexes_checked = false;
+    if wants("markdown") {
+        if all {
+            let namespaces = markdown_namespaces(schemas)?;
+            for spec in ordered_namespaces(&namespaces)? {
+                work.push(batch_target(spec, "markdown"));
+            }
+            // The standalone Markdown default emits the support matrix here;
+            // the final unified step refreshes it, as in regen-all's old order.
+            if schemas.join("unified/vocabulary.yaml").is_file() {
+                work.push(batch_target("unified", "markdown"));
+            }
+            markdown_indexes_checked = true;
+        } else {
+            for spec in &specs {
+                work.push(batch_target(spec, "markdown"));
+            }
         }
     }
-    for &spec in &specs {
+    for spec in &specs {
         for lang in ["c", "go", "php"] {
-            work.push(batch_target(spec, lang));
+            if wants(lang) {
+                work.push(batch_target(spec, lang));
+            }
         }
     }
     if unified {
-        work.extend(UNIFIED_LANGS.map(|lang| batch_target("unified", lang)));
+        let has_unified_vocab = schemas.join("unified/vocabulary.yaml").is_file();
+        for lang in UNIFIED_LANGS {
+            if !wants(lang) {
+                continue;
+            }
+            // Single-language --all degrades gracefully on synthetic fixtures without
+            // schemas/unified/vocabulary.yaml, while full --all and explicit --spec-set
+            // unified always require it.
+            if all && lang_filter.is_some() && !has_unified_vocab {
+                continue;
+            }
+            work.push(batch_target("unified", lang));
+        }
     }
-    generate_targets(schemas, &work, all)
+    Ok((work, markdown_indexes_checked))
 }
 
-struct Target<'a> {
-    spec: Option<&'a str>,
-    lang: &'a str,
+#[derive(Clone)]
+struct Target {
+    spec: Option<String>,
+    lang: String,
     out: PathBuf,
     catalog_instances_out: Option<PathBuf>,
 }
 
-fn batch_target<'a>(spec: &'a str, lang: &'a str) -> Target<'a> {
+fn batch_target(spec: &str, lang: &str) -> Target {
     let out = match (spec, lang) {
         ("cmis", "rust") => "crates/openxcvr-cmis/src/generated",
         ("sff-8636", "rust") => "crates/openxcvr-sff8636/src/generated",
@@ -143,8 +467,8 @@ fn batch_target<'a>(spec: &'a str, lang: &'a str) -> Target<'a> {
         None
     };
     Target {
-        spec: Some(spec),
-        lang,
+        spec: Some(spec.to_string()),
+        lang: lang.to_string(),
         out: out.into(),
         catalog_instances_out,
     }
@@ -264,8 +588,8 @@ pub fn generate_with_options(
     generate_targets(
         schemas,
         &[Target {
-            spec,
-            lang,
+            spec: spec.map(str::to_owned),
+            lang: lang.to_owned(),
             out: out.to_path_buf(),
             catalog_instances_out: catalog_instances_out.map(Path::to_path_buf),
         }],
@@ -310,27 +634,11 @@ pub fn generate_volatility(schemas: &Path, out: &Path) -> anyhow::Result<()> {
     Ok(())
 }
 
-fn validate_target(schemas: &Path, Target { spec, lang, .. }: &Target<'_>) -> anyhow::Result<()> {
-    let lang = *lang;
-    if !matches!(
-        lang,
-        "rust"
-            | "python"
-            | "go"
-            | "php"
-            | "c"
-            | "typescript"
-            | "java"
-            | "csharp"
-            | "openapi"
-            | "markdown"
-    ) {
-        anyhow::bail!(
-            "unsupported --lang {lang:?}; expected rust, python, go, php, c, typescript, java, csharp, openapi, or markdown"
-        );
-    }
-    if let Some(spec) = spec {
-        if *spec == "unified" {
+fn validate_target(schemas: &Path, Target { spec, lang, .. }: &Target) -> anyhow::Result<()> {
+    let lang = lang.as_str();
+    validate_lang_name(lang)?;
+    if let Some(spec) = spec.as_deref() {
+        if spec == "unified" {
             anyhow::ensure!(UNIFIED_LANGS.contains(&lang),
                 "unsupported --lang {lang} for --spec unified; supported languages: rust, c, python, go, php, markdown");
         } else {
@@ -347,13 +655,30 @@ fn validate_target(schemas: &Path, Target { spec, lang, .. }: &Target<'_>) -> an
 
 fn generate_targets(
     schemas: &Path,
-    work: &[Target<'_>],
+    work: &[Target],
     markdown_indexes_checked: bool,
 ) -> anyhow::Result<()> {
-    let has_unified = work.iter().any(|target| target.spec == Some("unified"));
+    let (plans, loaded) = plan_targets(schemas, work, markdown_indexes_checked)?;
+    validate_destinations(&plans)?;
+    for plan in plans {
+        plan.emit(schemas, &loaded)?;
+    }
+    Ok(())
+}
+
+type LoadedSpecs = BTreeMap<Option<String>, LoadedSpec>;
+
+fn plan_targets(
+    schemas: &Path,
+    work: &[Target],
+    markdown_indexes_checked: bool,
+) -> anyhow::Result<(Vec<OutputPlan>, LoadedSpecs)> {
+    let has_unified = work
+        .iter()
+        .any(|target| target.spec.as_deref() == Some("unified"));
     let has_markdown = work
         .iter()
-        .any(|target| target.lang == "markdown" && target.spec != Some("unified"));
+        .any(|target| target.lang == "markdown" && target.spec.as_deref() != Some("unified"));
     for target in work {
         validate_target(schemas, target)?;
     }
@@ -362,11 +687,15 @@ fn generate_targets(
     }
 
     let mut cache = SchemaCache::default();
-    let mut loaded = BTreeMap::new();
-    for target in work.iter().filter(|target| target.spec != Some("unified")) {
-        if let std::collections::btree_map::Entry::Vacant(entry) = loaded.entry(target.spec) {
-            let mut spec = cache.load_spec(schemas, target.spec)?;
-            spec.load_behaviour(schemas, target.spec, &mut cache)?;
+    let mut loaded: BTreeMap<Option<String>, LoadedSpec> = BTreeMap::new();
+    for target in work
+        .iter()
+        .filter(|target| target.spec.as_deref() != Some("unified"))
+    {
+        if let std::collections::btree_map::Entry::Vacant(entry) = loaded.entry(target.spec.clone())
+        {
+            let mut spec = cache.load_spec(schemas, target.spec.as_deref())?;
+            spec.load_behaviour(schemas, target.spec.as_deref(), &mut cache)?;
             entry.insert(spec);
         }
     }
@@ -376,10 +705,10 @@ fn generate_targets(
     // vocabulary is present, without imposing checks on unrelated families.
     let mut link = Vec::new();
     for family in SPEC_FAMILIES {
-        let key = Some(family.spec);
+        let key = Some(family.spec.to_string());
         if has_unified && schemas.join(family.spec).join("_index.yaml").is_file() {
             if let std::collections::btree_map::Entry::Vacant(entry) = loaded.entry(key) {
-                entry.insert(cache.load_spec(schemas, key)?);
+                entry.insert(cache.load_spec(schemas, Some(family.spec))?);
             }
             link.push(family.spec);
         } else if loaded.contains_key(&key) {
@@ -391,7 +720,7 @@ fn generate_targets(
         let inputs: Vec<_> = link
             .iter()
             .map(|&spec| {
-                let data = &loaded[&Some(spec)];
+                let data = &loaded[&Some(spec.to_string())];
                 validator::UnifiedFamilyInput {
                     spec,
                     pages: &data.pages,
@@ -408,7 +737,7 @@ fn generate_targets(
     let mut plans = work
         .iter()
         .map(|target| {
-            if target.spec == Some("unified") {
+            if target.spec.as_deref() == Some("unified") {
                 plan_unified(target, model.as_ref().expect("unified model linked"))
             } else {
                 plan_target(schemas, target, &loaded[&target.spec])
@@ -426,19 +755,19 @@ fn generate_targets(
                 .iter()
                 .all(|spec| schemas.join(spec).join("_index.yaml").is_file())
         });
-    let barrel_target = ts_package.map(|target| Target {
-        spec: None,
-        lang: "typescript",
-        out: target
-            .out
-            .parent()
-            .expect("TypeScript package directory")
-            .into(),
-        catalog_instances_out: None,
-    });
-    if let (Some(package), Some(barrel_target)) = (ts_package, &barrel_target) {
+    if let Some(package) = ts_package {
+        let barrel_target = Target {
+            spec: None,
+            lang: "typescript".to_string(),
+            out: package
+                .out
+                .parent()
+                .expect("TypeScript package directory")
+                .into(),
+            catalog_instances_out: None,
+        };
         let barrel = plan_typescript_barrel(schemas, &package.out, &mut cache, &loaded, &plans)?;
-        let mut plan = OutputPlan::new(barrel_target);
+        let mut plan = OutputPlan::new(&barrel_target);
         plan.file(
             barrel_target.out.join("index.ts"),
             barrel,
@@ -446,77 +775,73 @@ fn generate_targets(
         );
         plans.push(plan);
     }
-    let mut instance_targets = Vec::new();
     for target in work {
         if target.lang == "rust" {
-            if let (Some(spec_name), Some(instances_path)) =
-                (target.spec, target.catalog_instances_out.as_ref())
-            {
+            if let (Some(spec_name), Some(instances_path)) = (
+                target.spec.as_deref(),
+                target.catalog_instances_out.as_ref(),
+            ) {
                 if spec_family(spec_name).is_some() {
                     let parent = instances_path
                         .parent()
                         .filter(|p| !p.as_os_str().is_empty())
                         .unwrap_or_else(|| Path::new("."))
                         .to_path_buf();
-                    instance_targets.push((
+                    let inst_target = Target {
+                        spec: Some(spec_name.to_string()),
+                        lang: "rust".to_string(),
+                        out: parent,
+                        catalog_instances_out: None,
+                    };
+                    let data = &loaded[&Some(spec_name.to_string())];
+                    let instances = emitters::rust::catalog::emit_reserved_instances(
                         spec_name,
+                        &data.pages,
+                        &data.info,
+                    )
+                    .map_err(|e| anyhow::anyhow!("catalog instance projection: {e}"))?;
+                    let mut plan = OutputPlan::new(&inst_target);
+                    plan.file(
                         instances_path.clone(),
-                        Target {
-                            spec: Some(spec_name),
-                            lang: "rust",
-                            out: parent,
-                            catalog_instances_out: None,
-                        },
-                    ));
+                        instances,
+                        format_args!("{spec_name} field catalog instances"),
+                    );
+                    plans.push(plan);
                 }
             }
         }
-    }
-    for (spec_name, instances_path, inst_target) in &instance_targets {
-        let data = &loaded[&Some(*spec_name)];
-        let instances =
-            emitters::rust::catalog::emit_reserved_instances(spec_name, &data.pages, &data.info)
-                .map_err(|e| anyhow::anyhow!("catalog instance projection: {e}"))?;
-        let mut plan = OutputPlan::new(inst_target);
-        plan.file(
-            instances_path.clone(),
-            instances,
-            format_args!("{spec_name} field catalog instances"),
-        );
-        plans.push(plan);
     }
     let c_volatility_out = work
         .iter()
         .find(|target| {
             target.lang == "c"
-                && matches!(target.spec, Some("cmis" | "sff-8636" | "sff-8472"))
+                && matches!(
+                    target.spec.as_deref(),
+                    Some("cmis" | "sff-8636" | "sff-8472")
+                )
                 && target.out.ends_with("bindings/c/generated")
         })
         .map(|target| target.out.clone());
-    let volatility_target = c_volatility_out.map(|out| Target {
-        spec: None,
-        lang: "c",
-        out,
-        catalog_instances_out: None,
-    });
-    if let Some(ref vol_target) = volatility_target {
-        if let Some(plan) = plan_c_volatility(schemas, vol_target, &mut cache, &loaded)? {
+    if let Some(out) = c_volatility_out {
+        let vol_target = Target {
+            spec: None,
+            lang: "c".to_string(),
+            out,
+            catalog_instances_out: None,
+        };
+        if let Some(plan) = plan_c_volatility(schemas, &vol_target, &mut cache, &loaded)? {
             plans.push(plan);
         }
     }
-    validate_destinations(&plans)?;
-    for plan in plans {
-        plan.emit(schemas, &loaded)?;
-    }
-    Ok(())
+    Ok((plans, loaded))
 }
 
-fn plan_c_volatility<'a>(
+fn plan_c_volatility(
     schemas: &Path,
-    target: &'a Target<'a>,
+    target: &Target,
     cache: &mut SchemaCache,
-    loaded: &BTreeMap<Option<&str>, LoadedSpec>,
-) -> anyhow::Result<Option<OutputPlan<'a>>> {
+    loaded: &BTreeMap<Option<String>, LoadedSpec>,
+) -> anyhow::Result<Option<OutputPlan>> {
     use crate::emitters::c::volatility::{emit_volatility_c_header, emit_volatility_c_source};
     use crate::ir::version::Family;
 
@@ -532,7 +857,7 @@ fn plan_c_volatility<'a>(
         ("sff-8636", Family::Sff8636, "Sff8636LowerMemory"),
         ("sff-8472", Family::Sff8472, "page_a0h_base_memory"),
     ] {
-        let pages = if let Some(data) = loaded.get(&Some(spec)) {
+        let pages = if let Some(data) = loaded.get(&Some(spec.to_string())) {
             data.pages.clone()
         } else {
             cache.load_spec(schemas, Some(spec))?.pages
@@ -570,8 +895,8 @@ fn plan_typescript_barrel(
     schemas: &Path,
     out: &Path,
     cache: &mut SchemaCache,
-    loaded: &BTreeMap<Option<&str>, LoadedSpec>,
-    selected: &[OutputPlan<'_>],
+    loaded: &BTreeMap<Option<String>, LoadedSpec>,
+    selected: &[OutputPlan],
 ) -> anyhow::Result<String> {
     // Get the trio's module inventory from the same plans used to write the
     // files. Plan, but do not write, missing specs in a subset invocation.
@@ -582,8 +907,8 @@ fn plan_typescript_barrel(
     let targets: Vec<_> = specs
         .into_iter()
         .map(|spec| Target {
-            spec: Some(spec),
-            lang: "typescript",
+            spec: Some(spec.to_string()),
+            lang: "typescript".to_string(),
             out: out.into(),
             catalog_instances_out: None,
         })
@@ -592,14 +917,18 @@ fn plan_typescript_barrel(
     for target in &targets {
         if selected
             .iter()
-            .any(|plan| same_ts_target(plan.target, target))
+            .any(|plan| same_ts_target(&plan.target, target))
         {
             continue;
         }
         let plan = if let Some(data) = loaded.get(&target.spec) {
             plan_target(schemas, target, data)?
         } else {
-            plan_target(schemas, target, &cache.load_spec(schemas, target.spec)?)?
+            plan_target(
+                schemas,
+                target,
+                &cache.load_spec(schemas, target.spec.as_deref())?,
+            )?
         };
         extra.push(plan);
     }
@@ -609,7 +938,7 @@ fn plan_typescript_barrel(
         .filter(|plan| {
             targets
                 .iter()
-                .any(|target| same_ts_target(plan.target, target))
+                .any(|target| same_ts_target(&plan.target, target))
         })
         .chain(extra.iter())
         .enumerate()
@@ -632,19 +961,14 @@ fn plan_typescript_barrel(
     Ok(emitters::typescript::emit_barrel(modules.into_keys()))
 }
 
-fn same_ts_target(a: &Target<'_>, b: &Target<'_>) -> bool {
+fn same_ts_target(a: &Target, b: &Target) -> bool {
     a.lang == b.lang && a.spec == b.spec && a.out == b.out
 }
 
-fn plan_target<'a>(
-    schemas: &Path,
-    target: &'a Target<'a>,
-    data: &LoadedSpec,
-) -> anyhow::Result<OutputPlan<'a>> {
-    let Target {
-        spec, lang, out, ..
-    } = target;
-    let (spec, lang) = (*spec, *lang);
+fn plan_target(schemas: &Path, target: &Target, data: &LoadedSpec) -> anyhow::Result<OutputPlan> {
+    let spec = target.spec.as_deref();
+    let lang = target.lang.as_str();
+    let out = &target.out;
     let LoadedSpec {
         enum_pairs,
         page_pairs,
@@ -1055,8 +1379,8 @@ enum Finish {
     Markdown,
 }
 
-struct OutputPlan<'a> {
-    target: &'a Target<'a>,
+struct OutputPlan {
+    target: Target,
     dirs: Vec<PathBuf>,
     files: Vec<PlannedFile>,
     finish: Finish,
@@ -1071,10 +1395,10 @@ struct PlannedFile {
     source: String,
 }
 
-impl<'a> OutputPlan<'a> {
-    fn new(target: &'a Target<'a>) -> Self {
+impl OutputPlan {
+    fn new(target: &Target) -> Self {
         Self {
-            target,
+            target: target.clone(),
             dirs: vec![target.out.clone()],
             files: Vec::new(),
             finish: Finish::None,
@@ -1101,9 +1425,9 @@ impl<'a> OutputPlan<'a> {
     fn emit(
         self,
         schemas: &Path,
-        loaded: &BTreeMap<Option<&str>, LoadedSpec>,
+        loaded: &BTreeMap<Option<String>, LoadedSpec>,
     ) -> anyhow::Result<()> {
-        let Target { spec, out, .. } = self.target;
+        let Target { spec, out, .. } = &self.target;
         for dir in self.dirs {
             fs::create_dir_all(&dir)
                 .with_context(|| format!("failed to create {}", dir.display()))?;
@@ -1126,7 +1450,7 @@ impl<'a> OutputPlan<'a> {
                 let data = &loaded[spec];
                 emitters::markdown::emit_tree(
                     schemas,
-                    *spec,
+                    spec.as_deref(),
                     out,
                     &data.enum_pairs,
                     &data.page_pairs,
@@ -1145,7 +1469,7 @@ fn plan_markdown(
     spec: Option<&str>,
     out: &Path,
     data: &LoadedSpec,
-    plan: &mut OutputPlan<'_>,
+    plan: &mut OutputPlan,
 ) -> anyhow::Result<()> {
     use emitters::markdown::{enums::enum_file_stem, pages::page_file_stem};
     let namespace = |path: &Path| {
@@ -1187,7 +1511,7 @@ fn plan_markdown(
     Ok(())
 }
 
-fn validate_destinations(plans: &[OutputPlan<'_>]) -> anyhow::Result<()> {
+fn validate_destinations(plans: &[OutputPlan]) -> anyhow::Result<()> {
     use std::path::Component;
 
     fn check_path(path: &Path, dir: bool) -> anyhow::Result<()> {
@@ -1382,11 +1706,8 @@ fn validate_destinations(plans: &[OutputPlan<'_>]) -> anyhow::Result<()> {
     Ok(())
 }
 
-fn plan_unified<'a>(
-    target: &'a Target<'a>,
-    model: &UnifiedModel,
-) -> anyhow::Result<OutputPlan<'a>> {
-    let files = match target.lang {
+fn plan_unified(target: &Target, model: &UnifiedModel) -> anyhow::Result<OutputPlan> {
+    let files = match target.lang.as_str() {
         "rust" => emitters::rust::unified::emit_unified(model)?,
         "c" => emitters::c::unified::emit_unified(model)?,
         "python" => emitters::python::unified::emit_unified(model)?,

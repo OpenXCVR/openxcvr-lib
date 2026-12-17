@@ -388,14 +388,21 @@ class ScopeTests(unittest.TestCase):
     def test_standalone_codegen_selector_preserves_scope(self):
         path = 'tools/regen-python.sh'
         recipe = (HELPER.parent / 'regen-python.sh').read_text()
-        self.assertEqual(gn._shell_recipe(recipe, path), gn._shell_recipe(PYTHON, path))
+        gn._audit_manifest_recipe(recipe, path)
         for changed in (recipe.replace('CODEGEN=(cargo run', 'CODEGEN=(other run'),
                         recipe.replace('CODEGEN=("$OPENXCVR_CODEGEN_BIN")',
                                        'CODEGEN=("$OTHER_BIN")'),
                         recipe.replace('"${CODEGEN[@]}" generate',
                                        '"${OTHER[@]}" generate')):
             with self.subTest(changed=changed), self.assertRaises(gn.NeutralityError):
-                gn._shell_recipe(changed, path)
+                gn._audit_manifest_recipe(changed, path)
+        synthetic_selector = (
+            'set -euo pipefail\n'
+            'OUT="$REPO_ROOT/bindings/python/openxcvr/_generated"\n'
+            + '\n'.join(gn._CODEGEN_SELECTOR) + '\n'
+            '"${CODEGEN[@]}" generate --spec "$spec" --lang python --out "$OUT"\n'
+        )
+        self.assertEqual(gn._shell_recipe(synthetic_selector, path), gn._shell_recipe(PYTHON, path))
         with patch.dict(os.environ, {'OPENXCVR_CODEGEN_BIN': '/caller/bin/codegen'}):
             self.assertNotIn('OPENXCVR_CODEGEN_BIN', gn._cargo_environment())
 
@@ -4926,6 +4933,66 @@ class QualificationSuiteEnvironmentTests(unittest.TestCase):
             self.assertIn('Ran 2 tests', result.stderr)
 
 
+class ManifestScopeTests(unittest.TestCase):
+    def test_manifest_payload_validation_fails_closed(self):
+        valid = {
+            'schema_version': 1,
+            'languages': ['c', 'rust'],
+            'domains': [
+                {'root': 'bindings/c/generated', 'rule': 'recursive-files', 'lang': 'c'},
+                {'root': 'bindings/c/include/openxcvr/unified.h', 'rule': 'exact-file', 'lang': 'c'},
+                {'root': 'crates/openxcvr/src/generated/unified/mod.rs', 'rule': 'exact-file', 'lang': 'rust'},
+                {'root': 'crates/openxcvr/src/generated/unified/tables.rs', 'rule': 'exact-file', 'lang': 'rust'},
+            ],
+            'files': [
+                {'path': 'bindings/c/generated/openxcvr_generated.h', 'lang': 'c', 'spec': 'cmis', 'out': 'bindings/c/generated'},
+                {'path': 'bindings/c/include/openxcvr/unified.h', 'lang': 'c', 'spec': 'unified', 'out': 'bindings/c'},
+                {'path': 'crates/openxcvr/src/generated/unified/mod.rs', 'lang': 'rust', 'spec': 'unified', 'out': 'crates/openxcvr/src/generated/unified'},
+                {'path': 'crates/openxcvr/src/generated/unified/tables.rs', 'lang': 'rust', 'spec': 'unified', 'out': 'crates/openxcvr/src/generated/unified'},
+            ],
+        }
+        langs, domains, files, unified_by_lang = gn._parse_manifest_payload(valid)
+        self.assertEqual(langs, {'c', 'rust'})
+        self.assertEqual(len(domains), 4)
+        self.assertEqual(len(files), 4)
+        self.assertEqual(
+            unified_by_lang['rust'],
+            [
+                'crates/openxcvr/src/generated/unified/mod.rs',
+                'crates/openxcvr/src/generated/unified/tables.rs',
+            ],
+        )
+
+        # Fail closed on bad schema version, broad non-generated recursive root,
+        # escaping paths, overlapping roots, or files outside declared domains.
+        invalid_cases = [
+            dict(valid, schema_version=2),
+            dict(valid, domains=[{'root': 'bindings/c', 'rule': 'recursive-files', 'lang': 'c'}]),
+            dict(valid, domains=[{'root': '../escape', 'rule': 'exact-file', 'lang': 'c'}]),
+            dict(valid, files=valid['files'] + [
+                {'path': 'bindings/c/CMakeLists.txt', 'lang': 'c', 'spec': 'unified', 'out': 'bindings/c'},
+            ]),
+        ]
+        for bad in invalid_cases:
+            with self.subTest(bad=bad), self.assertRaises(gn.NeutralityError):
+                gn._parse_manifest_payload(bad)
+
+    def test_real_recipes_and_ts_package_pass_strict_audit(self):
+        repo = HELPER.parent.parent
+        for script in sorted(repo.glob('tools/regen-*.sh')):
+            rel = script.relative_to(repo).as_posix()
+            text = script.read_text()
+            with self.subTest(script=rel):
+                gn._audit_manifest_recipe(text, rel)
+                with self.assertRaises(gn.NeutralityError):
+                    gn._audit_manifest_recipe(text + 'touch /tmp/rogue\n', rel)
+        pkg_text = (repo / 'bindings/typescript/package.json').read_text()
+        self.assertEqual(gn._audit_ts_package_json(pkg_text),
+                         'bindings/typescript/generated/openapi/cmis.ts')
+        with self.assertRaises(gn.NeutralityError):
+            gn._audit_ts_package_json(pkg_text.replace('generated/openapi/cmis.ts', 'generated/openapi/other.ts'))
+
+
 @unittest.skipUnless(os.environ.get('KCR_NEUTRALITY_SMOKE') == '1',
                      'optional real-domain smoke; set KCR_NEUTRALITY_SMOKE=1')
 class RealDomainSmoke(unittest.TestCase):
@@ -4936,10 +5003,17 @@ class RealDomainSmoke(unittest.TestCase):
         for path in (*gn.NINE_PATHS,
                      'bindings/c/include/openxcvr/unified.h',
                      'bindings/c/unified-ffi/src/generated.rs',
+                     'bindings/typescript/index.ts',
                      'bindings/typescript/generated/openapi/cmis.ts',
                      'bindings/go/unified/types_generated.go',
                      'bindings/php/src/Unified/Generated/Health.php',
+                     'crates/openxcvr-core/src/generated/sff_8472_instances.rs',
                      'crates/openxcvr/src/generated/unified/mod.rs',
+                     'crates/openxcvr/src/generated/unified/vocabulary.rs',
+                     'crates/openxcvr/src/generated/unified/types.rs',
+                     'crates/openxcvr/src/generated/unified/areas.rs',
+                     'crates/openxcvr/src/generated/unified/tables.rs',
+                     'crates/openxcvr/src/generated/unified/compliance.rs',
                      'docs/reference/index.md',
                      'docs/reference/cmis-lt-1.0/pages/cmis_lt_page08h_general.md',
                      'docs/reference/unified/support-matrix.md',
@@ -4949,7 +5023,9 @@ class RealDomainSmoke(unittest.TestCase):
         for path in ('bindings/c/CMakeLists.txt',
                      'bindings/c/unified-ffi/src/lib.rs',
                      'bindings/go/unified/unified.go',
+                     'bindings/typescript/package.json',
                      'bindings/typescript/generated/openapi/other.ts',
+                     'crates/openxcvr/src/generated/unified/stray.rs',
                      'docs/reference/README.md',
                      'docs/reference/unified/README.md',
                      'docs/reference/cmis-lt-1.0/pages/notes.txt',
@@ -4979,11 +5055,11 @@ class RealDomainSmoke(unittest.TestCase):
     def test_real_recipe_changes_do_not_inherit_qualification(self):
         repo = HELPER.parent.parent
         for name, original, replacement in (
-            ('regen-all.sh', 'OUT="$REPO_ROOT/bindings/c"',
-             'OUT="$REPO_ROOT/bindings"'),
+            ('regen-all.sh', 'gofmt -w bindings/go/generated',
+             'gofmt -w bindings/go'),
             ('regen-rust.sh', 'rustfmt --edition', 'exec rustfmt --edition'),
             ('regen-typescript.sh', 'npm run gen:types', 'npm run build'),
-            ('regen-markdown.sh', 'import sys', 'import os, sys'),
+            ('regen-markdown.sh', '--all --lang markdown', '--all --lang rust'),
             ('regen-unified-goldens.sh', 'OPENXCVR_UNIFIED_GOLDENS=write',
              'OPENXCVR_UNIFIED_GOLDENS=check'),
         ):
@@ -4991,7 +5067,7 @@ class RealDomainSmoke(unittest.TestCase):
             text = (repo / path).read_text()
             self.assertIn(original, text)
             with self.subTest(recipe=name), self.assertRaises(gn.NeutralityError):
-                gn._shell_recipe(text.replace(original, replacement), path)
+                gn._audit_manifest_recipe(text.replace(original, replacement), path)
 
 
 if __name__ == '__main__':

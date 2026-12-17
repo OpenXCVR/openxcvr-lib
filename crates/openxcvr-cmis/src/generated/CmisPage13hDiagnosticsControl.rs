@@ -591,78 +591,26 @@ impl CmisPage13hDiagnosticsControl {
             prbs_generator_host_side_post_fec_supported: (buf[3] >> 2) & 1 != 0,
             prbs_checker_host_side_pre_fec_supported: (buf[3] >> 1) & 1 != 0,
             prbs_checker_host_side_post_fec_supported: (buf[3] >> 0) & 1 != 0,
-            host_side_generator_supports_pattern: [
-                (buf[4] >> 0) & 1 != 0,
-                (buf[4] >> 1) & 1 != 0,
-                (buf[4] >> 2) & 1 != 0,
-                (buf[4] >> 3) & 1 != 0,
-                (buf[4] >> 4) & 1 != 0,
-                (buf[4] >> 5) & 1 != 0,
-                (buf[4] >> 6) & 1 != 0,
-                (buf[4] >> 7) & 1 != 0,
-                (buf[5] >> 0) & 1 != 0,
-                (buf[5] >> 1) & 1 != 0,
-                (buf[5] >> 2) & 1 != 0,
-                (buf[5] >> 3) & 1 != 0,
-                (buf[5] >> 4) & 1 != 0,
-                (buf[5] >> 5) & 1 != 0,
-                (buf[5] >> 6) & 1 != 0,
-                (buf[5] >> 7) & 1 != 0,
-            ],
-            media_side_generator_supports_pattern: [
-                (buf[6] >> 0) & 1 != 0,
-                (buf[6] >> 1) & 1 != 0,
-                (buf[6] >> 2) & 1 != 0,
-                (buf[6] >> 3) & 1 != 0,
-                (buf[6] >> 4) & 1 != 0,
-                (buf[6] >> 5) & 1 != 0,
-                (buf[6] >> 6) & 1 != 0,
-                (buf[6] >> 7) & 1 != 0,
-                (buf[7] >> 0) & 1 != 0,
-                (buf[7] >> 1) & 1 != 0,
-                (buf[7] >> 2) & 1 != 0,
-                (buf[7] >> 3) & 1 != 0,
-                (buf[7] >> 4) & 1 != 0,
-                (buf[7] >> 5) & 1 != 0,
-                (buf[7] >> 6) & 1 != 0,
-                (buf[7] >> 7) & 1 != 0,
-            ],
-            host_side_checker_supports_pattern: [
-                (buf[8] >> 0) & 1 != 0,
-                (buf[8] >> 1) & 1 != 0,
-                (buf[8] >> 2) & 1 != 0,
-                (buf[8] >> 3) & 1 != 0,
-                (buf[8] >> 4) & 1 != 0,
-                (buf[8] >> 5) & 1 != 0,
-                (buf[8] >> 6) & 1 != 0,
-                (buf[8] >> 7) & 1 != 0,
-                (buf[9] >> 0) & 1 != 0,
-                (buf[9] >> 1) & 1 != 0,
-                (buf[9] >> 2) & 1 != 0,
-                (buf[9] >> 3) & 1 != 0,
-                (buf[9] >> 4) & 1 != 0,
-                (buf[9] >> 5) & 1 != 0,
-                (buf[9] >> 6) & 1 != 0,
-                (buf[9] >> 7) & 1 != 0,
-            ],
-            media_side_checker_supports_pattern: [
-                (buf[10] >> 0) & 1 != 0,
-                (buf[10] >> 1) & 1 != 0,
-                (buf[10] >> 2) & 1 != 0,
-                (buf[10] >> 3) & 1 != 0,
-                (buf[10] >> 4) & 1 != 0,
-                (buf[10] >> 5) & 1 != 0,
-                (buf[10] >> 6) & 1 != 0,
-                (buf[10] >> 7) & 1 != 0,
-                (buf[11] >> 0) & 1 != 0,
-                (buf[11] >> 1) & 1 != 0,
-                (buf[11] >> 2) & 1 != 0,
-                (buf[11] >> 3) & 1 != 0,
-                (buf[11] >> 4) & 1 != 0,
-                (buf[11] >> 5) & 1 != 0,
-                (buf[11] >> 6) & 1 != 0,
-                (buf[11] >> 7) & 1 != 0,
-            ],
+            host_side_generator_supports_pattern: std::array::from_fn(|i| {
+                let byte = 4 + i / 8;
+                let bit = i % 8;
+                (buf[byte] >> bit) & 1 != 0
+            }),
+            media_side_generator_supports_pattern: std::array::from_fn(|i| {
+                let byte = 6 + i / 8;
+                let bit = i % 8;
+                (buf[byte] >> bit) & 1 != 0
+            }),
+            host_side_checker_supports_pattern: std::array::from_fn(|i| {
+                let byte = 8 + i / 8;
+                let bit = i % 8;
+                (buf[byte] >> bit) & 1 != 0
+            }),
+            media_side_checker_supports_pattern: std::array::from_fn(|i| {
+                let byte = 10 + i / 8;
+                let bit = i % 8;
+                (buf[byte] >> bit) & 1 != 0
+            }),
             recovered_clock_for_generator_options: (buf[12] >> 6) & 0x03,
             reference_clock_for_patterns_supported: (buf[12] >> 5) & 1 != 0,
             user_pattern_length_supported: buf[12] & 0x0f,
@@ -682,206 +630,42 @@ impl CmisPage13hDiagnosticsControl {
             media_generator_per_lane_enable_supported: (buf[14] >> 5) & 1 != 0,
             media_checker_per_lane_pattern_supported: (buf[14] >> 6) & 1 != 0,
             media_checker_per_lane_enable_supported: (buf[14] >> 7) & 1 != 0,
-            host_side_generator_enable: [
-                (buf[16] >> 0) & 1 != 0,
-                (buf[16] >> 1) & 1 != 0,
-                (buf[16] >> 2) & 1 != 0,
-                (buf[16] >> 3) & 1 != 0,
-                (buf[16] >> 4) & 1 != 0,
-                (buf[16] >> 5) & 1 != 0,
-                (buf[16] >> 6) & 1 != 0,
-                (buf[16] >> 7) & 1 != 0,
-            ],
-            host_side_generator_data_invert: [
-                (buf[17] >> 0) & 1 != 0,
-                (buf[17] >> 1) & 1 != 0,
-                (buf[17] >> 2) & 1 != 0,
-                (buf[17] >> 3) & 1 != 0,
-                (buf[17] >> 4) & 1 != 0,
-                (buf[17] >> 5) & 1 != 0,
-                (buf[17] >> 6) & 1 != 0,
-                (buf[17] >> 7) & 1 != 0,
-            ],
-            host_side_generator_swap_symbol_bits: [
-                (buf[18] >> 0) & 1 != 0,
-                (buf[18] >> 1) & 1 != 0,
-                (buf[18] >> 2) & 1 != 0,
-                (buf[18] >> 3) & 1 != 0,
-                (buf[18] >> 4) & 1 != 0,
-                (buf[18] >> 5) & 1 != 0,
-                (buf[18] >> 6) & 1 != 0,
-                (buf[18] >> 7) & 1 != 0,
-            ],
-            host_side_generator_pre_fec_enable: [
-                (buf[19] >> 0) & 1 != 0,
-                (buf[19] >> 1) & 1 != 0,
-                (buf[19] >> 2) & 1 != 0,
-                (buf[19] >> 3) & 1 != 0,
-                (buf[19] >> 4) & 1 != 0,
-                (buf[19] >> 5) & 1 != 0,
-                (buf[19] >> 6) & 1 != 0,
-                (buf[19] >> 7) & 1 != 0,
-            ],
-            host_side_generator_pattern_select: [
-                CmisDiagnosticsPatternId::from(buf[20] & 0x0f as u8),
-                CmisDiagnosticsPatternId::from((buf[20] >> 4) & 0x0f as u8),
-                CmisDiagnosticsPatternId::from(buf[21] & 0x0f as u8),
-                CmisDiagnosticsPatternId::from((buf[21] >> 4) & 0x0f as u8),
-                CmisDiagnosticsPatternId::from(buf[22] & 0x0f as u8),
-                CmisDiagnosticsPatternId::from((buf[22] >> 4) & 0x0f as u8),
-                CmisDiagnosticsPatternId::from(buf[23] & 0x0f as u8),
-                CmisDiagnosticsPatternId::from((buf[23] >> 4) & 0x0f as u8),
-            ],
-            media_side_generator_enable: [
-                (buf[24] >> 0) & 1 != 0,
-                (buf[24] >> 1) & 1 != 0,
-                (buf[24] >> 2) & 1 != 0,
-                (buf[24] >> 3) & 1 != 0,
-                (buf[24] >> 4) & 1 != 0,
-                (buf[24] >> 5) & 1 != 0,
-                (buf[24] >> 6) & 1 != 0,
-                (buf[24] >> 7) & 1 != 0,
-            ],
-            media_side_generator_data_invert: [
-                (buf[25] >> 0) & 1 != 0,
-                (buf[25] >> 1) & 1 != 0,
-                (buf[25] >> 2) & 1 != 0,
-                (buf[25] >> 3) & 1 != 0,
-                (buf[25] >> 4) & 1 != 0,
-                (buf[25] >> 5) & 1 != 0,
-                (buf[25] >> 6) & 1 != 0,
-                (buf[25] >> 7) & 1 != 0,
-            ],
-            media_side_generator_swap_symbol_bits: [
-                (buf[26] >> 0) & 1 != 0,
-                (buf[26] >> 1) & 1 != 0,
-                (buf[26] >> 2) & 1 != 0,
-                (buf[26] >> 3) & 1 != 0,
-                (buf[26] >> 4) & 1 != 0,
-                (buf[26] >> 5) & 1 != 0,
-                (buf[26] >> 6) & 1 != 0,
-                (buf[26] >> 7) & 1 != 0,
-            ],
-            media_side_generator_pre_fec_enable: [
-                (buf[27] >> 0) & 1 != 0,
-                (buf[27] >> 1) & 1 != 0,
-                (buf[27] >> 2) & 1 != 0,
-                (buf[27] >> 3) & 1 != 0,
-                (buf[27] >> 4) & 1 != 0,
-                (buf[27] >> 5) & 1 != 0,
-                (buf[27] >> 6) & 1 != 0,
-                (buf[27] >> 7) & 1 != 0,
-            ],
-            media_side_generator_pattern_select: [
-                CmisDiagnosticsPatternId::from(buf[28] & 0x0f as u8),
-                CmisDiagnosticsPatternId::from((buf[28] >> 4) & 0x0f as u8),
-                CmisDiagnosticsPatternId::from(buf[29] & 0x0f as u8),
-                CmisDiagnosticsPatternId::from((buf[29] >> 4) & 0x0f as u8),
-                CmisDiagnosticsPatternId::from(buf[30] & 0x0f as u8),
-                CmisDiagnosticsPatternId::from((buf[30] >> 4) & 0x0f as u8),
-                CmisDiagnosticsPatternId::from(buf[31] & 0x0f as u8),
-                CmisDiagnosticsPatternId::from((buf[31] >> 4) & 0x0f as u8),
-            ],
-            host_side_checker_enable: [
-                (buf[32] >> 0) & 1 != 0,
-                (buf[32] >> 1) & 1 != 0,
-                (buf[32] >> 2) & 1 != 0,
-                (buf[32] >> 3) & 1 != 0,
-                (buf[32] >> 4) & 1 != 0,
-                (buf[32] >> 5) & 1 != 0,
-                (buf[32] >> 6) & 1 != 0,
-                (buf[32] >> 7) & 1 != 0,
-            ],
-            host_side_checker_data_invert: [
-                (buf[33] >> 0) & 1 != 0,
-                (buf[33] >> 1) & 1 != 0,
-                (buf[33] >> 2) & 1 != 0,
-                (buf[33] >> 3) & 1 != 0,
-                (buf[33] >> 4) & 1 != 0,
-                (buf[33] >> 5) & 1 != 0,
-                (buf[33] >> 6) & 1 != 0,
-                (buf[33] >> 7) & 1 != 0,
-            ],
-            host_side_checker_swap_symbol_bits: [
-                (buf[34] >> 0) & 1 != 0,
-                (buf[34] >> 1) & 1 != 0,
-                (buf[34] >> 2) & 1 != 0,
-                (buf[34] >> 3) & 1 != 0,
-                (buf[34] >> 4) & 1 != 0,
-                (buf[34] >> 5) & 1 != 0,
-                (buf[34] >> 6) & 1 != 0,
-                (buf[34] >> 7) & 1 != 0,
-            ],
-            host_side_checker_post_fec_enable: [
-                (buf[35] >> 0) & 1 != 0,
-                (buf[35] >> 1) & 1 != 0,
-                (buf[35] >> 2) & 1 != 0,
-                (buf[35] >> 3) & 1 != 0,
-                (buf[35] >> 4) & 1 != 0,
-                (buf[35] >> 5) & 1 != 0,
-                (buf[35] >> 6) & 1 != 0,
-                (buf[35] >> 7) & 1 != 0,
-            ],
-            host_side_checker_pattern_select: [
-                CmisDiagnosticsPatternId::from(buf[36] & 0x0f as u8),
-                CmisDiagnosticsPatternId::from((buf[36] >> 4) & 0x0f as u8),
-                CmisDiagnosticsPatternId::from(buf[37] & 0x0f as u8),
-                CmisDiagnosticsPatternId::from((buf[37] >> 4) & 0x0f as u8),
-                CmisDiagnosticsPatternId::from(buf[38] & 0x0f as u8),
-                CmisDiagnosticsPatternId::from((buf[38] >> 4) & 0x0f as u8),
-                CmisDiagnosticsPatternId::from(buf[39] & 0x0f as u8),
-                CmisDiagnosticsPatternId::from((buf[39] >> 4) & 0x0f as u8),
-            ],
-            media_side_checker_enable: [
-                (buf[40] >> 0) & 1 != 0,
-                (buf[40] >> 1) & 1 != 0,
-                (buf[40] >> 2) & 1 != 0,
-                (buf[40] >> 3) & 1 != 0,
-                (buf[40] >> 4) & 1 != 0,
-                (buf[40] >> 5) & 1 != 0,
-                (buf[40] >> 6) & 1 != 0,
-                (buf[40] >> 7) & 1 != 0,
-            ],
-            media_side_checker_data_invert: [
-                (buf[41] >> 0) & 1 != 0,
-                (buf[41] >> 1) & 1 != 0,
-                (buf[41] >> 2) & 1 != 0,
-                (buf[41] >> 3) & 1 != 0,
-                (buf[41] >> 4) & 1 != 0,
-                (buf[41] >> 5) & 1 != 0,
-                (buf[41] >> 6) & 1 != 0,
-                (buf[41] >> 7) & 1 != 0,
-            ],
-            media_side_checker_swap_symbol_bits: [
-                (buf[42] >> 0) & 1 != 0,
-                (buf[42] >> 1) & 1 != 0,
-                (buf[42] >> 2) & 1 != 0,
-                (buf[42] >> 3) & 1 != 0,
-                (buf[42] >> 4) & 1 != 0,
-                (buf[42] >> 5) & 1 != 0,
-                (buf[42] >> 6) & 1 != 0,
-                (buf[42] >> 7) & 1 != 0,
-            ],
-            media_side_checker_post_fec_enable: [
-                (buf[43] >> 0) & 1 != 0,
-                (buf[43] >> 1) & 1 != 0,
-                (buf[43] >> 2) & 1 != 0,
-                (buf[43] >> 3) & 1 != 0,
-                (buf[43] >> 4) & 1 != 0,
-                (buf[43] >> 5) & 1 != 0,
-                (buf[43] >> 6) & 1 != 0,
-                (buf[43] >> 7) & 1 != 0,
-            ],
-            media_side_checker_pattern_select: [
-                CmisDiagnosticsPatternId::from(buf[44] & 0x0f as u8),
-                CmisDiagnosticsPatternId::from((buf[44] >> 4) & 0x0f as u8),
-                CmisDiagnosticsPatternId::from(buf[45] & 0x0f as u8),
-                CmisDiagnosticsPatternId::from((buf[45] >> 4) & 0x0f as u8),
-                CmisDiagnosticsPatternId::from(buf[46] & 0x0f as u8),
-                CmisDiagnosticsPatternId::from((buf[46] >> 4) & 0x0f as u8),
-                CmisDiagnosticsPatternId::from(buf[47] & 0x0f as u8),
-                CmisDiagnosticsPatternId::from((buf[47] >> 4) & 0x0f as u8),
-            ],
+            host_side_generator_enable: std::array::from_fn(|i| (buf[16] >> i) & 1 != 0),
+            host_side_generator_data_invert: std::array::from_fn(|i| (buf[17] >> i) & 1 != 0),
+            host_side_generator_swap_symbol_bits: std::array::from_fn(|i| (buf[18] >> i) & 1 != 0),
+            host_side_generator_pre_fec_enable: std::array::from_fn(|i| (buf[19] >> i) & 1 != 0),
+            host_side_generator_pattern_select: std::array::from_fn(|i| {
+                let byte = 20 + i / 2;
+                let bit = (i % 2) * 4;
+                CmisDiagnosticsPatternId::from((buf[byte] >> bit) & 0x0f as u8)
+            }),
+            media_side_generator_enable: std::array::from_fn(|i| (buf[24] >> i) & 1 != 0),
+            media_side_generator_data_invert: std::array::from_fn(|i| (buf[25] >> i) & 1 != 0),
+            media_side_generator_swap_symbol_bits: std::array::from_fn(|i| (buf[26] >> i) & 1 != 0),
+            media_side_generator_pre_fec_enable: std::array::from_fn(|i| (buf[27] >> i) & 1 != 0),
+            media_side_generator_pattern_select: std::array::from_fn(|i| {
+                let byte = 28 + i / 2;
+                let bit = (i % 2) * 4;
+                CmisDiagnosticsPatternId::from((buf[byte] >> bit) & 0x0f as u8)
+            }),
+            host_side_checker_enable: std::array::from_fn(|i| (buf[32] >> i) & 1 != 0),
+            host_side_checker_data_invert: std::array::from_fn(|i| (buf[33] >> i) & 1 != 0),
+            host_side_checker_swap_symbol_bits: std::array::from_fn(|i| (buf[34] >> i) & 1 != 0),
+            host_side_checker_post_fec_enable: std::array::from_fn(|i| (buf[35] >> i) & 1 != 0),
+            host_side_checker_pattern_select: std::array::from_fn(|i| {
+                let byte = 36 + i / 2;
+                let bit = (i % 2) * 4;
+                CmisDiagnosticsPatternId::from((buf[byte] >> bit) & 0x0f as u8)
+            }),
+            media_side_checker_enable: std::array::from_fn(|i| (buf[40] >> i) & 1 != 0),
+            media_side_checker_data_invert: std::array::from_fn(|i| (buf[41] >> i) & 1 != 0),
+            media_side_checker_swap_symbol_bits: std::array::from_fn(|i| (buf[42] >> i) & 1 != 0),
+            media_side_checker_post_fec_enable: std::array::from_fn(|i| (buf[43] >> i) & 1 != 0),
+            media_side_checker_pattern_select: std::array::from_fn(|i| {
+                let byte = 44 + i / 2;
+                let bit = (i % 2) * 4;
+                CmisDiagnosticsPatternId::from((buf[byte] >> bit) & 0x0f as u8)
+            }),
             host_prbs_generator_clock_source: (buf[48] >> 4) & 0x0f,
             media_prbs_generator_clock_source: buf[48] & 0x0f,
             start_stop_is_global: (buf[49] >> 7) & 1 != 0,
@@ -891,111 +675,26 @@ impl CmisPage13hDiagnosticsControl {
             update_period_select: (buf[49] >> 0) & 1 != 0,
             host_prbs_checker_clock_source: (buf[50] >> 2) & 0x03,
             media_prbs_checker_clock_source: buf[50] & 0x03,
-            media_side_output_loopback_enable: [
-                (buf[52] >> 0) & 1 != 0,
-                (buf[52] >> 1) & 1 != 0,
-                (buf[52] >> 2) & 1 != 0,
-                (buf[52] >> 3) & 1 != 0,
-                (buf[52] >> 4) & 1 != 0,
-                (buf[52] >> 5) & 1 != 0,
-                (buf[52] >> 6) & 1 != 0,
-                (buf[52] >> 7) & 1 != 0,
-            ],
-            media_side_input_loopback_enable: [
-                (buf[53] >> 0) & 1 != 0,
-                (buf[53] >> 1) & 1 != 0,
-                (buf[53] >> 2) & 1 != 0,
-                (buf[53] >> 3) & 1 != 0,
-                (buf[53] >> 4) & 1 != 0,
-                (buf[53] >> 5) & 1 != 0,
-                (buf[53] >> 6) & 1 != 0,
-                (buf[53] >> 7) & 1 != 0,
-            ],
-            host_side_output_loopback_enable: [
-                (buf[54] >> 0) & 1 != 0,
-                (buf[54] >> 1) & 1 != 0,
-                (buf[54] >> 2) & 1 != 0,
-                (buf[54] >> 3) & 1 != 0,
-                (buf[54] >> 4) & 1 != 0,
-                (buf[54] >> 5) & 1 != 0,
-                (buf[54] >> 6) & 1 != 0,
-                (buf[54] >> 7) & 1 != 0,
-            ],
-            host_side_input_loopback_enable: [
-                (buf[55] >> 0) & 1 != 0,
-                (buf[55] >> 1) & 1 != 0,
-                (buf[55] >> 2) & 1 != 0,
-                (buf[55] >> 3) & 1 != 0,
-                (buf[55] >> 4) & 1 != 0,
-                (buf[55] >> 5) & 1 != 0,
-                (buf[55] >> 6) & 1 != 0,
-                (buf[55] >> 7) & 1 != 0,
-            ],
-            host_scratchpad: [
-                buf[56], buf[57], buf[58], buf[59], buf[60], buf[61], buf[62], buf[63],
-            ],
+            media_side_output_loopback_enable: std::array::from_fn(|i| (buf[52] >> i) & 1 != 0),
+            media_side_input_loopback_enable: std::array::from_fn(|i| (buf[53] >> i) & 1 != 0),
+            host_side_output_loopback_enable: std::array::from_fn(|i| (buf[54] >> i) & 1 != 0),
+            host_side_input_loopback_enable: std::array::from_fn(|i| (buf[55] >> i) & 1 != 0),
+            host_scratchpad: std::array::from_fn(|i| {
+                let byte = 56 + i;
+                buf[byte]
+            }),
             custom_diagnostics_control: <[u8; 10]>::try_from(&buf[68..78]).unwrap(),
             loss_of_reference_clock_mask: (buf[78] >> 7) & 1 != 0,
-            pattern_check_gating_complete_mask_host: [
-                (buf[80] >> 0) & 1 != 0,
-                (buf[80] >> 1) & 1 != 0,
-                (buf[80] >> 2) & 1 != 0,
-                (buf[80] >> 3) & 1 != 0,
-                (buf[80] >> 4) & 1 != 0,
-                (buf[80] >> 5) & 1 != 0,
-                (buf[80] >> 6) & 1 != 0,
-                (buf[80] >> 7) & 1 != 0,
-            ],
-            pattern_check_gating_complete_mask_media: [
-                (buf[81] >> 0) & 1 != 0,
-                (buf[81] >> 1) & 1 != 0,
-                (buf[81] >> 2) & 1 != 0,
-                (buf[81] >> 3) & 1 != 0,
-                (buf[81] >> 4) & 1 != 0,
-                (buf[81] >> 5) & 1 != 0,
-                (buf[81] >> 6) & 1 != 0,
-                (buf[81] >> 7) & 1 != 0,
-            ],
-            pattern_generator_lol_mask_host: [
-                (buf[82] >> 0) & 1 != 0,
-                (buf[82] >> 1) & 1 != 0,
-                (buf[82] >> 2) & 1 != 0,
-                (buf[82] >> 3) & 1 != 0,
-                (buf[82] >> 4) & 1 != 0,
-                (buf[82] >> 5) & 1 != 0,
-                (buf[82] >> 6) & 1 != 0,
-                (buf[82] >> 7) & 1 != 0,
-            ],
-            pattern_generator_lol_mask_media: [
-                (buf[83] >> 0) & 1 != 0,
-                (buf[83] >> 1) & 1 != 0,
-                (buf[83] >> 2) & 1 != 0,
-                (buf[83] >> 3) & 1 != 0,
-                (buf[83] >> 4) & 1 != 0,
-                (buf[83] >> 5) & 1 != 0,
-                (buf[83] >> 6) & 1 != 0,
-                (buf[83] >> 7) & 1 != 0,
-            ],
-            pattern_checker_lol_mask_host: [
-                (buf[84] >> 0) & 1 != 0,
-                (buf[84] >> 1) & 1 != 0,
-                (buf[84] >> 2) & 1 != 0,
-                (buf[84] >> 3) & 1 != 0,
-                (buf[84] >> 4) & 1 != 0,
-                (buf[84] >> 5) & 1 != 0,
-                (buf[84] >> 6) & 1 != 0,
-                (buf[84] >> 7) & 1 != 0,
-            ],
-            pattern_checker_lol_mask_media: [
-                (buf[85] >> 0) & 1 != 0,
-                (buf[85] >> 1) & 1 != 0,
-                (buf[85] >> 2) & 1 != 0,
-                (buf[85] >> 3) & 1 != 0,
-                (buf[85] >> 4) & 1 != 0,
-                (buf[85] >> 5) & 1 != 0,
-                (buf[85] >> 6) & 1 != 0,
-                (buf[85] >> 7) & 1 != 0,
-            ],
+            pattern_check_gating_complete_mask_host: std::array::from_fn(|i| {
+                (buf[80] >> i) & 1 != 0
+            }),
+            pattern_check_gating_complete_mask_media: std::array::from_fn(|i| {
+                (buf[81] >> i) & 1 != 0
+            }),
+            pattern_generator_lol_mask_host: std::array::from_fn(|i| (buf[82] >> i) & 1 != 0),
+            pattern_generator_lol_mask_media: std::array::from_fn(|i| (buf[83] >> i) & 1 != 0),
+            pattern_checker_lol_mask_host: std::array::from_fn(|i| (buf[84] >> i) & 1 != 0),
+            pattern_checker_lol_mask_media: std::array::from_fn(|i| (buf[85] >> i) & 1 != 0),
             user_pattern: <[u8; 32]>::try_from(&buf[96..128]).unwrap(),
         }
     }
@@ -1061,36 +760,8 @@ impl CmisPage13hDiagnosticsControl {
         value: bool,
     ) -> Result<(), openxcvr_core::supplied::SpanError> {
         match index {
-            0 => {
-                buf[16] = (buf[16] & !(1u8 << 0)) | ((value as u8) << 0);
-                Ok(())
-            }
-            1 => {
-                buf[16] = (buf[16] & !(1u8 << 1)) | ((value as u8) << 1);
-                Ok(())
-            }
-            2 => {
-                buf[16] = (buf[16] & !(1u8 << 2)) | ((value as u8) << 2);
-                Ok(())
-            }
-            3 => {
-                buf[16] = (buf[16] & !(1u8 << 3)) | ((value as u8) << 3);
-                Ok(())
-            }
-            4 => {
-                buf[16] = (buf[16] & !(1u8 << 4)) | ((value as u8) << 4);
-                Ok(())
-            }
-            5 => {
-                buf[16] = (buf[16] & !(1u8 << 5)) | ((value as u8) << 5);
-                Ok(())
-            }
-            6 => {
-                buf[16] = (buf[16] & !(1u8 << 6)) | ((value as u8) << 6);
-                Ok(())
-            }
-            7 => {
-                buf[16] = (buf[16] & !(1u8 << 7)) | ((value as u8) << 7);
+            0..=7 => {
+                buf[16] = (buf[16] & !(1u8 << index)) | ((value as u8) << index);
                 Ok(())
             }
             _ => Err(openxcvr_core::supplied::SpanError::InvalidIndex(
@@ -1105,36 +776,8 @@ impl CmisPage13hDiagnosticsControl {
         value: bool,
     ) -> Result<(), openxcvr_core::supplied::SpanError> {
         match index {
-            0 => {
-                buf[17] = (buf[17] & !(1u8 << 0)) | ((value as u8) << 0);
-                Ok(())
-            }
-            1 => {
-                buf[17] = (buf[17] & !(1u8 << 1)) | ((value as u8) << 1);
-                Ok(())
-            }
-            2 => {
-                buf[17] = (buf[17] & !(1u8 << 2)) | ((value as u8) << 2);
-                Ok(())
-            }
-            3 => {
-                buf[17] = (buf[17] & !(1u8 << 3)) | ((value as u8) << 3);
-                Ok(())
-            }
-            4 => {
-                buf[17] = (buf[17] & !(1u8 << 4)) | ((value as u8) << 4);
-                Ok(())
-            }
-            5 => {
-                buf[17] = (buf[17] & !(1u8 << 5)) | ((value as u8) << 5);
-                Ok(())
-            }
-            6 => {
-                buf[17] = (buf[17] & !(1u8 << 6)) | ((value as u8) << 6);
-                Ok(())
-            }
-            7 => {
-                buf[17] = (buf[17] & !(1u8 << 7)) | ((value as u8) << 7);
+            0..=7 => {
+                buf[17] = (buf[17] & !(1u8 << index)) | ((value as u8) << index);
                 Ok(())
             }
             _ => Err(openxcvr_core::supplied::SpanError::InvalidIndex(
@@ -1149,36 +792,8 @@ impl CmisPage13hDiagnosticsControl {
         value: bool,
     ) -> Result<(), openxcvr_core::supplied::SpanError> {
         match index {
-            0 => {
-                buf[18] = (buf[18] & !(1u8 << 0)) | ((value as u8) << 0);
-                Ok(())
-            }
-            1 => {
-                buf[18] = (buf[18] & !(1u8 << 1)) | ((value as u8) << 1);
-                Ok(())
-            }
-            2 => {
-                buf[18] = (buf[18] & !(1u8 << 2)) | ((value as u8) << 2);
-                Ok(())
-            }
-            3 => {
-                buf[18] = (buf[18] & !(1u8 << 3)) | ((value as u8) << 3);
-                Ok(())
-            }
-            4 => {
-                buf[18] = (buf[18] & !(1u8 << 4)) | ((value as u8) << 4);
-                Ok(())
-            }
-            5 => {
-                buf[18] = (buf[18] & !(1u8 << 5)) | ((value as u8) << 5);
-                Ok(())
-            }
-            6 => {
-                buf[18] = (buf[18] & !(1u8 << 6)) | ((value as u8) << 6);
-                Ok(())
-            }
-            7 => {
-                buf[18] = (buf[18] & !(1u8 << 7)) | ((value as u8) << 7);
+            0..=7 => {
+                buf[18] = (buf[18] & !(1u8 << index)) | ((value as u8) << index);
                 Ok(())
             }
             _ => Err(openxcvr_core::supplied::SpanError::InvalidIndex(
@@ -1193,36 +808,8 @@ impl CmisPage13hDiagnosticsControl {
         value: bool,
     ) -> Result<(), openxcvr_core::supplied::SpanError> {
         match index {
-            0 => {
-                buf[19] = (buf[19] & !(1u8 << 0)) | ((value as u8) << 0);
-                Ok(())
-            }
-            1 => {
-                buf[19] = (buf[19] & !(1u8 << 1)) | ((value as u8) << 1);
-                Ok(())
-            }
-            2 => {
-                buf[19] = (buf[19] & !(1u8 << 2)) | ((value as u8) << 2);
-                Ok(())
-            }
-            3 => {
-                buf[19] = (buf[19] & !(1u8 << 3)) | ((value as u8) << 3);
-                Ok(())
-            }
-            4 => {
-                buf[19] = (buf[19] & !(1u8 << 4)) | ((value as u8) << 4);
-                Ok(())
-            }
-            5 => {
-                buf[19] = (buf[19] & !(1u8 << 5)) | ((value as u8) << 5);
-                Ok(())
-            }
-            6 => {
-                buf[19] = (buf[19] & !(1u8 << 6)) | ((value as u8) << 6);
-                Ok(())
-            }
-            7 => {
-                buf[19] = (buf[19] & !(1u8 << 7)) | ((value as u8) << 7);
+            0..=7 => {
+                buf[19] = (buf[19] & !(1u8 << index)) | ((value as u8) << index);
                 Ok(())
             }
             _ => Err(openxcvr_core::supplied::SpanError::InvalidIndex(
@@ -1237,36 +824,10 @@ impl CmisPage13hDiagnosticsControl {
         value: CmisDiagnosticsPatternId,
     ) -> Result<(), openxcvr_core::supplied::SpanError> {
         match index {
-            0 => {
-                buf[20] = (buf[20] & !(0x0fu8 << 0)) | (((value.repr() as u8) & 0x0f) << 0);
-                Ok(())
-            }
-            1 => {
-                buf[20] = (buf[20] & !(0x0fu8 << 4)) | (((value.repr() as u8) & 0x0f) << 4);
-                Ok(())
-            }
-            2 => {
-                buf[21] = (buf[21] & !(0x0fu8 << 0)) | (((value.repr() as u8) & 0x0f) << 0);
-                Ok(())
-            }
-            3 => {
-                buf[21] = (buf[21] & !(0x0fu8 << 4)) | (((value.repr() as u8) & 0x0f) << 4);
-                Ok(())
-            }
-            4 => {
-                buf[22] = (buf[22] & !(0x0fu8 << 0)) | (((value.repr() as u8) & 0x0f) << 0);
-                Ok(())
-            }
-            5 => {
-                buf[22] = (buf[22] & !(0x0fu8 << 4)) | (((value.repr() as u8) & 0x0f) << 4);
-                Ok(())
-            }
-            6 => {
-                buf[23] = (buf[23] & !(0x0fu8 << 0)) | (((value.repr() as u8) & 0x0f) << 0);
-                Ok(())
-            }
-            7 => {
-                buf[23] = (buf[23] & !(0x0fu8 << 4)) | (((value.repr() as u8) & 0x0f) << 4);
+            0..=7 => {
+                let byte = 20 + index / 2;
+                let bit = (index % 2) * 4;
+                buf[byte] = (buf[byte] & !(0x0fu8 << bit)) | (((value.repr() as u8) & 0x0f) << bit);
                 Ok(())
             }
             _ => Err(openxcvr_core::supplied::SpanError::InvalidIndex(
@@ -1281,36 +842,8 @@ impl CmisPage13hDiagnosticsControl {
         value: bool,
     ) -> Result<(), openxcvr_core::supplied::SpanError> {
         match index {
-            0 => {
-                buf[24] = (buf[24] & !(1u8 << 0)) | ((value as u8) << 0);
-                Ok(())
-            }
-            1 => {
-                buf[24] = (buf[24] & !(1u8 << 1)) | ((value as u8) << 1);
-                Ok(())
-            }
-            2 => {
-                buf[24] = (buf[24] & !(1u8 << 2)) | ((value as u8) << 2);
-                Ok(())
-            }
-            3 => {
-                buf[24] = (buf[24] & !(1u8 << 3)) | ((value as u8) << 3);
-                Ok(())
-            }
-            4 => {
-                buf[24] = (buf[24] & !(1u8 << 4)) | ((value as u8) << 4);
-                Ok(())
-            }
-            5 => {
-                buf[24] = (buf[24] & !(1u8 << 5)) | ((value as u8) << 5);
-                Ok(())
-            }
-            6 => {
-                buf[24] = (buf[24] & !(1u8 << 6)) | ((value as u8) << 6);
-                Ok(())
-            }
-            7 => {
-                buf[24] = (buf[24] & !(1u8 << 7)) | ((value as u8) << 7);
+            0..=7 => {
+                buf[24] = (buf[24] & !(1u8 << index)) | ((value as u8) << index);
                 Ok(())
             }
             _ => Err(openxcvr_core::supplied::SpanError::InvalidIndex(
@@ -1325,36 +858,8 @@ impl CmisPage13hDiagnosticsControl {
         value: bool,
     ) -> Result<(), openxcvr_core::supplied::SpanError> {
         match index {
-            0 => {
-                buf[25] = (buf[25] & !(1u8 << 0)) | ((value as u8) << 0);
-                Ok(())
-            }
-            1 => {
-                buf[25] = (buf[25] & !(1u8 << 1)) | ((value as u8) << 1);
-                Ok(())
-            }
-            2 => {
-                buf[25] = (buf[25] & !(1u8 << 2)) | ((value as u8) << 2);
-                Ok(())
-            }
-            3 => {
-                buf[25] = (buf[25] & !(1u8 << 3)) | ((value as u8) << 3);
-                Ok(())
-            }
-            4 => {
-                buf[25] = (buf[25] & !(1u8 << 4)) | ((value as u8) << 4);
-                Ok(())
-            }
-            5 => {
-                buf[25] = (buf[25] & !(1u8 << 5)) | ((value as u8) << 5);
-                Ok(())
-            }
-            6 => {
-                buf[25] = (buf[25] & !(1u8 << 6)) | ((value as u8) << 6);
-                Ok(())
-            }
-            7 => {
-                buf[25] = (buf[25] & !(1u8 << 7)) | ((value as u8) << 7);
+            0..=7 => {
+                buf[25] = (buf[25] & !(1u8 << index)) | ((value as u8) << index);
                 Ok(())
             }
             _ => Err(openxcvr_core::supplied::SpanError::InvalidIndex(
@@ -1369,36 +874,8 @@ impl CmisPage13hDiagnosticsControl {
         value: bool,
     ) -> Result<(), openxcvr_core::supplied::SpanError> {
         match index {
-            0 => {
-                buf[26] = (buf[26] & !(1u8 << 0)) | ((value as u8) << 0);
-                Ok(())
-            }
-            1 => {
-                buf[26] = (buf[26] & !(1u8 << 1)) | ((value as u8) << 1);
-                Ok(())
-            }
-            2 => {
-                buf[26] = (buf[26] & !(1u8 << 2)) | ((value as u8) << 2);
-                Ok(())
-            }
-            3 => {
-                buf[26] = (buf[26] & !(1u8 << 3)) | ((value as u8) << 3);
-                Ok(())
-            }
-            4 => {
-                buf[26] = (buf[26] & !(1u8 << 4)) | ((value as u8) << 4);
-                Ok(())
-            }
-            5 => {
-                buf[26] = (buf[26] & !(1u8 << 5)) | ((value as u8) << 5);
-                Ok(())
-            }
-            6 => {
-                buf[26] = (buf[26] & !(1u8 << 6)) | ((value as u8) << 6);
-                Ok(())
-            }
-            7 => {
-                buf[26] = (buf[26] & !(1u8 << 7)) | ((value as u8) << 7);
+            0..=7 => {
+                buf[26] = (buf[26] & !(1u8 << index)) | ((value as u8) << index);
                 Ok(())
             }
             _ => Err(openxcvr_core::supplied::SpanError::InvalidIndex(
@@ -1413,36 +890,8 @@ impl CmisPage13hDiagnosticsControl {
         value: bool,
     ) -> Result<(), openxcvr_core::supplied::SpanError> {
         match index {
-            0 => {
-                buf[27] = (buf[27] & !(1u8 << 0)) | ((value as u8) << 0);
-                Ok(())
-            }
-            1 => {
-                buf[27] = (buf[27] & !(1u8 << 1)) | ((value as u8) << 1);
-                Ok(())
-            }
-            2 => {
-                buf[27] = (buf[27] & !(1u8 << 2)) | ((value as u8) << 2);
-                Ok(())
-            }
-            3 => {
-                buf[27] = (buf[27] & !(1u8 << 3)) | ((value as u8) << 3);
-                Ok(())
-            }
-            4 => {
-                buf[27] = (buf[27] & !(1u8 << 4)) | ((value as u8) << 4);
-                Ok(())
-            }
-            5 => {
-                buf[27] = (buf[27] & !(1u8 << 5)) | ((value as u8) << 5);
-                Ok(())
-            }
-            6 => {
-                buf[27] = (buf[27] & !(1u8 << 6)) | ((value as u8) << 6);
-                Ok(())
-            }
-            7 => {
-                buf[27] = (buf[27] & !(1u8 << 7)) | ((value as u8) << 7);
+            0..=7 => {
+                buf[27] = (buf[27] & !(1u8 << index)) | ((value as u8) << index);
                 Ok(())
             }
             _ => Err(openxcvr_core::supplied::SpanError::InvalidIndex(
@@ -1457,36 +906,10 @@ impl CmisPage13hDiagnosticsControl {
         value: CmisDiagnosticsPatternId,
     ) -> Result<(), openxcvr_core::supplied::SpanError> {
         match index {
-            0 => {
-                buf[28] = (buf[28] & !(0x0fu8 << 0)) | (((value.repr() as u8) & 0x0f) << 0);
-                Ok(())
-            }
-            1 => {
-                buf[28] = (buf[28] & !(0x0fu8 << 4)) | (((value.repr() as u8) & 0x0f) << 4);
-                Ok(())
-            }
-            2 => {
-                buf[29] = (buf[29] & !(0x0fu8 << 0)) | (((value.repr() as u8) & 0x0f) << 0);
-                Ok(())
-            }
-            3 => {
-                buf[29] = (buf[29] & !(0x0fu8 << 4)) | (((value.repr() as u8) & 0x0f) << 4);
-                Ok(())
-            }
-            4 => {
-                buf[30] = (buf[30] & !(0x0fu8 << 0)) | (((value.repr() as u8) & 0x0f) << 0);
-                Ok(())
-            }
-            5 => {
-                buf[30] = (buf[30] & !(0x0fu8 << 4)) | (((value.repr() as u8) & 0x0f) << 4);
-                Ok(())
-            }
-            6 => {
-                buf[31] = (buf[31] & !(0x0fu8 << 0)) | (((value.repr() as u8) & 0x0f) << 0);
-                Ok(())
-            }
-            7 => {
-                buf[31] = (buf[31] & !(0x0fu8 << 4)) | (((value.repr() as u8) & 0x0f) << 4);
+            0..=7 => {
+                let byte = 28 + index / 2;
+                let bit = (index % 2) * 4;
+                buf[byte] = (buf[byte] & !(0x0fu8 << bit)) | (((value.repr() as u8) & 0x0f) << bit);
                 Ok(())
             }
             _ => Err(openxcvr_core::supplied::SpanError::InvalidIndex(
@@ -1501,36 +924,8 @@ impl CmisPage13hDiagnosticsControl {
         value: bool,
     ) -> Result<(), openxcvr_core::supplied::SpanError> {
         match index {
-            0 => {
-                buf[32] = (buf[32] & !(1u8 << 0)) | ((value as u8) << 0);
-                Ok(())
-            }
-            1 => {
-                buf[32] = (buf[32] & !(1u8 << 1)) | ((value as u8) << 1);
-                Ok(())
-            }
-            2 => {
-                buf[32] = (buf[32] & !(1u8 << 2)) | ((value as u8) << 2);
-                Ok(())
-            }
-            3 => {
-                buf[32] = (buf[32] & !(1u8 << 3)) | ((value as u8) << 3);
-                Ok(())
-            }
-            4 => {
-                buf[32] = (buf[32] & !(1u8 << 4)) | ((value as u8) << 4);
-                Ok(())
-            }
-            5 => {
-                buf[32] = (buf[32] & !(1u8 << 5)) | ((value as u8) << 5);
-                Ok(())
-            }
-            6 => {
-                buf[32] = (buf[32] & !(1u8 << 6)) | ((value as u8) << 6);
-                Ok(())
-            }
-            7 => {
-                buf[32] = (buf[32] & !(1u8 << 7)) | ((value as u8) << 7);
+            0..=7 => {
+                buf[32] = (buf[32] & !(1u8 << index)) | ((value as u8) << index);
                 Ok(())
             }
             _ => Err(openxcvr_core::supplied::SpanError::InvalidIndex(
@@ -1545,36 +940,8 @@ impl CmisPage13hDiagnosticsControl {
         value: bool,
     ) -> Result<(), openxcvr_core::supplied::SpanError> {
         match index {
-            0 => {
-                buf[33] = (buf[33] & !(1u8 << 0)) | ((value as u8) << 0);
-                Ok(())
-            }
-            1 => {
-                buf[33] = (buf[33] & !(1u8 << 1)) | ((value as u8) << 1);
-                Ok(())
-            }
-            2 => {
-                buf[33] = (buf[33] & !(1u8 << 2)) | ((value as u8) << 2);
-                Ok(())
-            }
-            3 => {
-                buf[33] = (buf[33] & !(1u8 << 3)) | ((value as u8) << 3);
-                Ok(())
-            }
-            4 => {
-                buf[33] = (buf[33] & !(1u8 << 4)) | ((value as u8) << 4);
-                Ok(())
-            }
-            5 => {
-                buf[33] = (buf[33] & !(1u8 << 5)) | ((value as u8) << 5);
-                Ok(())
-            }
-            6 => {
-                buf[33] = (buf[33] & !(1u8 << 6)) | ((value as u8) << 6);
-                Ok(())
-            }
-            7 => {
-                buf[33] = (buf[33] & !(1u8 << 7)) | ((value as u8) << 7);
+            0..=7 => {
+                buf[33] = (buf[33] & !(1u8 << index)) | ((value as u8) << index);
                 Ok(())
             }
             _ => Err(openxcvr_core::supplied::SpanError::InvalidIndex(
@@ -1589,36 +956,8 @@ impl CmisPage13hDiagnosticsControl {
         value: bool,
     ) -> Result<(), openxcvr_core::supplied::SpanError> {
         match index {
-            0 => {
-                buf[34] = (buf[34] & !(1u8 << 0)) | ((value as u8) << 0);
-                Ok(())
-            }
-            1 => {
-                buf[34] = (buf[34] & !(1u8 << 1)) | ((value as u8) << 1);
-                Ok(())
-            }
-            2 => {
-                buf[34] = (buf[34] & !(1u8 << 2)) | ((value as u8) << 2);
-                Ok(())
-            }
-            3 => {
-                buf[34] = (buf[34] & !(1u8 << 3)) | ((value as u8) << 3);
-                Ok(())
-            }
-            4 => {
-                buf[34] = (buf[34] & !(1u8 << 4)) | ((value as u8) << 4);
-                Ok(())
-            }
-            5 => {
-                buf[34] = (buf[34] & !(1u8 << 5)) | ((value as u8) << 5);
-                Ok(())
-            }
-            6 => {
-                buf[34] = (buf[34] & !(1u8 << 6)) | ((value as u8) << 6);
-                Ok(())
-            }
-            7 => {
-                buf[34] = (buf[34] & !(1u8 << 7)) | ((value as u8) << 7);
+            0..=7 => {
+                buf[34] = (buf[34] & !(1u8 << index)) | ((value as u8) << index);
                 Ok(())
             }
             _ => Err(openxcvr_core::supplied::SpanError::InvalidIndex(
@@ -1633,36 +972,8 @@ impl CmisPage13hDiagnosticsControl {
         value: bool,
     ) -> Result<(), openxcvr_core::supplied::SpanError> {
         match index {
-            0 => {
-                buf[35] = (buf[35] & !(1u8 << 0)) | ((value as u8) << 0);
-                Ok(())
-            }
-            1 => {
-                buf[35] = (buf[35] & !(1u8 << 1)) | ((value as u8) << 1);
-                Ok(())
-            }
-            2 => {
-                buf[35] = (buf[35] & !(1u8 << 2)) | ((value as u8) << 2);
-                Ok(())
-            }
-            3 => {
-                buf[35] = (buf[35] & !(1u8 << 3)) | ((value as u8) << 3);
-                Ok(())
-            }
-            4 => {
-                buf[35] = (buf[35] & !(1u8 << 4)) | ((value as u8) << 4);
-                Ok(())
-            }
-            5 => {
-                buf[35] = (buf[35] & !(1u8 << 5)) | ((value as u8) << 5);
-                Ok(())
-            }
-            6 => {
-                buf[35] = (buf[35] & !(1u8 << 6)) | ((value as u8) << 6);
-                Ok(())
-            }
-            7 => {
-                buf[35] = (buf[35] & !(1u8 << 7)) | ((value as u8) << 7);
+            0..=7 => {
+                buf[35] = (buf[35] & !(1u8 << index)) | ((value as u8) << index);
                 Ok(())
             }
             _ => Err(openxcvr_core::supplied::SpanError::InvalidIndex(
@@ -1677,36 +988,10 @@ impl CmisPage13hDiagnosticsControl {
         value: CmisDiagnosticsPatternId,
     ) -> Result<(), openxcvr_core::supplied::SpanError> {
         match index {
-            0 => {
-                buf[36] = (buf[36] & !(0x0fu8 << 0)) | (((value.repr() as u8) & 0x0f) << 0);
-                Ok(())
-            }
-            1 => {
-                buf[36] = (buf[36] & !(0x0fu8 << 4)) | (((value.repr() as u8) & 0x0f) << 4);
-                Ok(())
-            }
-            2 => {
-                buf[37] = (buf[37] & !(0x0fu8 << 0)) | (((value.repr() as u8) & 0x0f) << 0);
-                Ok(())
-            }
-            3 => {
-                buf[37] = (buf[37] & !(0x0fu8 << 4)) | (((value.repr() as u8) & 0x0f) << 4);
-                Ok(())
-            }
-            4 => {
-                buf[38] = (buf[38] & !(0x0fu8 << 0)) | (((value.repr() as u8) & 0x0f) << 0);
-                Ok(())
-            }
-            5 => {
-                buf[38] = (buf[38] & !(0x0fu8 << 4)) | (((value.repr() as u8) & 0x0f) << 4);
-                Ok(())
-            }
-            6 => {
-                buf[39] = (buf[39] & !(0x0fu8 << 0)) | (((value.repr() as u8) & 0x0f) << 0);
-                Ok(())
-            }
-            7 => {
-                buf[39] = (buf[39] & !(0x0fu8 << 4)) | (((value.repr() as u8) & 0x0f) << 4);
+            0..=7 => {
+                let byte = 36 + index / 2;
+                let bit = (index % 2) * 4;
+                buf[byte] = (buf[byte] & !(0x0fu8 << bit)) | (((value.repr() as u8) & 0x0f) << bit);
                 Ok(())
             }
             _ => Err(openxcvr_core::supplied::SpanError::InvalidIndex(
@@ -1721,36 +1006,8 @@ impl CmisPage13hDiagnosticsControl {
         value: bool,
     ) -> Result<(), openxcvr_core::supplied::SpanError> {
         match index {
-            0 => {
-                buf[40] = (buf[40] & !(1u8 << 0)) | ((value as u8) << 0);
-                Ok(())
-            }
-            1 => {
-                buf[40] = (buf[40] & !(1u8 << 1)) | ((value as u8) << 1);
-                Ok(())
-            }
-            2 => {
-                buf[40] = (buf[40] & !(1u8 << 2)) | ((value as u8) << 2);
-                Ok(())
-            }
-            3 => {
-                buf[40] = (buf[40] & !(1u8 << 3)) | ((value as u8) << 3);
-                Ok(())
-            }
-            4 => {
-                buf[40] = (buf[40] & !(1u8 << 4)) | ((value as u8) << 4);
-                Ok(())
-            }
-            5 => {
-                buf[40] = (buf[40] & !(1u8 << 5)) | ((value as u8) << 5);
-                Ok(())
-            }
-            6 => {
-                buf[40] = (buf[40] & !(1u8 << 6)) | ((value as u8) << 6);
-                Ok(())
-            }
-            7 => {
-                buf[40] = (buf[40] & !(1u8 << 7)) | ((value as u8) << 7);
+            0..=7 => {
+                buf[40] = (buf[40] & !(1u8 << index)) | ((value as u8) << index);
                 Ok(())
             }
             _ => Err(openxcvr_core::supplied::SpanError::InvalidIndex(
@@ -1765,36 +1022,8 @@ impl CmisPage13hDiagnosticsControl {
         value: bool,
     ) -> Result<(), openxcvr_core::supplied::SpanError> {
         match index {
-            0 => {
-                buf[41] = (buf[41] & !(1u8 << 0)) | ((value as u8) << 0);
-                Ok(())
-            }
-            1 => {
-                buf[41] = (buf[41] & !(1u8 << 1)) | ((value as u8) << 1);
-                Ok(())
-            }
-            2 => {
-                buf[41] = (buf[41] & !(1u8 << 2)) | ((value as u8) << 2);
-                Ok(())
-            }
-            3 => {
-                buf[41] = (buf[41] & !(1u8 << 3)) | ((value as u8) << 3);
-                Ok(())
-            }
-            4 => {
-                buf[41] = (buf[41] & !(1u8 << 4)) | ((value as u8) << 4);
-                Ok(())
-            }
-            5 => {
-                buf[41] = (buf[41] & !(1u8 << 5)) | ((value as u8) << 5);
-                Ok(())
-            }
-            6 => {
-                buf[41] = (buf[41] & !(1u8 << 6)) | ((value as u8) << 6);
-                Ok(())
-            }
-            7 => {
-                buf[41] = (buf[41] & !(1u8 << 7)) | ((value as u8) << 7);
+            0..=7 => {
+                buf[41] = (buf[41] & !(1u8 << index)) | ((value as u8) << index);
                 Ok(())
             }
             _ => Err(openxcvr_core::supplied::SpanError::InvalidIndex(
@@ -1809,36 +1038,8 @@ impl CmisPage13hDiagnosticsControl {
         value: bool,
     ) -> Result<(), openxcvr_core::supplied::SpanError> {
         match index {
-            0 => {
-                buf[42] = (buf[42] & !(1u8 << 0)) | ((value as u8) << 0);
-                Ok(())
-            }
-            1 => {
-                buf[42] = (buf[42] & !(1u8 << 1)) | ((value as u8) << 1);
-                Ok(())
-            }
-            2 => {
-                buf[42] = (buf[42] & !(1u8 << 2)) | ((value as u8) << 2);
-                Ok(())
-            }
-            3 => {
-                buf[42] = (buf[42] & !(1u8 << 3)) | ((value as u8) << 3);
-                Ok(())
-            }
-            4 => {
-                buf[42] = (buf[42] & !(1u8 << 4)) | ((value as u8) << 4);
-                Ok(())
-            }
-            5 => {
-                buf[42] = (buf[42] & !(1u8 << 5)) | ((value as u8) << 5);
-                Ok(())
-            }
-            6 => {
-                buf[42] = (buf[42] & !(1u8 << 6)) | ((value as u8) << 6);
-                Ok(())
-            }
-            7 => {
-                buf[42] = (buf[42] & !(1u8 << 7)) | ((value as u8) << 7);
+            0..=7 => {
+                buf[42] = (buf[42] & !(1u8 << index)) | ((value as u8) << index);
                 Ok(())
             }
             _ => Err(openxcvr_core::supplied::SpanError::InvalidIndex(
@@ -1853,36 +1054,8 @@ impl CmisPage13hDiagnosticsControl {
         value: bool,
     ) -> Result<(), openxcvr_core::supplied::SpanError> {
         match index {
-            0 => {
-                buf[43] = (buf[43] & !(1u8 << 0)) | ((value as u8) << 0);
-                Ok(())
-            }
-            1 => {
-                buf[43] = (buf[43] & !(1u8 << 1)) | ((value as u8) << 1);
-                Ok(())
-            }
-            2 => {
-                buf[43] = (buf[43] & !(1u8 << 2)) | ((value as u8) << 2);
-                Ok(())
-            }
-            3 => {
-                buf[43] = (buf[43] & !(1u8 << 3)) | ((value as u8) << 3);
-                Ok(())
-            }
-            4 => {
-                buf[43] = (buf[43] & !(1u8 << 4)) | ((value as u8) << 4);
-                Ok(())
-            }
-            5 => {
-                buf[43] = (buf[43] & !(1u8 << 5)) | ((value as u8) << 5);
-                Ok(())
-            }
-            6 => {
-                buf[43] = (buf[43] & !(1u8 << 6)) | ((value as u8) << 6);
-                Ok(())
-            }
-            7 => {
-                buf[43] = (buf[43] & !(1u8 << 7)) | ((value as u8) << 7);
+            0..=7 => {
+                buf[43] = (buf[43] & !(1u8 << index)) | ((value as u8) << index);
                 Ok(())
             }
             _ => Err(openxcvr_core::supplied::SpanError::InvalidIndex(
@@ -1897,36 +1070,10 @@ impl CmisPage13hDiagnosticsControl {
         value: CmisDiagnosticsPatternId,
     ) -> Result<(), openxcvr_core::supplied::SpanError> {
         match index {
-            0 => {
-                buf[44] = (buf[44] & !(0x0fu8 << 0)) | (((value.repr() as u8) & 0x0f) << 0);
-                Ok(())
-            }
-            1 => {
-                buf[44] = (buf[44] & !(0x0fu8 << 4)) | (((value.repr() as u8) & 0x0f) << 4);
-                Ok(())
-            }
-            2 => {
-                buf[45] = (buf[45] & !(0x0fu8 << 0)) | (((value.repr() as u8) & 0x0f) << 0);
-                Ok(())
-            }
-            3 => {
-                buf[45] = (buf[45] & !(0x0fu8 << 4)) | (((value.repr() as u8) & 0x0f) << 4);
-                Ok(())
-            }
-            4 => {
-                buf[46] = (buf[46] & !(0x0fu8 << 0)) | (((value.repr() as u8) & 0x0f) << 0);
-                Ok(())
-            }
-            5 => {
-                buf[46] = (buf[46] & !(0x0fu8 << 4)) | (((value.repr() as u8) & 0x0f) << 4);
-                Ok(())
-            }
-            6 => {
-                buf[47] = (buf[47] & !(0x0fu8 << 0)) | (((value.repr() as u8) & 0x0f) << 0);
-                Ok(())
-            }
-            7 => {
-                buf[47] = (buf[47] & !(0x0fu8 << 4)) | (((value.repr() as u8) & 0x0f) << 4);
+            0..=7 => {
+                let byte = 44 + index / 2;
+                let bit = (index % 2) * 4;
+                buf[byte] = (buf[byte] & !(0x0fu8 << bit)) | (((value.repr() as u8) & 0x0f) << bit);
                 Ok(())
             }
             _ => Err(openxcvr_core::supplied::SpanError::InvalidIndex(
@@ -1977,36 +1124,8 @@ impl CmisPage13hDiagnosticsControl {
         value: bool,
     ) -> Result<(), openxcvr_core::supplied::SpanError> {
         match index {
-            0 => {
-                buf[52] = (buf[52] & !(1u8 << 0)) | ((value as u8) << 0);
-                Ok(())
-            }
-            1 => {
-                buf[52] = (buf[52] & !(1u8 << 1)) | ((value as u8) << 1);
-                Ok(())
-            }
-            2 => {
-                buf[52] = (buf[52] & !(1u8 << 2)) | ((value as u8) << 2);
-                Ok(())
-            }
-            3 => {
-                buf[52] = (buf[52] & !(1u8 << 3)) | ((value as u8) << 3);
-                Ok(())
-            }
-            4 => {
-                buf[52] = (buf[52] & !(1u8 << 4)) | ((value as u8) << 4);
-                Ok(())
-            }
-            5 => {
-                buf[52] = (buf[52] & !(1u8 << 5)) | ((value as u8) << 5);
-                Ok(())
-            }
-            6 => {
-                buf[52] = (buf[52] & !(1u8 << 6)) | ((value as u8) << 6);
-                Ok(())
-            }
-            7 => {
-                buf[52] = (buf[52] & !(1u8 << 7)) | ((value as u8) << 7);
+            0..=7 => {
+                buf[52] = (buf[52] & !(1u8 << index)) | ((value as u8) << index);
                 Ok(())
             }
             _ => Err(openxcvr_core::supplied::SpanError::InvalidIndex(
@@ -2021,36 +1140,8 @@ impl CmisPage13hDiagnosticsControl {
         value: bool,
     ) -> Result<(), openxcvr_core::supplied::SpanError> {
         match index {
-            0 => {
-                buf[53] = (buf[53] & !(1u8 << 0)) | ((value as u8) << 0);
-                Ok(())
-            }
-            1 => {
-                buf[53] = (buf[53] & !(1u8 << 1)) | ((value as u8) << 1);
-                Ok(())
-            }
-            2 => {
-                buf[53] = (buf[53] & !(1u8 << 2)) | ((value as u8) << 2);
-                Ok(())
-            }
-            3 => {
-                buf[53] = (buf[53] & !(1u8 << 3)) | ((value as u8) << 3);
-                Ok(())
-            }
-            4 => {
-                buf[53] = (buf[53] & !(1u8 << 4)) | ((value as u8) << 4);
-                Ok(())
-            }
-            5 => {
-                buf[53] = (buf[53] & !(1u8 << 5)) | ((value as u8) << 5);
-                Ok(())
-            }
-            6 => {
-                buf[53] = (buf[53] & !(1u8 << 6)) | ((value as u8) << 6);
-                Ok(())
-            }
-            7 => {
-                buf[53] = (buf[53] & !(1u8 << 7)) | ((value as u8) << 7);
+            0..=7 => {
+                buf[53] = (buf[53] & !(1u8 << index)) | ((value as u8) << index);
                 Ok(())
             }
             _ => Err(openxcvr_core::supplied::SpanError::InvalidIndex(
@@ -2065,36 +1156,8 @@ impl CmisPage13hDiagnosticsControl {
         value: bool,
     ) -> Result<(), openxcvr_core::supplied::SpanError> {
         match index {
-            0 => {
-                buf[54] = (buf[54] & !(1u8 << 0)) | ((value as u8) << 0);
-                Ok(())
-            }
-            1 => {
-                buf[54] = (buf[54] & !(1u8 << 1)) | ((value as u8) << 1);
-                Ok(())
-            }
-            2 => {
-                buf[54] = (buf[54] & !(1u8 << 2)) | ((value as u8) << 2);
-                Ok(())
-            }
-            3 => {
-                buf[54] = (buf[54] & !(1u8 << 3)) | ((value as u8) << 3);
-                Ok(())
-            }
-            4 => {
-                buf[54] = (buf[54] & !(1u8 << 4)) | ((value as u8) << 4);
-                Ok(())
-            }
-            5 => {
-                buf[54] = (buf[54] & !(1u8 << 5)) | ((value as u8) << 5);
-                Ok(())
-            }
-            6 => {
-                buf[54] = (buf[54] & !(1u8 << 6)) | ((value as u8) << 6);
-                Ok(())
-            }
-            7 => {
-                buf[54] = (buf[54] & !(1u8 << 7)) | ((value as u8) << 7);
+            0..=7 => {
+                buf[54] = (buf[54] & !(1u8 << index)) | ((value as u8) << index);
                 Ok(())
             }
             _ => Err(openxcvr_core::supplied::SpanError::InvalidIndex(
@@ -2109,36 +1172,8 @@ impl CmisPage13hDiagnosticsControl {
         value: bool,
     ) -> Result<(), openxcvr_core::supplied::SpanError> {
         match index {
-            0 => {
-                buf[55] = (buf[55] & !(1u8 << 0)) | ((value as u8) << 0);
-                Ok(())
-            }
-            1 => {
-                buf[55] = (buf[55] & !(1u8 << 1)) | ((value as u8) << 1);
-                Ok(())
-            }
-            2 => {
-                buf[55] = (buf[55] & !(1u8 << 2)) | ((value as u8) << 2);
-                Ok(())
-            }
-            3 => {
-                buf[55] = (buf[55] & !(1u8 << 3)) | ((value as u8) << 3);
-                Ok(())
-            }
-            4 => {
-                buf[55] = (buf[55] & !(1u8 << 4)) | ((value as u8) << 4);
-                Ok(())
-            }
-            5 => {
-                buf[55] = (buf[55] & !(1u8 << 5)) | ((value as u8) << 5);
-                Ok(())
-            }
-            6 => {
-                buf[55] = (buf[55] & !(1u8 << 6)) | ((value as u8) << 6);
-                Ok(())
-            }
-            7 => {
-                buf[55] = (buf[55] & !(1u8 << 7)) | ((value as u8) << 7);
+            0..=7 => {
+                buf[55] = (buf[55] & !(1u8 << index)) | ((value as u8) << index);
                 Ok(())
             }
             _ => Err(openxcvr_core::supplied::SpanError::InvalidIndex(
@@ -2153,36 +1188,9 @@ impl CmisPage13hDiagnosticsControl {
         value: u8,
     ) -> Result<(), openxcvr_core::supplied::SpanError> {
         match index {
-            0 => {
-                buf[56] = value;
-                Ok(())
-            }
-            1 => {
-                buf[57] = value;
-                Ok(())
-            }
-            2 => {
-                buf[58] = value;
-                Ok(())
-            }
-            3 => {
-                buf[59] = value;
-                Ok(())
-            }
-            4 => {
-                buf[60] = value;
-                Ok(())
-            }
-            5 => {
-                buf[61] = value;
-                Ok(())
-            }
-            6 => {
-                buf[62] = value;
-                Ok(())
-            }
-            7 => {
-                buf[63] = value;
+            0..=7 => {
+                let byte = 56 + index;
+                buf[byte] = value;
                 Ok(())
             }
             _ => Err(openxcvr_core::supplied::SpanError::InvalidIndex(
@@ -2205,36 +1213,8 @@ impl CmisPage13hDiagnosticsControl {
         value: bool,
     ) -> Result<(), openxcvr_core::supplied::SpanError> {
         match index {
-            0 => {
-                buf[80] = (buf[80] & !(1u8 << 0)) | ((value as u8) << 0);
-                Ok(())
-            }
-            1 => {
-                buf[80] = (buf[80] & !(1u8 << 1)) | ((value as u8) << 1);
-                Ok(())
-            }
-            2 => {
-                buf[80] = (buf[80] & !(1u8 << 2)) | ((value as u8) << 2);
-                Ok(())
-            }
-            3 => {
-                buf[80] = (buf[80] & !(1u8 << 3)) | ((value as u8) << 3);
-                Ok(())
-            }
-            4 => {
-                buf[80] = (buf[80] & !(1u8 << 4)) | ((value as u8) << 4);
-                Ok(())
-            }
-            5 => {
-                buf[80] = (buf[80] & !(1u8 << 5)) | ((value as u8) << 5);
-                Ok(())
-            }
-            6 => {
-                buf[80] = (buf[80] & !(1u8 << 6)) | ((value as u8) << 6);
-                Ok(())
-            }
-            7 => {
-                buf[80] = (buf[80] & !(1u8 << 7)) | ((value as u8) << 7);
+            0..=7 => {
+                buf[80] = (buf[80] & !(1u8 << index)) | ((value as u8) << index);
                 Ok(())
             }
             _ => Err(openxcvr_core::supplied::SpanError::InvalidIndex(
@@ -2249,36 +1229,8 @@ impl CmisPage13hDiagnosticsControl {
         value: bool,
     ) -> Result<(), openxcvr_core::supplied::SpanError> {
         match index {
-            0 => {
-                buf[81] = (buf[81] & !(1u8 << 0)) | ((value as u8) << 0);
-                Ok(())
-            }
-            1 => {
-                buf[81] = (buf[81] & !(1u8 << 1)) | ((value as u8) << 1);
-                Ok(())
-            }
-            2 => {
-                buf[81] = (buf[81] & !(1u8 << 2)) | ((value as u8) << 2);
-                Ok(())
-            }
-            3 => {
-                buf[81] = (buf[81] & !(1u8 << 3)) | ((value as u8) << 3);
-                Ok(())
-            }
-            4 => {
-                buf[81] = (buf[81] & !(1u8 << 4)) | ((value as u8) << 4);
-                Ok(())
-            }
-            5 => {
-                buf[81] = (buf[81] & !(1u8 << 5)) | ((value as u8) << 5);
-                Ok(())
-            }
-            6 => {
-                buf[81] = (buf[81] & !(1u8 << 6)) | ((value as u8) << 6);
-                Ok(())
-            }
-            7 => {
-                buf[81] = (buf[81] & !(1u8 << 7)) | ((value as u8) << 7);
+            0..=7 => {
+                buf[81] = (buf[81] & !(1u8 << index)) | ((value as u8) << index);
                 Ok(())
             }
             _ => Err(openxcvr_core::supplied::SpanError::InvalidIndex(
@@ -2293,36 +1245,8 @@ impl CmisPage13hDiagnosticsControl {
         value: bool,
     ) -> Result<(), openxcvr_core::supplied::SpanError> {
         match index {
-            0 => {
-                buf[82] = (buf[82] & !(1u8 << 0)) | ((value as u8) << 0);
-                Ok(())
-            }
-            1 => {
-                buf[82] = (buf[82] & !(1u8 << 1)) | ((value as u8) << 1);
-                Ok(())
-            }
-            2 => {
-                buf[82] = (buf[82] & !(1u8 << 2)) | ((value as u8) << 2);
-                Ok(())
-            }
-            3 => {
-                buf[82] = (buf[82] & !(1u8 << 3)) | ((value as u8) << 3);
-                Ok(())
-            }
-            4 => {
-                buf[82] = (buf[82] & !(1u8 << 4)) | ((value as u8) << 4);
-                Ok(())
-            }
-            5 => {
-                buf[82] = (buf[82] & !(1u8 << 5)) | ((value as u8) << 5);
-                Ok(())
-            }
-            6 => {
-                buf[82] = (buf[82] & !(1u8 << 6)) | ((value as u8) << 6);
-                Ok(())
-            }
-            7 => {
-                buf[82] = (buf[82] & !(1u8 << 7)) | ((value as u8) << 7);
+            0..=7 => {
+                buf[82] = (buf[82] & !(1u8 << index)) | ((value as u8) << index);
                 Ok(())
             }
             _ => Err(openxcvr_core::supplied::SpanError::InvalidIndex(
@@ -2337,36 +1261,8 @@ impl CmisPage13hDiagnosticsControl {
         value: bool,
     ) -> Result<(), openxcvr_core::supplied::SpanError> {
         match index {
-            0 => {
-                buf[83] = (buf[83] & !(1u8 << 0)) | ((value as u8) << 0);
-                Ok(())
-            }
-            1 => {
-                buf[83] = (buf[83] & !(1u8 << 1)) | ((value as u8) << 1);
-                Ok(())
-            }
-            2 => {
-                buf[83] = (buf[83] & !(1u8 << 2)) | ((value as u8) << 2);
-                Ok(())
-            }
-            3 => {
-                buf[83] = (buf[83] & !(1u8 << 3)) | ((value as u8) << 3);
-                Ok(())
-            }
-            4 => {
-                buf[83] = (buf[83] & !(1u8 << 4)) | ((value as u8) << 4);
-                Ok(())
-            }
-            5 => {
-                buf[83] = (buf[83] & !(1u8 << 5)) | ((value as u8) << 5);
-                Ok(())
-            }
-            6 => {
-                buf[83] = (buf[83] & !(1u8 << 6)) | ((value as u8) << 6);
-                Ok(())
-            }
-            7 => {
-                buf[83] = (buf[83] & !(1u8 << 7)) | ((value as u8) << 7);
+            0..=7 => {
+                buf[83] = (buf[83] & !(1u8 << index)) | ((value as u8) << index);
                 Ok(())
             }
             _ => Err(openxcvr_core::supplied::SpanError::InvalidIndex(
@@ -2381,36 +1277,8 @@ impl CmisPage13hDiagnosticsControl {
         value: bool,
     ) -> Result<(), openxcvr_core::supplied::SpanError> {
         match index {
-            0 => {
-                buf[84] = (buf[84] & !(1u8 << 0)) | ((value as u8) << 0);
-                Ok(())
-            }
-            1 => {
-                buf[84] = (buf[84] & !(1u8 << 1)) | ((value as u8) << 1);
-                Ok(())
-            }
-            2 => {
-                buf[84] = (buf[84] & !(1u8 << 2)) | ((value as u8) << 2);
-                Ok(())
-            }
-            3 => {
-                buf[84] = (buf[84] & !(1u8 << 3)) | ((value as u8) << 3);
-                Ok(())
-            }
-            4 => {
-                buf[84] = (buf[84] & !(1u8 << 4)) | ((value as u8) << 4);
-                Ok(())
-            }
-            5 => {
-                buf[84] = (buf[84] & !(1u8 << 5)) | ((value as u8) << 5);
-                Ok(())
-            }
-            6 => {
-                buf[84] = (buf[84] & !(1u8 << 6)) | ((value as u8) << 6);
-                Ok(())
-            }
-            7 => {
-                buf[84] = (buf[84] & !(1u8 << 7)) | ((value as u8) << 7);
+            0..=7 => {
+                buf[84] = (buf[84] & !(1u8 << index)) | ((value as u8) << index);
                 Ok(())
             }
             _ => Err(openxcvr_core::supplied::SpanError::InvalidIndex(
@@ -2425,36 +1293,8 @@ impl CmisPage13hDiagnosticsControl {
         value: bool,
     ) -> Result<(), openxcvr_core::supplied::SpanError> {
         match index {
-            0 => {
-                buf[85] = (buf[85] & !(1u8 << 0)) | ((value as u8) << 0);
-                Ok(())
-            }
-            1 => {
-                buf[85] = (buf[85] & !(1u8 << 1)) | ((value as u8) << 1);
-                Ok(())
-            }
-            2 => {
-                buf[85] = (buf[85] & !(1u8 << 2)) | ((value as u8) << 2);
-                Ok(())
-            }
-            3 => {
-                buf[85] = (buf[85] & !(1u8 << 3)) | ((value as u8) << 3);
-                Ok(())
-            }
-            4 => {
-                buf[85] = (buf[85] & !(1u8 << 4)) | ((value as u8) << 4);
-                Ok(())
-            }
-            5 => {
-                buf[85] = (buf[85] & !(1u8 << 5)) | ((value as u8) << 5);
-                Ok(())
-            }
-            6 => {
-                buf[85] = (buf[85] & !(1u8 << 6)) | ((value as u8) << 6);
-                Ok(())
-            }
-            7 => {
-                buf[85] = (buf[85] & !(1u8 << 7)) | ((value as u8) << 7);
+            0..=7 => {
+                buf[85] = (buf[85] & !(1u8 << index)) | ((value as u8) << index);
                 Ok(())
             }
             _ => Err(openxcvr_core::supplied::SpanError::InvalidIndex(

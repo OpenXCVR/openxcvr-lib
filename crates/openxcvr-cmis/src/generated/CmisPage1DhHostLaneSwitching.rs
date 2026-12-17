@@ -134,9 +134,10 @@ impl CmisPage1DhHostLaneSwitching {
             max_redirection_commit_duration: (buf[0] >> 4) & 0x0f,
             reserved_page_1dh_128_bits_3_0: buf[0] & 0x0f,
             reserved_page_1dh_129_135: <[u8; 7]>::try_from(&buf[1..8]).unwrap(),
-            redirection_of_lane: [
-                buf[8], buf[9], buf[10], buf[11], buf[12], buf[13], buf[14], buf[15],
-            ],
+            redirection_of_lane: std::array::from_fn(|i| {
+                let byte = 8 + i;
+                buf[byte]
+            }),
             reserved_page_1dh_144_151: <[u8; 8]>::try_from(&buf[16..24]).unwrap(),
             enable_host_lane_redirection: (buf[24] >> 0) & 1 != 0,
             reserved_page_1dh_152_bits_7_1: (buf[24] >> 1) & 0x7f,
@@ -146,20 +147,15 @@ impl CmisPage1DhHostLaneSwitching {
             reserved_page_1dh_161_167: <[u8; 7]>::try_from(&buf[33..40]).unwrap(),
             redirection_commit_result: CmisRedirectionCommitResult::from(buf[40] as u8),
             reserved_page_1dh_169_183: <[u8; 15]>::try_from(&buf[41..56]).unwrap(),
-            redirection_commit_result_lane: [
-                CmisRedirectionCommitResult::from(buf[40] as u8),
-                CmisRedirectionCommitResult::from(buf[41] as u8),
-                CmisRedirectionCommitResult::from(buf[42] as u8),
-                CmisRedirectionCommitResult::from(buf[43] as u8),
-                CmisRedirectionCommitResult::from(buf[44] as u8),
-                CmisRedirectionCommitResult::from(buf[45] as u8),
-                CmisRedirectionCommitResult::from(buf[46] as u8),
-                CmisRedirectionCommitResult::from(buf[47] as u8),
-            ],
+            redirection_commit_result_lane: std::array::from_fn(|i| {
+                let byte = 40 + i;
+                CmisRedirectionCommitResult::from(buf[byte] as u8)
+            }),
             reserved_page_1dh_176_183: <[u8; 8]>::try_from(&buf[48..56]).unwrap(),
-            redirect_status_of_lane: [
-                buf[56], buf[57], buf[58], buf[59], buf[60], buf[61], buf[62], buf[63],
-            ],
+            redirect_status_of_lane: std::array::from_fn(|i| {
+                let byte = 56 + i;
+                buf[byte]
+            }),
             reserved_page_1dh_192_199: <[u8; 8]>::try_from(&buf[64..72]).unwrap(),
             reserved_page_1dh_200_255: <[u8; 56]>::try_from(&buf[72..128]).unwrap(),
         }
@@ -175,36 +171,9 @@ impl CmisPage1DhHostLaneSwitching {
         value: u8,
     ) -> Result<(), openxcvr_core::supplied::SpanError> {
         match index {
-            0 => {
-                buf[8] = value;
-                Ok(())
-            }
-            1 => {
-                buf[9] = value;
-                Ok(())
-            }
-            2 => {
-                buf[10] = value;
-                Ok(())
-            }
-            3 => {
-                buf[11] = value;
-                Ok(())
-            }
-            4 => {
-                buf[12] = value;
-                Ok(())
-            }
-            5 => {
-                buf[13] = value;
-                Ok(())
-            }
-            6 => {
-                buf[14] = value;
-                Ok(())
-            }
-            7 => {
-                buf[15] = value;
+            0..=7 => {
+                let byte = 8 + index;
+                buf[byte] = value;
                 Ok(())
             }
             _ => Err(openxcvr_core::supplied::SpanError::InvalidIndex(

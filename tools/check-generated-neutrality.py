@@ -217,60 +217,250 @@ _MARKDOWN_RECIPE = 'tools/regen-markdown.sh'
 _TS_RECIPE = 'tools/regen-typescript.sh'
 _RUST_RECIPE = 'tools/regen-rust.sh'
 _TS_PACKAGE = 'bindings/typescript/package.json'
-_UNIFIED_C = ('bindings/c/include/openxcvr/unified.h',
-              'bindings/c/unified-ffi/src/generated.rs')
-_UNIFIED_GO = 'bindings/go/unified/types_generated.go'
-_UNIFIED_RUST = 'crates/openxcvr/src/generated/unified/mod.rs'
-_UNIFIED_MARKDOWN = 'docs/reference/unified/support-matrix.md'
-
-# Qualify complete command sequences where the simple recipe grammar cannot
-# prove the argument flow. In order: default/family/unified dispatch plus
-# volatility and gofmt; Markdown discovery and its embedded Python; the Rust
-# function calls and rustfmt; npm setup and invocation; the goldens test's
-# write/check modes. Any change to one of these sequences needs qualification,
-# not a catch-all for unfamiliar shell syntax. Both default family selections
-# are qualified so the checker can also read the pre-CMIS-LT baseline.
-_RECIPE_SHA256 = {
-    _ALL_RECIPE: (
-        '87c34edc762505ec63af970faa1ccb236a72d0bd589785de0beb608b1c313cb0',
-        '0f5c7c36bdc625b46f7568c3f3b0a7d914204e6481208bb0a9d690c1f7063e9f',
-    ),
-    _MARKDOWN_RECIPE: ('2429248ef322360127641d538fc6b8d146adebfdbc08c7de06648393ff6bd2b1',),
-    _RUST_RECIPE: ('0de2d0c0fd9e4915c385865c3275bb7a75b9abb6fe884ebb0f9ff0b304b8bb36',),
-    _TS_RECIPE: ('565fc991e5af0cd63df2e0dc4a517d0410cf2633a937444601abf18933691028',),
-    _GOLDEN_RECIPE: ('57a58b13f3a7c982f764422b5fca16e9c163331a6ceef2bd9559bcf7fc6d1abf',),
+_TS_OPENAPI_OUT = 'bindings/typescript/generated/openapi/cmis.ts'
+_CODEGEN_CARGO = 'crates/openxcvr-codegen/Cargo.toml'
+_MIXED_UNIFIED_ROOTS = {
+    'c': 'bindings/c',
+    'go': 'bindings/go/unified',
+    'rust': 'crates/openxcvr/src/generated/unified',
+    'markdown': 'docs/reference',
 }
+
+# Exact boilerplate lines allowed in manifest-backed regeneration wrappers.
+# Every line must be accounted for; arbitrary commands, redirects, eval/source,
+# and unexpected assignments fail closed.
+_MANIFEST_RECIPE_COMMON = (
+    r'set -euo pipefail',
+    re.escape('REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"'),
+    re.escape('cd "$REPO_ROOT"'),
+    r'if \[\[ \$# -eq 0 \]\]; then',
+    r'if \[\[ \$\{#(?:REQ_SPECS|SPECS)\[@\]\} -eq 0 \]\]; then',
+    r'if \[\[ \$\{#(?:REQ_SPECS|SPECS)\[@\]\} -gt 0 \]\]; then',
+    r'for (?:spec|arg) in "\$@" ; do'.replace(' ;', ';'),
+    r'for spec in "\$\{(?:SPECS|FMT_SPECS)\[@\]\}"; do',
+    r'case "\$(?:spec|arg|1)" in',
+    r'else',
+    r'fi',
+    r'done',
+    r'esac',
+    r';;',
+    r'\}',
+    r'exit [012]',
+    re.escape("printf -v spec_set '%s,' \"$@\""),
+    re.escape("printf -v spec_set '%s,' \"${REQ_SPECS[@]}\""),
+    re.escape("printf -v spec_set '%s,' \"${SPECS[@]}\""),
+    r'(?:cmis\|sff-8636\|sff-8472(?:\|cmis-lt-1\.0)?(?:\|unified)?|unified|cmis-lt-1\.0)\)(?: ;;)?',
+    r'\*\) echo "Unknown spec: \$spec(?:; expected [a-z0-9.| -]+)?" >&2; exit 1 ;;',
+)
+
+_MANIFEST_RECIPE_SPECIFIC = {
+    _ALL_RECIPE: (
+        re.escape('SELECTION=(--all)'),
+        re.escape('SPECS=(cmis sff-8636 sff-8472 unified)'),
+        re.escape('if [[ "$spec" == *,* ]]; then'),
+        re.escape('echo "Pass specs as separate arguments to $0, not as a comma-separated list: $spec" >&2'),
+        re.escape('SELECTION=(--spec-set "${spec_set%,}")'),
+        re.escape('SPECS=("$@")'),
+        re.escape('DO_FAMILIES=0'),
+        re.escape('DO_UNIFIED=0'),
+        re.escape('cmis) cargo fmt -p openxcvr-cmis; DO_FAMILIES=1 ;;'),
+        re.escape('sff-8636) cargo fmt -p openxcvr-sff8636; DO_FAMILIES=1 ;;'),
+        re.escape('sff-8472) cargo fmt -p openxcvr-sff8472; DO_FAMILIES=1 ;;'),
+        re.escape('cmis-lt-1.0) DO_FAMILIES=1 ;;'),
+        re.escape('unified) DO_UNIFIED=1 ;;'),
+        re.escape('if [[ "$DO_FAMILIES" -eq 1 ]]; then'),
+        re.escape('if command -v gofmt >/dev/null 2>&1; then'),
+        re.escape('gofmt -w bindings/go/generated'),
+        re.escape('OPENXCVR_REGEN_TYPESCRIPT_OPENAPI_ONLY=1 tools/regen-typescript.sh'),
+        re.escape('if [[ "$DO_UNIFIED" -eq 1 ]]; then'),
+        re.escape('rustfmt --edition 2021 crates/openxcvr/src/generated/unified/mod.rs'),
+        re.escape('rustfmt --edition 2021 bindings/c/unified-ffi/src/generated.rs'),
+    ),
+    _RUST_RECIPE: (
+        re.escape('if [[ -d "$REPO_ROOT/crates/openxcvr-core/src" ]]; then'),
+        re.escape('mkdir -p "$REPO_ROOT/crates/openxcvr-core/src/generated"'),
+        re.escape('FMT_SPECS=(cmis sff-8636 sff-8472 unified)'),
+        re.escape('REQ_SPECS=()'),
+        re.escape('FMT_SPECS=()'),
+        re.escape('REQ_SPECS+=("$spec")'),
+        re.escape('FMT_SPECS+=("$spec")'),
+        re.escape('cmis) cargo fmt -p openxcvr-cmis ;;'),
+        re.escape('sff-8636) cargo fmt -p openxcvr-sff8636 ;;'),
+        re.escape('sff-8472) cargo fmt -p openxcvr-sff8472 ;;'),
+        re.escape('if [[ -f "$REPO_ROOT/crates/openxcvr/src/generated/unified/mod.rs" ]]; then'),
+        re.escape('rustfmt --edition 2021 crates/openxcvr/src/generated/unified/mod.rs'),
+    ),
+    'tools/regen-c.sh': (
+        re.escape('DO_UNIFIED=0'),
+        re.escape('DO_UNIFIED=1'),
+        re.escape('unified) DO_UNIFIED=1 ;;'),
+        re.escape('if [[ "$DO_UNIFIED" -eq 1 && -f "$REPO_ROOT/bindings/c/unified-ffi/src/generated.rs" ]]; then'),
+        re.escape('rustfmt --edition 2021 bindings/c/unified-ffi/src/generated.rs'),
+    ),
+    'tools/regen-go.sh': (
+        re.escape('DO_FAMILIES=0'),
+        re.escape('DO_FAMILIES=1'),
+        re.escape('cmis|sff-8636|sff-8472|cmis-lt-1.0) DO_FAMILIES=1 ;;'),
+        re.escape('if [[ "$DO_FAMILIES" -eq 1 ]] && command -v gofmt >/dev/null 2>&1; then'),
+        re.escape('gofmt -w bindings/go/generated'),
+    ),
+    _TS_RECIPE: (
+        re.escape('INSTALL_DEPS="${OPENXCVR_TS_INSTALL_DEPS:-0}"'),
+        re.escape('SPECS=()'),
+        re.escape('--install-deps) INSTALL_DEPS=1 ;;'),
+        re.escape('*) SPECS+=("$arg") ;;'),
+        re.escape('refresh_openapi_typescript_types() {'),
+        re.escape('local ts_dir="$REPO_ROOT/bindings/typescript"'),
+        re.escape('local bin="$ts_dir/node_modules/.bin/openapi-typescript"'),
+        re.escape('if [[ ! -x "$bin" ]]; then'),
+        re.escape('if [[ "$INSTALL_DEPS" != "1" ]]; then'),
+        re.escape('if ! command -v npm >/dev/null 2>&1; then'),
+        re.escape('elif ! command -v npm >/dev/null 2>&1; then'),
+        re.escape('if [[ -f "$ts_dir/package-lock.json" ]]; then'),
+        re.escape('( cd "$ts_dir" && npm ci --no-audit --no-fund )'),
+        re.escape('( cd "$ts_dir" && npm install --no-audit --no-fund --no-package-lock )'),
+        re.escape('echo "→ openapi-typescript → ${OPENXCVR_TS_OPENAPI_OUT:-$ts_dir/generated/openapi/cmis.ts}"'),
+        re.escape('( cd "$ts_dir" && npm run gen:types )'),
+        re.escape('if [[ "${OPENXCVR_REGEN_TYPESCRIPT_OPENAPI_ONLY:-}" == "1" ]]; then'),
+        re.escape('if [[ ${#SPECS[@]} -ne 0 ]]; then'),
+        re.escape('echo "Unknown argument in OPENXCVR_REGEN_TYPESCRIPT_OPENAPI_ONLY mode: ${SPECS[*]}" >&2'),
+        re.escape('refresh_openapi_typescript_types'),
+    ),
+    _MARKDOWN_RECIPE: (
+        re.escape('DEFAULT_SPECS=(cmis sff-8636 sff-8472)'),
+        re.escape('if [[ "${1:-}" == "--print-default-specs" ]]; then'),
+        re.escape('echo "${DEFAULT_SPECS[*]}"'),
+        re.escape('SCHEMAS="$REPO_ROOT/schemas"'),
+        re.escape('OUT="$REPO_ROOT/docs/reference"'),
+        re.escape('SPECS=()'),
+        re.escape('while [[ $# -gt 0 ]]; do'),
+        re.escape('--schemas|--out)'),
+        re.escape('if [[ $# -lt 2 ]]; then'),
+        re.escape('echo "Missing path for $1" >&2'),
+        re.escape('if [[ "$1" == --schemas ]]; then SCHEMAS="$2"; else OUT="$2"; fi'),
+        re.escape('shift 2'),
+        re.escape('*,*)'),
+        re.escape('echo "Pass specs as separate arguments to $0, not as a comma-separated list: $1" >&2'),
+        re.escape('*) SPECS+=("$1"); shift ;;'),
+        re.escape('SCHEMAS="$(realpath "$SCHEMAS")"'),
+        re.escape('OUT="$(realpath -m "$OUT")"'),
+    ),
+    _GOLDEN_RECIPE: (
+        re.escape('usage() {'),
+        re.escape('echo "usage: $0 [--check]" >&2'),
+        re.escape('if [[ $# -gt 1 || ( $# -eq 1 && "$1" != "--check" ) ]]; then'),
+        re.escape('usage'),
+        re.escape('if [[ "${1:-}" == "--check" ]]; then'),
+        re.escape('unset OPENXCVR_UNIFIED_GOLDENS'),
+        re.escape('exec cargo test -p openxcvr --test unified_goldens'),
+        re.escape('exec env OPENXCVR_UNIFIED_GOLDENS=write cargo test -p openxcvr --test unified_goldens'),
+    ),
+}
+
+
+def _audit_manifest_recipe(text: str, source: str) -> None:
+    """Fail-closed audit of a regeneration wrapper in a manifest-backed repo."""
+    lines = re.sub(r"\\\n[ \t]*", " ", text).splitlines()
+    current_lang = PurePosixPath(source).stem.removeprefix("regen-")
+    blocks, invocations = [], []
+    first_command = True
+    uses_codegen_selector = False
+    saw_ts_gen_types = False
+    saw_golden_write = False
+    specific = _MANIFEST_RECIPE_SPECIFIC.get(source, ())
+    stream = iter(re.sub(r'[ \t]+', ' ', raw.strip()) for raw in lines)
+    for line in stream:
+        if not line or line.startswith("#"):
+            continue
+        if first_command and line != 'set -euo pipefail':
+            raise NeutralityError(f"recipe must set -euo pipefail before its first command: {source}")
+        first_command = False
+        if line == _CODEGEN_SELECTOR[0]:
+            selector_tail = tuple(next(stream, None) for _ in _CODEGEN_SELECTOR[1:])
+            if blocks or invocations or uses_codegen_selector or selector_tail != _CODEGEN_SELECTOR[1:]:
+                raise NeutralityError(f"unparsed codegen selector: {source}")
+            uses_codegen_selector = True
+            continue
+        opener = None
+        if (line.startswith(('for ', 'while ')) and line.endswith('; do')):
+            opener = 'done'
+        elif line.startswith('if ') and line.endswith('; then'):
+            opener = 'fi'
+        elif line.startswith('case ') and line.endswith(' in'):
+            opener = 'esac'
+        elif line in ('refresh_openapi_typescript_types() {', 'usage() {'):
+            opener = '}'
+        if opener:
+            blocks.append(opener)
+        elif line in ('done', 'fi', 'esac', '}'):
+            if not blocks or blocks.pop() != line:
+                raise NeutralityError(f"unbalanced recipe structure: {source}: {line}")
+        elif line in ('else',) or (line.startswith('elif ') and line.endswith('; then')):
+            if not blocks or blocks[-1] != 'fi':
+                raise NeutralityError(f"unbalanced recipe branch: {source}: {line}")
+        if source == _ALL_RECIPE and line == 'cargo run -q -p openxcvr-codegen -- generate "${SELECTION[@]}"':
+            invocations.append(line)
+            continue
+        if line.startswith('"${CODEGEN[@]}" '):
+            if not uses_codegen_selector:
+                raise NeutralityError(f"unresolved codegen invocation: {source}: {line}")
+            if source == _ALL_RECIPE:
+                allowed_cmds = ('"${CODEGEN[@]}" generate "${SELECTION[@]}"',)
+            elif source == _MARKDOWN_RECIPE:
+                allowed_cmds = (
+                    '"${CODEGEN[@]}" generate --schemas "$SCHEMAS" --out "$OUT" --all --lang markdown',
+                    '"${CODEGEN[@]}" generate --schemas "$SCHEMAS" --out "$OUT" --spec-set "${spec_set%,}" --lang markdown',
+                )
+            else:
+                allowed_cmds = (
+                    f'"${{CODEGEN[@]}}" generate --all --lang {current_lang}',
+                    f'"${{CODEGEN[@]}}" generate --spec-set "${{spec_set%,}}" --lang {current_lang}',
+                )
+            if line not in allowed_cmds:
+                raise NeutralityError(f"unparsed generation invocation: {source}: {line}")
+            invocations.append(line)
+            continue
+        if source == _TS_RECIPE and line == '( cd "$ts_dir" && npm run gen:types )':
+            saw_ts_gen_types = True
+        if source == _GOLDEN_RECIPE and line == 'exec env OPENXCVR_UNIFIED_GOLDENS=write cargo test -p openxcvr --test unified_goldens':
+            saw_golden_write = True
+        if _inert_echo(line):
+            continue
+        if any(re.fullmatch(p, line) for p in _MANIFEST_RECIPE_COMMON):
+            continue
+        if any(re.fullmatch(p, line) for p in specific):
+            continue
+        raise NeutralityError(f"unparsed regeneration source: {source}: {line}")
+    if blocks:
+        raise NeutralityError(f"unclosed recipe structure: {source}")
+    if source == _GOLDEN_RECIPE:
+        if not saw_golden_write:
+            raise NeutralityError(f"missing unified goldens write invocation: {source}")
+        return
+    if not invocations:
+        raise NeutralityError(f"missing generation invocation: {source}")
+    if source == _TS_RECIPE and not saw_ts_gen_types:
+        raise NeutralityError(f"missing npm run gen:types invocation: {source}")
+
+
+def _audit_ts_package_json(text: str) -> str:
+    """Verify bindings/typescript/package.json targets the exact OpenAPI TS file."""
+    pkg = _json_bytes(text.encode('utf-8'), _TS_PACKAGE)
+    scripts = pkg.get('scripts')
+    if not isinstance(scripts, dict):
+        raise NeutralityError('unqualified npm package recipe for generated OpenAPI types')
+    cmd = scripts.get('gen:types')
+    expected = (
+        'openapi-typescript "${OPENXCVR_OPENAPI_SCHEMA:-../openapi/openxcvr.openapi.yaml}" '
+        '-o "${OPENXCVR_TS_OPENAPI_OUT:-generated/openapi/cmis.ts}"'
+    )
+    if cmd != expected:
+        raise NeutralityError('unqualified npm package recipe for generated OpenAPI types')
+    return _TS_OPENAPI_OUT
 
 
 def _shell_recipe(text: str, source: str) -> tuple[list[tuple[str | None, str, str]], list[str]]:
     """Return (language, root, ownership rule) declarations and child recipes."""
-    if sha256(text.encode('utf-8')) in _RECIPE_SHA256.get(source, ()):
-        if source == _ALL_RECIPE:
-            # Unified Python shares the ordinary Python root; Rust is delegated
-            # to regen-rust; Markdown's support matrix belongs to its recipe.
-            return ([('c', 'bindings/c/generated', 'recursive-files'),
-                     ('go', 'bindings/go/generated', 'recursive-files'),
-                     ('php', 'bindings/php/src/Generated', 'recursive-files'),
-                     ('php', 'bindings/php/src/Unified/Generated', 'recursive-files'),
-                     ('go', _UNIFIED_GO, 'exact-file')]
-                    + [('c', path, 'exact-file') for path in _UNIFIED_C],
-                    [f'tools/regen-{lang}.sh' for lang in
-                     ('rust', 'python', 'typescript', 'java', 'csharp', 'openapi', 'markdown')])
-        if source == _RUST_RECIPE:
-            return ([('rust', f'crates/{crate}/src/generated', 'recursive-files') for crate in
-                     ('openxcvr-cmis', 'openxcvr-sff8636', 'openxcvr-sff8472')]
-                    + [('rust', _UNIFIED_RUST, 'exact-file')], [])
-        if source == _TS_RECIPE:
-            return ([('typescript', 'bindings/typescript/generated', 'flat-ts'),
-                     ('typescript', 'bindings/typescript/generated/enums', 'flat-ts'),
-                     ('typescript', 'bindings/typescript/generated/openapi/cmis.ts', 'exact-file')], [])
-        if source == _MARKDOWN_RECIPE:
-            return ([('markdown', 'docs/reference/index.md', 'exact-file'),
-                     ('markdown', _UNIFIED_MARKDOWN, 'exact-file')], [])
-        if source == _GOLDEN_RECIPE:
-            # Standalone equality recipe, not a regen-all child or CLI language.
-            return ([(None, f'tests/golden/unified/{spec}', 'flat-json') for spec in
-                     ('cmis', 'sff-8472', 'sff-8636')], [])
     return _simple_shell_recipe(text, source)
 
 
@@ -454,24 +644,6 @@ def _rust_path(expression: str) -> None:
 
 
 _CODEGEN_SRC = 'crates/openxcvr-codegen/src/'
-# The general path recognizer handles simple joins. These reviewed functions
-# use additional constructs (dispatch, checked UnifiedFile paths, schema-owned
-# Markdown dirs, or gofmt on stdin/stdout). Bind each exception to the exact
-# function, not its name alone, and still audit the rest of the source file.
-_QUALIFIED_WRITERS = {
-    _CODEGEN_SRC + 'main.rs': {
-        'main': '5758747f53d1ece73c9713a939d110f7d396539208590317cebee9c9cf161a44',
-        'write_c_umbrella': 'dd042f0cf7dacadf2f9dc1302acd2abfaa4e62383ca131c81bed0fbf96d0d6fc',
-        'write_unified_files': '78f036a22a574beae6124a79e504e445788e090bfe406ccc99b58295e720c8e6',
-        'generate_volatility': '50db4c569a035fb945c7f660af7c7afde6176bd7eb4970117bdc1d068c6f98ed',
-    },
-    _CODEGEN_SRC + 'emitters/markdown/mod.rs': {
-        'emit_tree': '5f6e3ba3cdbfbc723344d4e2311db31a88efe10e004316740fae77dbf845e848',
-    },
-    _CODEGEN_SRC + 'emitters/go/mod.rs': {
-        'format_go': 'c2fda8f134a8efffffd5d21df9634fe7cf51cf86b46a608b4cf8ac3dce38b96e',
-    },
-}
 _RUST_LEXEME = re.compile(
     r'(?P<raw>\br(\#*)".*?"\2)|(?P<literal>"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\\n])\')'
     r'|(?P<comment>/\*.*?\*/|//[^\n]*)', re.S)
@@ -494,14 +666,6 @@ def _audited_rust_regions(text: str, source: str) -> tuple[str, list[str]]:
     for match in re.finditer(r'^#\[cfg\(test\)\]\s+mod tests\s*\{', tokens, re.M):
         _, end = _balanced(tokens, match.end() - 1)
         spans.append((match.start(), end))
-    for name, digest in _QUALIFIED_WRITERS.get(source, {}).items():
-        match = re.search(r'^(?:pub(?:\(crate\))? )?fn ' + name + r'\([^\{]*\{', tokens, re.M)
-        if not match:
-            continue
-        _, end = _balanced(tokens, match.end() - 1)
-        if sha256(text[match.start():end].encode('utf-8')) == digest:
-            spans.append((match.start(), end))
-            declarations.append(f'qualified {name} ({digest})')
     for start, end in sorted(spans, reverse=True):
         text = text[:start] + '\n' + text[end:]
     return text, declarations
@@ -752,22 +916,9 @@ def _emitter_language_guard(text: str) -> set[str] | None:
     return languages
 
 
-_UNIFIED_PATHS = {
-    'c': ('bindings/c', _UNIFIED_C),
-    'go': ('bindings/go/unified', (_UNIFIED_GO,)),
-    'rust': ('crates/openxcvr/src/generated/unified', (_UNIFIED_RUST,)),
-    'markdown': ('docs/reference', (_UNIFIED_MARKDOWN,)),
-}
-
-
-def _audit_unified_paths(text: str, source: str, rules: list[dict]) -> list[str]:
-    for language, (root, paths) in _UNIFIED_PATHS.items():
-        if source == f'{_CODEGEN_SRC}emitters/{language}/unified.rs':
-            break
-    else:
-        return []
-    if not any(_in_domain(path, rules) for path in paths):
-        return []  # Simple recipes need not support a unified surface.
+def _audit_unified_paths_against_expected(
+    text: str, source: str, root: str, expected_paths: list[str], rules: list[dict]
+) -> list[str]:
     runtime, _ = _audited_rust_regions(text, source)
     runtime = _rust_mask(runtime, comments_only=True)
     emitted = []
@@ -777,9 +928,187 @@ def _audit_unified_paths(text: str, source: str, rules: list[dict]) -> list[str]
         if literal is None:
             raise NeutralityError(f'unqualified unified output expression: {source}')
         emitted.append(f'{root}/{relative_path(literal[1] or literal[2])}')
-    if sorted(emitted) != sorted(paths) or not all(_in_domain(path, rules) for path in emitted):
+    if sorted(emitted) != sorted(expected_paths) or not all(
+            _in_domain(path, rules) for path in emitted):
         raise NeutralityError(f'unqualified unified output paths: {source}: {emitted}')
     return [f'UnifiedFile({path})' for path in emitted]
+
+
+def _run_codegen_manifest(repo: Path, sources: Sources) -> dict:
+    """Invoke `openxcvr-codegen manifest --format json` fail-closed."""
+    if sources.tree is None:
+        schemas_arg = str(repo / 'schemas')
+        result = subprocess.run(
+            ['cargo', 'run', '-q', '-p', 'openxcvr-codegen', '--',
+             'manifest', '--format', 'json', '--schemas', schemas_arg],
+            cwd=repo, capture_output=True, env=_cargo_environment(),
+            stdin=subprocess.DEVNULL,
+        )
+    else:
+        # Ensure the checked-out codegen sources match the pinned tree before
+        # running the local binary against an exported copy of that tree's schemas.
+        for path in [p for p in sources.hashes if p.startswith('crates/openxcvr-codegen/')]:
+            disk = checked_path(repo, path)
+            if not disk.is_file() or sha256(disk.read_bytes()) != sources.hashes[path]:
+                raise NeutralityError(
+                    f'cannot run codegen manifest for divergent historical revision: {path}')
+        with tempfile.TemporaryDirectory(prefix='neutrality-manifest-schemas-') as tmp:
+            schemas_dir = Path(tmp) / 'schemas'
+            for path, (mode, _, oid) in sources.tree.items():
+                if not path.startswith('schemas/'):
+                    continue
+                if mode not in ('100644', '100755'):
+                    raise NeutralityError(f'non-file schema entry in git tree: {path}')
+                dest = Path(tmp) / path
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                dest.write_bytes(_git(repo, 'cat-file', 'blob', oid))
+            result = subprocess.run(
+                ['cargo', 'run', '-q', '-p', 'openxcvr-codegen', '--',
+                 'manifest', '--format', 'json', '--schemas', str(schemas_dir)],
+                cwd=repo, capture_output=True, env=_cargo_environment(),
+                stdin=subprocess.DEVNULL,
+            )
+    if result.returncode != 0:
+        detail = result.stderr.decode('utf-8', errors='replace').strip()
+        raise NeutralityError(f'openxcvr-codegen manifest failed: {detail}')
+    return _json_bytes(result.stdout, 'openxcvr-codegen manifest')
+
+
+def _parse_manifest_payload(payload: dict) -> tuple[set[str], list[dict], list[dict], dict[str, list[str]]]:
+    """Validate manifest JSON fail-closed and return (languages, domains, files, unified_by_lang)."""
+    require(type(payload.get('schema_version')) is int and payload['schema_version'] == 1,
+            'openxcvr-codegen manifest: unsupported schema_version')
+    raw_langs = payload.get('languages')
+    require(isinstance(raw_langs, list) and bool(raw_langs)
+            and all(isinstance(lang, str) and re.fullmatch(r'[a-z]+', lang) for lang in raw_langs),
+            'openxcvr-codegen manifest: invalid languages')
+    raw_domains = payload.get('domains')
+    require(isinstance(raw_domains, list) and bool(raw_domains),
+            'openxcvr-codegen manifest: empty domains')
+    raw_files = payload.get('files')
+    require(isinstance(raw_files, list) and bool(raw_files),
+            'openxcvr-codegen manifest: empty files')
+    domains = []
+    for entry in raw_domains:
+        fields(entry, 'root rule lang', 'manifest domain')
+        root = relative_path(entry['root'])
+        rule = entry['rule']
+        lang = entry['lang']
+        require(isinstance(rule, str) and isinstance(lang, str) and lang in raw_langs,
+                f'openxcvr-codegen manifest: invalid domain {entry!r}')
+        domains.append({'root': root, 'rule': rule, 'lang': lang})
+    validate_rules(domains)
+    files = []
+    unified_by_lang: dict[str, list[str]] = {}
+    for entry in raw_files:
+        fields(entry, 'path lang out', 'manifest file')
+        path = relative_path(entry['path'])
+        lang = entry['lang']
+        require(isinstance(lang, str) and lang in raw_langs,
+                f'openxcvr-codegen manifest: invalid file lang {entry!r}')
+        require(_in_domain(path, domains),
+                f'openxcvr-codegen manifest: file outside declared domains: {path}')
+        files.append({'path': path, 'lang': lang, 'spec': entry.get('spec'), 'out': entry['out']})
+        if entry.get('spec') == 'unified':
+            unified_by_lang.setdefault(lang, []).append(path)
+    return set(raw_langs), domains, files, unified_by_lang
+
+
+def _derive_manifest_scope(repo: Path, sources: Sources, scripts: list[str]) -> dict:
+    """Authoritative scope derivation backed by `openxcvr-codegen manifest`."""
+    if _GOLDEN_RECIPE not in scripts:
+        raise NeutralityError(f'missing standalone equality recipe: {_GOLDEN_RECIPE}')
+    for source in scripts:
+        _audit_manifest_recipe(sources.read(source), source)
+    # Hash codegen sources, Cargo manifest, TS package manifest, and schema indexes.
+    sources.read(_CODEGEN_CARGO)
+    codegen_sources = sources.paths('crates/openxcvr-codegen/src/**/*.rs')
+    if not codegen_sources:
+        raise NeutralityError('missing crates/openxcvr-codegen/src sources')
+    for path in codegen_sources:
+        sources.read(path)
+    for index in sources.paths('schemas/*/_index.yaml'):
+        parts = PurePosixPath(index).parts
+        if len(parts) != 3 or parts[0] != 'schemas':
+            continue
+        namespace = parts[1]
+        if not re.fullmatch(_NAMESPACE, namespace) or namespace == 'unified':
+            raise NeutralityError(f'unqualified Markdown namespace: {namespace}')
+        sources.read(index)
+    for vocab in sources.paths('schemas/unified/vocabulary.yaml'):
+        sources.read(vocab)
+    ts_openapi_out = None
+    if _TS_RECIPE in scripts:
+        ts_openapi_out = _audit_ts_package_json(sources.read(_TS_PACKAGE))
+
+    payload = _run_codegen_manifest(repo, sources)
+    languages, domains, files, unified_by_lang = _parse_manifest_payload(payload)
+
+    expected_lang_scripts = {f'tools/regen-{lang}.sh' for lang in languages}
+    declared_lang_scripts = set(scripts) - {_ALL_RECIPE, _GOLDEN_RECIPE}
+    if expected_lang_scripts != declared_lang_scripts:
+        raise NeutralityError('regen-all child coverage differs from manifest languages')
+
+    rules = []
+    for domain in domains:
+        lang_script = f"tools/regen-{domain['lang']}.sh"
+        owner = lang_script if lang_script in sources.hashes else _ALL_RECIPE
+        rules.append({
+            'root': domain['root'],
+            'rule': domain['rule'],
+            'source': owner,
+            'source_sha256': sources.hashes[owner],
+        })
+    if ts_openapi_out is not None:
+        rules.append({
+            'root': ts_openapi_out,
+            'rule': 'exact-file',
+            'source': _TS_RECIPE,
+            'source_sha256': sources.hashes[_TS_RECIPE],
+        })
+    for spec in ('cmis', 'sff-8472', 'sff-8636'):
+        rules.append({
+            'root': f'tests/golden/unified/{spec}',
+            'rule': 'flat-json',
+            'source': _GOLDEN_RECIPE,
+            'source_sha256': sources.hashes[_GOLDEN_RECIPE],
+        })
+    validate_rules(rules)
+
+    destinations = []
+    for entry in files:
+        destinations.append({
+            'source': _CODEGEN_SRC + 'dispatch.rs',
+            'declaration': f"manifest({entry['lang']}:{entry['path']})",
+        })
+    # Cross-check mixed-root unified emitter literals against the manifest so a
+    # mixed-root file can never be silently reassigned to a handwritten sibling.
+    for lang, root in _MIXED_UNIFIED_ROOTS.items():
+        source = f'{_CODEGEN_SRC}emitters/{lang}/unified.rs'
+        if source not in codegen_sources:
+            continue
+        expected_paths = unified_by_lang.get(lang, [])
+        if not expected_paths:
+            continue
+        emitter_text = sources.read(source)
+        for decl in _audit_unified_paths_against_expected(
+                emitter_text, source, root, expected_paths, rules):
+            destinations.append({'source': source, 'declaration': decl})
+
+    return {
+        'scope_sources': [{'path': p, 'sha256': h}
+                          for p, h in sorted(sources.hashes.items())],
+        'output_rules': sorted(rules, key=lambda r: r['root']),
+        'emitter_destinations': destinations,
+    }
+
+
+def _has_manifest_codegen(sources: Sources) -> bool:
+    if sources.tree is not None:
+        return _CODEGEN_CARGO in sources.tree and any(
+            p.startswith('schemas/') for p in sources.tree)
+    return ((sources.repo / _CODEGEN_CARGO).is_file()
+            and (sources.repo / 'schemas').is_dir())
 
 
 def derive_scope(repo: Path, revision: str | None = None) -> dict:
@@ -788,31 +1117,12 @@ def derive_scope(repo: Path, revision: str | None = None) -> dict:
     scripts = sources.paths('tools/regen-*.sh')
     if _ALL_RECIPE not in scripts:
         raise NeutralityError("missing tools/regen-all.sh; stage-1 requires current recipes")
+    if _has_manifest_codegen(sources):
+        return _derive_manifest_scope(repo, sources, scripts)
     rules, children, languages = [], [], set()
     for source in scripts:
         declarations, child_scripts = _shell_recipe(sources.read(source), source)
         children.extend(child_scripts)
-        if sources.hashes[source] in _RECIPE_SHA256.get(source, ()):
-            if source == _TS_RECIPE:
-                sources.read(_TS_PACKAGE)
-                if sources.hashes[_TS_PACKAGE] != (
-                        'b50f8ad8798f5550a9453f03d258c9dae3712e512a69cbfcdb440b7888d5158c'):
-                    raise NeutralityError('unqualified npm package recipe for generated OpenAPI types')
-            if source == _MARKDOWN_RECIPE:
-                for index in sources.paths('schemas/*/_index.yaml'):
-                    parts = PurePosixPath(index).parts
-                    if len(parts) != 3 or parts[0] != 'schemas':
-                        continue
-                    namespace = parts[1]
-                    if not re.fullmatch(_NAMESPACE, namespace) or namespace == 'unified':
-                        raise NeutralityError(f'unqualified Markdown namespace: {namespace}')
-                    sources.read(index)
-                    root = f'docs/reference/{namespace}'
-                    declarations.extend([('markdown', f'{root}/index.md', 'exact-file'),
-                                         ('markdown', f'{root}/pages', 'flat-md'),
-                                         ('markdown', f'{root}/enums', 'flat-md')])
-            if source == _ALL_RECIPE and _GOLDEN_RECIPE not in scripts:
-                raise NeutralityError(f'missing standalone equality recipe: {_GOLDEN_RECIPE}')
         for language, root, kind in declarations:
             if language is not None:
                 languages.add(language)
@@ -833,7 +1143,6 @@ def derive_scope(repo: Path, revision: str | None = None) -> dict:
     for source in [main, *emitters]:
         emitter = text if source == main else sources.read(source)
         declarations = _audit_emitter(emitter, source)
-        declarations.extend(_audit_unified_paths(emitter, source, rules))
         destinations.extend({'source': source, 'declaration': declaration}
                             for declaration in declarations)
         if source in (main, rust_pages) and not declarations:

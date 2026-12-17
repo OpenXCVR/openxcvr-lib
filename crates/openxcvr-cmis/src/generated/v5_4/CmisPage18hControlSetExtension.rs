@@ -39,12 +39,11 @@ pub struct CmisPage18hControlSetExtension {
 impl CmisPage18hControlSetExtension {
     pub fn decode(buf: &[u8; 128]) -> Self {
         Self {
-            scs0_nad_block_index: [
-                buf[0], buf[1], buf[2], buf[3], buf[4], buf[5], buf[6], buf[7],
-            ],
-            scs1_nad_block_index: [
-                buf[8], buf[9], buf[10], buf[11], buf[12], buf[13], buf[14], buf[15],
-            ],
+            scs0_nad_block_index: std::array::from_fn(|i| buf[i]),
+            scs1_nad_block_index: std::array::from_fn(|i| {
+                let byte = 8 + i;
+                buf[byte]
+            }),
             scs0_versatile_control_set_parameter_space: <[u8; 56]>::try_from(&buf[16..72]).unwrap(),
             scs1_versatile_control_set_parameter_space: <[u8; 56]>::try_from(&buf[72..128])
                 .unwrap(),
@@ -57,36 +56,8 @@ impl CmisPage18hControlSetExtension {
         value: u8,
     ) -> Result<(), openxcvr_core::supplied::SpanError> {
         match index {
-            0 => {
-                buf[0] = value;
-                Ok(())
-            }
-            1 => {
-                buf[1] = value;
-                Ok(())
-            }
-            2 => {
-                buf[2] = value;
-                Ok(())
-            }
-            3 => {
-                buf[3] = value;
-                Ok(())
-            }
-            4 => {
-                buf[4] = value;
-                Ok(())
-            }
-            5 => {
-                buf[5] = value;
-                Ok(())
-            }
-            6 => {
-                buf[6] = value;
-                Ok(())
-            }
-            7 => {
-                buf[7] = value;
+            0..=7 => {
+                buf[index] = value;
                 Ok(())
             }
             _ => Err(openxcvr_core::supplied::SpanError::InvalidIndex(
@@ -101,36 +72,9 @@ impl CmisPage18hControlSetExtension {
         value: u8,
     ) -> Result<(), openxcvr_core::supplied::SpanError> {
         match index {
-            0 => {
-                buf[8] = value;
-                Ok(())
-            }
-            1 => {
-                buf[9] = value;
-                Ok(())
-            }
-            2 => {
-                buf[10] = value;
-                Ok(())
-            }
-            3 => {
-                buf[11] = value;
-                Ok(())
-            }
-            4 => {
-                buf[12] = value;
-                Ok(())
-            }
-            5 => {
-                buf[13] = value;
-                Ok(())
-            }
-            6 => {
-                buf[14] = value;
-                Ok(())
-            }
-            7 => {
-                buf[15] = value;
+            0..=7 => {
+                let byte = 8 + index;
+                buf[byte] = value;
                 Ok(())
             }
             _ => Err(openxcvr_core::supplied::SpanError::InvalidIndex(

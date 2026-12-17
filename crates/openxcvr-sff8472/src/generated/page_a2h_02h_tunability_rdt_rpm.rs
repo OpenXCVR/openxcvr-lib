@@ -208,24 +208,11 @@ impl PageA2h02hTunabilityRdtRpm {
             rdt_value: buf[131] as i8,
             sff8690_module_capability_advertisement: <[u8; 10]>::try_from(&buf[132..142]).unwrap(),
             sff8690_channel_tuning_controls: <[u8; 28]>::try_from(&buf[144..172]).unwrap(),
-            rpm_latched_alarm: [
-                (buf[174] >> 7) & 1 != 0,
-                (buf[174] >> 6) & 1 != 0,
-                (buf[174] >> 5) & 1 != 0,
-                (buf[174] >> 4) & 1 != 0,
-                (buf[174] >> 3) & 1 != 0,
-                (buf[174] >> 2) & 1 != 0,
-                (buf[174] >> 1) & 1 != 0,
-                (buf[174] >> 0) & 1 != 0,
-                (buf[175] >> 7) & 1 != 0,
-                (buf[175] >> 6) & 1 != 0,
-                (buf[175] >> 5) & 1 != 0,
-                (buf[175] >> 4) & 1 != 0,
-                (buf[175] >> 3) & 1 != 0,
-                (buf[175] >> 2) & 1 != 0,
-                (buf[175] >> 1) & 1 != 0,
-                (buf[175] >> 0) & 1 != 0,
-            ],
+            rpm_latched_alarm: std::array::from_fn(|i| {
+                let byte = 174 + i / 8;
+                let bit = 7 - i % 8;
+                (buf[byte] >> bit) & 1 != 0
+            }),
             reserved_page_02h_176_191: <[u8; 16]>::try_from(&buf[176..192]).unwrap(),
             rpm_last_rx_msg_content: <[u8; 3]>::try_from(&buf[193..196]).unwrap(),
             rpm_last_rx_tom_value: u16::from_be_bytes([buf[196], buf[197]]),

@@ -584,30 +584,22 @@ impl CmisLowerMemory {
             mci_max_speed: (buf[2] >> 2) & 0x03,
             module_state: CmisModuleState::from_rev(0x51, (buf[3] >> 1) & 0x07 as u8),
             interrupt_deasserted: (buf[3] >> 0) & 1 != 0,
-            flags_summary_page_11h: [
-                (buf[4] >> 0) & 1 != 0,
-                (buf[5] >> 0) & 1 != 0,
-                (buf[6] >> 0) & 1 != 0,
-                (buf[7] >> 0) & 1 != 0,
-            ],
-            flags_summary_page_12h: [
-                (buf[4] >> 1) & 1 != 0,
-                (buf[5] >> 1) & 1 != 0,
-                (buf[6] >> 1) & 1 != 0,
-                (buf[7] >> 1) & 1 != 0,
-            ],
-            flags_summary_page_14h: [
-                (buf[4] >> 2) & 1 != 0,
-                (buf[5] >> 2) & 1 != 0,
-                (buf[6] >> 2) & 1 != 0,
-                (buf[7] >> 2) & 1 != 0,
-            ],
-            flags_summary_page_2ch: [
-                (buf[4] >> 3) & 1 != 0,
-                (buf[5] >> 3) & 1 != 0,
-                (buf[6] >> 3) & 1 != 0,
-                (buf[7] >> 3) & 1 != 0,
-            ],
+            flags_summary_page_11h: std::array::from_fn(|i| {
+                let byte = 4 + i;
+                (buf[byte] >> 0) & 1 != 0
+            }),
+            flags_summary_page_12h: std::array::from_fn(|i| {
+                let byte = 4 + i;
+                (buf[byte] >> 1) & 1 != 0
+            }),
+            flags_summary_page_14h: std::array::from_fn(|i| {
+                let byte = 4 + i;
+                (buf[byte] >> 2) & 1 != 0
+            }),
+            flags_summary_page_2ch: std::array::from_fn(|i| {
+                let byte = 4 + i;
+                (buf[byte] >> 3) & 1 != 0
+            }),
             module_state_changed_flag: (buf[8] >> 0) & 1 != 0,
             module_firmware_error_flag: (buf[8] >> 1) & 1 != 0,
             data_path_firmware_error_flag: (buf[8] >> 2) & 1 != 0,
@@ -680,36 +672,18 @@ impl CmisLowerMemory {
             module_active_firmware_minor_revision: buf[40],
             module_fault_cause: CmisModuleFaultCausePre5p3::from_rev(0x51, buf[41] as u8),
             media_type: CmisMediaType::from_rev(0x51, buf[85] as u8),
-            host_interface_id_app: [
-                Sff8024HostElectricalInterface::from_rev(0x51, buf[86] as u8),
-                Sff8024HostElectricalInterface::from_rev(0x51, buf[90] as u8),
-                Sff8024HostElectricalInterface::from_rev(0x51, buf[94] as u8),
-                Sff8024HostElectricalInterface::from_rev(0x51, buf[98] as u8),
-                Sff8024HostElectricalInterface::from_rev(0x51, buf[102] as u8),
-                Sff8024HostElectricalInterface::from_rev(0x51, buf[106] as u8),
-                Sff8024HostElectricalInterface::from_rev(0x51, buf[110] as u8),
-                Sff8024HostElectricalInterface::from_rev(0x51, buf[114] as u8),
-            ],
-            host_lane_count_app: [
-                (buf[88] >> 4) & 0x0f,
-                (buf[92] >> 4) & 0x0f,
-                (buf[96] >> 4) & 0x0f,
-                (buf[100] >> 4) & 0x0f,
-                (buf[104] >> 4) & 0x0f,
-                (buf[108] >> 4) & 0x0f,
-                (buf[112] >> 4) & 0x0f,
-                (buf[116] >> 4) & 0x0f,
-            ],
-            media_lane_count_app: [
-                buf[88] & 0x0f,
-                buf[92] & 0x0f,
-                buf[96] & 0x0f,
-                buf[100] & 0x0f,
-                buf[104] & 0x0f,
-                buf[108] & 0x0f,
-                buf[112] & 0x0f,
-                buf[116] & 0x0f,
-            ],
+            host_interface_id_app: std::array::from_fn(|i| {
+                let byte = 86 + i * 4;
+                Sff8024HostElectricalInterface::from_rev(0x51, buf[byte] as u8)
+            }),
+            host_lane_count_app: std::array::from_fn(|i| {
+                let byte = 88 + i * 4;
+                (buf[byte] >> 4) & 0x0f
+            }),
+            media_lane_count_app: std::array::from_fn(|i| {
+                let byte = 88 + i * 4;
+                buf[byte] & 0x0f
+            }),
             password_change_entry_area: u32::from_be_bytes([
                 buf[118], buf[119], buf[120], buf[121],
             ]),
