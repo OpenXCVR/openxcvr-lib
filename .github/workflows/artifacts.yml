@@ -12,8 +12,9 @@ name: artifacts
 #      is an ancestor of the base this workflow landed on; the check gate is
 #      where target-specific breakage fails loudly instead of after a full
 #      release build),
-#   3. build `cargo build --release --workspace` for the target triple and
-#      run the workspace tests: the native legs run `cargo test --workspace`
+#   3. build `cargo build --release --workspace --exclude openxcvr-codegen` for
+#      the target triple (skipping the build-time codegen CLI in release mode)
+#      and run the workspace tests: the native legs run `cargo test --workspace`
 #      without `--target` (host triple implicit, matching parity.yml's own
 #      invocation); the other legs use explicit `--target`. No leg applies
 #      command-line test filters,
@@ -109,7 +110,7 @@ jobs:
       - name: Early portability gate (cargo check before any full build)
         run: cargo check --workspace --target "$RUST_TARGET"
       - name: Release build
-        run: cargo build --release --workspace --target "$RUST_TARGET"
+        run: cargo build --release --workspace --exclude openxcvr-codegen --target "$RUST_TARGET"
       # Native host invocation, matching parity.yml.
       - name: Workspace tests
         run: cargo test --workspace
@@ -262,7 +263,7 @@ jobs:
       - name: Early portability gate (cargo check before any full build)
         run: cargo check --workspace --target "$RUST_TARGET"
       - name: Release build
-        run: cargo build --release --workspace --target "$RUST_TARGET"
+        run: cargo build --release --workspace --exclude openxcvr-codegen --target "$RUST_TARGET"
       # Native host invocation, matching parity.yml.
       - name: Workspace tests
         run: cargo test --workspace
@@ -439,7 +440,7 @@ jobs:
       - name: Early portability gate (cross-target viability check first)
         run: cargo check --workspace --target "$RUST_TARGET"
       - name: Release build (cross)
-        run: cargo build --release --workspace --target "$RUST_TARGET"
+        run: cargo build --release --workspace --exclude openxcvr-codegen --target "$RUST_TARGET"
       - name: Workspace tests (under Rosetta 2)
         run: cargo test --workspace --target "$RUST_TARGET"
       # Arch forcing is two mechanisms, because one does not cover both kinds
@@ -697,22 +698,6 @@ jobs:
       RUST_TARGET: x86_64-pc-windows-msvc
       PYTHON: python
     steps:
-      # CRLF root cause (run 43131999275, job windows-x86_64, step "Workspace
-      # tests"): `dispatch_table_matches_checked_in_golden`
-      # (crates/openxcvr/tests/dispatch_table.rs) byte-compares its renderer
-      # output (LF) against the checked-in golden
-      # bindings/c/tests/dispatch_table.txt, and the package-verify smoke
-      # reads the same file. This image checks out with core.autocrlf=true and
-      # the repo carries no .gitattributes, so the golden arrives as CRLF and
-      # the compare fails on line endings alone. Disabling conversion here —
-      # before checkout, so it applies to the files this job reads — keeps the
-      # checked-in LF bytes intact. A repo-wide `.gitattributes`
-      # (`* text eol=lf`) normalization is a lib-owned follow-up, deliberately
-      # not done on this branch. The other legs' git defaults do not convert,
-      # so the step is Windows-only. actions/checkout's own config cleanup
-      # does not touch autocrlf.
-      - name: Disable CRLF conversion before checkout
-        run: git config --global core.autocrlf false
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable branch snapshot 2026-12-16
         with:
@@ -743,7 +728,7 @@ jobs:
       - name: Early portability gate (cargo check before any full build)
         run: cargo check --workspace --target "$RUST_TARGET"
       - name: Release build
-        run: cargo build --release --workspace --target "$RUST_TARGET"
+        run: cargo build --release --workspace --exclude openxcvr-codegen --target "$RUST_TARGET"
       - name: Workspace tests
         run: cargo test --workspace --target "$RUST_TARGET"
       # Evaluated upstream v1.13.0: finds VS/vcvarsall and exports the MSVC

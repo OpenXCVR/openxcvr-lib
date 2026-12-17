@@ -12,12 +12,13 @@
 
 [graph]
 # Evaluate only the targets this workspace actually builds and ships:
-# CI (ubuntu), Windows (windows-sys/hidapi consumers), macOS (darwin).
-# This deliberately drops target-gated-only deps that never enter a shipped
-# build (e.g. r-efi via getrandom on uefi targets, which carries
+# Linux (x86_64 CI + aarch64 switch/NOS), Windows (windows-sys/hidapi consumers),
+# and macOS (darwin). This deliberately drops target-gated-only deps that never
+# enter a shipped build (e.g. r-efi via getrandom on uefi targets, which carries
 # LGPL-2.1-or-later that a statically linked MIT library must not ingest).
 targets = [
     "x86_64-unknown-linux-gnu",
+    "aarch64-unknown-linux-gnu",
     "x86_64-pc-windows-msvc",
     "aarch64-apple-darwin",
     "x86_64-apple-darwin",

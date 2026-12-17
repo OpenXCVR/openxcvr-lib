@@ -17,9 +17,9 @@ publish = false
 receipt-cli = []
 
 [dependencies]
-openxcvr-core = { path = "../openxcvr-core", version = "0.3.0" }
-thiserror = "2"
-serde = { version = "1", features = ["derive"] }
+openxcvr-core.workspace = true
+thiserror.workspace = true
+serde.workspace = true
 
 [[bin]]
 name = "cmis-prerequisite-receipt"
@@ -27,6 +27,8 @@ path = "src/bin/cmis-prerequisite-receipt.rs"
 required-features = ["receipt-cli"]
 
 [dev-dependencies]
-proptest = "1"
-serde = { version = "1", features = ["derive"] }
-serde_norway = "0.9"
+proptest.workspace = true
+serde_norway.workspace = true
+
+[lints]
+workspace = true

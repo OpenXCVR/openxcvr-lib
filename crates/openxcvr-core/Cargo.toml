@@ -18,12 +18,15 @@ publish = false
 linux-i2c = ["dep:libc"]
 
 [dependencies]
-thiserror = "2"
-serde = { version = "1", features = ["derive"] }
+thiserror.workspace = true
+serde.workspace = true
 
 # Optional and Linux-only: used by the i2c-dev ioctl wrapper.
 [target.'cfg(target_os = "linux")'.dependencies]
-libc = { version = "0.2", optional = true }
+libc = { workspace = true, optional = true }
 
 [dev-dependencies]
-serde_json = "1"
+serde_json.workspace = true
+
+[lints]
+workspace = true

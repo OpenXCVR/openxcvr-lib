@@ -44,6 +44,8 @@ pub use handle::{ReadRequest, Step, Xcvr};
 pub use open::open_eeprom_transport;
 #[cfg(all(target_os = "linux", feature = "linux-i2c"))]
 pub use open::open_i2c_transport;
+#[doc(hidden)]
+pub use open::open_unlabelled_bytes;
 pub use open::{
     open_bytes, open_eeprom, open_i2c, open_kmod, open_path, open_transport, Bytes, I2cSource, Page,
 };

@@ -15,17 +15,19 @@ name = "openxcvr-codegen"
 path = "src/main.rs"
 
 [dependencies]
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
-serde_norway = "0.9"
-clap = { version = "4", features = ["derive"] }
-thiserror = "2"
-anyhow = "1"
-heck = "0.5"
-walkdir = "2"
+serde.workspace = true
+serde_json.workspace = true
+serde_norway.workspace = true
+clap.workspace = true
+thiserror.workspace = true
+anyhow.workspace = true
+heck.workspace = true
+walkdir.workspace = true
 
 [dev-dependencies]
-openxcvr-core = { path = "../openxcvr-core" }
-tempfile = "3"
-# Newer trybuild releases declare an MSRV above the workspace's.
-trybuild = "=1.0.116"
+openxcvr-core.workspace = true
+tempfile.workspace = true
+trybuild.workspace = true
+
+[lints]
+workspace = true

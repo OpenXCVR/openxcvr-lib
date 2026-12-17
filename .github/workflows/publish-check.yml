@@ -101,92 +101,57 @@ jobs:
         if: steps.stub.outcome == 'success' && env.LINUX_I2C_BUS != ''
         run: cargo test -p openxcvr-core --features linux-i2c -- --ignored
 
-  python-parity:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
-        with:
-          python-version: "3.10"
-      - name: Install Python binding and test deps
-        run: pip install -e "bindings/python[dev]"
-      - name: Run CMIS parity tests
-        working-directory: bindings/python
-        run: pytest tests/test_parity.py -v
-      - name: Run CMIS synthetic builder tests
-        run: python3 -m unittest tools.test_build_cmis_synthetics -v
-
-  go-parity:
-    runs-on: ubuntu-latest
-    env:
-      CARGO_TARGET_DIR: ${{ github.workspace }}/target
-      OPENXCVR_UNIFIED_LIBRARY: ${{ github.workspace }}/target/release/libopenxcvr_unified.so
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
-        with:
-          go-version: "1.21"
-      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable branch snapshot 2026-12-16
-      - name: Build the unified native library
-        run: |
-          cargo generate-lockfile
-          cargo build --locked -p openxcvr-unified --release
-      - name: Run CMIS Go parity tests
-        working-directory: bindings/go
-        run: go test ./... -run TestParity -count=1 -v
-
-  php-parity:
-    runs-on: ubuntu-latest
-    env:
-      CARGO_TARGET_DIR: ${{ github.workspace }}/target
-      OPENXCVR_UNIFIED_LIBRARY: ${{ github.workspace }}/target/release/libopenxcvr_unified.so
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2.40.0
-        with:
-          php-version: "8.2"
-          extensions: ffi
-      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable branch snapshot 2026-12-16
-      - name: Build the unified native library
-        run: |
-          cargo generate-lockfile
-          cargo build --locked -p openxcvr-unified --release
-      - name: Install PHP binding dependencies
-        run: composer install --no-interaction --prefer-dist --working-dir=bindings/php
-      - name: Run CMIS PHP parity tests
-        working-directory: bindings/php
-        run: vendor/bin/phpunit --testdox
-
-  c-parity:
+  # Verify non-default feature combinations across workspace crates so
+  # feature-gated code paths never silently rot on PRs.
+  feature-matrix:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable branch snapshot 2026-12-16
-      - name: Generate C binding (all three specs + volatility tables, so the
-          build exercises the freshly regenerated full surface — the committed
-          generated pages included)
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-features-${{ hashFiles('**/Cargo.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-features-
+      - name: Install libudev headers for hidapi
+        run: sudo apt-get update && sudo apt-get install -y libudev-dev pkg-config
+      - name: Check workspace with --no-default-features
+        run: cargo check --workspace --no-default-features
+      - name: Check and test openxcvr with --no-default-features
         run: |
-          cargo run -p openxcvr-codegen -- generate --lang c --spec cmis --out bindings/c/generated
-          cargo run -p openxcvr-codegen -- generate --lang c --spec sff-8636 --out bindings/c/generated
-          cargo run -p openxcvr-codegen -- generate --lang c --spec sff-8472 --out bindings/c/generated
-          cargo run -p openxcvr-codegen -- generate-volatility --out bindings/c/generated
-      - name: Reject GPL SPDX headers under bindings/c/generated
+          cargo check -p openxcvr --no-default-features --all-targets
+          cargo test -p openxcvr --no-default-features --lib
+      - name: Check openxcvr-transports feature matrix
         run: |
-          if grep -rn 'SPDX-License-Identifier:.*GPL' bindings/c/generated/; then
-            echo "ERROR: GPL SPDX header found under bindings/c/generated/" >&2
-            exit 1
-          fi
-      - name: Configure C binding
-        run: cmake -S bindings/c -B /tmp/openxcvr-c-build
-      - name: Build C binding
-        run: cmake --build /tmp/openxcvr-c-build
-      - name: Run registered CTest suite
-        run: ctest --test-dir /tmp/openxcvr-c-build --output-on-failure
-      - name: Build and test optional rich C component
-        run: |
-          cmake -S bindings/c -B "$RUNNER_TEMP/openxcvr-c-rich" -DOPENXCVR_C_RICH=ON -DCMAKE_BUILD_TYPE=Release
-          cmake --build "$RUNNER_TEMP/openxcvr-c-rich" --parallel 2
-          ctest --test-dir "$RUNNER_TEMP/openxcvr-c-rich" --output-on-failure
+          cargo check -p openxcvr-transports --no-default-features --all-targets
+          cargo check -p openxcvr-transports --features hid --all-targets
+          cargo check -p openxcvr-transports --features linux-i2c --all-targets
+          cargo check -p openxcvr-transports --all-features --all-targets
+      - name: Check openxcvr-cmis receipt-cli feature
+        run: cargo check -p openxcvr-cmis --features receipt-cli --all-targets
+
+  # Compile-check all cargo-fuzz targets on every PR so targets never silently
+  # rot between nightly fuzz.yml runs (stable toolchain is sufficient).
+  fuzz-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable branch snapshot 2026-12-16
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            fuzz/target
+          key: ${{ runner.os }}-cargo-fuzz-check-${{ hashFiles('**/Cargo.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-fuzz-check-
+      - name: Compile-check fuzz targets
+        run: cargo check --manifest-path fuzz/Cargo.toml --bins
 
   codegen-equality:
     runs-on: ubuntu-latest

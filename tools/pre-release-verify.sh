@@ -123,8 +123,7 @@ run 'File modes (source and clone)' check_modes "$source_root" .
 run 'Rust formatting' cargo fmt --check
 run 'Rust workspace tests' cargo test --workspace
 run 'Rust workspace clippy' cargo clippy --workspace --all-targets -- -D warnings
-run 'Schema structure' python3 tools/validate-schemas.py
-run 'Strict schema vocabulary' cargo test -p openxcvr-codegen --test strict_schema_vocabulary
+run 'Schema structure and vocabulary' python3 tools/validate-schemas.py
 run 'Schema validator tests' python3 tools/test_validate_schemas.py
 run 'Regeneration equality' ./tools/check-regen-equality.sh --require-clean
 run 'File modes (after regeneration)' check_modes .
@@ -133,11 +132,7 @@ run 'Canonical Git layout for synthetic tests' prepare_synthetic_git_layout
 run 'Documentation validator tests' python3 -m unittest tools.test_check_docs
 
 run 'Build unified binding test library' cargo build --locked -p openxcvr-unified --release --target-dir "$PWD/target"
-case $(uname -s) in
-    Darwin) native_library=libopenxcvr_unified.dylib ;;
-    MINGW*|MSYS*|CYGWIN*) native_library=openxcvr_unified.dll ;;
-    *) native_library=libopenxcvr_unified.so ;;
-esac
+native_library=$("$source_root/tools/check-all.sh" --unified-lib-name)
 export OPENXCVR_UNIFIED_LIBRARY="$PWD/target/release/$native_library"
 run 'Locate unified binding test library' test -f "$OPENXCVR_UNIFIED_LIBRARY"
 run 'Go vet and tests' bash -c 'cd bindings/go && go vet ./... && go test ./...'

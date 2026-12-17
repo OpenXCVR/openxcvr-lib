@@ -30,6 +30,8 @@ class CheckAllTests(unittest.TestCase):
 
     def stub(self, name, body='printf "%s\\n" "$*" >> "$STUB_LOG"\n'):
         path = self.bin / name
+        if path.is_symlink():
+            path.unlink()
         path.write_text("#!/bin/bash\nset -eu\n" + body, encoding="utf-8")
         path.chmod(0o755)
 
@@ -123,16 +125,45 @@ class CheckAllTests(unittest.TestCase):
         self.assertIn("required documentation manifest is not readable", ambiguous.stdout)
 
     def test_c_uses_and_removes_a_temporary_build_directory(self):
+        self.stub("cargo")
+        self.stub("uname", 'printf "Linux\\n"\n')
         self.stub("cmake", 'printf "%s\\n" "$*" >> "$STUB_LOG"\n'
                   'if [[ $1 == -S ]]; then mkdir "$4"; fi\n')
         self.stub("ctest")
+        self.env.pop("CARGO_BUILD_JOBS", None)
         result = self.invoke("--local", "--only", "c")
         self.assertEqual(result.returncode, 0, result.stdout)
         lines = self.log.read_text().splitlines()
         build = Path(lines[0].split(" -B ")[1].split(" -DCMAKE_BUILD_TYPE")[0])
         self.assertNotIn(self.root, build.parents)
         self.assertFalse(build.exists())
+        self.assertIn("-DOPENXCVR_C_RICH=ON", lines[0])
+        self.assertIn("--parallel 6", lines[1])
         self.assertIn(f"--test-dir {build} --output-on-failure", lines[-1])
+
+    def test_c_non_linux_skips_rich_and_respects_cargo_build_jobs(self):
+        self.stub("uname", 'printf "Darwin\\n"\n')
+        self.stub("cmake", 'printf "%s\\n" "$*" >> "$STUB_LOG"\n'
+                  'if [[ $1 == -S ]]; then mkdir "$4"; fi\n')
+        self.stub("ctest")
+        self.env["CARGO_BUILD_JOBS"] = "11"
+        result = self.invoke("--local", "--only", "c")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        lines = self.log.read_text().splitlines()
+        self.assertNotIn("-DOPENXCVR_C_RICH=ON", lines[0])
+        self.assertIn("--parallel 11", lines[1])
+
+    def test_unified_lib_name_resolves_per_os(self):
+        for os_name, expected in (
+            ("Linux", "libopenxcvr_unified.so"),
+            ("Darwin", "libopenxcvr_unified.dylib"),
+            ("MINGW64_NT-10.0", "openxcvr_unified.dll"),
+        ):
+            with self.subTest(os_name=os_name):
+                self.stub("uname", f'printf "{os_name}\\n"\n')
+                result = self.invoke("--unified-lib-name")
+                self.assertEqual(result.returncode, 0, result.stdout)
+                self.assertEqual(result.stdout.strip(), expected)
 
     def test_regen_runs_on_dirty_snapshot_and_leaves_checkout_untouched(self):
         subprocess.run(["git", "init", "-q", str(self.root)], check=True)

@@ -21,6 +21,14 @@ outside the worktree. Cargo uses its normal target directory (or CARGO_TARGET_DI
 USAGE
 }
 
+unified_library_name() {
+    case $(uname -s) in
+        Darwin) printf '%s\n' libopenxcvr_unified.dylib ;;
+        MINGW*|MSYS*|CYGWIN*) printf '%s\n' openxcvr_unified.dll ;;
+        *) printf '%s\n' libopenxcvr_unified.so ;;
+    esac
+}
+
 selected=()
 local_mode=false
 while (($#)); do
@@ -36,6 +44,7 @@ while (($#)); do
             fi
             ;;
         --list) printf '%s\n' "${suites[@]}"; exit 0 ;;
+        --unified-lib-name) unified_library_name; exit 0 ;;
         --help|-h) usage; exit 0 ;;
         *) echo "error: unexpected argument: $1" >&2; usage >&2; exit 2 ;;
     esac
@@ -47,7 +56,8 @@ if ((${#selected[@]} == 0)); then selected=("${suites[@]}"); fi
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$root"
 unset TMPDIR OPENXCVR_UNIFIED_GOLDENS
-export PYTHONDONTWRITEBYTECODE=1 CARGO_BUILD_JOBS=6
+export PYTHONDONTWRITEBYTECODE=1
+export CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS:-6}
 export CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-$root/target}
 [[ $CARGO_TARGET_DIR == /* ]] || CARGO_TARGET_DIR=$root/$CARGO_TARGET_DIR
 scratch=$(mktemp -d)
@@ -89,7 +99,12 @@ run_rust() {
 
 run_c() {
     require_tools cmake ctest
-    cmake -S bindings/c -B "$scratch/c" -DCMAKE_BUILD_TYPE=Release
+    local cmake_args=(-DCMAKE_BUILD_TYPE=Release)
+    if [[ $(uname -s) == Linux ]]; then
+        require_tools cargo
+        cmake_args+=(-DOPENXCVR_C_RICH=ON)
+    fi
+    cmake -S bindings/c -B "$scratch/c" "${cmake_args[@]}"
     cmake --build "$scratch/c" --parallel "$CARGO_BUILD_JOBS"
     ctest --test-dir "$scratch/c" --output-on-failure --no-tests=error
 }
@@ -130,11 +145,7 @@ run_docs() {
 build_native() {
     require_tools cargo
     local library
-    case $(uname -s) in
-        Darwin) library=libopenxcvr_unified.dylib ;;
-        MINGW*|MSYS*|CYGWIN*) library=openxcvr_unified.dll ;;
-        *) library=libopenxcvr_unified.so ;;
-    esac
+    library=$(unified_library_name)
     # Build from this checkout, never use some other installed version.
     cargo build -p openxcvr-unified --release
     export OPENXCVR_UNIFIED_LIBRARY=$CARGO_TARGET_DIR/release/$library

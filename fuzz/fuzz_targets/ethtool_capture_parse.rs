@@ -1,9 +1,8 @@
-//! Fuzz flat captures and saved `ethtool -m` hex dumps via the public opens.
+//! Fuzz flat captures and saved `ethtool -m` hex dumps in memory via the capture dispatch path.
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use openxcvr::xcvr::{open_bytes, open_path, Bytes, OpenOptions};
-use std::io::Write;
+use openxcvr::xcvr::{open_bytes, open_unlabelled_bytes, Bytes, OpenOptions};
 
 fuzz_target!(|data: &[u8]| {
     let options = OpenOptions::default();
@@ -16,8 +15,12 @@ fuzz_target!(|data: &[u8]| {
         Some((1, body)) => (&b"Page: "[..], body),
         _ => (&b""[..], data),
     };
-    let mut file = tempfile::NamedTempFile::new().expect("create capture file");
-    file.write_all(prefix).expect("write capture prefix");
-    file.write_all(body).expect("write capture bytes");
-    let _ = open_path(file.path(), options);
+    if prefix.is_empty() {
+        let _ = open_unlabelled_bytes(body, options);
+    } else {
+        let mut buf = Vec::with_capacity(prefix.len() + body.len());
+        buf.extend_from_slice(prefix);
+        buf.extend_from_slice(body);
+        let _ = open_unlabelled_bytes(&buf, options);
+    }
 });

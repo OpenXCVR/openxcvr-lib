@@ -17,6 +17,16 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           path: openxcvr-lib
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable branch snapshot 2026-12-16
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            openxcvr-lib/target
+          key: ${{ runner.os }}-cargo-maintainer-tools-${{ hashFiles('openxcvr-lib/**/Cargo.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-maintainer-tools-
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: "3.11"
@@ -26,9 +36,9 @@ jobs:
         env:
           PYTHONDONTWRITEBYTECODE: "1"
         run: |
-          python3 -m unittest -v tools.test_check_docs tools.test_check_provenance tools.test_check_parity_fixtures tools.test_check_publishable tools.test_check_volatility_conformance \
+          python3 -m unittest -v tools.test_check_all tools.test_check_docs tools.test_check_provenance tools.test_check_parity_fixtures tools.test_check_publishable tools.test_check_volatility_conformance \
             tools.test_artifacts_workflow tools.test_decode_cmis_page11h_golden \
-            tools.test_distill_capture tools.test_optoe_to_bin
+            tools.test_distill_capture tools.test_gen_parity_header tools.test_optoe_to_bin tools.test_regen_batch
           bash -n tools/watch-codegen.sh
       - name: Schema v2 validation fixtures
         working-directory: openxcvr-lib

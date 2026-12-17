@@ -14,9 +14,9 @@ categories = ["hardware-support", "encoding", "parser-implementations"]
 publish = false
 
 [dev-dependencies]
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
-serde_norway = "0.9"
+serde.workspace = true
+serde_json.workspace = true
+serde_norway.workspace = true
 
 [features]
 # Default Linux builds keep i2c-dev (Task 27). `--no-default-features` drops
@@ -28,14 +28,17 @@ default = ["linux-i2c"]
 linux-i2c = ["openxcvr-transports/linux-i2c", "openxcvr-core/linux-i2c", "dep:libc"]
 
 [dependencies]
-openxcvr-transports = { path = "../openxcvr-transports", version = "0.3.0" }
-openxcvr-core = { path = "../openxcvr-core", version = "0.3.0" }
-thiserror = "2"
-openxcvr-cmis = { path = "../openxcvr-cmis", version = "0.3.0" }
-openxcvr-sff8636 = { path = "../openxcvr-sff8636", version = "0.3.0" }
-openxcvr-sff8472 = { path = "../openxcvr-sff8472", version = "0.3.0" }
+openxcvr-transports.workspace = true
+openxcvr-core.workspace = true
+thiserror.workspace = true
+openxcvr-cmis.workspace = true
+openxcvr-sff8636.workspace = true
+openxcvr-sff8472.workspace = true
 
 # libc is optional and only activated by the linux-i2c feature, for the
 # kernel-module ioctl companion. open_eeprom does not need it.
 [target.'cfg(target_os = "linux")'.dependencies]
-libc = { version = "0.2.172", optional = true }
+libc = { workspace = true, optional = true }
+
+[lints]
+workspace = true

@@ -1,0 +1,11 @@
+# Enforce LF line endings across platforms (including Windows runners where
+# core.autocrlf=true would otherwise turn checked-in LF goldens and scripts
+# into CRLF on checkout).
+* text=auto eol=lf
+
+# Explicit LF rules for shell scripts and byte-compared golden text fixtures.
+*.sh text eol=lf
+bindings/c/tests/dispatch_table.txt text eol=lf
+
+# Binary EEPROM fixtures and raw captures must never undergo text conversion.
+*.bin binary

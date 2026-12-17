@@ -328,13 +328,29 @@ fn open_set(
     open_bytes(Bytes::Pages(&pages), options)
 }
 
+fn open_unlabelled_with_path(
+    path: &Path,
+    bytes: &[u8],
+    options: OpenOptions,
+) -> Result<Xcvr, XcvrError> {
+    if super::captures::is_ethtool_text(bytes) {
+        super::captures::open_saved_ethtool(path, bytes, options)
+    } else {
+        open_bytes(Bytes::Flat(bytes), options)
+    }
+}
+
+/// Internal in-memory entry point matching [`open_path`]'s unlabelled capture
+/// dispatch (saved `ethtool -m` hex text or flat dense image), used by fuzz
+/// targets to exercise the capture parser without filesystem I/O.
+#[doc(hidden)]
+pub fn open_unlabelled_bytes(bytes: &[u8], options: OpenOptions) -> Result<Xcvr, XcvrError> {
+    open_unlabelled_with_path(Path::new("<memory>"), bytes, options)
+}
+
 fn open_unlabelled(path: &Path, options: OpenOptions) -> Result<Xcvr, XcvrError> {
     let bytes = read_file(path)?;
-    if super::captures::is_ethtool_text(&bytes) {
-        super::captures::open_saved_ethtool(path, &bytes, options)
-    } else {
-        open_bytes(Bytes::Flat(&bytes), options)
-    }
+    open_unlabelled_with_path(path, &bytes, options)
 }
 
 /// Open one capture. The layout is detected, never passed:
