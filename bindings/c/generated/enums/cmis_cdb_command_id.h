@@ -15,6 +15,20 @@ typedef enum openxcvr_cmis_cdb_command_id {
     OPENXCVR_CMIS_CDB_COMMAND_ID_UNSPECIFIED = 0x00,
 } openxcvr_cmis_cdb_command_id;
 
+static inline const char *openxcvr_cmis_cdb_command_id_label(uint8_t raw)
+{
+    switch (raw) {
+    default: return "unknown";
+    }
+}
+
+static inline const char *openxcvr_cmis_cdb_command_id_variant_name(uint8_t raw)
+{
+    switch (raw) {
+    default: return 0;
+    }
+}
+
 typedef const char *(*openxcvr_cmis_cdb_command_id_projection)(uint8_t raw);
 
 static inline const char *openxcvr_cmis_cdb_command_id_projection_v3_0(uint8_t raw)

@@ -53,6 +53,98 @@ typedef enum openxcvr_sff8024_mmf_media_interface {
     OPENXCVR_SFF8024_MMF_MEDIA_INTERFACE_RESERVED_BF = 0xBF,
 } openxcvr_sff8024_mmf_media_interface;
 
+static inline const char *openxcvr_sff8024_mmf_media_interface_label(uint8_t raw)
+{
+    switch (raw) {
+    case 0x00: return "undefined";
+    case 0x01: return "base_10g_sw";
+    case 0x02: return "base_10g_sr";
+    case 0x03: return "base_25g_sr";
+    case 0x04: return "base_40g_sr4";
+    case 0x05: return "swdm4_40ge";
+    case 0x06: return "bidi_40ge";
+    case 0x07: return "base_50g_sr";
+    case 0x08: return "base_100g_sr10";
+    case 0x09: return "base_100g_sr4";
+    case 0x0A: return "swdm4_100ge";
+    case 0x0B: return "bidi_100ge";
+    case 0x0C: return "base_100g_sr2";
+    case 0x0D: return "base_100g_sr1";
+    case 0x0E: return "base_200g_sr4";
+    case 0x0F: return "base_400g_sr16";
+    case 0x10: return "base_400g_sr8";
+    case 0x11: return "base_400g_sr4";
+    case 0x12: return "base_800g_sr8";
+    case 0x13: return "fc_8g_mm";
+    case 0x14: return "fc_10g_mm";
+    case 0x15: return "fc_16g_mm";
+    case 0x16: return "fc_32g_mm";
+    case 0x17: return "fc_64g_mm";
+    case 0x18: return "fc_128g_mm4";
+    case 0x19: return "fc_256g_mm4";
+    case 0x1A: return "base_400g_sr4_2";
+    case 0x1B: return "base_200g_sr2";
+    case 0x1C: return "fc_128g_mm";
+    case 0x1D: return "base_100g_vr1";
+    case 0x1E: return "base_200g_vr2";
+    case 0x1F: return "base_400g_vr4";
+    case 0x20: return "base_800g_vr8";
+    case 0x21: return "base_800g_vr4_2";
+    case 0x22: return "base_800g_sr4_2";
+    case 0x23: return "base_1_6t_vr8_2";
+    case 0x24: return "base_1_6t_sr8_2";
+    case 0xBE: return "overflow_escape";
+    case 0xBF: return "reserved_bf";
+    default: return "unknown";
+    }
+}
+
+static inline const char *openxcvr_sff8024_mmf_media_interface_variant_name(uint8_t raw)
+{
+    switch (raw) {
+    case 0x00: return "Undefined";
+    case 0x01: return "Base10gSw";
+    case 0x02: return "Base10gSr";
+    case 0x03: return "Base25gSr";
+    case 0x04: return "Base40gSr4";
+    case 0x05: return "Swdm440ge";
+    case 0x06: return "Bidi40ge";
+    case 0x07: return "Base50gSr";
+    case 0x08: return "Base100gSr10";
+    case 0x09: return "Base100gSr4";
+    case 0x0A: return "Swdm4100ge";
+    case 0x0B: return "Bidi100ge";
+    case 0x0C: return "Base100gSr2";
+    case 0x0D: return "Base100gSr1";
+    case 0x0E: return "Base200gSr4";
+    case 0x0F: return "Base400gSr16";
+    case 0x10: return "Base400gSr8";
+    case 0x11: return "Base400gSr4";
+    case 0x12: return "Base800gSr8";
+    case 0x13: return "Fc8gMm";
+    case 0x14: return "Fc10gMm";
+    case 0x15: return "Fc16gMm";
+    case 0x16: return "Fc32gMm";
+    case 0x17: return "Fc64gMm";
+    case 0x18: return "Fc128gMm4";
+    case 0x19: return "Fc256gMm4";
+    case 0x1A: return "Base400gSr42";
+    case 0x1B: return "Base200gSr2";
+    case 0x1C: return "Fc128gMm";
+    case 0x1D: return "Base100gVr1";
+    case 0x1E: return "Base200gVr2";
+    case 0x1F: return "Base400gVr4";
+    case 0x20: return "Base800gVr8";
+    case 0x21: return "Base800gVr42";
+    case 0x22: return "Base800gSr42";
+    case 0x23: return "Base16tVr82";
+    case 0x24: return "Base16tSr82";
+    case 0xBE: return "OverflowEscape";
+    case 0xBF: return "ReservedBf";
+    default: return 0;
+    }
+}
+
 #ifdef __cplusplus
 }
 #endif

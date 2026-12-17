@@ -22,6 +22,36 @@ typedef enum openxcvr_sff8024_base_t_codes {
     OPENXCVR_SFF8024_BASE_T_CODES_BASE_50G_T_PLACEHOLDER = 0x07,
 } openxcvr_sff8024_base_t_codes;
 
+static inline const char *openxcvr_sff8024_base_t_codes_label(uint8_t raw)
+{
+    switch (raw) {
+    case 0x00: return "undefined";
+    case 0x01: return "base_1000_t";
+    case 0x02: return "base_2_5g_t";
+    case 0x03: return "base_5g_t";
+    case 0x04: return "base_10g_t";
+    case 0x05: return "base_25g_t";
+    case 0x06: return "base_40g_t";
+    case 0x07: return "base_50g_t_placeholder";
+    default: return "unknown";
+    }
+}
+
+static inline const char *openxcvr_sff8024_base_t_codes_variant_name(uint8_t raw)
+{
+    switch (raw) {
+    case 0x00: return "Undefined";
+    case 0x01: return "Base1000T";
+    case 0x02: return "Base25gT";
+    case 0x03: return "Base5gT";
+    case 0x04: return "Base10gT";
+    case 0x05: return "Base25gT";
+    case 0x06: return "Base40gT";
+    case 0x07: return "Base50gTPlaceholder";
+    default: return 0;
+    }
+}
+
 #ifdef __cplusplus
 }
 #endif

@@ -5014,3 +5014,16 @@ const openxcvr_family_catalog_t openxcvr_sff8472_catalog = {
 .rows = openxcvr_sff8472_rows,
     .row_count = 186,
 };
+
+const openxcvr_family_metadata_t openxcvr_sff8472_family_metadata = {
+    .family = 1,
+    .has_compliance_field = 1,
+    .revision_gate = { .page_id = "page_a0h_base_memory", .field_name = "sff8472_compliance" },
+    .basic_monitors = {
+        .temperature = { .page_id = "page_a2h_diagnostics_base", .field_name = "temperature" },
+        .supply = { .page_id = "page_a2h_diagnostics_base", .field_name = "supply_voltage" },
+        .bias = { .page_id = "page_a2h_diagnostics_base", .field_name = "tx_bias" },
+        .tx_power = { .page_id = "page_a2h_diagnostics_base", .field_name = "tx_power" },
+        .rx_power = { .page_id = "page_a2h_diagnostics_base", .field_name = "rx_power" },
+    },
+};

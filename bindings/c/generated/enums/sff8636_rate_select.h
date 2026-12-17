@@ -18,6 +18,28 @@ typedef enum openxcvr_sff8636_rate_select {
     OPENXCVR_SFF8636_RATE_SELECT_HIGHEST_OR_RESERVED = 0x03,
 } openxcvr_sff8636_rate_select;
 
+static inline const char *openxcvr_sff8636_rate_select_label(uint8_t raw)
+{
+    switch (raw) {
+    case 0x00: return "low_rate";
+    case 0x01: return "mid_rate";
+    case 0x02: return "high_rate";
+    case 0x03: return "highest_or_reserved";
+    default: return "unknown";
+    }
+}
+
+static inline const char *openxcvr_sff8636_rate_select_variant_name(uint8_t raw)
+{
+    switch (raw) {
+    case 0x00: return "LowRate";
+    case 0x01: return "MidRate";
+    case 0x02: return "HighRate";
+    case 0x03: return "HighestOrReserved";
+    default: return 0;
+    }
+}
+
 #ifdef __cplusplus
 }
 #endif

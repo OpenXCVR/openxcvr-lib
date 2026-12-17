@@ -1,6 +1,7 @@
 pub mod catalog;
 pub mod cdb_commands;
 pub mod checked;
+pub mod cmis_scaling;
 pub mod decoded_page;
 pub mod doc_facts;
 pub mod enums;
@@ -13,5 +14,6 @@ pub mod schema_kinds;
 pub mod state_machines;
 pub mod tom_messages;
 pub mod unified;
+pub mod unified_abi;
 pub mod unified_lower;
 pub mod version;

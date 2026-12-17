@@ -16,6 +16,24 @@ typedef enum openxcvr_sff8472_extended_identifier {
     OPENXCVR_SFF8472_EXTENDED_IDENTIFIER_TWO_WIRE_ID_DEFINED = 0x04,
 } openxcvr_sff8472_extended_identifier;
 
+static inline const char *openxcvr_sff8472_extended_identifier_label(uint8_t raw)
+{
+    switch (raw) {
+    case 0x00: return "unspecified";
+    case 0x04: return "two_wire_id_defined";
+    default: return "unknown";
+    }
+}
+
+static inline const char *openxcvr_sff8472_extended_identifier_variant_name(uint8_t raw)
+{
+    switch (raw) {
+    case 0x00: return "Unspecified";
+    case 0x04: return "TwoWireIdDefined";
+    default: return 0;
+    }
+}
+
 #ifdef __cplusplus
 }
 #endif

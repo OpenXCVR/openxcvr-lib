@@ -53,6 +53,98 @@ typedef enum openxcvr_sff8024_identifier {
     OPENXCVR_SFF8024_IDENTIFIER_XPO = 0x26,
 } openxcvr_sff8024_identifier;
 
+static inline const char *openxcvr_sff8024_identifier_label(uint8_t raw)
+{
+    switch (raw) {
+    case 0x00: return "unknown_or_unspecified";
+    case 0x01: return "gbic";
+    case 0x02: return "soldered_module_sff8472";
+    case 0x03: return "sfp_sff8472";
+    case 0x04: return "xbi_300_pin";
+    case 0x05: return "xenpak";
+    case 0x06: return "xfp";
+    case 0x07: return "xff";
+    case 0x08: return "xfp_e";
+    case 0x09: return "xpak";
+    case 0x0A: return "x2";
+    case 0x0B: return "dwdm_sfp_without_sff8472";
+    case 0x0C: return "qsfp_inf8438";
+    case 0x0D: return "qsfp_plus_sff8636";
+    case 0x0E: return "cxp";
+    case 0x0F: return "shielded_mini_multilane_hd_4x";
+    case 0x10: return "shielded_mini_multilane_hd_8x";
+    case 0x11: return "qsfp28_sff8636";
+    case 0x12: return "cxp2";
+    case 0x13: return "cdfp_style_1_2";
+    case 0x14: return "shielded_mini_multilane_hd_4x_fanout";
+    case 0x15: return "shielded_mini_multilane_hd_8x_fanout";
+    case 0x16: return "cdfp_style_3";
+    case 0x17: return "micro_qsfp";
+    case 0x18: return "qsfp_dd";
+    case 0x19: return "osfp";
+    case 0x1A: return "sfp_dd_sfp_dd_management";
+    case 0x1B: return "dsfp";
+    case 0x1C: return "x4_minilink_oculink";
+    case 0x1D: return "x8_minilink";
+    case 0x1E: return "qsfp_plus_cmis";
+    case 0x1F: return "sfp_dd_cmis";
+    case 0x20: return "sfp_plus_cmis";
+    case 0x21: return "osfp_xd_cmis";
+    case 0x22: return "oif_elsfp_cmis";
+    case 0x23: return "cdfp_x4_pcie_cmis";
+    case 0x24: return "cdfp_x8_pcie_cmis";
+    case 0x25: return "cdfp_x16_pcie_cmis";
+    case 0x26: return "xpo";
+    default: return "unknown";
+    }
+}
+
+static inline const char *openxcvr_sff8024_identifier_variant_name(uint8_t raw)
+{
+    switch (raw) {
+    case 0x00: return "UnknownOrUnspecified";
+    case 0x01: return "Gbic";
+    case 0x02: return "SolderedModuleSff8472";
+    case 0x03: return "SfpSff8472";
+    case 0x04: return "Xbi300Pin";
+    case 0x05: return "Xenpak";
+    case 0x06: return "Xfp";
+    case 0x07: return "Xff";
+    case 0x08: return "XfpE";
+    case 0x09: return "Xpak";
+    case 0x0A: return "X2";
+    case 0x0B: return "DwdmSfpWithoutSff8472";
+    case 0x0C: return "QsfpInf8438";
+    case 0x0D: return "QsfpPlusSff8636";
+    case 0x0E: return "Cxp";
+    case 0x0F: return "ShieldedMiniMultilaneHd4x";
+    case 0x10: return "ShieldedMiniMultilaneHd8x";
+    case 0x11: return "Qsfp28Sff8636";
+    case 0x12: return "Cxp2";
+    case 0x13: return "CdfpStyle12";
+    case 0x14: return "ShieldedMiniMultilaneHd4xFanout";
+    case 0x15: return "ShieldedMiniMultilaneHd8xFanout";
+    case 0x16: return "CdfpStyle3";
+    case 0x17: return "MicroQsfp";
+    case 0x18: return "QsfpDd";
+    case 0x19: return "Osfp";
+    case 0x1A: return "SfpDdSfpDdManagement";
+    case 0x1B: return "Dsfp";
+    case 0x1C: return "X4MinilinkOculink";
+    case 0x1D: return "X8Minilink";
+    case 0x1E: return "QsfpPlusCmis";
+    case 0x1F: return "SfpDdCmis";
+    case 0x20: return "SfpPlusCmis";
+    case 0x21: return "OsfpXdCmis";
+    case 0x22: return "OifElsfpCmis";
+    case 0x23: return "CdfpX4PcieCmis";
+    case 0x24: return "CdfpX8PcieCmis";
+    case 0x25: return "CdfpX16PcieCmis";
+    case 0x26: return "Xpo";
+    default: return 0;
+    }
+}
+
 #ifdef __cplusplus
 }
 #endif

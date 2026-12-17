@@ -15,6 +15,20 @@ typedef enum openxcvr_cmis_cdb_command_id5p4 {
     OPENXCVR_CMIS_CDB_COMMAND_ID5P4_UNSPECIFIED = 0x00,
 } openxcvr_cmis_cdb_command_id5p4;
 
+static inline const char *openxcvr_cmis_cdb_command_id5p4_label(uint8_t raw)
+{
+    switch (raw) {
+    default: return "unknown";
+    }
+}
+
+static inline const char *openxcvr_cmis_cdb_command_id5p4_variant_name(uint8_t raw)
+{
+    switch (raw) {
+    default: return 0;
+    }
+}
+
 typedef const char *(*openxcvr_cmis_cdb_command_id5p4_projection)(uint8_t raw);
 
 static inline const char *openxcvr_cmis_cdb_command_id5p4_projection_v3_0(uint8_t raw)

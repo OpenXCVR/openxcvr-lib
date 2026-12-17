@@ -45,74 +45,37 @@ OPENXCVR_INTERNAL int openxcvr_priv_compliance_admits(
         && entry->reports_major == major && entry->reports_minor == minor;
 }
 
-/* Where each SFF family's compliance byte lives (page id, field name); the
- * catalog supplies the location. */
+/* Where each SFF family's compliance byte lives (page id, field name),
+ * sourced from the generated family metadata tables. */
 OPENXCVR_INTERNAL int openxcvr_priv_compliance_field(
     openxcvr_spec_kind_t family, const char **page, const char **name
 ) {
-    switch (family) {
-    case OPENXCVR_SPEC_SFF8636:
-        *page = "Sff8636LowerMemory";
-        *name = "revision_compliance";
-        return 1;
-    case OPENXCVR_SPEC_SFF8472:
-        *page = "page_a0h_base_memory";
-        *name = "sff8472_compliance";
-        return 1;
-    default:
+    const openxcvr_family_metadata_t *meta = openxcvr_priv_family_metadata(family);
+    if (meta == NULL || !meta->has_compliance_field) {
         return 0;
     }
+    *page = meta->revision_gate.page_id;
+    *name = meta->revision_gate.field_name;
+    return 1;
 }
 
 /* ─── family monitor tables & revision/gate helpers ──────────────────── */
 
-static const openxcvr_priv_monitor_names_t CMIS_MONITORS = {
-    "CmisLowerMemory", "temp_mon_value",
-    "CmisLowerMemory", "vcc_mon_voltage",
-    "CmisPage11hLaneStatus", "laser_bias_tx",
-    "CmisPage11hLaneStatus", "optical_power_tx",
-    "CmisPage11hLaneStatus", "optical_power_rx",
-};
-
-static const openxcvr_priv_monitor_names_t SFF8636_MONITORS = {
-    "Sff8636LowerMemory", "temperature",
-    "Sff8636LowerMemory", "supply_voltage",
-    "Sff8636LowerMemory", "tx_bias_lane",
-    "Sff8636LowerMemory", "tx_power_lane",
-    "Sff8636LowerMemory", "rx_power_lane",
-};
-
-static const openxcvr_priv_monitor_names_t SFF8472_MONITORS = {
-    "page_a2h_diagnostics_base", "temperature",
-    "page_a2h_diagnostics_base", "supply_voltage",
-    "page_a2h_diagnostics_base", "tx_bias",
-    "page_a2h_diagnostics_base", "tx_power",
-    "page_a2h_diagnostics_base", "rx_power",
-};
-
-OPENXCVR_INTERNAL const openxcvr_priv_monitor_names_t *openxcvr_priv_monitors_for(
+OPENXCVR_INTERNAL const openxcvr_basic_monitor_set_t *openxcvr_priv_monitors_for(
     openxcvr_spec_kind_t family
 ) {
-    switch (family) {
-    case OPENXCVR_SPEC_CMIS:
-        return &CMIS_MONITORS;
-    case OPENXCVR_SPEC_SFF8636:
-        return &SFF8636_MONITORS;
-    case OPENXCVR_SPEC_SFF8472:
-        return &SFF8472_MONITORS;
-    default:
-        return NULL;
-    }
+    const openxcvr_family_metadata_t *meta = openxcvr_priv_family_metadata(family);
+    return meta != NULL ? &meta->basic_monitors : NULL;
 }
 
 /* Family/revision gate shared by the plan entry points. */
 OPENXCVR_INTERNAL openxcvr_status openxcvr_priv_plan_table(
     openxcvr_spec_kind_t family, uint8_t major, uint8_t minor,
     const openxcvr_family_catalog_t **table,
-    const openxcvr_priv_monitor_names_t **monitors
+    const openxcvr_basic_monitor_set_t **monitors
 ) {
     const openxcvr_family_catalog_t *t = openxcvr_catalog_table(family);
-    const openxcvr_priv_monitor_names_t *m = openxcvr_priv_monitors_for(family);
+    const openxcvr_basic_monitor_set_t *m = openxcvr_priv_monitors_for(family);
     *table = t;
     if (monitors != NULL) {
         *monitors = m;
@@ -126,31 +89,20 @@ OPENXCVR_INTERNAL openxcvr_status openxcvr_priv_plan_table(
     return OPENXCVR_OK;
 }
 
-/* The family gate row read by the planners: the CMIS lower-memory revision
- * row, or the SFF compliance row — the same rows the basic plan and the
- * decoders resolve, never a second offset table. NULL is a catalog defect
- * (the callers fail closed). */
+/* The family gate row read by the planners: generated per-family metadata
+ * names the CMIS revision byte or SFF compliance row; NULL is a catalog
+ * defect (the callers fail closed). */
 OPENXCVR_INTERNAL const openxcvr_catalog_row_t *openxcvr_priv_plan_family_gate(
     openxcvr_spec_kind_t family, const openxcvr_family_catalog_t *table,
     uint8_t major, uint8_t minor
 ) {
-    switch (family) {
-    case OPENXCVR_SPEC_CMIS:
-        return openxcvr_priv_find_row(
-            table, "CmisLowerMemory", "cmis_revision", major, minor
-        );
-    case OPENXCVR_SPEC_SFF8636:
-    case OPENXCVR_SPEC_SFF8472: {
-        const char *page = NULL;
-        const char *name = NULL;
-        if (!openxcvr_priv_compliance_field(family, &page, &name)) {
-            return NULL;
-        }
-        return openxcvr_priv_find_row(table, page, name, major, minor);
-    }
-    default:
+    const openxcvr_family_metadata_t *meta = openxcvr_priv_family_metadata(family);
+    if (meta == NULL) {
         return NULL;
     }
+    return openxcvr_priv_find_row(
+        table, meta->revision_gate.page_id, meta->revision_gate.field_name, major, minor
+    );
 }
 
 /* CMIS: prove the requested revision against the snapshot's byte 1. */
@@ -159,7 +111,10 @@ OPENXCVR_INTERNAL openxcvr_status openxcvr_priv_verify_cmis_revision(
     const openxcvr_range_observation *ranges, size_t count
 ) {
     const openxcvr_catalog_row_t *row = openxcvr_priv_find_row(
-        &openxcvr_cmis_catalog, "CmisLowerMemory", "cmis_revision", major, minor
+        &openxcvr_cmis_catalog,
+        openxcvr_cmis_family_metadata.revision_gate.page_id,
+        openxcvr_cmis_family_metadata.revision_gate.field_name,
+        major, minor
     );
     if (row == NULL) {
         return OPENXCVR_ERR_INVALID_ARGUMENT;
@@ -215,7 +170,7 @@ openxcvr_status openxcvr_observe_basic(
         return OPENXCVR_ERR_INVALID_ARGUMENT;
     }
     const openxcvr_family_catalog_t *table = openxcvr_catalog_table(family);
-    const openxcvr_priv_monitor_names_t *monitors = openxcvr_priv_monitors_for(family);
+    const openxcvr_basic_monitor_set_t *monitors = openxcvr_priv_monitors_for(family);
     if (table == NULL || monitors == NULL) {
         return OPENXCVR_ERR_INVALID_ARGUMENT;
     }
@@ -236,27 +191,32 @@ openxcvr_status openxcvr_observe_basic(
     }
 
     openxcvr_resolved_field_t temperature_entry, supply_entry, bias_entry, tx_entry, rx_entry;
-    status = resolve_monitor(family, table, monitors->temperature_page, monitors->temperature,
+    status = resolve_monitor(family, table,
+        monitors->temperature.page_id, monitors->temperature.field_name,
         revision_major, revision_minor, OPENXCVR_LANE_UNSPECIFIED, 0, &temperature_entry);
     if (status != OPENXCVR_OK) {
         return status;
     }
-    status = resolve_monitor(family, table, monitors->supply_page, monitors->supply,
+    status = resolve_monitor(family, table,
+        monitors->supply.page_id, monitors->supply.field_name,
         revision_major, revision_minor, OPENXCVR_LANE_UNSPECIFIED, 0, &supply_entry);
     if (status != OPENXCVR_OK) {
         return status;
     }
-    status = resolve_monitor(family, table, monitors->bias_page, monitors->bias,
+    status = resolve_monitor(family, table,
+        monitors->bias.page_id, monitors->bias.field_name,
         revision_major, revision_minor, OPENXCVR_LANE_UNSPECIFIED, 0, &bias_entry);
     if (status != OPENXCVR_OK) {
         return status;
     }
-    status = resolve_monitor(family, table, monitors->tx_page, monitors->tx,
+    status = resolve_monitor(family, table,
+        monitors->tx_power.page_id, monitors->tx_power.field_name,
         revision_major, revision_minor, OPENXCVR_LANE_UNSPECIFIED, 0, &tx_entry);
     if (status != OPENXCVR_OK) {
         return status;
     }
-    status = resolve_monitor(family, table, monitors->rx_page, monitors->rx,
+    status = resolve_monitor(family, table,
+        monitors->rx_power.page_id, monitors->rx_power.field_name,
         revision_major, revision_minor, OPENXCVR_LANE_UNSPECIFIED, 0, &rx_entry);
     if (status != OPENXCVR_OK) {
         return status;
@@ -317,17 +277,20 @@ openxcvr_status openxcvr_observe_basic(
         openxcvr_resolved_field_t lane_bias, lane_tx, lane_rx;
         const openxcvr_lane_selection_t selection =
             per_lane ? OPENXCVR_LANE_ONE : OPENXCVR_LANE_UNSPECIFIED;
-        status = resolve_monitor(family, table, monitors->bias_page, monitors->bias,
+        status = resolve_monitor(family, table,
+            monitors->bias.page_id, monitors->bias.field_name,
             revision_major, revision_minor, selection, (uint16_t)lane, &lane_bias);
         if (status != OPENXCVR_OK) {
             return status;
         }
-        status = resolve_monitor(family, table, monitors->tx_page, monitors->tx,
+        status = resolve_monitor(family, table,
+            monitors->tx_power.page_id, monitors->tx_power.field_name,
             revision_major, revision_minor, selection, (uint16_t)lane, &lane_tx);
         if (status != OPENXCVR_OK) {
             return status;
         }
-        status = resolve_monitor(family, table, monitors->rx_page, monitors->rx,
+        status = resolve_monitor(family, table,
+            monitors->rx_power.page_id, monitors->rx_power.field_name,
             revision_major, revision_minor, selection, (uint16_t)lane, &lane_rx);
         if (status != OPENXCVR_OK) {
             return status;

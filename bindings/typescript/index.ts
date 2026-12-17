@@ -34,6 +34,7 @@ export * from "./generated/enums/cmis_network_path_config_status.js";
 export * from "./generated/enums/cmis_network_path_state.js";
 export * from "./generated/enums/cmis_password_cmd_result.js";
 export * from "./generated/enums/cmis_redirection_commit_result.js";
+export * from "./generated/enums/cmis_scaling.js";
 export * from "./generated/enums/cmis_sm_support.js";
 export * from "./generated/enums/cmis_tx_input_clocking_capabilities.js";
 export * from "./generated/enums/cmis_vdm_observable_type.js";

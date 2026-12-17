@@ -31,6 +31,54 @@ typedef enum openxcvr_sff8636_pam4_parameter_type {
     OPENXCVR_SFF8636_PAM4_PARAMETER_TYPE_FER_CURRENT_LINE_INGRESS = 0x10,
 } openxcvr_sff8636_pam4_parameter_type;
 
+static inline const char *openxcvr_sff8636_pam4_parameter_type_label(uint8_t raw)
+{
+    switch (raw) {
+    case 0x00: return "not_supported";
+    case 0x01: return "snr_line_ingress";
+    case 0x02: return "residual_isi_dispersion_line_ingress";
+    case 0x03: return "pam4_level_transition_line_ingress";
+    case 0x04: return "pre_fec_ber_average_line_ingress";
+    case 0x05: return "fer_average_line_ingress";
+    case 0x06: return "tec_current";
+    case 0x07: return "laser_frequency";
+    case 0x08: return "laser_temperature";
+    case 0x09: return "pre_fec_ber_latched_min_line_ingress";
+    case 0x0A: return "pre_fec_ber_latched_max_line_ingress";
+    case 0x0B: return "pre_fec_ber_prior_period_line_ingress";
+    case 0x0C: return "pre_fec_ber_current_line_ingress";
+    case 0x0D: return "fer_latched_min_line_ingress";
+    case 0x0E: return "fer_latched_max_line_ingress";
+    case 0x0F: return "fer_prior_period_line_ingress";
+    case 0x10: return "fer_current_line_ingress";
+    default: return "unknown";
+    }
+}
+
+static inline const char *openxcvr_sff8636_pam4_parameter_type_variant_name(uint8_t raw)
+{
+    switch (raw) {
+    case 0x00: return "NotSupported";
+    case 0x01: return "SnrLineIngress";
+    case 0x02: return "ResidualIsiDispersionLineIngress";
+    case 0x03: return "Pam4LevelTransitionLineIngress";
+    case 0x04: return "PreFecBerAverageLineIngress";
+    case 0x05: return "FerAverageLineIngress";
+    case 0x06: return "TecCurrent";
+    case 0x07: return "LaserFrequency";
+    case 0x08: return "LaserTemperature";
+    case 0x09: return "PreFecBerLatchedMinLineIngress";
+    case 0x0A: return "PreFecBerLatchedMaxLineIngress";
+    case 0x0B: return "PreFecBerPriorPeriodLineIngress";
+    case 0x0C: return "PreFecBerCurrentLineIngress";
+    case 0x0D: return "FerLatchedMinLineIngress";
+    case 0x0E: return "FerLatchedMaxLineIngress";
+    case 0x0F: return "FerPriorPeriodLineIngress";
+    case 0x10: return "FerCurrentLineIngress";
+    default: return 0;
+    }
+}
+
 #ifdef __cplusplus
 }
 #endif

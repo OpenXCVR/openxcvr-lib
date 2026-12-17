@@ -1,9 +1,11 @@
+pub mod cmis_scaling;
 mod enums;
 pub mod media_interface;
 mod pages;
 mod revision;
 pub mod unified;
 
+pub use cmis_scaling::emit_cmis_scaling;
 pub use media_interface::emit_media_interface;
 pub use revision::emit_checked_page;
 

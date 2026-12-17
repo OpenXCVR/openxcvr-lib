@@ -22,6 +22,36 @@ typedef enum openxcvr_sff8472_rate_identifier {
     OPENXCVR_SFF8472_RATE_IDENTIFIER_RESERVED_03 = 0x03,
 } openxcvr_sff8472_rate_identifier;
 
+static inline const char *openxcvr_sff8472_rate_identifier_label(uint8_t raw)
+{
+    switch (raw) {
+    case 0x00: return "unspecified";
+    case 0x01: return "sff_8079_4_2_1";
+    case 0x02: return "sff_8431_rx_rate_select";
+    case 0x04: return "sff_8431_tx_rx_rate_select";
+    case 0x08: return "rate_select_8_16_32_gfc";
+    case 0x10: return "application_select_sff_8079";
+    case 0x20: return "pmd_based";
+    case 0x03: return "reserved_03";
+    default: return "unknown";
+    }
+}
+
+static inline const char *openxcvr_sff8472_rate_identifier_variant_name(uint8_t raw)
+{
+    switch (raw) {
+    case 0x00: return "Unspecified";
+    case 0x01: return "Sff8079421";
+    case 0x02: return "Sff8431RxRateSelect";
+    case 0x04: return "Sff8431TxRxRateSelect";
+    case 0x08: return "RateSelect81632Gfc";
+    case 0x10: return "ApplicationSelectSff8079";
+    case 0x20: return "PmdBased";
+    case 0x03: return "Reserved03";
+    default: return 0;
+    }
+}
+
 #ifdef __cplusplus
 }
 #endif

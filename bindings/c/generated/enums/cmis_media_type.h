@@ -20,6 +20,32 @@ typedef enum openxcvr_cmis_media_type {
     OPENXCVR_CMIS_MEDIA_TYPE_BASE_T = 0x05,
 } openxcvr_cmis_media_type;
 
+static inline const char *openxcvr_cmis_media_type_label(uint8_t raw)
+{
+    switch (raw) {
+    case 0x00: return "undefined";
+    case 0x01: return "optical_interfaces_mmf";
+    case 0x02: return "optical_interfaces_smf";
+    case 0x03: return "passive_and_linear_active_copper_cables";
+    case 0x04: return "active_cables";
+    case 0x05: return "base_t";
+    default: return "unknown";
+    }
+}
+
+static inline const char *openxcvr_cmis_media_type_variant_name(uint8_t raw)
+{
+    switch (raw) {
+    case 0x00: return "Undefined";
+    case 0x01: return "OpticalInterfacesMmf";
+    case 0x02: return "OpticalInterfacesSmf";
+    case 0x03: return "PassiveAndLinearActiveCopperCables";
+    case 0x04: return "ActiveCables";
+    case 0x05: return "BaseT";
+    default: return 0;
+    }
+}
+
 #ifdef __cplusplus
 }
 #endif

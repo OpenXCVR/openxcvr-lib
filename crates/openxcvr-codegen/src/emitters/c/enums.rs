@@ -1,5 +1,7 @@
+use std::collections::BTreeSet;
+
 use crate::ir::enums::{EntryValue, EnumSchema};
-use crate::ir::naming::{self, camel_to_snake, CNaming, NamingPolicy};
+use crate::ir::naming::{self, camel_to_snake, CNaming, NamingPolicy, TypeScriptNaming};
 
 /// The C raw-value type for an enum's value magnitude.
 fn raw_c_type(schema: &EnumSchema) -> &'static str {
@@ -58,6 +60,41 @@ fn projection_code(schema: &EnumSchema) -> String {
     out
 }
 
+/// Schema-owned enum-to-label lookup helpers:
+/// - `openxcvr_<snake>_label(raw)` returns the schema `entry.name` (snake_case)
+///   or `"unknown"` for unnamed values, matching the Go/TS/Java/C#/PHP `.Label()`
+///   surface.
+/// - `openxcvr_<snake>_variant_name(raw)` returns the PascalCase variant name
+///   (e.g. `"ModuleReady"`) or `0` (`NULL`) for unnamed values.
+///
+/// Both are `static inline` with read-only string literals: no new includes,
+/// no file-scope data tables, freestanding-compile clean.
+fn label_code(schema: &EnumSchema) -> String {
+    let snake = camel_to_snake(&schema.id);
+    let raw = raw_c_type(schema);
+    let mut seen = BTreeSet::new();
+    let mut label_arms = String::new();
+    let mut variant_arms = String::new();
+
+    for entry in &schema.entries {
+        if let EntryValue::Single(value) = &entry.value {
+            if !seen.insert(*value) {
+                continue;
+            }
+            let variant = TypeScriptNaming.enum_variant(&entry.name);
+            label_arms.push_str(&format!(
+                "    case 0x{value:02X}: return {:?};\n",
+                entry.name
+            ));
+            variant_arms.push_str(&format!("    case 0x{value:02X}: return {:?};\n", variant));
+        }
+    }
+
+    format!(
+        "\nstatic inline const char *openxcvr_{snake}_label({raw} raw)\n{{\n    switch (raw) {{\n{label_arms}    default: return \"unknown\";\n    }}\n}}\n\nstatic inline const char *openxcvr_{snake}_variant_name({raw} raw)\n{{\n    switch (raw) {{\n{variant_arms}    default: return 0;\n    }}\n}}\n"
+    )
+}
+
 pub fn emit_enum(schema: &EnumSchema) -> String {
     let type_suffix = CNaming.type_name(&schema.id);
     let type_name = format!("openxcvr_{type_suffix}");
@@ -91,6 +128,7 @@ pub fn emit_enum(schema: &EnumSchema) -> String {
             "typedef enum {type_name} {{\n",
             "{variants}",
             "}} {type_name};\n",
+            "{labels}",
             "{projection}",
             "\n#ifdef __cplusplus\n",
             "}}\n",
@@ -98,6 +136,7 @@ pub fn emit_enum(schema: &EnumSchema) -> String {
         ),
         type_name = type_name,
         variants = variants,
+        labels = label_code(schema),
         projection = projection_code(schema),
     )
 }
@@ -235,8 +274,8 @@ mod tests {
         );
         let static_fns = out.matches("static inline const char *").count();
         assert_eq!(
-            static_fns, 7,
-            "seven per-revision projections, all static inline\n---\n{out}"
+            static_fns, 9,
+            "label + variant_name + seven per-revision projections, all static inline\n---\n{out}"
         );
         assert!(
             out.lines()

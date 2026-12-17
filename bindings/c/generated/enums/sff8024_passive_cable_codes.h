@@ -18,6 +18,28 @@ typedef enum openxcvr_sff8024_passive_cable_codes {
     OPENXCVR_SFF8024_PASSIVE_CABLE_CODES_LINEAR_ACTIVE_COPPER_LOOPBACK_MODULE = 0xC0,
 } openxcvr_sff8024_passive_cable_codes;
 
+static inline const char *openxcvr_sff8024_passive_cable_codes_label(uint8_t raw)
+{
+    switch (raw) {
+    case 0x00: return "undefined";
+    case 0x01: return "copper_cable";
+    case 0xBF: return "passive_loopback_module";
+    case 0xC0: return "linear_active_copper_loopback_module";
+    default: return "unknown";
+    }
+}
+
+static inline const char *openxcvr_sff8024_passive_cable_codes_variant_name(uint8_t raw)
+{
+    switch (raw) {
+    case 0x00: return "Undefined";
+    case 0x01: return "CopperCable";
+    case 0xBF: return "PassiveLoopbackModule";
+    case 0xC0: return "LinearActiveCopperLoopbackModule";
+    default: return 0;
+    }
+}
+
 #ifdef __cplusplus
 }
 #endif

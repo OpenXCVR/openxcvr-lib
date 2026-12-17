@@ -228,6 +228,23 @@ fn type_block() -> String {
         "    const openxcvr_catalog_row_t *rows;\n",
         "    size_t row_count;\n",
         "} openxcvr_family_catalog_t;\n\n",
+        "typedef struct openxcvr_field_ref {\n",
+        "    const char *page_id;\n",
+        "    const char *field_name;\n",
+        "} openxcvr_field_ref_t;\n\n",
+        "typedef struct openxcvr_basic_monitor_set {\n",
+        "    openxcvr_field_ref_t temperature;\n",
+        "    openxcvr_field_ref_t supply;\n",
+        "    openxcvr_field_ref_t bias;\n",
+        "    openxcvr_field_ref_t tx_power;\n",
+        "    openxcvr_field_ref_t rx_power;\n",
+        "} openxcvr_basic_monitor_set_t;\n\n",
+        "typedef struct openxcvr_family_metadata {\n",
+        "    int family;\n",
+        "    int has_compliance_field;\n",
+        "    openxcvr_field_ref_t revision_gate;\n",
+        "    openxcvr_basic_monitor_set_t basic_monitors;\n",
+        "} openxcvr_family_metadata_t;\n\n",
         "#endif /* OPENXCVR_CATALOG_TYPES */\n\n",
     ));
     out
@@ -350,10 +367,24 @@ pub fn emit_catalog_c_header(
         "extern const openxcvr_family_catalog_t openxcvr_{stem}_catalog;\n"
     ));
     out.push_str(&format!(
+        "extern const openxcvr_family_metadata_t openxcvr_{stem}_family_metadata;\n"
+    ));
+    if family.spec == "cmis" {
+        out.push_str("\n/* Schema-owned CMIS packed-BCD revision-byte admission table. */\n");
+        out.push_str("static inline int openxcvr_cmis_revision_byte_supported(uint8_t cmis_rev_byte)\n{\n    switch (cmis_rev_byte) {\n");
+        for rev in family.rev_domain() {
+            out.push_str(&format!(
+                "    case {:#04x}: /* CMIS {} */\n",
+                rev.family_rev_byte(),
+                rev.as_str()
+            ));
+        }
+        out.push_str("        return 1;\n    default:\n        return 0;\n    }\n}\n");
+    }
+    out.push_str(&format!(
         "/* {rows} field revision span row(s) for {spec}. */\n",
         rows = rows.len()
     ));
-    let _ = family;
     out.push_str("\n#ifdef __cplusplus\n}\n#endif\n\n");
     out.push_str(&format!("#endif /* {guard} */\n"));
     Ok(out)
@@ -728,6 +759,68 @@ pub fn emit_catalog_c_source(
         family_value = family_value,
         rev_count = rev_domain.len(),
         row_count = rows.len(),
+    ));
+    let (has_compliance, gate, monitors) = match family.spec {
+        "cmis" => (
+            0,
+            ("CmisLowerMemory", "cmis_revision"),
+            [
+                ("CmisLowerMemory", "temp_mon_value"),
+                ("CmisLowerMemory", "vcc_mon_voltage"),
+                ("CmisPage11hLaneStatus", "laser_bias_tx"),
+                ("CmisPage11hLaneStatus", "optical_power_tx"),
+                ("CmisPage11hLaneStatus", "optical_power_rx"),
+            ],
+        ),
+        "sff-8636" => (
+            1,
+            ("Sff8636LowerMemory", "revision_compliance"),
+            [
+                ("Sff8636LowerMemory", "temperature"),
+                ("Sff8636LowerMemory", "supply_voltage"),
+                ("Sff8636LowerMemory", "tx_bias_lane"),
+                ("Sff8636LowerMemory", "tx_power_lane"),
+                ("Sff8636LowerMemory", "rx_power_lane"),
+            ],
+        ),
+        "sff-8472" => (
+            1,
+            ("page_a0h_base_memory", "sff8472_compliance"),
+            [
+                ("page_a2h_diagnostics_base", "temperature"),
+                ("page_a2h_diagnostics_base", "supply_voltage"),
+                ("page_a2h_diagnostics_base", "tx_bias"),
+                ("page_a2h_diagnostics_base", "tx_power"),
+                ("page_a2h_diagnostics_base", "rx_power"),
+            ],
+        ),
+        other => unreachable!("unknown spec {other}"),
+    };
+    out.push_str(&format!(
+        "\nconst openxcvr_family_metadata_t openxcvr_{stem}_family_metadata = {{\n\
+         \x20   .family = {family_value},\n\
+         \x20   .has_compliance_field = {has_compliance},\n\
+         \x20   .revision_gate = {{ .page_id = {:?}, .field_name = {:?} }},\n\
+         \x20   .basic_monitors = {{\n\
+         \x20       .temperature = {{ .page_id = {:?}, .field_name = {:?} }},\n\
+         \x20       .supply = {{ .page_id = {:?}, .field_name = {:?} }},\n\
+         \x20       .bias = {{ .page_id = {:?}, .field_name = {:?} }},\n\
+         \x20       .tx_power = {{ .page_id = {:?}, .field_name = {:?} }},\n\
+         \x20       .rx_power = {{ .page_id = {:?}, .field_name = {:?} }},\n\
+         \x20   }},\n\
+         }};\n",
+        gate.0,
+        gate.1,
+        monitors[0].0,
+        monitors[0].1,
+        monitors[1].0,
+        monitors[1].1,
+        monitors[2].0,
+        monitors[2].1,
+        monitors[3].0,
+        monitors[3].1,
+        monitors[4].0,
+        monitors[4].1,
     ));
     Ok(out)
 }

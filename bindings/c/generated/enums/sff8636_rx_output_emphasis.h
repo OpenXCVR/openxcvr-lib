@@ -22,6 +22,36 @@ typedef enum openxcvr_sff8636_rx_output_emphasis {
     OPENXCVR_SFF8636_RX_OUTPUT_EMPHASIS_DB_7 = 0x07,
 } openxcvr_sff8636_rx_output_emphasis;
 
+static inline const char *openxcvr_sff8636_rx_output_emphasis_label(uint8_t raw)
+{
+    switch (raw) {
+    case 0x00: return "db_0";
+    case 0x01: return "db_1";
+    case 0x02: return "db_2";
+    case 0x03: return "db_3";
+    case 0x04: return "db_4";
+    case 0x05: return "db_5";
+    case 0x06: return "db_6";
+    case 0x07: return "db_7";
+    default: return "unknown";
+    }
+}
+
+static inline const char *openxcvr_sff8636_rx_output_emphasis_variant_name(uint8_t raw)
+{
+    switch (raw) {
+    case 0x00: return "Db0";
+    case 0x01: return "Db1";
+    case 0x02: return "Db2";
+    case 0x03: return "Db3";
+    case 0x04: return "Db4";
+    case 0x05: return "Db5";
+    case 0x06: return "Db6";
+    case 0x07: return "Db7";
+    default: return 0;
+    }
+}
+
 #ifdef __cplusplus
 }
 #endif

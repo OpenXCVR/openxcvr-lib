@@ -18,6 +18,28 @@ typedef enum openxcvr_sff8636_rx_output_amplitude {
     OPENXCVR_SFF8636_RX_OUTPUT_AMPLITUDE_MV_600_TO_1200 = 0x03,
 } openxcvr_sff8636_rx_output_amplitude;
 
+static inline const char *openxcvr_sff8636_rx_output_amplitude_label(uint8_t raw)
+{
+    switch (raw) {
+    case 0x00: return "mv_100_to_400";
+    case 0x01: return "mv_300_to_600";
+    case 0x02: return "mv_400_to_800";
+    case 0x03: return "mv_600_to_1200";
+    default: return "unknown";
+    }
+}
+
+static inline const char *openxcvr_sff8636_rx_output_amplitude_variant_name(uint8_t raw)
+{
+    switch (raw) {
+    case 0x00: return "Mv100To400";
+    case 0x01: return "Mv300To600";
+    case 0x02: return "Mv400To800";
+    case 0x03: return "Mv600To1200";
+    default: return 0;
+    }
+}
+
 #ifdef __cplusplus
 }
 #endif

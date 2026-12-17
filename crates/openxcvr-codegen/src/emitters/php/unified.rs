@@ -1,5 +1,6 @@
 //! Vocabulary-derived, PSR-4-autoloadable PHP readonly values and area calls.
 use crate::ir::unified::{ControlPlanCall, UnifiedConcept, UnifiedFile, UnifiedModel};
+use crate::ir::unified_abi::{php_cdef_declarations, UNIFIED_ABI_VERSION};
 use crate::ir::unified_lower::{LoweredUnified, UnifiedValueKind};
 use anyhow::{bail, Context};
 use heck::{ToLowerCamelCase, ToPascalCase};
@@ -165,6 +166,16 @@ pub fn emit_unified(model: &UnifiedModel) -> anyhow::Result<Vec<UnifiedFile>> {
     }
     calls.push_str("}\n");
     files.push(file("AreaMethods", calls));
+    let cdef = php_cdef_declarations(&lowered);
+    let native_decls = format!(
+        "final class NativeDeclarations {{\n\
+         public const EXPECTED_ABI_VERSION = {UNIFIED_ABI_VERSION};\n\
+         public const ABI_DECLARATION = 'uint32_t openxcvr_unified_abi_version(void);';\n\
+         public const DECLARATIONS = <<<'C'\n\
+         {cdef}C;\n\
+         }}\n"
+    );
+    files.push(file("NativeDeclarations", native_decls));
     for (name, body) in RUNTIME {
         files.push(file(name, body.to_string()));
     }

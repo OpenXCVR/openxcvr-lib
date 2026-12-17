@@ -14,8 +14,10 @@ from ._common import (
     _reject_unknown_page_keys,
 )
 from ._generated.cmis_lower_memory import CmisLowerMemory
-
-_BIAS_MULT = {0: 1, 1: 2, 2: 4}  # Page 01h:160 bits 4-3; 0b11 reserved
+from ._generated.enums.cmis_scaling import (
+    cmis_tx_bias_scaling_multiplier,
+    cmis_vdm_observable_storage,
+)
 
 # VDM descriptor/sample page (generated module, decoder class) pairs per
 # group (CMIS § 8.27: page 20h+group carries the group's descriptors,
@@ -51,17 +53,12 @@ _VDM_PAGE_KEYS = (
 
 
 def _vdm_decode_sample(observable_type: int, raw: int) -> dict:
-    """Decode one X16 sample register per the descriptor's observable type.
-
-     dispatch (page-24h-vdm-samples variant table), mirroring the
-    Rust decode_sample: S16 for TEC current / laser frequency error / laser
-    temperature (0x02-0x04) and ELS input power (0x54); F16 (m * 10^(s-24))
-    for the Pre-FEC BER and FERC families (0x09-0x1A); raw U16 otherwise.
-    """
-    if 0x02 <= observable_type <= 0x04 or observable_type == 0x54:
+    """Decode one X16 sample register per the schema-derived storage table."""
+    storage = cmis_vdm_observable_storage(observable_type)
+    if storage == "i16":
         value = raw - 0x10000 if raw & 0x8000 else raw
         return {"storage": "i16", "value": value}
-    if 0x09 <= observable_type <= 0x1A:
+    if storage == "f16":
         m = raw & 0x7FF
         s = (raw >> 11) & 0x1F
         # Round the exact decimal once, not the power of ten before multiplying.
@@ -230,7 +227,7 @@ def _decode_lanes_flags(
     # Reserved 0b11 (CMIS 5.3 Table 8-52): the multiplier is undefined, so
     # tx_bias_ma is unrepresentable. mult is None → emit null for it on every
     # lane and keep the rest of the lane block intact.
-    mult = _BIAS_MULT.get(code)
+    mult = cmis_tx_bias_scaling_multiplier(code)
 
     lanes = []
     lane_flags = []

@@ -28105,3 +28105,16 @@ const openxcvr_family_catalog_t openxcvr_cmis_catalog = {
 .rows = openxcvr_cmis_rows,
     .row_count = 1047,
 };
+
+const openxcvr_family_metadata_t openxcvr_cmis_family_metadata = {
+    .family = 3,
+    .has_compliance_field = 0,
+    .revision_gate = { .page_id = "CmisLowerMemory", .field_name = "cmis_revision" },
+    .basic_monitors = {
+        .temperature = { .page_id = "CmisLowerMemory", .field_name = "temp_mon_value" },
+        .supply = { .page_id = "CmisLowerMemory", .field_name = "vcc_mon_voltage" },
+        .bias = { .page_id = "CmisPage11hLaneStatus", .field_name = "laser_bias_tx" },
+        .tx_power = { .page_id = "CmisPage11hLaneStatus", .field_name = "optical_power_tx" },
+        .rx_power = { .page_id = "CmisPage11hLaneStatus", .field_name = "optical_power_rx" },
+    },
+};

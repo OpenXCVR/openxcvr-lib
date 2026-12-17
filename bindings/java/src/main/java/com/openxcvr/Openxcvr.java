@@ -21,11 +21,13 @@ import com.openxcvr.generated.CmisPage2BhVdmThresholds49To64;
 import com.openxcvr.generated.CmisPage2ChVdmFlags;
 import com.openxcvr.generated.CmisPage2DhVdmMasks;
 import com.openxcvr.generated.CmisPage2FhVdmAdvertisement;
+import com.openxcvr.generated.CmisScaling;
 import com.openxcvr.generated.CmisVdmSupport;
 import com.openxcvr.generated.PageA0hBaseMemory;
 import com.openxcvr.generated.PageA2hDiagnosticsBase;
 import com.openxcvr.generated.Sff8024ConnectorType;
 import com.openxcvr.generated.Sff8024Encoding;
+import com.openxcvr.generated.Sff8024ExtendedSpecCompliance;
 import com.openxcvr.generated.Sff8024HostElectricalInterface;
 import com.openxcvr.generated.Sff8024Identifier;
 import com.openxcvr.generated.Sff8636DeviceTechnology;
@@ -213,26 +215,9 @@ public final class Openxcvr {
 
             // LaserBiasTx multiplier from Page 01h:160 bits 4-3
             // (CMIS 5.3 Table 8-52); 0b11 is reserved → null tx_bias_ma.
-            double mult;
-            boolean biasReserved;
-            switch (p01.txBiasCurrentScalingFactor) {
-                case 0:
-                    mult = 1.0;
-                    biasReserved = false;
-                    break;
-                case 1:
-                    mult = 2.0;
-                    biasReserved = false;
-                    break;
-                case 2:
-                    mult = 4.0;
-                    biasReserved = false;
-                    break;
-                default:
-                    mult = 0.0;
-                    biasReserved = true;
-                    break;
-            }
+            Integer multInt = CmisScaling.txBiasScalingMultiplier(p01.txBiasCurrentScalingFactor);
+            double mult = multInt != null ? multInt.doubleValue() : 0.0;
+            boolean biasReserved = multInt == null;
 
             CmisDataPathState.Projection projection = CmisDataPathState.forRevision(cmisByte);
 
@@ -547,10 +532,11 @@ public final class Openxcvr {
      */
     private static Map<String, Object> decodeVdmSample(int observableType, int raw) {
         Map<String, Object> sample = new LinkedHashMap<>();
-        if ((observableType >= 0x02 && observableType <= 0x04) || observableType == 0x54) {
+        String storage = CmisScaling.vdmObservableStorage(observableType);
+        if ("i16".equals(storage)) {
             sample.put("storage", "i16");
             sample.put("value", (raw & 0x8000) != 0 ? raw - 0x10000 : raw);
-        } else if (observableType >= 0x09 && observableType <= 0x1A) {
+        } else if ("f16".equals(storage)) {
             int m = raw & 0x7FF;
             int s = (raw >> 11) & 0x1F;
             sample.put("storage", "f16");
@@ -579,9 +565,7 @@ public final class Openxcvr {
         Object extSpec = null;
         if (p00.extSpecCompliance != 0) {
             Map<String, Object> m = new LinkedHashMap<>();
-            m.put(
-                    "name",
-                    p00.extSpecCompliance == 0x02 ? "base_100g_sr4_or_25g_sr" : "unknown");
+            m.put("name", Sff8024ExtendedSpecCompliance.label(p00.extSpecCompliance));
             m.put("raw", hex(p00.extSpecCompliance));
             extSpec = m;
         }

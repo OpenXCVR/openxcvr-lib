@@ -198,16 +198,15 @@ func decodeLanesFlags(lower *generated.CmisLowerMemory, page01h, page11h []byte,
 	if len(page01h) < 128 {
 		return nil, nil, fmt.Errorf("page 11h present but page 01h missing (Tx-bias multiplier)")
 	}
+	p01, err := generated.DecodeCmisPage01hAdvertising(page01h)
+	if err != nil {
+		return nil, nil, fmt.Errorf("page01h: %w", err)
+	}
 	mult := 0.0
 	biasReserved := false
-	switch (page01h[160-128] >> 3) & 0x03 {
-	case 0:
-		mult = 1.0
-	case 1:
-		mult = 2.0
-	case 2:
-		mult = 4.0
-	default:
+	if m, ok := genums.CmisTxBiasScalingMultiplier(p01.TxBiasCurrentScalingFactor); ok {
+		mult = float64(m)
+	} else {
 		// Reserved 0b11 (CMIS 5.3 Table 8-52): the multiplier is undefined, so
 		// tx_bias_ma is unrepresentable. Emit null for it on every lane and keep
 		// the rest of the lane block intact rather than dropping the whole block.

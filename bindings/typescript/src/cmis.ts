@@ -21,6 +21,7 @@ import { CmisModuleState } from "../generated/enums/cmis_module_state.js";
 import { CmisMediaInterfaceName } from "../generated/enums/cmis_media_interface.js";
 import { CmisDataPathStateForRevision } from "../generated/enums/cmis_data_path_state.js";
 import { CmisVdmSupportLabel } from "../generated/enums/cmis_vdm_support.js";
+import { cmisTxBiasScalingMultiplier, cmisVdmObservableStorage } from "../generated/enums/cmis_scaling.js";
 import { decodeCmisPage20hVdmDescriptors1To64 } from "../generated/cmis_page20h_vdm_descriptors1_to64.js";
 import { decodeCmisPage21hVdmDescriptors65To128 } from "../generated/cmis_page21h_vdm_descriptors65_to128.js";
 import { decodeCmisPage22hVdmDescriptors129To192 } from "../generated/cmis_page22h_vdm_descriptors129_to192.js";
@@ -43,8 +44,6 @@ import type {
   CmisVdmTcEntry,
   CmisVdmThresholdQuad,
 } from "./types.js";
-
-const BIAS_MULT: Record<number, number> = { 0: 1, 1: 2, 2: 4 };
 
 // ─── VDM (Pages 20h-2Fh, CMIS § 8.27) ─────────────────────────────────────────
 // Mirrors bindings/go/cmis_vdm.go and bindings/python/openxcvr/_cmis.py: group
@@ -85,10 +84,11 @@ function hex16(value: number): string {
 // Math.pow(10, n) is not correctly rounded: 250 * Math.pow(10, -5) is
 // 0.0024999999999999996, one ulp off the 0.0025 the reference emits.
 function decodeVdmSample(observableType: number, raw: number): CmisVdmSample {
-  if ((observableType >= 0x02 && observableType <= 0x04) || observableType === 0x54) {
+  const storage = cmisVdmObservableStorage(observableType);
+  if (storage === "i16") {
     return { storage: "i16", value: raw & 0x8000 ? raw - 0x10000 : raw };
   }
-  if (observableType >= 0x09 && observableType <= 0x1a) {
+  if (storage === "f16") {
     const m = raw & 0x7ff;
     const s = (raw >> 11) & 0x1f;
     return { storage: "f16", value: Number(`${m}e${s - 24}`) };
@@ -397,7 +397,7 @@ export function decodeCmis(pages: CmisPages): CmisDecodeOk {
     }
     const p11 = decodeCmisPage11hLaneStatus(page11hBuf);
 
-    const mult = BIAS_MULT[p01.txBiasCurrentScalingFactor];
+    const mult = cmisTxBiasScalingMultiplier(p01.txBiasCurrentScalingFactor);
     const projection = CmisDataPathStateForRevision(cmisByte);
 
     const lanes: CmisLaneStatus[] = [];

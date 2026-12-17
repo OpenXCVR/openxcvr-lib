@@ -205,19 +205,13 @@ func decodeVdm(pages Pages) (map[string]interface{}, error) {
 	}, nil
 }
 
-// decodeVdmSample decodes one X16 sample register per the descriptor's
-// observable type:
-//
-//   - 0x02-0x04 TEC current / laser frequency error / laser temperature and
-//     0x54 ELS input power: S16;
-//   - 0x09-0x1a Pre-FEC BER and FERC families: F16, m * 10^(s-24);
-//   - everything else (0x00 unused, 0x01 laser age, 0x05-0x08 SNR/LTP,
-//     0x1b-0x22 SEWmax, reserved and custom ranges): raw U16.
+// decodeVdmSample decodes one X16 sample register using the schema-derived
+// storage table (generated/enums/cmis_scaling.go).
 func decodeVdmSample(observableType, raw int) (string, interface{}) {
-	switch {
-	case (observableType >= 0x02 && observableType <= 0x04) || observableType == 0x54:
+	switch genums.CmisVdmObservableStorage(observableType) {
+	case "i16":
 		return "i16", int(int16(raw))
-	case observableType >= 0x09 && observableType <= 0x1a:
+	case "f16":
 		m := raw & 0x7FF
 		s := (raw >> 11) & 0x1F
 		return "f16", float64(m) * math.Pow10(s-24)

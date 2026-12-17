@@ -23,6 +23,38 @@ typedef enum openxcvr_sff8024_encoding {
     OPENXCVR_SFF8024_ENCODING_PAM4 = 0x08,
 } openxcvr_sff8024_encoding;
 
+static inline const char *openxcvr_sff8024_encoding_label(uint8_t raw)
+{
+    switch (raw) {
+    case 0x00: return "unspecified";
+    case 0x01: return "eight_b_ten_b";
+    case 0x02: return "four_b_five_b";
+    case 0x03: return "nrz";
+    case 0x04: return "manchester_or_sonet_scrambled_legacy";
+    case 0x05: return "sonet_scrambled_or_legacy_64b66b";
+    case 0x06: return "sixty_four_b_sixty_six_b_or_legacy_manchester";
+    case 0x07: return "two_hundred_fifty_six_b_two_hundred_fifty_seven_b";
+    case 0x08: return "pam4";
+    default: return "unknown";
+    }
+}
+
+static inline const char *openxcvr_sff8024_encoding_variant_name(uint8_t raw)
+{
+    switch (raw) {
+    case 0x00: return "Unspecified";
+    case 0x01: return "EightBTenB";
+    case 0x02: return "FourBFiveB";
+    case 0x03: return "Nrz";
+    case 0x04: return "ManchesterOrSonetScrambledLegacy";
+    case 0x05: return "SonetScrambledOrLegacy64b66b";
+    case 0x06: return "SixtyFourBSixtySixBOrLegacyManchester";
+    case 0x07: return "TwoHundredFiftySixBTwoHundredFiftySevenB";
+    case 0x08: return "Pam4";
+    default: return 0;
+    }
+}
+
 #ifdef __cplusplus
 }
 #endif

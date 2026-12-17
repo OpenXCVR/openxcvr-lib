@@ -18,6 +18,28 @@ typedef enum openxcvr_cmis_vdm_support {
     OPENXCVR_CMIS_VDM_SUPPORT_GROUPS_1_4 = 0x03,
 } openxcvr_cmis_vdm_support;
 
+static inline const char *openxcvr_cmis_vdm_support_label(uint8_t raw)
+{
+    switch (raw) {
+    case 0x00: return "group_1";
+    case 0x01: return "groups_1_2";
+    case 0x02: return "groups_1_3";
+    case 0x03: return "groups_1_4";
+    default: return "unknown";
+    }
+}
+
+static inline const char *openxcvr_cmis_vdm_support_variant_name(uint8_t raw)
+{
+    switch (raw) {
+    case 0x00: return "Group1";
+    case 0x01: return "Groups12";
+    case 0x02: return "Groups13";
+    case 0x03: return "Groups14";
+    default: return 0;
+    }
+}
+
 #ifdef __cplusplus
 }
 #endif

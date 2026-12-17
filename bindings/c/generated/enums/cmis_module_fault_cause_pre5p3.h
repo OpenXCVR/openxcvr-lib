@@ -18,6 +18,28 @@ typedef enum openxcvr_cmis_module_fault_cause_pre5p3 {
     OPENXCVR_CMIS_MODULE_FAULT_CAUSE_PRE5P3_PROGRAM_MEMORY_CORRUPTED = 0x03,
 } openxcvr_cmis_module_fault_cause_pre5p3;
 
+static inline const char *openxcvr_cmis_module_fault_cause_pre5p3_label(uint8_t raw)
+{
+    switch (raw) {
+    case 0x00: return "no_fault_detected_or_field_not_supported";
+    case 0x01: return "tec_runaway";
+    case 0x02: return "data_memory_corrupted";
+    case 0x03: return "program_memory_corrupted";
+    default: return "unknown";
+    }
+}
+
+static inline const char *openxcvr_cmis_module_fault_cause_pre5p3_variant_name(uint8_t raw)
+{
+    switch (raw) {
+    case 0x00: return "NoFaultDetectedOrFieldNotSupported";
+    case 0x01: return "TecRunaway";
+    case 0x02: return "DataMemoryCorrupted";
+    case 0x03: return "ProgramMemoryCorrupted";
+    default: return 0;
+    }
+}
+
 typedef const char *(*openxcvr_cmis_module_fault_cause_pre5p3_projection)(uint8_t raw);
 
 static inline const char *openxcvr_cmis_module_fault_cause_pre5p3_projection_v3_0(uint8_t raw)

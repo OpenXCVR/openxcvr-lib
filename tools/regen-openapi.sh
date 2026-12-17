@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Regenerate OpenAPI JSON Schemas for one or all specs.
 # Usage: tools/regen-openapi.sh [spec...]
-#   spec: cmis | sff-8636 | sff-8472 | cmis-lt-1.0 (omit for the binding trio)
+#   spec: cmis | sff-8636 | sff-8472 | cmis-lt-1.0 | unified (omit for all)
 set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$REPO_ROOT"
@@ -17,7 +17,7 @@ if [[ $# -eq 0 ]]; then
 else
     for spec in "$@"; do
         case "$spec" in
-            cmis|sff-8636|sff-8472|cmis-lt-1.0) ;;
+            cmis|sff-8636|sff-8472|cmis-lt-1.0|unified) ;;
             *) echo "Unknown spec: $spec" >&2; exit 1 ;;
         esac
     done

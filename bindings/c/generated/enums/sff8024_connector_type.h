@@ -37,6 +37,66 @@ typedef enum openxcvr_sff8024_connector_type {
     OPENXCVR_SFF8024_CONNECTOR_TYPE_MPO_1X16 = 0x28,
 } openxcvr_sff8024_connector_type;
 
+static inline const char *openxcvr_sff8024_connector_type_label(uint8_t raw)
+{
+    switch (raw) {
+    case 0x00: return "unknown_or_unspecified";
+    case 0x01: return "sc";
+    case 0x02: return "fibre_channel_style_1_copper";
+    case 0x03: return "fibre_channel_style_2_copper";
+    case 0x04: return "bnc_tnc";
+    case 0x05: return "fibre_channel_coax_headers";
+    case 0x06: return "fiber_jack";
+    case 0x07: return "lc";
+    case 0x08: return "mt_rj";
+    case 0x09: return "mu";
+    case 0x0A: return "sg";
+    case 0x0B: return "optical_pigtail";
+    case 0x0C: return "mpo_1x12";
+    case 0x0D: return "mpo_2x16";
+    case 0x20: return "hssdc_ii";
+    case 0x21: return "copper_pigtail";
+    case 0x22: return "rj45";
+    case 0x23: return "no_separable_connector";
+    case 0x24: return "mxc_2x16";
+    case 0x25: return "cs_optical";
+    case 0x26: return "sn_optical";
+    case 0x27: return "mpo_2x12";
+    case 0x28: return "mpo_1x16";
+    default: return "unknown";
+    }
+}
+
+static inline const char *openxcvr_sff8024_connector_type_variant_name(uint8_t raw)
+{
+    switch (raw) {
+    case 0x00: return "UnknownOrUnspecified";
+    case 0x01: return "Sc";
+    case 0x02: return "FibreChannelStyle1Copper";
+    case 0x03: return "FibreChannelStyle2Copper";
+    case 0x04: return "BncTnc";
+    case 0x05: return "FibreChannelCoaxHeaders";
+    case 0x06: return "FiberJack";
+    case 0x07: return "Lc";
+    case 0x08: return "MtRj";
+    case 0x09: return "Mu";
+    case 0x0A: return "Sg";
+    case 0x0B: return "OpticalPigtail";
+    case 0x0C: return "Mpo1x12";
+    case 0x0D: return "Mpo2x16";
+    case 0x20: return "HssdcIi";
+    case 0x21: return "CopperPigtail";
+    case 0x22: return "Rj45";
+    case 0x23: return "NoSeparableConnector";
+    case 0x24: return "Mxc2x16";
+    case 0x25: return "CsOptical";
+    case 0x26: return "SnOptical";
+    case 0x27: return "Mpo2x12";
+    case 0x28: return "Mpo1x16";
+    default: return 0;
+    }
+}
+
 #ifdef __cplusplus
 }
 #endif

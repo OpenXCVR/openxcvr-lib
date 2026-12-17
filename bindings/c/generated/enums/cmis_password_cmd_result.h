@@ -19,6 +19,30 @@ typedef enum openxcvr_cmis_password_cmd_result {
     OPENXCVR_CMIS_PASSWORD_CMD_RESULT_PASSWORD_VALIDATION_IN_PROGRESS = 0x08,
 } openxcvr_cmis_password_cmd_result;
 
+static inline const char *openxcvr_cmis_password_cmd_result_label(uint8_t raw)
+{
+    switch (raw) {
+    case 0x00: return "not_supported_legacy";
+    case 0x01: return "module_password_accepted";
+    case 0x02: return "host_password_accepted";
+    case 0x03: return "password_not_accepted";
+    case 0x08: return "password_validation_in_progress";
+    default: return "unknown";
+    }
+}
+
+static inline const char *openxcvr_cmis_password_cmd_result_variant_name(uint8_t raw)
+{
+    switch (raw) {
+    case 0x00: return "NotSupportedLegacy";
+    case 0x01: return "ModulePasswordAccepted";
+    case 0x02: return "HostPasswordAccepted";
+    case 0x03: return "PasswordNotAccepted";
+    case 0x08: return "PasswordValidationInProgress";
+    default: return 0;
+    }
+}
+
 #ifdef __cplusplus
 }
 #endif

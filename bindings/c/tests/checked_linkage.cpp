@@ -60,6 +60,34 @@ int main() {
         std::fprintf(stderr, "catalog linkage failed from C++\n");
         return 1;
     }
+    if (!openxcvr_cmis_revision_byte_supported(0x54) || openxcvr_cmis_revision_byte_supported(0x55)) {
+        std::fprintf(stderr, "CMIS revision admission helper failed from C++\n");
+        return 1;
+    }
+    if (std::strcmp(openxcvr_sff8024_identifier_label(0x18), "qsfp_dd") != 0 ||
+        std::strcmp(openxcvr_sff8024_extended_spec_compliance_label(0x02), "base_100g_sr4_or_25g_sr") != 0 ||
+        std::strcmp(openxcvr_cmis_module_state_variant_name(0x03), "ModuleReady") != 0 ||
+        openxcvr_cmis_module_state_variant_name(0x07) != nullptr) {
+        std::fprintf(stderr, "enum label/variant helpers failed from C++\n");
+        return 1;
+    }
+    if (openxcvr_cmis_vdm_observable_storage(0x02) != OPENXCVR_CMIS_VDM_STORAGE_I16 ||
+        openxcvr_cmis_vdm_observable_storage(0x54) != OPENXCVR_CMIS_VDM_STORAGE_I16 ||
+        openxcvr_cmis_vdm_observable_storage(0x09) != OPENXCVR_CMIS_VDM_STORAGE_F16 ||
+        openxcvr_cmis_vdm_observable_storage(0x01) != OPENXCVR_CMIS_VDM_STORAGE_U16 ||
+        openxcvr_cmis_tx_bias_scaling_multiplier(0) != 1 ||
+        openxcvr_cmis_tx_bias_scaling_multiplier(1) != 2 ||
+        openxcvr_cmis_tx_bias_scaling_multiplier(2) != 4 ||
+        openxcvr_cmis_tx_bias_scaling_multiplier(3) != 0) {
+        std::fprintf(stderr, "CMIS VDM/Tx-bias scaling helpers failed from C++\n");
+        return 1;
+    }
+    if (openxcvr_cmis_family_metadata.has_compliance_field != 0 ||
+        openxcvr_sff8636_family_metadata.has_compliance_field != 1 ||
+        openxcvr_sff8472_family_metadata.has_compliance_field != 1) {
+        std::fprintf(stderr, "family metadata linkage failed from C++\n");
+        return 1;
+    }
     uint8_t entry = openxcvr_vol_byte_lookup(OPENXCVR_VOL_FAM_CMIS, 0x54, 0x50, 0, 0);
     if (OPENXCVR_VOL_CLASS(entry) != OPENXCVR_VOL_IDENTITY || !OPENXCVR_VOL_READ_SAFE(entry)) {
         std::fprintf(stderr, "volatility lookup failed from C++\n");

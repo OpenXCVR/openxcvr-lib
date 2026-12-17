@@ -16,6 +16,24 @@ typedef enum openxcvr_cmis_module_function_type {
     OPENXCVR_CMIS_MODULE_FUNCTION_TYPE_ELSFP_RESOURCE_MODULE = 0x01,
 } openxcvr_cmis_module_function_type;
 
+static inline const char *openxcvr_cmis_module_function_type_label(uint8_t raw)
+{
+    switch (raw) {
+    case 0x00: return "transmission_module";
+    case 0x01: return "elsfp_resource_module";
+    default: return "unknown";
+    }
+}
+
+static inline const char *openxcvr_cmis_module_function_type_variant_name(uint8_t raw)
+{
+    switch (raw) {
+    case 0x00: return "TransmissionModule";
+    case 0x01: return "ElsfpResourceModule";
+    default: return 0;
+    }
+}
+
 #ifdef __cplusplus
 }
 #endif

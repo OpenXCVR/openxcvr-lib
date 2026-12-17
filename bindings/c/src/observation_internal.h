@@ -25,19 +25,9 @@
 #error "openxcvr observation requires ordinary binary64 arithmetic: FLT_EVAL_METHOD != 0 (excess precision) can change the F16 conversion's correctly rounded binary64 result (openxcvr_cmis_f16_to_double)"
 #endif
 
-typedef struct openxcvr_priv_monitor_names {
-    const char *temperature_page, *temperature;
-    const char *supply_page, *supply;
-    const char *bias_page, *bias;
-    const char *tx_page, *tx;
-    const char *rx_page, *rx;
-} openxcvr_priv_monitor_names_t;
-
-/* Whether a CMIS revision byte names a revision in the generated CMIS catalog
- * (driven from openxcvr_cmis_catalog.supported_revs, never a hand-maintained cap). */
+/* Schema-owned CMIS packed-BCD revision-byte admission (cmis_catalog.h). */
 static inline int openxcvr_priv_cmis_revision_known(uint8_t byte) {
-    return openxcvr_priv_rev_supported(
-        &openxcvr_cmis_catalog, (uint8_t)(byte >> 4), (uint8_t)(byte & 0x0f));
+    return openxcvr_cmis_revision_byte_supported(byte);
 }
 
 /* Whether the byte names exactly the requested revision. */
@@ -138,13 +128,13 @@ OPENXCVR_INTERNAL int openxcvr_priv_compliance_admits(
 OPENXCVR_INTERNAL int openxcvr_priv_compliance_field(
     openxcvr_spec_kind_t family, const char **page, const char **name
 );
-OPENXCVR_INTERNAL const openxcvr_priv_monitor_names_t *openxcvr_priv_monitors_for(
+OPENXCVR_INTERNAL const openxcvr_basic_monitor_set_t *openxcvr_priv_monitors_for(
     openxcvr_spec_kind_t family
 );
 OPENXCVR_INTERNAL openxcvr_status openxcvr_priv_plan_table(
     openxcvr_spec_kind_t family, uint8_t major, uint8_t minor,
     const openxcvr_family_catalog_t **table,
-    const openxcvr_priv_monitor_names_t **monitors
+    const openxcvr_basic_monitor_set_t **monitors
 );
 OPENXCVR_INTERNAL const openxcvr_catalog_row_t *openxcvr_priv_plan_family_gate(
     openxcvr_spec_kind_t family, const openxcvr_family_catalog_t *table,

@@ -25,6 +25,42 @@ typedef enum openxcvr_sff8472_compliance_code {
     OPENXCVR_SFF8472_COMPLIANCE_CODE_REV_12_5 = 0x0A,
 } openxcvr_sff8472_compliance_code;
 
+static inline const char *openxcvr_sff8472_compliance_code_label(uint8_t raw)
+{
+    switch (raw) {
+    case 0x00: return "unspecified";
+    case 0x01: return "rev_9_3";
+    case 0x02: return "rev_9_5";
+    case 0x03: return "rev_10_2";
+    case 0x04: return "rev_10_4";
+    case 0x05: return "rev_11_0";
+    case 0x06: return "rev_11_3";
+    case 0x07: return "rev_11_4";
+    case 0x08: return "rev_12_3";
+    case 0x09: return "rev_12_4";
+    case 0x0A: return "rev_12_5";
+    default: return "unknown";
+    }
+}
+
+static inline const char *openxcvr_sff8472_compliance_code_variant_name(uint8_t raw)
+{
+    switch (raw) {
+    case 0x00: return "Unspecified";
+    case 0x01: return "Rev93";
+    case 0x02: return "Rev95";
+    case 0x03: return "Rev102";
+    case 0x04: return "Rev104";
+    case 0x05: return "Rev110";
+    case 0x06: return "Rev113";
+    case 0x07: return "Rev114";
+    case 0x08: return "Rev123";
+    case 0x09: return "Rev124";
+    case 0x0A: return "Rev125";
+    default: return 0;
+    }
+}
+
 typedef const char *(*openxcvr_sff8472_compliance_code_projection)(uint8_t raw);
 
 static inline const char *openxcvr_sff8472_compliance_code_projection_v9_3(uint8_t raw)

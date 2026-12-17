@@ -26,6 +26,44 @@ typedef enum openxcvr_cmis_diagnostics_selector {
     OPENXCVR_CMIS_DIAGNOSTICS_SELECTOR_GATED_MEDIA_LANES_5_8_ERRORS_BITS = 0x15,
 } openxcvr_cmis_diagnostics_selector;
 
+static inline const char *openxcvr_cmis_diagnostics_selector_label(uint8_t raw)
+{
+    switch (raw) {
+    case 0x00: return "none";
+    case 0x01: return "realtime_host_media_ber";
+    case 0x02: return "realtime_host_lanes_1_4_errors_bits";
+    case 0x03: return "realtime_host_lanes_5_8_errors_bits";
+    case 0x04: return "realtime_media_lanes_1_4_errors_bits";
+    case 0x05: return "realtime_media_lanes_5_8_errors_bits";
+    case 0x06: return "realtime_host_media_snr";
+    case 0x11: return "gated_host_media_ber";
+    case 0x12: return "gated_host_lanes_1_4_errors_bits";
+    case 0x13: return "gated_host_lanes_5_8_errors_bits";
+    case 0x14: return "gated_media_lanes_1_4_errors_bits";
+    case 0x15: return "gated_media_lanes_5_8_errors_bits";
+    default: return "unknown";
+    }
+}
+
+static inline const char *openxcvr_cmis_diagnostics_selector_variant_name(uint8_t raw)
+{
+    switch (raw) {
+    case 0x00: return "None";
+    case 0x01: return "RealtimeHostMediaBer";
+    case 0x02: return "RealtimeHostLanes14ErrorsBits";
+    case 0x03: return "RealtimeHostLanes58ErrorsBits";
+    case 0x04: return "RealtimeMediaLanes14ErrorsBits";
+    case 0x05: return "RealtimeMediaLanes58ErrorsBits";
+    case 0x06: return "RealtimeHostMediaSnr";
+    case 0x11: return "GatedHostMediaBer";
+    case 0x12: return "GatedHostLanes14ErrorsBits";
+    case 0x13: return "GatedHostLanes58ErrorsBits";
+    case 0x14: return "GatedMediaLanes14ErrorsBits";
+    case 0x15: return "GatedMediaLanes58ErrorsBits";
+    default: return 0;
+    }
+}
+
 #ifdef __cplusplus
 }
 #endif

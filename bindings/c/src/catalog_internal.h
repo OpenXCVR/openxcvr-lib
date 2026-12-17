@@ -20,6 +20,24 @@
 extern const openxcvr_family_catalog_t openxcvr_cmis_catalog;
 extern const openxcvr_family_catalog_t openxcvr_sff8636_catalog;
 extern const openxcvr_family_catalog_t openxcvr_sff8472_catalog;
+extern const openxcvr_family_metadata_t openxcvr_cmis_family_metadata;
+extern const openxcvr_family_metadata_t openxcvr_sff8636_family_metadata;
+extern const openxcvr_family_metadata_t openxcvr_sff8472_family_metadata;
+
+static inline const openxcvr_family_metadata_t *openxcvr_priv_family_metadata(
+    openxcvr_spec_kind_t family
+) {
+    switch (family) {
+    case OPENXCVR_SPEC_CMIS:
+        return &openxcvr_cmis_family_metadata;
+    case OPENXCVR_SPEC_SFF8636:
+        return &openxcvr_sff8636_family_metadata;
+    case OPENXCVR_SPEC_SFF8472:
+        return &openxcvr_sff8472_family_metadata;
+    default:
+        return NULL;
+    }
+}
 
 static inline int openxcvr_priv_row_applicable(
     const openxcvr_catalog_row_t *row, uint8_t major, uint8_t minor

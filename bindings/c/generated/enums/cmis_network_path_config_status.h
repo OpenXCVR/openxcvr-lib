@@ -23,6 +23,38 @@ typedef enum openxcvr_cmis_network_path_config_status {
     OPENXCVR_CMIS_NETWORK_PATH_CONFIG_STATUS_CONFIG_IN_PROGRESS = 0x0C,
 } openxcvr_cmis_network_path_config_status;
 
+static inline const char *openxcvr_cmis_network_path_config_status_label(uint8_t raw)
+{
+    switch (raw) {
+    case 0x00: return "config_undefined";
+    case 0x01: return "config_success";
+    case 0x02: return "config_rejected";
+    case 0x03: return "config_rejected_invalid_app_sel";
+    case 0x04: return "config_rejected_invalid_network_path";
+    case 0x05: return "reserved_5";
+    case 0x06: return "config_rejected_lanes_in_use";
+    case 0x07: return "config_rejected_partial_network_path";
+    case 0x0C: return "config_in_progress";
+    default: return "unknown";
+    }
+}
+
+static inline const char *openxcvr_cmis_network_path_config_status_variant_name(uint8_t raw)
+{
+    switch (raw) {
+    case 0x00: return "ConfigUndefined";
+    case 0x01: return "ConfigSuccess";
+    case 0x02: return "ConfigRejected";
+    case 0x03: return "ConfigRejectedInvalidAppSel";
+    case 0x04: return "ConfigRejectedInvalidNetworkPath";
+    case 0x05: return "Reserved5";
+    case 0x06: return "ConfigRejectedLanesInUse";
+    case 0x07: return "ConfigRejectedPartialNetworkPath";
+    case 0x0C: return "ConfigInProgress";
+    default: return 0;
+    }
+}
+
 #ifdef __cplusplus
 }
 #endif

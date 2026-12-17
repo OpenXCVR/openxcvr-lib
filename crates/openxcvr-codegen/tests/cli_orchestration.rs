@@ -568,6 +568,7 @@ fn selected_batch_matches_single_targets_in_order_byte_for_byte() {
         ("python", "bindings/python/openxcvr/_generated"),
         ("go", "bindings/go/unified"),
         ("php", "bindings/php/src/Unified/Generated"),
+        ("openapi", "bindings/openapi/generated"),
         ("markdown", "docs/reference"),
     ] {
         run_single("unified", lang, dest);

@@ -18,6 +18,28 @@ typedef enum openxcvr_cmis_tx_input_clocking_capabilities {
     OPENXCVR_CMIS_TX_INPUT_CLOCKING_CAPABILITIES_LANES_MAY_BE_ASYNCHRONOUS_IN_FREQUENCY = 0x03,
 } openxcvr_cmis_tx_input_clocking_capabilities;
 
+static inline const char *openxcvr_cmis_tx_input_clocking_capabilities_label(uint8_t raw)
+{
+    switch (raw) {
+    case 0x00: return "frequency_synchronous_lanes_1_to_8";
+    case 0x01: return "frequency_synchronous_groups_1_to_4_and_5_to_8";
+    case 0x02: return "frequency_synchronous_lane_pairs";
+    case 0x03: return "lanes_may_be_asynchronous_in_frequency";
+    default: return "unknown";
+    }
+}
+
+static inline const char *openxcvr_cmis_tx_input_clocking_capabilities_variant_name(uint8_t raw)
+{
+    switch (raw) {
+    case 0x00: return "FrequencySynchronousLanes1To8";
+    case 0x01: return "FrequencySynchronousGroups1To4And5To8";
+    case 0x02: return "FrequencySynchronousLanePairs";
+    case 0x03: return "LanesMayBeAsynchronousInFrequency";
+    default: return 0;
+    }
+}
+
 typedef const char *(*openxcvr_cmis_tx_input_clocking_capabilities_projection)(uint8_t raw);
 
 static inline const char *openxcvr_cmis_tx_input_clocking_capabilities_projection_v3_0(uint8_t raw)

@@ -21,6 +21,34 @@ typedef enum openxcvr_cmis_redirection_commit_result {
     OPENXCVR_CMIS_REDIRECTION_COMMIT_RESULT_REJECTED_LANE_ORDERING_NOT_SUPPORTED = 0x06,
 } openxcvr_cmis_redirection_commit_result;
 
+static inline const char *openxcvr_cmis_redirection_commit_result_label(uint8_t raw)
+{
+    switch (raw) {
+    case 0x00: return "no_status";
+    case 0x01: return "command_execution_successful";
+    case 0x02: return "command_execution_in_progress";
+    case 0x03: return "rejected_unspecific_validation_failure";
+    case 0x04: return "rejected_invalid_configuration_no_permutation";
+    case 0x05: return "rejected_inconsistent_with_active_data_path";
+    case 0x06: return "rejected_lane_ordering_not_supported";
+    default: return "unknown";
+    }
+}
+
+static inline const char *openxcvr_cmis_redirection_commit_result_variant_name(uint8_t raw)
+{
+    switch (raw) {
+    case 0x00: return "NoStatus";
+    case 0x01: return "CommandExecutionSuccessful";
+    case 0x02: return "CommandExecutionInProgress";
+    case 0x03: return "RejectedUnspecificValidationFailure";
+    case 0x04: return "RejectedInvalidConfigurationNoPermutation";
+    case 0x05: return "RejectedInconsistentWithActiveDataPath";
+    case 0x06: return "RejectedLaneOrderingNotSupported";
+    default: return 0;
+    }
+}
+
 #ifdef __cplusplus
 }
 #endif

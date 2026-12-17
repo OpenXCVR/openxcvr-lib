@@ -37,8 +37,6 @@ namespace OpenXcvr
     {
         // ─── shared helpers (ports of _common.py) ───────────────────────────
 
-        private const string ExtSpec100gSr4Or25gSr = "base_100g_sr4_or_25g_sr";
-
         private static byte[] CheckPage(string name, byte[]? buf, bool required, int size = 128)
         {
             if (buf is null)
@@ -242,16 +240,9 @@ namespace OpenXcvr
                 var p01 = CmisPage01hAdvertising.Decode(page01hBuf);
                 var p11 = CmisPage11hLaneStatus.Decode(page11hBuf);
 
-                // LaserBiasTx multiplier from Page 01h:160 bits 4-3 (CMIS 5.3
-                // Table 8-52). Reserved 0b11: the multiplier is undefined, so
-                // tx_bias_ma is unrepresentable — emit null on every lane.
-                double? mult = p01.TxBiasCurrentScalingFactor switch
-                {
-                    0 => 1.0,
-                    1 => 2.0,
-                    2 => 4.0,
-                    _ => null,
-                };
+                // LaserBiasTx multiplier from schema-derived CmisScaling helper
+                // (CMIS 5.3 Table 8-52). Reserved 0b11: null on every lane.
+                double? mult = CmisScaling.TxBiasScalingMultiplier(p01.TxBiasCurrentScalingFactor);
                 var projection = CmisDataPathStateProjections.ForRevision(cmisByte);
 
                 var lanesList = new List<object?>(8);
@@ -613,7 +604,8 @@ namespace OpenXcvr
         /// </summary>
         private static Dictionary<string, object?> DecodeVdmSample(int observableType, int raw)
         {
-            if ((observableType >= 0x02 && observableType <= 0x04) || observableType == 0x54)
+            var storage = CmisScaling.VdmObservableStorage(observableType);
+            if (storage == "i16")
             {
                 return new Dictionary<string, object?>
                 {
@@ -621,7 +613,7 @@ namespace OpenXcvr
                     ["value"] = (raw & 0x8000) != 0 ? raw - 0x10000 : raw,
                 };
             }
-            if (observableType >= 0x09 && observableType <= 0x1A)
+            if (storage == "f16")
             {
                 int m = raw & 0x7FF;
                 int s = (raw >> 11) & 0x1F;
@@ -694,7 +686,7 @@ namespace OpenXcvr
             {
                 extSpec = new Dictionary<string, object?>
                 {
-                    ["name"] = page00.ExtSpecCompliance == 0x02 ? ExtSpec100gSr4Or25gSr : "unknown",
+                    ["name"] = Sff8024ExtendedSpecComplianceLabels.Label(page00.ExtSpecCompliance),
                     ["raw"] = Hex(page00.ExtSpecCompliance),
                 };
             }

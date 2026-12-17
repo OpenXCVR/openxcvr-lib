@@ -57,6 +57,106 @@ typedef enum openxcvr_cmis_vdm_observable_type {
     OPENXCVR_CMIS_VDM_OBSERVABLE_TYPE_ELS_INPUT_POWER_LANE_LASER_ID = 0x54,
 } openxcvr_cmis_vdm_observable_type;
 
+static inline const char *openxcvr_cmis_vdm_observable_type_label(uint8_t raw)
+{
+    switch (raw) {
+    case 0x00: return "not_used";
+    case 0x01: return "laser_age_media_lane";
+    case 0x02: return "tec_current_module";
+    case 0x03: return "laser_frequency_error_media_lane";
+    case 0x04: return "laser_temperature_media_lane";
+    case 0x05: return "snr_media_input_media_lane";
+    case 0x06: return "snr_host_input_lane";
+    case 0x07: return "pam4_level_transition_parameter_media_input";
+    case 0x08: return "pam4_level_transition_parameter_host_input";
+    case 0x09: return "pre_fec_ber_min_media_input";
+    case 0x0A: return "pre_fec_ber_min_host_input";
+    case 0x0B: return "pre_fec_ber_max_media_input";
+    case 0x0C: return "pre_fec_ber_max_host_input";
+    case 0x0D: return "pre_fec_ber_average_media_input";
+    case 0x0E: return "pre_fec_ber_average_host_input";
+    case 0x0F: return "pre_fec_ber_current_media_input";
+    case 0x10: return "pre_fec_ber_current_host_input";
+    case 0x11: return "ferc_min_media_input";
+    case 0x12: return "ferc_min_host_input";
+    case 0x13: return "ferc_max_media_input";
+    case 0x14: return "ferc_max_host_input";
+    case 0x15: return "ferc_average_media_input";
+    case 0x16: return "ferc_average_host_input";
+    case 0x17: return "ferc_current_media_input";
+    case 0x18: return "ferc_current_host_input";
+    case 0x19: return "ferc_total_accumulated_media_input";
+    case 0x1A: return "ferc_total_accumulated_host_input";
+    case 0x1B: return "sewmax_min_media_input";
+    case 0x1C: return "sewmax_min_host_input";
+    case 0x1D: return "sewmax_max_media_input";
+    case 0x1E: return "sewmax_max_host_input";
+    case 0x1F: return "sewmax_average_media_input";
+    case 0x20: return "sewmax_average_host_input";
+    case 0x21: return "sewmax_current_media_input";
+    case 0x22: return "sewmax_current_host_input";
+    case 0x4D: return "vcc2p6_voltage_monitor_module";
+    case 0x4E: return "vcc1p8_voltage_monitor_module";
+    case 0x4F: return "vcc1p2_voltage_monitor_module";
+    case 0x50: return "vcc0p9_voltage_monitor_module";
+    case 0x51: return "vcc0p7a_voltage_monitor_module";
+    case 0x52: return "vcc0p7b_voltage_monitor_module";
+    case 0x53: return "vcc12_voltage_monitor_module";
+    case 0x54: return "els_input_power_lane_laser_id";
+    default: return "unknown";
+    }
+}
+
+static inline const char *openxcvr_cmis_vdm_observable_type_variant_name(uint8_t raw)
+{
+    switch (raw) {
+    case 0x00: return "NotUsed";
+    case 0x01: return "LaserAgeMediaLane";
+    case 0x02: return "TecCurrentModule";
+    case 0x03: return "LaserFrequencyErrorMediaLane";
+    case 0x04: return "LaserTemperatureMediaLane";
+    case 0x05: return "SnrMediaInputMediaLane";
+    case 0x06: return "SnrHostInputLane";
+    case 0x07: return "Pam4LevelTransitionParameterMediaInput";
+    case 0x08: return "Pam4LevelTransitionParameterHostInput";
+    case 0x09: return "PreFecBerMinMediaInput";
+    case 0x0A: return "PreFecBerMinHostInput";
+    case 0x0B: return "PreFecBerMaxMediaInput";
+    case 0x0C: return "PreFecBerMaxHostInput";
+    case 0x0D: return "PreFecBerAverageMediaInput";
+    case 0x0E: return "PreFecBerAverageHostInput";
+    case 0x0F: return "PreFecBerCurrentMediaInput";
+    case 0x10: return "PreFecBerCurrentHostInput";
+    case 0x11: return "FercMinMediaInput";
+    case 0x12: return "FercMinHostInput";
+    case 0x13: return "FercMaxMediaInput";
+    case 0x14: return "FercMaxHostInput";
+    case 0x15: return "FercAverageMediaInput";
+    case 0x16: return "FercAverageHostInput";
+    case 0x17: return "FercCurrentMediaInput";
+    case 0x18: return "FercCurrentHostInput";
+    case 0x19: return "FercTotalAccumulatedMediaInput";
+    case 0x1A: return "FercTotalAccumulatedHostInput";
+    case 0x1B: return "SewmaxMinMediaInput";
+    case 0x1C: return "SewmaxMinHostInput";
+    case 0x1D: return "SewmaxMaxMediaInput";
+    case 0x1E: return "SewmaxMaxHostInput";
+    case 0x1F: return "SewmaxAverageMediaInput";
+    case 0x20: return "SewmaxAverageHostInput";
+    case 0x21: return "SewmaxCurrentMediaInput";
+    case 0x22: return "SewmaxCurrentHostInput";
+    case 0x4D: return "Vcc2p6VoltageMonitorModule";
+    case 0x4E: return "Vcc1p8VoltageMonitorModule";
+    case 0x4F: return "Vcc1p2VoltageMonitorModule";
+    case 0x50: return "Vcc0p9VoltageMonitorModule";
+    case 0x51: return "Vcc0p7aVoltageMonitorModule";
+    case 0x52: return "Vcc0p7bVoltageMonitorModule";
+    case 0x53: return "Vcc12VoltageMonitorModule";
+    case 0x54: return "ElsInputPowerLaneLaserId";
+    default: return 0;
+    }
+}
+
 typedef const char *(*openxcvr_cmis_vdm_observable_type_projection)(uint8_t raw);
 
 static inline const char *openxcvr_cmis_vdm_observable_type_projection_v3_0(uint8_t raw)

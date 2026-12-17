@@ -16,6 +16,24 @@ typedef enum openxcvr_sff8472_page03h_format_id {
     OPENXCVR_SFF8472_PAGE03H_FORMAT_ID_LOOPBACK_MODULE_CALIBRATION = 0x100B,
 } openxcvr_sff8472_page03h_format_id;
 
+static inline const char *openxcvr_sff8472_page03h_format_id_label(uint16_t raw)
+{
+    switch (raw) {
+    case 0xCA1B: return "optical_module_calibration";
+    case 0x100B: return "loopback_module_calibration";
+    default: return "unknown";
+    }
+}
+
+static inline const char *openxcvr_sff8472_page03h_format_id_variant_name(uint16_t raw)
+{
+    switch (raw) {
+    case 0xCA1B: return "OpticalModuleCalibration";
+    case 0x100B: return "LoopbackModuleCalibration";
+    default: return 0;
+    }
+}
+
 #ifdef __cplusplus
 }
 #endif

@@ -20,6 +20,32 @@ typedef enum openxcvr_sff8024_active_cable_codes {
     OPENXCVR_SFF8024_ACTIVE_CABLE_CODES_ACTIVE_LOOPBACK_MODULE = 0xBF,
 } openxcvr_sff8024_active_cable_codes;
 
+static inline const char *openxcvr_sff8024_active_cable_codes_label(uint8_t raw)
+{
+    switch (raw) {
+    case 0x00: return "undefined";
+    case 0x01: return "active_cable_ber_1e_12";
+    case 0x02: return "active_cable_ber_5e_5";
+    case 0x03: return "active_cable_ber_2_6e_4";
+    case 0x04: return "active_cable_ber_1e_6";
+    case 0xBF: return "active_loopback_module";
+    default: return "unknown";
+    }
+}
+
+static inline const char *openxcvr_sff8024_active_cable_codes_variant_name(uint8_t raw)
+{
+    switch (raw) {
+    case 0x00: return "Undefined";
+    case 0x01: return "ActiveCableBer1e12";
+    case 0x02: return "ActiveCableBer5e5";
+    case 0x03: return "ActiveCableBer26e4";
+    case 0x04: return "ActiveCableBer1e6";
+    case 0xBF: return "ActiveLoopbackModule";
+    default: return 0;
+    }
+}
+
 #ifdef __cplusplus
 }
 #endif

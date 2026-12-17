@@ -19,6 +19,30 @@ typedef enum openxcvr_cmis_sm_support {
     OPENXCVR_CMIS_SM_SUPPORT_MSM_DPSM_NPSM = 0x04,
 } openxcvr_cmis_sm_support;
 
+static inline const char *openxcvr_cmis_sm_support_label(uint8_t raw)
+{
+    switch (raw) {
+    case 0x00: return "undefined_legacy";
+    case 0x01: return "no_state_machine_supported";
+    case 0x02: return "msm_only";
+    case 0x03: return "msm_dpsm";
+    case 0x04: return "msm_dpsm_npsm";
+    default: return "unknown";
+    }
+}
+
+static inline const char *openxcvr_cmis_sm_support_variant_name(uint8_t raw)
+{
+    switch (raw) {
+    case 0x00: return "UndefinedLegacy";
+    case 0x01: return "NoStateMachineSupported";
+    case 0x02: return "MsmOnly";
+    case 0x03: return "MsmDpsm";
+    case 0x04: return "MsmDpsmNpsm";
+    default: return 0;
+    }
+}
+
 #ifdef __cplusplus
 }
 #endif

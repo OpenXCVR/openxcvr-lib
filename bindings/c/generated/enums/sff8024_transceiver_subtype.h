@@ -20,6 +20,32 @@ typedef enum openxcvr_sff8024_transceiver_subtype {
     OPENXCVR_SFF8024_TRANSCEIVER_SUBTYPE_QSFP_DD_TYPE_2C = 0x05,
 } openxcvr_sff8024_transceiver_subtype;
 
+static inline const char *openxcvr_sff8024_transceiver_subtype_label(uint8_t raw)
+{
+    switch (raw) {
+    case 0x00: return "unknown_or_unspecified";
+    case 0x01: return "type_1";
+    case 0x02: return "type_2";
+    case 0x03: return "type_2a_or_osfp_type_3";
+    case 0x04: return "type_2b";
+    case 0x05: return "qsfp_dd_type_2c";
+    default: return "unknown";
+    }
+}
+
+static inline const char *openxcvr_sff8024_transceiver_subtype_variant_name(uint8_t raw)
+{
+    switch (raw) {
+    case 0x00: return "UnknownOrUnspecified";
+    case 0x01: return "Type1";
+    case 0x02: return "Type2";
+    case 0x03: return "Type2aOrOsfpType3";
+    case 0x04: return "Type2b";
+    case 0x05: return "QsfpDdType2c";
+    default: return 0;
+    }
+}
+
 #ifdef __cplusplus
 }
 #endif

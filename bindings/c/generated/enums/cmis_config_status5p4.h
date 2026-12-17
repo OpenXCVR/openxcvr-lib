@@ -24,6 +24,40 @@ typedef enum openxcvr_cmis_config_status5p4 {
     OPENXCVR_CMIS_CONFIG_STATUS5P4_CONFIG_IN_PROGRESS = 0x0C,
 } openxcvr_cmis_config_status5p4;
 
+static inline const char *openxcvr_cmis_config_status5p4_label(uint8_t raw)
+{
+    switch (raw) {
+    case 0x00: return "config_undefined";
+    case 0x01: return "config_success";
+    case 0x02: return "config_rejected";
+    case 0x03: return "config_rejected_invalid_app_sel";
+    case 0x04: return "config_rejected_invalid_data_path";
+    case 0x05: return "config_rejected_invalid_si";
+    case 0x06: return "config_rejected_lanes_in_use";
+    case 0x07: return "config_rejected_partial_data_path";
+    case 0x08: return "config_rejected_no_emulation";
+    case 0x0C: return "config_in_progress";
+    default: return "unknown";
+    }
+}
+
+static inline const char *openxcvr_cmis_config_status5p4_variant_name(uint8_t raw)
+{
+    switch (raw) {
+    case 0x00: return "ConfigUndefined";
+    case 0x01: return "ConfigSuccess";
+    case 0x02: return "ConfigRejected";
+    case 0x03: return "ConfigRejectedInvalidAppSel";
+    case 0x04: return "ConfigRejectedInvalidDataPath";
+    case 0x05: return "ConfigRejectedInvalidSi";
+    case 0x06: return "ConfigRejectedLanesInUse";
+    case 0x07: return "ConfigRejectedPartialDataPath";
+    case 0x08: return "ConfigRejectedNoEmulation";
+    case 0x0C: return "ConfigInProgress";
+    default: return 0;
+    }
+}
+
 typedef const char *(*openxcvr_cmis_config_status5p4_projection)(uint8_t raw);
 
 static inline const char *openxcvr_cmis_config_status5p4_projection_v3_0(uint8_t raw)

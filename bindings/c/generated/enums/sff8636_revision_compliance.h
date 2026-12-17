@@ -25,6 +25,42 @@ typedef enum openxcvr_sff8636_revision_compliance {
     OPENXCVR_SFF8636_REVISION_COMPLIANCE_SFF8636_REV_2_12 = 0x0A,
 } openxcvr_sff8636_revision_compliance;
 
+static inline const char *openxcvr_sff8636_revision_compliance_label(uint8_t raw)
+{
+    switch (raw) {
+    case 0x00: return "revision_not_specified";
+    case 0x01: return "sff8436_rev_4_8_or_earlier";
+    case 0x02: return "sff8436_rev_4_8_variant";
+    case 0x03: return "sff8636_rev_1_3_or_earlier";
+    case 0x04: return "sff8636_rev_1_4";
+    case 0x05: return "sff8636_rev_1_5";
+    case 0x06: return "sff8636_rev_2_0";
+    case 0x07: return "sff8636_rev_2_5_to_2_7";
+    case 0x08: return "sff8636_rev_2_8_to_2_10";
+    case 0x09: return "sff8636_rev_2_11";
+    case 0x0A: return "sff8636_rev_2_12";
+    default: return "unknown";
+    }
+}
+
+static inline const char *openxcvr_sff8636_revision_compliance_variant_name(uint8_t raw)
+{
+    switch (raw) {
+    case 0x00: return "RevisionNotSpecified";
+    case 0x01: return "Sff8436Rev48OrEarlier";
+    case 0x02: return "Sff8436Rev48Variant";
+    case 0x03: return "Sff8636Rev13OrEarlier";
+    case 0x04: return "Sff8636Rev14";
+    case 0x05: return "Sff8636Rev15";
+    case 0x06: return "Sff8636Rev20";
+    case 0x07: return "Sff8636Rev25To27";
+    case 0x08: return "Sff8636Rev28To210";
+    case 0x09: return "Sff8636Rev211";
+    case 0x0A: return "Sff8636Rev212";
+    default: return 0;
+    }
+}
+
 typedef const char *(*openxcvr_sff8636_revision_compliance_projection)(uint8_t raw);
 
 static inline const char *openxcvr_sff8636_revision_compliance_projection_v1_3(uint8_t raw)

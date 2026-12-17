@@ -36,6 +36,7 @@
 #include "enums/cmis_network_path_state.h"
 #include "enums/cmis_password_cmd_result.h"
 #include "enums/cmis_redirection_commit_result.h"
+#include "enums/cmis_scaling.h"
 #include "enums/cmis_sm_support.h"
 #include "enums/cmis_tx_input_clocking_capabilities.h"
 #include "enums/cmis_vdm_observable_type.h"

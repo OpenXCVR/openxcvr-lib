@@ -7478,3 +7478,16 @@ const openxcvr_family_catalog_t openxcvr_sff8636_catalog = {
 .rows = openxcvr_sff8636_rows,
     .row_count = 277,
 };
+
+const openxcvr_family_metadata_t openxcvr_sff8636_family_metadata = {
+    .family = 2,
+    .has_compliance_field = 1,
+    .revision_gate = { .page_id = "Sff8636LowerMemory", .field_name = "revision_compliance" },
+    .basic_monitors = {
+        .temperature = { .page_id = "Sff8636LowerMemory", .field_name = "temperature" },
+        .supply = { .page_id = "Sff8636LowerMemory", .field_name = "supply_voltage" },
+        .bias = { .page_id = "Sff8636LowerMemory", .field_name = "tx_bias_lane" },
+        .tx_power = { .page_id = "Sff8636LowerMemory", .field_name = "tx_power_lane" },
+        .rx_power = { .page_id = "Sff8636LowerMemory", .field_name = "rx_power_lane" },
+    },
+};

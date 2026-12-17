@@ -1,4 +1,5 @@
 pub mod catalog;
+pub mod cmis_scaling;
 mod enums;
 pub(crate) mod legacy_tables;
 pub mod media_interface;
@@ -8,6 +9,7 @@ pub mod state_machines;
 pub mod unified;
 pub mod volatility;
 
+pub use cmis_scaling::emit_cmis_scaling;
 pub use media_interface::emit_media_interface;
 pub use state_machines::{
     emit_lowered_state_machine_c_header, emit_lowered_state_machine_c_source,

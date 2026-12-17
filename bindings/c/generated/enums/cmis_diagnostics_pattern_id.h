@@ -30,6 +30,52 @@ typedef enum openxcvr_cmis_diagnostics_pattern_id {
     OPENXCVR_CMIS_DIAGNOSTICS_PATTERN_ID_USER_PATTERN = 0x0F,
 } openxcvr_cmis_diagnostics_pattern_id;
 
+static inline const char *openxcvr_cmis_diagnostics_pattern_id_label(uint8_t raw)
+{
+    switch (raw) {
+    case 0x00: return "prbs_31q";
+    case 0x01: return "prbs_31";
+    case 0x02: return "prbs_23q";
+    case 0x03: return "prbs_23";
+    case 0x04: return "prbs_15q";
+    case 0x05: return "prbs_15";
+    case 0x06: return "prbs_13q";
+    case 0x07: return "prbs_13";
+    case 0x08: return "prbs_9q";
+    case 0x09: return "prbs_9";
+    case 0x0A: return "prbs_7q";
+    case 0x0B: return "prbs_7";
+    case 0x0C: return "ssprq";
+    case 0x0D: return "reserved_0d";
+    case 0x0E: return "custom";
+    case 0x0F: return "user_pattern";
+    default: return "unknown";
+    }
+}
+
+static inline const char *openxcvr_cmis_diagnostics_pattern_id_variant_name(uint8_t raw)
+{
+    switch (raw) {
+    case 0x00: return "Prbs31q";
+    case 0x01: return "Prbs31";
+    case 0x02: return "Prbs23q";
+    case 0x03: return "Prbs23";
+    case 0x04: return "Prbs15q";
+    case 0x05: return "Prbs15";
+    case 0x06: return "Prbs13q";
+    case 0x07: return "Prbs13";
+    case 0x08: return "Prbs9q";
+    case 0x09: return "Prbs9";
+    case 0x0A: return "Prbs7q";
+    case 0x0B: return "Prbs7";
+    case 0x0C: return "Ssprq";
+    case 0x0D: return "Reserved0d";
+    case 0x0E: return "Custom";
+    case 0x0F: return "UserPattern";
+    default: return 0;
+    }
+}
+
 #ifdef __cplusplus
 }
 #endif

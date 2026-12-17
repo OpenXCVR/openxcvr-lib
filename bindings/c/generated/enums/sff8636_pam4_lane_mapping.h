@@ -21,6 +21,34 @@ typedef enum openxcvr_sff8636_pam4_lane_mapping {
     OPENXCVR_SFF8636_PAM4_LANE_MAPPING_OPTICAL_LANE_2_UNSPECIFIED_SPLIT = 0x06,
 } openxcvr_sff8636_pam4_lane_mapping;
 
+static inline const char *openxcvr_sff8636_pam4_lane_mapping_label(uint8_t raw)
+{
+    switch (raw) {
+    case 0x00: return "not_determined_or_not_supported";
+    case 0x01: return "optical_lane_1_lsb";
+    case 0x02: return "optical_lane_1_msb";
+    case 0x03: return "optical_lane_2_lsb";
+    case 0x04: return "optical_lane_2_msb";
+    case 0x05: return "optical_lane_1_unspecified_split";
+    case 0x06: return "optical_lane_2_unspecified_split";
+    default: return "unknown";
+    }
+}
+
+static inline const char *openxcvr_sff8636_pam4_lane_mapping_variant_name(uint8_t raw)
+{
+    switch (raw) {
+    case 0x00: return "NotDeterminedOrNotSupported";
+    case 0x01: return "OpticalLane1Lsb";
+    case 0x02: return "OpticalLane1Msb";
+    case 0x03: return "OpticalLane2Lsb";
+    case 0x04: return "OpticalLane2Msb";
+    case 0x05: return "OpticalLane1UnspecifiedSplit";
+    case 0x06: return "OpticalLane2UnspecifiedSplit";
+    default: return 0;
+    }
+}
+
 #ifdef __cplusplus
 }
 #endif

@@ -171,25 +171,9 @@ func loadLibraryCandidate(path string, file bool) (map[string]unsafe.Pointer, er
 		return nil, fmt.Errorf("%s", C.GoString(C.dlerror()))
 	}
 	functions := map[string]unsafe.Pointer{}
-	// Identify the library by its original open symbol, then check the ABI
-	// version before binding the rest of the entry points.
-	names := []string{"open_path", "abi_version", "open_bytes", "open_transport", "close", "get_standard_json", "read_summary_json", "list_capabilities_json", "check_support_json", "get_value_json", "error_to_json", "error_free", "string_free",
-		"open_pages", "open_eeprom", "open_i2c", "open_i2c_path", "open_kmod",
-		"open_eeprom_transport", "open_i2c_transport", "open_i2c_path_transport",
-		"transport_read", "transport_write", "transport_close", "read_field_json",
-		"read_field_clearing_json", "read_raw_page_json", "read_raw_page_clearing_json",
-		"read_family_json", "read_family_clearing_json", "plan_control", "begin_control",
-		"control_plan_to_json", "control_plan_check", "control_plan_free", "step_free",
-		"begin_firmware_update", "begin_select_application", "begin_diagnostics",
-		"procedure_next_json", "procedure_report", "procedure_free"}
-	// Only callable, concept-bearing areas have an ABI entry point. A
-	// missing required symbol is a load failure, not an optional NULL call.
-	for t, area := range areaTypes {
-		if call, ok := AreaCalls[area]; ok && t.NumField() > 1 {
-			names = append(names, "read_"+call+"_json")
-		}
-	}
-	for _, name := range names {
+	// Symbol order and expected ABI version come from generated native_abi_generated.go:
+	// open_path resolves first for dyld identification, followed by abi_version.
+	for _, name := range requiredNativeSymbols {
 		symbol := C.CString("openxcvr_unified_" + name)
 		C.dlerror()
 		p := C.dlsym(lib, symbol)
@@ -204,10 +188,9 @@ func loadLibraryCandidate(path string, file bool) (map[string]unsafe.Pointer, er
 			return nil, fmt.Errorf("%s", msg)
 		}
 		if name == "abi_version" {
-			const expected = C.OPENXCVR_UNIFIED_ABI_VERSION
-			if actual := C.call_abi_version(p); actual != expected {
+			if actual := uint32(C.call_abi_version(p)); actual != expectedAbiVersion {
 				C.dlclose(lib)
-				return nil, fmt.Errorf("ABI version mismatch: expected %d, got %d", expected, actual)
+				return nil, fmt.Errorf("ABI version mismatch: expected %d, got %d", expectedAbiVersion, actual)
 			}
 			continue
 		}

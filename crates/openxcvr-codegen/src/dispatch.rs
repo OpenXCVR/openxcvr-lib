@@ -86,6 +86,7 @@ enum BatchOutRule {
 }
 
 type MediaEmitterFn = fn(&media_interface::MediaInterfacePlan) -> String;
+type CmisScalingEmitterFn = fn(&ir::cmis_scaling::CmisScalingPlan) -> String;
 type UnifiedEmitterFn = fn(&UnifiedModel) -> anyhow::Result<Vec<UnifiedFile>>;
 
 #[derive(Clone, Copy)]
@@ -127,6 +128,7 @@ struct LanguageBackend {
     enums: FileLayout,
     pages: FileLayout,
     media_interface: Option<(Option<&'static str>, &'static str, MediaEmitterFn)>,
+    cmis_scaling: Option<(Option<&'static str>, &'static str, CmisScalingEmitterFn)>,
     unified_emitter: Option<UnifiedEmitterFn>,
 }
 
@@ -140,6 +142,7 @@ const BACKENDS: [LanguageBackend; 10] = [
         enums: FileLayout::flat(FileNameStyle::RawId, "rs"),
         pages: FileLayout::flat(FileNameStyle::RawId, "rs"),
         media_interface: None,
+        cmis_scaling: None,
         unified_emitter: Some(emitters::rust::unified::emit_unified),
     },
     LanguageBackend {
@@ -154,6 +157,11 @@ const BACKENDS: [LanguageBackend; 10] = [
             Some("enums"),
             "cmis_media_interface.py",
             emitters::python::emit_media_interface,
+        )),
+        cmis_scaling: Some((
+            Some("enums"),
+            "cmis_scaling.py",
+            emitters::python::emit_cmis_scaling,
         )),
         unified_emitter: Some(emitters::python::unified::emit_unified),
     },
@@ -173,6 +181,11 @@ const BACKENDS: [LanguageBackend; 10] = [
             "cmis_media_interface.go",
             emitters::go::emit_media_interface,
         )),
+        cmis_scaling: Some((
+            Some("enums"),
+            "cmis_scaling.go",
+            emitters::go::emit_cmis_scaling,
+        )),
         unified_emitter: Some(emitters::go::unified::emit_unified),
     },
     LanguageBackend {
@@ -190,6 +203,11 @@ const BACKENDS: [LanguageBackend; 10] = [
             Some("Enums"),
             "CmisMediaInterface.php",
             emitters::php::emit_media_interface,
+        )),
+        cmis_scaling: Some((
+            Some("Enums"),
+            "CmisScaling.php",
+            emitters::php::emit_cmis_scaling,
         )),
         unified_emitter: Some(emitters::php::unified::emit_unified),
     },
@@ -209,6 +227,11 @@ const BACKENDS: [LanguageBackend; 10] = [
             "cmis_media_interface.h",
             emitters::c::emit_media_interface,
         )),
+        cmis_scaling: Some((
+            Some("enums"),
+            "cmis_scaling.h",
+            emitters::c::emit_cmis_scaling,
+        )),
         unified_emitter: Some(emitters::c::unified::emit_unified),
     },
     LanguageBackend {
@@ -223,6 +246,11 @@ const BACKENDS: [LanguageBackend; 10] = [
             Some("enums"),
             "cmis_media_interface.ts",
             emitters::typescript::emit_media_interface,
+        )),
+        cmis_scaling: Some((
+            Some("enums"),
+            "cmis_scaling.ts",
+            emitters::typescript::emit_cmis_scaling,
         )),
         unified_emitter: None,
     },
@@ -241,6 +269,7 @@ const BACKENDS: [LanguageBackend; 10] = [
             "CmisMediaInterface.java",
             emitters::java::emit_media_interface,
         )),
+        cmis_scaling: Some((None, "CmisScaling.java", emitters::java::emit_cmis_scaling)),
         unified_emitter: None,
     },
     LanguageBackend {
@@ -256,6 +285,7 @@ const BACKENDS: [LanguageBackend; 10] = [
             "CmisMediaInterface.cs",
             emitters::csharp::emit_media_interface,
         )),
+        cmis_scaling: Some((None, "CmisScaling.cs", emitters::csharp::emit_cmis_scaling)),
         unified_emitter: None,
     },
     LanguageBackend {
@@ -267,7 +297,8 @@ const BACKENDS: [LanguageBackend; 10] = [
         enums: FileLayout::under("enums", FileNameStyle::Snake, "schema.json"),
         pages: FileLayout::under("pages", FileNameStyle::Snake, "schema.json"),
         media_interface: None,
-        unified_emitter: None,
+        cmis_scaling: None,
+        unified_emitter: Some(emitters::openapi::unified::emit_unified),
     },
     LanguageBackend {
         lang: Lang::Markdown,
@@ -278,6 +309,7 @@ const BACKENDS: [LanguageBackend; 10] = [
         enums: FileLayout::flat(FileNameStyle::Snake, "md"),
         pages: FileLayout::flat(FileNameStyle::Snake, "md"),
         media_interface: None,
+        cmis_scaling: None,
         unified_emitter: Some(emitters::markdown::unified::emit_unified),
     },
 ];
@@ -294,12 +326,13 @@ const LEAD_BATCH_LANGS: [Lang; 6] = [
 /// Batch ordering for per-spec-outer languages, matching `regen-all.sh`.
 const TAIL_BATCH_LANGS: [Lang; 3] = [Lang::C, Lang::Go, Lang::Php];
 /// Batch and diagnostic ordering for unified-capable backends.
-const UNIFIED_ORDER: [Lang; 6] = [
+const UNIFIED_ORDER: [Lang; 7] = [
     Lang::Rust,
     Lang::C,
     Lang::Python,
     Lang::Go,
     Lang::Php,
+    Lang::OpenApi,
     Lang::Markdown,
 ];
 
@@ -327,7 +360,7 @@ impl Lang {
     fn ensure_unified(self) -> anyhow::Result<()> {
         anyhow::ensure!(
             self.backend().unified_emitter.is_some(),
-            "unsupported --lang {} for --spec unified; supported languages: rust, c, python, go, php, markdown",
+            "unsupported --lang {} for --spec unified; supported languages: rust, c, python, go, php, openapi, markdown",
             self.name()
         );
         Ok(())
@@ -1561,6 +1594,15 @@ fn plan_target(schemas: &Path, target: &Target, data: &LoadedSpec) -> anyhow::Re
             );
         }
     }
+    if let Some(ref scaling) = ir::cmis_scaling::plan_from_schemas(page_schemas)? {
+        if let Some((subdir, filename, emit_scaling)) = backend.cmis_scaling {
+            plan.file(
+                artifact_path(out, subdir, filename.to_string()),
+                emit_scaling(scaling),
+                "CMIS VDM/Tx-bias scaling helper",
+            );
+        }
+    }
 
     for (path, schema) in page_pairs {
         match lang {
@@ -2182,7 +2224,7 @@ mod tests {
             ),
             (
                 "typescript",
-                "unsupported --lang typescript for --spec unified; supported languages: rust, c, python, go, php, markdown",
+                "unsupported --lang typescript for --spec unified; supported languages: rust, c, python, go, php, openapi, markdown",
             ),
         ] {
             let error = generate(&schemas, Some("unified"), &out, lang).unwrap_err();

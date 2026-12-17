@@ -20,6 +20,32 @@ typedef enum openxcvr_cmis_module_state {
     OPENXCVR_CMIS_MODULE_STATE_MODULE_FAULT = 0x05,
 } openxcvr_cmis_module_state;
 
+static inline const char *openxcvr_cmis_module_state_label(uint8_t raw)
+{
+    switch (raw) {
+    case 0x00: return "reserved_0";
+    case 0x01: return "module_low_pwr";
+    case 0x02: return "module_pwr_up";
+    case 0x03: return "module_ready";
+    case 0x04: return "module_pwr_dn";
+    case 0x05: return "module_fault";
+    default: return "unknown";
+    }
+}
+
+static inline const char *openxcvr_cmis_module_state_variant_name(uint8_t raw)
+{
+    switch (raw) {
+    case 0x00: return "Reserved0";
+    case 0x01: return "ModuleLowPwr";
+    case 0x02: return "ModulePwrUp";
+    case 0x03: return "ModuleReady";
+    case 0x04: return "ModulePwrDn";
+    case 0x05: return "ModuleFault";
+    default: return 0;
+    }
+}
+
 #ifdef __cplusplus
 }
 #endif

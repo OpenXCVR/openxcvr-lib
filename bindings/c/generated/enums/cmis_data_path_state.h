@@ -22,6 +22,36 @@ typedef enum openxcvr_cmis_data_path_state {
     OPENXCVR_CMIS_DATA_PATH_STATE_DP_INITIALIZED = 0x07,
 } openxcvr_cmis_data_path_state;
 
+static inline const char *openxcvr_cmis_data_path_state_label(uint8_t raw)
+{
+    switch (raw) {
+    case 0x00: return "reserved_0";
+    case 0x01: return "dp_deactivated";
+    case 0x02: return "dp_init";
+    case 0x03: return "dp_deinit";
+    case 0x04: return "dp_activated";
+    case 0x05: return "dp_tx_turn_on";
+    case 0x06: return "dp_tx_turn_off";
+    case 0x07: return "dp_initialized";
+    default: return "unknown";
+    }
+}
+
+static inline const char *openxcvr_cmis_data_path_state_variant_name(uint8_t raw)
+{
+    switch (raw) {
+    case 0x00: return "Reserved0";
+    case 0x01: return "DpDeactivated";
+    case 0x02: return "DpInit";
+    case 0x03: return "DpDeinit";
+    case 0x04: return "DpActivated";
+    case 0x05: return "DpTxTurnOn";
+    case 0x06: return "DpTxTurnOff";
+    case 0x07: return "DpInitialized";
+    default: return 0;
+    }
+}
+
 typedef const char *(*openxcvr_cmis_data_path_state_projection)(uint8_t raw);
 
 static inline const char *openxcvr_cmis_data_path_state_projection_v3_0(uint8_t raw)

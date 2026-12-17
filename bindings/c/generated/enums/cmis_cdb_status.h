@@ -30,6 +30,52 @@ typedef enum openxcvr_cmis_cdb_status {
     OPENXCVR_CMIS_CDB_STATUS_BUSY_EXECUTING_COMMAND = 0x83,
 } openxcvr_cmis_cdb_status;
 
+static inline const char *openxcvr_cmis_cdb_status_label(uint8_t raw)
+{
+    switch (raw) {
+    case 0x00: return "success_reserved_0";
+    case 0x01: return "success";
+    case 0x02: return "success_reserved_2";
+    case 0x03: return "aborted_by_abort_command";
+    case 0x40: return "failed_no_specific";
+    case 0x41: return "cmdid_unknown";
+    case 0x42: return "parameter_range_error";
+    case 0x43: return "previous_cmd_not_aborted";
+    case 0x44: return "command_checking_timeout";
+    case 0x45: return "cdb_chk_code_error";
+    case 0x46: return "password_error";
+    case 0x47: return "incompatible_operating_status";
+    case 0x80: return "in_progress_reserved_0";
+    case 0x81: return "busy_capturing_command";
+    case 0x82: return "busy_checking_command";
+    case 0x83: return "busy_executing_command";
+    default: return "unknown";
+    }
+}
+
+static inline const char *openxcvr_cmis_cdb_status_variant_name(uint8_t raw)
+{
+    switch (raw) {
+    case 0x00: return "SuccessReserved0";
+    case 0x01: return "Success";
+    case 0x02: return "SuccessReserved2";
+    case 0x03: return "AbortedByAbortCommand";
+    case 0x40: return "FailedNoSpecific";
+    case 0x41: return "CmdidUnknown";
+    case 0x42: return "ParameterRangeError";
+    case 0x43: return "PreviousCmdNotAborted";
+    case 0x44: return "CommandCheckingTimeout";
+    case 0x45: return "CdbChkCodeError";
+    case 0x46: return "PasswordError";
+    case 0x47: return "IncompatibleOperatingStatus";
+    case 0x80: return "InProgressReserved0";
+    case 0x81: return "BusyCapturingCommand";
+    case 0x82: return "BusyCheckingCommand";
+    case 0x83: return "BusyExecutingCommand";
+    default: return 0;
+    }
+}
+
 #ifdef __cplusplus
 }
 #endif

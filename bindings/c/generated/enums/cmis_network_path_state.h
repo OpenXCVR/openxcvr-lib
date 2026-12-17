@@ -22,6 +22,36 @@ typedef enum openxcvr_cmis_network_path_state {
     OPENXCVR_CMIS_NETWORK_PATH_STATE_NP_INITIALIZED = 0x07,
 } openxcvr_cmis_network_path_state;
 
+static inline const char *openxcvr_cmis_network_path_state_label(uint8_t raw)
+{
+    switch (raw) {
+    case 0x00: return "reserved_0";
+    case 0x01: return "np_deactivated";
+    case 0x02: return "np_init";
+    case 0x03: return "np_deinit";
+    case 0x04: return "np_activated";
+    case 0x05: return "np_tx_turn_on";
+    case 0x06: return "np_tx_turn_off";
+    case 0x07: return "np_initialized";
+    default: return "unknown";
+    }
+}
+
+static inline const char *openxcvr_cmis_network_path_state_variant_name(uint8_t raw)
+{
+    switch (raw) {
+    case 0x00: return "Reserved0";
+    case 0x01: return "NpDeactivated";
+    case 0x02: return "NpInit";
+    case 0x03: return "NpDeinit";
+    case 0x04: return "NpActivated";
+    case 0x05: return "NpTxTurnOn";
+    case 0x06: return "NpTxTurnOff";
+    case 0x07: return "NpInitialized";
+    default: return 0;
+    }
+}
+
 #ifdef __cplusplus
 }
 #endif

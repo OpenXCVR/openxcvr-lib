@@ -1,6 +1,15 @@
 #include "openxcvr/openxcvr.h"
 #include "enums/cmis_data_path_state.h"
 #include "enums/cmis_media_interface.h"
+#include "enums/cmis_module_state.h"
+#include "enums/cmis_scaling.h"
+#include "enums/cmis_vdm_support.h"
+#include "enums/sff8024_connector_type.h"
+#include "enums/sff8024_encoding.h"
+#include "enums/sff8024_extended_spec_compliance.h"
+#include "enums/sff8024_host_electrical_interface.h"
+#include "enums/sff8024_identifier.h"
+#include "enums/sff8636_device_technology.h"
 #include "openxcvr/observation.h"
 
 #include <errno.h>
@@ -214,69 +223,8 @@ openxcvr_status openxcvr_cmis_pages_load(
     return OPENXCVR_OK;
 }
 
-static const char *lookup_identifier(uint8_t id) {
-    switch (id) {
-    case 0x18: return "qsfp_dd";
-    case 0x19: return "osfp";
-    case 0x1E: return "qsfp_plus_cmis";
-    default: return "unknown";
-    }
-}
-
-static const char *lookup_connector(uint8_t id) {
-    switch (id) {
-    case 0x00: return "unknown_or_unspecified";
-    case 0x07: return "lc";
-    case 0x0C: return "mpo_1x12";
-    case 0x23: return "no_separable_connector";
-    case 0x27: return "mpo_2x12";
-    default: return "unknown";
-    }
-}
-
-static const char *lookup_host(uint8_t id) {
-    switch (id) {
-    case 11: return "caui_4_c2m";
-    case 13: return "gaui_100g_2_c2m";
-    case 15: return "gaui_200g_4_c2m";
-    case 17: return "gaui_400g_8_c2m";
-    case 32: return "lei_100g_pam4_1";
-    case 34: return "lei_400g_pam4_4";
-    case 35: return "lei_800g_pam4_8";
-    case 66: return "caui_4_c2m_rs_528_514";
-    case 75: return "gaui_100g_1_s_c2m";
-    case 76: return "gaui_100g_1_l_c2m";
-    case 77: return "gaui_200g_2_s_c2m";
-    case 78: return "gaui_200g_2_l_c2m";
-    case 79: return "gaui_400g_4_s_c2m";
-    case 80: return "gaui_400g_4_l_c2m";
-    case 81: return "gaui_800g_8_s_c2m";
-    case 82: return "gaui_800g_8_l_c2m";
-    case 128: return "gaui_200g_1_c2m";
-    case 129: return "gaui_400g_2_c2m";
-    case 130: return "gaui_800g_4_c2m";
-    default: return "unknown";
-    }
-}
-
-static const char *module_state_name(uint8_t state) {
-    switch (state) {
-    case 0x00: return "Reserved0";
-    case 0x01: return "ModuleLowPwr";
-    case 0x02: return "ModulePwrUp";
-    case 0x03: return "ModuleReady";
-    case 0x04: return "ModulePwrDn";
-    case 0x05: return "ModuleFault";
-    default: return NULL;
-    }
-}
-
-/* CMIS Data-Path state labels are NOT authored here: the schema-owned
-   generated projection (enums/cmis_data_path_state.h) is the single name
-   authority, bound once per decode from the module's revision byte. A NULL
-   projection (refused — unsupported present — context, selected before any
-   call) or a raw the projection does not name renders "Unknown<n>" via the
-   caller-side buffer below, mirroring module_state_name above. */
+/* Schema-owned enum labels (enums/*.h) and CMIS DPSM projections
+   (enums/cmis_data_path_state.h) are the single name authorities. */
 
 typedef struct json_writer {
     char *buf;
@@ -400,32 +348,25 @@ typedef struct vdm_work {
     bool tc_mask[4][256];
 } vdm_work_t;
 
-/* VDMSupport labels mirror the generated enums/cmis_vdm_support.h entries
- * (the schema enum is the name source; the C enum emitter has no label
- * function, like the other hand labels in this facade). */
-static const char *vdm_support_name(uint8_t code) {
-    switch (code) {
-    case 0x00: return "group_1";
-    case 0x01: return "groups_1_2";
-    case 0x02: return "groups_1_3";
-    case 0x03: return "groups_1_4";
-    default: return "unknown";
-    }
-}
-
-/* dispatch (page-24h-vdm-samples-1-64.yaml variant table): S16
- * for TEC current / laser frequency error / laser temperature (0x02-0x04)
- * and ELS input power (0x54); F16 via the exact openxcvr_cmis_f16_to_double
- * conversion (the strtod oracle); raw U16 otherwise. */
+/* Schema-derived VDM observable-type storage dispatch (enums/cmis_scaling.h):
+ * S16 for signed observables, F16 via the exact openxcvr_cmis_f16_to_double
+ * conversion (the strtod oracle), raw U16 otherwise. */
 static void vdm_emit_sample(json_writer *w, uint8_t observable_type, uint16_t raw) {
-    if ((observable_type >= 0x02 && observable_type <= 0x04) || observable_type == 0x54) {
+    switch (openxcvr_cmis_vdm_observable_storage(observable_type)) {
+    case OPENXCVR_CMIS_VDM_STORAGE_I16: {
         int16_t value = (int16_t)raw;
         jw_fmt(w, "{\"storage\":\"i16\",\"value\":%d}", value);
-    } else if (observable_type >= 0x09 && observable_type <= 0x1A) {
+        break;
+    }
+    case OPENXCVR_CMIS_VDM_STORAGE_F16: {
         double value = openxcvr_cmis_f16_to_double(raw);
         jw_fmt(w, "{\"storage\":\"f16\",\"value\":%.17g}", value);
-    } else {
+        break;
+    }
+    case OPENXCVR_CMIS_VDM_STORAGE_U16:
+    default:
         jw_fmt(w, "{\"storage\":\"u16\",\"value\":%u}", (unsigned)raw);
+        break;
     }
 }
 
@@ -586,7 +527,7 @@ static openxcvr_status vdm_decode_work(const openxcvr_cmis_pages *pages, vdm_wor
 static void append_vdm(json_writer *w, const vdm_work_t *work) {
     jw_lit(w, "{\"support\":{");
     jw_fmt(w, "\"vdm_support\":%u,", (unsigned)work->vdm_support);
-    jw_fmt(w, "\"vdm_support_name\":\"%s\"", vdm_support_name(work->vdm_support));
+    jw_fmt(w, "\"vdm_support_name\":\"%s\"", openxcvr_cmis_vdm_support_label(work->vdm_support));
     jw_fmt(w, ",\"groups_advertised\":%d", work->groups);
     jw_fmt(w, ",\"duty_cycle_support\":%s", work->duty_cycle_support ? "true" : "false");
     jw_fmt(w, ",\"power_saving_support\":%s", work->power_saving_support ? "true" : "false");
@@ -696,7 +637,7 @@ static void append_app_entries(json_writer *w, const uint8_t *buf, int start, in
         jw_fmt(w, "{\"app_code\":%d,", base_code + i + 1);
         jw_fmt(w, "\"host_interface_id\":%u,", hif);
         jw_lit(w, "\"host_interface_name\":");
-        jw_string(w, lookup_host(hif));
+        jw_string(w, openxcvr_sff8024_host_electrical_interface_label(hif));
         jw_fmt(w, ",\"host_lane_count\":%u,", hlc);
         jw_fmt(w, "\"host_lane_assignment_options\":\"0x%02X\",", hlao);
         jw_fmt(w, "\"media_interface_id\":%u,", mif);
@@ -890,18 +831,20 @@ openxcvr_status openxcvr_decode_cmis_json(
         if (!pages->has_page01h) {
             return OPENXCVR_ERR_INVALID_ARGUMENT;
         }
-        switch (pages->page01h.tx_bias_current_scaling_factor & 0x03u) {
-        case 0: bias_mult = 1.0; break;
-        case 1: bias_mult = 2.0; break;
-        case 2: bias_mult = 4.0; break;
-        /* Reserved 0b11 (CMIS 5.3 Table 8-52): multiplier undefined. Render
-         * tx_bias_ma as null per lane instead of failing the whole decode. */
-        default: bias_reserved = true; break;
+        uint8_t mult = openxcvr_cmis_tx_bias_scaling_multiplier(
+            pages->page01h.tx_bias_current_scaling_factor & 0x03u
+        );
+        if (mult == 0) {
+            /* Reserved 0b11 (CMIS 5.3 Table 8-52): multiplier undefined. Render
+             * tx_bias_ma as null per lane instead of failing the whole decode. */
+            bias_reserved = true;
+        } else {
+            bias_mult = (double)mult;
         }
         dpsm_projection = openxcvr_cmis_data_path_state_for_revision(cmis_byte);
     }
 
-    const char *state_name = module_state_name(pages->lower.module_state);
+    const char *state_name = openxcvr_cmis_module_state_variant_name(pages->lower.module_state);
     char unknown_state[32];
     if (state_name == NULL) {
         snprintf(unknown_state, sizeof(unknown_state), "Unknown%u", pages->lower.module_state);
@@ -928,11 +871,11 @@ openxcvr_status openxcvr_decode_cmis_json(
     jw_fmt(&w, "\"cmis_revision\":\"%d.%d\",", cmis_major, cmis_minor);
     jw_lit(&w, "\"connector\":{");
     jw_lit(&w, "\"name\":");
-    jw_string(&w, lookup_connector(pages->page00h.connector_type));
+    jw_string(&w, openxcvr_sff8024_connector_type_label(pages->page00h.connector_type));
     jw_fmt(&w, ",\"raw\":\"0x%02X\"},", pages->page00h.connector_type);
     jw_lit(&w, "\"identifier\":{");
     jw_lit(&w, "\"name\":");
-    jw_string(&w, lookup_identifier(pages->lower.sff8024_identifier));
+    jw_string(&w, openxcvr_sff8024_identifier_label(pages->lower.sff8024_identifier));
     jw_fmt(&w, ",\"raw\":\"0x%02X\"},", pages->lower.sff8024_identifier);
     jw_lit(&w, "\"memory_model\":");
     jw_string(&w, pages->lower.memory_model ? "flat" : "paged");
@@ -992,21 +935,6 @@ openxcvr_status openxcvr_decode_cmis_json(
  * catalog.
  */
 
-static int dpsm_rev_admitted(uint8_t cmis_rev_byte) {
-    switch (cmis_rev_byte) {
-    case 0x30: /* CMIS 3.0 */
-    case 0x40: /* CMIS 4.0 */
-    case 0x50: /* CMIS 5.0 */
-    case 0x51: /* CMIS 5.1 */
-    case 0x52: /* CMIS 5.2 */
-    case 0x53: /* CMIS 5.3 */
-    case 0x54: /* CMIS 5.4 */
-        return 1;
-    default:
-        return 0;
-    }
-}
-
 openxcvr_status openxcvr_cmis_dpsm_is_terminal_for_rev(
     uint8_t cmis_rev_byte,
     uint8_t raw_state,
@@ -1019,7 +947,7 @@ openxcvr_status openxcvr_cmis_dpsm_is_terminal_for_rev(
     if (is_terminal_out == NULL || raw_state > 0x0Fu) {
         return OPENXCVR_ERR_INVALID_ARGUMENT;
     }
-    if (!dpsm_rev_admitted(cmis_rev_byte)) {
+    if (!openxcvr_cmis_revision_byte_supported(cmis_rev_byte)) {
         return OPENXCVR_ERR_UNSUPPORTED_REVISION;
     }
 
@@ -1063,7 +991,7 @@ openxcvr_status openxcvr_cmis_dpsm_expected_active_terminal_for_rev(
     if (state_out == NULL) {
         return OPENXCVR_ERR_INVALID_ARGUMENT;
     }
-    if (!dpsm_rev_admitted(cmis_rev_byte)) {
+    if (!openxcvr_cmis_revision_byte_supported(cmis_rev_byte)) {
         return OPENXCVR_ERR_UNSUPPORTED_REVISION;
     }
 
@@ -1106,121 +1034,6 @@ openxcvr_status openxcvr_cmis_dpsm_expected_active_terminal_for_rev(
  * writer, whose products are exact decimals at the printed precision.
  */
 
-/* SFF-8024 table 4-4 identifier labels (schema enum sff8024_identifier),
- * shared by every family. */
-static const char *sff8024_identifier_label(uint8_t value) {
-    switch (value) {
-    case 0x00: return "unknown_or_unspecified";
-    case 0x01: return "gbic";
-    case 0x02: return "soldered_module_sff8472";
-    case 0x03: return "sfp_sff8472";
-    case 0x04: return "xbi_300_pin";
-    case 0x05: return "xenpak";
-    case 0x06: return "xfp";
-    case 0x07: return "xff";
-    case 0x08: return "xfp_e";
-    case 0x09: return "xpak";
-    case 0x0A: return "x2";
-    case 0x0B: return "dwdm_sfp_without_sff8472";
-    case 0x0C: return "qsfp_inf8438";
-    case 0x0D: return "qsfp_plus_sff8636";
-    case 0x0E: return "cxp";
-    case 0x0F: return "shielded_mini_multilane_hd_4x";
-    case 0x10: return "shielded_mini_multilane_hd_8x";
-    case 0x11: return "qsfp28_sff8636";
-    case 0x12: return "cxp2";
-    case 0x13: return "cdfp_style_1_2";
-    case 0x14: return "shielded_mini_multilane_hd_4x_fanout";
-    case 0x15: return "shielded_mini_multilane_hd_8x_fanout";
-    case 0x16: return "cdfp_style_3";
-    case 0x17: return "micro_qsfp";
-    case 0x18: return "qsfp_dd";
-    case 0x19: return "osfp";
-    case 0x1A: return "sfp_dd_sfp_dd_management";
-    case 0x1B: return "dsfp";
-    case 0x1C: return "x4_minilink_oculink";
-    case 0x1D: return "x8_minilink";
-    case 0x1E: return "qsfp_plus_cmis";
-    case 0x1F: return "sfp_dd_cmis";
-    case 0x20: return "sfp_plus_cmis";
-    case 0x21: return "osfp_xd_cmis";
-    case 0x22: return "oif_elsfp_cmis";
-    case 0x23: return "cdfp_x4_pcie_cmis";
-    case 0x24: return "cdfp_x8_pcie_cmis";
-    case 0x25: return "cdfp_x16_pcie_cmis";
-    case 0x26: return "xpo";
-    default: return "unknown";
-    }
-}
-
-/* SFF-8024 connector labels (schema enum sff8024_connector_type). */
-static const char *sff8024_connector_label(uint8_t value) {
-    switch (value) {
-    case 0x00: return "unknown_or_unspecified";
-    case 0x01: return "sc";
-    case 0x02: return "fibre_channel_style_1_copper";
-    case 0x03: return "fibre_channel_style_2_copper";
-    case 0x04: return "bnc_tnc";
-    case 0x05: return "fibre_channel_coax_headers";
-    case 0x06: return "fiber_jack";
-    case 0x07: return "lc";
-    case 0x08: return "mt_rj";
-    case 0x09: return "mu";
-    case 0x0A: return "sg";
-    case 0x0B: return "optical_pigtail";
-    case 0x0C: return "mpo_1x12";
-    case 0x0D: return "mpo_2x16";
-    case 0x20: return "hssdc_ii";
-    case 0x21: return "copper_pigtail";
-    case 0x22: return "rj45";
-    case 0x23: return "no_separable_connector";
-    case 0x24: return "mxc_2x16";
-    case 0x25: return "cs_optical";
-    case 0x26: return "sn_optical";
-    case 0x27: return "mpo_2x12";
-    case 0x28: return "mpo_1x16";
-    default: return "unknown";
-    }
-}
-
-/* SFF-8024 encoding labels (schema enum sff8024_encoding). */
-static const char *sff8024_encoding_label(uint8_t value) {
-    switch (value) {
-    case 0x00: return "unspecified";
-    case 0x01: return "eight_b_ten_b";
-    case 0x02: return "four_b_five_b";
-    case 0x03: return "nrz";
-    case 0x04: return "manchester_or_sonet_scrambled_legacy";
-    case 0x05: return "sonet_scrambled_or_legacy_64b66b";
-    case 0x06: return "sixty_four_b_sixty_six_b_or_legacy_manchester";
-    case 0x07: return "two_hundred_fifty_six_b_two_hundred_fifty_seven_b";
-    case 0x08: return "pam4";
-    default: return "unknown";
-    }
-}
-
-/* SFF-8636 device-technology nibble labels (schema enum sff8636_device_technology). */
-static const char *sff8636_device_technology_label(uint8_t value) {
-    switch (value) {
-    case 0x00: return "nm850_vcsel";
-    case 0x01: return "nm1310_vcsel";
-    case 0x02: return "nm1550_vcsel";
-    case 0x03: return "nm1310_fp";
-    case 0x04: return "nm1310_dfb";
-    case 0x05: return "nm1550_dfb";
-    case 0x06: return "nm1310_eml";
-    case 0x07: return "nm1550_eml";
-    case 0x08: return "other_or_undefined";
-    case 0x09: return "nm1490_dfb";
-    case 0x0A: return "copper_unequalized";
-    case 0x0B: return "copper_passive_equalized";
-    case 0x0C: return "copper_near_far_limiting_active_equalizers";
-    case 0x0D: return "copper_far_limiting_active_equalizers";
-    case 0x0E: return "copper_near_limiting_active_equalizers";
-    case 0x0F: return "copper_linear_active_equalizers";
-    default: return "unknown";
-    }
-}
 static const char *json_bool(int b) {
     return b ? "true" : "false";
 }
@@ -1376,14 +1189,14 @@ openxcvr_status openxcvr_decode_sff8636_json(
     jw_lit(&w, "\"module\":{");
     jw_lit(&w, "\"cmis_revision\":null,");
     jw_lit(&w, "\"connector\":{\"name\":");
-    jw_string(&w, sff8024_connector_label(p->connector_type));
+    jw_string(&w, openxcvr_sff8024_connector_type_label(p->connector_type));
     jw_fmt(&w, ",\"raw\":\"0x%02X\"},", p->connector_type);
     jw_lit(&w, "\"encoding\":{\"name\":");
-    jw_string(&w, sff8024_encoding_label(p->encoding));
+    jw_string(&w, openxcvr_sff8024_encoding_label(p->encoding));
     jw_fmt(&w, ",\"raw\":\"0x%02X\"},", p->encoding);
     jw_fmt(&w, "\"extended_identifier\":\"0x%02X\",", ext_id);
     jw_lit(&w, "\"identifier\":{\"name\":");
-    jw_string(&w, sff8024_identifier_label(pages->lower.sff8024_identifier));
+    jw_string(&w, openxcvr_sff8024_identifier_label(pages->lower.sff8024_identifier));
     jw_fmt(&w, ",\"raw\":\"0x%02X\"},", pages->lower.sff8024_identifier);
     jw_fmt(&w, "\"memory_model\":\"%s\",", pages->lower.flat_memory ? "flat" : "paged");
     jw_lit(&w, "\"module_state\":null,");
@@ -1414,12 +1227,12 @@ openxcvr_status openxcvr_decode_sff8636_json(
     }
     jw_lit(&w, "],");
     jw_lit(&w, "\"device_technology\":{\"name\":");
-    jw_string(&w, sff8636_device_technology_label(p->device_technology));
+    jw_string(&w, openxcvr_sff8636_device_technology_label(p->device_technology));
     jw_fmt(&w, ",\"raw\":\"0x%X\"},", p->device_technology);
     jw_lit(&w, "\"ext_spec_byte_192\":");
     if (p->ext_spec_compliance != 0) {
         jw_lit(&w, "{\"name\":");
-        jw_string(&w, p->ext_spec_compliance == 0x02 ? "base_100g_sr4_or_25g_sr" : "unknown");
+        jw_string(&w, openxcvr_sff8024_extended_spec_compliance_label(p->ext_spec_compliance));
         jw_fmt(&w, ",\"raw\":\"0x%02X\"},", p->ext_spec_compliance);
     } else {
         jw_lit(&w, "null,");
@@ -1580,13 +1393,13 @@ openxcvr_status openxcvr_decode_sff8472_json(
            a0h->rx_power_average ? "average" : "oma");
     jw_lit(&w, "\"cmis_revision\":null,");
     jw_lit(&w, "\"connector\":{\"name\":");
-    jw_string(&w, sff8024_connector_label(a0h->connector_type));
+    jw_string(&w, openxcvr_sff8024_connector_type_label(a0h->connector_type));
     jw_fmt(&w, ",\"raw\":\"0x%02X\"},", a0h->connector_type);
     jw_lit(&w, "\"encoding\":{\"name\":");
-    jw_string(&w, sff8024_encoding_label(a0h->encoding));
+    jw_string(&w, openxcvr_sff8024_encoding_label(a0h->encoding));
     jw_fmt(&w, ",\"raw\":\"0x%02X\"},", a0h->encoding);
     jw_lit(&w, "\"identifier\":{\"name\":");
-    jw_string(&w, sff8024_identifier_label(a0h->sff8024_identifier));
+    jw_string(&w, openxcvr_sff8024_identifier_label(a0h->sff8024_identifier));
     jw_fmt(&w, ",\"raw\":\"0x%02X\"},", a0h->sff8024_identifier);
     jw_lit(&w, "\"memory_model\":null,\"module_state\":null,\"module_type\":");
     if (a0h->transceiver_compliance[3]) {
@@ -1663,9 +1476,7 @@ openxcvr_status openxcvr_decode_sff8472_json(
 static int identity_family_supported(openxcvr_spec_kind_t family, uint8_t revision) {
     switch (family) {
     case OPENXCVR_SPEC_CMIS:
-        return revision == 0x30 || revision == 0x40 || revision == 0x50 ||
-               revision == 0x51 || revision == 0x52 || revision == 0x53 ||
-               revision == 0x54;
+        return openxcvr_cmis_revision_byte_supported(revision);
     case OPENXCVR_SPEC_SFF8636:
     case OPENXCVR_SPEC_SFF8472:
         return 1;

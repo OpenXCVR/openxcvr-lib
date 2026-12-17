@@ -90,6 +90,172 @@ typedef enum openxcvr_sff8024_extended_spec_compliance {
     OPENXCVR_SFF8024_EXTENDED_SPEC_COMPLIANCE_FC_128G = 0x81,
 } openxcvr_sff8024_extended_spec_compliance;
 
+static inline const char *openxcvr_sff8024_extended_spec_compliance_label(uint8_t raw)
+{
+    switch (raw) {
+    case 0x00: return "unspecified";
+    case 0x01: return "aoc_100g_ber_5e_5";
+    case 0x02: return "base_100g_sr4_or_25g_sr";
+    case 0x03: return "base_100g_lr4_or_25g_lr";
+    case 0x04: return "base_100g_er4_or_25g_er";
+    case 0x05: return "base_100g_sr10";
+    case 0x06: return "cwmd4_100g";
+    case 0x07: return "psm4_parallel_smf_100g";
+    case 0x08: return "acc_100g_ber_5e_5";
+    case 0x09: return "obsolete_100g_cwdm4_pre_fec";
+    case 0x0A: return "reserved_0a";
+    case 0x0B: return "base_100g_cr4_or_25g_cr_rs_fec";
+    case 0x0C: return "base_25g_cr_firecode_fec";
+    case 0x0D: return "base_25g_cr_no_fec";
+    case 0x0E: return "single_pair_ethernet_10mb";
+    case 0x0F: return "reserved_0f";
+    case 0x10: return "base_40g_er4";
+    case 0x11: return "four_by_10g_sr";
+    case 0x12: return "psm4_40g_parallel_smf";
+    case 0x13: return "g959_1_p1i1_2d1";
+    case 0x14: return "g959_1_p1s1_2d2";
+    case 0x15: return "g959_1_p1l1_2d2";
+    case 0x16: return "base_10g_t_sfi";
+    case 0x17: return "clr4_100g";
+    case 0x18: return "aoc_100g_ber_1e_12";
+    case 0x19: return "acc_100g_ber_1e_12";
+    case 0x1A: return "dwdm2_100ge";
+    case 0x1B: return "wdm_100g_1550nm";
+    case 0x1C: return "base_10g_t_short_reach";
+    case 0x1D: return "base_5g_t";
+    case 0x1E: return "base_2_5g_t";
+    case 0x1F: return "swdm4_40g";
+    case 0x20: return "swdm4_100g";
+    case 0x21: return "pam4_bidi_100g";
+    case 0x22: return "four_wdm_10_msa";
+    case 0x23: return "four_wdm_20_msa";
+    case 0x24: return "four_wdm_40_msa";
+    case 0x25: return "base_100g_dr";
+    case 0x26: return "base_100g_fr1_no_host_fec";
+    case 0x27: return "base_100g_lr1_no_host_fec";
+    case 0x28: return "base_100g_sr1_no_host_fec";
+    case 0x29: return "base_sr_family_100g_200g_400g";
+    case 0x2A: return "base_100g_fr1_or_400g_dr4_2";
+    case 0x2B: return "base_100g_lr1";
+    case 0x2C: return "msa_100g_lr1_20_no_host_fec";
+    case 0x2D: return "msa_100g_er1_30_no_host_fec";
+    case 0x2E: return "msa_100g_er1_40_no_host_fec";
+    case 0x2F: return "msa_100g_lr1_20";
+    case 0x30: return "acc_50g_100g_200g_ber_1e_6";
+    case 0x31: return "aoc_50g_100g_200g_ber_1e_6";
+    case 0x32: return "acc_50g_100g_200g_ber_2_6e_4";
+    case 0x33: return "aoc_50g_100g_200g_ber_2_6e_4";
+    case 0x34: return "msa_100g_er1_30";
+    case 0x35: return "msa_100g_er1_40";
+    case 0x36: return "base_vr_family_100g_200g_400g";
+    case 0x37: return "base_10g_br";
+    case 0x38: return "base_25g_br";
+    case 0x39: return "base_50g_br";
+    case 0x3A: return "base_100g_vr1_no_host_fec";
+    case 0x3F: return "base_cr_family_100g_200g_400g";
+    case 0x40: return "base_50g_cr_100g_cr2_200g_cr4";
+    case 0x41: return "base_50g_sr_100g_sr2_200g_sr4";
+    case 0x42: return "base_50g_fr_or_200g_dr4";
+    case 0x43: return "base_200g_fr4";
+    case 0x44: return "psm4_200g_1550nm";
+    case 0x45: return "base_50g_lr";
+    case 0x46: return "base_200g_lr4";
+    case 0x47: return "base_400g_dr4";
+    case 0x48: return "base_400g_fr4";
+    case 0x49: return "base_400g_lr4_6";
+    case 0x4A: return "base_50g_er";
+    case 0x4B: return "lr4_400g_10";
+    case 0x4C: return "base_400g_zr_obsolete";
+    case 0x7F: return "fc_256g_sw4";
+    case 0x80: return "fc_64g";
+    case 0x81: return "fc_128g";
+    default: return "unknown";
+    }
+}
+
+static inline const char *openxcvr_sff8024_extended_spec_compliance_variant_name(uint8_t raw)
+{
+    switch (raw) {
+    case 0x00: return "Unspecified";
+    case 0x01: return "Aoc100gBer5e5";
+    case 0x02: return "Base100gSr4Or25gSr";
+    case 0x03: return "Base100gLr4Or25gLr";
+    case 0x04: return "Base100gEr4Or25gEr";
+    case 0x05: return "Base100gSr10";
+    case 0x06: return "Cwmd4100g";
+    case 0x07: return "Psm4ParallelSmf100g";
+    case 0x08: return "Acc100gBer5e5";
+    case 0x09: return "Obsolete100gCwdm4PreFec";
+    case 0x0A: return "Reserved0a";
+    case 0x0B: return "Base100gCr4Or25gCrRsFec";
+    case 0x0C: return "Base25gCrFirecodeFec";
+    case 0x0D: return "Base25gCrNoFec";
+    case 0x0E: return "SinglePairEthernet10mb";
+    case 0x0F: return "Reserved0f";
+    case 0x10: return "Base40gEr4";
+    case 0x11: return "FourBy10gSr";
+    case 0x12: return "Psm440gParallelSmf";
+    case 0x13: return "G9591P1i12d1";
+    case 0x14: return "G9591P1s12d2";
+    case 0x15: return "G9591P1l12d2";
+    case 0x16: return "Base10gTSfi";
+    case 0x17: return "Clr4100g";
+    case 0x18: return "Aoc100gBer1e12";
+    case 0x19: return "Acc100gBer1e12";
+    case 0x1A: return "Dwdm2100ge";
+    case 0x1B: return "Wdm100g1550nm";
+    case 0x1C: return "Base10gTShortReach";
+    case 0x1D: return "Base5gT";
+    case 0x1E: return "Base25gT";
+    case 0x1F: return "Swdm440g";
+    case 0x20: return "Swdm4100g";
+    case 0x21: return "Pam4Bidi100g";
+    case 0x22: return "FourWdm10Msa";
+    case 0x23: return "FourWdm20Msa";
+    case 0x24: return "FourWdm40Msa";
+    case 0x25: return "Base100gDr";
+    case 0x26: return "Base100gFr1NoHostFec";
+    case 0x27: return "Base100gLr1NoHostFec";
+    case 0x28: return "Base100gSr1NoHostFec";
+    case 0x29: return "BaseSrFamily100g200g400g";
+    case 0x2A: return "Base100gFr1Or400gDr42";
+    case 0x2B: return "Base100gLr1";
+    case 0x2C: return "Msa100gLr120NoHostFec";
+    case 0x2D: return "Msa100gEr130NoHostFec";
+    case 0x2E: return "Msa100gEr140NoHostFec";
+    case 0x2F: return "Msa100gLr120";
+    case 0x30: return "Acc50g100g200gBer1e6";
+    case 0x31: return "Aoc50g100g200gBer1e6";
+    case 0x32: return "Acc50g100g200gBer26e4";
+    case 0x33: return "Aoc50g100g200gBer26e4";
+    case 0x34: return "Msa100gEr130";
+    case 0x35: return "Msa100gEr140";
+    case 0x36: return "BaseVrFamily100g200g400g";
+    case 0x37: return "Base10gBr";
+    case 0x38: return "Base25gBr";
+    case 0x39: return "Base50gBr";
+    case 0x3A: return "Base100gVr1NoHostFec";
+    case 0x3F: return "BaseCrFamily100g200g400g";
+    case 0x40: return "Base50gCr100gCr2200gCr4";
+    case 0x41: return "Base50gSr100gSr2200gSr4";
+    case 0x42: return "Base50gFrOr200gDr4";
+    case 0x43: return "Base200gFr4";
+    case 0x44: return "Psm4200g1550nm";
+    case 0x45: return "Base50gLr";
+    case 0x46: return "Base200gLr4";
+    case 0x47: return "Base400gDr4";
+    case 0x48: return "Base400gFr4";
+    case 0x49: return "Base400gLr46";
+    case 0x4A: return "Base50gEr";
+    case 0x4B: return "Lr4400g10";
+    case 0x4C: return "Base400gZrObsolete";
+    case 0x7F: return "Fc256gSw4";
+    case 0x80: return "Fc64g";
+    case 0x81: return "Fc128g";
+    default: return 0;
+    }
+}
+
 #ifdef __cplusplus
 }
 #endif

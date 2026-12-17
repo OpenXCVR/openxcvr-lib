@@ -30,6 +30,52 @@ typedef enum openxcvr_sff8636_device_technology {
     OPENXCVR_SFF8636_DEVICE_TECHNOLOGY_COPPER_LINEAR_ACTIVE_EQUALIZERS = 0x0F,
 } openxcvr_sff8636_device_technology;
 
+static inline const char *openxcvr_sff8636_device_technology_label(uint8_t raw)
+{
+    switch (raw) {
+    case 0x00: return "nm850_vcsel";
+    case 0x01: return "nm1310_vcsel";
+    case 0x02: return "nm1550_vcsel";
+    case 0x03: return "nm1310_fp";
+    case 0x04: return "nm1310_dfb";
+    case 0x05: return "nm1550_dfb";
+    case 0x06: return "nm1310_eml";
+    case 0x07: return "nm1550_eml";
+    case 0x08: return "other_or_undefined";
+    case 0x09: return "nm1490_dfb";
+    case 0x0A: return "copper_unequalized";
+    case 0x0B: return "copper_passive_equalized";
+    case 0x0C: return "copper_near_far_limiting_active_equalizers";
+    case 0x0D: return "copper_far_limiting_active_equalizers";
+    case 0x0E: return "copper_near_limiting_active_equalizers";
+    case 0x0F: return "copper_linear_active_equalizers";
+    default: return "unknown";
+    }
+}
+
+static inline const char *openxcvr_sff8636_device_technology_variant_name(uint8_t raw)
+{
+    switch (raw) {
+    case 0x00: return "Nm850Vcsel";
+    case 0x01: return "Nm1310Vcsel";
+    case 0x02: return "Nm1550Vcsel";
+    case 0x03: return "Nm1310Fp";
+    case 0x04: return "Nm1310Dfb";
+    case 0x05: return "Nm1550Dfb";
+    case 0x06: return "Nm1310Eml";
+    case 0x07: return "Nm1550Eml";
+    case 0x08: return "OtherOrUndefined";
+    case 0x09: return "Nm1490Dfb";
+    case 0x0A: return "CopperUnequalized";
+    case 0x0B: return "CopperPassiveEqualized";
+    case 0x0C: return "CopperNearFarLimitingActiveEqualizers";
+    case 0x0D: return "CopperFarLimitingActiveEqualizers";
+    case 0x0E: return "CopperNearLimitingActiveEqualizers";
+    case 0x0F: return "CopperLinearActiveEqualizers";
+    default: return 0;
+    }
+}
+
 #ifdef __cplusplus
 }
 #endif

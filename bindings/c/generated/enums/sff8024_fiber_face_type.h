@@ -18,6 +18,28 @@ typedef enum openxcvr_sff8024_fiber_face_type {
     OPENXCVR_SFF8024_FIBER_FACE_TYPE_RESERVED_03 = 0x03,
 } openxcvr_sff8024_fiber_face_type;
 
+static inline const char *openxcvr_sff8024_fiber_face_type_label(uint8_t raw)
+{
+    switch (raw) {
+    case 0x00: return "unknown_or_unspecified";
+    case 0x01: return "pc_upc";
+    case 0x02: return "apc";
+    case 0x03: return "reserved_03";
+    default: return "unknown";
+    }
+}
+
+static inline const char *openxcvr_sff8024_fiber_face_type_variant_name(uint8_t raw)
+{
+    switch (raw) {
+    case 0x00: return "UnknownOrUnspecified";
+    case 0x01: return "PcUpc";
+    case 0x02: return "Apc";
+    case 0x03: return "Reserved03";
+    default: return 0;
+    }
+}
+
 #ifdef __cplusplus
 }
 #endif

@@ -3,6 +3,7 @@
  * calibration, and single-field observation decoding. Mirrors
  * openxcvr_core::observation::observe_field. */
 #include "observation_internal.h"
+#include "enums/cmis_scaling.h"
 
 #include <string.h>
 
@@ -365,25 +366,16 @@ static void apply_bias_advertisement(
         observation->note = BIAS_ADVERTISEMENT_NOTE;
         return;
     }
-    double factor = 0.0;
-    switch ((*bytes >> 3) & 0x03) {
-    case 0:
-        factor = 1.0;
-        break;
-    case 1:
-        factor = 2.0;
-        break;
-    case 2:
-        factor = 4.0;
-        break;
-    default:
+    const uint8_t code = (uint8_t)extract_subbyte(bytes[0], row->bit_offset, row->bit_width);
+    const uint8_t mult = openxcvr_cmis_tx_bias_scaling_multiplier(code);
+    if (mult == 0) {
         observation->state = OPENXCVR_OBS_INVALID;
         observation->has_value = 0;
         observation->note = BIAS_RESERVED_NOTE;
         return;
     }
     if (observation->has_value && observation->value.is_scaled) {
-        observation->value.value *= factor;
+        observation->value.value *= (double)mult;
     }
     observation->note = NULL;
 }
@@ -541,7 +533,9 @@ static int cmis_revision_refusal(
         return 0;
     }
     const openxcvr_catalog_row_t *row = openxcvr_priv_find_row(
-        &openxcvr_cmis_catalog, "CmisLowerMemory", "cmis_revision",
+        &openxcvr_cmis_catalog,
+        openxcvr_cmis_family_metadata.revision_gate.page_id,
+        openxcvr_cmis_family_metadata.revision_gate.field_name,
         entry->revision_major, entry->revision_minor
     );
     if (row == NULL) {

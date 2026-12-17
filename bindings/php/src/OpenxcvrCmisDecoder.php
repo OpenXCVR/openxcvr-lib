@@ -4,6 +4,7 @@ namespace Openxcvr;
 
 use Openxcvr\Generated\CmisLowerMemory;
 use Openxcvr\Generated\CmisPage00hAdministrative;
+use Openxcvr\Generated\CmisPage01hAdvertising;
 use Openxcvr\Generated\CmisPage11hLaneStatus;
 use Openxcvr\Generated\CmisPage20hVdmDescriptors1To64;
 use Openxcvr\Generated\CmisPage21hVdmDescriptors65To128;
@@ -21,6 +22,7 @@ use Openxcvr\Generated\CmisPage2ChVdmFlags;
 use Openxcvr\Generated\CmisPage2DhVdmMasks;
 use Openxcvr\Generated\CmisPage2FhVdmAdvertisement;
 use Openxcvr\Generated\Enums\CmisDataPathState;
+use Openxcvr\Generated\Enums\CmisScaling;
 use Openxcvr\Generated\Enums\CmisVdmSupport;
 
 trait OpenxcvrCmisDecoder
@@ -425,10 +427,11 @@ trait OpenxcvrCmisDecoder
      */
     private static function decodeVdmSample(int $observableType, int $raw): array
     {
-        if (($observableType >= 0x02 && $observableType <= 0x04) || $observableType === 0x54) {
+        $storage = CmisScaling::vdmObservableStorage($observableType);
+        if ($storage === 'i16') {
             return ['storage' => 'i16', 'value' => $raw & 0x8000 ? $raw - 0x10000 : $raw];
         }
-        if ($observableType >= 0x09 && $observableType <= 0x1A) {
+        if ($storage === 'f16') {
             $m = $raw & 0x7FF;
             $s = ($raw >> 11) & 0x1F;
             return ['storage' => 'f16', 'value' => (float) sprintf('%de%d', $m, $s - 24)];
@@ -465,15 +468,12 @@ trait OpenxcvrCmisDecoder
                 'page 11h present but page 01h missing (Tx-bias multiplier)'
             );
         }
+        $p01 = CmisPage01hAdvertising::decode($page01h);
         // Reserved 0b11 (CMIS 5.3 Table 8-52): the multiplier is undefined, so
         // tx_bias_ma is unrepresentable. $mult is null → emit null for it on
         // every lane and keep the rest of the lane block intact.
-        $mult = match ((ord($page01h[160 - 128]) >> 3) & 0x03) {
-            0 => 1.0,
-            1 => 2.0,
-            2 => 4.0,
-            default => null,
-        };
+        $multInt = CmisScaling::txBiasScalingMultiplier($p01->txBiasCurrentScalingFactor);
+        $mult = $multInt === null ? null : (float) $multInt;
 
         $lanes     = [];
         $laneFlags = [];

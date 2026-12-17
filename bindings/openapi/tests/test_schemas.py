@@ -25,6 +25,8 @@ import pytest
 from jsonschema.validators import Draft202012Validator
 
 GENERATED = Path(__file__).resolve().parents[1] / "generated"
+REPO_ROOT = Path(__file__).resolve().parents[3]
+UNIFIED_GOLDENS = sorted((REPO_ROOT / "tests/golden/unified").rglob("*.json"))
 SCHEMA_FILES = sorted(GENERATED.glob("**/*.schema.json"))
 
 
@@ -34,6 +36,7 @@ def _load(path: Path) -> dict:
 
 def test_schemas_exist():
     assert SCHEMA_FILES, f"no generated schemas under {GENERATED}"
+    assert (GENERATED / "unified.schema.json").is_file(), "missing unified.schema.json"
 
 
 @pytest.mark.parametrize("path", SCHEMA_FILES, ids=lambda p: p.name)
@@ -55,6 +58,20 @@ def test_schema_is_valid_and_consistent(path: Path):
         assert not missing, f"{path.name}: required not in properties: {sorted(missing)}"
 
 
+def test_unified_schema_validates_all_golden_fixtures():
+    assert UNIFIED_GOLDENS, "no unified golden JSON files found"
+    schema = _load(GENERATED / "unified.schema.json")
+    obj_validator = Draft202012Validator(schema)
+    trace_validator = Draft202012Validator(
+        {"$ref": "#/$defs/ProcedureTrace", "$defs": schema["$defs"]}
+    )
+    for golden in UNIFIED_GOLDENS:
+        payload = json.loads(golden.read_text(encoding="utf-8"))
+        validator = trace_validator if isinstance(payload, list) else obj_validator
+        errors = sorted(validator.iter_errors(payload), key=lambda e: list(e.path))
+        assert not errors, f"{golden.relative_to(REPO_ROOT)} failed unified schema: {errors[0].message}"
+
+
 def _main() -> int:
     bad = 0
     for path in SCHEMA_FILES:
@@ -63,7 +80,12 @@ def _main() -> int:
         except AssertionError as exc:
             bad += 1
             print(f"FAIL {exc}")
-    print(f"{len(SCHEMA_FILES)} schema(s) checked, {bad} invalid.")
+    try:
+        test_unified_schema_validates_all_golden_fixtures()
+    except AssertionError as exc:
+        bad += 1
+        print(f"FAIL {exc}")
+    print(f"{len(SCHEMA_FILES)} schema(s) and {len(UNIFIED_GOLDENS)} unified golden(s) checked, {bad} invalid.")
     return 1 if bad else 0
 
 

@@ -61,7 +61,7 @@ openxcvr_status openxcvr_basic_read_prelude(
         return OPENXCVR_ERR_INVALID_ARGUMENT;
     }
     const openxcvr_family_catalog_t *table = NULL;
-    const openxcvr_priv_monitor_names_t *monitors = NULL;
+    const openxcvr_basic_monitor_set_t *monitors = NULL;
     openxcvr_status status = openxcvr_priv_plan_table(
         family, revision_major, revision_minor, &table, &monitors
     );
@@ -83,11 +83,11 @@ openxcvr_status openxcvr_basic_read_prelude(
         const char *page;
         const char *name;
     } five[5] = {
-        {monitors->temperature_page, monitors->temperature},
-        {monitors->supply_page, monitors->supply},
-        {monitors->bias_page, monitors->bias},
-        {monitors->tx_page, monitors->tx},
-        {monitors->rx_page, monitors->rx},
+        {monitors->temperature.page_id, monitors->temperature.field_name},
+        {monitors->supply.page_id, monitors->supply.field_name},
+        {monitors->bias.page_id, monitors->bias.field_name},
+        {monitors->tx_power.page_id, monitors->tx_power.field_name},
+        {monitors->rx_power.page_id, monitors->rx_power.field_name},
     };
     for (size_t i = 0; i < 5; ++i) {
         const openxcvr_catalog_row_t *row = openxcvr_priv_find_row(
@@ -129,7 +129,7 @@ openxcvr_status openxcvr_basic_read_remaining(
         return OPENXCVR_ERR_INVALID_ARGUMENT;
     }
     const openxcvr_family_catalog_t *table = NULL;
-    const openxcvr_priv_monitor_names_t *monitors = NULL;
+    const openxcvr_basic_monitor_set_t *monitors = NULL;
     openxcvr_status status = openxcvr_priv_plan_table(
         family, revision_major, revision_minor, &table, &monitors
     );
@@ -185,11 +185,11 @@ openxcvr_status openxcvr_basic_read_remaining(
         const char *page;
         const char *name;
     } five[5] = {
-        {monitors->temperature_page, monitors->temperature},
-        {monitors->supply_page, monitors->supply},
-        {monitors->bias_page, monitors->bias},
-        {monitors->tx_page, monitors->tx},
-        {monitors->rx_page, monitors->rx},
+        {monitors->temperature.page_id, monitors->temperature.field_name},
+        {monitors->supply.page_id, monitors->supply.field_name},
+        {monitors->bias.page_id, monitors->bias.field_name},
+        {monitors->tx_power.page_id, monitors->tx_power.field_name},
+        {monitors->rx_power.page_id, monitors->rx_power.field_name},
     };
     for (size_t i = 0; i < 5; ++i) {
         const openxcvr_catalog_row_t *row = openxcvr_priv_find_row(
@@ -232,7 +232,7 @@ openxcvr_status openxcvr_basic_read_remaining(
      * apply_bias_advertisement uses). */
     if (family == OPENXCVR_SPEC_CMIS) {
         const openxcvr_catalog_row_t *bias = openxcvr_priv_find_row(
-            table, monitors->bias_page, monitors->bias, revision_major, revision_minor
+            table, monitors->bias.page_id, monitors->bias.field_name, revision_major, revision_minor
         );
         if (bias == NULL) {
             return OPENXCVR_ERR_INVALID_ARGUMENT;

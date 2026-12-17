@@ -18,6 +18,28 @@ typedef enum openxcvr_sff8024_heatsink_type {
     OPENXCVR_SFF8024_HEATSINK_TYPE_IHS_CLOSED_TOP = 0x03,
 } openxcvr_sff8024_heatsink_type;
 
+static inline const char *openxcvr_sff8024_heatsink_type_label(uint8_t raw)
+{
+    switch (raw) {
+    case 0x00: return "unknown_or_unspecified";
+    case 0x01: return "rhs";
+    case 0x02: return "ihs_open_top";
+    case 0x03: return "ihs_closed_top";
+    default: return "unknown";
+    }
+}
+
+static inline const char *openxcvr_sff8024_heatsink_type_variant_name(uint8_t raw)
+{
+    switch (raw) {
+    case 0x00: return "UnknownOrUnspecified";
+    case 0x01: return "Rhs";
+    case 0x02: return "IhsOpenTop";
+    case 0x03: return "IhsClosedTop";
+    default: return 0;
+    }
+}
+
 #ifdef __cplusplus
 }
 #endif

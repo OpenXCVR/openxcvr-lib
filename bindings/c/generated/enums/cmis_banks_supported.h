@@ -18,6 +18,28 @@ typedef enum openxcvr_cmis_banks_supported {
     OPENXCVR_CMIS_BANKS_SUPPORTED_RESERVED = 0x03,
 } openxcvr_cmis_banks_supported;
 
+static inline const char *openxcvr_cmis_banks_supported_label(uint8_t raw)
+{
+    switch (raw) {
+    case 0x00: return "bank_0_with_8_lanes";
+    case 0x01: return "banks_0_through_1_with_16_lanes";
+    case 0x02: return "banks_0_through_3_with_32_lanes";
+    case 0x03: return "reserved";
+    default: return "unknown";
+    }
+}
+
+static inline const char *openxcvr_cmis_banks_supported_variant_name(uint8_t raw)
+{
+    switch (raw) {
+    case 0x00: return "Bank0With8Lanes";
+    case 0x01: return "Banks0Through1With16Lanes";
+    case 0x02: return "Banks0Through3With32Lanes";
+    case 0x03: return "Reserved";
+    default: return 0;
+    }
+}
+
 typedef const char *(*openxcvr_cmis_banks_supported_projection)(uint8_t raw);
 
 static inline const char *openxcvr_cmis_banks_supported_projection_v3_0(uint8_t raw)

@@ -1,5 +1,6 @@
 pub mod enums;
 pub mod pages;
+pub mod unified;
 
 use crate::emitters::Emitter;
 use crate::ir::enums::EnumSchema;

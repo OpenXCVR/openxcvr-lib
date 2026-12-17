@@ -21,6 +21,34 @@ typedef enum openxcvr_cmis_module_fault_cause {
     OPENXCVR_CMIS_MODULE_FAULT_CAUSE_TEMPERATURE_RELATED_FAULT = 0x06,
 } openxcvr_cmis_module_fault_cause;
 
+static inline const char *openxcvr_cmis_module_fault_cause_label(uint8_t raw)
+{
+    switch (raw) {
+    case 0x00: return "no_fault_detected_or_field_not_supported";
+    case 0x01: return "tec_runaway";
+    case 0x02: return "data_memory_corrupted";
+    case 0x03: return "program_memory_corrupted";
+    case 0x04: return "transmitter_fault";
+    case 0x05: return "receiver_fault";
+    case 0x06: return "temperature_related_fault";
+    default: return "unknown";
+    }
+}
+
+static inline const char *openxcvr_cmis_module_fault_cause_variant_name(uint8_t raw)
+{
+    switch (raw) {
+    case 0x00: return "NoFaultDetectedOrFieldNotSupported";
+    case 0x01: return "TecRunaway";
+    case 0x02: return "DataMemoryCorrupted";
+    case 0x03: return "ProgramMemoryCorrupted";
+    case 0x04: return "TransmitterFault";
+    case 0x05: return "ReceiverFault";
+    case 0x06: return "TemperatureRelatedFault";
+    default: return 0;
+    }
+}
+
 #ifdef __cplusplus
 }
 #endif

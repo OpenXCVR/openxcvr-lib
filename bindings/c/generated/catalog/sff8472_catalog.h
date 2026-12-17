@@ -248,9 +248,30 @@ typedef struct openxcvr_family_catalog {
     size_t row_count;
 } openxcvr_family_catalog_t;
 
+typedef struct openxcvr_field_ref {
+    const char *page_id;
+    const char *field_name;
+} openxcvr_field_ref_t;
+
+typedef struct openxcvr_basic_monitor_set {
+    openxcvr_field_ref_t temperature;
+    openxcvr_field_ref_t supply;
+    openxcvr_field_ref_t bias;
+    openxcvr_field_ref_t tx_power;
+    openxcvr_field_ref_t rx_power;
+} openxcvr_basic_monitor_set_t;
+
+typedef struct openxcvr_family_metadata {
+    int family;
+    int has_compliance_field;
+    openxcvr_field_ref_t revision_gate;
+    openxcvr_basic_monitor_set_t basic_monitors;
+} openxcvr_family_metadata_t;
+
 #endif /* OPENXCVR_CATALOG_TYPES */
 
 extern const openxcvr_family_catalog_t openxcvr_sff8472_catalog;
+extern const openxcvr_family_metadata_t openxcvr_sff8472_family_metadata;
 /* 186 field revision span row(s) for sff-8472. */
 
 #ifdef __cplusplus

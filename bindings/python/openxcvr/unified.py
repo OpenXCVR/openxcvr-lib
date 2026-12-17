@@ -19,13 +19,21 @@ import threading
 import weakref
 from collections.abc import Mapping
 
+from ._generated.unified_abi import (
+    EXPECTED_ABI_VERSION,
+    Bytes as _Bytes,
+    Callback as _Callback,
+    Options as _Options,
+    PageInput as _PageInput,
+    Transport as _Transport,
+    bind_library as _bind_abi,
+)
 from ._generated.unified_types import (
     AREA_CALLS, AREA_TYPES, CONCEPT_CODES, Capabilities, ControlMethods, Health, Identity, Media,
     Readings, Standard, Status, Value, _node, _object,
 )
 
 
-EXPECTED_ABI_VERSION = 1
 _SUMMARY_AREAS = ("identity", "media", "readings", "health", "status")
 
 
@@ -218,28 +226,6 @@ def _invalid(message):
     return XcvrError("invalid_request", None, message)
 
 
-class _Options(C.Structure):
-    _fields_ = [("size", C.c_size_t), ("assume_nearest_revision", C.c_bool),
-                ("acknowledge_startup_interrupt", C.c_bool)]
-
-
-_Callback = C.CFUNCTYPE(C.c_int32, C.c_void_p, C.c_uint8, C.c_uint8,
-                       C.c_uint8, C.c_uint8, C.POINTER(C.c_uint8), C.c_size_t)
-
-
-class _Transport(C.Structure):
-    _fields_ = [("size", C.c_size_t), ("ctx", C.c_void_p),
-               ("read", _Callback), ("write", _Callback)]
-
-
-class _Bytes(C.Structure):
-    _fields_ = [("data", C.c_void_p), ("len", C.c_size_t)]
-
-
-class _PageInput(C.Structure):
-    _fields_ = [("label", C.c_char_p), ("bytes", _Bytes)]
-
-
 _LIBRARIES = {}
 _LIBRARY_LOCK = threading.Lock()
 
@@ -327,67 +313,7 @@ def _check_dyld_file(lib, path):
 
 
 def _bind_library(lib):
-    try:
-        abi_version = lib.openxcvr_unified_abi_version
-    except AttributeError as error:
-        raise OSError(
-            "missing required symbol openxcvr_unified_abi_version"
-        ) from error
-    abi_version.argtypes, abi_version.restype = [], C.c_uint32
-    actual = abi_version()
-    if actual != EXPECTED_ABI_VERSION:
-        raise OSError(
-            f"ABI version mismatch: expected {EXPECTED_ABI_VERSION}, got {actual}."
-        )
-    ptr, size, integer = C.c_void_p, C.c_size_t, C.c_int32
-    output = [C.POINTER(ptr), C.POINTER(size)]
-    opened = [C.POINTER(_Options), C.POINTER(ptr), C.POINTER(ptr)]
-    signatures = {
-        "open_path": [C.c_char_p, C.POINTER(_Options), C.POINTER(ptr), C.POINTER(ptr)],
-        "open_bytes": [ptr, size, C.POINTER(_Options), C.POINTER(ptr), C.POINTER(ptr)],
-        "open_transport": [C.POINTER(_Transport), C.POINTER(_Options), C.POINTER(ptr), C.POINTER(ptr)],
-        "get_standard_json": [ptr, *output],
-        "read_summary_json": [ptr, *output],
-        "list_capabilities_json": [ptr, *output],
-        "check_support_json": [ptr, integer, *output],
-        "get_value_json": [ptr, integer, *output],
-        "error_to_json": [ptr, *output],
-        "plan_control": [ptr, integer, C.c_uint16, C.c_uint8, C.POINTER(ptr), C.POINTER(ptr)],
-        "control_plan_to_json": [ptr, *output],
-        "begin_firmware_update": [ptr, ptr, size, C.POINTER(ptr), C.POINTER(ptr)],
-        "begin_select_application": [ptr, C.c_uint8, C.POINTER(C.c_uint16), size, C.POINTER(ptr), C.POINTER(ptr)],
-        "begin_diagnostics": [ptr, C.POINTER(C.c_uint16), size, C.POINTER(ptr), C.POINTER(ptr)],
-        "procedure_next_json": [ptr, *output],
-        "procedure_report": [ptr, integer, ptr, size, C.c_uint64, C.POINTER(ptr)],
-        "control_plan_check": [ptr, C.POINTER(_Bytes), size, C.POINTER(C.c_bool), C.POINTER(ptr)],
-    }
-    for name, args in {
-        "open_pages": [C.POINTER(_PageInput), size],
-        "open_eeprom": [C.c_char_p], "open_i2c": [C.c_uint32],
-        "open_i2c_path": [C.c_char_p], "open_kmod": [C.c_uint32],
-        "open_eeprom_transport": [C.c_char_p], "open_i2c_transport": [C.c_uint32],
-        "open_i2c_path_transport": [C.c_char_p],
-    }.items():
-        signatures[name] = [*args, *opened]
-    for mode in ("", "_clearing"):
-        signatures[f"read_field{mode}_json"] = [ptr, C.c_char_p, C.c_uint16, *output]
-        signatures[f"read_raw_page{mode}_json"] = [ptr, C.c_uint8, C.c_char_p, *output]
-        signatures[f"read_family{mode}_json"] = [ptr, *output]
-    for operation in ("read", "write"):
-        signatures[f"transport_{operation}"] = [ptr, *([C.c_uint8] * 4), ptr, size, C.POINTER(ptr)]
-    # Area functions are vocabulary-driven; empty future areas need no native
-    # entry point until their first concept is added to the core.
-    for call in AREA_CALLS:
-        name = f"read_{call}_json"
-        if hasattr(lib, "openxcvr_unified_" + name):
-            signatures[name] = [ptr, *output]
-    for name, args in signatures.items():
-        fn = getattr(lib, "openxcvr_unified_" + name)
-        fn.argtypes, fn.restype = args, integer
-    for name in ("close", "transport_close", "string_free", "error_free", "control_plan_free", "procedure_free"):
-        fn = getattr(lib, "openxcvr_unified_" + name)
-        fn.argtypes, fn.restype = [ptr], None
-    return lib
+    return _bind_abi(lib, extra_area_calls=AREA_CALLS)
 
 
 def _json_bytes(lib, name, *args):

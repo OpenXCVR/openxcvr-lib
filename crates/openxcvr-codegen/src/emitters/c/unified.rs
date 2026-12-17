@@ -5,12 +5,13 @@ use anyhow::{bail, Context};
 use heck::ToPascalCase;
 
 use crate::ir::unified::{UnifiedConcept, UnifiedFile, UnifiedModel};
+use crate::ir::unified_abi::UNIFIED_ABI_VERSION;
 use crate::ir::unified_lower::{
     require_positive_code, LoweredConcept, LoweredUnified, UnifiedValueKind, SUMMARY_AREAS,
 };
 
 const PREFIX: &str = "openxcvr_unified_";
-const ABI_VERSION: u32 = 1;
+const ABI_VERSION: u32 = UNIFIED_ABI_VERSION;
 
 /// Emit result layouts, stable codes, and the owned unified call surface.
 pub fn emit_unified(model: &UnifiedModel) -> anyhow::Result<Vec<UnifiedFile>> {
