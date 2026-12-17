@@ -1,32 +1,36 @@
 //! Vocabulary-derived Go result types and strict JSON conversions.
-use anyhow::{bail, Context};
+use anyhow::Context;
 use heck::ToPascalCase;
 use std::fmt::Write;
 
 use crate::ir::unified::{ControlPlanCall, UnifiedConcept, UnifiedFile, UnifiedModel};
+use crate::ir::unified_lower::{LoweredUnified, UnifiedValueKind};
 
 /// Emit the standalone, pure-Go unified surface.
 pub fn emit_unified(model: &UnifiedModel) -> anyhow::Result<Vec<UnifiedFile>> {
+    let lowered = LoweredUnified::lower(model)?;
     let mut out = RUNTIME.to_owned();
     out.push_str("var ConceptCodes = map[string]int32{\n");
-    for area in &model.areas {
-        for concept in &area.concepts {
-            codes(&mut out, concept, "")?;
-        }
-    }
-    out.push_str("}\nvar AreaCodes = map[string]int32{\n");
-    for area in &model.vocabulary.areas {
+    for concept in &lowered.concepts {
         writeln!(
             out,
             "{:?}: {},",
-            area.name,
-            area.code.context("area code missing")?
+            concept.full_name,
+            concept.code.context("concept code missing")?
         )?;
     }
-    let area_calls: Vec<_> = model.area_calls().collect();
+    out.push_str("}\nvar AreaCodes = map[string]int32{\n");
+    for area in &lowered.areas {
+        writeln!(
+            out,
+            "{:?}: {},",
+            area.area.name,
+            area.area.code.context("area code missing")?
+        )?;
+    }
     out.push_str("}\nvar AreaCalls = map[string]string{\n");
-    for (area, _) in &area_calls {
-        writeln!(out, "{:?}: {:?},", area.name, area.call)?;
+    for area in lowered.callable_areas() {
+        writeln!(out, "{:?}: {:?},", area.area.name, area.area.call)?;
     }
     out.push_str("}\nvar enumValues = map[string][]string{\n");
     for enumeration in &model.vocabulary.enumerations {
@@ -37,31 +41,32 @@ pub fn emit_unified(model: &UnifiedModel) -> anyhow::Result<Vec<UnifiedFile>> {
         out.push_str("},\n");
     }
     out.push_str("}\nvar conceptTypes = map[string]reflect.Type{\n");
-    for area in &model.areas {
-        for concept in &area.concepts {
-            type_entry(&mut out, concept, "", false, false)?;
-        }
+    for concept in &lowered.concepts {
+        let t = ty(concept.source, concept.is_member)?;
+        let t = if concept.inherited_lane {
+            format!("[]Lane[{t}]")
+        } else {
+            t
+        };
+        writeln!(
+            out,
+            "{:?}: reflect.TypeOf((*{t})(nil)).Elem(),",
+            concept.full_name
+        )?;
     }
     out.push_str("}\nvar conceptEnums = map[string]string{\n");
-    for area in &model.areas {
-        for c in &area.concepts {
-            if let Some(e) = &c.enumeration {
-                writeln!(out, "{:?}: {e:?},", c.name)?;
-            }
-            for m in c.members.iter().flatten() {
-                if let Some(e) = &m.enumeration {
-                    writeln!(out, "{:?}: {e:?},", format!("{}.{}", c.name, m.name))?;
-                }
-            }
+    for concept in &lowered.concepts {
+        if let Some(e) = concept.enumeration {
+            writeln!(out, "{:?}: {e:?},", concept.full_name)?;
         }
     }
     out.push_str("}\nvar areaTypes = map[reflect.Type]string{\n");
-    for area in model.vocabulary.areas.iter().filter(|area| !area.plan_only) {
+    for area in lowered.readable_areas() {
         writeln!(
             out,
             "reflect.TypeOf({}{{}}): {:?},",
-            area.name.to_pascal_case(),
-            area.name
+            area.area.name.to_pascal_case(),
+            area.area.name
         )?;
     }
     out.push_str("}\n");
@@ -72,22 +77,14 @@ pub fn emit_unified(model: &UnifiedModel) -> anyhow::Result<Vec<UnifiedFile>> {
             }
         }
     }
-    for area in model.vocabulary.areas.iter().filter(|area| !area.plan_only) {
-        let concepts = model
-            .areas
-            .iter()
-            .find(|a| a.area == area.name)
-            .map_or(&[][..], |a| a.concepts.as_slice());
-        let name = area.name.to_pascal_case();
-        structure(&mut out, &name, concepts, true)?;
-        if area_calls
-            .iter()
-            .any(|(callable, _)| callable.name == area.name)
-        {
-            writeln!(out, "func (x *Xcvr) {}() (*{name}, error) {{\nvar result {name}\nerr := x.call(\"read_{}\", 0, &result)\nreturn &result, err\n}}", area.call.to_pascal_case(), area.call)?;
+    for area in lowered.readable_areas() {
+        let name = area.area.name.to_pascal_case();
+        structure(&mut out, &name, area.primary_concepts(), true)?;
+        if area.callable {
+            writeln!(out, "func (x *Xcvr) {}() (*{name}, error) {{\nvar result {name}\nerr := x.call(\"read_{}\", 0, &result)\nreturn &result, err\n}}", area.area.call.to_pascal_case(), area.area.call)?;
         }
     }
-    for (concept, call) in model.control_plans() {
+    for (concept, call) in &lowered.control_plans {
         let (args, values, documentation) = match call {
             ControlPlanCall::TxDisable => ("lane *uint16, on bool", "lane, on", "plans transmitter disable. A nil lane selects all lanes; otherwise use a one-based lane."),
             ControlPlanCall::LowPower => ("on bool", "nil, on", "plans a software low-power request."),
@@ -102,28 +99,15 @@ pub fn emit_unified(model: &UnifiedModel) -> anyhow::Result<Vec<UnifiedFile>> {
         contents: super::format_go(&out),
     }])
 }
-fn codes(out: &mut String, c: &UnifiedConcept, prefix: &str) -> anyhow::Result<()> {
-    let name = format!("{prefix}{}", c.name);
-    writeln!(
-        out,
-        "{name:?}: {},",
-        c.code.context("concept code missing")?
-    )?;
-    for m in c.members.iter().flatten() {
-        codes(out, m, &format!("{name}."))?;
-    }
-    Ok(())
-}
 fn ty(c: &UnifiedConcept, member: bool) -> anyhow::Result<String> {
-    let mut t = match c.kind.as_str() {
-        "text" => "string".into(),
-        "count" => "uint64".into(),
-        "flag" => "bool".into(),
-        "quantity" if c.unit.as_deref() == Some("dBm") => "Dbm".into(),
-        "quantity" => "float64".into(),
-        "enumeration" => "Enumerated".into(),
-        "record" => c.name.to_pascal_case(),
-        other => bail!("unknown Go unified kind {other}"),
+    let mut t = match UnifiedValueKind::parse(&c.kind, c.unit.as_deref(), &c.name)? {
+        UnifiedValueKind::Text => "string".into(),
+        UnifiedValueKind::Count => "uint64".into(),
+        UnifiedValueKind::Flag => "bool".into(),
+        UnifiedValueKind::Dbm => "Dbm".into(),
+        UnifiedValueKind::Quantity => "float64".into(),
+        UnifiedValueKind::Enumeration => "Enumerated".into(),
+        UnifiedValueKind::Record => c.name.to_pascal_case(),
     };
     if c.list.unwrap_or(false) {
         t = format!("[]{t}");
@@ -132,32 +116,6 @@ fn ty(c: &UnifiedConcept, member: bool) -> anyhow::Result<String> {
         t = format!("[]Lane[{t}]");
     }
     Ok(t)
-}
-fn type_entry(
-    out: &mut String,
-    c: &UnifiedConcept,
-    prefix: &str,
-    member: bool,
-    inherited_lane: bool,
-) -> anyhow::Result<()> {
-    let name = format!("{prefix}{}", c.name);
-    let t = ty(c, member)?;
-    let t = if inherited_lane {
-        format!("[]Lane[{t}]")
-    } else {
-        t
-    };
-    writeln!(out, "{name:?}: reflect.TypeOf((*{t})(nil)).Elem(),")?;
-    for m in c.members.iter().flatten() {
-        type_entry(
-            out,
-            m,
-            &format!("{name}."),
-            true,
-            c.cardinality.as_deref() == Some("lane"),
-        )?;
-    }
-    Ok(())
 }
 fn structure(
     out: &mut String,

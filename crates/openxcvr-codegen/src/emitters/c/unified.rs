@@ -5,12 +5,16 @@ use anyhow::{bail, Context};
 use heck::ToPascalCase;
 
 use crate::ir::unified::{UnifiedConcept, UnifiedFile, UnifiedModel};
+use crate::ir::unified_lower::{
+    require_positive_code, LoweredConcept, LoweredUnified, UnifiedValueKind, SUMMARY_AREAS,
+};
 
 const PREFIX: &str = "openxcvr_unified_";
 const ABI_VERSION: u32 = 1;
 
 /// Emit result layouts, stable codes, and the owned unified call surface.
 pub fn emit_unified(model: &UnifiedModel) -> anyhow::Result<Vec<UnifiedFile>> {
+    let lowered = LoweredUnified::lower(model)?;
     let mut abi = Abi::default();
     writeln!(abi.c, "#define OPENXCVR_UNIFIED_ABI_VERSION {ABI_VERSION}u")?;
     writeln!(
@@ -50,38 +54,24 @@ pub fn emit_unified(model: &UnifiedModel) -> anyhow::Result<Vec<UnifiedFile>> {
         "pub const ERROR_KINDS: &[&str] = &{:?};\n",
         error_kinds.map(|(n, _)| n)
     ));
-    let mut concepts = Vec::new();
-    let mut readable_concepts = Vec::new();
-    for area in &model.areas {
-        let plan_only = model
-            .vocabulary
-            .areas
-            .iter()
-            .any(|a| a.name == area.area && a.plan_only);
-        for concept in &area.concepts {
-            flatten(concept, "", &mut concepts);
-            if !plan_only {
-                flatten(concept, "", &mut readable_concepts);
-            }
-        }
-    }
-    let concept_codes = concepts
+    let concept_codes = lowered
+        .concepts
         .iter()
-        .map(|(name, c)| Ok((name.replace('.', "_"), code(c.code, name)?)))
+        .map(|c| Ok((c.snake_ident.clone(), c.require_code()?)))
         .collect::<anyhow::Result<Vec<_>>>()?;
     abi.codes_owned("concept", &concept_codes);
     abi.lookup(
         "concept_code",
-        concepts
+        lowered
+            .concepts
             .iter()
-            .map(|(name, c)| Ok((name.clone(), code(c.code, name)?)))
+            .map(|c| Ok((c.full_name.clone(), c.require_code()?)))
             .collect::<anyhow::Result<Vec<_>>>()?,
     );
-    let areas = model
-        .vocabulary
+    let areas = lowered
         .areas
         .iter()
-        .map(|a| Ok((a.name.clone(), code(a.code, &a.name)?)))
+        .map(|a| Ok((a.area.name.clone(), a.require_code()?)))
         .collect::<anyhow::Result<Vec<_>>>()?;
     abi.codes_owned("area", &areas);
     abi.lookup("area_code", areas);
@@ -191,7 +181,10 @@ pub struct openxcvr_unified_transport {
     for enumeration in &model.vocabulary.enumerations {
         let mut values = vec![("none".to_string(), 0)];
         for value in &enumeration.values {
-            values.push((value.name.clone(), code(value.code, &value.name)?));
+            values.push((
+                value.name.clone(),
+                require_positive_code(value.code, &value.name)?,
+            ));
         }
         abi.codes_owned(&enumeration.name, &values);
         abi.lookup(&format!("{}_code", enumeration.name), values);
@@ -225,9 +218,9 @@ pub struct openxcvr_unified_transport {
         "Dbm { no_power: bool, dbm: f64 }".to_string(),
         "Enumeration { name_data: *const c_char, name_len: usize, code: i32 }".to_string(),
     ];
-    for area in model.vocabulary.areas.iter().filter(|area| !area.plan_only) {
-        let document = model.areas.iter().find(|doc| doc.area == area.name);
-        let items = document.map_or(&[][..], |doc| doc.concepts.as_slice());
+    for lowered_area in lowered.readable_areas() {
+        let area = lowered_area.area;
+        let items = lowered_area.primary_concepts();
         let mut fields = vec![
             ("size".into(), Ty::Size),
             ("version".into(), Ty::U32),
@@ -371,17 +364,13 @@ pub struct openxcvr_unified_transport {
     for name in ["FIELD", "RAW_PAGE", "PAGE_SET"] {
         abi.constant(&format!("{name}_VERSION"), 1, true);
     }
-    let summary_areas = ["identity", "media", "readings", "health", "status"];
-    let has_summary = summary_areas
-        .iter()
-        .all(|name| model.vocabulary.areas.iter().any(|a| &a.name == name));
-    if has_summary {
+    if lowered.has_summary {
         let mut summary = vec![
             ("size".into(), Ty::Size),
             ("version".into(), Ty::U32),
             ("standard".into(), Ty::named("standard")),
         ];
-        for area in summary_areas {
+        for area in SUMMARY_AREAS {
             summary.push((area.into(), Ty::MutablePointer(Box::new(Ty::named(area)))));
         }
         abi.c.push_str("/* NULL area pointers are omitted. The summary owns its areas; free only the summary. */\n");
@@ -545,7 +534,7 @@ void openxcvr_unified_procedure_free(openxcvr_unified_procedure *step);
         }
         c.push_str(&format!("void {PREFIX}{ty}_free({PREFIX}{ty} *value);\n"));
     }
-    if has_summary {
+    if lowered.has_summary {
         c.push_str(r#"int32_t openxcvr_unified_read_summary(openxcvr_unified_xcvr *xcvr, openxcvr_unified_summary **out, openxcvr_unified_error **err);
 int32_t openxcvr_unified_read_summary_json(openxcvr_unified_xcvr *xcvr, char **json, size_t *len);
 void openxcvr_unified_summary_free(openxcvr_unified_summary *value);
@@ -554,11 +543,11 @@ int32_t openxcvr_unified_begin_summary(const openxcvr_unified_xcvr *xcvr, openxc
     }
     abi.rust
         .push_str("#[derive(Clone, Copy)]\npub(crate) enum ControlPlanCall {\n");
-    for (_, call) in model.control_plans() {
+    for (_, call) in &lowered.control_plans {
         writeln!(abi.rust, "    {call:?},")?;
     }
     abi.rust.push_str("}\npub(crate) fn control_plan_call(concept: i32) -> Option<ControlPlanCall> {\n    match concept {\n");
-    for (concept, call) in model.control_plans() {
+    for (concept, call) in &lowered.control_plans {
         writeln!(
             abi.rust,
             "        OPENXCVR_UNIFIED_CONCEPT_{} => Some(ControlPlanCall::{call:?}),",
@@ -569,8 +558,9 @@ int32_t openxcvr_unified_begin_summary(const openxcvr_unified_xcvr *xcvr, openxc
     let mut area_exports = String::from(
         "#[allow(unused_macros)]\nmacro_rules! bind_published_areas {\n    ($bind:ident) => {\n",
     );
-    for (area, direct) in model.area_calls() {
-        if direct {
+    for lowered_area in lowered.callable_areas() {
+        if lowered_area.direct_c_export {
+            let area = lowered_area.area;
             let name = &area.name;
             let call = &area.call;
             c.push_str(&format!("int32_t {PREFIX}read_{call}({PREFIX}xcvr *xcvr, {PREFIX}{name} **out, {PREFIX}error **err);\nint32_t {PREFIX}read_{call}_json({PREFIX}xcvr *xcvr, char **json, size_t *len);\nvoid {PREFIX}{name}_free({PREFIX}{name} *value);\n"));
@@ -589,9 +579,9 @@ int32_t openxcvr_unified_begin_summary(const openxcvr_unified_xcvr *xcvr, openxc
         rust.push_str(&format!("    {carrier},\n"));
     }
     rust.push_str("}\n\n/// Unknown concept, wrong area or wrong value kind; nothing was changed.\n#[derive(Debug, Clone, Copy, PartialEq, Eq)]\npub struct SetError;\n\n");
-    emit_lane_storage(&mut rust, &readable_concepts);
-    emit_record_list_storage(&mut rust, &readable_concepts);
-    emit_lane_record_projection(&mut rust, &readable_concepts);
+    emit_lane_storage(&mut rust, &lowered.lane_storage_concepts());
+    emit_record_list_storage(&mut rust, &lowered.record_list_concepts());
+    emit_lane_record_projection(&mut rust, &lowered.lane_record_concepts());
     rust.push_str(&setters);
     rust.push_str(abi.lookups.trim_end());
     rust.push_str("\n\n");
@@ -609,48 +599,35 @@ int32_t openxcvr_unified_begin_summary(const openxcvr_unified_xcvr *xcvr, openxc
 }
 
 // The mirror takes typed Leaf values so it compiles without the runtime crate.
-fn emit_lane_storage(out: &mut String, concepts: &[(String, &UnifiedConcept)]) {
-    let lanes: Vec<_> = concepts
-        .iter()
-        .filter(|(_, c)| {
-            c.cardinality.as_deref() == Some("lane")
-                && matches!(
-                    c.kind.as_str(),
-                    "quantity" | "count" | "record" | "flag" | "enumeration"
-                )
-                && c.list != Some(true)
-        })
-        .collect();
+fn emit_lane_storage(out: &mut String, lanes: &[&LoweredConcept<'_>]) {
     out.push_str("enum LaneAllocation {\n");
-    for (full, _) in &lanes {
-        let name = full.replace('.', "_");
+    for c in lanes {
+        let name = &c.snake_ident;
         let variant = name.to_pascal_case();
         out.push_str(&format!("    {variant}(Box<[{PREFIX}{name}_lane]>),\n"));
     }
     out.push_str("}\n\n/// Finalized typed slices backing lane carriers in an owned C result.\n/// Moving the owner or growing its allocation list cannot move the items.\n#[derive(Default)]\npub(crate) struct LaneStorage(Vec<LaneAllocation>);\n\nimpl LaneStorage {\n    pub(crate) fn project(\n        &mut self,\n        concept: i32,\n        rows: impl IntoIterator<Item = Result<(u16, Leaf), SetError>>,\n    ) -> Result<Leaf, SetError> {\n        match (concept, rows) {\n");
-    for (full, c) in &lanes {
-        let name = full.replace('.', "_");
+    for c in lanes {
+        let name = &c.snake_ident;
         let variant = name.to_pascal_case();
         let code = format!("OPENXCVR_UNIFIED_CONCEPT_{}", name.to_uppercase());
-        let (pattern, value) = if c.kind == "record" {
-            (format!("Leaf::{variant}Record(value)"), "value".into())
-        } else if c.kind == "count" {
-            ("Leaf::Count(value)".into(), "value".into())
-        } else if c.kind == "flag" {
-            ("Leaf::Flag(value)".into(), "value".into())
-        } else if c.kind == "enumeration" {
-            let kind = c.enumeration.as_deref().expect("validated enumeration");
-            (
-                "Leaf::Enumeration { name_data, name_len, code }".into(),
-                format!("value: {PREFIX}{kind}_value {{ name: {PREFIX}text {{ data: name_data, len: name_len }}, value: code }}"),
-            )
-        } else if c.unit.as_deref() == Some("dBm") {
-            (
+        let (pattern, value) = match c.kind {
+            UnifiedValueKind::Record => (format!("Leaf::{variant}Record(value)"), "value".into()),
+            UnifiedValueKind::Count => ("Leaf::Count(value)".into(), "value".into()),
+            UnifiedValueKind::Flag => ("Leaf::Flag(value)".into(), "value".into()),
+            UnifiedValueKind::Enumeration => {
+                let kind = c.enumeration.expect("validated enumeration");
+                (
+                    "Leaf::Enumeration { name_data, name_len, code }".into(),
+                    format!("value: {PREFIX}{kind}_value {{ name: {PREFIX}text {{ data: name_data, len: name_len }}, value: code }}"),
+                )
+            }
+            UnifiedValueKind::Dbm => (
                 "Leaf::Dbm { no_power, dbm }".into(),
                 format!("value: {PREFIX}dbm {{ no_power, dbm }}"),
-            )
-        } else {
-            ("Leaf::Quantity(value)".into(), "value".into())
+            ),
+            UnifiedValueKind::Quantity => ("Leaf::Quantity(value)".into(), "value".into()),
+            UnifiedValueKind::Text => unreachable!("text concepts are not lane storage carriers"),
         };
         out.push_str(&format!(r#"            ({code}, rows) => {{
                 let items = rows.into_iter().map(|row| {{
@@ -669,26 +646,20 @@ fn emit_lane_storage(out: &mut String, concepts: &[(String, &UnifiedConcept)]) {
     out.push_str("            _ => Err(SetError),\n        }\n    }\n}\n\n");
 }
 
-fn emit_record_list_storage(out: &mut String, concepts: &[(String, &UnifiedConcept)]) {
-    let lists: Vec<_> = concepts
-        .iter()
-        .filter(|(_, c)| {
-            c.kind == "record" && c.list == Some(true) && c.cardinality.as_deref() != Some("lane")
-        })
-        .collect();
+fn emit_record_list_storage(out: &mut String, lists: &[&LoweredConcept<'_>]) {
     if lists.is_empty() {
         return;
     }
     out.push_str("/// Frozen record slices backing published C lists.\n#[derive(Default)]\npub(crate) struct RecordListStorage {\n");
-    for (full, _) in &lists {
-        let name = full.replace('.', "_");
+    for c in lists {
+        let name = &c.snake_ident;
         out.push_str(&format!(
             "    {name}: Option<Box<[{PREFIX}{name}_record]>>,\n"
         ));
     }
     out.push_str("}\n\nimpl RecordListStorage {\n    pub(crate) fn project(\n        &mut self,\n        concept: i32,\n        rows: Vec<Vec<(i32, Leaf)>>,\n    ) -> Result<Leaf, SetError> {\n        match concept {\n");
-    for (full, _) in &lists {
-        let name = full.replace('.', "_");
+    for c in lists {
+        let name = &c.snake_ident;
         let variant = name.to_pascal_case();
         let code = format!("OPENXCVR_UNIFIED_CONCEPT_{}", name.to_uppercase());
         out.push_str(&format!(
@@ -711,42 +682,18 @@ fn emit_record_list_storage(out: &mut String, concepts: &[(String, &UnifiedConce
     out.push_str("            _ => Err(SetError),\n        }\n    }\n}\n\n");
 }
 
-fn emit_lane_record_projection(out: &mut String, concepts: &[(String, &UnifiedConcept)]) {
-    let records: Vec<_> = concepts
-        .iter()
-        .filter(|(_, c)| {
-            c.cardinality.as_deref() == Some("lane") && c.kind == "record" && c.list != Some(true)
-        })
-        .collect();
+fn emit_lane_record_projection(out: &mut String, records: &[&LoweredConcept<'_>]) {
     if records.is_empty() {
         return;
     }
     out.push_str("pub(crate) fn project_lane_record(concept: i32, members: impl IntoIterator<Item = (i32, Leaf)>) -> Result<Leaf, SetError> {\n    match concept {\n");
-    for (full, _) in records {
-        let name = full.replace('.', "_");
+    for c in records {
+        let name = &c.snake_ident;
         let variant = name.to_pascal_case();
         let code = format!("OPENXCVR_UNIFIED_CONCEPT_{}", name.to_uppercase());
         out.push_str(&format!("        {code} => {{\n            let mut record = {PREFIX}{name}_record::default();\n            for (code, leaf) in members {{ record.set(code, leaf)?; }}\n            Ok(Leaf::{variant}Record(record))\n        }},\n"));
     }
     out.push_str("        _ => Err(SetError),\n    }\n}\n\n");
-}
-
-fn code(code: Option<i32>, name: &str) -> anyhow::Result<i32> {
-    code.filter(|value| *value > 0).with_context(|| {
-        format!("{name}: missing or invalid stable code (validate the model first)")
-    })
-}
-
-fn flatten<'a>(
-    concept: &'a UnifiedConcept,
-    prefix: &str,
-    out: &mut Vec<(String, &'a UnifiedConcept)>,
-) {
-    let full = format!("{prefix}{}", concept.name);
-    out.push((full.clone(), concept));
-    for member in concept.members.as_deref().unwrap_or(&[]) {
-        flatten(member, &format!("{full}."), out);
-    }
 }
 
 #[derive(Clone)]
@@ -883,17 +830,17 @@ impl Abi {
         carriers: &mut Vec<String>,
     ) -> anyhow::Result<Ty> {
         let name = full.replace('.', "_");
-        let mut ty = match c.kind.as_str() {
-            "text" => Ty::named("text"),
-            "count" => Ty::U64,
-            "flag" => Ty::Bool,
-            "quantity" if c.unit.as_deref() == Some("dBm") => Ty::named("dbm"),
-            "quantity" => Ty::Double,
-            "enumeration" => Ty::named(&format!(
+        let mut ty = match UnifiedValueKind::parse(&c.kind, c.unit.as_deref(), full)? {
+            UnifiedValueKind::Text => Ty::named("text"),
+            UnifiedValueKind::Count => Ty::U64,
+            UnifiedValueKind::Flag => Ty::Bool,
+            UnifiedValueKind::Dbm => Ty::named("dbm"),
+            UnifiedValueKind::Quantity => Ty::Double,
+            UnifiedValueKind::Enumeration => Ty::named(&format!(
                 "{}_value",
                 c.enumeration.as_deref().context("enumeration absent")?
             )),
-            "record" => {
+            UnifiedValueKind::Record => {
                 let mut fields = Vec::new();
                 for child in c.members.as_deref().unwrap_or(&[]) {
                     let ty =
@@ -904,7 +851,6 @@ impl Abi {
                 carriers.push(format!("{}Record({})", name.to_pascal_case(), ty.rust()));
                 ty
             }
-            other => bail!("{full}: unknown unified kind {other}"),
         };
         if c.list == Some(true) {
             ty = self.structure(
@@ -957,20 +903,31 @@ fn setter(
     } else if c.list == Some(true) {
         (format!("{ident}List(value)"), "value".to_string())
     } else {
-        match c.kind.as_str() {
-        "text" => ("Text { data, len }".into(), format!("{PREFIX}text {{ data, len }}")),
-        "count" => ("Count(value)".into(), "value".into()),
-        "flag" => ("Flag(value)".into(), "value".into()),
-        "quantity" if c.unit.as_deref() == Some("dBm") => ("Dbm { no_power, dbm }".into(), format!("{PREFIX}dbm {{ no_power, dbm }}")),
-        "quantity" => ("Quantity(value)".into(), "value".into()),
-        "enumeration" => ("Enumeration { name_data, name_len, code }".into(), format!("{PREFIX}{}_value {{ name: {PREFIX}text {{ data: name_data, len: name_len }}, value: code }}", c.enumeration.as_deref().context("enumeration absent")?)),
-        "record" => (format!("{ident}Record(value)"), "value".into()),
-        other => bail!("{full}: unknown unified kind {other}"),
-    }
+        match UnifiedValueKind::parse(&c.kind, c.unit.as_deref(), full)? {
+            UnifiedValueKind::Text => (
+                "Text { data, len }".into(),
+                format!("{PREFIX}text {{ data, len }}"),
+            ),
+            UnifiedValueKind::Count => ("Count(value)".into(), "value".into()),
+            UnifiedValueKind::Flag => ("Flag(value)".into(), "value".into()),
+            UnifiedValueKind::Dbm => (
+                "Dbm { no_power, dbm }".into(),
+                format!("{PREFIX}dbm {{ no_power, dbm }}"),
+            ),
+            UnifiedValueKind::Quantity => ("Quantity(value)".into(), "value".into()),
+            UnifiedValueKind::Enumeration => (
+                "Enumeration { name_data, name_len, code }".into(),
+                format!(
+                    "{PREFIX}{}_value {{ name: {PREFIX}text {{ data: name_data, len: name_len }}, value: code }}",
+                    c.enumeration.as_deref().context("enumeration absent")?
+                ),
+            ),
+            UnifiedValueKind::Record => (format!("{ident}Record(value)"), "value".into()),
+        }
     };
     out.push_str(&format!(
         "            ({}, Leaf::{pattern}) => {{\n                self.{target} = {value};\n",
-        code(c.code, full)?
+        require_positive_code(c.code, full)?
     ));
     if !is_text(c) {
         let prefix = target

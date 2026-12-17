@@ -1,5 +1,6 @@
 //! Vocabulary-derived, PSR-4-autoloadable PHP readonly values and area calls.
 use crate::ir::unified::{ControlPlanCall, UnifiedConcept, UnifiedFile, UnifiedModel};
+use crate::ir::unified_lower::{LoweredUnified, UnifiedValueKind};
 use anyhow::{bail, Context};
 use heck::{ToLowerCamelCase, ToPascalCase};
 use std::fmt::Write;
@@ -11,20 +12,12 @@ fn quote(s: &str) -> String {
     format!("'{}'", s.replace('\\', "\\\\").replace('\'', "\\'"))
 }
 fn descriptor(c: &UnifiedConcept, inherited_lane: bool) -> anyhow::Result<String> {
-    let mut out = format!(
-        "['kind' => {}",
-        quote(
-            if c.kind == "quantity" && c.unit.as_deref() == Some("dBm") {
-                "dbm"
-            } else {
-                &c.kind
-            }
-        )
-    );
+    let kind = UnifiedValueKind::parse(&c.kind, c.unit.as_deref(), &c.name)?;
+    let mut out = format!("['kind' => {}", quote(kind.descriptor_kind()));
     if let Some(e) = &c.enumeration {
         write!(out, ", 'enum' => {}", quote(e))?;
     }
-    if c.kind == "record" {
+    if kind == UnifiedValueKind::Record {
         write!(out, ", 'class' => {}::class", c.name.to_pascal_case())?;
     }
     if c.list == Some(true) {
@@ -35,42 +28,6 @@ fn descriptor(c: &UnifiedConcept, inherited_lane: bool) -> anyhow::Result<String
     }
     out.push(']');
     Ok(out)
-}
-fn codes(out: &mut String, c: &UnifiedConcept, prefix: &str) -> anyhow::Result<()> {
-    let name = format!("{prefix}{}", c.name);
-    writeln!(
-        out,
-        "{} => {},",
-        quote(&name),
-        c.code.context("missing concept code")?
-    )?;
-    for member in c.members.iter().flatten() {
-        codes(out, member, &format!("{name}."))?;
-    }
-    Ok(())
-}
-fn descriptors(
-    out: &mut String,
-    c: &UnifiedConcept,
-    prefix: &str,
-    inherited_lane: bool,
-) -> anyhow::Result<()> {
-    let name = format!("{prefix}{}", c.name);
-    writeln!(
-        out,
-        "{} => {},",
-        quote(&name),
-        descriptor(c, inherited_lane)?
-    )?;
-    for member in c.members.iter().flatten() {
-        descriptors(
-            out,
-            member,
-            &format!("{name}."),
-            c.cardinality.as_deref() == Some("lane"),
-        )?;
-    }
-    Ok(())
 }
 fn structure(
     name: &str,
@@ -93,15 +50,14 @@ fn structure(
         let ty = if c.list == Some(true) || c.cardinality.as_deref() == Some("lane") {
             "array".into()
         } else {
-            match c.kind.as_str() {
-                "text" => "string".into(),
-                "count" => "int".into(),
-                "flag" => "bool".into(),
-                "quantity" if c.unit.as_deref() == Some("dBm") => "Dbm".into(),
-                "quantity" => "float".into(),
-                "enumeration" => "Enumerated".into(),
-                "record" => c.name.to_pascal_case(),
-                other => bail!("Unknown PHP unified kind {other}"),
+            match UnifiedValueKind::parse(&c.kind, c.unit.as_deref(), &c.name)? {
+                UnifiedValueKind::Text => "string".into(),
+                UnifiedValueKind::Count => "int".into(),
+                UnifiedValueKind::Flag => "bool".into(),
+                UnifiedValueKind::Dbm => "Dbm".into(),
+                UnifiedValueKind::Quantity => "float".into(),
+                UnifiedValueKind::Enumeration => "Enumerated".into(),
+                UnifiedValueKind::Record => c.name.to_pascal_case(),
             }
         };
         let field = &c.name;
@@ -121,40 +77,48 @@ fn records(files: &mut Vec<UnifiedFile>, c: &UnifiedConcept) -> anyhow::Result<(
 }
 /// Emit separate PSR-4 files; loading any class never loads native code.
 pub fn emit_unified(model: &UnifiedModel) -> anyhow::Result<Vec<UnifiedFile>> {
+    let lowered = LoweredUnified::lower(model)?;
     let mut files = Vec::new();
     let mut types = "final class Types {\npublic const CONCEPT_CODES = [\n".to_owned();
-    for a in &model.areas {
-        for c in &a.concepts {
-            codes(&mut types, c, "")?;
-        }
-    }
-    types.push_str("];\npublic const CONCEPT_TYPES = [\n");
-    for a in &model.areas {
-        for c in &a.concepts {
-            descriptors(&mut types, c, "", false)?;
-            records(&mut files, c)?;
-        }
-    }
-    types.push_str("];\npublic const AREA_CODES = [\n");
-    for a in &model.vocabulary.areas {
+    for c in &lowered.concepts {
         writeln!(
             types,
             "{} => {},",
-            quote(&a.name),
-            a.code.context("missing area code")?
+            quote(&c.full_name),
+            c.code.context("missing concept code")?
         )?;
     }
-    let area_calls: Vec<_> = model.area_calls().collect();
+    types.push_str("];\npublic const CONCEPT_TYPES = [\n");
+    for c in &lowered.concepts {
+        writeln!(
+            types,
+            "{} => {},",
+            quote(&c.full_name),
+            descriptor(c.source, c.inherited_lane)?
+        )?;
+        if !c.is_member {
+            records(&mut files, c.source)?;
+        }
+    }
+    types.push_str("];\npublic const AREA_CODES = [\n");
+    for a in &lowered.areas {
+        writeln!(
+            types,
+            "{} => {},",
+            quote(&a.area.name),
+            a.area.code.context("missing area code")?
+        )?;
+    }
     types.push_str("];\npublic const AREA_CALLS = [\n");
-    for (a, _) in &area_calls {
-        writeln!(types, "{} => {},", quote(&a.name), quote(&a.call))?;
+    for a in lowered.callable_areas() {
+        writeln!(types, "{} => {},", quote(&a.area.name), quote(&a.area.call))?;
     }
     types.push_str("];\npublic const DIRECT_AREA_CALLS = [\n");
     let mut declarations = String::new();
-    for (a, direct) in &area_calls {
-        if *direct {
-            writeln!(types, "{} => {},", quote(&a.name), quote(&a.call))?;
-            writeln!(declarations, "int32_t openxcvr_unified_read_{}_json(openxcvr_unified_xcvr *, char **, size_t *);", a.call)?;
+    for a in lowered.callable_areas() {
+        if a.direct_c_export {
+            writeln!(types, "{} => {},", quote(&a.area.name), quote(&a.area.call))?;
+            writeln!(declarations, "int32_t openxcvr_unified_read_{}_json(openxcvr_unified_xcvr *, char **, size_t *);", a.area.call)?;
         }
     }
     writeln!(
@@ -173,27 +137,19 @@ pub fn emit_unified(model: &UnifiedModel) -> anyhow::Result<Vec<UnifiedFile>> {
     types.push_str("];\n}\n");
     files.push(file("Types", types));
     let mut calls = "trait AreaMethods {\n".to_owned();
-    for a in model.vocabulary.areas.iter().filter(|a| !a.plan_only) {
-        let concepts = model
-            .areas
-            .iter()
-            .find(|d| d.area == a.name)
-            .map_or(&[][..], |d| d.concepts.as_slice());
-        let name = a.name.to_pascal_case();
-        files.push(structure(&name, concepts, Some(&a.name))?);
-        if area_calls
-            .iter()
-            .any(|(callable, _)| callable.name == a.name)
-        {
+    for a in lowered.readable_areas() {
+        let name = a.area.name.to_pascal_case();
+        files.push(structure(&name, a.primary_concepts(), Some(&a.area.name))?);
+        if a.callable {
             writeln!(
                 calls,
                 "public function {}(): {name} {{ return {name}::fromJson($this->readArea({})); }}",
-                a.call.to_lower_camel_case(),
-                quote(&a.name)
+                a.area.call.to_lower_camel_case(),
+                quote(&a.area.name)
             )?;
         }
     }
-    for (concept, call) in model.control_plans() {
+    for (concept, call) in &lowered.control_plans {
         let (args, values, doc) = match call {
             ControlPlanCall::TxDisable => (
                 "?int $lane, bool $on",

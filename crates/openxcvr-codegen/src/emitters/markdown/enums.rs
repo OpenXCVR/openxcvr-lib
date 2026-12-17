@@ -1,5 +1,6 @@
 //! Per-enum Markdown reference rendering.
 
+use crate::ir::doc_facts::{enum_revision_applicability, recorded_description};
 use crate::ir::enums::{EntryValue, EnumEntry, EnumSchema};
 use crate::ir::naming::camel_to_snake;
 
@@ -16,7 +17,7 @@ const NOT_RECORDED: &str = "not recorded";
 /// disclosure byte-for-byte; annotated enums state the domain limit and list
 /// each entry's window with its recorded (validated) revision strings.
 fn revision_applicability_lines(schema: &EnumSchema) -> String {
-    let (statement, annotated) = crate::emitters::enum_revision_applicability(schema);
+    let (statement, annotated) = enum_revision_applicability(schema);
     if annotated.is_empty() {
         return format!("- {statement}\n");
     }
@@ -63,12 +64,7 @@ pub fn emit_enum_doc(source_rel: &str, schema: &EnumSchema) -> String {
     // (md_text applies the established table/HTML escaping and flattens
     // line breaks). Unrecorded stays absent — nothing substitutes, and the
     // references for enums without one are byte-identical to before.
-    if let Some(desc) = schema
-        .description
-        .as_deref()
-        .map(str::trim)
-        .filter(|d| !d.is_empty())
-    {
+    if let Some(desc) = recorded_description(schema.description.as_deref()) {
         out.push_str(&format!("- Description: {}\n", md_text(desc)));
     }
     out.push_str(&format!("- Spec: {}\n", spec_line(schema)));

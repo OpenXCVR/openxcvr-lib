@@ -1,35 +1,28 @@
-use crate::ir::decoded_page::{DecodedField, DecodedPage, InstanceLoop, Position, WireShape};
+use crate::ir::decoded_page::{
+    DecodedField, DecodedPage, Endian, LoweredWireKind, Position, WireShape,
+};
 use crate::ir::naming::{CSharpNaming, NamingPolicy};
-use crate::ir::pages::{page_base, FieldType, PageSchema};
+use crate::ir::pages::PageSchema;
 
 /// C# scalar type. `ulong` for u64; `long` for values exceeding signed 32-bit
 /// (u32be, 4/8-byte bitmaps); `int` otherwise.
-fn cs_type(f: WireShape<'_>, has_bit_offset: bool) -> Option<&'static str> {
-    match f.ty {
-        FieldType::Bool => Some("bool"),
-        FieldType::U2
-        | FieldType::U3
-        | FieldType::U4
-        | FieldType::U5
-        | FieldType::U6
-        | FieldType::U7
-        | FieldType::U8
-        | FieldType::I8
-        | FieldType::EnumRef
-        | FieldType::U16Be
-        | FieldType::I16Be
-        | FieldType::U16Le
-        | FieldType::I32Be
-        | FieldType::F16Be
-        | FieldType::X16Be => Some("int"),
-        FieldType::U32Be => Some("long"),
-        FieldType::U64Le | FieldType::U64Be => Some("ulong"),
-        FieldType::Bitmap => Some(match f.size_bytes.unwrap_or(1) {
-            n if !has_bit_offset && f.declared_bit_width.is_none() && n >= 4 => "long",
-            _ => "int",
-        }),
-        FieldType::Ascii => Some("string"),
-        FieldType::Bytes | FieldType::Composite => Some("byte[]"),
+fn cs_type(kind: LoweredWireKind) -> &'static str {
+    match kind {
+        LoweredWireKind::Bool => "bool",
+        LoweredWireKind::Int {
+            size: 4,
+            signed: false,
+            ..
+        } => "long",
+        LoweredWireKind::Int { size: 8, .. } => "ulong",
+        LoweredWireKind::BitmapBytes { size } if size >= 4 => "long",
+        LoweredWireKind::BitSlice { .. }
+        | LoweredWireKind::Int { .. }
+        | LoweredWireKind::Raw16Be { .. }
+        | LoweredWireKind::EnumRef { .. }
+        | LoweredWireKind::BitmapBytes { .. } => "int",
+        LoweredWireKind::Ascii { .. } => "string",
+        LoweredWireKind::Bytes { .. } => "byte[]",
     }
 }
 
@@ -38,83 +31,97 @@ fn bp(method: &str, o: usize, len: usize) -> String {
 }
 
 fn decode_scalar_cs(f: WireShape<'_>, pos: Position) -> String {
-    let o = pos.byte as usize;
-    let bo = pos.bit_offset();
-    let bw = f.packed_bits();
+    let op = f.lower_op(pos);
+    let o = op.byte;
+    let bo = op.bit;
 
-    match f.ty {
-        FieldType::Bool => format!("((buf[{o}] >> {bo}) & 0x1) != 0"),
-        FieldType::U2
-        | FieldType::U3
-        | FieldType::U4
-        | FieldType::U5
-        | FieldType::U6
-        | FieldType::U7 => {
-            let mask = (1u32 << bw) - 1;
+    match op.kind {
+        LoweredWireKind::Bool => format!("((buf[{o}] >> {bo}) & 0x1) != 0"),
+        LoweredWireKind::BitSlice { mask, .. } => {
             if bo == 0 {
                 format!("(buf[{o}] & 0x{mask:X})")
             } else {
                 format!("((buf[{o}] >> {bo}) & 0x{mask:X})")
             }
         }
-        FieldType::U8 => format!("(int)buf[{o}]"),
-        // Two-byte enum_ref fields (SFF-8636 v2.12 § 7 Table 7-1 / SFF-8472
-        // v12.5a § 13 Table 13-1 "128-129 | 2 | Format ID | CA1Bh") carry a
-        // 16-bit big-endian enum value; read the full width (mirrors the
-        // Rust emitter's decode_at enum branch).
-        FieldType::EnumRef if f.size_bytes == Some(2) => {
+        LoweredWireKind::Int {
+            size: 1,
+            signed: false,
+            ..
+        }
+        | LoweredWireKind::EnumRef { size: 1 }
+        | LoweredWireKind::BitmapBytes { size: 1 } => format!("(int)buf[{o}]"),
+        LoweredWireKind::Int {
+            size: 1,
+            signed: true,
+            ..
+        } => format!("(int)(sbyte)buf[{o}]"),
+        LoweredWireKind::Int {
+            size: 2,
+            signed: false,
+            endian: Endian::Big,
+        }
+        | LoweredWireKind::Raw16Be { .. }
+        | LoweredWireKind::EnumRef { size: 2 }
+        | LoweredWireKind::BitmapBytes { size: 2 } => {
             format!("(int){}", bp("ReadUInt16BigEndian", o, 2))
         }
-        FieldType::EnumRef => format!("(int)buf[{o}]"),
-        FieldType::I8 => format!("(int)(sbyte)buf[{o}]"),
-        FieldType::U16Be => format!("(int){}", bp("ReadUInt16BigEndian", o, 2)),
-        FieldType::I16Be => format!("(int){}", bp("ReadInt16BigEndian", o, 2)),
-        FieldType::U16Le => format!("(int){}", bp("ReadUInt16LittleEndian", o, 2)),
-        FieldType::U32Be => format!("(long){}", bp("ReadUInt32BigEndian", o, 4)),
-        FieldType::I32Be => bp("ReadInt32BigEndian", o, 4),
-        FieldType::U64Le => bp("ReadUInt64LittleEndian", o, 8),
-        FieldType::U64Be => bp("ReadUInt64BigEndian", o, 8),
-        FieldType::F16Be | FieldType::X16Be => format!("(int){}", bp("ReadUInt16BigEndian", o, 2)),
-        FieldType::Bitmap => {
-            if f.is_bit_slice(pos) {
-                let mask = (1u64 << bw) - 1;
-                if bo == 0 {
-                    format!("(buf[{o}] & 0x{mask:X})")
-                } else {
-                    format!("((buf[{o}] >> {bo}) & 0x{mask:X})")
-                }
-            } else {
-                match f.size_bytes.unwrap_or(1) {
-                    1 => format!("(int)buf[{o}]"),
-                    2 => format!("(int){}", bp("ReadUInt16BigEndian", o, 2)),
-                    4 => format!("(long){}", bp("ReadUInt32BigEndian", o, 4)),
-                    8 => format!("(long){}", bp("ReadUInt64BigEndian", o, 8)),
-                    n => {
-                        let ty = if n == 3 { "int" } else { "long" };
-                        (0..n as usize)
-                            .map(|i| {
-                                let byte = format!("({ty})buf[{}]", o + i);
-                                let shift = (n as usize - i - 1) * 8;
-                                if shift == 0 {
-                                    byte
-                                } else {
-                                    format!("({byte} << {shift})")
-                                }
-                            })
-                            .collect::<Vec<_>>()
-                            .join(" | ")
-                    }
-                }
-            }
+        LoweredWireKind::Int {
+            size: 2,
+            signed: true,
+            endian: Endian::Big,
+        } => format!("(int){}", bp("ReadInt16BigEndian", o, 2)),
+        LoweredWireKind::Int {
+            size: 2,
+            signed: false,
+            endian: Endian::Little,
+        } => format!("(int){}", bp("ReadUInt16LittleEndian", o, 2)),
+        LoweredWireKind::Int {
+            size: 4,
+            signed: false,
+            endian: Endian::Big,
         }
-        FieldType::Ascii => {
-            let size = f.size_bytes.unwrap_or(1) as usize;
+        | LoweredWireKind::BitmapBytes { size: 4 } => {
+            format!("(long){}", bp("ReadUInt32BigEndian", o, 4))
+        }
+        LoweredWireKind::Int {
+            size: 4,
+            signed: true,
+            endian: Endian::Big,
+        } => bp("ReadInt32BigEndian", o, 4),
+        LoweredWireKind::Int {
+            size: 8,
+            signed: false,
+            endian: Endian::Little,
+        } => bp("ReadUInt64LittleEndian", o, 8),
+        LoweredWireKind::Int {
+            size: 8,
+            signed: false,
+            endian: Endian::Big,
+        } => bp("ReadUInt64BigEndian", o, 8),
+        LoweredWireKind::BitmapBytes { size: 8 } => {
+            format!("(long){}", bp("ReadUInt64BigEndian", o, 8))
+        }
+        LoweredWireKind::BitmapBytes { size } => {
+            let ty = if size == 3 { "int" } else { "long" };
+            (0..size)
+                .map(|i| {
+                    let byte = format!("({ty})buf[{}]", o + i);
+                    let shift = (size - i - 1) * 8;
+                    if shift == 0 {
+                        byte
+                    } else {
+                        format!("({byte} << {shift})")
+                    }
+                })
+                .collect::<Vec<_>>()
+                .join(" | ")
+        }
+        LoweredWireKind::Ascii { size } => {
             format!("System.Text.Encoding.ASCII.GetString(buf, {o}, {size}).TrimEnd(' ')")
         }
-        FieldType::Bytes | FieldType::Composite => {
-            let size = f.size_bytes.unwrap_or(1) as usize;
-            format!("buf[{o}..{}]", o + size)
-        }
+        LoweredWireKind::Bytes { size, .. } => format!("buf[{o}..{}]", o + size),
+        _ => unreachable!("unexpected lowered wire kind: {:?}", op.kind),
     }
 }
 
@@ -133,18 +140,8 @@ fn array_type(elem: &str) -> String {
 }
 
 fn emit_scalar_field(f: DecodedField<'_>) -> Option<FieldEmit> {
-    let pos = f.scalar_position()?;
-    if matches!(
-        f.wire.ty,
-        FieldType::Ascii | FieldType::Bytes | FieldType::Composite
-    ) && f.wire.size_bytes.is_none()
-    {
-        return None;
-    }
-    let ty = cs_type(f.wire, f.bit.recorded.is_some())?.to_string();
-    if pos.byte < 0 {
-        return None;
-    }
+    let pos = f.scalar_read_position()?;
+    let ty = cs_type(f.field_wire_kind()).to_string();
     Some(FieldEmit {
         ty,
         name: CSharpNaming.field_name(&f.source.name),
@@ -152,23 +149,13 @@ fn emit_scalar_field(f: DecodedField<'_>) -> Option<FieldEmit> {
     })
 }
 
-fn emit_instanced_field(f: DecodedField<'_>, inst: InstanceLoop<'_>) -> Option<FieldEmit> {
-    if matches!(
-        f.wire.ty,
-        FieldType::Ascii | FieldType::Bytes | FieldType::Composite
-    ) && f.wire.size_bytes.is_none()
-    {
-        return None;
-    }
-    let elem = cs_type(f.wire, f.bit.recorded.is_some())?;
-    let mut elems: Vec<String> = Vec::new();
-    for i in inst.indices() {
-        let pos = f.instance_position(i).ok()?;
-        if pos.byte < 0 || pos.bit_offset() < 0 {
-            return None;
-        }
-        elems.push(decode_scalar_cs(f.wire, pos));
-    }
+fn emit_instanced_field(f: DecodedField<'_>) -> Option<FieldEmit> {
+    let elem = cs_type(f.field_wire_kind());
+    let positions = f.instance_read_positions()?;
+    let elems: Vec<String> = positions
+        .into_iter()
+        .map(|pos| decode_scalar_cs(f.wire, pos))
+        .collect();
     Some(FieldEmit {
         ty: array_type(elem),
         name: CSharpNaming.field_name(&f.source.name),
@@ -178,92 +165,85 @@ fn emit_instanced_field(f: DecodedField<'_>, inst: InstanceLoop<'_>) -> Option<F
 
 /// C# encode body — inverse of `decode_scalar_cs` — into `byte[] buf`.
 fn encode_scalar_cs(f: WireShape<'_>, pos: Position) -> String {
-    let o = pos.byte as usize;
-    let bo = pos.bit_offset();
+    let op = f.lower_op(pos);
+    let o = op.byte;
+    let bo = op.bit;
     let bp = "System.Buffers.Binary.BinaryPrimitives";
-    match f.ty {
-        FieldType::Bool => {
+    match op.kind {
+        LoweredWireKind::Bool => {
             format!("buf[{o}] = (byte)((buf[{o}] & ~(1 << {bo})) | ((value ? 1 : 0) << {bo}));")
         }
-        FieldType::U2
-        | FieldType::U3
-        | FieldType::U4
-        | FieldType::U5
-        | FieldType::U6
-        | FieldType::U7 => {
-            let mask = (1u32 << f.packed_bits()) - 1;
-            format!(
-                "buf[{o}] = (byte)((buf[{o}] & ~(0x{mask:X} << {bo})) | ((value & 0x{mask:X}) << {bo}));"
-            )
+        LoweredWireKind::BitSlice { mask, .. } => format!(
+            "buf[{o}] = (byte)((buf[{o}] & ~(0x{mask:X} << {bo})) | ((value & 0x{mask:X}) << {bo}));"
+        ),
+        LoweredWireKind::Int { size: 1, .. }
+        | LoweredWireKind::EnumRef { size: 1 }
+        | LoweredWireKind::BitmapBytes { size: 1 } => format!("buf[{o}] = (byte)value;"),
+        LoweredWireKind::Int {
+            size: 2,
+            signed: false,
+            endian: Endian::Big,
         }
-        FieldType::U8 | FieldType::I8 => format!("buf[{o}] = (byte)value;"),
-        // Two-byte enum_ref values encode big-endian at the field width —
-        // the exact inverse of the decode branch.
-        FieldType::EnumRef if f.size_bytes == Some(2) => {
+        | LoweredWireKind::Raw16Be { .. }
+        | LoweredWireKind::EnumRef { size: 2 }
+        | LoweredWireKind::BitmapBytes { size: 2 } => {
             format!("{bp}.WriteUInt16BigEndian(buf.AsSpan({o}, 2), (ushort)value);")
         }
-        FieldType::EnumRef => format!("buf[{o}] = (byte)value;"),
-        FieldType::U16Be => {
-            format!("{bp}.WriteUInt16BigEndian(buf.AsSpan({o}, 2), (ushort)value);")
+        LoweredWireKind::Int {
+            size: 2,
+            signed: true,
+            endian: Endian::Big,
+        } => format!("{bp}.WriteInt16BigEndian(buf.AsSpan({o}, 2), (short)value);"),
+        LoweredWireKind::Int {
+            size: 2,
+            signed: false,
+            endian: Endian::Little,
+        } => format!("{bp}.WriteUInt16LittleEndian(buf.AsSpan({o}, 2), (ushort)value);"),
+        LoweredWireKind::Int {
+            size: 4,
+            signed: false,
+            endian: Endian::Big,
         }
-        FieldType::I16Be => format!("{bp}.WriteInt16BigEndian(buf.AsSpan({o}, 2), (short)value);"),
-        FieldType::U16Le => {
-            format!("{bp}.WriteUInt16LittleEndian(buf.AsSpan({o}, 2), (ushort)value);")
+        | LoweredWireKind::BitmapBytes { size: 4 } => {
+            format!("{bp}.WriteUInt32BigEndian(buf.AsSpan({o}, 4), (uint)value);")
         }
-        FieldType::U32Be => format!("{bp}.WriteUInt32BigEndian(buf.AsSpan({o}, 4), (uint)value);"),
-        FieldType::I32Be => format!("{bp}.WriteInt32BigEndian(buf.AsSpan({o}, 4), value);"),
-        FieldType::U64Le => {
-            format!("{bp}.WriteUInt64LittleEndian(buf.AsSpan({o}, 8), value);")
+        LoweredWireKind::Int {
+            size: 4,
+            signed: true,
+            endian: Endian::Big,
+        } => format!("{bp}.WriteInt32BigEndian(buf.AsSpan({o}, 4), value);"),
+        LoweredWireKind::Int {
+            size: 8,
+            signed: false,
+            endian: Endian::Little,
+        } => format!("{bp}.WriteUInt64LittleEndian(buf.AsSpan({o}, 8), value);"),
+        LoweredWireKind::Int {
+            size: 8,
+            signed: false,
+            endian: Endian::Big,
+        } => format!("{bp}.WriteUInt64BigEndian(buf.AsSpan({o}, 8), value);"),
+        LoweredWireKind::BitmapBytes { size: 8 } => {
+            format!("{bp}.WriteUInt64BigEndian(buf.AsSpan({o}, 8), (ulong)value);")
         }
-        FieldType::U64Be => {
-            format!("{bp}.WriteUInt64BigEndian(buf.AsSpan({o}, 8), value);")
-        }
-        FieldType::F16Be | FieldType::X16Be => {
-            format!("{bp}.WriteUInt16BigEndian(buf.AsSpan({o}, 2), (ushort)value);")
-        }
-        FieldType::Bitmap => {
-            if f.is_bit_slice(pos) {
-                let mask = (1u64 << f.packed_bits()) - 1;
-                format!(
-                    "buf[{o}] = (byte)((buf[{o}] & ~(0x{mask:X} << {bo})) | ((value & 0x{mask:X}) << {bo}));"
-                )
-            } else {
-                match f.size_bytes.unwrap_or(1) {
-                    1 => format!("buf[{o}] = (byte)value;"),
-                    2 => format!("{bp}.WriteUInt16BigEndian(buf.AsSpan({o}, 2), (ushort)value);"),
-                    4 => format!("{bp}.WriteUInt32BigEndian(buf.AsSpan({o}, 4), (uint)value);"),
-                    8 => format!("{bp}.WriteUInt64BigEndian(buf.AsSpan({o}, 8), (ulong)value);"),
-                    n => format!("for (int i = 0; i < {n}; i++) buf[{o} + i] = (byte)((value >> (({n} - 1 - i) * 8)) & 0xFF);"),
-                }
-            }
-        }
-        FieldType::Ascii => {
-            let n = f.size_bytes.unwrap_or(1) as usize;
-            format!(
-                "var s = System.Text.Encoding.ASCII.GetBytes(value);\n            for (int i = 0; i < {n}; i++) buf[{o} + i] = i < s.Length ? s[i] : (byte)' ';"
-            )
-        }
-        FieldType::Bytes | FieldType::Composite => {
-            let n = f.size_bytes.unwrap_or(1) as usize;
-            format!("for (int i = 0; i < {n}; i++) buf[{o} + i] = i < value.Length ? value[i] : (byte)0;")
-        }
+        LoweredWireKind::BitmapBytes { size } => format!(
+            "for (int i = 0; i < {size}; i++) buf[{o} + i] = (byte)((value >> (({size} - 1 - i) * 8)) & 0xFF);"
+        ),
+        LoweredWireKind::Ascii { size } => format!(
+            "var s = System.Text.Encoding.ASCII.GetBytes(value);\n            for (int i = 0; i < {size}; i++) buf[{o} + i] = i < s.Length ? s[i] : (byte)' ';"
+        ),
+        LoweredWireKind::Bytes { size, .. } => format!(
+            "for (int i = 0; i < {size}; i++) buf[{o} + i] = i < value.Length ? value[i] : (byte)0;"
+        ),
+        _ => unreachable!("unexpected lowered wire kind: {:?}", op.kind),
     }
 }
 
 /// Emit a static `Set<Field>(byte[], value)` for a writable scalar field.
-/// Instanced C# setters are deferred (follow-up).
 fn emit_setter_cs(f: DecodedField<'_>) -> Option<String> {
-    if !f.setter_eligible {
+    if !f.setter_eligible || !f.has_known_byte_extent() {
         return None;
     }
-    if matches!(
-        f.wire.ty,
-        FieldType::Ascii | FieldType::Bytes | FieldType::Composite
-    ) && f.wire.size_bytes.is_none()
-    {
-        return None;
-    }
-    let ty = cs_type(f.wire, f.bit.recorded.is_some())?;
+    let ty = cs_type(f.field_wire_kind());
     let method = CSharpNaming.field_name(&f.source.name);
 
     // Scalar.
@@ -275,10 +255,9 @@ fn emit_setter_cs(f: DecodedField<'_>) -> Option<String> {
     }
 
     // Instanced: switch on index.
-    if let Some(inst) = f.instances {
+    if let Some(positions) = f.instance_setter_positions() {
         let mut arms = String::new();
-        for (n, i) in inst.indices().enumerate() {
-            let pos = f.instance_setter_position(i)?;
+        for (n, pos) in positions.into_iter().enumerate() {
             let body: String = encode_scalar_cs(f.wire, pos)
                 .lines()
                 .map(|l| format!("                    {}", l.trim_start()))
@@ -297,47 +276,18 @@ fn emit_setter_cs(f: DecodedField<'_>) -> Option<String> {
 
 /// Emit a static `RecomputeChecksums(byte[] buf)` for every page that has
 /// ≥1 sum8 checksum field. Mirrors the Rust emitter's block.
-fn emit_recompute_checksums_cs(schema: &PageSchema) -> String {
-    let base = page_base(schema);
-    let size = schema.size_bytes.unwrap_or(128) as i64;
-
-    // Collect (chk_idx, cov_start, cov_end) triples for every sum8 field.
-    let chksum_fields: Vec<(i64, i64, i64)> = schema
-        .value_fields()
-        .filter_map(|f| {
-            let flat_offset = f.offset? as i64;
-            let (flat_start, flat_end) = f.checksum_region()?;
-            let chk_idx = flat_offset - base;
-            let cov_start = flat_start as i64 - base;
-            let cov_end = flat_end as i64 - base;
-            assert!(
-                chk_idx >= 0
-                    && chk_idx < size
-                    && cov_start >= 0
-                    && cov_start <= cov_end
-                    && cov_end < size,
-                "{}: checksum at flat {} covering flat [{},{}] \
-                 out of bounds for page_base {}, size {}",
-                schema.id,
-                flat_offset,
-                flat_start,
-                flat_end,
-                base,
-                size
-            );
-            Some((chk_idx, cov_start, cov_end))
-        })
-        .collect();
-
-    if chksum_fields.is_empty() {
+fn emit_recompute_checksums_cs(page: DecodedPage<'_>) -> String {
+    let checksums = page.checksum_plan();
+    if checksums.is_empty() {
         return String::new();
     }
 
     let mut out = String::new();
     out.push_str("\n        public static void RecomputeChecksums(byte[] buf)\n        {\n");
-    for (chk_idx, cov_start, cov_end) in &chksum_fields {
+    for entry in &checksums.entries {
         out.push_str(&format!(
-            "            {{ byte sum = 0; for (int i = {cov_start}; i <= {cov_end}; i++) sum += buf[i]; buf[{chk_idx}] = sum; }}\n"
+            "            {{ byte sum = 0; for (int i = {}; i <= {}; i++) sum += buf[i]; buf[{}] = sum; }}\n",
+            entry.start_idx, entry.end_idx, entry.target_idx
         ));
     }
     out.push_str("        }\n");
@@ -347,12 +297,12 @@ fn emit_recompute_checksums_cs(schema: &PageSchema) -> String {
 pub fn emit_page(schema: &PageSchema) -> String {
     let page = DecodedPage::new(schema);
     let type_name = CSharpNaming.type_name(&schema.id);
-    let min_size = schema.size_bytes.unwrap_or(128);
+    let min_size = page.min_size();
 
     let mut emits: Vec<FieldEmit> = Vec::new();
     for f in page.value_fields() {
-        let emit_opt = if let Some(instances) = f.instances {
-            emit_instanced_field(f, instances)
+        let emit_opt = if f.instances.is_some() {
+            emit_instanced_field(f)
         } else {
             emit_scalar_field(f)
         };
@@ -375,7 +325,7 @@ pub fn emit_page(schema: &PageSchema) -> String {
 
     let setters: String = page.value_fields().filter_map(emit_setter_cs).collect();
 
-    let recompute = emit_recompute_checksums_cs(schema);
+    let recompute = emit_recompute_checksums_cs(page);
 
     format!(
         "// Generated by openxcvr-codegen. DO NOT EDIT.\n\
@@ -394,7 +344,7 @@ pub fn emit_page(schema: &PageSchema) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ir::pages::{PageField, PageSchema};
+    use crate::ir::pages::{FieldType, PageField, PageSchema};
 
     fn field(name: &str, offset: u32, ty: FieldType, size: Option<u32>) -> PageField {
         PageField {
@@ -521,12 +471,12 @@ mod tests {
             bit: None,
         };
         assert_eq!(
-            cs_type(DecodedField::new(&six, 0).wire, false),
-            Some("long")
+            cs_type(DecodedField::new(&six, 0).field_wire_kind()),
+            "long"
         );
         assert_eq!(
-            cs_type(DecodedField::new(&four, 0).wire, false),
-            Some("long")
+            cs_type(DecodedField::new(&four, 0).field_wire_kind()),
+            "long"
         );
         // 01 02 83 04 05 06 AA BB must exclude the two sentinel bytes.
         assert_eq!(
@@ -546,7 +496,7 @@ mod tests {
         for n in [3, 5, 6, 7] {
             let f = field("bitmap", 60, FieldType::Bitmap, Some(n));
             let ty = if n == 3 { "int" } else { "long" };
-            assert_eq!(cs_type(DecodedField::new(&f, 0).wire, false), Some(ty));
+            assert_eq!(cs_type(DecodedField::new(&f, 0).field_wire_kind()), ty);
             assert!(decode_scalar_cs(DecodedField::new(&f, 0).wire, pos(60))
                 .ends_with(&format!("({ty})buf[{}]", 60 + n - 1)));
             assert_eq!(

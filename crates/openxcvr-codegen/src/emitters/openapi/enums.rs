@@ -1,5 +1,6 @@
 use serde_json::{json, Value};
 
+use crate::ir::doc_facts::{enum_revision_applicability, extract_enum_entry_doc_facts};
 use crate::ir::enums::{EntryValue, EnumSchema};
 
 use super::camel_to_snake;
@@ -15,16 +16,17 @@ pub fn emit_enum(schema: &EnumSchema) -> String {
         .iter()
         .filter_map(|entry| {
             if let EntryValue::Single(v) = &entry.value {
+                let facts = extract_enum_entry_doc_facts(entry);
                 let mut item = serde_json::Map::new();
                 item.insert("const".to_string(), json!(v));
-                if let Some(desc) = super::recorded_description(&entry.description) {
+                if let Some(desc) = facts.description {
                     item.insert("description".to_string(), json!(desc));
                 }
                 item.insert("title".to_string(), json!(entry.name));
-                if let Some(since) = &entry.since {
+                if let Some(since) = facts.since {
                     item.insert("x-openxcvr-since".to_string(), json!(since.as_str()));
                 }
-                if let Some(until) = &entry.until {
+                if let Some(until) = facts.until {
                     item.insert("x-openxcvr-until".to_string(), json!(until.as_str()));
                 }
                 Some(Value::Object(item))
@@ -64,7 +66,7 @@ pub fn emit_enum(schema: &EnumSchema) -> String {
             super::yaml_value_to_json(provenance),
         );
     }
-    let (statement, _) = crate::emitters::enum_revision_applicability(schema);
+    let (statement, _) = enum_revision_applicability(schema);
     obj.insert(
         "x-openxcvr-revision-applicability".to_string(),
         json!(statement),

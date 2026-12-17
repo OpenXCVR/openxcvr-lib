@@ -284,13 +284,16 @@ fn sff8472_bitmaps_and_u32be_do_not_depend_on_go_int_width() {
         decode_scalar_go(df(&word).wire, pos(71)),
         "binary.BigEndian.Uint32(buf[71:75])"
     );
-    assert_eq!(go_type(df(&signal).wire, false), Some("uint64"));
-    assert_eq!(go_type(df(&enhanced).wire, false), Some("uint64"));
-    assert_eq!(go_type(df(&word).wire, false), Some("uint32"));
+    assert_eq!(go_type(df(&signal).field_wire_kind()), "uint64");
+    assert_eq!(go_type(df(&enhanced).field_wire_kind()), "uint64");
+    assert_eq!(go_type(df(&word).field_wire_kind()), "uint32");
     for n in [3, 5, 6, 7] {
         let mut f = signal.clone();
         f.size_bytes = Some(n);
-        assert!(!needs_binary(df(&f).wire, false, df(&f).setter_eligible));
+        assert!(!needs_binary(
+            df(&f).field_wire_kind(),
+            df(&f).setter_eligible
+        ));
         assert_eq!(encode_scalar_go(df(&f).wire, pos(60)), format!("\tfor i := 0; i < {n}; i++ {{\n\t\tbuf[60+i] = byte(value >> (({n} - 1 - i) * 8))\n\t}}"));
     }
 
@@ -299,8 +302,7 @@ fn sff8472_bitmaps_and_u32be_do_not_depend_on_go_int_width() {
     assert!(decode_scalar_go(df(&eight).wire, pos(60)).starts_with("uint64(buf[60])<<56"));
     assert!(decode_scalar_go(df(&eight).wire, pos(60)).ends_with("| uint64(buf[67])"));
     assert!(needs_binary(
-        df(&eight).wire,
-        false,
+        df(&eight).field_wire_kind(),
         df(&eight).setter_eligible
     ));
     assert_eq!(
@@ -309,8 +311,7 @@ fn sff8472_bitmaps_and_u32be_do_not_depend_on_go_int_width() {
     );
     eight.access = None;
     assert!(!needs_binary(
-        df(&eight).wire,
-        false,
+        df(&eight).field_wire_kind(),
         df(&eight).setter_eligible
     ));
 

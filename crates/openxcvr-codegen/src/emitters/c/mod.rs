@@ -10,6 +10,7 @@ pub mod volatility;
 
 pub use media_interface::emit_media_interface;
 pub use state_machines::{
+    emit_lowered_state_machine_c_header, emit_lowered_state_machine_c_source,
     emit_shared_types_header, emit_state_machine_c_header, emit_state_machine_c_source,
     SHARED_HEADER_PATH,
 };

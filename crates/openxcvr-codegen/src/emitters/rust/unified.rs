@@ -15,12 +15,13 @@ use crate::ir::unified::{
     ResolvedEvidence, ResolvedFactor, ResolvedVariantCase, UnifiedConcept, UnifiedFile,
     UnifiedModel,
 };
+use crate::ir::unified_lower::{LoweredConcept, LoweredUnified, UnifiedValueKind};
 use crate::presence::{EmittedEquals, EmittedPresence};
 
 /// Emit the Rust unified module (`mod.rs` + submodules relative to `--out`).
 pub fn emit_unified(model: &UnifiedModel) -> anyhow::Result<Vec<UnifiedFile>> {
-    let concepts = flatten_concepts(model)?;
-    let names = names(model, &concepts)?;
+    let lowered = LoweredUnified::lower(model)?;
+    let names = names(model, &lowered.concepts)?;
     Ok(vec![
         UnifiedFile {
             path: PathBuf::from("mod.rs"),
@@ -28,7 +29,7 @@ pub fn emit_unified(model: &UnifiedModel) -> anyhow::Result<Vec<UnifiedFile>> {
         },
         UnifiedFile {
             path: PathBuf::from("vocabulary.rs"),
-            contents: render_vocabulary(model, &concepts, &names)?,
+            contents: render_vocabulary(model, &lowered.concepts, &names)?,
         },
         UnifiedFile {
             path: PathBuf::from("types.rs"),
@@ -47,21 +48,6 @@ pub fn emit_unified(model: &UnifiedModel) -> anyhow::Result<Vec<UnifiedFile>> {
             contents: render_compliance_mod(model)?,
         },
     ])
-}
-
-struct FlatConcept {
-    area: String,
-    full_name: String,
-    kind: String,
-    cardinality: String,
-    unit: Option<String>,
-    enumeration: Option<String>,
-    list: bool,
-    description: String,
-    composite: Option<String>,
-    record: Option<String>,
-    reading: Option<String>,
-    members: Vec<String>,
 }
 
 struct Names {
@@ -115,7 +101,7 @@ pub use vocabulary::*;
 
 fn render_vocabulary(
     model: &UnifiedModel,
-    concepts: &[FlatConcept],
+    concepts: &[LoweredConcept<'_>],
     names: &Names,
 ) -> anyhow::Result<String> {
     let mut out = String::from(FILE_HEADER);
@@ -188,12 +174,12 @@ fn render_compliance_mod(model: &UnifiedModel) -> anyhow::Result<String> {
     Ok(out)
 }
 
-fn names(model: &UnifiedModel, concepts: &[FlatConcept]) -> anyhow::Result<Names> {
+fn names(model: &UnifiedModel, concepts: &[LoweredConcept<'_>]) -> anyhow::Result<Names> {
     let mut concept = HashMap::new();
     for item in concepts {
         insert_ident(
             &mut concept,
-            type_ident(&item.full_name.replace('.', "_"))?,
+            type_ident(&item.snake_ident)?,
             item.full_name.clone(),
             "concept",
         )?;
@@ -266,102 +252,6 @@ fn insert_ident(
     Ok(())
 }
 
-fn flatten_concepts(model: &UnifiedModel) -> anyhow::Result<Vec<FlatConcept>> {
-    let mut declared = HashMap::new();
-    for area in &model.vocabulary.areas {
-        declared.insert(area.name.as_str(), ());
-    }
-    let mut concepts = Vec::new();
-    for document in &model.areas {
-        if !declared.contains_key(document.area.as_str()) {
-            bail!(
-                "unified area document `{}` is not declared in the vocabulary",
-                document.area
-            );
-        }
-        for concept in &document.concepts {
-            let cardinality = concept
-                .cardinality
-                .clone()
-                .ok_or_else(|| anyhow::anyhow!("concept {} has no cardinality", concept.name))?;
-            check_kind(&concept.kind, &concept.name)?;
-            let members = concept
-                .members
-                .as_ref()
-                .map(|members| {
-                    members
-                        .iter()
-                        .map(|member| format!("{}.{}", concept.name, member.name))
-                        .collect()
-                })
-                .unwrap_or_default();
-            concepts.push(flat(
-                &document.area,
-                concept.name.clone(),
-                &cardinality,
-                concept,
-                None,
-                members,
-            )?);
-            if let Some(members) = &concept.members {
-                for member in members {
-                    let full_name = format!("{}.{}", concept.name, member.name);
-                    check_kind(&member.kind, &full_name)?;
-                    if member.kind == "record" {
-                        bail!("concept {full_name} is a record member that is itself a record");
-                    }
-                    concepts.push(flat(
-                        &document.area,
-                        full_name,
-                        &cardinality,
-                        member,
-                        Some(concept.name.clone()),
-                        Vec::new(),
-                    )?);
-                }
-            }
-        }
-    }
-    Ok(concepts)
-}
-
-fn flat(
-    area: &str,
-    full_name: String,
-    cardinality: &str,
-    concept: &UnifiedConcept,
-    record: Option<String>,
-    members: Vec<String>,
-) -> anyhow::Result<FlatConcept> {
-    if cardinality != "module" && cardinality != "lane" {
-        bail!("concept {full_name} has unknown cardinality {cardinality}");
-    }
-    Ok(FlatConcept {
-        area: area.to_string(),
-        full_name,
-        kind: concept.kind.clone(),
-        cardinality: cardinality.to_string(),
-        unit: concept.unit.clone(),
-        enumeration: concept.enumeration.clone(),
-        list: concept.list.unwrap_or(false),
-        description: concept.description.clone(),
-        composite: concept
-            .composite
-            .as_ref()
-            .map(|composite| composite.operation.clone()),
-        record,
-        reading: concept.reading.clone(),
-        members,
-    })
-}
-
-fn check_kind(kind: &str, name: &str) -> anyhow::Result<()> {
-    match kind {
-        "text" | "quantity" | "flag" | "enumeration" | "count" | "record" => Ok(()),
-        other => bail!("concept {name} has unknown kind {other}"),
-    }
-}
-
 fn render_kinds(out: &mut String) {
     out.push_str(
         r#"/// Value kind of a unified concept.
@@ -399,7 +289,7 @@ pub enum Cardinality {
 fn render_area_enum(
     out: &mut String,
     model: &UnifiedModel,
-    concepts: &[FlatConcept],
+    concepts: &[LoweredConcept<'_>],
     names: &Names,
 ) -> anyhow::Result<()> {
     out.push_str("/// An area of the unified vocabulary.\n");
@@ -705,13 +595,13 @@ const CONCEPT_META_FIELDS: &[(&str, &str, &str)] = &[
     ),
 ];
 
-fn render_concept(out: &mut String, concepts: &[FlatConcept], names: &Names) {
+fn render_concept(out: &mut String, concepts: &[LoweredConcept<'_>], names: &Names) {
     out.push_str("/// Identifier of a unified concept, including record members.\n");
     out.push_str("#[non_exhaustive]\n");
     out.push_str("#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]\n");
     out.push_str("pub enum Concept {\n");
     for concept in concepts {
-        push_doc(out, &concept.description, 1);
+        push_doc(out, concept.description, 1);
         out.push_str(&format!("    {},\n", names.concept[&concept.full_name]));
     }
     out.push_str("}\n\n");
@@ -757,7 +647,7 @@ fn render_concept(out: &mut String, concepts: &[FlatConcept], names: &Names) {
     out.push_str("}\n\n");
 }
 
-fn render_concept_meta(out: &mut String, concepts: &[FlatConcept], names: &Names) {
+fn render_concept_meta(out: &mut String, concepts: &[LoweredConcept<'_>], names: &Names) {
     out.push_str("struct ConceptMeta {\n");
     for &(field, ty, _) in CONCEPT_META_FIELDS {
         out.push_str(&format!("    {field}: {ty},\n"));
@@ -768,29 +658,25 @@ fn render_concept_meta(out: &mut String, concepts: &[FlatConcept], names: &Names
         "const CONCEPT_META: [ConceptMeta; {}] = [\n",
         concepts.len()
     ));
-    let variant = |value: Option<&String>, ty, variants: &HashMap<String, String>| match value {
+    let variant = |value: Option<&str>, ty, variants: &HashMap<String, String>| match value {
         Some(name) => format!("Some({ty}::{})", variants[name]),
         None => "None".to_string(),
     };
     for concept in concepts {
         let name = &concept.full_name;
-        let area = &names.area[&concept.area];
-        let kind = kind_variant(&concept.kind);
-        let cardinality = if concept.cardinality == "lane" {
-            "Lane"
-        } else {
-            "Module"
-        };
-        let unit = variant(concept.unit.as_ref(), "Unit", &names.unit);
-        let record = variant(concept.record.as_ref(), "Concept", &names.concept);
-        let reading = variant(concept.reading.as_ref(), "Concept", &names.concept);
-        let composite = variant(concept.composite.as_ref(), "Operation", &names.operation);
-        let enumeration = match &concept.enumeration {
+        let area = &names.area[concept.area];
+        let kind = concept.kind.rust_concept_kind();
+        let cardinality = concept.cardinality.rust_variant();
+        let unit = variant(concept.unit, "Unit", &names.unit);
+        let record = variant(concept.parent_record.as_deref(), "Concept", &names.concept);
+        let reading = variant(concept.reading, "Concept", &names.concept);
+        let composite = variant(concept.composite, "Operation", &names.operation);
+        let enumeration = match concept.enumeration {
             Some(name) => format!("Some({name:?})"),
             None => "None".to_string(),
         };
         let members = concept
-            .members
+            .member_full_names
             .iter()
             .map(|member| format!("Concept::{}", names.concept[member]))
             .collect::<Vec<_>>()
@@ -801,18 +687,6 @@ fn render_concept_meta(out: &mut String, concepts: &[FlatConcept], names: &Names
         ));
     }
     out.push_str("];\n\n");
-}
-
-fn kind_variant(kind: &str) -> &'static str {
-    match kind {
-        "text" => "Text",
-        "quantity" => "Quantity",
-        "flag" => "Flag",
-        "enumeration" => "Enumeration",
-        "count" => "Count",
-        "record" => "Record",
-        _ => "Text",
-    }
 }
 
 fn render_binding_types(out: &mut String) {
@@ -2297,16 +2171,18 @@ fn value_conversion(
             "expect_enum({concept_var}, {value_var}, {ty}::from_name)"
         ));
     }
-    Ok(match concept.kind.as_str() {
-        "text" => format!("expect_text({concept_var}, {value_var})"),
-        "count" => format!("expect_count({concept_var}, {value_var})"),
-        "flag" => format!("expect_flag({concept_var}, {value_var})"),
-        "quantity" if concept.unit.as_deref() == Some("dBm") => {
-            format!("expect_dbm({concept_var}, {value_var})")
-        }
-        "quantity" => format!("expect_quantity({concept_var}, {value_var})"),
-        _ => format!("Err(mismatch({concept_var}, \"expected leaf value\"))"),
-    })
+    Ok(
+        match UnifiedValueKind::parse(&concept.kind, concept.unit.as_deref(), &concept.name)? {
+            UnifiedValueKind::Text => format!("expect_text({concept_var}, {value_var})"),
+            UnifiedValueKind::Count => format!("expect_count({concept_var}, {value_var})"),
+            UnifiedValueKind::Flag => format!("expect_flag({concept_var}, {value_var})"),
+            UnifiedValueKind::Dbm => format!("expect_dbm({concept_var}, {value_var})"),
+            UnifiedValueKind::Quantity => format!("expect_quantity({concept_var}, {value_var})"),
+            UnifiedValueKind::Enumeration | UnifiedValueKind::Record => {
+                format!("Err(mismatch({concept_var}, \"expected leaf value\"))")
+            }
+        },
+    )
 }
 
 /// Lists and lanes walk the parent concept; each item is a record of
@@ -2459,14 +2335,14 @@ fn leaf_value(concept: &UnifiedConcept, lane: bool, list: bool) -> anyhow::Resul
             "Value::List(value.iter().map(|value| {inner}).collect())"
         ));
     }
-    Ok(match concept.kind.as_str() {
-        "text" => "Value::Text(value.clone())".into(),
-        "count" => "Value::Count(*value)".into(),
-        "flag" => "Value::Flag(*value)".into(),
-        "quantity" if concept.unit.as_deref() == Some("dBm") => "Value::Dbm(*value)".into(),
-        "quantity" => "Value::Quantity(*value)".into(),
-        "enumeration" => "Value::Enumeration { name: value.name.clone(), unified: value.value.as_ref().map(|value| value.name()) }".into(),
-        other => bail!("cannot walk non-leaf kind {other}"),
+    Ok(match UnifiedValueKind::parse(&concept.kind, concept.unit.as_deref(), &concept.name)? {
+        UnifiedValueKind::Text => "Value::Text(value.clone())".into(),
+        UnifiedValueKind::Count => "Value::Count(*value)".into(),
+        UnifiedValueKind::Flag => "Value::Flag(*value)".into(),
+        UnifiedValueKind::Dbm => "Value::Dbm(*value)".into(),
+        UnifiedValueKind::Quantity => "Value::Quantity(*value)".into(),
+        UnifiedValueKind::Enumeration => "Value::Enumeration { name: value.name.clone(), unified: value.value.as_ref().map(|value| value.name()) }".into(),
+        UnifiedValueKind::Record => bail!("cannot walk non-leaf kind record"),
     })
 }
 

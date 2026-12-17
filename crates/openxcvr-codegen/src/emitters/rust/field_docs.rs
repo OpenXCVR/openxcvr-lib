@@ -8,6 +8,10 @@
 //! paired resolved `PageField` without importing the markdown reference
 //! emitter's table-oriented escaping.
 
+use crate::ir::doc_facts::{
+    enum_revision_applicability, extract_enum_entry_doc_facts, extract_field_doc_facts,
+    extract_provenance, extract_spec_fact, recorded_description, ErratumFact, ProvenanceFact,
+};
 use crate::ir::enums::{EnumEntry, EnumSchema};
 use crate::ir::pages::PageField;
 
@@ -20,20 +24,16 @@ use crate::ir::pages::PageField;
 /// names, types, or one revision's citation; `display_name` never stands in
 /// for a missing `description`.
 pub(super) fn field_doc_lines(f: &PageField) -> String {
+    let facts = extract_field_doc_facts(f);
     let mut sections: Vec<Vec<String>> = Vec::new();
 
     // 1. Summary: the recorded description, verbatim (escaped), or an
     //    explicit "not recorded" — display_name is never a substitute.
-    let description = f
-        .description
-        .as_deref()
-        .map(str::trim)
-        .filter(|d| !d.is_empty());
-    let mut summary: Vec<String> = Vec::new();
-    if let Some(d) = description {
-        for line in physical_lines(d) {
-            summary.push(escape_line(&line));
-        }
+    if let Some(d) = facts.description {
+        let summary = physical_lines(d)
+            .into_iter()
+            .map(|l| escape_line(&l))
+            .collect();
         sections.push(summary);
     } else {
         sections.push(vec!["Description: not recorded.".to_string()]);
@@ -45,13 +45,7 @@ pub(super) fn field_doc_lines(f: &PageField) -> String {
     //    not unitless; no unit is ever inferred from the field type or name.
     //    `encoding.lsb_units` — numeric or textual — is never a unit; it
     //    stays under encoding metadata below.
-    let recorded_unit = f.unit.clone().or_else(|| {
-        f.encoding
-            .as_ref()
-            .and_then(|e| e.unit_string())
-            .map(str::to_string)
-    });
-    if let Some(unit) = recorded_unit {
+    if let Some(unit) = &facts.recorded_unit {
         let lines = physical_lines(&format!("Recorded units: {unit}."));
         let section = lines.into_iter().map(|l| escape_line(&l)).collect();
         sections.push(section);
@@ -62,7 +56,7 @@ pub(super) fn field_doc_lines(f: &PageField) -> String {
     //    promoted to a unit, and it gets no blanket semantic denial either
     //    (recorded text such as `1/256 deg C` can legitimately contain
     //    units); the struct note carries the raw-not-asserted-scaled caveat.
-    if let Some(lsb) = f.encoding.as_ref().and_then(|e| e.lsb_units_display()) {
+    if let Some(lsb) = &facts.lsb_units {
         let lines = physical_lines(&format!(
             "Recorded encoding/scaling metadata: lsb_units: {lsb}."
         ));
@@ -73,21 +67,15 @@ pub(super) fn field_doc_lines(f: &PageField) -> String {
     // 4. Provenance: an explicit quotation, then the remaining citation
     //    metadata — both qualified "as recorded". A citation recorded
     //    against one revision is never evidence about another.
-    if let Some(provenance) = &f.provenance {
+    if let Some(provenance) = &facts.provenance {
         sections.extend(provenance_doc_sections(provenance));
     }
 
     // 5. since/until, only as recorded schema bounds. These are version
     //    bounds of the field itself; applicability qualification stays the
     //    independent read-revision decision and is never reinterpreted here.
-    if f.since.is_some() || f.until.is_some() {
-        let bounds: Vec<String> = [
-            f.since.as_ref().map(|v| format!("since {v}")),
-            f.until.as_ref().map(|v| format!("until {v}")),
-        ]
-        .into_iter()
-        .flatten()
-        .collect();
+    let bounds = facts.bounds_phrases();
+    if !bounds.is_empty() {
         let lines = physical_lines(&format!("Recorded schema bounds: {}.", bounds.join(", ")));
         let section = lines.into_iter().map(|l| escape_line(&l)).collect();
         sections.push(section);
@@ -127,12 +115,7 @@ pub(super) fn enum_doc_lines(schema: &EnumSchema) -> String {
     //    statement that none is recorded — never a summary derived from the
     //    id or title. A recorded but whitespace-only description counts as
     //    not recorded (the same semantics the entry descriptions use).
-    let description = schema
-        .description
-        .as_deref()
-        .map(str::trim)
-        .filter(|d| !d.is_empty());
-    match description {
+    match recorded_description(schema.description.as_deref()) {
         Some(d) => {
             let section = physical_lines(&format!("Description (as recorded): {d}"))
                 .into_iter()
@@ -147,31 +130,23 @@ pub(super) fn enum_doc_lines(schema: &EnumSchema) -> String {
     //    absence — same rendering the Markdown reference uses.
     let spec_section = match &schema.spec {
         Some(spec) => {
-            let mut line = format!("Spec (as recorded): {}", spec.id);
-            if let Some(rev) = &spec.revision {
+            let fact = extract_spec_fact(spec);
+            let mut line = format!("Spec (as recorded): {}", fact.id);
+            if let Some(rev) = fact.revision {
                 line.push_str(&format!(" revision {rev}"));
             }
-            if !spec.errata.is_empty() {
+            if !fact.errata.is_empty() {
                 // Map-form errata (`{ revision, source }`) render as
                 // "revision (source)", the same shape the Markdown reference
                 // uses; plain-string errata render verbatim.
-                let errata = spec
+                let errata = fact
                     .errata
                     .iter()
-                    .map(|e| {
-                        if let Some(map) = e.as_mapping() {
-                            let rev = map
-                                .get("revision")
-                                .map(crate::emitters::markdown::scalar)
-                                .unwrap_or_default();
-                            let source = map
-                                .get("source")
-                                .map(crate::emitters::markdown::scalar)
-                                .unwrap_or_default();
-                            format!("{rev} ({source})")
-                        } else {
-                            crate::emitters::markdown::scalar(e)
+                    .map(|e| match e {
+                        ErratumFact::Mapped { revision, source } => {
+                            format!("{revision} ({source})")
                         }
+                        ErratumFact::Plain(text) => text.clone(),
                     })
                     .collect::<Vec<_>>()
                     .join(", ");
@@ -190,14 +165,16 @@ pub(super) fn enum_doc_lines(schema: &EnumSchema) -> String {
     // 3. Recorded provenance — the same rendering the page field docs use —
     //    or its explicit absence.
     match &schema.provenance {
-        Some(provenance) => sections.extend(provenance_doc_sections(provenance)),
+        Some(provenance) => {
+            sections.extend(provenance_doc_sections(&extract_provenance(provenance)))
+        }
         None => sections.push(vec!["Provenance: not recorded.".to_string()]),
     }
 
     // 4. Revision applicability: the shared recorded-fact statement, the
     //    same words the Markdown reference emits (unmodeled stays explicit;
     //    nothing implies every revision is supported).
-    let (statement, annotated) = crate::emitters::enum_revision_applicability(schema);
+    let (statement, annotated) = enum_revision_applicability(schema);
     let section = physical_lines(&statement)
         .into_iter()
         .map(|l| escape_line(&l))
@@ -238,13 +215,9 @@ pub(super) fn enum_doc_lines(schema: &EnumSchema) -> String {
 /// The generated catch-all variant takes no docs: it is generator-authored,
 /// not a schema entry.
 pub(super) fn variant_doc_lines(entry: &EnumEntry) -> String {
+    let facts = extract_enum_entry_doc_facts(entry);
     let mut sections: Vec<Vec<String>> = Vec::new();
-    let description = entry
-        .description
-        .as_deref()
-        .map(str::trim)
-        .filter(|d| !d.is_empty());
-    match description {
+    match facts.description {
         Some(d) => {
             let section = physical_lines(d)
                 .into_iter()
@@ -254,14 +227,8 @@ pub(super) fn variant_doc_lines(entry: &EnumEntry) -> String {
         }
         None => sections.push(vec!["Description: not recorded.".to_string()]),
     }
-    if entry.since.is_some() || entry.until.is_some() {
-        let bounds: Vec<String> = [
-            entry.since.as_ref().map(|v| format!("since {v}")),
-            entry.until.as_ref().map(|v| format!("until {v}")),
-        ]
-        .into_iter()
-        .flatten()
-        .collect();
+    let bounds = facts.bounds_phrases();
+    if !bounds.is_empty() {
         let section = physical_lines(&format!("Recorded schema bounds: {}.", bounds.join(", ")))
             .into_iter()
             .map(|l| escape_line(&l))
@@ -277,41 +244,33 @@ pub(super) fn variant_doc_lines(entry: &EnumEntry) -> String {
 /// exotic provenance renders whole under the same "as recorded" label;
 /// nothing is ever invented or summarized. Shared by the page field docs and
 /// the enum docs so the two surfaces cite identically.
-fn provenance_doc_sections(provenance: &serde_norway::Value) -> Vec<Vec<String>> {
+fn provenance_doc_sections(provenance: &ProvenanceFact) -> Vec<Vec<String>> {
     let mut sections = Vec::new();
-    if let Some(map) = provenance.as_mapping() {
-        if let Some(quote) = map.get("quote") {
-            let rendered = crate::emitters::markdown::scalar(quote);
-            let lines = physical_lines(&format!("Recorded specification quotation: {rendered}"));
+    match provenance {
+        ProvenanceFact::Mapping(_) => {
+            if let Some(quote) = provenance.quote() {
+                let lines = physical_lines(&format!("Recorded specification quotation: {quote}"));
+                sections.push(lines.into_iter().map(|l| escape_line(&l)).collect());
+            }
+            let rest: Vec<String> = provenance
+                .entries_without_quote()
+                .into_iter()
+                .map(|(key, value)| format!("{key}: {value}"))
+                .collect();
+            if !rest.is_empty() {
+                let lines = physical_lines(&format!(
+                    "Schema provenance (as recorded): {}",
+                    rest.join(" \u{b7} ")
+                ));
+                sections.push(lines.into_iter().map(|l| escape_line(&l)).collect());
+            }
+        }
+        ProvenanceFact::Scalar(rendered) => {
+            // Plain-string or exotic provenance: render it under the same
+            // "as recorded" label; never invent a quotation out of it.
+            let lines = physical_lines(&format!("Schema provenance (as recorded): {rendered}"));
             sections.push(lines.into_iter().map(|l| escape_line(&l)).collect());
         }
-        let rest: Vec<String> = map
-            .iter()
-            .filter(|(k, _)| crate::emitters::markdown::scalar(k) != "quote")
-            .map(|(k, v)| {
-                let key = crate::emitters::markdown::scalar(k);
-                let value = if v.is_sequence() {
-                    crate::emitters::markdown::scalar_seq(v)
-                        .unwrap_or_else(|| crate::emitters::markdown::scalar(v))
-                } else {
-                    crate::emitters::markdown::scalar(v)
-                };
-                format!("{key}: {value}")
-            })
-            .collect();
-        if !rest.is_empty() {
-            let lines = physical_lines(&format!(
-                "Schema provenance (as recorded): {}",
-                rest.join(" \u{b7} ")
-            ));
-            sections.push(lines.into_iter().map(|l| escape_line(&l)).collect());
-        }
-    } else {
-        // Plain-string or exotic provenance: render it under the same
-        // "as recorded" label; never invent a quotation out of it.
-        let rendered = crate::emitters::markdown::scalar(provenance);
-        let lines = physical_lines(&format!("Schema provenance (as recorded): {rendered}"));
-        sections.push(lines.into_iter().map(|l| escape_line(&l)).collect());
     }
     sections
 }

@@ -28,11 +28,7 @@ pub fn camel_to_snake(s: &str) -> String {
 /// empty/whitespace description counts as not recorded (the same semantics
 /// the Rust field docs use). Absence stays absence — nothing substitutes.
 pub(super) fn recorded_description(description: &Option<String>) -> Option<String> {
-    description
-        .as_deref()
-        .map(str::trim)
-        .filter(|d| !d.is_empty())
-        .map(str::to_string)
+    crate::ir::doc_facts::recorded_description(description.as_deref()).map(str::to_string)
 }
 
 /// Recorded spec identity as the `x-openxcvr-spec` extension value: the
@@ -56,7 +52,7 @@ pub(super) fn spec_extension(spec: &crate::ir::pages::SpecRef) -> serde_json::Va
                 if e.as_mapping().is_some() {
                     yaml_value_to_json(e)
                 } else {
-                    serde_json::Value::String(crate::emitters::markdown::scalar(e))
+                    serde_json::Value::String(crate::ir::doc_facts::yaml_scalar(e))
                 }
             })
             .collect::<Vec<_>>();
@@ -87,7 +83,7 @@ pub(super) fn yaml_value_to_json(value: &serde_norway::Value) -> serde_json::Val
                         .expect("YAML float without a JSON representation"),
                 )
             } else {
-                Json::String(crate::emitters::markdown::scalar(value))
+                Json::String(crate::ir::doc_facts::yaml_scalar(value))
             }
         }
         serde_norway::Value::String(s) => Json::String(s.clone()),
@@ -100,7 +96,7 @@ pub(super) fn yaml_value_to_json(value: &serde_norway::Value) -> serde_json::Val
                 let key = if let Some(s) = k.as_str() {
                     s.to_string()
                 } else {
-                    crate::emitters::markdown::scalar(k)
+                    crate::ir::doc_facts::yaml_scalar(k)
                 };
                 out.insert(key, yaml_value_to_json(v));
             }

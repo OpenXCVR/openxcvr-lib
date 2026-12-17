@@ -1,145 +1,145 @@
-use crate::ir::decoded_page::{DecodedField, DecodedPage, InstanceLoop, Position, WireShape};
+use crate::ir::decoded_page::{
+    DecodedField, DecodedPage, Endian, LoweredWireKind, Position, WireShape,
+};
 use crate::ir::naming::{NamingPolicy, TypeScriptNaming};
 #[cfg(test)]
 use crate::ir::pages::InstancesDesc;
 use crate::ir::pages::{FieldType, PageSchema};
 
-fn ts_type(f: WireShape<'_>, has_bit_offset: bool) -> Option<&'static str> {
-    match f.ty {
-        FieldType::Bool => Some("boolean"),
-        FieldType::U2
-        | FieldType::U3
-        | FieldType::U4
-        | FieldType::U5
-        | FieldType::U6
-        | FieldType::U7
-        | FieldType::U8
-        | FieldType::I8
-        | FieldType::EnumRef
-        | FieldType::U16Be
-        | FieldType::I16Be
-        | FieldType::U16Le
-        | FieldType::U32Be
-        | FieldType::I32Be
-        | FieldType::F16Be
-        | FieldType::X16Be => Some("number"),
-        FieldType::Bitmap => Some(match f.size_bytes.unwrap_or(1) {
-            7.. if !has_bit_offset && f.declared_bit_width.is_none() => "bigint",
-            _ => "number",
-        }),
-        FieldType::U64Le | FieldType::U64Be => Some("bigint"),
-        FieldType::Ascii => Some("string"),
-        FieldType::Bytes | FieldType::Composite => Some("Uint8Array"),
+fn ts_type(kind: LoweredWireKind) -> &'static str {
+    match kind {
+        LoweredWireKind::Bool => "boolean",
+        LoweredWireKind::Int { size: 8, .. } => "bigint",
+        LoweredWireKind::BitmapBytes { size } if size >= 7 => "bigint",
+        LoweredWireKind::BitSlice { .. }
+        | LoweredWireKind::Int { .. }
+        | LoweredWireKind::Raw16Be { .. }
+        | LoweredWireKind::EnumRef { .. }
+        | LoweredWireKind::BitmapBytes { .. } => "number",
+        LoweredWireKind::Ascii { .. } => "string",
+        LoweredWireKind::Bytes { .. } => "Uint8Array",
     }
 }
 
-/// Whether decoding this field needs the `DataView` (multi-byte primitive).
-fn needs_view(f: WireShape<'_>, has_bit_offset: bool) -> bool {
+/// Whether decoding/encoding this field needs the `DataView` (multi-byte primitive).
+fn needs_view(kind: LoweredWireKind) -> bool {
     matches!(
-        f.ty,
-        FieldType::U16Be
-            | FieldType::I16Be
-            | FieldType::U16Le
-            | FieldType::U32Be
-            | FieldType::I32Be
-            | FieldType::U64Le
-            | FieldType::U64Be
-            | FieldType::F16Be
-            | FieldType::X16Be
-    ) || (matches!(f.ty, FieldType::Bitmap)
-        && !has_bit_offset
-        && f.declared_bit_width.is_none()
-        && matches!(f.size_bytes, Some(2 | 4 | 5 | 6 | 8)))
-        // Two-byte enum_ref fields decode through the DataView (16-bit BE
-        // enum value; see decode_scalar_ts).
-        || (*f.ty == FieldType::EnumRef && f.size_bytes == Some(2))
+        kind,
+        LoweredWireKind::Int {
+            size: 2 | 4 | 8,
+            ..
+        } | LoweredWireKind::Raw16Be { .. }
+            | LoweredWireKind::EnumRef { size: 2 }
+            | LoweredWireKind::BitmapBytes {
+                size: 2 | 4 | 5 | 6 | 8
+            }
+    )
 }
 
 fn decode_scalar_ts(f: WireShape<'_>, pos: Position) -> String {
-    let o = pos.byte as usize;
-    let bo = pos.bit_offset();
-    let bw = f.packed_bits();
+    let op = f.lower_op(pos);
+    let o = op.byte;
+    let bo = op.bit;
 
-    match f.ty {
-        FieldType::Bool => format!("((buf[{o}] >> {bo}) & 0x1) !== 0"),
-        FieldType::U2
-        | FieldType::U3
-        | FieldType::U4
-        | FieldType::U5
-        | FieldType::U6
-        | FieldType::U7 => {
-            let mask = (1u32 << bw) - 1;
+    match op.kind {
+        LoweredWireKind::Bool => format!("((buf[{o}] >> {bo}) & 0x1) !== 0"),
+        LoweredWireKind::BitSlice { mask, .. } => {
             if bo == 0 {
                 format!("(buf[{o}] & 0x{mask:X})")
             } else {
                 format!("((buf[{o}] >> {bo}) & 0x{mask:X})")
             }
         }
-        FieldType::U8 => format!("buf[{o}]"),
-        // Two-byte enum_ref fields (SFF-8636 v2.12 § 7 Table 7-1 / SFF-8472
-        // v12.5a § 13 Table 13-1 "128-129 | 2 | Format ID | CA1Bh") carry a
-        // 16-bit big-endian enum value; read the full width (mirrors the
-        // Rust emitter's decode_at enum branch).
-        FieldType::EnumRef if f.size_bytes == Some(2) => {
-            format!("dv.getUint16({o}, false)")
+        LoweredWireKind::Int {
+            size: 1,
+            signed: false,
+            ..
         }
-        FieldType::EnumRef => format!("buf[{o}]"),
-        FieldType::I8 => format!("((buf[{o}] << 24) >> 24)"),
-        FieldType::U16Be => format!("dv.getUint16({o}, false)"),
-        FieldType::I16Be => format!("dv.getInt16({o}, false)"),
-        FieldType::U16Le => format!("dv.getUint16({o}, true)"),
-        FieldType::U32Be => format!("dv.getUint32({o}, false)"),
-        FieldType::I32Be => format!("dv.getInt32({o}, false)"),
-        FieldType::U64Le => format!("dv.getBigUint64({o}, true)"),
-        FieldType::U64Be => format!("dv.getBigUint64({o}, false)"),
-        FieldType::F16Be | FieldType::X16Be => format!("dv.getUint16({o}, false)"),
-        FieldType::Bitmap => {
-            if f.is_bit_slice(pos) {
-                let mask = (1u64 << bw) - 1;
-                if bo == 0 {
-                    format!("(buf[{o}] & 0x{mask:X})")
+        | LoweredWireKind::EnumRef { size: 1 }
+        | LoweredWireKind::BitmapBytes { size: 1 } => format!("buf[{o}]"),
+        LoweredWireKind::Int {
+            size: 1,
+            signed: true,
+            ..
+        } => format!("((buf[{o}] << 24) >> 24)"),
+        LoweredWireKind::Int {
+            size: 2,
+            signed: false,
+            endian: Endian::Big,
+        }
+        | LoweredWireKind::Raw16Be { .. }
+        | LoweredWireKind::EnumRef { size: 2 }
+        | LoweredWireKind::BitmapBytes { size: 2 } => format!("dv.getUint16({o}, false)"),
+        LoweredWireKind::Int {
+            size: 2,
+            signed: true,
+            endian: Endian::Big,
+        } => format!("dv.getInt16({o}, false)"),
+        LoweredWireKind::Int {
+            size: 2,
+            signed: false,
+            endian: Endian::Little,
+        } => format!("dv.getUint16({o}, true)"),
+        LoweredWireKind::Int {
+            size: 4,
+            signed: false,
+            endian: Endian::Big,
+        }
+        | LoweredWireKind::BitmapBytes { size: 4 } => format!("dv.getUint32({o}, false)"),
+        LoweredWireKind::Int {
+            size: 4,
+            signed: true,
+            endian: Endian::Big,
+        } => format!("dv.getInt32({o}, false)"),
+        LoweredWireKind::Int {
+            size: 8,
+            signed: false,
+            endian: Endian::Little,
+        } => format!("dv.getBigUint64({o}, true)"),
+        LoweredWireKind::Int {
+            size: 8,
+            signed: false,
+            endian: Endian::Big,
+        }
+        | LoweredWireKind::BitmapBytes { size: 8 } => format!("dv.getBigUint64({o}, false)"),
+        // Number bitwise shifts wrap at 32 bits. These sums are
+        // exact for every 40- or 48-bit unsigned value.
+        LoweredWireKind::BitmapBytes { size: 6 } => format!(
+            "buf[{o}] * 0x10000000000 + buf[{}] * 0x100000000 + dv.getUint32({}, false)",
+            o + 1,
+            o + 2
+        ),
+        LoweredWireKind::BitmapBytes { size: 5 } => {
+            format!("buf[{o}] * 0x100000000 + dv.getUint32({}, false)", o + 1)
+        }
+        LoweredWireKind::BitmapBytes { size: 3 } => {
+            format!(
+                "((buf[{o}] << 16) | (buf[{}] << 8) | buf[{}]) >>> 0",
+                o + 1,
+                o + 2
+            )
+        }
+        LoweredWireKind::BitmapBytes { size } => (0..size)
+            .map(|i| {
+                let byte = format!("BigInt(buf[{}])", o + i);
+                let shift = (size - i - 1) * 8;
+                if shift == 0 {
+                    byte
                 } else {
-                    format!("((buf[{o}] >> {bo}) & 0x{mask:X})")
+                    format!("({byte} << {shift}n)")
                 }
-            } else {
-                match f.size_bytes.unwrap_or(1) {
-                    1 => format!("buf[{o}]"),
-                    2 => format!("dv.getUint16({o}, false)"),
-                    4 => format!("dv.getUint32({o}, false)"),
-                    8 => format!("dv.getBigUint64({o}, false)"),
-                    // Number bitwise shifts wrap at 32 bits. These sums are
-                    // exact for every 40- or 48-bit unsigned value.
-                    6 => format!(
-                        "buf[{o}] * 0x10000000000 + buf[{}] * 0x100000000 + dv.getUint32({}, false)",
-                        o + 1, o + 2
-                    ),
-                    5 => format!("buf[{o}] * 0x100000000 + dv.getUint32({}, false)", o + 1),
-                    3 => format!("((buf[{o}] << 16) | (buf[{}] << 8) | buf[{}]) >>> 0", o + 1, o + 2),
-                    n => (0..n as usize)
-                        .map(|i| {
-                            let byte = format!("BigInt(buf[{}])", o + i);
-                            let shift = (n as usize - i - 1) * 8;
-                            if shift == 0 {
-                                byte
-                            } else {
-                                format!("({byte} << {shift}n)")
-                            }
-                        })
-                        .collect::<Vec<_>>()
-                        .join(" | "),
-                }
-            }
-        }
-        FieldType::Ascii => {
-            let size = f.size_bytes.unwrap_or(1) as usize;
+            })
+            .collect::<Vec<_>>()
+            .join(" | "),
+        LoweredWireKind::Ascii { size } => {
             let end = o + size;
             format!("trimTrailingSpaces(new TextDecoder().decode(buf.subarray({o}, {end})))")
         }
-        FieldType::Bytes | FieldType::Composite => {
-            let size = f.size_bytes.unwrap_or(1) as usize;
+        LoweredWireKind::Bytes { size, .. } => {
             let end = o + size;
             format!("buf.slice({o}, {end})")
         }
+        _ => unreachable!("unexpected lowered wire kind: {:?}", op.kind),
     }
 }
 
@@ -151,51 +151,31 @@ struct FieldEmit {
 }
 
 fn emit_scalar_field(f: DecodedField<'_>) -> Option<FieldEmit> {
-    let pos = f.scalar_position()?;
-    if matches!(
-        f.wire.ty,
-        FieldType::Ascii | FieldType::Bytes | FieldType::Composite
-    ) && f.wire.size_bytes.is_none()
-    {
-        return None;
-    }
-    let has_bit = f.bit.recorded.is_some() || f.bit.expression.is_some();
-    let ts = ts_type(f.wire, has_bit)?;
-    if pos.byte < 0 {
-        return None;
-    }
+    let pos = f.scalar_read_position()?;
+    let kind = f.field_wire_kind();
+    let ts = ts_type(kind);
     let name = TypeScriptNaming.field_name(&f.source.name);
     Some(FieldEmit {
         decl: format!("  {name}: {ts};\n"),
         init: format!("    {name}: {},\n", decode_scalar_ts(f.wire, pos)),
-        needs_view: needs_view(f.wire, f.bit.recorded.is_some()),
+        needs_view: needs_view(kind),
         needs_trim: matches!(f.wire.ty, FieldType::Ascii),
     })
 }
 
-fn emit_instanced_field(f: DecodedField<'_>, inst: InstanceLoop<'_>) -> Option<FieldEmit> {
-    if matches!(
-        f.wire.ty,
-        FieldType::Ascii | FieldType::Bytes | FieldType::Composite
-    ) && f.wire.size_bytes.is_none()
-    {
-        return None;
-    }
-    let has_bit = f.bit.recorded.is_some() || f.bit.expression.is_some();
-    let ts_elem = ts_type(f.wire, has_bit)?;
-    let mut elems: Vec<String> = Vec::new();
-    for i in inst.indices() {
-        let pos = f.instance_position(i).ok()?;
-        if pos.byte < 0 || pos.bit_offset() < 0 {
-            return None;
-        }
-        elems.push(decode_scalar_ts(f.wire, pos));
-    }
+fn emit_instanced_field(f: DecodedField<'_>) -> Option<FieldEmit> {
+    let kind = f.field_wire_kind();
+    let ts_elem = ts_type(kind);
+    let positions = f.instance_read_positions()?;
+    let elems: Vec<String> = positions
+        .into_iter()
+        .map(|pos| decode_scalar_ts(f.wire, pos))
+        .collect();
     let name = TypeScriptNaming.field_name(&f.source.name);
     Some(FieldEmit {
         decl: format!("  {name}: {ts_elem}[];\n"),
         init: format!("    {name}: [{}],\n", elems.join(", ")),
-        needs_view: needs_view(f.wire, f.bit.recorded.is_some()),
+        needs_view: needs_view(kind),
         needs_trim: matches!(f.wire.ty, FieldType::Ascii),
     })
 }
@@ -203,97 +183,100 @@ fn emit_instanced_field(f: DecodedField<'_>, inst: InstanceLoop<'_>) -> Option<F
 /// Encode statement — inverse of `decode_scalar_ts`. Uses `dv` for multi-byte
 /// primitives; sub-byte fields use read-modify-write.
 fn encode_scalar_ts(f: WireShape<'_>, pos: Position) -> String {
-    let o = pos.byte as usize;
-    let bo = pos.bit_offset();
-    let bw = f.packed_bits();
-    match f.ty {
-        FieldType::Bool => {
+    let op = f.lower_op(pos);
+    let o = op.byte;
+    let bo = op.bit;
+    match op.kind {
+        LoweredWireKind::Bool => {
             format!("buf[{o}] = (buf[{o}] & ~(1 << {bo})) | ((value ? 1 : 0) << {bo});")
         }
-        FieldType::U2
-        | FieldType::U3
-        | FieldType::U4
-        | FieldType::U5
-        | FieldType::U6
-        | FieldType::U7 => {
-            let mask = (1u32 << bw) - 1;
-            format!(
-                "buf[{o}] = (buf[{o}] & ~(0x{mask:X} << {bo})) | ((value & 0x{mask:X}) << {bo});"
-            )
+        LoweredWireKind::BitSlice { mask, .. } => format!(
+            "buf[{o}] = (buf[{o}] & ~(0x{mask:X} << {bo})) | ((value & 0x{mask:X}) << {bo});"
+        ),
+        LoweredWireKind::Int { size: 1, .. }
+        | LoweredWireKind::EnumRef { size: 1 }
+        | LoweredWireKind::BitmapBytes { size: 1 } => format!("buf[{o}] = value & 0xFF;"),
+        LoweredWireKind::Int {
+            size: 2,
+            signed: false,
+            endian: Endian::Big,
         }
-        FieldType::U8 | FieldType::I8 => format!("buf[{o}] = value & 0xFF;"),
-        // Two-byte enum_ref values encode big-endian at the field width —
-        // the exact inverse of the decode branch.
-        FieldType::EnumRef if f.size_bytes == Some(2) => {
-            format!("dv.setUint16({o}, value, false);")
+        | LoweredWireKind::Raw16Be { .. }
+        | LoweredWireKind::EnumRef { size: 2 }
+        | LoweredWireKind::BitmapBytes { size: 2 } => format!("dv.setUint16({o}, value, false);"),
+        LoweredWireKind::Int {
+            size: 2,
+            signed: true,
+            endian: Endian::Big,
+        } => format!("dv.setInt16({o}, value, false);"),
+        LoweredWireKind::Int {
+            size: 2,
+            signed: false,
+            endian: Endian::Little,
+        } => format!("dv.setUint16({o}, value, true);"),
+        LoweredWireKind::Int {
+            size: 4,
+            signed: false,
+            endian: Endian::Big,
         }
-        FieldType::EnumRef => format!("buf[{o}] = value & 0xFF;"),
-        FieldType::U16Be => format!("dv.setUint16({o}, value, false);"),
-        FieldType::I16Be => format!("dv.setInt16({o}, value, false);"),
-        FieldType::U16Le => format!("dv.setUint16({o}, value, true);"),
-        FieldType::U32Be => format!("dv.setUint32({o}, value, false);"),
-        FieldType::I32Be => format!("dv.setInt32({o}, value, false);"),
-        FieldType::U64Le => format!("dv.setBigUint64({o}, value, true);"),
-        FieldType::U64Be => format!("dv.setBigUint64({o}, value, false);"),
-        FieldType::F16Be | FieldType::X16Be => format!("dv.setUint16({o}, value, false);"),
-        FieldType::Bitmap => {
-            if f.is_bit_slice(pos) {
-                let mask = (1u64 << bw) - 1;
-                format!("buf[{o}] = (buf[{o}] & ~(0x{mask:X} << {bo})) | ((value & 0x{mask:X}) << {bo});")
-            } else {
-                match f.size_bytes.unwrap_or(1) {
-                    1 => format!("buf[{o}] = value & 0xFF;"),
-                    2 => format!("dv.setUint16({o}, value, false);"),
-                    4 => format!("dv.setUint32({o}, value, false);"),
-                    8 => format!("dv.setBigUint64({o}, value, false);"),
-                    n @ (5 | 6) => {
-                        let mut writes = (0..n - 4)
-                            .map(|i| {
-                                let divisor = 1u64 << (8 * (n - 1 - i));
-                                format!("buf[{}] = (value / 0x{divisor:X}) & 0xFF;", o + i as usize)
-                            })
-                            .collect::<Vec<_>>();
-                        writes.push(format!("dv.setUint32({}, value, false);", o + (n - 4) as usize));
-                        writes.join(" ")
-                    }
-                    3 => format!("for (let i = 0; i < 3; i++) buf[{o} + i] = (value >>> ((2 - i) * 8)) & 0xFF;"),
-                    n => format!("for (let i = 0; i < {n}; i++) buf[{o} + i] = Number((value >> BigInt(({n} - 1 - i) * 8)) & 0xFFn);"),
-                }
-            }
+        | LoweredWireKind::BitmapBytes { size: 4 } => format!("dv.setUint32({o}, value, false);"),
+        LoweredWireKind::Int {
+            size: 4,
+            signed: true,
+            endian: Endian::Big,
+        } => format!("dv.setInt32({o}, value, false);"),
+        LoweredWireKind::Int {
+            size: 8,
+            signed: false,
+            endian: Endian::Little,
+        } => format!("dv.setBigUint64({o}, value, true);"),
+        LoweredWireKind::Int {
+            size: 8,
+            signed: false,
+            endian: Endian::Big,
         }
-        FieldType::Ascii => {
-            let n = f.size_bytes.unwrap_or(1) as usize;
-            format!("for (let i = 0; i < {n}; i++) buf[{o} + i] = i < value.length ? value.charCodeAt(i) : 0x20;")
+        | LoweredWireKind::BitmapBytes { size: 8 } => {
+            format!("dv.setBigUint64({o}, value, false);")
         }
-        FieldType::Bytes | FieldType::Composite => {
-            let n = f.size_bytes.unwrap_or(1) as usize;
-            format!("buf.set(value.subarray(0, {n}), {o});")
+        LoweredWireKind::BitmapBytes { size: n @ (5 | 6) } => {
+            let mut writes = (0..n - 4)
+                .map(|i| {
+                    let divisor = 1u64 << (8 * (n - 1 - i));
+                    format!("buf[{}] = (value / 0x{divisor:X}) & 0xFF;", o + i)
+                })
+                .collect::<Vec<_>>();
+            writes.push(format!("dv.setUint32({}, value, false);", o + (n - 4)));
+            writes.join(" ")
         }
+        LoweredWireKind::BitmapBytes { size: 3 } => format!(
+            "for (let i = 0; i < 3; i++) buf[{o} + i] = (value >>> ((2 - i) * 8)) & 0xFF;"
+        ),
+        LoweredWireKind::BitmapBytes { size } => format!(
+            "for (let i = 0; i < {size}; i++) buf[{o} + i] = Number((value >> BigInt(({size} - 1 - i) * 8)) & 0xFFn);"
+        ),
+        LoweredWireKind::Ascii { size } => format!(
+            "for (let i = 0; i < {size}; i++) buf[{o} + i] = i < value.length ? value.charCodeAt(i) : 0x20;"
+        ),
+        LoweredWireKind::Bytes { size, .. } => format!("buf.set(value.subarray(0, {size}), {o});"),
+        _ => unreachable!("unexpected lowered wire kind: {:?}", op.kind),
     }
 }
 
 /// Emit a page-prefixed `set<Type><Field>` for a writable field (barrel
 /// re-exports flatten names, so the page prefix avoids collisions).
 fn emit_setter_ts(f: DecodedField<'_>, type_name: &str) -> Option<String> {
-    if !f.setter_eligible {
+    if !f.setter_eligible || !f.has_known_byte_extent() {
         return None;
     }
-    let has_bit = f.bit.recorded.is_some() || f.bit.expression.is_some();
-    let ts = ts_type(f.wire, has_bit)?;
-    let dv = if needs_view(f.wire, f.bit.recorded.is_some()) {
+    let kind = f.field_wire_kind();
+    let ts = ts_type(kind);
+    let dv = if needs_view(kind) {
         "  const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);\n"
     } else {
         ""
     };
 
     if let Some(pos) = f.scalar_setter_position() {
-        if matches!(
-            f.wire.ty,
-            FieldType::Ascii | FieldType::Bytes | FieldType::Composite
-        ) && f.wire.size_bytes.is_none()
-        {
-            return None;
-        }
         let suffix = TypeScriptNaming.enum_variant(&f.source.name);
         let body = encode_scalar_ts(f.wire, pos);
         return Some(format!(
@@ -301,11 +284,10 @@ fn emit_setter_ts(f: DecodedField<'_>, type_name: &str) -> Option<String> {
         ));
     }
 
-    if let Some(inst) = f.instances {
+    if let Some(positions) = f.instance_setter_positions() {
         let suffix = TypeScriptNaming.enum_variant(&f.source.name);
         let mut arms = String::new();
-        for (n, i) in inst.indices().enumerate() {
-            let pos = f.instance_setter_position(i)?;
+        for (n, pos) in positions.into_iter().enumerate() {
             arms.push_str(&format!(
                 "    case {n}: {} break;\n",
                 encode_scalar_ts(f.wire, pos)
@@ -320,9 +302,8 @@ fn emit_setter_ts(f: DecodedField<'_>, type_name: &str) -> Option<String> {
 
 pub fn emit_page(schema: &PageSchema) -> String {
     let page = DecodedPage::new(schema);
-    let base = page.base;
     let type_name = TypeScriptNaming.type_name(&schema.id);
-    let min_size = schema.size_bytes.unwrap_or(128);
+    let min_size = page.min_size();
 
     let mut decls = String::new();
     let mut inits = String::new();
@@ -330,8 +311,8 @@ pub fn emit_page(schema: &PageSchema) -> String {
     let mut needs_trim = false;
 
     for f in page.value_fields() {
-        let emit_opt = if let Some(instances) = f.instances {
-            emit_instanced_field(f, instances)
+        let emit_opt = if f.instances.is_some() {
+            emit_instanced_field(f)
         } else {
             emit_scalar_field(f)
         };
@@ -387,35 +368,16 @@ pub fn emit_page(schema: &PageSchema) -> String {
     }
 
     // Emit recomputeChecksums if the schema has any sum8 checksum fields.
-    let chksum_fields: Vec<_> = schema
-        .value_fields()
-        .filter_map(|f| {
-            let offset = f.offset?;
-            let (flat_start, flat_end) = f.checksum_region()?;
-            Some((offset, flat_start, flat_end))
-        })
-        .collect();
-    if !chksum_fields.is_empty() {
-        let size = schema.size_bytes.unwrap_or(128) as i64;
+    let checksums = page.checksum_plan();
+    if !checksums.is_empty() {
         out.push_str(&format!(
             "\nexport function recomputeChecksums{type_name}(buf: Uint8Array): void {{\n"
         ));
-        for (flat_offset, flat_start, flat_end) in &chksum_fields {
-            let chk_idx = *flat_offset as i64 - base;
-            let cov_start = *flat_start as i64 - base;
-            let cov_end = *flat_end as i64 - base;
-            assert!(
-                chk_idx >= 0
-                    && chk_idx < size
-                    && cov_start >= 0
-                    && cov_start <= cov_end
-                    && cov_end < size,
-                "{}: checksum at flat {flat_offset} covering flat [{flat_start},{flat_end}] \
-                 out of bounds for page_base {base}, size {size}",
-                schema.id
-            );
+        for entry in &checksums.entries {
+            let chk_idx = entry.target_idx;
             out.push_str(&format!(
-                "  let sum{chk_idx} = 0;\n  for (let i = {cov_start}; i <= {cov_end}; i++) sum{chk_idx} = (sum{chk_idx} + buf[i]) & 0xFF;\n  buf[{chk_idx}] = sum{chk_idx};\n"
+                "  let sum{chk_idx} = 0;\n  for (let i = {}; i <= {}; i++) sum{chk_idx} = (sum{chk_idx} + buf[i]) & 0xFF;\n  buf[{chk_idx}] = sum{chk_idx};\n",
+                entry.start_idx, entry.end_idx
             ));
         }
         out.push_str("}\n");
@@ -529,8 +491,9 @@ mod tests {
             "dv.setUint32(71, value, false);"
         );
         for f in [&four, &six] {
-            assert_eq!(ts_type(df(f).wire, false), Some("number"));
-            assert!(needs_view(df(f).wire, false));
+            let kind = df(f).field_wire_kind();
+            assert_eq!(ts_type(kind), "number");
+            assert!(needs_view(kind));
         }
     }
 
@@ -546,14 +509,9 @@ mod tests {
         };
         for size in 1..=8 {
             let f = field("test_bitmap", 0, FieldType::Bitmap, Some(size));
-            assert_eq!(
-                needs_view(df(&f).wire, false),
-                matches!(size, 2 | 4 | 5 | 6 | 8)
-            );
-            assert_eq!(
-                ts_type(df(&f).wire, false),
-                Some(if size >= 7 { "bigint" } else { "number" })
-            );
+            let kind = df(&f).field_wire_kind();
+            assert_eq!(needs_view(kind), matches!(size, 2 | 4 | 5 | 6 | 8));
+            assert_eq!(ts_type(kind), if size >= 7 { "bigint" } else { "number" });
             assert_eq!(
                 encode_scalar_ts(df(&f).wire, pos0).contains("setBigUint64"),
                 size == 8

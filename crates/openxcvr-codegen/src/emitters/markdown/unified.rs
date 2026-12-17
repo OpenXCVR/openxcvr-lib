@@ -1,81 +1,12 @@
 //! The Markdown unified surface: cross-family unified concept support matrix.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
-use crate::ir::unified::{RevisionSurface, UnifiedAreaDocument, UnifiedFile, UnifiedModel};
+use crate::ir::unified::{UnifiedFile, UnifiedModel};
+use crate::ir::unified_lower::LoweredUnified;
 
 use super::{finish_doc, md_code, md_text, GENERATED_BY};
-
-struct MatrixRow<'a> {
-    name: String,
-    support: RowSupport<'a>,
-}
-
-// Edition-level counterparts to the special cases in xcvr::pure::supports_with_layout.
-// The matrix does not predict a specific module's advertisement or supplied extent.
-enum RowSupport<'a> {
-    Bindings(Vec<String>),
-    Health {
-        reading: &'a str,
-        bounds: Vec<String>,
-    },
-    Applications,
-    Vdm,
-}
-
-impl MatrixRow<'_> {
-    fn coverage(
-        &self,
-        spec: &str,
-        rev: &RevisionSurface,
-        bound: &BTreeSet<(&str, bool)>,
-    ) -> (bool, bool) {
-        let direct = |name| bound.contains(&(name, false));
-        match &self.support {
-            RowSupport::Bindings(members) => {
-                let covered = |selector| {
-                    bound.contains(&(self.name.as_str(), selector))
-                        || members
-                            .iter()
-                            .any(|m| bound.contains(&(m.as_str(), selector)))
-                };
-                (covered(false), covered(true))
-            }
-            RowSupport::Health { reading, bounds } => {
-                (direct(reading) && bounds.iter().all(|b| direct(b)), false)
-            }
-            RowSupport::Applications => {
-                let cmis_descriptor = spec == "cmis" && direct("applications.host_interface_code");
-                let compliance = !rev.compliance.is_empty();
-                let edition = rev.rev.parts();
-                let provided = match self.name.as_str() {
-                    "applications" | "applications.declaration_kind" => {
-                        cmis_descriptor || compliance
-                    }
-                    "applications.compliance_namespace"
-                    | "applications.compliance_byte"
-                    | "applications.compliance_bit"
-                    | "applications.compliance_code"
-                    | "applications.compliance_name" => compliance,
-                    "applications.host_interface_namespace"
-                    | "applications.media_interface_namespace"
-                    | "applications.media_type_code" => cmis_descriptor,
-                    "applications.host_interface_name" | "applications.media_interface_name" => {
-                        cmis_descriptor && edition >= (4, 0)
-                    }
-                    "applications.application_number" => {
-                        cmis_descriptor && matches!(edition, (5, 3 | 4))
-                    }
-                    // Wire fields, including the CMIS 5.4-only interface groups.
-                    name => cmis_descriptor && direct(name),
-                };
-                (provided, false)
-            }
-            RowSupport::Vdm => (rev.has_vdm_advertisement, false),
-        }
-    }
-}
 
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
 struct BindingKey {
@@ -123,61 +54,8 @@ fn format_revision_runs(indices: &[usize], rev_labels: &[String]) -> String {
     runs.join(", ")
 }
 
-fn collect_matrix_rows(model: &UnifiedModel) -> Vec<MatrixRow<'_>> {
-    let mut area_docs: HashMap<&str, Vec<&UnifiedAreaDocument>> = HashMap::new();
-    for doc in &model.areas {
-        area_docs.entry(doc.area.as_str()).or_default().push(doc);
-    }
-    let mut rows = Vec::new();
-    for area in &model.vocabulary.areas {
-        let Some(docs) = area_docs.get(area.name.as_str()) else {
-            continue;
-        };
-        for doc in docs {
-            for concept in &doc.concepts {
-                let members: Vec<_> = concept
-                    .members
-                    .iter()
-                    .flatten()
-                    .map(|m| format!("{}.{}", concept.name, m.name))
-                    .collect();
-                let support = |member: Option<usize>| {
-                    if let Some(reading) = concept.reading.as_deref() {
-                        // The validator fixes the first four health members as bounds.
-                        // A single bound needs only itself and the live reading; the
-                        // record, verdict and tripped bound require all four bounds.
-                        let bounds = match member {
-                            Some(i) if i < 4 => vec![members[i].clone()],
-                            _ => members[..4].to_vec(),
-                        };
-                        RowSupport::Health { reading, bounds }
-                    } else if concept.name == "applications" && concept.list == Some(true) {
-                        RowSupport::Applications
-                    } else if concept.name == "vdm_observables" && concept.list == Some(true) {
-                        RowSupport::Vdm
-                    } else {
-                        RowSupport::Bindings(if member.is_none() {
-                            members.clone()
-                        } else {
-                            Vec::new()
-                        })
-                    }
-                };
-                rows.push(MatrixRow {
-                    name: concept.name.clone(),
-                    support: support(None),
-                });
-                rows.extend(members.iter().enumerate().map(|(i, name)| MatrixRow {
-                    name: name.clone(),
-                    support: support(Some(i)),
-                }));
-            }
-        }
-    }
-    rows
-}
-
-fn render_support_matrix(model: &UnifiedModel) -> String {
+fn render_support_matrix(lowered: &LoweredUnified<'_>) -> String {
+    let model = lowered.model;
     let mut out = String::new();
     out.push_str("# Unified concept support matrix\n\n");
     out.push_str(GENERATED_BY);
@@ -196,7 +74,7 @@ fn render_support_matrix(model: &UnifiedModel) -> String {
          as passive capability support.\n",
     );
 
-    let rows = collect_matrix_rows(model);
+    let rows = lowered.matrix_rows();
 
     for family in &model.families {
         let display = family_display_name(&family.spec);
@@ -294,9 +172,10 @@ fn render_support_matrix(model: &UnifiedModel) -> String {
 
 /// Emit the Markdown unified surface.
 pub fn emit_unified(model: &UnifiedModel) -> anyhow::Result<Vec<UnifiedFile>> {
+    let lowered = LoweredUnified::lower(model)?;
     Ok(vec![UnifiedFile {
         path: PathBuf::from("unified/support-matrix.md"),
-        contents: render_support_matrix(model),
+        contents: render_support_matrix(&lowered),
     }])
 }
 

@@ -1,6 +1,8 @@
 use std::path::Path;
 
-use crate::ir::decoded_page::{DecodedField, DecodedPage, Position, WireShape};
+use crate::ir::decoded_page::{
+    DecodedField, DecodedPage, Endian, LoweredWireKind, Position, StridedLayout, WireShape,
+};
 use crate::ir::naming::{NamingPolicy, RustNaming};
 use crate::ir::pages::{page_base, FieldType, PageSchema};
 
@@ -11,23 +13,43 @@ fn scalar_rust_type(f: WireShape<'_>) -> Option<&'static str> {
     if f.enum_ref.is_some() {
         return None; // returned separately via enum_ref
     }
-    match f.ty {
-        FieldType::Bool => Some("bool"),
-        FieldType::U2
-        | FieldType::U3
-        | FieldType::U4
-        | FieldType::U5
-        | FieldType::U6
-        | FieldType::U7
-        | FieldType::U8 => Some("u8"),
-        FieldType::I8 => Some("i8"),
-        FieldType::U16Be | FieldType::U16Le => Some("u16"),
-        FieldType::I16Be => Some("i16"),
-        FieldType::U32Be => Some("u32"),
-        FieldType::I32Be => Some("i32"),
-        FieldType::U64Le | FieldType::U64Be => Some("u64"),
-        FieldType::F16Be | FieldType::X16Be => Some("u16"),
-        FieldType::EnumRef => None,
+    match f.wire_kind(false) {
+        LoweredWireKind::Bool => Some("bool"),
+        LoweredWireKind::BitSlice {
+            is_bitmap: false, ..
+        }
+        | LoweredWireKind::Int {
+            size: 1,
+            signed: false,
+            ..
+        } => Some("u8"),
+        LoweredWireKind::Int {
+            size: 1,
+            signed: true,
+            ..
+        } => Some("i8"),
+        LoweredWireKind::Int {
+            size: 2,
+            signed: false,
+            ..
+        }
+        | LoweredWireKind::Raw16Be { .. } => Some("u16"),
+        LoweredWireKind::Int {
+            size: 2,
+            signed: true,
+            ..
+        } => Some("i16"),
+        LoweredWireKind::Int {
+            size: 4,
+            signed: false,
+            ..
+        } => Some("u32"),
+        LoweredWireKind::Int {
+            size: 4,
+            signed: true,
+            ..
+        } => Some("i32"),
+        LoweredWireKind::Int { size: 8, .. } => Some("u64"),
         _ => None,
     }
 }
@@ -44,203 +66,99 @@ fn effective_type(f: WireShape<'_>) -> Option<String> {
     }
 }
 
-/// Minimum array length to emit a strided loop / arithmetic setter instead of
-/// an unrolled literal or per-index match. Arrays of 1–3 elements stay
-/// unrolled because the literal is at least as compact as a closure.
-const STRIDED_MIN_COUNT: usize = 4;
-
 fn uses_bit_offset(f: WireShape<'_>) -> bool {
-    if f.enum_ref.is_some() && f.size_bytes == Some(2) {
+    if f.enum_ref.is_some() && f.enum_wire_bytes() == 2 {
         return false;
     }
     matches!(
-        f.ty,
-        FieldType::Bool
-            | FieldType::U2
-            | FieldType::U3
-            | FieldType::U4
-            | FieldType::U5
-            | FieldType::U6
-            | FieldType::U7
+        f.wire_kind(false),
+        LoweredWireKind::Bool
+            | LoweredWireKind::BitSlice {
+                is_bitmap: false,
+                ..
+            }
     )
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct StridedLayout {
-    base_byte: usize,
-    byte_stride: usize,
-    per_byte: usize,
-    base_bit: u8,
-    bit_stride: i8,
+fn strided_byte_expr(layout: StridedLayout, var: &str) -> String {
+    if layout.byte_stride == 0 {
+        return layout.base_byte.to_string();
+    }
+    let step = if layout.per_byte == 1 {
+        var.to_string()
+    } else {
+        format!("{var} / {}", layout.per_byte)
+    };
+    let scaled = if layout.byte_stride == 1 {
+        step
+    } else if layout.per_byte == 1 {
+        format!("{var} * {}", layout.byte_stride)
+    } else {
+        format!("({var} / {}) * {}", layout.per_byte, layout.byte_stride)
+    };
+    if layout.base_byte == 0 {
+        scaled
+    } else {
+        format!("{} + {scaled}", layout.base_byte)
+    }
 }
 
-impl StridedLayout {
-    fn infer(positions: &[Position], uses_bit: bool) -> Option<Self> {
-        let count = positions.len();
-        if count < STRIDED_MIN_COUNT {
-            return None;
-        }
-        if positions
-            .iter()
-            .any(|p| p.byte < 0 || (uses_bit && !(0..8).contains(&p.bit_offset())))
-        {
-            return None;
-        }
-        let base_byte = positions[0].byte as usize;
-        let base_bit = if uses_bit {
-            positions[0].bit_offset() as u8
-        } else {
-            0
-        };
-
-        // Case 1: linear byte stride with constant bit offset (or whole-byte type).
-        let byte_diff = positions[1].byte - positions[0].byte;
-        if byte_diff >= 0 {
-            let byte_stride = byte_diff as usize;
-            let linear_ok = positions.iter().enumerate().all(|(k, p)| {
-                p.byte as usize == base_byte + k * byte_stride
-                    && (!uses_bit || p.bit_offset() as u8 == base_bit)
-            });
-            if linear_ok {
-                return Some(Self {
-                    base_byte,
-                    byte_stride,
-                    per_byte: 1,
-                    base_bit,
-                    bit_stride: 0,
-                });
-            }
-        }
-
-        // Case 2: sub-byte packed elements (ascending or descending bit stride).
-        if uses_bit && positions[1].byte == positions[0].byte {
-            let per_byte = positions
-                .iter()
-                .take_while(|p| p.byte == positions[0].byte)
-                .count();
-            if per_byte < 2 {
-                return None;
-            }
-            let bit_diff = positions[1].bit_offset() - positions[0].bit_offset();
-            if bit_diff == 0 || !(-7..=7).contains(&bit_diff) {
-                return None;
-            }
-            let bit_stride = bit_diff as i8;
-            let byte_stride = if per_byte < count {
-                let d = positions[per_byte].byte - positions[0].byte;
-                if d < 0 {
-                    return None;
-                }
-                d as usize
-            } else {
-                0
-            };
-            let packed_ok = positions.iter().enumerate().all(|(k, p)| {
-                let expected_byte = base_byte + (k / per_byte) * byte_stride;
-                let expected_bit =
-                    i64::from(base_bit) + ((k % per_byte) as i64) * i64::from(bit_stride);
-                p.byte as usize == expected_byte
-                    && p.bit_offset() == expected_bit
-                    && (0..8).contains(&expected_bit)
-            });
-            if packed_ok {
-                return Some(Self {
-                    base_byte,
-                    byte_stride,
-                    per_byte,
-                    base_bit,
-                    bit_stride,
-                });
-            }
-        }
-
-        None
+fn strided_bit_expr(layout: StridedLayout, var: &str, count: usize) -> String {
+    if layout.bit_stride == 0 {
+        return layout.base_bit.to_string();
     }
-
-    fn byte_expr(self, var: &str) -> String {
-        if self.byte_stride == 0 {
-            return self.base_byte.to_string();
-        }
-        let step = if self.per_byte == 1 {
-            var.to_string()
-        } else {
-            format!("{var} / {}", self.per_byte)
-        };
-        let scaled = if self.byte_stride == 1 {
-            step
-        } else if self.per_byte == 1 {
-            format!("{var} * {}", self.byte_stride)
-        } else {
-            format!("({var} / {}) * {}", self.per_byte, self.byte_stride)
-        };
-        if self.base_byte == 0 {
+    let abs_stride = usize::from(layout.bit_stride.unsigned_abs());
+    let rem = if layout.per_byte >= count {
+        var.to_string()
+    } else {
+        format!("{var} % {}", layout.per_byte)
+    };
+    let scaled = if abs_stride == 1 {
+        rem
+    } else if layout.per_byte >= count {
+        format!("{var} * {abs_stride}")
+    } else {
+        format!("({var} % {}) * {abs_stride}", layout.per_byte)
+    };
+    if layout.bit_stride > 0 {
+        if layout.base_bit == 0 {
             scaled
         } else {
-            format!("{} + {scaled}", self.base_byte)
+            format!("{} + {scaled}", layout.base_bit)
         }
+    } else {
+        format!("{} - {scaled}", layout.base_bit)
     }
+}
 
-    fn bit_expr(self, var: &str, count: usize) -> String {
-        if self.bit_stride == 0 {
-            return self.base_bit.to_string();
+/// Return `(bindings, byte_ident_or_lit, bit_ident_or_lit)` so compound
+/// arithmetic is computed once in local bindings and never duplicated.
+fn strided_local_bindings(
+    layout: StridedLayout,
+    var: &str,
+    count: usize,
+    uses_bit: bool,
+) -> (Vec<String>, String, String) {
+    let mut lets = Vec::new();
+    let byte_expr = strided_byte_expr(layout, var);
+    let byte_ref = if layout.byte_stride == 0 || byte_expr == var {
+        byte_expr
+    } else {
+        lets.push(format!("let byte = {byte_expr};"));
+        "byte".to_string()
+    };
+    let bit_ref = if !uses_bit || layout.bit_stride == 0 {
+        layout.base_bit.to_string()
+    } else {
+        let bit_expr = strided_bit_expr(layout, var, count);
+        if bit_expr == var {
+            bit_expr
+        } else {
+            lets.push(format!("let bit = {bit_expr};"));
+            "bit".to_string()
         }
-        let abs_stride = usize::from(self.bit_stride.unsigned_abs());
-        let rem = if self.per_byte >= count {
-            var.to_string()
-        } else {
-            format!("{var} % {}", self.per_byte)
-        };
-        let scaled = if abs_stride == 1 {
-            rem
-        } else if self.per_byte >= count {
-            format!("{var} * {abs_stride}")
-        } else {
-            format!("({var} % {}) * {abs_stride}", self.per_byte)
-        };
-        if self.bit_stride > 0 {
-            if self.base_bit == 0 {
-                scaled
-            } else {
-                format!("{} + {scaled}", self.base_bit)
-            }
-        } else {
-            format!("{} - {scaled}", self.base_bit)
-        }
-    }
-
-    /// Return `(bindings, byte_ident_or_lit, bit_ident_or_lit)` so compound
-    /// arithmetic is computed once in local bindings and never duplicated.
-    fn local_bindings(
-        self,
-        var: &str,
-        count: usize,
-        uses_bit: bool,
-    ) -> (Vec<String>, String, String) {
-        let mut lets = Vec::new();
-        let byte_expr = self.byte_expr(var);
-        let byte_ref = if self.byte_stride == 0 || byte_expr == var {
-            byte_expr
-        } else {
-            lets.push(format!("let byte = {byte_expr};"));
-            "byte".to_string()
-        };
-        let bit_ref = if !uses_bit || self.bit_stride == 0 {
-            self.base_bit.to_string()
-        } else {
-            let bit_expr = self.bit_expr(var, count);
-            if bit_expr == var {
-                bit_expr
-            } else {
-                lets.push(format!("let bit = {bit_expr};"));
-                "bit".to_string()
-            }
-        };
-        (lets, byte_ref, bit_ref)
-    }
-
-    fn uses_index(self, uses_bit: bool) -> bool {
-        self.byte_stride != 0 || (uses_bit && self.bit_stride != 0)
-    }
+    };
+    (lets, byte_ref, bit_ref)
 }
 
 fn offset_plus(base: &str, delta: usize) -> String {
@@ -280,8 +198,8 @@ fn decode_expr(
 ) -> String {
     if let Some(enum_name) = f.enum_ref {
         // For multi-byte enum fields, read the raw value at the correct width.
-        let (raw, cast) = match f.size_bytes {
-            Some(2) => (
+        let (raw, cast) = match f.enum_wire_bytes() {
+            2 => (
                 format!("u16::from_be_bytes([buf[{o}], buf[{}]])", offset_plus(o, 1)),
                 "u16",
             ),
@@ -300,15 +218,14 @@ fn decode_expr(
         };
     }
 
-    match f.ty {
-        FieldType::Bool => {
-            format!("(buf[{o}] >> {bit_offset}) & 1 != 0")
-        }
-        FieldType::U2 | FieldType::U3 | FieldType::U4
-        | FieldType::U5 | FieldType::U6 | FieldType::U7 => {
-            let bits = f.bit_width;
-            let mask = (1u32 << bits) - 1;
-            if bits == 8 && bit_offset == "0" {
+    match f.wire_kind(false) {
+        LoweredWireKind::Bool => format!("(buf[{o}] >> {bit_offset}) & 1 != 0"),
+        LoweredWireKind::BitSlice {
+            width,
+            mask,
+            is_bitmap: false,
+        } => {
+            if width == 8 && bit_offset == "0" {
                 format!("buf[{o}]")
             } else if bit_offset == "0" {
                 format!("buf[{o}] & {mask:#04x}")
@@ -316,33 +233,67 @@ fn decode_expr(
                 format!("(buf[{o}] >> {bit_offset}) & {mask:#04x}")
             }
         }
-        FieldType::U8 | FieldType::EnumRef => format!("buf[{o}]"),
-        FieldType::I8 => format!("buf[{o}] as i8"),
-        FieldType::U16Be => format!(
+        LoweredWireKind::Int {
+            size: 1,
+            signed: false,
+            ..
+        }
+        | LoweredWireKind::EnumRef { .. } => format!("buf[{o}]"),
+        LoweredWireKind::Int {
+            size: 1,
+            signed: true,
+            ..
+        } => format!("buf[{o}] as i8"),
+        LoweredWireKind::Int {
+            size: 2,
+            signed: false,
+            endian: Endian::Big,
+        }
+        | LoweredWireKind::Raw16Be { .. } => format!(
             "u16::from_be_bytes([buf[{o}], buf[{}]])",
             offset_plus(o, 1)
         ),
-        FieldType::I16Be => format!(
+        LoweredWireKind::Int {
+            size: 2,
+            signed: true,
+            endian: Endian::Big,
+        } => format!(
             "i16::from_be_bytes([buf[{o}], buf[{}]])",
             offset_plus(o, 1)
         ),
-        FieldType::U16Le => format!(
+        LoweredWireKind::Int {
+            size: 2,
+            signed: false,
+            endian: Endian::Little,
+        } => format!(
             "u16::from_le_bytes([buf[{o}], buf[{}]])",
             offset_plus(o, 1)
         ),
-        FieldType::U32Be => format!(
+        LoweredWireKind::Int {
+            size: 4,
+            signed: false,
+            endian: Endian::Big,
+        } => format!(
             "u32::from_be_bytes([buf[{o}], buf[{}], buf[{}], buf[{}]])",
             offset_plus(o, 1),
             offset_plus(o, 2),
             offset_plus(o, 3)
         ),
-        FieldType::I32Be => format!(
+        LoweredWireKind::Int {
+            size: 4,
+            signed: true,
+            endian: Endian::Big,
+        } => format!(
             "i32::from_be_bytes([buf[{o}], buf[{}], buf[{}], buf[{}]])",
             offset_plus(o, 1),
             offset_plus(o, 2),
             offset_plus(o, 3)
         ),
-        FieldType::U64Le => format!(
+        LoweredWireKind::Int {
+            size: 8,
+            signed: false,
+            endian: Endian::Little,
+        } => format!(
             "u64::from_le_bytes([buf[{o}], buf[{}], buf[{}], buf[{}], buf[{}], buf[{}], buf[{}], buf[{}]])",
             offset_plus(o, 1),
             offset_plus(o, 2),
@@ -352,7 +303,11 @@ fn decode_expr(
             offset_plus(o, 6),
             offset_plus(o, 7)
         ),
-        FieldType::U64Be => format!(
+        LoweredWireKind::Int {
+            size: 8,
+            signed: false,
+            endian: Endian::Big,
+        } => format!(
             "u64::from_be_bytes([buf[{o}], buf[{}], buf[{}], buf[{}], buf[{}], buf[{}], buf[{}], buf[{}]])",
             offset_plus(o, 1),
             offset_plus(o, 2),
@@ -362,35 +317,27 @@ fn decode_expr(
             offset_plus(o, 6),
             offset_plus(o, 7)
         ),
-        FieldType::F16Be | FieldType::X16Be => {
-            format!(
-                "u16::from_be_bytes([buf[{o}], buf[{}]])",
-                offset_plus(o, 1)
-            )
-        }
-        FieldType::Ascii | FieldType::Bytes => {
-            let n = f.size_bytes.unwrap_or(1) as usize;
-            format!(
-                "<[u8; {n}]>::try_from(&buf[{o}..{}]).unwrap()",
-                offset_plus(o, n)
-            )
-        }
+        LoweredWireKind::Ascii { size }
+        | LoweredWireKind::Bytes {
+            size,
+            is_composite: false,
+        } => format!(
+            "<[u8; {size}]>::try_from(&buf[{o}..{}]).unwrap()",
+            offset_plus(o, size)
+        ),
         _ => format!("buf[{o}] /* unsupported type */"),
     }
 }
 
 fn raw_numeric_expr(f: WireShape<'_>, o: &str, bit_offset: &str) -> String {
-    match f.ty {
-        FieldType::Bool => format!("(buf[{o}] >> {bit_offset}) & 1"),
-        FieldType::U2
-        | FieldType::U3
-        | FieldType::U4
-        | FieldType::U5
-        | FieldType::U6
-        | FieldType::U7 => {
-            let bits = f.bit_width;
-            let mask = (1u32 << bits) - 1;
-            if bits == 8 && bit_offset == "0" {
+    match f.wire_kind(false) {
+        LoweredWireKind::Bool => format!("(buf[{o}] >> {bit_offset}) & 1"),
+        LoweredWireKind::BitSlice {
+            width,
+            mask,
+            is_bitmap: false,
+        } => {
+            if width == 8 && bit_offset == "0" {
                 format!("buf[{o}]")
             } else if bit_offset == "0" {
                 format!("buf[{o}] & {mask:#04x}")
@@ -414,34 +361,25 @@ fn encode_at(f: WireShape<'_>, pos: Position) -> String {
 }
 
 fn encode_expr(f: WireShape<'_>, o: &str, bit_offset: &str) -> String {
+    let kind = f.wire_kind(false);
     if f.enum_ref.is_some() {
-        return match f.size_bytes {
-            Some(2) => format!(
+        return match f.enum_wire_bytes() {
+            2 => format!(
                 "buf[{o}..{}].copy_from_slice(&(value.repr() as u16).to_be_bytes());",
                 offset_plus(o, 2)
             ),
             // Sub-byte enum fields (bool/u2..u7 backing) get the same masked
-            // read-modify-write as the non-enum branch below, so neighbouring
-            // bits survive and the value lands at the field's bit span — the
-            // decode side already extracts through `raw_numeric_expr`'s masks,
-            // and encode is its exact inverse. `repr()` is masked to the field
-            // width, matching non-enum raw-setter overflow semantics (an
-            // out-of-range repr folds into the width instead of spilling into
-            // neighbours). Full-byte enums (u8/enum_ref) and u16 enums keep
-            // their whole-byte / big-endian behaviour unchanged.
-            _ => match f.ty {
-                FieldType::Bool => format!(
+            // read-modify-write as the non-enum branch below.
+            _ => match kind {
+                LoweredWireKind::Bool => format!(
                     "buf[{o}] = (buf[{o}] & !(1u8 << {bit_offset})) | (((value.repr() as u8) & 1u8) << {bit_offset});"
                 ),
-                FieldType::U2
-                | FieldType::U3
-                | FieldType::U4
-                | FieldType::U5
-                | FieldType::U6
-                | FieldType::U7 => {
-                    let bits = f.bit_width;
-                    let mask = (1u32 << bits) - 1;
-                    if bits == 8 && bit_offset == "0" {
+                LoweredWireKind::BitSlice {
+                    width,
+                    mask,
+                    is_bitmap: false,
+                } => {
+                    if width == 8 && bit_offset == "0" {
                         format!("buf[{o}] = value.repr() as u8;")
                     } else {
                         format!(
@@ -454,19 +392,16 @@ fn encode_expr(f: WireShape<'_>, o: &str, bit_offset: &str) -> String {
         };
     }
 
-    match f.ty {
-        FieldType::Bool => format!(
+    match kind {
+        LoweredWireKind::Bool => format!(
             "buf[{o}] = (buf[{o}] & !(1u8 << {bit_offset})) | ((value as u8) << {bit_offset});"
         ),
-        FieldType::U2
-        | FieldType::U3
-        | FieldType::U4
-        | FieldType::U5
-        | FieldType::U6
-        | FieldType::U7 => {
-            let bits = f.bit_width;
-            let mask = (1u32 << bits) - 1;
-            if bits == 8 && bit_offset == "0" {
+        LoweredWireKind::BitSlice {
+            width,
+            mask,
+            is_bitmap: false,
+        } => {
+            if width == 8 && bit_offset == "0" {
                 format!("buf[{o}] = value;")
             } else {
                 format!(
@@ -474,42 +409,44 @@ fn encode_expr(f: WireShape<'_>, o: &str, bit_offset: &str) -> String {
                 )
             }
         }
-        FieldType::U8 => format!("buf[{o}] = value;"),
-        FieldType::I8 => format!("buf[{o}] = value as u8;"),
-        FieldType::U16Be | FieldType::I16Be | FieldType::F16Be | FieldType::X16Be => {
-            format!(
-                "buf[{o}..{}].copy_from_slice(&value.to_be_bytes());",
-                offset_plus(o, 2)
-            )
-        }
-        FieldType::U16Le => {
-            format!(
-                "buf[{o}..{}].copy_from_slice(&value.to_le_bytes());",
-                offset_plus(o, 2)
-            )
-        }
-        FieldType::U32Be | FieldType::I32Be => {
-            format!(
-                "buf[{o}..{}].copy_from_slice(&value.to_be_bytes());",
-                offset_plus(o, 4)
-            )
-        }
-        FieldType::U64Le => {
-            format!(
-                "buf[{o}..{}].copy_from_slice(&value.to_le_bytes());",
-                offset_plus(o, 8)
-            )
-        }
-        FieldType::U64Be => {
-            format!(
-                "buf[{o}..{}].copy_from_slice(&value.to_be_bytes());",
-                offset_plus(o, 8)
-            )
-        }
-        FieldType::Ascii | FieldType::Bytes => {
-            let n = f.size_bytes.unwrap_or(1) as usize;
-            format!("buf[{o}..{}].copy_from_slice(&value);", offset_plus(o, n))
-        }
+        LoweredWireKind::Int {
+            size: 1,
+            signed: false,
+            ..
+        } => format!("buf[{o}] = value;"),
+        LoweredWireKind::Int {
+            size: 1,
+            signed: true,
+            ..
+        } => format!("buf[{o}] = value as u8;"),
+        LoweredWireKind::Int {
+            size,
+            endian: Endian::Big,
+            ..
+        } => format!(
+            "buf[{o}..{}].copy_from_slice(&value.to_be_bytes());",
+            offset_plus(o, size)
+        ),
+        LoweredWireKind::Int {
+            size,
+            endian: Endian::Little,
+            ..
+        } => format!(
+            "buf[{o}..{}].copy_from_slice(&value.to_le_bytes());",
+            offset_plus(o, size)
+        ),
+        LoweredWireKind::Raw16Be { .. } => format!(
+            "buf[{o}..{}].copy_from_slice(&value.to_be_bytes());",
+            offset_plus(o, 2)
+        ),
+        LoweredWireKind::Ascii { size }
+        | LoweredWireKind::Bytes {
+            size,
+            is_composite: false,
+        } => format!(
+            "buf[{o}..{}].copy_from_slice(&value);",
+            offset_plus(o, size)
+        ),
         _ => "/* unsupported field type for encode */".to_string(),
     }
 }
@@ -531,7 +468,7 @@ fn emit_setter(f: DecodedField<'_>, size: usize) -> Option<String> {
 
     // Scalar (no instances, no variants, static offset).
     if let Some(pos) = f.scalar_setter_position() {
-        if matches!(f.wire.ty, FieldType::Ascii | FieldType::Bytes) && f.wire.size_bytes.is_none() {
+        if !f.has_known_byte_extent() {
             return None;
         }
         let ty = effective_type(f.wire)?;
@@ -543,18 +480,14 @@ fn emit_setter(f: DecodedField<'_>, size: usize) -> Option<String> {
     }
 
     // Instanced: compact strided arithmetic when uniform, otherwise one match arm per index.
-    if let Some(inst) = f.instances {
+    if let Some(positions) = f.instance_setter_positions() {
         let elem_ty = effective_type(f.wire)?;
         let fname = RustNaming.field_name(&f.source.name);
-        let mut positions = Vec::with_capacity(inst.count() as usize);
-        for i in inst.indices() {
-            positions.push(f.instance_setter_position(i)?);
-        }
         let uses_bit = uses_bit_offset(f.wire);
         if let Some(layout) = StridedLayout::infer(&positions, uses_bit) {
             let last = positions.len() - 1;
             let (lets, byte_ref, bit_ref) =
-                layout.local_bindings("index", positions.len(), uses_bit);
+                strided_local_bindings(layout, "index", positions.len(), uses_bit);
             let body = encode_expr(f.wire, &byte_ref, &bit_ref);
             let mut arm_body = String::new();
             for stmt in lets {
@@ -585,14 +518,10 @@ fn simple_field_parts(
     f: DecodedField<'_>,
     emit_rev: Option<crate::ir::version::Rev>,
 ) -> Option<(String, String, String)> {
-    if f.source.variants.is_some() {
+    if f.source.variants.is_some() || !f.has_known_byte_extent() {
         return None;
     }
     let pos = f.scalar_position()?;
-    // ascii/bytes need size_bytes to be emitted
-    if matches!(f.wire.ty, FieldType::Ascii | FieldType::Bytes) && f.wire.size_bytes.is_none() {
-        return None;
-    }
     let eff_type = effective_type(f.wire)?;
     let fname = RustNaming.field_name(&f.source.name);
     let decode = decode_at(f.wire, pos, emit_rev);
@@ -632,7 +561,7 @@ fn instanced_field_parts(
         } else {
             "_i"
         };
-        let (lets, byte_ref, bit_ref) = layout.local_bindings(var, count, uses_bit);
+        let (lets, byte_ref, bit_ref) = strided_local_bindings(layout, var, count, uses_bit);
         let expr = decode_expr(f.wire, &byte_ref, &bit_ref, emit_rev);
         if lets.is_empty() {
             format!("std::array::from_fn(|{var}| {expr})")
@@ -710,9 +639,8 @@ fn emit_page_inner(
     // Subtract the normalized base from all flat field offsets so buffer indices
     // are page-relative (0-based within the per-page .bin slice).
     let page = DecodedPage::new(schema);
-    let page_base = page.base;
     // Buffer size = the declared page size, not a derived max-flat-offset.
-    let size = schema.size_bytes.unwrap_or(128) as usize;
+    let size = page.min_size();
 
     // Classify fields into: simple scalar, instanced, or skipped.
     #[derive(Debug)]
@@ -794,81 +722,40 @@ fn emit_page_inner(
     out.push_str("    }\n");
     // Supplied-range accessors on the pages used by identity/layout discovery.
     // Offsets are absolute EEPROM-window offsets, never scratch-page indices.
-    if matches!(
-        schema.id.as_str(),
-        "CmisPage00hAdministrative"
-            | "CmisLowerMemory"
-            | "Sff8636LowerMemory"
-            | "Sff8636Page00hUpperAdministrative"
-            | "page_a0h_base_memory"
-    ) {
-        for (f, cls) in &emittable {
-            if matches!(
-                schema.id.as_str(),
-                "CmisPage00hAdministrative"
-                    | "Sff8636Page00hUpperAdministrative"
-                    | "page_a0h_base_memory"
-            ) && !matches!(
-                f.source.name.as_str(),
-                "vendor_name"
-                    | "vendor_pn"
-                    | "vendor_rev"
-                    | "vendor_sn"
-                    | "vendor_oui"
-                    | "date_code"
-                    | "date_code_year"
-                    | "date_code_month"
-                    | "date_code_day_of_month"
-                    | "date_code_day"
-                    | "date_code_lot_code"
-                    | "sff8024_identifier_copy"
-                    | "options"
-            ) {
-                continue;
+    for (f, cls) in &emittable {
+        if !page.is_rust_supplied_field(*f) {
+            continue;
+        }
+        match cls {
+            FieldClass::Simple(name, ty, _) => {
+                let pos = f.scalar_position().unwrap();
+                let offset = pos.flat_byte;
+                let len = f.wire.payload_bytes();
+                // Supplied-range accessors keep the flat union decode
+                // (`Enum::from(..)`, `emit_rev` = None): they are the
+                // identity/layout discovery surface, not a per-revision
+                // view, and stay byte-identical here.
+                let decode = decode_at(f.wire, pos.at_slice_start(), None);
+                out.push_str(&format!("\n    pub const {upper}_RANGE: (usize, usize) = ({offset}, {len});\n    pub fn decode_{name}_supplied(bytes: &[u8], offset: usize) -> Result<{ty}, openxcvr_core::supplied::SpanError> {{\n        let buf = openxcvr_core::supplied::field_bytes(bytes, offset, {offset}, {len})?;\n        Ok({decode})\n    }}\n", upper = name.to_uppercase()));
             }
-            if matches!(schema.id.as_str(), "CmisLowerMemory" | "Sff8636LowerMemory")
-                && !matches!(f.source.name.as_str(), "memory_model" | "flat_memory")
-                && !(schema.id == "CmisLowerMemory" && f.source.name == "module_state")
-            {
-                continue;
-            }
-            if schema.id == "page_a0h_base_memory"
-                && f.instances.is_some()
-                && f.source.name != "options"
-            {
-                continue;
-            }
-            match cls {
-                FieldClass::Simple(name, ty, _) => {
-                    let pos = f.scalar_position().unwrap();
+            FieldClass::Instanced(name, _, _) => {
+                let inst = f.instances.unwrap();
+                let ty = effective_type(f.wire).unwrap();
+                let mut arms = String::new();
+                for index in inst.indices() {
+                    if f.source.name == "options" && index != 2 {
+                        continue;
+                    }
+                    let pos = f.instance_position(index).unwrap();
                     let offset = pos.flat_byte;
                     let len = f.wire.payload_bytes();
-                    // Supplied-range accessors keep the flat union decode
-                    // (`Enum::from(..)`, `emit_rev` = None): they are the
-                    // identity/layout discovery surface, not a per-revision
-                    // view, and stay byte-identical here.
+                    // Flat union decode, as above: `emit_rev` = None.
                     let decode = decode_at(f.wire, pos.at_slice_start(), None);
-                    out.push_str(&format!("\n    pub const {upper}_RANGE: (usize, usize) = ({offset}, {len});\n    pub fn decode_{name}_supplied(bytes: &[u8], offset: usize) -> Result<{ty}, openxcvr_core::supplied::SpanError> {{\n        let buf = openxcvr_core::supplied::field_bytes(bytes, offset, {offset}, {len})?;\n        Ok({decode})\n    }}\n", upper = name.to_uppercase()));
+                    arms.push_str(&format!("            {index} => {{ let buf = openxcvr_core::supplied::field_bytes(bytes, offset, {offset}, {len})?; Ok({decode}) }},\n"));
                 }
-                FieldClass::Instanced(name, _, _) => {
-                    let inst = f.instances.unwrap();
-                    let ty = effective_type(f.wire).unwrap();
-                    let mut arms = String::new();
-                    for index in inst.indices() {
-                        if f.source.name == "options" && index != 2 {
-                            continue;
-                        }
-                        let pos = f.instance_position(index).unwrap();
-                        let offset = pos.flat_byte;
-                        let len = f.wire.payload_bytes();
-                        // Flat union decode, as above: `emit_rev` = None.
-                        let decode = decode_at(f.wire, pos.at_slice_start(), None);
-                        arms.push_str(&format!("            {index} => {{ let buf = openxcvr_core::supplied::field_bytes(bytes, offset, {offset}, {len})?; Ok({decode}) }},\n"));
-                    }
-                    out.push_str(&format!("\n    pub fn decode_{name}_supplied(bytes: &[u8], offset: usize, index: i64) -> Result<{ty}, openxcvr_core::supplied::SpanError> {{\n        match index {{\n{arms}            _ => Err(openxcvr_core::supplied::SpanError::InvalidIndex(index)),\n        }}\n    }}\n"));
-                }
-                FieldClass::Skipped => {}
+                out.push_str(&format!("\n    pub fn decode_{name}_supplied(bytes: &[u8], offset: usize, index: i64) -> Result<{ty}, openxcvr_core::supplied::SpanError> {{\n        match index {{\n{arms}            _ => Err(openxcvr_core::supplied::SpanError::InvalidIndex(index)),\n        }}\n    }}\n"));
             }
+            FieldClass::Skipped => {}
         }
     }
     if let Some(revision) = read_revision.filter(|&rev| has_read_classifications(&schema.id, rev)) {
@@ -885,39 +772,22 @@ fn emit_page_inner(
 
     // checksum recompute: emit recompute_checksums() for every page that has
     // ≥1 sum8 checksum field.
-    let chksum_fields: Vec<_> = page
-        .value_fields()
-        .filter_map(|f| {
-            let offset = f.byte.recorded?;
-            let (flat_start, flat_end) = f.source.checksum_region()?;
-            Some((offset, flat_start, flat_end))
-        })
-        .collect();
-    if !chksum_fields.is_empty() {
+    let checksums = page.checksum_plan();
+    if !checksums.is_empty() {
+        assert!(
+            checksums.required_len <= size,
+            "{}: checksum requires {} bytes, exceeding fixed buffer size {size}",
+            schema.id,
+            checksums.required_len
+        );
         out.push('\n');
         out.push_str(&format!(
             "    pub fn recompute_checksums(buf: &mut [u8; {size}]) {{\n"
         ));
-        for (flat_offset, flat_start, flat_end) in &chksum_fields {
-            // flat → page-relative. Validate at GENERATION time: a
-            // covers_range dipping below page_base would emit syntactically
-            // invalid Rust (negative index); one past `size` would panic at
-            // runtime. Schema errors must fail here with a clear message.
-            let chk_idx = *flat_offset as i64 - page_base;
-            let cov_start = *flat_start as i64 - page_base;
-            let cov_end = *flat_end as i64 - page_base;
-            assert!(
-                chk_idx >= 0
-                    && chk_idx < size as i64
-                    && cov_start >= 0
-                    && cov_start <= cov_end
-                    && cov_end < size as i64,
-                "{}: checksum at flat {flat_offset} covering flat [{flat_start},{flat_end}] \
-                 out of bounds for page_base {page_base}, size {size}",
-                schema.id
-            );
+        for entry in &checksums.entries {
             out.push_str(&format!(
-                "        buf[{chk_idx}] = buf[{cov_start}..={cov_end}].iter().fold(0u8, |a, b| a.wrapping_add(*b));\n"
+                "        buf[{}] = buf[{}..={}].iter().fold(0u8, |a, b| a.wrapping_add(*b));\n",
+                entry.target_idx, entry.start_idx, entry.end_idx
             ));
         }
         out.push_str("    }\n");

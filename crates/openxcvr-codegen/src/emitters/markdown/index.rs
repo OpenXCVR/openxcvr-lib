@@ -12,6 +12,7 @@ use std::path::Path;
 use anyhow::Context;
 use walkdir::WalkDir;
 
+use crate::ir::doc_facts::{extract_erratum, ErratumFact};
 use crate::ir::enums::EnumSchema;
 use crate::ir::pages::PageSchema;
 use crate::ir::version::{Family, Rev};
@@ -337,16 +338,11 @@ fn runtime_label_for_document(spec: &str, document_revision: &str) -> Option<&'s
 fn errata_list(errata: &[serde_norway::Value]) -> String {
     errata
         .iter()
-        .map(|item| {
-            if let Some(text) = item.as_str() {
-                format!("`{}`", md_code(text))
-            } else if let Some(map) = item.as_mapping() {
-                let revision = map.get("revision").map(super::scalar).unwrap_or_default();
-                let source = map.get("source").map(super::scalar).unwrap_or_default();
+        .map(|item| match extract_erratum(item) {
+            ErratumFact::Mapped { revision, source } => {
                 format!("`{}` (`{}`)", md_code(&revision), md_code(&source))
-            } else {
-                format!("`{}`", md_code(&super::scalar(item)))
             }
+            ErratumFact::Plain(text) => format!("`{}`", md_code(&text)),
         })
         .collect::<Vec<_>>()
         .join(", ")

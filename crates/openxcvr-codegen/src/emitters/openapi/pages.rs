@@ -1,47 +1,72 @@
 use serde_json::{json, Value};
 
-use crate::ir::decoded_page::{DecodedField, DecodedPage, WireShape};
-use crate::ir::pages::{FieldType, PageField, PageSchema};
+use crate::ir::decoded_page::{DecodedField, DecodedPage, LoweredWireKind, WireShape};
+use crate::ir::doc_facts::extract_field_doc_facts;
+use crate::ir::pages::{PageField, PageSchema};
 
 use super::camel_to_snake;
 
 fn field_base_schema(field: WireShape<'_>) -> Value {
-    match field.ty {
-        FieldType::Bool => json!({"type": "boolean"}),
-        FieldType::U2
-        | FieldType::U3
-        | FieldType::U4
-        | FieldType::U5
-        | FieldType::U6
-        | FieldType::U7
-        | FieldType::U8 => {
+    match field.wire_kind(false) {
+        LoweredWireKind::Bool => json!({"type": "boolean"}),
+        LoweredWireKind::BitSlice {
+            is_bitmap: false, ..
+        }
+        | LoweredWireKind::Int {
+            size: 1,
+            signed: false,
+            ..
+        } => {
             let maximum = (1u32 << field.nominal_packed_bits) - 1;
             json!({"type": "integer", "minimum": 0, "maximum": maximum})
         }
-        FieldType::I8 => json!({"type": "integer", "minimum": -128, "maximum": 127}),
-        FieldType::U16Be | FieldType::U16Le => {
-            json!({"type": "integer", "minimum": 0, "maximum": 65535})
-        }
-        FieldType::I16Be => json!({"type": "integer", "minimum": -32768, "maximum": 32767}),
-        FieldType::U32Be => json!({"type": "integer", "minimum": 0, "maximum": 4294967295u64}),
-        FieldType::I32Be => {
-            json!({"type": "integer", "minimum": -2147483648i64, "maximum": 2147483647})
-        }
-        FieldType::U64Le | FieldType::U64Be => json!({"type": "integer", "minimum": 0}),
-        FieldType::F16Be => {
+        LoweredWireKind::Int {
+            size: 1,
+            signed: true,
+            ..
+        } => json!({"type": "integer", "minimum": -128, "maximum": 127}),
+        LoweredWireKind::Int {
+            size: 2,
+            signed: false,
+            ..
+        } => json!({"type": "integer", "minimum": 0, "maximum": 65535}),
+        LoweredWireKind::Int {
+            size: 2,
+            signed: true,
+            ..
+        } => json!({"type": "integer", "minimum": -32768, "maximum": 32767}),
+        LoweredWireKind::Int {
+            size: 4,
+            signed: false,
+            ..
+        } => json!({"type": "integer", "minimum": 0, "maximum": 4294967295u64}),
+        LoweredWireKind::Int {
+            size: 4,
+            signed: true,
+            ..
+        } => json!({"type": "integer", "minimum": -2147483648i64, "maximum": 2147483647}),
+        LoweredWireKind::Int { size: 8, .. } => json!({"type": "integer", "minimum": 0}),
+        LoweredWireKind::Raw16Be { is_f16: true } => {
             json!({"type": "number", "x-openxcvr-note": "CMIS f16be encoding: m × 10^(s-24)"})
         }
-        FieldType::X16Be => {
+        LoweredWireKind::Raw16Be { is_f16: false } => {
             json!({"x-openxcvr-note": "polymorphic float/int union — see schema YAML for full constraints"})
         }
-        FieldType::Ascii => json!({"type": "string"}),
-        FieldType::Bitmap | FieldType::Bytes => {
-            json!({"type": "string", "contentEncoding": "base64"})
+        LoweredWireKind::Ascii { .. } => json!({"type": "string"}),
+        LoweredWireKind::BitmapBytes { .. }
+        | LoweredWireKind::BitSlice {
+            is_bitmap: true, ..
         }
-        FieldType::Composite => {
+        | LoweredWireKind::Bytes {
+            is_composite: false,
+            ..
+        } => json!({"type": "string", "contentEncoding": "base64"}),
+        LoweredWireKind::Bytes {
+            is_composite: true, ..
+        } => {
             json!({"type": "object", "x-openxcvr-note": "complex type — see schema YAML for full constraints"})
         }
-        FieldType::EnumRef => {
+        LoweredWireKind::EnumRef { .. } => {
             if let Some(ref_id) = field.enum_ref {
                 let snake = camel_to_snake(ref_id);
                 json!({"$ref": format!("../enums/{snake}.schema.json")})
@@ -49,6 +74,7 @@ fn field_base_schema(field: WireShape<'_>) -> Value {
                 json!({"type": "integer"})
             }
         }
+        _ => unreachable!("unexpected lowered wire kind"),
     }
 }
 
@@ -62,37 +88,25 @@ fn field_schema(field: DecodedField<'_>) -> Value {
     }
 }
 
-/// Recorded unit, mirroring the Rust field-doc semantics exactly: an
-/// explicit field `unit` (or a recorded *string* `encoding.unit`).
-/// `encoding.lsb_units` is never a unit — it stays scaling metadata.
-fn recorded_unit(field: &PageField) -> Option<String> {
-    field.unit.clone().or_else(|| {
-        field
-            .encoding
-            .as_ref()
-            .and_then(|e| e.unit_string())
-            .map(str::to_string)
-    })
-}
-
 /// Attach the RECORDED field metadata as JSON Schema annotations, at the
 /// property-schema level only (never inside `items`): description, recorded
 /// unit, recorded lsb_units scaling metadata, recorded since/until bounds,
 /// and recorded provenance. No assertive validation keyword is touched.
 fn annotate_property(prop: &mut serde_json::Map<String, Value>, field: &PageField) {
-    if let Some(desc) = super::recorded_description(&field.description) {
+    let facts = extract_field_doc_facts(field);
+    if let Some(desc) = facts.description {
         prop.insert("description".to_string(), json!(desc));
     }
-    if let Some(unit) = recorded_unit(field) {
+    if let Some(unit) = facts.recorded_unit {
         prop.insert("x-openxcvr-unit".to_string(), json!(unit));
     }
-    if let Some(lsb) = field.encoding.as_ref().and_then(|e| e.lsb_units_display()) {
+    if let Some(lsb) = facts.lsb_units {
         prop.insert("x-openxcvr-lsb-units".to_string(), json!(lsb));
     }
-    if let Some(since) = &field.since {
+    if let Some(since) = facts.since {
         prop.insert("x-openxcvr-since".to_string(), json!(since.as_str()));
     }
-    if let Some(until) = &field.until {
+    if let Some(until) = facts.until {
         prop.insert("x-openxcvr-until".to_string(), json!(until.as_str()));
     }
     if let Some(provenance) = &field.provenance {

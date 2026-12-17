@@ -1,33 +1,55 @@
-use crate::ir::decoded_page::{DecodedField, DecodedPage, InstanceLoop, Position, WireShape};
+use crate::ir::decoded_page::{
+    CSuppliedKind, DecodedField, DecodedPage, Endian, InstanceLoop, LoweredCSuppliedReader,
+    LoweredWireKind, Position, WireShape,
+};
 use crate::ir::naming::{CNaming, NamingPolicy};
 use crate::ir::pages::{FieldType, PageSchema};
 
 pub(super) fn c_type(f: WireShape<'_>) -> Option<&'static str> {
-    match f.ty {
-        FieldType::Bool => Some("bool"),
-        FieldType::U2
-        | FieldType::U3
-        | FieldType::U4
-        | FieldType::U5
-        | FieldType::U6
-        | FieldType::U7
-        | FieldType::U8 => Some("uint8_t"),
-        // Two-byte enum_ref fields (SFF-8636 v2.12 § 7 Table 7-1 / SFF-8472
-        // v12.5a § 13 Table 13-1 "128-129 | 2 | Format ID | CA1Bh") carry a
-        // 16-bit big-endian enum value; the member must hold the full width
-        // (mirrors the Rust emitter's u16 enum backing).
-        FieldType::EnumRef if f.size_bytes == Some(2) => Some("uint16_t"),
-        FieldType::EnumRef => Some("uint8_t"),
-        FieldType::I8 => Some("int8_t"),
-        FieldType::U16Be | FieldType::U16Le | FieldType::F16Be | FieldType::X16Be => {
-            Some("uint16_t")
+    match f.wire_kind(false) {
+        LoweredWireKind::Bool => Some("bool"),
+        LoweredWireKind::BitSlice {
+            is_bitmap: false, ..
         }
-        FieldType::I16Be => Some("int16_t"),
-        FieldType::U32Be => Some("uint32_t"),
-        FieldType::I32Be => Some("int32_t"),
-        FieldType::U64Le | FieldType::U64Be => Some("uint64_t"),
-        FieldType::Bytes => Some("uint8_t"),
-        FieldType::Ascii => Some("char"),
+        | LoweredWireKind::Int {
+            size: 1,
+            signed: false,
+            ..
+        }
+        | LoweredWireKind::EnumRef { size: 1 } => Some("uint8_t"),
+        LoweredWireKind::Int {
+            size: 1,
+            signed: true,
+            ..
+        } => Some("int8_t"),
+        LoweredWireKind::Int {
+            size: 2,
+            signed: false,
+            ..
+        }
+        | LoweredWireKind::Raw16Be { .. }
+        | LoweredWireKind::EnumRef { size: 2 } => Some("uint16_t"),
+        LoweredWireKind::Int {
+            size: 2,
+            signed: true,
+            ..
+        } => Some("int16_t"),
+        LoweredWireKind::Int {
+            size: 4,
+            signed: false,
+            ..
+        } => Some("uint32_t"),
+        LoweredWireKind::Int {
+            size: 4,
+            signed: true,
+            ..
+        } => Some("int32_t"),
+        LoweredWireKind::Int { size: 8, .. } => Some("uint64_t"),
+        LoweredWireKind::Bytes {
+            is_composite: false,
+            ..
+        } => Some("uint8_t"),
+        LoweredWireKind::Ascii { .. } => Some("char"),
         _ => None,
     }
 }
@@ -47,72 +69,83 @@ fn assemble_u64(file_offset: usize, little_endian: bool) -> String {
 }
 
 fn decode_expr(f: WireShape<'_>, pos: Position) -> String {
-    let o = pos.byte as usize;
-    let bit_offset = pos.bit_offset();
-    // Single width defaulting rule (shared with bit_coverage and the docs
-    // emitter): recorded bit_width when present, else the wire-type implied
-    // width. A byte-wide default leaked high bits for implicit-width U2..U7
-    // fields such as CMIS Page 01h media_lane_count_app (raw 0xA5 -> 165).
-    let bit_width = f.bit_width;
-    match f.ty {
-        FieldType::Bool => format!("(((buf[{o}] >> {bit_offset}) & 0x1u) != 0)"),
-        FieldType::U2
-        | FieldType::U3
-        | FieldType::U4
-        | FieldType::U5
-        | FieldType::U6
-        | FieldType::U7 => {
-            let mask = (1u32 << bit_width) - 1;
-            format!("(uint8_t)((buf[{o}] >> {bit_offset}) & 0x{mask:X}u)")
+    let op = f.lower_op(pos);
+    let o = op.byte;
+    let bit_offset = op.bit;
+    match op.kind {
+        LoweredWireKind::Bool => format!("(((buf[{o}] >> {bit_offset}) & 0x1u) != 0)"),
+        LoweredWireKind::BitSlice {
+            mask,
+            is_bitmap: false,
+            ..
+        } => format!("(uint8_t)((buf[{o}] >> {bit_offset}) & 0x{mask:X}u)"),
+        LoweredWireKind::Int {
+            size: 1,
+            signed: false,
+            ..
         }
-        FieldType::U8 => format!("buf[{o}]"),
-        // Two-byte enum_ref fields read the full 16-bit big-endian enum
-        // value (SFF-8636 v2.12 § 7 / SFF-8472 v12.5a § 13 "128-129 | 2 |
-        // Format ID | CA1Bh"); the struct member is uint16_t (see c_type).
-        FieldType::EnumRef if f.size_bytes == Some(2) => {
-            format!(
-                "(uint16_t)(((uint16_t)buf[{o}] << 8) | (uint16_t)buf[{}])",
-                o + 1
-            )
+        | LoweredWireKind::EnumRef { size: 1 } => format!("buf[{o}]"),
+        LoweredWireKind::Int {
+            size: 1,
+            signed: true,
+            ..
+        } => format!("(int8_t)buf[{o}]"),
+        LoweredWireKind::Int {
+            size: 2,
+            signed: false,
+            endian: Endian::Big,
         }
-        FieldType::EnumRef => format!("buf[{o}]"),
-        FieldType::I8 => format!("(int8_t)buf[{o}]"),
-        FieldType::U16Be | FieldType::F16Be | FieldType::X16Be => {
-            format!(
-                "(uint16_t)(((uint16_t)buf[{o}] << 8) | (uint16_t)buf[{}])",
-                o + 1
-            )
-        }
-        FieldType::U16Le => {
-            format!(
-                "(uint16_t)((uint16_t)buf[{o}] | ((uint16_t)buf[{}] << 8))",
-                o + 1
-            )
-        }
-        FieldType::I16Be => {
-            format!(
-                "(int16_t)(((uint16_t)buf[{o}] << 8) | (uint16_t)buf[{}])",
-                o + 1
-            )
-        }
-        FieldType::U32Be => {
-            format!(
-                "(((uint32_t)buf[{o}] << 24) | ((uint32_t)buf[{}] << 16) | ((uint32_t)buf[{}] << 8) | (uint32_t)buf[{}])",
-                o + 1,
-                o + 2,
-                o + 3
-            )
-        }
-        FieldType::I32Be => {
-            format!(
-                "(int32_t)(((uint32_t)buf[{o}] << 24) | ((uint32_t)buf[{}] << 16) | ((uint32_t)buf[{}] << 8) | (uint32_t)buf[{}])",
-                o + 1,
-                o + 2,
-                o + 3
-            )
-        }
-        FieldType::U64Le => assemble_u64(o, true),
-        FieldType::U64Be => assemble_u64(o, false),
+        | LoweredWireKind::Raw16Be { .. }
+        | LoweredWireKind::EnumRef { size: 2 } => format!(
+            "(uint16_t)(((uint16_t)buf[{o}] << 8) | (uint16_t)buf[{}])",
+            o + 1
+        ),
+        LoweredWireKind::Int {
+            size: 2,
+            signed: false,
+            endian: Endian::Little,
+        } => format!(
+            "(uint16_t)((uint16_t)buf[{o}] | ((uint16_t)buf[{}] << 8))",
+            o + 1
+        ),
+        LoweredWireKind::Int {
+            size: 2,
+            signed: true,
+            endian: Endian::Big,
+        } => format!(
+            "(int16_t)(((uint16_t)buf[{o}] << 8) | (uint16_t)buf[{}])",
+            o + 1
+        ),
+        LoweredWireKind::Int {
+            size: 4,
+            signed: false,
+            endian: Endian::Big,
+        } => format!(
+            "(((uint32_t)buf[{o}] << 24) | ((uint32_t)buf[{}] << 16) | ((uint32_t)buf[{}] << 8) | (uint32_t)buf[{}])",
+            o + 1,
+            o + 2,
+            o + 3
+        ),
+        LoweredWireKind::Int {
+            size: 4,
+            signed: true,
+            endian: Endian::Big,
+        } => format!(
+            "(int32_t)(((uint32_t)buf[{o}] << 24) | ((uint32_t)buf[{}] << 16) | ((uint32_t)buf[{}] << 8) | (uint32_t)buf[{}])",
+            o + 1,
+            o + 2,
+            o + 3
+        ),
+        LoweredWireKind::Int {
+            size: 8,
+            signed: false,
+            endian: Endian::Little,
+        } => assemble_u64(o, true),
+        LoweredWireKind::Int {
+            size: 8,
+            signed: false,
+            endian: Endian::Big,
+        } => assemble_u64(o, false),
         _ => "0".to_string(),
     }
 }
@@ -140,22 +173,7 @@ fn emit_scalar_field(
     destination: &str,
 ) -> Option<FieldEmit> {
     let pos = f.scalar_position()?;
-    if f.source.variants.is_some() {
-        return None;
-    }
-    if matches!(f.wire.ty, FieldType::Bitmap | FieldType::Composite) {
-        return None;
-    }
-    if matches!(f.wire.ty, FieldType::Ascii | FieldType::Bytes)
-        && f.wire.size_bytes.is_none_or(|size| size == 0)
-    {
-        return None;
-    }
-    if matches!(f.wire.ty, FieldType::Bytes)
-        && (f.source.bit_offset.is_some()
-            || f.source.bit_offset_expr.is_some()
-            || f.source.bit_width.is_some())
-    {
+    if f.source.variants.is_some() || !f.has_nonzero_byte_extent() || f.is_bit_addressed_bytes() {
         return None;
     }
     let ty = c_type(f.wire)?;
@@ -166,8 +184,7 @@ fn emit_scalar_field(
 
     if matches!(f.wire.ty, FieldType::Ascii) {
         let size = f.wire.size_bytes.unwrap() as usize;
-        let end = (file_off as usize).checked_add(size)?;
-        if end > page_size as usize {
+        if !DecodedField::fits_in_page(pos, size, page_size) {
             return None;
         }
         return Some(FieldEmit {
@@ -180,8 +197,7 @@ fn emit_scalar_field(
     }
     if matches!(f.wire.ty, FieldType::Bytes) {
         let size = f.wire.size_bytes.unwrap() as usize;
-        let end = (file_off as usize).checked_add(size)?;
-        if end > page_size as usize {
+        if !DecodedField::fits_in_page(pos, size, page_size) {
             return None;
         }
         return Some(FieldEmit {
@@ -209,22 +225,11 @@ fn emit_instanced_field(
     destination: &str,
 ) -> Option<FieldEmit> {
     if f.source.variants.is_some()
-        || matches!(
-            f.wire.ty,
-            FieldType::Ascii | FieldType::Bitmap | FieldType::Composite
-        )
+        || matches!(f.wire.ty, FieldType::Ascii)
+        || !f.has_nonzero_byte_extent()
+        || f.is_bit_addressed_bytes()
+        || page_size < 0
     {
-        return None;
-    }
-    if matches!(f.wire.ty, FieldType::Bytes)
-        && (f.wire.size_bytes.is_none_or(|size| size == 0)
-            || f.source.bit_offset.is_some()
-            || f.source.bit_offset_expr.is_some()
-            || f.source.bit_width.is_some())
-    {
-        return None;
-    }
-    if page_size < 0 {
         return None;
     }
     let ty = c_type(f.wire)?;
@@ -238,8 +243,7 @@ fn emit_instanced_field(
         }
         if matches!(f.wire.ty, FieldType::Bytes) {
             let size = f.wire.size_bytes.unwrap() as usize;
-            let end = (file_off as usize).checked_add(size)?;
-            if end > page_size as usize {
+            if !DecodedField::fits_in_page(pos, size, page_size) {
                 return None;
             }
             assign.push_str(&format!(
@@ -287,119 +291,87 @@ pub(super) fn emit_field_to(
 const SUPPLIED_WIRE_READER_COMMENT: &str =
     "/* wire-value reader: no variant interpretation, no calibration */";
 
-fn supplied_fields(schema: &PageSchema, header: bool) -> String {
-    if !matches!(
-        schema.id.as_str(),
-        "CmisPage00hAdministrative"
-            | "Sff8636Page00hUpperAdministrative"
-            | "Sff8636LowerMemory"
-            | "page_a0h_base_memory"
-            | "page_a2h_diagnostics_base"
-    ) {
+fn supplied_fields(page: DecodedPage<'_>, header: bool) -> String {
+    let readers = page.c_supplied_readers();
+    if readers.is_empty() {
         return String::new();
     }
-    let suffix = CNaming.type_name(&schema.id);
+    let suffix = CNaming.type_name(&page.schema().id);
     let mut out = String::new();
-    for f in DecodedPage::new(schema).value_fields() {
-        if let Some(inst) = f.instances {
-            out.push_str(&supplied_instanced_reader(f, inst, &suffix, header));
-            continue;
-        }
-        out.push_str(&supplied_fixed_reader(f, &suffix, header));
+    for reader in &readers {
+        out.push_str(&render_supplied_reader(reader, &suffix, header));
     }
     out
 }
 
-/// Fixed-offset supplied readers. Ascii/Bytes keep the identity-API shape
-/// byte-identical. Scalars and bitmaps expose wire values without changing
-/// the page structs or interpreting variants.
+#[cfg(test)]
 fn supplied_fixed_reader(f: DecodedField<'_>, suffix: &str, header: bool) -> String {
-    let Some(pos) = f.scalar_position() else {
-        return String::new();
-    };
-    let offset = pos.flat_byte;
-    let name = &f.source.name;
+    f.lower_c_supplied_fixed()
+        .map(|reader| render_supplied_reader(&reader, suffix, header))
+        .unwrap_or_default()
+}
 
-    enum Out {
-        Ascii(usize),
-        Bytes(usize),
-        U16,
-        I16,
-        U16Le,
-        BigEndian { size: usize, signed: bool },
-        Bitmap1,
-        BitmapBits { shift: u32, width: u32 },
-    }
-    let kind = match &f.wire.ty {
-        FieldType::Ascii if f.source.variants.is_none() => match f.wire.size_bytes {
-            Some(size) => Out::Ascii(size as usize),
-            None => return String::new(),
-        },
-        FieldType::Bytes if f.source.variants.is_none() => match f.wire.size_bytes {
-            Some(size) => Out::Bytes(size as usize),
-            None => return String::new(),
-        },
-        FieldType::U16Be if f.wire.size_bytes == Some(2) && pos.bit.is_none() => Out::U16,
-        FieldType::I16Be if f.wire.size_bytes == Some(2) && pos.bit.is_none() => Out::I16,
-        FieldType::U16Le if f.wire.size_bytes == Some(2) && pos.bit.is_none() => Out::U16Le,
-        FieldType::U32Be | FieldType::I32Be
-            if f.wire.size_bytes == Some(4) && pos.bit.is_none() =>
-        {
-            Out::BigEndian {
-                size: 4,
-                signed: *f.wire.ty == FieldType::I32Be,
-            }
+fn render_supplied_reader(
+    reader: &LoweredCSuppliedReader<'_>,
+    suffix: &str,
+    header: bool,
+) -> String {
+    let offset = reader.flat_offset;
+    let size = reader.span_len;
+    let name = reader.field_name;
+    let function = format!("openxcvr_decode_{suffix}_{name}_supplied");
+
+    if let CSuppliedKind::InstancedBitmapBits { mask, slots, .. } = &reader.kind {
+        let count = slots.len();
+        let signature = format!(
+            "openxcvr_status {function}(const uint8_t *buf, size_t offset, size_t len, uint8_t *out)"
+        );
+        if header {
+            let macro_name = format!("OPENXCVR_{suffix}_{name}").to_uppercase();
+            return format!(
+                "#define {macro_name}_OFFSET {offset}\n#define {macro_name}_LEN {size}\n#define {macro_name}_COUNT {count}\n{SUPPLIED_WIRE_READER_COMMENT}\n{signature};\n"
+            );
         }
-        FieldType::Bitmap => match (
-            f.wire.size_bytes,
-            pos.bit.and_then(|b| u32::try_from(b).ok()),
-            f.wire.declared_bit_width,
-        ) {
-            (Some(1), None, _) => Out::Bitmap1,
-            (Some(size @ 2..=8), None, _) => Out::BigEndian {
-                size: size as usize,
-                signed: false,
-            },
-            (None | Some(1), Some(shift), Some(width @ 1..=7)) if shift <= 8 - width => {
-                Out::BitmapBits { shift, width }
-            }
-            _ => return String::new(),
-        },
-        _ => return String::new(),
-    };
+        let mut decode = String::new();
+        for (slot, &(flat, shift)) in slots.iter().enumerate() {
+            let byte = if flat == offset {
+                "start".to_string()
+            } else {
+                format!("start + {}", flat - offset)
+            };
+            decode.push_str(&format!(
+                "    out[{slot}] = (uint8_t)((buf[{byte}] >> {shift}) & 0x{mask:X}u);\n"
+            ));
+        }
+        return format!(
+            "\n{SUPPLIED_WIRE_READER_COMMENT}\n{signature} {{\n    if (buf == NULL || out == NULL || offset > 256 || len > 256 - offset) return OPENXCVR_ERR_INVALID_ARGUMENT;\n    if (offset > {offset}) return OPENXCVR_ERR_INSUFFICIENT_INPUT;\n    size_t start = {offset} - offset;\n    if (start > len || {size} > len - start) return OPENXCVR_ERR_INSUFFICIENT_INPUT;\n{decode}    return OPENXCVR_OK;\n}}\n"
+        );
+    }
 
-    let (ty, size, decode) = match kind {
-        Out::Ascii(size) => (
+    let (ty, decode) = match &reader.kind {
+        CSuppliedKind::Ascii(n) => (
             "char",
-            size,
-            format!(
-                "openxcvr_copy_ascii(out, {}, buf + start, {size});",
-                size + 1
-            ),
+            format!("openxcvr_copy_ascii(out, {}, buf + start, {n});", n + 1),
         ),
-        Out::Bytes(size) => (
+        CSuppliedKind::Bytes(n) => (
             "uint8_t",
-            size,
-            format!("for (size_t i = 0; i < {size}; ++i) out[i] = buf[start + i];"),
+            format!("for (size_t i = 0; i < {n}; ++i) out[i] = buf[start + i];"),
         ),
-        Out::U16 => (
+        CSuppliedKind::U16Be => (
             "uint16_t",
-            2,
             "*out = (uint16_t)(((uint16_t)buf[start] << 8) | (uint16_t)buf[start + 1]);"
                 .to_string(),
         ),
-        Out::I16 => (
+        CSuppliedKind::I16Be => (
             "int16_t",
-            2,
             "*out = (int16_t)(((uint16_t)buf[start] << 8) | (uint16_t)buf[start + 1]);".to_string(),
         ),
-        Out::U16Le => (
+        CSuppliedKind::U16Le => (
             "uint16_t",
-            2,
             "*out = (uint16_t)((uint16_t)buf[start] | ((uint16_t)buf[start + 1] << 8));"
                 .to_string(),
         ),
-        Out::BigEndian { size, signed } => {
+        &CSuppliedKind::BigEndian { size, signed } => {
             let wire_ty = match size {
                 2 => "uint16_t",
                 3 | 4 => "uint32_t",
@@ -418,27 +390,26 @@ fn supplied_fixed_reader(f: DecodedField<'_>, suffix: &str, header: bool) -> Str
                 .collect();
             let expression = terms.join(" | ");
             if signed {
-                ("int32_t", size, format!("*out = (int32_t)({expression});"))
+                ("int32_t", format!("*out = (int32_t)({expression});"))
             } else {
-                (wire_ty, size, format!("*out = {expression};"))
+                (wire_ty, format!("*out = {expression};"))
             }
         }
-        Out::Bitmap1 => ("uint8_t", 1, "*out = buf[start];".to_string()),
-        Out::BitmapBits { shift, width } => {
-            let mask = (1u32 << width) - 1;
-            (
-                "uint8_t",
-                1,
-                format!("*out = (uint8_t)((buf[start] >> {shift}) & 0x{mask:X}u);"),
-            )
-        }
+        CSuppliedKind::BitmapByte => ("uint8_t", "*out = buf[start];".to_string()),
+        &CSuppliedKind::BitmapBitSlice { shift, mask, .. } => (
+            "uint8_t",
+            format!("*out = (uint8_t)((buf[start] >> {shift}) & 0x{mask:X}u);"),
+        ),
+        CSuppliedKind::InstancedBitmapBits { .. } => unreachable!(),
     };
 
-    let function = format!("openxcvr_decode_{suffix}_{name}_supplied");
     let signature = format!(
         "openxcvr_status {function}(const uint8_t *buf, size_t offset, size_t len, {ty} *out)"
     );
-    let wire_comment = if matches!(kind, Out::Ascii(_) | Out::Bytes(_)) {
+    let wire_comment = if matches!(
+        reader.kind,
+        CSuppliedKind::Ascii(_) | CSuppliedKind::Bytes(_)
+    ) {
         String::new()
     } else {
         format!("{SUPPLIED_WIRE_READER_COMMENT}\n")
@@ -453,77 +424,6 @@ fn supplied_fixed_reader(f: DecodedField<'_>, suffix: &str, header: bool) -> Str
             "\n{wire_comment}{signature} {{\n    if (buf == NULL || out == NULL || offset > 256 || len > 256 - offset) return OPENXCVR_ERR_INVALID_ARGUMENT;\n    if (offset > {offset}) return OPENXCVR_ERR_INSUFFICIENT_INPUT;\n    size_t start = {offset} - offset;\n    if (start > len || {size} > len - start) return OPENXCVR_ERR_INSUFFICIENT_INPUT;\n    {decode}\n    return OPENXCVR_OK;\n}}\n"
         )
     }
-}
-
-/// Instanced sub-byte Bitmap supplied reader (SFF-8636 lower-memory lane
-/// alarm/warning nibbles): one function writing all N instance wire values,
-/// in instance order, into out[0..N). `_OFFSET` is the lowest byte of the
-/// field's footprint, `_LEN` its byte span, `_COUNT` the instance count.
-fn supplied_instanced_reader(
-    f: DecodedField<'_>,
-    inst: InstanceLoop<'_>,
-    suffix: &str,
-    header: bool,
-) -> String {
-    if !matches!(&f.wire.ty, FieldType::Bitmap)
-        || f.wire.declared_bit_width.is_none()
-        || f.wire.declared_bit_width.unwrap() >= 8
-        || f.wire.declared_bit_width.unwrap() == 0
-        || f.source.variants.is_some()
-    {
-        return String::new();
-    }
-    let width = f.wire.declared_bit_width.unwrap();
-    let mask = (1u32 << width) - 1;
-
-    let mut flats = Vec::new();
-    let mut shifts = Vec::new();
-    for idx in inst.indices() {
-        if f.byte.expression.is_none() {
-            return String::new();
-        }
-        let Ok(pos) = f.instance_position(idx) else {
-            return String::new();
-        };
-        let flat = pos.flat_byte;
-        let bit = pos.bit_offset();
-        if flat < 0 || bit < 0 {
-            return String::new();
-        }
-        flats.push(flat as u32);
-        shifts.push(bit as u32);
-    }
-    let lowest = *flats.iter().min().unwrap();
-    let highest = *flats.iter().max().unwrap();
-    let span = highest - lowest + 1;
-    let count = flats.len();
-
-    let name = &f.source.name;
-    let function = format!("openxcvr_decode_{suffix}_{name}_supplied");
-    let signature = format!(
-        "openxcvr_status {function}(const uint8_t *buf, size_t offset, size_t len, uint8_t *out)"
-    );
-    if header {
-        let macro_name = format!("OPENXCVR_{suffix}_{name}").to_uppercase();
-        return format!(
-            "#define {macro_name}_OFFSET {lowest}\n#define {macro_name}_LEN {span}\n#define {macro_name}_COUNT {count}\n{SUPPLIED_WIRE_READER_COMMENT}\n{signature};\n"
-        );
-    }
-
-    let mut decode = String::new();
-    for (slot, (flat, shift)) in flats.iter().zip(&shifts).enumerate() {
-        let byte = if *flat == lowest {
-            "start".to_string()
-        } else {
-            format!("start + {}", flat - lowest)
-        };
-        decode.push_str(&format!(
-            "    out[{slot}] = (uint8_t)((buf[{byte}] >> {shift}) & 0x{mask:X}u);\n"
-        ));
-    }
-    format!(
-        "\n{SUPPLIED_WIRE_READER_COMMENT}\n{signature} {{\n    if (buf == NULL || out == NULL || offset > 256 || len > 256 - offset) return OPENXCVR_ERR_INVALID_ARGUMENT;\n    if (offset > {lowest}) return OPENXCVR_ERR_INSUFFICIENT_INPUT;\n    size_t start = {lowest} - offset;\n    if (start > len || {span} > len - start) return OPENXCVR_ERR_INSUFFICIENT_INPUT;\n{decode}    return OPENXCVR_OK;\n}}\n"
-    )
 }
 
 pub(super) const ASCII_HELPER: &str = concat!(
@@ -542,59 +442,12 @@ pub(super) const ASCII_HELPER: &str = concat!(
     "}\n\n",
 );
 
-fn max_checksum_page_size(schema: &PageSchema, recompute_base: i64) -> i64 {
-    if let Some(declared_size) = schema.size_bytes {
-        declared_size as i64
-    } else {
-        // Transceiver EEPROM pages are at most 256 bytes (flat 0..256);
-        // upper-only pages (recompute_base == 128) span at most 128 bytes.
-        (256 - recompute_base).max(0)
-    }
-}
-
-fn checksum_required_len(
-    schema: &PageSchema,
-    recompute_base: i64,
-    chksum_fields: &[(u32, u32, u32)],
-) -> i64 {
-    let mut req = schema.size_bytes.unwrap_or(128) as i64;
-    let max_size = max_checksum_page_size(schema, recompute_base);
-    for &(flat_offset, flat_start, flat_end) in chksum_fields {
-        let chk_idx = flat_offset as i64 - recompute_base;
-        let cov_start = flat_start as i64 - recompute_base;
-        let cov_end = flat_end as i64 - recompute_base;
-        assert!(
-            chk_idx >= 0
-                && chk_idx < max_size
-                && cov_start >= 0
-                && cov_start <= cov_end
-                && cov_end < max_size,
-            "{}: checksum at flat {} covering flat [{},{}] \
-             out of bounds for recompute_base {recompute_base}, max_size {max_size}",
-            schema.id,
-            flat_offset,
-            flat_start,
-            flat_end,
-        );
-        req = req.max(chk_idx + 1).max(cov_end + 1);
-    }
-    req
-}
-
-fn validate_checksum_bounds(
-    schema: &PageSchema,
-    recompute_base: i64,
-    chksum_fields: &[(u32, u32, u32)],
-) {
-    let _ = checksum_required_len(schema, recompute_base, chksum_fields);
-}
-
 pub fn emit_page_header(schema: &PageSchema) -> String {
     let type_suffix = CNaming.type_name(&schema.id);
     let type_name = format!("openxcvr_{type_suffix}");
     let func_name = format!("openxcvr_decode_{type_suffix}");
     let page = DecodedPage::new(schema);
-    let page_size = schema.size_bytes.unwrap_or(128) as i64;
+    let page_size = page.min_size() as i64;
 
     let mut decls = String::new();
     for f in page.value_fields() {
@@ -608,19 +461,10 @@ pub fn emit_page_header(schema: &PageSchema) -> String {
     }
 
     // checksum recompute declaration: emit for pages with ≥1 sum8 field.
-    let recompute_base = page.base;
-    let chksum_fields: Vec<_> = schema
-        .value_fields()
-        .filter_map(|f| {
-            let offset = f.offset?;
-            let (flat_start, flat_end) = f.checksum_region()?;
-            Some((offset, flat_start, flat_end))
-        })
-        .collect();
-    let recompute_decl = if chksum_fields.is_empty() {
+    let checksums = page.checksum_plan();
+    let recompute_decl = if checksums.is_empty() {
         String::new()
     } else {
-        validate_checksum_bounds(schema, recompute_base, &chksum_fields);
         format!(
             "openxcvr_status openxcvr_{type_suffix}_recompute_checksums(uint8_t *buf, size_t len);\n"
         )
@@ -656,7 +500,7 @@ pub fn emit_page_header(schema: &PageSchema) -> String {
         func_name = func_name,
         decls = decls,
         recompute_decl = recompute_decl,
-        supplied_decl = supplied_fields(schema, true),
+        supplied_decl = supplied_fields(page, true),
     )
 }
 
@@ -664,8 +508,8 @@ pub fn emit_page_source(schema: &PageSchema, header_path: &str) -> String {
     let type_suffix = CNaming.type_name(&schema.id);
     let type_name = format!("openxcvr_{type_suffix}");
     let func_name = format!("openxcvr_decode_{type_suffix}");
-    let min_size = schema.size_bytes.unwrap_or(128);
     let page = DecodedPage::new(schema);
+    let min_size = page.min_size();
     let page_size = min_size as i64;
 
     let mut assigns = String::new();
@@ -681,27 +525,18 @@ pub fn emit_page_source(schema: &PageSchema, header_path: &str) -> String {
     let ascii_helper = if needs_ascii_helper { ASCII_HELPER } else { "" };
 
     // checksum recompute definition: emit for pages with ≥1 sum8 field.
-    let recompute_base = page.base;
-    let chksum_fields: Vec<_> = schema
-        .value_fields()
-        .filter_map(|f| {
-            let offset = f.offset?;
-            let (flat_start, flat_end) = f.checksum_region()?;
-            Some((offset, flat_start, flat_end))
-        })
-        .collect();
-    let recompute_def = if chksum_fields.is_empty() {
+    let checksums = page.checksum_plan();
+    let recompute_def = if checksums.is_empty() {
         String::new()
     } else {
         let mut body = String::new();
-        let req_len = checksum_required_len(schema, recompute_base, &chksum_fields);
-        for (flat_offset, flat_start, flat_end) in &chksum_fields {
-            let chk_idx = *flat_offset as i64 - recompute_base;
-            let cov_start = *flat_start as i64 - recompute_base;
-            let cov_end = *flat_end as i64 - recompute_base;
-            let cov_end_excl = cov_end + 1;
+        let req_len = checksums.required_len;
+        for entry in &checksums.entries {
             body.push_str(&format!(
-                "    {{ uint8_t c = 0; for (size_t i = {cov_start}; i < {cov_end_excl}; i++) c += buf[i]; buf[{chk_idx}] = c; }}\n"
+                "    {{ uint8_t c = 0; for (size_t i = {}; i < {}; i++) c += buf[i]; buf[{}] = c; }}\n",
+                entry.start_idx,
+                entry.end_excl(),
+                entry.target_idx
             ));
         }
         format!(
@@ -743,7 +578,7 @@ pub fn emit_page_source(schema: &PageSchema, header_path: &str) -> String {
         min_size = min_size,
         assigns = assigns,
         recompute_def = recompute_def,
-        supplied_def = supplied_fields(schema, false),
+        supplied_def = supplied_fields(page, false),
     )
 }
 

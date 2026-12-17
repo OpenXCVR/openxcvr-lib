@@ -62,31 +62,8 @@ pub(crate) fn md_code(s: &str) -> String {
     s.replace('|', "\\|").replace(['\r', '\n'], " ")
 }
 
-/// Render a raw YAML scalar for inline documentation text.
-pub(crate) fn scalar(v: &serde_norway::Value) -> String {
-    if let Some(s) = v.as_str() {
-        return s.to_string();
-    }
-    if let Some(b) = v.as_bool() {
-        return b.to_string();
-    }
-    if let Some(n) = v.as_u64() {
-        return n.to_string();
-    }
-    if let Some(n) = v.as_i64() {
-        return n.to_string();
-    }
-    if let Some(f) = v.as_f64() {
-        return format!("{f}");
-    }
-    format!("{v:?}")
-}
-
-/// Render a YAML sequence of scalars (`[141, 142]` → `141, 142`).
-pub(crate) fn scalar_seq(v: &serde_norway::Value) -> Option<String> {
-    let seq = v.as_sequence()?;
-    Some(seq.iter().map(scalar).collect::<Vec<_>>().join(", "))
-}
+pub(crate) use crate::ir::doc_facts::yaml_scalar as scalar;
+use crate::ir::doc_facts::{extract_provenance, ProvenanceFact};
 
 /// Compact citation of a provenance block (a mapping of spec references or a
 /// plain string). Every recorded key is shown verbatim — nothing is inferred.
@@ -94,29 +71,23 @@ pub(crate) fn cite(value: Option<&serde_norway::Value>) -> String {
     let Some(value) = value else {
         return "not recorded".to_string();
     };
-    if let Some(s) = value.as_str() {
-        return md_text(s);
+    match extract_provenance(value) {
+        ProvenanceFact::Mapping(entries) if entries.is_empty() => "not recorded".to_string(),
+        ProvenanceFact::Mapping(entries) => {
+            let parts: Vec<String> = entries
+                .into_iter()
+                .map(|(key, rendered)| format!("{key}: {rendered}"))
+                .collect();
+            md_text(&parts.join(" · "))
+        }
+        ProvenanceFact::Scalar(_) => {
+            if let Some(s) = value.as_str() {
+                md_text(s)
+            } else {
+                md_text(&format!("{value:?}"))
+            }
+        }
     }
-    let Some(map) = value.as_mapping() else {
-        return md_text(&format!("{value:?}"));
-    };
-    let mut parts: Vec<String> = Vec::new();
-    for (key, val) in map {
-        let key = scalar(key);
-        // Any key may record a list of references (e.g. `pdf_page: [83]`);
-        // render recorded sequences as comma-joined scalars, never as a
-        // raw debug dump.
-        let rendered = if val.is_sequence() {
-            scalar_seq(val).unwrap_or_else(|| scalar(val))
-        } else {
-            scalar(val)
-        };
-        parts.push(format!("{key}: {rendered}"));
-    }
-    if parts.is_empty() {
-        return "not recorded".to_string();
-    }
-    md_text(&parts.join(" · "))
 }
 
 /// Hex rendering of an enum value, matching the `0x..` spelling the schemas

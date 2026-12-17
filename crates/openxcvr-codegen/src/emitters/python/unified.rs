@@ -1,26 +1,31 @@
 //! Vocabulary-derived Python result types and strict JSON conversions.
-use anyhow::{bail, Context};
+use anyhow::Context;
 use heck::ToPascalCase;
 use std::fmt::Write;
 
 use crate::ir::unified::{ControlPlanCall, UnifiedConcept, UnifiedFile, UnifiedModel};
+use crate::ir::unified_lower::{LoweredUnified, UnifiedValueKind};
 
 /// Emit dependency-free Python dataclasses, codes, and shape descriptors.
 pub fn emit_unified(model: &UnifiedModel) -> anyhow::Result<Vec<UnifiedFile>> {
+    let lowered = LoweredUnified::lower(model)?;
     let mut out = RUNTIME.to_owned();
     out.push_str("CONCEPT_CODES = {\n");
-    for area in &model.areas {
-        for concept in &area.concepts {
-            codes(&mut out, concept, "")?;
-        }
-    }
-    out.push_str("}\nAREA_CODES = {\n");
-    for area in &model.vocabulary.areas {
+    for concept in &lowered.concepts {
         writeln!(
             out,
             "    {:?}: {},",
-            area.name,
-            area.code.context("area code missing")?
+            concept.full_name,
+            concept.code.context("concept code missing")?
+        )?;
+    }
+    out.push_str("}\nAREA_CODES = {\n");
+    for area in &lowered.areas {
+        writeln!(
+            out,
+            "    {:?}: {},",
+            area.area.name,
+            area.area.code.context("area code missing")?
         )?;
     }
     out.push_str("}\n\n");
@@ -37,61 +42,44 @@ pub fn emit_unified(model: &UnifiedModel) -> anyhow::Result<Vec<UnifiedFile>> {
             }
         }
     }
-    for area in model.vocabulary.areas.iter().filter(|area| !area.plan_only) {
-        let concepts = model
-            .areas
-            .iter()
-            .find(|doc| doc.area == area.name)
-            .map_or(&[][..], |doc| doc.concepts.as_slice());
+    for area in lowered.readable_areas() {
         class(
             &mut out,
-            &area.name.to_pascal_case(),
-            concepts,
-            Some(&area.name),
+            &area.area.name.to_pascal_case(),
+            area.primary_concepts(),
+            Some(&area.area.name),
             model,
         )?;
     }
     out.push_str("_CONCEPT_TYPES = {\n");
-    for area in &model.areas {
-        for concept in &area.concepts {
-            writeln!(
-                out,
-                "    {:?}: {},",
-                concept.name,
-                descriptor(concept, false, model)?
-            )?;
-            if let Some(members) = &concept.members {
-                for member in members {
-                    let ty = descriptor(member, true, model)?;
-                    let ty = if concept.cardinality.as_deref() == Some("lane") {
-                        format!("(\"lanes\", {ty})")
-                    } else {
-                        ty
-                    };
-                    writeln!(
-                        out,
-                        "    {:?}: {},",
-                        format!("{}.{}", concept.name, member.name),
-                        ty
-                    )?;
-                }
-            }
-        }
+    for concept in &lowered.concepts {
+        let ty = descriptor(concept.source, concept.is_member, model)?;
+        let ty = if concept.inherited_lane {
+            format!("(\"lanes\", {ty})")
+        } else {
+            ty
+        };
+        writeln!(out, "    {:?}: {},", concept.full_name, ty)?;
     }
     out.push_str("}\nAREA_TYPES = {\n");
-    for area in model.vocabulary.areas.iter().filter(|area| !area.plan_only) {
-        writeln!(out, "    {:?}: {},", area.name, area.name.to_pascal_case())?;
+    for area in lowered.readable_areas() {
+        writeln!(
+            out,
+            "    {:?}: {},",
+            area.area.name,
+            area.area.name.to_pascal_case()
+        )?;
     }
     out.push_str("}\nAREA_CALLS = {\n");
-    for (area, _) in model.area_calls() {
-        writeln!(out, "    {:?}: {:?},", area.call, area.name)?;
+    for area in lowered.callable_areas() {
+        writeln!(out, "    {:?}: {:?},", area.area.call, area.area.name)?;
     }
     out.push_str("}\n");
     out.push_str("\n\nclass ControlMethods:\n    __slots__ = ()\n");
-    if model.control_plans().next().is_none() {
+    if lowered.control_plans.is_empty() {
         out.push_str("    pass\n");
     }
-    for (concept, call) in model.control_plans() {
+    for (concept, call) in &lowered.control_plans {
         let (args, adapter, values) = match call {
             ControlPlanCall::TxDisable => {
                 (", lane: int | None, on: bool", "_plan_lane", ", lane, on")
@@ -112,33 +100,18 @@ pub fn emit_unified(model: &UnifiedModel) -> anyhow::Result<Vec<UnifiedFile>> {
     }])
 }
 
-fn codes(out: &mut String, concept: &UnifiedConcept, prefix: &str) -> anyhow::Result<()> {
-    let name = format!("{prefix}{}", concept.name);
-    writeln!(
-        out,
-        "    {:?}: {},",
-        name,
-        concept.code.context("concept code missing")?
-    )?;
-    if let Some(members) = &concept.members {
-        for member in members {
-            codes(out, member, &format!("{name}."))?;
-        }
-    }
-    Ok(())
-}
-
 fn base(concept: &UnifiedConcept) -> anyhow::Result<String> {
-    Ok(match concept.kind.as_str() {
-        "text" => "str".into(),
-        "count" => "int".into(),
-        "flag" => "bool".into(),
-        "quantity" if concept.unit.as_deref() == Some("dBm") => "Dbm".into(),
-        "quantity" => "float".into(),
-        "enumeration" => "Enumerated".into(),
-        "record" => concept.name.to_pascal_case(),
-        other => bail!("unknown Python unified kind {other}"),
-    })
+    Ok(
+        match UnifiedValueKind::parse(&concept.kind, concept.unit.as_deref(), &concept.name)? {
+            UnifiedValueKind::Text => "str".into(),
+            UnifiedValueKind::Count => "int".into(),
+            UnifiedValueKind::Flag => "bool".into(),
+            UnifiedValueKind::Dbm => "Dbm".into(),
+            UnifiedValueKind::Quantity => "float".into(),
+            UnifiedValueKind::Enumeration => "Enumerated".into(),
+            UnifiedValueKind::Record => concept.name.to_pascal_case(),
+        },
+    )
 }
 fn annotation(concept: &UnifiedConcept, member: bool) -> anyhow::Result<String> {
     let mut ty = base(concept)?;

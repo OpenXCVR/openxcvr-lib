@@ -1,8 +1,10 @@
-use crate::ir::decoded_page::{DecodedField, DecodedPage, InstanceLoop, Position, WireShape};
+use crate::ir::decoded_page::{
+    DecodedField, DecodedPage, Endian, LoweredWireKind, Position, WireShape,
+};
 use crate::ir::naming::{NamingPolicy, PhpNaming};
 #[cfg(test)]
 use crate::ir::pages::InstancesDesc;
-use crate::ir::pages::{FieldType, PageSchema};
+use crate::ir::pages::PageSchema;
 
 #[path = "page_decode.rs"]
 mod page_decode;
@@ -15,22 +17,8 @@ struct FieldEmit {
 }
 
 fn emit_scalar_field(f: DecodedField<'_>) -> Option<FieldEmit> {
-    // Skip fields without static offset or with instancing / variants
-    let pos = f.scalar_position()?;
-    // Raw byte-like and text fields need a known extent.
-    if matches!(
-        f.wire.ty,
-        FieldType::Ascii | FieldType::Bytes | FieldType::Composite
-    ) && f.wire.size_bytes.is_none()
-    {
-        return None;
-    }
-
-    let php = php_type(f.wire)?;
-    if pos.byte < 0 {
-        return None;
-    }
-
+    let pos = f.scalar_read_position()?;
+    let php = php_type(f.wire);
     let name = PhpNaming.field_name(&f.source.name);
     let init = decode_scalar_php(f.wire, pos);
 
@@ -41,25 +29,12 @@ fn emit_scalar_field(f: DecodedField<'_>) -> Option<FieldEmit> {
     })
 }
 
-fn emit_instanced_field(f: DecodedField<'_>, inst: InstanceLoop<'_>) -> Option<FieldEmit> {
-    if matches!(
-        f.wire.ty,
-        FieldType::Ascii | FieldType::Bytes | FieldType::Composite
-    ) && f.wire.size_bytes.is_none()
-    {
-        return None;
-    }
-    php_type(f.wire)?;
-
-    let count = inst.count() as usize;
-    let mut elems: Vec<String> = Vec::with_capacity(count);
-    for i in inst.indices() {
-        let pos = f.instance_position(i).ok()?;
-        if pos.byte < 0 || pos.bit_offset() < 0 {
-            return None;
-        }
-        elems.push(decode_scalar_php(f.wire, pos));
-    }
+fn emit_instanced_field(f: DecodedField<'_>) -> Option<FieldEmit> {
+    let positions = f.instance_read_positions()?;
+    let elems: Vec<String> = positions
+        .into_iter()
+        .map(|pos| decode_scalar_php(f.wire, pos))
+        .collect();
 
     Some(FieldEmit {
         name: PhpNaming.field_name(&f.source.name),
@@ -112,99 +87,74 @@ fn encode_u64_php(o: usize, le: bool) -> String {
 /// PHP encode statement — inverse of `decode_scalar_php` — mutating `$buf`
 /// (passed by reference). Sub-byte fields use read-modify-write.
 fn encode_scalar_php(f: WireShape<'_>, pos: Position) -> String {
-    let o = pos.byte as usize;
-    let bo = pos.bit_offset();
-    match f.ty {
-        FieldType::Bool => format!(
+    let op = f.lower_op(pos);
+    let o = op.byte;
+    let bo = op.bit;
+    match op.kind {
+        LoweredWireKind::Bool => format!(
             "$buf[{o}] = chr(((ord($buf[{o}]) & ~(1 << {bo})) | (((int) $value) << {bo})) & 0xFF);"
         ),
-        FieldType::U2
-        | FieldType::U3
-        | FieldType::U4
-        | FieldType::U5
-        | FieldType::U6
-        | FieldType::U7 => {
-            let mask = (1u32 << f.packed_bits()) - 1;
-            format!(
-                "$buf[{o}] = chr(((ord($buf[{o}]) & ~(0x{mask:X} << {bo})) | (($value & 0x{mask:X}) << {bo})) & 0xFF);"
-            )
+        LoweredWireKind::BitSlice { mask, .. } => format!(
+            "$buf[{o}] = chr(((ord($buf[{o}]) & ~(0x{mask:X} << {bo})) | (($value & 0x{mask:X}) << {bo})) & 0xFF);"
+        ),
+        LoweredWireKind::Int { size: 1, .. }
+        | LoweredWireKind::EnumRef { size: 1 }
+        | LoweredWireKind::BitmapBytes { size: 1 } => format!("$buf[{o}] = chr($value & 0xFF);"),
+        LoweredWireKind::Int {
+            size: 2,
+            endian: Endian::Big,
+            ..
         }
-        FieldType::U8 | FieldType::I8 => {
-            format!("$buf[{o}] = chr($value & 0xFF);")
-        }
-        // Two-byte enum_ref values encode big-endian at the field width —
-        // the exact inverse of decode_scalar_php's enum branch.
-        FieldType::EnumRef if f.size_bytes == Some(2) => {
+        | LoweredWireKind::Raw16Be { .. }
+        | LoweredWireKind::EnumRef { size: 2 }
+        | LoweredWireKind::BitmapBytes { size: 2 } => {
             format!("$buf = substr_replace($buf, pack('n', $value & 0xFFFF), {o}, 2);")
         }
-        FieldType::EnumRef => {
-            format!("$buf[{o}] = chr($value & 0xFF);")
+        LoweredWireKind::Int {
+            size: 2,
+            endian: Endian::Little,
+            ..
+        } => format!("$buf = substr_replace($buf, pack('v', $value & 0xFFFF), {o}, 2);"),
+        LoweredWireKind::Int {
+            size: 4,
+            endian: Endian::Big,
+            ..
         }
-        FieldType::U16Be => {
-            format!("$buf = substr_replace($buf, pack('n', $value & 0xFFFF), {o}, 2);")
-        }
-        FieldType::I16Be => {
-            format!("$buf = substr_replace($buf, pack('n', $value & 0xFFFF), {o}, 2);")
-        }
-        FieldType::U16Le => {
-            format!("$buf = substr_replace($buf, pack('v', $value & 0xFFFF), {o}, 2);")
-        }
-        FieldType::U32Be => {
+        | LoweredWireKind::BitmapBytes { size: 4 } => {
             format!("$buf = substr_replace($buf, pack('N', $value & 0xFFFFFFFF), {o}, 4);")
         }
-        FieldType::I32Be => {
-            format!("$buf = substr_replace($buf, pack('N', $value & 0xFFFFFFFF), {o}, 4);")
+        LoweredWireKind::Int {
+            size: 8,
+            endian: Endian::Little,
+            ..
+        } => encode_u64_php(o, true),
+        LoweredWireKind::Int {
+            size: 8,
+            endian: Endian::Big,
+            ..
+        } => encode_u64_php(o, false),
+        LoweredWireKind::BitmapBytes { size: 8 } => {
+            format!("$buf = substr_replace($buf, pack('J', $value), {o}, 8);")
         }
-        FieldType::U64Le => encode_u64_php(o, true),
-        FieldType::U64Be => encode_u64_php(o, false),
-        FieldType::F16Be | FieldType::X16Be => {
-            format!("$buf = substr_replace($buf, pack('n', $value & 0xFFFF), {o}, 2);")
-        }
-        FieldType::Bitmap => {
-            if f.is_bit_slice(pos) {
-                let mask = (1u64 << f.packed_bits()) - 1;
-                format!(
-                    "$buf[{o}] = chr(((ord($buf[{o}]) & ~(0x{mask:X} << {bo})) | (($value & 0x{mask:X}) << {bo})) & 0xFF);"
-                )
-            } else {
-                match f.size_bytes.unwrap_or(1) {
-                    1 => format!("$buf[{o}] = chr($value & 0xFF);"),
-                    2 => {
-                        format!("$buf = substr_replace($buf, pack('n', $value & 0xFFFF), {o}, 2);")
-                    }
-                    4 => format!(
-                        "$buf = substr_replace($buf, pack('N', $value & 0xFFFFFFFF), {o}, 4);"
-                    ),
-                    8 => format!("$buf = substr_replace($buf, pack('J', $value), {o}, 8);"),
-                    n => format!("for ($i = 0; $i < {n}; $i++) {{ $buf[{o} + $i] = chr(($value >> (({n} - 1 - $i) * 8)) & 0xFF); }}"),
-                }
-            }
-        }
-        FieldType::Ascii => {
-            let n = f.size_bytes.unwrap_or(1) as usize;
-            format!("$buf = substr_replace($buf, str_pad(substr($value, 0, {n}), {n}), {o}, {n});")
-        }
-        FieldType::Bytes | FieldType::Composite => {
-            let n = f.size_bytes.unwrap_or(1) as usize;
-            format!("$buf = substr_replace($buf, str_pad(substr($value, 0, {n}), {n}, \"\\0\"), {o}, {n});")
-        }
+        LoweredWireKind::BitmapBytes { size } => format!(
+            "for ($i = 0; $i < {size}; $i++) {{ $buf[{o} + $i] = chr(($value >> (({size} - 1 - $i) * 8)) & 0xFF); }}"
+        ),
+        LoweredWireKind::Ascii { size } => format!(
+            "$buf = substr_replace($buf, str_pad(substr($value, 0, {size}), {size}), {o}, {size});"
+        ),
+        LoweredWireKind::Bytes { size, .. } => format!(
+            "$buf = substr_replace($buf, str_pad(substr($value, 0, {size}), {size}, \"\\0\"), {o}, {size});"
+        ),
+        _ => unreachable!("unexpected lowered wire kind: {:?}", op.kind),
     }
 }
 
-/// Emit a `set<Field>` static method for a writable scalar field. Instanced PHP
-/// setters are deferred (follow-up).
+/// Emit a `set<Field>` static method for a writable scalar field.
 fn emit_setter_php(f: DecodedField<'_>) -> Option<String> {
-    if !f.setter_eligible {
+    if !f.setter_eligible || !f.has_known_byte_extent() {
         return None;
     }
-    if matches!(
-        f.wire.ty,
-        FieldType::Ascii | FieldType::Bytes | FieldType::Composite
-    ) && f.wire.size_bytes.is_none()
-    {
-        return None;
-    }
-    let php = php_type(f.wire)?;
+    let php = php_type(f.wire);
     let method = PhpNaming.enum_variant(&f.source.name); // PascalCase
 
     // Scalar.
@@ -216,10 +166,9 @@ fn emit_setter_php(f: DecodedField<'_>) -> Option<String> {
     }
 
     // Instanced: switch on $index.
-    if let Some(inst) = f.instances {
+    if let Some(positions) = f.instance_setter_positions() {
         let mut arms = String::new();
-        for (n, i) in inst.indices().enumerate() {
-            let pos = f.instance_setter_position(i)?;
+        for (n, pos) in positions.into_iter().enumerate() {
             arms.push_str(&format!(
                 "            case {n}:\n                {}\n                break;\n",
                 encode_scalar_php(f.wire, pos)
@@ -234,15 +183,14 @@ fn emit_setter_php(f: DecodedField<'_>) -> Option<String> {
 
 pub fn emit_page(schema: &PageSchema) -> String {
     let page = DecodedPage::new(schema);
-    let base = page.base;
     let type_name = PhpNaming.type_name(&schema.id);
-    let min_size = schema.size_bytes.unwrap_or(128);
+    let min_size = page.min_size();
 
     let mut fields: Vec<FieldEmit> = Vec::new();
 
     for f in page.value_fields() {
-        let emit = if let Some(inst) = f.instances {
-            emit_instanced_field(f, inst)
+        let emit = if f.instances.is_some() {
+            emit_instanced_field(f)
         } else {
             emit_scalar_field(f)
         };
@@ -273,36 +221,15 @@ pub fn emit_page(schema: &PageSchema) -> String {
     let setters: String = page.value_fields().filter_map(emit_setter_php).collect();
 
     // checksum recompute: emit recomputeChecksums() for sum8 checksum fields.
-    let chksum_fields: Vec<_> = schema
-        .value_fields()
-        .filter_map(|f| {
-            let offset = f.offset?;
-            let (flat_start, flat_end) = f.checksum_region()?;
-            Some((offset, flat_start, flat_end))
-        })
-        .collect();
-
-    let recompute_checksums = if chksum_fields.is_empty() {
+    let checksums = page.checksum_plan();
+    let recompute_checksums = if checksums.is_empty() {
         String::new()
     } else {
-        let size = schema.size_bytes.unwrap_or(128) as i64;
         let mut body = String::new();
-        for (flat_offset, flat_start, flat_end) in &chksum_fields {
-            let chk_idx = *flat_offset as i64 - base;
-            let cov_start = *flat_start as i64 - base;
-            let cov_end = *flat_end as i64 - base;
-            assert!(
-                chk_idx >= 0
-                    && chk_idx < size
-                    && cov_start >= 0
-                    && cov_start <= cov_end
-                    && cov_end < size,
-                "{}: checksum at flat {flat_offset} covering flat [{flat_start},{flat_end}] \
-                 out of bounds for page_base {base}, size {size}",
-                schema.id
-            );
+        for entry in &checksums.entries {
             body.push_str(&format!(
-                "        $sum = 0;\n        for ($i = {cov_start}; $i <= {cov_end}; $i++) {{ $sum = ($sum + ord($buf[$i])) & 0xFF; }}\n        $buf[{chk_idx}] = chr($sum);\n",
+                "        $sum = 0;\n        for ($i = {}; $i <= {}; $i++) {{ $sum = ($sum + ord($buf[$i])) & 0xFF; }}\n        $buf[{}] = chr($sum);\n",
+                entry.start_idx, entry.end_idx, entry.target_idx
             ));
         }
         format!(

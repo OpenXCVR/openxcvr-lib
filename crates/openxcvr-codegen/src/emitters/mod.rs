@@ -9,10 +9,13 @@ pub mod python;
 pub mod rust;
 pub mod typescript;
 
-use crate::ir::enums::{EnumEntry, EnumSchema};
+use crate::ir::enums::EnumSchema;
 use crate::ir::naming::{NamingPolicy, RustNaming};
 use crate::ir::pages::PageSchema;
 use crate::ir::version::{resolve_enum_entries_for_rev, Family, Rev};
+
+#[allow(unused_imports)]
+pub(crate) use crate::ir::doc_facts::enum_revision_applicability;
 
 pub trait Emitter {
     fn emit_enum(&self, schema: &EnumSchema) -> String;
@@ -110,52 +113,6 @@ pub(crate) fn rev_byte_param_camel(schema: &EnumSchema) -> &'static str {
     match schema.spec.as_ref().map(|s| s.id.as_str()) {
         Some("sff-8636") | Some("sff-8472") => "sffRevByte",
         _ => "cmisRevByte",
-    }
-}
-
-/// The recorded revision-applicability statement for an enum schema, plus the
-/// entries whose `since`/`until` windows it summarizes. The statement text is
-/// shared verbatim by the Markdown reference, the Rust rustdoc emitter and
-/// the OpenAPI emitter, so every surface states the same recorded fact in
-/// the same words; each surface formats the per-entry windows itself.
-///
-/// Unannotated enums keep the canonical-catalog disclosure: revision is not
-/// modeled for them, and nothing implies the enum applies to every revision.
-pub(crate) fn enum_revision_applicability(schema: &EnumSchema) -> (String, Vec<&EnumEntry>) {
-    let annotated: Vec<&EnumEntry> = schema
-        .entries
-        .iter()
-        .filter(|e| e.since.is_some() || e.until.is_some())
-        .collect();
-    if annotated.is_empty() {
-        (
-            "Revision applicability: not modeled — this enum is a canonical catalog, not a \
-             revision-qualified contract; the enum IR carries no revision metadata, and \
-             revision annotations in the source schema are not interpreted"
-                .to_string(),
-            annotated,
-        )
-    } else {
-        let domain_revs =
-            crate::ir::version::family_revs_for_spec(schema.spec.as_ref().map(|s| s.id.as_str()));
-        let domain = domain_revs
-            .iter()
-            .map(|r| r.as_str())
-            .collect::<Vec<_>>()
-            .join(", ");
-        let family = match schema.spec.as_ref().map(|s| s.id.as_str()) {
-            Some("sff-8636") => "SFF-8636",
-            Some("sff-8472") => "SFF-8472",
-            _ => "CMIS",
-        };
-        (
-            format!(
-                "Revision applicability: revision-qualified — entry revision windows are \
-                 interpreted within the known {family} family domain ({domain}); entries without a \
-                 window apply throughout that domain only, never outside it"
-            ),
-            annotated,
-        )
     }
 }
 

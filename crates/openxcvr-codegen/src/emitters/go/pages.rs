@@ -1,4 +1,6 @@
-use crate::ir::decoded_page::{DecodedField, DecodedPage, InstanceLoop, Position, WireShape};
+use crate::ir::decoded_page::{
+    DecodedField, DecodedPage, Endian, LoweredWireKind, Position, WireShape,
+};
 use crate::ir::naming::{GoNaming, NamingPolicy};
 #[cfg(test)]
 use crate::ir::pages::InstancesDesc;
@@ -17,21 +19,11 @@ struct FieldEmit {
 }
 
 fn emit_scalar_field(f: DecodedField<'_>) -> Option<FieldEmit> {
-    let pos = f.scalar_position()?;
-    if matches!(
-        f.wire.ty,
-        FieldType::Ascii | FieldType::Bytes | FieldType::Composite
-    ) && f.wire.size_bytes.is_none()
-    {
-        return None;
-    }
-    let has_bit = f.bit.recorded.is_some() || f.bit.expression.is_some();
-    let go = go_type(f.wire, has_bit)?;
-    if pos.byte < 0 {
-        return None;
-    }
+    let pos = f.scalar_read_position()?;
+    let kind = f.field_wire_kind();
+    let go = go_type(kind);
 
-    let needs_binary = needs_binary(f.wire, has_bit, f.setter_eligible);
+    let needs_binary = needs_binary(kind, f.setter_eligible);
     let needs_strings = matches!(f.wire.ty, FieldType::Ascii);
     let camel = GoNaming.field_name(&f.source.name);
     let decode_expr = decode_scalar_go(f.wire, pos);
@@ -45,26 +37,14 @@ fn emit_scalar_field(f: DecodedField<'_>) -> Option<FieldEmit> {
     })
 }
 
-fn emit_instanced_field(f: DecodedField<'_>, inst: InstanceLoop<'_>) -> Option<FieldEmit> {
-    if matches!(
-        f.wire.ty,
-        FieldType::Ascii | FieldType::Bytes | FieldType::Composite
-    ) && f.wire.size_bytes.is_none()
-    {
-        return None;
-    }
-    let has_bit = f.bit.recorded.is_some() || f.bit.expression.is_some();
-    let go_elem = go_type(f.wire, has_bit)?;
-    let count = inst.count() as usize;
-
-    let mut elems: Vec<String> = Vec::with_capacity(count);
-    for i in inst.indices() {
-        let pos = f.instance_position(i).ok()?;
-        if pos.byte < 0 || pos.bit_offset() < 0 {
-            return None;
-        }
-        elems.push(decode_scalar_go(f.wire, pos));
-    }
+fn emit_instanced_field(f: DecodedField<'_>) -> Option<FieldEmit> {
+    let kind = f.field_wire_kind();
+    let go_elem = go_type(kind);
+    let positions = f.instance_read_positions()?;
+    let elems: Vec<String> = positions
+        .into_iter()
+        .map(|pos| decode_scalar_go(f.wire, pos))
+        .collect();
 
     let list_literal = format!("[]{go_elem}{{{}}}", elems.join(", "));
     let camel = GoNaming.field_name(&f.source.name);
@@ -73,7 +53,7 @@ fn emit_instanced_field(f: DecodedField<'_>, inst: InstanceLoop<'_>) -> Option<F
         field_name: camel,
         field_type: format!("[]{go_elem}"),
         decode_expr: list_literal,
-        needs_binary: needs_binary(f.wire, has_bit, f.setter_eligible),
+        needs_binary: needs_binary(kind, f.setter_eligible),
         needs_strings: matches!(f.wire.ty, FieldType::Ascii),
     })
 }
@@ -83,85 +63,83 @@ fn emit_instanced_field(f: DecodedField<'_>, inst: InstanceLoop<'_>) -> Option<F
 /// Encode body (tab-indented) — inverse of `decode_scalar_go` — writing `value`
 /// into `buf`. Sub-byte fields use read-modify-write (Go `&^` = AND-NOT).
 fn encode_scalar_go(f: WireShape<'_>, pos: Position) -> String {
-    let o = pos.byte as usize;
-    let bo = pos.bit_offset();
-    match f.ty {
-        FieldType::Bool => format!(
+    let op = f.lower_op(pos);
+    let o = op.byte;
+    let bo = op.bit;
+    match op.kind {
+        LoweredWireKind::Bool => format!(
             "\tif value {{\n\t\tbuf[{o}] |= 1 << {bo}\n\t}} else {{\n\t\tbuf[{o}] &^= 1 << {bo}\n\t}}"
         ),
-        FieldType::U2 | FieldType::U3 | FieldType::U4
-        | FieldType::U5 | FieldType::U6 | FieldType::U7 => {
-            let mask = (1u32 << f.packed_bits()) - 1;
-            format!(
-                "\tbuf[{o}] = (buf[{o}] &^ byte(({mask:#x}<<{bo})&0xFF)) | byte((value&{mask:#x})<<{bo})"
-            )
+        LoweredWireKind::BitSlice { mask, .. } => format!(
+            "\tbuf[{o}] = (buf[{o}] &^ byte(({mask:#x}<<{bo})&0xFF)) | byte((value&{mask:#x})<<{bo})"
+        ),
+        LoweredWireKind::Int { size: 1, .. }
+        | LoweredWireKind::EnumRef { size: 1 }
+        | LoweredWireKind::BitmapBytes { size: 1 } => format!("\tbuf[{o}] = byte(value)"),
+        LoweredWireKind::Int {
+            size: 2,
+            signed: false,
+            endian: Endian::Big,
         }
-        FieldType::U8 | FieldType::I8 => format!("\tbuf[{o}] = byte(value)"),
-        // Two-byte enum_ref values encode big-endian at the field width —
-        // the exact inverse of decode_scalar_go's enum branch.
-        FieldType::EnumRef if f.size_bytes == Some(2) => {
+        | LoweredWireKind::Raw16Be { .. }
+        | LoweredWireKind::EnumRef { size: 2 }
+        | LoweredWireKind::BitmapBytes { size: 2 } => {
             format!("\tbinary.BigEndian.PutUint16(buf[{o}:], uint16(value))")
         }
-        FieldType::EnumRef => format!("\tbuf[{o}] = byte(value)"),
-        FieldType::U16Be => format!("\tbinary.BigEndian.PutUint16(buf[{o}:], uint16(value))"),
-        FieldType::I16Be => {
-            format!("\tbinary.BigEndian.PutUint16(buf[{o}:], uint16(int16(value)))")
+        LoweredWireKind::Int {
+            size: 2,
+            signed: true,
+            endian: Endian::Big,
+        } => format!("\tbinary.BigEndian.PutUint16(buf[{o}:], uint16(int16(value)))"),
+        LoweredWireKind::Int {
+            size: 2,
+            signed: false,
+            endian: Endian::Little,
+        } => format!("\tbinary.LittleEndian.PutUint16(buf[{o}:], uint16(value))"),
+        LoweredWireKind::Int {
+            size: 4,
+            signed: false,
+            endian: Endian::Big,
+        } => format!("\tbinary.BigEndian.PutUint32(buf[{o}:], value)"),
+        LoweredWireKind::Int {
+            size: 4,
+            signed: true,
+            endian: Endian::Big,
+        } => format!("\tbinary.BigEndian.PutUint32(buf[{o}:], uint32(int32(value)))"),
+        LoweredWireKind::Int {
+            size: 8,
+            signed: false,
+            endian: Endian::Little,
+        } => format!("\tbinary.LittleEndian.PutUint64(buf[{o}:], value)"),
+        LoweredWireKind::Int {
+            size: 8,
+            signed: false,
+            endian: Endian::Big,
         }
-        FieldType::U16Le => format!("\tbinary.LittleEndian.PutUint16(buf[{o}:], uint16(value))"),
-        FieldType::U32Be => format!("\tbinary.BigEndian.PutUint32(buf[{o}:], value)"),
-        FieldType::I32Be => {
-            format!("\tbinary.BigEndian.PutUint32(buf[{o}:], uint32(int32(value)))")
+        | LoweredWireKind::BitmapBytes { size: 8 } => {
+            format!("\tbinary.BigEndian.PutUint64(buf[{o}:], value)")
         }
-        FieldType::U64Le => format!("\tbinary.LittleEndian.PutUint64(buf[{o}:], value)"),
-        FieldType::U64Be => format!("\tbinary.BigEndian.PutUint64(buf[{o}:], value)"),
-        FieldType::F16Be | FieldType::X16Be => {
-            format!("\tbinary.BigEndian.PutUint16(buf[{o}:], uint16(value))")
+        LoweredWireKind::BitmapBytes { size: 4 } => {
+            format!("\tbinary.BigEndian.PutUint32(buf[{o}:], uint32(value))")
         }
-        FieldType::Bitmap => {
-            if f.is_bit_slice(pos) {
-                let mask = (1u64 << f.packed_bits()) - 1;
-                format!(
-                    "\tbuf[{o}] = (buf[{o}] &^ byte(({mask:#x}<<{bo})&0xFF)) | byte((value&{mask:#x})<<{bo})"
-                )
-            } else {
-                match f.size_bytes.unwrap_or(1) {
-                    1 => format!("\tbuf[{o}] = byte(value)"),
-                    2 => format!("\tbinary.BigEndian.PutUint16(buf[{o}:], uint16(value))"),
-                    4 => format!("\tbinary.BigEndian.PutUint32(buf[{o}:], uint32(value))"),
-                    8 => format!("\tbinary.BigEndian.PutUint64(buf[{o}:], value)"),
-                    n => format!("\tfor i := 0; i < {n}; i++ {{\n\t\tbuf[{o}+i] = byte(value >> (({n} - 1 - i) * 8))\n\t}}"),
-                }
-            }
-        }
-        FieldType::Ascii => {
-            let n = f.size_bytes.unwrap_or(1) as usize;
-            format!(
-                "\ts := []byte(value)\n\tfor i := 0; i < {n}; i++ {{\n\t\tif i < len(s) {{\n\t\t\tbuf[{o}+i] = s[i]\n\t\t}} else {{\n\t\t\tbuf[{o}+i] = ' '\n\t\t}}\n\t}}"
-            )
-        }
-        FieldType::Bytes | FieldType::Composite => {
-            let n = f.size_bytes.unwrap_or(1) as usize;
-            format!("\tcopy(buf[{o}:{}], value)", o + n)
-        }
+        LoweredWireKind::BitmapBytes { size } => format!(
+            "\tfor i := 0; i < {size}; i++ {{\n\t\tbuf[{o}+i] = byte(value >> (({size} - 1 - i) * 8))\n\t}}"
+        ),
+        LoweredWireKind::Ascii { size } => format!(
+            "\ts := []byte(value)\n\tfor i := 0; i < {size}; i++ {{\n\t\tif i < len(s) {{\n\t\t\tbuf[{o}+i] = s[i]\n\t\t}} else {{\n\t\t\tbuf[{o}+i] = ' '\n\t\t}}\n\t}}"
+        ),
+        LoweredWireKind::Bytes { size, .. } => format!("\tcopy(buf[{o}:{}], value)", o + size),
+        _ => unreachable!("unexpected lowered wire kind: {:?}", op.kind),
     }
 }
 
 /// Emit a type-prefixed `Set<Type><Field>` for a writable scalar field. The Go
 /// package is flat, so setters carry the type-name prefix like the decoders.
-/// Instanced Go setters are deferred (Wave 2 follow-up).
 fn emit_setter_go(f: DecodedField<'_>, type_name: &str) -> Option<String> {
-    if !f.setter_eligible {
+    if !f.setter_eligible || !f.has_known_byte_extent() {
         return None;
     }
-    if matches!(
-        f.wire.ty,
-        FieldType::Ascii | FieldType::Bytes | FieldType::Composite
-    ) && f.wire.size_bytes.is_none()
-    {
-        return None;
-    }
-    let has_bit = f.bit.recorded.is_some() || f.bit.expression.is_some();
-    let gotype = go_type(f.wire, has_bit)?;
+    let gotype = go_type(f.field_wire_kind());
     let field = GoNaming.field_name(&f.source.name);
 
     // Scalar.
@@ -173,10 +151,9 @@ fn emit_setter_go(f: DecodedField<'_>, type_name: &str) -> Option<String> {
     }
 
     // Instanced: switch on index.
-    if let Some(inst) = f.instances {
+    if let Some(positions) = f.instance_setter_positions() {
         let mut arms = String::new();
-        for (n, i) in inst.indices().enumerate() {
-            let pos = f.instance_setter_position(i)?;
+        for (n, pos) in positions.into_iter().enumerate() {
             let body: String = encode_scalar_go(f.wire, pos)
                 .lines()
                 .map(|l| format!("\t{l}"))
@@ -193,18 +170,17 @@ fn emit_setter_go(f: DecodedField<'_>, type_name: &str) -> Option<String> {
 
 pub fn emit_page(schema: &PageSchema) -> String {
     let page = DecodedPage::new(schema);
-    let base = page.base;
     let type_name = GoNaming.type_name(&schema.id);
     let func_name = format!("Decode{type_name}");
-    let min_size = schema.size_bytes.unwrap_or(128);
+    let min_size = page.min_size();
 
     let mut fields = Vec::new();
     let mut needs_binary = false;
     let mut needs_strings = false;
 
     for f in page.value_fields() {
-        let emit_opt = if let Some(instances) = f.instances {
-            emit_instanced_field(f, instances)
+        let emit_opt = if f.instances.is_some() {
+            emit_instanced_field(f)
         } else {
             emit_scalar_field(f)
         };
@@ -305,37 +281,17 @@ pub fn emit_page(schema: &PageSchema) -> String {
 
     // checksum recompute: emit RecomputeXxxChecksums() for every page that has
     // ≥1 sum8 checksum field.
-    let chksum_fields: Vec<_> = schema
-        .value_fields()
-        .filter_map(|f| {
-            let offset = f.offset?;
-            let (flat_start, flat_end) = f.checksum_region()?;
-            Some((offset, flat_start, flat_end))
-        })
-        .collect();
-    if !chksum_fields.is_empty() {
-        let size = schema.size_bytes.unwrap_or(128) as i64;
+    let checksums = page.checksum_plan();
+    if !checksums.is_empty() {
         out.push_str(&format!(
             "\nfunc Recompute{type_name}Checksums(buf []byte) {{\n"
         ));
-        for (flat_offset, flat_start, flat_end) in &chksum_fields {
-            let chk_idx = *flat_offset as i64 - base;
-            let cov_start = *flat_start as i64 - base;
-            let cov_end = *flat_end as i64 - base;
-            assert!(
-                chk_idx >= 0
-                    && chk_idx < size
-                    && cov_start >= 0
-                    && cov_start <= cov_end
-                    && cov_end < size,
-                "{}: checksum at flat {flat_offset} covering flat [{flat_start},{flat_end}] \
-                 out of bounds for page_base {base}, size {size}",
-                schema.id
-            );
-            // Go slice upper bound is exclusive: buf[cov_start:cov_end+1] == Rust buf[cov_start..=cov_end]
-            let cov_end_excl = cov_end + 1;
+        for entry in &checksums.entries {
             out.push_str(&format!(
-                "\t{{\n\t\tvar c byte\n\t\tfor _, b := range buf[{cov_start}:{cov_end_excl}] {{\n\t\t\tc += b\n\t\t}}\n\t\tbuf[{chk_idx}] = c\n\t}}\n"
+                "\t{{\n\t\tvar c byte\n\t\tfor _, b := range buf[{}:{}] {{\n\t\t\tc += b\n\t\t}}\n\t\tbuf[{}] = c\n\t}}\n",
+                entry.start_idx,
+                entry.end_excl(),
+                entry.target_idx
             ));
         }
         out.push_str("}\n");

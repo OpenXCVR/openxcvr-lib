@@ -1,36 +1,29 @@
-use crate::ir::decoded_page::{DecodedField, DecodedPage, InstanceLoop, Position, WireShape};
+use crate::ir::decoded_page::{
+    DecodedField, DecodedPage, Endian, LoweredWireKind, Position, WireShape,
+};
 use crate::ir::naming::{JavaNaming, NamingPolicy};
-use crate::ir::pages::{FieldType, PageSchema};
+use crate::ir::pages::PageSchema;
 
 /// Java scalar type. `java.math.BigInteger` for u64 (always non-negative); `long` for
 /// values exceeding signed 32-bit (u32be, 4/8-byte bitmaps); `int` otherwise
 /// (Java has no unsigned types).
-fn java_type(f: WireShape<'_>, has_bit_offset: bool) -> Option<&'static str> {
-    match f.ty {
-        FieldType::Bool => Some("boolean"),
-        FieldType::U2
-        | FieldType::U3
-        | FieldType::U4
-        | FieldType::U5
-        | FieldType::U6
-        | FieldType::U7
-        | FieldType::U8
-        | FieldType::I8
-        | FieldType::EnumRef
-        | FieldType::U16Be
-        | FieldType::I16Be
-        | FieldType::U16Le
-        | FieldType::I32Be
-        | FieldType::F16Be
-        | FieldType::X16Be => Some("int"),
-        FieldType::U32Be => Some("long"),
-        FieldType::U64Le | FieldType::U64Be => Some("java.math.BigInteger"),
-        FieldType::Bitmap => Some(match f.size_bytes.unwrap_or(1) {
-            n if !has_bit_offset && f.declared_bit_width.is_none() && n >= 4 => "long",
-            _ => "int",
-        }),
-        FieldType::Ascii => Some("String"),
-        FieldType::Bytes | FieldType::Composite => Some("byte[]"),
+fn java_type(kind: LoweredWireKind) -> &'static str {
+    match kind {
+        LoweredWireKind::Bool => "boolean",
+        LoweredWireKind::Int {
+            size: 4,
+            signed: false,
+            ..
+        } => "long",
+        LoweredWireKind::Int { size: 8, .. } => "java.math.BigInteger",
+        LoweredWireKind::BitmapBytes { size } if size >= 4 => "long",
+        LoweredWireKind::BitSlice { .. }
+        | LoweredWireKind::Int { .. }
+        | LoweredWireKind::Raw16Be { .. }
+        | LoweredWireKind::EnumRef { .. }
+        | LoweredWireKind::BitmapBytes { .. } => "int",
+        LoweredWireKind::Ascii { .. } => "String",
+        LoweredWireKind::Bytes { .. } => "byte[]",
     }
 }
 
@@ -58,38 +51,57 @@ fn be_uint(o: usize, size: usize, as_long: bool) -> String {
 }
 
 fn decode_scalar_java(f: WireShape<'_>, pos: Position) -> String {
-    let o = pos.byte as usize;
-    let bo = pos.bit_offset();
-    let bw = f.packed_bits();
+    let op = f.lower_op(pos);
+    let o = op.byte;
+    let bo = op.bit;
 
-    match f.ty {
-        FieldType::Bool => format!("(({} >> {bo}) & 0x1) != 0", b(o)),
-        FieldType::U2
-        | FieldType::U3
-        | FieldType::U4
-        | FieldType::U5
-        | FieldType::U6
-        | FieldType::U7 => {
-            let mask = (1u32 << bw) - 1;
+    match op.kind {
+        LoweredWireKind::Bool => format!("(({} >> {bo}) & 0x1) != 0", b(o)),
+        LoweredWireKind::BitSlice { mask, .. } => {
             if bo == 0 {
                 format!("({} & 0x{mask:X})", b(o))
             } else {
                 format!("(({} >> {bo}) & 0x{mask:X})", b(o))
             }
         }
-        FieldType::U8 => b(o),
-        // Two-byte enum_ref fields (SFF-8636 v2.12 § 7 Table 7-1 / SFF-8472
-        // v12.5a § 13 Table 13-1 "128-129 | 2 | Format ID | CA1Bh") carry a
-        // 16-bit big-endian enum value; read the full width (mirrors the
-        // Rust emitter's decode_at enum branch).
-        FieldType::EnumRef if f.size_bytes == Some(2) => be_uint(o, 2, false),
-        FieldType::EnumRef => b(o),
-        FieldType::I8 => format!("(int) buf[{o}]"),
-        FieldType::U16Be => be_uint(o, 2, false),
-        FieldType::I16Be => format!("(int) (short) {}", be_uint(o, 2, false)),
-        FieldType::U16Le => format!("({} | ({} << 8))", b(o), b(o + 1)),
-        FieldType::U32Be => be_uint(o, 4, true),
-        FieldType::I32Be => format!(
+        LoweredWireKind::Int {
+            size: 1,
+            signed: false,
+            ..
+        }
+        | LoweredWireKind::EnumRef { size: 1 } => b(o),
+        LoweredWireKind::Int {
+            size: 1,
+            signed: true,
+            ..
+        } => format!("(int) buf[{o}]"),
+        LoweredWireKind::Int {
+            size: 2,
+            signed: false,
+            endian: Endian::Big,
+        }
+        | LoweredWireKind::Raw16Be { .. }
+        | LoweredWireKind::EnumRef { size: 2 } => be_uint(o, 2, false),
+        LoweredWireKind::Int {
+            size: 2,
+            signed: true,
+            endian: Endian::Big,
+        } => format!("(int) (short) {}", be_uint(o, 2, false)),
+        LoweredWireKind::Int {
+            size: 2,
+            signed: false,
+            endian: Endian::Little,
+        } => format!("({} | ({} << 8))", b(o), b(o + 1)),
+        LoweredWireKind::Int {
+            size: 4,
+            signed: false,
+            endian: Endian::Big,
+        } => be_uint(o, 4, true),
+        LoweredWireKind::Int {
+            size: 4,
+            signed: true,
+            endian: Endian::Big,
+        } => format!(
             "(({} << 24) | ({} << 16) | ({} << 8) | {})",
             b(o),
             b(o + 1),
@@ -99,10 +111,11 @@ fn decode_scalar_java(f: WireShape<'_>, pos: Position) -> String {
         // Signum 1 plus a big-endian magnitude: the value is always >= 0,
         // including magnitudes whose high bit is set (which a Java long would
         // treat as negative).
-        // Raw wire bytes: BigInteger(signum, magnitude) reads the array as an
-        // unsigned big-endian magnitude, so a high bit stays non-negative.
-        // `(buf[i] & 0xFF)` is an int and is not a legal byte[] element.
-        FieldType::U64Le => format!(
+        LoweredWireKind::Int {
+            size: 8,
+            signed: false,
+            endian: Endian::Little,
+        } => format!(
             "new java.math.BigInteger(1, new byte[] {{ buf[{}], buf[{}], buf[{}], buf[{}], buf[{}], buf[{}], buf[{}], buf[{}] }})",
             o + 7,
             o + 6,
@@ -113,7 +126,11 @@ fn decode_scalar_java(f: WireShape<'_>, pos: Position) -> String {
             o + 1,
             o
         ),
-        FieldType::U64Be => format!(
+        LoweredWireKind::Int {
+            size: 8,
+            signed: false,
+            endian: Endian::Big,
+        } => format!(
             "new java.math.BigInteger(1, new byte[] {{ buf[{}], buf[{}], buf[{}], buf[{}], buf[{}], buf[{}], buf[{}], buf[{}] }})",
             o,
             o + 1,
@@ -124,30 +141,14 @@ fn decode_scalar_java(f: WireShape<'_>, pos: Position) -> String {
             o + 6,
             o + 7
         ),
-        FieldType::F16Be | FieldType::X16Be => be_uint(o, 2, false),
-        FieldType::Bitmap => {
-            if f.is_bit_slice(pos) {
-                let mask = (1u64 << bw) - 1;
-                if bo == 0 {
-                    format!("({} & 0x{mask:X})", b(o))
-                } else {
-                    format!("(({} >> {bo}) & 0x{mask:X})", b(o))
-                }
-            } else {
-                let n = f.size_bytes.unwrap_or(1) as usize;
-                be_uint(o, n, n >= 4)
-            }
-        }
-        FieldType::Ascii => {
-            let size = f.size_bytes.unwrap_or(1) as usize;
-            format!(
-                "new String(buf, {o}, {size}, java.nio.charset.StandardCharsets.US_ASCII).replaceAll(\"[ ]+$\", \"\")"
-            )
-        }
-        FieldType::Bytes | FieldType::Composite => {
-            let size = f.size_bytes.unwrap_or(1) as usize;
+        LoweredWireKind::BitmapBytes { size } => be_uint(o, size, size >= 4),
+        LoweredWireKind::Ascii { size } => format!(
+            "new String(buf, {o}, {size}, java.nio.charset.StandardCharsets.US_ASCII).replaceAll(\"[ ]+$\", \"\")"
+        ),
+        LoweredWireKind::Bytes { size, .. } => {
             format!("java.util.Arrays.copyOfRange(buf, {o}, {})", o + size)
         }
+        _ => unreachable!("unexpected lowered wire kind: {:?}", op.kind),
     }
 }
 
@@ -166,18 +167,8 @@ fn array_type(elem: &str) -> String {
 }
 
 fn emit_scalar_field(f: DecodedField<'_>) -> Option<FieldEmit> {
-    let pos = f.scalar_position()?;
-    if matches!(
-        f.wire.ty,
-        FieldType::Ascii | FieldType::Bytes | FieldType::Composite
-    ) && f.wire.size_bytes.is_none()
-    {
-        return None;
-    }
-    let ty = java_type(f.wire, f.bit.recorded.is_some())?.to_string();
-    if pos.byte < 0 {
-        return None;
-    }
+    let pos = f.scalar_read_position()?;
+    let ty = java_type(f.field_wire_kind()).to_string();
     Some(FieldEmit {
         ty,
         name: JavaNaming.field_name(&f.source.name),
@@ -185,23 +176,13 @@ fn emit_scalar_field(f: DecodedField<'_>) -> Option<FieldEmit> {
     })
 }
 
-fn emit_instanced_field(f: DecodedField<'_>, inst: InstanceLoop<'_>) -> Option<FieldEmit> {
-    if matches!(
-        f.wire.ty,
-        FieldType::Ascii | FieldType::Bytes | FieldType::Composite
-    ) && f.wire.size_bytes.is_none()
-    {
-        return None;
-    }
-    let elem = java_type(f.wire, f.bit.recorded.is_some())?;
-    let mut elems: Vec<String> = Vec::new();
-    for i in inst.indices() {
-        let pos = f.instance_position(i).ok()?;
-        if pos.byte < 0 || pos.bit_offset() < 0 {
-            return None;
-        }
-        elems.push(decode_scalar_java(f.wire, pos));
-    }
+fn emit_instanced_field(f: DecodedField<'_>) -> Option<FieldEmit> {
+    let elem = java_type(f.field_wire_kind());
+    let positions = f.instance_read_positions()?;
+    let elems: Vec<String> = positions
+        .into_iter()
+        .map(|pos| decode_scalar_java(f.wire, pos))
+        .collect();
     Some(FieldEmit {
         ty: array_type(elem),
         name: JavaNaming.field_name(&f.source.name),
@@ -247,73 +228,63 @@ fn encode_u64_java(o: usize, le: bool) -> String {
 
 /// Java encode body — inverse of `decode_scalar_java` — into `byte[] buf`.
 fn encode_scalar_java(f: WireShape<'_>, pos: Position) -> String {
-    let o = pos.byte as usize;
-    let bo = pos.bit_offset();
-    match f.ty {
-        FieldType::Bool => {
+    let op = f.lower_op(pos);
+    let o = op.byte;
+    let bo = op.bit;
+    match op.kind {
+        LoweredWireKind::Bool => {
             format!("buf[{o}] = (byte) ((buf[{o}] & ~(1 << {bo})) | ((value ? 1 : 0) << {bo}));")
         }
-        FieldType::U2
-        | FieldType::U3
-        | FieldType::U4
-        | FieldType::U5
-        | FieldType::U6
-        | FieldType::U7 => {
-            let mask = (1u32 << f.packed_bits()) - 1;
-            format!(
-                "buf[{o}] = (byte) ((buf[{o}] & ~(0x{mask:X} << {bo})) | ((value & 0x{mask:X}) << {bo}));"
-            )
+        LoweredWireKind::BitSlice { mask, .. } => format!(
+            "buf[{o}] = (byte) ((buf[{o}] & ~(0x{mask:X} << {bo})) | ((value & 0x{mask:X}) << {bo}));"
+        ),
+        LoweredWireKind::Int { size: 1, .. } | LoweredWireKind::EnumRef { size: 1 } => {
+            format!("buf[{o}] = (byte) value;")
         }
-        FieldType::U8 | FieldType::I8 => format!("buf[{o}] = (byte) value;"),
-        // Two-byte enum_ref values encode big-endian at the field width —
-        // the exact inverse of the decode branch.
-        FieldType::EnumRef if f.size_bytes == Some(2) => put_java(o, 2, false),
-        FieldType::EnumRef => format!("buf[{o}] = (byte) value;"),
-        FieldType::U16Be | FieldType::I16Be | FieldType::F16Be | FieldType::X16Be => {
-            put_java(o, 2, false)
+        LoweredWireKind::Int {
+            size: 2,
+            endian: Endian::Big,
+            ..
         }
-        FieldType::U16Le => put_java(o, 2, true),
-        FieldType::U32Be | FieldType::I32Be => put_java(o, 4, false),
-        FieldType::U64Le => encode_u64_java(o, true),
-        FieldType::U64Be => encode_u64_java(o, false),
-        FieldType::Bitmap => {
-            if f.is_bit_slice(pos) {
-                let mask = (1u64 << f.packed_bits()) - 1;
-                format!(
-                    "buf[{o}] = (byte) ((buf[{o}] & ~(0x{mask:X} << {bo})) | ((value & 0x{mask:X}) << {bo}));"
-                )
-            } else {
-                let n = f.size_bytes.unwrap_or(1) as usize;
-                put_java(o, n, false)
-            }
+        | LoweredWireKind::Raw16Be { .. }
+        | LoweredWireKind::EnumRef { size: 2 } => put_java(o, 2, false),
+        LoweredWireKind::Int {
+            size: 2,
+            endian: Endian::Little,
+            ..
+        } => put_java(o, 2, true),
+        LoweredWireKind::Int {
+            size: 4,
+            endian: Endian::Big,
+            ..
+        } => put_java(o, 4, false),
+        LoweredWireKind::Int {
+            size: 8,
+            endian: Endian::Little,
+            ..
+        } => encode_u64_java(o, true),
+        LoweredWireKind::Int {
+            size: 8,
+            endian: Endian::Big,
+            ..
+        } => encode_u64_java(o, false),
+        LoweredWireKind::BitmapBytes { size } => put_java(o, size, false),
+        LoweredWireKind::Ascii { size } => format!(
+            "byte[] s = value.getBytes(java.nio.charset.StandardCharsets.US_ASCII);\n        for (int i = 0; i < {size}; i++) buf[{o} + i] = i < s.length ? s[i] : (byte) ' ';"
+        ),
+        LoweredWireKind::Bytes { size, .. } => {
+            format!("for (int i = 0; i < {size}; i++) buf[{o} + i] = i < value.length ? value[i] : 0;")
         }
-        FieldType::Ascii => {
-            let n = f.size_bytes.unwrap_or(1) as usize;
-            format!(
-                "byte[] s = value.getBytes(java.nio.charset.StandardCharsets.US_ASCII);\n        for (int i = 0; i < {n}; i++) buf[{o} + i] = i < s.length ? s[i] : (byte) ' ';"
-            )
-        }
-        FieldType::Bytes | FieldType::Composite => {
-            let n = f.size_bytes.unwrap_or(1) as usize;
-            format!("for (int i = 0; i < {n}; i++) buf[{o} + i] = i < value.length ? value[i] : 0;")
-        }
+        _ => unreachable!("unexpected lowered wire kind: {:?}", op.kind),
     }
 }
 
 /// Emit a static `set<Field>(byte[], value)` for a writable scalar field.
-/// Instanced Java setters are deferred (follow-up).
 fn emit_setter_java(f: DecodedField<'_>) -> Option<String> {
-    if !f.setter_eligible {
+    if !f.setter_eligible || !f.has_known_byte_extent() {
         return None;
     }
-    if matches!(
-        f.wire.ty,
-        FieldType::Ascii | FieldType::Bytes | FieldType::Composite
-    ) && f.wire.size_bytes.is_none()
-    {
-        return None;
-    }
-    let ty = java_type(f.wire, f.bit.recorded.is_some())?;
+    let ty = java_type(f.field_wire_kind());
     let method = crate::ir::naming::pascal_segments(&f.source.name);
 
     // Scalar.
@@ -325,10 +296,9 @@ fn emit_setter_java(f: DecodedField<'_>) -> Option<String> {
     }
 
     // Instanced: switch on index.
-    if let Some(inst) = f.instances {
+    if let Some(positions) = f.instance_setter_positions() {
         let mut arms = String::new();
-        for (n, i) in inst.indices().enumerate() {
-            let pos = f.instance_setter_position(i)?;
+        for (n, pos) in positions.into_iter().enumerate() {
             let body: String = encode_scalar_java(f.wire, pos)
                 .lines()
                 .map(|l| format!("                {}", l.trim_start()))
@@ -347,14 +317,13 @@ fn emit_setter_java(f: DecodedField<'_>) -> Option<String> {
 
 pub fn emit_page(schema: &PageSchema) -> String {
     let page = DecodedPage::new(schema);
-    let base = page.base;
     let type_name = JavaNaming.type_name(&schema.id);
-    let min_size = schema.size_bytes.unwrap_or(128);
+    let min_size = page.min_size();
 
     let mut emits: Vec<FieldEmit> = Vec::new();
     for f in page.value_fields() {
-        let emit_opt = if let Some(instances) = f.instances {
-            emit_instanced_field(f, instances)
+        let emit_opt = if f.instances.is_some() {
+            emit_instanced_field(f)
         } else {
             emit_scalar_field(f)
         };
@@ -387,32 +356,13 @@ pub fn emit_page(schema: &PageSchema) -> String {
 
     // checksum recompute: emit recomputeChecksums() for every page that has
     // ≥1 sum8 checksum field.
-    let chksum_fields: Vec<_> = schema
-        .value_fields()
-        .filter_map(|f| {
-            let offset = f.offset?;
-            let (flat_start, flat_end) = f.checksum_region()?;
-            Some((offset, flat_start, flat_end))
-        })
-        .collect();
-    let checksum = if !chksum_fields.is_empty() {
+    let checksums = page.checksum_plan();
+    let checksum = if !checksums.is_empty() {
         let mut lines = String::new();
-        for (flat_offset, flat_start, flat_end) in &chksum_fields {
-            let chk_idx = *flat_offset as i64 - base;
-            let cov_start = *flat_start as i64 - base;
-            let cov_end = *flat_end as i64 - base;
-            assert!(
-                chk_idx >= 0
-                    && chk_idx < min_size as i64
-                    && cov_start >= 0
-                    && cov_start <= cov_end
-                    && cov_end < min_size as i64,
-                "{}: checksum at flat {flat_offset} covering flat [{flat_start},{flat_end}] \
-                 out of bounds for base {base}, size {min_size}",
-                schema.id
-            );
+        for entry in &checksums.entries {
             lines.push_str(&format!(
-                "        {{ int s = 0; for (int i = {cov_start}; i <= {cov_end}; i++) s += (buf[i] & 0xFF); buf[{chk_idx}] = (byte) s; }}\n"
+                "        {{ int s = 0; for (int i = {}; i <= {}; i++) s += (buf[i] & 0xFF); buf[{}] = (byte) s; }}\n",
+                entry.start_idx, entry.end_idx, entry.target_idx
             ));
         }
         format!("\n    public static void recomputeChecksums(byte[] buf) {{\n{lines}    }}\n")
@@ -437,7 +387,7 @@ pub fn emit_page(schema: &PageSchema) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ir::pages::{PageField, PageSchema};
+    use crate::ir::pages::{FieldType, PageField, PageSchema};
 
     fn field(name: &str, offset: u32, ty: FieldType, size: Option<u32>) -> PageField {
         PageField {
@@ -521,12 +471,12 @@ mod tests {
             bit: None,
         };
         assert_eq!(
-            java_type(DecodedField::new(&six, 0).wire, false),
-            Some("long")
+            java_type(DecodedField::new(&six, 0).field_wire_kind()),
+            "long"
         );
         assert_eq!(
-            java_type(DecodedField::new(&four, 0).wire, false),
-            Some("long")
+            java_type(DecodedField::new(&four, 0).field_wire_kind()),
+            "long"
         );
         // 01 02 83 04 05 06 AA BB: include neither sentinel, and widen
         // byte 61 before shifting by 32 and the high bit of byte 62 before shifting by 24.

@@ -21,10 +21,390 @@ impl<'a> DecodedPage<'a> {
         }
     }
 
+    pub fn schema(self) -> &'a PageSchema {
+        self.schema
+    }
+
+    /// Declared page size in bytes, defaulting to 128 when omitted.
+    pub fn min_size(self) -> usize {
+        self.schema.size_bytes.unwrap_or(128) as usize
+    }
+
+    /// Maximum valid page-relative byte span for checksum bounds checking.
+    ///
+    /// Transceiver EEPROM pages are at most 256 bytes (flat `0..256`);
+    /// upper-only pages (`base == 128`) span at most 128 bytes when
+    /// `size_bytes` is omitted.
+    pub fn max_checksum_page_size(self) -> i64 {
+        if let Some(declared_size) = self.schema.size_bytes {
+            i64::from(declared_size)
+        } else {
+            (256 - self.base).max(0)
+        }
+    }
+
+    /// Lower and bounds-check every `sum8` checksum field on this page once
+    /// for all targets.
+    ///
+    /// Panics if any checksum target or covered range falls outside
+    /// `0..max_checksum_page_size()` or if `start > end`.
+    pub fn checksum_plan(self) -> ChecksumPlan {
+        let mut entries = Vec::new();
+        let mut required_len = self.min_size() as i64;
+        let max_size = self.max_checksum_page_size();
+        for f in self.schema.value_fields() {
+            let Some(flat_offset) = f.offset else {
+                continue;
+            };
+            let Some((flat_start, flat_end)) = f.checksum_region() else {
+                continue;
+            };
+            let target_idx = i64::from(flat_offset) - self.base;
+            let start_idx = i64::from(flat_start) - self.base;
+            let end_idx = i64::from(flat_end) - self.base;
+            assert!(
+                target_idx >= 0
+                    && target_idx < max_size
+                    && start_idx >= 0
+                    && start_idx <= end_idx
+                    && end_idx < max_size,
+                "{}: checksum at flat {flat_offset} covering flat [{flat_start},{flat_end}] \
+                 out of bounds for page_base {}, max_size {max_size}",
+                self.schema.id,
+                self.base
+            );
+            required_len = required_len.max(target_idx + 1).max(end_idx + 1);
+            entries.push(ChecksumEntry {
+                target_idx: target_idx as usize,
+                start_idx: start_idx as usize,
+                end_idx: end_idx as usize,
+            });
+        }
+        ChecksumPlan {
+            entries,
+            required_len: required_len as usize,
+        }
+    }
+
+    /// Whether this page participates in the C supplied-range wire-reader
+    /// surface used by identity and aggregate SFF/CMIS decoders.
+    pub fn has_c_supplied_surface(self) -> bool {
+        matches!(
+            self.schema.id.as_str(),
+            "CmisPage00hAdministrative"
+                | "Sff8636Page00hUpperAdministrative"
+                | "Sff8636LowerMemory"
+                | "page_a0h_base_memory"
+                | "page_a2h_diagnostics_base"
+        )
+    }
+
+    /// Lower all C supplied-range wire readers for this page.
+    pub fn c_supplied_readers(self) -> Vec<LoweredCSuppliedReader<'a>> {
+        if !self.has_c_supplied_surface() {
+            return Vec::new();
+        }
+        let mut readers = Vec::new();
+        for f in self.value_fields() {
+            let lowered = if f.instances.is_some() {
+                f.lower_c_supplied_instanced()
+            } else {
+                f.lower_c_supplied_fixed()
+            };
+            if let Some(reader) = lowered {
+                readers.push(reader);
+            }
+        }
+        readers
+    }
+
+    /// Whether a field on this page gets a Rust `decode_<field>_supplied`
+    /// identity/layout discovery accessor.
+    pub fn is_rust_supplied_field(self, f: DecodedField<'_>) -> bool {
+        let id = self.schema.id.as_str();
+        if !matches!(
+            id,
+            "CmisPage00hAdministrative"
+                | "CmisLowerMemory"
+                | "Sff8636LowerMemory"
+                | "Sff8636Page00hUpperAdministrative"
+                | "page_a0h_base_memory"
+        ) {
+            return false;
+        }
+        if matches!(
+            id,
+            "CmisPage00hAdministrative"
+                | "Sff8636Page00hUpperAdministrative"
+                | "page_a0h_base_memory"
+        ) && !matches!(
+            f.source.name.as_str(),
+            "vendor_name"
+                | "vendor_pn"
+                | "vendor_rev"
+                | "vendor_sn"
+                | "vendor_oui"
+                | "date_code"
+                | "date_code_year"
+                | "date_code_month"
+                | "date_code_day_of_month"
+                | "date_code_day"
+                | "date_code_lot_code"
+                | "sff8024_identifier_copy"
+                | "options"
+        ) {
+            return false;
+        }
+        if matches!(id, "CmisLowerMemory" | "Sff8636LowerMemory")
+            && !matches!(f.source.name.as_str(), "memory_model" | "flat_memory")
+            && !(id == "CmisLowerMemory" && f.source.name == "module_state")
+        {
+            return false;
+        }
+        if id == "page_a0h_base_memory" && f.instances.is_some() && f.source.name != "options" {
+            return false;
+        }
+        true
+    }
+
     pub fn value_fields(self) -> impl Iterator<Item = DecodedField<'a>> {
         self.schema
             .value_fields()
             .map(move |field| DecodedField::new(field, self.base))
+    }
+}
+
+/// One validated page-relative `sum8` checksum operation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ChecksumEntry {
+    pub target_idx: usize,
+    pub start_idx: usize,
+    pub end_idx: usize,
+}
+
+impl ChecksumEntry {
+    /// Exclusive upper bound (`end_idx + 1`) for half-open slices (`buf[start..end_excl]`).
+    pub fn end_excl(self) -> usize {
+        self.end_idx + 1
+    }
+}
+
+/// Validated checksum recomputation plan for a page.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ChecksumPlan {
+    pub entries: Vec<ChecksumEntry>,
+    /// Minimum buffer length required to safely execute all checksum entries.
+    pub required_len: usize,
+}
+
+impl ChecksumPlan {
+    pub fn is_empty(&self) -> bool {
+        self.entries.is_empty()
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Endian {
+    Big,
+    Little,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BitmapLayout {
+    BitSlice { width: u32, mask: u64 },
+    WholeBytes { size: usize },
+}
+
+/// Language-neutral wire-level access kind derived once from [`WireShape`] and
+/// bit-slice addressing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LoweredWireKind {
+    Bool,
+    /// Sub-byte unsigned slice (`U2..U7` or bit-sliced `Bitmap`): `(byte >> bit) & mask`.
+    BitSlice {
+        width: u32,
+        mask: u64,
+        is_bitmap: bool,
+    },
+    /// Whole-byte integer (`1`, `2`, `4`, or `8` bytes).
+    Int {
+        size: usize,
+        signed: bool,
+        endian: Endian,
+    },
+    /// Raw 16-bit big-endian wire word (`F16Be` or `X16Be`).
+    Raw16Be {
+        is_f16: bool,
+    },
+    /// `FieldType::EnumRef` with wire width 1 or 2 bytes (2-byte BE for 16-bit enums).
+    EnumRef {
+        size: usize,
+    },
+    /// Whole-byte big-endian `Bitmap` of `size` bytes (`size >= 1`).
+    BitmapBytes {
+        size: usize,
+    },
+    /// Fixed-length space-trimmed ASCII string of `size` bytes.
+    Ascii {
+        size: usize,
+    },
+    /// Fixed-length raw byte array (`Bytes` or `Composite`) of `size` bytes.
+    Bytes {
+        size: usize,
+        is_composite: bool,
+    },
+}
+
+/// Canonical wire read/write operation at a concrete page-relative position.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LoweredFieldOp {
+    pub kind: LoweredWireKind,
+    pub byte: usize,
+    pub bit: u32,
+}
+
+/// Wire primitive lowered for a C supplied-range reader.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CSuppliedKind {
+    Ascii(usize),
+    Bytes(usize),
+    U16Be,
+    I16Be,
+    U16Le,
+    BigEndian {
+        size: usize,
+        signed: bool,
+    },
+    BitmapByte,
+    BitmapBitSlice {
+        shift: u32,
+        width: u32,
+        mask: u32,
+    },
+    /// Instanced sub-byte bitmap: `(flat_byte, shift)` per slot in instance order.
+    InstancedBitmapBits {
+        width: u32,
+        mask: u32,
+        slots: Vec<(u32, u32)>,
+    },
+}
+
+/// One lowered C supplied-range wire reader descriptor.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LoweredCSuppliedReader<'a> {
+    pub field_name: &'a str,
+    pub flat_offset: u32,
+    pub span_len: usize,
+    pub kind: CSuppliedKind,
+}
+
+/// Uniform strided layout inferred from resolved instanced element positions.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StridedLayout {
+    pub base_byte: usize,
+    pub byte_stride: usize,
+    pub per_byte: usize,
+    pub base_bit: u8,
+    pub bit_stride: i8,
+}
+
+impl StridedLayout {
+    /// Minimum array length to emit a strided loop/arithmetic expression
+    /// instead of an unrolled literal or per-index match.
+    pub const MIN_COUNT: usize = 4;
+
+    pub fn infer(positions: &[Position], uses_bit: bool) -> Option<Self> {
+        let count = positions.len();
+        if count < Self::MIN_COUNT {
+            return None;
+        }
+        if positions
+            .iter()
+            .any(|p| p.byte < 0 || (uses_bit && !(0..8).contains(&p.bit_offset())))
+        {
+            return None;
+        }
+        let base_byte = positions[0].byte as usize;
+        let base_bit = if uses_bit {
+            positions[0].bit_offset() as u8
+        } else {
+            0
+        };
+
+        // Case 1: linear byte stride with constant bit offset (or whole-byte type).
+        let byte_diff = positions[1].byte - positions[0].byte;
+        if byte_diff >= 0 {
+            let byte_stride = byte_diff as usize;
+            let linear_ok = positions.iter().enumerate().all(|(k, p)| {
+                p.byte as usize == base_byte + k * byte_stride
+                    && (!uses_bit || p.bit_offset() as u8 == base_bit)
+            });
+            if linear_ok {
+                return Some(Self {
+                    base_byte,
+                    byte_stride,
+                    per_byte: 1,
+                    base_bit,
+                    bit_stride: 0,
+                });
+            }
+        }
+
+        // Case 2: sub-byte packed elements (ascending or descending bit stride).
+        if uses_bit && positions[1].byte == positions[0].byte {
+            let per_byte = positions
+                .iter()
+                .take_while(|p| p.byte == positions[0].byte)
+                .count();
+            if per_byte < 2 {
+                return None;
+            }
+            let bit_diff = positions[1].bit_offset() - positions[0].bit_offset();
+            if bit_diff == 0 || !(-7..=7).contains(&bit_diff) {
+                return None;
+            }
+            let bit_stride = bit_diff as i8;
+            let byte_stride = if per_byte < count {
+                let d = positions[per_byte].byte - positions[0].byte;
+                if d < 0 {
+                    return None;
+                }
+                d as usize
+            } else {
+                0
+            };
+            let packed_ok = positions.iter().enumerate().all(|(k, p)| {
+                let expected_byte = base_byte + (k / per_byte) * byte_stride;
+                let expected_bit =
+                    i64::from(base_bit) + ((k % per_byte) as i64) * i64::from(bit_stride);
+                p.byte as usize == expected_byte
+                    && p.bit_offset() == expected_bit
+                    && (0..8).contains(&expected_bit)
+            });
+            if packed_ok {
+                return Some(Self {
+                    base_byte,
+                    byte_stride,
+                    per_byte,
+                    base_bit,
+                    bit_stride,
+                });
+            }
+        }
+
+        None
+    }
+
+    pub fn uses_index(self, uses_bit: bool) -> bool {
+        self.byte_stride != 0 || (uses_bit && self.bit_stride != 0)
+    }
+}
+
+fn mask_for_bits(width: u32) -> u64 {
+    if width >= 64 {
+        u64::MAX
+    } else {
+        (1u64 << width) - 1
     }
 }
 
@@ -129,6 +509,146 @@ impl WireShape<'_> {
     pub fn is_bit_slice(self, position: Position) -> bool {
         position.bit.is_some() || self.declared_bit_width.is_some()
     }
+
+    /// Wire byte width for `FieldType::EnumRef`: 2 bytes big-endian for
+    /// 16-bit enum fields (e.g. SFF-8636/8472 Format ID), else 1 byte.
+    pub fn enum_wire_bytes(self) -> usize {
+        if self.size_bytes == Some(2) {
+            2
+        } else {
+            1
+        }
+    }
+
+    /// Whether variable-extent payload types (`Ascii`, `Bytes`, `Composite`)
+    /// have an explicit `size_bytes`. Non-payload types always return `true`.
+    pub fn has_known_byte_extent(self) -> bool {
+        !matches!(
+            self.ty,
+            FieldType::Ascii | FieldType::Bytes | FieldType::Composite
+        ) || self.size_bytes.is_some()
+    }
+
+    /// Stricter C-array extent check: `Ascii` and `Bytes` must have a non-zero
+    /// `size_bytes`.
+    pub fn has_nonzero_byte_extent(self) -> bool {
+        !matches!(self.ty, FieldType::Ascii | FieldType::Bytes)
+            || self.size_bytes.is_some_and(|n| n > 0)
+    }
+
+    /// Lower a `Bitmap` field's layout into either a sub-byte bit slice or a
+    /// whole-byte big-endian extent.
+    pub fn bitmap_layout(self, is_bit_slice: bool) -> BitmapLayout {
+        if is_bit_slice {
+            let width = self.packed_bits();
+            BitmapLayout::BitSlice {
+                width,
+                mask: mask_for_bits(width),
+            }
+        } else {
+            BitmapLayout::WholeBytes {
+                size: self.size_bytes.unwrap_or(1) as usize,
+            }
+        }
+    }
+
+    /// Lower this wire shape into a canonical [`LoweredWireKind`].
+    pub fn wire_kind(self, is_bit_slice: bool) -> LoweredWireKind {
+        match self.ty {
+            FieldType::Bool => LoweredWireKind::Bool,
+            FieldType::U2
+            | FieldType::U3
+            | FieldType::U4
+            | FieldType::U5
+            | FieldType::U6
+            | FieldType::U7 => {
+                let width = self.packed_bits();
+                LoweredWireKind::BitSlice {
+                    width,
+                    mask: mask_for_bits(width),
+                    is_bitmap: false,
+                }
+            }
+            FieldType::U8 => LoweredWireKind::Int {
+                size: 1,
+                signed: false,
+                endian: Endian::Big,
+            },
+            FieldType::I8 => LoweredWireKind::Int {
+                size: 1,
+                signed: true,
+                endian: Endian::Big,
+            },
+            FieldType::U16Be => LoweredWireKind::Int {
+                size: 2,
+                signed: false,
+                endian: Endian::Big,
+            },
+            FieldType::I16Be => LoweredWireKind::Int {
+                size: 2,
+                signed: true,
+                endian: Endian::Big,
+            },
+            FieldType::U16Le => LoweredWireKind::Int {
+                size: 2,
+                signed: false,
+                endian: Endian::Little,
+            },
+            FieldType::U32Be => LoweredWireKind::Int {
+                size: 4,
+                signed: false,
+                endian: Endian::Big,
+            },
+            FieldType::I32Be => LoweredWireKind::Int {
+                size: 4,
+                signed: true,
+                endian: Endian::Big,
+            },
+            FieldType::U64Le => LoweredWireKind::Int {
+                size: 8,
+                signed: false,
+                endian: Endian::Little,
+            },
+            FieldType::U64Be => LoweredWireKind::Int {
+                size: 8,
+                signed: false,
+                endian: Endian::Big,
+            },
+            FieldType::F16Be => LoweredWireKind::Raw16Be { is_f16: true },
+            FieldType::X16Be => LoweredWireKind::Raw16Be { is_f16: false },
+            FieldType::EnumRef => LoweredWireKind::EnumRef {
+                size: self.enum_wire_bytes(),
+            },
+            FieldType::Bitmap => match self.bitmap_layout(is_bit_slice) {
+                BitmapLayout::BitSlice { width, mask } => LoweredWireKind::BitSlice {
+                    width,
+                    mask,
+                    is_bitmap: true,
+                },
+                BitmapLayout::WholeBytes { size } => LoweredWireKind::BitmapBytes { size },
+            },
+            FieldType::Ascii => LoweredWireKind::Ascii {
+                size: self.size_bytes.unwrap_or(1) as usize,
+            },
+            FieldType::Bytes => LoweredWireKind::Bytes {
+                size: self.size_bytes.unwrap_or(1) as usize,
+                is_composite: false,
+            },
+            FieldType::Composite => LoweredWireKind::Bytes {
+                size: self.size_bytes.unwrap_or(1) as usize,
+                is_composite: true,
+            },
+        }
+    }
+
+    /// Lower a concrete resolved [`Position`] into a canonical [`LoweredFieldOp`].
+    pub fn lower_op(self, position: Position) -> LoweredFieldOp {
+        LoweredFieldOp {
+            kind: self.wire_kind(self.is_bit_slice(position)),
+            byte: position.byte as usize,
+            bit: position.bit_offset() as u32,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -187,6 +707,181 @@ impl<'a> DecodedField<'a> {
             bit
         };
         Ok(self.position(flat, bit))
+    }
+
+    pub fn has_known_byte_extent(self) -> bool {
+        self.wire.has_known_byte_extent()
+    }
+
+    pub fn has_nonzero_byte_extent(self) -> bool {
+        self.wire.has_nonzero_byte_extent()
+    }
+
+    /// True if any bit offset or explicit bit width is declared on this field.
+    pub fn has_bit_addressing(self) -> bool {
+        self.bit.recorded.is_some()
+            || self.bit.expression.is_some()
+            || self.wire.declared_bit_width.is_some()
+    }
+
+    /// True if this field is a `Bytes` field carrying bit addressing (rejected
+    /// by C byte-array emission).
+    pub fn is_bit_addressed_bytes(self) -> bool {
+        matches!(self.wire.ty, FieldType::Bytes) && self.has_bit_addressing()
+    }
+
+    /// Lowered wire kind for field-level type/import classification (before
+    /// per-instance position resolution).
+    pub fn field_wire_kind(self) -> LoweredWireKind {
+        self.wire.wire_kind(self.has_bit_addressing())
+    }
+
+    /// Resolve a non-negative scalar read position for a field with known byte extent.
+    pub fn scalar_read_position(self) -> Option<Position> {
+        if !self.has_known_byte_extent() {
+            return None;
+        }
+        self.scalar_position().filter(|p| p.byte >= 0)
+    }
+
+    /// Resolve all non-negative read positions for an instanced field with known byte extent.
+    pub fn instance_read_positions(self) -> Option<Vec<Position>> {
+        if !self.has_known_byte_extent() {
+            return None;
+        }
+        let inst = self.instances?;
+        let mut positions = Vec::with_capacity(inst.count() as usize);
+        for i in inst.indices() {
+            let pos = self.instance_position(i).ok()?;
+            if pos.byte < 0 || pos.bit_offset() < 0 {
+                return None;
+            }
+            positions.push(pos);
+        }
+        Some(positions)
+    }
+
+    /// Resolve all writable positions for an instanced setter with known byte extent.
+    pub fn instance_setter_positions(self) -> Option<Vec<Position>> {
+        if !self.setter_eligible || !self.has_known_byte_extent() {
+            return None;
+        }
+        let inst = self.instances?;
+        let mut positions = Vec::with_capacity(inst.count() as usize);
+        for i in inst.indices() {
+            positions.push(self.instance_setter_position(i)?);
+        }
+        Some(positions)
+    }
+
+    /// Check that a byte extent of `size` bytes at `pos` fits within `0..=page_size`.
+    pub fn fits_in_page(pos: Position, size: usize, page_size: i64) -> bool {
+        if pos.byte < 0 || page_size < 0 {
+            return false;
+        }
+        (pos.byte as usize)
+            .checked_add(size)
+            .is_some_and(|end| end <= page_size as usize)
+    }
+
+    /// Lower a fixed-offset scalar/bitmap field for C supplied-range readers.
+    pub fn lower_c_supplied_fixed(self) -> Option<LoweredCSuppliedReader<'a>> {
+        let pos = self.scalar_position()?;
+        let flat_offset = u32::try_from(pos.flat_byte).ok()?;
+        let (kind, span_len) = match &self.wire.ty {
+            FieldType::Ascii if self.source.variants.is_none() => {
+                let size = self.wire.size_bytes? as usize;
+                (CSuppliedKind::Ascii(size), size)
+            }
+            FieldType::Bytes if self.source.variants.is_none() => {
+                let size = self.wire.size_bytes? as usize;
+                (CSuppliedKind::Bytes(size), size)
+            }
+            FieldType::U16Be if self.wire.size_bytes == Some(2) && pos.bit.is_none() => {
+                (CSuppliedKind::U16Be, 2)
+            }
+            FieldType::I16Be if self.wire.size_bytes == Some(2) && pos.bit.is_none() => {
+                (CSuppliedKind::I16Be, 2)
+            }
+            FieldType::U16Le if self.wire.size_bytes == Some(2) && pos.bit.is_none() => {
+                (CSuppliedKind::U16Le, 2)
+            }
+            FieldType::U32Be | FieldType::I32Be
+                if self.wire.size_bytes == Some(4) && pos.bit.is_none() =>
+            {
+                (
+                    CSuppliedKind::BigEndian {
+                        size: 4,
+                        signed: *self.wire.ty == FieldType::I32Be,
+                    },
+                    4,
+                )
+            }
+            FieldType::Bitmap => match (
+                self.wire.size_bytes,
+                pos.bit.and_then(|b| u32::try_from(b).ok()),
+                self.wire.declared_bit_width,
+            ) {
+                (Some(1), None, _) => (CSuppliedKind::BitmapByte, 1),
+                (Some(size @ 2..=8), None, _) => (
+                    CSuppliedKind::BigEndian {
+                        size: size as usize,
+                        signed: false,
+                    },
+                    size as usize,
+                ),
+                (None | Some(1), Some(shift), Some(width @ 1..=7)) if shift <= 8 - width => (
+                    CSuppliedKind::BitmapBitSlice {
+                        shift,
+                        width,
+                        mask: (1u32 << width) - 1,
+                    },
+                    1,
+                ),
+                _ => return None,
+            },
+            _ => return None,
+        };
+        Some(LoweredCSuppliedReader {
+            field_name: &self.source.name,
+            flat_offset,
+            span_len,
+            kind,
+        })
+    }
+
+    /// Lower an instanced sub-byte `Bitmap` field for C supplied-range readers.
+    pub fn lower_c_supplied_instanced(self) -> Option<LoweredCSuppliedReader<'a>> {
+        let inst = self.instances?;
+        let width = self.wire.declared_bit_width?;
+        if !matches!(self.wire.ty, FieldType::Bitmap)
+            || width == 0
+            || width >= 8
+            || self.source.variants.is_some()
+            || self.byte.expression.is_none()
+        {
+            return None;
+        }
+        let mut slots = Vec::with_capacity(inst.count() as usize);
+        for idx in inst.indices() {
+            let pos = self.instance_position(idx).ok()?;
+            let flat = u32::try_from(pos.flat_byte).ok()?;
+            let shift = u32::try_from(pos.bit_offset()).ok()?;
+            slots.push((flat, shift));
+        }
+        let lowest = slots.iter().map(|&(flat, _)| flat).min()?;
+        let highest = slots.iter().map(|&(flat, _)| flat).max()?;
+        let span_len = (highest - lowest + 1) as usize;
+        Some(LoweredCSuppliedReader {
+            field_name: &self.source.name,
+            flat_offset: lowest,
+            span_len,
+            kind: CSuppliedKind::InstancedBitmapBits {
+                width,
+                mask: (1u32 << width) - 1,
+                slots,
+            },
+        })
     }
 
     pub fn scalar_setter_position(self) -> Option<Position> {
@@ -356,5 +1051,76 @@ mod tests {
         let ew_pos = ew_df.scalar_position().unwrap();
         assert_eq!(ew_pos.bit, None);
         assert!(ew_df.wire.is_bit_slice(ew_pos));
+    }
+
+    #[test]
+    fn checksum_plan_validates_bounds_and_caps_unspecified_size() {
+        use crate::ir::pages::PageSchema;
+
+        let mut chk = sample_field(FieldType::U8);
+        chk.name = "cc_ext".into();
+        chk.offset = Some(255);
+        chk.encoding = Some(
+            serde_norway::from_str("kind: checksum\nalgorithm: sum8\ncovers_range: [128, 254]\n")
+                .unwrap(),
+        );
+        let schema = PageSchema {
+            spec: None,
+            provenance: None,
+            schema: "openxcvr.page.v1".into(),
+            kind: "page".into(),
+            id: "TestPage".into(),
+            title: "Test".into(),
+            page_address: "lower".into(),
+            checked_c: false,
+            size_bytes: None,
+            field_includes: vec![],
+            fields: vec![chk],
+            present_when: None,
+            banking: None,
+            bank_limits: None,
+            page_select: None,
+            page_select_field: None,
+            source_path: None,
+        };
+        let plan = DecodedPage::new(&schema).checksum_plan();
+        assert_eq!(plan.required_len, 256);
+        assert_eq!(
+            plan.entries,
+            vec![ChecksumEntry {
+                target_idx: 255,
+                start_idx: 128,
+                end_idx: 254,
+            }]
+        );
+    }
+
+    #[test]
+    fn wire_kind_and_bitmap_layout_lower_consistently() {
+        let mut enum2 = sample_field(FieldType::EnumRef);
+        enum2.size_bytes = Some(2);
+        assert_eq!(
+            DecodedField::new(&enum2, 128).field_wire_kind(),
+            LoweredWireKind::EnumRef { size: 2 }
+        );
+
+        let mut bm_bytes = sample_field(FieldType::Bitmap);
+        bm_bytes.size_bytes = Some(4);
+        assert_eq!(
+            DecodedField::new(&bm_bytes, 128).field_wire_kind(),
+            LoweredWireKind::BitmapBytes { size: 4 }
+        );
+
+        let mut bm_bits = sample_field(FieldType::Bitmap);
+        bm_bits.bit_offset = Some(4);
+        bm_bits.bit_width = Some(4);
+        assert_eq!(
+            DecodedField::new(&bm_bits, 128).field_wire_kind(),
+            LoweredWireKind::BitSlice {
+                width: 4,
+                mask: 0xF,
+                is_bitmap: true,
+            }
+        );
     }
 }

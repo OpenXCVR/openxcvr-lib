@@ -6,11 +6,12 @@
 //! `resolve_field_for_rev` resolver the Rust per-revision emitter uses.
 
 use crate::ir::decoded_page::{Coordinate, DecodedField, DecodedPage};
+use crate::ir::doc_facts::{extract_field_doc_facts, extract_spec_fact, ErratumFact};
 use crate::ir::naming::camel_to_snake;
 use crate::ir::pages::{FieldType, PageField, PageSchema, ReadEffectScope};
 use crate::ir::version::{applicable_revs, resolve_field_for_rev, Rev};
 
-use super::{cite, md_code, md_text, scalar, GENERATED_BY};
+use super::{cite, md_code, md_text, GENERATED_BY};
 
 const NOT_RECORDED: &str = "not recorded";
 
@@ -148,23 +149,20 @@ fn spec_line(schema: &PageSchema) -> String {
     let Some(spec) = &schema.spec else {
         return NOT_RECORDED.to_string();
     };
-    let mut s = format!("`{}`", md_code(&spec.id));
-    if let Some(rev) = &spec.revision {
+    let fact = extract_spec_fact(spec);
+    let mut s = format!("`{}`", md_code(fact.id));
+    if let Some(rev) = fact.revision {
         s.push_str(&format!(" revision `{}`", md_code(rev)));
     }
-    if !spec.errata.is_empty() {
-        let errata = spec
+    if !fact.errata.is_empty() {
+        let errata = fact
             .errata
             .iter()
-            .map(|e| {
-                if let Some(map) = e.as_mapping() {
-                    // { revision, source } form
-                    let rev = map.get("revision").map(scalar).unwrap_or_default();
-                    let source = map.get("source").map(scalar).unwrap_or_default();
-                    format!("`{}` (`{}`)", md_code(&rev), md_code(&source))
-                } else {
-                    format!("`{}`", md_code(&scalar(e)))
+            .map(|e| match e {
+                ErratumFact::Mapped { revision, source } => {
+                    format!("`{}` (`{}`)", md_code(revision), md_code(source))
                 }
+                ErratumFact::Plain(text) => format!("`{}`", md_code(text)),
             })
             .collect::<Vec<_>>()
             .join(", ");
@@ -304,13 +302,10 @@ fn type_cell(decoded: DecodedField<'_>) -> String {
 /// structured `encoding:` map records (`unit:` / `lsb_units:`). Never derived
 /// from the wire type.
 fn units_cell(field: &PageField) -> String {
-    if let Some(unit) = &field.unit {
-        return md_text(unit);
-    }
-    if let Some(unit) = field.encoding.as_ref().and_then(|e| e.markdown_unit()) {
-        return md_text(unit);
-    }
-    NOT_RECORDED.to_string()
+    extract_field_doc_facts(field)
+        .markdown_unit
+        .map(|unit| md_text(&unit))
+        .unwrap_or_else(|| NOT_RECORDED.to_string())
 }
 
 fn access_cell(field: &PageField) -> String {
