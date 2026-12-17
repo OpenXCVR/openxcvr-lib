@@ -1,0 +1,34 @@
+//! Consolidated top-level integration tests for `openxcvr`.
+
+mod cmis53_capability_meanings;
+mod cmis5_upper_raw;
+mod cmis_identity_supplied;
+mod cmis_json_golden;
+mod cmis_json_parity;
+mod cmis_prerequisite_receipt;
+mod dispatch_table;
+mod error_surface;
+mod field_read_plan;
+mod field_read_prelude;
+mod identifier_probe;
+mod identifier_supplied;
+mod lib_parity;
+mod live_layout;
+mod obs_basic_catalog;
+mod obs_basic_read_plan;
+mod optical_dbm;
+mod page14h_admission;
+mod page_presence;
+mod password_entry;
+mod prelude_consumer_result_types;
+mod programming;
+mod programming_continuation;
+mod raw;
+mod raw_write;
+mod sff_bootstrap;
+mod sff_identity_supplied;
+mod sff_raw;
+mod sff_retry;
+mod sfp_capture_detection;
+mod smoke;
+mod validated_write;

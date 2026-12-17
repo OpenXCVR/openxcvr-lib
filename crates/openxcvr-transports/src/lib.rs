@@ -18,12 +18,6 @@
 //! path: the bus maps its backend failures and marks the ones it cannot prove
 //! did not reach the device, and the memory layer marks the selection writes it
 //! submits plus any write boundary it crossed before failing.
-//!
-//! `pinned` is an internal Linux x86_64 prototype (feature `linux-i2c`,
-//! including builds that also enable `hid`; `hid` alone excludes it). Its
-//! retained fd proves post-open pathname-retarget continuity, not
-//! enumeration-to-open identity. Published open paths keep their weaker
-//! contract; no identity-sensitive integration is authorized by this proof.
 #![warn(missing_docs)]
 pub mod bus;
 pub mod classify;
@@ -39,10 +33,6 @@ pub mod host_state;
 pub mod i2cdev;
 pub mod ofd_lock;
 pub mod paged;
-// Experimental ioctl/dev_t layout is verified only for Linux x86_64.
-// `hid` alone never enables the i2c-dev-shaped pinned prototype.
-#[cfg(all(feature = "linux-i2c", target_os = "linux", target_arch = "x86_64"))]
-mod pinned;
 
 use std::{fmt, time::Instant};
 

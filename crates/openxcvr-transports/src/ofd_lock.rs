@@ -378,7 +378,7 @@ pub fn try_lock_fd(fd: BorrowedFd<'_>) -> Result<()> {
 /// Probes whether another open file description currently holds a conflicting
 /// lock on `fd` via `fcntl(F_OFD_GETLK)` without acquiring or modifying any
 /// lock. Works on `O_RDONLY` descriptors.
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", any(feature = "hid", feature = "linux-i2c", test)))]
 pub(crate) fn probe_fd_locked(fd: BorrowedFd<'_>) -> Result<bool> {
     let mut lock = libc::flock {
         l_type: libc::F_WRLCK as _,
@@ -406,7 +406,7 @@ pub(crate) fn probe_fd_locked(fd: BorrowedFd<'_>) -> Result<bool> {
 ///   (failing closed on symlinks, foreign owners, hardlinks, group/world
 ///   directory permissions, or a world-writable lock file), opens the lock file
 ///   `O_RDONLY | O_NOFOLLOW | O_CLOEXEC`, and queries `F_OFD_GETLK`.
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", any(feature = "hid", feature = "linux-i2c", test)))]
 pub(crate) fn probe_key_in_dir(dir: &Path, prefix: &str, key: &OsStr) -> Result<bool> {
     let name = key_lock_filename(prefix, key)?;
     validate_lock_filename(&name)?;

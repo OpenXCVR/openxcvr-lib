@@ -22,8 +22,15 @@ and generated capability decoders without reading alarm registers.
 - Reads publish output only on success. Writes may partially apply on error;
   inspect `Error::write_may_have_applied`. The legacy `ModuleError` adapter retains
   detail as text; typed callers use `read_memory`/`write_memory` directly.
-- No selector cache or implicit write replay is used. The owner must serialize
-  the complete memory operation and other access to the underlying bus.
+- `Memory<B>` tracks the last confirmed `(address, page, bank)` selection so
+  repeated accesses to the same window do not rewrite selector bytes, and sleeps
+  for `Timing::select_settle` / `Timing::write_settle` within `Timing::timeout`.
+  Any failed select, failed bus transfer, write touching lower memory
+  (`offset < 128`), or call to `Memory::invalidate_selection` clears the
+  remembered selection so the next dependent access re-publishes it. No implicit
+  write replay is used. The owner must serialize the complete memory operation
+  and other access to the underlying bus (and invalidate selection if another
+  bus user may have changed the page or bank).
 
 Enable `hid` for HIDAPI-backed Windows HID, macOS IOHIDManager and Linux hidraw.
 Without this feature, offline consumers need no native USB dependencies. Linux
