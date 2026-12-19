@@ -627,27 +627,27 @@ const PR_202: PrerequisiteEquals = prereq("connector_type", 80, 0, 2, 1, false, 
 #[rustfmt::skip]
 const PR_203: PrerequisiteEquals = prereq("page_a0h_base_memory.options[1]", 80, 0, 64, 1, false, FieldKind::Bool, 6, 1, 1);
 
-static PRESENCE_0: FieldPresence = FieldPresence::Unconditional;
-static PRESENCE_1: FieldPresence =
+const PRESENCE_0: FieldPresence = FieldPresence::Unconditional;
+const PRESENCE_1: FieldPresence =
     FieldPresence::All(&[FieldPresence::Equals(PR_0), FieldPresence::Equals(PR_1)]);
-static PRESENCE_2: FieldPresence =
+const PRESENCE_2: FieldPresence =
     FieldPresence::All(&[FieldPresence::Equals(PR_0), FieldPresence::Equals(PR_2)]);
-static PRESENCE_3: FieldPresence =
+const PRESENCE_3: FieldPresence =
     FieldPresence::All(&[FieldPresence::Equals(PR_0), FieldPresence::Equals(PR_3)]);
-static PRESENCE_4: FieldPresence =
+const PRESENCE_4: FieldPresence =
     FieldPresence::All(&[FieldPresence::Equals(PR_0), FieldPresence::Equals(PR_4)]);
-static PRESENCE_5: FieldPresence = FieldPresence::Equals(PR_0);
-static PRESENCE_6: FieldPresence =
+const PRESENCE_5: FieldPresence = FieldPresence::Equals(PR_0);
+const PRESENCE_6: FieldPresence =
     FieldPresence::All(&[FieldPresence::Equals(PR_0), FieldPresence::Equals(PR_5)]);
-static PRESENCE_7: FieldPresence =
+const PRESENCE_7: FieldPresence =
     FieldPresence::All(&[FieldPresence::Equals(PR_0), FieldPresence::Equals(PR_6)]);
-static PRESENCE_8: FieldPresence =
+const PRESENCE_8: FieldPresence =
     FieldPresence::All(&[FieldPresence::Equals(PR_0), FieldPresence::Equals(PR_7)]);
-static PRESENCE_9: FieldPresence =
+const PRESENCE_9: FieldPresence =
     FieldPresence::All(&[FieldPresence::Equals(PR_0), FieldPresence::Equals(PR_8)]);
-static PRESENCE_10: FieldPresence =
+const PRESENCE_10: FieldPresence =
     FieldPresence::All(&[FieldPresence::Equals(PR_0), FieldPresence::Equals(PR_9)]);
-static PRESENCE_11: FieldPresence = FieldPresence::All(&[
+const PRESENCE_11: FieldPresence = FieldPresence::All(&[
     FieldPresence::Any(&[FieldPresence::Equals(PR_10), FieldPresence::Equals(PR_11)]),
     FieldPresence::All(&[
         FieldPresence::Compare {
@@ -660,7 +660,7 @@ static PRESENCE_11: FieldPresence = FieldPresence::All(&[
         },
     ]),
 ]);
-static PRESENCE_12: FieldPresence = FieldPresence::All(&[
+const PRESENCE_12: FieldPresence = FieldPresence::All(&[
     FieldPresence::Equals(PR_0),
     FieldPresence::Equals(PR_14),
     FieldPresence::Any(&[
@@ -679,7 +679,7 @@ static PRESENCE_12: FieldPresence = FieldPresence::All(&[
         FieldPresence::Equals(PR_27),
     ]),
 ]);
-static PRESENCE_13: FieldPresence = FieldPresence::All(&[
+const PRESENCE_13: FieldPresence = FieldPresence::All(&[
     FieldPresence::Equals(PR_0),
     FieldPresence::Equals(PR_28),
     FieldPresence::Any(&[
@@ -698,41 +698,41 @@ static PRESENCE_13: FieldPresence = FieldPresence::All(&[
         FieldPresence::Equals(PR_27),
     ]),
 ]);
-static PRESENCE_14: FieldPresence =
+const PRESENCE_14: FieldPresence =
     FieldPresence::All(&[FieldPresence::Equals(PR_0), FieldPresence::Equals(PR_29)]);
-static PRESENCE_15: FieldPresence =
+const PRESENCE_15: FieldPresence =
     FieldPresence::All(&[FieldPresence::Equals(PR_0), FieldPresence::Equals(PR_30)]);
-static PRESENCE_16: FieldPresence =
+const PRESENCE_16: FieldPresence =
     FieldPresence::All(&[FieldPresence::Equals(PR_0), FieldPresence::Equals(PR_31)]);
-static PRESENCE_17: FieldPresence =
+const PRESENCE_17: FieldPresence =
     FieldPresence::All(&[FieldPresence::Equals(PR_0), FieldPresence::Equals(PR_32)]);
-static PRESENCE_18: FieldPresence =
+const PRESENCE_18: FieldPresence =
     FieldPresence::All(&[FieldPresence::Equals(PR_0), FieldPresence::Equals(PR_33)]);
-static PRESENCE_19: FieldPresence = FieldPresence::Equals(PR_34);
-static PRESENCE_20: FieldPresence =
+const PRESENCE_19: FieldPresence = FieldPresence::Equals(PR_34);
+const PRESENCE_20: FieldPresence =
     FieldPresence::All(&[FieldPresence::Equals(PR_0), FieldPresence::Equals(PR_34)]);
-static PRESENCE_21: FieldPresence = FieldPresence::All(&[
+const PRESENCE_21: FieldPresence = FieldPresence::All(&[
     FieldPresence::Equals(PR_0),
     FieldPresence::Any(&[FieldPresence::Equals(PR_14), FieldPresence::Equals(PR_28)]),
 ]);
-static PRESENCE_22: FieldPresence = FieldPresence::Equals(PR_35);
-static PRESENCE_23: FieldPresence = FieldPresence::Equals(PR_36);
-static PRESENCE_24: FieldPresence = FieldPresence::Equals(PR_37);
-static PRESENCE_25: FieldPresence = FieldPresence::Equals(PR_38);
-static PRESENCE_26: FieldPresence =
+const PRESENCE_22: FieldPresence = FieldPresence::Equals(PR_35);
+const PRESENCE_23: FieldPresence = FieldPresence::Equals(PR_36);
+const PRESENCE_24: FieldPresence = FieldPresence::Equals(PR_37);
+const PRESENCE_25: FieldPresence = FieldPresence::Equals(PR_38);
+const PRESENCE_26: FieldPresence =
     FieldPresence::All(&[FieldPresence::Equals(PR_0), FieldPresence::Equals(PR_39)]);
-static PRESENCE_27: FieldPresence = FieldPresence::Equals(PR_40);
-static PRESENCE_28: FieldPresence = FieldPresence::All(&[
+const PRESENCE_27: FieldPresence = FieldPresence::Equals(PR_40);
+const PRESENCE_28: FieldPresence = FieldPresence::All(&[
     FieldPresence::Equals(PR_0),
     FieldPresence::Equals(PR_2),
     FieldPresence::Equals(PR_41),
 ]);
-static PRESENCE_29: FieldPresence = FieldPresence::All(&[
+const PRESENCE_29: FieldPresence = FieldPresence::All(&[
     FieldPresence::Equals(PR_0),
     FieldPresence::Equals(PR_3),
     FieldPresence::Equals(PR_42),
 ]);
-static PRESENCE_30: FieldPresence = FieldPresence::All(&[
+const PRESENCE_30: FieldPresence = FieldPresence::All(&[
     FieldPresence::Any(&[FieldPresence::Equals(PR_10), FieldPresence::Equals(PR_11)]),
     FieldPresence::All(&[
         FieldPresence::Compare {
@@ -745,21 +745,21 @@ static PRESENCE_30: FieldPresence = FieldPresence::All(&[
         },
     ]),
 ]);
-static PRESENCE_31: FieldPresence =
+const PRESENCE_31: FieldPresence =
     FieldPresence::All(&[FieldPresence::Equals(PR_29), FieldPresence::Equals(PR_44)]);
-static PRESENCE_32: FieldPresence = FieldPresence::All(&[
+const PRESENCE_32: FieldPresence = FieldPresence::All(&[
     FieldPresence::Equals(PR_0),
     FieldPresence::Equals(PR_29),
     FieldPresence::Equals(PR_44),
 ]);
-static PRESENCE_33: FieldPresence = FieldPresence::All(&[
+const PRESENCE_33: FieldPresence = FieldPresence::All(&[
     FieldPresence::Equals(PR_32),
     FieldPresence::Compare {
         prerequisite: PR_45,
         op: openxcvr_core::field_catalog::CompareOp::Le,
     },
 ]);
-static PRESENCE_34: FieldPresence = FieldPresence::All(&[
+const PRESENCE_34: FieldPresence = FieldPresence::All(&[
     FieldPresence::Equals(PR_0),
     FieldPresence::Equals(PR_32),
     FieldPresence::Compare {
@@ -767,33 +767,33 @@ static PRESENCE_34: FieldPresence = FieldPresence::All(&[
         op: openxcvr_core::field_catalog::CompareOp::Le,
     },
 ]);
-static PRESENCE_35: FieldPresence =
+const PRESENCE_35: FieldPresence =
     FieldPresence::All(&[FieldPresence::Equals(PR_0), FieldPresence::Equals(PR_46)]);
-static PRESENCE_36: FieldPresence =
+const PRESENCE_36: FieldPresence =
     FieldPresence::All(&[FieldPresence::Equals(PR_0), FieldPresence::Equals(PR_47)]);
-static PRESENCE_37: FieldPresence =
+const PRESENCE_37: FieldPresence =
     FieldPresence::All(&[FieldPresence::Equals(PR_0), FieldPresence::Equals(PR_48)]);
-static PRESENCE_38: FieldPresence = FieldPresence::All(&[
+const PRESENCE_38: FieldPresence = FieldPresence::All(&[
     FieldPresence::Equals(PR_0),
     FieldPresence::Any(&[
         FieldPresence::Equals(PR_39),
         FieldPresence::All(&[FieldPresence::Equals(PR_49), FieldPresence::Equals(PR_50)]),
     ]),
 ]);
-static PRESENCE_39: FieldPresence =
+const PRESENCE_39: FieldPresence =
     FieldPresence::All(&[FieldPresence::Equals(PR_51), FieldPresence::Equals(PR_52)]);
-static PRESENCE_40: FieldPresence = FieldPresence::Equals(PR_51);
-static PRESENCE_41: FieldPresence =
+const PRESENCE_40: FieldPresence = FieldPresence::Equals(PR_51);
+const PRESENCE_41: FieldPresence =
     FieldPresence::All(&[FieldPresence::Equals(PR_51), FieldPresence::Equals(PR_53)]);
-static PRESENCE_42: FieldPresence =
+const PRESENCE_42: FieldPresence =
     FieldPresence::All(&[FieldPresence::Equals(PR_51), FieldPresence::Equals(PR_54)]);
-static PRESENCE_43: FieldPresence =
+const PRESENCE_43: FieldPresence =
     FieldPresence::All(&[FieldPresence::Equals(PR_51), FieldPresence::Equals(PR_55)]);
-static PRESENCE_44: FieldPresence = FieldPresence::All(&[
+const PRESENCE_44: FieldPresence = FieldPresence::All(&[
     FieldPresence::Equals(PR_51),
     FieldPresence::Any(&[FieldPresence::Equals(PR_56), FieldPresence::Equals(PR_57)]),
 ]);
-static PRESENCE_45: FieldPresence = FieldPresence::Any(&[
+const PRESENCE_45: FieldPresence = FieldPresence::Any(&[
     FieldPresence::All(&[
         FieldPresence::Equals(PR_58),
         FieldPresence::Any(&[
@@ -816,7 +816,7 @@ static PRESENCE_45: FieldPresence = FieldPresence::Any(&[
         },
     ]),
 ]);
-static PRESENCE_46: FieldPresence = FieldPresence::All(&[
+const PRESENCE_46: FieldPresence = FieldPresence::All(&[
     FieldPresence::Any(&[
         FieldPresence::Equals(PR_63),
         FieldPresence::Equals(PR_64),
@@ -841,7 +841,7 @@ static PRESENCE_46: FieldPresence = FieldPresence::All(&[
         FieldPresence::Equals(PR_60),
     ]),
 ]);
-static PRESENCE_47: FieldPresence = FieldPresence::All(&[
+const PRESENCE_47: FieldPresence = FieldPresence::All(&[
     FieldPresence::Any(&[
         FieldPresence::Equals(PR_63),
         FieldPresence::Equals(PR_64),
@@ -860,152 +860,152 @@ static PRESENCE_47: FieldPresence = FieldPresence::All(&[
     ]),
     FieldPresence::Equals(PR_77),
 ]);
-static PRESENCE_48: FieldPresence =
+const PRESENCE_48: FieldPresence =
     FieldPresence::All(&[FieldPresence::Equals(PR_51), FieldPresence::Equals(PR_78)]);
-static PRESENCE_49: FieldPresence =
+const PRESENCE_49: FieldPresence =
     FieldPresence::All(&[FieldPresence::Equals(PR_79), FieldPresence::Equals(PR_78)]);
-static PRESENCE_50: FieldPresence = FieldPresence::Equals(PR_80);
-static PRESENCE_51: FieldPresence =
+const PRESENCE_50: FieldPresence = FieldPresence::Equals(PR_80);
+const PRESENCE_51: FieldPresence =
     FieldPresence::All(&[FieldPresence::Equals(PR_51), FieldPresence::Equals(PR_81)]);
-static PRESENCE_52: FieldPresence =
+const PRESENCE_52: FieldPresence =
     FieldPresence::All(&[FieldPresence::Equals(PR_79), FieldPresence::Equals(PR_81)]);
-static PRESENCE_53: FieldPresence =
+const PRESENCE_53: FieldPresence =
     FieldPresence::All(&[FieldPresence::Equals(PR_51), FieldPresence::Equals(PR_82)]);
-static PRESENCE_54: FieldPresence =
+const PRESENCE_54: FieldPresence =
     FieldPresence::All(&[FieldPresence::Equals(PR_79), FieldPresence::Equals(PR_82)]);
-static PRESENCE_55: FieldPresence = FieldPresence::Equals(PR_83);
-static PRESENCE_56: FieldPresence =
+const PRESENCE_55: FieldPresence = FieldPresence::Equals(PR_83);
+const PRESENCE_56: FieldPresence =
     FieldPresence::All(&[FieldPresence::Equals(PR_51), FieldPresence::Equals(PR_83)]);
-static PRESENCE_57: FieldPresence =
+const PRESENCE_57: FieldPresence =
     FieldPresence::All(&[FieldPresence::Equals(PR_51), FieldPresence::Equals(PR_84)]);
-static PRESENCE_58: FieldPresence =
+const PRESENCE_58: FieldPresence =
     FieldPresence::All(&[FieldPresence::Equals(PR_79), FieldPresence::Equals(PR_84)]);
-static PRESENCE_59: FieldPresence = FieldPresence::Any(&[
+const PRESENCE_59: FieldPresence = FieldPresence::Any(&[
     FieldPresence::Compare {
         prerequisite: PR_59,
         op: openxcvr_core::field_catalog::CompareOp::Le,
     },
     FieldPresence::Equals(PR_60),
 ]);
-static PRESENCE_60: FieldPresence =
+const PRESENCE_60: FieldPresence =
     FieldPresence::All(&[FieldPresence::Equals(PR_85), FieldPresence::Equals(PR_52)]);
-static PRESENCE_61: FieldPresence = FieldPresence::Equals(PR_85);
-static PRESENCE_62: FieldPresence =
+const PRESENCE_61: FieldPresence = FieldPresence::Equals(PR_85);
+const PRESENCE_62: FieldPresence =
     FieldPresence::All(&[FieldPresence::Equals(PR_85), FieldPresence::Equals(PR_53)]);
-static PRESENCE_63: FieldPresence =
+const PRESENCE_63: FieldPresence =
     FieldPresence::All(&[FieldPresence::Equals(PR_85), FieldPresence::Equals(PR_54)]);
-static PRESENCE_64: FieldPresence =
+const PRESENCE_64: FieldPresence =
     FieldPresence::All(&[FieldPresence::Equals(PR_85), FieldPresence::Equals(PR_55)]);
-static PRESENCE_65: FieldPresence = FieldPresence::All(&[
+const PRESENCE_65: FieldPresence = FieldPresence::All(&[
     FieldPresence::Equals(PR_85),
     FieldPresence::Any(&[FieldPresence::Equals(PR_56), FieldPresence::Equals(PR_57)]),
 ]);
-static PRESENCE_66: FieldPresence =
+const PRESENCE_66: FieldPresence =
     FieldPresence::All(&[FieldPresence::Equals(PR_85), FieldPresence::Equals(PR_78)]);
-static PRESENCE_67: FieldPresence =
+const PRESENCE_67: FieldPresence =
     FieldPresence::All(&[FieldPresence::Equals(PR_86), FieldPresence::Equals(PR_78)]);
-static PRESENCE_68: FieldPresence =
+const PRESENCE_68: FieldPresence =
     FieldPresence::All(&[FieldPresence::Equals(PR_85), FieldPresence::Equals(PR_81)]);
-static PRESENCE_69: FieldPresence =
+const PRESENCE_69: FieldPresence =
     FieldPresence::All(&[FieldPresence::Equals(PR_86), FieldPresence::Equals(PR_81)]);
-static PRESENCE_70: FieldPresence =
+const PRESENCE_70: FieldPresence =
     FieldPresence::All(&[FieldPresence::Equals(PR_85), FieldPresence::Equals(PR_82)]);
-static PRESENCE_71: FieldPresence =
+const PRESENCE_71: FieldPresence =
     FieldPresence::All(&[FieldPresence::Equals(PR_86), FieldPresence::Equals(PR_82)]);
-static PRESENCE_72: FieldPresence =
+const PRESENCE_72: FieldPresence =
     FieldPresence::All(&[FieldPresence::Equals(PR_85), FieldPresence::Equals(PR_83)]);
-static PRESENCE_73: FieldPresence =
+const PRESENCE_73: FieldPresence =
     FieldPresence::All(&[FieldPresence::Equals(PR_85), FieldPresence::Equals(PR_84)]);
-static PRESENCE_74: FieldPresence =
+const PRESENCE_74: FieldPresence =
     FieldPresence::All(&[FieldPresence::Equals(PR_86), FieldPresence::Equals(PR_84)]);
-static PRESENCE_75: FieldPresence = FieldPresence::All(&[
+const PRESENCE_75: FieldPresence = FieldPresence::All(&[
     FieldPresence::Equals(PR_87),
     FieldPresence::Any(&[
         FieldPresence::All(&[FieldPresence::Equals(PR_88), FieldPresence::Equals(PR_89)]),
         FieldPresence::All(&[FieldPresence::Equals(PR_90), FieldPresence::Equals(PR_91)]),
     ]),
 ]);
-static PRESENCE_76: FieldPresence = FieldPresence::Equals(PR_92);
-static PRESENCE_77: FieldPresence = FieldPresence::Equals(PR_93);
-static PRESENCE_78: FieldPresence = FieldPresence::Equals(PR_94);
-static PRESENCE_79: FieldPresence = FieldPresence::Equals(PR_95);
-static PRESENCE_80: FieldPresence = FieldPresence::Equals(PR_96);
-static PRESENCE_81: FieldPresence = FieldPresence::Equals(PR_97);
-static PRESENCE_82: FieldPresence = FieldPresence::Equals(PR_98);
-static PRESENCE_83: FieldPresence = FieldPresence::Equals(PR_99);
-static PRESENCE_84: FieldPresence = FieldPresence::Equals(PR_100);
-static PRESENCE_85: FieldPresence = FieldPresence::Equals(PR_101);
-static PRESENCE_86: FieldPresence = FieldPresence::Equals(PR_102);
-static PRESENCE_87: FieldPresence = FieldPresence::Equals(PR_103);
-static PRESENCE_88: FieldPresence = FieldPresence::Equals(PR_104);
-static PRESENCE_89: FieldPresence = FieldPresence::Equals(PR_105);
-static PRESENCE_90: FieldPresence = FieldPresence::Equals(PR_106);
-static PRESENCE_91: FieldPresence = FieldPresence::Equals(PR_107);
-static PRESENCE_92: FieldPresence = FieldPresence::Equals(PR_108);
-static PRESENCE_93: FieldPresence = FieldPresence::Equals(PR_109);
-static PRESENCE_94: FieldPresence = FieldPresence::Equals(PR_110);
-static PRESENCE_95: FieldPresence = FieldPresence::Equals(PR_111);
-static PRESENCE_96: FieldPresence = FieldPresence::Equals(PR_112);
-static PRESENCE_97: FieldPresence = FieldPresence::Equals(PR_113);
-static PRESENCE_98: FieldPresence = FieldPresence::Equals(PR_114);
-static PRESENCE_99: FieldPresence = FieldPresence::Equals(PR_115);
-static PRESENCE_100: FieldPresence = FieldPresence::Equals(PR_116);
-static PRESENCE_101: FieldPresence = FieldPresence::Equals(PR_117);
-static PRESENCE_102: FieldPresence = FieldPresence::Equals(PR_118);
-static PRESENCE_103: FieldPresence = FieldPresence::Equals(PR_119);
-static PRESENCE_104: FieldPresence = FieldPresence::Equals(PR_120);
-static PRESENCE_105: FieldPresence = FieldPresence::Equals(PR_121);
-static PRESENCE_106: FieldPresence = FieldPresence::Equals(PR_122);
-static PRESENCE_107: FieldPresence = FieldPresence::Equals(PR_123);
-static PRESENCE_108: FieldPresence = FieldPresence::Equals(PR_124);
-static PRESENCE_109: FieldPresence = FieldPresence::Equals(PR_125);
-static PRESENCE_110: FieldPresence = FieldPresence::Equals(PR_126);
-static PRESENCE_111: FieldPresence = FieldPresence::Equals(PR_127);
-static PRESENCE_112: FieldPresence = FieldPresence::Equals(PR_128);
-static PRESENCE_113: FieldPresence = FieldPresence::Equals(PR_129);
-static PRESENCE_114: FieldPresence = FieldPresence::Equals(PR_130);
-static PRESENCE_115: FieldPresence = FieldPresence::Equals(PR_131);
-static PRESENCE_116: FieldPresence = FieldPresence::Equals(PR_132);
-static PRESENCE_117: FieldPresence = FieldPresence::Equals(PR_133);
-static PRESENCE_118: FieldPresence = FieldPresence::Equals(PR_134);
-static PRESENCE_119: FieldPresence = FieldPresence::Equals(PR_135);
-static PRESENCE_120: FieldPresence =
+const PRESENCE_76: FieldPresence = FieldPresence::Equals(PR_92);
+const PRESENCE_77: FieldPresence = FieldPresence::Equals(PR_93);
+const PRESENCE_78: FieldPresence = FieldPresence::Equals(PR_94);
+const PRESENCE_79: FieldPresence = FieldPresence::Equals(PR_95);
+const PRESENCE_80: FieldPresence = FieldPresence::Equals(PR_96);
+const PRESENCE_81: FieldPresence = FieldPresence::Equals(PR_97);
+const PRESENCE_82: FieldPresence = FieldPresence::Equals(PR_98);
+const PRESENCE_83: FieldPresence = FieldPresence::Equals(PR_99);
+const PRESENCE_84: FieldPresence = FieldPresence::Equals(PR_100);
+const PRESENCE_85: FieldPresence = FieldPresence::Equals(PR_101);
+const PRESENCE_86: FieldPresence = FieldPresence::Equals(PR_102);
+const PRESENCE_87: FieldPresence = FieldPresence::Equals(PR_103);
+const PRESENCE_88: FieldPresence = FieldPresence::Equals(PR_104);
+const PRESENCE_89: FieldPresence = FieldPresence::Equals(PR_105);
+const PRESENCE_90: FieldPresence = FieldPresence::Equals(PR_106);
+const PRESENCE_91: FieldPresence = FieldPresence::Equals(PR_107);
+const PRESENCE_92: FieldPresence = FieldPresence::Equals(PR_108);
+const PRESENCE_93: FieldPresence = FieldPresence::Equals(PR_109);
+const PRESENCE_94: FieldPresence = FieldPresence::Equals(PR_110);
+const PRESENCE_95: FieldPresence = FieldPresence::Equals(PR_111);
+const PRESENCE_96: FieldPresence = FieldPresence::Equals(PR_112);
+const PRESENCE_97: FieldPresence = FieldPresence::Equals(PR_113);
+const PRESENCE_98: FieldPresence = FieldPresence::Equals(PR_114);
+const PRESENCE_99: FieldPresence = FieldPresence::Equals(PR_115);
+const PRESENCE_100: FieldPresence = FieldPresence::Equals(PR_116);
+const PRESENCE_101: FieldPresence = FieldPresence::Equals(PR_117);
+const PRESENCE_102: FieldPresence = FieldPresence::Equals(PR_118);
+const PRESENCE_103: FieldPresence = FieldPresence::Equals(PR_119);
+const PRESENCE_104: FieldPresence = FieldPresence::Equals(PR_120);
+const PRESENCE_105: FieldPresence = FieldPresence::Equals(PR_121);
+const PRESENCE_106: FieldPresence = FieldPresence::Equals(PR_122);
+const PRESENCE_107: FieldPresence = FieldPresence::Equals(PR_123);
+const PRESENCE_108: FieldPresence = FieldPresence::Equals(PR_124);
+const PRESENCE_109: FieldPresence = FieldPresence::Equals(PR_125);
+const PRESENCE_110: FieldPresence = FieldPresence::Equals(PR_126);
+const PRESENCE_111: FieldPresence = FieldPresence::Equals(PR_127);
+const PRESENCE_112: FieldPresence = FieldPresence::Equals(PR_128);
+const PRESENCE_113: FieldPresence = FieldPresence::Equals(PR_129);
+const PRESENCE_114: FieldPresence = FieldPresence::Equals(PR_130);
+const PRESENCE_115: FieldPresence = FieldPresence::Equals(PR_131);
+const PRESENCE_116: FieldPresence = FieldPresence::Equals(PR_132);
+const PRESENCE_117: FieldPresence = FieldPresence::Equals(PR_133);
+const PRESENCE_118: FieldPresence = FieldPresence::Equals(PR_134);
+const PRESENCE_119: FieldPresence = FieldPresence::Equals(PR_135);
+const PRESENCE_120: FieldPresence =
     FieldPresence::All(&[FieldPresence::Equals(PR_136), FieldPresence::Equals(PR_137)]);
-static PRESENCE_121: FieldPresence =
+const PRESENCE_121: FieldPresence =
     FieldPresence::All(&[FieldPresence::Equals(PR_136), FieldPresence::Equals(PR_138)]);
-static PRESENCE_122: FieldPresence =
+const PRESENCE_122: FieldPresence =
     FieldPresence::All(&[FieldPresence::Equals(PR_136), FieldPresence::Equals(PR_139)]);
-static PRESENCE_123: FieldPresence =
+const PRESENCE_123: FieldPresence =
     FieldPresence::All(&[FieldPresence::Equals(PR_136), FieldPresence::Equals(PR_140)]);
-static PRESENCE_124: FieldPresence =
+const PRESENCE_124: FieldPresence =
     FieldPresence::All(&[FieldPresence::Equals(PR_136), FieldPresence::Equals(PR_141)]);
-static PRESENCE_125: FieldPresence =
+const PRESENCE_125: FieldPresence =
     FieldPresence::All(&[FieldPresence::Equals(PR_136), FieldPresence::Equals(PR_142)]);
-static PRESENCE_126: FieldPresence =
+const PRESENCE_126: FieldPresence =
     FieldPresence::All(&[FieldPresence::Equals(PR_136), FieldPresence::Equals(PR_143)]);
-static PRESENCE_127: FieldPresence =
+const PRESENCE_127: FieldPresence =
     FieldPresence::All(&[FieldPresence::Equals(PR_136), FieldPresence::Equals(PR_144)]);
-static PRESENCE_128: FieldPresence =
+const PRESENCE_128: FieldPresence =
     FieldPresence::All(&[FieldPresence::Equals(PR_136), FieldPresence::Equals(PR_145)]);
-static PRESENCE_129: FieldPresence =
+const PRESENCE_129: FieldPresence =
     FieldPresence::All(&[FieldPresence::Equals(PR_136), FieldPresence::Equals(PR_146)]);
-static PRESENCE_130: FieldPresence =
+const PRESENCE_130: FieldPresence =
     FieldPresence::All(&[FieldPresence::Equals(PR_136), FieldPresence::Equals(PR_147)]);
-static PRESENCE_131: FieldPresence =
+const PRESENCE_131: FieldPresence =
     FieldPresence::All(&[FieldPresence::Equals(PR_136), FieldPresence::Equals(PR_148)]);
-static PRESENCE_132: FieldPresence =
+const PRESENCE_132: FieldPresence =
     FieldPresence::All(&[FieldPresence::Equals(PR_136), FieldPresence::Equals(PR_149)]);
-static PRESENCE_133: FieldPresence =
+const PRESENCE_133: FieldPresence =
     FieldPresence::All(&[FieldPresence::Equals(PR_136), FieldPresence::Equals(PR_150)]);
-static PRESENCE_134: FieldPresence =
+const PRESENCE_134: FieldPresence =
     FieldPresence::All(&[FieldPresence::Equals(PR_136), FieldPresence::Equals(PR_151)]);
-static PRESENCE_135: FieldPresence =
+const PRESENCE_135: FieldPresence =
     FieldPresence::All(&[FieldPresence::Equals(PR_136), FieldPresence::Equals(PR_152)]);
-static PRESENCE_136: FieldPresence =
+const PRESENCE_136: FieldPresence =
     FieldPresence::All(&[FieldPresence::Equals(PR_136), FieldPresence::Equals(PR_153)]);
-static PRESENCE_137: FieldPresence =
+const PRESENCE_137: FieldPresence =
     FieldPresence::All(&[FieldPresence::Equals(PR_136), FieldPresence::Equals(PR_154)]);
-static PRESENCE_138: FieldPresence = FieldPresence::All(&[
+const PRESENCE_138: FieldPresence = FieldPresence::All(&[
     FieldPresence::All(&[
         FieldPresence::Equals(PR_155),
         FieldPresence::Equals(PR_156),
@@ -1100,7 +1100,7 @@ static PRESENCE_138: FieldPresence = FieldPresence::All(&[
         ]),
     ]),
 ]);
-static PRESENCE_139: FieldPresence = FieldPresence::All(&[
+const PRESENCE_139: FieldPresence = FieldPresence::All(&[
     FieldPresence::All(&[
         FieldPresence::Equals(PR_155),
         FieldPresence::Equals(PR_156),
@@ -1199,7 +1199,7 @@ static PRESENCE_139: FieldPresence = FieldPresence::All(&[
         ]),
     ]),
 ]);
-static PRESENCE_140: FieldPresence = FieldPresence::All(&[
+const PRESENCE_140: FieldPresence = FieldPresence::All(&[
     FieldPresence::Any(&[
         FieldPresence::All(&[
             FieldPresence::Equals(PR_189),
@@ -1312,7 +1312,7 @@ static PRESENCE_140: FieldPresence = FieldPresence::All(&[
         },
     ]),
 ]);
-static PRESENCE_141: FieldPresence = FieldPresence::All(&[
+const PRESENCE_141: FieldPresence = FieldPresence::All(&[
     FieldPresence::All(&[
         FieldPresence::All(&[
             FieldPresence::Equals(PR_193),
@@ -1441,29 +1441,29 @@ static PRESENCE_141: FieldPresence = FieldPresence::All(&[
         ]),
     ]),
 ]);
-static PRESENCE_142: FieldPresence = FieldPresence::Equals(PR_87);
-static PRESENCE_143: FieldPresence =
+const PRESENCE_142: FieldPresence = FieldPresence::Equals(PR_87);
+const PRESENCE_143: FieldPresence =
     FieldPresence::All(&[FieldPresence::Equals(PR_188), FieldPresence::Equals(PR_192)]);
-static PRESENCE_144: FieldPresence = FieldPresence::Equals(PR_203);
-static PRESENCE_145: FieldPresence = FieldPresence::Equals(PR_137);
-static PRESENCE_146: FieldPresence = FieldPresence::Equals(PR_138);
-static PRESENCE_147: FieldPresence = FieldPresence::Equals(PR_139);
-static PRESENCE_148: FieldPresence = FieldPresence::Equals(PR_140);
-static PRESENCE_149: FieldPresence = FieldPresence::Equals(PR_141);
-static PRESENCE_150: FieldPresence = FieldPresence::Equals(PR_142);
-static PRESENCE_151: FieldPresence = FieldPresence::Equals(PR_143);
-static PRESENCE_152: FieldPresence = FieldPresence::Equals(PR_144);
-static PRESENCE_153: FieldPresence = FieldPresence::Equals(PR_145);
-static PRESENCE_154: FieldPresence = FieldPresence::Equals(PR_146);
-static PRESENCE_155: FieldPresence = FieldPresence::Equals(PR_147);
-static PRESENCE_156: FieldPresence = FieldPresence::Equals(PR_148);
-static PRESENCE_157: FieldPresence = FieldPresence::Equals(PR_149);
-static PRESENCE_158: FieldPresence = FieldPresence::Equals(PR_150);
-static PRESENCE_159: FieldPresence = FieldPresence::Equals(PR_151);
-static PRESENCE_160: FieldPresence = FieldPresence::Equals(PR_152);
-static PRESENCE_161: FieldPresence = FieldPresence::Equals(PR_153);
-static PRESENCE_162: FieldPresence = FieldPresence::Equals(PR_154);
-static PRESENCE_163: FieldPresence = FieldPresence::All(&[
+const PRESENCE_144: FieldPresence = FieldPresence::Equals(PR_203);
+const PRESENCE_145: FieldPresence = FieldPresence::Equals(PR_137);
+const PRESENCE_146: FieldPresence = FieldPresence::Equals(PR_138);
+const PRESENCE_147: FieldPresence = FieldPresence::Equals(PR_139);
+const PRESENCE_148: FieldPresence = FieldPresence::Equals(PR_140);
+const PRESENCE_149: FieldPresence = FieldPresence::Equals(PR_141);
+const PRESENCE_150: FieldPresence = FieldPresence::Equals(PR_142);
+const PRESENCE_151: FieldPresence = FieldPresence::Equals(PR_143);
+const PRESENCE_152: FieldPresence = FieldPresence::Equals(PR_144);
+const PRESENCE_153: FieldPresence = FieldPresence::Equals(PR_145);
+const PRESENCE_154: FieldPresence = FieldPresence::Equals(PR_146);
+const PRESENCE_155: FieldPresence = FieldPresence::Equals(PR_147);
+const PRESENCE_156: FieldPresence = FieldPresence::Equals(PR_148);
+const PRESENCE_157: FieldPresence = FieldPresence::Equals(PR_149);
+const PRESENCE_158: FieldPresence = FieldPresence::Equals(PR_150);
+const PRESENCE_159: FieldPresence = FieldPresence::Equals(PR_151);
+const PRESENCE_160: FieldPresence = FieldPresence::Equals(PR_152);
+const PRESENCE_161: FieldPresence = FieldPresence::Equals(PR_153);
+const PRESENCE_162: FieldPresence = FieldPresence::Equals(PR_154);
+const PRESENCE_163: FieldPresence = FieldPresence::All(&[
     FieldPresence::All(&[
         FieldPresence::Equals(PR_155),
         FieldPresence::Equals(PR_156),
@@ -1549,7 +1549,7 @@ static PRESENCE_163: FieldPresence = FieldPresence::All(&[
         FieldPresence::Any(&[FieldPresence::Equals(PR_144), FieldPresence::Equals(PR_151)]),
     ]),
 ]);
-static PRESENCE_164: FieldPresence = FieldPresence::All(&[
+const PRESENCE_164: FieldPresence = FieldPresence::All(&[
     FieldPresence::Any(&[
         FieldPresence::All(&[FieldPresence::Equals(PR_187), FieldPresence::Equals(PR_188)]),
         FieldPresence::All(&[FieldPresence::Equals(PR_191), FieldPresence::Equals(PR_192)]),
@@ -1670,7 +1670,7 @@ static PRESENCE_164: FieldPresence = FieldPresence::All(&[
         ]),
     ]),
 ]);
-static PRESENCE_165: FieldPresence = FieldPresence::All(&[
+const PRESENCE_165: FieldPresence = FieldPresence::All(&[
     FieldPresence::All(&[
         FieldPresence::Equals(PR_155),
         FieldPresence::Equals(PR_156),
@@ -1760,7 +1760,7 @@ static PRESENCE_165: FieldPresence = FieldPresence::All(&[
         ]),
     ]),
 ]);
-static PRESENCE_166: FieldPresence = FieldPresence::All(&[
+const PRESENCE_166: FieldPresence = FieldPresence::All(&[
     FieldPresence::All(&[
         FieldPresence::All(&[
             FieldPresence::Equals(PR_193),
@@ -1924,7 +1924,7 @@ const fn uv(name: &'static str) -> Option<Counterpart> {
 }
 
 #[rustfmt::skip]
-static ENTRIES_0: &[EnumEntry] = &[
+const ENTRIES_0: &[EnumEntry] = &[
     es("undefined", 0, None, None),
     es("base_1000_cx", 1, None, None),
     es("xaui", 2, None, None),
@@ -2060,7 +2060,7 @@ static ENTRIES_0: &[EnumEntry] = &[
 ];
 
 #[rustfmt::skip]
-static ENTRIES_1: &[EnumEntry] = &[
+const ENTRIES_1: &[EnumEntry] = &[
     es("undefined", 0, None, None),
     es("base_10g_sw", 1, None, None),
     es("base_10g_sr", 2, None, None),
@@ -2105,7 +2105,7 @@ static ENTRIES_1: &[EnumEntry] = &[
 ];
 
 #[rustfmt::skip]
-static ENTRIES_2: &[EnumEntry] = &[
+const ENTRIES_2: &[EnumEntry] = &[
     es("undefined", 0, None, None),
     es("base_10g_lw", 1, None, None),
     es("base_10g_ew", 2, None, None),
@@ -2273,7 +2273,7 @@ static ENTRIES_2: &[EnumEntry] = &[
 ];
 
 #[rustfmt::skip]
-static ENTRIES_3: &[EnumEntry] = &[
+const ENTRIES_3: &[EnumEntry] = &[
     es("undefined", 0, None, None),
     es("copper_cable", 1, None, None),
     er("reserved_02_be", 2, 190, None, None),
@@ -2283,7 +2283,7 @@ static ENTRIES_3: &[EnumEntry] = &[
 ];
 
 #[rustfmt::skip]
-static ENTRIES_4: &[EnumEntry] = &[
+const ENTRIES_4: &[EnumEntry] = &[
     es("undefined", 0, None, None),
     es("active_cable_ber_1e_12", 1, None, None),
     es("active_cable_ber_5e_5", 2, None, None),
@@ -2295,7 +2295,7 @@ static ENTRIES_4: &[EnumEntry] = &[
 ];
 
 #[rustfmt::skip]
-static ENTRIES_5: &[EnumEntry] = &[
+const ENTRIES_5: &[EnumEntry] = &[
     es("undefined", 0, None, None),
     es("base_1000_t", 1, None, None),
     es("base_2_5g_t", 2, None, None),
@@ -2309,7 +2309,7 @@ static ENTRIES_5: &[EnumEntry] = &[
 ];
 
 #[rustfmt::skip]
-static ENTRIES_6: &[EnumEntry] = &[
+const ENTRIES_6: &[EnumEntry] = &[
     es("unknown_or_unspecified", 0, UNONE, None),
     es("sc", 1, uv("sc"), None),
     es("fibre_channel_style_1_copper", 2, uv("fibre_channel_style_1_copper"), None),
@@ -2339,7 +2339,7 @@ static ENTRIES_6: &[EnumEntry] = &[
 ];
 
 #[rustfmt::skip]
-static ENTRIES_7: &[EnumEntry] = &[
+const ENTRIES_7: &[EnumEntry] = &[
     es("reserved_0", 0, UNONE, None),
     es("dp_deactivated", 1, uv("deactivated"), None),
     es("dp_init", 2, uv("initializing"), None),
@@ -2349,7 +2349,7 @@ static ENTRIES_7: &[EnumEntry] = &[
 ];
 
 #[rustfmt::skip]
-static ENTRIES_8: &[EnumEntry] = &[
+const ENTRIES_8: &[EnumEntry] = &[
     es("unknown_or_unspecified", 0, UNONE, None),
     es("gbic", 1, UNONE, None),
     es("soldered_module_sff8472", 2, uv("soldered_module_sff8472"), None),
@@ -2394,7 +2394,7 @@ static ENTRIES_8: &[EnumEntry] = &[
 ];
 
 #[rustfmt::skip]
-static ENTRIES_9: &[EnumEntry] = &[
+const ENTRIES_9: &[EnumEntry] = &[
     es("undefined", 0, UNONE, None),
     es("optical_interfaces_mmf", 1, uv("optical_mmf"), None),
     es("optical_interfaces_smf", 2, uv("optical_smf"), None),
@@ -2407,7 +2407,7 @@ static ENTRIES_9: &[EnumEntry] = &[
 ];
 
 #[rustfmt::skip]
-static ENTRIES_10: &[EnumEntry] = &[
+const ENTRIES_10: &[EnumEntry] = &[
     es("reserved_0", 0, UNONE, None),
     es("module_low_pwr", 1, uv("low_power"), None),
     es("module_pwr_up", 2, uv("powering_up"), None),
@@ -2418,7 +2418,7 @@ static ENTRIES_10: &[EnumEntry] = &[
 ];
 
 #[rustfmt::skip]
-static ENTRIES_11: &[EnumEntry] = &[
+const ENTRIES_11: &[EnumEntry] = &[
     es("multiplier_0p1", 0, None, Some(Factor::Bits(4591870180066957722))),
     es("multiplier_1", 1, None, Some(Factor::Integer(1))),
     es("multiplier_10", 2, None, Some(Factor::Integer(10))),
@@ -2426,13 +2426,13 @@ static ENTRIES_11: &[EnumEntry] = &[
 ];
 
 #[rustfmt::skip]
-static ENTRIES_12: &[EnumEntry] = &[
+const ENTRIES_12: &[EnumEntry] = &[
     es("enabled", 0, None, None),
     es("disabled", 1, None, None),
 ];
 
 #[rustfmt::skip]
-static ENTRIES_13: &[EnumEntry] = &[
+const ENTRIES_13: &[EnumEntry] = &[
     es("reserved_0", 0, UNONE, None),
     es("dp_deactivated", 1, uv("deactivated"), None),
     es("dp_init", 2, uv("initializing"), None),
@@ -2445,7 +2445,7 @@ static ENTRIES_13: &[EnumEntry] = &[
 ];
 
 #[rustfmt::skip]
-static ENTRIES_14: &[EnumEntry] = &[
+const ENTRIES_14: &[EnumEntry] = &[
     es("reserved_0", 0, UNONE, None),
     es("module_low_pwr", 1, uv("low_power"), None),
     es("module_pwr_up", 2, uv("powering_up"), None),
@@ -2456,7 +2456,7 @@ static ENTRIES_14: &[EnumEntry] = &[
 ];
 
 #[rustfmt::skip]
-static ENTRIES_15: &[EnumEntry] = &[
+const ENTRIES_15: &[EnumEntry] = &[
     es("undefined", 0, UNONE, None),
     es("optical_interfaces_mmf", 1, uv("optical_mmf"), None),
     es("optical_interfaces_smf", 2, uv("optical_smf"), None),
@@ -2469,7 +2469,7 @@ static ENTRIES_15: &[EnumEntry] = &[
 ];
 
 #[rustfmt::skip]
-static ENTRIES_16: &[EnumEntry] = &[
+const ENTRIES_16: &[EnumEntry] = &[
     es("nm850_vcsel", 0, uv("optical"), None),
     es("nm1310_vcsel", 1, uv("optical"), None),
     es("nm1550_vcsel", 2, uv("optical"), None),
@@ -2489,7 +2489,7 @@ static ENTRIES_16: &[EnumEntry] = &[
 ];
 
 #[rustfmt::skip]
-static ENTRIES_17: &[EnumEntry] = &[
+const ENTRIES_17: &[EnumEntry] = &[
     es("times_0_1m", 0, None, Some(Factor::Bits(4591870180066957722))),
     es("times_1m", 1, None, Some(Factor::Integer(1))),
     es("times_10m", 2, None, Some(Factor::Integer(10))),
@@ -2518,7 +2518,7 @@ const fn ev(
 }
 
 #[rustfmt::skip]
-static EVIDENCE_0: &[Evidence] = &[
+const EVIDENCE_0: &[Evidence] = &[
     ev("single_mode", &PRESENCE_76, "optical_smf", "optical", true, false, None),
     ev("multimode_50um", &PRESENCE_77, "optical_mmf", "optical", true, false, None),
     ev("multimode_62_5um", &PRESENCE_78, "optical_mmf", "optical", true, false, None),
@@ -2584,7 +2584,7 @@ static EVIDENCE_0: &[Evidence] = &[
 ];
 
 #[rustfmt::skip]
-static EVIDENCE_1: &[Evidence] = &[
+const EVIDENCE_1: &[Evidence] = &[
     ev("single_mode", &PRESENCE_76, "optical_smf", "optical", true, false, None),
     ev("multimode_50um", &PRESENCE_77, "optical_mmf", "optical", true, false, None),
     ev("multimode_62_5um", &PRESENCE_78, "optical_mmf", "optical", true, false, None),
@@ -2650,7 +2650,7 @@ static EVIDENCE_1: &[Evidence] = &[
 ];
 
 #[rustfmt::skip]
-static VARIANTS_0: &[VariantCase] = &[
+const VARIANTS_0: &[VariantCase] = &[
     VariantCase { when: 1, enum_ref: Some("Sff8024MmfMediaInterface"), entries: ENTRIES_1 },
     VariantCase { when: 2, enum_ref: Some("Sff8024SmfMediaInterface"), entries: ENTRIES_2 },
     VariantCase { when: 3, enum_ref: Some("Sff8024PassiveCableCodes"), entries: ENTRIES_3 },
@@ -2659,7 +2659,7 @@ static VARIANTS_0: &[VariantCase] = &[
 ];
 
 #[rustfmt::skip]
-static VARIANTS_1: &[VariantCase] = &[
+const VARIANTS_1: &[VariantCase] = &[
     VariantCase { when: 0, enum_ref: None, entries: &[] },
     VariantCase { when: 1, enum_ref: None, entries: &[] },
 ];

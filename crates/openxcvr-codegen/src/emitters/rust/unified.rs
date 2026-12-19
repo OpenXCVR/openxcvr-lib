@@ -1083,9 +1083,14 @@ const fn prereq(
     if !eq_leaves.is_empty() {
         out.push('\n');
     }
+    // The pooled tables below are emitted as `const`, not `static`: the
+    // per-binding `const B*: Binding` items refer to them, and a `const` item
+    // may not refer to a `static` before Rust 1.83 (`const_refs_to_static`).
+    // Every reader is a `static`/`const` initializer, so promotion of the
+    // `&PRESENCE_*` / `&ENTRIES_*` values keeps this MSRV-clean at 1.82.
     for (id, condition) in conditions.iter().enumerate() {
         out.push_str(&format!(
-            "static PRESENCE_{id}: FieldPresence = {};\n",
+            "const PRESENCE_{id}: FieldPresence = {};\n",
             render_pooled_presence(condition, &eq_keys)
         ));
     }
@@ -1150,7 +1155,7 @@ const fn uv(name: &'static str) -> Option<Counterpart> {
     }
     for (index, entries) in interned_entries.iter().enumerate() {
         out.push_str(&format!(
-            "#[rustfmt::skip]\nstatic ENTRIES_{index}: &[EnumEntry] = &[\n"
+            "#[rustfmt::skip]\nconst ENTRIES_{index}: &[EnumEntry] = &[\n"
         ));
         for entry in entries {
             out.push_str("    ");
@@ -1203,7 +1208,7 @@ const fn ev(
     }
     for (index, items) in interned_evidence.iter().enumerate() {
         out.push_str(&format!(
-            "#[rustfmt::skip]\nstatic EVIDENCE_{index}: &[Evidence] = &[\n"
+            "#[rustfmt::skip]\nconst EVIDENCE_{index}: &[Evidence] = &[\n"
         ));
         for item in items {
             let when = conditions
@@ -1244,7 +1249,7 @@ const fn ev(
     }
     for (index, cases) in interned_variants.iter().enumerate() {
         out.push_str(&format!(
-            "#[rustfmt::skip]\nstatic VARIANTS_{index}: &[VariantCase] = &[\n"
+            "#[rustfmt::skip]\nconst VARIANTS_{index}: &[VariantCase] = &[\n"
         ));
         for case in cases {
             let enum_ref = match &case.enum_ref {
