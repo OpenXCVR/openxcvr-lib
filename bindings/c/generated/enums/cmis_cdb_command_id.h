@@ -12,85 +12,117 @@ extern "C" {
 #endif
 
 typedef enum openxcvr_cmis_cdb_command_id {
-    OPENXCVR_CMIS_CDB_COMMAND_ID_UNSPECIFIED = 0x00,
+    OPENXCVR_CMIS_CDB_COMMAND_ID_GET_MODULE_TIME = 0x05,
+    OPENXCVR_CMIS_CDB_COMMAND_ID_SET_MODULE_TIME = 0x06,
+    OPENXCVR_CMIS_CDB_COMMAND_ID_MODULE_FEATURES = 0x40,
+    OPENXCVR_CMIS_CDB_COMMAND_ID_FIRMWARE_MANAGEMENT_FEATURES = 0x41,
+    OPENXCVR_CMIS_CDB_COMMAND_ID_GET_APPLICATION_ATTRIBUTES = 0x50,
+    OPENXCVR_CMIS_CDB_COMMAND_ID_GET_INTERFACE_CODE_DESCRIPTION = 0x51,
+    OPENXCVR_CMIS_CDB_COMMAND_ID_GET_FIRMWARE_INFO = 0x100,
+    OPENXCVR_CMIS_CDB_COMMAND_ID_FIRMWARE_DOWNLOAD_START = 0x101,
+    OPENXCVR_CMIS_CDB_COMMAND_ID_FIRMWARE_WRITE_BLOCK_LPL = 0x103,
+    OPENXCVR_CMIS_CDB_COMMAND_ID_FIRMWARE_DOWNLOAD_COMPLETE = 0x107,
+    OPENXCVR_CMIS_CDB_COMMAND_ID_RUN_FIRMWARE_LOAD = 0x109,
+    OPENXCVR_CMIS_CDB_COMMAND_ID_CHECK_FIRMWARE_ACTIVATION_OPTIONS = 0x10B,
+    OPENXCVR_CMIS_CDB_COMMAND_ID_STORE_FIRMWARE_LOAD_TAG = 0x10C,
+    OPENXCVR_CMIS_CDB_COMMAND_ID_RETRIEVE_FIRMWARE_LOAD_TAG = 0x10D,
+    OPENXCVR_CMIS_CDB_COMMAND_ID_CONTROL_PM_STATISTICS = 0x200,
+    OPENXCVR_CMIS_CDB_COMMAND_ID_PM_MODULE_LPL = 0x210,
+    OPENXCVR_CMIS_CDB_COMMAND_ID_PM_MODULE_EPL = 0x211,
+    OPENXCVR_CMIS_CDB_COMMAND_ID_GET_PM_HOST_SIDE_LPL = 0x212,
+    OPENXCVR_CMIS_CDB_COMMAND_ID_GET_PM_HOST_SIDE_EPL = 0x213,
+    OPENXCVR_CMIS_CDB_COMMAND_ID_GET_PM_MEDIA_SIDE_LPL = 0x214,
+    OPENXCVR_CMIS_CDB_COMMAND_ID_GET_PM_MEDIA_SIDE_EPL = 0x215,
+    OPENXCVR_CMIS_CDB_COMMAND_ID_GET_PM_DATA_PATH_LPL = 0x216,
+    OPENXCVR_CMIS_CDB_COMMAND_ID_GET_PM_DATA_PATH_EPL = 0x217,
+    OPENXCVR_CMIS_CDB_COMMAND_ID_RMON_STATISTICS = 0x220,
+    OPENXCVR_CMIS_CDB_COMMAND_ID_FEC_SYMBOL_ERROR_HISTOGRAM_CONTROL = 0x230,
+    OPENXCVR_CMIS_CDB_COMMAND_ID_GET_MAX_FEC_SYMBOL_ERROR_WEIGHT = 0x233,
+    OPENXCVR_CMIS_CDB_COMMAND_ID_DATA_MONITORING_CONTROLS = 0x280,
+    OPENXCVR_CMIS_CDB_COMMAND_ID_DATA_MONITORING_ADVERTISEMENTS = 0x281,
+    OPENXCVR_CMIS_CDB_COMMAND_ID_TEMPERATURE_HISTOGRAM = 0x290,
+    OPENXCVR_CMIS_CDB_COMMAND_ID_LOOPBACKS = 0x380,
+    OPENXCVR_CMIS_CDB_COMMAND_ID_DEVICE_ID_CERTIFICATE_LPL = 0x400,
+    OPENXCVR_CMIS_CDB_COMMAND_ID_SET_DIGEST_TO_SIGN_LPL = 0x402,
+    OPENXCVR_CMIS_CDB_COMMAND_ID_GET_DIGEST_SIGNATURE_LPL = 0x404,
 } openxcvr_cmis_cdb_command_id;
 
-static inline const char *openxcvr_cmis_cdb_command_id_label(uint8_t raw)
+static inline const char *openxcvr_cmis_cdb_command_id_label(uint16_t raw)
 {
     switch (raw) {
+    case 0x05: return "get_module_time";
+    case 0x06: return "set_module_time";
+    case 0x40: return "module_features";
+    case 0x41: return "firmware_management_features";
+    case 0x50: return "get_application_attributes";
+    case 0x51: return "get_interface_code_description";
+    case 0x100: return "get_firmware_info";
+    case 0x101: return "firmware_download_start";
+    case 0x103: return "firmware_write_block_lpl";
+    case 0x107: return "firmware_download_complete";
+    case 0x109: return "run_firmware_load";
+    case 0x10B: return "check_firmware_activation_options";
+    case 0x10C: return "store_firmware_load_tag";
+    case 0x10D: return "retrieve_firmware_load_tag";
+    case 0x200: return "control_pm_statistics";
+    case 0x210: return "pm_module_lpl";
+    case 0x211: return "pm_module_epl";
+    case 0x212: return "get_pm_host_side_lpl";
+    case 0x213: return "get_pm_host_side_epl";
+    case 0x214: return "get_pm_media_side_lpl";
+    case 0x215: return "get_pm_media_side_epl";
+    case 0x216: return "get_pm_data_path_lpl";
+    case 0x217: return "get_pm_data_path_epl";
+    case 0x220: return "rmon_statistics";
+    case 0x230: return "fec_symbol_error_histogram_control";
+    case 0x233: return "get_max_fec_symbol_error_weight";
+    case 0x280: return "data_monitoring_controls";
+    case 0x281: return "data_monitoring_advertisements";
+    case 0x290: return "temperature_histogram";
+    case 0x380: return "loopbacks";
+    case 0x400: return "device_id_certificate_lpl";
+    case 0x402: return "set_digest_to_sign_lpl";
+    case 0x404: return "get_digest_signature_lpl";
     default: return "unknown";
     }
 }
 
-static inline const char *openxcvr_cmis_cdb_command_id_variant_name(uint8_t raw)
+static inline const char *openxcvr_cmis_cdb_command_id_variant_name(uint16_t raw)
 {
     switch (raw) {
-    default: return 0;
-    }
-}
-
-typedef const char *(*openxcvr_cmis_cdb_command_id_projection)(uint8_t raw);
-
-static inline const char *openxcvr_cmis_cdb_command_id_projection_v3_0(uint8_t raw)
-{
-    switch (raw) {
-    default: return 0;
-    }
-}
-
-static inline const char *openxcvr_cmis_cdb_command_id_projection_v4_0(uint8_t raw)
-{
-    switch (raw) {
-    default: return 0;
-    }
-}
-
-static inline const char *openxcvr_cmis_cdb_command_id_projection_v5_0(uint8_t raw)
-{
-    switch (raw) {
-    default: return 0;
-    }
-}
-
-static inline const char *openxcvr_cmis_cdb_command_id_projection_v5_1(uint8_t raw)
-{
-    switch (raw) {
-    default: return 0;
-    }
-}
-
-static inline const char *openxcvr_cmis_cdb_command_id_projection_v5_2(uint8_t raw)
-{
-    switch (raw) {
-    default: return 0;
-    }
-}
-
-static inline const char *openxcvr_cmis_cdb_command_id_projection_v5_3(uint8_t raw)
-{
-    switch (raw) {
-    default: return 0;
-    }
-}
-
-static inline const char *openxcvr_cmis_cdb_command_id_projection_v5_4(uint8_t raw)
-{
-    switch (raw) {
-    default: return 0;
-    }
-}
-
-static inline openxcvr_cmis_cdb_command_id_projection
-openxcvr_cmis_cdb_command_id_for_revision(uint8_t cmis_rev_byte)
-{
-    switch (cmis_rev_byte) {
-    case 0x30: return openxcvr_cmis_cdb_command_id_projection_v3_0;
-    case 0x40: return openxcvr_cmis_cdb_command_id_projection_v4_0;
-    case 0x50: return openxcvr_cmis_cdb_command_id_projection_v5_0;
-    case 0x51: return openxcvr_cmis_cdb_command_id_projection_v5_1;
-    case 0x52: return openxcvr_cmis_cdb_command_id_projection_v5_2;
-    case 0x53: return openxcvr_cmis_cdb_command_id_projection_v5_3;
-    case 0x54: return openxcvr_cmis_cdb_command_id_projection_v5_4;
+    case 0x05: return "GetModuleTime";
+    case 0x06: return "SetModuleTime";
+    case 0x40: return "ModuleFeatures";
+    case 0x41: return "FirmwareManagementFeatures";
+    case 0x50: return "GetApplicationAttributes";
+    case 0x51: return "GetInterfaceCodeDescription";
+    case 0x100: return "GetFirmwareInfo";
+    case 0x101: return "FirmwareDownloadStart";
+    case 0x103: return "FirmwareWriteBlockLpl";
+    case 0x107: return "FirmwareDownloadComplete";
+    case 0x109: return "RunFirmwareLoad";
+    case 0x10B: return "CheckFirmwareActivationOptions";
+    case 0x10C: return "StoreFirmwareLoadTag";
+    case 0x10D: return "RetrieveFirmwareLoadTag";
+    case 0x200: return "ControlPmStatistics";
+    case 0x210: return "PmModuleLpl";
+    case 0x211: return "PmModuleEpl";
+    case 0x212: return "GetPmHostSideLpl";
+    case 0x213: return "GetPmHostSideEpl";
+    case 0x214: return "GetPmMediaSideLpl";
+    case 0x215: return "GetPmMediaSideEpl";
+    case 0x216: return "GetPmDataPathLpl";
+    case 0x217: return "GetPmDataPathEpl";
+    case 0x220: return "RmonStatistics";
+    case 0x230: return "FecSymbolErrorHistogramControl";
+    case 0x233: return "GetMaxFecSymbolErrorWeight";
+    case 0x280: return "DataMonitoringControls";
+    case 0x281: return "DataMonitoringAdvertisements";
+    case 0x290: return "TemperatureHistogram";
+    case 0x380: return "Loopbacks";
+    case 0x400: return "DeviceIdCertificateLpl";
+    case 0x402: return "SetDigestToSignLpl";
+    case 0x404: return "GetDigestSignatureLpl";
     default: return 0;
     }
 }

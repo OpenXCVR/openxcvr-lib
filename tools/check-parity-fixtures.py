@@ -45,7 +45,7 @@ REPO_ROOT = TOOLS_DIR.parent
 DEFAULT_DIR = REPO_ROOT / "tests" / "fixtures" / "parity"
 
 if str(TOOLS_DIR) not in sys.path:
-    sys.path.insert(0, str(TOOLS_DIR))
+    sys.path.append(str(TOOLS_DIR))
 
 from openxcvr_tools.parity_common import (  # noqa: E402
     DISPOSITIONS,

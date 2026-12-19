@@ -1573,9 +1573,36 @@ fn plan_target(schemas: &Path, target: &Target, data: &LoadedSpec) -> anyhow::Re
         .emitter
         .expect("non-markdown backend defines an Emitter");
     for (path, schema) in enum_pairs {
+        let cdb_ids;
+        let emitted_schema = if lang == Lang::C
+            && schema.id == "CmisCdbCommandId"
+            && !data.cdb_commands.is_empty()
+        {
+            let mut projection = schema.clone();
+            let mut commands: Vec<_> = data
+                .cdb_commands
+                .iter()
+                .map(|(_, command)| command)
+                .collect();
+            commands.sort_unstable_by_key(|command| command.cmd_id);
+            projection.entries = commands
+                .into_iter()
+                .map(|command| {
+                    serde_json::from_value(serde_json::json!({
+                        "value": command.cmd_id,
+                        "name": camel_to_snake(command.id.trim_start_matches("CmisCdb")),
+                        "description": command.title,
+                    }))
+                })
+                .collect::<Result<Vec<_>, _>>()?;
+            cdb_ids = projection;
+            &cdb_ids
+        } else {
+            schema
+        };
         plan.file(
             backend.enum_path(out, &schema.id),
-            emitter.emit_enum(schema),
+            emitter.emit_enum(emitted_schema),
             path.display(),
         );
         if lang == Lang::C {

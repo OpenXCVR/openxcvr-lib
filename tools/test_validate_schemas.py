@@ -172,6 +172,19 @@ def check_real_schemas_and_cli_flags(codegen_bin: Path) -> None:
         rc, out = _run_wrapper(root, "--gaps", "--strict", codegen_bin=codegen_bin)
         assert rc == 1 and "FAIL" in out and "byte(s) with no covering field" in out, out
 
+        # Upper 128-byte pages must report absolute offsets through byte 255.
+        page.write_text("""schema: openxcvr.page.v2
+kind: page
+id: UpperGap
+title: Upper gap
+page_address: 01h
+size_bytes: 128
+fields:
+  - {name: covered, offset: 128, size_bytes: 127, type: bytes}
+""", encoding="utf-8")
+        rc, out = _run_wrapper(root, "--gaps", codegen_bin=codegen_bin)
+        assert rc == 0 and "1 byte(s) with no covering field (first: 255)" in out, out
+
         # Non-UTF-8 input fails closed cleanly with exit code 1.
         page.write_bytes(b"\xff\xfe\x00invalid-utf8")
         rc, out = _run_wrapper(root, codegen_bin=codegen_bin)

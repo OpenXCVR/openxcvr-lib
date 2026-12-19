@@ -549,7 +549,6 @@ pub fn validate_page_offsets(
 ) {
     let label = path.display();
     let mut occupied: Vec<(&str, BTreeMap<u32, u8>)> = Vec::new();
-    let mut all_bytes: BTreeSet<u32> = BTreeSet::new();
 
     for f in &page.fields {
         if f.instances.is_some()
@@ -581,7 +580,6 @@ pub fn validate_page_offsets(
             }
         }
         if !occ.is_empty() {
-            all_bytes.extend(occ.keys().copied());
             occupied.push((f.name.as_str(), occ));
         }
     }
@@ -605,13 +603,21 @@ pub fn validate_page_offsets(
     }
 
     if report_gaps {
-        if let (Some(size), Some(&min_byte)) = (page.size_bytes, all_bytes.iter().next()) {
-            let base = if page.page_address.eq_ignore_ascii_case("lower") {
-                0
-            } else {
-                min_byte
-            };
-            let missing: Vec<u32> = (base..size).filter(|b| !all_bytes.contains(b)).collect();
+        let mut all_bytes = BTreeSet::new();
+        for field in &page.fields {
+            // An instantiated footprint or conditional field still describes
+            // these bytes (the revision-specific D1 check is separate).
+            if let Ok(footprint) = field.bit_coverage() {
+                all_bytes.extend(footprint.into_keys());
+            }
+        }
+        if let Some(size) = page.size_bytes.filter(|_| !all_bytes.is_empty()) {
+            // Upper-half pages use absolute offsets; start of the physical
+            // page is not necessarily the first field (which may be missing).
+            let base = crate::ir::pages::page_base(page) as u32;
+            let missing: Vec<u32> = (base..base.saturating_add(size))
+                .filter(|b| !all_bytes.contains(b))
+                .collect();
             if !missing.is_empty() {
                 warnings.push(format!(
                     "{label}: {} byte(s) with no covering field (first: {})",
