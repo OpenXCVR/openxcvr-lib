@@ -49,7 +49,9 @@ impl I2cDevBus {
         let path = path.as_ref();
         let lock = DeviceLock::acquire(path.as_os_str())?;
         let node = I2cDev::open(path).map_err(|e| map(e, Phase::Open))?;
-        Self::finish_open(lock, node, adapter_functions)
+        // The legacy I2cDev::open acquired the FD-bound lock before its
+        // first ioctl. The verified path acquires it after fstat verification.
+        Self::finish_locked_open(lock, node, adapter_functions)
     }
 
     /// Takes the advisory lock and opens `path` without following a final
@@ -92,6 +94,14 @@ impl I2cDevBus {
         // SAFETY: `node` owns the descriptor and outlives the borrowed view.
         let fd = unsafe { BorrowedFd::borrow_raw(node.as_raw_fd()) };
         ofd_lock::try_lock_fd(fd)?;
+        Self::finish_locked_open(lock, node, functions)
+    }
+
+    fn finish_locked_open(
+        lock: DeviceLock,
+        node: I2cDev,
+        functions: impl FnOnce(&I2cDev) -> io::Result<libc::c_ulong>,
+    ) -> Result<Self> {
         let mode = TransferMode::for_functions(functions(&node).map_err(|e| map(e, Phase::Open))?)?;
         Ok(Self {
             adapter: Adapter { node, mode },

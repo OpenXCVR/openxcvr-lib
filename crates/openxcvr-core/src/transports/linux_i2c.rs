@@ -214,6 +214,22 @@ impl I2cDev {
     /// and disable SMBus packet error checking (PEC).
     pub fn open<P: AsRef<Path>>(path: P) -> io::Result<Self> {
         let node = Self::open_with_flags(path.as_ref(), 0)?;
+        // Take the descriptor-bound lock before changing any adapter state.
+        // Closing the owned descriptor releases it, including on failure.
+        // SAFETY: flock is a C POD; fcntl reads it only during the call.
+        let mut lock: libc::flock = unsafe { std::mem::zeroed() };
+        lock.l_type = libc::F_WRLCK as _;
+        lock.l_whence = libc::SEEK_SET as _;
+        if unsafe { libc::fcntl(node.as_raw_fd(), libc::F_OFD_SETLK, &lock) } == -1 {
+            let err = io::Error::last_os_error();
+            return Err(
+                if matches!(err.raw_os_error(), Some(libc::EAGAIN | libc::EACCES)) {
+                    io::Error::from_raw_os_error(libc::EBUSY)
+                } else {
+                    err
+                },
+            );
+        }
         node.ioctl_set(I2C_SLAVE, 0)?;
         node.ioctl_set(I2C_PEC, 0)?;
         Ok(node)

@@ -538,6 +538,16 @@ fn test_truncated_reply_rejected() {
 }
 
 #[test]
+fn empty_reply_checksum_and_overwide_request_are_rejected() {
+    assert!(matches!(
+        validate_reply_checksum(&[], 0xff),
+        Err(CdbError::ChecksumMismatch)
+    ));
+    assert!(validate_reply_checksum(&[], 0).is_ok());
+    assert!(std::panic::catch_unwind(|| cdb_request_parameters(0x0041, &[0; 256], 0)).is_err());
+}
+
+#[test]
 fn test_reply_checksum_mismatch_rejected() {
     let mut transport = MockTransport::new();
     transport.stage_reply(&[0x5Au8; 36]);

@@ -112,6 +112,10 @@ fn paged_reads_lower_and_upper_pages_and_probes_without_writing() {
         .read(I2C_ADDR_MODULE, 0x00, 0, 0, &mut lower)
         .expect("read full lower memory");
     assert_eq!(&lower[..], &fixture[0..128]);
+    transport
+        .read(0xA0, 0, 0, 0, &mut lower)
+        .expect("8-bit address alias");
+    assert_eq!(&lower[..], &fixture[0..128]);
 
     let mut page_00 = [0u8; 16];
     transport

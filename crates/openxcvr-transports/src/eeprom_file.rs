@@ -121,16 +121,21 @@ impl EepromFile {
         let path = path.as_ref();
         let (file, read_only) = match OpenOptions::new().read(true).write(true).open(path) {
             Ok(file) => (file, false),
-            Err(err) if err.kind() == IoErrorKind::PermissionDenied => (
-                File::open(path).map_err(|read_err| {
-                    os_error(
-                        format!("opening eeprom file {}: {read_err}", path.display()),
-                        &read_err,
-                        ErrnoContext::Open,
-                    )
-                })?,
-                true,
-            ),
+            Err(err)
+                if err.kind() == IoErrorKind::PermissionDenied
+                    || err.raw_os_error() == Some(libc::EROFS) =>
+            {
+                (
+                    File::open(path).map_err(|read_err| {
+                        os_error(
+                            format!("opening eeprom file {}: {read_err}", path.display()),
+                            &read_err,
+                            ErrnoContext::Open,
+                        )
+                    })?,
+                    true,
+                )
+            }
             Err(err) => {
                 return Err(os_error(
                     format!("opening eeprom file {}: {err}", path.display()),
@@ -228,7 +233,7 @@ impl EepromFile {
         }
         match self.layout {
             EepromLayout::Paged => {
-                if slave_addr != I2C_ADDR_MODULE {
+                if !matches!(slave_addr, I2C_ADDR_MODULE | I2C_ADDR_SFF8472_BASE) {
                     return Err(transport_error(
                         crate::ErrorKind::Unsupported,
                         format!(

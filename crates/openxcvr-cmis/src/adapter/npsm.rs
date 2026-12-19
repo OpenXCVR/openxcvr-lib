@@ -255,6 +255,9 @@ impl Npsm {
         max_polls: u32,
     ) -> Result<(), NpsmError> {
         validate_npsm_rev(rev)?;
+        if np_id >= MAX_NP_ID {
+            return Err(NpsmError::InvalidNpId(np_id));
+        }
         for _ in 0..max_polls {
             if Self::current_state_for_rev(transport, rev, np_id)? == target {
                 return Ok(());
@@ -310,6 +313,9 @@ impl Npsm {
         target: NpState,
         max_polls: u32,
     ) -> Result<(), NpsmError> {
+        if np_id >= MAX_NP_ID {
+            return Err(NpsmError::InvalidNpId(np_id));
+        }
         for _ in 0..max_polls {
             if Self::current_state(transport, np_id)? == target {
                 return Ok(());
@@ -323,10 +329,10 @@ impl Npsm {
         np_id: u8,
         max_polls: u32,
     ) -> Result<(), NpsmError> {
-        Self::check_supported(transport)?;
         if np_id >= MAX_NP_ID {
             return Err(NpsmError::InvalidNpId(np_id));
         }
+        Self::check_supported(transport)?;
         let mask = 1u8 << np_id;
         let mut deinit = [0u8; 1];
         transport.read(
@@ -360,10 +366,10 @@ impl Npsm {
         np_id: u8,
         max_polls: u32,
     ) -> Result<(), NpsmError> {
-        Self::check_supported(transport)?;
         if np_id >= MAX_NP_ID {
             return Err(NpsmError::InvalidNpId(np_id));
         }
+        Self::check_supported(transport)?;
         let mut deinit = [0u8; 1];
         transport.read(
             I2C_ADDR_MODULE,

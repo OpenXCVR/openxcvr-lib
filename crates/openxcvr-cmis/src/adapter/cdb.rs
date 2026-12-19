@@ -621,6 +621,7 @@ impl<C: CdbCommand, R: Borrow<C::Request>> CdbPlan<C, R> {
                 } else {
                     validate_reply_length::<C>(usize::from(len))?;
                     if len == 0 {
+                        validate_reply_checksum(&[], checksum)?;
                         return Ok(Walk::Complete(ReplyPayload::Lpl(Vec::new())));
                     }
                     ExchangePhase::Lpl { len, checksum }
@@ -738,7 +739,7 @@ pub(crate) fn validate_reply_length<C: CdbCommand>(len: usize) -> Result<(), Cdb
     Ok(())
 }
 pub(crate) fn validate_reply_checksum(payload: &[u8], checksum: u8) -> Result<(), CdbError> {
-    if !payload.is_empty() && cdb_chkcode(&[], payload) != checksum {
+    if !cdb_verify_reply_checksum(payload, checksum) {
         return Err(CdbError::ChecksumMismatch);
     }
     Ok(())
@@ -759,10 +760,13 @@ pub fn cdb_verify_reply_checksum(payload: &[u8], checksum: u8) -> bool {
 /// `LPLLength`, `CdbChkCode`) for Page 9Fh bytes 130..=133 (CMIS 5.3 §8.23,
 /// Table 8-178). `CdbChkCode` covers `CMDID`, `EPLLength`, `LPLLength`, and
 /// the request LPL, excluding bytes 9Fh:133–135.
+///
+/// # Panics
+/// Panics if `lpl` does not fit the one-byte LPLLength wire field.
 pub fn cdb_request_parameters(opcode: u16, lpl: &[u8], epl_len: u16) -> [u8; 4] {
     let [hi, lo] = opcode.to_be_bytes();
     let [epl_hi, epl_lo] = epl_len.to_be_bytes();
-    let len = lpl.len() as u8; // plan builders cap LPL at 120 bytes
+    let len = u8::try_from(lpl.len()).expect("LPL exceeds the one-byte request length field");
     [
         epl_hi,
         epl_lo,

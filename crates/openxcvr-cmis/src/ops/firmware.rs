@@ -239,7 +239,6 @@ pub fn plan_download(
     ] {
         op.check_rev(rev)?;
     }
-    u32::try_from(image.len()).map_err(|_| FirmwareError::ImageTooLarge)?;
     DownloadPlan::prepare(image, start_payload_size, chunk_size, max_polls)
 }
 
@@ -262,7 +261,7 @@ impl<'a> DownloadPlan<'a> {
         if chunk_size == 0 {
             return Err(FirmwareError::ChunkTooLarge);
         }
-        let total_bytes = image.len() as u32;
+        let total_bytes = u32::try_from(image.len()).map_err(|_| FirmwareError::ImageTooLarge)?;
         let (header, blocks) = image.split_at(start_payload_size);
         let command = DownloadCommand::Start(CdbPlan::prepare(
             start_request(total_bytes, header),
