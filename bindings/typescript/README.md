@@ -103,7 +103,7 @@ the complete 15-page set.
 SFF-8636 lane records include `tx_los`, `tx_cdr_lol`, and `rx_cdr_lol`.
 `tx_adaptive_eq_fault` is omitted for compliance bytes `0x03`–`0x05`.
 SFF-8472 omits `tx_los` and both CDR-LOL fields; `tx_adaptive_eq_fault` is
-omitted unless A0h byte 94 is `0x0A` or a compliance byte this family does not
+omitted unless A0h byte 94 is `0x09` or a compliance byte this family does not
 admit. A short `lower` passed to `decodeSff8636LaneSignalFlags` is zero-padded
 to 128 (`checkPagePadded`); `decodeSff8636` itself is fail-closed under 128
 bytes. Aggregate `decodeSff8472` telemetry is uncalibrated (see

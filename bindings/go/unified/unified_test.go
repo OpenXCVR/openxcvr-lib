@@ -95,13 +95,13 @@ func TestNativeDiscovery(t *testing.T) {
 			}
 		}
 		t.Setenv("OPENXCVR_UNIFIED_LIBRARY", os.Getenv("UNIFIED_LOAD_VALID"))
-		_, again := OpenBytes(nil)
-		if again != first {
-			t.Fatal("load failure is not sticky")
-		}
-		_, again = OpenTransport(nil)
-		if again != first {
-			t.Fatal("transport load failure differs")
+		x, err := open()
+		requireNoError(t, err)
+		defer x.Close()
+		id, err := x.Identity()
+		requireNoError(t, err)
+		if id.VendorName == nil || *id.VendorName != "FINISAR CORP." {
+			t.Fatalf("unexpected retry identity: %+v", id)
 		}
 		return
 	}

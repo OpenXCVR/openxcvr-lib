@@ -277,7 +277,7 @@ final class UnifiedIdentityTest extends TestCase
     public function testWithoutLibraryAndWithoutFfi(): void
     {
         // The last case is a library that loads but lacks the entry points: the
-        // missing symbol must still be the same sticky LibraryNotFoundError.
+        // missing symbol must still be an actionable LibraryNotFoundError.
         [$stubLib, $cleanupDir] = self::sharedLibraryWithoutUnifiedSymbols();
         try {
             foreach ([[[], 'missing', '/missing/unified-t16.so'], [['-n'], 'no-ffi', '/missing/unified-t16.so'], [['-d', 'ffi.enable=false'], 'missing', '/missing/unified-t16.so'], [[], 'symbol', $stubLib]] as [$flags, $mode, $library]) {

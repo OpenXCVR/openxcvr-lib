@@ -2,16 +2,14 @@
 declare(strict_types=1);
 namespace Openxcvr\Unified;
 
-/** Lazy, sticky native loader and ownership helpers. No FFI callbacks exist. */
+/** Lazy, success-caching native loader and ownership helpers. No FFI callbacks exist. */
 final class Native
 {
     public const EXPECTED_ABI_VERSION = Generated\NativeDeclarations::EXPECTED_ABI_VERSION;
     private const ABI_DECLARATION = Generated\NativeDeclarations::ABI_DECLARATION;
     private static ?\FFI $library = null;
-    private static ?LibraryNotFoundError $failure = null;
     public static function library(): \FFI
     {
-        if (self::$failure !== null) { throw self::$failure; }
         if (self::$library !== null) { return self::$library; }
         $override = getenv('OPENXCVR_UNIFIED_LIBRARY');
         $name = match (PHP_OS_FAMILY) {
@@ -50,7 +48,7 @@ final class Native
             }
         }
         $source = $override === false ? 'discovery' : 'OPENXCVR_UNIFIED_LIBRARY=' . var_export($override, true);
-        throw self::$failure = new LibraryNotFoundError(
+        throw new LibraryNotFoundError(
             "Cannot load openxcvr_unified ($source): " . implode('; ', $failures) .
             ". Run cargo build -p openxcvr-unified --release, then point OPENXCVR_UNIFIED_LIBRARY at target/release/$name;" .
             ' or install with -DOPENXCVR_C_UNIFIED=ON. FFI must be enabled for the CLI or preloaded (ffi.enable).', 0, $lastError);

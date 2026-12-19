@@ -83,18 +83,9 @@ try {
         exit(1);
     }
 }
-// Failure must remain sticky even if OPENXCVR_UNIFIED_LIBRARY changes to a valid library.
+// A failed handshake must not prevent a later successful load.
 putenv('OPENXCVR_UNIFIED_LIBRARY=' . $valid);
-try {
-    \Openxcvr\Unified\Native::library();
-    fwrite(STDERR, "Unexpected sticky retry success\n");
-    exit(1);
-} catch (\Openxcvr\Unified\LibraryNotFoundError $again) {
-    if ($again !== $first) {
-        fwrite(STDERR, "Native load failure was not sticky\n");
-        exit(1);
-    }
-}
+\Openxcvr\Unified\Native::library();
 PHP;
         $env = getenv();
         $env['OPENXCVR_UNIFIED_LIBRARY'] = $libraryPath;

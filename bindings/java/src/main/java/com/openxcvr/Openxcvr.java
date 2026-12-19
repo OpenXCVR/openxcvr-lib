@@ -117,15 +117,17 @@ public final class Openxcvr {
         int cmisMajor = (cmisByte >> 4) & 0xF;
         int cmisMinor = cmisByte & 0xF;
 
-        if (cmisMajor != 3 && cmisMajor != 4 && cmisMajor != 5) {
+        if (!(cmisByte == 0x30 || cmisByte == 0x40 || (cmisByte >= 0x50 && cmisByte <= 0x54))) {
+            boolean knownMajor = cmisMajor == 3 || cmisMajor == 4 || cmisMajor == 5;
             String hexByte = hex(cmisByte);
             Map<String, Object> rejection = new LinkedHashMap<>();
-            rejection.put("reason", "unknown_major_revision: " + hexByte);
+            rejection.put("reason", (knownMajor ? "unsupported_revision: " : "unknown_major_revision: ") + hexByte);
             rejection.put(
                     "detail",
                     "Lower memory byte 1 = "
                             + hexByte
-                            + "; unrecognized CMIS major revision (CMIS 5.3 § 8.2.1).");
+                            + (knownMajor ? "; unsupported CMIS revision."
+                                    : "; unrecognized CMIS major revision (CMIS 5.3 § 8.2.1)."));
             Map<String, Object> out = new LinkedHashMap<>();
             out.put("decode_status", "rejected");
             out.put("rejection", rejection);

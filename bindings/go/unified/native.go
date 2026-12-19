@@ -81,9 +81,8 @@ import (
 )
 
 var library struct {
-	once      sync.Once
+	mu        sync.Mutex
 	functions map[string]unsafe.Pointer
-	err       error
 }
 
 // liveCallbackHandles is also an ownership test hook; it counts only this package.
@@ -97,47 +96,48 @@ func nativeLibraryName() string {
 }
 
 func loadLibrary() error {
-	library.once.Do(func() {
-		// dlerror is thread-local, including across adjacent cgo calls.
-		runtime.LockOSThread()
-		defer runtime.UnlockOSThread()
-		if override, configured := os.LookupEnv("OPENXCVR_UNIFIED_LIBRARY"); configured {
-			functions, err := loadLibraryCandidate(override, true)
-			if err != nil {
-				library.err = &LibraryNotFoundError{Path: override, Detail: "OPENXCVR_UNIFIED_LIBRARY: " + err.Error()}
-				return
-			}
-			library.functions = functions
-			return
+	library.mu.Lock()
+	defer library.mu.Unlock()
+	if library.functions != nil {
+		return nil
+	}
+	// dlerror is thread-local, including across adjacent cgo calls.
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	if override, configured := os.LookupEnv("OPENXCVR_UNIFIED_LIBRARY"); configured {
+		functions, err := loadLibraryCandidate(override, true)
+		if err != nil {
+			return &LibraryNotFoundError{Path: override, Detail: "OPENXCVR_UNIFIED_LIBRARY: " + err.Error()}
 		}
+		library.functions = functions
+		return nil
+	}
 
-		name := nativeLibraryName()
-		var failures []string
-		try := func(path string, file bool) bool {
-			functions, err := loadLibraryCandidate(path, file)
-			if err != nil {
-				failures = append(failures, fmt.Sprintf("%q: %v", path, err))
-				return false
-			}
-			library.functions = functions
-			return true
+	name := nativeLibraryName()
+	var failures []string
+	try := func(path string, file bool) bool {
+		functions, err := loadLibraryCandidate(path, file)
+		if err != nil {
+			failures = append(failures, fmt.Sprintf("%q: %v", path, err))
+			return false
 		}
-		if exe, err := os.Executable(); err == nil && filepath.IsAbs(exe) {
-			if try(filepath.Join(filepath.Dir(exe), "..", "lib", name), true) {
-				return
-			}
+		library.functions = functions
+		return true
+	}
+	if exe, err := os.Executable(); err == nil && filepath.IsAbs(exe) {
+		if try(filepath.Join(filepath.Dir(exe), "..", "lib", name), true) {
+			return nil
 		}
-		if runtime.GOOS == "darwin" {
-			// A bare dlopen name on macOS can search the current directory.
-			if try("@rpath/"+name, false) || try("/usr/local/lib/"+name, false) || try("/usr/lib/"+name, false) {
-				return
-			}
-		} else if try(name, false) {
-			return
+	}
+	if runtime.GOOS == "darwin" {
+		// A bare dlopen name on macOS can search the current directory.
+		if try("@rpath/"+name, false) || try("/usr/local/lib/"+name, false) || try("/usr/lib/"+name, false) {
+			return nil
 		}
-		library.err = &LibraryNotFoundError{Path: name, Detail: strings.Join(failures, "; ")}
-	})
-	return library.err
+	} else if try(name, false) {
+		return nil
+	}
+	return &LibraryNotFoundError{Path: name, Detail: strings.Join(failures, "; ")}
 }
 
 func loadLibraryCandidate(path string, file bool) (map[string]unsafe.Pointer, error) {

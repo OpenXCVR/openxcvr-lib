@@ -75,15 +75,17 @@ trait OpenxcvrCmisDecoder
         $cmisM    = ($cmisByte >> 4) & 0xF;
         $cmism    = $cmisByte & 0xF;
 
-        if ($cmisM !== 3 && $cmisM !== 4 && $cmisM !== 5) {
+        if (!in_array($cmisByte, [0x30, 0x40, 0x50, 0x51, 0x52, 0x53, 0x54], true)) {
+            $knownMajor = in_array($cmisM, [3, 4, 5], true);
             return [
                 'decode_status' => 'rejected',
                 'rejection'     => [
                     'detail' => sprintf(
-                        'Lower memory byte 1 = 0x%02X; unrecognized CMIS major revision (CMIS 5.3 § 8.2.1).',
+                        $knownMajor ? 'Lower memory byte 1 = 0x%02X; unsupported CMIS revision.'
+                            : 'Lower memory byte 1 = 0x%02X; unrecognized CMIS major revision (CMIS 5.3 § 8.2.1).',
                         $cmisByte
                     ),
-                    'reason' => sprintf('unknown_major_revision: 0x%02X', $cmisByte),
+                    'reason' => sprintf($knownMajor ? 'unsupported_revision: 0x%02X' : 'unknown_major_revision: 0x%02X', $cmisByte),
                 ],
             ];
         }

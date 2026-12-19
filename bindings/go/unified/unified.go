@@ -1,7 +1,7 @@
 // Package unified provides the optional native unified API. Native loading is
-// deferred until the first open and its success or failure is process-sticky:
-// changing OPENXCVR_UNIFIED_LIBRARY after that requires a new process. If unset,
-// the first open checks ../lib relative to the executable, then the OS loader.
+// deferred until open. Failed loads are retried; a successful load is process-wide.
+// If OPENXCVR_UNIFIED_LIBRARY is unset, discovery checks ../lib relative to the
+// executable, then the OS loader.
 //
 // An Xcvr is not for concurrent use. Every operation (including Close) fails
 // immediately with invalid_request on overlap or callback re-entry; it never

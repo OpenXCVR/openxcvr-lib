@@ -40,12 +40,10 @@ if (($argv[1] ?? '') === '--child') {
             }
         }
         putenv('OPENXCVR_UNIFIED_LIBRARY=' . $valid);
+        $handle = Xcvr::openPath($stem);
         try {
-            Xcvr::openPath($stem)->close();
-            throw new RuntimeException('Unexpected retry success after a sticky load failure.');
-        } catch (LibraryNotFoundError $again) {
-            checkDiscovery($again === $first, 'Native load failure was not sticky.');
-        }
+            checkDiscovery($handle->identity()->vendor_name === 'FINISAR CORP.', 'Wrong retry identity.');
+        } finally { $handle->close(); }
     }
     return;
 }

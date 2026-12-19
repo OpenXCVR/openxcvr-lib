@@ -131,8 +131,9 @@ namespace OpenXcvr
             var cmisMajor = (cmisByte >> 4) & 0x0F;
             var cmisMinor = cmisByte & 0x0F;
 
-            if (cmisMajor != 3 && cmisMajor != 4 && cmisMajor != 5)
+            if (!(cmisByte == 0x30 || cmisByte == 0x40 || (cmisByte >= 0x50 && cmisByte <= 0x54)))
             {
+                var knownMajor = cmisMajor == 3 || cmisMajor == 4 || cmisMajor == 5;
                 var hexByte = $"0x{cmisByte:X2}";
                 return new Dictionary<string, object?>
                 {
@@ -141,8 +142,9 @@ namespace OpenXcvr
                     {
                         ["detail"] =
                             $"Lower memory byte 1 = {hexByte}; " +
-                            "unrecognized CMIS major revision (CMIS 5.3 \u00A7 8.2.1).",
-                        ["reason"] = $"unknown_major_revision: {hexByte}",
+                            (knownMajor ? "unsupported CMIS revision."
+                                : "unrecognized CMIS major revision (CMIS 5.3 \u00A7 8.2.1)."),
+                        ["reason"] = $"{(knownMajor ? "unsupported_revision" : "unknown_major_revision")}: {hexByte}",
                     },
                 };
             }

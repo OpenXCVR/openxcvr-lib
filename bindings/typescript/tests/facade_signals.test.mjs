@@ -91,6 +91,11 @@ test("synthetic SFF-8472 lane flags omit unmodeled adaptive EQ", () => {
   const pages = sff8472PagesFromCanonical({ a0h, a2h });
   const lanes = decodeSff8472LaneSignalFlags(pages);
   assert.deepEqual(lanes, [{ index: 1, rx_los: true, tx_disable: false, tx_fault: false }]);
+  for (const [revision, modeled] of [[0x08, false], [0x09, true], [0x0a, true]]) {
+    a0h[94] = revision;
+    const [lane] = decodeSff8472LaneSignalFlags(sff8472PagesFromCanonical({ a0h, a2h }));
+    assert.equal(lane.tx_adaptive_eq_fault, modeled ? true : undefined);
+  }
 });
 
 test("SFF-8472 external calibration applies to threshold words", () => {

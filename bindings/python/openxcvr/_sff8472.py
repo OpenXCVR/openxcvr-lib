@@ -183,12 +183,12 @@ def decode_sff8472_lane_signal_flags(pages: dict[str, bytes]) -> list[dict[str, 
     LaneStatus vocabulary the Rust ``Module::lanes()`` surface defines
     (openxcvr-core ``types::LaneStatus``): the A2h byte-110 state mirrors
     (Table 9-16) plus the Adaptive Input EQ Fail Flag (A2h:118.4,
-    Table 10-1, schema ``since: "12.5"``).
+    Table 10-1, schema ``since: "12.4"``).
 
     Fields the spec does not define are absent from the entry, mirroring
     the Rust serde ``skip_serializing_if`` contract: SFF-8472 defines no
     Tx LOS and no CDR LOL flags, and the adaptive-EQ bit is not modeled
-    before rev 12.5 — a compliance byte (A0h:94) below 12.5 never borrows
+    before rev 12.4 — a compliance byte (A0h:94) below 12.4 never borrows
     the later-revision reading. An A0h:94 value the family does not admit
     mirrors the Rust union-view module (``Sff8472Module::new``), which
     decodes the union of revisions and therefore surfaces the flag."""
@@ -204,9 +204,9 @@ def decode_sff8472_lane_signal_flags(pages: dict[str, bytes]) -> list[dict[str, 
         "tx_disable": a2h.tx_disable_state,
         "tx_fault": a2h.tx_fault_state,
     }
-    # Schema `since: "12.5"` (Table 10-1): 0x0A is rev 12.5; admitted
+    # Schema `since: "12.4"` (Table 10-1): 0x09 is rev 12.4; admitted
     # values 0x01-0x09 predate the modeled bit and stay absent.
-    if a0h.sff8472_compliance == 0x0A or a0h.sff8472_compliance not in _SFF8472_COMPLIANCE_ADMITTED:
+    if a0h.sff8472_compliance >= 0x09 or a0h.sff8472_compliance not in _SFF8472_COMPLIANCE_ADMITTED:
         entry["tx_adaptive_eq_fault"] = a2h.adaptive_input_eq_fail_flag
     return [entry]
 

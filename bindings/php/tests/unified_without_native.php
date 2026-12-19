@@ -14,9 +14,9 @@ for ($i = 0; $i < 2; ++$i) {
     try { Xcvr::openPath($stem); throw new RuntimeException('Unexpected open success.'); }
     catch (LibraryNotFoundError $e) {
         if (!str_contains($e->getMessage(), 'cargo build -p openxcvr-unified --release') || !str_contains($e->getMessage(), 'OPENXCVR_UNIFIED_LIBRARY') || !str_contains($e->getMessage(), 'FFI must be enabled')) { throw $e; }
-        if (($argv[1] ?? '') === 'symbol' && !str_contains($e->getMessage(), "Failed resolving C function 'openxcvr_unified_")) { throw $e; }
-        if ($i === 0) { $first = $e; putenv('OPENXCVR_UNIFIED_LIBRARY=/another/library.so'); }
-        elseif ($first !== $e) { throw new RuntimeException('Loader failure is not sticky.'); }
+        if ($i === 0 && ($argv[1] ?? '') === 'symbol' && !str_contains($e->getMessage(), "Failed resolving C function 'openxcvr_unified_")) { throw $e; }
+        if ($i === 0) { putenv('OPENXCVR_UNIFIED_LIBRARY=/another/library.so'); }
+        elseif (!str_contains($e->getMessage(), '/another/library.so')) { throw $e; }
     }
 }
-echo "Legacy decoder works; generated classes autoload; unified failure actionable and sticky.\n";
+echo "Legacy decoder works; generated classes autoload; unified failure actionable and retryable.\n";

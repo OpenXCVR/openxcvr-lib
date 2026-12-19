@@ -101,8 +101,9 @@ def test_sff8472_lane_signal_flags_fixture():
     ("rev", "modeled"),
     [
         (0x01, False),  # rev 9.3
-        (0x09, False),  # rev 12.3
-        (0x0A, True),  # rev 12.5 — schema `since: "12.5"`
+        (0x08, False),  # rev 12.3
+        (0x09, True),  # rev 12.4
+        (0x0A, True),  # rev 12.5
         (0x00, True),  # unadmitted byte → union view (Sff8472Module::new)
     ],
 )

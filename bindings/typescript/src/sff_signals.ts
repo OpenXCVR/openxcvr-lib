@@ -100,7 +100,7 @@ export function decodeSff8636LaneSignalFlags(pages: Sff8636Pages): Sff8636LaneSi
 /**
  * Decode the single SFF-8472 channel's signal flags. Tx LOS and CDR LOL
  * are not part of this family and are omitted. Adaptive-EQ is omitted
- * unless compliance is 0x0A (rev 12.5) or a value this family does not
+ * unless compliance is 0x09 (rev 12.4) or later or a value this family does not
  * admit. Missing `a0h` or `a2h` throws; a short page is zero-padded to
  * 256 bytes.
  */
@@ -116,7 +116,7 @@ export function decodeSff8472LaneSignalFlags(pages: Sff8472Pages): Sff8472LaneSi
     tx_disable: a2h.txDisableState,
     tx_fault: a2h.txFaultState,
   };
-  if (a0h.sff8472Compliance === 0x0a || !SFF8472_COMPLIANCE_ADMITTED.has(a0h.sff8472Compliance)) {
+  if (a0h.sff8472Compliance >= 0x09 || !SFF8472_COMPLIANCE_ADMITTED.has(a0h.sff8472Compliance)) {
     entry.tx_adaptive_eq_fault = a2h.adaptiveInputEqFailFlag;
   }
   return [entry];

@@ -109,10 +109,10 @@ func TestSff8472LaneSignalFlagsFixture(t *testing.T) {
 	}
 }
 
-// At rev 12.5 (0x0A) — and on the unadmitted union view — the A2h:118.4
-// adaptive-EQ flag surfaces; below 12.5 it must not.
+// At rev 12.4 (0x09) — and on the unadmitted union view — the A2h:118.4
+// adaptive-EQ flag surfaces; below 12.4 it must not.
 func TestSff8472LaneSignalFlagsAdaptiveEqRevisionWindow(t *testing.T) {
-	for rev, modeled := range map[int]bool{0x01: false, 0x09: false, 0x0A: true, 0x00: true} {
+	for rev, modeled := range map[int]bool{0x01: false, 0x08: false, 0x09: true, 0x0A: true, 0x00: true} {
 		a0h := make([]byte, 256)
 		a0h[94] = byte(rev)
 		a2h := make([]byte, 256)
@@ -123,7 +123,7 @@ func TestSff8472LaneSignalFlagsAdaptiveEqRevisionWindow(t *testing.T) {
 		}
 		got, present := lanes[0]["tx_adaptive_eq_fault"]
 		if !modeled && present {
-			t.Errorf("rev %#02x: key must be absent before 12.5", rev)
+			t.Errorf("rev %#02x: key must be absent before 12.4", rev)
 		}
 		if modeled && (!present || got != true) {
 			t.Errorf("rev %#02x: want decoded true, got %v (present %v)", rev, got, present)
