@@ -1,15 +1,6 @@
-//! Internal projection shared by the native binding and golden generator. Only
-//! the ordered instructions and provenance cross the wire, not check evidence.
-use openxcvr::{
-    core::Family,
-    xcvr::{controls::ControlPlan, Concept, ErrorKind, ReadRequest, Standard, XcvrError},
-};
-
-// Null belongs to the common encoder but is never used in this projection.
-#[allow(dead_code)]
-#[path = "canonical.rs"]
-mod canonical;
-use canonical::{encode as canonical_json, hex, object, standard_node, text, Node};
+//! Canonical JSON projection of a control plan. Check evidence stays local.
+use super::{encode as canonical_json, hex, object, standard_node, text, Node};
+use crate::xcvr::{controls::ControlPlan, Concept, ReadRequest, XcvrError};
 
 fn coordinates(r: ReadRequest, mut payload: Vec<(String, Node)>) -> Node {
     payload.extend([
@@ -22,7 +13,7 @@ fn coordinates(r: ReadRequest, mut payload: Vec<(String, Node)>) -> Node {
     Node::Object(payload)
 }
 
-pub fn encode(concept: Concept, plan: &ControlPlan) -> Result<String, XcvrError> {
+pub fn control_plan(concept: Concept, plan: &ControlPlan) -> Result<String, XcvrError> {
     canonical_json(object([
         ("area", text(concept.area().name())),
         ("concept", text(concept.name())),

@@ -34,6 +34,9 @@ use crate::generated::unified::Dbm;
 use openxcvr_core::Family;
 
 mod canonical;
+mod control_plan;
+#[doc(hidden)]
+pub use control_plan::control_plan;
 pub mod procedure;
 use canonical::{encode, hex, invalid, object, standard_node, text, Node};
 

@@ -8,9 +8,6 @@ use openxcvr::{
     xcvr::{controls as core, ReadRequest},
 };
 
-#[path = "../../../../crates/openxcvr/src/xcvr/json/control_plan.rs"]
-mod wire;
-
 pub struct openxcvr_unified_control_plan {
     concept: Concept,
     value: core::ControlPlan,
@@ -75,7 +72,7 @@ pub unsafe extern "C" fn openxcvr_unified_control_plan_to_json(
 ) -> i32 {
     json_output(out, len, || {
         let plan = p.as_ref().ok_or_else(|| invalid("NULL control plan"))?;
-        wire::encode(plan.concept, &plan.value)
+        json::control_plan(plan.concept, &plan.value)
     })
 }
 

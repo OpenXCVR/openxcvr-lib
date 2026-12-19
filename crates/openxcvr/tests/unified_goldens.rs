@@ -21,9 +21,6 @@
 #[path = "support/independent.rs"]
 mod independent;
 
-#[path = "../src/xcvr/json/control_plan.rs"]
-mod control_wire;
-
 #[path = "support/procedure_goldens.rs"]
 mod procedure_goldens;
 
@@ -383,7 +380,7 @@ fn control_goldens(family: Family) -> Vec<(&'static str, String)> {
                 (Ok(plan), Some((before, after))) => {
                     assert!(plan.check(&readback(after)), "{family:?}/{name}");
                     assert!(!plan.check(&readback(before)), "{family:?}/{name}");
-                    control_wire::encode(concept, &plan).unwrap()
+                    json::control_plan(concept, &plan).unwrap()
                 }
                 (Err(e), None) => {
                     assert_eq!(e.kind(), ErrorKind::Unsupported);

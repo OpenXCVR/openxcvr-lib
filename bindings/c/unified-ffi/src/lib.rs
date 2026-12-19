@@ -21,11 +21,12 @@ use openxcvr::{
     },
 };
 use std::{
-    cell::{Cell, UnsafeCell},
+    cell::UnsafeCell,
     ffi::{c_char, c_void, CStr, CString, OsStr},
     mem::{offset_of, size_of},
     panic::{catch_unwind, AssertUnwindSafe},
     ptr, slice,
+    sync::atomic::{AtomicBool, Ordering},
 };
 
 #[cfg(unix)]
@@ -53,13 +54,13 @@ fn code(error: &XcvrError) -> i32 {
 /// Private owner; no mutable Xcvr reference exists until busy is acquired.
 /// In particular, a callback can reject a recursive call without aliasing Xcvr.
 pub struct openxcvr_unified_xcvr {
-    busy: Cell<bool>,
+    busy: AtomicBool,
     value: UnsafeCell<Xcvr>,
 }
-struct Busy<'a>(&'a Cell<bool>);
+struct Busy<'a>(&'a AtomicBool);
 impl Drop for Busy<'_> {
     fn drop(&mut self) {
-        self.0.set(false);
+        self.0.store(false, Ordering::Release);
     }
 }
 unsafe fn handle<T>(
@@ -67,7 +68,10 @@ unsafe fn handle<T>(
     f: impl FnOnce(&mut Xcvr) -> Result<T>,
 ) -> Result<T> {
     let h = p.as_ref().ok_or_else(|| invalid("NULL handle"))?;
-    if h.busy.replace(true) {
+    if h.busy
+        .compare_exchange(false, true, Ordering::Acquire, Ordering::Relaxed)
+        .is_err()
+    {
         return Err(invalid("handle is busy; callback re-entry is forbidden"));
     }
     let _busy = Busy(&h.busy);
@@ -75,7 +79,7 @@ unsafe fn handle<T>(
 }
 fn own_handle(value: Xcvr) -> *mut openxcvr_unified_xcvr {
     Box::into_raw(Box::new(openxcvr_unified_xcvr {
-        busy: Cell::new(false),
+        busy: AtomicBool::new(false),
         value: UnsafeCell::new(value),
     }))
 }
@@ -688,7 +692,7 @@ pub unsafe extern "C" fn openxcvr_unified_open_transport(
 #[no_mangle]
 pub unsafe extern "C" fn openxcvr_unified_close(p: *mut openxcvr_unified_xcvr) {
     swallow(|| {
-        if !p.is_null() && !(*p).busy.get() {
+        if !p.is_null() && !(*p).busy.load(Ordering::Acquire) {
             drop(Box::from_raw(p));
         }
     });

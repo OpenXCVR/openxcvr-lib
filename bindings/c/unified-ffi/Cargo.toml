@@ -11,4 +11,4 @@ name = "openxcvr_unified"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [dependencies]
-openxcvr = { path = "../../../crates/openxcvr" }
+openxcvr = { version = "0.3.0", path = "../../../crates/openxcvr" }
