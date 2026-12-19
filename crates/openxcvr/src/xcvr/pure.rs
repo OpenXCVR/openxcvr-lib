@@ -116,7 +116,16 @@ pub(super) fn invalid(concept: Concept, detail: impl std::fmt::Display) -> XcvrE
     )
 }
 pub(super) fn bytes(view: &Snapshot, range: Range) -> Result<Vec<u8>, XcvrError> {
-    supplied_bytes(view, range, view.generation, view.epoch).map_err(|e| match e {
+    bytes_from(view, range, view.generation, view.epoch)
+}
+
+fn bytes_from(
+    view: &impl ByteView,
+    range: Range,
+    generation: openxcvr_core::types::management::ModuleGeneration,
+    epoch: openxcvr_core::types::management::CacheEpoch,
+) -> Result<Vec<u8>, XcvrError> {
+    supplied_bytes(view, range, generation, epoch).map_err(|e| match e {
         InputError::InsufficientInput { .. } => missing("range"),
         _ => input(e),
     })
@@ -231,12 +240,33 @@ pub(crate) fn verify_standard_if_present(
     standard: Standard,
     view: &Snapshot,
 ) -> Result<(), XcvrError> {
-    match bytes(view, range(0, 1)) {
+    verify_header_if_present(standard, |range| bytes(view, range))
+}
+
+pub(super) fn verify_indexed_header_if_present(
+    standard: Standard,
+    observed: &super::indexed::Observed<'_, '_>,
+) -> Result<(), XcvrError> {
+    verify_header_if_present(standard, |range| {
+        bytes_from(
+            observed,
+            range,
+            observed.view.generation,
+            observed.view.epoch,
+        )
+    })
+}
+
+fn verify_header_if_present(
+    standard: Standard,
+    bytes: impl Fn(Range) -> Result<Vec<u8>, XcvrError>,
+) -> Result<(), XcvrError> {
+    match bytes(range(0, 1)) {
         Ok(identifier) => verify_identifier(standard, identifier[0])?,
         Err(e) if e.kind() == ErrorKind::NotSupplied => (),
         Err(e) => return Err(e),
     }
-    match bytes(view, revision_range(standard.family)) {
+    match bytes(revision_range(standard.family)) {
         Ok(reported) => verify_revision(standard, reported[0]),
         Err(e) if e.kind() == ErrorKind::NotSupplied => Ok(()),
         Err(e) => Err(e),

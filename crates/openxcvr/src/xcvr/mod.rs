@@ -9,6 +9,7 @@ mod firmware;
 mod firmware_update;
 mod handle;
 mod health;
+mod indexed;
 pub mod json;
 #[cfg(all(target_os = "linux", feature = "linux-i2c"))]
 mod kmod;

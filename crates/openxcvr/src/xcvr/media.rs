@@ -1,5 +1,6 @@
 //! CMIS descriptors and SFF compliance declarations over the same supplied
 //! view for planning and decoding. Neither calls a legacy page decoder.
+use super::indexed::{Observed, ViewIndex};
 use super::{pure, Concept, ErrorKind, Standard, Value, XcvrError};
 use crate::catalog::{self, FieldEntry, FieldQuery, LaneSelection};
 use crate::engine::{coalesce_field_reads, range_is_qualified_passive, PlannedRead};
@@ -9,9 +10,8 @@ use crate::generated::unified::{
 use openxcvr_core::observation::{
     evaluate_page_presence, field_raw_code, prerequisite_raw_code, PresenceOutcome,
 };
-use openxcvr_core::types::management::{ByteView, Range, RangeObservation, RangeOutcome, Snapshot};
+use openxcvr_core::types::management::{ByteView, Range, RangeOutcome, Snapshot};
 use pure::{Reason, Support};
-use std::collections::BTreeMap;
 
 const APPS: Concept = Concept::Applications;
 
@@ -57,55 +57,6 @@ impl Field<'_> {
 
     fn at(&self, bank: u8) -> FieldEntry<'static> {
         FieldEntry { bank, ..self.entry }
-    }
-}
-
-// All scan entry points are called after pure.rs validates the snapshot.
-// Snapshot::get revalidates the entire view on each lookup; doing that here
-// for every scalar would make high-bank supplied observations impractical.
-#[derive(Default)]
-struct ViewIndex {
-    starts: BTreeMap<(u8, u8, u8, u8), usize>,
-    seen: usize,
-}
-
-impl ViewIndex {
-    fn key(range: Range) -> (u8, u8, u8, u8) {
-        (range.address, range.page, range.bank, range.offset)
-    }
-
-    fn observe<'a, 'b>(&'b mut self, view: &'a Snapshot) -> Observed<'a, 'b> {
-        for (index, obs) in view.ranges.iter().enumerate().skip(self.seen) {
-            self.starts.insert(Self::key(obs.range), index);
-        }
-        self.seen = view.ranges.len();
-        Observed { view, index: self }
-    }
-}
-
-struct Observed<'a, 'b> {
-    view: &'a Snapshot,
-    index: &'b ViewIndex,
-}
-
-impl ByteView for Observed<'_, '_> {
-    fn get(&self, range: Range) -> Option<&RangeObservation> {
-        let (_, &i) = self
-            .index
-            .starts
-            .range(..=ViewIndex::key(range))
-            .next_back()?;
-        let observation = &self.view.ranges[i];
-        observation.range.contains(range).then_some(observation)
-    }
-}
-
-impl Observed<'_, '_> {
-    fn byte(&self, range: Range) -> Option<u8> {
-        self.get(range).and_then(|o| {
-            o.bytes()
-                .map(|b| b[usize::from(range.offset - o.range.offset)])
-        })
     }
 }
 

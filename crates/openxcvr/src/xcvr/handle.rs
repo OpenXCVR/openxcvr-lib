@@ -1,8 +1,9 @@
 //! Caller-directed acquisition, shared by transport handles and supplied-byte steps.
 use super::{
-    json, media, open::Capture, pure, status, summary, underneath, Area, Concept, ErrorKind,
-    FieldReading, Firmware, Health, Identity, LatchedFlags, Media, Monitoring, NamedValue,
-    OpenOptions, Page, PageSet, RawPage, Readings, Standard, Status, Summary, XcvrError,
+    indexed::ViewIndex, json, media, open::Capture, pure, status, summary, underneath, Area,
+    Concept, ErrorKind, FieldReading, Firmware, Health, Identity, LatchedFlags, Media, Monitoring,
+    NamedValue, OpenOptions, Page, PageSet, RawPage, Readings, Standard, Status, Summary,
+    XcvrError,
 };
 use crate::{catalog, engine};
 use openxcvr_core::{
@@ -911,6 +912,7 @@ struct PlanningProgress {
 
 struct Acquisition<P> {
     view: Snapshot,
+    index: ViewIndex,
     provenance: (ModuleGeneration, CacheEpoch),
     family: Option<Family>,
     plan: P,
@@ -924,6 +926,7 @@ impl<P: Fn(&Snapshot, &mut PlanningProgress) -> Result<pure::ReadPlan, XcvrError
     fn new(family: Option<Family>, verify: Option<Standard>, plan: P) -> Self {
         let provenance = (ModuleGeneration(0), CacheEpoch(0));
         Self {
+            index: ViewIndex::default(),
             provenance,
             view: Snapshot {
                 validity_interval: (MonoTime(0), MonoTime(0)),
@@ -970,7 +973,8 @@ impl<P: Fn(&Snapshot, &mut PlanningProgress) -> Result<pure::ReadPlan, XcvrError
                 .verify
                 .filter(|_| self.progress.header != HeaderPrelude::Reading)
             {
-                pure::verify_standard_if_present(standard, &self.view)?;
+                let observed = self.index.observe(&self.view);
+                pure::verify_indexed_header_if_present(standard, &observed)?;
             }
             if self.rounds == 256 {
                 return Err(internal("planner exceeded the round limit"));
@@ -998,19 +1002,12 @@ impl<P: Fn(&Snapshot, &mut PlanningProgress) -> Result<pure::ReadPlan, XcvrError
             .map_err(|_| internal("planner returned an invalid range"))?;
         // Only this acquisition appends to its view. Check the new extent
         // against existing ones without revalidating all prior range pairs.
-        if self.view.ranges.iter().any(|o| {
-            let prior = o.range;
-            prior.address == range.address
-                && prior.page == range.page
-                && prior.bank == range.bank
-                && u32::from(prior.offset) < range.end()
-                && u32::from(range.offset) < prior.end()
-        }) {
+        if self.index.overlaps(&self.view, range) {
             return Err(internal("planner repeated answered bytes"));
         }
         let detected = self.family.or_else(|| {
             let head = supplied_bytes(
-                &self.view,
+                &self.index.observe(&self.view),
                 Range {
                     address: 0x50,
                     bank: 0,
@@ -1029,6 +1026,9 @@ impl<P: Fn(&Snapshot, &mut PlanningProgress) -> Result<pure::ReadPlan, XcvrError
         Ok(Some(request))
     }
     fn record(&mut self, range: Range, outcome: RangeOutcome) {
+        // Only the planner's validated non-overlapping range (or disjoint
+        // prefix and suffix of it) reaches this point, with exact byte lengths.
+        self.index.record(range);
         self.view.ranges.push(RangeObservation {
             range,
             outcome,
