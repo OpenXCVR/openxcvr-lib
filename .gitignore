@@ -40,3 +40,6 @@ tests/fixtures/**/large/
 
 /.claude/*
 !/.claude/agents/
+
+# Local decision notes
+/DECISIONS.md
