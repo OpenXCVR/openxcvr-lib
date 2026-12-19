@@ -177,12 +177,13 @@ fn plan_entry(
         .try_into()
         .map_err(|_| PasswordEntryRefusal::InvalidSecretWidth)?;
     let mut secret = PasswordEntrySecret { buffer: [0; 128] };
-    use crate::generated::{v4_0, v5_0, v5_1, v5_2, v5_4};
+    use crate::generated::{v4_0, v5_0, v5_1, v5_2, v5_3, v5_4};
     let encode = match revision {
         Rev::CMIS_4_0 => v4_0::CmisLowerMemory::set_password_entry_area,
         Rev::CMIS_5_0 => v5_0::CmisLowerMemory::set_password_entry_area,
         Rev::CMIS_5_1 => v5_1::CmisLowerMemory::set_password_entry_area,
         Rev::CMIS_5_2 => v5_2::CmisLowerMemory::set_password_entry_area,
+        Rev::CMIS_5_3 => v5_3::CmisLowerMemory::set_password_entry_area,
         Rev::CMIS_5_4 => v5_4::CmisLowerMemory::set_password_entry_area,
         _ => return Err(PasswordEntryRefusal::UnsupportedRevisionOf(revision)),
     };

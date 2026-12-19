@@ -146,7 +146,7 @@ impl SelectorLayout {
     }
 
     /// The single selection whose uncertain `WriteBankPage` may advance to
-    /// final verification: CMIS 5.3, address `0x50`, bank 0, Page 01h.
+    /// final verification: qualified CMIS 5.x, address `0x50`, bank 0, Page 01h.
     ///
     /// CMIS 5.3 Table 8-1 (p. 136) lists Page 01h (Advertising) as an
     /// unbanked page, and §8.2.15 (pp. 159–160) has the module ignore Bank
@@ -156,9 +156,11 @@ impl SelectorLayout {
     /// recovers on. Banked pages (such as 10h and 9Fh) are excluded: a
     /// partial latch can leave them on the wrong bank with matching bytes.
     /// The schema agrees (`schemas/cmis/page-01h-advertising.yaml`, emitted
-    /// with `banked: false`). No other revision, page or bank qualifies.
+    /// with `banked: false`). No other page or bank qualifies.
     fn unbanked_page01(&self, selection: Selection) -> bool {
-        self.kind == LayoutKind::Cmis(Rev::CMIS_5_3)
+        self.revision()
+            .and_then(Rev::cmis_capabilities)
+            .is_some_and(|cap| cap.unbanked_page01_recovery)
             && selection
                 == (Selection {
                     address: 0x50,

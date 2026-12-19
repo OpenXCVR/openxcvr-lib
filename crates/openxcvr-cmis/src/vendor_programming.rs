@@ -172,7 +172,12 @@ pub(crate) fn supports_password_entry(revision: Rev) -> bool {
     use openxcvr_core::field_catalog::AccessKind;
     matches!(
         revision,
-        Rev::CMIS_4_0 | Rev::CMIS_5_0 | Rev::CMIS_5_1 | Rev::CMIS_5_2 | Rev::CMIS_5_4
+        Rev::CMIS_4_0
+            | Rev::CMIS_5_0
+            | Rev::CMIS_5_1
+            | Rev::CMIS_5_2
+            | Rev::CMIS_5_3
+            | Rev::CMIS_5_4
     ) && CATALOG.rows.iter().any(|row| {
         let range = password_entry_range();
         row.name == "password_entry_area"

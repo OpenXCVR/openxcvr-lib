@@ -6,13 +6,14 @@ use openxcvr_cmis::generated::union::CmisPage00hAdministrative as Page;
 const GENERATION: ModuleGeneration = ModuleGeneration(1);
 const EPOCH: CacheEpoch = CacheEpoch(2);
 
-const ALL_SIX_CMIS_REVISIONS: [Rev; 6] = [
+const ALL_CMIS_REVISIONS: [Rev; 7] = [
     Rev::CMIS_3_0,
     Rev::CMIS_4_0,
     Rev::CMIS_5_0,
     Rev::CMIS_5_1,
     Rev::CMIS_5_2,
     Rev::CMIS_5_3,
+    Rev::CMIS_5_4,
 ];
 
 fn range(offset: u8, len: u16) -> Range {
@@ -96,7 +97,7 @@ fn independent_witness() -> Snapshot {
 }
 
 #[test]
-fn cmis_six_revisions_layouts_match_the_schema_and_actual_identity_tables() {
+fn cmis_known_revisions_layouts_match_the_schema_and_actual_identity_tables() {
     // Exact primary tables for all six revisions establish these identical ranges.
     let schema = [
         Page::VENDOR_NAME_RANGE,
@@ -118,7 +119,7 @@ fn cmis_six_revisions_layouts_match_the_schema_and_actual_identity_tables() {
         ],
         [(182, 2), (184, 2), (186, 2), (188, 2)]
     );
-    for revision in ALL_SIX_CMIS_REVISIONS {
+    for revision in ALL_CMIS_REVISIONS {
         let layout = cmis_identity_layout(revision).unwrap();
         assert_eq!(layout.revision, revision);
         assert_eq!(
@@ -143,8 +144,8 @@ fn cmis_six_revisions_layouts_match_the_schema_and_actual_identity_tables() {
 }
 
 #[test]
-fn cmis_six_revisions_decode_only_the_supplied_identity_spans() {
-    for revision in ALL_SIX_CMIS_REVISIONS {
+fn cmis_known_revisions_decode_only_the_supplied_identity_spans() {
+    for revision in ALL_CMIS_REVISIONS {
         let view = identity();
         let info = decode_cmis_identity_supplied(&view, revision, GENERATION, EPOCH).unwrap();
         assert_eq!(info.name, "EXAMPLE");
@@ -208,8 +209,8 @@ fn cmis_six_revisions_decode_only_the_supplied_identity_spans() {
 }
 
 #[test]
-fn cmis_six_revisions_decode_independent_test_vector() {
-    for revision in ALL_SIX_CMIS_REVISIONS {
+fn cmis_known_revisions_decode_independent_test_vector() {
+    for revision in ALL_CMIS_REVISIONS {
         let view = independent_witness();
         let info = decode_cmis_identity_supplied(&view, revision, GENERATION, EPOCH).unwrap();
         assert_eq!(info.name, "QUALIFY-LAB");
@@ -223,7 +224,7 @@ fn cmis_six_revisions_decode_independent_test_vector() {
 
 #[test]
 fn all_six_revisions_reject_incomplete_conflicting_or_stale_supplied_ranges() {
-    for revision in ALL_SIX_CMIS_REVISIONS {
+    for revision in ALL_CMIS_REVISIONS {
         let decode =
             |view: &Snapshot| decode_cmis_identity_supplied(view, revision, GENERATION, EPOCH);
         for index in 0..6 {
@@ -301,7 +302,7 @@ fn identity_does_not_guess_other_revisions_or_families() {
         Rev {
             family: Family::Cmis,
             major: 5,
-            minor: 4,
+            minor: 5,
         },
         Rev {
             family: Family::Cmis,
@@ -348,7 +349,7 @@ fn unsupported_revisions_fail_early_without_byte_view_access() {
         Rev {
             family: Family::Cmis,
             major: 5,
-            minor: 4,
+            minor: 5,
         },
         Rev {
             family: Family::Cmis,

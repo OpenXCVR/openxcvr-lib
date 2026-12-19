@@ -852,6 +852,23 @@ fn pair_pending(state: &SelectorState, bank: u8, page: u8) {
 }
 
 #[test]
+fn unbanked_page01_pair_recovery_is_qualified_for_known_cmis_5_x() {
+    for cap in Rev::CMIS_CAPABILITIES
+        .iter()
+        .filter(|cap| cap.rev.major == 5)
+    {
+        let layout = cmis(cap.rev);
+        let state = start(&fresh(), target(0, 1), &layout, 1);
+        let initial = read(&state, &[2, 1]);
+        let verifying = uncertain_page01_pair(&initial.state);
+        assert_eq!(
+            read(&verifying, &[0, 1]).data_permission,
+            DataPermission::Granted(target(0, 1))
+        );
+    }
+}
+
+#[test]
 fn uncertain_bank_zero_page01_pair_reaches_exact_verification_on_cmis_5_3() {
     let layout = cmis(Rev::CMIS_5_3);
     // Real USB reports Uncertain for every submitted write: [2,1] -> [0,1].

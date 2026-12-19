@@ -62,6 +62,28 @@ fn reviewed_wall_validity_rebases_and_fails_closed() {
 }
 
 #[test]
+fn extended_admission_uses_capability_and_command_revision() {
+    use openxcvr_cmis::adapter::cdb::CdbOp;
+    for cap in Rev::CMIS_CAPABILITIES {
+        let mut q = review();
+        let mut f = admission_facts();
+        q.revision = cap.rev;
+        f.revision_byte = cap.wire_byte;
+        let r = CdbRequest {
+            revision: cap.rev,
+            lpl: &[0, 0, 1, 0],
+            ..request(0x0280)
+        };
+        assert_eq!(
+            admit_cdb(r, admission(&f, &q)).is_ok(),
+            cap.managed_cdb && CdbOp::DataMonitoringControls.check_rev(cap.rev).is_ok(),
+            "{:?}",
+            cap.rev
+        );
+    }
+}
+
+#[test]
 fn extended_admission_rejects_replayed_facts() {
     let q = review();
     let mut f = admission_facts();

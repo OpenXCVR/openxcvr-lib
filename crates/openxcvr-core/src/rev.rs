@@ -57,8 +57,10 @@ pub struct CmisCapabilities {
     pub npsm: bool,
     /// Whether this revision supports the CMIS 5.x managed CDB mailbox contract (5.0+).
     pub managed_cdb: bool,
-    /// Whether this revision has a certified supplied-identity layout (`3.0..=5.3`).
+    /// Whether this revision has a certified supplied-identity layout (`3.0..=5.4`).
     pub identity_layout: bool,
+    /// Whether unbanked Page 01h permits exact selector readback recovery (5.x).
+    pub unbanked_page01_recovery: bool,
     /// Whether CMIS 5.4 sentinel values apply to DOM temperature/voltage monitors.
     pub dom_sentinel_unknowns: bool,
 }
@@ -118,6 +120,7 @@ impl Rev {
             npsm: false,
             managed_cdb: false,
             identity_layout: true,
+            unbanked_page01_recovery: false,
             dom_sentinel_unknowns: false,
         },
         CmisCapabilities {
@@ -129,6 +132,7 @@ impl Rev {
             npsm: false,
             managed_cdb: false,
             identity_layout: true,
+            unbanked_page01_recovery: false,
             dom_sentinel_unknowns: false,
         },
         CmisCapabilities {
@@ -140,6 +144,7 @@ impl Rev {
             npsm: false,
             managed_cdb: true,
             identity_layout: true,
+            unbanked_page01_recovery: true,
             dom_sentinel_unknowns: false,
         },
         CmisCapabilities {
@@ -151,6 +156,7 @@ impl Rev {
             npsm: true,
             managed_cdb: true,
             identity_layout: true,
+            unbanked_page01_recovery: true,
             dom_sentinel_unknowns: false,
         },
         CmisCapabilities {
@@ -162,6 +168,7 @@ impl Rev {
             npsm: true,
             managed_cdb: true,
             identity_layout: true,
+            unbanked_page01_recovery: true,
             dom_sentinel_unknowns: false,
         },
         CmisCapabilities {
@@ -173,6 +180,7 @@ impl Rev {
             npsm: true,
             managed_cdb: true,
             identity_layout: true,
+            unbanked_page01_recovery: true,
             dom_sentinel_unknowns: false,
         },
         CmisCapabilities {
@@ -183,7 +191,8 @@ impl Rev {
             application_records: true,
             npsm: true,
             managed_cdb: true,
-            identity_layout: false,
+            identity_layout: true,
+            unbanked_page01_recovery: true,
             dom_sentinel_unknowns: true,
         },
     ];

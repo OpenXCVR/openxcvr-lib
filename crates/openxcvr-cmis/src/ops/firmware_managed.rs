@@ -7,8 +7,8 @@ use crate::{
     generated::CmisCdbStatus,
     managed_cdb::{
         admission_capabilities, admit_firmware_command, admit_firmware_epl_write,
-        fresh_passive_bytes, CdbAction, CdbAdmission, CdbEvent, CdbIdentity, CdbInputError,
-        CdbLiveFacts, CdbOutcome, CdbRefusal, ManagedCdbExchange, ManagedCdbReply,
+        fresh_passive_bytes, managed_command_at, CdbAction, CdbAdmission, CdbEvent, CdbIdentity,
+        CdbInputError, CdbLiveFacts, CdbOutcome, CdbRefusal, ManagedCdbExchange, ManagedCdbReply,
     },
 };
 
@@ -54,7 +54,9 @@ fn features(
 ) -> Result<FirmwareManagementFeatures, ManagedFirmwareError> {
     // CMIS 5.3 Table 9-9. Caller supplies the correlated, checksum-validated
     // 0041h body, not a mailbox read taken independently of that command.
-    if admission.facts.revision_byte != 0x53 {
+    if !Rev::from_major_byte_cmis(admission.facts.revision_byte)
+        .is_some_and(|rev| managed_command_at(rev, CdbOp::FirmwareManagementFeatures))
+    {
         return Err(CdbRefusal::RequestNotAdmitted.into());
     }
     let wanted = Range {
@@ -203,7 +205,7 @@ pub fn begin_managed_download(
     start(image_size, header, max_chunks, caps, admission)
 }
 
-/// Admit Start using a consumed, settled managed CMIS 5.3 `0041h` exchange.
+/// Admit Start using a consumed, settled managed CMIS 5.x `0041h` exchange.
 /// The download must follow it in the same module generation and cache epoch
 /// with a newer operation ID and nondecreasing monotonic time. The caller
 /// retains custody between commands and establishes image/vendor compatibility.
@@ -223,7 +225,8 @@ pub fn begin_managed_download_from_exchange(
 ) -> Result<ManagedFirmwareCommand, ManagedFirmwareError> {
     let audit = exchange.audit_description();
     if audit.opcode != CdbOp::FirmwareManagementFeatures.opcode()
-        || audit.revision != Rev::CMIS_5_3
+        || !managed_command_at(audit.revision, CdbOp::FirmwareManagementFeatures)
+        || audit.revision.to_major_byte_cmis() != Some(admission.facts.revision_byte)
         || exchange.evidence().outstanding.is_some()
         || exchange.evidence().mailbox_unresolved
     {

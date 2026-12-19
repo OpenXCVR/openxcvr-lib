@@ -130,7 +130,10 @@ fn malformed_or_unadmitted_input_returns_only_a_typed_refusal() {
     );
     for revision in [
         Rev::CMIS_3_0,
-        Rev::CMIS_5_3,
+        Rev {
+            minor: 5,
+            ..Rev::CMIS_5_4
+        },
         Rev {
             family: openxcvr_core::rev::Family::Sff8472,
             major: 4,
@@ -324,7 +327,13 @@ fn validation_row_admits_only_vendor_programming_and_preserves_planner_refusals(
     );
     assert_eq!(
         validate_write(&request, Rev::CMIS_5_3, &capabilities),
-        Err(Refusal::UnsupportedRevision(Rev::CMIS_5_3))
+        plan_vendor_programming(Rev::CMIS_5_3, Some(&[0; 4]), &ranges)
+    );
+    assert_eq!(
+        validate_write(&request, Rev::CMIS_5_3, &capabilities)
+            .unwrap()
+            .revision,
+        Rev::CMIS_5_3
     );
     for revision in [Rev::CMIS_4_0, Rev::CMIS_5_3] {
         assert_eq!(

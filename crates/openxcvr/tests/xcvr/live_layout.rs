@@ -408,6 +408,7 @@ fn supplied_cmis_identity_is_schema_derived_and_revision_gated() {
         Rev::CMIS_5_1,
         Rev::CMIS_5_2,
         Rev::CMIS_5_3,
+        Rev::CMIS_5_4,
     ] {
         let layout = cmis_identity_layout(rev).unwrap();
         assert_eq!(layout.revision, rev);
@@ -430,7 +431,7 @@ fn supplied_cmis_identity_is_schema_derived_and_revision_gated() {
         Rev {
             family: Family::Cmis,
             major: 5,
-            minor: 4,
+            minor: 5,
         },
     ] {
         assert_eq!(

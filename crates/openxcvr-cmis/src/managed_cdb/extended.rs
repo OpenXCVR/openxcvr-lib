@@ -252,7 +252,8 @@ impl ManagedCdbExchange {
 /// Download commands use the typed transaction in [`crate::ops::firmware`];
 /// an arbitrary `CdbCommand` implementation is not admission. The three
 /// information commands retain their existing revision and wire contracts.
-/// New commands are qualified to the CMIS 5.3 tables cited below only.
+/// The managed 5.x mailbox and the command catalog must both admit the revision;
+/// the request shapes below reference the CMIS 5.3 tables.
 ///
 /// Deliberately outside managed admission:
 ///
@@ -282,7 +283,9 @@ pub fn admit_cdb(
         (0x0100, []) if managed_command_at(request.revision, CdbOp::GetFirmwareInfo) => {
             CommandDescriptor::FirmwareInfo
         }
-        _ if request.revision == Rev::CMIS_5_3 => CommandDescriptor::Extended(contract(op, lpl)?),
+        _ if CdbOp::from_opcode(op).is_some_and(|op| managed_command_at(request.revision, op)) => {
+            CommandDescriptor::Extended(contract(op, lpl)?)
+        }
         _ => return Err(CdbRefusal::RequestNotAdmitted),
     };
     bind_and_admit(request, admission, command, &[])
@@ -366,11 +369,16 @@ fn admit_firmware_payload(
     epl: &[u8],
     admission: CdbAdmission<'_>,
 ) -> Result<ManagedCdbExchange, CdbRefusal> {
-    if admission.facts.revision_byte != 0x53 {
+    let revision = Rev::from_major_byte_cmis(admission.facts.revision_byte)
+        .filter(|rev| managed_command_at(*rev, CdbOp::FirmwareManagementFeatures))
+        .ok_or(CdbRefusal::RequestNotAdmitted)?;
+    // Abort and EPL Write have transaction-only codecs, not public catalog
+    // opcodes. Their admission is governed by the managed FW feature gate.
+    if CdbOp::from_opcode(opcode).is_some_and(|op| !managed_command_at(revision, op)) {
         return Err(CdbRefusal::RequestNotAdmitted);
     }
     let request = CdbRequest {
-        revision: Rev::CMIS_5_3,
+        revision,
         opcode,
         address: 0x50,
         instance: 1,

@@ -49,7 +49,7 @@ fn exact_one_write_with_generated_big_endian_encoding_and_nothing_else() {
 fn only_explicitly_admitted_revision_bytes_reach_password_entry() {
     for revision in 0..=255 {
         let result = plan_password_entry(Family::Cmis, revision, Some(&SENTINEL));
-        if matches!(revision, 0x40 | 0x50 | 0x51 | 0x52 | 0x54) {
+        if matches!(revision, 0x40 | 0x50 | 0x51 | 0x52 | 0x53 | 0x54) {
             assert!(result.is_ok());
         } else {
             assert_eq!(
@@ -180,11 +180,19 @@ fn every_diagnostic_surface_is_secret_free() {
 
 #[test]
 fn revision_typed_entry_matches_the_byte_form_and_refuses_unadmitted_revisions() {
-    let by_rev = plan_password_entry_for_revision(Rev::CMIS_4_0, Some(&SENTINEL)).unwrap();
-    let by_byte = prepare();
-    assert_eq!(by_rev.plan(), by_byte.plan());
-    assert_eq!(by_rev.secret().as_bytes(), by_byte.secret().as_bytes());
-    for revision in [Rev::CMIS_3_0, Rev::CMIS_5_3] {
+    for (revision, byte) in [(Rev::CMIS_4_0, 0x40), (Rev::CMIS_5_3, 0x53)] {
+        let by_rev = plan_password_entry_for_revision(revision, Some(&SENTINEL)).unwrap();
+        let by_byte = plan_password_entry(Family::Cmis, byte, Some(&SENTINEL)).unwrap();
+        assert_eq!(by_rev.plan(), by_byte.plan());
+        assert_eq!(by_rev.secret().as_bytes(), &SENTINEL);
+    }
+    for revision in [
+        Rev::CMIS_3_0,
+        Rev {
+            minor: 5,
+            ..Rev::CMIS_5_4
+        },
+    ] {
         assert_eq!(
             plan_password_entry_for_revision(revision, Some(&SENTINEL)).unwrap_err(),
             PasswordEntryRefusal::UnsupportedRevisionOf(revision)

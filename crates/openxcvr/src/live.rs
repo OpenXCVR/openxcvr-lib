@@ -449,6 +449,7 @@ pub fn cmis_identity_layout(
         Rev::CMIS_5_1 => layout_for!(openxcvr_cmis::generated::v5_1::CmisPage00hAdministrative),
         Rev::CMIS_5_2 => layout_for!(openxcvr_cmis::generated::v5_2::CmisPage00hAdministrative),
         Rev::CMIS_5_3 => layout_for!(openxcvr_cmis::generated::v5_3::CmisPage00hAdministrative),
+        Rev::CMIS_5_4 => layout_for!(openxcvr_cmis::generated::v5_4::CmisPage00hAdministrative),
         _ => return Err(InputError::UnsupportedRevision(revision)),
     };
     Ok(layout)

@@ -221,6 +221,7 @@ fn identity_layout_carries_the_identifier_range() {
         Rev::CMIS_5_1,
         Rev::CMIS_5_2,
         Rev::CMIS_5_3,
+        Rev::CMIS_5_4,
     ] {
         let layout = cmis_identity_layout(revision).unwrap();
         assert_eq!(layout.identifier, Some(range(0x50, 0, 1)), "{revision:?}");
