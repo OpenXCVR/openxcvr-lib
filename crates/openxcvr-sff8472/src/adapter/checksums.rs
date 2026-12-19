@@ -1,6 +1,7 @@
+use super::a2h::A2h;
 use openxcvr_core::{
     error::ModuleError,
-    transport::{Transport, I2C_ADDR_SFF8472_BASE, I2C_ADDR_SFF8472_DIAG},
+    transport::{Transport, I2C_ADDR_SFF8472_BASE},
     types::{ChecksumEntry, ChecksumStatus},
 };
 
@@ -13,9 +14,9 @@ pub(super) fn checksums(t: &mut dyn Transport) -> Result<ChecksumStatus, ModuleE
 
     // A0h byte 92: DMI implemented (bit 6) and address change required
     // (bit 2). Do not read A2h unless direct diagnostics access is advertised.
-    let cc_dmi = if a0[92] & 0x44 == 0x40 {
+    let cc_dmi = if let Some(mut access) = A2h::from_advertisement(t, a0[92]) {
         let mut a2 = [0u8; 96];
-        t.read(I2C_ADDR_SFF8472_DIAG, 0, 0, 0, &mut a2)?;
+        access.read(0, &mut a2)?;
         let computed = a2[0..95].iter().fold(0u8, |acc, &b| acc.wrapping_add(b));
         Some(ChecksumEntry {
             stored: a2[95],

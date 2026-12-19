@@ -15,6 +15,7 @@ use openxcvr_core::{
 };
 
 use super::{
+    a2h::A2h,
     calibration::{
         apply_linear_f64, apply_rx_power_polynomial, cal_mode, linear_constants,
         rx_power_coefficients, CalMode,
@@ -118,21 +119,26 @@ pub(super) fn evaluate_thresholds(
     t: &mut dyn Transport,
     ctx: Option<Ctx>,
 ) -> Result<Sff8472ThresholdEvaluations, ModuleError> {
-    let a2h = read_a2h(t, ctx)?;
+    let mut access = A2h::open(t)?;
+    let mode = cal_mode(&access)?;
+    let a2h = read_a2h(&mut access, ctx)?;
     // Read the five base live monitors at A2h:96..=105 together so monitor
     // evaluation and threshold comparison use identical f64 calibration
     // arithmetic without prematurely narrowing through f32.
     let mut monitors = [0u8; 10];
-    t.read(0xA2, 0, 0, 96, &mut monitors)?;
+    access.read(96, &mut monitors)?;
     let temp_raw = i16::from_be_bytes([monitors[0], monitors[1]]);
     let vcc_raw = u16::from_be_bytes([monitors[2], monitors[3]]);
     let tx_bias_raw = u16::from_be_bytes([monitors[4], monitors[5]]);
     let tx_power_raw = u16::from_be_bytes([monitors[6], monitors[7]]);
     let rx_power_raw = u16::from_be_bytes([monitors[8], monitors[9]]);
 
-    let external = match cal_mode(t)? {
+    let external = match mode {
         CalMode::Internal => None,
-        CalMode::External => Some((linear_constants(t)?, rx_power_coefficients(t)?)),
+        CalMode::External => Some((
+            linear_constants(&mut access)?,
+            rx_power_coefficients(&mut access)?,
+        )),
     };
     let linear = |raw: f64, i: usize| match external {
         None => raw,

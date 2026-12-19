@@ -1,3 +1,4 @@
+use super::a2h::A2h;
 use super::pages::read_a2h;
 use openxcvr_core::{
     error::ModuleError,
@@ -27,7 +28,7 @@ pub(super) fn module_flags(
     //   [8..15] = A2h:113 bits 7..0  (rx_power alarms + reserved)
     //   [16..23]= A2h:116 bits 7..0  (temp/vcc/bias/power warnings)
     //   [24..31]= A2h:117 bits 7..0  (rx_power warnings + reserved)
-    let a2h = read_a2h(t, ctx)?;
+    let a2h = read_a2h(&mut A2h::open(t)?, ctx)?;
     let f = &a2h.alarm_warning_flag;
     Ok(ModuleFlags {
         // A2h:110.0 Data_Not_Ready (Table 9-16): the module does not yet

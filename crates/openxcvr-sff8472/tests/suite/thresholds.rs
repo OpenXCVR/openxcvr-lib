@@ -224,7 +224,7 @@ fn rejects_non_finite_external_rx_power_coefficients() {
 
     // Internally calibrated modules ignore unused A2h:56-75 bytes even if 0xFF.
     let mut int_a0h = base_a0h;
-    int_a0h[92] = 0x20; // internal calibration
+    int_a0h[92] = 0x60; // internal calibration
     let mut int_a2h = base_a2h;
     int_a2h[56..76].fill(0xFF);
     let module = Sff8472Module::open(SharedTransport {
@@ -243,7 +243,7 @@ fn evaluates_large_external_rx_polynomial_in_f64_without_f32_overflow() {
     // sample=65535 trips inclusive high_alarm and high_warning.
     for c0 in [1e20f32, 1e30f32] {
         let mut a0h = [0u8; 256];
-        a0h[92] = 0x10; // external calibration
+        a0h[92] = 0x50; // external calibration
         let mut a2h = [0u8; 256];
         // RX power thresholds at A2h:32..40 = [high_alarm=65535, low_alarm=1, high_warning=65535, low_warning=1]
         for (i, word) in [65535u16, 1u16, 65535u16, 1u16].into_iter().enumerate() {

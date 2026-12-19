@@ -1,3 +1,4 @@
+use super::a2h::A2h;
 use super::calibration::{apply_linear, cal_mode, linear_constants, rx_power_polynomial, CalMode};
 use super::pages::read_a2h;
 use openxcvr_core::{error::ModuleError, transport::Transport, types::LaneStatus};
@@ -11,16 +12,17 @@ pub(super) fn lanes(
     t: &mut dyn Transport,
     ctx: Option<Ctx>,
 ) -> Result<Vec<LaneStatus>, ModuleError> {
-    let mode = cal_mode(t)?;
+    let mut access = A2h::open(t)?;
+    let mode = cal_mode(&access)?;
     let consts = if matches!(mode, CalMode::External) {
-        Some(linear_constants(t)?)
+        Some(linear_constants(&mut access)?)
     } else {
         None
     };
 
-    let tx_bias_raw = read_u16(t, 0xA2, 100)?;
-    let tx_power_raw = read_u16(t, 0xA2, 102)?;
-    let rx_power_raw = read_u16(t, 0xA2, 104)?;
+    let tx_bias_raw = read_u16(&mut access, 100)?;
+    let tx_power_raw = read_u16(&mut access, 102)?;
+    let rx_power_raw = read_u16(&mut access, 104)?;
 
     let tx_bias_ma = match &consts {
         None => tx_bias_raw as f32 * 0.002,
@@ -33,7 +35,7 @@ pub(super) fn lanes(
     let rx_power_mw = match &consts {
         None => rx_power_raw as f32 / 10000.0,
         Some(_) => {
-            let mw = (rx_power_polynomial(t, rx_power_raw)? * 0.0001) as f32;
+            let mw = (rx_power_polynomial(&mut access, rx_power_raw)? * 0.0001) as f32;
             if !mw.is_finite() {
                 return Err(ModuleError::Decode(
                     "A2h:56-75 - calibrated Rx power overflows f32".into(),
@@ -43,7 +45,7 @@ pub(super) fn lanes(
         }
     };
 
-    let a2h = read_a2h(t, ctx)?;
+    let a2h = read_a2h(&mut access, ctx)?;
 
     Ok(vec![LaneStatus {
         index: 1,
@@ -72,8 +74,8 @@ pub(super) fn lanes(
     }])
 }
 
-fn read_u16(t: &mut dyn Transport, slave_addr: u8, offset: u8) -> Result<u16, ModuleError> {
+fn read_u16(t: &mut A2h<'_>, offset: u8) -> Result<u16, ModuleError> {
     let mut buf = [0u8; 2];
-    t.read(slave_addr, 0, 0, offset, &mut buf)?;
+    t.read(offset, &mut buf)?;
     Ok(u16::from_be_bytes(buf))
 }

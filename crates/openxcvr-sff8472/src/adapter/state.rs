@@ -1,3 +1,4 @@
+use super::a2h::A2h;
 use super::flags::{
     TEMP_HIGH_ALARM, TEMP_HIGH_WARNING, TEMP_LOW_ALARM, TEMP_LOW_WARNING, VCC_HIGH_ALARM,
     VCC_HIGH_WARNING, VCC_LOW_ALARM, VCC_LOW_WARNING,
@@ -33,10 +34,9 @@ pub(super) fn module_state(
             vcc_warning: false,
         });
     }
-    if a0h.address_change_required {
-        return Err(ModuleError::Unsupported);
-    }
-    let a2h = read_a2h(t, ctx)?;
+    let mut access =
+        A2h::from_advertisement(t, a0h.diagnostics_type).ok_or(ModuleError::Unsupported)?;
+    let a2h = read_a2h(&mut access, ctx)?;
     let f = &a2h.alarm_warning_flag;
 
     let mut status_parts = Vec::new();

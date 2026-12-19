@@ -1,14 +1,17 @@
+use super::a2h::A2h;
 use super::calibration::{apply_linear, cal_mode, linear_constants, CalMode};
 use openxcvr_core::{error::ModuleError, transport::Transport};
 
 pub(super) fn temperature_celsius(t: &mut dyn Transport) -> Result<Option<f32>, ModuleError> {
+    let mut access = A2h::open(t)?;
+    let mode = cal_mode(&access)?;
     let mut buf = [0u8; 2];
-    t.read(0xA2, 0, 0, 96, &mut buf)?;
+    access.read(96, &mut buf)?;
     let raw = i16::from_be_bytes(buf);
-    match cal_mode(t)? {
+    match mode {
         CalMode::Internal => Ok(Some(raw as f32 / 256.0)),
         CalMode::External => {
-            let c = linear_constants(t)?;
+            let c = linear_constants(&mut access)?;
             // Temperature raw and offset are signed and the calibrated result
             // remains in 1/256 degree-C parameter LSBs.
             let calibrated_lsb = apply_linear(raw, c[2].0, c[2].1);
@@ -18,13 +21,15 @@ pub(super) fn temperature_celsius(t: &mut dyn Transport) -> Result<Option<f32>, 
 }
 
 pub(super) fn supply_voltage_v(t: &mut dyn Transport) -> Result<Option<f32>, ModuleError> {
+    let mut access = A2h::open(t)?;
+    let mode = cal_mode(&access)?;
     let mut buf = [0u8; 2];
-    t.read(0xA2, 0, 0, 98, &mut buf)?;
+    access.read(98, &mut buf)?;
     let raw = u16::from_be_bytes(buf);
-    match cal_mode(t)? {
+    match mode {
         CalMode::Internal => Ok(Some(raw as f32 * 0.0001)),
         CalMode::External => {
-            let c = linear_constants(t)?;
+            let c = linear_constants(&mut access)?;
             Ok(Some(apply_linear(raw, c[3].0, c[3].1) * 0.0001))
         }
     }
@@ -78,7 +83,7 @@ mod tests {
             a0: [0; 256],
             a2: [0; 256],
         };
-        transport.a0[92] = 0x10;
+        transport.a0[92] = 0x50;
         transport.a2[96..98].copy_from_slice(&(-512i16).to_be_bytes());
         transport.a2[84..86].copy_from_slice(&0x0100u16.to_be_bytes());
         transport.a2[86..88].copy_from_slice(&(-256i16).to_be_bytes());

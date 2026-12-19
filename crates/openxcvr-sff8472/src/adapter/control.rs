@@ -11,7 +11,7 @@
 //! and each write touches exactly one bit, read-modify-write, so sibling
 //! bits in the byte survive.
 
-use super::Ctx;
+use super::{a2h::A2h, Ctx};
 use openxcvr_core::{error::ModuleError, transport::Transport, Rev};
 
 /// A2h byte holding the optional status/control bits (Table 9-16).
@@ -26,34 +26,15 @@ const SOFT_RATE_SELECT_RS0: u8 = 1 << 3;
 /// Soft RS(1) Select (A2h:118.3, schema row `soft_rate_select_rs1`).
 const SOFT_RATE_SELECT_RS1: u8 = 1 << 3;
 
-fn read_byte(t: &mut dyn Transport, offset: u8) -> Result<u8, ModuleError> {
-    let mut buf = [0u8; 1];
-    t.read(
-        openxcvr_core::transport::I2C_ADDR_SFF8472_DIAG,
-        0,
-        0,
-        offset,
-        &mut buf,
-    )?;
-    Ok(buf[0])
-}
-
-fn write_byte(t: &mut dyn Transport, offset: u8, value: u8) -> Result<(), ModuleError> {
-    t.write(
-        openxcvr_core::transport::I2C_ADDR_SFF8472_DIAG,
-        0,
-        0,
-        offset,
-        &[value],
-    )
-}
-
 /// Flip exactly one masked bit in one control byte, leaving every sibling
 /// bit of the byte untouched.
 fn rmw_bit(t: &mut dyn Transport, offset: u8, mask: u8, set: bool) -> Result<(), ModuleError> {
-    let byte = read_byte(t, offset)?;
+    let mut access = A2h::open(t)?;
+    let mut buf = [0];
+    access.read(offset, &mut buf)?;
+    let [byte] = buf;
     let byte = if set { byte | mask } else { byte & !mask };
-    write_byte(t, offset, byte)
+    access.write(offset, &[byte])
 }
 
 /// Set the Soft TX Disable Select bit (A2h:110.6, Table 9-16). Writing '1'

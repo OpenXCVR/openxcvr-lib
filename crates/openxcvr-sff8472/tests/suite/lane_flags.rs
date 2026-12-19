@@ -19,7 +19,7 @@ impl Pages {
     fn with_compliance(compliance: u8, a2h: [u8; 256]) -> Self {
         let mut a0h = [0u8; 256];
         a0h[0] = 0x03; // SFP/SFP+/SFP28 identifier
-        a0h[92] = 0b0010_0000; // internally calibrated
+        a0h[92] = 0x60; // directly addressable and internally calibrated
         a0h[94] = compliance;
         Self { a0h, a2h }
     }
@@ -116,7 +116,7 @@ fn lanes_report_no_tx_los_or_cdr_lol() {
 fn rev_12_4_module(a2h: [u8; 256], ddi: bool, options: [u8; 2]) -> Sff8472Module<Pages> {
     let mut pages = Pages::with_compliance(0x09, a2h);
     pages.a0h[64..66].copy_from_slice(&options);
-    pages.a0h[92] |= if ddi { 0x40 } else { 0 };
+    pages.a0h[92] = if ddi { 0x60 } else { 0x20 };
     let module = Sff8472Module::open(pages).expect("rev 12.4 opens");
     assert_eq!(module.detected_rev(), Some(Rev::SFF8472_12_4));
     module

@@ -8,6 +8,7 @@
 //! since 11.4, Page 02h tunability since 12.5) live in the per-revision
 //! readers; these projections deliberately re-derive none of them.
 
+use super::a2h::A2h;
 use openxcvr_core::rev::Rev;
 use openxcvr_core::{error::ModuleError, transport::Transport, DetectError};
 
@@ -27,7 +28,7 @@ pub(super) struct A0hCommon {
     pub signaling_rate_nominal: u8,
     pub connector_name: String,
     pub digital_diagnostics_implemented: bool,
-    pub address_change_required: bool,
+    pub diagnostics_type: u8,
 }
 
 /// Private common projection of the A2h diagnostics page (the fields the
@@ -78,7 +79,7 @@ macro_rules! project_a0h {
             signaling_rate_nominal: page.signaling_rate_nominal,
             connector_name: page.connector_type.name(),
             digital_diagnostics_implemented: page.digital_diagnostics_implemented,
-            address_change_required: page.address_change_required,
+            diagnostics_type: $buf[92],
         }
     }};
 }
@@ -143,17 +144,11 @@ pub(super) fn read_a0h(t: &mut dyn Transport, ctx: Option<Ctx>) -> Result<A0hCom
 
 /// Read and decode the A2h diagnostics base page through the
 /// revision-specialised reader selected by the frozen `ctx`.
-pub(super) fn read_a2h(t: &mut dyn Transport, ctx: Option<Ctx>) -> Result<A2hCommon, ModuleError> {
+pub(super) fn read_a2h(t: &mut A2h<'_>, ctx: Option<Ctx>) -> Result<A2hCommon, ModuleError> {
     // The generated decoder takes a 256-byte image, but all projected
     // fields are in the base window. Never consume optional upper-page latches.
     let mut buf = [0u8; 256];
-    t.read(
-        openxcvr_core::transport::I2C_ADDR_SFF8472_DIAG,
-        0,
-        0,
-        0,
-        &mut buf[..128],
-    )?;
+    t.read(0, &mut buf[..128])?;
     use crate::generated as g;
     match ctx {
         None => Ok(project_a2h!(

@@ -1,6 +1,7 @@
 //! SFF-8472 module adapter: the unified [`Module`]
 //! surface translated down to the A0h/A2h byte locations.
 
+mod a2h;
 mod applications;
 mod calibration;
 mod checksums;
@@ -204,7 +205,10 @@ mod dispatch_tests {
         ) -> Result<(), ModuleError> {
             let src = match address {
                 0xA0 => &self.a0[offset as usize..],
-                0xA2 => &self.a2[offset as usize..],
+                0xA2 => {
+                    assert!(self.a0[92] & 0x44 == 0x40, "unqualified A2h read");
+                    &self.a2[offset as usize..]
+                }
                 _ => return Err(ModuleError::Io("bad address".into())),
             };
             out.copy_from_slice(&src[..out.len()]);
@@ -224,8 +228,61 @@ mod dispatch_tests {
             a2: [0; 256],
         };
         t.a0[0] = 0x03;
+        t.a0[92] = 0x60; // Direct diagnostics and internal calibration.
         t.a0[94] = compliance;
         t
+    }
+
+    #[test]
+    fn all_diagnostics_entry_points_refuse_unaddressable_a2h() {
+        for diagnostics_type in [0x20, 0x24, 0x64] {
+            let mut t = transport_with(0x09);
+            t.a0[92] = diagnostics_type;
+            let module = Sff8472Module::open(t).unwrap();
+            assert!(matches!(
+                module.temperature_celsius(),
+                Err(ModuleError::Unsupported)
+            ));
+            assert!(matches!(
+                module.supply_voltage_v(),
+                Err(ModuleError::Unsupported)
+            ));
+            assert!(matches!(module.flags(), Err(ModuleError::Unsupported)));
+            assert!(matches!(module.lanes(), Err(ModuleError::Unsupported)));
+            assert!(matches!(
+                module.evaluate_thresholds(),
+                Err(ModuleError::Unsupported)
+            ));
+            assert!(matches!(
+                module.set_tx_disable(true),
+                Err(ModuleError::Unsupported)
+            ));
+            assert!(matches!(
+                module.set_rate_select_rs0(true),
+                Err(ModuleError::Unsupported)
+            ));
+            assert!(matches!(
+                module.set_rate_select_rs1(true),
+                Err(ModuleError::Unsupported)
+            ));
+            assert!(module.checksums().unwrap().cc_dmi.is_none());
+        }
+    }
+
+    #[test]
+    fn conflicting_calibration_bits_are_rejected() {
+        let mut t = transport_with(0x09);
+        t.a0[92] = 0x70;
+        let module = Sff8472Module::open(t).unwrap();
+        assert!(matches!(
+            module.temperature_celsius(),
+            Err(ModuleError::Decode(_))
+        ));
+        assert!(matches!(module.lanes(), Err(ModuleError::Decode(_))));
+        assert!(matches!(
+            module.evaluate_thresholds(),
+            Err(ModuleError::Decode(_))
+        ));
     }
 
     /// Every admitted revision decodes A0h/A2h through its OWN generated
