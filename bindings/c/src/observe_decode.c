@@ -5,6 +5,7 @@
 #include "observation_internal.h"
 #include "enums/cmis_scaling.h"
 
+#include <math.h>
 #include <string.h>
 
 static const char COMPLIANCE_BYTE_NOT_SUPPLIED[] =
@@ -79,6 +80,11 @@ OPENXCVR_INTERNAL int openxcvr_priv_supplied_fragmented_bytes(
     openxcvr_range range, uint8_t *out, size_t cap
 ) {
     const size_t fill = range.len < cap ? (size_t)range.len : cap;
+    const uint8_t *contiguous = openxcvr_priv_supplied_at(ranges, count, range);
+    if (contiguous != NULL) {
+        if (fill != 0) memcpy(out, contiguous, fill);
+        return 1;
+    }
     for (size_t k = 0; k < range.len; ++k) {
         const uint32_t at = (uint32_t)range.offset + (uint32_t)k;
         const uint8_t *byte = NULL;
@@ -225,11 +231,11 @@ static int discriminator_is_external(
     }
     const openxcvr_field_loc_t *loc = &entry->row->discriminator.loc;
     const openxcvr_range range = {loc->address, 0, loc->page, (uint8_t)loc->offset, 1};
-    const uint8_t *bytes = openxcvr_priv_supplied_at(ranges, count, range);
-    if (bytes == NULL) {
+    uint8_t byte;
+    if (!openxcvr_priv_supplied_fragmented_bytes(ranges, count, range, &byte, 1)) {
         return -1;
     }
-    return (*bytes & (1u << entry->row->discriminator.bit)) != 0;
+    return (byte & (1u << entry->row->discriminator.bit)) != 0;
 }
 
 /* 1 with slope and offset set, 0 when the constants are not supplied. */
@@ -244,9 +250,9 @@ static int external_linear_bytes(
     const openxcvr_range offset_range = {
         external->offset.address, 0, external->offset.page, (uint8_t)external->offset.offset, 2
     };
-    const uint8_t *slope_bytes = openxcvr_priv_supplied_at(ranges, count, slope_range);
-    const uint8_t *offset_bytes = openxcvr_priv_supplied_at(ranges, count, offset_range);
-    if (slope_bytes == NULL || offset_bytes == NULL) {
+    uint8_t slope_bytes[2], offset_bytes[2];
+    if (!openxcvr_priv_supplied_fragmented_bytes(ranges, count, slope_range, slope_bytes, sizeof(slope_bytes))
+        || !openxcvr_priv_supplied_fragmented_bytes(ranges, count, offset_range, offset_bytes, sizeof(offset_bytes))) {
         return 0;
     }
     *slope = (double)openxcvr_priv_read_u16be(slope_bytes) / 256.0;
@@ -265,8 +271,8 @@ static int external_poly_bytes(
             external->coefficients[i].address, 0, external->coefficients[i].page,
             (uint8_t)external->coefficients[i].offset, 4
         };
-        const uint8_t *bytes = openxcvr_priv_supplied_at(ranges, count, range);
-        if (bytes == NULL) {
+        uint8_t bytes[4];
+        if (!openxcvr_priv_supplied_fragmented_bytes(ranges, count, range, bytes, sizeof(bytes))) {
             return 0;
         }
         coefficients[i] = (double)openxcvr_priv_read_f32be(bytes);
@@ -299,9 +305,9 @@ static int sff_compliance_refusal(
         out->note = "revision compliance field not in catalog";
         return 1;
     }
-    const uint8_t *bytes =
-        openxcvr_priv_supplied_at(ranges, count, openxcvr_priv_row_range_bank0(row));
-    if (bytes == NULL) {
+    uint8_t bytes[1];
+    if (!openxcvr_priv_supplied_fragmented_bytes(
+            ranges, count, openxcvr_priv_row_range_bank0(row), bytes, sizeof(bytes))) {
         out->note = COMPLIANCE_BYTE_NOT_SUPPLIED;
         return 1;
     }
@@ -354,11 +360,9 @@ static void apply_bias_advertisement(
         &openxcvr_cmis_catalog, "CmisPage01hAdvertising",
         "tx_bias_current_scaling_factor", entry->revision_major, entry->revision_minor
     );
-    const uint8_t *bytes = NULL;
-    if (row != NULL) {
-        bytes = openxcvr_priv_supplied_at(ranges, count, openxcvr_priv_row_range_bank0(row));
-    }
-    if (bytes == NULL) {
+    uint8_t bytes[1];
+    if (row == NULL || !openxcvr_priv_supplied_fragmented_bytes(
+            ranges, count, openxcvr_priv_row_range_bank0(row), bytes, sizeof(bytes))) {
         /* No advertisement (or no row): the scale is undetermined — the
          * value can be off by up to 4x — so no scaled value is produced. */
         observation->state = OPENXCVR_OBS_NOT_SUPPLIED;
@@ -544,9 +548,9 @@ static int cmis_revision_refusal(
         out->note = "CMIS revision field not in catalog";
         return 1;
     }
-    const uint8_t *bytes =
-        openxcvr_priv_supplied_at(ranges, count, openxcvr_priv_row_range_bank0(row));
-    if (bytes == NULL) {
+    uint8_t bytes[1];
+    if (!openxcvr_priv_supplied_fragmented_bytes(
+            ranges, count, openxcvr_priv_row_range_bank0(row), bytes, sizeof(bytes))) {
         set_state(out, entry, OPENXCVR_OBS_NOT_SUPPLIED);
         out->note = NOTE_REVISION_MISSING;
         return 1;
@@ -604,8 +608,8 @@ static int presence_refusal(
          * selector byte; a disagreeing assertion is a contradiction,
          * never ignored in favour of another record. */
         const openxcvr_range selector = openxcvr_priv_prereq_range(entry, prereq);
-        const uint8_t *bytes = openxcvr_priv_supplied_at(ranges, count, selector);
-        if (bytes == NULL) {
+        uint8_t bytes[256];
+        if (!openxcvr_priv_supplied_fragmented_bytes(ranges, count, selector, bytes, sizeof(bytes))) {
             set_state(out, entry, OPENXCVR_OBS_NOT_SUPPLIED);
             return 1;
         }
@@ -642,8 +646,8 @@ static int presence_refusal(
     }
     /* Plain prerequisite: the referenced bytes decide, no evidence. */
     const openxcvr_range prereq_loc = openxcvr_priv_prereq_range(entry, prereq);
-    const uint8_t *bytes = openxcvr_priv_supplied_at(ranges, count, prereq_loc);
-    if (bytes == NULL) {
+    uint8_t bytes[256];
+    if (!openxcvr_priv_supplied_fragmented_bytes(ranges, count, prereq_loc, bytes, sizeof(bytes))) {
         set_state(out, entry, OPENXCVR_OBS_NOT_SUPPLIED);
         return 1;
     }
@@ -696,8 +700,8 @@ static openxcvr_status decode_field_entry(
         set_state(out, entry, OPENXCVR_OBS_CLEAR_ON_READ_REFUSED);
         return OPENXCVR_OK;
     }
-    const uint8_t *bytes = openxcvr_priv_supplied_at(ranges, count, entry->range);
-    if (bytes == NULL) {
+    uint8_t bytes[256];
+    if (!openxcvr_priv_supplied_fragmented_bytes(ranges, count, entry->range, bytes, sizeof(bytes))) {
         set_state(out, entry, OPENXCVR_OBS_NOT_SUPPLIED);
         return OPENXCVR_OK;
     }
@@ -763,10 +767,15 @@ static openxcvr_status decode_field_entry(
         const double r = (double)raw;
         const double poly = coefficients[4] * r * r * r * r + coefficients[3] * r * r * r
             + coefficients[2] * r * r + coefficients[1] * r + coefficients[0];
+        const double scaled = poly * openxcvr_priv_scaled_lsb(&scaling->scaled);
+        if (!isfinite(scaled)) {
+            set_state(out, entry, OPENXCVR_OBS_INVALID);
+            return OPENXCVR_OK;
+        }
         set_state(out, entry, OPENXCVR_OBS_VALID);
         out->has_value = 1;
         out->value.is_scaled = 1;
-        out->value.value = poly * openxcvr_priv_scaled_lsb(&scaling->scaled);
+        out->value.value = scaled;
         out->value.unit = scaling->scaled.unit;
         return OPENXCVR_OK;
     }
@@ -793,6 +802,19 @@ static openxcvr_status decode_field_entry(
         out->value.raw = raw;
         return OPENXCVR_OK;
     case OPENXCVR_SCALING_OTHER:
+        /* Packed BCD is an unscaled wire code, not a decimal quantity. */
+        if (scaling->other_kind != NULL && strcmp(scaling->other_kind, "bcd") == 0
+            && entry->row->kind == OPENXCVR_FIELD_U8 && entry->row->len == 1
+            && entry->row->bit_width == 8 && entry->row->bit_offset == 0
+            && entry->bit_offset == 0 && raw <= UINT8_MAX) {
+            set_state(out, entry, OPENXCVR_OBS_VALID);
+            out->has_value = 1;
+            out->value.raw = raw;
+            return OPENXCVR_OK;
+        }
+        set_state(out, entry, OPENXCVR_OBS_UNSUPPORTED_FIELD);
+        out->note = scaling->other_kind;
+        return OPENXCVR_OK;
     default:
         set_state(out, entry, OPENXCVR_OBS_UNSUPPORTED_FIELD);
         out->note = scaling->other_kind;

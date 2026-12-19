@@ -44,6 +44,21 @@ static void put_i16(uint8_t *out, int16_t v) {
     put_u16(out, (uint16_t)v);
 }
 
+static void cmis_revision_bcd_is_a_raw_code(void) {
+    openxcvr_field_query_t query = {"cmis_revision", OPENXCVR_LANE_UNSPECIFIED, 0, NULL, 0};
+    openxcvr_resolved_field_t entry;
+    size_t count;
+    uint8_t revision = 0x54;
+    parts_t parts = {0};
+    add_part(&parts, 0x50, 0, 0, 1, &revision, 1);
+    openxcvr_observation_t value;
+    CHECK(openxcvr_catalog_resolve(OPENXCVR_SPEC_CMIS, 5, 4, &query, &entry, 1, &count) == OPENXCVR_OK);
+    CHECK(count == 1);
+    CHECK(openxcvr_observe_field(&entry, parts.obs, parts.count, NULL, &value) == OPENXCVR_OK);
+    CHECK(value.state == OPENXCVR_OBS_VALID && value.has_value && !value.value.is_scaled);
+    CHECK(value.value.raw == 0x54);
+}
+
 /* ─── Catalog resolution parity ─────────────────────────────────────────── */
 
 static void catalog_resolution(void) {
@@ -481,6 +496,30 @@ static void sff8472_observations(void) {
     CHECK(fabs(observed.lanes[0].tx_bias.value.value - 5.0e-3) < 1e-9);
     CHECK(fabs(observed.lanes[0].tx_power.value.value - 1.0e-4) < 1e-9);
     CHECK(fabs(observed.lanes[0].rx_power.value.value - 3.0e-4) < 1e-9);
+
+    /* Both the monitor and calibration operands may straddle fragments. */
+    parts_t fragments = {0};
+    add_part(&fragments, 0x50, 0, 0, 0, a0, sizeof(a0));
+    add_part(&fragments, 0x51, 0, 0, 0, a2_full, 69);
+    add_part(&fragments, 0x51, 0, 0, 69, a2_full + 69, 16);
+    add_part(&fragments, 0x51, 0, 0, 85, a2_full + 85, 12);
+    add_part(&fragments, 0x51, 0, 0, 97, a2_full + 97, 23);
+    CHECK(openxcvr_observe_basic(
+        OPENXCVR_SPEC_SFF8472, 12, 5, fragments.obs, fragments.count, NULL, &observed) == OPENXCVR_OK);
+    CHECK(observed.temperature.state == OPENXCVR_OBS_VALID);
+    CHECK(fabs(observed.temperature.value.value - (-7.0)) < 1e-6);
+    CHECK(observed.lanes[0].rx_power.state == OPENXCVR_OBS_VALID);
+    CHECK(fabs(observed.lanes[0].rx_power.value.value - 3.0e-4) < 1e-9);
+
+    /* An infinity or NaN coefficient is invalid, not a VALID monitor. */
+    put_u16(&a2_full[68], 0x7f80);
+    for (unsigned i = 0; i < 2; ++i) {
+        a2_full[71] = (uint8_t)i;
+        CHECK(openxcvr_observe_basic(
+            OPENXCVR_SPEC_SFF8472, 12, 5, parts.obs, parts.count, NULL, &observed) == OPENXCVR_OK);
+        CHECK(observed.lanes[0].rx_power.state == OPENXCVR_OBS_INVALID);
+        CHECK(!observed.lanes[0].rx_power.has_value);
+    }
 
     /* External calibration with missing constants: uncalibrated, never raw. */
     a0[92] = 0x50; /* DDM implemented AND externally calibrated. */
@@ -1434,6 +1473,7 @@ static void invalid_bit_offset_fails_closed(void) {
 }
 
 int main(void) {
+    cmis_revision_bcd_is_a_raw_code();
     catalog_resolution();
     catalog_glob_regression();
     catalog_invalid_lane_regression();

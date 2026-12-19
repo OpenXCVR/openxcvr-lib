@@ -289,7 +289,7 @@ static void jw_bytes_string(json_writer *w, const uint8_t *s, size_t n) {
     for (size_t i = 0; i < n; i++) {
         if (s[i] == '"' || s[i] == '\\') {
             jw_fmt(w, "\\%c", s[i]);
-        } else if (s[i] < 0x20) {
+        } else if (s[i] < 0x20 || s[i] >= 0x80) {
             jw_fmt(w, "\\u%04x", (unsigned)s[i]);
         } else {
             char c = (char)s[i];
@@ -615,7 +615,8 @@ static void append_vdm(json_writer *w, const vdm_work_t *work) {
     jw_lit(w, "]}");
 }
 
-static void append_app_entries(json_writer *w, const uint8_t *buf, int start, int count, int base_code, uint8_t media_type, int *first) {
+/* Return zero if the terminator ended the complete descriptor list. */
+static int append_app_entries(json_writer *w, const uint8_t *buf, int start, int count, int base_code, uint8_t media_type, int *first) {
     for (int i = 0; i < count; i++) {
         int off = start + i * 4;
         uint8_t hif = buf[off];
@@ -624,7 +625,7 @@ static void append_app_entries(json_writer *w, const uint8_t *buf, int start, in
         uint8_t mlc = (uint8_t)(buf[off + 2] & 0x0Fu);
         uint8_t hlao = buf[off + 3];
         if (hif == 0xFF) {
-            break;
+            return 0;
         }
         if (mif == 0) {
             continue;
@@ -645,6 +646,7 @@ static void append_app_entries(json_writer *w, const uint8_t *buf, int start, in
         jw_string(w, media_name != NULL ? media_name : "unknown");
         jw_fmt(w, ",\"media_lane_count\":%u}", mlc);
     }
+    return 1;
 }
 
 static void append_applications(json_writer *w, const openxcvr_cmis_pages *pages) {
@@ -655,19 +657,22 @@ static void append_applications(json_writer *w, const openxcvr_cmis_pages *pages
         return;
     }
     jw_lit(w, "[");
-    append_app_entries(w, pages->lower_raw, 86, 8, 0, media_type, &first);
-    if (pages->has_page01h) {
+    if (append_app_entries(w, pages->lower_raw, 86, 8, 0, media_type, &first)
+        && pages->has_page01h) {
         append_app_entries(w, pages->page01h_raw, 95, 7, 8, media_type, &first);
     }
-    jw_lit(w, first ? "]" : "]");
-    if (first) {
-        /* Rewrite an empty array as null by emitting a marker the caller never sees. */
-    }
+    jw_lit(w, "]");
 }
 
 static void append_rejection(json_writer *w, uint8_t cmis_byte) {
     jw_lit(w, "{\"decode_status\":\"rejected\",\"rejection\":{");
     jw_lit(w, "\"detail\":");
+    const uint8_t major = cmis_byte >> 4;
+    if (major == 3 || major == 4 || major == 5) {
+        jw_fmt(w, "\"Lower memory byte 1 = 0x%02X; unsupported CMIS revision.\"", cmis_byte);
+        jw_fmt(w, ",\"reason\":\"unsupported_revision: 0x%02X\"}}", cmis_byte);
+        return;
+    }
     jw_fmt(
         w,
         "\"Lower memory byte 1 = 0x%02X; unrecognized CMIS major revision (CMIS 5.3 § 8.2.1).\"",
@@ -788,7 +793,7 @@ openxcvr_status openxcvr_decode_cmis_json(
     int cmis_major = (cmis_byte >> 4) & 0x0F;
     int cmis_minor = cmis_byte & 0x0F;
 
-    if (cmis_major != 3 && cmis_major != 4 && cmis_major != 5) {
+    if (!openxcvr_cmis_revision_byte_supported(cmis_byte)) {
         append_rejection(&w, cmis_byte);
         *written = w.pos + 1;
         return (len >= *written) ? OPENXCVR_OK : OPENXCVR_ERR_SHORT_BUFFER;

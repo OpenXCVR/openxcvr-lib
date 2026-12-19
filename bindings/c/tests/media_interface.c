@@ -119,6 +119,10 @@ int main(void) {
     for (size_t i = 0; i < num_cases; i++) {
         openxcvr_cmis_pages pages = base_osfp;
         pages.lower_raw[85] = CASES[i].media_type;
+        /* No lower-list terminator: exercise the first continuation slot. */
+        for (size_t slot = 0; slot < 8; ++slot) {
+            if (pages.lower_raw[86 + 4 * slot] == 0xff) pages.lower_raw[86 + 4 * slot] = 0;
+        }
         pages.page01h_raw[96] = CASES[i].mif;
 
         char *json = decode_json(&pages);

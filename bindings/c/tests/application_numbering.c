@@ -8,8 +8,8 @@ static const int EXPECTED_HIF_0x53[15] = {
     81, 82, 79, 80, 77, 78, 75
 };
 
-static const uint8_t REVISIONS[6] = {
-    0x30, 0x40, 0x50, 0x51, 0x52, 0x53
+static const uint8_t REVISIONS[7] = {
+    0x30, 0x40, 0x50, 0x51, 0x52, 0x53, 0x54
 };
 
 static char *decode_json(const openxcvr_cmis_pages *pages) {
@@ -75,7 +75,28 @@ int main(void) {
         return 1;
     }
 
-    /* (a) For each Lower:1 revision byte 0x30, 0x40, 0x50, 0x51, 0x52, 0x53 with both pages:
+    {
+        openxcvr_cmis_pages pages = base_zr;
+        pages.page00h_raw[1] = 0xff;
+        char *json = decode_json(&pages);
+        if (!json || !strstr(json, "\\u00ff")) {
+            fprintf(stderr, "FAIL: non-ASCII EEPROM byte must be escaped\n");
+            failed++;
+        }
+        free(json);
+        uint8_t invalid[] = {0x31, 0x41, 0x55, 0x5a};
+        for (size_t i = 0; i < sizeof(invalid); ++i) {
+            pages.lower_raw[1] = invalid[i];
+            json = decode_json(&pages);
+            if (!json || !strstr(json, "\"decode_status\":\"rejected\"")) {
+                fprintf(stderr, "FAIL: unmodeled revision %02X accepted\n", invalid[i]);
+                failed++;
+            }
+            free(json);
+        }
+    }
+
+    /* (a) For each Lower:1 revision byte 0x30, 0x40, 0x50, 0x51, 0x52, 0x53, 0x54 with both pages:
      * app codes exactly [1..15], and for 0x53 each entry's host_interface_id equals literals. */
     for (size_t i = 0; i < sizeof(REVISIONS) / sizeof(REVISIONS[0]); i++) {
         uint8_t rev = REVISIONS[i];
@@ -156,8 +177,7 @@ int main(void) {
         }
     }
 
-    /* (c) Lower slot 3 HIF set to 0xFF (terminator): Lower yields [1,2], Page 01h still yields [9..15].
-     * Preservation of existing facade behaviour, not normative spec rules (design-decision A3). */
+    /* (c) Lower slot 3 HIF set to 0xFF terminates the entire list. */
     {
         openxcvr_cmis_pages pages = base_zr;
         /* Lower slot 3 descriptor is at bytes 86 + 2*4 = 94. Byte 94 is HIF. */
@@ -170,12 +190,12 @@ int main(void) {
             int codes[32];
             int count = extract_applications(json, codes, NULL, 32);
             free(json);
-            int expected_codes[9] = {1, 2, 9, 10, 11, 12, 13, 14, 15};
-            if (count != 9) {
-                fprintf(stderr, "FAIL (c): got %d apps, expected 9\n", count);
+            int expected_codes[2] = {1, 2};
+            if (count != 2) {
+                fprintf(stderr, "FAIL (c): got %d apps, expected 2\n", count);
                 failed++;
             } else {
-                for (int k = 0; k < 9; k++) {
+                for (int k = 0; k < 2; k++) {
                     if (codes[k] != expected_codes[k]) {
                         fprintf(stderr, "FAIL (c): code[%d] = %d, expected %d\n", k, codes[k], expected_codes[k]);
                         failed++;
