@@ -8,12 +8,15 @@ bindings/csharp/tests/OpenXcvr.Transceivers.Tests) owns runtime verification.
 It checks Decoder.cs and the xUnit sources for:
 
 * both SFF-8472 aggregate inputs rejected below 128 bytes, before PadPage
-* the exact unknown-major CMIS rejection detail, with uppercase hex
+* the exact CMIS rejection detail/reason for BOTH rejected revisions — the
+  `unsupported_revision` sentence for a known major 3/4/5 with an unsupported
+  minor and the `unknown_major_revision` sentence otherwise — each with
+  uppercase hex
 * no leaked "fboss test corpus" sentence
 * removal of the obsolete sub-128 success references
-* the new xUnit matrix (detail, hex-letter major, admitted revisions, and
-  each of a0h/a2h at 0, 1, 127, 128, 255, 256, with 128..255 compared to an
-  explicit zero-padded 256-byte buffer)
+* the new xUnit matrix (both rejection sentences, hex-letter major, admitted
+  revisions, and each of a0h/a2h at 0, 1, 127, 128, 255, 256, with 128..255
+  compared to an explicit zero-padded 256-byte buffer)
 """
 from __future__ import annotations
 
@@ -26,9 +29,13 @@ DECODER = ROOT / "bindings" / "csharp" / "Decoder.cs"
 TEST_DIR = ROOT / "bindings" / "csharp" / "tests" / "OpenXcvr.Transceivers.Tests"
 CSHARP_ROOT = ROOT / "bindings" / "csharp"
 
-DETAIL = (
-    "Lower memory byte 1 = {hexByte}; "
-    "unrecognized CMIS major revision (CMIS 5.3 § 8.2.1)."
+DETAIL_PREFIX = "Lower memory byte 1 = {hexByte}; "
+DETAIL_UNSUPPORTED = "unsupported CMIS revision."
+DETAIL_UNKNOWN_MAJOR = "unrecognized CMIS major revision (CMIS 5.3 § 8.2.1)."
+REASON_UNSUPPORTED = "unsupported_revision"
+REASON_UNKNOWN_MAJOR = "unknown_major_revision"
+KNOWN_MAJOR_GUARD = (
+    "var knownMajor = cmisMajor == 3 || cmisMajor == 4 || cmisMajor == 5;"
 )
 LENGTHS = (0, 1, 127, 128, 255, 256)
 PAGES = ("a0h", "a2h")
@@ -117,21 +124,54 @@ def check_decoder(src: str) -> None:
     if "no minimum size" in src:
         fail("Decoder.cs still documents SFF-8472 as having no minimum size")
 
+    if KNOWN_MAJOR_GUARD not in src:
+        fail("knownMajor is no longer the major-3/4/5 gate")
+
+    # The CMIS rejection detail is one shared prefix plus a knownMajor
+    # ternary: known major with an unsupported minor vs unrecognized major.
     detail_region = re.search(
-        r'\["detail"\]\s*=(?P<body>.*?)\["reason"\]', src, re.DOTALL
+        r'\["detail"\]\s*=(?P<body>.*?)\["reason"\]\s*=', src, re.DOTALL
     )
     if detail_region is None:
         fail("CMIS rejection detail assignment not found")
-    collapsed = collapse_csharp_strings(detail_region.group("body"))
-    if collapsed != DETAIL:
-        fail(f"CMIS rejection detail is {collapsed!r}, not the shared template")
+    detail_body = detail_region.group("body")
+    collapsed = collapse_csharp_strings(detail_body)
+    shared = DETAIL_PREFIX + DETAIL_UNSUPPORTED + DETAIL_UNKNOWN_MAJOR
+    if collapsed != shared:
+        fail(
+            f"CMIS rejection detail literals are {collapsed!r}, not the shared prefix "
+            "plus the unsupported-minor and unknown-major sentences"
+        )
+    if f'(knownMajor ? "{DETAIL_UNSUPPORTED}"' not in normalize_section_sign(detail_body):
+        fail(
+            "CMIS rejection detail no longer selects the unsupported-minor sentence "
+            "on knownMajor"
+        )
+    if f': "{DETAIL_UNKNOWN_MAJOR}")' not in normalize_section_sign(detail_body):
+        fail(
+            "CMIS rejection detail no longer selects the unknown-major sentence "
+            "as the knownMajor fallback"
+        )
+
+    reason_region = re.search(r'\["reason"\]\s*=(?P<body>[^\n]*)', src)
+    if reason_region is None:
+        fail("CMIS rejection reason assignment not found")
+    reason_body = reason_region.group("body")
+    if (
+        f'knownMajor ? "{REASON_UNSUPPORTED}" : "{REASON_UNKNOWN_MAJOR}"'
+        not in reason_body
+    ):
+        fail(
+            "CMIS rejection reason no longer branches on knownMajor between "
+            f"{REASON_UNSUPPORTED} and {REASON_UNKNOWN_MAJOR}"
+        )
+    if ": {hexByte}" not in reason_body:
+        fail("CMIS rejection reason no longer appends the uppercase hex byte")
 
     if 'var hexByte = $"0x{cmisByte:X2}";' not in src:
-        fail("unknown-major hex byte is not uppercase two-digit 0x{cmisByte:X2}")
-    if '["reason"] = $"unknown_major_revision: {hexByte}"' not in src:
-        fail("unknown-major reason no longer uses unknown_major_revision: {hexByte}")
+        fail("rejected hex byte is not uppercase two-digit 0x{cmisByte:X2}")
     if '["decode_status"] = "rejected"' not in src:
-        fail("unknown-major path no longer sets decode_status rejected")
+        fail("CMIS rejection path no longer sets decode_status rejected")
 
     decode = method_source(src, "DecodeSff8472")
     pad = method_source(src, "PadPage")
@@ -189,10 +229,30 @@ def check_obsolete(test_text: str) -> None:
 def check_matrix(test_text: str) -> None:
     legacy = read(TEST_DIR / "LegacyContractTests.cs")
     normalized = normalize_section_sign(legacy)
-    if "unrecognized CMIS major revision (CMIS 5.3 § 8.2.1)." not in normalized:
-        fail("xUnit sources do not assert the exact CMIS detail sentence")
-    if "unknown_major_revision:" not in legacy:
-        fail("xUnit sources do not assert unknown_major_revision")
+    if DETAIL_UNKNOWN_MAJOR not in normalized:
+        fail("xUnit sources do not assert the exact CMIS unknown-major detail sentence")
+    if DETAIL_UNSUPPORTED not in normalized:
+        fail("xUnit sources do not assert the exact CMIS unsupported-minor detail sentence")
+    if f"{REASON_UNKNOWN_MAJOR}:" not in legacy:
+        fail(f"xUnit sources do not assert {REASON_UNKNOWN_MAJOR}")
+    if f"{REASON_UNSUPPORTED}:" not in legacy:
+        fail(f"xUnit sources do not assert {REASON_UNSUPPORTED}")
+
+    unknown_major = method_source(legacy, "UnknownMajorReportsExactDetail")
+    if f'Assert.Equal($"{REASON_UNKNOWN_MAJOR}: {{hex}}", rejection["reason"])' not in unknown_major:
+        fail("unknown-major test no longer asserts the unknown_major_revision reason")
+    if f'Assert.Equal($"{REASON_UNSUPPORTED}: {{hex}}", rejection["reason"])' in unknown_major:
+        fail("unknown-major test also expects unsupported_revision")
+
+    unsupported = method_source(legacy, "UnsupportedMinorReportsUnsupportedRevision")
+    if f'Assert.Equal($"{REASON_UNSUPPORTED}: {{hex}}", rejection["reason"])' not in unsupported:
+        fail("unsupported-minor test no longer asserts the unsupported_revision reason")
+    if f"{DETAIL_UNSUPPORTED}" not in normalize_section_sign(unsupported):
+        fail("unsupported-minor test no longer asserts the unsupported-minor detail sentence")
+    if 'Assert.Equal("rejected", tree["decode_status"])' not in unsupported:
+        fail("unsupported-minor test no longer requires decode_status rejected")
+    if "Assert.False(tree.ContainsKey(\"lanes\"))" not in unsupported:
+        fail("unsupported-minor test no longer requires the rejection to carry no lanes")
     if "0xAA" not in legacy or "0xFE" not in legacy:
         fail("xUnit sources do not cover a hex-letter major (0xAA and 0xFE)")
     for token in ("0x30", "0x40", "0x50", '"ok"', '"rejected"'):

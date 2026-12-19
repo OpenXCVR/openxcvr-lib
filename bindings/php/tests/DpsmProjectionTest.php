@@ -205,66 +205,99 @@ class DpsmProjectionTest extends TestCase
         ];
     }
 
+    /**
+     * Unsupported major-3/4/5 minor revisions are rejected before any lane
+     * decode, with the shared `unsupported_revision` reason — the contract
+     * bindings/c/tests/dpsm_context.c pins for the same 41 context bytes.
+     * Present Page 11h bytes do not soften the rejection: they are supplied
+     * here (with an unnamed 3.0 raw in every lane) and never decoded.
+     */
     #[DataProvider('unsupportedContextBytesProvider')]
-    public function testUnsupportedPresentContextsKeepSnapshotAndUseUnknown(int $ctx): void
+    public function testUnsupportedPresentContextsAreRejected(int $ctx): void
+    {
+        $pages = self::contextPages($ctx, 5);
+        $result = \Openxcvr\OpenxcvrDecoder::decodeCmis(
+            $pages['lower'],
+            $pages['page00h'],
+            $pages['page01h'],
+            $pages['page11h']
+        );
+        $hex = sprintf('0x%02X', $ctx);
+        $this->assertSame('rejected', $result['decode_status'], "ctx {$hex} admission");
+        $this->assertSame(
+            ['decode_status', 'rejection'],
+            array_keys($result),
+            "ctx {$hex} rejection document shape"
+        );
+        $this->assertSame(
+            "Lower memory byte 1 = {$hex}; unsupported CMIS revision.",
+            $result['rejection']['detail'],
+            "ctx {$hex} detail"
+        );
+        $this->assertSame(
+            "unsupported_revision: {$hex}",
+            $result['rejection']['reason'],
+            "ctx {$hex} reason"
+        );
+    }
+
+    /**
+     * The fixture's authored (catalog) 3.0 context stays admitted: the whole
+     * snapshot matches the independently authored golden — including the
+     * unnamed 3.0 DPSM raws 5-7 rendering as Unknown<n> — and an unsupported
+     * context byte never leaks a partial document.
+     */
+    public function testSupportedContextKeepsSnapshotAndUsesUnknown(): void
     {
         $golden = self::reservedGolden();
-        foreach (range(0, 15) as $raw) {
-            $pages = self::contextPages($ctx, $raw);
-            $result = \Openxcvr\OpenxcvrDecoder::decodeCmis(
-                $pages['lower'],
-                $pages['page00h'],
-                $pages['page01h'],
-                $pages['page11h']
-            );
-            $this->assertSame('ok', $result['decode_status'], sprintf('ctx 0x%02x raw 0x%02x admission', $ctx, $raw));
-            $this->assertIsArray($result['lanes']);
-            $this->assertCount(8, $result['lanes']);
-            $want = 'Unknown' . $raw;
-            foreach ($result['lanes'] as $i => $lane) {
-                $this->assertSame(
-                    $want,
-                    $lane['dp_state'],
-                    sprintf('ctx 0x%02x raw 0x%02x lane %d', $ctx, $raw, $i + 1)
-                );
-                $this->assertSame($golden['lanes'][$i]['rx_power_mw'], $lane['rx_power_mw']);
-                $this->assertSame($golden['lanes'][$i]['tx_bias_ma'], $lane['tx_bias_ma']);
-                $this->assertSame($golden['lanes'][$i]['tx_power_mw'], $lane['tx_power_mw']);
-            }
-            // Non-label snapshot values: the exact values, types and lane
-            // association of the independently authored golden are preserved,
-            // apart from the device revision text; only associative-map
-            // insertion order (the golden's JSON key order, which is not a
-            // decoder output contract) is ignored below.
-            $this->assertSame($golden['identity'], $result['identity']);
-            $this->assertSame($golden['monitoring'], $result['monitoring']);
-            $this->assertNull($result['applications']);
-            $this->assertSame('paged', $result['module']['memory_model']);
-            $this->assertSame($golden['module']['module_state'], $result['module']['module_state']);
-            $this->assertNull($result['module']['module_type']);
+        $result = \Openxcvr\OpenxcvrDecoder::decodeCmis(
+            self::reservedPage('lower'),
+            self::reservedPage('page-00h'),
+            self::reservedPage('page-01h'),
+            self::reservedPage('page-11h')
+        );
+        $this->assertSame('ok', $result['decode_status'], 'authored 3.0 context admission');
+        $this->assertIsArray($result['lanes']);
+        $this->assertCount(8, $result['lanes']);
+        foreach ($result['lanes'] as $i => $lane) {
             $this->assertSame(
-                sprintf('%d.%d', $ctx >> 4, $ctx & 0xF),
-                $result['module']['cmis_revision']
+                $golden['lanes'][$i]['dp_state'],
+                $lane['dp_state'],
+                sprintf('lane %d dp_state', $i + 1)
             );
-            $this->assertSame($golden['flags']['interrupt_asserted'], $result['flags']['interrupt_asserted']);
-            $goldenFlagsLanes = $golden['flags']['lanes'];
-            $actualFlagsLanes = $result['flags']['lanes'];
+            $this->assertSame($golden['lanes'][$i]['rx_power_mw'], $lane['rx_power_mw']);
+            $this->assertSame($golden['lanes'][$i]['tx_bias_ma'], $lane['tx_bias_ma']);
+            $this->assertSame($golden['lanes'][$i]['tx_power_mw'], $lane['tx_power_mw']);
+        }
+        // Non-label snapshot values keep the exact values, types and lane
+        // association of the independently authored golden; only
+        // associative-map insertion order (the golden's JSON key order, which
+        // is not a decoder output contract) is ignored below.
+        $this->assertSame($golden['identity'], $result['identity']);
+        $this->assertSame($golden['monitoring'], $result['monitoring']);
+        $this->assertNull($result['applications']);
+        $this->assertSame('paged', $result['module']['memory_model']);
+        $this->assertSame($golden['module']['module_state'], $result['module']['module_state']);
+        $this->assertNull($result['module']['module_type']);
+        $this->assertSame($golden['module']['cmis_revision'], $result['module']['cmis_revision']);
+        $this->assertSame($golden['flags']['interrupt_asserted'], $result['flags']['interrupt_asserted']);
+        $goldenFlagsLanes = $golden['flags']['lanes'];
+        $actualFlagsLanes = $result['flags']['lanes'];
+        $this->assertSame(
+            array_keys($goldenFlagsLanes),
+            array_keys($actualFlagsLanes),
+            'flags lane shape/count/order'
+        );
+        foreach ($goldenFlagsLanes as $i => $expectedMap) {
+            $sortedExpected = $expectedMap;
+            $sortedActual = $actualFlagsLanes[$i];
+            ksort($sortedExpected);
+            ksort($sortedActual);
             $this->assertSame(
-                array_keys($goldenFlagsLanes),
-                array_keys($actualFlagsLanes),
-                sprintf('ctx 0x%02x raw 0x%02x flags lane shape/count/order', $ctx, $raw)
+                $sortedExpected,
+                $sortedActual,
+                sprintf('lane %d flags map', $i + 1)
             );
-            foreach ($goldenFlagsLanes as $i => $expectedMap) {
-                $sortedExpected = $expectedMap;
-                $sortedActual = $actualFlagsLanes[$i];
-                ksort($sortedExpected);
-                ksort($sortedActual);
-                $this->assertSame(
-                    $sortedExpected,
-                    $sortedActual,
-                    sprintf('ctx 0x%02x raw 0x%02x lane %d flags map', $ctx, $raw, $i + 1)
-                );
-            }
         }
     }
 

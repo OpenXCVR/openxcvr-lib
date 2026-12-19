@@ -266,12 +266,16 @@ static void jw_fmt(json_writer *w, const char *fmt, ...) {
     w->pos += (size_t)needed;
 }
 
+/* NUL-terminated string field (labels and the decoded SFF-8636/SFF-8472
+ * EEPROM ASCII fields). Decoded EEPROM bytes are copied verbatim, so an
+ * unprogrammed (0xFF) or non-ASCII cell arrives here as a byte >= 0x80: emit
+ * it as \u00xx like jw_bytes_string below so the JSON stays valid UTF-8. */
 static void jw_string(json_writer *w, const char *s) {
     jw_lit(w, "\"");
     for (const unsigned char *p = (const unsigned char *)s; *p != '\0'; p++) {
         if (*p == '"' || *p == '\\') {
             jw_fmt(w, "\\%c", *p);
-        } else if (*p < 0x20) {
+        } else if (*p < 0x20 || *p >= 0x80) {
             jw_fmt(w, "\\u%04x", (unsigned)*p);
         } else {
             char c = (char)*p;

@@ -650,6 +650,14 @@ target_link_libraries(openxcvr_c_page14h_u64 PRIVATE openxcvr_c)
 target_compile_options(openxcvr_c_page14h_u64 PRIVATE -Wall -Wextra -Werror -UNDEBUG)
 add_test(NAME openxcvr_c_page14h_u64 COMMAND openxcvr_c_page14h_u64)
 
+# High-byte JSON string escaping regression (Advisory 1): raw EEPROM cells
+# >= 0x80 in the SFF-8636/SFF-8472/CMIS identity fields must render as \u00xx
+# so the aggregate document stays valid US-ASCII JSON. Synthetic pages only.
+add_executable(openxcvr_c_json_string_escape tests/json_string_escape.c)
+target_link_libraries(openxcvr_c_json_string_escape PRIVATE openxcvr_c)
+target_compile_options(openxcvr_c_json_string_escape PRIVATE -Wall -Wextra -Werror -UNDEBUG)
+add_test(NAME openxcvr_c_json_string_escape COMMAND openxcvr_c_json_string_escape)
+
 # Revision-checked CMIS Page 01h/11h contract (Task 2).
 add_executable(openxcvr_c_checked_pages tests/checked_pages.c)
 target_link_libraries(openxcvr_c_checked_pages PRIVATE openxcvr_c)

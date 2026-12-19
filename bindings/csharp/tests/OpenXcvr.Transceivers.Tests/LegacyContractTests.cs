@@ -1,7 +1,8 @@
-// Legacy aggregate contract (C5a): unknown-major CMIS detail text, and the
-// SFF-8472 128-byte floor on each aggregate input. Buffers are synthetic so
-// this suite does not read the anomalous-revision golden (Task 15 owns that
-// file once every language emits this detail).
+// Legacy aggregate contract (C5a): the CMIS rejection contract (unknown-major
+// and unsupported-minor revisions each carrying their own reason and detail),
+// and the SFF-8472 128-byte floor on each aggregate input. Buffers are
+// synthetic so this suite does not read the anomalous-revision golden (Task 15
+// owns that file once every language emits this detail).
 using System.Text.Json;
 using Xunit;
 
@@ -28,6 +29,29 @@ public class LegacyContractTests
         Assert.Equal(
             $"Lower memory byte 1 = {hex}; unrecognized CMIS major revision (CMIS 5.3 \u00A7 8.2.1).",
             rejection["detail"]);
+    }
+
+    [Theory]
+    [InlineData(0x31)]
+    [InlineData(0x41)]
+    [InlineData(0x55)]
+    [InlineData(0x5F)]
+    public void UnsupportedMinorReportsUnsupportedRevision(int revisionByte)
+    {
+        var lower = new byte[128];
+        lower[1] = (byte)revisionByte;
+        var page00h = new byte[128];
+
+        var tree = Decoder.DecodeCmis(lower, page00h);
+
+        Assert.Equal("rejected", tree["decode_status"]);
+        var rejection = Assert.IsType<Dictionary<string, object?>>(tree["rejection"]);
+        var hex = $"0x{revisionByte:X2}";
+        Assert.Equal($"unsupported_revision: {hex}", rejection["reason"]);
+        Assert.Equal(
+            $"Lower memory byte 1 = {hex}; unsupported CMIS revision.",
+            rejection["detail"]);
+        Assert.False(tree.ContainsKey("lanes"));
     }
 
     [Theory]
