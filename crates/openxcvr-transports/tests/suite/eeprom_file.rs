@@ -226,6 +226,23 @@ fn rejects_unexpected_file_lengths_naming_both_expected_sizes() {
 }
 
 #[test]
+fn paged_layout_accepts_legacy_a0_address_alias() {
+    let paged_data = paged_fixture();
+    let temp = TempFile::create("paged-a0-alias", &paged_data);
+    let mut paged = EepromFile::open(temp.path()).unwrap();
+    let mut buf = [0u8; 4];
+    paged
+        .read(I2C_ADDR_SFF8472_BASE, 0, 0, 0, &mut buf)
+        .unwrap();
+    assert_eq!(buf, paged_data[..4]);
+    paged
+        .write(I2C_ADDR_SFF8472_BASE, 0, 0, 0, &[0x55])
+        .unwrap();
+    paged.read(I2C_ADDR_MODULE, 0, 0, 0, &mut buf).unwrap();
+    assert_eq!(buf, [0x55, paged_data[1], paged_data[2], paged_data[3]]);
+}
+
+#[test]
 fn rejects_nonzero_bank_bad_page_bad_slave_and_view_overflows() {
     let paged_data = paged_fixture();
     let paged_temp = TempFile::create("paged-err", &paged_data);
@@ -239,8 +256,8 @@ fn rejects_nonzero_bank_bad_page_bad_slave_and_view_overflows() {
         .unwrap_err();
     assert!(matches!(err, ModuleError::Io(_)), "got {err:?}");
 
-    // Unknown slave address for paged layout.
-    for addr in [I2C_ADDR_SFF8472_BASE, I2C_ADDR_SFF8472_DIAG, 0x51] {
+    // Neither spelling of the A2 diagnostic address is valid for paged memory.
+    for addr in [I2C_ADDR_SFF8472_DIAG, 0x51] {
         let err = paged.read(addr, 0x00, 0, 0, &mut buf).unwrap_err();
         assert!(matches!(err, ModuleError::Io(_)), "got {err:?}");
         let err = paged.write(addr, 0x00, 0, 0, &[1]).unwrap_err();

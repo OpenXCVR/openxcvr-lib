@@ -177,11 +177,11 @@ int main(void) {
         }
     }
 
-    /* (c) Lower slot 3 HIF set to 0xFF terminates the entire list. */
+    /* (c) Lower slot 3 and Page 01h slot 11 each terminate their own table. */
     {
         openxcvr_cmis_pages pages = base_zr;
-        /* Lower slot 3 descriptor is at bytes 86 + 2*4 = 94. Byte 94 is HIF. */
-        pages.lower_raw[94] = 0xFF;
+        pages.lower_raw[86 + 2 * 4] = 0xFF;
+        pages.page01h_raw[95 + 2 * 4] = 0xFF;
         char *json = decode_json(&pages);
         if (!json) {
             fprintf(stderr, "FAIL (c): decode failed\n");
@@ -190,18 +190,10 @@ int main(void) {
             int codes[32];
             int count = extract_applications(json, codes, NULL, 32);
             free(json);
-            int expected_codes[2] = {1, 2};
-            if (count != 2) {
-                fprintf(stderr, "FAIL (c): got %d apps, expected 2\n", count);
+            const int expected_codes[] = {1, 2, 9, 10};
+            if (count != 4 || memcmp(codes, expected_codes, sizeof(expected_codes)) != 0) {
+                fprintf(stderr, "FAIL (c): expected only app slots 1, 2, 9, 10; got %d apps\n", count);
                 failed++;
-            } else {
-                for (int k = 0; k < 2; k++) {
-                    if (codes[k] != expected_codes[k]) {
-                        fprintf(stderr, "FAIL (c): code[%d] = %d, expected %d\n", k, codes[k], expected_codes[k]);
-                        failed++;
-                        break;
-                    }
-                }
             }
         }
     }

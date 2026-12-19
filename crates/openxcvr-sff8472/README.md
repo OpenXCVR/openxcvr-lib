@@ -13,7 +13,8 @@ Part of the openxcvr-lib workspace.
 `Module` trait. In contrast, `new` does not check the revision.
 
 Run this example from `crates/openxcvr-sff8472/` with the
-[synthetic capture](../../tests/fixtures/sff-8472/synthetic-sff8472-rev12-5.md).
+[synthetic SFP28 capture](../../tests/fixtures/sff-8472/synthetic-sfp28-25g-sr.md).
+It advertises directly addressable diagnostics, which `flags()` requires.
 
 ```rust
 use openxcvr_core::module::Module;
@@ -23,7 +24,7 @@ use openxcvr_sff8472::{
 };
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let stem = std::path::Path::new("../../tests/fixtures/sff-8472/synthetic-sff8472-rev12-5");
+    let stem = std::path::Path::new("../../tests/fixtures/sff-8472/synthetic-sfp28-25g-sr");
     let transport = Sff8472MmapTransport::from_files(
         stem.with_extension("a0h.bin"),
         stem.with_extension("a2h.bin"),
@@ -31,7 +32,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let module = Sff8472Module::open(transport)?;
     let vendor = module.vendor_info()?;
-    assert_eq!(vendor.name, "SYN72-V-1205");
+    assert_eq!(vendor.name, "OPENXCVR");
     let flags = module.flags()?;
 
     println!("vendor: {}", vendor.name);

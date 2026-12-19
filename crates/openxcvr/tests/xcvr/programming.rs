@@ -154,7 +154,7 @@ fn every_admitted_generated_setter_is_reachable_without_range_widening() {
 fn unknown_revision_missing_password_empty_request_and_short_current_refuse() {
     let fields = [("vendor_oui", FieldValue::Bytes(&[0; 3]))];
     for rev in [
-        Rev::CMIS_5_3,
+        Rev::CMIS_3_0,
         Rev {
             family: Family::Cmis,
             major: 9,

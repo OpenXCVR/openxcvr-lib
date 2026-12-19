@@ -13,6 +13,7 @@ fields:
     provides: form_factor
     access: ro
     read_effect: none
+    read_effect_scope: field
     read_effect_provenance: &cmis53_identifier_effect
       source: "OIF-CMIS-05.3"
       section: "§ 8.2.1"
@@ -22,6 +23,14 @@ fields:
       access: "RO Rqd."
       basis: "§ 8.1.3.6, Table 8-3 distinguishes plain RO from RO/COR side effects."
     changed_in:
+      - rev: "3.0"
+        read_effect_provenance: &cmis30_identity_effect
+          source: "CMIS 3.0 (CMIS3p0_Third_Party_Spec)"
+          section: "§ 1.7.2.1"
+          table: "Table 18"
+          row: "Bytes 0–1: identifier and revision compliance"
+          pdf_page: 49
+          basis: "Both bytes are required read-only identification fields with no assigned read action."
       - rev: "4.0"
         read_effect_provenance: &cmis40_identity_effect
           source: "CMIS 4.0 (CMIS4p0_Third_Party_Spec)"
@@ -86,6 +95,7 @@ fields:
     encoding: bcd
     access: ro
     read_effect: none
+    read_effect_scope: field
     read_effect_provenance: &cmis53_revision_effect
       source: "OIF-CMIS-05.3"
       section: "§ 8.2.1"
@@ -95,6 +105,8 @@ fields:
       access: "RO Rqd."
       basis: "§ 8.1.3.6, Table 8-3 distinguishes plain RO from RO/COR side effects."
     changed_in:
+      - rev: "3.0"
+        read_effect_provenance: *cmis30_identity_effect
       - rev: "4.0"
         read_effect_provenance: *cmis40_identity_effect
       - rev: "5.0"

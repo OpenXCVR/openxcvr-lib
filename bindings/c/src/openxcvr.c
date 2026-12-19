@@ -615,8 +615,8 @@ static void append_vdm(json_writer *w, const vdm_work_t *work) {
     jw_lit(w, "]}");
 }
 
-/* Return zero if the terminator ended the complete descriptor list. */
-static int append_app_entries(json_writer *w, const uint8_t *buf, int start, int count, int base_code, uint8_t media_type, int *first) {
+/* Each legacy advertising table ends at its own first unused slot. */
+static void append_app_entries(json_writer *w, const uint8_t *buf, int start, int count, int base_code, uint8_t media_type, int *first) {
     for (int i = 0; i < count; i++) {
         int off = start + i * 4;
         uint8_t hif = buf[off];
@@ -625,7 +625,7 @@ static int append_app_entries(json_writer *w, const uint8_t *buf, int start, int
         uint8_t mlc = (uint8_t)(buf[off + 2] & 0x0Fu);
         uint8_t hlao = buf[off + 3];
         if (hif == 0xFF) {
-            return 0;
+            break;
         }
         if (mif == 0) {
             continue;
@@ -646,7 +646,6 @@ static int append_app_entries(json_writer *w, const uint8_t *buf, int start, int
         jw_string(w, media_name != NULL ? media_name : "unknown");
         jw_fmt(w, ",\"media_lane_count\":%u}", mlc);
     }
-    return 1;
 }
 
 static void append_applications(json_writer *w, const openxcvr_cmis_pages *pages) {
@@ -657,8 +656,11 @@ static void append_applications(json_writer *w, const openxcvr_cmis_pages *pages
         return;
     }
     jw_lit(w, "[");
-    if (append_app_entries(w, pages->lower_raw, 86, 8, 0, media_type, &first)
-        && pages->has_page01h) {
+    /* CMIS 4.0 §§ 8.2.9 and 8.4.14 describe the terminator in each table.
+     * Like the other legacy JSON decoders, report each supplied table, keeping
+     * the physical slot numbers. This is not the checked Rust AppSel walk. */
+    append_app_entries(w, pages->lower_raw, 86, 8, 0, media_type, &first);
+    if (pages->has_page01h) {
         append_app_entries(w, pages->page01h_raw, 95, 7, 8, media_type, &first);
     }
     jw_lit(w, "]");

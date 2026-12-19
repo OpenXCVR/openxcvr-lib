@@ -185,13 +185,13 @@ fn preparation_refuses_the_whole_request_before_any_prelude() {
     }
     assert!(matches!(
         prepare_named_vendor_programming(
-            Rev::CMIS_5_3,
+            Rev::CMIS_3_0,
             Some(&PASSWORD),
             &[("vendor_rev", FieldValue::Text("A1"))],
             Default::default()
         ),
         Err(Refusal::Proposal(ProgrammingRefusal::UnsupportedRevision(
-            Rev::CMIS_5_3
+            Rev::CMIS_3_0
         )))
     ));
     assert!(matches!(

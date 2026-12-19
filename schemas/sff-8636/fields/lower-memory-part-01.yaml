@@ -15,6 +15,7 @@ fields:
     changed_in:
       - rev: "2.11"
         read_effect: none
+        read_effect_scope: field
         read_effect_provenance: { source: "SFF-8636 Rev 2.11 and Rev 2.12", section: "§§ 6.2, 6.2.2–6.2.3", table: "Tables 6-2 to 6-5", basis: "Byte 1 is the read-only revision/compliance octet; the startup acknowledgment is on byte 2 and clear-on-read flags start at byte 3. The 2.12 revision table assigns 09h to Rev 2.11 and 0Ah to Rev 2.12." }
     display_name: RevisionCompliance
     offset: 1
