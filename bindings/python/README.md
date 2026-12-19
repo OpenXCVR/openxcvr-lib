@@ -161,7 +161,7 @@ SFF-8636 lane records use 1-based `index` and include `rx_los`, `tx_disable`,
 `tx_fault`, `tx_los`, `tx_cdr_lol`, `rx_cdr_lol`. `tx_adaptive_eq_fault` is
 absent for compliance bytes `0x03`–`0x05` (revs 1.3–1.5). SFF-8472 has one
 lane and no `tx_los` or CDR-LOL keys; `tx_adaptive_eq_fault` is absent unless
-A0h byte 94 is `0x09` (rev 12.4) or a compliance byte this family does not
+A0h byte 94 is `0x09` (rev 12.4), `0x0A` (rev 12.5), or a compliance byte this family does not
 admit. When A0h byte 92 bit 6 is clear, `decode_sff8472` sets `flags`,
 `monitoring`, and `lanes` to `None`. Aggregate SFF-8472 telemetry is
 uncalibrated; `evaluate_sff8472_thresholds` applies internal or external

@@ -13,6 +13,7 @@ fn coordinates(r: ReadRequest, mut payload: Vec<(String, Node)>) -> Node {
     Node::Object(payload)
 }
 
+/// Encode a control plan and its confirmation masks without private evidence.
 pub fn control_plan(concept: Concept, plan: &ControlPlan) -> Result<String, XcvrError> {
     canonical_json(object([
         ("area", text(concept.area().name())),
