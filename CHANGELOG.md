@@ -63,6 +63,12 @@ the public Git history are recorded in the initial public snapshot
 
 ### Added
 
+- `open_sx_core` and `open_sx_core_transport`, over the new
+  `openxcvr_transports::sx_core::SxCoreEeprom`, reach modules on NVIDIA
+  Spectrum switches through the `sx_core` driver's per-page files, where no
+  CPU i2c bus is wired to the cages. Writes to page selection and to the bytes
+  the switch firmware owns (CMIS page 10h, and the module control and mask
+  bytes) are refused before anything is sent. Rust only.
 - Linux: `openxcvr_transports::gpiochip` (feature `linux-i2c`) verifies the
   opened GPIO chip descriptor before ioctls and exposes GPIO v2 chip and line
   information, exclusive line requests, logical values, and edge events.

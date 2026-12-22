@@ -22,8 +22,8 @@
 //!
 //! The unified `xcvr` API is the front door. [`open_path`] opens a capture
 //! on disk, [`open_bytes`] opens supplied bytes, and [`open_transport`],
-//! [`open_i2c`], [`open_eeprom`] and [`open_kmod`] open caller-owned or
-//! live sources; each returns an [`Xcvr`] handle whose queries answer in
+//! [`open_i2c`], [`open_eeprom`], [`open_sx_core`] and [`open_kmod`] open
+//! caller-owned or live sources; each returns an [`Xcvr`] handle whose queries answer in
 //! the unified vocabulary ([`Identity`], [`Media`], [`Readings`],
 //! [`Health`], [`Status`]) and carry the [`Standard`] they were decoded
 //! under. Opening reads the identifier and the revision byte. An unknown
@@ -149,12 +149,12 @@ mod doc_snippets;
 pub use xcvr::pure::{Capability, Reason, Support};
 pub use xcvr::ModuleState as UnifiedModuleState;
 pub use xcvr::{
-    open_bytes, open_eeprom, open_i2c, open_kmod, open_path, open_transport, Applications, Area,
-    Bytes, Concept, Connector, DataPathState, Dbm, ErrorKind, FamilyAccess, FamilyModule,
-    FieldData, FieldLocation, FieldReading, Health, HealthVerdict, I2cSource, Identity, Lane,
-    LatchedFlags, LeftOut, Media, MediaType, NamedValue, OpenOptions, Page, PageSet, RawPage,
-    ReadRequest, Readings, Standard, Status, Step, Summary, TransportErrorDetail, TrippedBound,
-    UnresolvedPage, UnresolvedReason, Value, WriteOnlyBits, Xcvr, XcvrError,
+    open_bytes, open_eeprom, open_i2c, open_kmod, open_path, open_sx_core, open_transport,
+    Applications, Area, Bytes, Concept, Connector, DataPathState, Dbm, ErrorKind, FamilyAccess,
+    FamilyModule, FieldData, FieldLocation, FieldReading, Health, HealthVerdict, I2cSource,
+    Identity, Lane, LatchedFlags, LeftOut, Media, MediaType, NamedValue, OpenOptions, Page,
+    PageSet, RawPage, ReadRequest, Readings, Standard, Status, Step, Summary, TransportErrorDetail,
+    TrippedBound, UnresolvedPage, UnresolvedReason, Value, WriteOnlyBits, Xcvr, XcvrError,
 };
 
 // Advanced layer: the unified any-version detection entry points and the

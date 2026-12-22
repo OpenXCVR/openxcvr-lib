@@ -593,6 +593,41 @@ pub(super) fn open_eeprom_source(
     super::handle::open_owned(Source::Device(Box::new(source)), options)
 }
 
+/// Open cage `module` (counted from zero) of an NVIDIA Spectrum switch through the
+/// per-page files of its `sx_core` driver, where no CPU i2c bus reaches the module.
+/// The files expose bank 0 only and are opened read-only. The switch firmware keeps
+/// managing the module, so state can change between queries.
+/// Revision options match [`open_transport`]. This open does not use i2c-dev or
+/// libc. On non-Linux platforms it returns [`ErrorKind::Unsupported`].
+pub fn open_sx_core(module: u16, options: OpenOptions) -> Result<Xcvr, XcvrError> {
+    #[cfg(target_os = "linux")]
+    {
+        let source = openxcvr_transports::sx_core::SxCoreEeprom::open_read_only(module)
+            .map_err(|e| sx_core_error(module, &e).with_transport_cause(&e, None))?;
+        super::handle::open_owned(Source::Device(Box::new(source)), options)
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = (module, options);
+        Err(unavailable("open_sx_core"))
+    }
+}
+
+/// Open a separately owned `sx_core` transport for explicit caller reads and writes.
+/// Writes to page selection and to the bytes the switch firmware owns are refused;
+/// see [`openxcvr_transports::sx_core`]. Other writes need the driver's file
+/// permission. No module revision is detected and nothing is read.
+#[cfg(target_os = "linux")]
+pub fn open_sx_core_transport(module: u16) -> Result<impl Transport, XcvrError> {
+    openxcvr_transports::sx_core::SxCoreEeprom::open(module).map_err(|e| sx_core_error(module, &e))
+}
+
+#[cfg(target_os = "linux")]
+fn sx_core_error(module: u16, error: &ModuleError) -> XcvrError {
+    let root = openxcvr_transports::sx_core::SX_CORE_ROOT;
+    os_error(Path::new(&format!("{root}/module{module}")), error)
+}
+
 /// Open OpenXCVR kernel-module port N via `/sys/class/xcvr/xcvr<N>/eeprom`.
 /// Like [`open_eeprom`], the kernel's flat map reaches bank 0 only; no file
 /// writes occur. With the `linux-i2c` feature, an absent port is a transport
@@ -764,6 +799,7 @@ mod platform_tests {
             ("open_i2c", open_i2c(0, OpenOptions::default())),
             ("open_eeprom", open_eeprom("eeprom", OpenOptions::default())),
             ("open_kmod", open_kmod(0, OpenOptions::default())),
+            ("open_sx_core", open_sx_core(0, OpenOptions::default())),
         ] {
             let e = result.err().expect("Linux-only open");
             assert_eq!(e.kind(), ErrorKind::Unsupported);

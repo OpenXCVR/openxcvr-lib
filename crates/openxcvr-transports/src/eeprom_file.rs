@@ -371,7 +371,11 @@ fn eeprom_error_kind(err: &std::io::Error, context: ErrnoContext) -> crate::Erro
     unix_errno::map_error_kind(err, context)
 }
 
-fn os_error(message: String, err: &std::io::Error, context: ErrnoContext) -> ModuleError {
+pub(crate) fn os_error(
+    message: String,
+    err: &std::io::Error,
+    context: ErrnoContext,
+) -> ModuleError {
     let kind = eeprom_error_kind(err, context);
     transport_error(kind, message)
 }
@@ -380,11 +384,11 @@ fn os_error(message: String, err: &std::io::Error, context: ErrnoContext) -> Mod
 /// write boundary, so every failure is marked [`crate::Error::uncertain`]: per the kernel
 /// ABI (sysfs-driver-xcvr, the `eeprom` entry) a short count confirms only the leading
 /// bytes, the bytes past it may already have reached the module, and the caller re-reads
-/// them before deciding whether to write again.
-fn finish_write(
+/// them before deciding whether to write again. `file_offset` names the position in messages.
+pub(crate) fn finish_write(
     outcome: std::io::Result<usize>,
     len: usize,
-    file_offset: u64,
+    file_offset: impl std::fmt::Display,
 ) -> Result<(), ModuleError> {
     let error = match outcome {
         Ok(written) if written == len => return Ok(()),
@@ -405,7 +409,7 @@ fn finish_write(
     Err(ModuleError::Io(IoError::with_source(message, error)))
 }
 
-fn transport_error(kind: crate::ErrorKind, message: String) -> ModuleError {
+pub(crate) fn transport_error(kind: crate::ErrorKind, message: String) -> ModuleError {
     let inner = crate::Error::new(kind, message.clone());
     ModuleError::Io(IoError::with_source(message, inner))
 }

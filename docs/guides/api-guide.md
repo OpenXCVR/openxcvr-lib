@@ -12,6 +12,7 @@ program. See [concepts](concepts.md) for the shared rules and the
 | `open_path` | A capture. The library detects the layout, including named page files, an A0h/A2h pair, a directory containing one capture, a dense image, or saved `ethtool -m` hex. |
 | `open_bytes` | Bytes you already have: `Bytes::Flat` for a contiguous image, or `Bytes::Pages` for labeled slices. |
 | `open_eeprom` | A live Linux kernel driver's `eeprom` file. The flat map exposes bank 0 only. |
+| `open_sx_core` | A live cage on an NVIDIA Spectrum switch, by zero-based module number, through the `sx_core` driver. Bank 0 only. Rust only. |
 | `open_i2c` | A live Linux i2c-dev adapter by bus number or device path. |
 | `open_kmod` | A live OpenXCVR kernel module port number on Linux. |
 | `open_transport` | A transport you supply. In Rust it implements `Transport`. |
@@ -28,8 +29,8 @@ in a complete two-byte header contradicts the layout, the open returns
 is different: supply only the bytes you have, without zero-padding them.
 
 For `open_i2c` and `open_kmod`, use a Linux build with the `linux-i2c`
-feature (on by default in Rust). `open_eeprom` on Linux does not require
-that feature. To open SFF-8636 over direct I2C, the caller must decide whether
+feature (on by default in Rust). `open_eeprom` and `open_sx_core` on Linux do
+not require that feature. To open SFF-8636 over direct I2C, the caller must decide whether
 to allow the lower-byte-2 startup acknowledgment. Set
 `OpenOptions::default().with_acknowledge_startup_interrupt(true)` only if you
 intend that effect; the option is off by default. Without it, the open fails

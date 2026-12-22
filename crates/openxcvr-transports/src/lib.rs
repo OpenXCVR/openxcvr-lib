@@ -33,6 +33,8 @@ pub mod host_state;
 pub mod i2cdev;
 pub mod ofd_lock;
 pub mod paged;
+#[cfg(target_os = "linux")]
+pub mod sx_core;
 
 use std::{fmt, time::Instant};
 
@@ -161,7 +163,7 @@ pub fn remaining(deadline: Instant) -> Result<std::time::Duration> {
 }
 
 /// Centralized Unix `errno` → [`ErrorKind`] mapping shared by `i2cdev`,
-/// `eeprom_file`, and `ofd_lock` so identical OS conditions classify uniformly
+/// `eeprom_file`, `sx_core`, and `ofd_lock` so identical OS conditions classify uniformly
 /// across backends (`ENOTTY`/`EOPNOTSUPP` → `Unsupported`, `ELOOP` →
 /// `PermissionDenied`, etc.).
 #[cfg(unix)]

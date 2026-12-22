@@ -3,7 +3,7 @@
 //! `use openxcvr::prelude::*;` is the single import for the primary unified
 //! API, [`Xcvr`] (`xcvr::Xcvr`): the open functions ([`open_path`],
 //! [`open_bytes`], [`open_transport`], [`open_i2c`], [`open_eeprom`],
-//! [`open_kmod`]) and the handle's unified vocabulary ([`Identity`],
+//! [`open_sx_core`], [`open_kmod`]) and the handle's unified vocabulary ([`Identity`],
 //! [`Media`], [`Readings`], [`Health`], [`Status`], [`Summary`]).
 //! Everything here is a re-export; the module adds no behaviour. The
 //! unified module-state type is [`UnifiedModuleState`]; [`ModuleState`]
@@ -67,12 +67,12 @@ pub use crate::unified::{detect, dispatch_identifier, Detected, SpecKind, Unifie
 pub use crate::xcvr::pure::{Capability, Reason, Support};
 pub use crate::xcvr::ModuleState as UnifiedModuleState;
 pub use crate::xcvr::{
-    open_bytes, open_eeprom, open_i2c, open_kmod, open_path, open_transport, Applications, Area,
-    Bytes, Concept, Connector, DataPathState, Dbm, ErrorKind, FamilyAccess, FamilyModule,
-    FieldData, FieldLocation, FieldReading, Health, HealthVerdict, I2cSource, Identity, Lane,
-    LatchedFlags, LeftOut, Media, MediaType, NamedValue, OpenOptions, Page, PageSet, RawPage,
-    ReadRequest, Readings, Standard, Status, Step, Summary, TransportErrorDetail, TrippedBound,
-    UnresolvedPage, UnresolvedReason, Value, WriteOnlyBits, Xcvr, XcvrError,
+    open_bytes, open_eeprom, open_i2c, open_kmod, open_path, open_sx_core, open_transport,
+    Applications, Area, Bytes, Concept, Connector, DataPathState, Dbm, ErrorKind, FamilyAccess,
+    FamilyModule, FieldData, FieldLocation, FieldReading, Health, HealthVerdict, I2cSource,
+    Identity, Lane, LatchedFlags, LeftOut, Media, MediaType, NamedValue, OpenOptions, Page,
+    PageSet, RawPage, ReadRequest, Readings, Standard, Status, Step, Summary, TransportErrorDetail,
+    TrippedBound, UnresolvedPage, UnresolvedReason, Value, WriteOnlyBits, Xcvr, XcvrError,
 };
 pub use openxcvr_core::error::{DecodeError, FieldSite, IoError, ModuleError};
 pub use openxcvr_core::module::Module;

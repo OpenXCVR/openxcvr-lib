@@ -16,3 +16,5 @@ mod select_uncertainty;
 #[allow(dead_code)]
 #[path = "../support/mod.rs"]
 mod support;
+#[cfg(target_os = "linux")]
+mod sx_core;
