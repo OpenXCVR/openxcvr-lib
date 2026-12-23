@@ -862,7 +862,7 @@ pub struct TemperatureCHealth {
     pub high_warning: Option<f64>,
     /// Low warning bound.
     pub low_warning: Option<f64>,
-    /// Verdict computed from the live reading, not a latched flag.
+    /// Verdict computed from the live reading, not a latched flag; absent when all four stored thresholds are zero.
     pub verdict: Option<Enumerated<HealthVerdict>>,
     /// The selected bound when the verdict is not ok.
     pub tripped_bound: Option<Enumerated<TrippedBound>>,
@@ -894,7 +894,7 @@ pub struct SupplyVoltageVHealth {
     pub high_warning: Option<f64>,
     /// Low warning bound.
     pub low_warning: Option<f64>,
-    /// Verdict computed from the live reading, not a latched flag.
+    /// Verdict computed from the live reading, not a latched flag; absent when all four stored thresholds are zero.
     pub verdict: Option<Enumerated<HealthVerdict>>,
     /// The selected bound when the verdict is not ok.
     pub tripped_bound: Option<Enumerated<TrippedBound>>,
@@ -926,7 +926,7 @@ pub struct TxPowerDbmHealth {
     pub high_warning: Option<Dbm>,
     /// Low warning bound.
     pub low_warning: Option<Dbm>,
-    /// Verdict computed from the live reading, not a latched flag.
+    /// Verdict computed from the live reading, not a latched flag; absent when all four stored thresholds are zero.
     pub verdict: Option<Enumerated<HealthVerdict>>,
     /// The selected bound when the verdict is not ok.
     pub tripped_bound: Option<Enumerated<TrippedBound>>,
@@ -958,7 +958,7 @@ pub struct TxBiasMaHealth {
     pub high_warning: Option<f64>,
     /// Low warning bound.
     pub low_warning: Option<f64>,
-    /// Verdict computed from the live reading, not a latched flag.
+    /// Verdict computed from the live reading, not a latched flag; absent when all four stored thresholds are zero.
     pub verdict: Option<Enumerated<HealthVerdict>>,
     /// The selected bound when the verdict is not ok.
     pub tripped_bound: Option<Enumerated<TrippedBound>>,
@@ -990,7 +990,7 @@ pub struct RxPowerDbmHealth {
     pub high_warning: Option<Dbm>,
     /// Low warning bound.
     pub low_warning: Option<Dbm>,
-    /// Verdict computed from the live reading, not a latched flag.
+    /// Verdict computed from the live reading, not a latched flag; absent when all four stored thresholds are zero.
     pub verdict: Option<Enumerated<HealthVerdict>>,
     /// The selected bound when the verdict is not ok.
     pub tripped_bound: Option<Enumerated<TrippedBound>>,
@@ -1022,7 +1022,7 @@ pub struct LaserTemperatureCHealth {
     pub high_warning: Option<f64>,
     /// Low warning bound.
     pub low_warning: Option<f64>,
-    /// Verdict computed from the live reading, not a latched flag.
+    /// Verdict computed from the live reading, not a latched flag; absent when all four stored thresholds are zero.
     pub verdict: Option<Enumerated<HealthVerdict>>,
     /// The selected bound when the verdict is not ok.
     pub tripped_bound: Option<Enumerated<TrippedBound>>,
@@ -1054,7 +1054,7 @@ pub struct TecCurrentMaHealth {
     pub high_warning: Option<f64>,
     /// Low warning bound.
     pub low_warning: Option<f64>,
-    /// Verdict computed from the live reading, not a latched flag.
+    /// Verdict computed from the live reading, not a latched flag; absent when all four stored thresholds are zero.
     pub verdict: Option<Enumerated<HealthVerdict>>,
     /// The selected bound when the verdict is not ok.
     pub tripped_bound: Option<Enumerated<TrippedBound>>,

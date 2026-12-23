@@ -153,8 +153,14 @@ fields:
       basis: "§8.2.13 describes supported-application advertising, with plain RO (not RO/COR) access in the cited table. These are static interface capabilities, not status or controls; no read-triggered action is assigned."
     changed_in:
       - rev: "3.0"
-        read_effect: unknown
-        read_effect_provenance: null
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS 3.0 (CMIS3p0_Third_Party_Spec)"
+          section: "§1.7.2.7"
+          table: "Table 26"
+          row: "86 + 4*(app-1), bits 7:0 Host Electrical Interface ID / HostInterfaceID, app 1..8"
+          pdf_page: [55, 56, 57]
+          basis: "The table advertises supported applications with plain RO access, not RO/COR. These are interface capabilities, not status or controls; no read-triggered action is assigned."
       - rev: "4.0"
         read_effect: none
         read_effect_provenance:
@@ -268,8 +274,14 @@ fields:
       basis: "§8.2.13 describes supported-application advertising, with plain RO (not RO/COR) access in the cited table. These are static interface capabilities, not status or controls; no read-triggered action is assigned."
     changed_in:
       - rev: "3.0"
-        read_effect: unknown
-        read_effect_provenance: null
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS 3.0 (CMIS3p0_Third_Party_Spec)"
+          section: "§1.7.2.7"
+          table: "Table 26"
+          row: "87 + 4*(app-1), bits 7:0 Module Media Interface ID / MediaInterfaceID, app 1..8"
+          pdf_page: [55, 56, 57]
+          basis: "The table advertises supported applications with plain RO access, not RO/COR. These are interface capabilities, not status or controls; no read-triggered action is assigned."
       - rev: "4.0"
         read_effect: none
         read_effect_provenance:
@@ -368,8 +380,14 @@ fields:
       basis: "§8.2.13 describes supported-application advertising, with plain RO (not RO/COR) access in the cited table. These are static interface capabilities, not status or controls; no read-triggered action is assigned."
     changed_in:
       - rev: "3.0"
-        read_effect: unknown
-        read_effect_provenance: null
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS 3.0 (CMIS3p0_Third_Party_Spec)"
+          section: "§1.7.2.7"
+          table: "Table 26"
+          row: "88 + 4*(app-1), bits 7:4 Host Lane Count / HostLaneCount, app 1..8"
+          pdf_page: [55, 56, 57]
+          basis: "The table advertises supported applications with plain RO access, not RO/COR. These are interface capabilities, not status or controls; no read-triggered action is assigned."
       - rev: "4.0"
         read_effect: none
         read_effect_provenance:
@@ -456,8 +474,14 @@ fields:
       basis: "§8.2.13 describes supported-application advertising, with plain RO (not RO/COR) access in the cited table. These are static interface capabilities, not status or controls; no read-triggered action is assigned."
     changed_in:
       - rev: "3.0"
-        read_effect: unknown
-        read_effect_provenance: null
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS 3.0 (CMIS3p0_Third_Party_Spec)"
+          section: "§1.7.2.7"
+          table: "Table 26"
+          row: "88 + 4*(app-1), bits 3:0 Media Lane Count / MediaLaneCount, app 1..8"
+          pdf_page: [55, 56, 57]
+          basis: "The table advertises supported applications with plain RO access, not RO/COR. These are interface capabilities, not status or controls; no read-triggered action is assigned."
       - rev: "4.0"
         read_effect: none
         read_effect_provenance:
@@ -580,8 +604,14 @@ fields:
       basis: "§8.2.13 describes supported-application advertising, with plain RO (not RO/COR) access in the cited table. These are static interface capabilities, not status or controls; no read-triggered action is assigned."
     changed_in:
       - rev: "3.0"
-        read_effect: unknown
-        read_effect_provenance: null
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS 3.0 (CMIS3p0_Third_Party_Spec)"
+          section: "§1.7.2.7"
+          table: "Table 26"
+          row: "89 + 4*(app-1), bits 7:0 Host Lane Assignment Options / HostLaneAssignmentOptions, app 1..8"
+          pdf_page: [55, 56, 57]
+          basis: "The table advertises supported applications with plain RO access, not RO/COR. These are interface capabilities, not status or controls; no read-triggered action is assigned."
       - rev: "4.0"
         read_effect: none
         read_effect_provenance:

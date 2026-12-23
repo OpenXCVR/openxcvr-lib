@@ -228,6 +228,17 @@ the public Git history are recorded in the initial public snapshot
 
 ### Fixed
 
+- TX bias and RX power, with their thresholds and health, are reported for
+  CMIS 3.0, 4.0, 5.0, 5.1 and 5.2. Before, only 5.3 and 5.4 reported them. TX
+  power is now also reported for CMIS 3.0 and 4.0. In those two editions the
+  media lanes come from the advertised applications, because the lane mask is
+  optional there. A CMIS 3.0 module's application list can now be read live.
+  Modules with more than one lane bank are still refused.
+- Health gives no `verdict` or `tripped_bound` when all four thresholds of a
+  quantity are stored as zero, for CMIS, SFF-8636 and SFF-8472. A module with
+  its laser off and no bias thresholds was reported as `alarm`. The four
+  bounds are still reported. Code that expects a verdict in every health
+  record must accept its absence.
 - Live CMIS modules before 5.3 now report temperature and supply voltage,
   and applications 9 to 15. The live reader refused those bytes because their
   read effect was cited for 5.3 and 5.4 only; a capture always decoded them.

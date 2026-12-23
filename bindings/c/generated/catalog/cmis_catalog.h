@@ -289,7 +289,7 @@ static inline int openxcvr_cmis_revision_byte_supported(uint8_t cmis_rev_byte)
         return 0;
     }
 }
-/* 1018 field revision span row(s) for cmis. */
+/* 987 field revision span row(s) for cmis. */
 
 #ifdef __cplusplus
 }

@@ -17,6 +17,7 @@ mod unified_health;
 mod unified_hotswap_and_safety;
 mod unified_io_discipline;
 mod unified_json;
+mod unified_lane_editions;
 #[cfg(target_os = "linux")]
 mod unified_live_opens;
 mod unified_media_applications;

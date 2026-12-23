@@ -388,14 +388,16 @@ fn assumed_revisions_do_not_publish_an_application_list() {
 }
 
 #[test]
-fn missing_read_effect_proof_prevents_live_transfer() {
-    let lower =
-        include_bytes!("../../../../tests/fixtures/cmis/synthetic-cmis-3-0-qsfp-dd.lower.bin");
-    let (mut handle, io) = transport(lower);
-    let err = handle.get(APPS).unwrap_err();
-    assert_eq!(err.kind(), ErrorKind::Unsupported);
-    assert!(err.message().contains("qualification: page 0x00, byte 86"));
-    assert_eq!(io.reads.take(), [(0, 1, 1)]);
+fn cmis_30_application_list_is_read_live() {
+    let mut lower =
+        *include_bytes!("../../../../tests/fixtures/cmis/synthetic-cmis-3-0-qsfp-dd.lower.bin");
+    lower[85..95].copy_from_slice(&[2, 0x11, 0x1c, 0x84, 1, 0x0d, 0x14, 0x21, 0x55, 0xff]);
+    let (mut live, _) = transport(&lower);
+    let mut capture = open(&lower[..95], None);
+    assert_eq!(
+        live.get(APPS).unwrap().value,
+        capture.get(APPS).unwrap().value
+    );
 }
 
 #[test]

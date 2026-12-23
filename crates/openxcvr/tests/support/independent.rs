@@ -21,6 +21,32 @@ use std::{
 
 pub type Facts = Map<String, Value>;
 
+/// Whether canonical JSON matches a golden. The goldens were written on Linux, where they
+/// match byte for byte. A dBm value comes from the `log10` of the platform, which may give
+/// another last digit elsewhere, so there a number may differ by 1e-12.
+pub fn same_golden(got: &str, golden: &str) -> bool {
+    fn same(a: &Value, b: &Value) -> bool {
+        match (a, b) {
+            (Value::Number(x), Value::Number(y)) if x.is_f64() || y.is_f64() => {
+                (x.as_f64().unwrap() - y.as_f64().unwrap()).abs() <= 1e-12
+            }
+            (Value::Array(x), Value::Array(y)) => {
+                x.len() == y.len() && x.iter().zip(y).all(|(x, y)| same(x, y))
+            }
+            (Value::Object(x), Value::Object(y)) => {
+                x.len() == y.len()
+                    && x.iter()
+                        .all(|(key, x)| y.get(key).is_some_and(|y| same(x, y)))
+            }
+            _ => a == b,
+        }
+    }
+    let node = |text| serde_json::from_str::<Value>(text);
+    got == golden
+        || !cfg!(target_os = "linux")
+            && matches!((node(got), node(golden)), (Ok(a), Ok(b)) if same(&a, &b))
+}
+
 pub struct Fixture {
     pub family: Family,
     pub stem: PathBuf,
@@ -888,9 +914,13 @@ impl HealthWitness {
         } else {
             ("ok", None)
         };
-        let mut expected = serde_json::json!({"verdict": {"name": severity, "unified": severity}});
-        if let Some(bound) = tripped {
-            expected["tripped_bound"] = serde_json::json!({"name": bound, "unified": bound});
+        let mut expected = serde_json::json!({});
+        // Four zero thresholds are an unprogrammed set, not limits.
+        if self.thresholds != [0.0; 4] {
+            expected["verdict"] = serde_json::json!({"name": severity, "unified": severity});
+            if let Some(bound) = tripped {
+                expected["tripped_bound"] = serde_json::json!({"name": bound, "unified": bound});
+            }
         }
         for (name, bound) in ["high_alarm", "low_alarm", "high_warning", "low_warning"]
             .into_iter()

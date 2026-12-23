@@ -887,18 +887,45 @@ static uint8_t *read_file(const char *path, size_t *len) {
     size = ftell(file);
     assert(size >= 0);
     assert(fseek(file, 0, SEEK_SET) == 0);
-    data = malloc(size ? (size_t)size : 1);
+    data = malloc((size_t)size + 1);
     assert(data);
     assert(fread(data, 1, (size_t)size, file) == (size_t)size);
     assert(fclose(file) == 0);
+    data[size] = 0;
     *len = (size_t)size;
     return data;
+}
+
+/* The goldens were written on Linux, where they match byte for byte. A dBm value comes from
+ * the log10 of the platform, which may give another last digit elsewhere, so there a number
+ * may differ by 1e-12. */
+static int same_golden(const char *got, const char *golden) {
+#ifdef __linux__
+    return strcmp(got, golden) == 0;
+#else
+    static const char number[] = "0123456789.+-e";
+    const char *g = got, *w = golden;
+    while (*g || *w) {
+        const char *g_differs = g, *w_differs = w;
+        char *g_end, *w_end;
+        double a, b;
+        if (*g == *w) { ++g; ++w; continue; }
+        while (g > got && strchr(number, g[-1])) { --g; --w; }
+        a = strtod(g, &g_end);
+        b = strtod(w, &w_end);
+        if (g_end < g_differs || w_end < w_differs || (g_end == g_differs && w_end == w_differs) ||
+            !(a - b <= 1e-12 && b - a <= 1e-12)) { return 0; }
+        g = g_end;
+        w = w_end;
+    }
+    return 1;
+#endif
 }
 
 static void compare_golden(struct sbuf *out, const char *path) {
     size_t len = 0;
     uint8_t *golden = read_file(path, &len);
-    if (out->len != len || memcmp(out->data, golden, len) != 0) {
+    if (strlen((const char *)golden) != len || !same_golden(out->data, (const char *)golden)) {
         fprintf(stderr, "%s:\nwant %.*s\n got %s\n", path, (int)len, (const char *)golden, out->data);
         abort();
     }

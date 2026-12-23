@@ -274,15 +274,27 @@ impl<'a> Query<'a> {
                     .map_err(omit)
             })
             .collect::<Result<Vec<_>, _>>()?;
+        // Zero in all four words is an unprogrammed set, not four limits at
+        // zero: no quantity can be inside it. The standards do not define this
+        // case, so report the stored bounds without a verdict. One zero bound
+        // among programmed ones is still a limit.
+        let mut unset = bounds.len() == 4;
+        for &bound in bounds {
+            unset = unset
+                && pure::stored_word_is_zero(self.standard, bound, self.view, self.flat)
+                    .map_err(omit)?;
+        }
         let value = |live| {
             if bounds.len() == 1 {
                 return Ok(Some(thresholds[0].1.clone()));
             }
             let mut members = thresholds.clone();
-            let (verdict, tripped) = decide(live, &members, concept)?;
-            members.push((record.members()[4], enumeration(verdict.name())));
-            if let Some(bound) = tripped {
-                members.push((record.members()[5], enumeration(bound.name())));
+            if !unset {
+                let (verdict, tripped) = decide(live, &members, concept)?;
+                members.push((record.members()[4], enumeration(verdict.name())));
+                if let Some(bound) = tripped {
+                    members.push((record.members()[5], enumeration(bound.name())));
+                }
             }
             Ok(if concept == record {
                 Some(Value::Record(members))

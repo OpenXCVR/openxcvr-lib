@@ -58,8 +58,8 @@ A unified concept is a family-independent transceiver property declared under `s
 | `temperature_c` | yes | yes | yes | yes | yes | yes | yes |
 | `supply_voltage_v` | yes | yes | yes | yes | yes | yes | yes |
 | `tx_power_dbm` | yes | yes | yes | yes | yes | yes | yes |
-| `tx_bias_ma` | — | — | — | — | — | yes | yes |
-| `rx_power_dbm` | — | — | — | — | — | yes | yes |
+| `tx_bias_ma` | yes | yes | yes | yes | yes | yes | yes |
+| `rx_power_dbm` | yes | yes | yes | yes | yes | yes | yes |
 | `laser_temperature_c` | — | — | — | — | — | yes | yes |
 | `tec_current_ma` | — | — | — | — | — | — | — |
 | `temperature_c_health` | yes | yes | yes | yes | yes | yes | yes |
@@ -83,20 +83,20 @@ A unified concept is a family-independent transceiver property declared under `s
 | `tx_power_dbm_health.low_warning` | yes | yes | yes | yes | yes | yes | yes |
 | `tx_power_dbm_health.verdict` | yes | yes | yes | yes | yes | yes | yes |
 | `tx_power_dbm_health.tripped_bound` | yes | yes | yes | yes | yes | yes | yes |
-| `tx_bias_ma_health` | — | — | — | — | — | yes | yes |
-| `tx_bias_ma_health.high_alarm` | — | — | — | — | — | yes | yes |
-| `tx_bias_ma_health.low_alarm` | — | — | — | — | — | yes | yes |
-| `tx_bias_ma_health.high_warning` | — | — | — | — | — | yes | yes |
-| `tx_bias_ma_health.low_warning` | — | — | — | — | — | yes | yes |
-| `tx_bias_ma_health.verdict` | — | — | — | — | — | yes | yes |
-| `tx_bias_ma_health.tripped_bound` | — | — | — | — | — | yes | yes |
-| `rx_power_dbm_health` | — | — | — | — | — | yes | yes |
-| `rx_power_dbm_health.high_alarm` | — | — | — | — | — | yes | yes |
-| `rx_power_dbm_health.low_alarm` | — | — | — | — | — | yes | yes |
-| `rx_power_dbm_health.high_warning` | — | — | — | — | — | yes | yes |
-| `rx_power_dbm_health.low_warning` | — | — | — | — | — | yes | yes |
-| `rx_power_dbm_health.verdict` | — | — | — | — | — | yes | yes |
-| `rx_power_dbm_health.tripped_bound` | — | — | — | — | — | yes | yes |
+| `tx_bias_ma_health` | yes | yes | yes | yes | yes | yes | yes |
+| `tx_bias_ma_health.high_alarm` | yes | yes | yes | yes | yes | yes | yes |
+| `tx_bias_ma_health.low_alarm` | yes | yes | yes | yes | yes | yes | yes |
+| `tx_bias_ma_health.high_warning` | yes | yes | yes | yes | yes | yes | yes |
+| `tx_bias_ma_health.low_warning` | yes | yes | yes | yes | yes | yes | yes |
+| `tx_bias_ma_health.verdict` | yes | yes | yes | yes | yes | yes | yes |
+| `tx_bias_ma_health.tripped_bound` | yes | yes | yes | yes | yes | yes | yes |
+| `rx_power_dbm_health` | yes | yes | yes | yes | yes | yes | yes |
+| `rx_power_dbm_health.high_alarm` | yes | yes | yes | yes | yes | yes | yes |
+| `rx_power_dbm_health.low_alarm` | yes | yes | yes | yes | yes | yes | yes |
+| `rx_power_dbm_health.high_warning` | yes | yes | yes | yes | yes | yes | yes |
+| `rx_power_dbm_health.low_warning` | yes | yes | yes | yes | yes | yes | yes |
+| `rx_power_dbm_health.verdict` | yes | yes | yes | yes | yes | yes | yes |
+| `rx_power_dbm_health.tripped_bound` | yes | yes | yes | yes | yes | yes | yes |
 | `laser_temperature_c_health` | — | — | — | — | — | yes | yes |
 | `laser_temperature_c_health.high_alarm` | — | — | — | — | — | yes | yes |
 | `laser_temperature_c_health.low_alarm` | — | — | — | — | — | yes | yes |
@@ -357,11 +357,11 @@ A unified concept is a family-independent transceiver property declared under `s
 | `running_firmware.minor` | — | `CmisLowerMemory` | `module_active_firmware_minor_revision` | 4.0–5.4 |
 | `rx_cdr_lol` | — | `CmisPage11hLaneStatus` | `cdr_lol_flag_rx` | 3.0–5.4 |
 | `rx_los` | — | `CmisPage11hLaneStatus` | `los_flag_rx` | 3.0–5.4 |
-| `rx_power_dbm` | — | `CmisPage11hLaneStatus` | `optical_power_rx` | 5.3–5.4 |
-| `rx_power_dbm_health.high_alarm` | — | `CmisPage02hThresholds` | `optical_power_rx_threshold` | 5.3–5.4 |
-| `rx_power_dbm_health.high_warning` | — | `CmisPage02hThresholds` | `optical_power_rx_threshold` | 5.3–5.4 |
-| `rx_power_dbm_health.low_alarm` | — | `CmisPage02hThresholds` | `optical_power_rx_threshold` | 5.3–5.4 |
-| `rx_power_dbm_health.low_warning` | — | `CmisPage02hThresholds` | `optical_power_rx_threshold` | 5.3–5.4 |
+| `rx_power_dbm` | — | `CmisPage11hLaneStatus` | `optical_power_rx` | 3.0–5.4 |
+| `rx_power_dbm_health.high_alarm` | — | `CmisPage02hThresholds` | `optical_power_rx_threshold` | 3.0–5.4 |
+| `rx_power_dbm_health.high_warning` | — | `CmisPage02hThresholds` | `optical_power_rx_threshold` | 3.0–5.4 |
+| `rx_power_dbm_health.low_alarm` | — | `CmisPage02hThresholds` | `optical_power_rx_threshold` | 3.0–5.4 |
+| `rx_power_dbm_health.low_warning` | — | `CmisPage02hThresholds` | `optical_power_rx_threshold` | 3.0–5.4 |
 | `rx_power_high_alarm_flag` | — | `CmisPage11hLaneStatus` | `optical_power_high_alarm_flag_rx` | 3.0–5.4 |
 | `rx_power_high_warning_flag` | — | `CmisPage11hLaneStatus` | `optical_power_high_warning_flag_rx` | 3.0–5.4 |
 | `rx_power_low_alarm_flag` | — | `CmisPage11hLaneStatus` | `optical_power_low_alarm_flag_rx` | 3.0–5.4 |
@@ -392,11 +392,11 @@ A unified concept is a family-independent transceiver property declared under `s
 | `tx_bias_high_warning_flag` | — | `CmisPage11hLaneStatus` | `laser_bias_high_warning_flag_tx` | 3.0–5.4 |
 | `tx_bias_low_alarm_flag` | — | `CmisPage11hLaneStatus` | `laser_bias_low_alarm_flag_tx` | 3.0–5.4 |
 | `tx_bias_low_warning_flag` | — | `CmisPage11hLaneStatus` | `laser_bias_low_warning_flag_tx` | 3.0–5.4 |
-| `tx_bias_ma` | — | `CmisPage11hLaneStatus` | `laser_bias_tx` | 5.3–5.4 |
-| `tx_bias_ma_health.high_alarm` | — | `CmisPage02hThresholds` | `laser_bias_current_threshold` | 5.3–5.4 |
-| `tx_bias_ma_health.high_warning` | — | `CmisPage02hThresholds` | `laser_bias_current_threshold` | 5.3–5.4 |
-| `tx_bias_ma_health.low_alarm` | — | `CmisPage02hThresholds` | `laser_bias_current_threshold` | 5.3–5.4 |
-| `tx_bias_ma_health.low_warning` | — | `CmisPage02hThresholds` | `laser_bias_current_threshold` | 5.3–5.4 |
+| `tx_bias_ma` | — | `CmisPage11hLaneStatus` | `laser_bias_tx` | 3.0–5.4 |
+| `tx_bias_ma_health.high_alarm` | — | `CmisPage02hThresholds` | `laser_bias_current_threshold` | 3.0–5.4 |
+| `tx_bias_ma_health.high_warning` | — | `CmisPage02hThresholds` | `laser_bias_current_threshold` | 3.0–5.4 |
+| `tx_bias_ma_health.low_alarm` | — | `CmisPage02hThresholds` | `laser_bias_current_threshold` | 3.0–5.4 |
+| `tx_bias_ma_health.low_warning` | — | `CmisPage02hThresholds` | `laser_bias_current_threshold` | 3.0–5.4 |
 | `tx_cdr_lol` | — | `CmisPage11hLaneStatus` | `cdr_lol_flag_tx` | 3.0–5.4 |
 | `tx_disable_control` | — | `CmisPage10hLaneControl` | `output_disable_tx` | 3.0–5.4 |
 | `tx_disabled` | — | `CmisPage10hLaneControl` | `output_disable_tx` | 3.0–5.4 |

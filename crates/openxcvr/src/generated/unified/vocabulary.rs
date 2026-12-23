@@ -639,7 +639,7 @@ pub enum Concept {
     TemperatureCHealthHighWarning,
     /// Low warning bound.
     TemperatureCHealthLowWarning,
-    /// Verdict computed from the live reading, not a latched flag.
+    /// Verdict computed from the live reading, not a latched flag; absent when all four stored thresholds are zero.
     TemperatureCHealthVerdict,
     /// The selected bound when the verdict is not ok.
     TemperatureCHealthTrippedBound,
@@ -653,7 +653,7 @@ pub enum Concept {
     SupplyVoltageVHealthHighWarning,
     /// Low warning bound.
     SupplyVoltageVHealthLowWarning,
-    /// Verdict computed from the live reading, not a latched flag.
+    /// Verdict computed from the live reading, not a latched flag; absent when all four stored thresholds are zero.
     SupplyVoltageVHealthVerdict,
     /// The selected bound when the verdict is not ok.
     SupplyVoltageVHealthTrippedBound,
@@ -667,7 +667,7 @@ pub enum Concept {
     TxPowerDbmHealthHighWarning,
     /// Low warning bound.
     TxPowerDbmHealthLowWarning,
-    /// Verdict computed from the live reading, not a latched flag.
+    /// Verdict computed from the live reading, not a latched flag; absent when all four stored thresholds are zero.
     TxPowerDbmHealthVerdict,
     /// The selected bound when the verdict is not ok.
     TxPowerDbmHealthTrippedBound,
@@ -681,7 +681,7 @@ pub enum Concept {
     TxBiasMaHealthHighWarning,
     /// Low warning bound.
     TxBiasMaHealthLowWarning,
-    /// Verdict computed from the live reading, not a latched flag.
+    /// Verdict computed from the live reading, not a latched flag; absent when all four stored thresholds are zero.
     TxBiasMaHealthVerdict,
     /// The selected bound when the verdict is not ok.
     TxBiasMaHealthTrippedBound,
@@ -695,7 +695,7 @@ pub enum Concept {
     RxPowerDbmHealthHighWarning,
     /// Low warning bound.
     RxPowerDbmHealthLowWarning,
-    /// Verdict computed from the live reading, not a latched flag.
+    /// Verdict computed from the live reading, not a latched flag; absent when all four stored thresholds are zero.
     RxPowerDbmHealthVerdict,
     /// The selected bound when the verdict is not ok.
     RxPowerDbmHealthTrippedBound,
@@ -709,7 +709,7 @@ pub enum Concept {
     LaserTemperatureCHealthHighWarning,
     /// Low warning bound.
     LaserTemperatureCHealthLowWarning,
-    /// Verdict computed from the live reading, not a latched flag.
+    /// Verdict computed from the live reading, not a latched flag; absent when all four stored thresholds are zero.
     LaserTemperatureCHealthVerdict,
     /// The selected bound when the verdict is not ok.
     LaserTemperatureCHealthTrippedBound,
@@ -723,7 +723,7 @@ pub enum Concept {
     TecCurrentMaHealthHighWarning,
     /// Low warning bound.
     TecCurrentMaHealthLowWarning,
-    /// Verdict computed from the live reading, not a latched flag.
+    /// Verdict computed from the live reading, not a latched flag; absent when all four stored thresholds are zero.
     TecCurrentMaHealthVerdict,
     /// The selected bound when the verdict is not ok.
     TecCurrentMaHealthTrippedBound,

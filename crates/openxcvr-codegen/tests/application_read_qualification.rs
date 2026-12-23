@@ -51,24 +51,6 @@ fn lower_application_constituents_have_revision_local_authority_only() {
             }
 
             let metadata = &resolved.metadata;
-            if rev == Rev::V3_0 && !media_type {
-                // The byte-85 citation grants no authority to descriptor bits.
-                assert_eq!(
-                    metadata.read_effect,
-                    Some(ReadEffectMetadata::Unknown),
-                    "{} {rev:?}",
-                    field.name
-                );
-                assert!(
-                    metadata
-                        .read_effect_provenance
-                        .as_ref()
-                        .is_none_or(serde_norway::Value::is_null),
-                    "{} {rev:?}",
-                    field.name
-                );
-                continue;
-            }
             let flat_gid = field.name == "host_interface_gid_flat_app";
             if rev == Rev::V5_4 && !media_type && !flat_gid {
                 // The inherited classic-byte census has independent citations
@@ -102,9 +84,22 @@ fn lower_application_constituents_have_revision_local_authority_only() {
             );
             if rev == Rev::V3_0 {
                 assert_eq!(provenance["section"].as_str(), Some("§1.7.2.7"));
-                assert_eq!(provenance["table"].as_str(), Some("Tables 25 and 26"));
-                assert_eq!(provenance["row"].as_str(), Some("85 Module Type Encoding"));
-                assert_eq!(page.as_u64(), Some(53));
+                if media_type {
+                    assert_eq!(provenance["table"].as_str(), Some("Tables 25 and 26"));
+                    assert_eq!(provenance["row"].as_str(), Some("85 Module Type Encoding"));
+                    assert_eq!(page.as_u64(), Some(53));
+                } else {
+                    // The descriptors carry their own citation; the byte-85
+                    // one grants them no authority.
+                    assert_eq!(provenance["table"].as_str(), Some("Table 26"));
+                    let pages: Vec<_> = page
+                        .as_sequence()
+                        .unwrap()
+                        .iter()
+                        .map(|p| p.as_u64().unwrap())
+                        .collect();
+                    assert_eq!(pages, [55, 56, 57]);
+                }
             }
         }
         // MediaType and 8 * 5 classic constituents, plus eight qualified

@@ -279,37 +279,37 @@ const PR_28: PrerequisiteEquals = prereq("lower_memory.media_type", 80, 0, 85, 1
 #[rustfmt::skip]
 const PR_29: PrerequisiteEquals = prereq("page_01h_advertising.rx_optical_power_mon_supported", 80, 1, 160, 1, false, FieldKind::Bool, 2, 1, 1);
 #[rustfmt::skip]
-const PR_30: PrerequisiteEquals = prereq("page_01h_advertising.vcc_mon_supported", 80, 1, 159, 1, false, FieldKind::Bool, 1, 1, 1);
+const PR_30: PrerequisiteEquals = prereq("page_01h_advertising.rx_power_measurement_type", 80, 1, 151, 1, false, FieldKind::Bool, 4, 1, 1);
 #[rustfmt::skip]
-const PR_31: PrerequisiteEquals = prereq("page_01h_advertising.temp_mon_supported", 80, 1, 159, 1, false, FieldKind::Bool, 0, 1, 1);
+const PR_31: PrerequisiteEquals = prereq("page_01h_advertising.vcc_mon_supported", 80, 1, 159, 1, false, FieldKind::Bool, 1, 1, 1);
 #[rustfmt::skip]
-const PR_32: PrerequisiteEquals = prereq("page_01h_advertising.tx_bias_mon_supported", 80, 1, 160, 1, false, FieldKind::Bool, 0, 1, 1);
+const PR_32: PrerequisiteEquals = prereq("page_01h_advertising.temp_mon_supported", 80, 1, 159, 1, false, FieldKind::Bool, 0, 1, 1);
 #[rustfmt::skip]
-const PR_33: PrerequisiteEquals = prereq("page_01h_advertising.output_disable_tx_supported", 80, 1, 155, 1, false, FieldKind::Bool, 1, 1, 1);
+const PR_33: PrerequisiteEquals = prereq("page_01h_advertising.tx_bias_mon_supported", 80, 1, 160, 1, false, FieldKind::Bool, 0, 1, 1);
 #[rustfmt::skip]
-const PR_34: PrerequisiteEquals = prereq("page_01h_advertising.tx_optical_power_mon_supported", 80, 1, 160, 1, false, FieldKind::Bool, 1, 1, 1);
+const PR_34: PrerequisiteEquals = prereq("page_01h_advertising.tx_bias_current_scaling_factor", 80, 1, 160, 1, false, FieldKind::U2, 3, 2, 2);
 #[rustfmt::skip]
-const PR_35: PrerequisiteEquals = prereq("CmisPage13hDiagnosticsControl.gating_results_supported", 80, 19, 129, 1, true, FieldKind::Bool, 5, 1, 1);
+const PR_35: PrerequisiteEquals = prereq("page_01h_advertising.output_disable_tx_supported", 80, 1, 155, 1, false, FieldKind::Bool, 1, 1, 1);
 #[rustfmt::skip]
-const PR_36: PrerequisiteEquals = prereq("CmisPage13hDiagnosticsControl.bit_error_ratio_results_supported", 80, 19, 130, 1, true, FieldKind::Bool, 0, 1, 1);
+const PR_36: PrerequisiteEquals = prereq("page_01h_advertising.tx_optical_power_mon_supported", 80, 1, 160, 1, false, FieldKind::Bool, 1, 1, 1);
 #[rustfmt::skip]
-const PR_37: PrerequisiteEquals = prereq("CmisPage13hDiagnosticsControl.bits_and_errors_counting_supported", 80, 19, 130, 1, true, FieldKind::Bool, 1, 1, 1);
+const PR_37: PrerequisiteEquals = prereq("CmisPage13hDiagnosticsControl.gating_results_supported", 80, 19, 129, 1, true, FieldKind::Bool, 5, 1, 1);
 #[rustfmt::skip]
-const PR_38: PrerequisiteEquals = prereq("CmisPage13hDiagnosticsControl.host_side_input_snr_measurement_supported", 80, 19, 130, 1, true, FieldKind::Bool, 4, 1, 1);
+const PR_38: PrerequisiteEquals = prereq("CmisPage13hDiagnosticsControl.bit_error_ratio_results_supported", 80, 19, 130, 1, true, FieldKind::Bool, 0, 1, 1);
 #[rustfmt::skip]
-const PR_39: PrerequisiteEquals = prereq("page_01h_advertising.banks_supported", 80, 1, 142, 1, false, FieldKind::U2, 0, 2, 0);
+const PR_39: PrerequisiteEquals = prereq("CmisPage13hDiagnosticsControl.bits_and_errors_counting_supported", 80, 19, 130, 1, true, FieldKind::Bool, 1, 1, 1);
 #[rustfmt::skip]
-const PR_40: PrerequisiteEquals = prereq("CmisPage13hDiagnosticsControl.media_side_input_snr_measurement_supported", 80, 19, 130, 1, true, FieldKind::Bool, 5, 1, 1);
+const PR_40: PrerequisiteEquals = prereq("CmisPage13hDiagnosticsControl.host_side_input_snr_measurement_supported", 80, 19, 130, 1, true, FieldKind::Bool, 4, 1, 1);
 #[rustfmt::skip]
-const PR_41: PrerequisiteEquals = prereq("page_01h_advertising.aux2_mon_observable", 80, 1, 145, 1, false, FieldKind::Bool, 1, 1, 0);
+const PR_41: PrerequisiteEquals = prereq("page_01h_advertising.banks_supported", 80, 1, 142, 1, false, FieldKind::U2, 0, 2, 0);
 #[rustfmt::skip]
-const PR_42: PrerequisiteEquals = prereq("page_01h_advertising.aux3_mon_observable", 80, 1, 145, 1, false, FieldKind::Bool, 2, 1, 0);
+const PR_42: PrerequisiteEquals = prereq("CmisPage13hDiagnosticsControl.media_side_input_snr_measurement_supported", 80, 19, 130, 1, true, FieldKind::Bool, 5, 1, 1);
 #[rustfmt::skip]
-const PR_43: PrerequisiteEquals = prereq("far_end_configuration", 80, 0, 211, 1, false, FieldKind::U5, 0, 5, 27);
+const PR_43: PrerequisiteEquals = prereq("page_01h_advertising.aux2_mon_observable", 80, 1, 145, 1, false, FieldKind::Bool, 1, 1, 0);
 #[rustfmt::skip]
-const PR_44: PrerequisiteEquals = prereq("page_01h_advertising.rx_power_measurement_type", 80, 1, 151, 1, false, FieldKind::Bool, 4, 1, 1);
+const PR_44: PrerequisiteEquals = prereq("page_01h_advertising.aux3_mon_observable", 80, 1, 145, 1, false, FieldKind::Bool, 2, 1, 0);
 #[rustfmt::skip]
-const PR_45: PrerequisiteEquals = prereq("page_01h_advertising.tx_bias_current_scaling_factor", 80, 1, 160, 1, false, FieldKind::U2, 3, 2, 2);
+const PR_45: PrerequisiteEquals = prereq("far_end_configuration", 80, 0, 211, 1, false, FieldKind::U5, 0, 5, 27);
 #[rustfmt::skip]
 const PR_46: PrerequisiteEquals = prereq("page_0dh_firmware_management.fixed_bank_supported", 80, 13, 128, 1, false, FieldKind::Bool, 2, 1, 1);
 #[rustfmt::skip]
@@ -699,40 +699,62 @@ const PRESENCE_13: FieldPresence = FieldPresence::All(&[
     ]),
 ]);
 const PRESENCE_14: FieldPresence =
-    FieldPresence::All(&[FieldPresence::Equals(PR_0), FieldPresence::Equals(PR_29)]);
-const PRESENCE_15: FieldPresence =
-    FieldPresence::All(&[FieldPresence::Equals(PR_0), FieldPresence::Equals(PR_30)]);
+    FieldPresence::All(&[FieldPresence::Equals(PR_29), FieldPresence::Equals(PR_30)]);
+const PRESENCE_15: FieldPresence = FieldPresence::All(&[
+    FieldPresence::Equals(PR_0),
+    FieldPresence::Equals(PR_29),
+    FieldPresence::Equals(PR_30),
+]);
 const PRESENCE_16: FieldPresence =
-    FieldPresence::All(&[FieldPresence::Equals(PR_0), FieldPresence::Equals(PR_31)]);
+    FieldPresence::All(&[FieldPresence::Equals(PR_0), FieldPresence::Equals(PR_29)]);
 const PRESENCE_17: FieldPresence =
-    FieldPresence::All(&[FieldPresence::Equals(PR_0), FieldPresence::Equals(PR_32)]);
+    FieldPresence::All(&[FieldPresence::Equals(PR_0), FieldPresence::Equals(PR_31)]);
 const PRESENCE_18: FieldPresence =
+    FieldPresence::All(&[FieldPresence::Equals(PR_0), FieldPresence::Equals(PR_32)]);
+const PRESENCE_19: FieldPresence =
     FieldPresence::All(&[FieldPresence::Equals(PR_0), FieldPresence::Equals(PR_33)]);
-const PRESENCE_19: FieldPresence = FieldPresence::Equals(PR_34);
-const PRESENCE_20: FieldPresence =
-    FieldPresence::All(&[FieldPresence::Equals(PR_0), FieldPresence::Equals(PR_34)]);
+const PRESENCE_20: FieldPresence = FieldPresence::All(&[
+    FieldPresence::Equals(PR_33),
+    FieldPresence::Compare {
+        prerequisite: PR_34,
+        op: openxcvr_core::field_catalog::CompareOp::Le,
+    },
+]);
 const PRESENCE_21: FieldPresence = FieldPresence::All(&[
+    FieldPresence::Equals(PR_0),
+    FieldPresence::Equals(PR_33),
+    FieldPresence::Compare {
+        prerequisite: PR_34,
+        op: openxcvr_core::field_catalog::CompareOp::Le,
+    },
+]);
+const PRESENCE_22: FieldPresence =
+    FieldPresence::All(&[FieldPresence::Equals(PR_0), FieldPresence::Equals(PR_35)]);
+const PRESENCE_23: FieldPresence = FieldPresence::Equals(PR_36);
+const PRESENCE_24: FieldPresence =
+    FieldPresence::All(&[FieldPresence::Equals(PR_0), FieldPresence::Equals(PR_36)]);
+const PRESENCE_25: FieldPresence = FieldPresence::All(&[
     FieldPresence::Equals(PR_0),
     FieldPresence::Any(&[FieldPresence::Equals(PR_14), FieldPresence::Equals(PR_28)]),
 ]);
-const PRESENCE_22: FieldPresence = FieldPresence::Equals(PR_35);
-const PRESENCE_23: FieldPresence = FieldPresence::Equals(PR_36);
-const PRESENCE_24: FieldPresence = FieldPresence::Equals(PR_37);
-const PRESENCE_25: FieldPresence = FieldPresence::Equals(PR_38);
-const PRESENCE_26: FieldPresence =
-    FieldPresence::All(&[FieldPresence::Equals(PR_0), FieldPresence::Equals(PR_39)]);
-const PRESENCE_27: FieldPresence = FieldPresence::Equals(PR_40);
-const PRESENCE_28: FieldPresence = FieldPresence::All(&[
+const PRESENCE_26: FieldPresence = FieldPresence::Equals(PR_37);
+const PRESENCE_27: FieldPresence = FieldPresence::Equals(PR_38);
+const PRESENCE_28: FieldPresence = FieldPresence::Equals(PR_39);
+const PRESENCE_29: FieldPresence = FieldPresence::Equals(PR_40);
+const PRESENCE_30: FieldPresence =
+    FieldPresence::All(&[FieldPresence::Equals(PR_0), FieldPresence::Equals(PR_41)]);
+const PRESENCE_31: FieldPresence = FieldPresence::Equals(PR_42);
+const PRESENCE_32: FieldPresence = FieldPresence::All(&[
     FieldPresence::Equals(PR_0),
     FieldPresence::Equals(PR_2),
-    FieldPresence::Equals(PR_41),
+    FieldPresence::Equals(PR_43),
 ]);
-const PRESENCE_29: FieldPresence = FieldPresence::All(&[
+const PRESENCE_33: FieldPresence = FieldPresence::All(&[
     FieldPresence::Equals(PR_0),
     FieldPresence::Equals(PR_3),
-    FieldPresence::Equals(PR_42),
+    FieldPresence::Equals(PR_44),
 ]);
-const PRESENCE_30: FieldPresence = FieldPresence::All(&[
+const PRESENCE_34: FieldPresence = FieldPresence::All(&[
     FieldPresence::Any(&[FieldPresence::Equals(PR_10), FieldPresence::Equals(PR_11)]),
     FieldPresence::All(&[
         FieldPresence::Compare {
@@ -740,32 +762,10 @@ const PRESENCE_30: FieldPresence = FieldPresence::All(&[
             op: openxcvr_core::field_catalog::CompareOp::Ge,
         },
         FieldPresence::Compare {
-            prerequisite: PR_43,
+            prerequisite: PR_45,
             op: openxcvr_core::field_catalog::CompareOp::Le,
         },
     ]),
-]);
-const PRESENCE_31: FieldPresence =
-    FieldPresence::All(&[FieldPresence::Equals(PR_29), FieldPresence::Equals(PR_44)]);
-const PRESENCE_32: FieldPresence = FieldPresence::All(&[
-    FieldPresence::Equals(PR_0),
-    FieldPresence::Equals(PR_29),
-    FieldPresence::Equals(PR_44),
-]);
-const PRESENCE_33: FieldPresence = FieldPresence::All(&[
-    FieldPresence::Equals(PR_32),
-    FieldPresence::Compare {
-        prerequisite: PR_45,
-        op: openxcvr_core::field_catalog::CompareOp::Le,
-    },
-]);
-const PRESENCE_34: FieldPresence = FieldPresence::All(&[
-    FieldPresence::Equals(PR_0),
-    FieldPresence::Equals(PR_32),
-    FieldPresence::Compare {
-        prerequisite: PR_45,
-        op: openxcvr_core::field_catalog::CompareOp::Le,
-    },
 ]);
 const PRESENCE_35: FieldPresence =
     FieldPresence::All(&[FieldPresence::Equals(PR_0), FieldPresence::Equals(PR_46)]);
@@ -776,7 +776,7 @@ const PRESENCE_37: FieldPresence =
 const PRESENCE_38: FieldPresence = FieldPresence::All(&[
     FieldPresence::Equals(PR_0),
     FieldPresence::Any(&[
-        FieldPresence::Equals(PR_39),
+        FieldPresence::Equals(PR_41),
         FieldPresence::All(&[FieldPresence::Equals(PR_49), FieldPresence::Equals(PR_50)]),
     ]),
 ]);
@@ -2792,233 +2792,233 @@ const B51: Binding = Binding { presence: &PRESENCE_6, ..bind(Concept::RxCdrLol, 
 #[rustfmt::skip]
 const B52: Binding = Binding { presence: &PRESENCE_7, ..bind(Concept::RxLos, "CmisPage11hLaneStatus", "los_flag_rx") };
 #[rustfmt::skip]
-const B53: Binding = Binding { presence: &PRESENCE_14, ..bind(Concept::RxPowerHighAlarmFlag, "CmisPage11hLaneStatus", "optical_power_high_alarm_flag_rx") };
+const B53: Binding = Binding { presence: &PRESENCE_14, ..bind(Concept::RxPowerDbm, "CmisPage11hLaneStatus", "optical_power_rx") };
 #[rustfmt::skip]
-const B54: Binding = Binding { presence: &PRESENCE_14, ..bind(Concept::RxPowerHighWarningFlag, "CmisPage11hLaneStatus", "optical_power_high_warning_flag_rx") };
+const B54: Binding = Binding { instance: Some((0, 0)), presence: &PRESENCE_15, ..bind(Concept::RxPowerDbmHealthHighAlarm, "CmisPage02hThresholds", "optical_power_rx_threshold") };
 #[rustfmt::skip]
-const B55: Binding = Binding { presence: &PRESENCE_14, ..bind(Concept::RxPowerLowAlarmFlag, "CmisPage11hLaneStatus", "optical_power_low_alarm_flag_rx") };
+const B55: Binding = Binding { instance: Some((2, 0)), presence: &PRESENCE_15, ..bind(Concept::RxPowerDbmHealthHighWarning, "CmisPage02hThresholds", "optical_power_rx_threshold") };
 #[rustfmt::skip]
-const B56: Binding = Binding { presence: &PRESENCE_14, ..bind(Concept::RxPowerLowWarningFlag, "CmisPage11hLaneStatus", "optical_power_low_warning_flag_rx") };
+const B56: Binding = Binding { instance: Some((1, 0)), presence: &PRESENCE_15, ..bind(Concept::RxPowerDbmHealthLowAlarm, "CmisPage02hThresholds", "optical_power_rx_threshold") };
 #[rustfmt::skip]
-const B57: Binding = bind(Concept::SerialNumber, "CmisPage00hAdministrative", "vendor_sn");
+const B57: Binding = Binding { instance: Some((3, 0)), presence: &PRESENCE_15, ..bind(Concept::RxPowerDbmHealthLowWarning, "CmisPage02hThresholds", "optical_power_rx_threshold") };
 #[rustfmt::skip]
-const B58: Binding = Binding { presence: &PRESENCE_5, ..bind(Concept::SoftwareResetControl, "CmisLowerMemory", "software_reset") };
+const B58: Binding = Binding { presence: &PRESENCE_16, ..bind(Concept::RxPowerHighAlarmFlag, "CmisPage11hLaneStatus", "optical_power_high_alarm_flag_rx") };
 #[rustfmt::skip]
-const B59: Binding = Binding { presence: &PRESENCE_15, ..bind(Concept::SupplyVoltageHighAlarmFlag, "CmisLowerMemory", "vcc_mon_high_alarm_flag") };
+const B59: Binding = Binding { presence: &PRESENCE_16, ..bind(Concept::RxPowerHighWarningFlag, "CmisPage11hLaneStatus", "optical_power_high_warning_flag_rx") };
 #[rustfmt::skip]
-const B60: Binding = Binding { presence: &PRESENCE_15, ..bind(Concept::SupplyVoltageHighWarningFlag, "CmisLowerMemory", "vcc_mon_high_warning_flag") };
+const B60: Binding = Binding { presence: &PRESENCE_16, ..bind(Concept::RxPowerLowAlarmFlag, "CmisPage11hLaneStatus", "optical_power_low_alarm_flag_rx") };
 #[rustfmt::skip]
-const B61: Binding = Binding { presence: &PRESENCE_15, ..bind(Concept::SupplyVoltageLowAlarmFlag, "CmisLowerMemory", "vcc_mon_low_alarm_flag") };
+const B61: Binding = Binding { presence: &PRESENCE_16, ..bind(Concept::RxPowerLowWarningFlag, "CmisPage11hLaneStatus", "optical_power_low_warning_flag_rx") };
 #[rustfmt::skip]
-const B62: Binding = Binding { presence: &PRESENCE_15, ..bind(Concept::SupplyVoltageLowWarningFlag, "CmisLowerMemory", "vcc_mon_low_warning_flag") };
+const B62: Binding = bind(Concept::SerialNumber, "CmisPage00hAdministrative", "vendor_sn");
 #[rustfmt::skip]
-const B63: Binding = Binding { presence: &PRESENCE_15, ..bind(Concept::SupplyVoltageV, "CmisLowerMemory", "vcc_mon_voltage") };
+const B63: Binding = Binding { presence: &PRESENCE_5, ..bind(Concept::SoftwareResetControl, "CmisLowerMemory", "software_reset") };
 #[rustfmt::skip]
-const B64: Binding = Binding { instance: Some((0, 0)), presence: &PRESENCE_15, ..bind(Concept::SupplyVoltageVHealthHighAlarm, "CmisPage02hThresholds", "vcc_mon_threshold") };
+const B64: Binding = Binding { presence: &PRESENCE_17, ..bind(Concept::SupplyVoltageHighAlarmFlag, "CmisLowerMemory", "vcc_mon_high_alarm_flag") };
 #[rustfmt::skip]
-const B65: Binding = Binding { instance: Some((2, 0)), presence: &PRESENCE_15, ..bind(Concept::SupplyVoltageVHealthHighWarning, "CmisPage02hThresholds", "vcc_mon_threshold") };
+const B65: Binding = Binding { presence: &PRESENCE_17, ..bind(Concept::SupplyVoltageHighWarningFlag, "CmisLowerMemory", "vcc_mon_high_warning_flag") };
 #[rustfmt::skip]
-const B66: Binding = Binding { instance: Some((1, 0)), presence: &PRESENCE_15, ..bind(Concept::SupplyVoltageVHealthLowAlarm, "CmisPage02hThresholds", "vcc_mon_threshold") };
+const B66: Binding = Binding { presence: &PRESENCE_17, ..bind(Concept::SupplyVoltageLowAlarmFlag, "CmisLowerMemory", "vcc_mon_low_alarm_flag") };
 #[rustfmt::skip]
-const B67: Binding = Binding { instance: Some((3, 0)), presence: &PRESENCE_15, ..bind(Concept::SupplyVoltageVHealthLowWarning, "CmisPage02hThresholds", "vcc_mon_threshold") };
+const B67: Binding = Binding { presence: &PRESENCE_17, ..bind(Concept::SupplyVoltageLowWarningFlag, "CmisLowerMemory", "vcc_mon_low_warning_flag") };
 #[rustfmt::skip]
-const B68: Binding = Binding { presence: &PRESENCE_16, ..bind(Concept::TemperatureC, "CmisLowerMemory", "temp_mon_value") };
+const B68: Binding = Binding { presence: &PRESENCE_17, ..bind(Concept::SupplyVoltageV, "CmisLowerMemory", "vcc_mon_voltage") };
 #[rustfmt::skip]
-const B69: Binding = Binding { instance: Some((0, 0)), presence: &PRESENCE_16, ..bind(Concept::TemperatureCHealthHighAlarm, "CmisPage02hThresholds", "temp_mon_threshold") };
+const B69: Binding = Binding { instance: Some((0, 0)), presence: &PRESENCE_17, ..bind(Concept::SupplyVoltageVHealthHighAlarm, "CmisPage02hThresholds", "vcc_mon_threshold") };
 #[rustfmt::skip]
-const B70: Binding = Binding { instance: Some((2, 0)), presence: &PRESENCE_16, ..bind(Concept::TemperatureCHealthHighWarning, "CmisPage02hThresholds", "temp_mon_threshold") };
+const B70: Binding = Binding { instance: Some((2, 0)), presence: &PRESENCE_17, ..bind(Concept::SupplyVoltageVHealthHighWarning, "CmisPage02hThresholds", "vcc_mon_threshold") };
 #[rustfmt::skip]
-const B71: Binding = Binding { instance: Some((1, 0)), presence: &PRESENCE_16, ..bind(Concept::TemperatureCHealthLowAlarm, "CmisPage02hThresholds", "temp_mon_threshold") };
+const B71: Binding = Binding { instance: Some((1, 0)), presence: &PRESENCE_17, ..bind(Concept::SupplyVoltageVHealthLowAlarm, "CmisPage02hThresholds", "vcc_mon_threshold") };
 #[rustfmt::skip]
-const B72: Binding = Binding { instance: Some((3, 0)), presence: &PRESENCE_16, ..bind(Concept::TemperatureCHealthLowWarning, "CmisPage02hThresholds", "temp_mon_threshold") };
+const B72: Binding = Binding { instance: Some((3, 0)), presence: &PRESENCE_17, ..bind(Concept::SupplyVoltageVHealthLowWarning, "CmisPage02hThresholds", "vcc_mon_threshold") };
 #[rustfmt::skip]
-const B73: Binding = Binding { presence: &PRESENCE_16, ..bind(Concept::TemperatureHighAlarmFlag, "CmisLowerMemory", "temp_mon_high_alarm_flag") };
+const B73: Binding = Binding { presence: &PRESENCE_18, ..bind(Concept::TemperatureC, "CmisLowerMemory", "temp_mon_value") };
 #[rustfmt::skip]
-const B74: Binding = Binding { presence: &PRESENCE_16, ..bind(Concept::TemperatureHighWarningFlag, "CmisLowerMemory", "temp_mon_high_warning_flag") };
+const B74: Binding = Binding { instance: Some((0, 0)), presence: &PRESENCE_18, ..bind(Concept::TemperatureCHealthHighAlarm, "CmisPage02hThresholds", "temp_mon_threshold") };
 #[rustfmt::skip]
-const B75: Binding = Binding { presence: &PRESENCE_16, ..bind(Concept::TemperatureLowAlarmFlag, "CmisLowerMemory", "temp_mon_low_alarm_flag") };
+const B75: Binding = Binding { instance: Some((2, 0)), presence: &PRESENCE_18, ..bind(Concept::TemperatureCHealthHighWarning, "CmisPage02hThresholds", "temp_mon_threshold") };
 #[rustfmt::skip]
-const B76: Binding = Binding { presence: &PRESENCE_16, ..bind(Concept::TemperatureLowWarningFlag, "CmisLowerMemory", "temp_mon_low_warning_flag") };
+const B76: Binding = Binding { instance: Some((1, 0)), presence: &PRESENCE_18, ..bind(Concept::TemperatureCHealthLowAlarm, "CmisPage02hThresholds", "temp_mon_threshold") };
 #[rustfmt::skip]
-const B77: Binding = Binding { presence: &PRESENCE_17, ..bind(Concept::TxBiasHighAlarmFlag, "CmisPage11hLaneStatus", "laser_bias_high_alarm_flag_tx") };
+const B77: Binding = Binding { instance: Some((3, 0)), presence: &PRESENCE_18, ..bind(Concept::TemperatureCHealthLowWarning, "CmisPage02hThresholds", "temp_mon_threshold") };
 #[rustfmt::skip]
-const B78: Binding = Binding { presence: &PRESENCE_17, ..bind(Concept::TxBiasHighWarningFlag, "CmisPage11hLaneStatus", "laser_bias_high_warning_flag_tx") };
+const B78: Binding = Binding { presence: &PRESENCE_18, ..bind(Concept::TemperatureHighAlarmFlag, "CmisLowerMemory", "temp_mon_high_alarm_flag") };
 #[rustfmt::skip]
-const B79: Binding = Binding { presence: &PRESENCE_17, ..bind(Concept::TxBiasLowAlarmFlag, "CmisPage11hLaneStatus", "laser_bias_low_alarm_flag_tx") };
+const B79: Binding = Binding { presence: &PRESENCE_18, ..bind(Concept::TemperatureHighWarningFlag, "CmisLowerMemory", "temp_mon_high_warning_flag") };
 #[rustfmt::skip]
-const B80: Binding = Binding { presence: &PRESENCE_17, ..bind(Concept::TxBiasLowWarningFlag, "CmisPage11hLaneStatus", "laser_bias_low_warning_flag_tx") };
+const B80: Binding = Binding { presence: &PRESENCE_18, ..bind(Concept::TemperatureLowAlarmFlag, "CmisLowerMemory", "temp_mon_low_alarm_flag") };
 #[rustfmt::skip]
-const B81: Binding = Binding { presence: &PRESENCE_8, ..bind(Concept::TxCdrLol, "CmisPage11hLaneStatus", "cdr_lol_flag_tx") };
+const B81: Binding = Binding { presence: &PRESENCE_18, ..bind(Concept::TemperatureLowWarningFlag, "CmisLowerMemory", "temp_mon_low_warning_flag") };
 #[rustfmt::skip]
-const B82: Binding = Binding { presence: &PRESENCE_18, entries: ENTRIES_12, ..bind(Concept::TxDisableControl, "CmisPage10hLaneControl", "output_disable_tx") };
+const B82: Binding = Binding { presence: &PRESENCE_19, ..bind(Concept::TxBiasHighAlarmFlag, "CmisPage11hLaneStatus", "laser_bias_high_alarm_flag_tx") };
 #[rustfmt::skip]
-const B83: Binding = Binding { presence: &PRESENCE_18, entries: ENTRIES_12, ..bind(Concept::TxDisabled, "CmisPage10hLaneControl", "output_disable_tx") };
+const B83: Binding = Binding { presence: &PRESENCE_19, ..bind(Concept::TxBiasHighWarningFlag, "CmisPage11hLaneStatus", "laser_bias_high_warning_flag_tx") };
 #[rustfmt::skip]
-const B84: Binding = Binding { presence: &PRESENCE_9, ..bind(Concept::TxFault, "CmisPage11hLaneStatus", "failure_flag_tx") };
+const B84: Binding = Binding { presence: &PRESENCE_19, ..bind(Concept::TxBiasLowAlarmFlag, "CmisPage11hLaneStatus", "laser_bias_low_alarm_flag_tx") };
 #[rustfmt::skip]
-const B85: Binding = Binding { presence: &PRESENCE_10, ..bind(Concept::TxLos, "CmisPage11hLaneStatus", "los_flag_tx") };
+const B85: Binding = Binding { presence: &PRESENCE_19, ..bind(Concept::TxBiasLowWarningFlag, "CmisPage11hLaneStatus", "laser_bias_low_warning_flag_tx") };
 #[rustfmt::skip]
-const B86: Binding = Binding { presence: &PRESENCE_19, ..bind(Concept::TxPowerDbm, "CmisPage11hLaneStatus", "optical_power_tx") };
+const B86: Binding = Binding { presence: &PRESENCE_20, ..bind(Concept::TxBiasMa, "CmisPage11hLaneStatus", "laser_bias_tx") };
 #[rustfmt::skip]
-const B87: Binding = Binding { instance: Some((0, 0)), presence: &PRESENCE_20, ..bind(Concept::TxPowerDbmHealthHighAlarm, "CmisPage02hThresholds", "optical_power_tx_threshold") };
+const B87: Binding = Binding { instance: Some((0, 0)), presence: &PRESENCE_21, ..bind(Concept::TxBiasMaHealthHighAlarm, "CmisPage02hThresholds", "laser_bias_current_threshold") };
 #[rustfmt::skip]
-const B88: Binding = Binding { instance: Some((2, 0)), presence: &PRESENCE_20, ..bind(Concept::TxPowerDbmHealthHighWarning, "CmisPage02hThresholds", "optical_power_tx_threshold") };
+const B88: Binding = Binding { instance: Some((2, 0)), presence: &PRESENCE_21, ..bind(Concept::TxBiasMaHealthHighWarning, "CmisPage02hThresholds", "laser_bias_current_threshold") };
 #[rustfmt::skip]
-const B89: Binding = Binding { instance: Some((1, 0)), presence: &PRESENCE_20, ..bind(Concept::TxPowerDbmHealthLowAlarm, "CmisPage02hThresholds", "optical_power_tx_threshold") };
+const B89: Binding = Binding { instance: Some((1, 0)), presence: &PRESENCE_21, ..bind(Concept::TxBiasMaHealthLowAlarm, "CmisPage02hThresholds", "laser_bias_current_threshold") };
 #[rustfmt::skip]
-const B90: Binding = Binding { instance: Some((3, 0)), presence: &PRESENCE_20, ..bind(Concept::TxPowerDbmHealthLowWarning, "CmisPage02hThresholds", "optical_power_tx_threshold") };
+const B90: Binding = Binding { instance: Some((3, 0)), presence: &PRESENCE_21, ..bind(Concept::TxBiasMaHealthLowWarning, "CmisPage02hThresholds", "laser_bias_current_threshold") };
 #[rustfmt::skip]
-const B91: Binding = Binding { presence: &PRESENCE_20, ..bind(Concept::TxPowerHighAlarmFlag, "CmisPage11hLaneStatus", "optical_power_high_alarm_flag_tx") };
+const B91: Binding = Binding { presence: &PRESENCE_8, ..bind(Concept::TxCdrLol, "CmisPage11hLaneStatus", "cdr_lol_flag_tx") };
 #[rustfmt::skip]
-const B92: Binding = Binding { presence: &PRESENCE_20, ..bind(Concept::TxPowerHighWarningFlag, "CmisPage11hLaneStatus", "optical_power_high_warning_flag_tx") };
+const B92: Binding = Binding { presence: &PRESENCE_22, entries: ENTRIES_12, ..bind(Concept::TxDisableControl, "CmisPage10hLaneControl", "output_disable_tx") };
 #[rustfmt::skip]
-const B93: Binding = Binding { presence: &PRESENCE_20, ..bind(Concept::TxPowerLowAlarmFlag, "CmisPage11hLaneStatus", "optical_power_low_alarm_flag_tx") };
+const B93: Binding = Binding { presence: &PRESENCE_22, entries: ENTRIES_12, ..bind(Concept::TxDisabled, "CmisPage10hLaneControl", "output_disable_tx") };
 #[rustfmt::skip]
-const B94: Binding = Binding { presence: &PRESENCE_20, ..bind(Concept::TxPowerLowWarningFlag, "CmisPage11hLaneStatus", "optical_power_low_warning_flag_tx") };
+const B94: Binding = Binding { presence: &PRESENCE_9, ..bind(Concept::TxFault, "CmisPage11hLaneStatus", "failure_flag_tx") };
 #[rustfmt::skip]
-const B95: Binding = bind(Concept::VendorName, "CmisPage00hAdministrative", "vendor_name");
+const B95: Binding = Binding { presence: &PRESENCE_10, ..bind(Concept::TxLos, "CmisPage11hLaneStatus", "los_flag_tx") };
 #[rustfmt::skip]
-const B96: Binding = bind(Concept::VendorOui, "CmisPage00hAdministrative", "vendor_oui");
+const B96: Binding = Binding { presence: &PRESENCE_23, ..bind(Concept::TxPowerDbm, "CmisPage11hLaneStatus", "optical_power_tx") };
 #[rustfmt::skip]
-const B97: Binding = Binding { presence: &PRESENCE_21, lsb: Some(BindingLsb { num: 1, den: 20000000000, unit: openxcvr_core::field_catalog::Unit::Meter }), omit_raw: &[0], ..bind(Concept::WavelengthNm, "CmisPage01hAdvertising", "nominal_wavelength") };
+const B97: Binding = Binding { instance: Some((0, 0)), presence: &PRESENCE_24, ..bind(Concept::TxPowerDbmHealthHighAlarm, "CmisPage02hThresholds", "optical_power_tx_threshold") };
 #[rustfmt::skip]
-const B98: Binding = Binding { presence: &PRESENCE_5, entries: ENTRIES_13, ..bind(Concept::DataPathState, "CmisPage11hLaneStatus", "dp_state_host_lane") };
+const B98: Binding = Binding { instance: Some((2, 0)), presence: &PRESENCE_24, ..bind(Concept::TxPowerDbmHealthHighWarning, "CmisPage02hThresholds", "optical_power_tx_threshold") };
 #[rustfmt::skip]
-const B99: Binding = Binding { presence: &PRESENCE_5, ..bind(Concept::InactiveFirmwareMajor, "CmisPage01hAdvertising", "module_inactive_firmware_major_revision") };
+const B99: Binding = Binding { instance: Some((1, 0)), presence: &PRESENCE_24, ..bind(Concept::TxPowerDbmHealthLowAlarm, "CmisPage02hThresholds", "optical_power_tx_threshold") };
 #[rustfmt::skip]
-const B100: Binding = Binding { presence: &PRESENCE_5, ..bind(Concept::InactiveFirmwareMinor, "CmisPage01hAdvertising", "module_inactive_firmware_minor_revision") };
+const B100: Binding = Binding { instance: Some((3, 0)), presence: &PRESENCE_24, ..bind(Concept::TxPowerDbmHealthLowWarning, "CmisPage02hThresholds", "optical_power_tx_threshold") };
 #[rustfmt::skip]
-const B101: Binding = bind(Concept::RunningFirmwareMajor, "CmisLowerMemory", "module_active_firmware_major_revision");
+const B101: Binding = Binding { presence: &PRESENCE_24, ..bind(Concept::TxPowerHighAlarmFlag, "CmisPage11hLaneStatus", "optical_power_high_alarm_flag_tx") };
 #[rustfmt::skip]
-const B102: Binding = bind(Concept::RunningFirmwareMinor, "CmisLowerMemory", "module_active_firmware_minor_revision");
+const B102: Binding = Binding { presence: &PRESENCE_24, ..bind(Concept::TxPowerHighWarningFlag, "CmisPage11hLaneStatus", "optical_power_high_warning_flag_tx") };
 #[rustfmt::skip]
-const B103: Binding = Binding { presence: &PRESENCE_22, ..bind(Concept::GatedHostSideBer, "CmisPage14hDiagnosticsResults", "gated_host_side_ber") };
+const B103: Binding = Binding { presence: &PRESENCE_24, ..bind(Concept::TxPowerLowAlarmFlag, "CmisPage11hLaneStatus", "optical_power_low_alarm_flag_tx") };
 #[rustfmt::skip]
-const B104: Binding = Binding { presence: &PRESENCE_22, ..bind(Concept::GatedHostSideBitCount, "CmisPage14hDiagnosticsResults", "gated_host_side_total_bits_count_lane_1_4") };
+const B104: Binding = Binding { presence: &PRESENCE_24, ..bind(Concept::TxPowerLowWarningFlag, "CmisPage11hLaneStatus", "optical_power_low_warning_flag_tx") };
 #[rustfmt::skip]
-const B105: Binding = Binding { presence: &PRESENCE_22, ..bind(Concept::GatedHostSideBitCount, "CmisPage14hDiagnosticsResults", "gated_host_side_total_bits_count_lane_5_8") };
+const B105: Binding = bind(Concept::VendorName, "CmisPage00hAdministrative", "vendor_name");
 #[rustfmt::skip]
-const B106: Binding = Binding { presence: &PRESENCE_22, ..bind(Concept::GatedHostSideErrorCount, "CmisPage14hDiagnosticsResults", "gated_host_side_error_count_lane_1_4") };
+const B106: Binding = bind(Concept::VendorOui, "CmisPage00hAdministrative", "vendor_oui");
 #[rustfmt::skip]
-const B107: Binding = Binding { presence: &PRESENCE_22, ..bind(Concept::GatedHostSideErrorCount, "CmisPage14hDiagnosticsResults", "gated_host_side_error_count_lane_5_8") };
+const B107: Binding = Binding { presence: &PRESENCE_25, lsb: Some(BindingLsb { num: 1, den: 20000000000, unit: openxcvr_core::field_catalog::Unit::Meter }), omit_raw: &[0], ..bind(Concept::WavelengthNm, "CmisPage01hAdvertising", "nominal_wavelength") };
 #[rustfmt::skip]
-const B108: Binding = Binding { presence: &PRESENCE_22, ..bind(Concept::GatedMediaSideBer, "CmisPage14hDiagnosticsResults", "gated_media_side_ber") };
+const B108: Binding = Binding { presence: &PRESENCE_5, entries: ENTRIES_13, ..bind(Concept::DataPathState, "CmisPage11hLaneStatus", "dp_state_host_lane") };
 #[rustfmt::skip]
-const B109: Binding = Binding { presence: &PRESENCE_22, ..bind(Concept::GatedMediaSideBitCount, "CmisPage14hDiagnosticsResults", "gated_media_side_total_bits_count_lane_1_4") };
+const B109: Binding = Binding { presence: &PRESENCE_5, ..bind(Concept::InactiveFirmwareMajor, "CmisPage01hAdvertising", "module_inactive_firmware_major_revision") };
 #[rustfmt::skip]
-const B110: Binding = Binding { presence: &PRESENCE_22, ..bind(Concept::GatedMediaSideBitCount, "CmisPage14hDiagnosticsResults", "gated_media_side_total_bits_count_lane_5_8") };
+const B110: Binding = Binding { presence: &PRESENCE_5, ..bind(Concept::InactiveFirmwareMinor, "CmisPage01hAdvertising", "module_inactive_firmware_minor_revision") };
 #[rustfmt::skip]
-const B111: Binding = Binding { presence: &PRESENCE_22, ..bind(Concept::GatedMediaSideErrorCount, "CmisPage14hDiagnosticsResults", "gated_media_side_error_count_lane_1_4") };
+const B111: Binding = bind(Concept::RunningFirmwareMajor, "CmisLowerMemory", "module_active_firmware_major_revision");
 #[rustfmt::skip]
-const B112: Binding = Binding { presence: &PRESENCE_22, ..bind(Concept::GatedMediaSideErrorCount, "CmisPage14hDiagnosticsResults", "gated_media_side_error_count_lane_5_8") };
+const B112: Binding = bind(Concept::RunningFirmwareMinor, "CmisLowerMemory", "module_active_firmware_minor_revision");
 #[rustfmt::skip]
-const B113: Binding = Binding { presence: &PRESENCE_23, ..bind(Concept::HostSideBer, "CmisPage14hDiagnosticsResults", "host_side_ber") };
+const B113: Binding = Binding { presence: &PRESENCE_26, ..bind(Concept::GatedHostSideBer, "CmisPage14hDiagnosticsResults", "gated_host_side_ber") };
 #[rustfmt::skip]
-const B114: Binding = Binding { presence: &PRESENCE_24, ..bind(Concept::HostSideBitCount, "CmisPage14hDiagnosticsResults", "host_side_total_bits_count_lane_1_4") };
+const B114: Binding = Binding { presence: &PRESENCE_26, ..bind(Concept::GatedHostSideBitCount, "CmisPage14hDiagnosticsResults", "gated_host_side_total_bits_count_lane_1_4") };
 #[rustfmt::skip]
-const B115: Binding = Binding { presence: &PRESENCE_24, ..bind(Concept::HostSideBitCount, "CmisPage14hDiagnosticsResults", "host_side_total_bits_count_lane_5_8") };
+const B115: Binding = Binding { presence: &PRESENCE_26, ..bind(Concept::GatedHostSideBitCount, "CmisPage14hDiagnosticsResults", "gated_host_side_total_bits_count_lane_5_8") };
 #[rustfmt::skip]
-const B116: Binding = Binding { presence: &PRESENCE_24, ..bind(Concept::HostSideErrorCount, "CmisPage14hDiagnosticsResults", "host_side_error_count_lane_1_4") };
+const B116: Binding = Binding { presence: &PRESENCE_26, ..bind(Concept::GatedHostSideErrorCount, "CmisPage14hDiagnosticsResults", "gated_host_side_error_count_lane_1_4") };
 #[rustfmt::skip]
-const B117: Binding = Binding { presence: &PRESENCE_24, ..bind(Concept::HostSideErrorCount, "CmisPage14hDiagnosticsResults", "host_side_error_count_lane_5_8") };
+const B117: Binding = Binding { presence: &PRESENCE_26, ..bind(Concept::GatedHostSideErrorCount, "CmisPage14hDiagnosticsResults", "gated_host_side_error_count_lane_5_8") };
 #[rustfmt::skip]
-const B118: Binding = Binding { presence: &PRESENCE_25, ..bind(Concept::HostSideSnrDb, "CmisPage14hDiagnosticsResults", "host_side_snr") };
+const B118: Binding = Binding { presence: &PRESENCE_26, ..bind(Concept::GatedMediaSideBer, "CmisPage14hDiagnosticsResults", "gated_media_side_ber") };
 #[rustfmt::skip]
-const B119: Binding = Binding { role: Some(Role::Flag1), presence: &PRESENCE_26, ..bind(Concept::MediaLaneCount, "CmisPage00hAdministrative", "media_lane_unsupported_lane_1") };
+const B119: Binding = Binding { presence: &PRESENCE_26, ..bind(Concept::GatedMediaSideBitCount, "CmisPage14hDiagnosticsResults", "gated_media_side_total_bits_count_lane_1_4") };
 #[rustfmt::skip]
-const B120: Binding = Binding { role: Some(Role::Flag2), presence: &PRESENCE_26, ..bind(Concept::MediaLaneCount, "CmisPage00hAdministrative", "media_lane_unsupported_lane_2") };
+const B120: Binding = Binding { presence: &PRESENCE_26, ..bind(Concept::GatedMediaSideBitCount, "CmisPage14hDiagnosticsResults", "gated_media_side_total_bits_count_lane_5_8") };
 #[rustfmt::skip]
-const B121: Binding = Binding { role: Some(Role::Flag3), presence: &PRESENCE_26, ..bind(Concept::MediaLaneCount, "CmisPage00hAdministrative", "media_lane_unsupported_lane_3") };
+const B121: Binding = Binding { presence: &PRESENCE_26, ..bind(Concept::GatedMediaSideErrorCount, "CmisPage14hDiagnosticsResults", "gated_media_side_error_count_lane_1_4") };
 #[rustfmt::skip]
-const B122: Binding = Binding { role: Some(Role::Flag4), presence: &PRESENCE_26, ..bind(Concept::MediaLaneCount, "CmisPage00hAdministrative", "media_lane_unsupported_lane_4") };
+const B122: Binding = Binding { presence: &PRESENCE_26, ..bind(Concept::GatedMediaSideErrorCount, "CmisPage14hDiagnosticsResults", "gated_media_side_error_count_lane_5_8") };
 #[rustfmt::skip]
-const B123: Binding = Binding { role: Some(Role::Flag5), presence: &PRESENCE_26, ..bind(Concept::MediaLaneCount, "CmisPage00hAdministrative", "media_lane_unsupported_lane_5") };
+const B123: Binding = Binding { presence: &PRESENCE_27, ..bind(Concept::HostSideBer, "CmisPage14hDiagnosticsResults", "host_side_ber") };
 #[rustfmt::skip]
-const B124: Binding = Binding { role: Some(Role::Flag6), presence: &PRESENCE_26, ..bind(Concept::MediaLaneCount, "CmisPage00hAdministrative", "media_lane_unsupported_lane_6") };
+const B124: Binding = Binding { presence: &PRESENCE_28, ..bind(Concept::HostSideBitCount, "CmisPage14hDiagnosticsResults", "host_side_total_bits_count_lane_1_4") };
 #[rustfmt::skip]
-const B125: Binding = Binding { role: Some(Role::Flag7), presence: &PRESENCE_26, ..bind(Concept::MediaLaneCount, "CmisPage00hAdministrative", "media_lane_unsupported_lane_7") };
+const B125: Binding = Binding { presence: &PRESENCE_28, ..bind(Concept::HostSideBitCount, "CmisPage14hDiagnosticsResults", "host_side_total_bits_count_lane_5_8") };
 #[rustfmt::skip]
-const B126: Binding = Binding { role: Some(Role::Flag8), presence: &PRESENCE_26, ..bind(Concept::MediaLaneCount, "CmisPage00hAdministrative", "media_lane_unsupported_lane_8") };
+const B126: Binding = Binding { presence: &PRESENCE_28, ..bind(Concept::HostSideErrorCount, "CmisPage14hDiagnosticsResults", "host_side_error_count_lane_1_4") };
 #[rustfmt::skip]
-const B127: Binding = Binding { presence: &PRESENCE_23, ..bind(Concept::MediaSideBer, "CmisPage14hDiagnosticsResults", "media_side_ber") };
+const B127: Binding = Binding { presence: &PRESENCE_28, ..bind(Concept::HostSideErrorCount, "CmisPage14hDiagnosticsResults", "host_side_error_count_lane_5_8") };
 #[rustfmt::skip]
-const B128: Binding = Binding { presence: &PRESENCE_24, ..bind(Concept::MediaSideBitCount, "CmisPage14hDiagnosticsResults", "media_side_total_bits_count_lane_1_4") };
+const B128: Binding = Binding { presence: &PRESENCE_29, ..bind(Concept::HostSideSnrDb, "CmisPage14hDiagnosticsResults", "host_side_snr") };
 #[rustfmt::skip]
-const B129: Binding = Binding { presence: &PRESENCE_24, ..bind(Concept::MediaSideBitCount, "CmisPage14hDiagnosticsResults", "media_side_total_bits_count_lane_5_8") };
+const B129: Binding = Binding { role: Some(Role::Flag1), presence: &PRESENCE_30, ..bind(Concept::MediaLaneCount, "CmisPage00hAdministrative", "media_lane_unsupported_lane_1") };
 #[rustfmt::skip]
-const B130: Binding = Binding { presence: &PRESENCE_24, ..bind(Concept::MediaSideErrorCount, "CmisPage14hDiagnosticsResults", "media_side_error_count_lane_1_4") };
+const B130: Binding = Binding { role: Some(Role::Flag2), presence: &PRESENCE_30, ..bind(Concept::MediaLaneCount, "CmisPage00hAdministrative", "media_lane_unsupported_lane_2") };
 #[rustfmt::skip]
-const B131: Binding = Binding { presence: &PRESENCE_24, ..bind(Concept::MediaSideErrorCount, "CmisPage14hDiagnosticsResults", "media_side_error_count_lane_5_8") };
+const B131: Binding = Binding { role: Some(Role::Flag3), presence: &PRESENCE_30, ..bind(Concept::MediaLaneCount, "CmisPage00hAdministrative", "media_lane_unsupported_lane_3") };
 #[rustfmt::skip]
-const B132: Binding = Binding { presence: &PRESENCE_27, ..bind(Concept::MediaSideSnrDb, "CmisPage14hDiagnosticsResults", "media_side_snr") };
+const B132: Binding = Binding { role: Some(Role::Flag4), presence: &PRESENCE_30, ..bind(Concept::MediaLaneCount, "CmisPage00hAdministrative", "media_lane_unsupported_lane_4") };
 #[rustfmt::skip]
-const B133: Binding = Binding { entries: ENTRIES_14, ..bind(Concept::ModuleState, "CmisLowerMemory", "module_state") };
+const B133: Binding = Binding { role: Some(Role::Flag5), presence: &PRESENCE_30, ..bind(Concept::MediaLaneCount, "CmisPage00hAdministrative", "media_lane_unsupported_lane_5") };
 #[rustfmt::skip]
-const B134: Binding = Binding { role: Some(Role::Value), presence: &PRESENCE_11, lsb: Some(BindingLsb { num: 1, den: 1, unit: openxcvr_core::field_catalog::Unit::Meter }), omit_raw: &[0], omit_storage_byte: Some(255), ..bind(Concept::ReachCableActual, "CmisPage00hAdministrative", "base_length") };
+const B134: Binding = Binding { role: Some(Role::Flag6), presence: &PRESENCE_30, ..bind(Concept::MediaLaneCount, "CmisPage00hAdministrative", "media_lane_unsupported_lane_6") };
 #[rustfmt::skip]
-const B135: Binding = Binding { presence: &PRESENCE_13, cmis_smf: Some(CmisSmfLength { factors_m: &[100, 1000, 10000], extension: None }), ..bind(Concept::ReachSmf, "CmisPage01hAdvertising", "base_length_smf") };
+const B135: Binding = Binding { role: Some(Role::Flag7), presence: &PRESENCE_30, ..bind(Concept::MediaLaneCount, "CmisPage00hAdministrative", "media_lane_unsupported_lane_7") };
 #[rustfmt::skip]
-const B136: Binding = Binding { entries: ENTRIES_0, ..bind(Concept::ApplicationsHostInterfaceCode, "CmisPage1ChNormalizedApplicationDescriptors", "host_interface_id_nad") };
+const B136: Binding = Binding { role: Some(Role::Flag8), presence: &PRESENCE_30, ..bind(Concept::MediaLaneCount, "CmisPage00hAdministrative", "media_lane_unsupported_lane_8") };
 #[rustfmt::skip]
-const B137: Binding = bind(Concept::ApplicationsHostLaneCount, "CmisPage1ChNormalizedApplicationDescriptors", "host_lane_count_nad");
+const B137: Binding = Binding { presence: &PRESENCE_27, ..bind(Concept::MediaSideBer, "CmisPage14hDiagnosticsResults", "media_side_ber") };
 #[rustfmt::skip]
-const B138: Binding = Binding { discriminator: Some("lower_memory.media_type"), variants: VARIANTS_0, ..bind(Concept::ApplicationsMediaInterfaceCode, "CmisPage1ChNormalizedApplicationDescriptors", "media_interface_id_nad") };
+const B138: Binding = Binding { presence: &PRESENCE_28, ..bind(Concept::MediaSideBitCount, "CmisPage14hDiagnosticsResults", "media_side_total_bits_count_lane_1_4") };
 #[rustfmt::skip]
-const B139: Binding = bind(Concept::ApplicationsMediaLaneCount, "CmisPage1ChNormalizedApplicationDescriptors", "media_lane_count_nad");
+const B139: Binding = Binding { presence: &PRESENCE_28, ..bind(Concept::MediaSideBitCount, "CmisPage14hDiagnosticsResults", "media_side_total_bits_count_lane_5_8") };
 #[rustfmt::skip]
-const B140: Binding = Binding { presence: &PRESENCE_5, ..bind(Concept::ApplyStagedApplication, "CmisPage10hLaneControl", "scs0_apply_dp_init_lane") };
+const B140: Binding = Binding { presence: &PRESENCE_28, ..bind(Concept::MediaSideErrorCount, "CmisPage14hDiagnosticsResults", "media_side_error_count_lane_1_4") };
 #[rustfmt::skip]
-const B141: Binding = Binding { presence: &PRESENCE_28, lsb: Some(BindingLsb { num: 1, den: 256, unit: openxcvr_core::field_catalog::Unit::Celsius }), alternative: true, ..bind(Concept::LaserTemperatureC, "CmisLowerMemory", "aux2_mon_value") };
+const B141: Binding = Binding { presence: &PRESENCE_28, ..bind(Concept::MediaSideErrorCount, "CmisPage14hDiagnosticsResults", "media_side_error_count_lane_5_8") };
 #[rustfmt::skip]
-const B142: Binding = Binding { presence: &PRESENCE_29, lsb: Some(BindingLsb { num: 1, den: 256, unit: openxcvr_core::field_catalog::Unit::Celsius }), alternative: true, ..bind(Concept::LaserTemperatureC, "CmisLowerMemory", "aux3_mon_value") };
+const B142: Binding = Binding { presence: &PRESENCE_31, ..bind(Concept::MediaSideSnrDb, "CmisPage14hDiagnosticsResults", "media_side_snr") };
 #[rustfmt::skip]
-const B143: Binding = Binding { instance: Some((0, 0)), presence: &PRESENCE_28, lsb: Some(BindingLsb { num: 1, den: 256, unit: openxcvr_core::field_catalog::Unit::Celsius }), alternative: true, ..bind(Concept::LaserTemperatureCHealthHighAlarm, "CmisPage02hThresholds", "aux2_mon_threshold") };
+const B143: Binding = Binding { entries: ENTRIES_14, ..bind(Concept::ModuleState, "CmisLowerMemory", "module_state") };
 #[rustfmt::skip]
-const B144: Binding = Binding { instance: Some((0, 0)), presence: &PRESENCE_29, lsb: Some(BindingLsb { num: 1, den: 256, unit: openxcvr_core::field_catalog::Unit::Celsius }), alternative: true, ..bind(Concept::LaserTemperatureCHealthHighAlarm, "CmisPage02hThresholds", "aux3_mon_threshold") };
+const B144: Binding = Binding { role: Some(Role::Value), presence: &PRESENCE_11, lsb: Some(BindingLsb { num: 1, den: 1, unit: openxcvr_core::field_catalog::Unit::Meter }), omit_raw: &[0], omit_storage_byte: Some(255), ..bind(Concept::ReachCableActual, "CmisPage00hAdministrative", "base_length") };
 #[rustfmt::skip]
-const B145: Binding = Binding { instance: Some((2, 0)), presence: &PRESENCE_28, lsb: Some(BindingLsb { num: 1, den: 256, unit: openxcvr_core::field_catalog::Unit::Celsius }), alternative: true, ..bind(Concept::LaserTemperatureCHealthHighWarning, "CmisPage02hThresholds", "aux2_mon_threshold") };
+const B145: Binding = Binding { presence: &PRESENCE_13, cmis_smf: Some(CmisSmfLength { factors_m: &[100, 1000, 10000], extension: None }), ..bind(Concept::ReachSmf, "CmisPage01hAdvertising", "base_length_smf") };
 #[rustfmt::skip]
-const B146: Binding = Binding { instance: Some((2, 0)), presence: &PRESENCE_29, lsb: Some(BindingLsb { num: 1, den: 256, unit: openxcvr_core::field_catalog::Unit::Celsius }), alternative: true, ..bind(Concept::LaserTemperatureCHealthHighWarning, "CmisPage02hThresholds", "aux3_mon_threshold") };
+const B146: Binding = Binding { entries: ENTRIES_0, ..bind(Concept::ApplicationsHostInterfaceCode, "CmisPage1ChNormalizedApplicationDescriptors", "host_interface_id_nad") };
 #[rustfmt::skip]
-const B147: Binding = Binding { instance: Some((1, 0)), presence: &PRESENCE_28, lsb: Some(BindingLsb { num: 1, den: 256, unit: openxcvr_core::field_catalog::Unit::Celsius }), alternative: true, ..bind(Concept::LaserTemperatureCHealthLowAlarm, "CmisPage02hThresholds", "aux2_mon_threshold") };
+const B147: Binding = bind(Concept::ApplicationsHostLaneCount, "CmisPage1ChNormalizedApplicationDescriptors", "host_lane_count_nad");
 #[rustfmt::skip]
-const B148: Binding = Binding { instance: Some((1, 0)), presence: &PRESENCE_29, lsb: Some(BindingLsb { num: 1, den: 256, unit: openxcvr_core::field_catalog::Unit::Celsius }), alternative: true, ..bind(Concept::LaserTemperatureCHealthLowAlarm, "CmisPage02hThresholds", "aux3_mon_threshold") };
+const B148: Binding = Binding { discriminator: Some("lower_memory.media_type"), variants: VARIANTS_0, ..bind(Concept::ApplicationsMediaInterfaceCode, "CmisPage1ChNormalizedApplicationDescriptors", "media_interface_id_nad") };
 #[rustfmt::skip]
-const B149: Binding = Binding { instance: Some((3, 0)), presence: &PRESENCE_28, lsb: Some(BindingLsb { num: 1, den: 256, unit: openxcvr_core::field_catalog::Unit::Celsius }), alternative: true, ..bind(Concept::LaserTemperatureCHealthLowWarning, "CmisPage02hThresholds", "aux2_mon_threshold") };
+const B149: Binding = bind(Concept::ApplicationsMediaLaneCount, "CmisPage1ChNormalizedApplicationDescriptors", "media_lane_count_nad");
 #[rustfmt::skip]
-const B150: Binding = Binding { instance: Some((3, 0)), presence: &PRESENCE_29, lsb: Some(BindingLsb { num: 1, den: 256, unit: openxcvr_core::field_catalog::Unit::Celsius }), alternative: true, ..bind(Concept::LaserTemperatureCHealthLowWarning, "CmisPage02hThresholds", "aux3_mon_threshold") };
+const B150: Binding = Binding { presence: &PRESENCE_5, ..bind(Concept::ApplyStagedApplication, "CmisPage10hLaneControl", "scs0_apply_dp_init_lane") };
 #[rustfmt::skip]
-const B151: Binding = Binding { entries: ENTRIES_15, ..bind(Concept::MediaType, "CmisLowerMemory", "media_type") };
+const B151: Binding = Binding { presence: &PRESENCE_32, lsb: Some(BindingLsb { num: 1, den: 256, unit: openxcvr_core::field_catalog::Unit::Celsius }), alternative: true, ..bind(Concept::LaserTemperatureC, "CmisLowerMemory", "aux2_mon_value") };
 #[rustfmt::skip]
-const B152: Binding = Binding { role: Some(Role::Scale), presence: &PRESENCE_30, entries: ENTRIES_11, ..bind(Concept::ReachCableActual, "CmisPage00hAdministrative", "length_multiplier") };
+const B152: Binding = Binding { presence: &PRESENCE_33, lsb: Some(BindingLsb { num: 1, den: 256, unit: openxcvr_core::field_catalog::Unit::Celsius }), alternative: true, ..bind(Concept::LaserTemperatureC, "CmisLowerMemory", "aux3_mon_value") };
 #[rustfmt::skip]
-const B153: Binding = Binding { role: Some(Role::Value), presence: &PRESENCE_30, lsb: Some(BindingLsb { num: 1, den: 1, unit: openxcvr_core::field_catalog::Unit::Meter }), omit_raw: &[0], omit_storage_byte: Some(255), ..bind(Concept::ReachCableActual, "CmisPage00hAdministrative", "base_length") };
+const B153: Binding = Binding { instance: Some((0, 0)), presence: &PRESENCE_32, lsb: Some(BindingLsb { num: 1, den: 256, unit: openxcvr_core::field_catalog::Unit::Celsius }), alternative: true, ..bind(Concept::LaserTemperatureCHealthHighAlarm, "CmisPage02hThresholds", "aux2_mon_threshold") };
 #[rustfmt::skip]
-const B154: Binding = Binding { presence: &PRESENCE_13, cmis_smf: Some(CmisSmfLength { factors_m: &[100, 1000, 10000], extension: Some(CmisSmfExtension { page_id: "CmisPage01hAdvertising", field: "length_multiplier_smf2", factors_m: &[50000, 100000, 200000, 500000] }) }), ..bind(Concept::ReachSmf, "CmisPage01hAdvertising", "base_length_smf") };
+const B154: Binding = Binding { instance: Some((0, 0)), presence: &PRESENCE_33, lsb: Some(BindingLsb { num: 1, den: 256, unit: openxcvr_core::field_catalog::Unit::Celsius }), alternative: true, ..bind(Concept::LaserTemperatureCHealthHighAlarm, "CmisPage02hThresholds", "aux3_mon_threshold") };
 #[rustfmt::skip]
-const B155: Binding = Binding { presence: &PRESENCE_31, ..bind(Concept::RxPowerDbm, "CmisPage11hLaneStatus", "optical_power_rx") };
+const B155: Binding = Binding { instance: Some((2, 0)), presence: &PRESENCE_32, lsb: Some(BindingLsb { num: 1, den: 256, unit: openxcvr_core::field_catalog::Unit::Celsius }), alternative: true, ..bind(Concept::LaserTemperatureCHealthHighWarning, "CmisPage02hThresholds", "aux2_mon_threshold") };
 #[rustfmt::skip]
-const B156: Binding = Binding { instance: Some((0, 0)), presence: &PRESENCE_32, ..bind(Concept::RxPowerDbmHealthHighAlarm, "CmisPage02hThresholds", "optical_power_rx_threshold") };
+const B156: Binding = Binding { instance: Some((2, 0)), presence: &PRESENCE_33, lsb: Some(BindingLsb { num: 1, den: 256, unit: openxcvr_core::field_catalog::Unit::Celsius }), alternative: true, ..bind(Concept::LaserTemperatureCHealthHighWarning, "CmisPage02hThresholds", "aux3_mon_threshold") };
 #[rustfmt::skip]
-const B157: Binding = Binding { instance: Some((2, 0)), presence: &PRESENCE_32, ..bind(Concept::RxPowerDbmHealthHighWarning, "CmisPage02hThresholds", "optical_power_rx_threshold") };
+const B157: Binding = Binding { instance: Some((1, 0)), presence: &PRESENCE_32, lsb: Some(BindingLsb { num: 1, den: 256, unit: openxcvr_core::field_catalog::Unit::Celsius }), alternative: true, ..bind(Concept::LaserTemperatureCHealthLowAlarm, "CmisPage02hThresholds", "aux2_mon_threshold") };
 #[rustfmt::skip]
-const B158: Binding = Binding { instance: Some((1, 0)), presence: &PRESENCE_32, ..bind(Concept::RxPowerDbmHealthLowAlarm, "CmisPage02hThresholds", "optical_power_rx_threshold") };
+const B158: Binding = Binding { instance: Some((1, 0)), presence: &PRESENCE_33, lsb: Some(BindingLsb { num: 1, den: 256, unit: openxcvr_core::field_catalog::Unit::Celsius }), alternative: true, ..bind(Concept::LaserTemperatureCHealthLowAlarm, "CmisPage02hThresholds", "aux3_mon_threshold") };
 #[rustfmt::skip]
-const B159: Binding = Binding { instance: Some((3, 0)), presence: &PRESENCE_32, ..bind(Concept::RxPowerDbmHealthLowWarning, "CmisPage02hThresholds", "optical_power_rx_threshold") };
+const B159: Binding = Binding { instance: Some((3, 0)), presence: &PRESENCE_32, lsb: Some(BindingLsb { num: 1, den: 256, unit: openxcvr_core::field_catalog::Unit::Celsius }), alternative: true, ..bind(Concept::LaserTemperatureCHealthLowWarning, "CmisPage02hThresholds", "aux2_mon_threshold") };
 #[rustfmt::skip]
-const B160: Binding = Binding { presence: &PRESENCE_5, ..bind(Concept::StagedApplicationCode, "CmisPage10hLaneControl", "scs0_app_sel_code_lane") };
+const B160: Binding = Binding { instance: Some((3, 0)), presence: &PRESENCE_33, lsb: Some(BindingLsb { num: 1, den: 256, unit: openxcvr_core::field_catalog::Unit::Celsius }), alternative: true, ..bind(Concept::LaserTemperatureCHealthLowWarning, "CmisPage02hThresholds", "aux3_mon_threshold") };
 #[rustfmt::skip]
-const B161: Binding = Binding { presence: &PRESENCE_5, ..bind(Concept::StagedDataPathId, "CmisPage10hLaneControl", "scs0_data_path_id_lane") };
+const B161: Binding = Binding { entries: ENTRIES_15, ..bind(Concept::MediaType, "CmisLowerMemory", "media_type") };
 #[rustfmt::skip]
-const B162: Binding = Binding { presence: &PRESENCE_33, ..bind(Concept::TxBiasMa, "CmisPage11hLaneStatus", "laser_bias_tx") };
+const B162: Binding = Binding { role: Some(Role::Scale), presence: &PRESENCE_34, entries: ENTRIES_11, ..bind(Concept::ReachCableActual, "CmisPage00hAdministrative", "length_multiplier") };
 #[rustfmt::skip]
-const B163: Binding = Binding { instance: Some((0, 0)), presence: &PRESENCE_34, ..bind(Concept::TxBiasMaHealthHighAlarm, "CmisPage02hThresholds", "laser_bias_current_threshold") };
+const B163: Binding = Binding { role: Some(Role::Value), presence: &PRESENCE_34, lsb: Some(BindingLsb { num: 1, den: 1, unit: openxcvr_core::field_catalog::Unit::Meter }), omit_raw: &[0], omit_storage_byte: Some(255), ..bind(Concept::ReachCableActual, "CmisPage00hAdministrative", "base_length") };
 #[rustfmt::skip]
-const B164: Binding = Binding { instance: Some((2, 0)), presence: &PRESENCE_34, ..bind(Concept::TxBiasMaHealthHighWarning, "CmisPage02hThresholds", "laser_bias_current_threshold") };
+const B164: Binding = Binding { presence: &PRESENCE_13, cmis_smf: Some(CmisSmfLength { factors_m: &[100, 1000, 10000], extension: Some(CmisSmfExtension { page_id: "CmisPage01hAdvertising", field: "length_multiplier_smf2", factors_m: &[50000, 100000, 200000, 500000] }) }), ..bind(Concept::ReachSmf, "CmisPage01hAdvertising", "base_length_smf") };
 #[rustfmt::skip]
-const B165: Binding = Binding { instance: Some((1, 0)), presence: &PRESENCE_34, ..bind(Concept::TxBiasMaHealthLowAlarm, "CmisPage02hThresholds", "laser_bias_current_threshold") };
+const B165: Binding = Binding { presence: &PRESENCE_5, ..bind(Concept::StagedApplicationCode, "CmisPage10hLaneControl", "scs0_app_sel_code_lane") };
 #[rustfmt::skip]
-const B166: Binding = Binding { instance: Some((3, 0)), presence: &PRESENCE_34, ..bind(Concept::TxBiasMaHealthLowWarning, "CmisPage02hThresholds", "laser_bias_current_threshold") };
+const B166: Binding = Binding { presence: &PRESENCE_5, ..bind(Concept::StagedDataPathId, "CmisPage10hLaneControl", "scs0_data_path_id_lane") };
 #[rustfmt::skip]
 const B167: Binding = bind(Concept::ApplicationsHostInterfaceGroup, "CmisLowerMemory", "host_interface_gid_flat_app");
 #[rustfmt::skip]
@@ -3070,9 +3070,9 @@ const B190: Binding = Binding { role: Some(Role::Flag7), presence: &PRESENCE_38,
 #[rustfmt::skip]
 const B191: Binding = Binding { role: Some(Role::Flag8), presence: &PRESENCE_38, ..bind(Concept::MediaLaneCount, "CmisPage00hAdministrative", "media_lane_unsupported_lane_8") };
 #[rustfmt::skip]
-const B192: Binding = Binding { presence: &PRESENCE_15, omit_raw: &[0], ..bind(Concept::SupplyVoltageV, "CmisLowerMemory", "vcc_mon_voltage") };
+const B192: Binding = Binding { presence: &PRESENCE_17, omit_raw: &[0], ..bind(Concept::SupplyVoltageV, "CmisLowerMemory", "vcc_mon_voltage") };
 #[rustfmt::skip]
-const B193: Binding = Binding { presence: &PRESENCE_16, omit_raw: &[32768], ..bind(Concept::TemperatureC, "CmisLowerMemory", "temp_mon_value") };
+const B193: Binding = Binding { presence: &PRESENCE_18, omit_raw: &[32768], ..bind(Concept::TemperatureC, "CmisLowerMemory", "temp_mon_value") };
 #[rustfmt::skip]
 const B194: Binding = bind(Concept::Clei, "Sff8636Page02hUserEeprom", "clei_code");
 #[rustfmt::skip]
@@ -3458,60 +3458,60 @@ static BINDINGS_0: &[Binding] = &[
     B48, B49, B50, B51, B52, B53, B54, B55, B56, B57, B58, B59, B60, B61, B62, B63,
     B64, B65, B66, B67, B68, B69, B70, B71, B72, B73, B74, B75, B76, B77, B78, B79,
     B80, B81, B82, B83, B84, B85, B86, B87, B88, B89, B90, B91, B92, B93, B94, B95,
-    B96, B97,
+    B96, B97, B98, B99, B100, B101, B102, B103, B104, B105, B106, B107,
 ];
 
 #[rustfmt::skip]
 static BINDINGS_1: &[Binding] = &[
     B0, B1, B2, B3, B4, B5, B6, B7, B8, B9, B10, B11, B12, B13, B14, B15,
-    B16, B17, B18, B19, B20, B21, B22, B23, B24, B25, B98, B27, B28, B29, B30, B31,
-    B32, B99, B100, B33, B34, B35, B36, B37, B38, B39, B40, B41, B42, B43, B44, B45,
-    B46, B47, B48, B49, B50, B101, B102, B51, B52, B53, B54, B55, B56, B57, B58, B59,
+    B16, B17, B18, B19, B20, B21, B22, B23, B24, B25, B108, B27, B28, B29, B30, B31,
+    B32, B109, B110, B33, B34, B35, B36, B37, B38, B39, B40, B41, B42, B43, B44, B45,
+    B46, B47, B48, B49, B50, B111, B112, B51, B52, B53, B54, B55, B56, B57, B58, B59,
     B60, B61, B62, B63, B64, B65, B66, B67, B68, B69, B70, B71, B72, B73, B74, B75,
     B76, B77, B78, B79, B80, B81, B82, B83, B84, B85, B86, B87, B88, B89, B90, B91,
-    B92, B93, B94, B95, B96, B97,
+    B92, B93, B94, B95, B96, B97, B98, B99, B100, B101, B102, B103, B104, B105, B106, B107,
 ];
 
 #[rustfmt::skip]
 static BINDINGS_2: &[Binding] = &[
     B0, B1, B2, B3, B4, B5, B6, B7, B8, B9, B10, B11, B12, B13, B14, B15,
-    B16, B17, B18, B19, B20, B21, B22, B23, B24, B25, B98, B27, B28, B29, B30, B31,
-    B103, B104, B105, B106, B107, B108, B109, B110, B111, B112, B32, B113, B114, B115, B116, B117,
-    B118, B99, B100, B33, B34, B35, B36, B37, B38, B39, B40, B119, B120, B121, B122, B123,
-    B124, B125, B126, B127, B128, B129, B130, B131, B132, B41, B133, B43, B44, B134, B46, B47,
-    B48, B49, B135, B101, B102, B51, B52, B53, B54, B55, B56, B57, B58, B59, B60, B61,
+    B16, B17, B18, B19, B20, B21, B22, B23, B24, B25, B108, B27, B28, B29, B30, B31,
+    B113, B114, B115, B116, B117, B118, B119, B120, B121, B122, B32, B123, B124, B125, B126, B127,
+    B128, B109, B110, B33, B34, B35, B36, B37, B38, B39, B40, B129, B130, B131, B132, B133,
+    B134, B135, B136, B137, B138, B139, B140, B141, B142, B41, B143, B43, B44, B144, B46, B47,
+    B48, B49, B145, B111, B112, B51, B52, B53, B54, B55, B56, B57, B58, B59, B60, B61,
     B62, B63, B64, B65, B66, B67, B68, B69, B70, B71, B72, B73, B74, B75, B76, B77,
     B78, B79, B80, B81, B82, B83, B84, B85, B86, B87, B88, B89, B90, B91, B92, B93,
-    B94, B95, B96, B97,
+    B94, B95, B96, B97, B98, B99, B100, B101, B102, B103, B104, B105, B106, B107,
 ];
 
 #[rustfmt::skip]
 static BINDINGS_3: &[Binding] = &[
-    B0, B1, B136, B2, B3, B137, B4, B5, B138, B6, B7, B139, B140, B8, B9, B10,
-    B11, B12, B13, B14, B15, B16, B17, B18, B19, B20, B21, B22, B23, B24, B25, B98,
-    B27, B28, B29, B30, B31, B103, B104, B105, B106, B107, B108, B109, B110, B111, B112, B32,
-    B113, B114, B115, B116, B117, B118, B99, B100, B141, B142, B143, B144, B145, B146, B147, B148,
-    B149, B150, B33, B34, B35, B36, B37, B38, B39, B40, B119, B120, B121, B122, B123, B124,
-    B125, B126, B127, B128, B129, B130, B131, B132, B151, B133, B43, B152, B153, B46, B47, B48,
-    B49, B154, B101, B102, B51, B52, B155, B156, B157, B158, B159, B53, B54, B55, B56, B57,
-    B58, B160, B161, B59, B60, B61, B62, B63, B64, B65, B66, B67, B68, B69, B70, B71,
-    B72, B73, B74, B75, B76, B77, B78, B79, B80, B162, B163, B164, B165, B166, B81, B82,
-    B83, B84, B85, B86, B87, B88, B89, B90, B91, B92, B93, B94, B95, B96, B97,
+    B0, B1, B146, B2, B3, B147, B4, B5, B148, B6, B7, B149, B150, B8, B9, B10,
+    B11, B12, B13, B14, B15, B16, B17, B18, B19, B20, B21, B22, B23, B24, B25, B108,
+    B27, B28, B29, B30, B31, B113, B114, B115, B116, B117, B118, B119, B120, B121, B122, B32,
+    B123, B124, B125, B126, B127, B128, B109, B110, B151, B152, B153, B154, B155, B156, B157, B158,
+    B159, B160, B33, B34, B35, B36, B37, B38, B39, B40, B129, B130, B131, B132, B133, B134,
+    B135, B136, B137, B138, B139, B140, B141, B142, B161, B143, B43, B162, B163, B46, B47, B48,
+    B49, B164, B111, B112, B51, B52, B53, B54, B55, B56, B57, B58, B59, B60, B61, B62,
+    B63, B165, B166, B64, B65, B66, B67, B68, B69, B70, B71, B72, B73, B74, B75, B76,
+    B77, B78, B79, B80, B81, B82, B83, B84, B85, B86, B87, B88, B89, B90, B91, B92,
+    B93, B94, B95, B96, B97, B98, B99, B100, B101, B102, B103, B104, B105, B106, B107,
 ];
 
 #[rustfmt::skip]
 static BINDINGS_4: &[Binding] = &[
-    B0, B1, B136, B167, B168, B2, B3, B137, B4, B5, B138, B169, B6, B7, B139, B140,
+    B0, B1, B146, B167, B168, B2, B3, B147, B4, B5, B148, B169, B6, B7, B149, B150,
     B8, B9, B10, B11, B12, B13, B14, B15, B16, B17, B18, B19, B20, B21, B22, B23,
-    B24, B25, B98, B27, B28, B29, B30, B170, B171, B172, B173, B174, B175, B176, B177, B178,
-    B179, B180, B181, B182, B183, B31, B103, B104, B105, B106, B107, B108, B109, B110, B111, B112,
-    B32, B113, B114, B115, B116, B117, B118, B99, B100, B141, B142, B143, B144, B145, B146, B147,
-    B148, B149, B150, B33, B34, B35, B36, B37, B38, B39, B40, B184, B185, B186, B187, B188,
-    B189, B190, B191, B127, B128, B129, B130, B131, B132, B151, B133, B43, B152, B153, B46, B47,
-    B48, B49, B154, B101, B102, B51, B52, B155, B156, B157, B158, B159, B53, B54, B55, B56,
-    B57, B58, B160, B161, B59, B60, B61, B62, B192, B64, B65, B66, B67, B193, B69, B70,
-    B71, B72, B73, B74, B75, B76, B77, B78, B79, B80, B162, B163, B164, B165, B166, B81,
-    B82, B83, B84, B85, B86, B87, B88, B89, B90, B91, B92, B93, B94, B95, B96, B97,
+    B24, B25, B108, B27, B28, B29, B30, B170, B171, B172, B173, B174, B175, B176, B177, B178,
+    B179, B180, B181, B182, B183, B31, B113, B114, B115, B116, B117, B118, B119, B120, B121, B122,
+    B32, B123, B124, B125, B126, B127, B128, B109, B110, B151, B152, B153, B154, B155, B156, B157,
+    B158, B159, B160, B33, B34, B35, B36, B37, B38, B39, B40, B184, B185, B186, B187, B188,
+    B189, B190, B191, B137, B138, B139, B140, B141, B142, B161, B143, B43, B162, B163, B46, B47,
+    B48, B49, B164, B111, B112, B51, B52, B53, B54, B55, B56, B57, B58, B59, B60, B61,
+    B62, B63, B165, B166, B64, B65, B66, B67, B192, B69, B70, B71, B72, B193, B74, B75,
+    B76, B77, B78, B79, B80, B81, B82, B83, B84, B85, B86, B87, B88, B89, B90, B91,
+    B92, B93, B94, B95, B96, B97, B98, B99, B100, B101, B102, B103, B104, B105, B106, B107,
 ];
 
 #[rustfmt::skip]

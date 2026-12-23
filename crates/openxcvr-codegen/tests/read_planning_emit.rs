@@ -413,6 +413,28 @@ fn page01_capability_and_firmware_effects_have_edition_provenance() {
                                 field.name
                             );
                         }
+                    } else if (page, offset) == ("page-01h-advertising.yaml", 151) {
+                        let (source, section, table) = match revision {
+                            Rev::V3_0 => ("CMIS3p0_Third_Party_Spec", "§1.7.4.6", "Table 42"),
+                            Rev::V5_0 => ("CMIS5p0_Third_Party_Spec", "§8.4.6", "Table 8-43"),
+                            Rev::V5_1 => ("CMIS5p1_Third_Party_Spec", "§8.4.6", "Table 8-43"),
+                            Rev::V5_2 => ("OIF-CMIS-05.2", "§8.4.6", "Table 8-44"),
+                            _ => unreachable!("4.0 and 5.3 onwards are checked above"),
+                        };
+                        assert_eq!(
+                            resolved.metadata.read_effect,
+                            Some(ReadEffectMetadata::None),
+                            "{} at {revision:?}",
+                            field.name
+                        );
+                        let provenance = format!("{:?}", resolved.metadata.read_effect_provenance);
+                        for citation in [source, section, table, "row", "pdf_page"] {
+                            assert!(
+                                provenance.contains(citation),
+                                "{} at {revision:?}: {provenance}",
+                                field.name
+                            );
+                        }
                     } else if matches!(offset, 39 | 40 | 128 | 129) {
                         let (source, table) = match (page, revision) {
                             ("lower-memory.yaml", Rev::V5_0) => {

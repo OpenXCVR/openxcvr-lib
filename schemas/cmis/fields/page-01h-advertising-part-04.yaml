@@ -7,6 +7,16 @@ fields:
     type: bool
     access: ro
     changed_in:
+      - &characteristics_byte_151_3_0
+        rev: "3.0"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS3p0_Third_Party_Spec"
+          section: "§1.7.4; §1.7.4.6"
+          table: "Table 42"
+          row: "151 bits 7:0, including RxPowerMeasurementType (0 OMA, 1 average) at bit 4"
+          pdf_page: [64, 69]
+          basis: "The characteristics table accounts for all eight bits as plain RO, not RO/COR, with no read-triggered action."
       - rev: "4.0"
         read_effect: none
         read_effect_provenance:
@@ -16,9 +26,36 @@ fields:
           row: "151 bit 7"
           pdf_page: [104, 105]
           basis: "These are plain RO module characteristics; no read-triggered action is specified."
-      - rev: "5.0"
-        read_effect: null
-        read_effect_provenance: null
+      - &characteristics_byte_151_5_0
+        rev: "5.0"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS5p0_Third_Party_Spec"
+          section: "§8.4; §8.4.6"
+          table: "Table 8-43"
+          row: "151 bits 7:0, including RxPowerMeasurementType (0 OMA, 1 average) at bit 4"
+          pdf_page: [128, 132, 133]
+          basis: "The characteristics table accounts for all eight bits as plain RO, not RO/COR, with no read-triggered action."
+      - &characteristics_byte_151_5_1
+        rev: "5.1"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS5p1_Third_Party_Spec"
+          section: "§8.4; §8.4.6"
+          table: "Table 8-43"
+          row: "151 bits 7:0, including RxPowerMeasurementType (0 OMA, 1 average) at bit 4"
+          pdf_page: [144, 148, 149]
+          basis: "The characteristics table accounts for all eight bits as plain RO, not RO/COR, with no read-triggered action."
+      - &characteristics_byte_151_5_2
+        rev: "5.2"
+        read_effect: none
+        read_effect_provenance:
+          source: "OIF-CMIS-05.2"
+          section: "§8.4; §8.4.6"
+          table: "Table 8-44"
+          row: "151 bits 7:0, including RxPowerMeasurementType (0 OMA, 1 average) at bit 4"
+          pdf_page: [147, 151, 152]
+          basis: "The characteristics table accounts for all eight bits as plain RO, not RO/COR, with no read-triggered action."
       - rev: "5.3"
         read_effect: none
         read_effect_provenance:
@@ -60,6 +97,7 @@ fields:
     type: u2
     access: ro
     changed_in:
+      - *characteristics_byte_151_3_0
       - rev: "4.0"
         read_effect: none
         read_effect_provenance:
@@ -69,9 +107,9 @@ fields:
           row: "151 bits 6–5"
           pdf_page: [104, 105]
           basis: "These are plain RO module characteristics; no read-triggered action is specified."
-      - rev: "5.0"
-        read_effect: null
-        read_effect_provenance: null
+      - *characteristics_byte_151_5_0
+      - *characteristics_byte_151_5_1
+      - *characteristics_byte_151_5_2
       - rev: "5.3"
         read_effect: none
         read_effect_provenance:
@@ -104,6 +142,7 @@ fields:
     type: bool
     access: ro
     changed_in:
+      - *characteristics_byte_151_3_0
       - rev: "4.0"
         read_effect: none
         read_effect_provenance:
@@ -113,9 +152,9 @@ fields:
           row: "151 bit 4"
           pdf_page: [104, 105]
           basis: "These are plain RO module characteristics; no read-triggered action is specified."
-      - rev: "5.0"
-        read_effect: null
-        read_effect_provenance: null
+      - *characteristics_byte_151_5_0
+      - *characteristics_byte_151_5_1
+      - *characteristics_byte_151_5_2
       - rev: "5.3"
         read_effect: none
         read_effect_provenance:
@@ -148,6 +187,7 @@ fields:
     type: bool
     access: ro
     changed_in:
+      - *characteristics_byte_151_3_0
       - rev: "4.0"
         read_effect: none
         read_effect_provenance:
@@ -157,9 +197,9 @@ fields:
           row: "151 bit 3"
           pdf_page: [104, 105]
           basis: "These are plain RO module characteristics; no read-triggered action is specified."
-      - rev: "5.0"
-        read_effect: null
-        read_effect_provenance: null
+      - *characteristics_byte_151_5_0
+      - *characteristics_byte_151_5_1
+      - *characteristics_byte_151_5_2
       - rev: "5.3"
         read_effect: none
         read_effect_provenance:
@@ -192,6 +232,7 @@ fields:
     type: bool
     access: ro
     changed_in:
+      - *characteristics_byte_151_3_0
       - rev: "4.0"
         read_effect: none
         read_effect_provenance:
@@ -201,9 +242,9 @@ fields:
           row: "151 bit 2"
           pdf_page: [104, 105]
           basis: "These are plain RO module characteristics; no read-triggered action is specified."
-      - rev: "5.0"
-        read_effect: null
-        read_effect_provenance: null
+      - *characteristics_byte_151_5_0
+      - *characteristics_byte_151_5_1
+      - *characteristics_byte_151_5_2
       - rev: "5.3"
         read_effect: none
         read_effect_provenance:
@@ -236,6 +277,7 @@ fields:
     type: bool
     access: ro
     changed_in:
+      - *characteristics_byte_151_3_0
       - rev: "4.0"
         read_effect: none
         read_effect_provenance:
@@ -245,9 +287,9 @@ fields:
           row: "151 bit 1"
           pdf_page: [104, 105]
           basis: "These are plain RO module characteristics; no read-triggered action is specified."
-      - rev: "5.0"
-        read_effect: null
-        read_effect_provenance: null
+      - *characteristics_byte_151_5_0
+      - *characteristics_byte_151_5_1
+      - *characteristics_byte_151_5_2
       - rev: "5.3"
         read_effect: none
         read_effect_provenance:
@@ -280,6 +322,7 @@ fields:
     type: bool
     access: ro
     changed_in:
+      - *characteristics_byte_151_3_0
       - rev: "4.0"
         read_effect: none
         read_effect_provenance:
@@ -289,9 +332,9 @@ fields:
           row: "151 bit 0"
           pdf_page: [104, 105]
           basis: "These are plain RO module characteristics; no read-triggered action is specified."
-      - rev: "5.0"
-        read_effect: null
-        read_effect_provenance: null
+      - *characteristics_byte_151_5_0
+      - *characteristics_byte_151_5_1
+      - *characteristics_byte_151_5_2
       - rev: "5.3"
         read_effect: none
         read_effect_provenance:

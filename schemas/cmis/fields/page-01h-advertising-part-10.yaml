@@ -397,6 +397,30 @@ fields:
     size_bytes: 1
     type: bitmap
     access: ro
+    # Required in 3.0 and 4.0, unlike the near-end mask at 00h:210. The CMIS
+    # 3.0/4.0 lane monitors derive the populated media lanes from it.
+    changed_in:
+      - rev: "3.0"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS3p0_Third_Party_Spec"
+          section: "§1.7.4; §1.7.4.11"
+          table: "Table 47"
+          row: "176-190 Media Lane Assignment Options, ApSel 0001b through 1111b, RO RQD"
+          pdf_page: [64, 74]
+          basis: "Page 01h is read-only and static. The table assigns no read-triggered action to these bitmaps."
+      - rev: "4.0"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS4p0_Third_Party_Spec"
+          section: "§8.4.13"
+          table: "Table 8-38"
+          row: "176-190 Media Lane Assignment Options, AppSel 1 through 15, RO RQD"
+          pdf_page: [111]
+          basis: "Plain RO required application advertising; the table assigns no read-triggered action to these bitmaps."
+      - rev: "5.0"
+        read_effect: null
+        read_effect_provenance: null
     field_type: CapabilityAdvertisement
     tags: [CapabilityAdvertisement]
     scope: { module: true }

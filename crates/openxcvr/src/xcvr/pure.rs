@@ -2020,6 +2020,46 @@ pub(super) fn unavailable_value(concept: Concept, reason: Reason) -> XcvrError {
     }
 }
 
+fn direct_source<'r, 'b>(
+    resolved: &'r [Resolved<'b>],
+    concept: Concept,
+    view: &Snapshot,
+) -> Result<&'r Resolved<'b>, XcvrError> {
+    let r = resolved.first().ok_or_else(|| not_decoded(concept))?;
+    if !r.binding.alternative {
+        return Ok(r);
+    }
+    match unique_source(resolved, concept, view) {
+        UniqueSource::Selected(r) => Ok(r),
+        UniqueSource::NotAdvertised => Err(unavailable_value(concept, Reason::NotAdvertised)),
+        UniqueSource::Unresolved(outcome) => {
+            presence_support(outcome)?;
+            Err(missing(concept.name()))
+        }
+        UniqueSource::Ambiguous => Err(ambiguous_source(concept)),
+    }
+}
+
+/// Whether the word that `get_leaf` decodes for this bound is stored as zero.
+/// Calibration can turn a zero word into another quantity, so the decoded
+/// value does not answer this.
+pub(super) fn stored_word_is_zero(
+    standard: Standard,
+    bound_concept: Concept,
+    view: &Snapshot,
+    flat_memory: Option<bool>,
+) -> Result<bool, XcvrError> {
+    let bindings: Vec<_> = bound(standard)?
+        .iter()
+        .filter(|b| b.concept == bound_concept)
+        .collect();
+    let resolved = resolve_bindings(standard, &bindings, flat_memory)?;
+    let source = direct_source(&resolved, bound_concept, view)?;
+    Ok(bytes(view, source.entries[0].range())?
+        .iter()
+        .all(|&b| b == 0))
+}
+
 pub(super) fn get_leaf(
     standard: Standard,
     concept: Concept,
@@ -2073,20 +2113,7 @@ pub(super) fn get_leaf(
         }
         return combine(concept, operation, &operands);
     }
-    let mut r = resolved.first().ok_or_else(|| not_decoded(concept))?;
-    if r.binding.alternative {
-        r = match unique_source(&resolved, concept, view) {
-            UniqueSource::Selected(r) => r,
-            UniqueSource::NotAdvertised => {
-                return Err(unavailable_value(concept, Reason::NotAdvertised))
-            }
-            UniqueSource::Unresolved(outcome) => {
-                presence_support(outcome)?;
-                return Err(missing(concept.name()));
-            }
-            UniqueSource::Ambiguous => return Err(ambiguous_source(concept)),
-        };
-    }
+    let r = direct_source(&resolved, concept, view)?;
     if instanced_reading(r.binding) {
         let mut lanes = Vec::new();
         for entry in &r.entries {
@@ -3776,22 +3803,21 @@ mod tests {
 
     #[test]
     fn firmware_payload_with_declared_unknown_effect_is_not_supported() {
-        // Bind a firmware leaf to the explicitly Unknown CMIS 3.0 host
-        // interface advertisement without inventing production metadata.
+        // Bind a firmware leaf to the explicitly Unknown CMIS 5.4 Aux 2
+        // monitor word without inventing production metadata.
         let binding = Binding {
             concept: Concept::RunningFirmwareMajor,
-            field: "host_interface_id_app",
-            instance: Some((1, 0)),
+            field: "aux2_mon_value",
             discriminator: None,
             variants: &[],
             ..MEDIA_INTERFACE
         };
         let standard = Standard {
-            reported_revision: 0x30,
-            decoded_revision: Rev::CMIS_3_0,
+            reported_revision: 0x54,
+            decoded_revision: Rev::CMIS_5_4,
             ..standard()
         };
-        let snapshot = view(&[(1, &[0x30])]);
+        let snapshot = view(&[(1, &[0x54])]);
         let entry = entries(standard, &binding).unwrap().remove(0);
         let err = check_area_passive(standard, Area::Firmware, entry.range()).unwrap_err();
         assert_eq!(err.kind(), ErrorKind::StateChangingRead);

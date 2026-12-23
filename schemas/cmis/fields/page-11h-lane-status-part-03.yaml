@@ -201,13 +201,22 @@ fields:
     access: ro
     provides:
       concept: tx_bias_ma
-      since: "5.3"
+      since: "3.0"
       # The catalog's 2 µA LSB and the existing CMIS field observer supply
       # the calibrated value. A reserved multiplier cannot admit a word.
       present_when:
         - "page_01h_advertising.tx_bias_mon_supported == true"
         - "page_01h_advertising.tx_bias_current_scaling_factor <= 2"
     changed_in:
+      - rev: "3.0"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS3p0_Third_Party_Spec"
+          section: "§1.7.7.3; §1.3.5.1"
+          table: "Table 70"
+          row: "170–185 Tx1 Bias MSB through Tx8 Bias LSB"
+          pdf_page: [12, 105]
+          basis: "Plain RO live 16-bit samples, not latched status. The coherency section requires one two-byte read per 16-bit measurement."
       - rev: "4.0"
         read_effect: none
         read_effect_provenance:
@@ -218,8 +227,32 @@ fields:
           pdf_page: [26, 143, 144]
           basis: "Plain RO live 16-bit samples, not latched status. The coherent measurement is read as one word."
       - rev: "5.0"
-        read_effect: null
-        read_effect_provenance: null
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS5p0_Third_Party_Spec"
+          section: "§8.9.4; §5.2.5.1"
+          table: "Table 8-79"
+          row: "170–185 LaserBiasTx1 through LaserBiasTx8"
+          pdf_page: [40, 167, 168]
+          basis: "Plain read-only U16 bias samples, not latched flags. Read each word in one size-matched transfer for coherency."
+      - rev: "5.1"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS5p1_Third_Party_Spec"
+          section: "§8.9.4; §5.2.5.1"
+          table: "Table 8-79"
+          row: "170–185 LaserBiasTx1 through LaserBiasTx8"
+          pdf_page: [44, 183, 184]
+          basis: "Plain read-only U16 bias samples, not latched flags. Read each word in one size-matched transfer for coherency."
+      - rev: "5.2"
+        read_effect: none
+        read_effect_provenance:
+          source: "OIF-CMIS-05.2"
+          section: "§8.10.4; §5.2.5.1"
+          table: "Table 8-82"
+          row: "170–185 LaserBiasTx1 through LaserBiasTx8"
+          pdf_page: [45, 187, 188]
+          basis: "Plain read-only U16 bias samples, not latched flags. Read each word in one size-matched transfer for coherency."
       - rev: "5.3"
         read_effect: none
         read_effect_provenance:
@@ -263,11 +296,20 @@ fields:
     access: ro
     provides:
       concept: rx_power_dbm
-      since: "5.3"
+      since: "3.0"
       present_when:
         - "page_01h_advertising.rx_optical_power_mon_supported == true"
         - "page_01h_advertising.rx_power_measurement_type == true"
     changed_in:
+      - rev: "3.0"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS3p0_Third_Party_Spec"
+          section: "§1.7.7.3; §1.3.5.1"
+          table: "Table 70"
+          row: "186–201 Rx1 Power MSB through Rx8 Power LSB"
+          pdf_page: [12, 105]
+          basis: "Plain RO live 16-bit samples, not latched status. The coherency section requires one two-byte read per 16-bit measurement."
       - rev: "4.0"
         read_effect: none
         read_effect_provenance:
@@ -278,8 +320,32 @@ fields:
           pdf_page: [26, 143, 144]
           basis: "Plain RO live 16-bit samples, not latched status. The coherent measurement is read as one word."
       - rev: "5.0"
-        read_effect: null
-        read_effect_provenance: null
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS5p0_Third_Party_Spec"
+          section: "§8.9.4; §5.2.5.1"
+          table: "Table 8-79"
+          row: "186–201 OpticalPowerRx1 through OpticalPowerRx8"
+          pdf_page: [40, 168]
+          basis: "Plain read-only U16 RX power measurements, not latched flags. Read each word in one size-matched transfer for coherency."
+      - rev: "5.1"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS5p1_Third_Party_Spec"
+          section: "§8.9.4; §5.2.5.1"
+          table: "Table 8-79"
+          row: "186–201 OpticalPowerRx1 through OpticalPowerRx8"
+          pdf_page: [44, 184]
+          basis: "Plain read-only U16 RX power measurements, not latched flags. Read each word in one size-matched transfer for coherency."
+      - rev: "5.2"
+        read_effect: none
+        read_effect_provenance:
+          source: "OIF-CMIS-05.2"
+          section: "§8.10.4; §5.2.5.1"
+          table: "Table 8-82"
+          row: "186–201 OpticalPowerRx1 through OpticalPowerRx8"
+          pdf_page: [45, 188]
+          basis: "Plain read-only U16 RX power measurements, not latched flags. Read each word in one size-matched transfer for coherency."
       - rev: "5.3"
         read_effect: none
         read_effect_provenance:

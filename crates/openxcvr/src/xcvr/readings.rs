@@ -220,14 +220,20 @@ impl<'a> CmisLaneMonitor<'a> {
                 .error(ErrorKind::Unsupported, "requires an exact edition")
                 .into());
         }
-        // The 5.4 schema is the most recent published edition. Do not
-        // extrapolate bias or RX admission when a new edition is added.
-        if (self.bias() || self.rx())
-            && !matches!(
-                self.standard.decoded_revision,
-                Rev::CMIS_5_3 | Rev::CMIS_5_4
-            )
-        {
+        // Each edition was checked against its own tables: 11h:154-201,
+        // 01h:160 and, for RX, 01h:151. Their positions, units, bias
+        // multiplier and average/OMA codes agree. A new edition is not
+        // admitted until it has been checked too.
+        if !matches!(
+            self.standard.decoded_revision,
+            Rev::CMIS_3_0
+                | Rev::CMIS_4_0
+                | Rev::CMIS_5_0
+                | Rev::CMIS_5_1
+                | Rev::CMIS_5_2
+                | Rev::CMIS_5_3
+                | Rev::CMIS_5_4
+        ) {
             return Err(self
                 .error(ErrorKind::Unsupported, "unqualified monitor edition")
                 .into());
@@ -418,19 +424,13 @@ impl<'a> CmisLaneMonitor<'a> {
                     .into())
             }
         }
-        match rev {
-            // Tables 34 / 8-22: this optional register has no separate
-            // implementation advertisement. Neither its bytes nor power words prove it.
-            Rev::CMIS_3_0 | Rev::CMIS_4_0 => {
-                return Err(self
-                    .error(
-                        ErrorKind::NotSupplied,
-                        "no implementation evidence for the optional near-end media lane mask",
-                    )
-                    .into())
-            }
+        // Bit n-1 set: media lane n is known to exist.
+        let evidence = match rev {
+            // The near-end mask (3.0 Table 34, 4.0 Table 8-22) is optional and
+            // has no implementation advertisement, so clear bits prove nothing.
+            Rev::CMIS_3_0 | Rev::CMIS_4_0 => self.application_media_lanes()?,
             // Table 8-31 in each edition requires the flags.
-            Rev::CMIS_5_0 | Rev::CMIS_5_1 => {}
+            Rev::CMIS_5_0 | Rev::CMIS_5_1 => 0xff,
             // Tables 8-32 / 8-35 / 8-36 reserve the mask above eight HOST lanes.
             // Each edition's §8.2.1 identifier has physical form-factor meaning.
             // Its refs [2]/[3] define the QSFP-DD 8x / OSFP Octal connectors;
@@ -444,13 +444,14 @@ impl<'a> CmisLaneMonitor<'a> {
                 ) {
                     return Err(self.error(ErrorKind::NotSupplied, "no qualification that the module has at most eight host lanes; near-end mask cannot be interpreted").into());
                 }
+                0xff
             }
             _ => {
                 return Err(self
                     .error(ErrorKind::Unsupported, "unqualified lane mask edition")
                     .into())
             }
-        }
+        };
         let mut populated = Vec::new();
         for entry in entries {
             let lane = entry
@@ -460,7 +461,11 @@ impl<'a> CmisLaneMonitor<'a> {
                 "CmisPage00hAdministrative",
                 &format!("media_lane_unsupported_lane_{lane}"),
             )?;
-            if self.code(&flag, "near-end media lane mask")? == 0 {
+            // At 3.0 and 4.0 a set bit is still a positive statement that the
+            // lane is not implemented, so it removes an advertised lane.
+            if self.code(&flag, "near-end media lane mask")? == 0
+                && evidence & (1 << (lane - 1)) != 0
+            {
                 populated.push(entry);
             }
         }
@@ -473,6 +478,134 @@ impl<'a> CmisLaneMonitor<'a> {
                 .into());
         }
         Ok(Some(populated))
+    }
+
+    fn application_fields(
+        &self,
+        page: &str,
+        name: &str,
+    ) -> Result<Vec<FieldEntry<'static>>, XcvrError> {
+        let rows = catalog::resolve(
+            self.standard.decoded_revision,
+            &FieldQuery {
+                pattern: name,
+                lane: LaneSelection::All,
+                page: Some(page),
+                bank: 0,
+            },
+        )
+        .map_err(pure::input)?;
+        if rows.is_empty() || rows.iter().any(|row| row.row.len != 1) {
+            return Err(pure::invalid(
+                self.binding.concept,
+                format!("expected single-byte schema rows for {page}.{name}"),
+            ));
+        }
+        Ok(rows)
+    }
+
+    /// One byte of a static advertisement, acquired with the rest of `block`.
+    /// These bytes never change, so they need no coherent transfer.
+    fn static_byte(
+        &self,
+        block: Range,
+        entry: &FieldEntry<'_>,
+        purpose: &'static str,
+    ) -> Result<u8, LaneMonitorIssue> {
+        let at = entry.range();
+        if let Some(read) = pure::unanswered([pure::read(block, purpose)], self.view)
+            .into_iter()
+            .find(|read| read.range.contains(at))
+        {
+            return Err(LaneMonitorIssue::Need(read));
+        }
+        Ok(self.acquire(at, purpose)?[0])
+    }
+
+    /// Media lanes that the advertised Applications of a CMIS 3.0 or 4.0
+    /// module use, as a mask with bit 0 for media lane 1.
+    ///
+    /// This is a statement by the module, not a guess. Both editions require
+    /// the first Application Descriptor (3.0 Table 26, 4.0 Table 8-13) and the
+    /// Media Lane Assignment Options of every ApSel (3.0 Table 47, 4.0 Table
+    /// 8-38). An option bit says that an instance of the Application may begin
+    /// on that media lane, and the instance occupies MediaLaneCount
+    /// consecutive lanes. The host may therefore select any of these lanes, so
+    /// each of them exists. A lane that no Application uses is left out: it can
+    /// carry no signal and nothing says that it is populated.
+    ///
+    /// One descriptor that cannot be interpreted refuses the whole list,
+    /// because the union would otherwise be silently incomplete.
+    fn application_media_lanes(&self) -> Result<u8, LaneMonitorIssue> {
+        const DESCRIPTORS: &str = "application descriptors";
+        const OPTIONS: &str = "media lane assignment options";
+        const PAGE_01H: &str = "CmisPage01hAdvertising";
+        let refuse = |detail: String| Err(self.error(ErrorKind::NotSupplied, detail).into());
+        let block = |first: &FieldEntry<'_>, last: &FieldEntry<'_>| Range {
+            len: u16::from(last.range().offset - first.range().offset) + 1,
+            ..first.range()
+        };
+        let options = self.application_fields(PAGE_01H, "media_lane_assignment_options_app")?;
+        let mut lanes = 0u8;
+        let mut number = 0;
+        // AppSel 1-8 in lower memory, then 9-15 on Page 01h.
+        'pages: for page in ["CmisLowerMemory", PAGE_01H] {
+            let hosts = self.application_fields(page, "host_interface_id_app")?;
+            let counts = self.application_fields(page, "media_lane_count_app")?;
+            let descriptors = block(&hosts[0], &counts[counts.len() - 1]);
+            for (host, count) in hosts.iter().zip(&counts) {
+                // FFh ends the list.
+                if self.static_byte(descriptors, host, DESCRIPTORS)? == 0xff {
+                    break 'pages;
+                }
+                let Some(option) = options.get(number) else {
+                    return Err(pure::invalid(
+                        self.binding.concept,
+                        "application without a schema row for its lane options",
+                    )
+                    .into());
+                };
+                number += 1;
+                let byte = self.static_byte(descriptors, count, DESCRIPTORS)?;
+                let count = field_raw_code(&[byte], count)
+                    .ok_or_else(|| pure::invalid(self.binding.concept, DESCRIPTORS))?;
+                match count {
+                    // The count then follows from the interface ID. This
+                    // library holds no lane counts for interface IDs.
+                    0 => {
+                        return refuse(format!(
+                            "application {number} leaves its media lane count to be \
+                             defined by its interface ID"
+                        ))
+                    }
+                    1..=8 => {}
+                    _ => {
+                        return refuse(format!(
+                            "application {number} has reserved media lane count {count}"
+                        ))
+                    }
+                }
+                let all = block(&options[0], &options[options.len() - 1]);
+                let starts = self.static_byte(all, option, OPTIONS)?;
+                if starts == 0 {
+                    return refuse(format!(
+                        "application {number} has no media lane assignment option"
+                    ));
+                }
+                for start in (0..8).filter(|start| starts & (1 << start) != 0) {
+                    if start + count > 8 {
+                        return refuse(format!(
+                            "application {number} would extend beyond media lane 8"
+                        ));
+                    }
+                    lanes |= (((1u16 << count) - 1) << start) as u8;
+                }
+            }
+        }
+        if number == 0 {
+            return refuse("no advertised application establishes the media lanes".into());
+        }
+        Ok(lanes)
     }
 
     pub(super) fn support(&self) -> Result<pure::Support, XcvrError> {

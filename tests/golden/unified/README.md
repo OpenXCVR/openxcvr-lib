@@ -142,7 +142,9 @@ Both run `cargo test -p openxcvr --test unified_goldens`. The writer sets
 `OPENXCVR_UNIFIED_GOLDENS=write`. `--check` is read-only even when that
 variable is already exported: it removes nothing. The check fails on a golden
 that matches no fixture (extra), a fixture with no golden (missing) and any
-byte difference (stale). The writer prunes only regular files whose names end
+byte difference (stale). The goldens are written on Linux. A dBm value comes from
+the `log10` of the platform, whose last digit may differ elsewhere, so on another
+platform a number may differ by 1e-12. The writer prunes only regular files whose names end
 in `.identity.json`, `.media.json`, `.readings.json`, `.health.json`, `.status.json`,
 `.latched_flags.json`, `.monitoring.json`, `.firmware.json`, `.summary.json`,
 `.open-error.json`, one of the six low-level suffixes above, an exact control

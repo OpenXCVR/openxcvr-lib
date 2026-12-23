@@ -224,7 +224,7 @@ fields:
     read_effect_provenance: &cmis_lane_threshold_read
       source: "CMIS 3.0, 4.0, 5.0, 5.1, OIF-CMIS-05.2, OIF-CMIS-05.3, OIF-CMIS-05.4"
       section: "3.0 §1.7.5.2; 4.0–5.4 §8.5.2"
-      table: "3.0 Table 51 pp.78–79; 4.0 Table 8-42 pp.114–115; 5.0 Table 8-55 pp.140–141; 5.1 Table 8-55 pp.156–157; 5.2 Table 8-56 pp.161–162; 5.3 Table 8-63 p.186; 5.4 Table 8-65 p.212"
+      table: "3.0 Table 51 p.80; 4.0 Table 8-42 p.116; 5.0 Table 8-55 p.142; 5.1 Table 8-55 p.158; 5.2 Table 8-56 p.161; 5.3 Table 8-63 p.186; 5.4 Table 8-65 p.212"
       basis: "Read-only threshold words on Page 02h; distinct from the latched flags."
     encoding: { kind: scaled_unsigned, lsb_units: "0.1 uW" }
     provides:
@@ -264,10 +264,10 @@ fields:
     read_effect_provenance: *cmis_lane_threshold_read
     encoding: { kind: scaled_unsigned, lsb_units: "2 uA times TxBiasCurrentScalingFactor (Page 01h:160)" }
     provides:
-      - { concept: tx_bias_ma_health.high_alarm, instance: 0, since: "5.3", present_when: "lower_memory.memory_model == false && page_01h_advertising.tx_bias_mon_supported == true && page_01h_advertising.tx_bias_current_scaling_factor <= 2" }
-      - { concept: tx_bias_ma_health.low_alarm, instance: 1, since: "5.3", present_when: "lower_memory.memory_model == false && page_01h_advertising.tx_bias_mon_supported == true && page_01h_advertising.tx_bias_current_scaling_factor <= 2" }
-      - { concept: tx_bias_ma_health.high_warning, instance: 2, since: "5.3", present_when: "lower_memory.memory_model == false && page_01h_advertising.tx_bias_mon_supported == true && page_01h_advertising.tx_bias_current_scaling_factor <= 2" }
-      - { concept: tx_bias_ma_health.low_warning, instance: 3, since: "5.3", present_when: "lower_memory.memory_model == false && page_01h_advertising.tx_bias_mon_supported == true && page_01h_advertising.tx_bias_current_scaling_factor <= 2" }
+      - { concept: tx_bias_ma_health.high_alarm, instance: 0, since: "3.0", present_when: "lower_memory.memory_model == false && page_01h_advertising.tx_bias_mon_supported == true && page_01h_advertising.tx_bias_current_scaling_factor <= 2" }
+      - { concept: tx_bias_ma_health.low_alarm, instance: 1, since: "3.0", present_when: "lower_memory.memory_model == false && page_01h_advertising.tx_bias_mon_supported == true && page_01h_advertising.tx_bias_current_scaling_factor <= 2" }
+      - { concept: tx_bias_ma_health.high_warning, instance: 2, since: "3.0", present_when: "lower_memory.memory_model == false && page_01h_advertising.tx_bias_mon_supported == true && page_01h_advertising.tx_bias_current_scaling_factor <= 2" }
+      - { concept: tx_bias_ma_health.low_warning, instance: 3, since: "3.0", present_when: "lower_memory.memory_model == false && page_01h_advertising.tx_bias_mon_supported == true && page_01h_advertising.tx_bias_current_scaling_factor <= 2" }
     display_name: LaserBiasCurrent<severity>Threshold
     instances: { index: severity, start: 0, end: 3 }
     offset_expr: "184 + 2 * severity"
@@ -299,10 +299,10 @@ fields:
     read_effect_provenance: *cmis_lane_threshold_read
     encoding: { kind: scaled_unsigned, lsb_units: "0.1 uW" }
     provides:
-      - { concept: rx_power_dbm_health.high_alarm, instance: 0, since: "5.3", present_when: "lower_memory.memory_model == false && page_01h_advertising.rx_optical_power_mon_supported == true && page_01h_advertising.rx_power_measurement_type == true" }
-      - { concept: rx_power_dbm_health.low_alarm, instance: 1, since: "5.3", present_when: "lower_memory.memory_model == false && page_01h_advertising.rx_optical_power_mon_supported == true && page_01h_advertising.rx_power_measurement_type == true" }
-      - { concept: rx_power_dbm_health.high_warning, instance: 2, since: "5.3", present_when: "lower_memory.memory_model == false && page_01h_advertising.rx_optical_power_mon_supported == true && page_01h_advertising.rx_power_measurement_type == true" }
-      - { concept: rx_power_dbm_health.low_warning, instance: 3, since: "5.3", present_when: "lower_memory.memory_model == false && page_01h_advertising.rx_optical_power_mon_supported == true && page_01h_advertising.rx_power_measurement_type == true" }
+      - { concept: rx_power_dbm_health.high_alarm, instance: 0, since: "3.0", present_when: "lower_memory.memory_model == false && page_01h_advertising.rx_optical_power_mon_supported == true && page_01h_advertising.rx_power_measurement_type == true" }
+      - { concept: rx_power_dbm_health.low_alarm, instance: 1, since: "3.0", present_when: "lower_memory.memory_model == false && page_01h_advertising.rx_optical_power_mon_supported == true && page_01h_advertising.rx_power_measurement_type == true" }
+      - { concept: rx_power_dbm_health.high_warning, instance: 2, since: "3.0", present_when: "lower_memory.memory_model == false && page_01h_advertising.rx_optical_power_mon_supported == true && page_01h_advertising.rx_power_measurement_type == true" }
+      - { concept: rx_power_dbm_health.low_warning, instance: 3, since: "3.0", present_when: "lower_memory.memory_model == false && page_01h_advertising.rx_optical_power_mon_supported == true && page_01h_advertising.rx_power_measurement_type == true" }
     display_name: OpticalPowerRx<severity>Threshold
     instances: { index: severity, start: 0, end: 3 }
     offset_expr: "192 + 2 * severity"

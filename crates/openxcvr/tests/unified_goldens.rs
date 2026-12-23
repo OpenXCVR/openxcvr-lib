@@ -24,7 +24,7 @@ mod independent;
 #[path = "support/procedure_goldens.rs"]
 mod procedure_goldens;
 
-use independent::{family_name, fixtures, Fixture};
+use independent::{family_name, fixtures, same_golden, Fixture};
 use openxcvr::{
     core::{
         rev::{Family, Rev},
@@ -446,7 +446,7 @@ fn commit_golden(path: &Path, expected: &str, write: bool) -> Result<(), CorpusF
             });
         }
     };
-    if committed != expected.as_bytes() {
+    if !std::str::from_utf8(&committed).is_ok_and(|golden| same_golden(expected, golden)) {
         return Err(CorpusFault {
             kind: "stale",
             path: path.to_path_buf(),

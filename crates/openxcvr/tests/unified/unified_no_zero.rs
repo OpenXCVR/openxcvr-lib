@@ -1,7 +1,7 @@
 //! Unsupported concepts never become invented values in standalone or summary JSON.
 use crate::independent;
 
-use independent::{family_name, fixtures};
+use independent::{family_name, fixtures, same_golden};
 use openxcvr::{
     core::{error::ModuleError, rev::Family, transport::Transport},
     xcvr::{self, json, pure::Support, Area, ErrorKind, OpenOptions, Xcvr},
@@ -30,6 +30,13 @@ fn has_member(node: &Json, path: &str) -> bool {
         node.get(head).is_some_and(|child| has_member(child, tail))
     } else {
         node.get(path).is_some() // Includes explicit null, false, zero and empty strings.
+    }
+}
+
+#[track_caller]
+fn assert_golden(encoded: &str, golden: &str, label: &str) {
+    if !same_golden(encoded, golden) {
+        assert_eq!(encoded, golden, "{label}");
     }
 }
 
@@ -71,7 +78,7 @@ fn all_fixture_goldens_omit_every_unsupported_concept_and_summary_matches_standa
                         Ok(v) => json::area(area, v.standard, &v.values()).unwrap(),
                         Err(e) => json::error(e),
                     };
-                    assert_eq!(encoded, golden, "{stem}.{}", area.name());
+                    assert_golden(&encoded, &golden, &format!("{stem}.{}", area.name()));
                     (area, result.err().map(|e| e.kind()), golden)
                 }};
             }
@@ -89,7 +96,7 @@ fn all_fixture_goldens_omit_every_unsupported_concept_and_summary_matches_standa
                 Ok(v) => json::summary(v).unwrap(),
                 Err(e) => json::error(e),
             };
-            assert_eq!(encoded, summary_text, "{stem}.summary");
+            assert_golden(&encoded, &summary_text, &format!("{stem}.summary"));
             let summary_node: Json = serde_json::from_str(&summary_text).unwrap();
             for (area, error, text) in areas {
                 let node: Json = serde_json::from_str(&text).unwrap();

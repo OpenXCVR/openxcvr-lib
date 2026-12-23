@@ -1983,10 +1983,10 @@ fn cmis_tx_qualification_refuses_incomplete_reserved_and_multibank_evidence() {
             let error = capture(lower, &page0, &page1, &samples)
                 .get(tx)
                 .unwrap_err();
+            // The mask is optional here. Without a usable application
+            // advertisement it establishes no lane, whatever it holds.
             assert_eq!(error.kind(), ErrorKind::NotSupplied);
-            assert!(error
-                .message()
-                .contains("optional near-end media lane mask"));
+            assert!(error.message().contains("application 1 "), "{error:?}");
         }
     }
     for (code, lower) in [
@@ -2393,35 +2393,10 @@ fn cmis_tx_bias_zero_is_edition_qualified() {
 }
 
 #[test]
-fn cmis_tx_bias_cannot_be_enabled_for_another_or_assumed_edition() {
-    use openxcvr::xcvr::pure::{Reason, Support};
+fn cmis_tx_bias_cannot_be_enabled_for_an_assumed_edition() {
     let bias = Concept::TxBiasMa;
     let mut page1 = [0; 128];
     page1[32] = 0x11;
-    let older =
-        include_bytes!("../../../../tests/fixtures/cmis/synthetic-cmis-5-2-qsfp-dd.lower.bin");
-    for (lower, options, reason) in [
-        (
-            CMIS_50_TX_LOWER,
-            OpenOptions::default(),
-            Reason::RevisionHasNone,
-        ),
-        (
-            older.as_slice(),
-            OpenOptions::default(),
-            Reason::RevisionHasNone,
-        ),
-    ] {
-        let mut xcvr = open_bytes(
-            Bytes::Pages(&[("lower", lower), ("page-01h", &page1)]),
-            options,
-        )
-        .unwrap();
-        assert_eq!(xcvr.supports(bias).unwrap(), Support::Unsupported(reason));
-        let (trace, result) = drive(xcvr.begin_get(bias), &[]);
-        assert!(trace.is_empty());
-        assert_eq!(result, Err(ErrorKind::Unsupported));
-    }
     let mut assumed = CMIS_54_TX_LOWER.to_vec();
     assumed[1] = 0x55;
     let mut xcvr = open_bytes(
@@ -2841,16 +2816,14 @@ fn cmis_rx_power_requires_both_advertisements_and_qualified_topology() {
     }
 
     let mut lower = CMIS_54_TX_LOWER.to_vec();
-    for (revision, assumed) in [(0x52, false), (0x55, true)] {
-        lower[1] = revision;
-        let xcvr = open_bytes(
-            Bytes::Pages(&[("lower", &lower)]),
-            OpenOptions::default().with_assume_nearest_revision(assumed),
-        )
-        .unwrap();
-        assert_eq!(xcvr.standard().assumed, assumed);
-        let (trace, value) = drive(xcvr.begin_get(CMIS_RX), &[]);
-        assert!(trace.is_empty());
-        assert_eq!(value, Err(ErrorKind::Unsupported));
-    }
+    lower[1] = 0x55;
+    let xcvr = open_bytes(
+        Bytes::Pages(&[("lower", &lower)]),
+        OpenOptions::default().with_assume_nearest_revision(true),
+    )
+    .unwrap();
+    assert!(xcvr.standard().assumed);
+    let (trace, value) = drive(xcvr.begin_get(CMIS_RX), &[]);
+    assert!(trace.is_empty());
+    assert_eq!(value, Err(ErrorKind::Unsupported));
 }

@@ -214,8 +214,9 @@ lists `concepts`. `area` names a declared area. Each concept has:
   same order.
 - `reading` — only on a `health` record. Names the live `readings` quantity
   with matching cardinality and units. The health record has four ordered
-  bounds (`high_alarm`, `low_alarm`, `high_warning`, `low_warning`), `verdict`
-  and optional `tripped_bound`; the last two are computed, not wire bindings.
+  bounds (`high_alarm`, `low_alarm`, `high_warning`, `low_warning`), and
+  optional `verdict` and `tripped_bound`; the last two are computed, not wire
+  bindings.
 - `description` — one sentence. For `text` it states the format.
 
 Most bindings are carried by a family field row. A field binding never widens the
@@ -274,6 +275,20 @@ The verdict compares optical samples and bounds as linear power, represents
 zero power as `no_power` in dBm results, trips at equality and prefers alarms
 before warnings, high before low within one severity. This is a comparison to
 the reported thresholds, not a prediction of the module's latched flags.
+When all four stored threshold words are zero, the set is unprogrammed: the
+record keeps the four bounds and has no `verdict` or `tripped_bound`. The
+stored words decide this, before any SFF-8472 external calibration. One zero
+bound among nonzero ones is still a limit. The cached CMIS and SFF documents do
+not define unprogrammed thresholds, so this is a library rule.
+
+CMIS TX power, TX bias and RX power list only media lanes that the module
+states it has. CMIS 5.0 and later require the near-end mask at 00h:210. In CMIS
+3.0 and 4.0 that mask is optional, so its clear bits prove nothing. There the
+lanes come from fields those editions require: each advertised application's
+media lane count, starting at each of its media lane assignment options
+(01h:176-190). A set mask bit still removes a lane. A missing, reserved or
+contradictory descriptor refuses the lane list, and so does a lane count of 0,
+which leaves the count to the interface ID.
 
 Status reports the advertised control or pin state, not measured laser output
 or actual low-power residency. SFF-8636 `low_power` is a software selection:

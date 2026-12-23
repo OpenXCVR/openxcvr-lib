@@ -13,7 +13,7 @@ concepts:
       - { name: low_alarm, code: 57, kind: quantity, unit: C, description: "Low alarm bound." }
       - { name: high_warning, code: 58, kind: quantity, unit: C, description: "High warning bound." }
       - { name: low_warning, code: 59, kind: quantity, unit: C, description: "Low warning bound." }
-      - { name: verdict, code: 60, kind: enumeration, enumeration: health_verdict, description: "Verdict computed from the live reading, not a latched flag." }
+      - { name: verdict, code: 60, kind: enumeration, enumeration: health_verdict, description: "Verdict computed from the live reading, not a latched flag; absent when all four stored thresholds are zero." }
       - { name: tripped_bound, code: 61, kind: enumeration, enumeration: tripped_bound, description: "The selected bound when the verdict is not ok." }
   - name: supply_voltage_v_health
     code: 62
@@ -26,7 +26,7 @@ concepts:
       - { name: low_alarm, code: 64, kind: quantity, unit: V, description: "Low alarm bound." }
       - { name: high_warning, code: 65, kind: quantity, unit: V, description: "High warning bound." }
       - { name: low_warning, code: 66, kind: quantity, unit: V, description: "Low warning bound." }
-      - { name: verdict, code: 67, kind: enumeration, enumeration: health_verdict, description: "Verdict computed from the live reading, not a latched flag." }
+      - { name: verdict, code: 67, kind: enumeration, enumeration: health_verdict, description: "Verdict computed from the live reading, not a latched flag; absent when all four stored thresholds are zero." }
       - { name: tripped_bound, code: 68, kind: enumeration, enumeration: tripped_bound, description: "The selected bound when the verdict is not ok." }
   - name: tx_power_dbm_health
     code: 69
@@ -39,7 +39,7 @@ concepts:
       - { name: low_alarm, code: 71, kind: quantity, unit: dBm, description: "Low alarm bound." }
       - { name: high_warning, code: 72, kind: quantity, unit: dBm, description: "High warning bound." }
       - { name: low_warning, code: 73, kind: quantity, unit: dBm, description: "Low warning bound." }
-      - { name: verdict, code: 74, kind: enumeration, enumeration: health_verdict, description: "Verdict computed from the live reading, not a latched flag." }
+      - { name: verdict, code: 74, kind: enumeration, enumeration: health_verdict, description: "Verdict computed from the live reading, not a latched flag; absent when all four stored thresholds are zero." }
       - { name: tripped_bound, code: 75, kind: enumeration, enumeration: tripped_bound, description: "The selected bound when the verdict is not ok." }
   - name: tx_bias_ma_health
     code: 76
@@ -52,7 +52,7 @@ concepts:
       - { name: low_alarm, code: 78, kind: quantity, unit: mA, description: "Low alarm bound." }
       - { name: high_warning, code: 79, kind: quantity, unit: mA, description: "High warning bound." }
       - { name: low_warning, code: 80, kind: quantity, unit: mA, description: "Low warning bound." }
-      - { name: verdict, code: 81, kind: enumeration, enumeration: health_verdict, description: "Verdict computed from the live reading, not a latched flag." }
+      - { name: verdict, code: 81, kind: enumeration, enumeration: health_verdict, description: "Verdict computed from the live reading, not a latched flag; absent when all four stored thresholds are zero." }
       - { name: tripped_bound, code: 82, kind: enumeration, enumeration: tripped_bound, description: "The selected bound when the verdict is not ok." }
   - name: rx_power_dbm_health
     code: 83
@@ -65,7 +65,7 @@ concepts:
       - { name: low_alarm, code: 85, kind: quantity, unit: dBm, description: "Low alarm bound." }
       - { name: high_warning, code: 86, kind: quantity, unit: dBm, description: "High warning bound." }
       - { name: low_warning, code: 87, kind: quantity, unit: dBm, description: "Low warning bound." }
-      - { name: verdict, code: 88, kind: enumeration, enumeration: health_verdict, description: "Verdict computed from the live reading, not a latched flag." }
+      - { name: verdict, code: 88, kind: enumeration, enumeration: health_verdict, description: "Verdict computed from the live reading, not a latched flag; absent when all four stored thresholds are zero." }
       - { name: tripped_bound, code: 89, kind: enumeration, enumeration: tripped_bound, description: "The selected bound when the verdict is not ok." }
   - name: laser_temperature_c_health
     code: 90
@@ -78,7 +78,7 @@ concepts:
       - { name: low_alarm, code: 92, kind: quantity, unit: C, description: "Low alarm bound." }
       - { name: high_warning, code: 93, kind: quantity, unit: C, description: "High warning bound." }
       - { name: low_warning, code: 94, kind: quantity, unit: C, description: "Low warning bound." }
-      - { name: verdict, code: 95, kind: enumeration, enumeration: health_verdict, description: "Verdict computed from the live reading, not a latched flag." }
+      - { name: verdict, code: 95, kind: enumeration, enumeration: health_verdict, description: "Verdict computed from the live reading, not a latched flag; absent when all four stored thresholds are zero." }
       - { name: tripped_bound, code: 96, kind: enumeration, enumeration: tripped_bound, description: "The selected bound when the verdict is not ok." }
   - name: tec_current_ma_health
     code: 97
@@ -91,5 +91,5 @@ concepts:
       - { name: low_alarm, code: 99, kind: quantity, unit: mA, description: "Low alarm bound." }
       - { name: high_warning, code: 100, kind: quantity, unit: mA, description: "High warning bound." }
       - { name: low_warning, code: 101, kind: quantity, unit: mA, description: "Low warning bound." }
-      - { name: verdict, code: 102, kind: enumeration, enumeration: health_verdict, description: "Verdict computed from the live reading, not a latched flag." }
+      - { name: verdict, code: 102, kind: enumeration, enumeration: health_verdict, description: "Verdict computed from the live reading, not a latched flag; absent when all four stored thresholds are zero." }
       - { name: tripped_bound, code: 103, kind: enumeration, enumeration: tripped_bound, description: "The selected bound when the verdict is not ok." }

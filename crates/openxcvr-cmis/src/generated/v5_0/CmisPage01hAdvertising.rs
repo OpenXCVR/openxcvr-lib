@@ -836,7 +836,18 @@ impl CmisPage01hAdvertising {
                 &[ReadEffect::None],
                 ChangeSource::Static,
             ),
-            15..=27 => {
+            15..=22 => {
+                ByteClassification::from_masks(0x00, 0xff, 0x00, 0x00, &[], ChangeSource::Static)
+            }
+            23 => ByteClassification::from_masks(
+                0xff,
+                0x00,
+                0x00,
+                0x00,
+                &[ReadEffect::None],
+                ChangeSource::Static,
+            ),
+            24..=27 => {
                 ByteClassification::from_masks(0x00, 0xff, 0x00, 0x00, &[], ChangeSource::Static)
             }
             28 => ByteClassification::from_masks(0x00, 0x07, 0xf8, 0x00, &[], ChangeSource::Static),

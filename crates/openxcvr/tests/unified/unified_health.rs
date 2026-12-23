@@ -397,3 +397,128 @@ fn sff8472_health_matches_family_external_threshold_fixture() {
     // A zero word in a non-zero set is still a bound, including its offset.
     assert_eq!(voltage.low_alarm, Some(0.05));
 }
+
+#[test]
+fn cmis_quantity_with_all_four_thresholds_zero_has_no_verdict() {
+    // An 800ZR with its laser off: bias 0 mA, bias thresholds 0/0/0/0, and
+    // the module's own bias flags clear.
+    macro_rules! page {
+        ($part:literal) => {
+            include_bytes!(concat!(
+                "../../../../tests/fixtures/cmis/fboss-cmis-5-3-osfp-800g-zr.",
+                $part,
+                ".bin"
+            ))
+            .as_slice()
+        };
+    }
+    let thresholds = page!("page-02h");
+    assert_eq!(thresholds[56..64], [0; 8]);
+    let open = |page2: &[u8]| {
+        open_bytes(
+            Bytes::Pages(&[
+                ("lower", page!("lower")),
+                ("page-00h", page!("page-00h")),
+                ("page-01h", page!("page-01h")),
+                ("page-02h", page2),
+                ("page-11h", page!("page-11h")),
+            ]),
+            OpenOptions::default(),
+        )
+        .unwrap()
+    };
+    let mut handle = open(thresholds);
+    let health = handle.health().unwrap();
+    let bias = &health.tx_bias_ma_health.unwrap()[0].value;
+    assert!(bias.verdict.is_none() && bias.tripped_bound.is_none());
+    assert_eq!(
+        (
+            bias.high_alarm,
+            bias.low_alarm,
+            bias.high_warning,
+            bias.low_warning
+        ),
+        (Some(0.0), Some(0.0), Some(0.0), Some(0.0))
+    );
+    assert!(health.temperature_c_health.unwrap().verdict.is_some());
+    assert!(health.rx_power_dbm_health.unwrap()[0]
+        .value
+        .verdict
+        .is_some());
+    for member in [
+        Concept::TxBiasMaHealthVerdict,
+        Concept::TxBiasMaHealthTrippedBound,
+    ] {
+        assert_eq!(
+            handle.get(member).unwrap_err().kind(),
+            ErrorKind::Unsupported
+        );
+    }
+    handle.get(Concept::TxBiasMaHealthHighAlarm).unwrap();
+
+    // A module quantity follows the same rule, and one programmed bound is
+    // enough to restore the inclusive comparison against all four.
+    let mut page2 = thresholds.to_vec();
+    page2[0..8].fill(0);
+    page2[63] = 1; // bias low warning
+    let health = open(&page2).health().unwrap();
+    assert!(health.temperature_c_health.unwrap().verdict.is_none());
+    assert_eq!(
+        health.tx_bias_ma_health.unwrap()[0]
+            .value
+            .verdict
+            .as_ref()
+            .unwrap()
+            .value,
+        Some(HealthVerdict::Alarm)
+    );
+}
+
+#[test]
+fn sff_quantity_with_all_four_threshold_words_zero_has_no_verdict() {
+    let mut lower = [0; 128];
+    let mut upper = [0; 128];
+    let mut page3 = [0; 128];
+    lower[..2].copy_from_slice(&[0x11, 0x0a]);
+    upper[92] = 0x3c;
+    put(&mut page3, 0, &[5000, 100, 4000, 500]);
+    let health = open_bytes(
+        Bytes::Pages(&[
+            ("lower", &lower),
+            ("page-00h", &upper),
+            ("page-03h", &page3),
+        ]),
+        OpenOptions::default(),
+    )
+    .unwrap()
+    .health()
+    .unwrap();
+    assert!(health.temperature_c_health.unwrap().verdict.is_some());
+    let voltage = health.supply_voltage_v_health.unwrap();
+    assert!(voltage.verdict.is_none() && voltage.tripped_bound.is_none());
+    for lane in health.rx_power_dbm_health.unwrap() {
+        assert!(lane.value.verdict.is_none() && lane.value.tripped_bound.is_none());
+    }
+
+    // External calibration has an offset, so an unset word is not a zero
+    // quantity. The stored words decide, not the calibrated bounds.
+    let mut a0 = [0; 128];
+    let mut a2 = [0; 128];
+    a0[0] = 3;
+    a0[92] = 0x50;
+    a0[94] = 10;
+    put(&mut a2, 0, &[5000, 100, 4000, 500]);
+    put(&mut a2, 76, &[0x0100, 250, 0x0100, 0, 0x0100, 0, 0x0100, 0]);
+    put(&mut a2, 96, &[1000, 33000, 100, 0, 0]);
+    let health = open_bytes(
+        Bytes::Pages(&[("a0h", &a0), ("a2h", &a2)]),
+        OpenOptions::default(),
+    )
+    .unwrap()
+    .health()
+    .unwrap();
+    assert!(health.temperature_c_health.unwrap().verdict.is_some());
+    let bias = &health.tx_bias_ma_health.unwrap()[0].value;
+    assert!(bias.high_alarm.unwrap() > 0.0);
+    assert!(bias.verdict.is_none() && bias.tripped_bound.is_none());
+}
