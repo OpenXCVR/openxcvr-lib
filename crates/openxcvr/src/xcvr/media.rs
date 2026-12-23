@@ -851,10 +851,11 @@ pub(super) fn value(
         decoding: true,
     };
     let sff = sff_sources(standard);
+    let mut last = 0;
     let result = if sff.is_empty() {
         scan.walk(
             &fields(standard, bindings)?,
-            &mut 0,
+            &mut last,
             |number, host, media, descriptor| {
                 records.push(record(standard, host, media, number, descriptor));
             },
@@ -866,6 +867,12 @@ pub(super) fn value(
         Ok(()) => Ok(Some(Value::List(records))),
         Err(Stop::Error(e)) => Err(e),
         Err(Stop::Malformed(detail)) if named => Err(field_error(detail)),
+        // A partial list would look like a complete one.
+        Err(Stop::Read(_) | Stop::Missing) if named && last > 0 => Err(XcvrError::new(
+            ErrorKind::NotSupplied,
+            Some(APPS.name().into()),
+            format!("The list goes on after application {last}, but the source does not supply the rest."),
+        )),
         Err(Stop::Read(_) | Stop::Missing | Stop::Indirect) if named => {
             Err(pure::unavailable_value(APPS, Reason::NotSupplied))
         }

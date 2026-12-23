@@ -13,7 +13,7 @@ program. See [concepts](concepts.md) for the shared rules and the
 | `open_bytes` | Bytes you already have: `Bytes::Flat` for a contiguous image, or `Bytes::Pages` for labeled slices. |
 | `open_eeprom` | A live Linux kernel driver's `eeprom` file. The flat map exposes bank 0 only. |
 | `open_sx_core` | A live cage on an NVIDIA Spectrum switch, by zero-based module number, through the `sx_core` driver. Bank 0 only. Rust only. |
-| `open_mst` | A live cage on an NVIDIA Spectrum switch, by faceplate number or slot and module, through the switch ASIC's register mailbox on `/dev/mst/*_pciconf*`. Reaches banked pages. Rust and C. |
+| `open_mst` | A live cage on an NVIDIA Spectrum switch, by faceplate number or slot and module, through the switch ASIC's register mailbox on `/dev/mst/*_pciconf*`. Refuses a page or bank that is not there. The firmware of the one tested switch, an SN5600, reaches bank 0 only. Rust and C. |
 | `open_i2c` | A live Linux i2c-dev adapter by bus number or device path. |
 | `open_kmod` | A live OpenXCVR kernel module port number on Linux. |
 | `open_transport` | A transport you supply. In Rust it implements `Transport`. |

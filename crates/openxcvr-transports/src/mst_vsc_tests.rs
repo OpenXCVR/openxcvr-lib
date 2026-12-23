@@ -610,10 +610,11 @@ fn rejects_addresses_the_module_does_not_have() {
 /// are not there, and a write would change another page or bank and then read back as correct.
 #[test]
 fn a_page_or_bank_the_module_lacks_is_neither_read_nor_written() {
-    for (page, bank, selected) in [
-        (0x7f, 0, "selected page 0x00"),
-        (0x10, 1, "page 0x10 bank 0"),
-        (0, 1, "page 0x00 bank 0"),
+    for (page, bank, says) in [
+        (0x7f, 0, "does not have page 0x7f; it selected page 0x00"),
+        (0x7f, 1, "does not have page 0x7f; it selected page 0x00"),
+        (0x10, 1, "page 0x10 bank 1 cannot be selected"),
+        (0, 1, "page 0x00 bank 1 cannot be selected"),
     ] {
         let fake = Shared::new();
         let before = fake.0.borrow().memory.clone();
@@ -622,7 +623,7 @@ fn a_page_or_bank_the_module_lacks_is_neither_read_nor_written() {
         let read = module.read(0x50, page, bank, 128, &mut data).unwrap_err();
         let inner = classify::transport_failure(&read).unwrap();
         assert_eq!(inner.kind, ErrorKind::Unsupported);
-        assert!(inner.detail.contains(selected), "{}", inner.detail);
+        assert!(inner.detail.contains(says), "{}", inner.detail);
         assert_eq!(data, [0xee; 4]);
         assert_eq!(
             failure(module.write(0x50, page, bank, 130, &[1])),

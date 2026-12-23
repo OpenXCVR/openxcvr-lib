@@ -5,7 +5,7 @@ use super::{
     NamedValue, OpenOptions, Page, PageSet, RawPage, Readings, Standard, Status, Summary,
     XcvrError,
 };
-use crate::{catalog, engine};
+use crate::{catalog, classify, engine, TransportErrorKind};
 use openxcvr_core::{
     field_catalog::FieldEntry, transport::Transport, types::management::*, Family,
 };
@@ -1183,6 +1183,15 @@ fn drive<P: Fn(&Snapshot, &mut PlanningProgress) -> Result<pure::ReadPlan, XcvrE
         };
         let mut bytes = vec![0; r.len];
         if let Err(e) = transport.read(r.slave_addr, r.page, r.bank, r.offset, &mut bytes) {
+            // A bank that the transport cannot reach is a gap in the source, as in a
+            // capture. It is not a failed read.
+            if r.bank != 0
+                && classify::transport_failure(&e)
+                    .is_some_and(|e| e.kind == TransportErrorKind::Unsupported)
+            {
+                acquisition.answer_prefix(&[])?;
+                continue;
+            }
             let message = if redact {
                 REDACTED_READ_FAILURE.into()
             } else {

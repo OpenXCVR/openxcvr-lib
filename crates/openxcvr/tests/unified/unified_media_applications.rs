@@ -1,13 +1,18 @@
 //! Public classic application-list witnesses. The legacy full-page API is not
 //! used to produce either the tuples or the expected acquisition trace.
 use openxcvr::{
-    core::{error::ModuleError, rev::Rev, transport::Transport},
+    core::{
+        error::{IoError, ModuleError},
+        rev::Rev,
+        transport::Transport,
+    },
     xcvr::{
         json, open_bytes, open_transport,
         pure::{Reason, Support},
         Applications, Area, Bytes, Concept, ErrorKind, OpenOptions, ReadRequest, Value, Xcvr,
     },
 };
+use openxcvr_transports::{Error as TransportError, ErrorKind as TransportKind};
 use std::{cell::RefCell, rc::Rc};
 
 const LOWER: &[u8] =
@@ -661,6 +666,8 @@ mod normalized {
         lower: Vec<u8>,
         count: [u8; 48],
         banks: Vec<Vec<u8>>,
+        /// How a bank that is not in `banks` fails.
+        beyond: TransportKind,
         reads: Rc<RefCell<Vec<ReadRequest>>>,
     }
 
@@ -670,6 +677,7 @@ mod normalized {
                 lower: lower(rev, false),
                 count: count_page(count),
                 banks,
+                beyond: TransportKind::Io,
                 reads: Rc::default(),
             }
         }
@@ -704,9 +712,10 @@ mod normalized {
             assert_eq!(slave_addr, 0x50);
             let read = read(page, bank, offset, out.len());
             self.reads.borrow_mut().push(read);
-            let src = self
-                .answer(read)
-                .ok_or_else(|| ModuleError::Io("unsupplied range".into()))?;
+            let src = self.answer(read).ok_or_else(|| {
+                let error = TransportError::new(self.beyond, "unsupplied range");
+                ModuleError::Io(IoError::with_source("unsupplied range", error))
+            })?;
             out.copy_from_slice(src);
             Ok(())
         }
@@ -797,6 +806,36 @@ mod normalized {
         let mut handle = gap.open();
         assert_eq!(handle.get(APPS).unwrap_err().kind(), ErrorKind::Transport);
         assert_eq!(gap.reads.take().last(), Some(&read(0x1c, 1, 128, 1)));
+    }
+
+    /// Some switches reach bank 0 only. Then the list has a gap, as in a capture: it is
+    /// missing as a whole, with the reason, and the rest of the area is still there.
+    #[test]
+    fn a_bank_out_of_reach_leaves_out_the_list_and_nothing_else() {
+        let mut source = PagedRecording::new(0x53, 4, vec![bank_with_slots(0).to_vec()]);
+        source.beyond = TransportKind::Unsupported;
+        let mut handle = source.open();
+        let error = handle.get(APPS).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::NotSupplied);
+        assert!(
+            error.to_string().contains("goes on after application 15"),
+            "{error}"
+        );
+        assert_eq!(source.reads.take().last(), Some(&read(0x1c, 1, 128, 1)));
+
+        // Any other failure of that bank, and a bank 0 out of reach, are failures.
+        source.beyond = TransportKind::Nack;
+        assert_eq!(
+            source.open().get(APPS).unwrap_err().kind(),
+            ErrorKind::Transport
+        );
+        source.reads.take();
+        source.beyond = TransportKind::Unsupported;
+        source.banks.clear();
+        assert_eq!(
+            source.open().get(APPS).unwrap_err().kind(),
+            ErrorKind::Transport
+        );
     }
 
     fn bank_with_slots(group: u8) -> [u8; 119] {

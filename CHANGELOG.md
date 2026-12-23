@@ -239,6 +239,15 @@ the public Git history are recorded in the initial public snapshot
   its laser off and no bias thresholds was reported as `alarm`. The four
   bounds are still reported. Code that expects a verdict in every health
   record must accept its absence.
+- `open_mst` and `open_mst_transport` refuse a page or bank that the module does not
+  have, with `Unsupported`. The module selects page 00h or bank 0 instead and
+  answers without an error, so reads returned other bytes as the requested ones,
+  and a write went to another page or bank and read back as correct. An SN5600
+  selects bank 0 for every bank number: an 800ZR module's 15 applications of bank 0
+  were listed four times, as applications 1 to 60.
+- A bank that a live transport refuses as `Unsupported` is a gap in the source, as it
+  is in a capture. The application list that needs it is not supplied, and its error
+  says where the list breaks off. The other values of the area are returned.
 - Live CMIS modules before 5.3 now report temperature and supply voltage,
   and applications 9 to 15. The live reader refused those bytes because their
   read effect was cited for 5.3 and 5.4 only; a capture always decoded them.

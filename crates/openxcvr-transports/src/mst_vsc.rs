@@ -6,8 +6,12 @@
 //! vendor-specific capability, and its `MCIA` register reads and writes module memory
 //! by page, bank and offset. This module speaks that mailbox directly. It needs the
 //! `mst` driver loaded and permission to open its device, and no NVIDIA library or tool.
-//! Unlike [`crate::sx_core`] it reaches banked pages, and it does not depend on the
-//! `sx_core` driver.
+//! It does not depend on the `sx_core` driver.
+//!
+//! `MCIA` has a bank number, but the firmware of the one switch tested, an SN5600, selects
+//! bank 0 whatever the number, so there a module's other banks are refused. This module does
+//! not select them itself: that firmware reads page 00h without selecting it, so for as
+//! long as another page is left selected it takes that page's bytes for page 00h.
 //!
 //! # Shared ownership
 //!
@@ -915,9 +919,9 @@ impl<I: MstIoctl> Module<I> {
         })
     }
 
-    /// Refuse a page or bank that the module does not have. It would select page 00h or
+    /// Refuse a page or bank that does not get selected. The module would use page 00h or
     /// bank 0 instead and answer without an error, so a read would pass off other bytes
-    /// and a write would change them. The selection bytes say what it did select.
+    /// and a write would change them. The selection bytes say what is selected.
     fn check_selection(&mut self, at: Address) -> Result<()> {
         if (at.page, at.bank) == (0, 0) {
             return Ok(());
@@ -929,15 +933,15 @@ impl<I: MstIoctl> Module<I> {
         if page == at.page && (at.bank == 0 || bank == at.bank) {
             return Ok(());
         }
-        let mut detail = format!("the module does not have page 0x{:02x}", at.page);
-        if at.bank != 0 {
-            detail.push_str(&format!(
-                " bank {}; it selected page 0x{page:02x} bank {bank}",
-                at.bank
-            ));
+        // The firmware passes on every page number, but not always the bank number.
+        let detail = if page == at.page {
+            format!("page 0x{page:02x} bank {} cannot be selected on this switch or module; it gives bank {bank}", at.bank)
         } else {
-            detail.push_str(&format!("; it selected page 0x{page:02x}"));
-        }
+            format!(
+                "the module does not have page 0x{:02x}; it selected page 0x{page:02x}",
+                at.page
+            )
+        };
         Err(Error::new(ErrorKind::Unsupported, detail))
     }
 
