@@ -233,7 +233,8 @@ the public Git history are recorded in the initial public snapshot
   power is now also reported for CMIS 3.0 and 4.0. In those two editions the
   media lanes come from the advertised applications, because the lane mask is
   optional there. A CMIS 3.0 module's application list can now be read live.
-  Modules with more than one lane bank are still refused.
+  Modules with more than one lane bank are still refused, except QSFP-DD and
+  OSFP: these connectors carry eight lanes, whatever bank count is advertised.
 - Health gives no `verdict` or `tripped_bound` when all four thresholds of a
   quantity are stored as zero, for CMIS, SFF-8636 and SFF-8472. A module with
   its laser off and no bias thresholds was reported as `alarm`. The four

@@ -346,16 +346,44 @@ fn cmis_30_and_40_refuse_absent_reserved_or_contradictory_lane_evidence() {
 }
 
 #[test]
-fn a_second_lane_bank_stays_refused_at_every_edition() {
-    for (_, lower) in EDITIONS {
-        let mut image = Image::new(lower);
-        image.set(1, 142, &[1]);
-        for monitor in MONITORS {
-            let mut handle = image.capture();
-            let error = handle.get(monitor).unwrap_err();
-            assert_eq!(error.kind(), ErrorKind::Unsupported);
-            assert!(error.message().contains("multi-bank"), "{error:?}");
+fn a_second_lane_bank_needs_a_form_factor_with_more_than_eight_lanes() {
+    for (edition, lower) in EDITIONS {
+        let one_bank = Image::new(lower);
+        // 01b is 16 lanes. 10b is 32, from CMIS 4.0.
+        let banks: &[u8] = if edition == 0x30 { &[1] } else { &[1, 2] };
+        for &banks in banks {
+            // QSFP-DD and OSFP connectors carry eight host lanes, so the further
+            // banks have no lane. OSFPs that advertise 16 lanes exist.
+            for identifier in [0x18, 0x19] {
+                let mut image = one_bank.clone();
+                image.set(0, 0, &[identifier]);
+                image.set(1, 142, &[banks]);
+                for monitor in MONITORS {
+                    let want = one_bank.capture().get(monitor).unwrap().value;
+                    for mut handle in [image.capture(), image.live().0] {
+                        assert_eq!(handle.get(monitor).unwrap().value, want);
+                        assert_eq!(handle.supports(monitor).unwrap(), Support::Supported);
+                    }
+                }
+            }
+            // OSFP-XD has 16.
+            let mut image = one_bank.clone();
+            image.set(0, 0, &[0x21]);
+            image.set(1, 142, &[banks]);
+            for monitor in MONITORS {
+                for mut handle in [image.capture(), image.live().0] {
+                    let error = handle.get(monitor).unwrap_err();
+                    assert_eq!(error.kind(), ErrorKind::Unsupported);
+                    assert!(error.message().contains("multi-bank"), "{error:?}");
+                }
+            }
         }
+        // 11b was reserved up to 5.3: it does not say how many banks there are.
+        let mut image = one_bank.clone();
+        image.set(1, 142, &[3]);
+        let error = image.capture().get(Concept::TxPowerDbm).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::Unsupported);
+        assert!(error.message().contains("reserved"), "{error:?}");
     }
 }
 

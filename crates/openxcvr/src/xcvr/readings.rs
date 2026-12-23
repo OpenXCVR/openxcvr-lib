@@ -335,8 +335,21 @@ impl<'a> CmisLaneMonitor<'a> {
             .ok_or_else(|| pure::invalid(self.binding.concept, p.field).into())
     }
 
-    pub(super) fn lanes(&self) -> Result<Option<Vec<FieldEntry<'static>>>, LaneMonitorIssue> {
+    /// Whether the form factor bounds the module to eight host lanes.
+    fn eight_host_lanes(&self) -> Result<bool, LaneMonitorIssue> {
         use openxcvr_cmis::generated::Sff8024Identifier;
+        // Each edition's identifier has physical form-factor meaning. Its
+        // references define the QSFP-DD 8x / OSFP Octal connectors; OSFP-XD and
+        // other identifiers do not inherit that bound.
+        let entry = self.field("CmisLowerMemory", "sff8024_identifier")?;
+        let code = self.code(&entry, "physical host-lane bound (form factor)")?;
+        Ok(matches!(
+            Sff8024Identifier::from_rev(self.standard.reported_revision, code as u8),
+            Sff8024Identifier::QsfpDd | Sff8024Identifier::Osfp
+        ))
+    }
+
+    pub(super) fn lanes(&self) -> Result<Option<Vec<FieldEntry<'static>>>, LaneMonitorIssue> {
         self.exact_revision()?;
         let mut entries = pure::entries(self.standard, self.binding)?;
         for entry in &mut entries {
@@ -407,6 +420,8 @@ impl<'a> CmisLaneMonitor<'a> {
         };
         match max_bank {
             Some(0) => {}
+            // A module can advertise more banks than its connector has lanes for.
+            Some(_) if self.eight_host_lanes()? => {}
             Some(_) => {
                 return Err(self
                     .error(
@@ -432,16 +447,8 @@ impl<'a> CmisLaneMonitor<'a> {
             // Table 8-31 in each edition requires the flags.
             Rev::CMIS_5_0 | Rev::CMIS_5_1 => 0xff,
             // Tables 8-32 / 8-35 / 8-36 reserve the mask above eight HOST lanes.
-            // Each edition's §8.2.1 identifier has physical form-factor meaning.
-            // Its refs [2]/[3] define the QSFP-DD 8x / OSFP Octal connectors;
-            // OSFP-XD and other identifiers do not inherit that bound.
             Rev::CMIS_5_2 | Rev::CMIS_5_3 | Rev::CMIS_5_4 => {
-                let entry = self.field("CmisLowerMemory", "sff8024_identifier")?;
-                let code = self.code(&entry, "physical host-lane bound (form factor)")?;
-                if !matches!(
-                    Sff8024Identifier::from_rev(self.standard.reported_revision, code as u8),
-                    Sff8024Identifier::QsfpDd | Sff8024Identifier::Osfp
-                ) {
+                if !self.eight_host_lanes()? {
                     return Err(self.error(ErrorKind::NotSupplied, "no qualification that the module has at most eight host lanes; near-end mask cannot be interpreted").into());
                 }
                 0xff

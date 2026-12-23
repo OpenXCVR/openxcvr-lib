@@ -1922,7 +1922,12 @@ fn cmis_tx_qualification_refuses_incomplete_reserved_and_multibank_evidence() {
         .contains("not_advertised"));
     page1[32] = 2;
     page1[14] = 1;
-    let mut multibank = capture(CMIS_53_LOWER, &page0, &page1, &samples);
+    // Sixteen lanes advertised, but the connector carries eight.
+    let mut eight = capture(CMIS_53_LOWER, &page0, &page1, &samples);
+    assert_eq!(eight.supports(tx).unwrap(), Support::Supported);
+    let mut xd = *<&[u8; 128]>::try_from(CMIS_53_LOWER).unwrap();
+    xd[0] = 0x21; // OSFP-XD carries sixteen.
+    let mut multibank = capture(&xd, &page0, &page1, &samples);
     assert_eq!(
         multibank.supports(tx).unwrap(),
         Support::Unsupported(Reason::NotSupplied)
@@ -1936,9 +1941,12 @@ fn cmis_tx_qualification_refuses_incomplete_reserved_and_multibank_evidence() {
     }
     let (trace, result) = drive(
         multibank.begin_get(tx),
-        &[(0x50, 0, 0, CMIS_53_LOWER), (0x50, 1, 128, &page1)],
+        &[(0x50, 0, 0, &xd), (0x50, 1, 128, &page1)],
     );
-    assert_eq!(trace.last(), Some(&read(0x50, 1, 142, 1)));
+    assert_eq!(
+        trace[trace.len() - 2..],
+        [read(0x50, 1, 142, 1), read(0x50, 0, 0, 1)]
+    );
     assert_eq!(result, Err(ErrorKind::Unsupported));
     page1[14] = 3; // reserved before 5.4, not a single-bank encoding
     let error = capture(CMIS_53_LOWER, &page0, &page1, &samples)
@@ -2107,7 +2115,23 @@ fn cmis_tx_54_zero_consults_pm_only_when_necessary() {
         .contains("zero has no NA support qualification"));
     let mut multi = page1;
     multi[46] = 1;
+    // Two banks advertised, but the connector carries eight lanes: the reading
+    // gets as far as the pseudo-NA of lane 1.
     let error = capture(&multi, &page11, Some(&pm)).get(tx).unwrap_err();
+    assert!(error.message().contains("reports pseudo-NA"), "{error:?}");
+    let mut xd = CMIS_54_TX_LOWER.to_vec();
+    xd[0] = 0x21;
+    let pages = [
+        ("lower", xd.as_slice()),
+        ("page-00h", &page0),
+        ("page-01h", &multi),
+        ("page-11h", &page11),
+        ("page-0ch", &pm),
+    ];
+    let error = open_bytes(Bytes::Pages(&pages), OpenOptions::default())
+        .unwrap()
+        .get(tx)
+        .unwrap_err();
     assert_eq!(error.kind(), ErrorKind::Unsupported);
     assert!(error.message().contains("multi-bank"));
     pm[32] = 0; // details must not be read or given meaning without feature support
@@ -2293,11 +2317,20 @@ fn cmis_tx_bias_scales_and_refuses_without_reading_samples_for_capability() {
             .message()
             .contains("near-end media lane mask"));
         page1[14] = 1;
+        let mut eight = capture(&page0, &page1, &page11);
+        assert_eq!(eight.supports(bias).unwrap(), Support::Supported);
+        let mut xd = lower.to_vec();
+        xd[0] = 0x21; // OSFP-XD carries sixteen lanes.
+        let multibank = open_bytes(
+            Bytes::Pages(&[("lower", &xd), ("page-01h", &page1)]),
+            OpenOptions::default(),
+        )
+        .unwrap();
         let (trace, result) = drive(
-            capture(&page0, &page1, &page11).begin_get(bias),
-            &[(0x50, 0, 0, lower), (0x50, 1, 128, &page1)],
+            multibank.begin_get(bias),
+            &[(0x50, 0, 0, &xd), (0x50, 1, 128, &page1)],
         );
-        assert_eq!(trace.last(), Some(&read(0x50, 1, 142, 1)));
+        assert_eq!(trace.last(), Some(&read(0x50, 0, 0, 1)));
         assert_eq!(result, Err(ErrorKind::Unsupported));
     }
 }
@@ -2776,27 +2809,27 @@ fn cmis_rx_power_requires_both_advertisements_and_qualified_topology() {
         assert_eq!(value, Err(ErrorKind::NotSupplied));
         page1[14] = 1;
         let (trace, value) = drive(
-            open(lower, &page0, &page1).begin_get(CMIS_RX),
-            &[(0x50, 0, 0, lower), (0x50, 1, 128, &page1)],
+            open(&xd, &page0, &page1).begin_get(CMIS_RX),
+            &[(0x50, 0, 0, &xd), (0x50, 1, 128, &page1)],
         );
-        assert_eq!(trace, discovery[..5]);
+        assert_eq!(trace, discovery[..6]);
         assert_eq!(value, Err(ErrorKind::Unsupported));
         if lower[1] == 0x54 {
             page1[14] = 3;
-            for extension in [0, 1] {
+            page0[82] = 0xfe;
+            for (module, extension) in [(lower, 0), (lower, 1), (&xd, 1)] {
                 page1[46] = extension;
-                page0[82] = 0xfe;
                 let (trace, value) = drive(
-                    open(lower, &page0, &page1).begin_get(CMIS_RX),
+                    open(module, &page0, &page1).begin_get(CMIS_RX),
                     &[
-                        (0x50, 0, 0, lower),
+                        (0x50, 0, 0, module),
                         (0x50, 0, 128, &page0),
                         (0x50, 1, 128, &page1),
                         (0x50, 0x11, 128, &page11),
                     ],
                 );
                 let extended_gate = [&discovery[..5], &[read(0x50, 1, 174, 1)]].concat();
-                if extension == 0 {
+                if module[0] != 0x21 {
                     assert!(value.is_ok());
                     assert_eq!(
                         trace,
@@ -2808,7 +2841,7 @@ fn cmis_rx_power_requires_both_advertisements_and_qualified_topology() {
                         .concat()
                     );
                 } else {
-                    assert_eq!(trace, extended_gate);
+                    assert_eq!(trace, [&extended_gate[..], &discovery[5..6]].concat());
                     assert_eq!(value, Err(ErrorKind::Unsupported));
                 }
             }
